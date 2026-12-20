@@ -13,6 +13,6 @@ export function useAttrsClass() {
     attrsWithoutClass: computed(() => {
       const { class: _class, ...rest } = attrs
       return rest
-    })
+    }),
   }
 }

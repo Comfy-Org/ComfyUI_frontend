@@ -14,16 +14,16 @@ vi.mock<unknown>(
   import('@/platform/customNodes/manager/components/manager/button/PackInstallButton.vue'),
 
   () => ({
-    default: { template: '<div data-testid="pack-install-button"></div>' }
-  })
+    default: { template: '<div data-testid="pack-install-button"></div>' },
+  }),
 )
 
 vi.mock<unknown>(
   import('@/platform/customNodes/manager/components/manager/button/PackEnableToggle.vue'),
 
   () => ({
-    default: { template: '<div data-testid="pack-enable-toggle"></div>' }
-  })
+    default: { template: '<div data-testid="pack-enable-toggle"></div>' },
+  }),
 )
 
 const mockCheckNodeCompatibility = vi.fn()
@@ -33,15 +33,15 @@ vi.mock<unknown>(
 
   () => ({
     useConflictDetection: vi.fn(() => ({
-      checkNodeCompatibility: mockCheckNodeCompatibility
-    }))
-  })
+      checkNodeCompatibility: mockCheckNodeCompatibility,
+    })),
+  }),
 )
 
 const mockNodePack = {
   id: 'test-pack',
   name: 'Test Pack',
-  downloads: 1000
+  downloads: 1000,
 }
 
 describe('PackCardFooter', () => {
@@ -49,20 +49,20 @@ describe('PackCardFooter', () => {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
 
     return render(PackCardFooter, {
       props: {
         nodePack: mockNodePack,
-        ...props
+        ...props,
       },
       global: {
         plugins: [i18n],
         provide: {
-          [IsInstallingKey]: ref(false)
-        }
-      }
+          [IsInstallingKey]: ref(false),
+        },
+      },
     })
   }
 
@@ -71,7 +71,7 @@ describe('PackCardFooter', () => {
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
       mockCheckNodeCompatibility.mockReturnValue({
         hasConflict: false,
-        conflicts: []
+        conflicts: [],
       })
       renderComponent()
 
@@ -82,7 +82,7 @@ describe('PackCardFooter', () => {
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
       mockCheckNodeCompatibility.mockReturnValue({
         hasConflict: false,
-        conflicts: []
+        conflicts: [],
       })
 
       renderComponent()
@@ -110,9 +110,9 @@ describe('PackCardFooter', () => {
           {
             type: 'os_conflict',
             current_value: 'windows',
-            required_value: 'linux'
-          }
-        ]
+            required_value: 'linux',
+          },
+        ],
       })
 
       renderComponent()
@@ -126,7 +126,7 @@ describe('PackCardFooter', () => {
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
       mockCheckNodeCompatibility.mockReturnValue({
         hasConflict: false,
-        conflicts: []
+        conflicts: [],
       })
 
       renderComponent()

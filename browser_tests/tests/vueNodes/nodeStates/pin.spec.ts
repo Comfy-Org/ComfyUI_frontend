@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { openContextMenu } from '@e2e/fixtures/utils/contextMenuTestHelpers'
 
@@ -9,7 +10,7 @@ const PIN_INDICATOR = '[data-testid="node-pin-indicator"]'
 
 test.describe('Vue Node Pin', { tag: '@vue-nodes' }, () => {
   test('should restore resizing after reloading and unpinning a node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     const beforePin = Date.now()
@@ -43,7 +44,7 @@ test.describe('Vue Node Pin', { tag: '@vue-nodes' }, () => {
   })
 
   test('should toggle pin only on selected nodes with hotkey', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.getByText('Load Checkpoint').click()
     await comfyPage.page.getByText('KSampler').click({ modifiers: ['Control'] })
@@ -69,14 +70,14 @@ test.describe('Vue Node Pin', { tag: '@vue-nodes' }, () => {
 
   test('should not allow dragging pinned nodes', async ({
     comfyMouse,
-    comfyPage
+    comfyPage,
   }) => {
     const checkpointNodeHeader = comfyPage.page.getByText('Load Checkpoint')
     await checkpointNodeHeader.click()
     await comfyPage.page.keyboard.press(PIN_HOTKEY)
 
     const headerPos = await checkpointNodeHeader.boundingBox()
-    if (!headerPos) throw new Error('Failed to get header position')
+    assert(headerPos, 'Failed to get header position')
     await comfyMouse.dragElementBy(checkpointNodeHeader, { x: 256, y: 256 })
 
     await expect

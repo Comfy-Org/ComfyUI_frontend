@@ -4,13 +4,13 @@ import { defineConfig } from 'vitest/config'
 const TEST_SYSTEM_TIME = Date.parse('2024-06-15T12:00:00Z')
 
 const consoleSetup = fileURLToPath(
-  new URL('../../vitest.console.setup.ts', import.meta.url)
+  new URL('../../vitest.console.setup.ts', import.meta.url),
 )
 const networkSetup = fileURLToPath(
-  new URL('../../vitest.network.setup.ts', import.meta.url)
+  new URL('../../vitest.network.setup.ts', import.meta.url),
 )
 const timerSetup = fileURLToPath(
-  new URL('../../vitest.timer.setup.ts', import.meta.url)
+  new URL('../../vitest.timer.setup.ts', import.meta.url),
 )
 
 const sharedTest = {
@@ -22,7 +22,7 @@ const sharedTest = {
   fakeTimers: { now: TEST_SYSTEM_TIME, shouldAdvanceTime: true },
   globals: true,
   env: { TZ: 'UTC' },
-  setupFiles: [consoleSetup, networkSetup, timerSetup]
+  setupFiles: [consoleSetup, networkSetup, timerSetup],
 } as const
 
 export default defineConfig({
@@ -31,7 +31,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['src/**']
+      include: ['src/**'],
     },
     projects: [
       {
@@ -43,9 +43,9 @@ export default defineConfig({
             'src/core/**/*.{test,spec}.ts',
             'src/web/**/*.{test,spec}.ts',
             'src/*.{test,spec}.ts',
-            'scripts/*.{test,spec}.ts'
-          ]
-        }
+            'scripts/*.{test,spec}.ts',
+          ],
+        },
       },
       {
         test: {
@@ -57,13 +57,13 @@ export default defineConfig({
               settings: {
                 disableIframePageLoading: true,
                 disableCSSFileLoading: true,
-                disableJavaScriptFileLoading: true
-              }
-            }
+                disableJavaScriptFileLoading: true,
+              },
+            },
           },
-          include: ['src/firebase/**/*.{test,spec}.ts']
-        }
-      }
-    ]
-  }
+          include: ['src/firebase/**/*.{test,spec}.ts'],
+        },
+      },
+    ],
+  },
 })

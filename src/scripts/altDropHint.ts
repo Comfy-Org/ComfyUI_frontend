@@ -32,7 +32,7 @@ export function showAltDropHint() {
   recordCount(count + 1)
   useToast().info(t('toastMessages.altDropHint'), {
     id: HINT_TOAST_ID,
-    duration: HINT_DURATION_MS
+    duration: HINT_DURATION_MS,
   })
 }
 

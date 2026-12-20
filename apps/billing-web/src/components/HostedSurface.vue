@@ -28,7 +28,7 @@ const title = computed(() => coded('title', entry.value?.intent))
 const workspaceLabel = computed(() =>
   session.value
     ? t('hosted.workspace.current', { name: session.value.workspace.name })
-    : undefined
+    : undefined,
 )
 
 const returnLink = computed(() => {
@@ -38,14 +38,14 @@ const returnLink = computed(() => {
     target: arrival.returnTo,
     environment: BILLING_WEB_ENV,
     workspace: billedWorkspace(),
-    ...returnResult
+    ...returnResult,
   })
   if (!url) return undefined
   return {
     href: url.href,
     label: t('hosted.returnTo', {
-      product: coded('product', arrival.product)
-    })
+      product: coded('product', arrival.product),
+    }),
   }
 })
 

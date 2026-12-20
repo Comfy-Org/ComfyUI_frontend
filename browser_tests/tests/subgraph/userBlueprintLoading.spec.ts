@@ -8,7 +8,7 @@ const test = comfyPageFixture.extend({
   page: async ({ page }, use) => {
     const userBlueprints = [
       { path: 'Image Edit.json/move/subgraphs/my subgraph.json', content: '' },
-      { path: 'corrupt.json', content: '{' }
+      { path: 'corrupt.json', content: '{' },
     ]
     await page.route(
       (url) =>
@@ -19,34 +19,34 @@ const test = comfyPageFixture.extend({
           json: userBlueprints.map(({ path, content }) => ({
             path,
             size: content.length,
-            modified: Date.now()
-          })) satisfies UserDataFullInfo[]
-        })
+            modified: Date.now(),
+          })) satisfies UserDataFullInfo[],
+        }),
     )
     for (const { path, content } of userBlueprints) {
       await page.route(
         (url) =>
           url.pathname ===
           `/api/userdata/${encodeURIComponent(`subgraphs/${path}`)}`,
-        (route) => route.fulfill({ body: content })
+        (route) => route.fulfill({ body: content }),
       )
     }
     await use(page)
-  }
+  },
 })
 
 test.describe('User blueprint loading', { tag: '@subgraph' }, () => {
   test('reports a corrupt user blueprint but not an empty one', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const loadFailure = comfyPage.toast.withText(
-      'Failed to load subgraph blueprints'
+      'Failed to load subgraph blueprints',
     )
     await expect(loadFailure).toContainText(
-      'Workflow content is not valid JSON'
+      'Workflow content is not valid JSON',
     )
     await expect(loadFailure).not.toContainText(
-      'Workflow content is missing or empty'
+      'Workflow content is missing or empty',
     )
   })
 })

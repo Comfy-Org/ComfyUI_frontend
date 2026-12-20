@@ -2,8 +2,9 @@ import * as THREE from 'three'
 
 import type {
   EventManagerInterface,
-  LightingManagerInterface
+  LightingManagerInterface,
 } from './interfaces'
+import type { LightInfoEntry, LightInfoSet } from '#/lightInfo/types'
 
 export class LightingManager implements LightingManagerInterface {
   lights: THREE.Light[] = []
@@ -68,6 +69,23 @@ export class LightingManager implements LightingManagerInterface {
     this.eventManager.emitEvent('lightIntensityChange', intensity)
   }
 
+  getLightInfo(): LightInfoSet {
+    const lights = this.lights
+      .filter((light) => light instanceof THREE.DirectionalLight)
+      .map(directionalLightEntry)
+    const ambient = this.lights.find(
+      (light) => light instanceof THREE.AmbientLight,
+    )
+    if (!ambient) return { lights }
+    return {
+      lights,
+      environment: {
+        color: `#${ambient.color.getHexString()}`,
+        intensity: ambient.intensity,
+      },
+    }
+  }
+
   setHDRIMode(hdriActive: boolean): void {
     this.lights.forEach((light) => {
       light.visible = !hdriActive
@@ -75,4 +93,17 @@ export class LightingManager implements LightingManagerInterface {
   }
 
   reset(): void {}
+}
+
+function directionalLightEntry(light: THREE.DirectionalLight): LightInfoEntry {
+  const { x, y, z } = light.position
+  const target = light.target.position
+  return {
+    type: 'directional',
+    color: `#${light.color.getHexString()}`,
+    intensity: light.intensity,
+    position: { x, y, z },
+    target: { x: target.x, y: target.y, z: target.z },
+    castShadow: light.castShadow,
+  }
 }

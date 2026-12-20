@@ -6,7 +6,7 @@ import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
@@ -19,7 +19,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import {
   createMockChangeTracker,
-  createMockLoadedWorkflow
+  createMockLoadedWorkflow,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useReconnectNodeDefinitionRefresh as createReconnectRefresh } from './useReconnectNodeDefinitionRefresh'
@@ -41,7 +41,7 @@ function nodeDef(name: string): ComfyNodeDef {
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   }
 }
 
@@ -70,11 +70,11 @@ function showCanvas(...nodes: LGraphNode[]): LGraph {
 }
 
 function registerRefreshCommand(
-  refresh = vi.fn<() => Promise<unknown>>(async () => {})
+  refresh = vi.fn<() => Promise<unknown>>(async () => {}),
 ) {
   useCommandStore().registerCommand({
     id: 'Comfy.RefreshNodeDefinitions',
-    function: refresh
+    function: refresh,
   })
   return refresh
 }
@@ -91,7 +91,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
     showCanvas()
     useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
       path: 'workflows/open.json',
-      changeTracker: createMockChangeTracker({ changeCount: 0 })
+      changeTracker: createMockChangeTracker({ changeCount: 0 }),
     })
     vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
     return () => testScope.stop()
@@ -109,13 +109,13 @@ describe('useReconnectNodeDefinitionRefresh', () => {
       vi.fn(async () => {
         pageKnows('KSampler', 'NewPackNode')
         order.push('refresh')
-      })
+      }),
     )
     vi.mocked(useWorkflowService().openWorkflow).mockImplementation(
       async () => {
         order.push('reload')
         return true
-      }
+      },
     )
     pageKnows('KSampler')
     showCanvas(node('KSampler'), node('NewPackNode', { missing: true }))
@@ -126,7 +126,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
     expect(order).toEqual(['refresh', 'reload'])
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       useWorkflowStore().activeWorkflow,
-      expect.objectContaining({ force: true, keepSavedBaseline: true })
+      expect.objectContaining({ force: true, keepSavedBaseline: true }),
     )
   })
 
@@ -146,7 +146,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
     {
       registry: 'Vue store',
       types: ['KSampler', 'CLIPTextEncode'],
-      registerKnownTypes: pageKnows
+      registerKnownTypes: pageKnows,
     },
     {
       registry: 'LiteGraph only',
@@ -155,8 +155,8 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         for (const type of types) {
           LiteGraph.registerNodeType(type, class extends LGraphNode {})
         }
-      }
-    }
+      },
+    },
   ])(
     'does nothing for types already in $registry',
     async ({ types, registerKnownTypes }) => {
@@ -169,12 +169,12 @@ describe('useReconnectNodeDefinitionRefresh', () => {
 
       expect(refresh).not.toHaveBeenCalled()
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('rebuilds a missing node inside a subgraph', async () => {
     const refresh = registerRefreshCommand(
-      vi.fn(async () => pageKnows('NewPackNode'))
+      vi.fn(async () => pageKnows('NewPackNode')),
     )
     const rootGraph = showCanvas()
     const subgraph = createTestSubgraph({ rootGraph })
@@ -195,7 +195,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         pageKnows('NewPackNode')
         graph.clear()
         graph.add(node('NewPackNode'))
-      })
+      }),
     )
     serverHas('NewPackNode')
 
@@ -229,7 +229,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
     expect(options).toMatchObject({ force: true })
     expect(options?.isCurrent?.()).toBe(true)
     useWorkflowStore().activeWorkflow = createMockLoadedWorkflow({
-      path: 'workflows/other.json'
+      path: 'workflows/other.json',
     })
     expect(options?.isCurrent?.()).toBe(false)
   })
@@ -248,7 +248,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
   it('does nothing when the server refuses the node definitions', async () => {
     const refresh = registerRefreshCommand()
     vi.spyOn(api, 'fetchNodeDefs').mockResolvedValue(
-      new Response('down', { status: 503 })
+      new Response('down', { status: 503 }),
     )
 
     await useReconnectNodeDefinitionRefresh()()
@@ -260,7 +260,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
   it('does nothing when the node definitions come back as something other than definitions', async () => {
     const refresh = registerRefreshCommand()
     vi.spyOn(api, 'fetchNodeDefs').mockResolvedValue(
-      Response.json('unavailable')
+      Response.json('unavailable'),
     )
 
     await useReconnectNodeDefinitionRefresh()()
@@ -272,7 +272,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
   it('reports a failed refresh and keeps the open workflow', async () => {
     const failure = new Error('refresh failed')
     registerRefreshCommand(
-      vi.fn<() => Promise<void>>().mockRejectedValue(failure)
+      vi.fn<() => Promise<void>>().mockRejectedValue(failure),
     )
     showCanvas(node('NewPackNode', { missing: true }))
     serverHas('NewPackNode')
@@ -283,15 +283,15 @@ describe('useReconnectNodeDefinitionRefresh', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'failure_refreshing_node_definitions_after_reconnect'
-      })
+        errorType: 'failure_refreshing_node_definitions_after_reconnect',
+      }),
     )
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
   })
 
   it('checks once more when ComfyUI reconnects again during a check', async () => {
     const refresh = registerRefreshCommand(
-      vi.fn(async () => pageKnows('NewPackNode'))
+      vi.fn(async () => pageKnows('NewPackNode')),
     )
     let resolveFirst!: (response: Response) => void
     const fetchDefs = vi
@@ -300,10 +300,10 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         () =>
           new Promise<Response>((resolve) => {
             resolveFirst = resolve
-          })
+          }),
       )
       .mockImplementation(async () =>
-        Response.json({ NewPackNode: nodeDef('NewPackNode') })
+        Response.json({ NewPackNode: nodeDef('NewPackNode') }),
       )
 
     const onReconnected = useReconnectNodeDefinitionRefresh()
@@ -327,7 +327,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
       vi.fn(async () => {
         pageKnows('NewPackNode')
         throw new Error('an extension refresh callback failed')
-      })
+      }),
     )
     showCanvas(node('NewPackNode', { missing: true }))
     serverHas('NewPackNode')
@@ -348,7 +348,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         return () => {
           useWorkflowStore().activeWorkflow!.changeTracker.changeCount = 0
         }
-      }
+      },
     },
     {
       busy: 'an undo or redo',
@@ -357,14 +357,14 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         return () => {
           useWorkflowStore().activeWorkflow!.changeTracker._restoringState = false
         }
-      }
+      },
     },
     {
       busy: 'a held pointer',
       start: () => {
         window.dispatchEvent(new PointerEvent('pointerdown'))
         return () => window.dispatchEvent(new PointerEvent('pointerup'))
-      }
+      },
     },
     {
       busy: 'a focused text field',
@@ -373,8 +373,8 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         document.body.append(input)
         input.focus()
         return () => input.remove()
-      }
-    }
+      },
+    },
   ])('waits for $busy to finish before rebuilding', async ({ start }) => {
     registerRefreshCommand(vi.fn(async () => pageKnows('NewPackNode')))
     showCanvas(node('NewPackNode', { missing: true }))
@@ -487,7 +487,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         async () => {
           order.push('reload')
           return true
-        }
+        },
       )
       pageKnows('UpdatedPackNode')
       showCanvas(node('UpdatedPackNode'))
@@ -505,7 +505,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
       expect(fetchDefs).not.toHaveBeenCalled()
       expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
         useWorkflowStore().activeWorkflow,
-        expect.objectContaining({ force: true, keepSavedBaseline: true })
+        expect.objectContaining({ force: true, keepSavedBaseline: true }),
       )
     })
 
@@ -612,7 +612,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
 
     it('falls back to checking node types when the restarted server no longer reports a boot id', async () => {
       const refresh = registerRefreshCommand(
-        vi.fn(async () => pageKnows('NewPackNode'))
+        vi.fn(async () => pageKnows('NewPackNode')),
       )
       showCanvas()
       serverHas('NewPackNode')
@@ -643,7 +643,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
 
     it('falls back to checking node types when flags settle without a reply after a reconnect', async () => {
       const refresh = registerRefreshCommand(
-        vi.fn(async () => pageKnows('NewPackNode'))
+        vi.fn(async () => pageKnows('NewPackNode')),
       )
       showCanvas(node('NewPackNode', { missing: true }))
       serverHas('NewPackNode')
@@ -660,7 +660,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
 
     it('does not refresh again when a delayed boot id arrives after the fallback refresh, but still does for the next restart', async () => {
       const refresh = registerRefreshCommand(
-        vi.fn(async () => pageKnows('NewPackNode'))
+        vi.fn(async () => pageKnows('NewPackNode')),
       )
       showCanvas(node('NewPackNode', { missing: true }))
       serverHas('NewPackNode')
@@ -697,7 +697,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
             pageKnows('NewPackNode')
             await firstRefreshRunning
           })
-          .mockImplementation(async () => pageKnows('NewPackNode'))
+          .mockImplementation(async () => pageKnows('NewPackNode')),
       )
       showCanvas(node('NewPackNode', { missing: true }))
       serverHas('NewPackNode')
@@ -725,7 +725,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
         vi
           .fn<() => Promise<void>>()
           .mockRejectedValueOnce(new Error('object_info failed'))
-          .mockResolvedValue(undefined)
+          .mockResolvedValue(undefined),
       )
       const onReconnected = useReconnectNodeDefinitionRefresh()
 
@@ -741,7 +741,7 @@ describe('useReconnectNodeDefinitionRefresh', () => {
       registerRefreshCommand()
       showCanvas()
       vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(
-        new Error('rebuild failed')
+        new Error('rebuild failed'),
       )
       const onReconnected = useReconnectNodeDefinitionRefresh()
 
@@ -776,12 +776,12 @@ describe('useReconnectNodeDefinitionRefresh', () => {
     it('keeps a restart pending and skips the reload when ComfyUI refuses the node definitions', async () => {
       useExtensionStore().oweNodeDefHooks()
       vi.spyOn(api, 'fetchNodeDefs').mockResolvedValue(
-        new Response('unavailable', { status: 503 })
+        new Response('unavailable', { status: 503 }),
       )
       const refresh = registerRefreshCommand(
         vi.fn(async () => {
           await app.refreshComboInNodes()
-        })
+        }),
       )
       const onReconnected = useReconnectNodeDefinitionRefresh()
 
@@ -796,10 +796,10 @@ describe('useReconnectNodeDefinitionRefresh', () => {
 
     it('keeps a restart pending when ComfyUI refuses the node definitions and no extension hooks are owed', async () => {
       vi.spyOn(api, 'fetchNodeDefs').mockResolvedValue(
-        Response.json({ error: 'unavailable' }, { status: 503 })
+        Response.json({ error: 'unavailable' }, { status: 503 }),
       )
       const refresh = registerRefreshCommand(
-        vi.fn(async () => app.refreshComboInNodes())
+        vi.fn(async () => app.refreshComboInNodes()),
       )
       const onReconnected = useReconnectNodeDefinitionRefresh()
 

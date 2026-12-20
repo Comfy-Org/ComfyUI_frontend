@@ -19,7 +19,7 @@ const { class: className } = defineProps<{
         '[&:has(>[data-align=inline-end])>[data-slot=input-group-control]]:pr-2',
         'has-[[data-slot=input-group-control]:focus-visible]:ring-1 has-[[data-slot=input-group-control]:focus-visible]:ring-ring',
         'has-[[data-slot=input-group-control][aria-invalid=true]]:ring-1 has-[[data-slot=input-group-control][aria-invalid=true]]:ring-destructive',
-        className
+        className,
       )
     "
   >

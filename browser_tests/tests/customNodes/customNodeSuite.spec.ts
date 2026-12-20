@@ -2,17 +2,17 @@ import type {
   ActivePathPointer,
   DraftIndexV2,
   DraftPayloadV2,
-  OpenPathsPointer
+  OpenPathsPointer,
 } from '@/platform/workflow/persistence/base/draftTypes'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { installCustomNodeBlankStartup } from '@e2e/fixtures/utils/customNodeSuite'
 
 test('preseeds a restorable blank workflow before first boot', async ({
-  page
+  page,
 }) => {
   const path = 'workflows/Custom Nodes E2E Blank Workflow.json'
   const draftKey = StorageKeys.draftKey(path)
@@ -20,21 +20,21 @@ test('preseeds a restorable blank workflow before first boot', async ({
     index: StorageKeys.draftIndex('personal'),
     payload: StorageKeys.draftPayload(path, 'personal'),
     active: StorageKeys.lastActivePath('personal'),
-    open: StorageKeys.lastOpenPaths('personal')
+    open: StorageKeys.lastOpenPaths('personal'),
   }
   await installCustomNodeBlankStartup(page)
   await page.route('http://guard.test/', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+    route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
   )
   await page.goto('http://guard.test/')
 
   const state = await page.evaluate(
     ({ keys, path }) => {
       const index = JSON.parse(
-        localStorage.getItem(keys.index)!
+        localStorage.getItem(keys.index)!,
       ) as DraftIndexV2
       const payload = JSON.parse(
-        localStorage.getItem(keys.payload)!
+        localStorage.getItem(keys.payload)!,
       ) as DraftPayloadV2
       return {
         storedKeys: Object.keys(localStorage)
@@ -43,13 +43,13 @@ test('preseeds a restorable blank workflow before first boot', async ({
         index,
         payload,
         active: JSON.parse(
-          localStorage.getItem(keys.active)!
+          localStorage.getItem(keys.active)!,
         ) as ActivePathPointer,
         open: JSON.parse(localStorage.getItem(keys.open)!) as OpenPathsPointer,
-        path
+        path,
       }
     },
-    { keys, path }
+    { keys, path },
   )
 
   const { updatedAt } = state.index
@@ -64,9 +64,9 @@ test('preseeds a restorable blank workflow before first boot', async ({
         path,
         name: 'Custom Nodes E2E Blank Workflow.json',
         isTemporary: true,
-        updatedAt
-      }
-    }
+        updatedAt,
+      },
+    },
   })
   expect(state.payload).toEqual({
     data: JSON.stringify({
@@ -77,14 +77,14 @@ test('preseeds a restorable blank workflow before first boot', async ({
       groups: [],
       config: {},
       extra: {},
-      version: 0.4
+      version: 0.4,
     }),
-    updatedAt
+    updatedAt,
   })
   expect(state.active).toEqual({ workspaceId: 'personal', path })
   expect(state.open).toEqual({
     workspaceId: 'personal',
     paths: [path],
-    activeIndex: 0
+    activeIndex: 0,
   })
 })

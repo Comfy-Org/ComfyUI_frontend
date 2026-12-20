@@ -8,7 +8,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   budgetCapRefusalMessage,
   ownerBudgetRefusal,
-  servedRunRefusal
+  servedRunRefusal,
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import type {
@@ -16,7 +16,7 @@ import type {
   DeploymentStartRefusal,
   DeploymentStartRefused,
   DeploymentStartEvent,
-  DeploymentStarts
+  DeploymentStarts,
 } from '@/platform/workspace/deploymentStartState'
 import { reduceDeploymentStarts } from '@/platform/workspace/deploymentStartState'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -24,7 +24,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 const REFUSALS_BY_CODE = new Map<string, DeploymentStartRefusal>([
   ['PAYMENT_REQUIRED', 'noCredits'],
-  ['CONCURRENCY_LIMIT', 'tooManyRunning']
+  ['CONCURRENCY_LIMIT', 'tooManyRunning'],
 ])
 
 const UNAVAILABLE_STATUSES = new Set([403, 404, 405, 501])
@@ -41,7 +41,7 @@ function reasonFor(err: WorkspaceApiError): DeploymentStartRefusal {
 
 function budgetLineOf(
   response: unknown,
-  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+  { readsBudgetCaps }: { readsBudgetCaps: boolean },
 ): DeploymentBudgetLine | undefined {
   const owner = readsBudgetCaps ? ownerBudgetRefusal(response) : undefined
   return owner
@@ -51,7 +51,7 @@ function budgetLineOf(
 
 function refusalOf(
   err: unknown,
-  { readsBudgetCaps }: { readsBudgetCaps: boolean }
+  { readsBudgetCaps }: { readsBudgetCaps: boolean },
 ): DeploymentStartRefused {
   if (!(err instanceof WorkspaceApiError)) {
     return { reason: 'failed', message: null }
@@ -89,7 +89,7 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
 
   watch(
     () => pickStore.deployments,
-    (deployments) => dispatch({ type: 'listed', deployments })
+    (deployments) => dispatch({ type: 'listed', deployments }),
   )
 
   const startAskedAt = new Map<string, number>()
@@ -105,7 +105,7 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
 
   function publishRefusal(deploymentId: string, err: unknown) {
     const refused = refusalOf(err, {
-      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
+      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled,
     })
     dispatch({ type: 'refused', deploymentId, ...refused })
     if (
@@ -136,7 +136,7 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
       if (isUnanswered(err)) {
         reportError(err, {
           surface: 'workspace',
-          errorType: 'error_starting_deployment'
+          errorType: 'error_starting_deployment',
         })
       } else {
         forgetStartAsk(deploymentId, askedBefore)
@@ -159,6 +159,6 @@ export const useDeploymentStartStore = defineStore('deploymentStart', () => {
     starts,
     start,
     lastStartAskedAt,
-    onBudgetRefused: budgetRefused.on
+    onBudgetRefused: budgetRefused.on,
   }
 })

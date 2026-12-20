@@ -13,7 +13,7 @@ function coerceINodeSlot(input: INodeInputSlot): INodeSlot {
     : {
         name: typeof input === 'string' ? input : '',
         type: 'any',
-        boundingRect: [0, 0, 0, 0]
+        boundingRect: [0, 0, 0, 0],
       }
 }
 
@@ -22,7 +22,7 @@ function inputHasWidget(input: INodeInputSlot) {
 }
 
 export function nonWidgetedInputs(
-  inputs: INodeInputSlot[] | undefined
+  inputs: INodeInputSlot[] | undefined,
 ): INodeSlot[] {
   if (!inputs) return []
 
@@ -32,7 +32,7 @@ export function nonWidgetedInputs(
 export function linkedWidgetedInputs(
   nodeId: NodeId,
   inputs: INodeInputSlot[] | undefined,
-  scope: GraphScope
+  scope: GraphScope,
 ): INodeSlot[] {
   if (!inputs) return []
 
@@ -41,7 +41,7 @@ export function linkedWidgetedInputs(
     .filter(
       (input, index) =>
         inputHasWidget(input) &&
-        linkStore.isInputSlotConnected(scope, nodeId, index)
+        linkStore.isInputSlotConnected(scope, nodeId, index),
     )
     .map(coerceINodeSlot)
 }

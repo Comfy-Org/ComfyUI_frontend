@@ -40,13 +40,13 @@ import type {
   WorkflowCreatedMetadata,
   WorkflowImportMetadata,
   WorkflowSavedMetadata,
-  WorkspaceInviteMetadata
+  WorkspaceInviteMetadata,
 } from '@comfyorg/telemetry/types'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import {
   OnboardingTourEvents,
-  TelemetryEvents
+  TelemetryEvents,
 } from '@comfyorg/telemetry/types'
 import { normalizeSurveyResponses } from '@/platform/telemetry/utils/surveyNormalization'
 
@@ -59,12 +59,12 @@ const DEFAULT_DISABLED_EVENTS = [
   TelemetryEvents.HELP_CENTER_OPENED,
   TelemetryEvents.HELP_RESOURCE_CLICKED,
   TelemetryEvents.HELP_CENTER_CLOSED,
-  TelemetryEvents.WORKFLOW_CREATED
+  TelemetryEvents.WORKFLOW_CREATED,
 ] as const satisfies TelemetryEventName[]
 
 const TELEMETRY_EVENT_SET = new Set<string>([
   ...Object.values(TelemetryEvents),
-  ...Object.values(CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE)
+  ...Object.values(CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE),
 ])
 
 interface QueuedEvent {
@@ -98,7 +98,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
       (config) => {
         this.configureDisabledEvents(config)
       },
-      { immediate: true }
+      { immediate: true },
     )
     const token = window.__CONFIG__?.mixpanel_token
 
@@ -128,10 +128,10 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
                   .catch((error) => {
                     reportError(error, {
                       surface: 'platform',
-                      errorType: 'mixpanel_user_identification_failure'
+                      errorType: 'mixpanel_user_identification_failure',
                     })
                   })
-              }
+              },
             })
           })
           .catch((error) => {
@@ -165,7 +165,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
 
   private trackEvent(
     eventName: TelemetryEventName,
-    properties?: TelemetryEventProperties
+    properties?: TelemetryEventProperties,
   ): void {
     if (!this.isEnabled) {
       return
@@ -191,7 +191,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
   }
 
   private configureDisabledEvents(
-    config: Pick<RemoteConfig, 'telemetry_disabled_events'> | null | undefined
+    config: Pick<RemoteConfig, 'telemetry_disabled_events'> | null | undefined,
   ): void {
     const disabledSource =
       config?.telemetry_disabled_events ?? DEFAULT_DISABLED_EVENTS
@@ -200,18 +200,18 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
   }
 
   private buildEventSet(
-    values: readonly TelemetryEventName[]
+    values: readonly TelemetryEventName[],
   ): Set<TelemetryEventName> {
     return new Set(
       values.filter((value) => {
         const isValid = TELEMETRY_EVENT_SET.has(value)
         if (!isValid && import.meta.env.DEV) {
           console.warn(
-            `Unknown telemetry event name in disabled list: ${value}`
+            `Unknown telemetry event name in disabled list: ${value}`,
           )
         }
         return isValid
-      })
+      }),
     )
   }
 
@@ -222,7 +222,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
   trackAuth(metadata: AuthMetadata): void {
     this.trackEvent(
       TelemetryEvents.USER_AUTH_COMPLETED,
-      omit(metadata, ['share_id'])
+      omit(metadata, ['share_id']),
     )
   }
 
@@ -232,7 +232,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
 
   trackSubscription(
     event: 'modal_opened' | 'subscribe_clicked',
-    metadata?: SubscriptionMetadata
+    metadata?: SubscriptionMetadata,
   ): void {
     const eventName =
       event === 'modal_opened'
@@ -247,7 +247,7 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
   }
 
   trackMonthlySubscriptionSucceeded(
-    metadata?: SubscriptionSuccessMetadata
+    metadata?: SubscriptionSuccessMetadata,
   ): void {
     this.trackEvent(TelemetryEvents.MONTHLY_SUBSCRIPTION_SUCCEEDED, metadata)
   }
@@ -262,11 +262,11 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
 
   trackApiCreditTopupButtonPurchaseClicked(amount: number): void {
     const metadata: CreditTopupMetadata = {
-      credit_amount: amount
+      credit_amount: amount,
     }
     this.trackEvent(
       TelemetryEvents.API_CREDIT_TOPUP_BUTTON_PURCHASE_CLICKED,
-      metadata
+      metadata,
     )
   }
 
@@ -284,14 +284,14 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
 
   trackOnboardingTour(
     stage: OnboardingTourStage,
-    metadata: OnboardingTourMetadata
+    metadata: OnboardingTourMetadata,
   ): void {
     this.trackEvent(OnboardingTourEvents[stage], metadata)
   }
 
   trackSurvey(
     stage: 'opened' | 'submitted',
-    responses?: SurveyResponses
+    responses?: SurveyResponses,
   ): void {
     const eventName =
       stage === 'opened'
@@ -348,14 +348,14 @@ export class MixpanelTelemetryProvider implements TelemetryProvider {
   trackWorkflowImported(metadata: WorkflowImportMetadata): void {
     this.trackEvent(
       TelemetryEvents.WORKFLOW_IMPORTED,
-      omit(metadata, ['share_id'])
+      omit(metadata, ['share_id']),
     )
   }
 
   trackWorkflowOpened(metadata: WorkflowImportMetadata): void {
     this.trackEvent(
       TelemetryEvents.WORKFLOW_OPENED,
-      omit(metadata, ['share_id'])
+      omit(metadata, ['share_id']),
     )
   }
 

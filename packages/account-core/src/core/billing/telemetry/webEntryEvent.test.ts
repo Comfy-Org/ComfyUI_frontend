@@ -15,9 +15,9 @@ describe('a web entry event', () => {
         product: 'comfyui',
         has_plan: true,
         payment_intent_source: 'agent_paywall',
-        correlation_id: 'journey-1'
+        correlation_id: 'journey-1',
       },
-      name: 'billing.web_entry.received'
+      name: 'billing.web_entry.received',
     },
     {
       event: {
@@ -26,18 +26,18 @@ describe('a web entry event', () => {
         outcome: 'pending',
         intent: 'subscription',
         product: 'platform',
-        has_plan: false
+        has_plan: false,
       },
-      name: 'billing.web_entry.received'
+      name: 'billing.web_entry.received',
     },
     {
       event: {
         operation: 'web_entry',
         stage: 'rejected',
         outcome: 'pending',
-        error_code: 'INVALID_AMOUNT'
+        error_code: 'INVALID_AMOUNT',
       },
-      name: 'billing.web_entry.rejected'
+      name: 'billing.web_entry.rejected',
     },
     {
       event: {
@@ -45,18 +45,18 @@ describe('a web entry event', () => {
         stage: 'bounced',
         outcome: 'pending',
         reason: 'planless_checkout',
-        to: 'pricing_table'
+        to: 'pricing_table',
       },
-      name: 'billing.web_entry.bounced'
-    }
+      name: 'billing.web_entry.bounced',
+    },
   ] satisfies { event: BillingTelemetryEvent; name: string }[])(
     'is named $name and reports every field it carries',
     ({ event, name }) => {
       expect(getBillingTelemetryEventName(event)).toBe(name)
       expect(getBillingWebTelemetryEventPayload(event)).toStrictEqual({
         ...event,
-        billing_surface: 'billing_web'
+        billing_surface: 'billing_web',
       })
-    }
+    },
   )
 })

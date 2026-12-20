@@ -34,6 +34,6 @@ export function useProgressBarBackground() {
     progressBarPrimaryClass,
     progressBarSecondaryClass,
     hasProgressPercent,
-    progressPercentStyle
+    progressPercentStyle,
   }
 }

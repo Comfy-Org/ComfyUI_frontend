@@ -15,12 +15,12 @@ export interface LinkedUpstreamInfo {
 
 type ValueExtractor<T = unknown> = (
   widgets: WidgetState[],
-  outputName: string | undefined
+  outputName: string | undefined,
 ) => T | undefined
 
 export function useUpstreamValue<T>(
   getLinkedUpstream: () => LinkedUpstreamInfo | undefined,
-  extractValue: ValueExtractor<T>
+  extractValue: ValueExtractor<T>,
 ) {
   const canvasStore = useCanvasStore()
   const widgetValueStore = useWidgetValueStore()
@@ -36,7 +36,7 @@ export function useUpstreamValue<T>(
 }
 
 export function singleValueExtractor<T extends WidgetValue>(
-  isValid: (value: unknown) => value is T
+  isValid: (value: unknown) => value is T,
 ): ValueExtractor<T> {
   return (widgets, outputName) => {
     if (outputName) {

@@ -22,7 +22,7 @@ export class ComfyPopup extends EventTarget {
       ignoreTarget = true,
       closeOnEscape = true,
       position = 'absolute',
-      horizontal = 'left'
+      horizontal = 'left',
     }: {
       target: HTMLElement
       container?: HTMLElement
@@ -49,7 +49,7 @@ export class ComfyPopup extends EventTarget {
       this.update()
     })
     this.classList = prop(this, 'classList', classList, () =>
-      applyClasses(this.element, this.classList, 'comfyui-popup', horizontal)
+      applyClasses(this.element, this.classList, 'comfyui-popup', horizontal),
     )
     this.open = prop(this, 'open', false, (v, o) => {
       if (v === o) return
@@ -118,7 +118,7 @@ export class ComfyPopup extends EventTarget {
       } else {
         this.element.style.setProperty(
           '--left',
-          rect.right - this.element.clientWidth + 'px'
+          rect.right - this.element.clientWidth + 'px',
         )
       }
       this.element.style.setProperty('--top', rect.bottom + 'px')

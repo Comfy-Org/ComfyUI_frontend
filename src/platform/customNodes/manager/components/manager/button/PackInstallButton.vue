@@ -38,7 +38,7 @@ const {
   label,
   size = 'sm',
   hasConflict,
-  conflictInfo
+  conflictInfo,
 } = defineProps<{
   nodePacks: NodePack[]
   isLoading?: boolean
@@ -53,13 +53,13 @@ const { t } = useI18n()
 const { isInstalling, installAllPacks } = usePackInstall(
   () => nodePacks,
   () => hasConflict,
-  () => conflictInfo
+  () => conflictInfo,
 )
 
 const computedLabel = computed(() =>
   isInstalling.value
     ? t('g.installing')
     : (label ??
-      (nodePacks.length > 1 ? t('manager.installSelected') : t('g.install')))
+      (nodePacks.length > 1 ? t('manager.installSelected') : t('g.install'))),
 )
 </script>

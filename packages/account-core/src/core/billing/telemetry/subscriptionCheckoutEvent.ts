@@ -8,13 +8,13 @@ import type {
   BillingRecoveredSucceeded,
   BillingRequestSent,
   BillingStarted,
-  BillingTimedOut
+  BillingTimedOut,
 } from './stages'
 import type {
   BillingCycle,
   PaymentIntentSource,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from './vocabulary'
 
 /** The two checkouts billing web serves; the cloud app's events name neither. */

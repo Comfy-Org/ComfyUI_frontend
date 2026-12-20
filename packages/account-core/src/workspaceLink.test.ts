@@ -5,7 +5,7 @@ import {
   isWorkspaceId,
   readWorkspaceLink,
   withWorkspaceLink,
-  withoutWorkspaceLink
+  withoutWorkspaceLink,
 } from './workspaceLink'
 
 describe('isWorkspaceId', () => {
@@ -17,7 +17,7 @@ describe('isWorkspaceId', () => {
     ['A'.repeat(129), false],
     ['ws/1', false],
     ['ws 1', false],
-    ['ws?1', false]
+    ['ws?1', false],
   ] as const)('%s -> %s', ([value, expected]) => {
     expect(isWorkspaceId(value)).toBe(expected)
   })
@@ -27,11 +27,11 @@ describe('readWorkspaceLink', () => {
   it.for([
     ['a full URL', 'https://cloud.comfy.org/?workspace=ws-team'],
     ['a path and query', '/v1/checkout?product=comfyui&workspace=ws-team'],
-    ['a bare query string', '?workspace=ws-team']
+    ['a bare query string', '?workspace=ws-team'],
   ] as const)('reads the id from %s', ([, source]) => {
     expect(readWorkspaceLink(source)).toEqual({
       status: 'ok',
-      workspaceId: 'ws-team'
+      workspaceId: 'ws-team',
     })
   })
 
@@ -39,7 +39,7 @@ describe('readWorkspaceLink', () => {
     const url = new URL('https://cloud.comfy.org/?workspace=ws-team')
     expect(readWorkspaceLink(url)).toEqual({
       status: 'ok',
-      workspaceId: 'ws-team'
+      workspaceId: 'ws-team',
     })
   })
 
@@ -47,13 +47,13 @@ describe('readWorkspaceLink', () => {
     const params = new URLSearchParams('workspace=ws-team')
     expect(readWorkspaceLink(params)).toEqual({
       status: 'ok',
-      workspaceId: 'ws-team'
+      workspaceId: 'ws-team',
     })
   })
 
   it.for([
     ['no query at all', 'https://cloud.comfy.org/'],
-    ['a different param', 'https://cloud.comfy.org/?workspace_id=ws-team']
+    ['a different param', 'https://cloud.comfy.org/?workspace_id=ws-team'],
   ] as const)('reports absent for %s', ([, source]) => {
     expect(readWorkspaceLink(source)).toEqual({ status: 'absent' })
   })
@@ -63,8 +63,8 @@ describe('readWorkspaceLink', () => {
     ['an invalid charset', 'https://cloud.comfy.org/?workspace=ws/1'],
     [
       'a repeated parameter',
-      'https://cloud.comfy.org/?workspace=ws-a&workspace=ws-b'
-    ]
+      'https://cloud.comfy.org/?workspace=ws-a&workspace=ws-b',
+    ],
   ] as const)('reports invalid for %s', ([, source]) => {
     expect(readWorkspaceLink(source)).toEqual({ status: 'invalid' })
   })
@@ -76,7 +76,7 @@ describe('withWorkspaceLink', () => {
     const linked = withWorkspaceLink(original, 'ws-team')
 
     expect(linked.href).toBe(
-      'https://cloud.comfy.org/settings?workspace=ws-team'
+      'https://cloud.comfy.org/settings?workspace=ws-team',
     )
     expect(original.href).toBe('https://cloud.comfy.org/settings')
     expect(linked).not.toBe(original)
@@ -98,7 +98,7 @@ describe('withWorkspaceLink', () => {
 describe('withoutWorkspaceLink', () => {
   it('returns a new URL with the parameter removed', () => {
     const original = new URL(
-      'https://cloud.comfy.org/?workspace=ws-team&tab=api'
+      'https://cloud.comfy.org/?workspace=ws-team&tab=api',
     )
     const stripped = withoutWorkspaceLink(original)
 

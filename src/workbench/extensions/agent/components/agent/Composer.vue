@@ -6,19 +6,19 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   AgentSkillSelectionSource,
-  AgentStopMethod
+  AgentStopMethod,
 } from '@comfyorg/telemetry/types'
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import {
   useBuiltinSkillCatalogStatus,
-  useSkillCatalogStatus
+  useSkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -35,7 +35,7 @@ import { useSkillMenuDescription } from '@/workbench/extensions/agent/composable
 import { useWorkflowReferencePicker } from '@/workbench/extensions/agent/composables/agent/useWorkflowReferencePicker'
 import type {
   AttachmentValidationError,
-  ComposerAttachment
+  ComposerAttachment,
 } from '@/workbench/extensions/agent/types/composerAttachment'
 import type { MentionSection } from '@/workbench/extensions/agent/composables/agent/mentionPickerState'
 import { useComposer } from '@/workbench/extensions/agent/composables/agent/useComposer'
@@ -46,7 +46,7 @@ import type {
   PromptSnapshot,
   WorkflowReference,
   WorkflowReferenceMetadata,
-  WorkflowReferenceOption
+  WorkflowReferenceOption,
 } from '@/workbench/extensions/agent/types/workflowReference'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -75,7 +75,7 @@ const {
   openingChat = false,
   getMentionNodes = () => [],
   framed = true,
-  inputClass
+  inputClass,
 } = defineProps<{
   streaming?: boolean
   submitting?: boolean
@@ -85,7 +85,7 @@ const {
   nodeReferenceDisabledReason?: string
   availableWorkflows?: WorkflowReferenceOption[]
   selectWorkflowReference?: (
-    workflow: WorkflowReferenceOption
+    workflow: WorkflowReferenceOption,
   ) => Promise<WorkflowReferenceMetadata | undefined>
   editableWorkflowId?: string
   hasWorkflowTarget?: boolean
@@ -100,7 +100,7 @@ const emit = defineEmits<{
   send: [
     text: string,
     attachments: ComposerAttachment[],
-    workflowReferences?: WorkflowReference[]
+    workflowReferences?: WorkflowReference[],
   ]
   stop: [method: AgentStopMethod]
   attach: []
@@ -129,8 +129,8 @@ const queueRows = computed(() =>
     .map((item) => ({
       id: item.id,
       text: item.text,
-      status: 'waiting' as const
-    }))
+      status: 'waiting' as const,
+    })),
 )
 
 const composer = useComposer({
@@ -142,7 +142,7 @@ const composer = useComposer({
       const offsets = references.map((reference) => reference.textOffset)
       const start = Math.min(
         draft.length - draft.trimStart().length,
-        ...offsets
+        ...offsets,
       )
       const end = Math.max(draft.trimEnd().length, ...offsets)
       emit(
@@ -153,14 +153,14 @@ const composer = useComposer({
           ...reference,
           textOffset: Math.min(
             end - start,
-            Math.max(0, reference.textOffset - start)
-          )
-        }))
+            Math.max(0, reference.textOffset - start),
+          ),
+        })),
       )
     } else emit('send', withErrorContext(prepared.text.trim()), attachments)
   },
   isRunning: () => running.value,
-  onStop: () => emit('stop', 'button')
+  onStop: () => emit('stop', 'button'),
 })
 const hideSend = computed(
   () =>
@@ -170,11 +170,11 @@ const hideSend = computed(
       !hasWorkflowTarget ||
       workflowSelecting ||
       derivingWorkflow ||
-      openingChat)
+      openingChat),
 )
 
 const showStop = computed(
-  () => running.value && (!openingChat || !editing.value)
+  () => running.value && (!openingChat || !editing.value),
 )
 
 const editorRef =
@@ -182,7 +182,7 @@ const editorRef =
 watch(
   () => skills.scope,
   (scope) => composer.setSkillScope(scope),
-  { immediate: true, flush: 'sync' }
+  { immediate: true, flush: 'sync' },
 )
 const { workflowReferences } = composer
 
@@ -190,7 +190,7 @@ function withErrorContext(text: string): string {
   const context = composer.errorContext.value
   if (!context) return text
   return formatAgentErrorContext(context, text, {
-    reportAttached: composer.errorReportAttached.value
+    reportAttached: composer.errorReportAttached.value,
   })
 }
 
@@ -200,31 +200,31 @@ const placeholderLabel = computed(() =>
       ? 'agent.openingChat'
       : skills.enabled
         ? 'agent.placeholder'
-        : 'agent.placeholderWithoutSkills'
-  )
+        : 'agent.placeholderWithoutSkills',
+  ),
 )
 const frameClass = computed(() =>
-  cn('relative', framed && 'rounded-lg border border-border/50 bg-background')
+  cn('relative', framed && 'rounded-lg border border-border/50 bg-background'),
 )
 const inputBoxClass = computed(() =>
   cn(
     'relative flex max-h-[50dvh] min-w-0 flex-col',
-    framed && cn('-m-px min-h-28', COMPOSER_FRAME_CLASS)
-  )
+    framed && cn('-m-px min-h-28', COMPOSER_FRAME_CLASS),
+  ),
 )
 const inputAreaClass = computed(() =>
   cn(
     'flex max-h-100 min-h-16 flex-col overflow-x-hidden overflow-y-auto',
-    inputClass
-  )
+    inputClass,
+  ),
 )
 const showPlaceholderHint = computed(
-  () => !composer.draft.value && !composer.prompt.value.references.length
+  () => !composer.draft.value && !composer.prompt.value.references.length,
 )
 
 const highlightedAssetIds = ref<string[]>([])
 const uploadingAttachmentCount = computed(
-  () => composer.attachments.value.filter((item) => item.uploading).length
+  () => composer.attachments.value.filter((item) => item.uploading).length,
 )
 
 const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
@@ -238,20 +238,25 @@ const { eligibleWorkflows, selectWorkflow } = useWorkflowReferencePicker({
     composer.captureReferenceTarget(
       from,
       to,
-      editorRef.value?.insertionPoint()
+      editorRef.value?.insertionPoint(),
     ),
   isInsertionLive: (target) => target.isLive(),
-  insertInBackground: (target, reference) => target.insert(reference)
+  insertInBackground: (target, reference) => target.insert(reference),
 })
 
 function pickSkill(
   skill: SkillReferenceMetadata,
   source: AgentSkillSelectionSource,
   from?: number,
-  to?: number
+  to?: number,
 ): void {
   if (!editorRef.value?.selectSkill(skill, from, to)) return
-  useTelemetry()?.trackAgentSkillSelected({ source })
+  const skillKind = builtinSkills.visibleSkills.some(
+    (builtin) => builtin.name === skill.name,
+  )
+    ? 'built_in'
+    : 'user'
+  useTelemetry()?.trackAgentSkillSelected({ source, skill_kind: skillKind })
 }
 
 const {
@@ -269,7 +274,7 @@ const {
   onComposerKeydown: handleMentionKeydown,
   onComposerKeyup,
   close: closeMention,
-  highlight: highlightMention
+  highlight: highlightMention,
 } = useAgentMentionPicker({
   draft: () => composer.draft.value,
   editor: () => editorRef.value,
@@ -287,7 +292,7 @@ const {
   selectSkill: (skill, from, to) => pickSkill(skill, 'slash_picker', from, to),
   pickNode: (node) => emit('mentionPick', node),
   pickAsset: (asset) => composer.referenceAttachment(asset.id),
-  requestWorkflows: () => emit('requestWorkflowReferences')
+  requestWorkflows: () => emit('requestWorkflowReferences'),
 })
 useNodeEmphasisSource(() => {
   const node = mentionActiveNode.value
@@ -312,12 +317,12 @@ type DraftSkillSnapshot = [
   name: string | undefined,
   epoch: number,
   enabled: boolean,
-  section: MentionSection
+  section: MentionSection,
 ]
 
 function draftSkillNeedsRefresh(
   [name, epoch, enabled]: DraftSkillSnapshot,
-  [oldName, oldEpoch, oldEnabled, oldSection]: Partial<DraftSkillSnapshot>
+  [oldName, oldEpoch, oldEnabled, oldSection]: Partial<DraftSkillSnapshot>,
 ): boolean {
   if (!name || !enabled) return false
   if (epoch !== oldEpoch || enabled !== oldEnabled) return true
@@ -329,17 +334,17 @@ watch(
   [
     () =>
       composer.prompt.value.references.find(
-        (reference) => reference.kind === 'skill'
+        (reference) => reference.kind === 'skill',
       )?.name,
     () => composer.promptEpoch.value,
     () => skills.enabled,
-    mentionSection
+    mentionSection,
   ],
   (next, previous) => {
     if (draftSkillNeedsRefresh(next, previous))
       void skills.refreshPacksInBackground()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onEditorSelectionChange(): void {
@@ -355,7 +360,7 @@ const {
   requestDescription,
   dismissDescription,
   leaveDescription,
-  keepDescriptionOpen
+  keepDescriptionOpen,
 } = useSkillMenuDescription(() => {
   const match = mentionMatches.value[mentionActive.value]
   return match?.kind === 'skill' ? match.skill : undefined
@@ -443,11 +448,11 @@ watch(mentionActive, async () => {
 })
 
 const mentionMenuLabel = computed(() =>
-  t(mentionSection.value === 'skills' ? 'agent.skills' : 'agent.addToPrompt')
+  t(mentionSection.value === 'skills' ? 'agent.skills' : 'agent.addToPrompt'),
 )
 const groupedSkillsInMention = computed(
   () =>
-    mentionSection.value === 'skills' && builtinSkills.visibleSkills.length > 0
+    mentionSection.value === 'skills' && builtinSkills.visibleSkills.length > 0,
 )
 const mentionMenuHeading = computed(() => {
   if (mentionSection.value === 'skills') {
@@ -459,12 +464,12 @@ const mentionMenuHeading = computed(() => {
 })
 const skillsMenuStatus = useSkillCatalogStatus()
 const skillsMenuStatusMessage = computed(() =>
-  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined
+  skillsMenuStatus.value === 'failed' ? skills.loadFailureReason : undefined,
 )
 const comfySkillsMenuStatusMessage = computed(() =>
   comfySkillsMenuStatus.value === 'refused'
     ? builtinSkills.loadFailureReason
-    : undefined
+    : undefined,
 )
 const userSkillMentionStatus = computed(() => {
   if (mentionSection.value !== 'skills') return undefined
@@ -474,7 +479,7 @@ const userSkillMentionStatus = computed(() => {
   if (skillsMenuStatus.value === 'failed') {
     return {
       label: skills.loadFailureReason ?? t('agent.skillsLoadError'),
-      retryable: true
+      retryable: true,
     }
   }
   return undefined
@@ -487,7 +492,7 @@ const comfySkillMentionStatus = computed(() => {
   if (comfySkillsMenuStatus.value === 'refused') {
     return {
       label: builtinSkills.loadFailureReason ?? t('agent.comfySkillsLoadError'),
-      retryable: false
+      retryable: false,
     }
   }
   if (comfySkillsMenuStatus.value === 'failed') {
@@ -499,7 +504,7 @@ const showEmptyMentionStatus = computed(
   () =>
     !mentionHasResults.value &&
     !userSkillMentionStatus.value &&
-    !comfySkillMentionStatus.value
+    !comfySkillMentionStatus.value,
 )
 const emptyMentionLabel = computed(() =>
   mentionSection.value === 'skills'
@@ -507,8 +512,8 @@ const emptyMentionLabel = computed(() =>
     : t(
         mentionSection.value === 'workflows'
           ? 'agent.noWorkflowsToReference'
-          : 'agent.noNodesToReference'
-      )
+          : 'agent.noNodesToReference',
+      ),
 )
 
 function skillsEmptyLabel(): string {
@@ -525,27 +530,27 @@ function onEnter(event: KeyboardEvent): void {
 
 const SEND_BLOCKED_MESSAGES = {
   'invalid-video': 'agent.sendBlockedByInvalidVideo',
-  'unsupported-type': 'agent.sendBlockedByUnsupportedType'
+  'unsupported-type': 'agent.sendBlockedByUnsupportedType',
 } as const satisfies Record<AttachmentValidationError, string>
 
 const sendBlockedReason = computed(() => {
   const invalid = composer.attachments.value.flatMap(
     ({ name, validationError }) =>
-      validationError ? [{ name, validationError }] : []
+      validationError ? [{ name, validationError }] : [],
   )
   if (invalid.length === 0) return undefined
   if (invalid.length > 1)
     return t('agent.sendBlockedByInvalidAttachments', {
-      count: invalid.length
+      count: invalid.length,
     })
   const [{ name, validationError }] = invalid
   return t(SEND_BLOCKED_MESSAGES[validationError], { name })
 })
 const primaryActionTooltip = computed(
-  () => sendBlockedReason.value ?? t('agent.send')
+  () => sendBlockedReason.value ?? t('agent.send'),
 )
 const primaryActionAriaDisabled = computed(() =>
-  sendBlockedReason.value ? true : undefined
+  sendBlockedReason.value ? true : undefined,
 )
 const primaryActionDisabled = computed(
   () =>
@@ -554,15 +559,15 @@ const primaryActionDisabled = computed(
       (!hasWorkflowTarget ||
         workflowSelecting ||
         derivingWorkflow ||
-        !composer.canSend.value))
+        !composer.canSend.value)),
 )
 const skillSearchHint = computed(() =>
-  skillQueryEmpty.value ? t('agent.typeToSearch') : undefined
+  skillQueryEmpty.value ? t('agent.typeToSearch') : undefined,
 )
 const activeMentionDescendant = computed(() =>
   mentionVisible.value && mentionActive.value >= 0
     ? `agent-reference-item-${mentionActive.value}`
-    : undefined
+    : undefined,
 )
 function onStopButton(): void {
   if (openingChat || !running.value) return
@@ -583,7 +588,7 @@ function onPrimaryAction(event: MouseEvent): void {
 }
 
 const composerContainerRef = useTemplateRef<HTMLDivElement>(
-  'composerContainerRef'
+  'composerContainerRef',
 )
 
 function focusIsWithinComposerOrUnset(): boolean {
@@ -628,8 +633,8 @@ watch(
   [() => skills.enabled, () => skills.scope],
   ([enabled]) => preloadSkillCatalog(enabled),
   {
-    immediate: true
-  }
+    immediate: true,
+  },
 )
 
 let unregisterEscapeOverride: (() => void) | undefined
@@ -647,8 +652,8 @@ const prefillFade = computed(() =>
     ? {}
     : {
         class: 'agent-talk-fade',
-        style: { '--talk-delay': `${prefillFadeMs.value}ms` }
-      }
+        style: { '--talk-delay': `${prefillFadeMs.value}ms` },
+      },
 )
 
 function focusIsWithinEditorOrUnset(): boolean {
@@ -672,7 +677,7 @@ async function focusPrefill(delayMs: number): Promise<void> {
 
 function insert(
   text: string,
-  starterPrompt?: AgentStarterPromptAttribution
+  starterPrompt?: AgentStarterPromptAttribution,
 ): void {
   composer.insert(text, starterPrompt)
   editorRef.value?.focus()
@@ -693,7 +698,7 @@ const hasContent = computed(
   () =>
     composer.draft.value.length > 0 ||
     composer.prompt.value.references.length > 0 ||
-    composer.attachments.value.length > 0
+    composer.attachments.value.length > 0,
 )
 
 defineExpose({
@@ -704,7 +709,7 @@ defineExpose({
   replaceDraft,
   addAttachment: composer.addAttachment,
   updateAttachment: composer.updateAttachment,
-  removeAttachment: composer.removeAttachment
+  removeAttachment: composer.removeAttachment,
 })
 </script>
 
@@ -802,7 +807,7 @@ defineExpose({
           :class="
             cn(
               'flex shrink-0 items-center gap-1 text-xs text-muted-foreground',
-              uploadingAttachmentCount > 0 && 'px-3 pb-2'
+              uploadingAttachmentCount > 0 && 'px-3 pb-2',
             )
           "
         >

@@ -25,13 +25,13 @@ const deviceColumns: { field: keyof DeviceStats; header: string }[] = [
   { field: 'vram_total', header: 'VRAM Total' },
   { field: 'vram_free', header: 'VRAM Free' },
   { field: 'torch_vram_total', header: 'Torch VRAM Total' },
-  { field: 'torch_vram_free', header: 'Torch VRAM Free' }
+  { field: 'torch_vram_free', header: 'Torch VRAM Free' },
 ]
 
 const formatValue = (value: string | number, field: string) => {
   if (
     ['vram_total', 'vram_free', 'torch_vram_total', 'torch_vram_free'].includes(
-      field
+      field,
     )
   ) {
     const num = Number(value)

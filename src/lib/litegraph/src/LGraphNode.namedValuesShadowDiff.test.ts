@@ -7,7 +7,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 vi.mock(import('@comfyorg/telemetry'))
 
 vi.mock(import('@/platform/workflowErrors/nodeReplacement/cnrIdUtil'), () => ({
-  getCnrIdFromNode: () => undefined
+  getCnrIdFromNode: () => undefined,
 }))
 
 function mismatchInfo(): ISerialisedNode {
@@ -20,7 +20,7 @@ function mismatchInfo(): ISerialisedNode {
     order: 0,
     mode: 0,
     widgets_values: [30, 12345],
-    widgets_values_named: { steps: 15, seed: 12345 }
+    widgets_values_named: { steps: 15, seed: 12345 },
   }
 }
 
@@ -59,7 +59,7 @@ describe('LGraphNode configure named values shadow diff', () => {
     node.configure(mismatchInfo())
 
     expect(
-      useTelemetry()?.trackNamedValuesShadowDiffMismatch
+      useTelemetry()?.trackNamedValuesShadowDiffMismatch,
     ).not.toHaveBeenCalled()
   })
 })

@@ -119,17 +119,18 @@ import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import {
   assetToResultItem,
-  resolveAssetViewer
+  resolveAssetViewer,
 } from '@/platform/assets/utils/assetViewer'
 import { applyTheme } from '@/platform/theme/applyTheme'
 import { resultItemUrl } from '@/utils/resultItemUrl'
 
 const AssetDetailsHdrPreview = defineAsyncComponent(
   () =>
-    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue')
+    import('@/platform/assets/components/details/AssetDetailsHdrPreview.vue'),
 )
 const AssetDetails3dPreview = defineAsyncComponent(
-  () => import('@/platform/assets/components/details/AssetDetails3dPreview.vue')
+  () =>
+    import('@/platform/assets/components/details/AssetDetails3dPreview.vue'),
 )
 
 const OWNS_KEYS =
@@ -137,20 +138,20 @@ const OWNS_KEYS =
 
 const STEP_BY_KEY = new Map<string, -1 | 1>([
   ['ArrowLeft', -1],
-  ['ArrowRight', 1]
+  ['ArrowRight', 1],
 ])
 
 const RESULT_VIEWERS = new Map<AssetViewerKind, Component>([
   ['video', ResultVideo],
   ['audio', ResultAudio],
-  ['text', ResultText]
+  ['text', ResultText],
 ])
 
 const {
   asset,
   assets,
   canDelete = false,
-  moreStatus = 'idle'
+  moreStatus = 'idle',
 } = defineProps<{
   /** The open asset; the modal is closed while there is none. */
   asset: AssetItem | undefined
@@ -174,11 +175,11 @@ const viewer = computed(() => (asset ? resolveAssetViewer(asset) : 'none'))
 const result = computed(() => assetToResultItem(asset!))
 const resultViewer = computed(() => RESULT_VIEWERS.get(viewer.value))
 const hasControls = computed(
-  () => viewer.value === 'hdr' || viewer.value === '3d'
+  () => viewer.value === 'hdr' || viewer.value === '3d',
 )
 
 const zoomable = useTemplateRef<InstanceType<typeof AssetDetailsImage> | null>(
-  'zoomable'
+  'zoomable',
 )
 
 const zoomShown = computed(() => zoomable.value?.zoomAvailable ?? false)
@@ -194,11 +195,11 @@ watch(
     if (el instanceof HTMLElement)
       applyTheme(resolveTheme(DEFAULT_DARK_THEME_PRESET), { style: el.style })
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 const shownFile = computed(() =>
-  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined
+  asset ? `${asset.id}:${resultItemUrl(result.value)}` : undefined,
 )
 
 function canTakeKeys(dialog: HTMLElement, focused: Element | null) {
@@ -213,7 +214,7 @@ watch(
     const dialog = tools.value?.closest<HTMLElement>('[role="dialog"]')
     if (dialog && !canTakeKeys(dialog, document.activeElement)) dialog.focus()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 function focusDialog(event: Event) {

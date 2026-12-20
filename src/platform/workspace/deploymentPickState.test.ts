@@ -4,12 +4,12 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 
 import type {
   DeploymentPickEvent,
-  DeploymentPickState
+  DeploymentPickState,
 } from './deploymentPickState'
 import {
   changeBetween,
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from './deploymentPickState'
 
 const deployment: WorkspaceDeployment = {
@@ -19,7 +19,7 @@ const deployment: WorkspaceDeployment = {
   release_version: 1,
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 const loaded: DeploymentPickEvent = {
@@ -29,8 +29,9 @@ const loaded: DeploymentPickEvent = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 }
 
 const ready: DeploymentPickState = {
@@ -40,20 +41,21 @@ const ready: DeploymentPickState = {
   pickSource: 'browser',
   defaultDeploymentId: null,
   gonePickedDeploymentId: null,
+  pickRequired: false,
   goneDefaultDeploymentId: null,
-  buildsVisible: true
+  buildsVisible: true,
 }
 
 describe('reduceDeploymentPick', () => {
   const switching: DeploymentPickState = {
     ...ready,
     phase: 'switching',
-    target: null
+    target: null,
   }
 
   const nothingShown: DeploymentPickState[] = [
     { phase: 'idle' },
-    { phase: 'hidden' }
+    { phase: 'hidden' },
   ]
 
   it.for(nothingShown)(
@@ -61,30 +63,30 @@ describe('reduceDeploymentPick', () => {
     (state) => {
       expect(reduceDeploymentPick(state, loaded)).toEqual(ready)
       expect(reduceDeploymentPick(state, { type: 'loadRefused' })).toEqual({
-        phase: 'hidden'
+        phase: 'hidden',
       })
       expect(reduceDeploymentPick(state, { type: 'loadFailed' })).toEqual({
-        phase: 'hidden'
+        phase: 'hidden',
       })
-    }
+    },
   )
 
   it('keeps a listing on screen when a reload of it fails, but hides on a refusal', () => {
     expect(reduceDeploymentPick(ready, { type: 'loadFailed' })).toBe(ready)
     expect(reduceDeploymentPick(switching, { type: 'loadFailed' })).toBe(
-      switching
+      switching,
     )
     expect(reduceDeploymentPick(ready, { type: 'loadRefused' })).toEqual({
-      phase: 'hidden'
+      phase: 'hidden',
     })
   })
 
   it('restores the listing after a failed switch', () => {
     expect(
-      reduceDeploymentPick(ready, { type: 'switchStarted', target: null })
+      reduceDeploymentPick(ready, { type: 'switchStarted', target: null }),
     ).toEqual(switching)
     expect(reduceDeploymentPick(switching, { type: 'switchFailed' })).toEqual(
-      ready
+      ready,
     )
     expect(reduceDeploymentPick(ready, { type: 'switchFailed' })).toBe(ready)
   })
@@ -94,41 +96,41 @@ describe('reduceDeploymentPick', () => {
     (state) => {
       const pending = reduceDeploymentPick(state, {
         type: 'switchStarted',
-        target: 'dep-1'
+        target: 'dep-1',
       })
       expect(pending.phase).toBe('switching')
       expect(reduceDeploymentPick(pending, { type: 'loadFailed' })).toBe(
-        pending
+        pending,
       )
       expect(reduceDeploymentPick(pending, { type: 'switchFailed' })).toEqual(
-        state
+        state,
       )
       expect(reduceDeploymentPick(pending, loaded)).toEqual({
         ...ready,
         phase: 'switching',
-        target: 'dep-1'
+        target: 'dep-1',
       })
       const refused = reduceDeploymentPick(pending, { type: 'loadRefused' })
       expect(refused.phase).toBe('switching')
       expect(
         reduceDeploymentPick(refused, {
           type: 'defaultChanged',
-          defaultDeploymentId: 'dep-1'
-        })
+          defaultDeploymentId: 'dep-1',
+        }),
       ).toEqual({ phase: 'hidden' })
       expect(reduceDeploymentPick(refused, { type: 'switchFailed' })).toEqual({
-        phase: 'hidden'
+        phase: 'hidden',
       })
-    }
+    },
   )
 
   it.for([ready, switching])(
     'forgets the listing from $phase when the workspace changes',
     (state) => {
       expect(reduceDeploymentPick(state, { type: 'workspaceChanged' })).toEqual(
-        { phase: 'idle' }
+        { phase: 'idle' },
       )
-    }
+    },
   )
 
   it('keeps a switch in flight when a listing lands, and takes the new listing', () => {
@@ -136,11 +138,11 @@ describe('reduceDeploymentPick', () => {
       ...loaded,
       pickedDeploymentId: null,
       pickSource: null,
-      defaultDeploymentId: 'dep-1'
+      defaultDeploymentId: 'dep-1',
     }
     const landed = reduceDeploymentPick(
       { ...switching, target: 'dep-1' },
-      newer
+      newer,
     )
     expect(landed).toEqual({
       phase: 'switching',
@@ -150,48 +152,49 @@ describe('reduceDeploymentPick', () => {
       pickSource: null,
       defaultDeploymentId: 'dep-1',
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
-      buildsVisible: true
+      buildsVisible: true,
     })
     // A refused switch then returns to the newer listing, not the old one.
     expect(reduceDeploymentPick(landed, { type: 'switchFailed' })).toEqual({
       ...ready,
       pickedDeploymentId: null,
       pickSource: null,
-      defaultDeploymentId: 'dep-1'
+      defaultDeploymentId: 'dep-1',
     })
   })
 
   it('keeps a switch in flight, hidden, when a refresh is refused, until it ends or a listing lands', () => {
     const refused = reduceDeploymentPick(
       { ...switching, target: 'dep-1' },
-      { type: 'loadRefused' }
+      { type: 'loadRefused' },
     )
     expect(refused).toEqual({
       phase: 'switching',
       target: 'dep-1',
-      previousPhase: 'hidden'
+      previousPhase: 'hidden',
     })
     expect(reduceDeploymentPick(refused, { type: 'loadFailed' })).toBe(refused)
     expect(
-      reduceDeploymentPick(refused, { type: 'switchStarted', target: null })
+      reduceDeploymentPick(refused, { type: 'switchStarted', target: null }),
     ).toBe(refused)
     expect(reduceDeploymentPick(refused, loaded)).toEqual({
       ...ready,
       phase: 'switching',
-      target: 'dep-1'
+      target: 'dep-1',
     })
     expect(reduceDeploymentPick(refused, { type: 'switchFailed' })).toEqual({
-      phase: 'hidden'
+      phase: 'hidden',
     })
     expect(
       reduceDeploymentPick(refused, {
         type: 'defaultChanged',
-        defaultDeploymentId: 'dep-1'
-      })
+        defaultDeploymentId: 'dep-1',
+      }),
     ).toEqual({ phase: 'hidden' })
     expect(reduceDeploymentPick(refused, { type: 'workspaceChanged' })).toEqual(
-      { phase: 'idle' }
+      { phase: 'idle' },
     )
   })
 
@@ -199,28 +202,28 @@ describe('reduceDeploymentPick', () => {
     expect(
       reduceDeploymentPick(switching, {
         type: 'defaultChanged',
-        defaultDeploymentId: 'dep-1'
-      })
+        defaultDeploymentId: 'dep-1',
+      }),
     ).toEqual({ ...ready, defaultDeploymentId: 'dep-1' })
     expect(
       reduceDeploymentPick(
         { ...switching, defaultDeploymentId: 'dep-1' },
-        { type: 'defaultChanged', defaultDeploymentId: null }
-      )
+        { type: 'defaultChanged', defaultDeploymentId: null },
+      ),
     ).toEqual(ready)
     expect(
       reduceDeploymentPick(
         { ...switching, goneDefaultDeploymentId: 'dep-gone' },
-        { type: 'defaultChanged', defaultDeploymentId: null }
-      )
+        { type: 'defaultChanged', defaultDeploymentId: null },
+      ),
     ).toEqual(ready)
     // A refusal that landed meanwhile still hides it.
     const hidden: DeploymentPickState = { phase: 'hidden' }
     expect(
       reduceDeploymentPick(hidden, {
         type: 'defaultChanged',
-        defaultDeploymentId: 'dep-1'
-      })
+        defaultDeploymentId: 'dep-1',
+      }),
     ).toBe(hidden)
   })
 
@@ -228,16 +231,16 @@ describe('reduceDeploymentPick', () => {
     expect(
       reduceDeploymentPick(
         { ...switching, defaultDeploymentId: 'dep-1' },
-        { type: 'followedInPlace' }
-      )
+        { type: 'followedInPlace' },
+      ),
     ).toEqual({
       ...ready,
       defaultDeploymentId: 'dep-1',
-      pickSource: 'workspace_default'
+      pickSource: 'workspace_default',
     })
     const hidden: DeploymentPickState = { phase: 'hidden' }
     expect(reduceDeploymentPick(hidden, { type: 'followedInPlace' })).toBe(
-      hidden
+      hidden,
     )
   })
 })
@@ -248,14 +251,16 @@ describe('loadedEvent', () => {
       loadedEvent({
         items: [deployment],
         builds_visible: true,
+        pick_required: false,
         gone_picked_deployment_id: 'dep-9',
-        gone_default_deployment_id: 'dep-8'
-      })
+        gone_default_deployment_id: 'dep-8',
+      }),
     ).toMatchObject({
       pickedDeploymentId: null,
       defaultDeploymentId: null,
       gonePickedDeploymentId: 'dep-9',
-      goneDefaultDeploymentId: 'dep-8'
+      pickRequired: false,
+      goneDefaultDeploymentId: 'dep-8',
     })
   })
 
@@ -264,8 +269,9 @@ describe('loadedEvent', () => {
       loadedEvent({
         items: [deployment],
         pick_source: 'browser',
-        builds_visible: false
-      })
+        builds_visible: false,
+        pick_required: false,
+      }),
     ).toEqual({
       type: 'loaded',
       deployments: [deployment],
@@ -273,8 +279,9 @@ describe('loadedEvent', () => {
       pickSource: 'browser',
       defaultDeploymentId: null,
       gonePickedDeploymentId: null,
+      pickRequired: false,
       goneDefaultDeploymentId: null,
-      buildsVisible: false
+      buildsVisible: false,
     })
   })
 
@@ -285,12 +292,13 @@ describe('loadedEvent', () => {
         picked_deployment_id: 'dep-1',
         pick_source: 'workspace_default',
         default_deployment_id: 'dep-1',
-        builds_visible: true
-      })
+        builds_visible: true,
+        pick_required: false,
+      }),
     ).toMatchObject({
       pickedDeploymentId: 'dep-1',
       pickSource: 'workspace_default',
-      defaultDeploymentId: 'dep-1'
+      defaultDeploymentId: 'dep-1',
     })
   })
 })
@@ -305,39 +313,39 @@ describe('changeBetween', () => {
       name: 'the same deployment',
       boot: deployment,
       now: deployment,
-      change: null
+      change: null,
     },
     { name: 'Comfy Cloud both times', boot: null, now: null, change: null },
     {
       name: 'a new Release',
       boot: deployment,
       now: updated,
-      change: 'release'
+      change: 'release',
     },
     {
       name: 'another deployment',
       boot: deployment,
       now: other,
-      change: 'deployment'
+      change: 'deployment',
     },
     {
       name: 'Comfy Cloud after a deployment',
       boot: deployment,
       now: null,
-      change: 'deployment'
+      change: 'deployment',
     },
     {
       name: 'a deployment after Comfy Cloud',
       boot: null,
       now: deployment,
-      change: 'deployment'
+      change: 'deployment',
     },
     {
       name: 'another deployment on the same Release',
       boot: deployment,
       now: sameRelease,
-      change: null
-    }
+      change: null,
+    },
   ])('reports $change for $name', ({ boot, now, change }) => {
     expect(changeBetween(boot, now)).toBe(change)
   })

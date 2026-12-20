@@ -34,12 +34,15 @@ vi.mock(
       typeof usePaymentRecoveryDialog
     > => ({
       showPaymentRecoveryDialog: vi.fn(),
+      showPlanChangeRecoveryDialog: vi.fn(),
       updatePayment: vi.fn(),
+      reportShownWhile: vi.fn(),
       isUpdatingPayment: computed(() => false),
+      payInvoiceAmount: computed(() => null),
       paymentRecoveryLock: computed(() => mockPaymentRecoveryLock.value),
-      refreshCapabilities: vi.fn()
-    })
-  })
+      refreshCapabilities: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -69,10 +72,10 @@ vi.mock<unknown>(
         handleAddCreditCard: mockHandleAddCreditCard,
         handleConfirmTransition: mockHandleConfirmTransition,
         handleTeamSubscribe: mockHandleTeamSubscribe,
-        handleResubscribe: vi.fn()
+        handleResubscribe: vi.fn(),
       }
-    }
-  })
+    },
+  }),
 )
 
 const i18n = createI18n({
@@ -81,14 +84,14 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { back: 'Back', close: 'Close' },
-      subscription: { descriptionWorkspace: 'Choose your plan' }
-    }
-  }
+      subscription: { descriptionWorkspace: 'Choose your plan' },
+    },
+  },
 })
 
 const TEAM_PAYLOAD = {
   stop: { id: 'stop_1', usd: 700, credits: 70000, discountedUsd: 560 },
-  billingCycle: 'yearly'
+  billingCycle: 'yearly',
 }
 
 const UnifiedPricingTableStub = {
@@ -99,7 +102,7 @@ const UnifiedPricingTableStub = {
   </div>`,
   setup() {
     return { payload: TEAM_PAYLOAD }
-  }
+  },
 }
 
 function renderComponent(props: Record<string, unknown> = {}) {
@@ -107,13 +110,13 @@ function renderComponent(props: Record<string, unknown> = {}) {
     props: {
       onClose: vi.fn(),
       paymentIntentSource: undefined,
-      ...props
+      ...props,
     },
     global: {
       plugins: [i18n],
       stubs: {
         CreditsLockedNotice: {
-          template: '<div data-testid="credits-locked-notice" />'
+          template: '<div data-testid="credits-locked-notice" />',
         },
         UnifiedPricingTable: UnifiedPricingTableStub,
         SubscriptionAddPaymentPreviewWorkspace: {
@@ -123,16 +126,16 @@ function renderComponent(props: Record<string, unknown> = {}) {
             {{ previewData?.amount_due_cents ?? "no-quote" }}
             <button @click="$emit('addCreditCard')">Add card</button>
             <button aria-label="Back" @click="$emit('back')">Back</button>
-          </div>`
+          </div>`,
         },
         SubscriptionTransitionPreviewWorkspace: {
           template: `<div data-testid="transition-preview">
             <button @click="$emit('confirm')">Confirm</button>
-          </div>`
+          </div>`,
         },
-        SubscriptionSuccessWorkspace: { template: '<div />' }
-      }
-    }
+        SubscriptionSuccessWorkspace: { template: '<div />' },
+      },
+    },
   })
 }
 
@@ -156,7 +159,7 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
     renderComponent()
 
     expect(screen.getByTestId('add-payment-preview')).toHaveTextContent(
-      '129500'
+      '129500',
     )
   })
 
@@ -164,23 +167,23 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
     {
       variant: 'team-new',
       button: 'Add card',
-      command: mockHandleTeamSubscribe
+      command: mockHandleTeamSubscribe,
     },
     {
       variant: 'team-change',
       button: 'Confirm',
-      command: mockHandleTeamSubscribe
+      command: mockHandleTeamSubscribe,
     },
     {
       variant: 'personal-new',
       button: 'Add card',
-      command: mockHandleAddCreditCard
+      command: mockHandleAddCreditCard,
     },
     {
       variant: 'personal-change',
       button: 'Confirm',
-      command: mockHandleConfirmTransition
-    }
+      command: mockHandleConfirmTransition,
+    },
   ])(
     'submits the selected checkout for $variant',
     async ({ variant, button, command }) => {
@@ -193,7 +196,7 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
       await userEvent.click(screen.getByRole('button', { name: button }))
 
       expect(command).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('advances to team checkout from a team workspace', async () => {
@@ -225,15 +228,15 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
       initialCheckout: {
         planMode: 'personal',
         tierKey: 'creator',
-        billingCycle: 'monthly'
-      }
+        billingCycle: 'monthly',
+      },
     })
 
     await vi.waitFor(() => {
       expect(mockHandleSubscribeClick).toHaveBeenCalledWith({
         planMode: 'personal',
         tierKey: 'creator',
-        billingCycle: 'monthly'
+        billingCycle: 'monthly',
       })
     })
   })
@@ -243,15 +246,15 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
       initialCheckout: {
         planMode: 'team',
         stop: TEAM_PAYLOAD.stop,
-        billingCycle: TEAM_PAYLOAD.billingCycle
-      }
+        billingCycle: TEAM_PAYLOAD.billingCycle,
+      },
     })
 
     await vi.waitFor(() => {
       expect(mockHandleSubscribeTeamClick).toHaveBeenCalledWith({
         planMode: 'team',
         stop: TEAM_PAYLOAD.stop,
-        billingCycle: TEAM_PAYLOAD.billingCycle
+        billingCycle: TEAM_PAYLOAD.billingCycle,
       })
     })
     expect(mockHandleSubscribeClick).not.toHaveBeenCalled()
@@ -273,7 +276,7 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
       await nextTick()
 
       expect(screen.getByTestId('transition-preview')).toBeTruthy()
-    }
+    },
   )
 
   it('leaves the confirm step its own header and back action', async () => {
@@ -319,7 +322,7 @@ describe('SubscriptionRequiredDialogContentUnified team-plan subscribe', () => {
   it('gives checkout the surface, not the copy reason', () => {
     renderComponent({
       reason: 'out_of_credits',
-      paymentIntentSource: 'agent_paywall'
+      paymentIntentSource: 'agent_paywall',
     })
 
     expect(mockUseSubscriptionCheckout.mock.calls[0][1]).toBe('agent_paywall')

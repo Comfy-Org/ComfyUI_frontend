@@ -53,7 +53,7 @@ describe('useAgentPromptQueueStore', () => {
 
     expect(queue.items.map((item) => item.text)).toEqual([
       'first',
-      'second revised'
+      'second revised',
     ])
     expect(queue.editingId).toBeNull()
     expect(composer.draft).toBe('unsent draft')
@@ -127,7 +127,7 @@ describe('useAgentPromptQueueStore', () => {
   it('records the workflow target each prompt was queued for', () => {
     const target = { path: 'workflows/a.json' } as ComfyWorkflow
     vi.spyOn(useAgentPanelStore(), 'selectedWorkflow', 'get').mockReturnValue(
-      target
+      target,
     )
     const queue = useAgentPromptQueueStore()
     useAgentComposerStore().setText('first')
@@ -166,7 +166,7 @@ describe('useAgentPromptQueueStore', () => {
     composer.activateDraft('thread:a')
     expect(queue.items.map((item) => item.text)).toEqual([
       'running on A',
-      'follow-up on A'
+      'follow-up on A',
     ])
     expect(queue.editingId).toBeNull()
     expect(composer.draft).toBe('unsent draft on A')
@@ -220,7 +220,7 @@ describe('useAgentPromptQueueStore', () => {
       id: 'queued-blob-1',
       name: 'cat.png',
       ref: 'cat.png',
-      previewUrl: 'blob:queued-cat'
+      previewUrl: 'blob:queued-cat',
     }
 
     queue.activateQueue('thread:a')

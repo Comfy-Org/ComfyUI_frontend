@@ -55,7 +55,7 @@ watch(
       exportFormat.value = formats[0]?.value ?? ''
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const exportModel = (format: string) => {

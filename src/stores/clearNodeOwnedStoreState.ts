@@ -19,7 +19,7 @@ export function clearNodeOwnedStoreState(node: LGraphNode): void {
     rootGraphId,
     createNodeLocatorId(
       graph.isRootGraph || graph.id === rootGraphId ? null : graph.id,
-      nodeId
-    )
+      nodeId,
+    ),
   )
 }

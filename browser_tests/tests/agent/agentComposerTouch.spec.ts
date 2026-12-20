@@ -18,7 +18,7 @@ test(
     await panel.fileInput.setInputFiles({
       name: 'notes.txt',
       mimeType: 'text/plain',
-      buffer: Buffer.from('Notes')
+      buffer: Buffer.from('Notes'),
     })
     assetUpload.finish()
     await expect(panel.attachmentChips).toHaveCount(2)
@@ -27,7 +27,7 @@ test(
       .getByRole('menuitem', { name: 'test_upload_image.png', exact: true })
       .tap()
     await expect(
-      panel.composer.getByTestId('asset-reference-chip')
+      panel.composer.getByTestId('asset-reference-chip'),
     ).toHaveCount(1)
     await panel
       .attachmentChip('notes.txt')
@@ -47,21 +47,21 @@ test(
       .attachmentChip('test_upload_image.png')
       .getByRole('button', {
         name: 'Remove test_upload_image.png',
-        exact: true
+        exact: true,
       })
     await expect
       .poll(() =>
         remove.evaluate((element) =>
-          element.checkVisibility({ checkOpacity: true })
-        )
+          element.checkVisibility({ checkOpacity: true }),
+        ),
       )
       .toBe(true)
     await remove.tap()
     await expect(panel.attachmentChip('test_upload_image.png')).toHaveCount(0)
     await expect(panel.attachmentChip('notes.txt')).toBeVisible()
     await expect(
-      panel.composer.getByTestId('asset-reference-chip')
+      panel.composer.getByTestId('asset-reference-chip'),
     ).toHaveCount(0)
     await expect(panel.composer).toContainText('Keep this draft')
-  }
+  },
 )

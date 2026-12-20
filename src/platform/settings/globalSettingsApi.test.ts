@@ -10,12 +10,12 @@ import { api } from '@/scripts/api'
 import {
   GlobalSettingsApiError,
   getGlobalSetting,
-  setGlobalSetting
+  setGlobalSetting,
 } from './globalSettingsApi'
 
 vi.mock(import('@/config/comfyApi'), () => ({
   getComfyApiBaseUrl: () => 'https://api.comfy.test',
-  getComfyCloudBaseUrl: () => 'https://cloud.comfy.test'
+  getComfyCloudBaseUrl: () => 'https://cloud.comfy.test',
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 const distribution = vi.hoisted(() => ({ isCloud: true }))
@@ -26,13 +26,13 @@ vi.mock(import('@/platform/auth/unified/remintRetry'), () => ({
   attachUnifiedRemintInterceptor: vi.fn(),
   provideUnifiedRemint: vi.fn(),
   fetchWithUnifiedRemint,
-  shouldRemintCloudRequest: () => Promise.resolve(false)
+  shouldRemintCloudRequest: () => Promise.resolve(false),
 }))
 const key = 'Comfy.AgentPanel.ConsentAccepted'
 const stored: GlobalSetting = {
   key,
   value: true,
-  updated_at: '2026-09-09T00:00:00Z'
+  updated_at: '2026-09-09T00:00:00Z',
 }
 const authHeader = { Authorization: 'Bearer workspace-a-token' } as const
 
@@ -52,7 +52,7 @@ describe('Global Settings transport', () => {
     { cloud: true, openOnCloudEnabled: false, host: '' },
     { cloud: true, openOnCloudEnabled: true, host: '' },
     { cloud: false, openOnCloudEnabled: false, host: 'https://api.comfy.test' },
-    { cloud: false, openOnCloudEnabled: true, host: 'https://api.comfy.test' }
+    { cloud: false, openOnCloudEnabled: true, host: 'https://api.comfy.test' },
   ]
 
   it.for(hosts)(
@@ -66,10 +66,10 @@ describe('Global Settings transport', () => {
       expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
         `${host}/api/global-settings/${key}`,
         expect.objectContaining({ cache: 'no-store', headers: authHeader }),
-        false
+        false,
       )
       expect(api.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(hosts)(
@@ -80,28 +80,28 @@ describe('Global Settings transport', () => {
       respondWith(stored)
 
       await expect(
-        setGlobalSetting({ key, value: true }, authHeader)
+        setGlobalSetting({ key, value: true }, authHeader),
       ).resolves.toEqual(stored)
       expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
         `${host}/api/global-settings`,
         expect.objectContaining({
           method: 'POST',
           headers: { ...authHeader, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key, value: true })
+          body: JSON.stringify({ key, value: true }),
         }),
-        false
+        false,
       )
       expect(api.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('treats the typed missing setting response as unset', async () => {
     respondWith(
       {
         code: 'NOT_FOUND',
-        message: 'Setting is not set for this user and workspace'
+        message: 'Setting is not set for this user and workspace',
       },
-      404
+      404,
     )
     await expect(getGlobalSetting(key, authHeader)).resolves.toBeUndefined()
   })
@@ -109,7 +109,7 @@ describe('Global Settings transport', () => {
   it('does not treat a missing gateway route as an unset setting', async () => {
     respondWith({ message: 'Not Found' }, 404)
     await expect(getGlobalSetting(key, authHeader)).rejects.toBeInstanceOf(
-      GlobalSettingsApiError
+      GlobalSettingsApiError,
     )
   })
 
@@ -117,18 +117,18 @@ describe('Global Settings transport', () => {
     { value: true },
     { ...stored, key: 'unknown' },
     { ...stored, value: false },
-    { ...stored, updated_at: 'invalid' }
+    { ...stored, updated_at: 'invalid' },
   ])('rejects a malformed stored setting: %j', async (body) => {
     respondWith(body)
     await expect(getGlobalSetting(key, authHeader)).rejects.toBeInstanceOf(
-      GlobalSettingsApiError
+      GlobalSettingsApiError,
     )
   })
 
   it('rejects a successful save without a valid stored setting', async () => {
     respondWith({ value: true })
     await expect(
-      setGlobalSetting({ key, value: true }, authHeader)
+      setGlobalSetting({ key, value: true }, authHeader),
     ).rejects.toBeInstanceOf(GlobalSettingsApiError)
   })
 
@@ -136,50 +136,50 @@ describe('Global Settings transport', () => {
     vi.mocked(api.fetchApi).mockResolvedValueOnce(new Response('{not-json'))
     fetchWithUnifiedRemint.mockResolvedValueOnce(new Response('{not-json'))
     await expect(getGlobalSetting(key, authHeader)).rejects.toBeInstanceOf(
-      GlobalSettingsApiError
+      GlobalSettingsApiError,
     )
   })
 
   it.for([
     { serverCode: 'session_revoked', code: 'SESSION_REVOKED' },
-    { serverCode: 'TOKEN_REVOKED', code: 'TOKEN_REVOKED' }
+    { serverCode: 'TOKEN_REVOKED', code: 'TOKEN_REVOKED' },
   ])(
     'rejects a read refused for a revoked session with $code',
     async ({ serverCode, code }) => {
       respondWith({ code: serverCode, message: 'revoked' }, 401)
       await expect(getGlobalSetting(key, authHeader)).rejects.toMatchObject({
         name: 'SessionRevokedError',
-        code
+        code,
       })
-    }
+    },
   )
 
   it('rejects a write refused for a revoked session the same way', async () => {
     respondWith({ code: 'session_revoked', message: 'revoked' }, 401)
     await expect(
-      setGlobalSetting({ key, value: true }, authHeader)
+      setGlobalSetting({ key, value: true }, authHeader),
     ).rejects.toMatchObject({ name: 'SessionRevokedError' })
   })
 
   it.for([
     { name: 'a session that ended', body: { code: 'session_expired' } },
     { name: 'a request with no session', body: { code: 'no_session' } },
-    { name: 'a refusal with no code', body: { message: 'Unauthorized' } }
+    { name: 'a refusal with no code', body: { message: 'Unauthorized' } },
   ])('keeps the 401 for $name an ordinary failure', async ({ body }) => {
     respondWith(body, 401)
     await expect(getGlobalSetting(key, authHeader)).rejects.toMatchObject({
       name: 'GlobalSettingsApiError',
-      status: 401
+      status: 401,
     })
   })
 
   it('surfaces rejected writes', async () => {
     respondWith(
       { code: 'INTERNAL_ERROR', message: 'Failed to store setting' },
-      500
+      500,
     )
     await expect(
-      setGlobalSetting({ key, value: true }, authHeader)
+      setGlobalSetting({ key, value: true }, authHeader),
     ).rejects.toMatchObject({ status: 500 })
   })
 
@@ -194,7 +194,7 @@ describe('Global Settings transport', () => {
       expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ redirect: 'error' }),
-        false
+        false,
       )
     })
 
@@ -202,12 +202,12 @@ describe('Global Settings transport', () => {
       respondWith(stored)
 
       await expect(
-        setGlobalSetting({ key, value: true }, authHeader)
+        setGlobalSetting({ key, value: true }, authHeader),
       ).resolves.toEqual(stored)
       expect(fetchWithUnifiedRemint).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ redirect: 'error' }),
-        false
+        false,
       )
     })
 
@@ -217,7 +217,7 @@ describe('Global Settings transport', () => {
       await expect(getGlobalSetting(key, send)).resolves.toEqual(stored)
       expect(send).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining({ redirect: 'error' })
+        expect.objectContaining({ redirect: 'error' }),
       )
     })
   })
@@ -241,7 +241,7 @@ describe('Global Settings transport', () => {
       const send = vi.fn<WebSessionSend>(async () => unavailable())
 
       await expect(
-        setGlobalSetting({ key, value: true }, send)
+        setGlobalSetting({ key, value: true }, send),
       ).rejects.toMatchObject({ status: 503 })
       expect(send).toHaveBeenCalledOnce()
     })

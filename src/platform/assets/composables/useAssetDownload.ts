@@ -20,7 +20,7 @@ export function useAssetDownload() {
           filename: file.filename,
           fetch: file.fetch,
           preferResponseFilename: file.preferResponseFilename,
-          surface: file.surface
+          surface: file.surface,
         })
       } catch (error) {
         return Promise.reject(error)
@@ -30,14 +30,14 @@ export function useAssetDownload() {
     const failures = results.flatMap((result, index) =>
       result.status === 'rejected'
         ? [{ cause: result.reason, filename: files[index].filename }]
-        : []
+        : [],
     )
     const successCount = files.length - failures.length
 
     if (successCount > 0) {
       toast.success(t('g.success'), {
         description: t('mediaAsset.selection.downloadsStarted', successCount),
-        duration: 2000
+        duration: 2000,
       })
     }
 
@@ -46,11 +46,11 @@ export function useAssetDownload() {
         reportError(failure.cause, {
           surface: 'assets',
           errorType: 'error_downloading_asset',
-          context: { filename: failure.filename }
+          context: { filename: failure.filename },
         })
       }
       toast.error(t('g.error'), {
-        description: t('progressToast.downloadsFailed', failures.length)
+        description: t('progressToast.downloadsFailed', failures.length),
       })
     }
   }

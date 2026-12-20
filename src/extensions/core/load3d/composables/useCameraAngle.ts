@@ -1,61 +1,67 @@
-import { computed, ref, toRaw, toRef, watch } from 'vue'
+import { computed, ref, toRaw, toValue, watch } from 'vue'
 import type { MaybeRef } from 'vue'
 
 import {
   createSceneHoverHandlers,
-  useViewportNodeWiring
+  useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { CameraAngleViewport } from '@comfyorg/viewport3d/cameraAngle/CameraAngleViewport'
 import {
   clampState,
   describeCameraAngle,
-  roundState
+  roundState,
 } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
 import {
   CAMERA_ANGLE_WIDGET_NAMES,
-  DEFAULT_CAMERA_ANGLE_STATE
+  DEFAULT_CAMERA_ANGLE_STATE,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import type {
   CameraAngleField,
   CameraAngleState,
   CameraAngleViewMode,
-  SubjectFaceLabels
+  SubjectFaceLabels,
 } from '@comfyorg/viewport3d/cameraAngle/types'
 import {
   readStateFromWidgets,
   readViewMode,
   writeStateToWidgets,
-  writeViewMode
+  writeViewMode,
 } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import type { NodeWithWidgets } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
+import { useWidgetInputImageUrl } from '@/composables/widgetInputSource'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
 
 const IMAGE_INPUT_NAME = 'image'
 const WIDGET_NAMES = Object.values(CAMERA_ANGLE_WIDGET_NAMES)
 
 export interface UseCameraAngleOptions {
   faceLabels?: () => SubjectFaceLabels
+  renderedNodeId?: () => NodeId | undefined
 }
 
 export function useCameraAngle(
   nodeRef: MaybeRef<LGraphNode | undefined>,
-  options: UseCameraAngleOptions = {}
+  options: UseCameraAngleOptions = {},
 ) {
-  const node = toRef(nodeRef)
-  const nodeOutputStore = useNodeOutputStore()
   const wiring = useViewportNodeWiring()
   let viewport: CameraAngleViewport | null = null
-  let lastImageUrl: string | null = null
 
   const state = ref<CameraAngleState>(DEFAULT_CAMERA_ANGLE_STATE)
   const viewMode = ref<CameraAngleViewMode>('camera')
   const previewVisible = ref(false)
   const prompt = computed(() => describeCameraAngle(state.value))
 
-  const rawNode = () => toRaw(node.value)
+  const rawNode = () => toRaw(toValue(nodeRef))
+
+  const subjectImageUrl = useWidgetInputImageUrl(
+    rawNode,
+    IMAGE_INPUT_NAME,
+    () => options.renderedNodeId?.() ?? rawNode()?.id ?? UNASSIGNED_NODE_ID,
+  )
 
   const initialize = (container: HTMLElement): void => {
     const raw = rawNode()
@@ -71,7 +77,7 @@ export function useCameraAngle(
         onStateChange: (next) => {
           state.value = roundState(next)
           writeStateToWidgets(target, next)
-        }
+        },
       })
       viewport.setViewMode(viewMode.value)
       viewport.setPreviewVisible(previewVisible.value)
@@ -80,11 +86,10 @@ export function useCameraAngle(
         state.value = readStateFromWidgets(target)
         viewport.applyState(state.value)
       })
-      wiring.wireNode(raw as LGraphNode, {
+      wiring.wireNode(raw, {
         viewport: () => viewport?.viewport,
-        onConnectionsChange: syncSubjectImage
       })
-      syncSubjectImage()
+      void viewport.setImage(subjectImageUrl.value)
     } catch (error) {
       console.error('Failed to initialize CameraAngleViewport:', error)
       cleanup()
@@ -96,11 +101,10 @@ export function useCameraAngle(
     wiring.unwire()
     viewport?.remove()
     viewport = null
-    lastImageUrl = null
   }
 
   const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-    () => viewport?.viewport
+    () => viewport?.viewport,
   )
 
   const setViewMode = (mode: CameraAngleViewMode): void => {
@@ -123,25 +127,8 @@ export function useCameraAngle(
     viewport?.applyState(next)
   }
 
-  function subjectImageUrl(target: LGraphNode): string | null {
-    const slot = target.findInputSlot(IMAGE_INPUT_NAME)
-    const inputNode = slot >= 0 ? target.getInputNode(slot) : null
-    if (!inputNode) return null
-    return nodeOutputStore.getNodeImageUrls(inputNode)?.[0] ?? null
-  }
-
-  function syncSubjectImage(): void {
-    const raw = rawNode()
-    if (!raw || !viewport) return
-    const url = subjectImageUrl(raw as LGraphNode)
-    if (url === lastImageUrl) return
-    lastImageUrl = url
-    void viewport.setImage(url)
-  }
-
-  watch(() => nodeOutputStore.nodeOutputs, syncSubjectImage, { deep: true })
-  watch(() => nodeOutputStore.nodePreviewImages, syncSubjectImage, {
-    deep: true
+  watch(subjectImageUrl, (url) => {
+    void viewport?.setImage(url)
   })
 
   return {
@@ -155,6 +142,6 @@ export function useCameraAngle(
     state,
     viewMode,
     previewVisible,
-    prompt
+    prompt,
   }
 }

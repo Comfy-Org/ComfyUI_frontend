@@ -10,7 +10,7 @@ import {
   WORKFLOW_ID,
   agentTest,
   pushAgentEvent,
-  sentTurn
+  sentTurn,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture)
@@ -31,7 +31,7 @@ function carriesLink(body: AgentPostMessageRequest, linkToFind: WorkflowLink) {
       link[1] === linkToFind.originId &&
       link[2] === linkToFind.originSlot &&
       link[3] === linkToFind.targetId &&
-      link[4] === linkToFind.targetSlot
+      link[4] === linkToFind.targetSlot,
   )
 }
 
@@ -42,7 +42,7 @@ test.describe(
     test.use({
       connectWebSocketToServer: false,
       objectInfo: 'server',
-      initialSettings: { 'Comfy.LinkRelease.Action': 'no action' }
+      initialSettings: { 'Comfy.LinkRelease.Action': 'no action' },
     })
 
     test('carries the canvas after the user severs a link', async ({
@@ -50,7 +50,7 @@ test.describe(
       agentPanel,
       comfyPage,
       getAgentSocket,
-      postedMessages
+      postedMessages,
     }) => {
       test.setTimeout(45_000)
       const firstPrompt = 'What is connected here?'
@@ -65,7 +65,7 @@ test.describe(
         await test.step('the user selects a linked unsaved tab for a new chat', async () => {
           await comfyPage.workflow.newBlankWorkflow()
           await comfyPage.workflow.loadGraphData(
-            zComfyWorkflow.parse(defaultWorkflow)
+            zComfyWorkflow.parse(defaultWorkflow),
           )
           const unboundTab = await comfyPage.menu.topbar
             .getActiveTab()
@@ -73,7 +73,7 @@ test.describe(
             .innerText()
           expect(unboundTab).toMatch(/^Unsaved Workflow/)
           await expect(comfyPage.menu.topbar.getActiveTab()).toHaveText(
-            unboundTab
+            unboundTab,
           )
           const targetNode = await comfyPage.nodeOps.getNodeRefById(6)
           const targetInput = await targetNode.getInputByName('clip')
@@ -81,7 +81,7 @@ test.describe(
             originId: 4,
             originSlot: 1,
             targetId: 6,
-            targetSlot: targetInput.index
+            targetSlot: targetInput.index,
           }
           await targetInput.expectLinkCount(1)
           return { severedLink, targetInput, unboundTab }
@@ -93,7 +93,7 @@ test.describe(
         const first = sentTurn(postedMessages)
         expect(first.current_tab_unbound).toBe(true)
         expect(first.open_tabs?.map((tab) => tab.workflow_id)).toContain(
-          WORKFLOW_ID
+          WORKFLOW_ID,
         )
         expect(carriesLink(first, severedLink)).toBe(true)
         expect(acceptedTurns).toHaveLength(1)
@@ -102,7 +102,7 @@ test.describe(
         pushAgentEvent(socket, MESSAGE_DONE_EVENT)
         await agentPanel.expectTurnSettled()
         await expect(comfyPage.menu.topbar.getActiveTab()).toHaveText(
-          unboundTab
+          unboundTab,
         )
       })
 
@@ -117,7 +117,7 @@ test.describe(
                 link[1] === severedLink.originId &&
                 link[2] === severedLink.originSlot &&
                 link[3] === severedLink.targetId &&
-                link[4] === severedLink.targetSlot
+                link[4] === severedLink.targetSlot,
             )
           })
           .toBe(false)
@@ -130,22 +130,22 @@ test.describe(
         expect(second.workflow_id).toBeUndefined()
         expect(
           second.current_tab_unbound,
-          'the tab never adopted the other tab workflow, so it is still unbound'
+          'the tab never adopted the other tab workflow, so it is still unbound',
         ).toBe(true)
         expect(
           carriesLink(second, severedLink),
-          'the continuing turn must carry the updated draft without the severed link'
+          'the continuing turn must carry the updated draft without the severed link',
         ).toBe(false)
         expect(
           second.draft?.content?.nodes,
-          'the continuing turn must carry the selected tab nodes'
+          'the continuing turn must carry the selected tab nodes',
         ).toEqual(
           expect.arrayContaining([
             expect.objectContaining({ id: severedLink.originId }),
-            expect.objectContaining({ id: severedLink.targetId })
-          ])
+            expect.objectContaining({ id: severedLink.targetId }),
+          ]),
         )
       })
     })
-  }
+  },
 )

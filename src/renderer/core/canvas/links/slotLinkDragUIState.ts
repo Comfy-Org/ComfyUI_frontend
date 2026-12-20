@@ -50,17 +50,17 @@ const state = reactive<SlotDragState>({
   source: null,
   pointer: {
     client: { x: 0, y: 0 },
-    canvas: { x: 0, y: 0 }
+    canvas: { x: 0, y: 0 },
   },
   candidate: null,
-  compatible: new Map<string, boolean>()
+  compatible: new Map<string, boolean>(),
 })
 
 function updatePointerPosition(
   clientX: number,
   clientY: number,
   canvasX: number,
-  canvasY: number
+  canvasY: number,
 ) {
   state.pointer.client.x = clientX
   state.pointer.client.y = clientY
@@ -106,6 +106,6 @@ export function useSlotLinkDragUIState() {
     setCompatibleForKey: (key: string, value: boolean) => {
       state.compatible.set(key, value)
     },
-    clearCompatible: () => state.compatible.clear()
+    clearCompatible: () => state.compatible.clear(),
   }
 }

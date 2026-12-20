@@ -9,25 +9,25 @@ import ComfyHubExamplesStep from './ComfyHubExamplesStep.vue'
 vi.mock(import('@atlaskit/pragmatic-drag-and-drop/element/adapter'), () => ({
   draggable: vi.fn(() => vi.fn()),
   dropTargetForElements: vi.fn(() => vi.fn()),
-  monitorForElements: vi.fn(() => vi.fn())
+  monitorForElements: vi.fn(() => vi.fn()),
 }))
 
 function createImages(count: number): ExampleImage[] {
   return Array.from({ length: count }, (_, i) => ({
     id: `img-${i}`,
-    url: `blob:http://localhost/img-${i}`
+    url: `blob:http://localhost/img-${i}`,
   }))
 }
 
 function renderStep(
   images: ExampleImage[],
-  callbacks: Record<string, ReturnType<typeof vi.fn>> = {}
+  callbacks: Record<string, ReturnType<typeof vi.fn>> = {},
 ) {
   return render(ComfyHubExamplesStep, {
     props: { exampleImages: images, ...callbacks },
     global: {
-      mocks: { $t: (key: string) => key }
-    }
+      mocks: { $t: (key: string) => key },
+    },
   })
 }
 
@@ -40,7 +40,7 @@ describe('ComfyHubExamplesStep', () => {
   it('emits reordered array when moving image left via keyboard', async () => {
     const onUpdateExampleImages = vi.fn()
     renderStep(createImages(3), {
-      'onUpdate:exampleImages': onUpdateExampleImages
+      'onUpdate:exampleImages': onUpdateExampleImages,
     })
 
     const tiles = screen.getAllByRole('listitem')
@@ -55,7 +55,7 @@ describe('ComfyHubExamplesStep', () => {
   it('emits reordered array when moving image right via keyboard', async () => {
     const onUpdateExampleImages = vi.fn()
     renderStep(createImages(3), {
-      'onUpdate:exampleImages': onUpdateExampleImages
+      'onUpdate:exampleImages': onUpdateExampleImages,
     })
 
     const tiles = screen.getAllByRole('listitem')
@@ -70,7 +70,7 @@ describe('ComfyHubExamplesStep', () => {
   it('does not emit when moving first image left (boundary)', async () => {
     const onUpdateExampleImages = vi.fn()
     renderStep(createImages(3), {
-      'onUpdate:exampleImages': onUpdateExampleImages
+      'onUpdate:exampleImages': onUpdateExampleImages,
     })
 
     const tiles = screen.getAllByRole('listitem')
@@ -83,7 +83,7 @@ describe('ComfyHubExamplesStep', () => {
   it('does not emit when moving last image right (boundary)', async () => {
     const onUpdateExampleImages = vi.fn()
     renderStep(createImages(3), {
-      'onUpdate:exampleImages': onUpdateExampleImages
+      'onUpdate:exampleImages': onUpdateExampleImages,
     })
 
     const tiles = screen.getAllByRole('listitem')
@@ -96,11 +96,11 @@ describe('ComfyHubExamplesStep', () => {
   it('emits filtered array when removing an image', async () => {
     const onUpdateExampleImages = vi.fn()
     renderStep(createImages(2), {
-      'onUpdate:exampleImages': onUpdateExampleImages
+      'onUpdate:exampleImages': onUpdateExampleImages,
     })
 
     const removeBtn = screen.getAllByRole('button', {
-      name: 'comfyHubPublish.removeExampleImage'
+      name: 'comfyHubPublish.removeExampleImage',
     })[0]
     await userEvent.click(removeBtn)
 

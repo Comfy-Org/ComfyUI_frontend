@@ -12,7 +12,7 @@ import {
   getCompositorPreviewOverride,
   hasCompositorLayers,
   setCompositorLayers,
-  setCompositorPreviewOverride
+  setCompositorPreviewOverride,
 } from './useCompositorLayers'
 
 const layerRef = { filename: 'a.png', subfolder: '', type: 'temp' }
@@ -20,7 +20,7 @@ const bbox = { x: 10, y: 20, width: 30, height: 40, name: 'Subject' }
 const node = { id: toNodeId(1), graph: null } as unknown as LGraphNode
 const subgraphNode = {
   id: toNodeId(1),
-  graph: { isRootGraph: false, id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' }
+  graph: { isRootGraph: false, id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' },
 } as unknown as LGraphNode
 
 describe('useCompositorLayers', () => {

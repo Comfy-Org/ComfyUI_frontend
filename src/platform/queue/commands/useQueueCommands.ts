@@ -14,7 +14,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   useQueueStore,
-  useQueueUIStore
+  useQueueUIStore,
 } from '@/platform/queue/stores/queueStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -25,9 +25,10 @@ import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
 import { getExecutionIdsForSelectedNodes } from '@/utils/graphTraversalUtil'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
+import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
 
 export function useQueueCommands(
-  isPickingNodes: () => boolean
+  isPickingNodes: () => boolean,
 ): ComfyCommand[] {
   const {
     canAccessSubscriptionFeatures,
@@ -35,7 +36,7 @@ export function useQueueCommands(
     subscriptionState,
     isInitialized,
     initialize,
-    type: billingType
+    type: billingType,
   } = useBillingContext()
   const { showSubscriptionDialog } = useSubscriptionPaywall()
   const toast = useToast()
@@ -56,7 +57,7 @@ export function useQueueCommands(
   }
 
   async function deploymentStopsRun(
-    runTarget: () => readonly unknown[]
+    runTarget: () => readonly unknown[],
   ): Promise<boolean> {
     if (isPickingNodes()) return false
     const asked = runTarget()
@@ -71,6 +72,7 @@ export function useQueueCommands(
   }
 
   async function blockRunWithoutSubscription(): Promise<boolean> {
+    if (blockForSignUp()) return true
     if (!isCloud) return false
     if (!isInitialized.value) await initialize().catch(() => undefined)
     if (billingType.value === 'unknown') return true
@@ -78,17 +80,40 @@ export function useQueueCommands(
     if (isSalesManagedTier(subscription.value?.tier)) {
       toast.warning(t('subscription.salesManagedRunBlockedTitle'), {
         description: t('subscription.salesManagedRunBlockedDetail'),
-        duration: 5000
+        duration: 5000,
       })
     } else {
       showSubscriptionDialog(
         subscribeToRunDialogOptions({
           subscriptionState: subscriptionState.value,
-          hasFunds: subscription.value?.hasFunds
-        })
+          hasFunds: subscription.value?.hasFunds,
+        }),
       )
     }
     return true
+  }
+
+  async function queueWorkflow(
+    number: number,
+    metadata?: {
+      subscribe_to_run?: boolean
+      trigger_source?: ExecutionTriggerSource
+    },
+  ) {
+    if (!can('project.queue', 'write_own')) return
+    const runImageClickedAt =
+      metadata?.trigger_source === 'button' ? performance.now() : undefined
+    if (await deploymentStopsRun(activeWorkflowTarget)) return
+    trackRunButton(metadata)
+    if (await blockRunWithoutSubscription()) return
+
+    const batchCount = useQueueSettingsStore().batchCount
+    useTelemetry()?.trackWorkflowExecution()
+
+    await useApp().queuePrompt(number, batchCount, {
+      intent: metadata,
+      ...(runImageClickedAt !== undefined && { runImageClickedAt }),
+    })
   }
 
   const commands: ComfyCommand[] = [
@@ -107,9 +132,9 @@ export function useQueueCommands(
         await api.interrupt(jobId)
         toast.info(t('g.interrupted'), {
           description: t('toastMessages.interrupted'),
-          duration: 1000
+          duration: 1000,
         })
-      }
+      },
     },
     {
       id: 'Comfy.ClearPendingTasks',
@@ -124,9 +149,9 @@ export function useQueueCommands(
         }
         toast.info(t('g.confirmed'), {
           description: t('toastMessages.pendingTasksDeleted'),
-          duration: 3000
+          duration: 3000,
         })
-      }
+      },
     },
     {
       id: 'Comfy.Queue.ToggleOverlay',
@@ -138,7 +163,7 @@ export function useQueueCommands(
       function: () => {
         useQueueUIStore().toggleOverlay()
       },
-      active: () => useQueueUIStore().isOverlayExpanded
+      active: () => useQueueUIStore().isOverlayExpanded,
     },
     {
       id: 'Comfy.QueuePrompt',
@@ -146,21 +171,7 @@ export function useQueueCommands(
       label: 'Queue Prompt',
       versionAdded: '1.3.7',
       category: 'essentials',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        if (!can('project.queue', 'write_own')) return
-        if (await deploymentStopsRun(activeWorkflowTarget)) return
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await useApp().queuePrompt(0, batchCount, { intent: metadata })
-      }
+      function: (metadata) => queueWorkflow(0, metadata),
     },
     {
       id: 'Comfy.QueuePromptFront',
@@ -168,21 +179,7 @@ export function useQueueCommands(
       label: 'Queue Prompt (Front)',
       versionAdded: '1.3.7',
       category: 'essentials',
-      function: async (metadata?: {
-        subscribe_to_run?: boolean
-        trigger_source?: ExecutionTriggerSource
-      }) => {
-        if (!can('project.queue', 'write_own')) return
-        if (await deploymentStopsRun(activeWorkflowTarget)) return
-        trackRunButton(metadata)
-        if (await blockRunWithoutSubscription()) return
-
-        const batchCount = useQueueSettingsStore().batchCount
-
-        useTelemetry()?.trackWorkflowExecution()
-
-        await useApp().queuePrompt(-1, batchCount, { intent: metadata })
-      }
+      function: (metadata) => queueWorkflow(-1, metadata),
     },
     {
       id: 'Comfy.QueueSelectedOutputNodes',
@@ -204,7 +201,7 @@ export function useQueueCommands(
 
         if (selectedOutputNodes.length === 0) {
           toast.error(t('toastMessages.nothingToQueue'), {
-            description: t('toastMessages.pleaseSelectOutputNodes')
+            description: t('toastMessages.pleaseSelectOutputNodes'),
           })
           return
         }
@@ -214,16 +211,16 @@ export function useQueueCommands(
 
         if (executionIds.length === 0) {
           toast.error(t('toastMessages.failedToQueue'), {
-            description: t('toastMessages.failedExecutionPathResolution')
+            description: t('toastMessages.failedExecutionPathResolution'),
           })
           return
         }
         useTelemetry()?.trackWorkflowExecution()
         await useApp().queuePrompt(0, batchCount, {
           queueNodeIds: executionIds,
-          intent: metadata
+          intent: metadata,
         })
-      }
+      },
     },
     {
       id: 'Comfy.ToggleQPOV2',
@@ -232,10 +229,10 @@ export function useQueueCommands(
       function: async () => {
         await settingStore.set(
           'Comfy.Queue.QPOV2',
-          !settingStore.get('Comfy.Queue.QPOV2')
+          !settingStore.get('Comfy.Queue.QPOV2'),
         )
-      }
-    }
+      },
+    },
   ]
 
   return commands

@@ -33,28 +33,31 @@ import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import type { FuseFilter, FuseFilterWithValue } from '@/utils/fuseUtil'
+import type {
+  OptionFilter,
+  OptionFilterWithValue,
+} from '@/platform/searchRanking/rankedSearch'
 
 const nodeDefStore = useNodeDefStore()
 const filters = computed(() => nodeDefStore.nodeSearchService.nodeFilters)
 const selectedFilterName = ref(filters.value[0]?.name)
 const selectedFilter = computed<
-  FuseFilter<ComfyNodeDefImpl, string> | undefined
+  OptionFilter<ComfyNodeDefImpl, string> | undefined
 >(() =>
-  filters.value.find((filter) => filter.name === selectedFilterName.value)
+  filters.value.find((filter) => filter.name === selectedFilterName.value),
 )
 const filterValues = computed(() =>
-  (selectedFilter.value?.fuseSearch.data ?? []).map((value) => ({
+  (selectedFilter.value?.optionSearch.data ?? []).map((value) => ({
     name: value,
-    value
-  }))
+    value,
+  })),
 )
 const selectedFilterValue = ref<string>('')
 
 const emit = defineEmits<{
   (
     event: 'addFilter',
-    filterAndValue: FuseFilterWithValue<ComfyNodeDefImpl, string>
+    filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
   ): void
 }>()
 
@@ -75,7 +78,7 @@ const submit = () => {
   }
   emit('addFilter', {
     filterDef: selectedFilter.value,
-    value: selectedFilterValue.value
+    value: selectedFilterValue.value,
   })
 }
 </script>

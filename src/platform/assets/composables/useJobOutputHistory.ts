@@ -1,3 +1,4 @@
+import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable, useEventListener } from '@vueuse/core'
@@ -26,19 +27,28 @@ function mapHistoryToAssets(historyItems: JobListItem[]): AssetItem[] {
         task.previewableOutputsCount ??
         task.outputsCount ??
         task.previewableOutputs.length,
-      allOutputs: task.previewableOutputs
+      allOutputs: task.previewableOutputs,
+      can_delete: job.can_delete,
     }
     assetItems.push(assetItem)
   }
 
   return assetItems.sort(
     (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
   )
 }
 
 const BATCH_SIZE = 200
 const MAX_HISTORY_ITEMS = 1000
+
+function reportHistoryFailure(err: unknown) {
+  if (isAbortError(err) || err instanceof JobsAuthSuppressedError) return
+  reportError(err, {
+    errorType: 'failure_loading_job_history',
+    surface: 'assets',
+  })
+}
 
 export const useJobOutputHistory = createSharedComposable(
   (): PagedList<AssetItem> => {
@@ -48,12 +58,12 @@ export const useJobOutputHistory = createSharedComposable(
     const historyAssets = ref<AssetItem[]>([])
 
     const fetchHistoryAssets = async (
-      loadMore = false
+      loadMore = false,
     ): Promise<AssetItem[]> => {
       const offset = loadMore ? historyOffset.value : 0
       const history = await api.getHistory(BATCH_SIZE, {
         offset,
-        throwOnError: true
+        throwOnError: true,
       })
       const newAssets = mapHistoryToAssets(history)
       const items = loadMore ? [...historyAssets.value] : []
@@ -65,7 +75,7 @@ export const useJobOutputHistory = createSharedComposable(
 
         const assetTime = new Date(asset.created_at).getTime()
         const insertIndex = items.findIndex(
-          (item) => new Date(item.created_at).getTime() < assetTime
+          (item) => new Date(item.created_at).getTime() < assetTime,
         )
         if (insertIndex === -1) items.push(asset)
         else items.splice(insertIndex, 0, asset)
@@ -91,12 +101,7 @@ export const useJobOutputHistory = createSharedComposable(
           try {
             historyAssets.value = await fetchHistoryAssets(false)
           } catch (err) {
-            if (!isAbortError(err)) {
-              reportError(err, {
-                errorType: 'failure_loading_job_history',
-                surface: 'assets'
-              })
-            }
+            reportHistoryFailure(err)
           }
         } while (refreshedRequest !== refreshRequest)
       } finally {
@@ -121,12 +126,7 @@ export const useJobOutputHistory = createSharedComposable(
         historyAssets.value = await fetchHistoryAssets(true)
         return true
       } catch (err) {
-        if (!isAbortError(err)) {
-          reportError(err, {
-            errorType: 'failure_loading_job_history',
-            surface: 'assets'
-          })
-        }
+        reportHistoryFailure(err)
         return false
       } finally {
         isLoadingMore.value = false
@@ -136,7 +136,7 @@ export const useJobOutputHistory = createSharedComposable(
     const loadMoreHistory = () => {
       if (!loadMorePromise) {
         const operation = historyQueue.then(() =>
-          hasMoreHistory.value ? doLoadMoreHistory() : false
+          hasMoreHistory.value ? doLoadMoreHistory() : false,
         )
         loadMorePromise = operation.finally(() => {
           loadMorePromise = undefined
@@ -152,10 +152,10 @@ export const useJobOutputHistory = createSharedComposable(
       isLoading: computed(() => historyLoading.value || isLoadingMore.value),
       items: historyAssets,
       loadMore: loadMoreHistory,
-      loadNew: updateHistory
+      loadNew: updateHistory,
     }
     useEventListener(api, 'execution_success', updateHistory)
     void loadMoreHistory()
     return outputAssets
-  }
+  },
 )

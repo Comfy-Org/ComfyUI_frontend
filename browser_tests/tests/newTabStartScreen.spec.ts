@@ -14,7 +14,7 @@ const TEMPLATE_TITLE = 'Start Screen Sampler'
 
 test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
   test('shows on a new tab and leaves on Esc, keeping the empty tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { newTabStart, menu } = comfyPage
     await expect(newTabStart.root).toBeHidden()
@@ -31,7 +31,7 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
   })
 
   test('leaves on a double-click on the canvas, which opens node search there', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { newTabStart } = comfyPage
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
@@ -46,7 +46,7 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
   })
 
   test('keeps wheel over empty start-screen areas off the canvas until dismissed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { newTabStart, canvasOps } = comfyPage
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
@@ -83,11 +83,11 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
   })
 
   test('opens a Recent workflow in place of the empty tab', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { newTabStart, menu } = comfyPage
     await comfyPage.workflow.setupWorkflowsDirectory({
-      [`${RECENT_NAME}.json`]: 'nodes/single_ksampler.json'
+      [`${RECENT_NAME}.json`]: 'nodes/single_ksampler.json',
     })
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
     await expect(newTabStart.listHeading('Recent')).toBeVisible()
@@ -105,18 +105,18 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
 
   test('opens a template picked from search in place of the empty tab', async ({
     comfyPage,
-    templateApi
+    templateApi,
   }) => {
     const { newTabStart, menu } = comfyPage
     templateApi.configure(
       withTemplates([
-        makeTemplate({ name: TEMPLATE_NAME, title: TEMPLATE_TITLE })
-      ])
+        makeTemplate({ name: TEMPLATE_NAME, title: TEMPLATE_TITLE }),
+      ]),
     )
     await templateApi.mock()
     await templateApi.mockWorkflow(
       TEMPLATE_NAME,
-      assetPath('nodes/single_ksampler.json')
+      assetPath('nodes/single_ksampler.json'),
     )
     await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
     await expect(newTabStart.root).toBeVisible()
@@ -125,8 +125,8 @@ test.describe('New tab start screen', { tag: ['@workflow', '@ui'] }, () => {
     await newTabStart.search.fill(TEMPLATE_TITLE)
     await expect(
       newTabStart.results.getByRole('option', {
-        name: new RegExp(TEMPLATE_TITLE)
-      })
+        name: new RegExp(TEMPLATE_TITLE),
+      }),
     ).toBeVisible()
     await comfyPage.page.keyboard.press('Enter')
 

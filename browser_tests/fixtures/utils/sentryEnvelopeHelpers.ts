@@ -21,8 +21,8 @@ export async function stubSentryDsnAndEnvelopes(page: Page): Promise<void> {
       response,
       json: {
         ...body,
-        sentry_dsn: UNRESOLVABLE_SENTRY_DSN
-      } satisfies RemoteConfig
+        sentry_dsn: UNRESOLVABLE_SENTRY_DSN,
+      } satisfies RemoteConfig,
     })
   })
   await page.route(ENVELOPE_URL, (route) =>
@@ -30,8 +30,8 @@ export async function stubSentryDsnAndEnvelopes(page: Page): Promise<void> {
       status: 200,
       contentType: 'application/json',
       headers: { 'access-control-allow-origin': '*' },
-      body: '{"id":"fe3163-e2e"}'
-    })
+      body: '{"id":"fe3163-e2e"}',
+    }),
   )
 }
 
@@ -39,21 +39,21 @@ const CRASH_ENVELOPE_TIMEOUT_MS = 30_000
 
 export function waitForCrashEnvelope(
   page: Page,
-  marker: string
+  marker: string,
 ): Promise<string> {
   return page
     .waitForRequest(
       (request) =>
         request.url().includes('/api/1/envelope/') &&
         (request.postData() ?? '').includes(marker),
-      { timeout: CRASH_ENVELOPE_TIMEOUT_MS }
+      { timeout: CRASH_ENVELOPE_TIMEOUT_MS },
     )
     .then((request) => request.postData() ?? '')
 }
 
 export async function injectThrowingDirectiveFrame(
   page: Page,
-  message: string
+  message: string,
 ): Promise<void> {
   await page.addScriptTag({
     content: `
@@ -63,7 +63,7 @@ export async function injectThrowingDirectiveFrame(
         }
         withDirectives()
       }, 0)
-    `
+    `,
   })
 }
 
@@ -83,7 +83,7 @@ export function findErrorEvent(envelope: string): ErrorEvent {
 }
 
 function isVueDirectiveRuntimeContext(
-  context: unknown
+  context: unknown,
 ): context is VueDirectiveRuntimeContext {
   if (typeof context !== 'object' || context === null) return false
   const candidate = context as Record<string, unknown>
@@ -107,6 +107,6 @@ export function expectVueDirectiveContext(event: ErrorEvent): void {
   expect(context.frontend_commit).toBeTruthy()
   expect(context.loaded_script_count).toBeGreaterThan(0)
   expect(context.first_party_script_paths).toHaveLength(
-    context.loaded_script_count
+    context.loaded_script_count,
   )
 }

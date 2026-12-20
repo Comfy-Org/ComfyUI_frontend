@@ -9,7 +9,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -42,7 +42,7 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     output_is_list: [false],
     output_name: ['IMAGE'],
     input: {},
-    input_order: {}
+    input_order: {},
   },
   [SINK_TYPE]: {
     name: SINK_TYPE,
@@ -55,15 +55,15 @@ const nodeDefs: Record<string, ComfyNodeDef> = {
     output_is_list: [],
     output_name: [],
     input: { required: { image: ['IMAGE', {}] } },
-    input_order: { required: ['image'] }
-  }
+    input_order: { required: ['image'] },
+  },
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [SOURCE_TYPE]: { widget_order: [] },
-    [SINK_TYPE]: { widget_order: [] }
-  }
+    [SINK_TYPE]: { widget_order: [] },
+  },
 }
 
 function sinkNode(id: number, y: number) {
@@ -78,7 +78,7 @@ function sinkNode(id: number, y: number) {
     inputs: [{ name: 'image', type: 'IMAGE', link: null }],
     outputs: [],
     properties: {},
-    widgets_values: []
+    widgets_values: [],
   }
 }
 
@@ -88,7 +88,7 @@ const seed: WorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 test.describe(
@@ -99,7 +99,7 @@ test.describe(
 
     test('connects the wire once the missing endpoint node materializes', async ({
       page,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       test.setTimeout(90_000)
       await page.setViewportSize({ width: 1920, height: 1280 })
@@ -107,17 +107,17 @@ test.describe(
       await bootAgentApp(page, true, {
         settings: {
           'Comfy.VueNodes.Enabled': true,
-          'Comfy.Graph.CanvasInfo': false
+          'Comfy.Graph.CanvasInfo': false,
         },
         objectInfo: nodeDefs,
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
       await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -147,14 +147,14 @@ test.describe(
           0,
           SINK_NODE_ID,
           0,
-          'IMAGE'
+          'IMAGE',
         ])
         for (const frame of host.initialSync())
           socket.send(JSON.stringify(frame))
 
         await expect(sink).toBeVisible({ timeout: 30_000 })
         await expect(
-          vueNodes.getNodeLocator(String(BYSTANDER_NODE_ID))
+          vueNodes.getNodeLocator(String(BYSTANDER_NODE_ID)),
         ).toBeVisible({ timeout: 30_000 })
 
         await expect
@@ -183,14 +183,14 @@ test.describe(
                   inputs: [],
                   outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [LINK_ID] }],
                   properties: {},
-                  widgets_values: []
-                }
-              }
-            ])
-          )
+                  widgets_values: [],
+                },
+              },
+            ]),
+          ),
         )
         await expect(
-          vueNodes.getNodeLocator(String(LATE_SOURCE_NODE_ID))
+          vueNodes.getNodeLocator(String(LATE_SOURCE_NODE_ID)),
         ).toBeVisible({ timeout: 30_000 })
       })
 
@@ -201,7 +201,7 @@ test.describe(
           0,
           SINK_NODE_ID,
           0,
-          'IMAGE'
+          'IMAGE',
         ])
       })
 
@@ -210,9 +210,9 @@ test.describe(
           .poll(
             () =>
               vueNodes.isSlotConnected(
-                vueNodes.getInputSlotRow(String(SINK_NODE_ID), 0)
+                vueNodes.getInputSlotRow(String(SINK_NODE_ID), 0),
               ),
-            { timeout: 30_000 }
+            { timeout: 30_000 },
           )
           .toBe(true)
 
@@ -224,9 +224,9 @@ test.describe(
                 originSlot: link.origin_slot,
                 target: String(link.target_id),
                 targetSlot: link.target_slot,
-                type: link.type
-              }))
-            )
+                type: link.type,
+              })),
+            ),
           )
           .toEqual([
             {
@@ -234,16 +234,16 @@ test.describe(
               originSlot: 0,
               target: String(SINK_NODE_ID),
               targetSlot: 0,
-              type: 'IMAGE'
-            }
+              type: 'IMAGE',
+            },
           ])
       })
 
       await test.step('the follower never wrote the shared document (KEEP-ALIVE #6)', () => {
         expect(
-          outboundFrames.filter((frame) => frame.includes('doc_ops'))
+          outboundFrames.filter((frame) => frame.includes('doc_ops')),
         ).toEqual([])
       })
     })
-  }
+  },
 )

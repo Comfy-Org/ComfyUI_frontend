@@ -10,7 +10,7 @@ import type { FormDropdownInputProps, FormDropdownItem } from './types'
 const selectedItems: FormDropdownItem[] = [
   { id: 'a', name: 'alpha' },
   { id: 'b', name: 'beta', label: 'Beta Label' },
-  { id: 'c', name: 'gamma' }
+  { id: 'c', name: 'gamma' },
 ]
 
 const uploadLabel = 'Upload'
@@ -18,25 +18,25 @@ const uploadLabel = 'Upload'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { upload: uploadLabel } } }
+  messages: { en: { g: { upload: uploadLabel } } },
 })
 
 function renderInput(
   props: Partial<FormDropdownInputProps> = {},
-  listeners: Record<string, (...args: unknown[]) => void> = {}
+  listeners: Record<string, (...args: unknown[]) => void> = {},
 ) {
   return render(FormDropdownInput, {
     global: {
-      plugins: [i18n]
+      plugins: [i18n],
     },
     props: {
       selectedItems,
       maxSelectable: 1,
       uploadable: false,
       disabled: false,
-      ...props
+      ...props,
     },
-    attrs: listeners
+    attrs: listeners,
   })
 }
 
@@ -65,7 +65,7 @@ describe('FormDropdownInput', () => {
     it('joins multiple selected item labels with ", "', () => {
       renderInput({
         selectedItems: selectedItems.slice(0, 2),
-        maxSelectable: 2
+        maxSelectable: 2,
       })
       expect(screen.getByText('alpha, Beta Label')).toBeInTheDocument()
     })
@@ -96,7 +96,7 @@ describe('FormDropdownInput', () => {
       renderInput({ uploadable: true, accept: 'image/png' })
       expect(screen.getByLabelText(uploadLabel)).toHaveAttribute(
         'accept',
-        'image/png'
+        'image/png',
       )
     })
 
@@ -118,11 +118,11 @@ describe('FormDropdownInput', () => {
     it('emits file-change when a file is uploaded', async () => {
       const onFileChange = vi.fn()
       renderInput({ uploadable: true }, { onFileChange })
-      const fileInput = screen.getByLabelText(uploadLabel) as HTMLInputElement
+      const fileInput = screen.getByLabelText<HTMLInputElement>(uploadLabel)
       const user = userEvent.setup()
       await user.upload(
         fileInput,
-        new File(['hi'], 'hi.txt', { type: 'text/plain' })
+        new File(['hi'], 'hi.txt', { type: 'text/plain' }),
       )
       expect(onFileChange).toHaveBeenCalledTimes(1)
     })
@@ -134,8 +134,8 @@ describe('FormDropdownInput', () => {
       (name) =>
         [
           name,
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, name)
-        ] as const
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, name),
+        ] as const,
     )
 
     afterEach(() => {
@@ -161,10 +161,10 @@ describe('FormDropdownInput', () => {
             maxSelectable: 1,
             uploadable: true,
             disabled: false,
-            ...props
-          }
+            ...props,
+          },
         }),
-        template: '<FormDropdownInput ref="inputRef" v-bind="bindings" />'
+        template: '<FormDropdownInput ref="inputRef" v-bind="bindings" />',
       })
       render(Harness, { global: { plugins: [i18n] } })
       await nextTick()
@@ -176,7 +176,7 @@ describe('FormDropdownInput', () => {
       Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
         value: showPickerSpy,
         configurable: true,
-        writable: true
+        writable: true,
       })
       const inputRef = await mountWithRef()
       inputRef.value!.showPicker()
@@ -188,13 +188,13 @@ describe('FormDropdownInput', () => {
       Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
         value: undefined,
         configurable: true,
-        writable: true
+        writable: true,
       })
       const clickSpy = vi.fn()
       Object.defineProperty(HTMLInputElement.prototype, 'click', {
         value: clickSpy,
         configurable: true,
-        writable: true
+        writable: true,
       })
       const inputRef = await mountWithRef()
       inputRef.value!.showPicker()

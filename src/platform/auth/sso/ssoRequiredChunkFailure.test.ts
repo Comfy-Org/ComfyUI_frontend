@@ -20,13 +20,13 @@ describe('the SSO-required screen when its chunk fails to load', () => {
         expect.objectContaining({
           kind: 'error',
           title: 'Your organization requires single sign-on',
-          description: expect.stringContaining('Continue with SSO')
-        })
-      ])
+          description: expect.stringContaining('Continue with SSO'),
+        }),
+      ]),
     )
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ surface: 'auth' })
+      expect.objectContaining({ surface: 'auth' }),
     )
   })
 })

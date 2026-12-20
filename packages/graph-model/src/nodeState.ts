@@ -30,7 +30,7 @@ export interface NodeState {
 }
 
 export function isNodeResizeAllowed(
-  node: Pick<NodeState, 'resizable' | 'flags'>
+  node: Pick<NodeState, 'resizable' | 'flags'>,
 ): boolean {
   return node.resizable !== false && !node.flags.pinned
 }

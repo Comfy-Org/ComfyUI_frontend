@@ -1,6 +1,6 @@
 import {
   agentThreadPage,
-  agentThreadSummary
+  agentThreadSummary,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 
 const threadId = 'thread-history-back-escape-e2e'
@@ -16,7 +16,7 @@ export const agentHistoryBackFailure = {
       message_count: 2,
       created_at: seededAt,
       updated_at: seededAt,
-      last_message_at: seededAt
-    })
-  ])
+      last_message_at: seededAt,
+    }),
+  ]),
 }

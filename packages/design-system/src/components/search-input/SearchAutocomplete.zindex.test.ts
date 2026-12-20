@@ -11,7 +11,7 @@ describe('SearchAutocomplete z-index', () => {
   it('opens suggestions above a dialog already in the document', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
 
@@ -21,8 +21,8 @@ describe('SearchAutocomplete z-index', () => {
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
         modelValue: 'fo',
-        suggestions: []
-      }
+        suggestions: [],
+      },
     })
 
     await rerender({ suggestions: ['foo', 'foobar'] })
@@ -30,7 +30,7 @@ describe('SearchAutocomplete z-index', () => {
     const content = findContentElement()
     expect(content).not.toBeNull()
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()
@@ -43,8 +43,8 @@ describe('SearchAutocomplete z-index', () => {
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
         modelValue: 'fo',
-        suggestions: []
-      }
+        suggestions: [],
+      },
     })
 
     await rerender({ suggestions: ['foo', 'foobar'] })

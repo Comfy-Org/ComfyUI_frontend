@@ -1,14 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import {
   promotedInputWidget,
-  promotedInputWidgets
+  promotedInputWidgets,
 } from '@/core/graph/subgraph/promotedInputWidget'
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 
 vi.mock(import('@/services/litegraphService'))
@@ -26,12 +26,12 @@ describe('promoted subgraph widget options reassignment', () => {
     input.widget = { name: interiorWidget.name }
 
     expect(
-      promoteValueWidgetViaSubgraphInput(host, interior, interiorWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, interior, interiorWidget).ok,
     ).toBe(true)
 
     const promotedWidget = promotedInputWidget(host.inputs[0])
     expect(promotedWidget?.name).toBe('text')
-    if (!promotedWidget) throw new Error('Expected promoted widget')
+    assert.exists(promotedWidget, 'Expected promoted widget')
 
     promotedWidget.options = { min: 0 }
     promotedWidget.options = { multiline: true }
@@ -49,11 +49,11 @@ describe('promotedInputWidgets', () => {
     subgraph.add(interior)
     const input = interior.addInput('mask', 'PAINTER')
     const painter = interior.addWidget('painter', 'mask', '', null, {
-      hideInPanel: true
+      hideInPanel: true,
     })
     input.widget = { name: painter.name }
     expect(promoteValueWidgetViaSubgraphInput(host, interior, painter).ok).toBe(
-      true
+      true,
     )
 
     expect(promotedInputWidgets(host).map(({ name }) => name)).toEqual(['mask'])

@@ -21,7 +21,7 @@ function createAggregation(): NamedValuesShadowDiffLoadAggregation {
     totalNodesChecked: 0,
     nodesWithMismatch: 0,
     mismatchedNodeTypes: new Set(),
-    mismatchedPackIds: new Set()
+    mismatchedPackIds: new Set(),
   }
 }
 
@@ -50,13 +50,13 @@ export function endNamedValuesShadowDiffLoad(): void {
     total_nodes_checked: finished.totalNodesChecked,
     nodes_with_mismatch: finished.nodesWithMismatch,
     distinct_node_types: [...finished.mismatchedNodeTypes].slice(0, 20),
-    distinct_pack_ids: [...finished.mismatchedPackIds].slice(0, 20)
+    distinct_pack_ids: [...finished.mismatchedPackIds].slice(0, 20),
   })
 }
 
 export function reportNamedValuesShadowDiff(
   node: LGraphNode,
-  diff: NamedValuesShadowDiffResult | null
+  diff: NamedValuesShadowDiffResult | null,
 ): void {
   if (!diff || !aggregation) return
 

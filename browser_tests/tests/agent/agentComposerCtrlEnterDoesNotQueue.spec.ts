@@ -8,7 +8,7 @@ import { agentTest, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 const test = mergeTests(
   agentTest,
   webSocketFixture,
-  agentPageShortcutProbeFixture
+  agentPageShortcutProbeFixture,
 )
 
 test.describe(
@@ -21,9 +21,9 @@ test.describe(
       await comfyPage.page.route('**/api/prompt', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill(
-              jsonRoute({ prompt_id: 'run', number: 1, node_errors: {} })
+              jsonRoute({ prompt_id: 'run', number: 1, node_errors: {} }),
             )
-          : route.fallback()
+          : route.fallback(),
       )
       await pageShortcuts.install()
     })
@@ -32,7 +32,7 @@ test.describe(
       agentPanel,
       comfyPage,
       pageShortcuts,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
 
@@ -40,7 +40,7 @@ test.describe(
         await pageShortcuts.clear()
         await comfyPage.keyboard.ctrlSend('Enter')
         expect(await pageShortcuts.entersAtPage()).toEqual([
-          'Control+Enter on canvas'
+          'Control+Enter on canvas',
         ])
         await expect.poll(() => pageShortcuts.runRequests()).toBe(1)
       })
@@ -69,7 +69,7 @@ test.describe(
         expect(await pageShortcuts.entersAtPage()).toEqual([])
         await expect.poll(() => postedMessages.length).toBe(1)
         expect(sentTurn(postedMessages).content).toContain(
-          'Make the image warmer'
+          'Make the image warmer',
         )
         expect(await pageShortcuts.runRequests()).toBe(1)
       })
@@ -79,10 +79,10 @@ test.describe(
         await pageShortcuts.clear()
         await comfyPage.keyboard.ctrlSend('Enter')
         expect(await pageShortcuts.entersAtPage()).toEqual([
-          'Control+Enter on canvas'
+          'Control+Enter on canvas',
         ])
         await expect.poll(() => pageShortcuts.runRequests()).toBe(before + 1)
       })
     })
-  }
+  },
 )

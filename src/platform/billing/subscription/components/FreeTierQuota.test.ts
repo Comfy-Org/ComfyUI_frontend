@@ -15,7 +15,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
@@ -23,7 +23,7 @@ vi.mock(import('@/platform/billing/composables/useSubscriptionPaywall'))
 function serveFreeTierBalance(remaining: number) {
   useRemoteConfigStore().acceptConfig(
     { free_tier_balance: { allowance: 5, remaining, used: 5 - remaining } },
-    false
+    false,
   )
 }
 
@@ -35,11 +35,11 @@ const i18n = createI18n({
       actionbar: {
         freeTierRuns: '{available} / {MAX_AVAILABLE} runs left',
         freeTierMaxDuration: enMessages.actionbar.freeTierMaxDuration,
-        freeTierMaxDurationHint: enMessages.actionbar.freeTierMaxDurationHint
+        freeTierMaxDurationHint: enMessages.actionbar.freeTierMaxDurationHint,
       },
-      subscription: { maxDuration: { free: '7 min' } }
-    }
-  }
+      subscription: { maxDuration: { free: '7 min' } },
+    },
+  },
 })
 
 describe('FreeTierQuota', () => {
@@ -74,11 +74,11 @@ describe('FreeTierQuota', () => {
     render(FreeTierQuota, { global: { plugins: [i18n] } })
 
     expect(screen.getByTestId('free-tier-max-duration')).toHaveTextContent(
-      'max 7 min each'
+      'max 7 min each',
     )
     expect(screen.getByTestId('free-tier-max-duration')).toHaveAttribute(
       'title',
-      'Each run stops after 7 min and still counts as a run'
+      'Each run stops after 7 min and still counts as a run',
     )
   })
 })

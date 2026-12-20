@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 import { planCheckoutBannerFor } from './planCheckoutBanner'
 
 function operation(
-  overrides: Partial<BillingOpStatusResponse>
+  overrides: Partial<BillingOpStatusResponse>,
 ): BillingOpStatusResponse {
   return {
     id: 'op-1',
     started_at: '2026-10-22T00:00:00Z',
     status: 'pending',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -22,23 +22,23 @@ describe('planCheckoutBannerFor', () => {
           checkout_state: 'verify_payment',
           action_url: 'https://pay.example/verify',
           phase: 'in_progress',
-          authentication_state: 'succeeded'
-        })
-      )
+          authentication_state: 'succeeded',
+        }),
+      ),
     ).toEqual({
       kind: 'verifyPayment',
       opId: 'op-1',
-      actionUrl: 'https://pay.example/verify'
+      actionUrl: 'https://pay.example/verify',
     })
   })
 
   it('shows verify payment with no link when action_url is omitted', () => {
     expect(
-      planCheckoutBannerFor(operation({ checkout_state: 'verify_payment' }))
+      planCheckoutBannerFor(operation({ checkout_state: 'verify_payment' })),
     ).toEqual({
       kind: 'verifyPayment',
       opId: 'op-1',
-      actionUrl: null
+      actionUrl: null,
     })
   })
 
@@ -49,9 +49,9 @@ describe('planCheckoutBannerFor', () => {
           checkout_state: 'payment_received',
           action_url: 'https://pay.example/verify',
           phase: 'awaiting_invoice_payment',
-          authentication_state: 'requires_action'
-        })
-      )
+          authentication_state: 'requires_action',
+        }),
+      ),
     ).toEqual({ kind: 'paymentReceived', opId: 'op-1' })
   })
 
@@ -59,7 +59,7 @@ describe('planCheckoutBannerFor', () => {
     'hides checkout_state %s',
     (checkout_state) => {
       expect(planCheckoutBannerFor(operation({ checkout_state }))).toBeNull()
-    }
+    },
   )
 
   it('treats an omitted checkout_state as unknown', () => {
@@ -68,9 +68,9 @@ describe('planCheckoutBannerFor', () => {
         operation({
           phase: 'awaiting_invoice_payment',
           authentication_state: 'requires_action',
-          action_url: 'https://pay.example/verify'
-        })
-      )
+          action_url: 'https://pay.example/verify',
+        }),
+      ),
     ).toBeNull()
   })
 })

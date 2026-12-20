@@ -13,14 +13,14 @@ import { installCloudApiAuth } from '@/platform/auth/cloudApiAuthProvider'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
 import {
   configValueOrDefault,
-  useRemoteConfigStore
+  useRemoteConfigStore,
 } from '@/platform/remoteConfig/remoteConfigStore'
 import { reportAssertFailure } from '@/platform/telemetry/assertFailureReporter'
 import { reportFirebaseConfigSource } from '@/platform/telemetry/firebaseConfigSourceTelemetry'
 import { initSentry } from '@/platform/telemetry/initSentry'
 import {
   markStoresPending,
-  markStoresReady
+  markStoresReady,
 } from '@/platform/telemetry/storeReadiness'
 import { syncHostUserIdWithFirebaseAuth } from '@/platform/telemetry/hostUserIdSync'
 import '@/platform/telemetry/initErrorReporter'
@@ -41,6 +41,7 @@ import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
 import { handleDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowRelay'
 import { startLocalOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 
+import { workspaceRunEntry } from '@/platform/telemetry/workspaceRunEntry'
 import App from './App.vue'
 // Intentionally relative import to ensure the CSS is loaded in the right order (after litegraph.css)
 import './assets/css/style.css'
@@ -100,12 +101,12 @@ async function startLocalAuthSession(): Promise<boolean> {
     const started = await startLocalWebSession({
       onPopupBlocked: () =>
         useToast().error(t('auth.desktopHost.popupBlocked'), {
-          id: signInNotice
+          id: signInNotice,
         }),
       onSignInFailed: () =>
         useToast().error(t('auth.desktopHost.signInFailed'), {
-          id: signInNotice
-        })
+          id: signInNotice,
+        }),
     })
     return started === 'sign-in-failed'
   })
@@ -118,7 +119,7 @@ function showLocalSignInFailure(pinia: Pinia, failed: boolean): void {
 function startLocalBillingWebFlag(pinia: Pinia): void {
   if (isCloud) return
   void import('@/platform/billing/stores/localBillingWebFlagStore').then(
-    ({ useLocalBillingWebFlagStore }) => useLocalBillingWebFlagStore(pinia)
+    ({ useLocalBillingWebFlagStore }) => useLocalBillingWebFlagStore(pinia),
   )
 }
 
@@ -130,7 +131,7 @@ async function startLocalOpenOnCloud(pinia: Pinia): Promise<void> {
     () => authStore.userId,
     async () =>
       (await authStore.getIdToken()) ??
-      (await authStore.getWorkspaceAuthToken())
+      (await authStore.getWorkspaceAuthToken()),
   )
   import.meta.hot?.dispose(stop)
 }
@@ -150,7 +151,7 @@ function resolveRuntimeSentryDsn(): string {
     ? configValueOrDefault(
         useRemoteConfigStore().config,
         'sentry_dsn',
-        __SENTRY_DSN__
+        __SENTRY_DSN__,
       )
     : __SENTRY_DSN__
 }
@@ -175,7 +176,7 @@ function initErrorReporting(app: VueApp, pinia: Pinia): void {
         useToast(pinia).warning('Assertion failed', { description: message })
       }
     },
-    { forwardsToRum: isCloud }
+    { forwardsToRum: isCloud },
   )
 }
 
@@ -183,7 +184,7 @@ function installSubgraphGraphHooks(): void {
   LGraph.proxyWidgetMigrationFlush = (hostNode, nodeData) =>
     flushProxyWidgetMigration({
       hostNode,
-      hostWidgetValues: nodeData?.widgets_values
+      hostWidgetValues: nodeData?.widgets_values,
     })
 
   LGraph.autoExposePreviewNodes = (hostNode) =>
@@ -195,6 +196,10 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   api.captureLaunchContext()
   captureSafeExtensionBoot()
 
+  const workspaceLaunchUrl =
+    isCloud && !hasHostTelemetryBridge
+      ? new URL(window.location.href)
+      : undefined
   if (isCloud) {
     stripPaymentReturnParams()
     captureSignInHandoff()
@@ -213,6 +218,8 @@ async function bootstrap(pinia: Pinia): Promise<void> {
   initFirebaseIdentity()
 
   const router = await bootstrapTracer.settle('startup/router', createAppRouter)
+  if (workspaceLaunchUrl)
+    workspaceRunEntry.captureStartup(workspaceLaunchUrl, window.history, router)
   installTranslationSafeDomOps()
   syncDocumentLanguage()
   const app = createApp(App)

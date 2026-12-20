@@ -31,7 +31,7 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
   const cameraManager = new CameraManager(renderer, eventManager)
   const controlsManager = new ControlsManager(
     container,
-    cameraManager.activeCamera
+    cameraManager.activeCamera,
   )
   cameraManager.setControls(controlsManager.controls)
 
@@ -42,7 +42,7 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
     view,
     getActiveCamera,
     getControls,
-    eventManager
+    eventManager,
   )
 
   const lightingManager = new LightingManager(sceneManager.scene, eventManager)
@@ -50,14 +50,14 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
     sceneManager.scene,
     renderer,
     view.state,
-    eventManager
+    eventManager,
   )
   const viewHelperManager = new ViewHelperManager(
     renderer,
     getActiveCamera,
     getControls,
     () => cameraManager.getCameraState(),
-    eventManager
+    eventManager,
   )
 
   const modelManager = new SceneModelManager(
@@ -70,7 +70,7 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
     () => adapterRef.capabilities ?? DEFAULT_MODEL_CAPABILITIES,
     (model) => adapterRef.current?.computeBounds?.(model) ?? null,
     (model) => adapterRef.current?.disposeModel?.(model),
-    () => adapterRef.current?.defaultCameraPose?.() ?? null
+    () => adapterRef.current?.defaultCameraPose?.() ?? null,
   )
 
   const loaderManager = new LoaderManager(
@@ -78,12 +78,12 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
     eventManager,
     host,
     undefined,
-    adapterRef
+    adapterRef,
   )
   const recordingManager = new RecordingManager(
     sceneManager.scene,
     view.canvas,
-    eventManager
+    eventManager,
   )
   const animationManager = new AnimationManager(eventManager)
 
@@ -97,9 +97,9 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
       eventManager.emitEvent('gizmoTransformChange', {
         ...transform,
         enabled: gizmoManager.isEnabled(),
-        mode: gizmoManager.getMode()
+        mode: gizmoManager.getMode(),
       })
-    }
+    },
   )
 
   return {
@@ -117,14 +117,14 @@ function buildLoad3dDeps(container: HTMLElement, host: Load3dHost): Load3dDeps {
     animationManager,
     gizmoManager,
     adapterRef,
-    resolveImageURL: host.resolveImageURL
+    resolveImageURL: host.resolveImageURL,
   }
 }
 
 export function createLoad3d(
   container: HTMLElement,
   host: Load3dHost,
-  options?: Load3DOptions
+  options?: Load3DOptions,
 ): Load3d {
   return new Load3d(container, buildLoad3dDeps(container, host), options)
 }

@@ -22,18 +22,18 @@ test.describe(
   () => {
     test.use({
       agentConsentAccepted: false,
-      agentPanelInitiallyOpen: true
+      agentPanelInitiallyOpen: true,
     })
 
     test('reports a dismissal when Escape closes the automatic card', async ({
       comfyPage,
       agentPanel,
       agentConsentWrites,
-      consentTelemetry
+      consentTelemetry,
     }) => {
       const page = comfyPage.page
       const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
 
       await test.step('The automatic offer reports exactly one impression', async () => {
@@ -41,22 +41,22 @@ test.describe(
         await expect
           .poll(() =>
             consentTelemetry.filter(
-              (e) => e.event === 'app:agent_consent_shown'
-            )
+              (e) => e.event === 'app:agent_consent_shown',
+            ),
           )
           .toEqual([
             {
               event: 'app:agent_consent_shown',
-              properties: expect.objectContaining({ trigger: 'first_load' })
-            }
+              properties: expect.objectContaining({ trigger: 'first_load' }),
+            },
           ])
       })
 
       await test.step('Escape reports the dismissal as its own outcome', async () => {
         expect(
           consentTelemetry.filter(
-            (e) => e.event === 'app:agent_consent_resolved'
-          )
+            (e) => e.event === 'app:agent_consent_resolved',
+          ),
         ).toEqual([])
 
         await page.keyboard.press('Escape')
@@ -65,17 +65,17 @@ test.describe(
         await expect
           .poll(() =>
             consentTelemetry.filter(
-              (e) => e.event === 'app:agent_consent_resolved'
-            )
+              (e) => e.event === 'app:agent_consent_resolved',
+            ),
           )
           .toEqual([
             {
               event: 'app:agent_consent_resolved',
               properties: expect.objectContaining({
                 decision: 'dismissed',
-                save_error_shown: false
-              })
-            }
+                save_error_shown: false,
+              }),
+            },
           ])
         // Consent semantics are unchanged: a dismissal is still not a decision.
         expect(agentConsentWrites).toHaveLength(0)
@@ -89,8 +89,8 @@ test.describe(
         // the promise settles separately. Both ran; only one event exists.
         expect(
           consentTelemetry.filter(
-            (e) => e.event === 'app:agent_consent_resolved'
-          )
+            (e) => e.event === 'app:agent_consent_resolved',
+          ),
         ).toHaveLength(1)
       })
     })
@@ -98,11 +98,11 @@ test.describe(
     test('reports the same outcome when the overlay mask closes the card', async ({
       comfyPage,
       agentConsentWrites,
-      consentTelemetry
+      consentTelemetry,
     }) => {
       const page = comfyPage.page
       const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
 
       await expect(dialog).toBeVisible()
@@ -115,7 +115,7 @@ test.describe(
         .poll(() =>
           consentTelemetry
             .filter((e) => e.event === 'app:agent_consent_resolved')
-            .map((e) => e.properties.decision)
+            .map((e) => e.properties.decision),
         )
         .toEqual(['dismissed'])
       expect(agentConsentWrites).toHaveLength(0)
@@ -125,11 +125,11 @@ test.describe(
       comfyPage,
       agentPanel,
       agentConsentWrites,
-      consentTelemetry
+      consentTelemetry,
     }) => {
       const page = comfyPage.page
       const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
 
       await expect(dialog).toBeVisible()
@@ -145,7 +145,7 @@ test.describe(
         .poll(() =>
           consentTelemetry
             .filter((e) => e.event === 'app:agent_consent_resolved')
-            .map((e) => e.properties.decision)
+            .map((e) => e.properties.decision),
         )
         .toEqual(['accepted'])
       expect(agentConsentWrites).toEqual([true])
@@ -154,12 +154,12 @@ test.describe(
     test('shows the consent card when a button-click read fails after the automatic load exit', async ({
       comfyPage,
       agentPanel,
-      consentTelemetry
+      consentTelemetry,
     }) => {
       const page = comfyPage.page
       await page.route(
         `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
-        (route) => route.fulfill({ status: 500, body: '{"code":"INTERNAL"}' })
+        (route) => route.fulfill({ status: 500, body: '{"code":"INTERNAL"}' }),
       )
       await comfyPage.workflow.reloadAndWaitForApp()
 
@@ -167,7 +167,7 @@ test.describe(
         .poll(() =>
           consentTelemetry
             .filter((e) => e.event === 'app:agent_consent_offer_exited')
-            .map((e) => [e.properties.stage, e.properties.exit])
+            .map((e) => [e.properties.stage, e.properties.exit]),
         )
         .toContainEqual(['load', 'consent_read_failed'])
 
@@ -178,22 +178,22 @@ test.describe(
       await agentPanel.openButton.click()
 
       const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
       await expect(dialog).toBeVisible()
       await expect(dialog.getByRole('alert')).toContainText(
-        enMessages.agent.consent.loadErrorTitle
+        enMessages.agent.consent.loadErrorTitle,
       )
       expect(
         consentTelemetry.filter(
           (e) =>
             e.event === 'app:agent_consent_offer_exited' &&
-            e.properties.stage === 'request'
-        )
+            e.properties.stage === 'request',
+        ),
       ).toEqual([])
       await expect(agentPanel.root).toHaveCount(0)
     })
-  }
+  },
 )
 
 /**
@@ -216,13 +216,13 @@ const heldConsentReadTest = test.extend<{
         async (route) => {
           await released
           await route.fallback()
-        }
+        },
       )
       await use(release)
       release()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 heldConsentReadTest.describe(
@@ -238,10 +238,10 @@ heldConsentReadTest.describe(
         agentPanel,
         agentConsentReads,
         consentTelemetry,
-        releaseConsentRead
+        releaseConsentRead,
       }) => {
         const dialog = comfyPage.page.getByRole('dialog', {
-          name: enMessages.agent.consent.title
+          name: enMessages.agent.consent.title,
         })
 
         await heldConsentReadTest.step(
@@ -250,14 +250,14 @@ heldConsentReadTest.describe(
             await expect(agentPanel.root).toBeVisible()
             await expect(dialog).toHaveCount(0)
             expect(agentConsentReads).toEqual([])
-          }
+          },
         )
 
         await heldConsentReadTest.step(
           'The user closes the panel before the offer arrives',
           async () => {
             await agentPanel.close()
-          }
+          },
         )
 
         await heldConsentReadTest.step(
@@ -270,16 +270,19 @@ heldConsentReadTest.describe(
                   .filter(
                     (e) =>
                       e.event === 'app:agent_consent_offer_exited' ||
-                      e.event === 'app:agent_consent_shown'
+                      e.event === 'app:agent_consent_shown',
                   )
-                  .map((e) => [e.event, e.properties.exit ?? null])
+                  .map((e) => [e.event, e.properties.exit ?? null]),
               )
               .toEqual([
-                ['app:agent_consent_offer_exited', 'activation_window_complete']
+                [
+                  'app:agent_consent_offer_exited',
+                  'activation_window_complete',
+                ],
               ])
             await expect(dialog).toHaveCount(0)
             await expect(agentPanel.root).toHaveCount(0)
-          }
+          },
         )
 
         await heldConsentReadTest.step(
@@ -288,11 +291,11 @@ heldConsentReadTest.describe(
             await agentPanel.openButton.click()
             await expect(dialog).toBeVisible()
             await expect(agentPanel.root).toHaveCount(0)
-          }
+          },
         )
-      }
+      },
     )
-  }
+  },
 )
 
 heldConsentReadTest.describe(
@@ -307,7 +310,7 @@ heldConsentReadTest.describe(
         comfyPage,
         agentPanel,
         consentTelemetry,
-        releaseConsentRead
+        releaseConsentRead,
       }) => {
         const page = comfyPage.page
         const dialog = agentPanel.consentDialog
@@ -317,7 +320,7 @@ heldConsentReadTest.describe(
           async () => {
             await expect(agentPanel.root).toBeVisible()
             await expect(dialog).toHaveCount(0)
-          }
+          },
         )
 
         await heldConsentReadTest.step(
@@ -328,7 +331,7 @@ heldConsentReadTest.describe(
             })
             await closePanelInAnotherTab(page)
             await expect(agentPanel.root).toHaveCount(0)
-          }
+          },
         )
 
         await heldConsentReadTest.step(
@@ -341,16 +344,19 @@ heldConsentReadTest.describe(
                   .filter(
                     (e) =>
                       e.event === 'app:agent_consent_offer_exited' ||
-                      e.event === 'app:agent_consent_shown'
+                      e.event === 'app:agent_consent_shown',
                   )
-                  .map((e) => [e.event, e.properties.exit ?? null])
+                  .map((e) => [e.event, e.properties.exit ?? null]),
               )
               .toEqual([
-                ['app:agent_consent_offer_exited', 'activation_window_complete']
+                [
+                  'app:agent_consent_offer_exited',
+                  'activation_window_complete',
+                ],
               ])
             await expect(dialog).toHaveCount(0)
             await expect(agentPanel.root).toHaveCount(0)
-          }
+          },
         )
 
         await heldConsentReadTest.step(
@@ -359,9 +365,9 @@ heldConsentReadTest.describe(
             await agentPanel.openButton.click()
             await expect(dialog).toBeVisible()
             await expect(agentPanel.root).toHaveCount(0)
-          }
+          },
         )
-      }
+      },
     )
-  }
+  },
 )
