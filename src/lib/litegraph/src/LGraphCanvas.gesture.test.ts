@@ -1332,6 +1332,15 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.read_only).toBe(true)
     })
 
+    it('keeps zoom locked when a different pointer is canceled', () => {
+      canvas.canvas.dispatchEvent(
+        pointerEvent('pointercancel', 0, 0, { pointerId: 2 }),
+      )
+      expect(canvas.read_only).toBe(true)
+      canvas.canvas.dispatchEvent(pointerEvent('pointercancel', 0, 0))
+      expect(canvas.read_only).toBe(false)
+    })
+
     it('releases the zoom lock on pointer cancellation without another move', () => {
       gesture.cancel()
       expect(canvas.read_only).toBe(false)

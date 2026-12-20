@@ -927,9 +927,9 @@ describe('useCoreCommands', () => {
       return canvas
     }
 
-    function zoomLockedCanvas() {
+    function zoomCanvas(initial: { locked: boolean }) {
       const canvas = installCanvas()
-      canvas.read_only = true
+      canvas.read_only = initial.locked
       canvas.dragZoomEnabled = true
       canvas.processMouseDown(
         pointerEvent('pointerdown', 100, 100, {
@@ -940,16 +940,19 @@ describe('useCoreCommands', () => {
       return canvas
     }
 
-    it('defers a toggle until drag zoom loses focus', async () => {
-      const canvas = zoomLockedCanvas()
-      await findCmd('Comfy.Canvas.ToggleLock').function()
-      expect(canvas.read_only).toBe(true)
-      window.dispatchEvent(new Event('blur'))
-      expect(canvas.read_only).toBe(false)
-    })
+    it.for([true, false])(
+      'defers a toggle until drag zoom loses focus with initial lock %s',
+      async (locked) => {
+        const canvas = zoomCanvas({ locked })
+        await findCmd('Comfy.Canvas.ToggleLock').function()
+        expect(canvas.read_only).toBe(true)
+        window.dispatchEvent(new Event('blur'))
+        expect(canvas.read_only).toBe(false)
+      },
+    )
 
     it('keeps the canvas locked after two toggles during drag zoom', async () => {
-      const canvas = zoomLockedCanvas()
+      const canvas = zoomCanvas({ locked: true })
       const toggle = findCmd('Comfy.Canvas.ToggleLock')
       await toggle.function()
       await toggle.function()

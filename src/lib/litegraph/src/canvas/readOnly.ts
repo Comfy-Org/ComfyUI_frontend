@@ -3,18 +3,15 @@ interface Canvas {
 }
 
 interface Hold {
-  canInterrupt?: () => boolean
+  initial: boolean
+  requested?: boolean
+  count: number
 }
 
-const holds = new WeakMap<Canvas, { requested: boolean; active: Set<Hold> }>()
+const holds = new WeakMap<Canvas, Hold>()
 
 export function toggleCanvasReadOnly(canvas: Canvas): void {
-  const hold = holds.get(canvas)
-  if (!hold || [...hold.active].every((entry) => entry.canInterrupt?.())) {
-    canvas.read_only = !canvas.read_only
-    return
-  }
-  canvas.read_only = !hold.requested
+  canvas.read_only = !(holds.get(canvas)?.requested ?? canvas.read_only)
 }
 
 export function deferCanvasReadOnly(
@@ -27,23 +24,22 @@ export function deferCanvasReadOnly(
   return true
 }
 
-export function holdCanvasReadOnly(
-  canvas: Canvas,
-  { canInterrupt }: Hold = {},
-): () => void {
-  const hold = holds.get(canvas) ?? {
-    requested: canvas.read_only,
-    active: new Set<Hold>(),
+export function holdCanvasReadOnly(canvas: Canvas): () => void {
+  const hold: Hold = holds.get(canvas) ?? {
+    initial: canvas.read_only,
+    count: 0,
   }
-  const entry = { canInterrupt }
-  hold.active.add(entry)
-  if (hold.active.size === 1) {
+  hold.count++
+  if (hold.count === 1) {
     holds.set(canvas, hold)
     if (!canvas.read_only) canvas.read_only = true
   }
+  let released = false
   return () => {
-    if (!hold.active.delete(entry) || hold.active.size) return
+    if (released) return
+    released = true
+    if (--hold.count) return
     holds.delete(canvas)
-    canvas.read_only = hold.requested
+    canvas.read_only = hold.requested ?? hold.initial
   }
 }

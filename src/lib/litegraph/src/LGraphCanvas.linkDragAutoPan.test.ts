@@ -251,9 +251,11 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.read_only).toBe(false)
   })
 
-  it('keeps a lock requested while the active link still owns Space pan', () => {
+  it('keeps a lock requested by a second toggle during an active link pan', () => {
     dragLinkTo(300, 300)
     space('keydown')
+    toggleCanvasReadOnly(canvas)
+    expect(canvas.read_only).toBe(true)
     toggleCanvasReadOnly(canvas)
     window.dispatchEvent(new Event('blur'))
     expect(canvas.dragging_canvas).toBe(false)

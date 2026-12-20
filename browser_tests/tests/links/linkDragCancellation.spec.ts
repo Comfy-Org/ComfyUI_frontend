@@ -44,6 +44,40 @@ for (const { renderer, tag } of [
 }
 
 test(
+  'window blur restores editing during a Space-panned link drag before keyup',
+  { tag: ['@canvas'] },
+  async ({ comfyPage, comfyMouse }) => {
+    await comfyPage.workflow.loadWorkflow('links/device_scale_link_drop')
+    const source = await comfyPage.nodeOps.getNodeRefById(1)
+    const output = await source.getOutput(0)
+    const start = await output.getPosition()
+    const { page } = comfyPage
+    const state = () =>
+      page.evaluate(() => {
+        const canvas = window.app!.canvas
+        return {
+          connecting: canvas.linkConnector.isConnecting,
+          readOnly: canvas.read_only,
+          panning: canvas.dragging_canvas,
+        }
+      })
+
+    await comfyMouse.move(start)
+    await comfyMouse.drag({ x: start.x + 60, y: start.y })
+    await page.keyboard.down('Space')
+    await expect
+      .poll(state)
+      .toEqual({ connecting: true, readOnly: true, panning: true })
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await expect
+      .poll(state)
+      .toEqual({ connecting: false, readOnly: false, panning: false })
+    await page.keyboard.up('Space')
+    await comfyMouse.drop()
+  },
+)
+
+test(
   'window blur cancels a subgraph input drag without removing its existing link',
   { tag: ['@canvas', '@subgraph'] },
   async ({ comfyPage, comfyMouse }) => {

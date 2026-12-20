@@ -2357,7 +2357,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     ) {
       const canvasWindow = this.getCanvasWindow()
       canvasWindow.addEventListener('blur', this._finishDragZoom)
-      canvasWindow.addEventListener('pointerup', this._onZoomPointerUp, true)
+      canvasWindow.addEventListener('pointerup', this._onZoomPointerEnd, true)
       this._dragZoomStart = {
         pointerId: e instanceof PointerEvent ? e.pointerId : null,
         pos: [e.x, e.y],
@@ -3216,7 +3216,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.graph.change()
   }
 
-  private readonly _onZoomPointerUp = (event: PointerEvent) => {
+  private readonly _onZoomPointerEnd = (event: PointerEvent) => {
     const start = this._dragZoomStart
     if (
       start &&
@@ -3232,7 +3232,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!start) return
     const canvasWindow = this.getCanvasWindow()
     canvasWindow.removeEventListener('blur', this._finishDragZoom)
-    canvasWindow.removeEventListener('pointerup', this._onZoomPointerUp, true)
+    canvasWindow.removeEventListener('pointerup', this._onZoomPointerEnd, true)
     this._dragZoomStart = null
     start.release()
   }
@@ -3852,7 +3852,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, pointer } = this
     if (!graph) return
 
-    this._onZoomPointerUp(e)
+    this._onZoomPointerEnd(e)
 
     this.adjustMouseEvent(e)
 
@@ -3937,8 +3937,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
   }
 
-  processMouseCancel(): void {
-    this._finishDragZoom()
+  processMouseCancel(event?: PointerEvent): void {
+    if (event) this._onZoomPointerEnd(event)
+    else this._finishDragZoom()
     console.warn('Pointer cancel!')
     this.pointer.reset()
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
@@ -4041,9 +4042,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (e.key === ' ') {
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          release: holdCanvasReadOnly(this, {
-            canInterrupt: () => !getLinkPress(this.linkConnector)?.onBlur,
-          }),
+          release: holdCanvasReadOnly(this),
         }
         const press = getLinkPress(this.linkConnector)
         if (press) press.onBlur = this._interruptSpacePan
