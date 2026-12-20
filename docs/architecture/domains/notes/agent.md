@@ -219,7 +219,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 
 ## CRDT subscription lifecycle (`AgentCrdtDocLifecycle`)
 
-- The doc id is persisted per tab in sessionStorage with a page-load nonce and a 5-minute sliding TTL, re-stamped at most every half TTL, so an in-page remount can rebind. A full reload never rebinds and a duplicated tab gets a new nonce. It is a remount aid only; replica continuity across a panel close belongs to the session registry of ADR-CRDT-FOLLOWER-0052.
+- The doc id is persisted per tab in sessionStorage with a page-load nonce and a 5-minute sliding TTL, re-stamped at most every half TTL, so an in-page remount can rebind. A full reload never rebinds and a duplicated tab gets a new nonce. It is a remount aid only; replica continuity across a panel close belongs to the session registry of ADR-CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.
 - A server refusal (`doc_subscribed {ok:false}`) is retried with backoff, because transport reconcile cannot fix a delivered frame.
 - A refusal that arrives after a confirm and before the next send is a late answer to an older attempt and is discarded unless it invalidates the subscription.
 - The stale-channel probe calls `resubscribe()`, not `reconcile()`, because intent equals reality on a stale channel.
@@ -245,7 +245,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `followerDoc.applyRemoteUpdate` decodes the whole update first, so apply is all-or-nothing.
 - Frame base64 must be canonical, because `atob` is lenient. The encoded-field cap matches cloud's `MaxDocFrameB64Len`. The awareness size check is defence in depth; Go HTML-escapes, so the server count is stricter.
 - Effect-frame actors are advisory and dropped if malformed. `doc_reset` carries no payload; fresh state arrives through normal catch-up.
-- The schema gate is checked on every merged frame (see ADR-CRDT-FOLLOWER-0086).
+- The schema gate is checked on every merged frame (see ADR-CRDT-FOLLOWER-schema-gate-fails-closed-per-frame-and-never-migrates).
 - Confirmed human deletes stay pending until their effect frame arrives.
 - `appliedLive` excludes catch-up frames, because a canvas-sync baseline would otherwise read the catch-up as its own update. Outcome counters are disjoint and counted where each outcome is decided.
 - The client parser never filters a `doc_ops` batch member by member: a malformed or deferred entry such as `reset_doc` travels in place to `applyOps`, which produces the real abort-remainder verdict, or the whole frame is rejected as `invalid_frame`.
@@ -307,7 +307,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - A subscribe catch-up merges into the canvas and has no authority over state the document does not carry: an autogrow spare slot, a node colour, a manual title, or nodes the document has never heard of.
 - The follower applies `connect` through `LGraphNode.connect`, so autogrow hooks keep the spare slot; growing an autogrow group must not retarget wires below it, because saved documents address inputs by index.
 - A hand-added node whose `add_node` is unacknowledged survives the first catch-up after reload.
-- Agent writes never take the camera off content the user is viewing; empty-canvas framing follows ADR-AGENT-VIEWPORT-0062.
+- Agent writes never take the camera off content the user is viewing; empty-canvas framing follows ADR-AGENT-VIEWPORT-agent-batches-on-an-empty-canvas-are-framed-not-relocated.
 - The first frame after a subscribe is a resync and never repositions nodes, so a template insert must arrive after the catch-up has been applied to be placed beside existing content.
 - Moving the follower to full-snapshot reconcile, unstable node keys, or eager reset sweeps reintroduces reported bugs (spare-slot loss, blank canvas during runs, media restarts); the agent specs under `browser_tests/tests/agent/` pin these.
 
@@ -317,7 +317,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - The minter collects one tick's intents synchronously and enqueues them as one batch at end of tick. `add_node` is snapshotted then because paste configures after adding, and a node added and removed in one tick mints nothing.
 - The bound root graph id comes from serialized state, not the live canvas, so it is correct during a tab switch.
 - The doc-bound check reads the live graph at mint time and never latches, because a workflow switch rebuilds the canvas without changing panel flags and `LGraph.clear` rotates a graph id in place.
-- A doc-bound root graph mints node ids from the range disjoint from the agent's (see ADR-GRAPH-MODEL-0090).
+- A doc-bound root graph mints node ids from the range disjoint from the agent's (see ADR-GRAPH-MODEL-doc-bound-graphs-mint-node-ids-disjoint-from-the-agent).
 - `shouldMint` checks only the flag, the binding and teardown, so the binding outlives the turn and typing into an agent-created widget while the agent is idle still round-trips.
 - A canvas rename mints `set_node_field`; title and `mode` are in the frozen op vocabulary. Changes to that vocabulary or to relay validation need matching follower and sender updates.
 - The minter strips `flags.ghost`, and the private `__incarnation` key never leaks into a pasted `add_node`.
@@ -338,7 +338,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 - `GraphOperation` is derived from the package's op union; only the transport layer adds `op_id`, `actor`, `base_version` and `stamp`.
 - `op_id` is minted once and every resend reuses it; the host rejects reuse with a changed payload.
 - Batches cap at 256 ops and 4 MiB, `clear` is always a batch of one, and an oversized single op ships alone for the host to reject.
-- Each op is serialized once at admission and its wire payload and `op_id` are captured then, so a stateful `toJSON` cannot change what is sent; serialization failures settle at admission. The only later change is the counter lift of an unsent batch under ADR-CRDT-STAMPS-0051.
+- Each op is serialized once at admission and its wire payload and `op_id` are captured then, so a stateful `toJSON` cannot change what is sent; serialization failures settle at admission. The only later change is the counter lift of an unsent batch under ADR-CRDT-STAMPS-human-ops-stamp-above-what-they-have-received.
 - Admission is synchronous and delivery deferred to end of tick, so retargeting cannot change pinned identity while N-node edits still batch.
 - `opSender` keeps one batch in flight, FIFO, and re-entrant admissions queue behind the current one to keep `base_version` order. The host judges batches in order, so once a later edit's verdict is in every earlier mint has been judged.
 - A batch is bound to its workflow id at enqueue and the bound workflow is re-read before every send; an unbound batch settles `unconfirmed` if transmitted, `undeliverable` otherwise. While the tab is inactive the sender parks instead, so a queued delete reaches the same workflow on return.
@@ -366,7 +366,7 @@ Constraints that code in the `agent` domain must keep. Edit this file with the c
 
 ## Automatic panel opens
 
-- Closing the Agent panel (`agentPanelStore.close`) or declining the Agent on the consent card ends automatic panel opens permanently: `endAutomaticActivationVisits` (`automaticPanelOpens.ts`) persists `Comfy.AgentPanel.autoOpenEnded`, and `claimAutomaticActivationVisit` and `automaticActivationVisitsComplete` honour it, because reopening after a close or decline reads as the product ignoring the user's answer. This replaces the remaining activation visits of ADR-AGENT-CONSENT-0045.
+- Closing the Agent panel (`agentPanelStore.close`) or declining the Agent on the consent card ends automatic panel opens permanently: `endAutomaticActivationVisits` (`automaticPanelOpens.ts`) persists `Comfy.AgentPanel.autoOpenEnded`, and `claimAutomaticActivationVisit` and `automaticActivationVisitsComplete` honour it, because reopening after a close or decline reads as the product ignoring the user's answer. This replaces the remaining activation visits of ADR-AGENT-CONSENT-desktop-introduction-response-is-not-consent.
 - The top bar entry stays after automatic opens end, so the Agent remains one click away.
 - When `Comfy.AgentPanel.autoOpenEnded` cannot be saved, the page still stops opening the panel and reports the failure once.
 - Activation-visit funnels lose the second visit for users who close or decline on the first; re-enabling automatic opens for these users needs a new decision, not a counter reset.

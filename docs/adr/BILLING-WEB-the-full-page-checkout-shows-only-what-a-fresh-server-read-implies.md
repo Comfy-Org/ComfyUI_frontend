@@ -1,4 +1,4 @@
-# ADR-BILLING-WEB-0085: The full-page checkout shows only what a fresh server read implies about money
+# ADR-BILLING-WEB-the-full-page-checkout-shows-only-what-a-fresh-server-read-implies: The full-page checkout shows only what a fresh server read implies about money
 
 Date: 2026-12-05
 

@@ -9,7 +9,7 @@ Constraints that code in the `telemetry` domain must keep. Edit this file with t
 - When telemetry is opted out, the Syft UMD installs a `SyftDisabledClient`, which has only `enable()`, as `window.syft` instead of a `SyftDataClient`.
 - `rumBeforeSend` redacts a long-task script's `invoker` as well as its `source_url`, because a `classic-script` invoker is the script's own `src`, query string included.
 - `installNodeAddedTelemetry` skips bulk additions during workflow load because `workflow_imported` covers them. `withNodeAddSource` is synchronous because `onNodeAdded` fires synchronously inside `graph.add()`.
-- `getExecutionContext` takes template names from `fullFilename` minus `.json` so `.app` suffixes match `knownTemplateNames` (see ADR-WORKFLOW-MANAGEMENT-0095); the `template_*` fields are set only when `is_template` is true.
+- `getExecutionContext` takes template names from `fullFilename` minus `.json` so `.app` suffixes match `knownTemplateNames` (see ADR-WORKFLOW-MANAGEMENT-app-mode-workflows-use-the-app-json-suffix); the `template_*` fields are set only when `is_template` is true.
 - Desktop host identity: the renderer reports `pending` before Firebase resolves; Desktop's main process arbitrates across partitions.
 - Search queries are truncated to cap PII, while `query_length` keeps the full length.
 - `useTelemetry()` returns null in OSS builds, where no registry is installed, so callers use optional chaining (`useTelemetry()?.trackAuth(...)`) and every tracking call is a no-op there.

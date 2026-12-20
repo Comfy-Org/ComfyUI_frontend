@@ -6,7 +6,7 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 
 - `detachNodeFromStores` on a node that may return (undo of a deletion) keeps its widget values and drops only ordering; a node whose graph goes away takes its values with it.
 - `detachAllNodesFromStores` covers removal of a subgraph definition; `LGraph.clear` detaches through `teardownOwnedGraphs`, which calls `detachNodeFromStores` with `discard-values` for each node of the graphs it owns.
-- Only one live graph may claim a root graph id; the registries reject a second claimant and the id-owning caller remints (ADR-ECS-IDENTITY-0016). Code that loads the same workflow id twice, including test harnesses, calls `graph.clear()` on the first instance before configuring the second.
+- Only one live graph may claim a root graph id; the registries reject a second claimant and the id-owning caller remints (ADR-ECS-IDENTITY-entity-id-collision-policy-and-recovery). Code that loads the same workflow id twice, including test harnesses, calls `graph.clear()` on the first instance before configuring the second.
 - `LGraph._id` is a `shallowRef`, because `configure` reassigns it on every workflow load and reactive consumers key on the root graph id.
 
 ## Link and reroute stores
@@ -30,8 +30,8 @@ Constraints that code in the `graph-model` domain must keep. Edit this file with
 ## Node id allocation
 
 - `mintSequentialId` skips reserved ids and wraps to an unused safe integer at the boundary, so a plain increment of `state.lastNodeId` would reuse a reserved id.
-- `observeNodeId` only raises the sequential counter to ids it has seen, which leaves the accepted same-baseline collision gap on non-doc-bound graphs (see ADR-GRAPH-MODEL-0090).
-- `idAllocation.ts` stays pure and context-free; `LGraph` decides the mint mode through `nodeIdMintModeFor` (see ADR-GRAPH-MODEL-0090). `'crdt-disjoint'` applies only to a mint directly on a doc-bound root graph; nodes owned by a subgraph keep sequential ids.
+- `observeNodeId` only raises the sequential counter to ids it has seen, which leaves the accepted same-baseline collision gap on non-doc-bound graphs (see ADR-GRAPH-MODEL-doc-bound-graphs-mint-node-ids-disjoint-from-the-agent).
+- `idAllocation.ts` stays pure and context-free; `LGraph` decides the mint mode through `nodeIdMintModeFor` (see ADR-GRAPH-MODEL-doc-bound-graphs-mint-node-ids-disjoint-from-the-agent). `'crdt-disjoint'` applies only to a mint directly on a doc-bound root graph; nodes owned by a subgraph keep sequential ids.
 - `'crdt-disjoint'` forces bit 40 clear and bit 41 set. It relies on comfy-cli's `mint_id()` returning `2**40 | random52` (comfy-cli commit aec5220); if comfy-cli stops setting bit 40, the partition breaks silently, and `matchesReservedBitConvention` would not flag an agent id with bit 40 clear and bit 41 set.
 - `matchesReservedBitConvention` accepts any id with bit 41 set and only guarantees that an id failing it has both reserved bits clear; it cannot tell the app's and the agent's mints apart.
 - Nonnumeric legacy ids (`"named"`, `"57:3"`) predate the reserved-bit conventions and return `false` instead of throwing; `isReservedBitRangeNodeId` tells callers whether the convention applies at all.

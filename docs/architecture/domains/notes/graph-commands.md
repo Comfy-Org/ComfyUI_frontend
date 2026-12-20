@@ -5,7 +5,7 @@ Constraints that code in the `graph-commands` domain must keep. Edit this file w
 ## Doc-bound probe
 
 - Litegraph learns which root graph is bound to the agent's document through a probe the app registers in `docBoundGraphs.ts` and litegraph pulls at mint time, because litegraph must not import the app layer and pulling keeps no second copy of the binding state.
-- `attachDocOpMinter` is the only probe registrant, so a graph mints from the shared-safe id range exactly when its edits go to the document (see ADR-GRAPH-MODEL-0090).
+- `attachDocOpMinter` is the only probe registrant, so a graph mints from the shared-safe id range exactly when its edits go to the document (see ADR-GRAPH-MODEL-doc-bound-graphs-mint-node-ids-disjoint-from-the-agent).
 
 ## Graph intents
 

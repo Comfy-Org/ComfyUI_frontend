@@ -1,4 +1,4 @@
-# ADR-BILLING-0082: Billing commands decline a pending operation they did not issue instead of joining it
+# ADR-BILLING-billing-commands-decline-a-pending-operation-they-did-not-issue: Billing commands decline a pending operation they did not issue instead of joining it
 
 Date: 2026-12-05
 

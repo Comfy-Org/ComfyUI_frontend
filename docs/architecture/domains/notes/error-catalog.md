@@ -4,7 +4,7 @@ Constraints that code in the `error-catalog` domain must keep. Edit this file wi
 
 ## Resolution and matching
 
-- `catalogIds` holds front-end catalog ids only for errors that combine several sources or do not map one-to-one to an API error type. A simple validation mapping keeps the API error type as its identity and stays in `validationErrorResolver`. This is how this repo reads ADR-ERROR-CATALOG-0078's single source of identity.
+- `catalogIds` holds front-end catalog ids only for errors that combine several sources or do not map one-to-one to an API error type. A simple validation mapping keeps the API error type as its identity and stays in `validationErrorResolver`. This is how this repo reads ADR-ERROR-CATALOG-one-catalog-id-for-every-run-error-surface's single source of identity.
 - `accountPreconditionRouting` treats sign-in, subscription and credit refusals as gating states. Each opens its own modal and is left out of the error panel and the error count.
 - Resolvers keep the raw API message and details as fallbacks for when no catalog key exists. The `catalogI18n` helpers stay inside the catalog folder, so UI code only consumes resolved display fields and never formats raw catalog keys itself.
 - Runtime errors share generic exception labels, so `runtimeErrorMatcher` matches on narrow, stable messages, exactly or by prefix where possible. A few signatures, such as GPU out-of-memory and content rejection, use `message.includes` and can match text anywhere in the message.

@@ -1,4 +1,4 @@
-# ADR-REMOTE-CONFIG-0092: URL feature flag overrides apply only to Comfy employees
+# ADR-REMOTE-CONFIG-url-feature-flag-overrides-apply-only-to-comfy-employees: URL feature flag overrides apply only to Comfy employees
 
 Date: 2026-12-05
 

@@ -12,7 +12,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - `retryAfterSeconds` is set only when `Retry-After` was a whole number of seconds; the HTTP-date form is not read.
 - `serverCode` is branded: only `readBillingErrorCode` mints it, `matchesServerCode` compares it, `unwrapServerCode` is the single widening for a host error store, and it is never rendered.
 - `serverMessage` is the server's customer-facing sentence; a host may show it, and nothing in the core branches on it.
-- A 401 the transport re-minted and retried is a real refusal; a 401 on a transport holding no credential (`authenticationNotRenewable`) is `NOT_AUTHENTICATED`, because `ACCESS_DENIED` tells the user not to try again. (see ADR-BILLING-0081)
+- A 401 the transport re-minted and retried is a real refusal; a 401 on a transport holding no credential (`authenticationNotRenewable`) is `NOT_AUTHENTICATED`, because `ACCESS_DENIED` tells the user not to try again. (see ADR-BILLING-a-billing-write-is-retried-after-a-401-only-with-an-idempotency-key)
 - Generated schemas decode int64 as `bigint` while the types say `number`; amounts and credit counts are read as safe integers, and a value past 2^53 fails the read as malformed so no price is published rounded. Commands send request amounts such as `amount_cents` as JSON numbers, because the transport never serializes a bigint.
 - Strings in a plan-change quote (`discounts[]`, `promotion`) are product copy to render, not identifiers to match; its `credits_today` and `credits_next_period` are the whole credit counts to show, never derived from the rounded cent amounts.
 
@@ -63,7 +63,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 ## Operation lifecycle (`operationLifecycle.ts`, `billingOperationStore`)
 
-- The lifecycle is framework-free: the host renders `actionUrl`/`challenge`, performs the effect and reports back through `reportChallenge*` and `wake`. (see ADR-BILLING-0082)
+- The lifecycle is framework-free: the host renders `actionUrl`/`challenge`, performs the effect and reports back through `reportChallenge*` and `wake`. (see ADR-BILLING-billing-commands-decline-a-pending-operation-they-did-not-issue)
 - Cadence, budgets, parked-on-customer rules and echo suppression match the cloud app's `billingOperationStore`; change both rails together or migrate the legacy rail first.
 - `begin` is single-flight per kind within a scope, adopts the backend's pending operation instead of issuing a second, observes the issued id from the moment it exists, and resolves on adoption, not settlement (`settled`); an attempt a scope change already doomed to `SUPERSEDED` never stands in for a new caller's.
 - `recover` reattaches to the backend's pending operation first, then the tab-local pointer, and resolves undefined when nothing is recoverable. When the server reports nothing pending, one read decides a pointed-at operation and a stale pointer is dropped, never re-observed on a schedule.
@@ -252,7 +252,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 ## billing-web entry links and routing
 
-- The entry URL is routing input only: no token, secret, authoritative price or caller-chosen return URL, and a workspace id is a requested scope, never authorization. (see ADR-BILLING-0083)
+- The entry URL is routing input only: no token, secret, authoritative price or caller-chosen return URL, and a workspace id is a requested scope, never authorization. (see ADR-BILLING-billing-return-destinations-come-from-a-closed-per-environment-registry)
 - `@comfyorg/billing-contract` stays dependency-free and framework-free; `entryFields.ts` is the one table for builder and parser, except an unreadable `promo` is kept exactly as carried and reported to its field instead of refusing the link, never reaching a URL, because a promo code only prefills a field.
 - The parser ignores unknown query parameters so a product can add analytics parameters, and validates everything the contract names because the URL is untrusted. A `source` outside `BILLING_SOURCES` reads as no source, and the builder leaves it off the link.
 - `parseBillingEntry` accepts a full href or a router's path-and-query (resolved against `CONTRACT_PARSE_BASE`, `https://billing.invalid/`, which is never read back and cannot reach a real host); anything that is not a `/v1` billing route, malformed strings included, is `UNSUPPORTED_VERSION`. `parseUrl` turns strings into a `URL` and a parse failure is a value, not an exception.
@@ -279,7 +279,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 - `listen()` in `billingWebSession.ts` is the single owner of the lazy identity's `activate()`, bounded by the config fetch's own timeout, so `pending` always resolves to a definite phase. `useBilledScope` serves only views inside the billing shell, which mounts once the mode is decided.
 - The sign-in page (`signInState.ts`) is one union with a pure transition; the in-flight popup attempt owns the outcome when Firebase's restore listener also fires. New sign-in paths add reducer events.
 - The session client runs with `autoMint: false` and `useSignInController` is the only mint driver, reading the entry binding live, because a warm-up mint would target a stale binding. Leaving the page is driven by the state transition, since the client publishes before the mint promise resolves.
-- Requests run against the workspace their JWT was minted for; mints pin the session's workspace because a target-less mint resolves to personal, and a rebind re-establishes the workspace immediately. (see ADR-BILLING-WEB-0084)
+- Requests run against the workspace their JWT was minted for; mints pin the session's workspace because a target-less mint resolves to personal, and a rebind re-establishes the workspace immediately. (see ADR-BILLING-WEB-billing-web-keeps-its-credential-in-tab-scoped-session-storage)
 - On `SSO_REQUIRED` with `sso_enabled`, the page offers SSO and signs Firebase out first so the refused account is not restored on return. A workspace refusal returns the customer to the product without the refused workspace and never swaps in personal.
 - Sign-in gives its own copy only to a workspace the server named as inaccessible; a malformed or expired Firebase token gets the generic retry prompt, not `hosted.failure`'s catch-all.
 - Password recovery is one flow, owned by the Cloud app's forgot-password page (`CLOUD_FORGOT_PASSWORD_URL`); billing-web links there instead of having its own.
@@ -287,7 +287,7 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 ## billing-web full-page checkout
 
-- Every reconcile run reads the server fresh and an overtaken run drops its answer; a lifecycle refusal of recovery is unknown, not "nothing pending". (see ADR-BILLING-WEB-0085)
+- Every reconcile run reads the server fresh and an overtaken run drops its answer; a lifecycle refusal of recovery is unknown, not "nothing pending". (see ADR-BILLING-WEB-the-full-page-checkout-shows-only-what-a-fresh-server-read-implies)
 - `resolving` carries a verdict a recovered operation already reached, so its capture opens on that card, and a success this tab already saw, which ends the page only when the quote is refused (the same link revisited) and otherwise gives way to a form.
 - This page's own Pay takes its pending operation's verdict as the card, because a challenge the bank refused never settles the Pay; once the Pay settles, its own verdict, which also knows about re-quotes, has the last word.
 - Pay stays locked while money is in flight so a second click cannot charge twice.
@@ -337,6 +337,6 @@ Constraints that code in the `billing` domain must keep. Edit this file with the
 
 ## Planless checkout links
 
-- `apps/billing-web/src/router.ts` keeps a planless `/v1/checkout` link only for a tab already signed in when the link is routed whose customer has the full-page checkout flag, because the full-page checkout explains it on billing-web (it shows the plan-unavailable screen, since it has no in-page plan selection); everyone else is sent back to the host (a ComfyUI link to Platform Plans, a Platform link to its registered `return_to`, which can be the Platform account root or another product's page), a signed-out tab at once and a signed-in tab once its checkout UI variant resolves to something other than `full_page`, as ADR-BILLING-WEB-0038 rule 3 requires (exception: ADR-BILLING-WEB-0097).
+- `apps/billing-web/src/router.ts` keeps a planless `/v1/checkout` link only for a tab already signed in when the link is routed whose customer has the full-page checkout flag, because the full-page checkout explains it on billing-web (it shows the plan-unavailable screen, since it has no in-page plan selection); everyone else is sent back to the host (a ComfyUI link to Platform Plans, a Platform link to its registered `return_to`, which can be the Platform account root or another product's page), a signed-out tab at once and a signed-in tab once its checkout UI variant resolves to something other than `full_page`, as ADR-BILLING-WEB-checkout-only-hosts-own-plan-selection rule 3 requires (exception: ADR-BILLING-WEB-full-page-checkout-keeps-planless-checkout-links).
 - While the full-page checkout flag is unanswered the router does not apply the link's workspace, though a workspace the tab is already bound to stays bound, and an answer that arrives after a newer navigation does nothing.
 - `/v1/pricing` always sends the customer to the host; plan selection still belongs to host apps, and removing the full-page checkout flag returns planless links to the original rule 3.

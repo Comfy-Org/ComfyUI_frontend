@@ -4,7 +4,7 @@ Constraints that code in the `canvas-renderer` domain must keep. Edit this file 
 
 ## Canvas store and adapters
 
-- `canvasStore` does not import `promotionUtils`, because `promotionUtils` imports the store; `promotionUtils` hands its promote function to the store through `providePromoteRecommendedWidgets` when it loads (see ADR-MODULES-ACCESSORS-0046).
+- `canvasStore` does not import `promotionUtils`, because `promotionUtils` imports the store; `promotionUtils` hands its promote function to the store through `providePromoteRecommendedWidgets` when it loads (see ADR-MODULES-ACCESSORS-late-bound-accessors-break-import-cycles).
 - `canvasStore` binds its `node:before-removed` selection listener to the on-screen graph only, because selection only ever holds items from that graph.
 - `linkConnectorAdapter` caches one `LinkConnectorAdapter` per graph in a `WeakMap`, so rendering and interaction share one adapter's state.
 

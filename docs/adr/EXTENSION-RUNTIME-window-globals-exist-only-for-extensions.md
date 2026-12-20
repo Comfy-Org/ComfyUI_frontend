@@ -1,4 +1,4 @@
-# ADR-EXTENSION-RUNTIME-0087: window.app and window.graph exist only for extensions; first-party code uses useApp()
+# ADR-EXTENSION-RUNTIME-window-globals-exist-only-for-extensions: window.app and window.graph exist only for extensions; first-party code uses useApp()
 
 Date: 2026-12-05
 

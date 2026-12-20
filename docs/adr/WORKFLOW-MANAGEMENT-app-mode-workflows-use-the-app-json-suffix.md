@@ -1,4 +1,4 @@
-# ADR-WORKFLOW-MANAGEMENT-0095: App Mode workflows are marked by the .app.json filename suffix
+# ADR-WORKFLOW-MANAGEMENT-app-mode-workflows-use-the-app-json-suffix: App Mode workflows are marked by the .app.json filename suffix
 
 Date: 2026-12-05
 

@@ -6,7 +6,9 @@ Date: 2026-09-19
 
 Accepted
 
-Amended by ADR-CRDT-FOLLOWER-0086 (The follower's schema gate fails closed per frame and never migrates the document): a later readable frame on the same lineage clears the schema gate, so it is no longer held until a host `doc_reset`.
+## Amendments
+
+Amended by ADR-CRDT-FOLLOWER-schema-gate-fails-closed-per-frame-and-never-migrates (The follower's schema gate fails closed per frame and never migrates the document): a later readable frame on the same lineage clears the schema gate, so it is no longer held until a host `doc_reset`.
 
 ## Context
 

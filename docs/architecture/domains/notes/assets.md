@@ -33,7 +33,7 @@ Constraints that code in the `assets` domain must keep. Edit this file with the 
 - `enrichWithJobAssets` pairs outputs with `GET /api/jobs/{id}/assets` by filename. When filenames repeat, it pairs by `(filename, node_id)`, with node ids converted to strings. Anything still ambiguous stays unresolved, because the endpoint returns no subfolder and no guaranteed order, and a wrong pairing would show one file's preview under another file's identity. An empty response leaves the items unresolved, so a backend without this endpoint still works.
 - `findOutputAsset` tries an exact hash match first on every deployment, because cloud output filenames are content hashes. If no hash matches, it falls back to `name_contains` and requires an exact name match.
 - `getTotalAssetOutputCount` groups selected outputs by job. Each job counts the larger of the parent's `outputCount` and the number of distinct children selected, so an expanded stack that selects a parent and its children never counts the job twice.
-- Every asset drag surface writes its payload through `startAssetDrag` (see ADR-ASSETS-DRAG-DROP-0035).
+- Every asset drag surface writes its payload through `startAssetDrag` (see ADR-ASSETS-DRAG-DROP-asset-card-drag-uses-file-url).
 - A job-grouped output card carries the job id as its `id`; the assets-API id of the asset holding its own file is `user_metadata.assetId`, which `getAssetContentId` reads before falling back to `id`.
 - `extractApiPromptFromAsset` returns the job's stored API-format prompt unvalidated, so callers gate it with `app.isApiJson` before loading it; only API-submitted jobs store one, so it is the fallback for assets whose job embeds no editor workflow.
 

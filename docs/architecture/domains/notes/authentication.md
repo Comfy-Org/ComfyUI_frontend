@@ -6,10 +6,10 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 
 - API-key sessions are bound to one server-resolved workspace, and a Desktop build without workspace switching keeps the host session's workspace; neither shows workspace discovery or switching.
 - A workspace switch made in Desktop re-scopes the view's credential: the tab drops its old scope at once and adopts the new workspace only after the account's list confirms it.
-- The tab's workspace is read at boot, before the snapshot subscriber can overwrite it with a boot-time personal mint; this per-tab boot workspace narrows the browser-wide `Comfy.Workspace.LastWorkspaceId` fallback of ADR-AUTH-WORKSPACE-0036.
+- The tab's workspace is read at boot, before the snapshot subscriber can overwrite it with a boot-time personal mint; this per-tab boot workspace narrows the browser-wide `Comfy.Workspace.LastWorkspaceId` fallback of ADR-AUTH-WORKSPACE-workspace-deep-link-contract.
 - Mint and refresh belong to the `@comfyorg/account-core` session client; the store keeps host policy only (telemetry, toasts, legacy media session cookie rotation, the issued-token grace map, teardown). The scheduler's proactive chain also keeps cookie-authenticated media loads alive past cookie expiry.
 - The unified JWT is held in memory only, because a persisted JWT can outlive its server expiry; a reload re-mints.
-- Only re-mints rotate the legacy media session cookie; the login mint and workspace switches establish it themselves. An adopted cross-tab rotation still notifies the cookie and `onAuthTokenRefreshed`. This cookie is not `__Host-comfy_session`, which is never rotated. (see ADR-AUTHENTICATION-0179)
+- Only re-mints rotate the legacy media session cookie; the login mint and workspace switches establish it themselves. An adopted cross-tab rotation still notifies the cookie and `onAuthTokenRefreshed`. This cookie is not `__Host-comfy_session`, which is never rotated. (see ADR-AUTHENTICATION-one-tab-per-user-and-workspace-refreshes-the-session)
 - Expired token contexts stay in a short grace window so a concurrent reactive-401 replay for the just-rotated token still resolves, then are evicted so the map stays bounded.
 - The transport mints only for the store's own target, because the session client caches per target and any other target would re-mint on every request.
 - `unifiedUser` waits for the identity port's user to equal the app's current user and fails closed on a ceiling, so observer order against `authStore` does not matter.
@@ -48,7 +48,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - A one-shot stream body cannot be replayed and is not retried.
 - `remintUnifiedOnce` itself surfaces a permanent session error and ends the workspace session; the retry seams only turn its `null` into the original 401 and report an unexpected throw as `auth_unified_remint_unexpected`.
 - The axios path clones the config so the new bearer never leaks into a caller's reference.
-- The billing session transport shares this rule with two deliberate differences. (see ADR-BILLING-0081)
+- The billing session transport shares this rule with two deliberate differences. (see ADR-BILLING-a-billing-write-is-retried-after-a-401-only-with-an-idempotency-key)
 
 ## Session client (`@comfyorg/account-core`)
 
@@ -80,7 +80,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 - The scheduler holds no session state and commits through the client, which stays the single owner of `credential` and `failure`.
 - It arms at expiry minus buffer, retries transient failures with doubling backoff, commits permanent failures, and after exhausted retries serves the credential until expiry and then fails closed on its own timer, so re-arming never cancels the fail-close.
 - Refresh reuses the target that produced the live credential so it coalesces with any reactive re-mint.
-- The lease is keyed by the server-resolved workspace, because a personal `{}` mint resolves to a workspace the target string cannot name. (see ADR-AUTHENTICATION-0179)
+- The lease is keyed by the server-resolved workspace, because a personal `{}` mint resolves to a workspace the target string cannot name. (see ADR-AUTHENTICATION-one-tab-per-user-and-workspace-refreshes-the-session)
 - A leadership grant is honoured only for the coordination generation that requested it; a grant that lands after the request was abandoned returns at once, releasing the lock to the next tab.
 - Promotion re-arms the schedule unconditionally; a latch skips the redundant re-arm when the grant fires synchronously.
 - Every committed mint is published once a coordination key exists (leadership changes only refresh timing; any tab, the leader included, adopts a strictly newer same-user, same-workspace credential, which is how a leader recovers from a sibling's fallback mint), so reactive re-mints reach siblings; adoption is itself a commit that supersedes any in-flight mint of this tab's own, never republishes, and the monotonic-expiry check prevents loops.
@@ -138,7 +138,7 @@ Constraints that code in the `authentication` domain must keep. Edit this file w
 
 ## Firebase entry (`@comfyorg/account-core/firebase`)
 
-- The entry is the only place the package touches the Firebase SDK; `importGuard.test.ts` keeps `./core` free of it. Provider scopes and `select_account` match the cloud app. (see ADR-AUTHENTICATION-0180)
+- The entry is the only place the package touches the Firebase SDK; `importGuard.test.ts` keeps `./core` free of it. Provider scopes and `select_account` match the cloud app. (see ADR-AUTHENTICATION-sign-in-uses-firebase-popups-never-redirects)
 - The package initializes a named app so it never contends with another script's default app; an existing app under that name must be the same project, compared on session-selecting fields excluding `appId`.
 - Host `persistence` goes to `initializeAuth` as is (Firebase's default when omitted), so a conflicting initialization fails with `auth/already-initialized` instead of silently winning.
 - A host that passes its own `Auth` gets no second app or persistence store, and may set `watchPopupSignIn` only if it created that `Auth` with `watchedPopupRedirectResolver`. When only the popup watch asked for `initializeAuth`, an existing `Auth` for the app is reused unwatched rather than failing sign-in.

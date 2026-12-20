@@ -6,7 +6,9 @@ Date: 2026-09-27
 
 Accepted
 
-Amended by [ADR-BILLING-WEB-0097](BILLING-WEB-0097-full-page-checkout-keeps-planless-checkout-links.md) (rule 3).
+## Amendments
+
+Amended by [ADR-BILLING-WEB-full-page-checkout-keeps-planless-checkout-links](BILLING-WEB-full-page-checkout-keeps-planless-checkout-links.md) (rule 3).
 
 ## Context
 

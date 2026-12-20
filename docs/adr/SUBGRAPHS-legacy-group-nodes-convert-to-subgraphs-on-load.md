@@ -1,4 +1,4 @@
-# ADR-SUBGRAPHS-0093: Legacy group nodes convert to subgraphs on load
+# ADR-SUBGRAPHS-legacy-group-nodes-convert-to-subgraphs-on-load: Legacy group nodes convert to subgraphs on load
 
 Date: 2026-12-05
 

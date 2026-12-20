@@ -4,7 +4,7 @@ Constraints that code in the `workflow-persistence` domain must keep. Edit this 
 
 ## Storage keys
 
-- Tab pointers (active path and open paths) are per tab in sessionStorage keyed by client id and drafts are per workspace in localStorage, with a workspace-keyed localStorage copy of each pointer as the restart fallback (see ADR-WORKFLOW-PERSISTENCE-0096).
+- Tab pointers (active path and open paths) are per tab in sessionStorage keyed by client id and drafts are per workspace in localStorage, with a workspace-keyed localStorage copy of each pointer as the restart fallback (see ADR-WORKFLOW-PERSISTENCE-tab-pointers-are-per-tab-drafts-are-per-workspace).
 - `getWorkspaceId` and `currentWorkspaceId` read the workspace id from sessionStorage on every call and never cache it at module load, because the workspace auth store may not have written it when the module is first imported and operations after a workspace switch must use the new workspace. Any new workspace-dependent storage read must do the same.
 
 ## Startup restore

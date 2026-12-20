@@ -1,4 +1,4 @@
-# ADR-NODE-DEFINITION-0091: The object_info parser accepts the shapes the ecosystem sends, not the shapes core would choose
+# ADR-NODE-DEFINITION-object-info-parser-accepts-ecosystem-shapes: The object_info parser accepts the shapes the ecosystem sends, not the shapes core would choose
 
 Date: 2026-12-05
 

@@ -1,4 +1,4 @@
-# ADR-BILLING-WEB-0097: Full-page checkout keeps planless checkout links
+# ADR-BILLING-WEB-full-page-checkout-keeps-planless-checkout-links: Full-page checkout keeps planless checkout links
 
 Date: 2026-12-06
 
@@ -6,11 +6,13 @@ Date: 2026-12-06
 
 Accepted
 
-Amends [ADR-BILLING-WEB-0038](BILLING-WEB-0038-checkout-only-hosts-own-plan-selection.md) rule 3.
+## Amendments
+
+Amends [ADR-BILLING-WEB-checkout-only-hosts-own-plan-selection](BILLING-WEB-checkout-only-hosts-own-plan-selection.md) rule 3.
 
 ## Context
 
-ADR-BILLING-WEB-0038 rule 3 sends every planless `/v1/checkout` back to
+ADR-BILLING-WEB-checkout-only-hosts-own-plan-selection rule 3 sends every planless `/v1/checkout` back to
 the host app through `return_to`. The full-page checkout (the `full_page` checkout
 UI variant) cannot complete a planless link, because it has no in-page plan
 selection, but it can explain on billing-web why the link cannot be paid

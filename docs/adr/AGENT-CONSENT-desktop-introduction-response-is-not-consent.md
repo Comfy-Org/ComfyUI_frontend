@@ -6,6 +6,8 @@ Date: 2026-10-20
 
 Accepted
 
+## Amendments
+
 Amended 2026-12-05: closing the panel or declining now ends automatic opens permanently instead of leaving the remaining activation visits. The current rule is in docs/architecture/domains/notes/agent.md.
 
 ## Context

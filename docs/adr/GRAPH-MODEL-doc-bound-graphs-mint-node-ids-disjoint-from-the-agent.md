@@ -1,4 +1,4 @@
-# ADR-GRAPH-MODEL-0090: Doc-bound graphs mint node ids from a bit range disjoint from the agent's
+# ADR-GRAPH-MODEL-doc-bound-graphs-mint-node-ids-disjoint-from-the-agent: Doc-bound graphs mint node ids from a bit range disjoint from the agent's
 
 Date: 2026-12-05
 
@@ -23,7 +23,7 @@ nodes and plain local graphs keep `'sequential'`, and a disjoint mint never
 advances the sequential counter. This separates frontend ids from agent ids
 only. Two frontend replicas both mint random ids in the same range and check
 only their own reserved ids, so they can still collide with low odds;
-ADR-CRDT-MINT-0018's clause 4 (replacements from a globally collision-free
+ADR-CRDT-MINT-merge-identity-for-node-transfers's clause 4 (replacements from a globally collision-free
 space) still needs the actor-scoped id refactor.
 
 ## Considered Options
@@ -31,7 +31,7 @@ space) still needs the actor-scoped id refactor.
 - Keep `'sequential'` everywhere: concurrent local and agent adds collide.
 - Random ids in the same range as the agent: collisions become unlikely, not
   impossible.
-- Actor-scoped ids for every graph (ADR-CRDT-MINT-0018 future work): the
+- Actor-scoped ids for every graph (ADR-CRDT-MINT-merge-identity-for-node-transfers future work): the
   durable fix, but a format change for all workflows.
 
 ## Consequences

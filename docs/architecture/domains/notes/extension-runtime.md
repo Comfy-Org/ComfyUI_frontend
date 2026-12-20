@@ -19,7 +19,7 @@ Constraints that code in the `extension-runtime` domain must keep. Edit this fil
 
 ## Legacy app surface
 
-- Clipspace state lives in `@/scripts/clipspace` and is exposed as `ComfyApp` statics because custom nodes read it there (see ADR-EXTENSION-RUNTIME-0087).
+- Clipspace state lives in `@/scripts/clipspace` and is exposed as `ComfyApp` statics because custom nodes read it there (see ADR-EXTENSION-RUNTIME-window-globals-exist-only-for-extensions).
 - Graph `onConfigure` in `app.ts` fires `onGraphConfigured` before and `onAfterGraphConfigured` after configuring; widget inputs and primitive nodes depend on both.
 - `src/scripts/ui/menu/index.ts` re-exports components so Vite shims them, and keeps the actions button group because custom scripts attach to it.
 - `legacyVhsUnbatchWarning` stays silent on Cloud, which pins the VideoHelperSuite pack version.

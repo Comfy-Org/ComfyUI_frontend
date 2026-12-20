@@ -1,4 +1,4 @@
-# ADR-BILLING-0083: Billing return destinations come from a closed per-environment registry
+# ADR-BILLING-billing-return-destinations-come-from-a-closed-per-environment-registry: Billing return destinations come from a closed per-environment registry
 
 Date: 2026-12-05
 

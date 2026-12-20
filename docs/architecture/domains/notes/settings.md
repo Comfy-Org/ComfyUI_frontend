@@ -31,7 +31,7 @@ Constraints that code in the `settings` domain must keep. Edit this file with th
 
 ## Settings dialog
 
-- The app shell registers the settings dialog component, because its subtree opens the settings dialog itself and a direct import would form a cycle (see ADR-MODULES-ACCESSORS-0046).
+- The app shell registers the settings dialog component, because its subtree opens the settings dialog itself and a direct import would form a cycle (see ADR-MODULES-ACCESSORS-late-bound-accessors-break-import-cycles).
 - Header collapse is shared module state, because the dialog is a singleton and the panel that scrolls is not the component that renders the header.
 - Header collapse uses separate collapse and expand thresholds, because collapsing grows the scroller and can clamp `scrollTop`, which would flip-flop with one threshold; it resets on panel change and unmount so a reopen does not start collapsed.
 - `useSettingsUrlLoader` strips `?settings=` in a single replace whatever its value and resolves only after the replace settles, so the next URL loader reads a clean query.

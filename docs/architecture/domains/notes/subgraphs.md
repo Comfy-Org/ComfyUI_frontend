@@ -26,7 +26,7 @@ Constraints that code in the `subgraphs` domain must keep. Edit this file with t
 
 ## Legacy group nodes
 
-- The group-node migration treats combo specs in array form as widgets, and a `forceInput` input is always a socket, matching `litegraphService` (see ADR-SUBGRAPHS-0093).
+- The group-node migration treats combo specs in array form as widgets, and a `forceInput` input is always a socket, matching `litegraphService` (see ADR-SUBGRAPHS-legacy-group-nodes-convert-to-subgraphs-on-load).
 - The group-node migration matches internal links by real slot index, falling back to position for unnamed Reroute slots, and processes converted widgets last in index order.
 - The group-node migration consumes each outer widget once, so same-named widgets stay paired with their inner node.
 - A missing group-node type is reported once per instance.
@@ -34,7 +34,7 @@ Constraints that code in the `subgraphs` domain must keep. Edit this file with t
 
 ## Navigation and viewport
 
-- `subgraphNavigationStore` resets the workflow-switch flag with `setTimeout`, not `requestAnimationFrame`, so it also resets in background tabs, and captures the outgoing viewport in a sync-flush watcher; this stands until the viewport becomes document data as proposed in ADR-GRAPH-DOCUMENT-0026.
+- `subgraphNavigationStore` resets the workflow-switch flag with `setTimeout`, not `requestAnimationFrame`, so it also resets in background tabs, and captures the outgoing viewport in a sync-flush watcher; this stands until the viewport becomes document data as proposed in ADR-GRAPH-DOCUMENT-frontend-document-model.
 - `subgraphNavigationStore` keeps a depth counter so overlapping async navigations do not release suppression early, and it blocks re-entrant `navigateToHash` during `router.replace`.
 - A failed workflow-load intent during navigation is cleared and the live graph republished.
 - Renaming a subgraph node's title from its Vue node header (`handleNodeTitleUpdate`) also sets the subgraph's `name`, because the subgraph breadcrumb takes its item labels from `subgraph.name`.

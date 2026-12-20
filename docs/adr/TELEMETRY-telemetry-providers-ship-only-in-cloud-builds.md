@@ -1,4 +1,4 @@
-# ADR-TELEMETRY-0094: Telemetry providers ship only in cloud builds
+# ADR-TELEMETRY-telemetry-providers-ship-only-in-cloud-builds: Telemetry providers ship only in cloud builds
 
 Date: 2026-12-05
 

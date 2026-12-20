@@ -220,13 +220,13 @@ Constraints that code in the `test-support` domain must keep. Edit this file wit
 ## Perf spec measurement windows
 
 - The maximum zoom-out idle metric pins scale to 0.1 although the production floor is 0.01, so it stays comparable with its baseline history and captures idle frames only; it does not measure behaviour below 0.1.
-- The 80-node subgraph transition test exits the subgraph before measuring and records only `subgraph-transition-enter`; its cost is dominated by mount time and each repeat costs about 30 seconds, so it takes one sample per CI invocation and returns early on repeats. This is an advisory-lane exception to the repetition requirement of ADR-PERF-BENCHMARKS-0022.
+- The 80-node subgraph transition test exits the subgraph before measuring and records only `subgraph-transition-enter`; its cost is dominated by mount time and each repeat costs about 30 seconds, so it takes one sample per CI invocation and returns early on repeats. This is an advisory-lane exception to the repetition requirement of ADR-PERF-BENCHMARKS-performance-evidence-and-regression-framework.
 - `cpuThrottledPanZoom.spec.ts` measures pan and progress, not zoom, and loads the graph unthrottled, applying the throttle only to the measured interaction to approximate a low-end laptop.
 - Changing any of these windows breaks comparison with stored baselines and starts a new baseline series.
 
 ## Billing-web mocked E2E (`apps/billing-web/e2e`)
 
-- The suite runs a static production build, as a preview deployment does, with its own deployment variables instead of a local `.env`, and never touches Cloud, Firebase or Stripe; live coverage is ADR-TESTING-BILLING-0031.
+- The suite runs a static production build, as a preview deployment does, with its own deployment variables instead of a local `.env`, and never touches Cloud, Firebase or Stripe; live coverage is ADR-TESTING-BILLING-real-cloud-checkout-tests.
 - Every spec targets the `test` Cloud family, with the Firebase config served from the mocked `/api/features` and a fake publishable key so the embedded checkout mounts. Default scenarios set no `payment_method_configuration_id`, so no request passes the "payment form isn't available" gate unless a spec fakes `js.stripe.com`.
 - The mocked Cloud refuses unlisted requests, sends real CORS headers and answers preflights first; it answers only operation ids a spec scripted or a command issued, so an id the app invented cannot poll its way to a settled payment; `billing_web_checkout_ui` is answered only on an authenticated `/features` read, as Cloud does.
 - Playwright's Chromium auto-fulfils CORS preflights for routed requests, so the suite cannot catch a Cloud allow-list gap such as a missing `Idempotency-Key` in `Access-Control-Allow-Headers`; that and bfcache regressions need live or manual coverage.

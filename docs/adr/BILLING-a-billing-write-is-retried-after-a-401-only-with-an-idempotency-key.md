@@ -1,4 +1,4 @@
-# ADR-BILLING-0081: A billing write is retried after a 401 only when it carries an idempotency key
+# ADR-BILLING-a-billing-write-is-retried-after-a-401-only-with-an-idempotency-key: A billing write is retried after a 401 only when it carries an idempotency key
 
 Date: 2026-12-05
 

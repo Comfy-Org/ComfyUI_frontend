@@ -35,6 +35,6 @@ Constraints that code in the `graph-layout` domain must keep. Edit this file wit
 
 ## Transform container
 
-- `useCompositedTransform` mirrors the container's transform in a paused animation so the browser updates the compositor directly instead of recompositing the page on each change (see ADR-GRAPH-LAYOUT-0089).
+- `useCompositedTransform` mirrors the container's transform in a paused animation so the browser updates the compositor directly instead of recompositing the page on each change (see ADR-GRAPH-LAYOUT-vue-nodes-share-one-transform-container-written-outside-vue-reactivity).
 - `getGraphRenderAnchor` is computed once per graph instance and cached for the graph's lifetime; it serves one-shot normalization passes and does not follow later node moves, so code that needs a live anchor must not use it.
 - `useTransformSettling` listens for pointerup on `window`, so a release is caught even after the pointer leaves the canvas.

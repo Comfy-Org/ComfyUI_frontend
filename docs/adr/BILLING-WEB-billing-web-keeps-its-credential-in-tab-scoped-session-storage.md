@@ -1,4 +1,4 @@
-# ADR-BILLING-WEB-0084: billing-web keeps its workspace credential in script-readable tab-scoped sessionStorage
+# ADR-BILLING-WEB-billing-web-keeps-its-credential-in-tab-scoped-session-storage: billing-web keeps its workspace credential in script-readable tab-scoped sessionStorage
 
 Date: 2026-12-05
 

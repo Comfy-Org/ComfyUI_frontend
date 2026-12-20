@@ -1,4 +1,4 @@
-# ADR-GRAPH-COMMANDS-0088: Graph mutations are announced as intents, not inferred from store deltas
+# ADR-GRAPH-COMMANDS-graph-mutations-are-announced-as-intents-not-inferred-from-store-deltas: Graph mutations are announced as intents, not inferred from store deltas
 
 Date: 2026-12-05
 

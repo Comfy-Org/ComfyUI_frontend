@@ -1,4 +1,4 @@
-# ADR-GRAPH-LAYOUT-0089: Vue nodes share one transform container written outside Vue reactivity
+# ADR-GRAPH-LAYOUT-vue-nodes-share-one-transform-container-written-outside-vue-reactivity: Vue nodes share one transform container written outside Vue reactivity
 
 Date: 2026-12-05
 

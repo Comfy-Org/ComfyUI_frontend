@@ -4,7 +4,7 @@ Constraints that code in the `node-definition` domain must keep. Edit this file 
 
 ## Tolerated `/object_info` shapes
 
-- `zInputSpecTuple` lets input spec tuples omit options, because the backend serialises `("IMAGE",)` as `["IMAGE"]` (see ADR-NODE-DEFINITION-0091).
+- `zInputSpecTuple` lets input spec tuples omit options, because the backend serialises `("IMAGE",)` as `["IMAGE"]` (see ADR-NODE-DEFINITION-object-info-parser-accepts-ecosystem-shapes).
 - Numeric inputs accept a list default, because many node authors pass lists through INT/FLOAT inputs.
 - `input.hidden` is accepted as an arbitrary record; the frontend does not use it, but custom nodes pass values through it.
 - `zAutogrowOptions` makes `template.min` optional although the backend declares it mandatory with a minimum of 1.

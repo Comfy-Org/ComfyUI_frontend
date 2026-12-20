@@ -28,7 +28,7 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 
 ## Node output previews
 
-- `zOutputs` uses `.passthrough()` because custom nodes can output arbitrary keys (ADR-NODE-OUTPUTS-0007).
+- `zOutputs` uses `.passthrough()` because custom nodes can output arbitrary keys (ADR-NODE-OUTPUTS-output-passthrough-for-extensible-nodes).
 - `nodeOutputStore` stashes the previews of open but inactive workflows by path, and the stash owns the object URL's retain. A `b_preview` frame cannot be fetched again, so switching tabs must never revoke a preview that is still needed.
 - When a workflow comes back, `nodeOutputStore` releases a stashed preview if its locator no longer resolves in the graph, or if a live preview already holds that locator.
 - `replaceNodeOutputImages` drops `animated`, `video` and similar metadata, which describes the images it arrived with.
@@ -41,4 +41,4 @@ Constraints that code in the `execution` domain must keep. Edit this file with t
 - `clearRunErrors` leaves missing-model and missing-media state alone, because that state describes the loaded graph, not a run, and clearing it with run errors would hide missing models that still block the next run. Missing-resource stores clear through their own path, triggered by graph load and scans.
 - `executionStore` files a job's run error under the workflow that ran it through `runErrorKeyForJob`, resolved before `resetExecutionState` drops the job entry; a job from a previous page load falls back to the polled workflow id.
 - When the job's workflow path is unknown and its polled workflow id matches two open tabs (two copies of one graph share an id), or the job has no known workflow id, the run error is held per job in a bounded buffer and recorded only if the job's workflow resolves before eviction: it is never filed against the visible workflow, because errors would land on whichever tab is in front, and never against the first matching tab, because copy-paste tabs make the match arbitrary.
-- Run-error attribution is deliberately stricter than frame delivery in ADR-EXECUTION-ROUTING-0049, whose `activeJobId` fallback may send an unresolvable frame to the tab in front, because a misplaced progress frame is transient while a misplaced error marks the wrong workflow's nodes and persists in the error panel. A user can therefore miss an error for an ambiguous job; revisit if an unattributed-error surface is built.
+- Run-error attribution is deliberately stricter than frame delivery in ADR-EXECUTION-ROUTING-workflow-ownership-for-websocket-frames, whose `activeJobId` fallback may send an unresolvable frame to the tab in front, because a misplaced progress frame is transient while a misplaced error marks the wrong workflow's nodes and persists in the error panel. A user can therefore miss an error for an ambiguous job; revisit if an unattributed-error surface is built.

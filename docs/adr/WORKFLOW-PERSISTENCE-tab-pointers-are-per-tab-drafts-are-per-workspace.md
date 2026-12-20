@@ -1,4 +1,4 @@
-# ADR-WORKFLOW-PERSISTENCE-0096: Tab pointers are per tab, drafts are per workspace
+# ADR-WORKFLOW-PERSISTENCE-tab-pointers-are-per-tab-drafts-are-per-workspace: Tab pointers are per tab, drafts are per workspace
 
 Date: 2026-12-05
 
@@ -40,4 +40,4 @@ Two tabs on the same workspace share drafts and keep separate pointers while
 each tab's sessionStorage lasts. A tab that falls back to the localStorage copy,
 including after a browser restart, restores whichever tab wrote it last.
 Independent recovery for concurrent tabs needs a change of persistence
-ownership (see ADR-WORKFLOW-PERSISTENCE-0056).
+ownership (see ADR-WORKFLOW-PERSISTENCE-recoverability-based-unload-warning).

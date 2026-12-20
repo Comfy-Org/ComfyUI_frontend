@@ -22,7 +22,7 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 - A connection-suppressed widget renders no control but keeps its legacy-canvas row, which anchors the input slot dot and the widget name (`occupiesCanvasRow`).
 - All legacy hiding (registration metadata, legacy hidden type markers, runtime extension writes) is extension suppression, so un-hiding restores the widget's static surface tiers (`applyLegacyHiddenWrite`); un-hiding in the panel restores the panel to the Vue node tier (`setWidgetHiddenInPanel`).
 - Widgets holding non-syncable state, such as a Three.js viewport, set `hideInPanel`: they render on the node but not in the right side panel, because a second instance there would diverge.
-- A promoted host widget has its own visibility, so suppressing an interior widget fed by the subgraph boundary leaves the host visible. The row rule for connection-suppressed widgets is in ADR-ECS-WIDGETS-0023.
+- A promoted host widget has its own visibility, so suppressing an interior widget fed by the subgraph boundary leaves the host visible. The row rule for connection-suppressed widgets is in ADR-ECS-WIDGETS-widget-entities-with-a-legacy-layer.
 - Hidden writes made while the widget type forces hiding (for example `converted-widget`) are not stored, so restoring the type recovers the registration-time state.
 
 ## Dynamic inputs
@@ -32,7 +32,7 @@ Constraints that code in the `node-widgets` domain must keep. Edit this file wit
 
 ## Named widget values
 
-- Core serialization produces `widgets_values` and `widgets_values_named` from a single read. An extension serialize hook, or `SubgraphNode.serializeFromStoreState` for `widgets_values`, can replace either afterwards, so a consumer of the final payload cannot assume they match (ADR-WIDGET-SERIALIZATION-0047).
+- Core serialization produces `widgets_values` and `widgets_values_named` from a single read. An extension serialize hook, or `SubgraphNode.serializeFromStoreState` for `widgets_values`, can replace either afterwards, so a consumer of the final payload cannot assume they match (ADR-WIDGET-SERIALIZATION-agent-wire-widget-form-is-proven-not-derived).
 - A named map holds one value per name, so with repeated names it keeps only the last widget's value and is not a lossless replacement for `widgets_values`.
 - Diffing the two registers (`namedValuesShadowDiff`) compares each widget instance individually, because collapsing positional values into a name-keyed map hides the value of an earlier same-named widget.
 

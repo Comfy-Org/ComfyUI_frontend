@@ -4,7 +4,7 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 
 ## Coverage delta baselines
 
-- `coverage-slack-notify.ts` and `readE2eSnapshot` treat a merge with a lost shard, or with missing or unreadable metadata, as incomplete and never compare it with a whole one; this is the publication-side guard behind the package job's rejection of incomplete artifact sets (ADR-TESTING-E2E-0027).
+- `coverage-slack-notify.ts` and `readE2eSnapshot` treat a merge with a lost shard, or with missing or unreadable metadata, as incomplete and never compare it with a whole one; this is the publication-side guard behind the package job's rejection of incomplete artifact sets (ADR-TESTING-E2E-coverage-measurement-and-test-selection).
 - Baselines must prove completeness too: a legacy baseline without metadata is withheld for one run and then replaced by the new artifact. Only whole merges become baselines, so a baseline may be several merges back and the report names the span.
 - `orderE2eCoverage` does not publish E2E coverage under a PR when the measuring run came from a commit this one does not contain, because E2E coverage is whichever run last finished on main. Runs finish out of order, so the baseline is withheld rather than moved backwards.
 - `Compare(base, head)` returns GitHub's compare status, so `ahead` means `base` is an ancestor of `head`, and a failed comparison is `unknown`. `orderE2eCoverage` reports `unknown` as unavailable, not as an ancestry result. An identified baseline is never replaced by a measurement without a sha; a sha-less legacy baseline stays replaceable.
@@ -84,7 +84,7 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 ## Backport labels
 
 - `tools/ci/src/cicd/backport-label.ts` derives the `backport` label from the branch name, because `pr-backport.yaml` labels only PRs it creates and hand-finished conflicted cherry-picks would otherwise be hidden from `backport-auto-merge.yaml`.
-- The `backport` label marks generated backport PRs and is distinct from the `needs-backport` request label of ADR-RELEASES-0062.
+- The `backport` label marks generated backport PRs and is distinct from the `needs-backport` request label of ADR-RELEASES-one-label-requests-core-backports.
 - `toSafeBranchName` copies the workflow's `tr '/' '-'` exactly, including its collisions, because matching the producer is the point; changes to `pr-backport.yaml` branch naming must be mirrored there.
 - The branch pattern allows a `<user>/` prefix because hand-finished backports use one, while the `\d+-to-` core and base check keep branches merely about backports out.
 - Workflows running under `PR_GH_TOKEN` use REST instead of `gh pr edit`, which needs `read:org` over GraphQL.
@@ -106,7 +106,7 @@ Constraints that code in the `ci-automation` domain must keep. Edit this file wi
 
 ## SDK release plan (`scripts/sdk-release-plan.ts`)
 
-- `ingest-types` is bumped by patch while the hand-written SDK packages stay on `1.0.0-alpha.N` prereleases, as ADR-RELEASES-PACKAGES-0033 requires.
+- `ingest-types` is bumped by patch while the hand-written SDK packages stay on `1.0.0-alpha.N` prereleases, as ADR-RELEASES-PACKAGES-sdk-packages-release-through-version-bump-prs requires.
 
 ## Slack changelog
 
