@@ -7,17 +7,17 @@ describe('workflowReferenceParts', () => {
   const leading: WorkflowReference = {
     id: 'a',
     name: 'Lighting',
-    textOffset: 0
+    textOffset: 0,
   }
   const middle: WorkflowReference = {
     id: 'a',
     name: 'Lighting',
-    textOffset: 5
+    textOffset: 5,
   }
   const negative: WorkflowReference = {
     id: 'a',
     name: 'Lighting',
-    textOffset: -1
+    textOffset: -1,
   }
 
   it.for([
@@ -25,8 +25,8 @@ describe('workflowReferenceParts', () => {
     {
       name: 'complete text with whitespace',
       text: '  Use this\n',
-      expected: [{ type: 'text', text: '  Use this\n' }]
-    }
+      expected: [{ type: 'text', text: '  Use this\n' }],
+    },
   ])('returns $name with no references', ({ text, expected }) => {
     expect(workflowReferenceParts(text, [])).toEqual(expected)
   })
@@ -38,8 +38,8 @@ describe('workflowReferenceParts', () => {
       reference: leading,
       expected: [
         { type: 'workflow', reference: leading },
-        { type: 'text', text: ' into the scene' }
-      ]
+        { type: 'text', text: ' into the scene' },
+      ],
     },
     {
       name: 'in the middle with surrounding whitespace',
@@ -48,8 +48,8 @@ describe('workflowReferenceParts', () => {
       expected: [
         { type: 'text', text: 'Copy ' },
         { type: 'workflow', reference: middle },
-        { type: 'text', text: ' into .' }
-      ]
+        { type: 'text', text: ' into .' },
+      ],
     },
     {
       name: 'before the complete text for a negative offset',
@@ -57,15 +57,15 @@ describe('workflowReferenceParts', () => {
       reference: negative,
       expected: [
         { type: 'workflow', reference: negative },
-        { type: 'text', text: 'Use this' }
-      ]
+        { type: 'text', text: 'Use this' },
+      ],
     },
     {
       name: 'with empty text',
       text: '',
       reference: leading,
-      expected: [{ type: 'workflow', reference: leading }]
-    }
+      expected: [{ type: 'workflow', reference: leading }],
+    },
   ])('places one reference $name', ({ text, reference, expected }) => {
     expect(workflowReferenceParts(text, [reference])).toEqual(expected)
   })
@@ -80,7 +80,7 @@ describe('workflowReferenceParts', () => {
       { type: 'workflow', reference: earlier },
       { type: 'text', text: ' into ' },
       { type: 'workflow', reference: later },
-      { type: 'text', text: '.' }
+      { type: 'text', text: '.' },
     ])
     expect(references).toEqual([later, earlier])
   })
@@ -92,7 +92,7 @@ describe('workflowReferenceParts', () => {
     expect(workflowReferenceParts('😀\n', [first, second])).toEqual([
       { type: 'workflow', reference: first },
       { type: 'workflow', reference: second },
-      { type: 'text', text: '😀\n' }
+      { type: 'text', text: '😀\n' },
     ])
   })
 
@@ -100,13 +100,13 @@ describe('workflowReferenceParts', () => {
     const afterEmoji: WorkflowReference = {
       id: 'a',
       name: 'A',
-      textOffset: 2
+      textOffset: 2,
     }
 
     expect(workflowReferenceParts('😀x', [afterEmoji])).toEqual([
       { type: 'text', text: '😀' },
       { type: 'workflow', reference: afterEmoji },
-      { type: 'text', text: 'x' }
+      { type: 'text', text: 'x' },
     ])
   })
 
@@ -115,7 +115,7 @@ describe('workflowReferenceParts', () => {
 
     expect(workflowReferenceParts('Hi', [pastEnd])).toEqual([
       { type: 'text', text: 'Hi' },
-      { type: 'workflow', reference: pastEnd }
+      { type: 'workflow', reference: pastEnd },
     ])
   })
 })

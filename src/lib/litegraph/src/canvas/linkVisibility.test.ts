@@ -15,8 +15,8 @@ function createHost(events: string[] = []) {
     emitBeforeChange: vi.fn(() => events.push('before')),
     emitAfterChange: vi.fn(() => events.push('after')),
     setDirty: vi.fn((foreground: boolean, background?: boolean) =>
-      events.push(`dirty:${foreground}:${background}`)
-    )
+      events.push(`dirty:${foreground}:${background}`),
+    ),
   }
 }
 
@@ -30,7 +30,7 @@ describe('link visibility mutations', () => {
     hideLink(hideHost, scope, link.id)
 
     expect(
-      useLinkPresentationStore().getPresentation(scope, link.id)?.hidden
+      useLinkPresentationStore().getPresentation(scope, link.id)?.hidden,
     ).toBe(true)
     expect(hideEvents).toEqual(['before', 'dirty:false:true', 'after'])
 
@@ -40,7 +40,7 @@ describe('link visibility mutations', () => {
     showLink(showHost, scope, link.id)
 
     expect(
-      useLinkPresentationStore().getPresentation(scope, link.id)?.hidden
+      useLinkPresentationStore().getPresentation(scope, link.id)?.hidden,
     ).toBeFalsy()
     expect(showEvents).toEqual(['before', 'dirty:false:true', 'after'])
   })
@@ -59,13 +59,13 @@ describe('link visibility mutations', () => {
     expect(hidden).not.toEqual(before)
     expect(hidden.extra).not.toHaveProperty('linkExtensions')
     expect(hidden.extra?.linkPresentation).toEqual({
-      [String(link.id)]: { hidden: true }
+      [String(link.id)]: { hidden: true },
     })
 
     showLink(host, scope, link.id)
 
     expect(
-      useLinkPresentationStore().getPresentation(scope, link.id)?.hidden
+      useLinkPresentationStore().getPresentation(scope, link.id)?.hidden,
     ).toBeFalsy()
     expect(graph.serialize()).toEqual(before)
   })

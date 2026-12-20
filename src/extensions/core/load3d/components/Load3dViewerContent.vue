@@ -141,7 +141,7 @@ const { isDragging, dragMessage, handleDragOver, handleDragLeave, handleDrop } =
     onModelDrop: async (file) => {
       await viewer.handleModelDrop(file)
     },
-    disabled: viewer.isPreview.value || !!isStandaloneMode
+    disabled: viewer.isPreview.value || !!isStandaloneMode,
   })
 
 onMounted(async () => {
@@ -172,7 +172,7 @@ onMounted(async () => {
 
     mutationObserver.value.observe(viewerContentRef.value, {
       attributes: true,
-      attributeFilter: ['maximized']
+      attributeFilter: ['maximized'],
     })
   }
 

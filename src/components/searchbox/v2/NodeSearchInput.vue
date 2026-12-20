@@ -59,11 +59,11 @@ import {
   TagsInputInput,
   TagsInputItem,
   TagsInputItemDelete,
-  TagsInputRoot
+  TagsInputRoot,
 } from 'reka-ui'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
 
 const { filters } = defineProps<{

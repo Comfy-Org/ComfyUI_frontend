@@ -11,7 +11,7 @@ import { toGroupId } from '@comfyorg/graph-model/groupId'
 import {
   hexToRgb,
   luminance,
-  readableTextColor
+  readableTextColor,
 } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 import { canvasClass } from './canvas/canvasClassAccess'
@@ -22,18 +22,18 @@ import { strokeShape } from './draw'
 import { createMutationView } from './infrastructure/createMutationView'
 import {
   defineAbsorbingBuffer,
-  defineGuardedCollection
+  defineGuardedCollection,
 } from './infrastructure/externalWriteGuards'
 import type {
   ColorOption,
   IColorable,
   IPinnable,
-  Positionable
+  Positionable,
 } from '@comfyorg/graph-model/interfaces'
 import type {
   PointTuple as Point,
   Rect,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { IContextMenuValue } from './types/contextMenu'
 import { LiteGraph } from './litegraphInstance'
@@ -46,7 +46,7 @@ import {
   isInRect,
   isInRectangle,
   isPointInRect,
-  snapPoint
+  snapPoint,
 } from './measure'
 import type { ISerialisedGroup } from '@comfyorg/graph-model/serialisation'
 
@@ -77,7 +77,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     10,
     10,
     LGraphGroup.minWidth,
-    LGraphGroup.minHeight
+    LGraphGroup.minHeight,
   )
   /** @deprecated See {@link _children} */
   _nodes: LGraphNode[] = []
@@ -115,12 +115,12 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
   readonly _pos: Point = createMutationView(this.bounds.pos, {
     synchronize: () => this.syncBoundsFromStore(),
     commit: () => this.commitBounds(),
-    observe: this.bounds
+    observe: this.bounds,
   })
   readonly _size: Size = createMutationView(this.bounds.size, {
     synchronize: () => this.syncBoundsFromStore(),
     commit: () => this.commitBounds(),
-    observe: this.bounds
+    observe: this.bounds,
   })
   readonly _bounding = createMutationView(this.bounds, {
     synchronize: () => this.syncBoundsFromStore(),
@@ -129,7 +129,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       if (property === 'pos') return this._pos
       if (property === 'size') return this._size
       return value
-    }
+    },
   })
 
   constructor(title?: string, id?: GroupId) {
@@ -143,7 +143,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       if (reported) return
       reported = true
       console.warn(
-        `[LGraphGroup] rejected ${key} assignment (${typeof value}); kept the existing value`
+        `[LGraphGroup] rejected ${key} assignment (${typeof value}); kept the existing value`,
       )
     }
 
@@ -158,7 +158,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       (coords) => {
         this.pos = [coords[0], coords[1]]
       },
-      onRefused
+      onRefused,
     )
     defineAbsorbingBuffer(
       this,
@@ -167,7 +167,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       (coords) => {
         this.setBounds(this._pos[0], this._pos[1], coords[0], coords[1])
       },
-      onRefused
+      onRefused,
     )
 
     defineGuardedCollection(
@@ -175,7 +175,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       '_nodes',
       (value): value is LGraphNode[] =>
         Array.isArray(value) && value.every((n) => n instanceof LGraphNode),
-      onRefused
+      onRefused,
     )
     defineGuardedCollection(
       this,
@@ -184,9 +184,9 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
         value instanceof Set &&
         [...value].every(
           (item: unknown) =>
-            typeof (item as Positionable | undefined)?.move === 'function'
+            typeof (item as Positionable | undefined)?.move === 'function',
         ),
-      onRefused
+      onRefused,
     )
   }
 
@@ -203,7 +203,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
   getColorOption(): ColorOption | null {
     return (
       Object.values(canvasClass.node_colors).find(
-        (colorOption) => colorOption.groupcolor === this.color
+        (colorOption) => colorOption.groupcolor === this.color,
       ) ?? null
     )
   }
@@ -227,7 +227,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       this._pos[0],
       this._pos[1],
       Math.max(LGraphGroup.minWidth, v[0]),
-      Math.max(LGraphGroup.minHeight, v[1])
+      Math.max(LGraphGroup.minHeight, v[1]),
     )
   }
 
@@ -312,7 +312,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       title: this.title,
       bounding: [...b],
       color: this.color,
-      flags: this.flags
+      flags: this.flags,
     }
   }
 
@@ -326,7 +326,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       padding,
       resizeLength,
       defaultColour: defaultColor,
-      darkBgLuminanceThreshold
+      darkBgLuminanceThreshold,
     } = LGraphGroup
     const font_size = LiteGraph.GROUP_TEXT_SIZE
 
@@ -375,14 +375,14 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
     ctx.fillText(
       this.title + (this.pinned ? '📌' : ''),
       x + font_size / 2,
-      y + LiteGraph.NODE_TITLE_HEIGHT / 2 + 1
+      y + LiteGraph.NODE_TITLE_HEIGHT / 2 + 1,
     )
     ctx.textBaseline = 'alphabetic'
 
     if (LiteGraph.highlight_selected_group && this.selected) {
       strokeShape(ctx, this._bounding, {
         title_height: this.titleHeight,
-        padding
+        padding,
       })
     }
   }
@@ -425,7 +425,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
    */
   recomputeInsideNodes(
     maxDepth: number = 100,
-    visited: Set<GroupId> = new Set()
+    visited: Set<GroupId> = new Set(),
   ): void {
     if (!this.graph) throw new NullGraphError()
     if (maxDepth <= 0 || visited.has(this.id)) return
@@ -488,7 +488,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
       boundingBox[0],
       boundingBox[1] - this.titleHeight,
       boundingBox[2],
-      boundingBox[3] + this.titleHeight
+      boundingBox[3] + this.titleHeight,
     ]
 
     const snapTo = LiteGraph.alwaysSnapToGrid
@@ -524,7 +524,7 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
           if (this.pinned) this.unpin()
           else this.pin()
           this.setDirtyCanvas(false, true)
-        }
+        },
       },
       null,
       { content: 'Title', callback: canvasClass.onShowPropertyEditor },
@@ -536,19 +536,19 @@ export class LGraphGroup implements Positionable, IPinnable, IColorable {
           callback: (choice?: string | IContextMenuValue<string | null>) => {
             if (typeof choice !== 'object') return
             this.setColorOption(
-              choice.value ? canvasClass.node_colors[choice.value] : null
+              choice.value ? canvasClass.node_colors[choice.value] : null,
             )
             this.setDirtyCanvas(true, true)
-          }
-        }
+          },
+        },
       },
       {
         content: 'Font size',
         property: 'font_size',
-        callback: canvasClass.onShowPropertyEditor
+        callback: canvasClass.onShowPropertyEditor,
       },
       null,
-      { content: 'Remove', callback: canvasClass.onMenuNodeRemove }
+      { content: 'Remove', callback: canvasClass.onMenuNodeRemove },
     ]
   }
 

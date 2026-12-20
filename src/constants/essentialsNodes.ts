@@ -47,59 +47,59 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
       {
         icon: 'icon-s1.5-[lucide--image-up]',
         media: 'image',
-        nodeName: 'LoadImage'
+        nodeName: 'LoadImage',
       },
       {
         icon: 'icon-s1.5-[lucide--image-down]',
         media: 'image',
-        nodeName: 'SaveImage'
+        nodeName: 'SaveImage',
       },
       {
         icon: 'icon-[comfy--load-video]',
         media: 'video',
-        nodeName: 'LoadVideo'
+        nodeName: 'LoadVideo',
       },
       {
         icon: 'icon-[comfy--save-video]',
         media: 'video',
-        nodeName: 'SaveVideo'
+        nodeName: 'SaveVideo',
       },
       {
         icon: 'icon-[comfy--load-3d]',
         media: '3d',
-        nodeName: 'Load3D'
+        nodeName: 'Load3D',
       },
       {
         icon: 'icon-[comfy--save-3d]',
         media: '3d',
-        nodeName: 'SaveGLB'
+        nodeName: 'SaveGLB',
       },
       {
         icon: 'icon-[comfy--load-audio]',
         media: 'audio',
-        nodeName: 'LoadAudio'
+        nodeName: 'LoadAudio',
       },
       {
         icon: 'icon-[comfy--save-audio]',
         media: 'audio',
-        nodeName: 'SaveAudioAdvanced'
+        nodeName: 'SaveAudioAdvanced',
       },
       {
         icon: 'icon-s1.5-[lucide--text]',
         media: 'text',
-        nodeName: 'PrimitiveStringMultiline'
+        nodeName: 'PrimitiveStringMultiline',
       },
       {
         icon: 'icon-s1.5-[lucide--text]',
         media: 'text',
-        nodeName: 'PreviewAny'
+        nodeName: 'PreviewAny',
       },
       {
         icon: 'icon-[comfy--lora-loader]',
         media: 'image',
-        nodeName: 'LoraLoader'
-      }
-    ]
+        nodeName: 'LoraLoader',
+      },
+    ],
   },
   {
     key: 'generate',
@@ -111,56 +111,56 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
           {
             icon: 'icon-[comfy--text-to-image]',
             partnerLogo: 'icon-[comfy--gemini]',
-            nodeName: 'GeminiImageNode'
+            nodeName: 'GeminiImageNode',
           },
           {
             icon: 'icon-[comfy--image-edit]',
             partnerLogo: 'icon-[comfy--grok]',
-            nodeName: 'GrokImageEditNodeV2'
+            nodeName: 'GrokImageEditNodeV2',
           },
           {
             icon: 'icon-[comfy--text-to-image]',
             partnerLogo: 'icon-[comfy--bytedance]',
-            nodeName: 'ByteDanceSeedreamNode'
+            nodeName: 'ByteDanceSeedreamNode',
           },
           {
             icon: 'icon-[comfy--text-to-image]',
-            nodeName: blueprint('Text to Image (Z-Image-Turbo)')
+            nodeName: blueprint('Text to Image (Z-Image-Turbo)'),
           },
           {
             icon: 'icon-[comfy--image-edit]',
-            nodeName: blueprint('Image Edit (Qwen 2511)')
+            nodeName: blueprint('Image Edit (Qwen 2511)'),
           },
           {
             icon: 'icon-[comfy--image-inpaint]',
-            nodeName: blueprint('Image Inpainting (Qwen-image)')
+            nodeName: blueprint('Image Inpainting (Qwen-image)'),
           },
           {
             icon: 'icon-[comfy--image-outpaint]',
-            nodeName: blueprint('Image Outpainting (Qwen-Image)')
+            nodeName: blueprint('Image Outpainting (Qwen-Image)'),
           },
           {
             icon: 'icon-[comfy--image-to-layers]',
-            nodeName: blueprint('Image to Layers(Qwen-Image-Layered)')
+            nodeName: blueprint('Image to Layers(Qwen-Image-Layered)'),
           },
           {
             icon: 'icon-[comfy--image-vectorize]',
             partnerLogo: 'icon-[comfy--recraft]',
-            nodeName: 'RecraftVectorizeImageNode'
+            nodeName: 'RecraftVectorizeImageNode',
           },
           {
             icon: 'icon-[comfy--pose-to-image]',
-            nodeName: blueprint('Pose to Image (Z-Image-Turbo)')
+            nodeName: blueprint('Pose to Image (Z-Image-Turbo)'),
           },
           {
             icon: 'icon-[comfy--canny-to-image]',
-            nodeName: blueprint('Canny to Image (Z-Image-Turbo)')
+            nodeName: blueprint('Canny to Image (Z-Image-Turbo)'),
           },
           {
             icon: 'icon-[comfy--depth-to-image]',
-            nodeName: blueprint('Depth to Image (Z-Image-Turbo)')
-          }
-        ]
+            nodeName: blueprint('Depth to Image (Z-Image-Turbo)'),
+          },
+        ],
       },
       {
         key: 'generate-video',
@@ -169,57 +169,57 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
           {
             icon: 'icon-[comfy--text-to-video]',
             partnerLogo: 'icon-[comfy--grok]',
-            nodeName: 'GrokVideoNode'
+            nodeName: 'GrokVideoNode',
           },
           {
             icon: 'icon-[comfy--image-to-video]',
             partnerLogo: 'icon-[comfy--kling]',
-            nodeName: 'KlingImage2VideoNode'
+            nodeName: 'KlingImage2VideoNode',
           },
           {
             icon: 'icon-[comfy--image-to-video]',
             partnerLogo: 'icon-[comfy--bytedance]',
-            nodeName: 'ByteDance2ReferenceNode'
+            nodeName: 'ByteDance2ReferenceNode',
           },
           {
             icon: 'icon-[comfy--text-to-video]',
-            nodeName: blueprint('Text to Video (Wan 2.2)')
+            nodeName: blueprint('Text to Video (Wan 2.2)'),
           },
           {
             icon: 'icon-[comfy--image-to-video]',
-            nodeName: blueprint('Image to Video (Wan 2.2)')
+            nodeName: blueprint('Image to Video (Wan 2.2)'),
           },
           {
             icon: 'icon-[comfy--image-to-video]',
-            nodeName: blueprint('First-Last-Frame to Video')
+            nodeName: blueprint('First-Last-Frame to Video'),
           },
           {
             icon: 'icon-[comfy--video-edit]',
             partnerLogo: 'icon-[comfy--kling]',
-            nodeName: 'KlingOmniProEditVideoNode'
+            nodeName: 'KlingOmniProEditVideoNode',
           },
           {
             icon: 'icon-s1.5-[lucide--mic-vocal]',
             partnerLogo: 'icon-[comfy--kling]',
-            nodeName: 'KlingLipSyncAudioToVideoNode'
+            nodeName: 'KlingLipSyncAudioToVideoNode',
           },
           {
             icon: 'icon-[comfy--video-inpaint]',
-            nodeName: blueprint('Video Inpainting (Wan2.1 VACE)')
+            nodeName: blueprint('Video Inpainting (Wan2.1 VACE)'),
           },
           {
             icon: 'icon-[comfy--pose-to-video]',
-            nodeName: blueprint('Pose to Video (LTX 2.0)')
+            nodeName: blueprint('Pose to Video (LTX 2.0)'),
           },
           {
             icon: 'icon-[comfy--canny-to-video]',
-            nodeName: blueprint('Canny to Video (LTX 2.0)')
+            nodeName: blueprint('Canny to Video (LTX 2.0)'),
           },
           {
             icon: 'icon-[comfy--depth-to-video]',
-            nodeName: blueprint('Depth to Video (ltx 2.0)')
-          }
-        ]
+            nodeName: blueprint('Depth to Video (ltx 2.0)'),
+          },
+        ],
       },
       {
         key: 'generate-text',
@@ -228,26 +228,26 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
           {
             icon: 'icon-[comfy--text-prompt-enhance]',
             partnerLogo: 'icon-[comfy--gemini]',
-            nodeName: 'GeminiNode'
+            nodeName: 'GeminiNode',
           },
           {
             icon: 'icon-[comfy--text-prompt-enhance]',
             partnerLogo: 'icon-[comfy--claude]',
-            nodeName: 'ClaudeNode'
+            nodeName: 'ClaudeNode',
           },
           {
             icon: 'icon-[comfy--text-prompt-enhance]',
-            nodeName: blueprint('Prompt Enhance')
+            nodeName: blueprint('Prompt Enhance'),
           },
           {
             icon: 'icon-[comfy--image-captioning]',
-            nodeName: blueprint('Image Captioning (gemini)')
+            nodeName: blueprint('Image Captioning (gemini)'),
           },
           {
             icon: 'icon-[comfy--video-captioning]',
-            nodeName: blueprint('Video Captioning (Gemini)')
-          }
-        ]
+            nodeName: blueprint('Video Captioning (Gemini)'),
+          },
+        ],
       },
       {
         key: 'generate-audio',
@@ -255,19 +255,19 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--text-to-audio]',
-            nodeName: blueprint('Text to Audio (ACE-Step 1.5)')
+            nodeName: blueprint('Text to Audio (ACE-Step 1.5)'),
           },
           {
             icon: 'icon-s1.5-[lucide--speech]',
             partnerLogo: 'icon-[comfy--elevenlabs]',
-            nodeName: 'ElevenLabsTextToSpeech'
+            nodeName: 'ElevenLabsTextToSpeech',
           },
           {
             icon: 'icon-[comfy--voice-clone]',
             partnerLogo: 'icon-[comfy--elevenlabs]',
-            nodeName: 'ElevenLabsInstantVoiceClone'
-          }
-        ]
+            nodeName: 'ElevenLabsInstantVoiceClone',
+          },
+        ],
       },
       {
         key: 'generate-3d',
@@ -276,15 +276,15 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
           {
             icon: 'icon-[comfy--text-to-3d]',
             partnerLogo: 'icon-[comfy--tencent]',
-            nodeName: 'TencentTextToModelNode'
+            nodeName: 'TencentTextToModelNode',
           },
           {
             icon: 'icon-[comfy--image-to-3d]',
-            nodeName: blueprint('Image to Model (Hunyuan3d 2.1)')
-          }
-        ]
-      }
-    ]
+            nodeName: blueprint('Image to Model (Hunyuan3d 2.1)'),
+          },
+        ],
+      },
+    ],
   },
   {
     key: 'control-guidance',
@@ -295,11 +295,11 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--image-canny]',
-            nodeName: 'Canny'
-          }
-        ]
-      }
-    ]
+            nodeName: 'Canny',
+          },
+        ],
+      },
+    ],
   },
   {
     key: 'editing-utilities',
@@ -310,33 +310,33 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-s1.5-[lucide--crop]',
-            nodeName: 'ImageCropV2'
+            nodeName: 'ImageCropV2',
           },
           {
             icon: 'icon-s1.5-[lucide--crop]',
-            nodeName: blueprint('Crop Images 2x2')
+            nodeName: blueprint('Crop Images 2x2'),
           },
           {
             icon: 'icon-s1.5-[lucide--crop]',
-            nodeName: blueprint('Crop Images 3x3')
+            nodeName: blueprint('Crop Images 3x3'),
           },
           {
             icon: 'icon-[comfy--image-upscale]',
-            nodeName: 'ImageScale'
+            nodeName: 'ImageScale',
           },
           {
             icon: 'icon-[comfy--image-upscale]',
-            nodeName: blueprint('Image Upscale(Z-image-Turbo)')
+            nodeName: blueprint('Image Upscale(Z-image-Turbo)'),
           },
           {
             icon: 'icon-[comfy--image-rotate]',
-            nodeName: 'ImageRotate'
+            nodeName: 'ImageRotate',
           },
           {
             icon: 'icon-[comfy--image-collage]',
-            nodeName: 'ImageStitch'
-          }
-        ]
+            nodeName: 'ImageStitch',
+          },
+        ],
       },
       {
         key: 'image-utilities',
@@ -344,17 +344,17 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--image-batch]',
-            nodeName: 'BatchImagesNode'
+            nodeName: 'BatchImagesNode',
           },
           {
             icon: 'icon-[comfy--image-compare]',
-            nodeName: 'ImageCompare'
+            nodeName: 'ImageCompare',
           },
           {
             icon: 'icon-[comfy--frames-to-video]',
-            nodeName: 'CreateVideo'
-          }
-        ]
+            nodeName: 'CreateVideo',
+          },
+        ],
       },
       {
         key: 'image-filters-effects',
@@ -362,33 +362,33 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--image-invert]',
-            nodeName: 'ImageInvert'
+            nodeName: 'ImageInvert',
           },
           {
             icon: 'icon-[comfy--chromatic-aberration]',
-            nodeName: blueprint('Chromatic Aberration')
+            nodeName: blueprint('Chromatic Aberration'),
           },
           {
             icon: 'icon-[comfy--grain]',
-            nodeName: blueprint('Film Grain')
+            nodeName: blueprint('Film Grain'),
           },
           {
             icon: 'icon-[comfy--glow]',
-            nodeName: blueprint('Glow')
+            nodeName: blueprint('Glow'),
           },
           {
             icon: 'icon-[comfy--image-sharpen]',
-            nodeName: blueprint('Sharpen')
+            nodeName: blueprint('Sharpen'),
           },
           {
             icon: 'icon-[comfy--image-blur]',
-            nodeName: blueprint('Image Blur')
+            nodeName: blueprint('Image Blur'),
           },
           {
             icon: 'icon-[comfy--image-shader]',
-            nodeName: 'GLSLShader'
-          }
-        ]
+            nodeName: 'GLSLShader',
+          },
+        ],
       },
       {
         key: 'image-color',
@@ -396,33 +396,33 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--brightness-contrast]',
-            nodeName: blueprint('Brightness and Contrast')
+            nodeName: blueprint('Brightness and Contrast'),
           },
           {
             icon: 'icon-[comfy--dial]',
-            nodeName: blueprint('Hue and Saturation')
+            nodeName: blueprint('Hue and Saturation'),
           },
           {
             icon: 'icon-s1.5-[lucide--sliders-horizontal]',
-            nodeName: blueprint('Color Balance')
+            nodeName: blueprint('Color Balance'),
           },
           {
             icon: 'icon-s1.5-[lucide--chart-spline]',
-            nodeName: blueprint('Color Curves')
+            nodeName: blueprint('Color Curves'),
           },
           {
             icon: 'icon-s1.5-[lucide--sliders-horizontal]',
-            nodeName: blueprint('Image Levels')
+            nodeName: blueprint('Image Levels'),
           },
           {
             icon: 'icon-[comfy--channels]',
-            nodeName: blueprint('Image Channels')
+            nodeName: blueprint('Image Channels'),
           },
           {
             icon: 'icon-s1.5-[lucide--sliders-horizontal]',
-            nodeName: blueprint('Color Adjustment')
-          }
-        ]
+            nodeName: blueprint('Color Adjustment'),
+          },
+        ],
       },
       {
         key: 'image-selection-masking',
@@ -430,14 +430,14 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--image-select-object-segmentation]',
-            nodeName: blueprint('Image Segmentation (SAM3)')
+            nodeName: blueprint('Image Segmentation (SAM3)'),
           },
           {
             icon: 'icon-[comfy--image-remove-background]',
             partnerLogo: 'icon-[comfy--recraft]',
-            nodeName: 'RecraftRemoveBackgroundNode'
-          }
-        ]
+            nodeName: 'RecraftRemoveBackgroundNode',
+          },
+        ],
       },
       {
         key: 'video-transform',
@@ -445,14 +445,14 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--video-trim]',
-            nodeName: 'Video Slice'
+            nodeName: 'Video Slice',
           },
           {
             icon: 'icon-[comfy--video-upscale]',
             partnerLogo: 'icon-[comfy--topaz]',
-            nodeName: 'TopazVideoEnhanceV2'
-          }
-        ]
+            nodeName: 'TopazVideoEnhanceV2',
+          },
+        ],
       },
       {
         key: 'video-compose',
@@ -460,17 +460,17 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--video-split-screen]',
-            nodeName: blueprint('Video Stitch')
+            nodeName: blueprint('Video Stitch'),
           },
           {
             icon: 'icon-[comfy--video-extract-frame]',
-            nodeName: blueprint('Get Any Video Frame')
+            nodeName: blueprint('Get Any Video Frame'),
           },
           {
             icon: 'icon-[comfy--video-interpolation]',
-            nodeName: blueprint('Frame Interpolation')
-          }
-        ]
+            nodeName: blueprint('Frame Interpolation'),
+          },
+        ],
       },
       {
         key: 'video-selection-masking',
@@ -478,9 +478,9 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
         tiles: [
           {
             icon: 'icon-[comfy--video-select-object-segmentation]',
-            nodeName: blueprint('Video Segmentation (SAM3)')
-          }
-        ]
+            nodeName: blueprint('Video Segmentation (SAM3)'),
+          },
+        ],
       },
       {
         key: '3d-transform',
@@ -489,17 +489,17 @@ export const ESSENTIAL_SECTIONS: EssentialSection[] = [
           {
             icon: 'icon-s1.5-[lucide--package-open]',
             partnerLogo: 'icon-[comfy--tencent]',
-            nodeName: 'TencentModelTo3DUVNode'
+            nodeName: 'TencentModelTo3DUVNode',
           },
           {
             icon: 'icon-[comfy--3d-decomp]',
             partnerLogo: 'icon-[comfy--tencent]',
-            nodeName: 'Tencent3DPartNode'
-          }
-        ]
-      }
-    ]
-  }
+            nodeName: 'Tencent3DPartNode',
+          },
+        ],
+      },
+    ],
+  },
 ]
 
 const NODE_TO_ESSENTIALS_PATH: Record<string, EssentialsPath> =
@@ -509,21 +509,21 @@ const NODE_TO_ESSENTIALS_PATH: Record<string, EssentialsPath> =
         section.subgroups?.flatMap((sg) =>
           sg.tiles.map((t) => [
             t.nodeName,
-            { section: section.key, subgroup: sg.key }
-          ])
+            { section: section.key, subgroup: sg.key },
+          ]),
         ) ??
         section.tiles?.map((t) => [t.nodeName, { section: section.key }]) ??
-        []
-    )
+        [],
+    ),
   )
 
 export const NODE_TO_ESSENTIALS_CATEGORY: Record<string, string> = mapValues(
   NODE_TO_ESSENTIALS_PATH,
-  (v) => v.subgroup ?? v.section
+  (v) => v.subgroup ?? v.section,
 )
 
 export const TOOLKIT_NODES = new Set(
   Object.entries(NODE_TO_ESSENTIALS_PATH)
     .filter(([, path]) => path.section !== 'inputs-outputs')
-    .map(([type]) => type)
+    .map(([type]) => type),
 )

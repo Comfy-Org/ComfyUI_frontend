@@ -19,6 +19,6 @@ export function createExtensionDialogService(): ExtensionDialogService {
     },
     ...useWorkspaceDialogs(),
     ...useCloudNotificationDialog(),
-    showPublishDialog
+    showPublishDialog,
   }
 }

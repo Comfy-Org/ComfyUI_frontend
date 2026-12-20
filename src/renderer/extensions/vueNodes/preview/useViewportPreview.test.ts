@@ -17,7 +17,7 @@ import { useViewportPreview } from './useViewportPreview'
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
 vi.mock(import('@/composables/canvas/visibleCanvasViewport'), () => ({
   useCanvasViewportObserver: vi.fn(),
-  visibleCanvasViewport: () => [0, 0, 1200, 800]
+  visibleCanvasViewport: () => [0, 0, 1200, 800],
 }))
 
 const layouts = new Map<NodeId, NodeLayout>([
@@ -26,45 +26,45 @@ const layouts = new Map<NodeId, NodeLayout>([
     fromPartial<NodeLayout>({
       position: { x: 0, y: 100 },
       size: { width: 900, height: 600 },
-      zIndex: 0
-    })
+      zIndex: 0,
+    }),
   ],
   [
     toNodeId(2),
     fromPartial<NodeLayout>({
       position: { x: 950, y: 100 },
       size: { width: 200, height: 200 },
-      zIndex: 0
-    })
-  ]
+      zIndex: 0,
+    }),
+  ],
 ])
 
 function panBy(x: number) {
   useTransformState().syncWithCanvas(
-    fromPartial<LGraphCanvas>({ ds: { offset: [x, 0], scale: 1 } })
+    fromPartial<LGraphCanvas>({ ds: { offset: [x, 0], scale: 1 } }),
   )
 }
 
 it('decides the dominant node and a budgeted node in the store, keeps them while panning, and clears them on a graph switch', async () => {
   vi.mocked(layoutStore.getNodeLayout).mockImplementation(
-    (_graphId, id) => layouts.get(id) ?? null
+    (_graphId, id) => layouts.get(id) ?? null,
   )
   const graph = fromPartial<LGraph>({
     id: 'graph',
     rootGraph: { id: 'root' },
-    events: new EventTarget()
+    events: new EventTarget(),
   })
   useCanvasStore().canvas = fromPartial<LGraphCanvas>({
     graph,
     canvas: document.createElement('canvas'),
-    read_only: false
+    read_only: false,
   })
   panBy(0)
   const store = useImagePreviewStore()
   store.rememberImageSize('/view?b', { width: 2048, height: 1024 })
   store.reportNodeImage(toNodeId(2), '/view?b')
   const nodes = [...layouts.keys()].map((id) =>
-    fromPartial<NodeState>({ id, flags: {} })
+    fromPartial<NodeState>({ id, flags: {} }),
   )
 
   const scope = effectScope()
@@ -72,8 +72,8 @@ it('decides the dominant node and a budgeted node in the store, keeps them while
     useViewportPreview({
       canvasElement: () => null,
       enabled: () => true,
-      nodes: () => nodes
-    })
+      nodes: () => nodes,
+    }),
   )
   expect(store.previewFor(toNodeId(2), '/view?b')).toBe('pending')
 
@@ -89,10 +89,10 @@ it('decides the dominant node and a budgeted node in the store, keeps them while
     graph: fromPartial<LGraph>({
       id: 'other',
       rootGraph: { id: 'root' },
-      events: new EventTarget()
+      events: new EventTarget(),
     }),
     canvas: document.createElement('canvas'),
-    read_only: false
+    read_only: false,
   })
   await nextTick()
   expect(store.previewFor(toNodeId(2), '/view?b')).toBe('pending')

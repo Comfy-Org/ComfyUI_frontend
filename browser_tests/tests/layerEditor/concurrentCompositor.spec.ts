@@ -6,7 +6,7 @@ test.use({ initialSettings: { 'Comfy.Queue.History.Expanded': true } })
 test(
   'shows the selected concurrent job’s compositor result after a saved edit',
   {
-    tag: ['@vue-nodes', '@ui']
+    tag: ['@vue-nodes', '@ui'],
   },
   async ({ comfyPage, compositor, queuedExecution }) => {
     const { preview } = compositor
@@ -41,7 +41,7 @@ test(
       const sheep = await queuedExecution.capture(() => runButton.click())
       sheep.start()
       const withoutComposition = await queuedExecution.capture(() =>
-        runButton.click()
+        runButton.click(),
       )
       withoutComposition.start()
       await compositor.showRunningJobs(cat.id, sheep.id, withoutComposition.id)
@@ -70,8 +70,8 @@ test(
       await sheepProgress.click()
       await expect(preview).toHaveAttribute(
         'src',
-        /filename=sheep-result\.webp/
+        /filename=sheep-result\.webp/,
       )
     })
-  }
+  },
 )

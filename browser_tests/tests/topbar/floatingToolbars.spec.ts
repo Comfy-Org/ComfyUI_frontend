@@ -4,7 +4,7 @@ import { canvasMenuFixture } from '@e2e/fixtures/canvasMenuFixture'
 import { queuedExecutionFixture } from '@e2e/fixtures/queuedExecutionFixture'
 import {
   readBackgroundColor,
-  resolveColorVariable
+  resolveColorVariable,
 } from '@e2e/fixtures/utils/cssColors'
 import { readPanelStyle } from '@e2e/fixtures/utils/panelStyle'
 const test = mergeTests(queuedExecutionFixture, canvasMenuFixture)
@@ -14,7 +14,7 @@ test.describe('Floating toolbars', { tag: ['@ui', '@canvas'] }, () => {
 
   test('graph toggle, actionbar card and canvas menu share one panel style', async ({
     comfyPage,
-    canvasMenu
+    canvasMenu,
   }) => {
     const toggle = comfyPage.appMode.workflowActions.viewModeToggle
     const card = comfyPage.actionbar.card
@@ -25,7 +25,7 @@ test.describe('Floating toolbars', { tag: ['@ui', '@canvas'] }, () => {
     const [toggleStyle, cardStyle, canvasMenuStyle] = await Promise.all([
       readPanelStyle(toggle),
       readPanelStyle(card),
-      readPanelStyle(canvasMenu.root)
+      readPanelStyle(canvasMenu.root),
     ])
     expect(toggleStyle.borderWidth).toBe('0px')
     expect(cardStyle).toEqual(toggleStyle)
@@ -33,7 +33,7 @@ test.describe('Floating toolbars', { tag: ['@ui', '@canvas'] }, () => {
   })
 
   test('graph toggle and actionbar card start at the same top edge', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const toggle = comfyPage.appMode.workflowActions.viewModeToggle
     const card = comfyPage.actionbar.card
@@ -42,12 +42,12 @@ test.describe('Floating toolbars', { tag: ['@ui', '@canvas'] }, () => {
       .poll(async () => {
         const [toggleBox, cardBox] = await Promise.all([
           toggle.boundingBox(),
-          card.boundingBox()
+          card.boundingBox(),
         ])
         if (!toggleBox || !cardBox) return null
         return {
           topOffset: cardBox.y - toggleBox.y,
-          heightDifference: cardBox.height - toggleBox.height
+          heightDifference: cardBox.height - toggleBox.height,
         }
       })
       .toEqual({ topOffset: 0, heightDifference: 0 })
@@ -55,12 +55,12 @@ test.describe('Floating toolbars', { tag: ['@ui', '@canvas'] }, () => {
 
   test('cancel run button is secondary while idle and destructive while running', async ({
     comfyPage,
-    queuedExecution
+    queuedExecution,
   }) => {
     const cancel = comfyPage.actionbar.cancelButton
     const [secondary, destructive] = await Promise.all([
       resolveColorVariable(comfyPage.page, '--color-secondary'),
-      resolveColorVariable(comfyPage.page, '--color-destructive')
+      resolveColorVariable(comfyPage.page, '--color-destructive'),
     ])
     expect(destructive).not.toBe(secondary)
 

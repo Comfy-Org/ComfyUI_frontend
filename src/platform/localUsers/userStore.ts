@@ -22,20 +22,20 @@ export const useUserStore = defineStore('user', () => {
    */
   const currentUserId = ref<string | null>(null)
   const isMultiUserServer = computed(
-    () => userConfig.value && 'users' in userConfig.value
+    () => userConfig.value && 'users' in userConfig.value,
   )
   const needsLogin = computed(
-    () => !currentUserId.value && isMultiUserServer.value
+    () => !currentUserId.value && isMultiUserServer.value,
   )
   const users = computed<User[]>(() =>
     Object.entries(userConfig.value?.users ?? {}).map(([userId, username]) => ({
       userId,
-      username
-    }))
+      username,
+    })),
   )
   const currentUser = computed<User | null>(
     () =>
-      users.value.find((user) => user.userId === currentUserId.value) ?? null
+      users.value.find((user) => user.userId === currentUserId.value) ?? null,
   )
   const initialized = computed(() => userConfig.value !== null)
 
@@ -49,7 +49,7 @@ export const useUserStore = defineStore('user', () => {
     }
     if (!isCloud) {
       void loadUserStylesheet({
-        multiUser: Boolean(isMultiUserServer.value)
+        multiUser: Boolean(isMultiUserServer.value),
       })
     }
   }
@@ -79,18 +79,18 @@ export const useUserStore = defineStore('user', () => {
     if (resp.status >= 300) {
       throw new Error(
         data.error ??
-          'Error creating user: ' + resp.status + ' ' + resp.statusText
+          'Error creating user: ' + resp.status + ' ' + resp.statusText,
       )
     }
     return {
       userId: data,
-      username
+      username,
     }
   }
 
   async function login({
     userId,
-    username
+    username,
   }: {
     userId: string
     username: string
@@ -117,6 +117,6 @@ export const useUserStore = defineStore('user', () => {
     initialize,
     createUser,
     login,
-    logout
+    logout,
   }
 })

@@ -11,7 +11,7 @@ import {
   pendingRoundtripInitializations,
   rendererLedgerFor,
   staleValueDriftIndices,
-  staleValueDriftKeys
+  staleValueDriftKeys,
 } from '@e2e/fixtures/customNode/valueDrift'
 
 describe('declaredInputNamesForTypes', () => {
@@ -20,16 +20,16 @@ describe('declaredInputNamesForTypes', () => {
       DynamicNode: {
         input: {
           required: { num_images: ['INT', {}] },
-          optional: { strength_1: ['FLOAT', {}] }
-        }
-      }
+          optional: { strength_1: ['FLOAT', {}] },
+        },
+      },
     }
 
     expect(declaredInputNamesForTypes(defs, ['DynamicNode'])).toEqual({
-      DynamicNode: ['num_images', 'strength_1']
+      DynamicNode: ['num_images', 'strength_1'],
     })
     expect(() => declaredInputNamesForTypes(defs, ['MissingNode'])).toThrow(
-      'MissingNode has no backend node definition'
+      'MissingNode has no backend node definition',
     )
   })
 })
@@ -49,7 +49,7 @@ describe('output topology', () => {
     const expectation = {
       before: 20,
       after: 4,
-      reason: 'pack JS exposes only the default 4 of 20 declared outputs'
+      reason: 'pack JS exposes only the default 4 of 20 declared outputs',
     }
 
     expect(matchesTopologyExpectation(expectation, 20, 4)).toBe(true)
@@ -67,21 +67,21 @@ it('roundtrip initialization waits for pack-owned ready values', () => {
     LoadAudioUI: {
       property: '_initializing',
       predicate: 'equals' as const,
-      value: false
+      value: false,
     },
     SAM3VideoSegmentation: {
       inputs: ['positive_boxes', 'negative_boxes'],
-      predicate: 'inputs-absent' as const
+      predicate: 'inputs-absent' as const,
     },
     iToolsPaintNode: {
       predicate: 'widget-count' as const,
-      value: 33
+      value: 33,
     },
     ImageTransformKJ: {
       predicate: 'widget-value' as const,
       value: '{"fillColor":"#000000"}',
-      widget: 'bboxes'
-    }
+      widget: 'bboxes',
+    },
   }
   expect(
     pendingRoundtripInitializations(
@@ -90,15 +90,15 @@ it('roundtrip initialization waits for pack-owned ready values', () => {
         LoadAudioUI: true,
         SAM3VideoSegmentation: ['positive_boxes', 'video_frames'],
         iToolsPaintNode: 32,
-        ImageTransformKJ: ''
+        ImageTransformKJ: '',
       },
-      false
-    )
+      false,
+    ),
   ).toEqual([
     'LoadAudioUI (litegraph: expected false, observed true)',
     'SAM3VideoSegmentation (litegraph: expected inputs absent [positive_boxes,negative_boxes], observed ["positive_boxes","video_frames"])',
     'iToolsPaintNode (litegraph: expected 33 widgets, observed 32)',
-    'ImageTransformKJ (litegraph: expected bboxes = "{\\"fillColor\\":\\"#000000\\"}", observed "")'
+    'ImageTransformKJ (litegraph: expected bboxes = "{\\"fillColor\\":\\"#000000\\"}", observed "")',
   ])
   expect(
     pendingRoundtripInitializations(
@@ -107,20 +107,20 @@ it('roundtrip initialization waits for pack-owned ready values', () => {
         LoadAudioUI: false,
         SAM3VideoSegmentation: ['positive_points', 'video_frames'],
         iToolsPaintNode: 33,
-        ImageTransformKJ: '{"fillColor":"#000000"}'
+        ImageTransformKJ: '{"fillColor":"#000000"}',
       },
-      false
-    )
+      false,
+    ),
   ).toEqual([])
 
   const unavailableValues: Record<string, unknown> | undefined = undefined
   expect(
-    pendingRoundtripInitializations(signals, unavailableValues, false)
+    pendingRoundtripInitializations(signals, unavailableValues, false),
   ).toEqual([
     'LoadAudioUI (litegraph: expected false, observed undefined)',
     'SAM3VideoSegmentation (litegraph: expected inputs absent [positive_boxes,negative_boxes], observed undefined)',
     'iToolsPaintNode (litegraph: expected 33 widgets, observed undefined)',
-    'ImageTransformKJ (litegraph: expected bboxes = "{\\"fillColor\\":\\"#000000\\"}", observed undefined)'
+    'ImageTransformKJ (litegraph: expected bboxes = "{\\"fillColor\\":\\"#000000\\"}", observed undefined)',
   ])
 })
 
@@ -129,19 +129,19 @@ it('roundtrip initialization signals apply only to their node batch', () => {
     ImageTransformKJ: {
       predicate: 'widget-value' as const,
       value: '{"fillColor":"#000000"}',
-      widget: 'bboxes'
+      widget: 'bboxes',
     },
     SplineEditor: {
       property: '_initialized',
-      predicate: 'defined' as const
-    }
+      predicate: 'defined' as const,
+    },
   }
 
   expect(
     initializationSignalsForTypes(signals, [
       'ImageTransformKJ',
-      'UnrelatedNode'
-    ])
+      'UnrelatedNode',
+    ]),
   ).toEqual({ ImageTransformKJ: signals.ImageTransformKJ })
   expect(initializationSignalsForTypes(signals, ['UnrelatedNode'])).toEqual({})
 })
@@ -149,7 +149,7 @@ it('roundtrip initialization signals apply only to their node batch', () => {
 it('roundtrip waits for required canvas previews after reload', () => {
   const required = {
     iToolsLoadImagePlus: ['$$canvas-image-preview'],
-    LoadImageWithExif: ['$$canvas-image-preview']
+    LoadImageWithExif: ['$$canvas-image-preview'],
   }
 
   expect(
@@ -159,17 +159,17 @@ it('roundtrip waits for required canvas previews after reload', () => {
         'image',
         'default_focal_mm',
         'upload',
-        '$$canvas-image-preview'
-      ]
-    })
+        '$$canvas-image-preview',
+      ],
+    }),
   ).toEqual([
-    'iToolsLoadImagePlus: expected $$canvas-image-preview after reload, observed [image,upload]'
+    'iToolsLoadImagePlus: expected $$canvas-image-preview after reload, observed [image,upload]',
   ])
   expect(
     pendingRestoredPreviewWidgets(required, {
       iToolsLoadImagePlus: ['image', 'upload', '$$canvas-image-preview'],
-      LoadImageWithExif: ['image', 'upload', '$$canvas-image-preview']
-    })
+      LoadImageWithExif: ['image', 'upload', '$$canvas-image-preview'],
+    }),
   ).toEqual([])
 })
 
@@ -178,7 +178,7 @@ it('requires canvas previews only for supported image upload paths', () => {
     'input/example.png',
     'example.JPG',
     'example.jpeg [output]',
-    'nested/example.webp[temp]'
+    'nested/example.webp[temp]',
   ]) {
     expect(isCanvasPreviewImagePath(value)).toBe(true)
   }
@@ -188,7 +188,7 @@ it('requires canvas previews only for supported image upload paths', () => {
     'example.glb',
     '',
     null,
-    undefined
+    undefined,
   ]) {
     expect(isCanvasPreviewImagePath(value)).toBe(false)
   }
@@ -198,7 +198,7 @@ it('requires canvas previews only for supported image upload paths', () => {
 describe('staleValueDriftIndices', () => {
   it('requires every allowed node/index pair to be observed', () => {
     expect(
-      staleValueDriftIndices({ ExampleNode: [3, 4] }, { ExampleNode: [3] })
+      staleValueDriftIndices({ ExampleNode: [3, 4] }, { ExampleNode: [3] }),
     ).toEqual(['ExampleNode[4]'])
   })
 
@@ -206,8 +206,8 @@ describe('staleValueDriftIndices', () => {
     expect(
       staleValueDriftIndices(
         { ExampleNode: [1, 5], MissingNode: [0] },
-        { ExampleNode: [1, 5], OtherNode: [0] }
-      )
+        { ExampleNode: [1, 5], OtherNode: [0] },
+      ),
     ).toEqual(['MissingNode[0]'])
   })
 })
@@ -217,8 +217,8 @@ describe('staleValueDriftKeys', () => {
     expect(
       staleValueDriftKeys(
         { ExampleNode: ['button', 'preview'] },
-        { ExampleNode: ['button'] }
-      )
+        { ExampleNode: ['button'] },
+      ),
     ).toEqual(['ExampleNode.preview'])
   })
 
@@ -226,8 +226,8 @@ describe('staleValueDriftKeys', () => {
     expect(
       staleValueDriftKeys(
         { ExampleNode: ['button'] },
-        { ExampleNode: ['button'], OtherNode: ['preview'] }
-      )
+        { ExampleNode: ['button'], OtherNode: ['preview'] },
+      ),
     ).toEqual([])
   })
 })
@@ -240,34 +240,34 @@ describe('namedWidgetValueDrifts', () => {
           prompt_mode: 'point',
           text_prompt: '_cn',
           frame_idx: 1,
-          score_threshold: 0.35
+          score_threshold: 0.35,
         },
         {
           prompt_mode: 'point',
           frame_idx: 1,
-          score_threshold: 0.35
-        }
-      )
+          score_threshold: 0.35,
+        },
+      ),
     ).toEqual([])
 
     expect(
       namedWidgetValueDrifts(
         { mode: 'basic', strength: 1 },
-        { mode: 'advanced', strength: 1, detail: 0.5 }
-      )
+        { mode: 'advanced', strength: 1, detail: 0.5 },
+      ),
     ).toEqual([{ name: 'mode', before: 'basic', after: 'advanced' }])
 
     expect(
       namedWidgetValueDrifts(
         { mode: 'basic', derived: 'preview' },
         { derived: 'updated' },
-        ['mode']
-      )
+        ['mode'],
+      ),
     ).toEqual([{ name: 'mode', before: 'basic', after: undefined }])
     expect(
       namedWidgetValueDrifts({ derived: 'preview' }, { derived: 'updated' }, [
-        'mode'
-      ])
+        'mode',
+      ]),
     ).toEqual([])
   })
 
@@ -275,7 +275,7 @@ describe('namedWidgetValueDrifts', () => {
     expect(namedWidgetValueDrifts(undefined, { mode: 'basic' })).toBeNull()
     expect(namedWidgetValueDrifts(['basic'], { mode: 'basic' })).toBeNull()
     expect(
-      namedWidgetValueDrifts({ mode: 'basic' }, { detail: 0.5 })
+      namedWidgetValueDrifts({ mode: 'basic' }, { detail: 0.5 }),
     ).toBeNull()
   })
 })
@@ -289,7 +289,7 @@ describe('isWidgetValuesContainerSwap', () => {
     { after: [], before: null, swap: false },
     { after: [], before: undefined, swap: false },
     { after: [1], before: [1], swap: false },
-    { after: { a: 1 }, before: { a: 1 }, swap: false }
+    { after: { a: 1 }, before: { a: 1 }, swap: false },
   ])('$before -> $after is swap=$swap', ({ before, after, swap }) => {
     expect(isWidgetValuesContainerSwap(before, after)).toBe(swap)
   })
@@ -300,7 +300,7 @@ describe('serializedWidgetNames', () => {
     const names = serializedWidgetNames([
       { name: 'hidden_state', serialize: false },
       { name: 'steps' },
-      { name: 'cfg' }
+      { name: 'cfg' },
     ])
 
     expect(names).toEqual(['steps', 'cfg'])
@@ -309,7 +309,7 @@ describe('serializedWidgetNames', () => {
   it('keeps every widget when none opts out', () => {
     expect(serializedWidgetNames([{ name: 'a' }, { name: 'b' }])).toEqual([
       'a',
-      'b'
+      'b',
     ])
   })
 })

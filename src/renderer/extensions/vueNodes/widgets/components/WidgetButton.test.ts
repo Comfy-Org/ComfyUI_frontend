@@ -21,7 +21,7 @@ type ButtonWidgetOptions = IWidgetOptions & {
 const BUTTON_DEFAULTS = {
   value: undefined,
   type: 'button',
-  name: 'test_button'
+  name: 'test_button',
 } as const
 
 describe('WidgetButton Interactions', () => {
@@ -30,7 +30,7 @@ describe('WidgetButton Interactions', () => {
       name?: string
       label?: string
       options?: ButtonWidgetOptions
-    } = {}
+    } = {},
   ) => registerTestWidget({ ...BUTTON_DEFAULTS, ...overrides })
 
   const createButtonWidgetWithCallback = (callback: () => void) => {
@@ -46,8 +46,8 @@ describe('WidgetButton Interactions', () => {
     const user = userEvent.setup()
     const result = render(WidgetButton, {
       props: {
-        widgetId
-      }
+        widgetId,
+      },
     })
     return { ...result, user }
   }
@@ -78,11 +78,11 @@ describe('WidgetButton Interactions', () => {
         'button',
         BUTTON_DEFAULTS.name,
         'armed',
-        (value) => received.push(value)
+        (value) => received.push(value),
       )
       graph.add(node)
       const { user } = mountComponent(
-        widgetId(graph.id, node.id, BUTTON_DEFAULTS.name)
+        widgetId(graph.id, node.id, BUTTON_DEFAULTS.name),
       )
 
       await clickButton(user)
@@ -127,7 +127,7 @@ describe('WidgetButton Interactions', () => {
       const widget = createButtonWidget({
         name: 'btn',
         label: 'Click Me',
-        options: { label: 'Click Me' }
+        options: { label: 'Click Me' },
       })
       mountComponent(widget)
 
@@ -136,7 +136,7 @@ describe('WidgetButton Interactions', () => {
 
     it('handles button with iconClass', () => {
       const widget = createButtonWidget({
-        options: { iconClass: 'pi pi-star' }
+        options: { iconClass: 'pi pi-star' },
       })
       const { container } = mountComponent(widget)
 
@@ -147,7 +147,7 @@ describe('WidgetButton Interactions', () => {
     it('handles button with both label and iconClass', () => {
       const widget = createButtonWidget({
         label: 'Save',
-        options: { iconClass: 'pi pi-save' }
+        options: { iconClass: 'pi pi-save' },
       })
       const { container } = mountComponent(widget)
 
@@ -160,7 +160,7 @@ describe('WidgetButton Interactions', () => {
       ['secondary', 'hover:bg-accent'],
       ['primary', 'hover:bg-primary/90'],
       ['inverted', 'hover:bg-foreground/80'],
-      ['textonly', 'hover:bg-accent']
+      ['textonly', 'hover:bg-accent'],
     ] as const)('handles button variant: %s', ([variant, hoverClass]) => {
       const widget = createButtonWidget({ options: { variant } })
       mountComponent(widget)

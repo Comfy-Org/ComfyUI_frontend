@@ -9,7 +9,7 @@ import {
   draftPayloadStorage,
   isDraftPayloadStoreReady,
   hydrateDraftPayloads,
-  resetDraftPayloadStoreForTests
+  resetDraftPayloadStoreForTests,
 } from '@/platform/workflow/persistence/base/draftPayloadStore'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
@@ -30,7 +30,7 @@ const {
   installLocks,
   flushPromises,
   nextBroadcast,
-  openOtherTab
+  openOtherTab,
 } = createIndexedDbDraftHarness(localStorage)
 
 vi.mock(import('@/scripts/api'))
@@ -42,12 +42,12 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/old1.json',
       data: '{"old":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     seedLegacyDraft({
       path: 'workflows/old2.json',
       data: '{"old":2}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     const { data, backend } = createMemoryBackend()
 
@@ -65,15 +65,15 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/c.json',
       data: '{"stale":true}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const { data, backend } = createMemoryBackend({
       seed: [
         [
           payloadId('workflows/c.json'),
-          { data: '{"fresh":true}', updatedAt: 5000 }
-        ]
-      ]
+          { data: '{"fresh":true}', updatedAt: 5000 },
+        ],
+      ],
     })
     writeV3Index({ [hashPath('workflows/c.json')]: 'workflows/c.json' }, 5000)
 
@@ -81,7 +81,7 @@ describe('IndexedDB draft migration and fallback', () => {
 
     expect(data.get(payloadId('workflows/c.json'))?.data).toBe('{"fresh":true}')
     expect(useWorkflowDraftStoreV2().getDraft('workflows/c.json')?.data).toBe(
-      '{"fresh":true}'
+      '{"fresh":true}',
     )
   })
 
@@ -89,7 +89,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/d.json',
       data: '{"d":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const realSetItem = localStorage.setItem.bind(localStorage)
     vi.spyOn(localStorage, 'setItem').mockImplementation(
@@ -97,20 +97,23 @@ describe('IndexedDB draft migration and fallback', () => {
         if (key.startsWith(StorageKeys.prefixes.draftIndexV3))
           throw new DOMException('Quota exceeded', 'QuotaExceededError')
         realSetItem(key, value)
-      }
+      },
     )
 
-    await hydrateWith(createMemoryBackend().backend)
+    const { data, backend } = createMemoryBackend()
+
+    await hydrateWith(backend)
 
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('localStorage')
+    expect(data.size).toBe(0)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/d.json')?.data).toBe(
-      '{"d":1}'
+      '{"d":1}',
     )
     expect(localStorage.getItem(V2_INDEX_KEY)).not.toBeNull()
     expect(
       localStorage.getItem(
-        `${V2_PAYLOAD_PREFIX}${hashPath('workflows/d.json')}`
-      )
+        `${V2_PAYLOAD_PREFIX}${hashPath('workflows/d.json')}`,
+      ),
     ).not.toBeNull()
   })
 
@@ -119,7 +122,7 @@ describe('IndexedDB draft migration and fallback', () => {
     await hydrateDraftPayloads({
       open: async () => {
         throw new DOMException('blocked', 'SecurityError')
-      }
+      },
     })
     const store = useWorkflowDraftStoreV2()
 
@@ -127,15 +130,15 @@ describe('IndexedDB draft migration and fallback', () => {
     expect(
       store.saveDraft('workflows/e.json', '{"e":1}', {
         name: 'e',
-        isTemporary: true
-      })
+        isTemporary: true,
+      }),
     ).toBe(true)
     expect(localStorage.getItem(V2_INDEX_KEY)).toContain('workflows/e.json')
     expect(reportError).toHaveBeenCalledWith(
       expect.any(DOMException),
       expect.objectContaining({
-        errorType: 'workflow_draft_indexeddb_unavailable'
-      })
+        errorType: 'workflow_draft_indexeddb_unavailable',
+      }),
     )
   })
 
@@ -143,7 +146,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/j.json',
       data: '{"j":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const { backend, holdNextWrite } = createMemoryBackend()
     const write = holdNextWrite()
@@ -158,7 +161,7 @@ describe('IndexedDB draft migration and fallback', () => {
     await hydrated
     expect(isDraftPayloadStoreReady()).toBe(true)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/j.json')?.data).toBe(
-      '{"j":1}'
+      '{"j":1}',
     )
   })
 
@@ -166,7 +169,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/a.json',
       data: '{"a":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const { data, backend, holdNextWrite } = createMemoryBackend()
     const write = holdNextWrite()
@@ -177,7 +180,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/b.json',
       data: '{"b":1}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     write.release()
     await hydrated
@@ -185,10 +188,10 @@ describe('IndexedDB draft migration and fallback', () => {
     useWorkflowDraftStoreV2().reset()
     await hydrateWith(createMemoryBackend({ seed: [...data] }).backend)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')?.data).toBe(
-      '{"b":1}'
+      '{"b":1}',
     )
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      '{"a":1}'
+      '{"a":1}',
     )
   })
 
@@ -206,7 +209,7 @@ describe('IndexedDB draft migration and fallback', () => {
     openOtherTab().postMessage({
       type: 'put',
       id: payloadId(path),
-      payload: committed
+      payload: committed,
     })
     await flushPromises()
     write.release()
@@ -214,7 +217,7 @@ describe('IndexedDB draft migration and fallback', () => {
 
     expect(data.get(payloadId(path))?.data).toBe('{"committed":3}')
     expect(useWorkflowDraftStoreV2().getDraft(path)?.data).toBe(
-      '{"committed":3}'
+      '{"committed":3}',
     )
   })
 
@@ -223,13 +226,13 @@ describe('IndexedDB draft migration and fallback', () => {
     writeV3Index({ [slot]: 'workflows/b.json' }, 5000)
     const { backend } = createMemoryBackend({
       seed: [
-        [`${WORKSPACE}:${slot}`, { data: '{"renamed":"b"}', updatedAt: 5000 }]
-      ]
+        [`${WORKSPACE}:${slot}`, { data: '{"renamed":"b"}', updatedAt: 5000 }],
+      ],
     })
     seedLegacyDraft({
       path: 'workflows/a.json',
       data: '{"older-tab":"a"}',
-      updatedAt: 9000
+      updatedAt: 9000,
     })
 
     await hydrateWith(backend)
@@ -244,7 +247,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/legacy.json',
       data: '{"legacy":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const { backend, failNextWrite } = createMemoryBackend()
     failNextWrite()
@@ -253,7 +256,7 @@ describe('IndexedDB draft migration and fallback', () => {
 
     expect(draftPayloadStorage()).toBe<DraftPayloadStorage>('indexedDB')
     expect(
-      useWorkflowDraftStoreV2().getDraft('workflows/legacy.json')?.data
+      useWorkflowDraftStoreV2().getDraft('workflows/legacy.json')?.data,
     ).toBe('{"legacy":1}')
     expect(legacyDraftKeys()).toHaveLength(2)
   })
@@ -263,14 +266,14 @@ describe('IndexedDB draft migration and fallback', () => {
       revision: 'the discarded legacy revision',
       data: '{"legacy":1}',
       updatedAt: 1000,
-      expected: null
+      expected: null,
     },
     {
       revision: "another tab's newer legacy revision",
       data: '{"legacy":2}',
       updatedAt: 2000,
-      expected: '{"legacy":2}'
-    }
+      expected: '{"legacy":2}',
+    },
   ])(
     'preserves $revision correctly after discarding a failed migration and reloading',
     async ({ data, updatedAt, expected }) => {
@@ -286,7 +289,7 @@ describe('IndexedDB draft migration and fallback', () => {
 
       localStorage.setItem(
         `${V2_PAYLOAD_PREFIX}${hashPath(path)}`,
-        JSON.stringify({ data, updatedAt })
+        JSON.stringify({ data, updatedAt }),
       )
       store.removeDraft(path)
       await vi.waitFor(() => expect(backend.update).toHaveResolvedTimes(1))
@@ -294,9 +297,9 @@ describe('IndexedDB draft migration and fallback', () => {
       await hydrateWith(backend)
 
       expect(useWorkflowDraftStoreV2().getDraft(path)?.data ?? null).toBe(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it.for([
@@ -304,8 +307,8 @@ describe('IndexedDB draft migration and fallback', () => {
     {
       revision: 'a newer revision recoverable',
       cutoff: 999,
-      expected: '{"legacy":1}'
-    }
+      expected: '{"legacy":1}',
+    },
   ])(
     'keeps $revision after a remote delete and reload',
     async ({ cutoff, expected }) => {
@@ -322,7 +325,7 @@ describe('IndexedDB draft migration and fallback', () => {
       openOtherTab().postMessage({
         type: 'delete',
         id: payloadId(path),
-        updatedAt: cutoff
+        updatedAt: cutoff,
       })
       await received
       await flushPromises()
@@ -330,21 +333,21 @@ describe('IndexedDB draft migration and fallback', () => {
       await hydrateWith(backend)
 
       expect(useWorkflowDraftStoreV2().getDraft(path)?.data ?? null).toBe(
-        expected
+        expected,
       )
-    }
+    },
   )
 
   it('falls back to localStorage when the first migration put fails', async () => {
     seedLegacyDraft({
       path: 'workflows/first.json',
       data: '{"first":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     seedLegacyDraft({
       path: 'workflows/second.json',
       data: '{"second":2}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     const { backend, passNextWrite, failNextWrite } = createMemoryBackend()
     passNextWrite()
@@ -365,7 +368,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/second.json',
       data: '{"second":2}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     const { data, backend, holdNextWrite, failNextWrite } =
       createMemoryBackend()
@@ -376,16 +379,16 @@ describe('IndexedDB draft migration and fallback', () => {
     await vi.waitFor(() => expect(write.started()).toBe(true))
 
     const legacyIndex: unknown = JSON.parse(
-      localStorage.getItem(V2_INDEX_KEY) ?? '{}'
+      localStorage.getItem(V2_INDEX_KEY) ?? '{}',
     )
     assert(isDraftIndexV2(legacyIndex))
     localStorage.setItem(
       V2_INDEX_KEY,
-      JSON.stringify({ ...legacyIndex, updatedAt: 3000 })
+      JSON.stringify({ ...legacyIndex, updatedAt: 3000 }),
     )
     localStorage.setItem(
       `${V2_PAYLOAD_PREFIX}${hashPath(first)}`,
-      JSON.stringify({ data: '{"first":3}', updatedAt: 3000 })
+      JSON.stringify({ data: '{"first":3}', updatedAt: 3000 }),
     )
     write.release()
     await hydrated
@@ -404,12 +407,12 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/a.json',
       data: '{"a":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     seedLegacyDraft({
       path: 'workflows/b.json',
       data: '{"b":2}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     const { data, backend, holdNextWrite, failNextWrite } =
       createMemoryBackend()
@@ -422,11 +425,11 @@ describe('IndexedDB draft migration and fallback', () => {
     const adoptedIndex = localStorage.getItem(V3_INDEX_KEY)
     data.set(payloadId('workflows/a.json'), {
       data: '{"a":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     data.set(payloadId('workflows/b.json'), {
       data: '{"b":2}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     legacyDraftKeys().forEach((key) => localStorage.removeItem(key))
     write.release()
@@ -447,7 +450,7 @@ describe('IndexedDB draft migration and fallback', () => {
     const failingWrite = initial.holdNextWrite()
     resetDraftPayloadStoreForTests({ next: 'pending' })
     const firstHydration = hydrateDraftPayloads({
-      open: async () => initial.backend
+      open: async () => initial.backend,
     })
     await vi.waitFor(() => expect(failingWrite.started()).toBe(true))
 
@@ -460,7 +463,7 @@ describe('IndexedDB draft migration and fallback', () => {
     overlapping.passNextWrite()
     const secondWrite = overlapping.holdNextWrite()
     const secondHydration = otherTab.hydrateDraftPayloads({
-      open: async () => overlapping.backend
+      open: async () => overlapping.backend,
     })
     onTestFinished(async () => {
       failingWrite.release()
@@ -468,7 +471,7 @@ describe('IndexedDB draft migration and fallback', () => {
       await Promise.all([firstHydration, secondHydration])
     })
     await vi.waitFor(() =>
-      expect(overlapping.backend.loadAll).toHaveBeenCalled()
+      expect(overlapping.backend.loadAll).toHaveBeenCalled(),
     )
     await flushPromises()
 
@@ -488,12 +491,12 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/first.json',
       data: '{"first":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     seedLegacyDraft({
       path: 'workflows/second.json',
       data: '{"second":2}',
-      updatedAt: 2000
+      updatedAt: 2000,
     })
     const { data, backend, passNextWrite, failNextWrite } =
       createMemoryBackend()
@@ -517,7 +520,7 @@ describe('IndexedDB draft migration and fallback', () => {
     seedLegacyDraft({
       path: 'workflows/a.json',
       data: '{"a":1}',
-      updatedAt: 1000
+      updatedAt: 1000,
     })
     const { data, backend } = createMemoryBackend()
 
@@ -528,7 +531,7 @@ describe('IndexedDB draft migration and fallback', () => {
     expect(localStorage.getItem(V3_INDEX_KEY)).toBeNull()
     expect(legacyDraftKeys()).toHaveLength(2)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/a.json')?.data).toBe(
-      '{"a":1}'
+      '{"a":1}',
     )
   })
 })

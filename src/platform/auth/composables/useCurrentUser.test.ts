@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 
 import { useCurrentUser } from './useCurrentUser'
@@ -66,7 +66,7 @@ describe('useCurrentUser', () => {
       getWorkspaceToken: async () => 'host-token',
       requestSignIn: async () => ({ status: 'signed_in', userId: 'host-user' }),
       signOut: async () => ({ status: 'signed_out' }),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
     })
     Object.assign(mockApiKeyState, { isAuthenticated: true })
     mockApiKeyState.currentUser = fromPartial<
@@ -84,14 +84,14 @@ describe('useCurrentUser', () => {
     const signedIn = {
       status: 'signed_in',
       userId: 'host-user',
-      email: 'sso@example.com'
+      email: 'sso@example.com',
     } as const
     await startDesktopHostSession({
       getState: async () => signedIn,
       getWorkspaceToken: async () => 'host-token',
       requestSignIn: async () => signedIn,
       signOut: async () => ({ status: 'signed_out' }),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
     })
 
     const { userDisplayName, userEmail } = useCurrentUser()
@@ -105,14 +105,14 @@ describe('useCurrentUser', () => {
       status: 'signed_in',
       userId: 'host-user',
       email: 'sso@example.com',
-      name: 'Denys Puziak'
+      name: 'Denys Puziak',
     } as const
     await startDesktopHostSession({
       getState: async () => signedIn,
       getWorkspaceToken: async () => 'host-token',
       requestSignIn: async () => signedIn,
       signOut: async () => ({ status: 'signed_out' }),
-      onChanged: () => () => {}
+      onChanged: () => () => {},
     })
 
     const { userDisplayName, userEmail } = useCurrentUser()
@@ -129,7 +129,7 @@ describe('useCurrentUser', () => {
       email: 'f@example.com',
       displayName: 'Firebase F',
       photoURL: 'https://example.com/f.png',
-      providerData: [{ providerId: 'github.com' }]
+      providerData: [{ providerId: 'github.com' }],
     })
 
     const user = useCurrentUser()
@@ -150,29 +150,29 @@ describe('useCurrentUser', () => {
       firebase: null,
       sessionProvider: 'password',
       isEmailProvider: true,
-      needsFirebaseSignIn: true
+      needsFirebaseSignIn: true,
     },
     {
       name: 'a session-only Google login',
       firebase: null,
       sessionProvider: 'google.com',
       isEmailProvider: false,
-      needsFirebaseSignIn: true
+      needsFirebaseSignIn: true,
     },
     {
       name: 'a session beside a different Firebase user',
       firebase: { uid: 'other-user', providerId: 'password' },
       sessionProvider: 'password',
       isEmailProvider: true,
-      needsFirebaseSignIn: true
+      needsFirebaseSignIn: true,
     },
     {
       name: 'a session beside its own Firebase user',
       firebase: { uid: 'session-user', providerId: 'password' },
       sessionProvider: 'google.com',
       isEmailProvider: true,
-      needsFirebaseSignIn: false
-    }
+      needsFirebaseSignIn: false,
+    },
   ])(
     'derives the Firebase-only account actions for $name',
     ({ firebase, sessionProvider, isEmailProvider, needsFirebaseSignIn }) => {
@@ -180,63 +180,63 @@ describe('useCurrentUser', () => {
         firebase &&
         fromPartial<User>({
           uid: firebase.uid,
-          providerData: [{ providerId: firebase.providerId }]
+          providerData: [{ providerId: firebase.providerId }],
         })
       Object.assign(mockAuthState, {
         sessionUser: fakeWebSessionUser({
           id: 'session-user',
-          signInProvider: sessionProvider
-        })
+          signInProvider: sessionProvider,
+        }),
       })
 
       const user = useCurrentUser()
 
       expect({
         isEmailProvider: user.isEmailProvider.value,
-        needsFirebaseSignIn: user.needsFirebaseSignIn.value
+        needsFirebaseSignIn: user.needsFirebaseSignIn.value,
       }).toEqual({ isEmailProvider, needsFirebaseSignIn })
-    }
+    },
   )
 
   it.for([
     { name: 'an email Firebase login', providerId: 'password', email: true },
-    { name: 'a GitHub Firebase login', providerId: 'github.com', email: false }
+    { name: 'a GitHub Firebase login', providerId: 'github.com', email: false },
   ])(
     'never asks $name without a session to sign in again',
     ({ providerId, email }) => {
       mockAuthState.currentUser = fromPartial<User>({
         uid: 'firebase-user',
-        providerData: [{ providerId }]
+        providerData: [{ providerId }],
       })
 
       const { isEmailProvider, needsFirebaseSignIn } = useCurrentUser()
 
       expect(isEmailProvider.value).toBe(email)
       expect(needsFirebaseSignIn.value).toBe(false)
-    }
+    },
   )
 
   it.for([
     { sso: true, provider: 'saml.workos', isEmailProvider: false },
     { sso: true, provider: 'oidc.workos', isEmailProvider: false },
     { sso: true, provider: 'google.com', isEmailProvider: true },
-    { sso: false, provider: 'saml.workos', isEmailProvider: true }
+    { sso: false, provider: 'saml.workos', isEmailProvider: true },
   ])(
     'offers a password change beside a $provider session only when it is not SSO (sso_enabled $sso)',
     ({ sso, provider, isEmailProvider }) => {
       vi.mocked(useFeatureFlags().flags).ssoEnabled = sso
       mockAuthState.currentUser = fromPartial<User>({
         uid: 'session-user',
-        providerData: [{ providerId: 'password' }]
+        providerData: [{ providerId: 'password' }],
       })
       Object.assign(mockAuthState, {
         sessionUser: fakeWebSessionUser({
           id: 'session-user',
-          signInProvider: provider
-        })
+          signInProvider: provider,
+        }),
       })
 
       expect(useCurrentUser().isEmailProvider.value).toBe(isEmailProvider)
-    }
+    },
   )
 })

@@ -4,7 +4,7 @@
       cn(
         'relative flex h-full max-h-[90vh] max-w-[min(1280px,95vw)] flex-col gap-4 overflow-y-auto rounded-2xl border bg-secondary p-4 pt-6 shadow-2xl',
         checkoutStep === 'pricing' &&
-          'xl:min-h-[min(740px,90vh)] xl:w-[min(1280px,95vw)]'
+          'xl:min-h-[min(740px,90vh)] xl:w-[min(1280px,95vw)]',
       )
     "
   >
@@ -141,7 +141,7 @@ const {
   paymentIntentSource,
   creditsLocked,
   initialPlanMode,
-  initialCheckout
+  initialCheckout,
 } = defineProps<{
   onClose: () => void
   reason?: PaymentIntentSource
@@ -185,21 +185,21 @@ const {
   handleAddCreditCard,
   handleConfirmTransition,
   handleTeamSubscribe,
-  handleResubscribe
+  handleResubscribe,
 } = useSubscriptionCheckout(emit, paymentIntentSource, {
-  rendersPastDueNotice: () => isCloud && paymentRecoveryLock.value === 'owner'
+  rendersPastDueNotice: () => isCloud && paymentRecoveryLock.value === 'owner',
 })
 
 const isTeamPreview = computed(
   () =>
     previewVariant.value === 'team-new' ||
-    previewVariant.value === 'team-change'
+    previewVariant.value === 'team-change',
 )
 const isPreviewLoading = computed(
   () =>
     isSubscribing.value ||
     isPolling.value ||
-    (isTeamPreview.value && isLoadingPreview.value)
+    (isTeamPreview.value && isLoadingPreview.value),
 )
 
 onMounted(() => {

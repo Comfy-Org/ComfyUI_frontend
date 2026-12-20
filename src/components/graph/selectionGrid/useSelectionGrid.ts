@@ -4,12 +4,12 @@ import { computed } from 'vue'
 import {
   computeTidyLayout,
   detectSelectionGrid,
-  tidyGapOf
+  tidyGapOf,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type {
   BoxPosition,
   LayoutBox,
-  SelectionGrid
+  SelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useSelectionState } from '@/composables/graph/useSelectionState'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
@@ -17,7 +17,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   Point2D,
   PointTuple,
-  Rect
+  Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraph, LGraphNode, Reroute } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -27,7 +27,7 @@ import { LayoutSource } from '@/renderer/core/layout/types'
 
 function measureDrawnBox(
   node: LGraphNode,
-  ctx: CanvasRenderingContext2D | undefined
+  ctx: CanvasRenderingContext2D | undefined,
 ): LayoutBox {
   const bounds: Rect = [0, 0, 0, 0]
   node.measure(bounds, ctx)
@@ -39,7 +39,7 @@ function measureDrawnBox(
 function nodePositionForDrawnBoxAt(
   node: LGraphNode,
   { x, y }: BoxPosition,
-  ctx: CanvasRenderingContext2D | undefined
+  ctx: CanvasRenderingContext2D | undefined,
 ) {
   const drawn = measureDrawnBox(node, ctx)
   return { x: x + node.pos[0] - drawn.x, y: y + node.pos[1] - drawn.y }
@@ -55,7 +55,7 @@ function positionAlongLink(
   graph: LGraph,
   linkId: LinkId,
   shifts: Map<NodeId, Point2D>,
-  preview: ReroutePreview
+  preview: ReroutePreview,
 ): Point2D | undefined {
   const link = graph.links.get(linkId)
   if (!link) return undefined
@@ -68,14 +68,14 @@ function positionAlongLink(
   const end = to.getInputPos(link.target_slot)
   const sockets: [PointTuple, PointTuple] = preview.sockets.get(linkId) ?? [
     [...start],
-    [...end]
+    [...end],
   ]
   preview.sockets.set(linkId, sockets)
   return projectReroute(
     preview.original,
     sockets,
     [start[0] + fromShift.x, start[1] + fromShift.y],
-    [end[0] + toShift.x, end[1] + toShift.y]
+    [end[0] + toShift.x, end[1] + toShift.y],
   )
 }
 
@@ -83,7 +83,7 @@ function projectReroute(
   [x, y]: PointTuple,
   [originalStart, originalEnd]: [PointTuple, PointTuple],
   start: PointTuple,
-  end: PointTuple
+  end: PointTuple,
 ): Point2D {
   const dx = originalEnd[0] - originalStart[0]
   const dy = originalEnd[1] - originalStart[1]
@@ -111,7 +111,7 @@ function projectReroute(
       start[1] +
       t * targetDy +
       offsetX * Math.sin(rotation) +
-      offsetY * Math.cos(rotation)
+      offsetY * Math.cos(rotation),
   }
 }
 
@@ -125,14 +125,14 @@ function enclosedReroutes(graph: LGraph, nodeIds: ReadonlySet<NodeId>) {
         return (
           link && nodeIds.has(link.origin_id) && nodeIds.has(link.target_id)
         )
-      })
+      }),
   )
 }
 
 function moveEnclosedReroutes(
   graph: LGraph,
   shifts: Map<NodeId, Point2D>,
-  previews: Map<Reroute, ReroutePreview> | undefined
+  previews: Map<Reroute, ReroutePreview> | undefined,
 ): void {
   for (const reroute of enclosedReroutes(graph, new Set(shifts.keys()))) {
     const [x, y] = reroute.pos
@@ -141,10 +141,10 @@ function moveEnclosedReroutes(
     const preview: ReroutePreview = existing ?? {
       original: [x, y],
       last: [x, y],
-      sockets: new Map()
+      sockets: new Map(),
     }
     const targets = [...reroute.linkIds].map((linkId) =>
-      positionAlongLink(graph, linkId, shifts, preview)
+      positionAlongLink(graph, linkId, shifts, preview),
     )
     if (!targets.every((target) => target !== undefined)) continue
     const nextX = mean(targets.map((target) => target.x))
@@ -164,10 +164,10 @@ export function useSelectionGrid() {
   let previewReroutes: Map<Reroute, ReroutePreview> | undefined
 
   const gridNodes = computed(() =>
-    selectedNodes.value.filter((node) => !node.pinned)
+    selectedNodes.value.filter((node) => !node.pinned),
   )
   const canTidy = computed(
-    () => gridNodes.value.length >= 2 && !canvasStore.isReadOnly
+    () => gridNodes.value.length >= 2 && !canvasStore.isReadOnly,
   )
 
   const isMovable = (node: LGraphNode) =>
@@ -186,7 +186,7 @@ export function useSelectionGrid() {
     const graph = canvasStore.currentGraph
     const positions = nodes.map((node) => ({
       node,
-      position: { x: node.pos[0], y: node.pos[1] }
+      position: { x: node.pos[0], y: node.pos[1] },
     }))
     const reroutes = new Map<Reroute, ReroutePreview>()
     previewReroutes = reroutes
@@ -212,12 +212,12 @@ export function useSelectionGrid() {
 
   const placeBoxes = (
     nodes: LGraphNode[],
-    positions: BoxPosition[]
+    positions: BoxPosition[],
   ): boolean => {
     const { rootGraphId } = canvasStore
     if (!rootGraphId) return false
     const nodesById = new Map(
-      nodes.filter(isMovable).map((node) => [node.id, node])
+      nodes.filter(isMovable).map((node) => [node.id, node]),
     )
     const updates = positions.flatMap((position) => {
       const node = nodesById.get(position.id)
@@ -228,9 +228,9 @@ export function useSelectionGrid() {
           position: nodePositionForDrawnBoxAt(
             node,
             position,
-            canvasStore.canvas?.ctx
-          )
-        }
+            canvasStore.canvas?.ctx,
+          ),
+        },
       ]
     })
 
@@ -238,19 +238,19 @@ export function useSelectionGrid() {
     const graph = canvasStore.canvas?.graph
     if (graph) {
       const targets = new Map(
-        updates.map(({ nodeId, position }) => [nodeId, position])
+        updates.map(({ nodeId, position }) => [nodeId, position]),
       )
       const shifts = new Map(
         [...nodesById.values()].map((node): [NodeId, Point2D] => {
           const target = targets.get(node.id) ?? {
             x: node.pos[0],
-            y: node.pos[1]
+            y: node.pos[1],
           }
           return [
             node.id,
-            { x: target.x - node.pos[0], y: target.y - node.pos[1] }
+            { x: target.x - node.pos[0], y: target.y - node.pos[1] },
           ]
-        })
+        }),
       )
       moveEnclosedReroutes(graph, shifts, previewReroutes)
     }
@@ -262,7 +262,7 @@ export function useSelectionGrid() {
   const moveBoxes = (
     nodes: LGraphNode[],
     positions: BoxPosition[],
-    { captureUndo }: { captureUndo: boolean }
+    { captureUndo }: { captureUndo: boolean },
   ): boolean => {
     if (canvasStore.isReadOnly || !placeBoxes(nodes, positions)) return false
     if (captureUndo) recordUndoStep()
@@ -274,8 +274,8 @@ export function useSelectionGrid() {
     {
       gap,
       captureUndo = true,
-      grid = detectSelectionGrid(measure(nodes))
-    }: { gap?: number; captureUndo?: boolean; grid?: SelectionGrid } = {}
+      grid = detectSelectionGrid(measure(nodes)),
+    }: { gap?: number; captureUndo?: boolean; grid?: SelectionGrid } = {},
   ): number => {
     const tidyGap = gap ?? tidyGapOf(grid)
     moveBoxes(nodes, computeTidyLayout(grid, tidyGap), { captureUndo })
@@ -289,6 +289,6 @@ export function useSelectionGrid() {
     capturePositions,
     moveBoxes,
     recordUndoStep,
-    tidyUp
+    tidyUp,
   }
 }

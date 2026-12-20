@@ -5,7 +5,7 @@ import { expect, mergeTests } from '@playwright/test'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   AgentTurnAccepted,
-  AgentWsEvent
+  AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -13,7 +13,7 @@ import {
   agentThreadPage,
   agentThreadSummary,
   agentUserTranscript,
-  emptyAgentThreadList
+  emptyAgentThreadList,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -21,7 +21,7 @@ import {
   agentTest as baseAgentTest,
   MESSAGE_DONE_EVENT,
   pushAgentEvent,
-  WORKFLOW_ID
+  WORKFLOW_ID,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(baseAgentTest, webSocketFixture)
@@ -45,7 +45,7 @@ test.describe(
 
     test('O0-01: shows the sent message with a spinner before the POST settles and clears it on accept', async ({
       agentPanel,
-      page
+      page,
     }) => {
       let releasePost: () => void = () => {}
       const postPending = new Promise<void>((resolve) => {
@@ -69,7 +69,7 @@ test.describe(
 
       await expect(agentPanel.composer).toHaveText('')
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Optimistic message'
+        'Optimistic message',
       ])
       await expect(agentPanel.sendingSpinner).toBeVisible()
       await expect(agentPanel.stopButton).toBeVisible()
@@ -79,14 +79,14 @@ test.describe(
 
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Optimistic message'
+        'Optimistic message',
       ])
     })
 
     test('O0-07: continues a pending send into the background on New chat and resumes on return', async ({
       agentPanel,
       getAgentSocket,
-      page
+      page,
     }) => {
       const prompt = 'Background prompt'
       const createdThreadId = 'th-o0-07'
@@ -107,12 +107,12 @@ test.describe(
             createdOnServer
               ? agentThreadPage([
                   agentThreadSummary(createdThreadId, prompt, {
-                    workflow_id: WORKFLOW_ID
-                  })
+                    workflow_id: WORKFLOW_ID,
+                  }),
                 ])
-              : emptyAgentThreadList()
-          )
-        )
+              : emptyAgentThreadList(),
+          ),
+        ),
       )
       await page.route('**/api/agent/threads/*/messages', async (route) => {
         const request = route.request()
@@ -122,19 +122,19 @@ test.describe(
           const accepted: AgentTurnAccepted = {
             thread_id: createdThreadId,
             message_id: createdTurnId,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           }
           return route.fulfill({
             status: 202,
             contentType: 'application/json',
-            body: JSON.stringify(accepted)
+            body: JSON.stringify(accepted),
           })
         }
         if (request.url().includes(`/threads/${createdThreadId}/messages`)) {
           const rows: AgentMessage[] = [
             {
               ...agentUserTranscript(createdThreadId, WORKFLOW_ID, prompt)[0],
-              turn_id: createdTurnId
+              turn_id: createdTurnId,
             },
             {
               id: createdTurnId,
@@ -144,8 +144,8 @@ test.describe(
               role: 'assistant',
               status: 'streaming',
               workflow_id: WORKFLOW_ID,
-              content: {}
-            }
+              content: {},
+            },
           ]
           return route.fulfill(jsonRoute(rows))
         }
@@ -169,12 +169,12 @@ test.describe(
       const postAccepted = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
-          /\/api\/agent\/threads\/[^/]+\/messages$/.test(response.url())
+          /\/api\/agent\/threads\/[^/]+\/messages$/.test(response.url()),
       )
       const historyRefreshed = page.waitForResponse(
         (response) =>
           response.request().method() === 'GET' &&
-          response.url().includes('/api/agent/threads?')
+          response.url().includes('/api/agent/threads?'),
       )
       releasePost()
       await Promise.all([postAccepted, historyRefreshed])
@@ -185,15 +185,15 @@ test.describe(
         data: {
           delta: 'Background reply',
           message_id: createdTurnId,
-          thread_id: createdThreadId
-        }
+          thread_id: createdThreadId,
+        },
       }
       const doneEvent: AgentWsEvent = {
         type: 'agent_message_done',
         data: {
           message_id: createdTurnId,
-          thread_id: createdThreadId
-        }
+          thread_id: createdThreadId,
+        },
       }
       pushAgentEvent(await getAgentSocket(), deltaEvent)
       pushAgentEvent(await getAgentSocket(), doneEvent)
@@ -206,7 +206,7 @@ test.describe(
     test('O0-04: network failure stays in place, Delete removes it, and Retry sends once', async ({
       agentPanel,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       let failPosts = true
       const attemptedClientIds: string[] = []
@@ -225,7 +225,7 @@ test.describe(
 
       await agentPanel.sendMessage('First failed')
       await expect(agentPanel.pendingSendError).toHaveText(
-        enMessages.agent.sendFailedNetwork
+        enMessages.agent.sendFailedNetwork,
       )
       await expect(agentPanel.composer).toHaveText('')
       await expect(agentPanel.retryPendingButton).toBeEnabled()
@@ -234,7 +234,7 @@ test.describe(
       await agentPanel.sendMessage('Second failed')
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'First failed',
-        'Second failed'
+        'Second failed',
       ])
       await expect(agentPanel.deletePendingButton).toHaveCount(2)
 
@@ -247,7 +247,7 @@ test.describe(
 
       await expect.poll(() => postedMessages).toHaveLength(1)
       expect(
-        zAgentPostMessageRequest.parse(JSON.parse(postedMessages[0]))
+        zAgentPostMessageRequest.parse(JSON.parse(postedMessages[0])),
       ).toMatchObject({ content: 'First failed' })
       expect(attemptedClientIds).toHaveLength(3)
       expect(attemptedClientIds[2]).not.toBe(attemptedClientIds[0])
@@ -260,7 +260,7 @@ test.describe(
       agentPanel,
       getAgentSocket,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       let failNextPost = true
       const postedUrls: string[] = []
@@ -279,7 +279,7 @@ test.describe(
 
       await agentPanel.sendMessage('Failed before thread creation')
       await expect(agentPanel.pendingSendError).toContainText(
-        enMessages.agent.sendFailed
+        enMessages.agent.sendFailed,
       )
 
       await agentPanel.sendMessage('Accepted thread starter')
@@ -288,10 +288,10 @@ test.describe(
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'Failed before thread creation',
-        'Accepted thread starter'
+        'Accepted thread starter',
       ])
       await expect(agentPanel.pendingSendError).toContainText(
-        enMessages.agent.sendFailed
+        enMessages.agent.sendFailed,
       )
       await expect(agentPanel.retryPendingButton).toBeDisabled()
       await expect(agentPanel.deletePendingButton).toBeEnabled()
@@ -307,21 +307,21 @@ test.describe(
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(agentPanel.pendingSendError).toHaveCount(0)
       expect(postedUrls[2]).toContain(
-        `/api/agent/threads/${acceptedTurns[0].thread_id}/messages`
+        `/api/agent/threads/${acceptedTurns[0].thread_id}/messages`,
       )
       expect(
-        zAgentPostMessageRequest.parse(JSON.parse(postedMessages[1]))
+        zAgentPostMessageRequest.parse(JSON.parse(postedMessages[1])),
       ).toMatchObject({ content: 'Failed before thread creation' })
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'Accepted thread starter',
-        'Failed before thread creation'
+        'Failed before thread creation',
       ])
     })
 
     test('O0-09: allows concurrent sends across two chats with per-chat Stop state', async ({
       agentPanel,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       const existingThreadId = 'th-existing'
       const resolvers: Array<() => void> = []
@@ -329,10 +329,10 @@ test.describe(
         route.fulfill(
           jsonRoute(
             agentThreadPage([
-              agentThreadSummary(existingThreadId, 'Existing chat')
-            ])
-          )
-        )
+              agentThreadSummary(existingThreadId, 'Existing chat'),
+            ]),
+          ),
+        ),
       )
       await page.route('**/api/agent/threads/*/messages', async (route) => {
         const request = route.request()
@@ -344,12 +344,12 @@ test.describe(
             const accepted: AgentTurnAccepted = {
               thread_id: existingThreadId,
               message_id: 'msg-existing-2',
-              workflow_id: WORKFLOW_ID
+              workflow_id: WORKFLOW_ID,
             }
             return route.fulfill({
               status: 202,
               contentType: 'application/json',
-              body: JSON.stringify(accepted)
+              body: JSON.stringify(accepted),
             })
           }
           return route.fallback()
@@ -360,9 +360,9 @@ test.describe(
               agentUserTranscript(
                 existingThreadId,
                 WORKFLOW_ID,
-                'Existing prompt'
-              )
-            )
+                'Existing prompt',
+              ),
+            ),
           )
         }
         return route.fallback()
@@ -377,7 +377,7 @@ test.describe(
 
       await agentPanel.openChatFromHistory('Existing chat')
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Existing prompt'
+        'Existing prompt',
       ])
       await expect(agentPanel.stopButton).toHaveCount(0)
       await expect(agentPanel.sendButton).toBeVisible()
@@ -387,18 +387,18 @@ test.describe(
       await expect(agentPanel.stopButton).toBeVisible()
       await expect(agentPanel.userMessageBubbles).toHaveText([
         'Existing prompt',
-        'Chat two pending'
+        'Chat two pending',
       ])
 
       const chatOneAccepted = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
-          response.url().endsWith('/api/agent/threads/new/messages')
+          response.url().endsWith('/api/agent/threads/new/messages'),
       )
       const chatTwoAccepted = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
-          response.url().includes(`/threads/${existingThreadId}/messages`)
+          response.url().includes(`/threads/${existingThreadId}/messages`),
       )
       resolvers[0]()
       resolvers[1]()
@@ -410,7 +410,7 @@ test.describe(
       agentPanel,
       comfyPage,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       let rejectPost: (() => void) | undefined
       let failNextPost = true
@@ -435,7 +435,7 @@ test.describe(
       await page
         .getByRole('button', {
           name: enMessages.sideToolbar.newBlankWorkflow,
-          exact: true
+          exact: true,
         })
         .click()
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow (2)')
@@ -446,7 +446,7 @@ test.describe(
       rejectPost?.()
 
       const toast = comfyPage.toast.withText(
-        enMessages.agent.sendFailedOffscreen
+        enMessages.agent.sendFailedOffscreen,
       )
       await expect(toast).toBeVisible()
       await expect(agentPanel.composer).toHaveText('Draft in second chat')
@@ -455,17 +455,17 @@ test.describe(
       await toast
         .getByRole('button', {
           name: enMessages.agent.sendFailedOffscreenShow,
-          exact: true
+          exact: true,
         })
         .click()
 
       await expect(toast).toHaveCount(0)
       await expect(topbar.getActiveTab()).toHaveText('Unsaved Workflow')
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Offscreen first message'
+        'Offscreen first message',
       ])
       await expect(agentPanel.pendingSendError).toContainText(
-        enMessages.agent.sendFailedNetwork
+        enMessages.agent.sendFailedNetwork,
       )
       await expect(agentPanel.retryPendingButton).toBeEnabled()
 
@@ -474,13 +474,13 @@ test.describe(
       await expect(agentPanel.sendingSpinner).toHaveCount(0)
       await expect(agentPanel.pendingSendError).toHaveCount(0)
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Offscreen first message'
+        'Offscreen first message',
       ])
     })
 
     test('reload during an in-flight send shows the server copy once with an empty composer when the server accepted', async ({
       agentPanel,
-      page
+      page,
     }) => {
       const threadId = 'th-reload-accepted'
       const earlierPrompt = 'Earlier prompt'
@@ -500,11 +500,11 @@ test.describe(
           jsonRoute(
             agentThreadPage([
               agentThreadSummary(threadId, earlierPrompt, {
-                workflow_id: WORKFLOW_ID
-              })
-            ])
-          )
-        )
+                workflow_id: WORKFLOW_ID,
+              }),
+            ]),
+          ),
+        ),
       )
       await page.route('**/api/agent/threads/*/messages', async (route) => {
         const request = route.request()
@@ -528,7 +528,7 @@ test.describe(
                     role: 'user' as const,
                     status: 'complete' as const,
                     workflow_id: WORKFLOW_ID,
-                    content: { text: inFlightPrompt }
+                    content: { text: inFlightPrompt },
                   },
                   {
                     id: 'msg-reload-2',
@@ -538,10 +538,10 @@ test.describe(
                     role: 'assistant' as const,
                     status: 'complete' as const,
                     workflow_id: WORKFLOW_ID,
-                    content: { text: 'Completed on server' }
-                  }
+                    content: { text: 'Completed on server' },
+                  },
                 ]
-              : [])
+              : []),
           ]
           return route.fulfill(jsonRoute(rows))
         }
@@ -560,7 +560,7 @@ test.describe(
       await expect(agentPanel.composer).toHaveText('')
       await expect(agentPanel.userMessageBubbles).toHaveText([
         earlierPrompt,
-        inFlightPrompt
+        inFlightPrompt,
       ])
       await expect(agentPanel.sendingSpinner).toBeVisible()
 
@@ -569,17 +569,17 @@ test.describe(
 
       await expect(agentPanel.userMessageBubbles).toHaveText([
         earlierPrompt,
-        inFlightPrompt
+        inFlightPrompt,
       ])
       await expect(
-        agentPanel.root.getByText('Completed on server')
+        agentPanel.root.getByText('Completed on server'),
       ).toBeVisible()
       await expect(agentPanel.composer).toHaveText('')
     })
 
     test('reload during an in-flight send restores the draft when the server never accepted', async ({
       agentPanel,
-      page
+      page,
     }) => {
       const threadId = 'th-reload-dropped'
       const earlierPrompt = 'Earlier prompt'
@@ -598,11 +598,11 @@ test.describe(
           jsonRoute(
             agentThreadPage([
               agentThreadSummary(threadId, earlierPrompt, {
-                workflow_id: WORKFLOW_ID
-              })
-            ])
-          )
-        )
+                workflow_id: WORKFLOW_ID,
+              }),
+            ]),
+          ),
+        ),
       )
       await page.route('**/api/agent/threads/*/messages', async (route) => {
         const request = route.request()
@@ -614,7 +614,9 @@ test.describe(
         }
         if (request.url().includes(`/threads/${threadId}/messages`)) {
           return route.fulfill(
-            jsonRoute(agentUserTranscript(threadId, WORKFLOW_ID, earlierPrompt))
+            jsonRoute(
+              agentUserTranscript(threadId, WORKFLOW_ID, earlierPrompt),
+            ),
           )
         }
         return route.fallback()
@@ -638,5 +640,5 @@ test.describe(
       await expect(agentPanel.userMessageBubbles).toHaveText([earlierPrompt])
       await expect(agentPanel.composer).toHaveText(inFlightPrompt)
     })
-  }
+  },
 )

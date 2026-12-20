@@ -16,7 +16,7 @@
       type="alpha"
       :hue="hsva.h"
       :saturation="hsva.s"
-      :value="hsva.v"
+      :hsv-value="hsva.v"
       :aria-label="alphaLabel"
     />
     <div class="flex items-center gap-1">
@@ -115,7 +115,7 @@ const {
   greenLabel,
   blueLabel,
   saturationValueLabel,
-  formatLabel
+  formatLabel,
 } = defineProps<{
   alpha?: boolean
   hexLabel: string
@@ -131,13 +131,13 @@ const {
 
 const hsva = defineModel<HSVA>('hsva', { required: true })
 const displayMode = defineModel<'hex' | 'rgba'>('displayMode', {
-  required: true
+  required: true,
 })
 
 const channelLabels = computed(() => ({
   r: redLabel,
   g: greenLabel,
-  b: blueLabel
+  b: blueLabel,
 }))
 
 function updateSaturationValue(saturation: number, value: number) {

@@ -63,7 +63,7 @@ const clearHistory = wrapWithErrorHandlingAsync(
   undefined,
   () => {
     isClearing.value = false
-  }
+  },
 )
 
 const onConfirm = async () => {

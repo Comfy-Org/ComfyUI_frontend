@@ -1,7 +1,7 @@
 import {
   filterTemplatesByCategoryKey,
   templateCategoryFilters,
-  templateCategoryKey
+  templateCategoryKey,
 } from './templateCategories'
 import type { TemplateCategoryFilter } from './templateCategories'
 import {
@@ -11,7 +11,7 @@ import {
   filterByRunsOn,
   isTemplateVisibleForDistributions,
   largestUsage,
-  sortTemplates
+  sortTemplates,
 } from './templateFilters'
 import type { FilterableTemplate, TemplateSortMode } from './templateFilters'
 import { recommendedScore } from './templateRanking'
@@ -80,7 +80,7 @@ const MODAL_SORT: Record<GoldenSort, TemplateSortMode> = {
   popular: 'popular',
   newest: 'newest',
   alphabetical: 'alphabetical',
-  size: 'model-size-low-to-high'
+  size: 'model-size-low-to-high',
 }
 
 const CLOUD_DISTRIBUTIONS = ['cloud']
@@ -88,25 +88,25 @@ const CLOUD_DISTRIBUTIONS = ['cloud']
 /** Localized templates keyed by the English category, which the sidebar keys come from. */
 export function buildCorpus(
   english: readonly IndexCategory[],
-  localized: readonly IndexCategory[]
+  localized: readonly IndexCategory[],
 ): CorpusTemplate[] {
   if (localized.length !== english.length) {
     throw new Error(
-      `Locale file has ${localized.length} categories, English has ${english.length}`
+      `Locale file has ${localized.length} categories, English has ${english.length}`,
     )
   }
   return english.flatMap((englishCategory, categoryIndex) => {
     const templates = localized[categoryIndex].templates
     if (templates.length !== englishCategory.templates.length) {
       throw new Error(
-        `Locale file template count differs in ${englishCategory.title}`
+        `Locale file template count differs in ${englishCategory.title}`,
       )
     }
     return englishCategory.templates.map((englishTemplate, templateIndex) => {
       const template = templates[templateIndex]
       if (template.name !== englishTemplate.name) {
         throw new Error(
-          `Locale file order differs at ${englishCategory.title}/${englishTemplate.name}`
+          `Locale file order differs at ${englishCategory.title}/${englishTemplate.name}`,
         )
       }
       return {
@@ -115,7 +115,7 @@ export function buildCorpus(
         category: englishCategory.title,
         categoryGroup: englishCategory.category,
         isEssential: englishCategory.isEssential,
-        isPartnerNode: template.openSource === false
+        isPartnerNode: template.openSource === false,
       }
     })
   })
@@ -128,35 +128,35 @@ export function sidebarKeys(english: readonly IndexCategory[]): string[] {
     .map((category) => templateCategoryKey('basics', category.title))
   const grouped = [...templateCategoryFilters(english).keys()]
   const hasPartnerNodes = english.some((category) =>
-    category.templates.some((template) => template.openSource === false)
+    category.templates.some((template) => template.openSource === false),
   )
   return [
     'all',
     'popular',
     ...basics,
     ...grouped,
-    ...(hasPartnerNodes ? ['partner-nodes'] : [])
+    ...(hasPartnerNodes ? ['partner-nodes'] : []),
   ]
 }
 
 function inScope(
   corpus: CorpusTemplate[],
   query: GoldenQuery,
-  filters: ReadonlyMap<string, TemplateCategoryFilter>
+  filters: ReadonlyMap<string, TemplateCategoryFilter>,
 ): CorpusTemplate[] {
   const byCategory = filterTemplatesByCategoryKey(
     corpus,
     query.category,
-    filters
+    filters,
   )
   const byType =
     query.is_app === undefined
       ? byCategory
       : byCategory.filter(
-          (template) => (template.isApp === true) === query.is_app
+          (template) => (template.isApp === true) === query.is_app,
         )
   return byType.filter((template) =>
-    isTemplateVisibleForDistributions(template, CLOUD_DISTRIBUTIONS)
+    isTemplateVisibleForDistributions(template, CLOUD_DISTRIBUTIONS),
   )
 }
 
@@ -172,7 +172,7 @@ const scopeIndexes = new WeakMap<
 function scopeIndex(
   corpus: CorpusTemplate[],
   scope: CorpusTemplate[],
-  query: GoldenQuery
+  query: GoldenQuery,
 ) {
   const indexes = scopeIndexes.get(corpus) ?? new Map()
   scopeIndexes.set(corpus, indexes)
@@ -183,8 +183,8 @@ function scopeIndex(
       scope.map((template) => ({
         ...template,
         localizedTitle: template.title,
-        localizedDescription: template.description
-      }))
+        localizedDescription: template.description,
+      })),
     )
   indexes.set(key, index)
   return index
@@ -193,12 +193,12 @@ function scopeIndex(
 function searched(
   corpus: CorpusTemplate[],
   scope: CorpusTemplate[],
-  query: GoldenQuery
+  query: GoldenQuery,
 ): CorpusTemplate[] {
   if (!query.q?.trim()) return scope
   const byName = new Map(scope.map((template) => [template.name, template]))
   return searchTemplates(scopeIndex(corpus, scope, query), query.q).flatMap(
-    (name) => byName.get(name) ?? []
+    (name) => byName.get(name) ?? [],
   )
 }
 
@@ -207,7 +207,7 @@ export function runGoldenQuery(
   corpus: CorpusTemplate[],
   filters: ReadonlyMap<string, TemplateCategoryFilter>,
   query: GoldenQuery,
-  now: number
+  now: number,
 ): CorpusTemplate[] {
   const scope = inScope(corpus, query, filters)
   const models = distinctSorted(scope.map((template) => template.models))
@@ -217,28 +217,28 @@ export function runGoldenQuery(
       filterByAnySelected(
         searched(corpus, scope, query),
         query.model.filter((model) => models.includes(model)),
-        (template) => template.models
+        (template) => template.models,
       ),
       query.tag.filter((tag) => tags.includes(tag)),
-      (template) => template.tags
+      (template) => template.tags,
     ),
-    query.runs_on
+    query.runs_on,
   )
   const largest = largestUsage(matched)
   return sortTemplates(matched, MODAL_SORT[query.sort], (template) =>
-    recommendedScore(template, largest, now)
+    recommendedScore(template, largest, now),
   )
 }
 
 function countBy(
   matched: CorpusTemplate[],
   values: string[],
-  valuesOf: (template: CorpusTemplate) => readonly string[] | undefined
+  valuesOf: (template: CorpusTemplate) => readonly string[] | undefined,
 ): GoldenFacetValue[] {
   return values.map((value) => ({
     value,
     count: matched.filter((template) => valuesOf(template)?.includes(value))
-      .length
+      .length,
   }))
 }
 
@@ -247,37 +247,37 @@ export function goldenAnswer(
   corpus: CorpusTemplate[],
   english: readonly IndexCategory[],
   query: GoldenQuery,
-  now: number
+  now: number,
 ): GoldenAnswer {
   const filters = templateCategoryFilters(english)
   const run = (changes: Partial<GoldenQuery>) =>
     runGoldenQuery(corpus, filters, { ...query, ...changes }, now)
   const scope = inScope(corpus, query, filters)
   const runsOn = (template: CorpusTemplate) => [
-    template.openSource === false ? RUNS_ON_EXTERNAL_API : RUNS_ON_COMFYUI
+    template.openSource === false ? RUNS_ON_EXTERNAL_API : RUNS_ON_COMFYUI,
   ]
   return {
     names: run({}).map((template) => template.name),
     facets: {
       categories: sidebarKeys(english).map((key) => ({
         key,
-        count: run({ category: key }).length
+        count: run({ category: key }).length,
       })),
       models: countBy(
         run({ model: [] }),
         distinctSorted(scope.map((template) => template.models)),
-        (template) => template.models
+        (template) => template.models,
       ),
       tags: countBy(
         run({ tag: [] }),
         distinctSorted(scope.map((template) => template.tags)),
-        (template) => template.tags
+        (template) => template.tags,
       ),
       runs_on: countBy(
         run({ runs_on: [] }),
         [RUNS_ON_COMFYUI, RUNS_ON_EXTERNAL_API],
-        runsOn
-      )
-    }
+        runsOn,
+      ),
+    },
   }
 }

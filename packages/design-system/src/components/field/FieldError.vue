@@ -13,7 +13,7 @@ const { class: className, errors = [] } = defineProps<{
 
 const messages = computed(() => {
   const unique = new Set(
-    errors.map((error) => (typeof error === 'string' ? error : error?.message))
+    errors.map((error) => (typeof error === 'string' ? error : error?.message)),
   )
   return [...unique].filter((message) => !!message)
 })

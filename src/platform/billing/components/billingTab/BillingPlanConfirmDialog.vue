@@ -54,13 +54,13 @@ import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import {
   formatPlanDate,
-  reducePlanConfirm
+  reducePlanConfirm,
 } from '@comfyorg/account-core/billing'
 import type {
   PlanCommandOutcome,
   PlanConfirmEvent,
   PlanConfirmState,
-  PlanLifecycleIntent
+  PlanLifecycleIntent,
 } from '@comfyorg/account-core/billing'
 
 const confirm = defineModel<PlanConfirmState>({ required: true })
@@ -83,22 +83,22 @@ function copyFor(intent: PlanLifecycleIntent) {
       body: date
         ? t(`${key}.stayConfirm.body`, { current: intent.planName, date })
         : t(`${key}.stayConfirm.bodyNoAmount`, { current: intent.planName }),
-      confirm: t(`${key}.actions.stay`, { plan: intent.planName })
+      confirm: t(`${key}.actions.stay`, { plan: intent.planName }),
     }
   }
   return {
     title: t(`${key}.resumeConfirm.title`, { plan: intent.planName }),
     body: t(`${key}.resumeConfirm.body`, {
-      date: formatPlanDate(intent.renewsAt, locale.value, null)
+      date: formatPlanDate(intent.renewsAt, locale.value, null),
     }),
-    confirm: t(`${key}.actions.resume`)
+    confirm: t(`${key}.actions.resume`),
   }
 }
 
 const copy = computed(() =>
   confirm.value.phase === 'closed'
     ? { title: '', body: '', confirm: '' }
-    : copyFor(confirm.value.intent)
+    : copyFor(confirm.value.intent),
 )
 
 function onOpenChange(open: boolean) {

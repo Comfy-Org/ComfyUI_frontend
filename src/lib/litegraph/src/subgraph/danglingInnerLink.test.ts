@@ -5,24 +5,24 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import {
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type {
   ExportedSubgraph,
   ISerialisedNode,
-  SerialisableLLink
+  SerialisableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -34,7 +34,7 @@ import {
   createTestRootGraph,
   createTestSubgraphData,
   enableSubgraphNodeCreation,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 const KEPT = 'group.kept'
@@ -127,7 +127,7 @@ const TEST_NODE_TYPES = {
   'test/EmptyHost': EmptyHostNode,
   'test/BothSidesShrunk': BothSidesShrunkNode,
   'test/Sink': SinkNode,
-  'test/RenamingSink': RenamingSinkNode
+  'test/RenamingSink': RenamingSinkNode,
 }
 
 beforeEach(() => {
@@ -141,7 +141,7 @@ function serializedNode(
   id: number,
   type: string,
   inputs: ISerialisedNode['inputs'],
-  outputs: ISerialisedNode['outputs']
+  outputs: ISerialisedNode['outputs'],
 ): ISerialisedNode {
   return {
     id,
@@ -153,7 +153,7 @@ function serializedNode(
     mode: 0,
     inputs,
     outputs,
-    properties: {}
+    properties: {},
   }
 }
 
@@ -162,7 +162,7 @@ function link(
   origin_id: SerialisableLLink['origin_id'],
   origin_slot: number,
   target_id: SerialisableLLink['target_id'],
-  target_slot: number
+  target_slot: number,
 ): SerialisableLLink {
   return { id, origin_id, origin_slot, target_id, target_slot, type: 'number' }
 }
@@ -178,10 +178,10 @@ function shrunkHostDefinition({
   hostType,
   hostInputs = [
     { name: KEPT, type: 'number', link: 1 },
-    { name: DROPPED, type: 'number', link: 2 }
+    { name: DROPPED, type: 'number', link: 2 },
   ],
   boundaryOriginSlot,
-  boundaryLinkIds = [2]
+  boundaryLinkIds = [2],
 }: HostOptions): ExportedSubgraph {
   const fromBoundary = boundaryOriginSlot !== undefined
   return createTestSubgraphData({
@@ -190,15 +190,15 @@ function shrunkHostDefinition({
         1,
         'test/DanglingSource',
         [],
-        [{ name: 'out', type: 'number', links: fromBoundary ? [1] : [1, 2] }]
+        [{ name: 'out', type: 'number', links: fromBoundary ? [1] : [1, 2] }],
       ),
-      serializedNode(2, hostType, hostInputs, [])
+      serializedNode(2, hostType, hostInputs, []),
     ],
     links: [
       link(1, 1, 0, 2, 0),
       fromBoundary
         ? link(2, SUBGRAPH_INPUT_ID, boundaryOriginSlot, 2, 1)
-        : link(2, 1, 0, 2, 1)
+        : link(2, 1, 0, 2, 1),
     ],
     inputs: fromBoundary
       ? [
@@ -206,10 +206,10 @@ function shrunkHostDefinition({
             id: 'boundary',
             name: 'boundary',
             type: 'number',
-            linkIds: boundaryLinkIds
-          }
+            linkIds: boundaryLinkIds,
+          },
         ]
-      : []
+      : [],
   })
 }
 
@@ -229,7 +229,7 @@ function loadDefinition(definition: ExportedSubgraph): {
   return {
     subgraph,
     subgraphNode,
-    unpack: () => rootGraph.unpackSubgraph(subgraphNode)
+    unpack: () => rootGraph.unpackSubgraph(subgraphNode),
   }
 }
 
@@ -263,8 +263,8 @@ describe('a node that drops a serialized input on load', () => {
       hostType: 'test/DuplicateNameHost',
       hostInputs: [
         { name: KEPT, type: 'number', link: 1 },
-        { name: KEPT, type: 'number', link: 2 }
-      ]
+        { name: KEPT, type: 'number', link: 2 },
+      ],
     })
 
     expect([...subgraph.links.keys()]).toEqual([SURVIVOR])
@@ -273,7 +273,7 @@ describe('a node that drops a serialized input on load', () => {
   it('tells the surviving origin its connection went away', () => {
     const onConnectionsChange = vi.spyOn(
       DanglingSourceNode.prototype,
-      'onConnectionsChange'
+      'onConnectionsChange',
     )
 
     loadHost({ hostType: 'test/ShrunkHost' })
@@ -283,7 +283,7 @@ describe('a node that drops a serialized input on load', () => {
       0,
       false,
       expect.objectContaining({ id: ORPHAN }),
-      expect.objectContaining({ name: 'out' })
+      expect.objectContaining({ name: 'out' }),
     )
   })
 })
@@ -292,7 +292,7 @@ describe('pruning a link anchored on a subgraph boundary slot', () => {
   it.for([
     { case: 'in range', boundaryOriginSlot: 0, boundaryLinkIds: [2] },
     { case: 'slot out of range', boundaryOriginSlot: 7, boundaryLinkIds: [2] },
-    { case: 'id listed twice', boundaryOriginSlot: 0, boundaryLinkIds: [2, 2] }
+    { case: 'id listed twice', boundaryOriginSlot: 0, boundaryLinkIds: [2, 2] },
   ])('clears the pruned id from the boundary slot ($case)', (row) => {
     const { subgraph } = loadHost({ hostType: 'test/ShrunkHost', ...row })
 
@@ -310,46 +310,46 @@ describe('links the prune deliberately leaves alone', () => {
             1,
             'test/DanglingSource',
             [],
-            [{ name: 'out', type: 'number', links: [3, 4] }]
+            [{ name: 'out', type: 'number', links: [3, 4] }],
           ),
           serializedNode(
             2,
             'test/BothSidesShrunk',
             [
               { name: KEPT, type: 'number', link: 3 },
-              { name: DROPPED, type: 'number', link: 4 }
+              { name: DROPPED, type: 'number', link: 4 },
             ],
             [
               { name: KEPT, type: 'number', links: [1] },
-              { name: DROPPED, type: 'number', links: [2] }
-            ]
+              { name: DROPPED, type: 'number', links: [2] },
+            ],
           ),
           serializedNode(
             3,
             'test/Sink',
             [{ name: 'in', type: 'number', link: 1 }],
-            []
+            [],
           ),
           serializedNode(
             4,
             'test/Sink',
             [{ name: 'in', type: 'number', link: 2 }],
-            []
-          )
+            [],
+          ),
         ],
         links: [
           link(1, 2, 0, 3, 0),
           link(2, 2, 1, 4, 0),
           link(3, 1, 0, 2, 0),
-          link(4, 1, 0, 2, 1)
-        ]
-      })
+          link(4, 1, 0, 2, 1),
+        ],
+      }),
     )
 
     expect([...subgraph.links.keys()]).toEqual([
       toLinkId(1),
       toLinkId(2),
-      toLinkId(3)
+      toLinkId(3),
     ])
   })
 
@@ -367,17 +367,17 @@ describe('links the prune deliberately leaves alone', () => {
             1,
             'test/DanglingSource',
             [],
-            [{ name: 'out', type: 'number', links: [] }]
+            [{ name: 'out', type: 'number', links: [] }],
           ),
           serializedNode(
             2,
             'test/RenamingSink',
             [{ name: 'renamed', type: 'number', link: 5 }],
-            []
-          )
+            [],
+          ),
         ],
-        links: [link(5, 1, 3, 2, 0)]
-      })
+        links: [link(5, 1, 3, 2, 0)],
+      }),
     )
 
     expect([...subgraph.links.keys()]).toEqual([toLinkId(5)])
@@ -391,39 +391,39 @@ describe('links the prune deliberately leaves alone', () => {
             1,
             'test/DanglingSource',
             [],
-            [{ name: 'out', type: 'number', links: [1, 2, 3, 4] }]
+            [{ name: 'out', type: 'number', links: [1, 2, 3, 4] }],
           ),
           serializedNode(
             2,
             'test/ShrunkHost',
             [
               { name: KEPT, type: 'number', link: 1 },
-              { name: DROPPED, type: 'number', link: 2 }
+              { name: DROPPED, type: 'number', link: 2 },
             ],
-            []
+            [],
           ),
-          serializedNode(3, UNREGISTERED_TYPE, [], [])
+          serializedNode(3, UNREGISTERED_TYPE, [], []),
         ],
         links: [
           link(1, 1, 0, 2, 0),
           link(2, 1, 0, 2, 1),
           link(3, 1, 0, 3, 0),
-          link(4, 1, 0, 3, 1)
-        ]
-      })
+          link(4, 1, 0, 3, 1),
+        ],
+      }),
     )
 
     expect([...subgraph.links.keys()]).toEqual([
       toLinkId(1),
       toLinkId(3),
-      toLinkId(4)
+      toLinkId(4),
     ])
   })
 })
 
 describe('a link whose endpoint node does not exist', () => {
   function definitionWithOutputLink(
-    outputLink: SerialisableLLink
+    outputLink: SerialisableLLink,
   ): ExportedSubgraph {
     return createTestSubgraphData({
       nodes: [
@@ -431,14 +431,14 @@ describe('a link whose endpoint node does not exist', () => {
           1,
           'test/DanglingSource',
           [],
-          [{ name: 'out', type: 'number', links: [1] }]
+          [{ name: 'out', type: 'number', links: [1] }],
         ),
         serializedNode(
           2,
           'test/Sink',
           [{ name: 'in', type: 'number', link: 1 }],
-          []
-        )
+          [],
+        ),
       ],
       links: [link(1, 1, 0, 2, 0), outputLink],
       outputs: [
@@ -446,15 +446,15 @@ describe('a link whose endpoint node does not exist', () => {
           id: 'images',
           name: 'images',
           type: 'number',
-          linkIds: [outputLink.id]
-        }
-      ]
+          linkIds: [outputLink.id],
+        },
+      ],
     })
   }
 
   it('prunes a subgraph output link whose origin node is missing', () => {
     const { subgraph, unpack } = loadDefinition(
-      definitionWithOutputLink(link(5, 632, 0, SUBGRAPH_OUTPUT_ID, 0))
+      definitionWithOutputLink(link(5, 632, 0, SUBGRAPH_OUTPUT_ID, 0)),
     )
 
     expect([...subgraph.links.keys()]).toEqual([toLinkId(1)])
@@ -465,8 +465,8 @@ describe('a link whose endpoint node does not exist', () => {
   it('prunes a link from an out-of-range subgraph input slot', () => {
     const { subgraph } = loadDefinition(
       definitionWithOutputLink(
-        link(5, SUBGRAPH_INPUT_ID, 3, SUBGRAPH_OUTPUT_ID, 0)
-      )
+        link(5, SUBGRAPH_INPUT_ID, 3, SUBGRAPH_OUTPUT_ID, 0),
+      ),
     )
 
     expect([...subgraph.links.keys()]).toEqual([toLinkId(1)])
@@ -475,7 +475,7 @@ describe('a link whose endpoint node does not exist', () => {
 
   it('prunes a link whose target node is missing', () => {
     const { subgraph } = loadDefinition(
-      definitionWithOutputLink(link(5, 1, 0, 404, 0))
+      definitionWithOutputLink(link(5, 1, 0, 404, 0)),
     )
 
     expect([...subgraph.links.keys()]).toEqual([toLinkId(1)])
@@ -483,7 +483,7 @@ describe('a link whose endpoint node does not exist', () => {
 
   it('keeps a healthy subgraph output link', () => {
     const { subgraph } = loadDefinition(
-      definitionWithOutputLink(link(5, 1, 0, SUBGRAPH_OUTPUT_ID, 0))
+      definitionWithOutputLink(link(5, 1, 0, SUBGRAPH_OUTPUT_ID, 0)),
     )
 
     expect([...subgraph.links.keys()]).toEqual([toLinkId(1), toLinkId(5)])
@@ -493,12 +493,12 @@ describe('a link whose endpoint node does not exist', () => {
 
 describe('load-time notifications for pruned links', () => {
   function spyOnDisconnectNotifications(
-    onDisconnect: (node: LGraphNode) => void = () => {}
+    onDisconnect: (node: LGraphNode) => void = () => {},
   ) {
     const disconnects: unknown[] = []
     vi.spyOn(
       DanglingSourceNode.prototype,
-      'onConnectionsChange'
+      'onConnectionsChange',
     ).mockImplementation(function (this: LGraphNode, ...args: unknown[]) {
       if (args[2] !== false) return
       disconnects.push(args[3])
@@ -517,8 +517,8 @@ describe('load-time notifications for pruned links', () => {
       hostType: 'test/EmptyHost',
       hostInputs: [
         { name: KEPT, type: 'number', link: 1 },
-        { name: DROPPED, type: 'number', link: 2 }
-      ]
+        { name: DROPPED, type: 'number', link: 2 },
+      ],
     })
 
     expect(subgraph.links.size).toBe(0)
@@ -540,15 +540,15 @@ describe('load-time notifications for pruned links', () => {
             1,
             'test/DanglingSource',
             [],
-            [{ name: 'out', type: 'number', links: [5] }]
+            [{ name: 'out', type: 'number', links: [5] }],
           ),
-          serializedNode(2, 'test/EmptyHost', [], [])
+          serializedNode(2, 'test/EmptyHost', [], []),
         ],
         links: [link(5, 1, 0, 404, 0)],
         outputs: [
-          { id: 'images', name: 'images', type: 'number', linkIds: [5] }
-        ]
-      })
+          { id: 'images', name: 'images', type: 'number', linkIds: [5] },
+        ],
+      }),
     )
 
     expect(boundaryLinkIdsSeen).toEqual([[]])
@@ -574,7 +574,7 @@ describe('graph intents raised by the prune', () => {
     onTestFinished(
       onGraphIntent((event) => {
         if (event.type === 'disconnect') events.push(event)
-      })
+      }),
     )
     return events
   }
@@ -585,7 +585,7 @@ describe('graph intents raised by the prune', () => {
     loadHost({ hostType: 'test/ShrunkHost' })
 
     expect(disconnects.map((event) => [event.link.id, event.source])).toEqual([
-      [ORPHAN, 'load']
+      [ORPHAN, 'load'],
     ])
   })
 
@@ -595,7 +595,7 @@ describe('graph intents raised by the prune', () => {
     onTestFinished(enableSubgraphNodeCreation(rootGraph))
 
     rootGraph.createSubgraphs([
-      shrunkHostDefinition({ hostType: 'test/EmptyHost' })
+      shrunkHostDefinition({ hostType: 'test/EmptyHost' }),
     ])
 
     expect(disconnects).toHaveLength(2)
@@ -607,7 +607,7 @@ describe('a nested subgraph node that lost a boundary input', () => {
   function nestedDefinitions(): [ExportedSubgraph, ExportedSubgraph] {
     const inner = createTestSubgraphData({
       name: 'Inner',
-      inputs: [{ id: 'kept', name: KEPT, type: 'number', linkIds: [] }]
+      inputs: [{ id: 'kept', name: KEPT, type: 'number', linkIds: [] }],
     })
     const outer = createTestSubgraphData({
       name: 'Outer',
@@ -616,19 +616,19 @@ describe('a nested subgraph node that lost a boundary input', () => {
           1,
           'test/DanglingSource',
           [],
-          [{ name: 'out', type: 'number', links: [1, 2] }]
+          [{ name: 'out', type: 'number', links: [1, 2] }],
         ),
         serializedNode(
           2,
           inner.id,
           [
             { name: KEPT, type: 'number', link: 1 },
-            { name: DROPPED, type: 'number', link: 2 }
+            { name: DROPPED, type: 'number', link: 2 },
           ],
-          []
-        )
+          [],
+        ),
       ],
-      links: [link(1, 1, 0, 2, 0), link(2, 1, 0, 2, 1)]
+      links: [link(1, 1, 0, 2, 0), link(2, 1, 0, 2, 1)],
     })
     return [inner, outer]
   }
@@ -639,7 +639,7 @@ describe('a nested subgraph node that lost a boundary input', () => {
     const [, loadedOuter] = rootGraph.createSubgraphs(nestedDefinitions())
 
     expect(
-      loadedOuter.getNodeById(toNodeId(2))?.inputs.map((input) => input.name)
+      loadedOuter.getNodeById(toNodeId(2))?.inputs.map((input) => input.name),
     ).toEqual([KEPT])
     expect([...loadedOuter.links.keys()]).toEqual([SURVIVOR])
 
@@ -661,17 +661,17 @@ describe('a boundary link saved with no target input slot', () => {
           2,
           hostType,
           [{ name: KEPT, type: 'number', link: 1 }],
-          []
-        )
+          [],
+        ),
       ],
       links: [
         link(1, SUBGRAPH_INPUT_ID, 0, 2, 0),
-        link(7, SUBGRAPH_INPUT_ID, 1, 2, -1)
+        link(7, SUBGRAPH_INPUT_ID, 1, 2, -1),
       ],
       inputs: [
         { id: 'kept', name: KEPT, type: 'number', linkIds: [1] },
-        { id: 'unset', name: 'unset', type: 'number', linkIds: [7] }
-      ]
+        { id: 'unset', name: 'unset', type: 'number', linkIds: [7] },
+      ],
     })
   }
 
@@ -684,6 +684,6 @@ describe('a boundary link saved with no target input slot', () => {
       expect([...subgraph.links.keys()]).toEqual([SURVIVOR])
       expect([...subgraph.inputs[1].linkIds]).toEqual([])
       expect(unpack()).toBe(true)
-    }
+    },
   )
 })

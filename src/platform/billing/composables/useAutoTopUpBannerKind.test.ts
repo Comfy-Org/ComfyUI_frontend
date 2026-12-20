@@ -16,7 +16,7 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('./useBillingCapabilities'))
@@ -40,32 +40,32 @@ function arrange(scenario: Scenario) {
       canAccessSubscriptionFeatures: computed(
         () =>
           !(scenario.subscriptionsRequired ?? true) ||
-          (scenario.isActive ?? true)
+          (scenario.isActive ?? true),
       ),
       subscription: computed(() =>
-        fromPartial({ isActive: scenario.isActive ?? true })
-      )
-    })
+        fromPartial({ isActive: scenario.isActive ?? true }),
+      ),
+    }),
   )
   useBillingCapabilities().autoTopUpEnabled = computed(() =>
-    receiveServerFact('auto_top_up_enabled', scenario.enabled ?? true)
+    receiveServerFact('auto_top_up_enabled', scenario.enabled ?? true),
   )
   useBillingCapabilities().canManageAutoTopUp = computed(() =>
-    receiveServerFact('can_manage_auto_top_up', scenario.owner ?? true)
+    receiveServerFact('can_manage_auto_top_up', scenario.owner ?? true),
   )
   vi.mocked(usePausedBanner).mockReturnValue({
-    isPaused: computed(() => scenario.paused ?? false)
+    isPaused: computed(() => scenario.paused ?? false),
   })
   vi.mocked(useBillingAutoTopUpCard).mockReturnValue({
     scope: computed(() => 'actor-a:workspace-a'),
     state: computed(() =>
       scenario.settings
         ? { kind: 'loaded', settings: fromPartial(scenario.settings) }
-        : { kind: 'loading' }
+        : { kind: 'loading' },
     ),
     isReady: computed(() => true),
     ensureRead: vi.fn(),
-    retry: vi.fn()
+    retry: vi.fn(),
   })
   const scope = effectScope()
   onTestFinished(() => scope.stop())
@@ -75,7 +75,7 @@ function arrange(scenario: Scenario) {
 const failed = { status: 'failed', disabled_reason: null } as const
 const turnedOff = {
   status: 'failed',
-  disabled_reason: 'consecutive_declines'
+  disabled_reason: 'consecutive_declines',
 } as const
 
 describe('useAutoTopUpBannerKind', () => {
@@ -83,12 +83,12 @@ describe('useAutoTopUpBannerKind', () => {
     {
       name: 'cloud with an active plan',
       scenario: { isCloud: true, settings: failed },
-      kind: 'autoTopUpFailed'
+      kind: 'autoTopUpFailed',
     },
     {
       name: 'cloud turned off',
       scenario: { isCloud: true, settings: turnedOff },
-      kind: 'autoTopUpOff'
+      kind: 'autoTopUpOff',
     },
     {
       name: 'cloud where subscriptions are not required and is_active is false',
@@ -96,36 +96,36 @@ describe('useAutoTopUpBannerKind', () => {
         isCloud: true,
         subscriptionsRequired: false,
         isActive: false,
-        settings: failed
+        settings: failed,
       },
-      kind: null
+      kind: null,
     },
     {
       name: 'cloud with is_active false',
       scenario: { isCloud: true, isActive: false, settings: failed },
-      kind: null
+      kind: null,
     },
     {
       name: 'local with is_active false',
       scenario: { isActive: false, settings: failed },
-      kind: 'autoTopUpFailed'
+      kind: 'autoTopUpFailed',
     },
     {
       name: 'a paused workspace',
       scenario: { isCloud: true, paused: true, settings: failed },
-      kind: null
+      kind: null,
     },
     {
       name: 'a member',
       scenario: { owner: false, settings: failed },
-      kind: null
+      kind: null,
     },
     {
       name: 'auto top-up not served for the account',
       scenario: { enabled: false, settings: failed },
-      kind: null
+      kind: null,
     },
-    { name: 'a read still loading', scenario: {}, kind: null }
+    { name: 'a read still loading', scenario: {}, kind: null },
   ] as const satisfies readonly {
     name: string
     scenario: Scenario

@@ -19,19 +19,19 @@ vi.mock(import('@/platform/secrets/api/secretsApi'), () => ({
     constructor(
       message: string,
       public readonly status?: number,
-      public readonly code?: SecretErrorCode
+      public readonly code?: SecretErrorCode,
     ) {
       super(message)
       this.name = 'SecretsApiError'
     }
-  }
+  },
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function useSecrets(): ReturnType<typeof useSecretsComposable> {
@@ -40,14 +40,14 @@ function useSecrets(): ReturnType<typeof useSecretsComposable> {
     setup() {
       result = useSecretsComposable()
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return result
 }
 
 function createMockSecret(
-  overrides: Partial<SecretMetadata> = {}
+  overrides: Partial<SecretMetadata> = {},
 ): SecretMetadata {
   return {
     id: 'secret-1',
@@ -55,7 +55,7 @@ function createMockSecret(
     provider: 'huggingface',
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -64,7 +64,7 @@ describe('useSecrets', () => {
     it('fetches and populates secrets list', async () => {
       const mockSecrets = [
         createMockSecret({ id: '1', name: 'Secret 1' }),
-        createMockSecret({ id: '2', name: 'Secret 2' })
+        createMockSecret({ id: '2', name: 'Secret 2' }),
       ]
       mockListSecrets.mockResolvedValue(mockSecrets)
 
@@ -84,7 +84,7 @@ describe('useSecrets', () => {
       const { SecretsApiError } =
         await import('@/platform/secrets/api/secretsApi')
       mockListSecrets.mockRejectedValue(
-        new SecretsApiError('Network error', 500)
+        new SecretsApiError('Network error', 500),
       )
 
       const { secrets, fetchSecrets } = useSecrets()
@@ -96,8 +96,8 @@ describe('useSecrets', () => {
         expect.objectContaining({
           description: 'Network error',
           kind: 'error',
-          title: 'g.error'
-        })
+          title: 'g.error',
+        }),
       ])
     })
   })
@@ -132,7 +132,7 @@ describe('useSecrets', () => {
       const secret = createMockSecret()
       mockListSecrets.mockResolvedValue([secret])
       mockDeleteSecret.mockRejectedValue(
-        new SecretsApiError('Delete failed', 500)
+        new SecretsApiError('Delete failed', 500),
       )
 
       const { secrets, fetchSecrets, deleteSecret } = useSecrets()
@@ -145,8 +145,8 @@ describe('useSecrets', () => {
         expect.objectContaining({
           description: 'Delete failed',
           kind: 'error',
-          title: 'g.error'
-        })
+          title: 'g.error',
+        }),
       ])
     })
   })
@@ -155,7 +155,7 @@ describe('useSecrets', () => {
     it('populates availableProviders from the API', async () => {
       mockListSecretProviders.mockResolvedValue([
         { id: 'huggingface' },
-        { id: 'civitai' }
+        { id: 'civitai' },
       ])
 
       const { availableProviders, fetchProviders } = useSecrets()
@@ -166,7 +166,7 @@ describe('useSecrets', () => {
 
       expect(availableProviders.value).toEqual([
         { id: 'huggingface' },
-        { id: 'civitai' }
+        { id: 'civitai' },
       ])
     })
 
@@ -184,7 +184,7 @@ describe('useSecrets', () => {
       const { SecretsApiError } =
         await import('@/platform/secrets/api/secretsApi')
       mockListSecretProviders.mockRejectedValue(
-        new SecretsApiError('unavailable', 503)
+        new SecretsApiError('unavailable', 503),
       )
 
       const { availableProviders, fetchProviders } = useSecrets()
@@ -201,7 +201,7 @@ describe('useSecrets', () => {
       mockListSecrets.mockResolvedValue([
         createMockSecret({ id: '1', provider: 'huggingface' }),
         createMockSecret({ id: '2', provider: 'civitai' }),
-        createMockSecret({ id: '3', provider: undefined })
+        createMockSecret({ id: '3', provider: undefined }),
       ])
 
       const { existingProviders, fetchSecrets } = useSecrets()

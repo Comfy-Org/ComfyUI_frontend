@@ -11,7 +11,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -33,7 +33,7 @@ import {
   captureSignInHandoff,
   needsWorkspaceAccountChoice,
   redeemSignInHandoff,
-  resolveWorkspaceAccountChoice
+  resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { SSO_REQUIRED_DIALOG_KEY } from '@/platform/auth/sso/ssoRequiredDialogKey'
@@ -50,23 +50,23 @@ const redirectAfterAuth = vi.hoisted(() => vi.fn(async () => undefined))
 vi.mock(
   import('@/platform/cloud/onboarding/composables/usePostAuthRedirect'),
   () => ({
-    usePostAuthRedirect: () => ({ onAuthSuccess: redirectAfterAuth })
-  })
+    usePostAuthRedirect: () => ({ onAuthSuccess: redirectAfterAuth }),
+  }),
 )
 
 const sessionRequiresSso = vi.hoisted(() =>
-  vi.fn<() => Promise<boolean>>(async () => false)
+  vi.fn<() => Promise<boolean>>(async () => false),
 )
 vi.mock(import('@/platform/auth/session/useSessionCookie'), () => ({
   useSessionCookie: () =>
-    fromPartial<ReturnType<typeof useSessionCookie>>({ sessionRequiresSso })
+    fromPartial<ReturnType<typeof useSessionCookie>>({ sessionRequiresSso }),
 }))
 
 vi.mock(import('@/platform/auth/sso/ssoRequired'), { spy: true })
 
 const isEmbeddedWebView = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@comfyorg/account-core/webviewDetection'), () => ({
-  isEmbeddedWebView: () => isEmbeddedWebView.value
+  isEmbeddedWebView: () => isEmbeddedWebView.value,
 }))
 
 const FREE_RUN_MESSAGES = {
@@ -77,9 +77,9 @@ const FREE_RUN_MESSAGES = {
       freeRunsSuffix: 'to get {count} free run. | to get {count} free runs.',
       freeRunsSuffixGoogle:
         'with Google to get {count} free run. | with Google to get {count} free runs.',
-      insecureContextWarning: 'This connection is insecure'
-    }
-  }
+      insecureContextWarning: 'This connection is insecure',
+    },
+  },
 }
 
 const SignInFormStub = defineComponent({
@@ -89,7 +89,7 @@ const SignInFormStub = defineComponent({
     <form data-testid="signin-form" @submit.prevent="$emit('submit', { email, password: 'hunter22' })">
       <input v-model="email" aria-label="Password form email" />
       <button type="submit">Log in with password</button>
-    </form>`
+    </form>`,
 })
 
 async function renderLoginView(
@@ -99,7 +99,7 @@ async function renderLoginView(
       login?: Partial<typeof FREE_RUN_MESSAGES.auth.login>
       sso?: { errors?: Partial<typeof enMessages.auth.sso.errors> }
     }
-  } = {}
+  } = {},
 ) {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -108,18 +108,18 @@ async function renderLoginView(
       {
         path: '/cloud/signup',
         name: 'cloud-signup',
-        component: { template: '<div />' }
+        component: { template: '<div />' },
       },
       {
         path: '/oauth/consent',
         name: 'cloud-oauth-consent',
-        component: { template: '<div />' }
+        component: { template: '<div />' },
       },
       {
         path: '/cloud/oauth/consent',
-        redirect: (to) => ({ path: '/oauth/consent', query: to.query })
-      }
-    ]
+        redirect: (to) => ({ path: '/oauth/consent', query: to.query }),
+      },
+    ],
   })
   await router.push(url)
   await router.isReady()
@@ -127,10 +127,10 @@ async function renderLoginView(
     global: {
       plugins: [
         router,
-        createI18n({ legacy: false, locale: 'en', messages: { en: messages } })
+        createI18n({ legacy: false, locale: 'en', messages: { en: messages } }),
       ],
-      stubs: { CloudSignInForm: SignInFormStub }
-    }
+      stubs: { CloudSignInForm: SignInFormStub },
+    },
   })
   return { ...rendered, router }
 }
@@ -157,18 +157,18 @@ describe('CloudLoginView', () => {
     {
       name: 'states the server allowance',
       offer: { job_allowance: 3, requires_google_sign_in: false },
-      expected: 'to get 3 free runs.'
+      expected: 'to get 3 free runs.',
     },
     {
       name: 'uses the singular for one run',
       offer: { job_allowance: 1, requires_google_sign_in: false },
-      expected: 'to get 1 free run.'
+      expected: 'to get 1 free run.',
     },
     {
       name: 'names Google when only Google sign-in qualifies',
       offer: { job_allowance: 5, requires_google_sign_in: true },
-      expected: 'with Google to get 5 free runs.'
-    }
+      expected: 'with Google to get 5 free runs.',
+    },
   ])('$name', async ({ offer, expected }) => {
     useRemoteConfigStore().acceptConfig({ free_tier_offer: offer }, false)
     await renderLoginView('/cloud/login', FREE_RUN_MESSAGES)
@@ -178,7 +178,7 @@ describe('CloudLoginView', () => {
 
   it('carries the incoming query onto the sign-up link', async () => {
     await renderLoginView(
-      '/cloud/login?previousFullPath=%2Ffoo%3Fx%3D1&switchAccount=1&oauth_request_id=abc'
+      '/cloud/login?previousFullPath=%2Ffoo%3Fx%3D1&switchAccount=1&oauth_request_id=abc',
     )
 
     const href = screen
@@ -186,7 +186,7 @@ describe('CloudLoginView', () => {
       .getAttribute('href')
 
     expect(href).toBe(
-      '/cloud/signup?previousFullPath=/foo?x=1&switchAccount=1&oauth_request_id=abc'
+      '/cloud/signup?previousFullPath=/foo?x=1&switchAccount=1&oauth_request_id=abc',
     )
   })
 
@@ -195,17 +195,17 @@ describe('CloudLoginView', () => {
     await renderLoginView()
 
     expect(
-      screen.getByRole('button', { name: 'auth.login.loginWithGoogle' })
+      screen.getByRole('button', { name: 'auth.login.loginWithGoogle' }),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('signin-form')).not.toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: 'auth.login.useEmailInstead' })
+      screen.getByRole('button', { name: 'auth.login.useEmailInstead' }),
     )
 
     expect(screen.getByTestId('signin-form')).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'auth.login.loginWithGoogle' })
+      screen.queryByRole('button', { name: 'auth.login.loginWithGoogle' }),
     ).not.toBeInTheDocument()
   })
 
@@ -215,8 +215,8 @@ describe('CloudLoginView', () => {
       vi.stubGlobal('isSecureContext', secure)
       const { unmount } = await renderLoginView('/cloud/login', {
         auth: {
-          login: { insecureContextWarning: 'This connection is insecure' }
-        }
+          login: { insecureContextWarning: 'This connection is insecure' },
+        },
       })
 
       const warning = screen.queryByText('This connection is insecure')
@@ -225,11 +225,11 @@ describe('CloudLoginView', () => {
       } else {
         expect(
           warning,
-          'a self-hosted HTTP origin can have credentials intercepted, so the warning must render'
+          'a self-hosted HTTP origin can have credentials intercepted, so the warning must render',
         ).toBeInTheDocument()
       }
       unmount()
-    }
+    },
   )
 
   it('does not region-gate sign-in, because an existing account already completed sign-up', async () => {
@@ -237,7 +237,7 @@ describe('CloudLoginView', () => {
     await renderLoginView()
 
     await user.click(
-      screen.getByRole('button', { name: 'auth.login.useEmailInstead' })
+      screen.getByRole('button', { name: 'auth.login.useEmailInstead' }),
     )
 
     expect(screen.getByTestId('signin-form')).toBeInTheDocument()
@@ -246,14 +246,14 @@ describe('CloudLoginView', () => {
   it('shows the in-app browser notice only inside an embedded webview', async () => {
     const { unmount } = await renderLoginView()
     expect(
-      screen.queryByTestId('google-sso-in-app-browser-notice')
+      screen.queryByTestId('google-sso-in-app-browser-notice'),
     ).not.toBeInTheDocument()
     unmount()
 
     isEmbeddedWebView.value = true
     await renderLoginView()
     expect(
-      screen.getByTestId('google-sso-in-app-browser-notice')
+      screen.getByTestId('google-sso-in-app-browser-notice'),
     ).toBeInTheDocument()
   })
 })
@@ -269,7 +269,7 @@ const startParams = (assign: Mock<(url: string | URL) => void>) => {
   return {
     path: url.pathname,
     email: url.searchParams.get('email'),
-    returnTo: url.searchParams.get('return_to')
+    returnTo: url.searchParams.get('return_to'),
   }
 }
 
@@ -284,18 +284,18 @@ describe('CloudLoginView SSO', () => {
   async function signInWithPassword(email: string) {
     const user = userEvent.setup()
     await user.click(
-      screen.getByRole('button', { name: 'auth.login.useEmailInstead' })
+      screen.getByRole('button', { name: 'auth.login.useEmailInstead' }),
     )
     await user.type(screen.getByLabelText('Password form email'), email)
     await user.click(
-      screen.getByRole('button', { name: 'Log in with password' })
+      screen.getByRole('button', { name: 'Log in with password' }),
     )
   }
 
   async function continueWithSso(email: string) {
     const user = userEvent.setup()
     await user.click(
-      screen.getByRole('button', { name: 'auth.sso.continueWithSso' })
+      screen.getByRole('button', { name: 'auth.sso.continueWithSso' }),
     )
     await user.type(screen.getByLabelText('auth.sso.emailLabel'), email)
     await user.click(screen.getByRole('button', { name: 'auth.sso.submit' }))
@@ -306,13 +306,13 @@ describe('CloudLoginView SSO', () => {
       await renderLoginView('/cloud/login?sso_error=SSO_ORG_DISABLED&sso=open')
 
       expect(
-        screen.queryByRole('button', { name: 'auth.sso.continueWithSso' })
+        screen.queryByRole('button', { name: 'auth.sso.continueWithSso' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByText('auth.sso.errors.orgDisabled')
+        screen.queryByText('auth.sso.errors.orgDisabled'),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByLabelText('auth.sso.emailLabel')
+        screen.queryByLabelText('auth.sso.emailLabel'),
       ).not.toBeInTheDocument()
     })
 
@@ -325,8 +325,8 @@ describe('CloudLoginView SSO', () => {
       await waitFor(() =>
         expect(useAuthActions().signInWithEmail).toHaveBeenCalledWith(
           'ada@acme.com',
-          'hunter22'
-        )
+          'hunter22',
+        ),
       )
       expect(fetchRequests(SSO_DISCOVER_URL)).toEqual([])
       expect(assign).not.toHaveBeenCalled()
@@ -339,7 +339,7 @@ describe('CloudLoginView SSO', () => {
     })
 
     it('sends an SSO email to ingest to start, returning to the user check', async () => {
-      discoverReplies({ sso: true, organization_name: 'Acme' })
+      discoverReplies({ sso: true })
       await renderLoginView()
 
       await continueWithSso('ada@acme.com')
@@ -348,7 +348,7 @@ describe('CloudLoginView SSO', () => {
       expect(startParams(assign)).toEqual({
         path: '/api/auth/sso/start',
         email: 'ada@acme.com',
-        returnTo: '/cloud/user-check'
+        returnTo: '/cloud/user-check',
       })
     })
 
@@ -361,7 +361,7 @@ describe('CloudLoginView SSO', () => {
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
       expect(useTelemetry()?.trackSsoEvent).toHaveBeenCalledExactlyOnceWith({
         name: 'app:sso_continue_clicked',
-        properties: { surface: 'cloud_login', flow_id: expect.any(String) }
+        properties: { surface: 'cloud_login', flow_id: expect.any(String) },
       })
     })
 
@@ -376,7 +376,7 @@ describe('CloudLoginView SSO', () => {
 
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
       expect(useTelemetry()?.trackSsoEvent).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ name: 'app:sso_continue_clicked' })
+        expect.objectContaining({ name: 'app:sso_continue_clicked' }),
       )
     })
 
@@ -397,7 +397,7 @@ describe('CloudLoginView SSO', () => {
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
 
       window.dispatchEvent(
-        Object.assign(new Event('pageshow'), { persisted: true })
+        Object.assign(new Event('pageshow'), { persisted: true }),
       )
 
       const [[continued], [failed]] = vi.mocked(useTelemetry()!.trackSsoEvent)
@@ -407,15 +407,15 @@ describe('CloudLoginView SSO', () => {
         properties: {
           surface: 'cloud_login',
           reason: 'cancelled',
-          flow_id: continued.properties.flow_id
-        }
+          flow_id: continued.properties.flow_id,
+        },
       })
     })
 
     it.for<{ code: string; reason: string }>([
       { code: 'SSO_INVALID_STATE', reason: 'state_mismatch' },
       { code: 'SSO_ORG_NOT_ATTACHED', reason: 'org_not_attached' },
-      { code: 'SSO_IDP_ERROR', reason: 'server_error' }
+      { code: 'SSO_IDP_ERROR', reason: 'server_error' },
     ])(
       'reports ?sso_error=$code as a $reason failure of the attempt that left',
       async ({ code, reason }) => {
@@ -425,30 +425,30 @@ describe('CloudLoginView SSO', () => {
 
         expect(useTelemetry()?.trackSsoEvent).toHaveBeenCalledExactlyOnceWith({
           name: 'app:sso_sign_in_failed',
-          properties: { surface: 'cloud_app', reason, flow_id: attempt.flowId }
+          properties: { surface: 'cloud_app', reason, flow_id: attempt.flowId },
         })
         expect(ssoFlowStore.current()).toBeUndefined()
-      }
+      },
     )
 
     it('reports an ?sso_error once, dropping it from the URL but keeping its message', async () => {
       ssoFlowStore.start('cloud_app')
       const { router, unmount } = await renderLoginView(
-        '/cloud/login?sso_error=SSO_IDP_ERROR&previousFullPath=%2Fworkflows'
+        '/cloud/login?sso_error=SSO_IDP_ERROR&previousFullPath=%2Fworkflows',
       )
 
       await waitFor(() =>
         expect(router.currentRoute.value.query).toEqual({
-          previousFullPath: '/workflows'
-        })
+          previousFullPath: '/workflows',
+        }),
       )
       expect(screen.getByText('auth.sso.errors.idpError')).toBeInTheDocument()
       unmount()
       render(CloudLoginView, {
         global: {
           plugins: [router, createI18n({ legacy: false, locale: 'en' })],
-          stubs: { CloudSignInForm: SignInFormStub }
-        }
+          stubs: { CloudSignInForm: SignInFormStub },
+        },
       })
 
       expect(useTelemetry()?.trackSsoEvent).toHaveBeenCalledOnce()
@@ -457,7 +457,7 @@ describe('CloudLoginView SSO', () => {
     it('returns to the page the visitor came from', async () => {
       discoverReplies({ sso: true })
       await renderLoginView(
-        '/cloud/login?previousFullPath=%2Fworkflows%3Fid%3D7'
+        '/cloud/login?previousFullPath=%2Fworkflows%3Fid%3D7',
       )
 
       await continueWithSso('ada@acme.com')
@@ -473,7 +473,7 @@ describe('CloudLoginView SSO', () => {
         window.history.replaceState(
           historyState,
           '',
-          `${pathname}${search}${hash}`
+          `${pathname}${search}${hash}`,
         )
         captureSafeExtensionBoot()
       })
@@ -481,11 +481,11 @@ describe('CloudLoginView SSO', () => {
       captureSafeExtensionBoot()
       discoverReplies({ sso: true })
       const previousFullPath = encodeURIComponent(
-        '/?workspace=original&workspace_open=1#graph'
+        '/?workspace=original&workspace_open=1#graph',
       )
       const query = new URLSearchParams({
         switchAccount: 'true',
-        previousFullPath
+        previousFullPath,
       })
       await renderLoginView(`/cloud/login?${query}`)
 
@@ -493,21 +493,21 @@ describe('CloudLoginView SSO', () => {
 
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
       expect(startParams(assign).returnTo).toBe(
-        '/?workspace=original&workspace_open=1&safe=1#graph'
+        '/?workspace=original&workspace_open=1&safe=1#graph',
       )
     })
 
     it('returns to the pending OAuth consent ahead of the previous page', async () => {
       discoverReplies({ sso: true })
       await renderLoginView(
-        `/cloud/login?previousFullPath=%2Fworkflows&oauth_request_id=${OAUTH_REQUEST_ID}`
+        `/cloud/login?previousFullPath=%2Fworkflows&oauth_request_id=${OAUTH_REQUEST_ID}`,
       )
 
       await continueWithSso('ada@acme.com')
 
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
       expect(startParams(assign).returnTo).toBe(
-        `/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`
+        `/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`,
       )
     })
 
@@ -520,7 +520,7 @@ describe('CloudLoginView SSO', () => {
 
       await waitFor(() => expect(assign).toHaveBeenCalledOnce())
       expect(startParams(assign).returnTo).toBe(
-        `/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`
+        `/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`,
       )
     })
 
@@ -529,20 +529,20 @@ describe('CloudLoginView SSO', () => {
         name: 'an email without SSO',
         status: 200,
         body: { sso: false },
-        message: 'auth.sso.notSso'
+        message: 'auth.sso.notSso',
       },
       {
         name: 'an email ingest rejects',
         status: 400,
         body: { code: 'INVALID_EMAIL', message: 'bad' },
-        message: 'auth.sso.invalidEmail'
+        message: 'auth.sso.invalidEmail',
       },
       {
         name: 'a discover outage',
         status: 500,
         body: { code: 'INTERNAL_ERROR', message: 'down' },
-        message: 'auth.sso.unavailable'
-      }
+        message: 'auth.sso.unavailable',
+      },
     ])(
       'explains $name and stays on the page',
       async ({ status, body, message }) => {
@@ -553,7 +553,7 @@ describe('CloudLoginView SSO', () => {
 
         expect(await screen.findByText(message)).toBeInTheDocument()
         expect(assign).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('sends an SSO email typed into the password form to SSO, not Firebase', async () => {
@@ -576,8 +576,8 @@ describe('CloudLoginView SSO', () => {
       await waitFor(() =>
         expect(useAuthActions().signInWithEmail).toHaveBeenCalledWith(
           'ada@acme.com',
-          'hunter22'
-        )
+          'hunter22',
+        ),
       )
       expect(assign).not.toHaveBeenCalled()
     })
@@ -597,8 +597,8 @@ describe('CloudLoginView SSO', () => {
       {
         name: 'a discover outage',
         status: 503,
-        body: { code: 'INTERNAL_ERROR', message: 'down' }
-      }
+        body: { code: 'INTERNAL_ERROR', message: 'down' },
+      },
     ])('signs $name in with Firebase', async ({ status, body }) => {
       discoverReplies(body, status)
       await renderLoginView()
@@ -608,8 +608,8 @@ describe('CloudLoginView SSO', () => {
       await waitFor(() =>
         expect(useAuthActions().signInWithEmail).toHaveBeenCalledWith(
           'ada@example.com',
-          'hunter22'
-        )
+          'hunter22',
+        ),
       )
       expect(fetchRequests(SSO_DISCOVER_URL)).toHaveLength(1)
       expect(assign).not.toHaveBeenCalled()
@@ -618,27 +618,27 @@ describe('CloudLoginView SSO', () => {
     it.for([
       { query: '', open: false },
       { query: '?sso=open', open: true },
-      { query: '?sso=1', open: false }
+      { query: '?sso=1', open: false },
     ])(
       'opens the SSO entry on arrival for "$query": $open',
       async ({ query, open }) => {
         await renderLoginView(`/cloud/login${query}`)
 
         expect(screen.queryByLabelText('auth.sso.emailLabel') !== null).toBe(
-          open
+          open,
         )
-      }
+      },
     )
 
     it('prefills the email this browser last signed in with through SSO', async () => {
       localStorage.setItem(
         'Comfy.WebSession.SsoHint',
-        JSON.stringify({ email: 'ada@acme.com' })
+        JSON.stringify({ email: 'ada@acme.com' }),
       )
       await renderLoginView('/cloud/login?sso=open')
 
       expect(screen.getByLabelText('auth.sso.emailLabel')).toHaveValue(
-        'ada@acme.com'
+        'ada@acme.com',
       )
     })
 
@@ -648,9 +648,9 @@ describe('CloudLoginView SSO', () => {
         (_input, init) =>
           new Promise((_resolve, reject) =>
             init?.signal?.addEventListener('abort', () =>
-              reject(init.signal?.reason)
-            )
-          )
+              reject(init.signal?.reason),
+            ),
+          ),
       )
       await renderLoginView()
 
@@ -663,23 +663,23 @@ describe('CloudLoginView SSO', () => {
 
     it.for([
       ['SSO_ACCOUNT_DELETED', 'accountDeleted'],
-      ['SSO_ACCOUNT_CONFLICT', 'accountConflict']
+      ['SSO_ACCOUNT_CONFLICT', 'accountConflict'],
     ] as const)(
       'names the support address for ?sso_error=%s',
       async ([code, key]) => {
         await renderLoginView(`/cloud/login?sso_error=${code}`, {
-          auth: { sso: { errors: { [key]: enMessages.auth.sso.errors[key] } } }
+          auth: { sso: { errors: { [key]: enMessages.auth.sso.errors[key] } } },
         })
 
         expect(screen.getByText(/support@comfy\.org/)).toBeInTheDocument()
-      }
+      },
     )
 
     it.for([
       ['SSO_ORG_DISABLED', 'auth.sso.errors.orgDisabled'],
       ['SSO_INVALID_STATE', 'auth.sso.errors.expired'],
       ['RATE_LIMITED', 'auth.sso.errors.rateLimited'],
-      ['SSO_SOMETHING_NEW', 'auth.sso.errors.failed']
+      ['SSO_SOMETHING_NEW', 'auth.sso.errors.failed'],
     ])('explains ?sso_error=%s', async ([code, message]) => {
       await renderLoginView(`/cloud/login?sso_error=${code}`)
 
@@ -705,27 +705,27 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
 
   async function signInWithFirebase(uid = 'signed-in-uid') {
     vi.mocked(useAuthActions().signInWithEmail).mockResolvedValueOnce(
-      fromPartial<UserCredential>({ user: { uid } })
+      fromPartial<UserCredential>({ user: { uid } }),
     )
     vi.mocked(fetch).mockImplementation(async () =>
-      Response.json({ sso: false })
+      Response.json({ sso: false }),
     )
     const user = userEvent.setup()
     await user.click(
-      screen.getByRole('button', { name: 'auth.login.useEmailInstead' })
+      screen.getByRole('button', { name: 'auth.login.useEmailInstead' }),
     )
     await user.type(
       screen.getByLabelText('Password form email'),
-      'ada@acme.com'
+      'ada@acme.com',
     )
     await user.click(
-      screen.getByRole('button', { name: 'Log in with password' })
+      screen.getByRole('button', { name: 'Log in with password' }),
     )
   }
 
   it.for([
     { sessionUid: 'linked-cloud-uid', confirmed: true, choicePending: false },
-    { sessionUid: 'remembered-uid', confirmed: false, choicePending: true }
+    { sessionUid: 'remembered-uid', confirmed: false, choicePending: true },
   ])(
     'keeps account choice pending=$choicePending when Cloud settles on $sessionUid',
     async ({ sessionUid, confirmed, choicePending }) => {
@@ -735,14 +735,14 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
       const webSession = useCloudWebSessionStore()
       vi.spyOn(webSession, 'isActive').mockReturnValue(true)
       vi.spyOn(webSession, 'confirmedInteractiveSignIn').mockResolvedValue(
-        confirmed
+        confirmed,
       )
       webSession.state = {
         phase: 'signed_in',
-        session: fromPartial({ user: { id: sessionUid } })
+        session: fromPartial({ user: { id: sessionUid } }),
       }
       await renderLoginView(
-        '/cloud/login?switchAccount=true&previousFullPath=%252Fworkflows'
+        '/cloud/login?switchAccount=true&previousFullPath=%252Fworkflows',
       )
 
       await signInWithFirebase()
@@ -753,16 +753,16 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
         await waitFor(() =>
           expect(screen.getByTestId('signin-form')).toHaveAttribute(
             'auth-error',
-            'oauth.consent.sessionError'
-          )
+            'oauth.consent.sessionError',
+          ),
         )
         expect(redirectAfterAuth).not.toHaveBeenCalled()
       }
       expect(webSession.confirmedInteractiveSignIn).toHaveBeenCalledWith(
-        'signed-in-uid'
+        'signed-in-uid',
       )
       expect(needsWorkspaceAccountChoice()).toBe(choicePending)
-    }
+    },
   )
 
   it('with the flag off, redirects as today without asking about the session', async () => {
@@ -781,18 +781,18 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
     {
       name: 'signs the account out and shows the SSO notice on the page',
       url: '/cloud/login',
-      returnTo: '/cloud/user-check'
+      returnTo: '/cloud/user-check',
     },
     {
       name: 'returns SSO to the page the visitor came from',
       url: '/cloud/login?previousFullPath=%2Fworkflows%3Fid%3D7',
-      returnTo: '/workflows?id=7'
+      returnTo: '/workflows?id=7',
     },
     {
       name: 'returns SSO to a pending OAuth consent before the previous page',
       url: `/cloud/login?previousFullPath=%2Fworkflows&oauth_request_id=${OAUTH_REQUEST_ID}`,
-      returnTo: `/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`
-    }
+      returnTo: `/cloud/oauth/consent?oauth_request_id=${OAUTH_REQUEST_ID}`,
+    },
   ])('with the flag on, $name', async ({ url, returnTo }) => {
     const flags = vi.mocked(useFeatureFlags().flags)
     flags.ssoEnabled = true
@@ -807,19 +807,19 @@ describe('CloudLoginView Firebase sign-in refused for SSO', () => {
     await waitFor(() =>
       expect(presentSsoRequired).toHaveBeenCalledWith('firebase_sign_in', {
         email: 'ada@acme.com',
-        returnTo
-      })
+        returnTo,
+      }),
     )
     expect(
       vi.mocked(presentSsoRequired).mock.results[0].value,
-      'shown before the sign-out drops the remote config that carries sso_enabled'
+      'shown before the sign-out drops the remote config that carries sso_enabled',
     ).toBe(true)
     expect(
-      await screen.findByText('auth.sso.required.bodyWithEmail')
+      await screen.findByText('auth.sso.required.bodyWithEmail'),
     ).toBeInTheDocument()
     expect(
       screen.getAllByRole('button', { name: 'auth.sso.continueWithSso' }),
-      'the notice replaces the SSO entry, so there is one way on'
+      'the notice replaces the SSO entry, so there is one way on',
     ).toHaveLength(1)
     expect(useDialogStore().isDialogOpen(SSO_REQUIRED_DIALOG_KEY)).toBe(false)
     expect(useAuthStore().logout).toHaveBeenCalledOnce()

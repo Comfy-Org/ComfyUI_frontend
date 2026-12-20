@@ -18,7 +18,7 @@
         cn(
           searchInputVariants({ size }),
           disabled && 'pointer-events-none opacity-50',
-          anchorClass
+          anchorClass,
         )
       "
       @click="focus"
@@ -41,7 +41,7 @@
           cn(
             'pointer-events-none absolute icon-[lucide--loader-circle] animate-spin',
             sizeConfig.iconPos,
-            sizeConfig.icon
+            sizeConfig.icon,
           )
         "
       />
@@ -52,7 +52,7 @@
             'pointer-events-none absolute',
             sizeConfig.iconPos,
             sizeConfig.icon,
-            icon
+            icon,
           )
         "
       />
@@ -66,7 +66,7 @@
             'h-full min-w-0 flex-1 border-none bg-transparent outline-none',
             sizeConfig.inputPl,
             sizeConfig.inputText,
-            inputClass
+            inputClass,
           )
         "
         :placeholder
@@ -74,7 +74,7 @@
         v-bind="
           activeDescendantId && {
             'aria-activedescendant': activeDescendantId,
-            'aria-owns': activeDescendantOwnerId ?? activeDescendantId
+            'aria-owns': activeDescendantOwnerId ?? activeDescendantId,
           }
         "
         :auto-focus="autofocus"
@@ -94,7 +94,7 @@
         :class="
           cn(
             'z-overlay max-h-60 w-(--reka-combobox-trigger-width) overflow-y-auto',
-            'rounded-lg border bg-background p-1 shadow-lg'
+            'rounded-lg border bg-background p-1 shadow-lg',
           )
         "
       >
@@ -108,7 +108,7 @@
             cn(
               'cursor-pointer rounded-sm px-3 py-2 text-sm outline-none',
               'data-highlighted:bg-accent',
-              multiple && 'flex items-center gap-2'
+              multiple && 'flex items-center gap-2',
             )
           "
           @select="onSelectSuggestion(suggestion, $event)"
@@ -142,7 +142,7 @@ import {
   ComboboxItem,
   ComboboxItemIndicator,
   ComboboxRoot,
-  ComboboxPortal
+  ComboboxPortal,
 } from 'reka-ui'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 
@@ -150,7 +150,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import type { SearchInputVariants } from './searchInput.variants'
 import {
   searchInputSizeConfig,
-  searchInputVariants
+  searchInputVariants,
 } from './searchInput.variants'
 
 const {
@@ -173,7 +173,7 @@ const {
   inputClass,
   activeDescendantId,
   activeDescendantOwnerId,
-  contentStyle
+  contentStyle,
 } = defineProps<{
   placeholder?: string
   accessibleLabel: string
@@ -308,9 +308,9 @@ watch(
     await nextTick()
     if (multiple.value && pickedIndex >= 0)
       comboboxRef.value?.highlightItem?.(
-        suggestionValue(items[pickedIndex], pickedIndex)
+        suggestionValue(items[pickedIndex], pickedIndex),
       )
     else comboboxRef.value?.highlightFirstItem?.()
-  }
+  },
 )
 </script>

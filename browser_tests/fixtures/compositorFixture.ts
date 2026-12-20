@@ -4,7 +4,7 @@ import { mergeTests } from '@playwright/test'
 import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { queuedExecutionFixture } from '@e2e/fixtures/queuedExecutionFixture'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -23,7 +23,7 @@ interface CompositorFixture {
 
 export const compositorFixture = mergeTests(
   queuedExecutionFixture,
-  jobsRouteFixture
+  jobsRouteFixture,
 ).extend<{
   compositor: CompositorFixture
 }>({
@@ -40,11 +40,11 @@ export const compositorFixture = mergeTests(
       'dog.webp': webp('image32x32.webp'),
       'dog-result.webp': webp('image64x64.webp'),
       'cat-result.webp': webp('image32x32.webp'),
-      'sheep-result.webp': webp('example.webp')
+      'sheep-result.webp': webp('example.webp'),
     })
     await comfyPage.workflow.loadWorkflow('layerEditor/concurrentCompositor')
     const dialog = page.getByRole('dialog').filter({
-      has: page.getByTestId('layer-panel-row')
+      has: page.getByTestId('layer-panel-row'),
     })
 
     await use({
@@ -61,7 +61,7 @@ export const compositorFixture = mergeTests(
           images: [{ filename, type: 'temp' }],
           compositor_layers: [park, dog],
           compositor_inputs: ['park', 'dog'],
-          compositor_canvas: [{ w: 64, h: 64 }]
+          compositor_canvas: [{ w: 64, h: 64 }],
         }
       },
       async showRunningJobs(...jobIds) {
@@ -73,12 +73,12 @@ export const compositorFixture = mergeTests(
               status: 'in_progress',
               execution_end_time: undefined,
               preview_output: undefined,
-              outputs_count: 0
-            })
-          )
+              outputs_count: 0,
+            }),
+          ),
         })
         queuedExecution.status(jobIds.length)
-      }
+      },
     })
-  }
+  },
 })

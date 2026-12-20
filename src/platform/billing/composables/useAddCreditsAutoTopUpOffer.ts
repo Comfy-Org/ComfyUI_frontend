@@ -3,7 +3,7 @@ import { computed, watch } from 'vue'
 
 import type {
   AddCreditsAutoTopUpOffer,
-  AutoTopUpDefaultCard
+  AutoTopUpDefaultCard,
 } from '@comfyorg/account-core/billing'
 import { addCreditsAutoTopUpOffer } from '@comfyorg/account-core/billing'
 import type { SavedPaymentMethod } from '@comfyorg/billing-core'
@@ -11,15 +11,16 @@ import type { SavedPaymentMethod } from '@comfyorg/billing-core'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { reportSavedPaymentMethodsReadFailure } from '@/platform/billing/composables/reportSavedPaymentMethodsReadFailure'
+import { useAutoTopUpTaxFacts } from '@/platform/billing/composables/useAutoTopUpTaxFacts'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   openPlatformBilling,
-  usePlatformHandoff
+  usePlatformHandoff,
 } from '@/platform/billing/composables/usePlatformHandoff'
 import {
   offersAutoTopUpAtLocalCheckout,
-  opensLocalBillingHandoff
+  opensLocalBillingHandoff,
 } from '@/platform/billing/localBillingWebEnabled'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 
@@ -37,12 +38,12 @@ async function readSavedMethods(): SavedMethodsRead {
     return useBillingSdkStore().readPaymentMethods()
   return billingApi.listSavedPaymentMethods().then(
     (value) => ({ status: 'ok', value }),
-    () => ({ status: 'error', code: 'REQUEST_FAILED' })
+    () => ({ status: 'error', code: 'REQUEST_FAILED' }),
   )
 }
 
 function defaultCardRead(
-  methods: readonly SavedPaymentMethod[]
+  methods: readonly SavedPaymentMethod[],
 ): DefaultCardRead {
   const method = methods.find((saved) => saved.is_default)
   if (!method) return { kind: 'loaded', card: null }
@@ -57,7 +58,7 @@ async function readDefaultCard(): Promise<DefaultCardRead> {
   if (result.status !== 'ok') {
     reportSavedPaymentMethodsReadFailure(
       result.code,
-      'add_credits_payment_methods_read_failed'
+      'add_credits_payment_methods_read_failed',
     )
     return { kind: 'unknown' }
   }
@@ -92,7 +93,7 @@ export function usePrefetchAddCreditsAutoTopUpOffer() {
         void useBillingSdkStore().readPaymentMethods()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 }
 
@@ -106,9 +107,10 @@ export function useAddCreditsAutoTopUpOffer() {
   const { autoTopUpEnabled, canManageAutoTopUp, autoTopUpSetup } =
     useBillingCapabilities()
   const { state, ensureRead } = useBillingAutoTopUpCard()
+  const { limitIncludesTax } = useAutoTopUpTaxFacts()
   const { href, track } = usePlatformHandoff('/profile/billing', {
     target: 'auto_top_up',
-    action: 'manage'
+    action: 'manage',
   })
 
   watch(
@@ -116,7 +118,7 @@ export function useAddCreditsAutoTopUpOffer() {
     (enabled) => {
       if (enabled) ensureRead()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const defaultCard = computedAsync<DefaultCardRead>(
@@ -124,7 +126,7 @@ export function useAddCreditsAutoTopUpOffer() {
       offersCheckbox() && autoTopUpEnabled.value
         ? readDefaultCard()
         : { kind: 'pending' },
-    cachedDefaultCard()
+    cachedDefaultCard(),
   )
 
   const offer = computed<AddCreditsAutoTopUpOffer>(() => {
@@ -135,18 +137,17 @@ export function useAddCreditsAutoTopUpOffer() {
       canManageAutoTopUp: canManageAutoTopUp.value,
       setup: autoTopUpSetup.value,
       settings: read.kind === 'loaded' ? read.settings : null,
-      defaultCard: card.kind === 'loaded' ? card.card : null
+      defaultCard: card.kind === 'loaded' ? card.card : null,
     })
-    return served.kind === 'checkbox' &&
-      (!offersCheckbox() || card.kind !== 'loaded')
-      ? { kind: 'hidden' }
-      : served
+    if (served.kind !== 'checkbox') return served
+    if (!offersCheckbox() || card.kind !== 'loaded') return { kind: 'hidden' }
+    return { ...served, limitIncludesTax: limitIncludesTax.value }
   })
 
   return {
     offer,
     activatesAtCheckout: offersCheckbox,
     billingUrl: href,
-    open: () => openPlatformBilling(track)
+    open: () => openPlatformBilling(track),
   }
 }

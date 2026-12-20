@@ -575,7 +575,7 @@
   },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "افست اسپلاین مسیر مجدد",
-    "tooltip": "افست نقطه کنترل بزیه از نقطه مرکزی مسیر مجدد"
+    "tooltip": "جابه‌جاییِ نقطهٔ کنترل بزیه نسبت به نقطهٔ مرکزی reroute"
   },
   "pysssss_SnapToGrid": {
     "name": "همیشه چسباندن به شبکه",

@@ -22,20 +22,20 @@ it('compiles non-shrinking size-4 icons with explicit overrides', async () => {
               @plugin './lucideStrokePlugin.js';
               @source inline('icon-[lucide--check] icon-img-[comfy--comfy-logo] icon-mask-[comfy--comfy-logo] icon-s1.5-[lucide--check] size-3 size-6 w-8 h-5 shrink');
             `
-            : undefined
+            : undefined,
       },
-      tailwindcss()
+      tailwindcss(),
     ],
     build: {
       write: false,
       cssMinify: false,
-      rollupOptions: { input: entry }
-    }
+      rollupOptions: { input: entry },
+    },
   })
 
   assert(!Array.isArray(result) && 'output' in result)
   const asset = result.output.find(
-    (entry) => entry.type === 'asset' && entry.fileName.endsWith('.css')
+    (entry) => entry.type === 'asset' && entry.fileName.endsWith('.css'),
   )
   assert(asset?.type === 'asset')
   const rules = new Map(
@@ -46,11 +46,11 @@ it('compiles non-shrinking size-4 icons with explicit overrides', async () => {
         Object.fromEntries(
           Array.from(
             body.matchAll(/([\w-]+):\s*([^;]+);/g),
-            ([, property, value]) => [property, value]
-          )
-        )
-      ]
-    )
+            ([, property, value]) => [property, value],
+          ),
+        ),
+      ],
+    ),
   )
 
   expect(
@@ -58,21 +58,25 @@ it('compiles non-shrinking size-4 icons with explicit overrides', async () => {
       '.icon-[lucide--check]',
       '.icon-img-[comfy--comfy-logo]',
       '.icon-mask-[comfy--comfy-logo]',
-      '.icon-s1.5-[lucide--check]'
+      '.icon-s1.5-[lucide--check]',
     ].map((selector) => {
       const rule = rules.get(selector)
       return [rule?.width, rule?.height, rule?.['flex-shrink']]
-    })
+    }),
   ).toEqual(
-    Array(4).fill(['calc(var(--spacing) * 4)', 'calc(var(--spacing) * 4)', '0'])
+    Array(4).fill([
+      'calc(var(--spacing) * 4)',
+      'calc(var(--spacing) * 4)',
+      '0',
+    ]),
   )
   expect(rules.get('.size-3')).toEqual({
     width: 'calc(var(--spacing) * 3)',
-    height: 'calc(var(--spacing) * 3)'
+    height: 'calc(var(--spacing) * 3)',
   })
   expect(rules.get('.size-6')).toEqual({
     width: 'calc(var(--spacing) * 6)',
-    height: 'calc(var(--spacing) * 6)'
+    height: 'calc(var(--spacing) * 6)',
   })
   expect(rules.get('.w-8')?.width).toBe('calc(var(--spacing) * 8)')
   expect(rules.get('.h-5')?.height).toBe('calc(var(--spacing) * 5)')

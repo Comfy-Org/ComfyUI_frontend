@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import type {
   DropdownMenuContentEmits,
-  DropdownMenuContentProps
+  DropdownMenuContentProps,
 } from 'reka-ui'
 import {
   DropdownMenuContent,
   DropdownMenuPortal,
   injectDropdownMenuRootContext,
-  useForwardPropsEmits
+  useForwardPropsEmits,
 } from 'reka-ui'
 import { computed, provide } from 'vue'
 import type { HTMLAttributes } from 'vue'
@@ -39,11 +39,11 @@ const rootContext = injectDropdownMenuRootContext()
 const {
   element: contentElement,
   track: trackContent,
-  release: releaseContent
+  release: releaseContent,
 } = useSlotElement()
 provide(menuLevelKey, {
   element: contentElement,
-  side: computed(() => 'right' as const)
+  side: computed(() => 'right' as const),
 })
 </script>
 
@@ -64,7 +64,7 @@ provide(menuLevelKey, {
           maxHeight === 'compact' && 'max-h-64',
           maxHeight === 'viewport' &&
             'max-h-[min(40vh,var(--reka-dropdown-menu-content-available-height))]',
-          className
+          className,
         )
       "
     >

@@ -4,7 +4,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import {
   driveCollision,
-  idCollisionTest as test
+  idCollisionTest as test,
 } from '@e2e/fixtures/agentCrdtIdCollisionFixture'
 
 test.describe(
@@ -13,18 +13,18 @@ test.describe(
   () => {
     test('surfaces the overwritten edit and refreshes the canvas', async ({
       idCollision,
-      toast
+      toast,
     }) => {
       const { nodeId } = await driveCollision(idCollision)
 
       await expect(
-        toast.withText(enMessages.agent.editRejected.overwritten)
+        toast.withText(enMessages.agent.editRejected.overwritten),
       ).toBeVisible()
       await expect(
         idCollision.vueNodes
           .getNodeLocator(nodeId)
-          .getByLabel('filename_prefix', { exact: true })
+          .getByLabel('filename_prefix', { exact: true }),
       ).toHaveValue('ComfyUI')
     })
-  }
+  },
 )

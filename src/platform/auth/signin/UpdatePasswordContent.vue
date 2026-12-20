@@ -31,7 +31,7 @@ const loading = ref(false)
 
 const { handleSubmit } = useForm({
   validationSchema: updatePasswordSchema,
-  initialValues: { password: '', confirmPassword: '' }
+  initialValues: { password: '', confirmPassword: '' },
 })
 
 const onSubmit = handleSubmit(async ({ password }) => {

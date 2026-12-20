@@ -102,7 +102,7 @@ const {
   isNoneInstalled,
   isMixed,
   nightlyPacks,
-  hasNightlyPacks
+  hasNightlyPacks,
 } = usePacksSelection(nodePacksRef)
 
 const { hasImportFailed, overallStatus } = usePacksStatus(nodePacksRef)
@@ -119,7 +119,7 @@ async function updateSelectedNightlyPacks() {
       if (!pack.id) continue
       await managerStore.updatePack.call({
         id: pack.id,
-        version: 'nightly'
+        version: 'nightly',
       })
     }
     managerStore.updatePack.clear()
@@ -131,7 +131,7 @@ async function updateSelectedNightlyPacks() {
 }
 
 const updateSelectedLabel = computed(() =>
-  isUpdatingSelected.value ? t('g.updating') : t('manager.updateSelected')
+  isUpdatingSelected.value ? t('g.updating') : t('manager.updateSelected'),
 )
 
 const { checkNodeCompatibility } = useConflictDetection()
@@ -177,7 +177,7 @@ const getPackNodes = async (pack: components['schemas']['Node']) => {
     // Fetch all nodes.
     // TODO: Render all nodes previews and handle pagination.
     // For determining length, use the `totalNumberOfPages` field of response
-    limit: 8192
+    limit: 8192,
   })
   return nodeDefs?.comfy_nodes ?? []
 }
@@ -186,15 +186,15 @@ const { state: allNodeDefs } = useAsyncState(
   () => Promise.all(nodePacks.map(getPackNodes)),
   [],
   {
-    immediate: true
-  }
+    immediate: true,
+  },
 )
 
 const totalNodesCount = computed(() =>
   allNodeDefs.value.reduce(
     (total, nodeDefs) => total + (nodeDefs?.length || 0),
-    0
-  )
+    0,
+  ),
 )
 
 onUnmounted(() => {

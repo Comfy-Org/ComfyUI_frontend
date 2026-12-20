@@ -6,13 +6,13 @@ const KSAMPLER_NODE = '3'
 
 function imageOutput(filename: string) {
   return {
-    images: [{ filename, subfolder: '', type: 'output' }]
+    images: [{ filename, subfolder: '', type: 'output' }],
   }
 }
 
 test.describe('App mode save keeps run history', { tag: '@ui' }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -23,21 +23,21 @@ test.describe('App mode save keeps run history', { tag: '@ui' }, () => {
 
   test('first save as app does not clear previously generated outputs', async ({
     comfyPage,
-    queuedExecution
+    queuedExecution,
   }) => {
     const job = await queuedExecution.capture(() =>
-      comfyPage.appMode.runButton.click()
+      comfyPage.appMode.runButton.click(),
     )
     job.start()
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
 
     job.output(SAVE_IMAGE_NODE, imageOutput('persist-output.png'))
 
     await expect(
-      comfyPage.appMode.outputHistory.imageOutputs.first()
+      comfyPage.appMode.outputHistory.imageOutputs.first(),
     ).toBeVisible()
 
     await comfyPage.appMode.enterBuilder()
@@ -47,7 +47,7 @@ test.describe('App mode save keeps run history', { tag: '@ui' }, () => {
     await expect(comfyPage.appMode.saveAs.nameInput).toBeVisible()
     await comfyPage.appMode.saveAs.fillAndSave(
       `${Date.now()} run-history-persist`,
-      'App'
+      'App',
     )
     await expect(comfyPage.appMode.saveAs.successMessage).toBeVisible()
 
@@ -56,10 +56,10 @@ test.describe('App mode save keeps run history', { tag: '@ui' }, () => {
     await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
     await expect(
-      comfyPage.appMode.outputHistory.inProgressItems.first()
+      comfyPage.appMode.outputHistory.inProgressItems.first(),
     ).toBeVisible()
     await expect(
-      comfyPage.appMode.outputHistory.imageOutputs.first()
+      comfyPage.appMode.outputHistory.imageOutputs.first(),
     ).toBeVisible()
   })
 })

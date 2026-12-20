@@ -4,7 +4,7 @@ import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
-  JobsRouteMocker
+  JobsRouteMocker,
 } from '@e2e/fixtures/jobsRouteFixture'
 
 const ASSETS_ROUTE_PATTERN = /\/api\/assets(?:\?.*)?$/
@@ -20,7 +20,7 @@ function createOutputAsset(id: string, jobId: string, name: string): Asset {
     job_id: jobId,
     can_modify: true,
     created_at: '2026-08-29T00:00:00Z',
-    updated_at: '2026-08-29T00:00:00Z'
+    updated_at: '2026-08-29T00:00:00Z',
   }
 }
 
@@ -31,11 +31,11 @@ function outputPage(after: string | null): ListAssetsResponse {
         createOutputAsset(
           '10000000-0000-4000-8000-000000000003',
           TARGET_JOB_ID,
-          'queue-focus-target.png'
-        )
+          'queue-focus-target.png',
+        ),
       ],
       total: 3,
-      has_more: false
+      has_more: false,
     }
   }
 
@@ -45,12 +45,12 @@ function outputPage(after: string | null): ListAssetsResponse {
         createOutputAsset(
           '10000000-0000-4000-8000-000000000002',
           '00000000-0000-4000-8000-000000000002',
-          'queue-focus-middle.png'
-        )
+          'queue-focus-middle.png',
+        ),
       ],
       total: 3,
       has_more: true,
-      next_cursor: 'queue-focus-page-2'
+      next_cursor: 'queue-focus-page-2',
     }
   }
 
@@ -59,12 +59,12 @@ function outputPage(after: string | null): ListAssetsResponse {
       createOutputAsset(
         '10000000-0000-4000-8000-000000000001',
         '00000000-0000-4000-8000-000000000001',
-        'queue-focus-newest.png'
-      )
+        'queue-focus-newest.png',
+      ),
     ],
     total: 3,
     has_more: true,
-    next_cursor: 'queue-focus-page-1'
+    next_cursor: 'queue-focus-page-1',
   }
 }
 
@@ -82,7 +82,7 @@ export const queueAssetFocusTest = comfyPageFixture.extend<{
 
     await jobsRoutes.mockJobsScenario({
       history: [createRouteMockJob({ id: TARGET_JOB_ID })],
-      queue: []
+      queue: [],
     })
 
     const assetsRouteHandler = async (route: Route) => {
@@ -92,8 +92,8 @@ export const queueAssetFocusTest = comfyPageFixture.extend<{
           json: {
             assets: [],
             total: 0,
-            has_more: false
-          } satisfies ListAssetsResponse
+            has_more: false,
+          } satisfies ListAssetsResponse,
         })
         return
       }
@@ -109,5 +109,5 @@ export const queueAssetFocusTest = comfyPageFixture.extend<{
   },
   outputAssetRequests: async ({ page }, use) => {
     await use(requestsByPage.get(page) ?? [])
-  }
+  },
 })

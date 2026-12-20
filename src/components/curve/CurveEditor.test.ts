@@ -7,7 +7,7 @@ import CurveEditor from './CurveEditor.vue'
 
 function renderEditor(points: CurvePoint[], extraProps = {}) {
   const { container } = render(CurveEditor, {
-    props: { modelValue: points, ...extraProps }
+    props: { modelValue: points, ...extraProps },
   })
   return { container }
 }
@@ -20,7 +20,7 @@ describe('CurveEditor', () => {
   it('renders SVG with curve path', () => {
     const { container } = renderEditor([
       [0, 0],
-      [1, 1]
+      [1, 1],
     ])
     /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
     expect(container.querySelector('svg')).toBeInTheDocument()
@@ -34,7 +34,7 @@ describe('CurveEditor', () => {
     const { container } = renderEditor([
       [0, 0],
       [0.5, 0.7],
-      [1, 1]
+      [1, 1],
     ])
     /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
     expect(container.querySelectorAll('circle')).toHaveLength(3)
@@ -47,9 +47,9 @@ describe('CurveEditor', () => {
     renderEditor(
       [
         [0, 0],
-        [1, 1]
+        [1, 1],
       ],
-      { histogram }
+      { histogram },
     )
     const histogramPath = screen.getByTestId('histogram-path')
     expect(histogramPath).toBeInTheDocument()
@@ -59,7 +59,7 @@ describe('CurveEditor', () => {
   it('does not render histogram path when not provided', () => {
     renderEditor([
       [0, 0],
-      [1, 1]
+      [1, 1],
     ])
     expect(screen.queryByTestId('histogram-path')).not.toBeInTheDocument()
   })
@@ -73,7 +73,7 @@ describe('CurveEditor', () => {
     renderEditor([
       [0, 0],
       [0.5, 0.8],
-      [1, 1]
+      [1, 1],
     ])
     const d = getCurvePath().getAttribute('d')!
     expect(d).toMatch(/^M/)
@@ -83,7 +83,7 @@ describe('CurveEditor', () => {
   it('curve path only spans the x-range of control points', () => {
     renderEditor([
       [0.2, 0.3],
-      [0.8, 0.9]
+      [0.8, 0.9],
     ])
     const d = getCurvePath().getAttribute('d')!
     const xValues = d
@@ -98,7 +98,7 @@ describe('CurveEditor', () => {
     const points: CurvePoint[] = [
       [0, 0],
       [0.5, 0.5],
-      [1, 1]
+      [1, 1],
     ]
     const { container } = renderEditor(points)
 
@@ -107,13 +107,13 @@ describe('CurveEditor', () => {
 
     await fireEvent.pointerDown(container.querySelectorAll('circle')[1], {
       button: 2,
-      pointerId: 1
+      pointerId: 1,
     })
     expect(container.querySelectorAll('circle')).toHaveLength(2)
 
     await fireEvent.pointerDown(container.querySelectorAll('circle')[0], {
       button: 2,
-      pointerId: 1
+      pointerId: 1,
     })
     expect(container.querySelectorAll('circle')).toHaveLength(2)
     /* oxlint-enable testing-library/no-container, testing-library/no-node-access */

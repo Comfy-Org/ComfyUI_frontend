@@ -4,7 +4,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { queuedExecutionFixture } from '@e2e/fixtures/queuedExecutionFixture'
 
@@ -25,7 +25,7 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
   test('follows one focused job across tabs while every job reports progress', async ({
     comfyPage,
     queuedExecution,
-    jobsRoutes
+    jobsRoutes,
   }) => {
     const { queuePanel, runButton } = comfyPage
     const { topbar } = comfyPage.menu
@@ -47,9 +47,9 @@ test.describe('Concurrent jobs', { tag: ['@vue-nodes', '@ui'] }, () => {
           create_time: Date.now(),
           execution_end_time: undefined,
           preview_output: undefined,
-          outputs_count: 0
-        })
-      )
+          outputs_count: 0,
+        }),
+      ),
     })
     jobB1.start()
     jobA.start()

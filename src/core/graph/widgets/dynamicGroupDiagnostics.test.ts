@@ -17,7 +17,7 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 function addGroup(node: LGraphNode, min = 0) {
@@ -27,7 +27,7 @@ function addGroup(node: LGraphNode, min = 0) {
     isOptional: false,
     min,
     max: 3,
-    template: { required: { strength: ['FLOAT', { default: 1 }] } }
+    template: { required: { strength: ['FLOAT', { default: 1 }] } },
   })
 }
 
@@ -49,7 +49,7 @@ function group(type: string, { min = 0, count = 2 } = {}) {
 function refuseInputChanges() {
   vi.spyOn(useLinkStore(), 'updateEndpoints').mockReturnValue({
     ok: false,
-    error: { code: 'unowned-topology', message: 'Rejected' }
+    error: { code: 'unowned-topology', message: 'Rejected' },
   })
 }
 
@@ -66,7 +66,7 @@ describe('DynamicGroup row refusal reports', () => {
     type: string,
     operation: string,
     requested: number,
-    actual: number
+    actual: number,
   ) {
     return [
       expect.objectContaining({ message: 'Refused a DynamicGroup row change' }),
@@ -75,8 +75,8 @@ describe('DynamicGroup row refusal reports', () => {
         surface: 'graph',
         level: 'warning',
         tags: { node_type: type, operation, in_subgraph: false },
-        context: { requested, actual }
-      }
+        context: { requested, actual },
+      },
     ]
   }
 
@@ -87,20 +87,20 @@ describe('DynamicGroup row refusal reports', () => {
       name: 'an added row',
       operation: 'add_row',
       requested: 3,
-      change: (widget: Widget) => (widget('rows').value = 3)
+      change: (widget: Widget) => (widget('rows').value = 3),
     },
     {
       name: 'a count reduction',
       operation: 'remove_row',
       requested: 0,
-      change: (widget: Widget) => (widget('rows').value = 0)
+      change: (widget: Widget) => (widget('rows').value = 0),
     },
     {
       name: "a row's remove button",
       operation: 'remove_row',
       requested: 1,
-      change: (widget: Widget) => widget('rows.0').callback?.(undefined)
-    }
+      change: (widget: Widget) => widget('rows.0').callback?.(undefined),
+    },
   ])(
     'reports a refused change from $name with counts only',
     ({ name, operation, requested, change }) => {
@@ -111,9 +111,9 @@ describe('DynamicGroup row refusal reports', () => {
 
       expect(widget('rows').value).toBe(2)
       expect(vi.mocked(reportError).mock.calls).toEqual([
-        rowRefusal(name, operation, requested, 2)
+        rowRefusal(name, operation, requested, 2),
       ])
-    }
+    },
   )
 
   it('does not report successful changes or a count clamped up to min', () => {
@@ -141,7 +141,7 @@ describe('DynamicGroup row refusal reports', () => {
     expect(vi.mocked(reportError).mock.calls).toEqual([
       rowRefusal('Deduped refusal', 'add_row', 3, 2),
       rowRefusal('Deduped refusal', 'remove_row', 0, 2),
-      rowRefusal('Other refusal', 'add_row', 3, 2)
+      rowRefusal('Other refusal', 'add_row', 3, 2),
     ])
   })
 
@@ -149,14 +149,14 @@ describe('DynamicGroup row refusal reports', () => {
   it.for([
     { isCloud: false, enableTelemetry: false, reported: [] },
     { isCloud: false, enableTelemetry: true, reported: resizeRefusal },
-    { isCloud: true, enableTelemetry: false, reported: resizeRefusal }
+    { isCloud: true, enableTelemetry: false, reported: resizeRefusal },
   ])(
     'sends with cloud=$isCloud and host telemetry=$enableTelemetry: $reported',
     ({ isCloud, enableTelemetry, reported }) => {
       distribution.isCloud = isCloud
       useRemoteConfigStore().acceptConfig(
         { enable_telemetry: enableTelemetry },
-        false
+        false,
       )
       const { widget } = group(`Gated ${isCloud} ${enableTelemetry}`)
       refuseInputChanges()
@@ -166,9 +166,9 @@ describe('DynamicGroup row refusal reports', () => {
       expect(
         vi
           .mocked(reportError)
-          .mock.calls.map(([, options]) => options.errorType)
+          .mock.calls.map(([, options]) => options.errorType),
       ).toEqual(reported)
-    }
+    },
   )
 })
 
@@ -186,7 +186,7 @@ describe('remote DynamicGroup row count writes', () => {
     })
 
     expect(
-      vi.mocked(reportError).mock.calls.map(([, options]) => options.tags)
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.tags),
     ).toEqual([expect.objectContaining({ node_type: 'LocalDuringRemote' })])
   })
 })
@@ -224,18 +224,18 @@ describe('remote DynamicGroup row count reports', () => {
             type,
             pos: [0, 0],
             size: [210, 100],
-            widgets_values: [1, 0.5]
-          }
+            widgets_values: [1, 0.5],
+          },
         ],
-        links: []
+        links: [],
       },
       {
         types: {
           [type]: {
-            widget_order: ['rows', 'rows.0.strength', 'rows.1.strength']
-          }
-        }
-      }
+            widget_order: ['rows', 'rows.0.strength', 'rows.1.strength'],
+          },
+        },
+      },
     )
     const applier = new LiveGraphApplier({ getGraph: () => graph })
     const context = { actor: 'agent:test', opIds: ['op-1'] }
@@ -267,7 +267,7 @@ describe('remote DynamicGroup row count reports', () => {
   it.for([
     { type: 'RemoteDynamicGroup', value: 2.5, expected: 2 },
     { type: 'RemoteDynamicGroup', value: -0, expected: 0 },
-    { type: 'MinOneDynamicGroup', value: 0, expected: 1 }
+    { type: 'MinOneDynamicGroup', value: 0, expected: 1 },
   ])(
     'does not report a remote $value the $type setter normalizes',
     ({ type, value, expected }) => {
@@ -276,7 +276,7 @@ describe('remote DynamicGroup row count reports', () => {
       expect(setRows(value)).toBe(0)
       expect(rows.value).toBe(expected)
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('applies a remote row count at max', () => {
@@ -307,13 +307,13 @@ describe('remote DynamicGroup row count reports', () => {
     expect(vi.mocked(reportError).mock.calls).toEqual([
       [
         expect.objectContaining({
-          message: 'Remote DynamicGroup row count did not apply'
+          message: 'Remote DynamicGroup row count did not apply',
         }),
         expect.objectContaining({
           errorType: 'agent_graph_dynamic_group_rows_mismatch',
-          context: { requested: 1e9, actual: 1 }
-        })
-      ]
+          context: { requested: 1e9, actual: 1 },
+        }),
+      ],
     ])
   })
 
@@ -321,7 +321,7 @@ describe('remote DynamicGroup row count reports', () => {
     const group = remoteGroup(type)
     group.node.configure({
       ...group.node.serialize(),
-      widgets_values: [count, ...Array(count).fill(1)]
+      widgets_values: [count, ...Array(count).fill(1)],
     })
     expect(group.rows.value).toBe(count)
     return group
@@ -329,7 +329,7 @@ describe('remote DynamicGroup row count reports', () => {
 
   it.for([
     { type: 'RestoredEqualDynamicGroup', saved: 4, value: 4 },
-    { type: 'RestoredShrinkDynamicGroup', saved: 5, value: 4 }
+    { type: 'RestoredShrinkDynamicGroup', saved: 5, value: 4 },
   ])(
     'applies a remote row count of $value to a group restored with $saved rows above max',
     ({ type, saved, value }) => {
@@ -338,14 +338,14 @@ describe('remote DynamicGroup row count reports', () => {
       expect(setRows(value)).toBe(0)
       expect(rows.value).toBe(value)
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('applies a remote row count that restores rows the document still holds', () => {
     const { rows, setRows } = restoredGroup('RestoredRegrowDynamicGroup', 5)
     rows.value = 4
     const rowValues = Object.fromEntries(
-      Array.from({ length: 5 }, (_, index) => [`rows.${index}.strength`, 1])
+      Array.from({ length: 5 }, (_, index) => [`rows.${index}.strength`, 1]),
     )
 
     expect(setRows(5, rowValues)).toBe(0)
@@ -370,7 +370,7 @@ describe('remote DynamicGroup row count reports', () => {
     expect(vi.mocked(reportError).mock.calls).toEqual([
       [
         expect.objectContaining({
-          message: 'Remote DynamicGroup row count did not apply'
+          message: 'Remote DynamicGroup row count did not apply',
         }),
         {
           errorType: 'agent_graph_dynamic_group_rows_mismatch',
@@ -381,11 +381,11 @@ describe('remote DynamicGroup row count reports', () => {
             outcome: 'degraded',
             node_type: 'RemoteDynamicGroup',
             operation: 'remote_apply',
-            in_subgraph: false
+            in_subgraph: false,
           },
-          context: { requested: 3, actual: 1 }
-        }
-      ]
+          context: { requested: 3, actual: 1 },
+        },
+      ],
     ])
   })
 
@@ -420,15 +420,15 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
                       min: 0,
                       max: 3,
                       template: {
-                        required: { text: ['STRING', { default: '' }] }
-                      }
-                    }
-                  ]
-                }
-              }
+                        required: { text: ['STRING', { default: '' }] },
+                      },
+                    },
+                  ],
+                },
+              },
             },
-            { key: 'off', inputs: {} }
-          ]
+            { key: 'off', inputs: {} },
+          ],
         })
       }
     }
@@ -443,7 +443,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
           this.serialize_widgets = true
           addGroup(this)
         }
-      }
+      },
     )
     LiteGraph.registerNodeType(
       'OvercountDynamicGroup',
@@ -453,7 +453,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
           this.serialize_widgets = true
           addGroup(this)
         }
-      }
+      },
     )
     LiteGraph.registerNodeType('RefusedComboGroup', comboNodeType())
     LiteGraph.registerNodeType('RestoredComboGroup', comboNodeType())
@@ -466,11 +466,17 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     const { doc, collector } = followedDoc(
       {
         nodes: [
-          { id: 1, type, pos: [0, 0], size: [210, 100], widgets_values: values }
+          {
+            id: 1,
+            type,
+            pos: [0, 0],
+            size: [210, 100],
+            widgets_values: values,
+          },
         ],
-        links: []
+        links: [],
       },
-      { types: { [type]: { widget_order: order } } }
+      { types: { [type]: { widget_order: order } } },
     )
     const applier = new LiveGraphApplier({ getGraph: () => graph })
     const context = { actor: 'agent:test', opIds: ['op-1'] }
@@ -497,17 +503,17 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     type: string,
     requested: number,
     actual: number,
-    operation = 'remote_apply'
+    operation = 'remote_apply',
   ) {
     return [
       expect.objectContaining({
-        message: 'Remote DynamicGroup row count did not apply'
+        message: 'Remote DynamicGroup row count did not apply',
       }),
       expect.objectContaining({
         errorType: 'agent_graph_dynamic_group_rows_mismatch',
         tags: expect.objectContaining({ node_type: type, operation }),
-        context: { requested, actual }
-      })
+        context: { requested, actual },
+      }),
     ]
   }
 
@@ -515,7 +521,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     'mode',
     'mode.rows',
     'mode.rows.0.text',
-    'mode.rows.1.text'
+    'mode.rows.1.text',
   ]
 
   it('reports a refused count on a created node as a remote mismatch', () => {
@@ -523,13 +529,13 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     const { apply, widget } = followed(
       'CreatedDynamicGroup',
       [2, 0.5, 0.6],
-      ['rows', 'rows.0.strength', 'rows.1.strength']
+      ['rows', 'rows.0.strength', 'rows.1.strength'],
     )
 
     expect(apply()).toBe(1)
     expect(widget('rows')?.value).toBe(0)
     expect(vi.mocked(reportError).mock.calls).toEqual([
-      mismatch('CreatedDynamicGroup', 2, 0)
+      mismatch('CreatedDynamicGroup', 2, 0),
     ])
   })
 
@@ -537,7 +543,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     const { apply, write } = followed(
       'OvercountDynamicGroup',
       [1, 0.5],
-      ['rows', 'rows.0.strength', 'rows.1.strength']
+      ['rows', 'rows.0.strength', 'rows.1.strength'],
     )
     apply()
     refuseInputChanges()
@@ -545,7 +551,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     expect(write({ rows: 3, 'rows.2.strength': 0.7 })).toBe(1)
     expect(write({ 'rows.0.strength': 0.9 })).toBe(0)
     expect(vi.mocked(reportError).mock.calls).toEqual([
-      mismatch('OvercountDynamicGroup', 3, 1)
+      mismatch('OvercountDynamicGroup', 3, 1),
     ])
   })
 
@@ -553,7 +559,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     const { apply, write, widget } = followed(
       'RefusedComboGroup',
       ['on', 2, 'a', 'b'],
-      comboOrder
+      comboOrder,
     )
     apply()
     expect(write({ mode: 'off' })).toBe(0)
@@ -563,7 +569,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     expect(widget('mode.rows')?.value).toBe(0)
     expect(write({ mode: 'on' })).toBe(0)
     expect(vi.mocked(reportError).mock.calls).toEqual([
-      mismatch('RefusedComboGroup', 2, 0, 'remote_remount')
+      mismatch('RefusedComboGroup', 2, 0, 'remote_remount'),
     ])
   })
 
@@ -571,7 +577,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     const { apply, write, widget } = followed(
       'RestoredComboGroup',
       ['on', 2, 'a', 'b'],
-      comboOrder
+      comboOrder,
     )
     apply()
 
@@ -585,7 +591,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     const { apply, write } = followed(
       'CountedComboGroup',
       ['on', 2, 'a', 'b'],
-      comboOrder
+      comboOrder,
     )
     apply()
     write({ mode: 'off' })
@@ -593,14 +599,14 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
 
     expect(write({ mode: 'on', 'mode.rows': 2 })).toBe(1)
     expect(vi.mocked(reportError).mock.calls).toEqual([
-      mismatch('CountedComboGroup', 2, 0)
+      mismatch('CountedComboGroup', 2, 0),
     ])
   })
   it('reports a remounted group below the count the document reached', () => {
     const { apply, write, widget } = followed(
       'GrownComboGroup',
       ['on', 2, 'a', 'b'],
-      comboOrder
+      comboOrder,
     )
     apply()
     write({ mode: 'off' })
@@ -610,7 +616,7 @@ describe('remote DynamicGroup counts outside a row-count write', () => {
     expect(write({ mode: 'on' })).toBe(0)
     expect(widget('mode.rows')?.value).toBe(2)
     expect(vi.mocked(reportError).mock.calls).toEqual([
-      mismatch('GrownComboGroup', 3, 2, 'remote_remount')
+      mismatch('GrownComboGroup', 3, 2, 'remote_remount'),
     ])
   })
 })

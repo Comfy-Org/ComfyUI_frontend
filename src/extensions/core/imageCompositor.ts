@@ -5,7 +5,7 @@ import { resetCompositorStateWidgets } from '@/renderer/extensions/layerEditor/c
 import {
   clearCompositorLayers,
   clearCompositorPreviewOverride,
-  setCompositorLayers
+  setCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { NodeOutputWith } from '@comfyorg/api-client/executionTypes'
@@ -28,11 +28,11 @@ function isImageCompositor(node: LGraphNode): boolean {
 
 function applyCompositorLayers(
   node: LGraphNode,
-  output: ImageCompositorOutput | undefined
+  output: ImageCompositorOutput | undefined,
 ): void {
   const kept = (output?.compositor_layers ?? []).flatMap(
     ({ filename, subfolder = '', type = 'temp' }, index) =>
-      filename ? [{ layer: { filename, subfolder, type }, index }] : []
+      filename ? [{ layer: { filename, subfolder, type }, index }] : [],
   )
   const layers = kept.map(({ layer }) => layer)
   const rawBboxes = output?.compositor_bboxes
@@ -44,7 +44,7 @@ function applyCompositorLayers(
     layers,
     output?.compositor_inputs,
     bboxes,
-    output?.compositor_canvas?.[0]
+    output?.compositor_canvas?.[0],
   )
 }
 
@@ -94,5 +94,5 @@ export const imageCompositorExtension: ComfyExtension = {
       onRemoved?.call(this)
       clearCompositorLayers(node)
     }
-  }
+  },
 }

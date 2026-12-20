@@ -12,7 +12,7 @@ export interface Violation {
 
 export const FOLLOWER_SCOPE_PATTERNS = [
   'src/workbench/extensions/agent/crdt/**/*.ts',
-  'src/workbench/extensions/agent/services/agent/**/*.ts'
+  'src/workbench/extensions/agent/services/agent/**/*.ts',
 ] as const
 
 type AstCheck = (file: string, sourceFile: ts.SourceFile) => Violation[]
@@ -33,7 +33,7 @@ const isFollowerSeamFile = (file: string): boolean =>
 
 export function findFollowerFiles(repositoryRoot: string): string[] {
   return globSync([...FOLLOWER_SCOPE_PATTERNS], {
-    cwd: repositoryRoot
+    cwd: repositoryRoot,
   })
     .map((file) => file.replaceAll('\\', '/'))
     .filter(isFollowerSeamFile)
@@ -51,7 +51,7 @@ function violation(
   sourceFile: ts.SourceFile,
   node: ts.Node,
   rule: string,
-  message: string
+  message: string,
 ): Violation {
   return { file, line: lineOf(sourceFile, node), rule, message }
 }
@@ -91,18 +91,18 @@ function parse(file: string, source: string) {
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS
+    ts.ScriptKind.TS,
   )
   const { diagnostics = [] } = ts.transpileModule(source, {
     fileName: file,
-    reportDiagnostics: true
+    reportDiagnostics: true,
   })
   const violations = diagnostics.map((diagnostic) => ({
     file,
     line:
       sourceFile.getLineAndCharacterOfPosition(diagnostic.start ?? 0).line + 1,
     rule: 'syntax-error',
-    message: `cannot inspect invalid TypeScript: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`
+    message: `cannot inspect invalid TypeScript: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, ' ')}`,
   }))
   return { sourceFile, violations }
 }
@@ -110,7 +110,7 @@ function parse(file: string, source: string) {
 function runAstCheck(
   file: string,
   source: string,
-  check: AstCheck
+  check: AstCheck,
 ): Violation[] {
   if (!isFollowerSeamFile(file)) return []
   const parsed = parse(file, source)
@@ -170,7 +170,7 @@ function isOutboundUpdateField(node: ts.Node): boolean {
 
 function noOutboundUpdateB64(
   file: string,
-  sourceFile: ts.SourceFile
+  sourceFile: ts.SourceFile,
 ): Violation[] {
   const violations: Violation[] = []
   visit(sourceFile, (node) => {
@@ -181,8 +181,8 @@ function noOutboundUpdateB64(
         sourceFile,
         node,
         'no-outbound-update-b64',
-        'constructs an outbound update_b64 field — clients send stamped semantic ops; raw Yjs updates flow host to follower only'
-      )
+        'constructs an outbound update_b64 field — clients send stamped semantic ops; raw Yjs updates flow host to follower only',
+      ),
     )
   })
   return violations
@@ -190,7 +190,7 @@ function noOutboundUpdateB64(
 
 export function checkNoOutboundUpdateB64(
   file: string,
-  source: string
+  source: string,
 ): Violation[] {
   return runAstCheck(file, source, noOutboundUpdateB64)
 }
@@ -216,7 +216,7 @@ function hasPinnedHostedRevision(url: string): boolean {
   if (parsed.hostname === 'raw.githubusercontent.com')
     return PINNED_SHA.test(segments[2] ?? '')
   const marker = segments.findIndex((segment) =>
-    ['blob', 'tree', 'commit'].includes(segment)
+    ['blob', 'tree', 'commit'].includes(segment),
   )
   return marker >= 0 && PINNED_SHA.test(segments[marker + 1] ?? '')
 }
@@ -229,7 +229,10 @@ function catalogPinnedBySha(file: string, source: string): Violation[] {
   if (!isFollowerSeamFile(file)) return []
   const nearbyKeyword = (start: number, end: number): boolean =>
     CATALOG_KEYWORD.test(
-      source.slice(Math.max(0, start - 240), Math.min(source.length, end + 240))
+      source.slice(
+        Math.max(0, start - 240),
+        Math.min(source.length, end + 240),
+      ),
     )
 
   const offsets: number[] = []
@@ -244,7 +247,7 @@ function catalogPinnedBySha(file: string, source: string): Violation[] {
   for (const match of source.matchAll(BARE_MOVING_REFERENCE)) {
     const end = match.index + match[0].length
     const insideUrl = urlSpans.some(
-      ([from, to]) => match.index >= from && end <= to
+      ([from, to]) => match.index >= from && end <= to,
     )
     if (!insideUrl && nearbyKeyword(match.index, end)) offsets.push(match.index)
   }
@@ -254,7 +257,7 @@ function catalogPinnedBySha(file: string, source: string): Violation[] {
     line: source.slice(0, start).split('\n').length,
     rule: 'catalog-pinned-by-sha',
     message:
-      'cites the widget catalog or vocabulary without a pinned commit SHA'
+      'cites the widget catalog or vocabulary without a pinned commit SHA',
   }))
 }
 
@@ -271,7 +274,7 @@ function endpointText(node: ts.Node): string | undefined {
 
 const ALLOWED_AGENT_EVENT_PATHS = new Set([
   '/agent/events',
-  '/api/agent/events'
+  '/api/agent/events',
 ])
 
 function hasEndpointContext(node: ts.Node, sourceFile: ts.SourceFile): boolean {
@@ -295,7 +298,7 @@ function hasEndpointContext(node: ts.Node, sourceFile: ts.SourceFile): boolean {
 
 function isHardcodedEndpoint(
   node: ts.Node,
-  sourceFile: ts.SourceFile
+  sourceFile: ts.SourceFile,
 ): boolean {
   const text = endpointText(node)
   if (!text) return false
@@ -310,7 +313,7 @@ function isHardcodedEndpoint(
 
 function noHardcodedEndpoint(
   file: string,
-  sourceFile: ts.SourceFile
+  sourceFile: ts.SourceFile,
 ): Violation[] {
   const violations: Violation[] = []
   visit(sourceFile, (node) => {
@@ -321,8 +324,8 @@ function noHardcodedEndpoint(
         sourceFile,
         node,
         'no-hardcoded-endpoint',
-        'hardcodes an endpoint or absolute URL literal inside the follower seam — agent traffic must use the shared /api/agent/events transport'
-      )
+        'hardcodes an endpoint or absolute URL literal inside the follower seam — agent traffic must use the shared /api/agent/events transport',
+      ),
     )
   })
   return violations
@@ -330,7 +333,7 @@ function noHardcodedEndpoint(
 
 export function checkNoHardcodedEndpoint(
   file: string,
-  source: string
+  source: string,
 ): Violation[] {
   return runAstCheck(file, source, noHardcodedEndpoint)
 }
@@ -338,7 +341,7 @@ export function checkNoHardcodedEndpoint(
 /** The agent extension tree, wider than the follower seam. */
 export const AGENT_SURFACE_PATTERNS = [
   'src/workbench/extensions/agent/**/*.ts',
-  'src/workbench/extensions/agent/**/*.vue'
+  'src/workbench/extensions/agent/**/*.vue',
 ] as const
 
 /** The one module allowed to construct the page's agent transport. */
@@ -347,7 +350,7 @@ export const PAGE_SESSION_OWNER =
 
 const PAGE_SESSION_FACTORIES = new Set([
   'createAgentEventSource',
-  'createAgentDocFrameTransport'
+  'createAgentDocFrameTransport',
 ])
 
 const isAgentSurfaceFile = (file: string): boolean =>
@@ -404,7 +407,7 @@ function pageSessionOwnsTransport(file: string, source: string): Violation[] {
   if (!mentionsFactoryName(source)) return []
   const parsed = parse(
     file.endsWith('.vue') ? `${file}.ts` : file,
-    scriptOf(file, source)
+    scriptOf(file, source),
   )
   if (parsed.violations.length) return atPath(file, parsed.violations)
   const violations: Violation[] = []
@@ -415,7 +418,7 @@ function pageSessionOwnsTransport(file: string, source: string): Violation[] {
       file,
       line: lineOf(parsed.sourceFile, node),
       rule: 'page-session-owns-transport',
-      message: `calls ${factory}() outside ${PAGE_SESSION_OWNER} — the agent event source and the doc-frame transport are page-session resources, so a component that constructs one also destroys it on unmount and closes the socket the follower session needs to resubscribe over`
+      message: `calls ${factory}() outside ${PAGE_SESSION_OWNER} — the agent event source and the doc-frame transport are page-session resources, so a component that constructs one also destroys it on unmount and closes the socket the follower session needs to resubscribe over`,
     })
   })
   return violations
@@ -435,7 +438,7 @@ const PANEL_CLOSE_DISPOSAL_ROUTES = new Set([
   'onUnmounted',
   'onScopeDispose',
   'runPanelTeardown',
-  'runFollowerTeardown'
+  'runFollowerTeardown',
 ])
 
 function producerFactoryNames(sourceFile: ts.SourceFile): Set<string> {
@@ -450,7 +453,7 @@ function producerFactoryNames(sourceFile: ts.SourceFile): Set<string> {
 
 function producerFactory(
   node: ts.Node,
-  factoryNames: Set<string>
+  factoryNames: Set<string>,
 ): string | undefined {
   if (!ts.isCallExpression(node)) return
   const { expression } = node
@@ -490,7 +493,7 @@ function importedPanelCloseRouteAlias(node: ts.Node): string | undefined {
 
 function assignedPanelCloseRouteAlias(
   node: ts.Node,
-  routeNames: Set<string>
+  routeNames: Set<string>,
 ): string | undefined {
   if (
     ts.isVariableDeclaration(node) &&
@@ -504,7 +507,7 @@ function assignedPanelCloseRouteAlias(
 
 function panelCloseRouteAlias(
   node: ts.Node,
-  routeNames: Set<string>
+  routeNames: Set<string>,
 ): string | undefined {
   return (
     importedPanelCloseRouteAlias(node) ??
@@ -523,7 +526,7 @@ function panelCloseRouteNames(sourceFile: ts.SourceFile): Set<string> {
 
 function isPanelCloseRouteCall(
   node: ts.Node,
-  routeNames: Set<string>
+  routeNames: Set<string>,
 ): node is ts.CallExpression {
   if (!ts.isCallExpression(node)) return false
   const name = calledName(node)
@@ -550,7 +553,7 @@ function callableBinding(node: ts.Node): CallableBinding | undefined {
       key: `callable:${node.pos}`,
       name: node.name?.text,
       body: node.body,
-      scope: lexicalScope(node)
+      scope: lexicalScope(node),
     }
   if (
     ts.isVariableDeclaration(node) &&
@@ -563,7 +566,7 @@ function callableBinding(node: ts.Node): CallableBinding | undefined {
       key: `callable:${node.initializer.pos}`,
       name: node.name.text,
       body: node.initializer.body,
-      scope: lexicalScope(node)
+      scope: lexicalScope(node),
     }
   if (
     ts.isVariableDeclaration(node) &&
@@ -574,7 +577,7 @@ function callableBinding(node: ts.Node): CallableBinding | undefined {
       key: `callable:${node.pos}`,
       name: node.name.text,
       body: node.initializer,
-      scope: lexicalScope(node)
+      scope: lexicalScope(node),
     }
   if (
     (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) &&
@@ -583,7 +586,7 @@ function callableBinding(node: ts.Node): CallableBinding | undefined {
     return {
       key: `callable:${node.pos}`,
       body: node.body,
-      scope: lexicalScope(node)
+      scope: lexicalScope(node),
     }
 }
 
@@ -600,11 +603,11 @@ function scopeChain(node: ts.Node): ts.Node[] {
 
 function resolveCallable(
   identifier: ts.Identifier,
-  bindings: readonly CallableBinding[]
+  bindings: readonly CallableBinding[],
 ): CallableBinding | undefined {
   for (const scope of scopeChain(identifier)) {
     const match = bindings.find(
-      (binding) => binding.name === identifier.text && binding.scope === scope
+      (binding) => binding.name === identifier.text && binding.scope === scope,
     )
     if (match) return match
   }
@@ -622,7 +625,7 @@ function callableBindings(sourceFile: ts.SourceFile): CallableBinding[] {
 function directlyReachedBindings(
   sourceFile: ts.SourceFile,
   routeNames: Set<string>,
-  bindings: readonly CallableBinding[]
+  bindings: readonly CallableBinding[],
 ): Set<string> {
   const reached = new Set<string>()
   visit(sourceFile, (node) => {
@@ -635,7 +638,7 @@ function directlyReachedBindings(
           ts.isFunctionExpression(candidate)
         ) {
           const inline = bindings.find(
-            (binding) => binding.key === `callable:${candidate.pos}`
+            (binding) => binding.key === `callable:${candidate.pos}`,
           )
           if (inline) reached.add(inline.key)
         }
@@ -662,7 +665,7 @@ function directlyReachedBindings(
 
 function directCalledBindings(
   binding: CallableBinding,
-  bindings: readonly CallableBinding[]
+  bindings: readonly CallableBinding[],
 ): Set<string> {
   const called = new Set<string>()
   const walk = (node: ts.Node): void => {
@@ -679,7 +682,7 @@ function directCalledBindings(
 
 function expandReachedBindings(
   reached: Set<string>,
-  bindings: readonly CallableBinding[]
+  bindings: readonly CallableBinding[],
 ): void {
   let changed = true
   while (changed) {
@@ -698,7 +701,7 @@ function expandReachedBindings(
 
 function namesReachedByAPanelCloseRoute(
   sourceFile: ts.SourceFile,
-  routeNames: Set<string>
+  routeNames: Set<string>,
 ): Set<string> {
   const bindings = callableBindings(sourceFile)
   const reached = directlyReachedBindings(sourceFile, routeNames, bindings)
@@ -733,7 +736,7 @@ function enclosingCallableKeys(node: ts.Node): string[] {
 function insideAPanelCloseRoute(
   node: ts.Node,
   reachedNames: Set<string>,
-  routeNames: Set<string>
+  routeNames: Set<string>,
 ): boolean {
   const callables = enclosingCallableKeys(node)
   if (callables.length > 0)
@@ -748,7 +751,7 @@ function insideAPanelCloseRoute(
 
 const SESSION_DISPOSAL_OWNERS = new Set([
   'src/workbench/extensions/agent/crdt/useAgentCrdtFollower.ts',
-  'src/workbench/extensions/agent/agentPageOpMinter.ts'
+  'src/workbench/extensions/agent/agentPageOpMinter.ts',
 ])
 
 function opProducersOutliveThePanel(file: string, source: string): Violation[] {
@@ -760,14 +763,14 @@ function opProducersOutliveThePanel(file: string, source: string): Violation[] {
     return []
   const parsed = parse(
     file.endsWith('.vue') ? `${file}.ts` : file,
-    scriptOf(file, source)
+    scriptOf(file, source),
   )
   if (parsed.violations.length) return atPath(file, parsed.violations)
   const factoryNames = producerFactoryNames(parsed.sourceFile)
   const routeNames = panelCloseRouteNames(parsed.sourceFile)
   const reachedNames = namesReachedByAPanelCloseRoute(
     parsed.sourceFile,
-    routeNames
+    routeNames,
   )
   const violations: Violation[] = []
   visit(parsed.sourceFile, (node) => {
@@ -777,7 +780,7 @@ function opProducersOutliveThePanel(file: string, source: string): Violation[] {
         file,
         line: lineOf(parsed.sourceFile, node),
         rule: 'op-producers-outlive-the-panel',
-        message: `calls ${factory}() outside ${OP_PRODUCER_OWNER} — the op producer mints at the command site and its lifetime is the page, so a component that attaches one also detaches it on unmount and a hand edit made with the panel closed then mints nothing at all: no operation, no retained batch, nothing for the next resubscribe to replay; see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 2`
+        message: `calls ${factory}() outside ${OP_PRODUCER_OWNER} — the op producer mints at the command site and its lifetime is the page, so a component that attaches one also detaches it on unmount and a hand edit made with the panel closed then mints nothing at all: no operation, no retained batch, nothing for the next resubscribe to replay; see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 2`,
       })
     const receiver = producerDetachReference(node)
     if (
@@ -789,7 +792,7 @@ function opProducersOutliveThePanel(file: string, source: string): Violation[] {
         file,
         line: lineOf(parsed.sourceFile, node),
         rule: 'op-producers-outlive-the-panel',
-        message: `reaches ${receiver}.detach from a disposal route a panel close reaches — closing the Agent panel is an ordinary one-click unmount, and an edit made while it is closed must still mint, be held, and replay with its original op_id after the next acknowledged resubscribe; see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Stage 2`
+        message: `reaches ${receiver}.detach from a disposal route a panel close reaches — closing the Agent panel is an ordinary one-click unmount, and an edit made while it is closed must still mint, be held, and replay with its original op_id after the next acknowledged resubscribe; see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Stage 2`,
       })
   })
   return violations
@@ -809,7 +812,7 @@ const SESSION_OWNED_CONSTRUCTIONS = new Map<string, string>([
   ['LayoutFollowerBridge', FOLLOWER_SESSION_OWNER],
   ['AgentCrdtProjection', FOLLOWER_SESSION_OWNER],
   ['startAgentCrdtFollower', FOLLOWER_SESSION_OWNER],
-  ['FollowerDoc', FOLLOWER_REPLICA_OWNER]
+  ['FollowerDoc', FOLLOWER_REPLICA_OWNER],
 ])
 
 function sessionOwnedName(node: ts.Node): string | undefined {
@@ -831,17 +834,17 @@ function sessionOwnedName(node: ts.Node): string | undefined {
 
 function sessionOwnsFollowerLifetime(
   file: string,
-  source: string
+  source: string,
 ): Violation[] {
   if (!isAgentSurfaceFile(file)) return []
   const names = [...SESSION_OWNED_CONSTRUCTIONS.keys()].filter(
     (name) =>
-      SESSION_OWNED_CONSTRUCTIONS.get(name) !== file && source.includes(name)
+      SESSION_OWNED_CONSTRUCTIONS.get(name) !== file && source.includes(name),
   )
   if (names.length === 0) return []
   const parsed = parse(
     file.endsWith('.vue') ? `${file}.ts` : file,
-    scriptOf(file, source)
+    scriptOf(file, source),
   )
   if (parsed.violations.length) return atPath(file, parsed.violations)
   const violations: Violation[] = []
@@ -854,7 +857,7 @@ function sessionOwnsFollowerLifetime(
       file,
       line: lineOf(parsed.sourceFile, node),
       rule: 'session-owns-follower-lifetime',
-      message: `constructs ${name} outside ${owner} — the workflow document owns the follower session, so only the session owner creates and disposes the replica, the projection and the seam; see docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md Decisions 1 to 3`
+      message: `constructs ${name} outside ${owner} — the workflow document owns the follower session, so only the session owner creates and disposes the replica, the projection and the seam; see docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md Decisions 1 to 3`,
     })
   })
   return violations
@@ -869,13 +872,13 @@ export function checkFile(file: string, source: string): Violation[] {
   return [
     ...noOutboundUpdateB64(file, parsed.sourceFile),
     ...catalogPinnedBySha(file, source),
-    ...noHardcodedEndpoint(file, parsed.sourceFile)
+    ...noHardcodedEndpoint(file, parsed.sourceFile),
   ]
 }
 
 export function checkFollowerFiles(
   repositoryRoot: string,
-  files?: readonly string[]
+  files?: readonly string[],
 ): Violation[] {
   const violations: Violation[] = []
   const selectedFiles = files ?? findFollowerFiles(repositoryRoot)
@@ -885,8 +888,8 @@ export function checkFollowerFiles(
         file: FOLLOWER_SCOPE_PATTERNS.join(', '),
         line: 1,
         rule: 'follower-scope-empty',
-        message: 'no production follower seam files matched the declared scope'
-      }
+        message: 'no production follower seam files matched the declared scope',
+      },
     ]
   }
   for (const file of selectedFiles) {
@@ -898,7 +901,7 @@ export function checkFollowerFiles(
         file,
         line: 1,
         rule: 'declared-file-unreadable',
-        message: `cannot read declared follower seam file: ${error instanceof Error ? error.message : String(error)}`
+        message: `cannot read declared follower seam file: ${error instanceof Error ? error.message : String(error)}`,
       })
       continue
     }
@@ -910,7 +913,7 @@ export function checkFollowerFiles(
 /** Run the agent-surface rules, whose scope is wider than the follower seam. */
 export function checkAgentSurfaceFiles(
   repositoryRoot: string,
-  files?: readonly string[]
+  files?: readonly string[],
 ): Violation[] {
   const violations: Violation[] = []
   const selectedFiles = files ?? findAgentSurfaceFiles(repositoryRoot)
@@ -920,8 +923,8 @@ export function checkAgentSurfaceFiles(
         file: AGENT_SURFACE_PATTERNS.join(', '),
         line: 1,
         rule: 'agent-surface-empty',
-        message: 'no production agent surface files matched the declared scope'
-      }
+        message: 'no production agent surface files matched the declared scope',
+      },
     ]
   }
   for (const file of selectedFiles) {
@@ -933,7 +936,7 @@ export function checkAgentSurfaceFiles(
         file,
         line: 1,
         rule: 'declared-file-unreadable',
-        message: `cannot read declared agent surface file: ${error instanceof Error ? error.message : String(error)}`
+        message: `cannot read declared agent surface file: ${error instanceof Error ? error.message : String(error)}`,
       })
       continue
     }
@@ -950,12 +953,12 @@ function main(): void {
   const surfaceFiles = findAgentSurfaceFiles(repositoryRoot)
   const violations = [
     ...checkFollowerFiles(repositoryRoot, files),
-    ...checkAgentSurfaceFiles(repositoryRoot, surfaceFiles)
+    ...checkAgentSurfaceFiles(repositoryRoot, surfaceFiles),
   ]
   if (violations.length === 0) {
     process.stdout.write(
       `Follower invariant guard passed (${files.length} seam files, ` +
-        `${surfaceFiles.length} agent surface files scanned)\n`
+        `${surfaceFiles.length} agent surface files scanned)\n`,
     )
     return
   }
@@ -964,11 +967,11 @@ function main(): void {
       violations
         .map(
           (entry) =>
-            `${entry.file}:${entry.line} [${entry.rule}] ${entry.message}`
+            `${entry.file}:${entry.line} [${entry.rule}] ${entry.message}`,
         )
         .join('\n') +
       '\n\nSee .agents/checks/follower-boundary.md and ' +
-      'docs/adr/CRDT-FOLLOWER-0025-in-app-agent-crdt-follower-and-distribution-resolved-boundaries.md\n'
+      'docs/adr/CRDT-FOLLOWER-in-app-agent-crdt-follower-and-distribution-resolved-boundaries.md\n',
   )
   process.exitCode = 1
 }

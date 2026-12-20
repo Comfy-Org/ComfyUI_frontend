@@ -3,12 +3,12 @@ import { expect } from '@playwright/test'
 import {
   collisionGeometry,
   connectedPlacementTest as test,
-  existingPositions
+  existingPositions,
 } from '@e2e/fixtures/agentConnectedPlacementFixture'
 import {
   COLLIDING,
   CONTROL,
-  SOURCE
+  SOURCE,
 } from '@e2e/fixtures/data/agentConnectedPlacement'
 import { waitForCanvasViewToSettle } from '@e2e/fixtures/helpers/CanvasHelper'
 
@@ -18,8 +18,8 @@ test(
     tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/PM-965'
-    }
+      description: 'https://linear.app/comfyorg/issue/PM-965',
+    },
   },
   async ({ page, connectedTab: { readNodes, addOutput } }) => {
     const before = await readNodes()
@@ -40,11 +40,11 @@ test(
     await expect(async () => {
       const after = await readNodes()
       expect(existingPositions(before, after)).toEqual(
-        existingPositions(before, before)
+        existingPositions(before, before),
       )
       expect([after[CONTROL].linkedFrom, after[COLLIDING].linkedFrom]).toEqual([
         String(SOURCE),
-        String(SOURCE)
+        String(SOURCE),
       ])
       expect(after[CONTROL].pos).toEqual(clearPosition)
       const { unmeasured, overlapping, distance } = collisionGeometry(after)
@@ -52,5 +52,5 @@ test(
       expect(overlapping).toEqual([])
       expect(distance, 'distance from connected source').toBeLessThan(800)
     }).toPass({ timeout: 10_000 })
-  }
+  },
 )

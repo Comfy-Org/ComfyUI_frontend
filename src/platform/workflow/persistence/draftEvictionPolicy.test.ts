@@ -18,25 +18,25 @@ const SAVED: ComfyWorkflowJSON = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: {}
-    }
+      properties: {},
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 const EDITED = {
   ...SAVED,
-  nodes: SAVED.nodes.map((node) => ({ ...node, type: 'VAEDecode' }))
+  nodes: SAVED.nodes.map((node) => ({ ...node, type: 'VAEDecode' })),
 }
 
 function savedWorkflow(path: string, initialState: ComfyWorkflowJSON | null) {
   const workflow = new ComfyWorkflow({ path, modified: 1, size: 10 })
   if (initialState)
     workflow.changeTracker = createMockChangeTracker({
-      initialState
+      initialState,
     })
   return workflow
 }
@@ -46,9 +46,9 @@ function policyFor(workflows: ComfyWorkflow[], storedOpenPaths: string[] = []) {
   return createDraftEvictionPolicy(
     {
       getWorkflowByPath: (path) => byPath.get(path) ?? null,
-      isOpen: (wf) => wf.path === 'workflows/open.json'
+      isOpen: (wf) => wf.path === 'workflows/open.json',
     },
-    () => storedOpenPaths
+    () => storedOpenPaths,
   )
 }
 
@@ -57,7 +57,7 @@ describe('createDraftEvictionPolicy', () => {
     const policy = policyFor([savedWorkflow('workflows/a.json', SAVED)])
 
     expect(policy.matchesSaved('workflows/a.json', JSON.stringify(SAVED))).toBe(
-      true
+      true,
     )
   })
 
@@ -65,7 +65,7 @@ describe('createDraftEvictionPolicy', () => {
     const policy = policyFor([savedWorkflow('workflows/a.json', SAVED)])
 
     expect(
-      policy.matchesSaved('workflows/a.json', JSON.stringify(EDITED))
+      policy.matchesSaved('workflows/a.json', JSON.stringify(EDITED)),
     ).toBe(false)
   })
 
@@ -74,7 +74,7 @@ describe('createDraftEvictionPolicy', () => {
     const draft = { ...SAVED, extensions: { custom: { version: 1 } } }
 
     expect(policy.matchesSaved('workflows/a.json', JSON.stringify(draft))).toBe(
-      false
+      false,
     )
   })
 
@@ -84,12 +84,12 @@ describe('createDraftEvictionPolicy', () => {
     const temporary = new ComfyWorkflow({
       path: 'workflows/temp.json',
       modified: 1,
-      size: -1
+      size: -1,
     })
     const policy = policyFor([
       modified,
       temporary,
-      savedWorkflow('workflows/unloaded.json', null)
+      savedWorkflow('workflows/unloaded.json', null),
     ])
     const data = JSON.stringify(SAVED)
 
@@ -98,14 +98,14 @@ describe('createDraftEvictionPolicy', () => {
     expect(policy.matchesSaved('workflows/unloaded.json', data)).toBe(false)
     expect(policy.matchesSaved('workflows/missing.json', data)).toBe(false)
     expect(policy.matchesSaved('workflows/modified.json', 'not json')).toBe(
-      false
+      false,
     )
   })
 
   it('treats open tabs and tabs still waiting to be restored as open', () => {
     const policy = policyFor(
       [savedWorkflow('workflows/open.json', SAVED)],
-      ['workflows/restoring.json']
+      ['workflows/restoring.json'],
     )
 
     expect(policy.isOpen('workflows/open.json')).toBe(true)

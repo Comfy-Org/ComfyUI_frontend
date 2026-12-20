@@ -8,7 +8,7 @@ import { createI18n } from 'vue-i18n'
 import type {
   BillingCapabilitiesResponse,
   HostedTopupCheckout,
-  SubscriptionState
+  SubscriptionState,
 } from '@comfyorg/ingest-types'
 
 import { i18n } from '@/i18n'
@@ -17,20 +17,20 @@ import { onBillingRefresh } from '@/platform/billing/billingRefresh'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import {
   servedBillingNoticeAudience,
-  servedEndingNoticeStartsAt
+  servedEndingNoticeStartsAt,
 } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import type {
   BalanceInfo,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type {
   BillingTopUpDenial,
   Plan,
-  RenewalInvoice
+  RenewalInvoice,
 } from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -51,11 +51,11 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
   },
-  isDesktop: false
+  isDesktop: false,
 }))
 vi.mock(import('firebase/auth'), { spy: true })
 vi.mock(import('@/platform/billing/composables/usePausedBanner'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
@@ -67,11 +67,11 @@ vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/localBillingHandoff'), { spy: true })
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionActions')
+  import('@/platform/billing/subscription/composables/useSubscriptionActions'),
 )
 vi.mock<unknown>(import('@/platform/workspace/utils/platformLink'), () => ({
   platformLink: (path: string, correlationId?: string) =>
-    `https://platform.test${path}?workspace=ws_1&correlation_id=${correlationId}`
+    `https://platform.test${path}?workspace=ws_1&correlation_id=${correlationId}`,
 }))
 
 const activeSubscription: SubscriptionInfo = {
@@ -84,7 +84,7 @@ const activeSubscription: SubscriptionInfo = {
   endDate: null,
   isCancelled: false,
   hasFunds: true,
-  agentHasFunds: true
+  agentHasFunds: true,
 }
 
 interface Scenario {
@@ -120,7 +120,7 @@ interface Scenario {
 
 function correlationIdOf(link: HTMLElement) {
   return new URL(link.getAttribute('href') ?? '').searchParams.get(
-    'correlation_id'
+    'correlation_id',
   )
 }
 
@@ -130,7 +130,7 @@ function arrange(scenario: Scenario = {}) {
   activateBillingScope('actor-a', 'workspace-a')
   vi.mocked(useMessageSupport).mockReturnValue({
     isLoadingSupport: ref(false),
-    handleMessageSupport
+    handleMessageSupport,
   })
   const initialize = vi.fn(async () => {})
   const refresh = vi.fn(async () => {})
@@ -138,7 +138,7 @@ function arrange(scenario: Scenario = {}) {
   const resubscribe = vi.fn(scenario.resubscribe ?? (async () => {}))
   const manageSubscription = vi.fn(async () => ({ ok: true as const }))
   vi.mocked(usePausedBanner).mockReturnValue({
-    isPaused: computed(() => scenario.isPaused ?? false)
+    isPaused: computed(() => scenario.isPaused ?? false),
   })
 
   vi.mocked(useBillingContext).mockReturnValue(
@@ -149,12 +149,12 @@ function arrange(scenario: Scenario = {}) {
       subscription: computed(() =>
         scenario.subscription === undefined
           ? activeSubscription
-          : scenario.subscription
+          : scenario.subscription,
       ),
       subscriptionStatus: computed(() =>
         scenario.subscriptionStatus === undefined
           ? 'active'
-          : scenario.subscriptionStatus
+          : scenario.subscriptionStatus,
       ),
       subscriptionState: computed(() => scenario.subscriptionState ?? null),
       billingStatus: computed(() => scenario.billingStatus ?? 'paid'),
@@ -162,7 +162,7 @@ function arrange(scenario: Scenario = {}) {
       manageSubscription,
       isTeamPlan: computed(() => false),
       plans: computed(() => [
-        fromPartial<Plan>({ slug: 'creator-yearly', tier: 'CREATOR' })
+        fromPartial<Plan>({ slug: 'creator-yearly', tier: 'CREATOR' }),
       ]),
       balance: computed(() => scenario.balance ?? null),
       renewalDate: computed(() => scenario.renewalDate ?? null),
@@ -172,102 +172,102 @@ function arrange(scenario: Scenario = {}) {
       nextCreditRefillAt: computed(() => scenario.nextCreditRefillAt ?? null),
       initialize,
       fetchStatus,
-      resubscribe
-    })
+      resubscribe,
+    }),
   )
   function servedNoticePlan() {
     return {
       isTeamPlan: false,
       ...(scenario.subscription === undefined
         ? activeSubscription
-        : scenario.subscription)
+        : scenario.subscription),
     }
   }
   vi.mocked(useBillingCapabilities).mockReturnValue(
     fromPartial({
       canSubscribeSelfServe: computed(
-        () => scenario.canSubscribeSelfServe ?? true
+        () => scenario.canSubscribeSelfServe ?? true,
       ),
       canOpenPlans: computed(() =>
-        receiveServerFact('can_open_plans', scenario.canOpenPlans ?? true)
+        receiveServerFact('can_open_plans', scenario.canOpenPlans ?? true),
       ),
       planKind: computed(() =>
-        receiveServerFact('plan_kind', scenario.planKind ?? null)
+        receiveServerFact('plan_kind', scenario.planKind ?? null),
       ),
       billingNoticeAudience: computed(() =>
         receiveServerFact(
           'billing_notice_audience',
-          servedBillingNoticeAudience(servedNoticePlan())
-        )
+          servedBillingNoticeAudience(servedNoticePlan()),
+        ),
       ),
       endingNoticeStartsAt: computed(() =>
         receiveServerFact(
           'ending_notice_starts_at',
-          servedEndingNoticeStartsAt(servedNoticePlan())
-        )
+          servedEndingNoticeStartsAt(servedNoticePlan()),
+        ),
       ),
       canRevertScheduledChange: computed(
-        () => scenario.canRevertScheduledChange ?? false
+        () => scenario.canRevertScheduledChange ?? false,
       ),
       canReactivate: computed(() => scenario.canReactivate ?? false),
       canManageSubscription: computed(() =>
         receiveServerFact(
           'can_manage_subscription',
-          scenario.canManageSubscription ?? true
-        )
+          scenario.canManageSubscription ?? true,
+        ),
       ),
       canManageBilling: computed(() =>
         receiveServerFact(
           'can_manage_billing',
-          scenario.canManageBilling ?? true
-        )
+          scenario.canManageBilling ?? true,
+        ),
       ),
       paymentRecoveryAvailable: computed(() =>
-        receiveServerFact('payment_recovery_available', false)
+        receiveServerFact('payment_recovery_available', false),
       ),
       hasParkedBillingOperation: computed(() =>
         receiveServerFact(
           'has_parked_billing_operation',
-          scenario.hasParkedBillingOperation ?? false
-        )
+          scenario.hasParkedBillingOperation ?? false,
+        ),
       ),
       runDeniedPaymentPastDue: computed(() =>
-        receiveServerFact('denied_reasons.can_run_workflows', false)
+        receiveServerFact('denied_reasons.can_run_workflows', false),
       ),
       canTopUp: computed(() => scenario.canTopUp ?? true),
       topUpDenial: computed(() => scenario.topUpDenial),
       canManageAutoTopUp: computed(() =>
         receiveServerFact(
           'can_manage_auto_top_up',
-          scenario.canManageAutoTopUp ?? true
-        )
+          scenario.canManageAutoTopUp ?? true,
+        ),
       ),
       canViewAutoTopUpCard: computed(() =>
         receiveServerFact(
           'can_view_auto_top_up',
-          scenario.canViewAutoTopUp ?? true
-        )
+          scenario.canViewAutoTopUp ?? true,
+        ),
       ),
       canViewAutoTopUpMemberNotice: computed(() =>
         receiveServerFact(
           'can_view_auto_top_up_member_notice',
-          scenario.canViewAutoTopUpMemberNotice ?? false
-        )
+          scenario.canViewAutoTopUpMemberNotice ?? false,
+        ),
       ),
       autoTopUpEnabled: computed(() =>
         receiveServerFact(
           'auto_top_up_enabled',
-          scenario.autoTopUpEnabled ?? true
-        )
+          scenario.autoTopUpEnabled ?? true,
+        ),
       ),
       autoTopUpSetup: computed(() => null),
       isReady: computed(() => scenario.capabilitiesReady ?? true),
       hasResolvedCapabilities: computed(
-        () => scenario.capabilitiesResolved ?? true
+        () => scenario.capabilitiesResolved ?? true,
       ),
       initialize: vi.fn(async () => {}),
-      refresh
-    })
+      refresh,
+    }),
   )
 
   render(BillingTab, {
@@ -276,10 +276,10 @@ function arrange(scenario: Scenario = {}) {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 
   return { initialize, refresh, fetchStatus, resubscribe, manageSubscription }
@@ -292,14 +292,14 @@ describe('BillingTab', () => {
         name: 'an owner',
         canManageBilling: true,
         body: "This workspace's subscription is paused. Update payment to resume.",
-        buttons: ['Update payment']
+        buttons: ['Update payment'],
       },
       {
         name: 'a member',
         canManageBilling: false,
         body: "Ask your workspace owner to restore the workspace's subscription.",
-        buttons: []
-      }
+        buttons: [],
+      },
     ])(
       'shows $name the paused banner at the top of the tab',
       ({ canManageBilling, body, buttons }) => {
@@ -311,18 +311,18 @@ describe('BillingTab', () => {
         expect(
           within(banner)
             .queryAllByRole('button')
-            .map((button) => button.textContent.trim())
+            .map((button) => button.textContent.trim()),
         ).toEqual(buttons)
         expect(banner).toHaveClass('rounded-xl', 'p-3')
         expect(
-          useTelemetry()?.trackPaymentRecoveryShown
+          useTelemetry()?.trackPaymentRecoveryShown,
         ).toHaveBeenCalledExactlyOnceWith({
           surface: 'billing_tab_banner',
           workspace_id: 'workspace-a',
           can_manage_billing: canManageBilling,
-          renewal_invoice_available: false
+          renewal_invoice_available: false,
         })
-      }
+      },
     )
 
     it('uses md sizing for the owner action', () => {
@@ -331,8 +331,8 @@ describe('BillingTab', () => {
       expect(
         within(screen.getByTestId('billing-paused-banner')).getByRole(
           'button',
-          { name: 'Update payment' }
-        )
+          { name: 'Update payment' },
+        ),
       ).toHaveClass('h-8')
     })
 
@@ -342,17 +342,17 @@ describe('BillingTab', () => {
       await userEvent.click(
         within(screen.getByTestId('billing-paused-banner')).getByRole(
           'button',
-          { name: 'Update payment' }
-        )
+          { name: 'Update payment' },
+        ),
       )
 
       expect(manageSubscription).toHaveBeenCalledOnce()
       expect(
-        useTelemetry()?.trackPaymentRecoveryClicked
+        useTelemetry()?.trackPaymentRecoveryClicked,
       ).toHaveBeenCalledExactlyOnceWith({
         surface: 'billing_tab_banner',
         workspace_id: 'workspace-a',
-        action: 'update_payment'
+        action: 'update_payment',
       })
     })
 
@@ -360,7 +360,7 @@ describe('BillingTab', () => {
       arrange()
 
       expect(
-        screen.queryByTestId('billing-paused-banner')
+        screen.queryByTestId('billing-paused-banner'),
       ).not.toBeInTheDocument()
       expect(useTelemetry()?.trackPaymentRecoveryShown).not.toHaveBeenCalled()
     })
@@ -369,7 +369,6 @@ describe('BillingTab', () => {
       const renewalInvoice: RenewalInvoice = {
         amount_due: 66500,
         currency: 'usd',
-        hosted_invoice_url: 'https://invoice.stripe.test/i'
       }
 
       function bannerButtons() {
@@ -383,14 +382,14 @@ describe('BillingTab', () => {
           name: 'an owner',
           canManageBilling: true,
           body: "This workspace's subscription is paused. Pay the $665.00 invoice to resume, or update your payment method.",
-          buttons: ['Update payment', 'Pay invoice']
+          buttons: ['Update payment', 'Pay invoice'],
         },
         {
           name: 'a member',
           canManageBilling: false,
           body: "Ask your workspace owner to restore the workspace's subscription.",
-          buttons: []
-        }
+          buttons: [],
+        },
       ])(
         'shows $name the invoice offer the paused banner allows',
         ({ canManageBilling, body, buttons }) => {
@@ -398,10 +397,10 @@ describe('BillingTab', () => {
           arrange({ isPaused: true, canManageBilling, renewalInvoice })
 
           expect(screen.getByTestId('billing-paused-banner')).toHaveTextContent(
-            body
+            body,
           )
           expect(bannerButtons()).toEqual(buttons)
-        }
+        },
       )
 
       it('leads with Pay invoice at the banner action size', () => {
@@ -410,12 +409,12 @@ describe('BillingTab', () => {
 
         const banner = screen.getByTestId('billing-paused-banner')
         const payInvoice = within(banner).getByRole('button', {
-          name: 'Pay invoice'
+          name: 'Pay invoice',
         })
         expect(payInvoice).toHaveAttribute('data-variant', 'inverted')
         expect(payInvoice).toHaveClass('h-8')
         expect(
-          within(banner).getByRole('button', { name: 'Update payment' })
+          within(banner).getByRole('button', { name: 'Update payment' }),
         ).toHaveAttribute('data-variant', 'secondary')
       })
 
@@ -423,23 +422,23 @@ describe('BillingTab', () => {
         vi.mocked(useFeatureFlags().flags).v1PaymentRecovery = true
         const { manageSubscription } = arrange({
           isPaused: true,
-          renewalInvoice
+          renewalInvoice,
         })
 
         await userEvent.click(
           within(screen.getByTestId('billing-paused-banner')).getByRole(
             'button',
-            { name: 'Pay invoice' }
-          )
+            { name: 'Pay invoice' },
+          ),
         )
 
         expect(manageSubscription).toHaveBeenCalledOnce()
         expect(
-          useTelemetry()?.trackPaymentRecoveryClicked
+          useTelemetry()?.trackPaymentRecoveryClicked,
         ).toHaveBeenCalledExactlyOnceWith({
           surface: 'billing_tab_banner',
           workspace_id: 'workspace-a',
-          action: 'pay_invoice'
+          action: 'pay_invoice',
         })
       })
 
@@ -447,7 +446,7 @@ describe('BillingTab', () => {
         arrange({ isPaused: true, renewalInvoice })
 
         expect(screen.getByTestId('billing-paused-banner')).toHaveTextContent(
-          "This workspace's subscription is paused. Update payment to resume."
+          "This workspace's subscription is paused. Update payment to resume.",
         )
         expect(bannerButtons()).toEqual(['Update payment'])
       })
@@ -457,16 +456,16 @@ describe('BillingTab', () => {
   describe('parked payment banner', () => {
     it.for([
       { name: 'an owner', canManageBilling: true, shown: true },
-      { name: 'a member', canManageBilling: false, shown: false }
+      { name: 'a member', canManageBilling: false, shown: false },
     ])(
       'shows $name the parked banner: $shown',
       ({ canManageBilling, shown }) => {
         arrange({ hasParkedBillingOperation: true, canManageBilling })
 
         expect(screen.queryByTestId('billing-parked-banner') !== null).toBe(
-          shown
+          shown,
         )
-      }
+      },
     )
 
     it('shows Contact support when a payment is parked', () => {
@@ -474,14 +473,14 @@ describe('BillingTab', () => {
 
       const banner = screen.getByTestId('billing-parked-banner')
       expect(banner).toHaveTextContent(
-        'Something went wrong with a recent payment'
+        'Something went wrong with a recent payment',
       )
       expect(banner).toHaveTextContent('Contact support so we can fix it.')
       expect(
-        within(banner).getByRole('link', { name: 'Contact support' })
+        within(banner).getByRole('link', { name: 'Contact support' }),
       ).toHaveAttribute(
         'href',
-        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_banner'
+        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_banner',
       )
     })
 
@@ -489,7 +488,7 @@ describe('BillingTab', () => {
       arrange()
 
       expect(
-        screen.queryByTestId('billing-parked-banner')
+        screen.queryByTestId('billing-parked-banner'),
       ).not.toBeInTheDocument()
     })
   })
@@ -497,16 +496,16 @@ describe('BillingTab', () => {
   it('shows out of credits on the local Billing tab when unified billing settings is on', () => {
     vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
     arrange({
-      subscription: { ...activeSubscription, hasFunds: false }
+      subscription: { ...activeSubscription, hasFunds: false },
     })
 
     const banner = screen.getByTestId('billing-local-credit-banner')
     expect(banner).toHaveTextContent('Out of credits')
     expect(banner).toHaveTextContent(
-      "You've used all your credits. Add more credits."
+      "You've used all your credits. Add more credits.",
     )
     expect(
-      screen.queryByTestId('billing-paused-banner')
+      screen.queryByTestId('billing-paused-banner'),
     ).not.toBeInTheDocument()
     expect(banner).not.toHaveTextContent('Subscription paused')
     expect(banner).not.toHaveTextContent('plan ends')
@@ -518,12 +517,12 @@ describe('BillingTab', () => {
       balance: {
         amountMicros: 500,
         currency: 'usd',
-        lowBalance: true
-      }
+        lowBalance: true,
+      },
     })
 
     expect(
-      screen.queryByTestId('billing-local-credit-banner')
+      screen.queryByTestId('billing-local-credit-banner'),
     ).not.toBeInTheDocument()
   })
 
@@ -533,8 +532,8 @@ describe('BillingTab', () => {
     expect(screen.getByTestId('billing-plan-skeleton')).toBeInTheDocument()
     expect(
       within(screen.getByTestId('billing-plan-section')).getByRole('heading', {
-        name: 'Plan'
-      })
+        name: 'Plan',
+      }),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('billing-plan-row')).not.toBeInTheDocument()
   })
@@ -544,9 +543,9 @@ describe('BillingTab', () => {
       surface: 'local ComfyUI',
       isCloud: false,
       message:
-        "We couldn't load your billing details. Check your connection, then try again."
+        "We couldn't load your billing details. Check your connection, then try again.",
     },
-    { surface: 'Cloud', isCloud: true, message: "We couldn't load your plan." }
+    { surface: 'Cloud', isCloud: true, message: "We couldn't load your plan." },
   ])(
     'replaces the plan on $surface with one error that retries both reads',
     async ({ isCloud, message }) => {
@@ -561,25 +560,25 @@ describe('BillingTab', () => {
       expect(screen.queryByTestId('billing-plan-row')).not.toBeInTheDocument()
 
       await userEvent.click(
-        within(alert).getByRole('button', { name: 'Try again' })
+        within(alert).getByRole('button', { name: 'Try again' }),
       )
 
       expect(initialize).toHaveBeenCalled()
       expect(refresh).toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     {
       surface: 'local ComfyUI',
       isCloud: false,
-      line: 'Subscribe for monthly credits. You can also add credits any time.'
+      line: 'Subscribe for monthly credits. You can also add credits any time.',
     },
     {
       surface: 'Cloud',
       isCloud: true,
-      line: 'Subscribe to run workflows on Cloud.'
-    }
+      line: 'Subscribe to run workflows on Cloud.',
+    },
   ])('words the no-plan line for $surface', ({ isCloud, line }) => {
     distribution.isCloud = isCloud
     onTestFinished(() => {
@@ -588,7 +587,7 @@ describe('BillingTab', () => {
     arrange({ subscription: null, subscriptionStatus: null })
 
     expect(screen.getByTestId('billing-plan-line').textContent.trim()).toBe(
-      line
+      line,
     )
   })
 
@@ -608,10 +607,10 @@ describe('BillingTab', () => {
     await nextTick()
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      "We couldn't load your billing details. Check your connection, then try again."
+      "We couldn't load your billing details. Check your connection, then try again.",
     )
     expect(
-      screen.queryByTestId('billing-plan-skeleton')
+      screen.queryByTestId('billing-plan-skeleton'),
     ).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -626,7 +625,7 @@ describe('BillingTab', () => {
 
     expect(screen.getByRole('heading', { name: 'Pro' })).toBeInTheDocument()
     expect(screen.getByTestId('billing-plan-line')).toHaveTextContent(
-      'Activating your Pro plan…'
+      'Activating your Pro plan…',
     )
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument()
   })
@@ -637,11 +636,11 @@ describe('BillingTab', () => {
     const handoff = screen.getByTestId('billing-handoff')
     expect(
       within(handoff).getByRole('heading', {
-        name: 'Payment methods, invoices, and usage'
-      })
+        name: 'Payment methods, invoices, and usage',
+      }),
     ).toBeInTheDocument()
     expect(
-      within(handoff).getByRole('link', { name: 'Open billing' })
+      within(handoff).getByRole('link', { name: 'Open billing' }),
     ).toContainHTML('icon-[lucide--arrow-up-right]')
   })
 
@@ -649,7 +648,7 @@ describe('BillingTab', () => {
     arrange({ subscriptionState: 'active' })
 
     expect(screen.getByTestId('billing-plan-line')).toHaveTextContent(
-      'Billed monthly. Next invoice November 15.'
+      'Billed monthly. Next invoice November 15.',
     )
     expect(screen.queryByText(/Activating your/)).not.toBeInTheDocument()
   })
@@ -660,42 +659,42 @@ describe('BillingTab', () => {
     const link = screen.getByRole('link', { name: 'Contact sales' })
     expect(link).toHaveAttribute(
       'href',
-      'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row'
+      'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row',
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener')
     expect(link).toHaveClass('no-underline')
     expect(
-      screen.queryByRole('link', { name: 'Manage' })
+      screen.queryByRole('link', { name: 'Manage' }),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     { subscriptionStatus: 'ended' as const, variant: 'inverted' },
     { subscriptionStatus: 'canceled' as const, variant: 'secondary' },
-    { subscriptionStatus: 'active' as const, variant: 'secondary' }
+    { subscriptionStatus: 'active' as const, variant: 'secondary' },
   ])(
     'renders Contact sales as $variant when subscription_status is $subscriptionStatus',
     ({ subscriptionStatus, variant }) => {
       arrange({ planKind: 'sales_managed', subscriptionStatus })
 
       expect(
-        screen.getByRole('link', { name: 'Contact sales' })
+        screen.getByRole('link', { name: 'Contact sales' }),
       ).toHaveAttribute('data-variant', variant)
-    }
+    },
   )
 
   it.for([
     {
       case: 'a served renewal date',
       renewalDate: '2027-10-28T00:00:00Z',
-      line: 'Billed by contract. Renews October 28, 2027.'
+      line: 'Billed by contract. Renews October 28, 2027.',
     },
     {
       case: 'no renewal date',
       renewalDate: null,
-      line: 'Billed by contract.'
-    }
+      line: 'Billed by contract.',
+    },
   ])(
     'shows an active sales-managed plan as Enterprise with $case',
     ({ renewalDate, line }) => {
@@ -706,23 +705,23 @@ describe('BillingTab', () => {
           ...activeSubscription,
           tier: 'ENTERPRISE',
           duration: 'ANNUAL',
-          renewalDate
-        }
+          renewalDate,
+        },
       })
 
       expect(
-        screen.getByRole('heading', { name: 'Enterprise' })
+        screen.getByRole('heading', { name: 'Enterprise' }),
       ).toBeInTheDocument()
       expect(screen.getByTestId('billing-plan-line').textContent.trim()).toBe(
-        line
+        line,
       )
       expect(
-        screen.getByRole('link', { name: 'Contact sales' })
+        screen.getByRole('link', { name: 'Contact sales' }),
       ).toHaveAttribute(
         'href',
-        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row'
+        'https://comfy.org/contact/?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_plan_row',
       )
-    }
+    },
   )
 
   it('picks the contract-billing row by plan_kind and keeps the served plan name on a PRO tier', () => {
@@ -730,7 +729,7 @@ describe('BillingTab', () => {
 
     expect(screen.getByRole('heading', { name: 'Pro' })).toBeInTheDocument()
     expect(screen.getByTestId('billing-plan-line').textContent.trim()).toBe(
-      'Billed by contract. Renews November 15.'
+      'Billed by contract. Renews November 15.',
     )
   })
 
@@ -738,7 +737,7 @@ describe('BillingTab', () => {
     { name: 'Manage', scenario: {} },
     {
       name: 'Subscribe',
-      scenario: { subscription: null, subscriptionStatus: null }
+      scenario: { subscription: null, subscriptionStatus: null },
     },
     {
       name: 'Choose a plan',
@@ -746,11 +745,11 @@ describe('BillingTab', () => {
         subscription: {
           ...activeSubscription,
           isActive: false,
-          endDate: '2026-09-01T00:00:00Z'
+          endDate: '2026-09-01T00:00:00Z',
         },
-        subscriptionStatus: 'ended'
-      }
-    }
+        subscriptionStatus: 'ended',
+      },
+    },
   ] satisfies { name: string; scenario: Scenario }[]
 
   it.for(planActions)(
@@ -765,9 +764,9 @@ describe('BillingTab', () => {
       await userEvent.click(screen.getByRole('button', { name }))
 
       expect(openPlatformBillingHandoff).toHaveBeenCalledExactlyOnceWith(
-        'plans'
+        'plans',
       )
-    }
+    },
   )
 
   it.for(planActions)(
@@ -779,8 +778,8 @@ describe('BillingTab', () => {
       expect(link).toHaveAttribute(
         'href',
         expect.stringMatching(
-          /^https:\/\/platform\.test\/profile\/billing\/plans\?workspace=ws_1&correlation_id=.+$/
-        )
+          /^https:\/\/platform\.test\/profile\/billing\/plans\?workspace=ws_1&correlation_id=.+$/,
+        ),
       )
       expect(link).toHaveAttribute('target', '_blank')
       expect(link).toContainHTML('icon-[lucide--arrow-up-right]')
@@ -791,20 +790,20 @@ describe('BillingTab', () => {
       expect(vi.mocked(useTelemetry)()?.trackBillingEvent).toHaveBeenCalledWith(
         expect.objectContaining({
           operation: 'platform_handoff',
-          target: 'plans'
-        })
+          target: 'plans',
+        }),
       )
       expect(
-        useSubscriptionPaywall().showSubscriptionDialog
+        useSubscriptionPaywall().showSubscriptionDialog,
       ).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('hides the plan action when the server does not grant it', () => {
     arrange({ canOpenPlans: false })
 
     expect(
-      screen.queryByRole('link', { name: 'Manage' })
+      screen.queryByRole('link', { name: 'Manage' }),
     ).not.toBeInTheDocument()
   })
 
@@ -812,48 +811,48 @@ describe('BillingTab', () => {
     arrange({
       canManageSubscription: false,
       canManageBilling: false,
-      canOpenPlans: false
+      canOpenPlans: false,
     })
 
     expect(screen.getByTestId('billing-plan-line')).toHaveTextContent(
-      'Managed by the workspace owner.'
+      'Managed by the workspace owner.',
     )
     const usage = screen.getByRole('link', { name: 'View usage' })
     expect(usage).toHaveAttribute(
       'href',
       expect.stringMatching(
-        /^https:\/\/platform\.test\/profile\/usage\?workspace=ws_1&correlation_id=.+$/
-      )
+        /^https:\/\/platform\.test\/profile\/usage\?workspace=ws_1&correlation_id=.+$/,
+      ),
     )
     expect(usage).toContainHTML('icon-[lucide--arrow-up-right]')
     expect(
-      screen.queryByRole('link', { name: 'Open billing' })
+      screen.queryByRole('link', { name: 'Open billing' }),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     {
       canManageSubscription: true,
-      line: 'Billed monthly. Next invoice November 15.'
+      line: 'Billed monthly. Next invoice November 15.',
     },
     {
       canManageSubscription: false,
-      line: 'Billed monthly. Next invoice November 15. Managed by the workspace owner.'
-    }
+      line: 'Billed monthly. Next invoice November 15. Managed by the workspace owner.',
+    },
   ])(
     'renders the plan line from can_manage_subscription $canManageSubscription',
     ({ canManageSubscription, line }) => {
       arrange({ canManageSubscription, canManageBilling: true })
 
       expect(screen.getByTestId('billing-plan-line').textContent.trim()).toBe(
-        line
+        line,
       )
-    }
+    },
   )
 
   it.for([
     { canManageBilling: true, link: 'Open billing', path: '/profile/billing' },
-    { canManageBilling: false, link: 'View usage', path: '/profile/usage' }
+    { canManageBilling: false, link: 'View usage', path: '/profile/usage' },
   ])(
     'hands off to $link when can_manage_billing is $canManageBilling',
     ({ canManageBilling, link, path }) => {
@@ -861,9 +860,9 @@ describe('BillingTab', () => {
 
       expect(screen.getByRole('link', { name: link })).toHaveAttribute(
         'href',
-        expect.stringContaining(`https://platform.test${path}?workspace=ws_1`)
+        expect.stringContaining(`https://platform.test${path}?workspace=ws_1`),
       )
-    }
+    },
   )
 
   it('tells an owner the rest of billing lives on the linked platform.comfy.org', () => {
@@ -871,15 +870,15 @@ describe('BillingTab', () => {
 
     const card = screen.getByTestId('billing-handoff-card')
     expect(
-      within(card).getByText(/Manage everything else about billing on/)
+      within(card).getByText(/Manage everything else about billing on/),
     ).toBeInTheDocument()
     const platformLink = within(card).getByRole('link', {
-      name: 'platform.comfy.org'
+      name: 'platform.comfy.org',
     })
     expect(platformLink).toHaveClass('underline')
     expect(platformLink).toHaveAttribute(
       'href',
-      expect.stringContaining('https://platform.test/profile/billing?')
+      expect.stringContaining('https://platform.test/profile/billing?'),
     )
   })
 
@@ -888,10 +887,10 @@ describe('BillingTab', () => {
 
     const card = screen.getByTestId('billing-handoff-card')
     expect(
-      within(card).queryByText(/Manage everything else about billing on/)
+      within(card).queryByText(/Manage everything else about billing on/),
     ).not.toBeInTheDocument()
     expect(
-      within(card).queryByRole('link', { name: 'platform.comfy.org' })
+      within(card).queryByRole('link', { name: 'platform.comfy.org' }),
     ).not.toBeInTheDocument()
   })
 
@@ -905,13 +904,13 @@ describe('BillingTab', () => {
     const footer = screen.getByTestId('billing-footer')
 
     expect(
-      within(footer).getByRole('link', { name: 'Partner Nodes pricing' })
+      within(footer).getByRole('link', { name: 'Partner Nodes pricing' }),
     ).toHaveAttribute(
       'href',
-      'https://docs.comfy.org/tutorials/partner-nodes/pricing?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_settings'
+      'https://docs.comfy.org/tutorials/partner-nodes/pricing?utm_source=comfyui_local&utm_medium=product&utm_campaign=billing_settings',
     )
     await userEvent.click(
-      within(footer).getByRole('button', { name: 'Message support' })
+      within(footer).getByRole('button', { name: 'Message support' }),
     )
     expect(handleMessageSupport).toHaveBeenCalledOnce()
   })
@@ -921,18 +920,18 @@ describe('BillingTab', () => {
       name: 'the owner handoff',
       scenario: { canManageBilling: true },
       link: 'Open billing',
-      destination: { target: 'open_billing' }
+      destination: { target: 'open_billing' },
     },
     {
       name: 'the member handoff',
       scenario: {
         canManageBilling: false,
         canManageSubscription: false,
-        canOpenPlans: false
+        canOpenPlans: false,
       },
       link: 'View usage',
-      destination: { target: 'usage' }
-    }
+      destination: { target: 'usage' },
+    },
   ] as const)(
     'reports a click on $name with the journey its link carried, then rotates it',
     async ({ scenario, link: name, destination }) => {
@@ -949,11 +948,11 @@ describe('BillingTab', () => {
           stage: 'opened',
           outcome: 'pending',
           correlation_id: clickedId,
-          ...destination
-        }
+          ...destination,
+        },
       )
       await vi.waitFor(() => expect(correlationIdOf(link)).not.toBe(clickedId))
-    }
+    },
   )
 
   describe('Stay on plan', () => {
@@ -962,15 +961,15 @@ describe('BillingTab', () => {
       scheduledChange: {
         plan_slug: 'creator-yearly',
         effective_at: '2026-10-28T00:00:00Z',
-        team_credit_stop: null
-      }
+        team_credit_stop: null,
+      },
     }
 
     async function openStay(scenario: Scenario = {}) {
       const arranged = arrange({
         subscription: scheduledChange,
         canRevertScheduledChange: true,
-        ...scenario
+        ...scenario,
       })
       await userEvent.click(screen.getByRole('button', { name: 'Stay on Pro' }))
       return arranged
@@ -980,10 +979,10 @@ describe('BillingTab', () => {
       await openStay()
 
       const dialog = screen.getByRole('dialog', {
-        name: 'Cancel your change to Creator?'
+        name: 'Cancel your change to Creator?',
       })
       expect(dialog).toHaveTextContent(
-        "You'll stay on Pro. You can schedule a change again anytime."
+        "You'll stay on Pro. You can schedule a change again anytime.",
       )
       expect(dialog).not.toHaveTextContent('$')
     })
@@ -1005,13 +1004,13 @@ describe('BillingTab', () => {
         vi.useFakeTimers({ shouldAdvanceTime: true })
         vi.mocked(billingApi.revertScheduledChange).mockResolvedValueOnce({
           billing_op_id: 'op-revert',
-          status: 'pending'
+          status: 'pending',
         })
       })
 
       async function confirmStay() {
         const user = userEvent.setup({
-          advanceTimers: vi.advanceTimersByTime
+          advanceTimers: vi.advanceTimersByTime,
         })
         await user.click(screen.getByRole('button', { name: 'Stay on Pro' }))
       }
@@ -1021,12 +1020,12 @@ describe('BillingTab', () => {
           .mockResolvedValueOnce({
             id: 'op-revert',
             started_at: '2026-10-17T00:00:00Z',
-            status: 'pending'
+            status: 'pending',
           })
           .mockResolvedValueOnce({
             id: 'op-revert',
             started_at: '2026-10-17T00:00:00Z',
-            status: 'succeeded'
+            status: 'succeeded',
           })
         const { fetchStatus } = await openStay()
         fetchStatus.mockClear()
@@ -1054,9 +1053,9 @@ describe('BillingTab', () => {
               id: 'op-revert',
               started_at: '2026-10-17T00:00:00Z',
               status: 'failed',
-              error_message: 'Stripe rejected the update'
+              error_message: 'Stripe rejected the update',
             }),
-          reported: 'Stripe rejected the update'
+          reported: 'Stripe rejected the update',
         },
         {
           outcome: 'the status read fails',
@@ -1064,8 +1063,8 @@ describe('BillingTab', () => {
             vi
               .mocked(billingApi.getBillingOpStatus)
               .mockRejectedValueOnce(pollRejection),
-          reported: pollRejection
-        }
+          reported: pollRejection,
+        },
       ])(
         'keeps the dialog open with generic copy and rereads status when $outcome',
         async ({ arrangePoll, reported }) => {
@@ -1077,17 +1076,17 @@ describe('BillingTab', () => {
           await vi.advanceTimersByTimeAsync(1500)
 
           expect(screen.getByRole('alert')).toHaveTextContent(
-            "We couldn't make this change. Try again."
+            "We couldn't make this change. Try again.",
           )
           expect(screen.getByRole('dialog')).toBeInTheDocument()
           expect(fetchStatus).toHaveBeenCalled()
           expect(reportError).toHaveBeenCalledWith(
             reported,
             expect.objectContaining({
-              errorType: 'failure_reverting_scheduled_plan_change'
-            })
+              errorType: 'failure_reverting_scheduled_plan_change',
+            }),
           )
-        }
+        },
       )
     })
 
@@ -1096,8 +1095,8 @@ describe('BillingTab', () => {
         new WorkspaceApiError(
           'Only the original owner can change this plan.',
           403,
-          'NOT_ORIGINAL_OWNER'
-        )
+          'NOT_ORIGINAL_OWNER',
+        ),
       )
       const { fetchStatus } = await openStay()
       fetchStatus.mockClear()
@@ -1105,7 +1104,7 @@ describe('BillingTab', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Stay on Pro' }))
 
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Only the original owner can change this plan.'
+        'Only the original owner can change this plan.',
       )
       expect(screen.getByRole('dialog')).toBeInTheDocument()
       expect(fetchStatus).not.toHaveBeenCalled()
@@ -1114,31 +1113,31 @@ describe('BillingTab', () => {
 
     it('reports an uncoded failure and shows generic copy', async () => {
       vi.mocked(billingApi.revertScheduledChange).mockRejectedValueOnce(
-        new Error('Network Error')
+        new Error('Network Error'),
       )
       await openStay()
 
       await userEvent.click(screen.getByRole('button', { name: 'Stay on Pro' }))
 
       expect(screen.getByRole('alert')).toHaveTextContent(
-        "We couldn't make this change. Try again."
+        "We couldn't make this change. Try again.",
       )
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'failure_reverting_scheduled_plan_change'
-        })
+          errorType: 'failure_reverting_scheduled_plan_change',
+        }),
       )
     })
 
     it('hides Stay when the server withholds can_revert_scheduled_change', () => {
       arrange({
         subscription: scheduledChange,
-        canRevertScheduledChange: false
+        canRevertScheduledChange: false,
       })
 
       expect(
-        screen.queryByRole('button', { name: 'Stay on Pro' })
+        screen.queryByRole('button', { name: 'Stay on Pro' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -1148,10 +1147,10 @@ describe('BillingTab', () => {
       subscription: {
         ...activeSubscription,
         isCancelled: true,
-        endDate: '2026-10-28T00:00:00Z'
+        endDate: '2026-10-28T00:00:00Z',
       },
       subscriptionStatus: 'canceled',
-      canReactivate: true
+      canReactivate: true,
     }
 
     async function openResume(scenario: Scenario = {}) {
@@ -1164,10 +1163,10 @@ describe('BillingTab', () => {
       await openResume()
 
       const dialog = screen.getByRole('dialog', {
-        name: 'Resume your Pro plan?'
+        name: 'Resume your Pro plan?',
       })
       expect(dialog).toHaveTextContent(
-        'Your plan will renew on October 28, 2026. You can cancel again anytime.'
+        'Your plan will renew on October 28, 2026. You can cancel again anytime.',
       )
       expect(dialog).not.toHaveTextContent('$')
     })
@@ -1187,15 +1186,15 @@ describe('BillingTab', () => {
           throw new WorkspaceApiError(
             'Only the original owner can resume this plan.',
             403,
-            'NOT_ORIGINAL_OWNER'
+            'NOT_ORIGINAL_OWNER',
           )
-        }
+        },
       })
 
       await userEvent.click(screen.getByRole('button', { name: 'Resume plan' }))
 
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'Only the original owner can resume this plan.'
+        'Only the original owner can resume this plan.',
       )
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
@@ -1209,12 +1208,12 @@ describe('BillingTab', () => {
       expect(manage).toHaveAttribute(
         'href',
         expect.stringContaining(
-          'https://platform.test/profile/billing/plans?workspace=ws_1'
-        )
+          'https://platform.test/profile/billing/plans?workspace=ws_1',
+        ),
       )
       expect(
         resume.compareDocumentPosition(manage) &
-          Node.DOCUMENT_POSITION_FOLLOWING
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
 
@@ -1224,14 +1223,14 @@ describe('BillingTab', () => {
         canReactivate: false,
         canOpenPlans: false,
         canManageSubscription: false,
-        canManageBilling: false
+        canManageBilling: false,
       })
 
       expect(
-        within(screen.getByTestId('billing-plan-row')).queryAllByRole('link')
+        within(screen.getByTestId('billing-plan-row')).queryAllByRole('link'),
       ).toEqual([])
       expect(
-        within(screen.getByTestId('billing-plan-row')).queryAllByRole('button')
+        within(screen.getByTestId('billing-plan-row')).queryAllByRole('button'),
       ).toEqual([])
     })
 
@@ -1253,15 +1252,15 @@ describe('BillingTab', () => {
 
         const banner = screen.getByRole('status')
         expect(banner).toHaveTextContent(
-          'Your Pro plan ends on October 28, 2026'
+          'Your Pro plan ends on October 28, 2026',
         )
         expect(
           within(banner)
             .queryAllByRole('button')
-            .map((button) => button.textContent.trim())
+            .map((button) => button.textContent.trim()),
         ).toEqual(['Resume plan'])
         expect(
-          screen.getAllByRole('button', { name: 'Resume plan' })
+          screen.getAllByRole('button', { name: 'Resume plan' }),
         ).toHaveLength(2)
       })
 
@@ -1269,9 +1268,9 @@ describe('BillingTab', () => {
         subscription: {
           ...activeSubscription,
           isActive: false,
-          endDate: '2026-09-01T00:00:00Z'
+          endDate: '2026-09-01T00:00:00Z',
         },
-        subscriptionStatus: 'ended'
+        subscriptionStatus: 'ended',
       }
 
       it('shows Plan ended with Choose a plan as the white button on both the banner and the plan row', async () => {
@@ -1279,33 +1278,33 @@ describe('BillingTab', () => {
 
         const bannerLink = within(screen.getByRole('status')).getByRole(
           'link',
-          { name: 'Choose a plan' }
+          { name: 'Choose a plan' },
         )
         const plansLink = {
           variant: 'inverted',
           href: expect.stringMatching(
-            /^https:\/\/platform\.test\/profile\/billing\/plans\?workspace=ws_1&correlation_id=.+$/
-          )
+            /^https:\/\/platform\.test\/profile\/billing\/plans\?workspace=ws_1&correlation_id=.+$/,
+          ),
         }
         expect(
           screen
             .getAllByRole('link', { name: 'Choose a plan' })
             .map((link) => ({
               variant: link.dataset.variant,
-              href: link.getAttribute('href')
-            }))
+              href: link.getAttribute('href'),
+            })),
         ).toEqual([plansLink, plansLink])
         bannerLink.addEventListener('click', (event) => event.preventDefault())
 
         await userEvent.click(bannerLink)
 
         expect(
-          vi.mocked(useTelemetry)()?.trackBillingEvent
+          vi.mocked(useTelemetry)()?.trackBillingEvent,
         ).toHaveBeenCalledWith(
           expect.objectContaining({
             operation: 'platform_handoff',
-            target: 'plans'
-          })
+            target: 'plans',
+          }),
         )
       })
 
@@ -1314,7 +1313,7 @@ describe('BillingTab', () => {
 
         expect(screen.getByRole('status')).toBeInTheDocument()
         expect(
-          screen.queryByRole('link', { name: 'Choose a plan' })
+          screen.queryByRole('link', { name: 'Choose a plan' }),
         ).not.toBeInTheDocument()
       })
 
@@ -1329,7 +1328,7 @@ describe('BillingTab', () => {
       arrange({ ...ending, canReactivate: false })
 
       expect(
-        screen.queryByRole('button', { name: 'Resume plan' })
+        screen.queryByRole('button', { name: 'Resume plan' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -1339,7 +1338,7 @@ describe('BillingTab', () => {
 
     expect(screen.getByRole('heading', { name: 'Pro' })).toBeInTheDocument()
     expect(screen.getByTestId('billing-plan-line')).toHaveTextContent(
-      "Paused. The renewal payment didn't go through."
+      "Paused. The renewal payment didn't go through.",
     )
   })
 
@@ -1347,20 +1346,20 @@ describe('BillingTab', () => {
     {
       case: 'a served end date',
       endDate: '2026-09-01T00:00:00Z',
-      line: 'Ended September 1.'
+      line: 'Ended September 1.',
     },
-    { case: 'no end date', endDate: null, line: 'This plan has ended.' }
+    { case: 'no end date', endDate: null, line: 'This plan has ended.' },
   ])('reads an ended plan with $case as "$line"', ({ endDate, line }) => {
     arrange({
       subscriptionStatus: 'ended',
-      subscription: { ...activeSubscription, isActive: false, endDate }
+      subscription: { ...activeSubscription, isActive: false, endDate },
     })
 
     expect(screen.getByTestId('billing-plan-line').textContent.trim()).toBe(
-      line
+      line,
     )
     expect(
-      screen.getByRole('link', { name: 'Choose a plan' })
+      screen.getByRole('link', { name: 'Choose a plan' }),
     ).toBeInTheDocument()
   })
 
@@ -1368,14 +1367,14 @@ describe('BillingTab', () => {
     arrange({
       subscriptionStatus: null,
       subscriptionState: 'ended',
-      subscription: { ...activeSubscription, isActive: false, tier: null }
+      subscription: { ...activeSubscription, isActive: false, tier: null },
     })
 
     expect(
-      screen.getByRole('heading', { name: 'Your plan' })
+      screen.getByRole('heading', { name: 'Your plan' }),
     ).toBeInTheDocument()
     expect(screen.getByTestId('billing-plan-line').textContent.trim()).toBe(
-      'This plan has ended.'
+      'This plan has ended.',
     )
   })
 
@@ -1383,7 +1382,7 @@ describe('BillingTab', () => {
     arrange({ subscription: { ...activeSubscription, tier: null } })
 
     expect(
-      screen.getByRole('heading', { name: 'Your plan' })
+      screen.getByRole('heading', { name: 'Your plan' }),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('billing-plan-line')).not.toBeInTheDocument()
   })
@@ -1393,32 +1392,32 @@ describe('BillingTab', () => {
       planKind: 'self_serve',
       billingStatus: 'paid',
       nextCreditRefillAt: '2026-12-01T00:00:00Z',
-      date: 'Refills December 1, 2026'
+      date: 'Refills December 1, 2026',
     },
     {
       planKind: 'sales_managed',
       billingStatus: 'paid',
       nextCreditRefillAt: '2026-12-01T00:00:00Z',
-      date: 'Refills December 1, 2026'
+      date: 'Refills December 1, 2026',
     },
     {
       planKind: 'self_serve',
       billingStatus: 'paid',
       nextCreditRefillAt: null,
-      date: null
+      date: null,
     },
     {
       planKind: 'sales_managed',
       billingStatus: 'paid',
       nextCreditRefillAt: null,
-      date: null
+      date: null,
     },
     {
       planKind: 'sales_managed',
       billingStatus: 'paused',
       nextCreditRefillAt: '2026-12-01T00:00:00Z',
-      date: 'Refills when the payment goes through'
-    }
+      date: 'Refills when the payment goes through',
+    },
   ] as const)(
     'shows the refill line for a $billingStatus $planKind plan (served: $nextCreditRefillAt), never the renewal date',
     ({ planKind, billingStatus, nextCreditRefillAt, date }) => {
@@ -1434,15 +1433,15 @@ describe('BillingTab', () => {
           effectiveBalanceMicros: 1000,
           effectiveBalanceAuthoritative: true,
           prepaidBalanceMicros: 0,
-          cloudCreditBalanceMicros: 1000
-        }
+          cloudCreditBalanceMicros: 1000,
+        },
       })
 
       expect(
         screen.queryByTestId('billing-credits-plan-date')?.textContent.trim() ??
-          null
+          null,
       ).toBe(date)
-    }
+    },
   )
 
   it('shows the served balance under the plan and opens top-up from Add credits', async () => {
@@ -1453,21 +1452,21 @@ describe('BillingTab', () => {
         effectiveBalanceMicros: 1000,
         effectiveBalanceAuthoritative: true,
         prepaidBalanceMicros: 1000,
-        cloudCreditBalanceMicros: 0
-      }
+        cloudCreditBalanceMicros: 0,
+      },
     })
 
     expect(screen.getByTestId('billing-credits-available')).toHaveTextContent(
-      '2,110'
+      '2,110',
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Add credits' }))
 
     expect(
-      vi.mocked(useTelemetry)()?.trackAddApiCreditButtonClicked
+      vi.mocked(useTelemetry)()?.trackAddApiCreditButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({ source: 'credits_panel' })
     expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith({
-      source: 'settings_billing_panel'
+      source: 'settings_billing_panel',
     })
   })
 
@@ -1477,43 +1476,43 @@ describe('BillingTab', () => {
         checkouts: checkouts.map(({ session_id, amount_cents }) => ({
           session_id,
           amount_cents,
-          created_at: '2026-10-20T00:00:00Z'
+          created_at: '2026-10-20T00:00:00Z',
         })),
-        next_cursor: null
+        next_cursor: null,
       })
       vi.mocked(billingApi.getTopupCheckout).mockImplementation(
         async (sessionId) => {
           const served = checkouts.find(
-            ({ session_id }) => session_id === sessionId
+            ({ session_id }) => session_id === sessionId,
           )
           if (!served) throw new WorkspaceApiError('Not found', 404)
           return served
-        }
+        },
       )
     }
 
     function checkout(
       state: HostedTopupCheckout['state'],
-      overrides: Partial<HostedTopupCheckout> = {}
+      overrides: Partial<HostedTopupCheckout> = {},
     ): HostedTopupCheckout {
       return {
         session_id: `cs_${state}`,
         amount_cents: 2500,
         payment_amount_cents: 2500,
         state,
-        ...overrides
+        ...overrides,
       }
     }
 
     it.for([
       {
         state: 'payment_processing',
-        text: "Payment processingYour bank is confirming the payment. Credits are added once it clears, so you don't need to pay again."
+        text: "Payment processingYour bank is confirming the payment. Credits are added once it clears, so you don't need to pay again.",
       },
       {
         state: 'credits_applying',
-        text: "Payment receivedYour credits are being added. You won't be charged again."
-      }
+        text: "Payment receivedYour credits are being added. You won't be charged again.",
+      },
     ] as const)(
       'renders a $state checkout as received, with only Dismiss',
       async ({ state, text }) => {
@@ -1521,47 +1520,47 @@ describe('BillingTab', () => {
         arrange()
 
         const banner = await screen.findByTestId(
-          'billing-topup-checkout-banner'
+          'billing-topup-checkout-banner',
         )
         expect(banner).toHaveTextContent(text)
         expect(
           within(banner)
             .getAllByRole('button')
-            .map((button) => button.textContent.trim())
+            .map((button) => button.textContent.trim()),
         ).toEqual(['Dismiss'])
-      }
+      },
     )
 
     it.for([
       { paymentAmountCents: 2500, title: "Your $25 top-up didn't go through" },
-      { paymentAmountCents: null, title: "Your top-up didn't go through" }
+      { paymentAmountCents: null, title: "Your top-up didn't go through" },
     ])(
       'titles a failed top-up "$title" from payment_amount_cents $paymentAmountCents and offers Add credits',
       async ({ paymentAmountCents, title }) => {
         servedCheckouts(
-          checkout('failed', { payment_amount_cents: paymentAmountCents })
+          checkout('failed', { payment_amount_cents: paymentAmountCents }),
         )
         arrange()
 
         const banner = await screen.findByTestId(
-          'billing-topup-checkout-banner'
+          'billing-topup-checkout-banner',
         )
         expect(banner).toHaveTextContent(title)
         expect(banner).toHaveTextContent(
-          'No credits were added. Try again or use a different payment method.'
+          'No credits were added. Try again or use a different payment method.',
         )
         await userEvent.click(
-          within(banner).getByRole('button', { name: 'Add credits' })
+          within(banner).getByRole('button', { name: 'Add credits' }),
         )
         expect(
-          vi.mocked(useTelemetry)()?.trackAddApiCreditButtonClicked
+          vi.mocked(useTelemetry)()?.trackAddApiCreditButtonClicked,
         ).toHaveBeenCalledExactlyOnceWith({
-          source: 'settings_billing_panel'
+          source: 'settings_billing_panel',
         })
         expect(useBillingDialogs().showTopUpCreditsDialog).toHaveBeenCalledWith(
-          { source: 'settings_billing_panel' }
+          { source: 'settings_billing_panel' },
         )
-      }
+      },
     )
 
     const zeroBalance: BalanceInfo = {
@@ -1570,7 +1569,7 @@ describe('BillingTab', () => {
       effectiveBalanceMicros: 0,
       effectiveBalanceAuthoritative: true,
       prepaidBalanceMicros: 0,
-      cloudCreditBalanceMicros: 0
+      cloudCreditBalanceMicros: 0,
     }
 
     it('turns both Add credits buttons white when Available is 0 and the top-up failed', async () => {
@@ -1583,9 +1582,9 @@ describe('BillingTab', () => {
           within(banner).getByRole('button', { name: 'Add credits' }),
           within(screen.getByTestId('billing-credits-card')).getByRole(
             'button',
-            { name: 'Add credits' }
-          )
-        ].map((button) => button.getAttribute('data-variant'))
+            { name: 'Add credits' },
+          ),
+        ].map((button) => button.getAttribute('data-variant')),
       ).toEqual(['inverted', 'inverted'])
     })
 
@@ -1599,22 +1598,22 @@ describe('BillingTab', () => {
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
       arrange({
         balance: zeroBalance,
-        subscription: { ...activeSubscription, hasFunds: false }
+        subscription: { ...activeSubscription, hasFunds: false },
       })
 
       await screen.findByTestId('billing-auto-top-up-status')
       expect(
         within(screen.getByTestId('billing-local-credit-banner')).getByRole(
           'button',
-          { name: 'Add credits' }
-        )
+          { name: 'Add credits' },
+        ),
       ).toHaveAttribute('data-variant', 'inverted')
       expect(addCreditsVariants()).toEqual(['inverted', 'inverted'])
     })
 
     it.for([
       { signal: 'subscription_status', subscriptionStatus: 'ended' as const },
-      { signal: 'subscription_state', subscriptionState: 'ended' as const }
+      { signal: 'subscription_state', subscriptionState: 'ended' as const },
     ])(
       'keeps the Credits card the one white Add credits on local ComfyUI when $signal is ended and out of credits',
       async (scenario) => {
@@ -1625,30 +1624,30 @@ describe('BillingTab', () => {
           subscription: {
             ...activeSubscription,
             isActive: false,
-            hasFunds: false
-          }
+            hasFunds: false,
+          },
         })
 
         await screen.findByTestId('billing-auto-top-up-status')
         expect(
           within(screen.getByTestId('billing-local-credit-banner')).getByRole(
             'button',
-            { name: 'Add credits' }
-          )
+            { name: 'Add credits' },
+          ),
         ).toHaveAttribute('data-variant', 'secondary')
         expect(
           within(screen.getByTestId('billing-credits-card')).getByRole(
             'button',
-            { name: 'Add credits' }
-          )
+            { name: 'Add credits' },
+          ),
         ).toHaveAttribute('data-variant', 'inverted')
         expect(
           [
             ...screen.queryAllByRole('button'),
-            ...screen.queryAllByRole('link')
-          ].filter((el) => el.dataset.variant === 'inverted')
+            ...screen.queryAllByRole('link'),
+          ].filter((el) => el.dataset.variant === 'inverted'),
         ).toHaveLength(1)
-      }
+      },
     )
 
     it('turns Add credits white at 0 while a top-up payment is processing and auto top-up is off', async () => {
@@ -1659,8 +1658,8 @@ describe('BillingTab', () => {
       await screen.findByTestId('billing-auto-top-up-status')
       expect(
         within(screen.getByTestId('billing-credits-card')).getByRole('button', {
-          name: 'Add credits'
-        })
+          name: 'Add credits',
+        }),
       ).toHaveAttribute('data-variant', 'inverted')
     })
 
@@ -1670,12 +1669,12 @@ describe('BillingTab', () => {
         ...served,
         configured: true,
         enabled: true,
-        status: 'on'
+        status: 'on',
       })
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
       arrange({
         balance: zeroBalance,
-        subscription: { ...activeSubscription, hasFunds: false }
+        subscription: { ...activeSubscription, hasFunds: false },
       })
 
       await screen.findByTestId('billing-auto-top-up-status')
@@ -1686,12 +1685,12 @@ describe('BillingTab', () => {
       arrange({
         balance: zeroBalance,
         subscription: null,
-        subscriptionStatus: null
+        subscriptionStatus: null,
       })
 
       expect(screen.getByRole('link', { name: 'Subscribe' })).toHaveAttribute(
         'data-variant',
-        'inverted'
+        'inverted',
       )
       expect(addCreditsVariants()).toEqual(['secondary'])
     })
@@ -1704,7 +1703,7 @@ describe('BillingTab', () => {
         addCredits: 'secondary',
         planEndedBanners: 1,
         choosePlanLinks: 2,
-        whiteActions: 2
+        whiteActions: 2,
       },
       {
         surface: 'local ComfyUI',
@@ -1713,8 +1712,8 @@ describe('BillingTab', () => {
         addCredits: 'inverted',
         planEndedBanners: 0,
         choosePlanLinks: 1,
-        whiteActions: 1
-      }
+        whiteActions: 1,
+      },
     ])(
       'keeps one white action on $surface when an ended plan is out of credits',
       async ({
@@ -1723,7 +1722,7 @@ describe('BillingTab', () => {
         addCredits,
         planEndedBanners,
         choosePlanLinks,
-        whiteActions
+        whiteActions,
       }) => {
         distribution.isCloud = isCloud
         onTestFinished(() => {
@@ -1732,7 +1731,7 @@ describe('BillingTab', () => {
         arrange({
           balance: zeroBalance,
           subscriptionStatus: 'ended',
-          subscription: { ...activeSubscription, isActive: false }
+          subscription: { ...activeSubscription, isActive: false },
         })
 
         await screen.findByTestId('billing-auto-top-up-status')
@@ -1740,19 +1739,19 @@ describe('BillingTab', () => {
           .getAllByRole('link', { name: 'Choose a plan' })
           .map((link) => link.dataset.variant)
         expect(choosePlanVariants).toEqual(
-          Array(choosePlanLinks).fill(choosePlan)
+          Array(choosePlanLinks).fill(choosePlan),
         )
         expect(addCreditsVariants()).toEqual([addCredits])
         expect(screen.queryAllByText(/^Your .*plan has ended$/)).toHaveLength(
-          planEndedBanners
+          planEndedBanners,
         )
         expect(
           [
             ...screen.queryAllByRole('button'),
-            ...screen.queryAllByRole('link')
-          ].filter((el) => el.dataset.variant === 'inverted')
+            ...screen.queryAllByRole('link'),
+          ].filter((el) => el.dataset.variant === 'inverted'),
         ).toHaveLength(whiteActions)
-      }
+      },
     )
 
     it('offers no Add credits on a failed top-up when the server withholds can_top_up', async () => {
@@ -1761,7 +1760,7 @@ describe('BillingTab', () => {
 
       const banner = await screen.findByTestId('billing-topup-checkout-banner')
       expect(
-        within(banner).queryByRole('button', { name: 'Add credits' })
+        within(banner).queryByRole('button', { name: 'Add credits' }),
       ).not.toBeInTheDocument()
     })
 
@@ -1776,16 +1775,16 @@ describe('BillingTab', () => {
           effectiveBalanceMicros: 0,
           effectiveBalanceAuthoritative: true,
           prepaidBalanceMicros: 0,
-          cloudCreditBalanceMicros: 0
-        }
+          cloudCreditBalanceMicros: 0,
+        },
       })
 
       const card = await screen.findByTestId('billing-credits-card')
       expect(
-        within(card).getByRole('button', { name: 'Add credits' })
+        within(card).getByRole('button', { name: 'Add credits' }),
       ).toBeDisabled()
       expect(card).toHaveTextContent(
-        "Buying credits isn't available right now. Try again later."
+        "Buying credits isn't available right now. Try again later.",
       )
     })
 
@@ -1795,11 +1794,11 @@ describe('BillingTab', () => {
 
       const banner = await screen.findByTestId('billing-topup-checkout-banner')
       await userEvent.click(
-        within(banner).getByRole('button', { name: 'Dismiss' })
+        within(banner).getByRole('button', { name: 'Dismiss' }),
       )
 
       expect(
-        screen.getByTestId('billing-topup-checkout-banner')
+        screen.getByTestId('billing-topup-checkout-banner'),
       ).toHaveTextContent('Payment processing')
     })
 
@@ -1809,17 +1808,17 @@ describe('BillingTab', () => {
           {
             session_id: 'cs_1',
             amount_cents: 2500,
-            created_at: '2026-10-20T00:00:00Z'
-          }
+            created_at: '2026-10-20T00:00:00Z',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       const settleDetail: Array<(checkout: HostedTopupCheckout) => void> = []
       vi.mocked(billingApi.getTopupCheckout).mockImplementation(
         () =>
           new Promise((resolve) => {
             settleDetail.push(resolve)
-          })
+          }),
       )
       arrange({ autoTopUpEnabled: false })
 
@@ -1844,8 +1843,8 @@ describe('BillingTab', () => {
 
       await vi.waitFor(() =>
         expect(
-          screen.queryByTestId('billing-topup-checkout-banner')
-        ).not.toBeInTheDocument()
+          screen.queryByTestId('billing-topup-checkout-banner'),
+        ).not.toBeInTheDocument(),
       )
     })
 
@@ -1855,17 +1854,17 @@ describe('BillingTab', () => {
           {
             session_id: 'cs_1',
             amount_cents: 2500,
-            created_at: '2026-10-20T00:00:00Z'
-          }
+            created_at: '2026-10-20T00:00:00Z',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       const settleDetail: Array<(checkout: HostedTopupCheckout) => void> = []
       vi.mocked(billingApi.getTopupCheckout).mockImplementation(
         () =>
           new Promise((resolve) => {
             settleDetail.push(resolve)
-          })
+          }),
       )
       arrange({ autoTopUpEnabled: false })
       await vi.waitFor(() => expect(settleDetail).toHaveLength(1))
@@ -1886,8 +1885,8 @@ describe('BillingTab', () => {
 
       await vi.waitFor(() =>
         expect(
-          screen.queryByTestId('billing-topup-checkout-banner')
-        ).not.toBeInTheDocument()
+          screen.queryByTestId('billing-topup-checkout-banner'),
+        ).not.toBeInTheDocument(),
       )
     })
 
@@ -1901,8 +1900,8 @@ describe('BillingTab', () => {
 
       await vi.waitFor(() =>
         expect(
-          screen.queryByTestId('billing-topup-checkout-banner')
-        ).not.toBeInTheDocument()
+          screen.queryByTestId('billing-topup-checkout-banner'),
+        ).not.toBeInTheDocument(),
       )
     })
 
@@ -1913,30 +1912,30 @@ describe('BillingTab', () => {
           {
             session_id: 'cs_unreadable',
             amount_cents: 500,
-            created_at: '2026-10-20T00:00:00Z'
+            created_at: '2026-10-20T00:00:00Z',
           },
           {
             session_id: 'cs_payment_processing',
             amount_cents: 2500,
-            created_at: '2026-10-19T00:00:00Z'
-          }
+            created_at: '2026-10-19T00:00:00Z',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       vi.mocked(billingApi.getTopupCheckout).mockImplementation(
         async (sessionId) => {
           if (sessionId === 'cs_unreadable') throw unavailable
           return checkout('payment_processing')
-        }
+        },
       )
       arrange()
 
       expect(
-        await screen.findByTestId('billing-topup-checkout-banner')
+        await screen.findByTestId('billing-topup-checkout-banner'),
       ).toHaveTextContent('Payment processing')
       expect(reportError).toHaveBeenCalledWith(
         unavailable,
-        expect.objectContaining({ errorType: 'topup_checkout_read_failed' })
+        expect.objectContaining({ errorType: 'topup_checkout_read_failed' }),
       )
     })
 
@@ -1946,7 +1945,7 @@ describe('BillingTab', () => {
       await screen.findByTestId('billing-topup-checkout-banner')
 
       vi.mocked(billingApi.getTopupCheckout).mockRejectedValueOnce(
-        new WorkspaceApiError('Bad gateway', 502)
+        new WorkspaceApiError('Bad gateway', 502),
       )
       await vi.advanceTimersByTimeAsync(5_000)
       await vi.waitFor(() => expect(reportError).toHaveBeenCalledOnce())
@@ -1954,10 +1953,10 @@ describe('BillingTab', () => {
       await vi.advanceTimersByTimeAsync(5_000)
 
       await vi.waitFor(() =>
-        expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_1')
+        expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_1'),
       )
       expect(
-        screen.getByTestId('billing-topup-checkout-banner')
+        screen.getByTestId('billing-topup-checkout-banner'),
       ).toHaveTextContent('Payment received')
     })
 
@@ -1967,57 +1966,57 @@ describe('BillingTab', () => {
           {
             session_id: 'cs_a',
             amount_cents: 2500,
-            created_at: '2026-10-20T00:00:00Z'
-          }
+            created_at: '2026-10-20T00:00:00Z',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       const settleDetail: Array<(checkout: HostedTopupCheckout) => void> = []
       vi.mocked(billingApi.getTopupCheckout).mockImplementation(
         () =>
           new Promise((resolve) => {
             settleDetail.push(resolve)
-          })
+          }),
       )
       arrange({ autoTopUpEnabled: false })
       await vi.waitFor(() => expect(settleDetail).toHaveLength(1))
 
       vi.mocked(billingApi.listTopupCheckouts).mockClear()
       let settleWorkspaceBList: (
-        listed: Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>
+        listed: Awaited<ReturnType<typeof billingApi.listTopupCheckouts>>,
       ) => void = () => {}
       vi.mocked(billingApi.listTopupCheckouts).mockReturnValueOnce(
         new Promise((resolve) => {
           settleWorkspaceBList = resolve
-        })
+        }),
       )
       activateBillingScope('actor-a', 'workspace-b')
       await nextTick()
 
       settleDetail[0](checkout('failed', { session_id: 'cs_a' }))
       await vi.waitFor(() =>
-        expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce()
+        expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce(),
       )
       await vi.advanceTimersByTimeAsync(0)
       expect(
-        screen.queryByTestId('billing-topup-checkout-banner')
+        screen.queryByTestId('billing-topup-checkout-banner'),
       ).not.toBeInTheDocument()
 
       vi.mocked(billingApi.getTopupCheckout).mockResolvedValue(
-        checkout('payment_processing', { session_id: 'cs_b' })
+        checkout('payment_processing', { session_id: 'cs_b' }),
       )
       settleWorkspaceBList({
         checkouts: [
           {
             session_id: 'cs_b',
             amount_cents: 2500,
-            created_at: '2026-10-21T00:00:00Z'
-          }
+            created_at: '2026-10-21T00:00:00Z',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       expect(
-        await screen.findByTestId('billing-topup-checkout-banner')
+        await screen.findByTestId('billing-topup-checkout-banner'),
       ).toHaveTextContent('Payment processing')
     })
 
@@ -2028,14 +2027,14 @@ describe('BillingTab', () => {
 
       vi.mocked(billingApi.listTopupCheckouts).mockResolvedValue({
         checkouts: [],
-        next_cursor: null
+        next_cursor: null,
       })
       activateBillingScope('actor-a', 'workspace-b')
 
       await vi.waitFor(() =>
         expect(
-          screen.queryByTestId('billing-topup-checkout-banner')
-        ).not.toBeInTheDocument()
+          screen.queryByTestId('billing-topup-checkout-banner'),
+        ).not.toBeInTheDocument(),
       )
     })
 
@@ -2047,30 +2046,30 @@ describe('BillingTab', () => {
       await vi.waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(
           unavailable,
-          expect.objectContaining({ errorType: 'topup_checkout_read_failed' })
-        )
+          expect.objectContaining({ errorType: 'topup_checkout_read_failed' }),
+        ),
       )
       expect(
-        screen.queryByTestId('billing-topup-checkout-banner')
+        screen.queryByTestId('billing-topup-checkout-banner'),
       ).not.toBeInTheDocument()
     })
 
     it('keeps polling credits_applying after a newer failure takes the banner', async () => {
       servedCheckouts(
         checkout('failed', { session_id: 'cs_failed' }),
-        checkout('credits_applying', { session_id: 'cs_applying' })
+        checkout('credits_applying', { session_id: 'cs_applying' }),
       )
       arrange()
 
       expect(
-        await screen.findByTestId('billing-topup-checkout-banner')
+        await screen.findByTestId('billing-topup-checkout-banner'),
       ).toHaveTextContent("Your $25 top-up didn't go through")
       vi.mocked(billingApi.getTopupCheckout).mockClear()
 
       await vi.advanceTimersByTimeAsync(5_000)
 
       await vi.waitFor(() =>
-        expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_applying')
+        expect(billingApi.getTopupCheckout).toHaveBeenCalledWith('cs_applying'),
       )
     })
 
@@ -2081,21 +2080,21 @@ describe('BillingTab', () => {
           {
             session_id: 'cs_unreadable',
             amount_cents: 500,
-            created_at: '2026-10-20T00:00:00Z'
+            created_at: '2026-10-20T00:00:00Z',
           },
           {
             session_id: 'cs_applying',
             amount_cents: 2500,
-            created_at: '2026-10-19T00:00:00Z'
-          }
+            created_at: '2026-10-19T00:00:00Z',
+          },
         ],
-        next_cursor: null
+        next_cursor: null,
       })
       vi.mocked(billingApi.getTopupCheckout).mockImplementation(
         async (sessionId) => {
           if (sessionId === 'cs_unreadable') throw unavailable
           return checkout('credits_applying', { session_id: 'cs_applying' })
-        }
+        },
       )
       arrange()
 
@@ -2108,8 +2107,8 @@ describe('BillingTab', () => {
 
       await vi.waitFor(() =>
         expect(billingApi.getTopupCheckout).toHaveBeenCalledWith(
-          'cs_unreadable'
-        )
+          'cs_unreadable',
+        ),
       )
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -2132,7 +2131,7 @@ describe('BillingTab', () => {
       vi.mocked(billingApi.getTopupCheckout).mockClear()
       await vi.advanceTimersByTimeAsync(5_000)
       await vi.waitFor(() =>
-        expect(billingApi.getTopupCheckout).toHaveBeenCalled()
+        expect(billingApi.getTopupCheckout).toHaveBeenCalled(),
       )
 
       vi.mocked(billingApi.listTopupCheckouts).mockRejectedValue(unavailable)
@@ -2146,7 +2145,7 @@ describe('BillingTab', () => {
 
       expect(billingApi.listTopupCheckouts).not.toHaveBeenCalled()
       expect(
-        screen.queryByTestId('billing-topup-checkout-banner')
+        screen.queryByTestId('billing-topup-checkout-banner'),
       ).not.toBeInTheDocument()
     })
   })
@@ -2158,7 +2157,7 @@ describe('BillingTab', () => {
       const credits = screen.getByTestId('billing-credits-section')
       expect(credits).toHaveClass('gap-3')
       expect(
-        await within(credits).findByTestId('billing-auto-top-up-status')
+        await within(credits).findByTestId('billing-auto-top-up-status'),
       ).toHaveTextContent('Off')
     })
 
@@ -2166,28 +2165,28 @@ describe('BillingTab', () => {
       {
         case: 'the flag is off',
         scenario: { autoTopUpEnabled: false },
-        reads: 0
+        reads: 0,
       },
       {
         case: 'a member without can_view_auto_top_up',
         scenario: { canManageAutoTopUp: false, canViewAutoTopUp: false },
-        reads: 0
+        reads: 0,
       },
       {
         case: 'top-up is paused (can_view_auto_top_up false)',
         scenario: { canTopUp: false, canViewAutoTopUp: false },
-        reads: 1
+        reads: 1,
       },
       {
         case: 'the server withholds can_view_auto_top_up from an owner who can manage and top up',
         scenario: { canViewAutoTopUp: false },
-        reads: 1
-      }
+        reads: 1,
+      },
     ])('hides the card when $case', ({ scenario, reads }) => {
       arrange(scenario)
 
       expect(
-        screen.queryByTestId('billing-auto-top-up-card')
+        screen.queryByTestId('billing-auto-top-up-card'),
       ).not.toBeInTheDocument()
       expect(billingApi.getBillingAutoReload).toHaveBeenCalledTimes(reads)
     })
@@ -2197,7 +2196,7 @@ describe('BillingTab', () => {
         canManageAutoTopUp: false,
         canViewAutoTopUp: false,
         canViewAutoTopUpMemberNotice: true,
-        canTopUp: false
+        canTopUp: false,
       }
 
       it('tells a member who manages auto top-up, without status, action or a settings read', () => {
@@ -2205,21 +2204,21 @@ describe('BillingTab', () => {
 
         const block = screen.getByTestId('billing-auto-top-up-member-card')
         expect(
-          within(block).getByRole('heading', { name: 'Auto top-up' })
+          within(block).getByRole('heading', { name: 'Auto top-up' }),
         ).toBeInTheDocument()
         expect(block).toHaveTextContent(
-          'Credits can top up automatically when they run low. Contact a workspace owner to manage this.'
+          'Credits can top up automatically when they run low. Contact a workspace owner to manage this.',
         )
         expect(within(block).queryByRole('button')).not.toBeInTheDocument()
         expect(within(block).queryByRole('link')).not.toBeInTheDocument()
         expect(
-          screen.queryByTestId('billing-auto-top-up-status')
+          screen.queryByTestId('billing-auto-top-up-status'),
         ).not.toBeInTheDocument()
         expect(
           within(screen.getByTestId('billing-credits-section')).queryByRole(
             'button',
-            { name: 'Add credits' }
-          )
+            { name: 'Add credits' },
+          ),
         ).not.toBeInTheDocument()
         expect(billingApi.getBillingAutoReload).not.toHaveBeenCalled()
       })
@@ -2227,18 +2226,18 @@ describe('BillingTab', () => {
       it.for<{ case: string; scenario: Scenario }>([
         {
           case: 'the flag is off',
-          scenario: { ...member, autoTopUpEnabled: false }
+          scenario: { ...member, autoTopUpEnabled: false },
         },
         {
           case: 'the workspace is paused (can_view_auto_top_up_member_notice false)',
-          scenario: { ...member, canViewAutoTopUpMemberNotice: false }
+          scenario: { ...member, canViewAutoTopUpMemberNotice: false },
         },
-        { case: 'the actor is an owner', scenario: {} }
+        { case: 'the actor is an owner', scenario: {} },
       ])('hides the member block when $case', ({ scenario }) => {
         arrange(scenario)
 
         expect(
-          screen.queryByTestId('billing-auto-top-up-member-card')
+          screen.queryByTestId('billing-auto-top-up-member-card'),
         ).not.toBeInTheDocument()
       })
     })

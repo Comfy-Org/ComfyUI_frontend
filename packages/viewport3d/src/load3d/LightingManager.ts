@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 import type {
   EventManagerInterface,
-  LightingManagerInterface
+  LightingManagerInterface,
 } from './interfaces'
 import type { LightInfoEntry, LightInfoSet } from '#/lightInfo/types'
 
@@ -74,15 +74,15 @@ export class LightingManager implements LightingManagerInterface {
       .filter((light) => light instanceof THREE.DirectionalLight)
       .map(directionalLightEntry)
     const ambient = this.lights.find(
-      (light) => light instanceof THREE.AmbientLight
+      (light) => light instanceof THREE.AmbientLight,
     )
     if (!ambient) return { lights }
     return {
       lights,
       environment: {
         color: `#${ambient.color.getHexString()}`,
-        intensity: ambient.intensity
-      }
+        intensity: ambient.intensity,
+      },
     }
   }
 
@@ -104,6 +104,6 @@ function directionalLightEntry(light: THREE.DirectionalLight): LightInfoEntry {
     intensity: light.intensity,
     position: { x, y, z },
     target: { x: target.x, y: target.y, z: target.z },
-    castShadow: light.castShadow
+    castShadow: light.castShadow,
   }
 }

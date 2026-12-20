@@ -8,7 +8,7 @@ import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionType
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
 import {
   classifyValidationErrorAbsorption,
-  isMissingNodePromptErrorAbsorbed
+  isMissingNodePromptErrorAbsorbed,
 } from './missingResourceAbsorption'
 import type { MissingResourceAbsorption } from './missingResourceAbsorption'
 
@@ -44,15 +44,15 @@ export interface ErrorClassification {
 }
 
 export function classifyPanelErrors(
-  input: ErrorSeverityInput
+  input: ErrorSeverityInput,
 ): ErrorClassification {
   const promptError = input.promptError
     ? {
         error: input.promptError,
         isAbsorbed: isMissingNodePromptErrorAbsorbed(
           input.promptError,
-          input.hasMissingNodes
-        )
+          input.hasMissingNodes,
+        ),
       }
     : null
 
@@ -66,7 +66,7 @@ export function classifyPanelErrors(
         nodeId:
           rawExecutionNodeId === undefined
             ? null
-            : tryNormalizeNodeExecutionId(rawExecutionNodeId)
+            : tryNormalizeNodeExecutionId(rawExecutionNodeId),
       }
     : null
 
@@ -84,16 +84,16 @@ export function classifyPanelErrors(
                 input.missingModels,
                 input.missingMedia,
                 error,
-                nodeId
+                nodeId,
               )
-            : null
-        }))
+            : null,
+        })),
       }
-    }
+    },
   )
 
   const hasBlockingNodeError = nodeErrors.some(({ errors }) =>
-    errors.some(({ absorption }) => !absorption)
+    errors.some(({ absorption }) => !absorption),
   )
 
   return {
@@ -103,6 +103,6 @@ export function classifyPanelErrors(
     hasBlockingError:
       (promptError !== null && !promptError.isAbsorbed) ||
       executionError !== null ||
-      hasBlockingNodeError
+      hasBlockingNodeError,
   }
 }

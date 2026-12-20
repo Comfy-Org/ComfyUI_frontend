@@ -3,7 +3,7 @@ import {
   Table as TiptapTable,
   TableCell as TiptapTableCell,
   TableHeader as TiptapTableHeader,
-  TableRow as TiptapTableRow
+  TableRow as TiptapTableRow,
 } from '@tiptap/extension-table'
 import TiptapStarterKit from '@tiptap/starter-kit'
 import { Markdown as TiptapMarkdown } from 'tiptap-markdown'
@@ -12,7 +12,7 @@ export function createMarkdownEditor(container: HTMLElement, content: string) {
   TiptapMarkdown.configure({
     html: false,
     breaks: true,
-    transformPastedText: true
+    transformPastedText: true,
   })
   return new TiptapEditor({
     element: (editorElement) => container.prepend(editorElement),
@@ -22,9 +22,9 @@ export function createMarkdownEditor(container: HTMLElement, content: string) {
       TiptapTable,
       TiptapTableCell,
       TiptapTableHeader,
-      TiptapTableRow
+      TiptapTableRow,
     ],
     content,
-    editable: false
+    editable: false,
   })
 }

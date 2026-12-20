@@ -7,7 +7,7 @@ import { createI18n } from 'vue-i18n'
 import ModelControls from '@/extensions/core/load3d/components/controls/ModelControls.vue'
 import type {
   MaterialMode,
-  UpDirection
+  UpDirection,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const i18n = createI18n({
@@ -24,11 +24,11 @@ const i18n = createI18n({
           normal: 'Normal',
           wireframe: 'Wireframe',
           pointCloud: 'Point cloud',
-          depth: 'Depth'
-        }
-      }
-    }
-  }
+          depth: 'Depth',
+        },
+      },
+    },
+  },
 })
 
 type RenderOpts = {
@@ -59,11 +59,11 @@ function renderComponent(opts: RenderOpts = {}) {
         if (v !== undefined) showSkeleton.value = v
       },
       materialModes: opts.materialModes ?? ['original', 'normal', 'wireframe'],
-      hasSkeleton: opts.hasSkeleton ?? false
+      hasSkeleton: opts.hasSkeleton ?? false,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return {
@@ -71,7 +71,7 @@ function renderComponent(opts: RenderOpts = {}) {
     upDirection,
     materialMode,
     showSkeleton,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -100,7 +100,7 @@ describe('ModelControls', () => {
       renderComponent({ materialModes: ['original', 'normal'] })
 
       expect(
-        screen.getByRole('button', { name: 'Material mode' })
+        screen.getByRole('button', { name: 'Material mode' }),
       ).toBeInTheDocument()
     })
 
@@ -108,13 +108,13 @@ describe('ModelControls', () => {
       renderComponent({ materialModes: [] })
 
       expect(
-        screen.queryByRole('button', { name: 'Material mode' })
+        screen.queryByRole('button', { name: 'Material mode' }),
       ).not.toBeInTheDocument()
     })
 
     it('renders one popup option per entry in materialModes', async () => {
       const { user } = renderComponent({
-        materialModes: ['original', 'pointCloud', 'normal', 'wireframe']
+        materialModes: ['original', 'pointCloud', 'normal', 'wireframe'],
       })
       await user.click(screen.getByRole('button', { name: 'Material mode' }))
 
@@ -126,7 +126,7 @@ describe('ModelControls', () => {
 
     it('updates materialMode v-model when a mode is selected', async () => {
       const { user, materialMode } = renderComponent({
-        materialModes: ['original', 'normal']
+        materialModes: ['original', 'normal'],
       })
       await user.click(screen.getByRole('button', { name: 'Material mode' }))
       await user.click(screen.getByRole('button', { name: 'Normal' }))
@@ -140,7 +140,7 @@ describe('ModelControls', () => {
       renderComponent({ hasSkeleton: false })
 
       expect(
-        screen.queryByRole('button', { name: 'Show skeleton' })
+        screen.queryByRole('button', { name: 'Show skeleton' }),
       ).not.toBeInTheDocument()
     })
 
@@ -148,14 +148,14 @@ describe('ModelControls', () => {
       renderComponent({ hasSkeleton: true })
 
       expect(
-        screen.getByRole('button', { name: 'Show skeleton' })
+        screen.getByRole('button', { name: 'Show skeleton' }),
       ).toBeInTheDocument()
     })
 
     it('flips showSkeleton v-model when the skeleton button is clicked', async () => {
       const { user, showSkeleton } = renderComponent({
         hasSkeleton: true,
-        showSkeleton: false
+        showSkeleton: false,
       })
       await user.click(screen.getByRole('button', { name: 'Show skeleton' }))
 
@@ -173,7 +173,7 @@ describe('ModelControls', () => {
       await user.click(screen.getByRole('button', { name: 'Material mode' }))
 
       expect(
-        screen.queryByRole('button', { name: 'ORIGINAL' })
+        screen.queryByRole('button', { name: 'ORIGINAL' }),
       ).not.toBeInTheDocument()
     })
   })

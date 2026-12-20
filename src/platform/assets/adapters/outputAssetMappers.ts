@@ -2,7 +2,7 @@ import type { AssetContext } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   getOutputSubfolder,
-  getAssetType as getAssetSourceType
+  getAssetType as getAssetSourceType,
 } from '@comfyorg/assets-core/metadata'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
@@ -14,7 +14,7 @@ import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import {
   getMediaTypeFromFilename,
   isPreviewableMediaType,
-  parseFilePath
+  parseFilePath,
 } from '@/utils/formatUtil'
 import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { findLast } from '@/utils/arrayUtil'
@@ -38,7 +38,7 @@ export function mapTaskOutputToAssetItem(
     | 'createTime'
     | 'executionStartTimestamp'
   >,
-  output: AugmentedResultItem
+  output: AugmentedResultItem,
 ): AssetItem {
   const metadata: OutputAssetMetadata = {
     jobId: taskItem.jobId,
@@ -46,7 +46,7 @@ export function mapTaskOutputToAssetItem(
     subfolder: output.subfolder,
     executionTimeInSeconds: taskItem.executionTimeInSeconds,
     format: output.format,
-    create_time: taskItem.createTime
+    create_time: taskItem.createTime,
   }
 
   const executionTime = taskItem.executionStartTimestamp
@@ -63,7 +63,7 @@ export function mapTaskOutputToAssetItem(
     tags: ['output'],
     thumbnail_url: resultItemPreviewUrl(output),
     preview_url: resultItemUrl(output),
-    user_metadata: metadata
+    user_metadata: metadata,
   }
 }
 
@@ -106,7 +106,7 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
     subfolder: getOutputSubfolder(asset) ?? '',
     type: isTempOutput(asset) ? 'temp' : 'output',
     url,
-    previewUrl: asset.thumbnail_url ?? url
+    previewUrl: asset.thumbnail_url ?? url,
   }
 }
 
@@ -117,7 +117,8 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  * metadata pass through ungrouped.
  */
 export function unflattenOutputAssets(
-  flatAssets: readonly AssetItem[]
+  flatAssets: readonly AssetItem[],
+  order: 'asc' | 'desc' = 'desc',
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
   const ungrouped: AssetItem[] = []
@@ -137,24 +138,45 @@ export function unflattenOutputAssets(
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
       findLast([...ordered].sort(byIsTemp), (asset) =>
-        isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
+        isPreviewableMediaType(getMediaTypeFromFilename(asset.name)),
       ) ?? ordered.at(-1)!
     return {
       ...representative,
       id: job_id,
-      created_at: ordered.at(-1)!.created_at,
+      created_at: (order === 'asc' ? ordered[0] : ordered.at(-1)!).created_at,
       user_metadata: {
         jobId: job_id,
         ...representative.user_metadata,
         subfolder: getOutputSubfolder(representative) ?? '',
         assetId: representative.id,
         outputCount: ordered.length,
-        allOutputs: ordered.map(flatAssetToResultItem)
-      }
+        allOutputs: ordered.map(flatAssetToResultItem),
+      },
     }
   })
 
-  return [...grouped, ...ungrouped].sort(byCreatedAtDesc)
+  return [...grouped, ...ungrouped].sort((a, b) =>
+    order === 'asc' ? byCreatedAtDesc(b, a) : byCreatedAtDesc(a, b),
+  )
+}
+
+/** One card per file, linked to the job that made it. */
+export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
+  if (!asset.job_id) return asset
+  const {
+    outputCount: _outputCount,
+    allOutputs: _allOutputs,
+    ...metadata
+  } = asset.user_metadata ?? {}
+  return {
+    ...asset,
+    user_metadata: {
+      ...metadata,
+      jobId: asset.job_id,
+      subfolder: getOutputSubfolder(asset) ?? '',
+      assetId: asset.id,
+    },
+  }
 }
 
 /**
@@ -167,7 +189,7 @@ export function unflattenOutputAssets(
 export function mapInputFileToAssetItem(
   filename: string,
   index: number,
-  directory: 'input' | 'output' = 'input'
+  directory: 'input' | 'output' = 'input',
 ): AssetItem {
   const { filepath } = parseAnnotatedPath(filename)
   const { filename: name, subfolder } = parseFilePath(filepath)
@@ -179,7 +201,7 @@ export function mapInputFileToAssetItem(
     size: 0,
     created_at,
     updated_at: created_at,
-    tags: [directory]
+    tags: [directory],
   }
   const preview_url = getAssetViewUrl(asset)
   return { ...asset, preview_url, thumbnail_url: preview_url }

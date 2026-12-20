@@ -11,7 +11,7 @@ const {
   isDraggable = false,
   isPhysical = false,
   isShown = false,
-  class: className
+  class: className,
 } = defineProps<{
   nodeTitle: string
   widgetName: string
@@ -27,7 +27,7 @@ const icon = computed(() =>
     ? 'icon-[lucide--link]'
     : isShown
       ? 'icon-[lucide--eye]'
-      : 'icon-[lucide--eye-off]'
+      : 'icon-[lucide--eye-off]',
 )
 </script>
 
@@ -38,7 +38,7 @@ const icon = computed(() =>
         'flex items-center gap-1 rounded-sm px-2 py-1 break-all',
         'bg-node',
         isDraggable && 'ring-accent hover:ring-1',
-        className
+        className,
       )
     "
     data-testid="subgraph-widget-item"

@@ -3,7 +3,7 @@ import type {
   LLink,
   Reroute,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import { UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
@@ -11,7 +11,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { LinkConnectorEventMap } from '@comfyorg/graph-model/LinkConnectorEventMap'
@@ -19,7 +19,7 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import type { SlotIndex } from '@comfyorg/graph-model/interfaces'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 
@@ -61,13 +61,13 @@ export class FloatingRenderLink implements RenderLink {
     readonly link: LLink,
     readonly toType: 'input' | 'output',
     readonly fromReroute: Reroute,
-    readonly dragDirection: LinkDirection = LinkDirection.CENTER
+    readonly dragDirection: LinkDirection = LinkDirection.CENTER,
   ) {
     const {
       origin_id: outputNodeId,
       target_id: inputNodeId,
       origin_slot: outputIndex,
-      target_slot: inputIndex
+      target_slot: inputIndex,
     } = link
 
     if (outputNodeId !== UNASSIGNED_NODE_ID) {
@@ -75,13 +75,13 @@ export class FloatingRenderLink implements RenderLink {
       const outputNode = network.getNodeById(outputNodeId) ?? undefined
       if (!outputNode)
         throw new Error(
-          `Creating DraggingRenderLink for link [${link.id}] failed: Output node [${outputNodeId}] not found.`
+          `Creating DraggingRenderLink for link [${link.id}] failed: Output node [${outputNodeId}] not found.`,
         )
 
       const outputSlot = outputNode.outputs.at(outputIndex)
       if (!outputSlot)
         throw new Error(
-          `Creating DraggingRenderLink for link [${link.id}] failed: Output slot [${outputIndex}] not found.`
+          `Creating DraggingRenderLink for link [${link.id}] failed: Output slot [${outputIndex}] not found.`,
         )
 
       this.outputNodeId = outputNodeId
@@ -102,13 +102,13 @@ export class FloatingRenderLink implements RenderLink {
       const inputNode = network.getNodeById(inputNodeId) ?? undefined
       if (!inputNode)
         throw new Error(
-          `Creating DraggingRenderLink for link [${link.id}] failed: Input node [${inputNodeId}] not found.`
+          `Creating DraggingRenderLink for link [${link.id}] failed: Input node [${inputNodeId}] not found.`,
         )
 
       const inputSlot = inputNode.inputs.at(inputIndex)
       if (!inputSlot)
         throw new Error(
-          `Creating DraggingRenderLink for link [${link.id}] failed: Input slot [${inputIndex}] not found.`
+          `Creating DraggingRenderLink for link [${link.id}] failed: Input slot [${inputIndex}] not found.`,
         )
 
       this.inputNodeId = inputNodeId
@@ -150,7 +150,7 @@ export class FloatingRenderLink implements RenderLink {
   connectToInput(
     node: LGraphNode,
     input: INodeInputSlot,
-    _events?: CustomEventTarget<LinkConnectorEventMap>
+    _events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     // Disconnect before re-targeting, or the floating link would be
     // caught (and removed) by the target slot's floating-link cleanup.
@@ -159,53 +159,53 @@ export class FloatingRenderLink implements RenderLink {
     const floatingLink = this.link
     floatingLink.updateEndpoints({
       targetNodeId: node.id,
-      targetSlot: node.inputs.indexOf(input)
+      targetSlot: node.inputs.indexOf(input),
     })
   }
 
   connectToOutput(
     node: LGraphNode,
     output: INodeOutputSlot,
-    _events?: CustomEventTarget<LinkConnectorEventMap>
+    _events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const floatingLink = this.link
     floatingLink.updateEndpoints({
       originNodeId: node.id,
-      originSlot: node.outputs.indexOf(output)
+      originSlot: node.outputs.indexOf(output),
     })
   }
 
   connectToSubgraphInput(
     input: SubgraphInput,
-    _events?: CustomEventTarget<LinkConnectorEventMap>
+    _events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const floatingLink = this.link
     floatingLink.updateEndpoints({
       originNodeId: SUBGRAPH_INPUT_ID,
-      originSlot: input.parent.slots.indexOf(input)
+      originSlot: input.parent.slots.indexOf(input),
     })
   }
 
   connectToSubgraphOutput(
     output: SubgraphOutput,
-    _events?: CustomEventTarget<LinkConnectorEventMap>
+    _events?: CustomEventTarget<LinkConnectorEventMap>,
   ): void {
     const floatingLink = this.link
     floatingLink.updateEndpoints({
       targetNodeId: SUBGRAPH_OUTPUT_ID,
-      targetSlot: output.parent.slots.indexOf(output)
+      targetSlot: output.parent.slots.indexOf(output),
     })
   }
 
   connectToRerouteInput(
     _reroute: Reroute,
     { node: inputNode, input }: { node: LGraphNode; input: INodeInputSlot },
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const floatingLink = this.link
     floatingLink.updateEndpoints({
       targetNodeId: inputNode.id,
-      targetSlot: inputNode.inputs.indexOf(input)
+      targetSlot: inputNode.inputs.indexOf(input),
     })
 
     events.dispatch('input-moved', this)
@@ -215,12 +215,12 @@ export class FloatingRenderLink implements RenderLink {
     _reroute: Reroute,
     outputNode: LGraphNode,
     output: INodeOutputSlot,
-    events: CustomEventTarget<LinkConnectorEventMap>
+    events: CustomEventTarget<LinkConnectorEventMap>,
   ) {
     const floatingLink = this.link
     floatingLink.updateEndpoints({
       originNodeId: outputNode.id,
-      originSlot: outputNode.outputs.indexOf(output)
+      originSlot: outputNode.outputs.indexOf(output),
     })
 
     events.dispatch('output-moved', this)

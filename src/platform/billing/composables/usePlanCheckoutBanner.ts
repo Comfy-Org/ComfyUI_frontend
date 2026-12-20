@@ -60,14 +60,14 @@ export function usePlanCheckoutBanner() {
         ? {
             operation: nextOperation,
             opId,
-            signupOpId: status.subscription_payment_recovery?.billing_op_id
+            signupOpId: status.subscription_payment_recovery?.billing_op_id,
           }
         : null
     } catch (error) {
       if (!currentRefreshIs(refreshId, launchedGeneration)) return
       reportError(error, {
         errorType: 'plan_checkout_banner_read_failed',
-        surface: 'billing'
+        surface: 'billing',
       })
     }
   }
@@ -76,7 +76,7 @@ export function usePlanCheckoutBanner() {
     if (!banner.value) return
     dismissed.value = new Set([
       ...dismissed.value,
-      `${banner.value.opId}:${banner.value.kind}`
+      `${banner.value.opId}:${banner.value.kind}`,
     ])
   }
 
@@ -88,7 +88,7 @@ export function usePlanCheckoutBanner() {
       checkout.value = null
       dismissed.value = new Set()
       void refresh()
-    }
+    },
   )
   watch(useDocumentVisibility(), (visibility) => {
     if (visibility === 'visible') void refresh()
@@ -100,7 +100,7 @@ export function usePlanCheckoutBanner() {
   const signupVerification = computed(
     () =>
       banner.value?.kind === 'verifyPayment' &&
-      banner.value.opId === checkout.value?.signupOpId
+      banner.value.opId === checkout.value?.signupOpId,
   )
 
   return { banner, signupVerification, dismiss }

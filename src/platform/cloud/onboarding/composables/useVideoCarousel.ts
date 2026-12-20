@@ -2,7 +2,7 @@ import {
   useDocumentVisibility,
   useIntersectionObserver,
   usePreferredReducedMotion,
-  useTimeoutFn
+  useTimeoutFn,
 } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 import type { ComponentPublicInstance, ShallowRef } from 'vue'
@@ -23,7 +23,7 @@ interface VideoCarouselOptions {
 export function useVideoCarousel({
   count,
   root,
-  fallbackMs = DEFAULT_FALLBACK_MS
+  fallbackMs = DEFAULT_FALLBACK_MS,
 }: VideoCarouselOptions) {
   const activeIndex = ref(0)
   const failedIndices = ref(new Set<number>())
@@ -45,12 +45,12 @@ export function useVideoCarousel({
       motionPreference.value !== 'reduce' &&
       isVisible.value &&
       documentVisibility.value !== 'hidden' &&
-      !failedIndices.value.has(activeIndex.value)
+      !failedIndices.value.has(activeIndex.value),
   )
 
   const setVideoRef = (
     index: number,
-    el: Element | ComponentPublicInstance | null
+    el: Element | ComponentPublicInstance | null,
   ) => {
     videoEls.value[index] = el instanceof HTMLVideoElement ? el : null
   }
@@ -115,13 +115,13 @@ export function useVideoCarousel({
       // mutating state here could outlive the component.
       void video.play().catch(() => {})
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const { start: startWatchdog, stop: stopWatchdog } = useTimeoutFn(
     goToNextSlide,
     fallbackMs,
-    { immediate: false }
+    { immediate: false },
   )
 
   /** Armed during playback too: a mid-decode freeze emits no `waiting`, `pause`
@@ -134,7 +134,7 @@ export function useVideoCarousel({
   watch([isPlaying, activeIndex, shouldPlay], armWatchdog, { immediate: true })
 
   const nextIndex = computed(() =>
-    count > 1 ? wrapIndex(activeIndex.value + 1, count) : -1
+    count > 1 ? wrapIndex(activeIndex.value + 1, count) : -1,
   )
 
   return {
@@ -174,7 +174,7 @@ export function useVideoCarousel({
         currentTime: activeVideo.value?.currentTime ?? 0,
         duration: activeVideo.value?.duration ?? Number.NaN,
         elapsedMs: performance.now() - slideStartedAt,
-        fallbackMs
-      })
+        fallbackMs,
+      }),
   }
 }

@@ -5,7 +5,7 @@ import type {
   BillingHandoffCreateResponse,
   ErrorResponse,
   ListSavedPaymentMethodsResponse,
-  ListTopupCheckoutsResponse
+  ListTopupCheckoutsResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -41,9 +41,9 @@ export const LOCAL_WEB_ACCESS_TOKEN = [
   base64Url({
     sub: 'local-web-user',
     email: 'local-web@example.com',
-    workspace_id: WORKSPACE_ID
+    workspace_id: WORKSPACE_ID,
   }),
-  'unsigned'
+  'unsigned',
 ].join('.')
 
 type HandoffReply =
@@ -55,13 +55,13 @@ const ISSUED: HandoffReply = {
   body: {
     entry_url: ENTRY_URL,
     expires_at: '2099-01-01T00:00:00Z',
-    request_id: 'handoff-request-1'
-  }
+    request_id: 'handoff-request-1',
+  },
 }
 
 export const OWNER_ONLY: HandoffReply = {
   status: 403,
-  body: { code: 'BILLING_FORBIDDEN', message: OWNER_ONLY_MESSAGE }
+  body: { code: 'BILLING_FORBIDDEN', message: OWNER_ONLY_MESSAGE },
 }
 
 /** Local ComfyUI signed in through local web OAuth, with Cloud's `local_billing_web` and `billing_new_ux_enabled` flags and handoff issuance mocked. */
@@ -115,9 +115,9 @@ export const localWebBillingHandoffTest = workspaceSwitcherTest.extend<{
       autoTopUpOffered,
       handoffReply,
       handoffRequests,
-      cloudFlagReads
+      cloudFlagReads,
     },
-    use
+    use,
   ) => {
     if (autoTopUpOffered) {
       await page.route('**/api/billing/capabilities', (route) =>
@@ -125,32 +125,32 @@ export const localWebBillingHandoffTest = workspaceSwitcherTest.extend<{
           jsonRoute({
             ...createBillingCapabilities(WORKSPACE_ID, {
               can_manage_auto_top_up: true,
-              can_view_auto_top_up: true
+              can_view_auto_top_up: true,
             }),
             auto_top_up_enabled: true,
-            auto_top_up_setup: { state: 'ready' }
-          })
-        )
+            auto_top_up_setup: { state: 'ready' },
+          }),
+        ),
       )
       await page.route('**/api/billing/auto-reload', (route) =>
-        route.fulfill(jsonRoute(AUTO_TOP_UP_OFF))
+        route.fulfill(jsonRoute(AUTO_TOP_UP_OFF)),
       )
     }
     await page.route('**/api/features', (route) =>
       route.fulfill(
         jsonRoute({
           local_web_sso: true,
-          comfy_cloud_base_url: CLOUD_BASE_URL
-        } satisfies RemoteConfig)
-      )
+          comfy_cloud_base_url: CLOUD_BASE_URL,
+        } satisfies RemoteConfig),
+      ),
     )
     await page.route(`${CLOUD_BASE_URL}/api/features`, async (route) => {
       await route.fulfill(
         jsonRoute({
           local_billing_web: localBillingWeb,
           billing_new_ux_enabled: cloudBillingNewUx,
-          billing_auto_top_up_at_checkout_enabled: cloudAutoTopUpAtCheckout
-        })
+          billing_auto_top_up_at_checkout_enabled: cloudAutoTopUpAtCheckout,
+        }),
       )
       cloudFlagReads.push(route.request())
     })
@@ -159,26 +159,26 @@ export const localWebBillingHandoffTest = workspaceSwitcherTest.extend<{
       return route.fulfill({
         status: handoffReply.status,
         contentType: 'application/json',
-        body: JSON.stringify(handoffReply.body)
+        body: JSON.stringify(handoffReply.body),
       })
     })
     await page.route('**/api/billing/payment-methods', (route) =>
-      route.fulfill({ json: [] satisfies ListSavedPaymentMethodsResponse })
+      route.fulfill({ json: [] satisfies ListSavedPaymentMethodsResponse }),
     )
     await page.route(`${CLOUD_BASE_URL}/api/billing/topup/checkouts`, (route) =>
       route.fulfill({
         json: {
           checkouts: [],
-          next_cursor: null
-        } satisfies ListTopupCheckoutsResponse
-      })
+          next_cursor: null,
+        } satisfies ListTopupCheckoutsResponse,
+      }),
     )
     await mockTopupQuote(page)
     await page.context().route(`${BILLING_WEB_ORIGIN}/**`, (route) =>
       route.fulfill({
         contentType: 'text/html',
-        body: '<title>Billing</title><h1>Billing</h1>'
-      })
+        body: '<title>Billing</title><h1>Billing</h1>',
+      }),
     )
     await page.addInitScript((accessToken) => {
       localStorage.setItem(
@@ -187,11 +187,11 @@ export const localWebBillingHandoffTest = workspaceSwitcherTest.extend<{
           accessToken,
           refreshToken: 'local-web-refresh-token',
           expiresAt: Date.now() + 60 * 60 * 1000,
-          scope: 'openid'
-        })
+          scope: 'openid',
+        }),
       )
     }, LOCAL_WEB_ACCESS_TOKEN)
 
     await use(page)
-  }
+  },
 })

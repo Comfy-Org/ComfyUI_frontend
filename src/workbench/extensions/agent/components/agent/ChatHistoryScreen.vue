@@ -9,7 +9,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
 import type {
   HistoryGroups,
-  WorkflowHistoryGroup
+  WorkflowHistoryGroup,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import { formatCompactRelativeTime } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
@@ -21,7 +21,7 @@ type HistorySection = 'recent' | 'workflows'
 const {
   groups,
   loadingId = null,
-  failedId = null
+  failedId = null,
 } = defineProps<{
   groups: HistoryGroups
   loadingId?: string | null
@@ -43,7 +43,7 @@ const workflowsHeadingId = useId()
 const groupIdPrefix = useId()
 
 const isEmpty = computed(
-  () => groups.recent.length === 0 && groups.workflows.length === 0
+  () => groups.recent.length === 0 && groups.workflows.length === 0,
 )
 
 const expandedOverrides = ref<ReadonlyMap<string, boolean>>(new Map())
@@ -74,14 +74,14 @@ const selectOnFocus = ref(false)
 const renamingInRecent = computed(
   () =>
     renamingSessionId.value !== null &&
-    groups.recent.some(({ session }) => session.id === renamingSessionId.value)
+    groups.recent.some(({ session }) => session.id === renamingSessionId.value),
 )
 
 const renamingWorkflowGroup = computed(() => {
   const id = renamingSessionId.value
   if (id === null) return undefined
   return groups.workflows.find((group) =>
-    group.items.some(({ session }) => session.id === id)
+    group.items.some(({ session }) => session.id === id),
   )
 })
 
@@ -96,7 +96,7 @@ const activeRenameSection = computed<HistorySection | null>(() => {
 })
 
 const renamingWorkflowSessionId = computed(() =>
-  activeRenameSection.value === 'workflows' ? renamingSessionId.value : null
+  activeRenameSection.value === 'workflows' ? renamingSessionId.value : null,
 )
 
 function isRenaming(section: HistorySection, sessionId: string): boolean {
@@ -121,7 +121,7 @@ watch(
       next.set(groupKey, true)
       expandedOverrides.value = next
     }
-  }
+  },
 )
 
 function startRename(section: HistorySection, session: ChatSession): void {

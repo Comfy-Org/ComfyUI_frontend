@@ -5,7 +5,7 @@ import {
   POST_RECONNECT_TEXT,
   TURN_DONE_EVENT,
   TURN_IN_PROGRESS_MESSAGE,
-  agentTurnLockTest as test
+  agentTurnLockTest as test,
 } from '@e2e/fixtures/agentTurnLockFixture'
 
 // PM-1776 / PM-1682: this is a panel-only remount. The page stays loaded and
@@ -26,7 +26,7 @@ test.describe(
     // below only resolves once a turn has actually ended.
     test('runs a turn to completion after a minimize and restore', async ({
       turnLock,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       await test.step('minimize and restore an idle panel', async () => {
         await turnLock.openOnBlankWorkflow()
@@ -52,7 +52,7 @@ test.describe(
       })
 
       test('keeps the turn marked as running after the panel is reopened', async ({
-        turnLock
+        turnLock,
       }) => {
         await test.step('minimize while the turn is live', async () => {
           await expect(turnLock.workingRow).toBeVisible()
@@ -74,7 +74,7 @@ test.describe(
 
       test('keeps rendering the turn after the panel is reopened', async ({
         turnLock,
-        getAgentSocket
+        getAgentSocket,
       }) => {
         await test.step('minimize and reopen over the live turn', async () => {
           await turnLock.minimizePanel()
@@ -87,7 +87,7 @@ test.describe(
           turnLock.push(await getAgentSocket(), POST_RECONNECT_EVENT)
 
           await expect(
-            turnLock.panel.getByText(POST_RECONNECT_TEXT)
+            turnLock.panel.getByText(POST_RECONNECT_TEXT),
           ).toBeVisible()
         })
       })
@@ -95,7 +95,7 @@ test.describe(
       test('settles when completion arrives after hydration handoff expires', async ({
         page,
         turnLock,
-        getAgentSocket
+        getAgentSocket,
       }) => {
         await page.clock.install()
         turnLock.holdNextTranscript()
@@ -120,7 +120,7 @@ test.describe(
       test('delivers completion to a background turn before its hydration mailbox expires', async ({
         page,
         turnLock,
-        getAgentSocket
+        getAgentSocket,
       }) => {
         await page.clock.install()
 
@@ -145,7 +145,7 @@ test.describe(
       })
 
       test('does not reject the next message after the panel is reopened', async ({
-        turnLock
+        turnLock,
       }) => {
         await test.step('reopened panel withholds Send', async () => {
           await turnLock.minimizePanel()
@@ -161,7 +161,7 @@ test.describe(
           await turnLock.composer.fill('are you still there?')
           await turnLock.composer.press('Enter')
           await expect(turnLock.promptQueue).toContainText(
-            'are you still there?'
+            'are you still there?',
           )
           await expect(turnLock.composer).toHaveText('')
 
@@ -169,12 +169,12 @@ test.describe(
           await expect(
             turnLock.panel
               .getByRole('alert')
-              .filter({ hasText: TURN_IN_PROGRESS_MESSAGE })
+              .filter({ hasText: TURN_IN_PROGRESS_MESSAGE }),
           ).toHaveCount(0)
           expect(turnLock.postAttempts()).toBe(1)
           expect(turnLock.rejectedPosts()).toBe(0)
         })
       })
     })
-  }
+  },
 )

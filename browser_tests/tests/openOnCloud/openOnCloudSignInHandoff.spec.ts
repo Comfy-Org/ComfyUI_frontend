@@ -9,15 +9,15 @@ import type { operations } from '@/types/comfyRegistryTypes'
 import handedOverWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
 import {
   cloudAppExpect as expect,
-  cloudAppFixture as test
+  cloudAppFixture as test,
 } from '@e2e/fixtures/cloudAppFixture'
 import {
   CLOUD_SELF_EMAIL,
-  CloudAuthHelper
+  CloudAuthHelper,
 } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import {
   mockCloudBoot,
-  preselectCloudUser
+  preselectCloudUser,
 } from '@e2e/fixtures/utils/cloudBootMocks'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
@@ -31,7 +31,7 @@ type CreateCustomerResponse =
 
 async function openLocalOpener(page: Page): Promise<void> {
   await page.route(`**${OPENER_PATH}`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
   )
   await page.goto(`${APP_URL}${OPENER_PATH}`)
   await page.evaluate(
@@ -48,28 +48,28 @@ async function openLocalOpener(page: Page): Promise<void> {
           return
         ;(event.source as Window).postMessage(
           { type: 'comfy-local-handoff:workflow', nonce, filename, workflow },
-          '*'
+          '*',
         )
       })
     },
-    { nonce: NONCE, filename: FILENAME, workflow: handedOverWorkflow }
+    { nonce: NONCE, filename: FILENAME, workflow: handedOverWorkflow },
   )
 }
 
 async function mockSignedOutCloud(
   cloudTab: Page,
-  objectInfo?: 'server'
+  objectInfo?: 'server',
 ): Promise<void> {
   await mockCloudBoot(cloudTab, {
     features: { open_on_cloud_enabled: true },
-    objectInfo
+    objectInfo,
   })
   await preselectCloudUser(cloudTab)
   await cloudTab.route('**/customers', (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     return route.fulfill({
       status: 201,
-      json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse
+      json: { id: 'test-customer-e2e' } satisfies CreateCustomerResponse,
     })
   })
   await new CloudAuthHelper(cloudTab).mockLiveEmailSignIn()
@@ -77,7 +77,7 @@ async function mockSignedOutCloud(
 
 async function signIn(cloudTab: Page): Promise<void> {
   await expect(
-    cloudTab.getByRole('heading', { name: 'Log in to your account' })
+    cloudTab.getByRole('heading', { name: 'Log in to your account' }),
   ).toBeVisible()
   await cloudTab.getByRole('button', { name: 'Use email instead' }).click()
   await cloudTab.locator('#cloud-sign-in-email').fill(CLOUD_SELF_EMAIL)
@@ -92,7 +92,7 @@ function webAppHandoffUrl(prompt: Record<string, unknown>): string {
   const handoff = {
     filename: WEB_APP_FILENAME,
     workflow: prompt,
-    expiresAt: Date.now() + 10 * 60_000
+    expiresAt: Date.now() + 10 * 60_000,
   } satisfies DesktopWorkflowHandoff
   const url = new URL(APP_URL)
   url.searchParams.set('from_local', NONCE)
@@ -105,7 +105,7 @@ async function openSignedOutCloudTab(opener: Page): Promise<Page> {
     opener.waitForEvent('popup'),
     opener.evaluate(() => {
       window.open('about:blank', 'comfy-cloud')
-    })
+    }),
   ])
   await mockSignedOutCloud(cloudTab)
   await opener.evaluate((nonce) => {
@@ -119,7 +119,7 @@ test.describe(
   { tag: '@cloud' },
   () => {
     test('opens the handed-over workflow, uncovered, after a fresh account signs in', async ({
-      page
+      page,
     }) => {
       await openLocalOpener(page)
       const cloudTab = await openSignedOutCloudTab(page)
@@ -129,14 +129,14 @@ test.describe(
       await expect(
         cloudTab.getByTestId('toast').filter({
           visible: true,
-          hasText: 'Opened from ComfyUI on your computer'
-        })
+          hasText: 'Opened from ComfyUI on your computer',
+        }),
       ).toBeVisible()
       await expect
         .poll(() =>
           cloudTab.evaluate(() =>
-            window.app?.graph.nodes.map((node) => node.type).toSorted()
-          )
+            window.app?.graph.nodes.map((node) => node.type).toSorted(),
+          ),
         )
         .toEqual(['MarkdownNote', 'Note'])
       await expect(cloudTab.getByRole('dialog')).toHaveCount(0)
@@ -147,13 +147,13 @@ test.describe(
 
     test('opens an API-format run in a new workflow when its name matches a saved workflow', async ({
       page,
-      toast
+      toast,
     }) => {
       await mockSignedOutCloud(page, 'server')
       const savedWorkflow = {
         path: `${WEB_APP_FILENAME}.json`,
         modified: Date.now(),
-        size: JSON.stringify(handedOverWorkflow).length
+        size: JSON.stringify(handedOverWorkflow).length,
       } satisfies UserDataFullInfo
       await page.route('**/api/userdata?*', (route) => {
         const dir = new URL(route.request().url()).searchParams.get('dir')
@@ -162,23 +162,23 @@ test.describe(
       })
       await page.route(
         `**/api/userdata/${encodeURIComponent(`workflows/${savedWorkflow.path}`)}`,
-        (route) => route.fulfill({ json: handedOverWorkflow })
+        (route) => route.fulfill({ json: handedOverWorkflow }),
       )
       await page.goto(
         webAppHandoffUrl({
           '1': {
             class_type: 'EmptyLatentImage',
-            inputs: { width: 512, height: 512, batch_size: 1 }
+            inputs: { width: 512, height: 512, batch_size: 1 },
           },
           '2': {
             class_type: 'LatentUpscaleBy',
             inputs: {
               samples: ['1', 0],
               upscale_method: 'nearest-exact',
-              scale_by: 1.5
-            }
-          }
-        })
+              scale_by: 1.5,
+            },
+          },
+        }),
       )
 
       await signIn(page)
@@ -186,22 +186,22 @@ test.describe(
       await expect
         .poll(() =>
           page.evaluate(() =>
-            window.app?.graph.nodes.map((node) => node.type).toSorted()
-          )
+            window.app?.graph.nodes.map((node) => node.type).toSorted(),
+          ),
         )
         .toEqual(['EmptyLatentImage', 'LatentUpscaleBy'])
       await expect
         .poll(() =>
           page.evaluate(() => {
             const upscale = window.app?.graph.nodes.find(
-              (node) => node.type === 'LatentUpscaleBy'
+              (node) => node.type === 'LatentUpscaleBy',
             )
             return upscale?.getInputNode(0)?.type
-          })
+          }),
         )
         .toBe('EmptyLatentImage')
       await expect(page.getByRole('tab', { selected: true })).toContainText(
-        `${WEB_APP_FILENAME} (2)`
+        `${WEB_APP_FILENAME} (2)`,
       )
       await expect(toast.withText("Couldn't open the workflow")).toHaveCount(0)
       await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -209,5 +209,5 @@ test.describe(
         .poll(() => new URL(page.url()).searchParams.has('from_local'))
         .toBe(false)
     })
-  }
+  },
 )

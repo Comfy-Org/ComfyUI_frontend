@@ -41,7 +41,7 @@ import { LGraph } from '@/lib/litegraph/src/LGraph'
 ```typescript
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from './__fixtures__/subgraphHelpers'
 
 function createTestSetup() {

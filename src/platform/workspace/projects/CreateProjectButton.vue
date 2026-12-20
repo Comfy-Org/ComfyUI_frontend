@@ -29,6 +29,6 @@ watch(
   () => {
     if (isCloud) void projectsStore.load()
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

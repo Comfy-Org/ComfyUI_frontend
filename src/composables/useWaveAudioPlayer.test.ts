@@ -19,8 +19,8 @@ beforeEach(() => {
     fromAny({
       playing: ref(false),
       currentTime: ref(0),
-      duration: ref(0)
-    })
+      duration: ref(0),
+    }),
   )
 })
 
@@ -68,7 +68,7 @@ describe('useWaveAudioPlayer', () => {
   it('shows 0:00 for formatted times initially', () => {
     const src = ref('')
     const { formattedCurrentTime, formattedDuration } = useWaveAudioPlayer({
-      src
+      src,
     })
     expect(formattedCurrentTime.value).toBe('0:00')
     expect(formattedDuration.value).toBe('0:00')
@@ -76,7 +76,7 @@ describe('useWaveAudioPlayer', () => {
 
   it('fetches and decodes audio when src changes', async () => {
     const mockAudioBuffer = {
-      getChannelData: vi.fn(() => new Float32Array(80))
+      getChannelData: vi.fn(() => new Float32Array(80)),
     }
 
     const mockDecodeAudioData = vi.fn(() => Promise.resolve(mockAudioBuffer))
@@ -85,13 +85,13 @@ describe('useWaveAudioPlayer', () => {
       class {
         decodeAudioData = mockDecodeAudioData
         close = mockClose
-      }
+      },
     )
 
     vi.mocked(api.fetchApi).mockResolvedValue(
       new Response(new ArrayBuffer(8), {
-        headers: { 'Content-Type': 'audio/wav' }
-      })
+        headers: { 'Content-Type': 'audio/wav' },
+      }),
     )
 
     const src = ref('/api/view?filename=audio.wav&type=output')
@@ -102,7 +102,7 @@ describe('useWaveAudioPlayer', () => {
     })
 
     expect(api.fetchApi).toHaveBeenCalledWith(
-      '/view?filename=audio.wav&type=output'
+      '/view?filename=audio.wav&type=output',
     )
     expect(mockDecodeAudioData).toHaveBeenCalled()
     expect(bars.value).toHaveLength(10)
@@ -118,10 +118,10 @@ describe('useWaveAudioPlayer', () => {
     globalThis.AudioContext = fromAny<typeof AudioContext, unknown>(
       class {
         decodeAudioData = vi.fn(() =>
-          Promise.resolve({ getChannelData: () => channel })
+          Promise.resolve({ getChannelData: () => channel }),
         )
         close = vi.fn().mockResolvedValue(undefined)
-      }
+      },
     )
     vi.mocked(api.fetchApi).mockResolvedValue(new Response(new ArrayBuffer(8)))
   }
@@ -216,7 +216,7 @@ describe('useWaveAudioPlayer', () => {
 
     it.for([
       ['the toggle', (p) => p.togglePlayPause()],
-      ['the waveform', (p) => p.handleWaveformClick(new MouseEvent('click'))]
+      ['the waveform', (p) => p.handleWaveformClick(new MouseEvent('click'))],
     ] satisfies [string, (p: Player) => void][])(
       'stays paused and shows a toast when play() rejects from %s',
       async ([, trigger]) => {
@@ -233,16 +233,16 @@ describe('useWaveAudioPlayer', () => {
           expect(useToast().toasts).toEqual([
             expect.objectContaining({
               kind: 'error',
-              description: enMessages.g.audioPlaybackFailed
-            })
-          ])
+              description: enMessages.g.audioPlaybackFailed,
+            }),
+          ]),
         )
         expect(player.isPlaying.value).toBe(false)
         expect(reportError).toHaveBeenCalledWith(
           expect.any(DOMException),
-          expect.objectContaining({ errorType: 'error_playing_audio' })
+          expect.objectContaining({ errorType: 'error_playing_audio' }),
         )
-      }
+      },
     )
 
     it('dismisses the error toast after a successful retry', async () => {
@@ -277,7 +277,7 @@ describe('useWaveAudioPlayer', () => {
       const player = useWaveAudioPlayer({
         src,
         logicalSrc: ref('http://example.com/a.ogg'),
-        waveform: false
+        waveform: false,
       })
       const audio = document.createElement('audio')
       player.audioRef.value = audio
@@ -316,7 +316,7 @@ describe('useWaveAudioPlayer', () => {
         mediaError = null
       })
       vi.spyOn(audio, 'play').mockImplementation(() =>
-        mediaError ? Promise.reject(notSupported()) : Promise.resolve()
+        mediaError ? Promise.reject(notSupported()) : Promise.resolve(),
       )
 
       player.togglePlayPause()
@@ -336,7 +336,7 @@ describe('useWaveAudioPlayer', () => {
         get: () => position,
         set: (value: number) => {
           position = value
-        }
+        },
       })
       vi.spyOn(audio, 'load').mockImplementation(() => {
         mediaError = null
@@ -356,7 +356,7 @@ describe('useWaveAudioPlayer', () => {
       const player = useWaveAudioPlayer({
         src: ref(''),
         surface: 'agent',
-        waveform: false
+        waveform: false,
       })
       const audio = document.createElement('audio')
       player.audioRef.value = audio
@@ -368,8 +368,8 @@ describe('useWaveAudioPlayer', () => {
       await vi.waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(
           expect.any(DOMException),
-          expect.objectContaining({ surface: 'agent' })
-        )
+          expect.objectContaining({ surface: 'agent' }),
+        ),
       )
     })
 
@@ -411,13 +411,13 @@ describe('useWaveAudioPlayer', () => {
         () =>
           new Promise<void>((_resolve, reject) => {
             rejectPlay = reject
-          })
+          }),
       )
 
       player.togglePlayPause()
       Object.defineProperty(audio, 'paused', {
         value: false,
-        configurable: true
+        configurable: true,
       })
       player.togglePlayPause()
       rejectPlay(notSupported())

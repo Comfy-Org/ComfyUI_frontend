@@ -38,7 +38,7 @@ interface PersistenceReal {
 
 function assertIndexPayloadConsistency() {
   const indexJson = localStorage.getItem(
-    'Comfy.Workflow.DraftIndex.v2:personal'
+    'Comfy.Workflow.DraftIndex.v2:personal',
   )
   if (!indexJson) return
 
@@ -63,7 +63,7 @@ function assertIndexPayloadConsistency() {
 
 function assertModelMatchesReal(
   model: PersistenceModel,
-  real: PersistenceReal
+  real: PersistenceReal,
 ) {
   for (const [path, expected] of model.drafts) {
     const draft = real.draftStore.getDraft(path)
@@ -74,7 +74,7 @@ function assertModelMatchesReal(
   }
 
   const indexJson = localStorage.getItem(
-    'Comfy.Workflow.DraftIndex.v2:personal'
+    'Comfy.Workflow.DraftIndex.v2:personal',
   )
   if (model.drafts.size === 0) {
     if (!indexJson) return
@@ -85,11 +85,10 @@ function assertModelMatchesReal(
   const index = JSON.parse(indexJson!)
   expect(Object.keys(index.entries)).toHaveLength(model.drafts.size)
 
-  // Reverse check: every real store entry exists in the model
-  for (const entry of Object.values(index.entries) as { path: string }[]) {
+  for (const entry of Object.values<{ path: string }>(index.entries)) {
     expect(
       model.drafts.has(entry.path),
-      `Real store has extra entry ${entry.path} not in model`
+      `Real store has extra entry ${entry.path} not in model`,
     ).toBe(true)
   }
 }
@@ -101,7 +100,7 @@ class SaveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
     readonly path: string,
     readonly data: string,
     readonly name: string,
-    readonly isTemporary: boolean
+    readonly isTemporary: boolean,
   ) {}
 
   check() {
@@ -111,14 +110,14 @@ class SaveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
   run(model: PersistenceModel, real: PersistenceReal) {
     const result = real.draftStore.saveDraft(this.path, this.data, {
       name: this.name,
-      isTemporary: this.isTemporary
+      isTemporary: this.isTemporary,
     })
     expect(result).toBe(true)
 
     model.drafts.set(this.path, {
       data: this.data,
       name: this.name,
-      isTemporary: this.isTemporary
+      isTemporary: this.isTemporary,
     })
     model.lruOrder = model.lruOrder.filter((p) => p !== this.path)
     model.lruOrder.push(this.path)
@@ -183,7 +182,7 @@ class MoveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
   constructor(
     readonly oldPath: string,
     readonly newPath: string,
-    readonly newName: string
+    readonly newName: string,
   ) {}
 
   check(model: Readonly<PersistenceModel>) {
@@ -202,7 +201,7 @@ class MoveDraftCommand implements Command<PersistenceModel, PersistenceReal> {
     model.drafts.delete(this.oldPath)
     model.drafts.set(this.newPath, {
       ...existing,
-      name: this.newName
+      name: this.newName,
     })
     model.lruOrder = model.lruOrder.filter((p) => p !== this.oldPath)
     model.lruOrder.push(this.newPath)
@@ -269,7 +268,7 @@ class StoreResetCommand implements Command<PersistenceModel, PersistenceReal> {
 
 describe('workflowDraftStoreV2 FSM', () => {
   const pathPool = fc.constantFrom(
-    ...Array.from({ length: 35 }, (_, i) => `workflows/${i}.json`)
+    ...Array.from({ length: 35 }, (_, i) => `workflows/${i}.json`),
   )
 
   const dataPool = fc.constantFrom(
@@ -277,7 +276,7 @@ describe('workflowDraftStoreV2 FSM', () => {
     '{"nodes":[1]}',
     '{"nodes":[1,2]}',
     '{"version":1}',
-    '{"version":2}'
+    '{"version":2}',
   )
 
   const namePool = fc.constantFrom('wf-1', 'wf-2', 'wf-3', 'wf-4')
@@ -288,8 +287,8 @@ describe('workflowDraftStoreV2 FSM', () => {
         .tuple(dataPool, namePool, fc.boolean())
         .map(
           ([data, name, isTemp]) =>
-            new SaveDraftCommand(path, data, name, isTemp)
-        )
+            new SaveDraftCommand(path, data, name, isTemp),
+        ),
     ),
     pathPool.map((path) => new GetDraftCommand(path)),
     pathPool.map((path) => new RemoveDraftCommand(path)),
@@ -297,7 +296,7 @@ describe('workflowDraftStoreV2 FSM', () => {
       .tuple(pathPool, pathPool, namePool)
       .map(([old, nw, name]) => new MoveDraftCommand(old, nw, name)),
     fc.constant(new ResetCommand()),
-    fc.constant(new StoreResetCommand())
+    fc.constant(new StoreResetCommand()),
   ]
 
   it(
@@ -315,10 +314,10 @@ describe('workflowDraftStoreV2 FSM', () => {
 
             const model: PersistenceModel = {
               drafts: new Map(),
-              lruOrder: []
+              lruOrder: [],
             }
             const real: PersistenceReal = {
-              draftStore: useWorkflowDraftStoreV2()
+              draftStore: useWorkflowDraftStoreV2(),
             }
             fc.modelRun(() => ({ model, real }), cmds)
 
@@ -327,7 +326,7 @@ describe('workflowDraftStoreV2 FSM', () => {
               ? model.drafts.get(latestPath)
               : undefined
             const restored = await real.draftStore.loadPersistedWorkflow({
-              fallbackToLatestDraft: true
+              fallbackToLatestDraft: true,
             })
 
             expect(restored).toBe(latestDraft !== undefined)
@@ -337,15 +336,15 @@ describe('workflowDraftStoreV2 FSM', () => {
                 true,
                 true,
                 latestDraft.name,
-                { opening: 'reopened' }
+                { opening: 'reopened' },
               )
             } else {
               expect(useApp().loadGraphData).not.toHaveBeenCalled()
             }
-          }
+          },
         ),
-        { numRuns: 200 }
+        { numRuns: 200 },
       )
-    }
+    },
   )
 })

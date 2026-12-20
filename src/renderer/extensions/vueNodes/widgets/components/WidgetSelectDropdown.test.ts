@@ -27,8 +27,8 @@ vi.mock(import('@/platform/assets/composables/useAssetWidgetData'), () => ({
     category: computed(() => 'checkpoints'),
     assets: computed(() => mockAssetsData.items),
     isLoading: computed(() => false),
-    error: computed(() => null)
-  })
+    error: computed(() => null),
+  }),
 }))
 
 const { mockMediaAssets } = vi.hoisted(() => {
@@ -43,8 +43,8 @@ const { mockMediaAssets } = vi.hoisted(() => {
       refresh: vi.fn().mockResolvedValue([]),
       loadMore: vi.fn(),
       hasMore: ref(false),
-      isLoadingMore: ref(false)
-    }
+      isLoadingMore: ref(false),
+    },
   }
 })
 
@@ -58,7 +58,7 @@ const { mockItemsRef, mockSelectedSetRef } = vi.hoisted(() => {
   const { ref } = require('vue')
   return {
     mockItemsRef: ref([]) as Ref<FormDropdownItem[]>,
-    mockSelectedSetRef: ref(new Set()) as Ref<Set<string>>
+    mockSelectedSetRef: ref(new Set()) as Ref<Set<string>>,
   }
 })
 
@@ -72,32 +72,32 @@ vi.mock(
         dropdownItems: computed(() => mockItemsRef.value),
         filterOptions: computed(() => [
           { name: 'All', value: 'all' },
-          { name: 'Inputs', value: 'inputs' }
+          { name: 'Inputs', value: 'inputs' },
         ]),
         showOwnershipFilter: computed(() => false),
         ownershipOptions: computed(() => []),
         showBaseModelFilter: computed(() => false),
         baseModelOptions: computed(() => []),
-        selectedSet: computed(() => mockSelectedSetRef.value)
-      })
+        selectedSet: computed(() => mockSelectedSetRef.value),
+      }),
     }
-  }
+  },
 )
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/composables/useWidgetSelectActions'),
-  { spy: true }
+  { spy: true },
 )
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: {} }
+  messages: { en: {} },
 })
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { checkState: mockCheckState, captureCanvasState: vi.fn() }
+    changeTracker: { checkState: mockCheckState, captureCanvasState: vi.fn() },
   })
 })
 
@@ -105,7 +105,7 @@ describe('WidgetSelectDropdown', () => {
   beforeEach(() => {
     vi.mocked(useWidgetSelectActions).mockReturnValue({
       updateSelectedItems: mockUpdateSelectedItems,
-      handleFilesUpdate: mockHandleFilesUpdate
+      handleFilesUpdate: mockHandleFilesUpdate,
     })
     mockMediaAssets.media.value = []
     mockAssetsData.items = []
@@ -116,24 +116,24 @@ describe('WidgetSelectDropdown', () => {
   function renderComponent(
     widgetId: WidgetId,
     modelValue: string | undefined,
-    extraProps: Record<string, unknown> = {}
+    extraProps: Record<string, unknown> = {},
   ) {
     return render(WidgetSelectDropdown, {
       props: {
         widgetId,
         modelValue,
-        ...extraProps
+        ...extraProps,
       },
       global: {
-        plugins: [getActivePinia()!, i18n]
-      }
+        plugins: [getActivePinia()!, i18n],
+      },
     })
   }
 
   it('renders the dropdown component', () => {
     mockItemsRef.value = [
       { id: 'input-0', name: 'img_001.png' },
-      { id: 'input-1', name: 'photo_abc.jpg' }
+      { id: 'input-1', name: 'photo_abc.jpg' },
     ]
     mockSelectedSetRef.value = new Set(['input-0'])
     const widget = registerTestWidget({
@@ -141,8 +141,8 @@ describe('WidgetSelectDropdown', () => {
       name: 'test_image',
       type: 'combo',
       options: {
-        values: ['img_001.png', 'photo_abc.jpg']
-      }
+        values: ['img_001.png', 'photo_abc.jpg'],
+      },
     })
     renderComponent(widget, 'img_001.png')
     expect(screen.getByText('img_001.png')).toBeDefined()
@@ -151,25 +151,49 @@ describe('WidgetSelectDropdown', () => {
   it('allows EXR files for image uploads', async () => {
     const user = userEvent.setup()
     const file = new File(['hdr pixels'], 'environment.exr', {
-      type: 'application/octet-stream'
+      type: 'application/octet-stream',
     })
     const widget = registerTestWidget(
       {
         value: undefined,
         name: 'test_image',
         type: 'combo',
-        options: { values: [] }
+        options: { values: [] },
       },
-      { spec: { type: 'COMBO', name: 'test_image', image_upload: true } }
+      { spec: { type: 'COMBO', name: 'test_image', image_upload: true } },
     )
     renderComponent(widget, undefined, {
       assetKind: 'image',
-      allowUpload: true
+      allowUpload: true,
     })
 
     await user.upload(screen.getByLabelText('g.upload'), file)
 
     expect(mockHandleFilesUpdate).toHaveBeenCalledWith([file])
+  })
+
+  it('shows the saved filename until the Cloud model is available', async () => {
+    const filename = 'SUPIR-v0Q_fp16.safetensors'
+    const widget = registerTestWidget({
+      value: filename,
+      name: 'model_patch_name',
+      type: 'combo',
+      options: { values: [], placeholder: 'Select model...' },
+    })
+    renderComponent(widget, filename, {
+      isAssetMode: true,
+      assetKind: 'model',
+      nodeType: 'ModelPatchLoader',
+    })
+
+    expect(screen.getByText(filename)).toBeDefined()
+
+    mockItemsRef.value = [{ id: 'supir', name: filename, label: 'SUPIR v0Q' }]
+    mockSelectedSetRef.value = new Set(['supir'])
+    await nextTick()
+
+    expect(screen.getByText('SUPIR v0Q')).toBeDefined()
+    expect(screen.queryByText(filename)).toBeNull()
   })
 
   it('renders in cloud asset mode', () => {
@@ -178,8 +202,8 @@ describe('WidgetSelectDropdown', () => {
         id: 'asset-1',
         name: 'model_a.safetensors',
         preview_url: 'https://example.com/a.jpg',
-        tags: []
-      })
+        tags: [],
+      }),
     ]
     mockItemsRef.value = [{ id: 'asset-1', name: 'model_a.safetensors' }]
     mockSelectedSetRef.value = new Set(['asset-1'])
@@ -189,12 +213,12 @@ describe('WidgetSelectDropdown', () => {
       type: 'combo',
       options: {
         values: [],
-        nodeType: 'CheckpointLoaderSimple'
-      }
+        nodeType: 'CheckpointLoaderSimple',
+      },
     })
     renderComponent(widget, 'model_a.safetensors', {
       isAssetMode: true,
-      nodeType: 'CheckpointLoaderSimple'
+      nodeType: 'CheckpointLoaderSimple',
     })
     expect(screen.getByText('model_a.safetensors')).toBeDefined()
   })
@@ -202,7 +226,7 @@ describe('WidgetSelectDropdown', () => {
   describe('composable wiring', () => {
     const items: FormDropdownItem[] = [
       { id: 'input-0', name: 'cat.png', label: 'cat.png' },
-      { id: 'input-1', name: 'dog.png', label: 'dog.png' }
+      { id: 'input-1', name: 'dog.png', label: 'dog.png' },
     ]
 
     function renderDefault() {
@@ -211,7 +235,7 @@ describe('WidgetSelectDropdown', () => {
         value: 'cat.png',
         name: 'test_image',
         type: 'combo',
-        options: { values: ['cat.png', 'dog.png'] }
+        options: { values: ['cat.png', 'dog.png'] },
       })
       return renderComponent(widget, 'cat.png')
     }
@@ -251,37 +275,37 @@ describe('WidgetSelectDropdown upload', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       fromPartial<Response>({
         status: 200,
-        json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' })
-      })
+        json: () => Promise.resolve({ name: 'uploaded.png', subfolder: '' }),
+      }),
     )
     const widget = registerTestWidget(
       {
         value: 'existing.png',
         name: 'image',
         type: 'combo',
-        options: { values: ['existing.png'] }
+        options: { values: ['existing.png'] },
       },
-      { spec: { type: 'COMBO', name: 'image', image_upload: true } }
+      { spec: { type: 'COMBO', name: 'image', image_upload: true } },
     )
     const { emitted } = render(WidgetSelectDropdown, {
       props: {
         widgetId: widget,
         modelValue: 'existing.png',
         assetKind: 'image',
-        allowUpload: true
+        allowUpload: true,
       },
-      global: { plugins: [getActivePinia()!, i18n] }
+      global: { plugins: [getActivePinia()!, i18n] },
     })
 
     await userEvent
       .setup()
       .upload(
         screen.getByLabelText('g.upload'),
-        new File(['png'], 'uploaded.png', { type: 'image/png' })
+        new File(['png'], 'uploaded.png', { type: 'image/png' }),
       )
 
     await vi.waitFor(() =>
-      expect(emitted()['update:modelValue']).toEqual([['uploaded.png']])
+      expect(emitted()['update:modelValue']).toEqual([['uploaded.png']]),
     )
   })
 })

@@ -1,20 +1,20 @@
 import type {
   BillingCapabilities,
-  BillingCapabilitiesResponse
+  BillingCapabilitiesResponse,
 } from '@comfyorg/ingest-types'
 
 import type { WorkspaceWithRole } from '@/platform/workspace/api/workspaceApi'
 
 export function createBillingCapabilities(
   workspaceId: string,
-  overrides: Partial<BillingCapabilities> = {}
+  overrides: Partial<BillingCapabilities> = {},
 ): BillingCapabilitiesResponse {
   return {
     auto_top_up_enabled: false,
     billing_web_checkout_ui: 'full_page',
     resolved_for: {
       user_id: 'test-user-e2e',
-      workspace_id: workspaceId
+      workspace_id: workspaceId,
     },
     capabilities: {
       can_cancel: false,
@@ -44,15 +44,15 @@ export function createBillingCapabilities(
       can_revert_scheduled_change: false,
       can_subscribe_self_serve: true,
       can_top_up: true,
-      ...overrides
+      ...overrides,
     },
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
     revision: 1,
-    expires_at: '2099-01-01T00:00:00Z'
+    expires_at: '2099-01-01T00:00:00Z',
   }
 }
 
@@ -65,7 +65,7 @@ export function createBillingCapabilities(
  */
 export function createWorkspaceBillingCapabilities(
   ws: WorkspaceWithRole,
-  overrides: Partial<BillingCapabilities> = {}
+  overrides: Partial<BillingCapabilities> = {},
 ): BillingCapabilitiesResponse {
   const isOwner = ws.role === 'owner'
   return createBillingCapabilities(ws.id, {
@@ -80,6 +80,6 @@ export function createWorkspaceBillingCapabilities(
     can_subscribe_self_serve: isOwner,
     can_top_up: isOwner,
     can_view_auto_top_up_member_notice: !isOwner,
-    ...overrides
+    ...overrides,
   })
 }

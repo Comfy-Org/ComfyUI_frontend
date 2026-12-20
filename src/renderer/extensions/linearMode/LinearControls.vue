@@ -43,13 +43,13 @@ const { batchCount } = storeToRefs(useQueueSettingsStore())
 const settingStore = useSettingStore()
 const { canRunWorkflows, showsSubscribeToRunPrompt } = useBillingContext()
 const showsCloudSubscribePrompt = computed(
-  () => isCloud && showsSubscribeToRunPrompt.value
+  () => isCloud && showsSubscribeToRunPrompt.value,
 )
 const workflowStore = useWorkflowStore()
 const { isBuilderMode } = useAppMode()
 const appModeStore = useAppModeStore()
 const { hasOutputs } = storeToRefs(appModeStore)
-const { hasAnyError, hasMissingError } = storeToRefs(useExecutionErrorStore())
+const executionErrorStore = useExecutionErrorStore()
 const missingMediaStore = useMissingMediaStore()
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const { overlayMessage } = useErrorOverlayState()
@@ -65,34 +65,38 @@ defineExpose({ runButtonClick, handleDragDrop })
 const pendingJobQueues = ref(0)
 const { ready: jobToastTimeout, start: resetJobToastTimeout } = useTimeout(
   8000,
-  { controls: true, immediate: false }
+  { controls: true, immediate: false },
 )
 const widgetListRef = useTemplateRef('widgetListRef')
 const linearRunButtonTestId = 'linear-run-button'
 const linearInputDownloadStatusId = 'linear-input-download-status'
 const requiredInputDownloads = computed(() => {
+  const viewedRootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
   const requiredFilenames = new Set(
-    (missingMediaStore.missingMediaCandidates ?? []).map(({ name }) => name)
+    (viewedRootGraphId === undefined
+      ? []
+      : (missingMediaStore.missingMediaCandidatesFor(viewedRootGraphId) ?? [])
+    ).map(({ name }) => name),
   )
   return templateInputDownloadStore.downloads.filter(({ filename }) =>
-    requiredFilenames.has(filename)
+    requiredFilenames.has(filename),
   )
 })
 const isPreparingInputDownloads = computed(
-  () => requiredInputDownloads.value.length > 0
+  () => requiredInputDownloads.value.length > 0,
 )
 const isFinalizingInputDownloads = computed(() =>
-  requiredInputDownloads.value.every(({ status }) => status === 'completed')
+  requiredInputDownloads.value.every(({ status }) => status === 'completed'),
 )
 const inputDownloadProgress = computed(() => {
   const progress = requiredInputDownloads.value.map(
-    (download) => download.progress
+    (download) => download.progress,
   )
   if (!progress.length || progress.some((value) => value === null)) return null
   return Math.round(
     (progress.reduce<number>((sum, value) => sum + (value ?? 0), 0) /
       progress.length) *
-      100
+      100,
   )
 })
 const inputDownloadLabel = computed(() =>
@@ -101,21 +105,21 @@ const inputDownloadLabel = computed(() =>
     : t(
         'linearMode.inputDownloads.downloading',
         { count: requiredInputDownloads.value.length },
-        requiredInputDownloads.value.length
-      )
+        requiredInputDownloads.value.length,
+      ),
 )
 const runButtonIconClass = computed(() =>
   isPreparingInputDownloads.value
     ? 'icon-[lucide--loader-circle] animate-spin'
-    : hasMissingError.value
+    : executionErrorStore.viewedDiagnostics?.hasMissingError
       ? 'icon-[lucide--triangle-alert]'
-      : 'icon-[lucide--play]'
+      : 'icon-[lucide--play]',
 )
 const showRunErrorWarning = computed(
   () =>
-    hasAnyError.value &&
+    !!executionErrorStore.viewedDiagnostics?.hasAnyError &&
     toValue(canRunWorkflows) &&
-    toValue(overlayMessage).trim().length > 0
+    toValue(overlayMessage).trim().length > 0,
 )
 
 //TODO: refactor out of this file.
@@ -133,14 +137,14 @@ async function runButtonClick(e: Event) {
     if (batchCount.value > 1) {
       useTelemetry()?.trackUiButtonClicked({
         button_id: 'queue_run_multiple_batches_submitted',
-        element_group: 'app_mode'
+        element_group: 'app_mode',
       })
     }
     await commandStore.execute(commandId, {
       metadata: {
         subscribe_to_run: false,
-        trigger_source: 'linear'
-      }
+        trigger_source: 'linear',
+      },
     })
   } finally {
     //TODO: Error state indicator for failed queue?
@@ -247,7 +251,7 @@ function replayAppModeTour() {
             :class="
               cn(
                 'block h-full rounded-full bg-primary transition-[width]',
-                inputDownloadProgress === null && 'w-1/3 animate-pulse'
+                inputDownloadProgress === null && 'w-1/3 animate-pulse',
               )
             "
             :style="

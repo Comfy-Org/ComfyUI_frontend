@@ -2,7 +2,7 @@ import { computed } from 'vue'
 
 import {
   isTurnstileEnabled,
-  normalizeTurnstileMode
+  normalizeTurnstileMode,
 } from '@comfyorg/account-core/turnstile'
 
 import { getTurnstileSiteKey } from '@/platform/auth/config/turnstile'
@@ -25,7 +25,7 @@ export { useTurnstileGate } from '@comfyorg/account-ui/auth/turnstileGate'
 export function useTurnstile() {
   const { flags } = useFeatureFlags()
   const mode = computed<TurnstileMode>(() =>
-    normalizeTurnstileMode(flags.signupTurnstileMode)
+    normalizeTurnstileMode(flags.signupTurnstileMode),
   )
   const siteKey = computed(getTurnstileSiteKey)
   const enabled = computed(() => isTurnstileEnabled(mode.value, siteKey.value))

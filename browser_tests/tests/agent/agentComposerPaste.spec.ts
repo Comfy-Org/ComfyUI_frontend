@@ -5,7 +5,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -21,7 +21,7 @@ const COMPOSER_PASTE_NODE_DEF: ComfyNodeDef = {
   python_module: 'tests.composer_paste_test_node',
   output_node: false,
   input: { required: {} },
-  output: []
+  output: [],
 }
 
 const SINGLE_NODE_WORKFLOW: ComfyWorkflowJSON = {
@@ -37,10 +37,10 @@ const SINGLE_NODE_WORKFLOW: ComfyWorkflowJSON = {
       flags: {},
       order: 0,
       mode: 0,
-      properties: {}
-    }
+      properties: {},
+    },
   ],
-  links: []
+  links: [],
 }
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] })
@@ -51,8 +51,8 @@ test(
   async ({ page }) => {
     await page.route('**/api/object_info', (route) =>
       route.fulfill(
-        jsonRoute({ ComposerPasteTestNode: COMPOSER_PASTE_NODE_DEF })
-      )
+        jsonRoute({ ComposerPasteTestNode: COMPOSER_PASTE_NODE_DEF }),
+      ),
     )
     await bootAgentApp(page, true, { objectInfo: 'server' })
 
@@ -61,7 +61,7 @@ test(
     await page.locator('#comfy-file-input').setInputFiles({
       name: 'composer-paste-repro.json',
       mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(SINGLE_NODE_WORKFLOW))
+      buffer: Buffer.from(JSON.stringify(SINGLE_NODE_WORKFLOW)),
     })
 
     const getNodeCount = () =>
@@ -86,7 +86,7 @@ test(
     const pastedText = 'a plain text prompt, not a node'
     await page.evaluate(
       (text) => navigator.clipboard.writeText(text),
-      pastedText
+      pastedText,
     )
     await composer.press('ControlOrMeta+v')
 
@@ -95,9 +95,9 @@ test(
     await expect(composer).toHaveText(pastedText)
 
     await page.screenshot({
-      path: 'test-results/agent-composer-paste-repro.png'
+      path: 'test-results/agent-composer-paste-repro.png',
     })
 
     await expect(getNodeCount()).resolves.toBe(1)
-  }
+  },
 )

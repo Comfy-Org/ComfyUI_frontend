@@ -6,7 +6,7 @@ import type {
   Plan,
   SubscriptionDuration,
   TeamCreditStops,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
 
 export interface NextInvoiceInputs {
@@ -42,17 +42,17 @@ export function deriveNextInvoice({
   planSlug,
   plans,
   teamCreditStops,
-  currentTeamCreditStop
+  currentTeamCreditStop,
 }: NextInvoiceInputs): NextInvoice | null {
   if (!subscription?.isActive || subscription.isCancelled) return null
 
   const duration = subscription.duration === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
   const stop = teamCreditStops?.stops.find(
-    ({ id }) => id === currentTeamCreditStop?.id
+    ({ id }) => id === currentTeamCreditStop?.id,
   )
   const plan = plans.find(
     (candidate) =>
-      candidate.slug === planSlug && candidate.duration === duration
+      candidate.slug === planSlug && candidate.duration === duration,
   )
   const amountCents = stop
     ? duration === 'ANNUAL'
@@ -65,7 +65,7 @@ export function deriveNextInvoice({
   return {
     amountCents,
     renewalDate: subscription.renewalDate,
-    duration
+    duration,
   }
 }
 
@@ -79,7 +79,7 @@ export function useNextInvoice() {
     currentPlanSlug,
     plans,
     teamCreditStops,
-    currentTeamCreditStop
+    currentTeamCreditStop,
   } = useBillingContext()
 
   const nextInvoice = computed(() =>
@@ -88,8 +88,8 @@ export function useNextInvoice() {
       planSlug: currentPlanSlug.value,
       plans: plans.value,
       teamCreditStops: teamCreditStops.value,
-      currentTeamCreditStop: currentTeamCreditStop.value
-    })
+      currentTeamCreditStop: currentTeamCreditStop.value,
+    }),
   )
 
   return { nextInvoice }

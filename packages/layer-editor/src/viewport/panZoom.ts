@@ -31,7 +31,7 @@ export function createPanZoom(getEls: () => PanZoomEls | null): PanZoom {
       width: `${artW * zoomRatio}px`,
       height: `${artH * zoomRatio}px`,
       left: `${panX}px`,
-      top: `${panY}px`
+      top: `${panY}px`,
     })
     for (const fn of listeners) fn()
   }
@@ -100,7 +100,7 @@ export function createPanZoom(getEls: () => PanZoomEls | null): PanZoom {
     if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 }
     return {
       x: ((clientX - rect.left) / rect.width) * artW,
-      y: ((clientY - rect.top) / rect.height) * artH
+      y: ((clientY - rect.top) / rect.height) * artH,
     }
   }
 
@@ -116,6 +116,6 @@ export function createPanZoom(getEls: () => PanZoomEls | null): PanZoom {
     onChange(fn: () => void) {
       listeners.add(fn)
       return () => listeners.delete(fn)
-    }
+    },
   }
 }

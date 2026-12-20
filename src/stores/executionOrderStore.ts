@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import type {
   GraphScope,
   OwningGraphId,
-  RootGraphId
+  RootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 

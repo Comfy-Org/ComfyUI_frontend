@@ -9,7 +9,7 @@ import { inputHasLink } from '@/lib/litegraph/src/node/slotLinks'
 const subgraphInputDragType = shallowRef<ISlotType>()
 
 export const activeSubgraphInputDragType = shallowReadonly(
-  subgraphInputDragType
+  subgraphInputDragType,
 )
 
 export function setSubgraphInputDragType(type: ISlotType | undefined): boolean {
@@ -20,7 +20,7 @@ export function setSubgraphInputDragType(type: ISlotType | undefined): boolean {
 
 export function isHiddenAutogrowGroupInput(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): boolean {
   const groups = node.comfyDynamic?.autogrow
   if (input.widget || !groups || !Object.hasOwn(groups, input.name))

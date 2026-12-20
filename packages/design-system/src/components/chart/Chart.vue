@@ -20,7 +20,7 @@ const {
   data,
   label,
   type,
-  class: className
+  class: className,
 } = defineProps<{
   data: ChartData
   label: string
@@ -33,6 +33,6 @@ const canvasRef = useTemplateRef<HTMLCanvasElement>('canvasRef')
 useChart(
   canvasRef,
   toRef(() => type),
-  toRef(() => data)
+  toRef(() => data),
 )
 </script>

@@ -1,13 +1,13 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { queuedExecutionFixture as wstest } from '@e2e/fixtures/queuedExecutionFixture'
 import { heightOf } from '@e2e/fixtures/utils/locatorBox'
 
 test.describe('Preview as Text node', () => {
   test('does not include preview widget values in the API prompt', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(() => {
       const node = window.LiteGraph!.createNode('PreviewAny')!
@@ -29,11 +29,11 @@ test.describe('Preview as Text node', () => {
     })
 
     const apiWorkflow = await comfyPage.workflow.getExportedWorkflow({
-      api: true
+      api: true,
     })
 
     const previewEntry = Object.values(apiWorkflow).find(
-      (n) => n.class_type === 'PreviewAny'
+      (n) => n.class_type === 'PreviewAny',
     )
     expect(previewEntry).toBeDefined()
 
@@ -53,28 +53,28 @@ test.describe('Preview as Text node', () => {
         {},
         {
           x: 300,
-          y: 200
-        }
+          y: 200,
+        },
       )
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.output(String(node.id), { text: [source] })
 
       const plaintext = comfyPage.page.getByRole('textbox', {
-        name: 'preview_text'
+        name: 'preview_text',
       })
       const heading = comfyPage.page.getByRole('heading', {
         name: 'Heading',
-        level: 1
+        level: 1,
       })
       await expect(plaintext).toHaveValue(source)
 
       const modeToggle = await node.getWidgetByName('preview_mode')
       const toggleTop = await modeToggle.getPosition()
       const widgetHeight = await comfyPage.page.evaluate(
-        () => window.LiteGraph!.NODE_WIDGET_HEIGHT
+        () => window.LiteGraph!.NODE_WIDGET_HEIGHT,
       )
       const clickModeToggle = () =>
         comfyPage.page.mouse.click(toggleTop.x, toggleTop.y + widgetHeight / 2)
@@ -90,7 +90,7 @@ test.describe('Preview as Text node', () => {
         await expect(plaintext).toHaveValue(source)
         await expect(heading).toBeHidden()
       })
-    }
+    },
   )
 
   wstest(
@@ -102,13 +102,13 @@ test.describe('Preview as Text node', () => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('Preview as Text')
       const preview = comfyPage.vueNodes.getWidgetByName(
         'Preview as Text',
-        'preview_text'
+        'preview_text',
       )
 
       await test.step('node previews execution result', async () => {
         const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
         const job = await queuedExecution.capture(() =>
-          comfyPage.runButton.click()
+          comfyPage.runButton.click(),
         )
         job.start()
         job.output(id, { text: 'massive fennec ears' })
@@ -123,9 +123,9 @@ test.describe('Preview as Text node', () => {
       })
 
       await expect(preview, 'previous output is restored').toHaveValue(
-        'massive fennec ears'
+        'massive fennec ears',
       )
-    }
+    },
   )
 
   wstest(
@@ -136,11 +136,11 @@ test.describe('Preview as Text node', () => {
       await comfyPage.searchBoxV2.addNode('Save Text')
       const preview = comfyPage.vueNodes.getWidgetByName(
         'Save Text',
-        'preview_text'
+        'preview_text',
       )
       const id = await comfyPage.vueNodes.getNodeIdByTitle('Save Text')
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
 
@@ -158,7 +158,7 @@ test.describe('Preview as Text node', () => {
         job.output(id, null)
         await expect(preview).toHaveValue('')
       })
-    }
+    },
   )
 
   wstest(
@@ -167,7 +167,7 @@ test.describe('Preview as Text node', () => {
     async ({ comfyPage, queuedExecution }) => {
       const source = Array.from(
         { length: 40 },
-        (_, index) => `- item ${index + 1}`
+        (_, index) => `- item ${index + 1}`,
       ).join('\n')
 
       await comfyPage.menu.topbar.newWorkflowButton.click()
@@ -176,10 +176,10 @@ test.describe('Preview as Text node', () => {
       const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
       const preview = comfyPage.vueNodes.getWidgetByName(
         'Preview as Text',
-        'preview_text'
+        'preview_text',
       )
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.output(id, { text: [source] })
@@ -199,7 +199,7 @@ test.describe('Preview as Text node', () => {
           .poll(() => preview.evaluate((el) => el.scrollTop))
           .toBeGreaterThan(0)
       })
-    }
+    },
   )
 
   wstest(
@@ -208,7 +208,7 @@ test.describe('Preview as Text node', () => {
     async ({ comfyPage, queuedExecution }) => {
       const source = Array.from(
         { length: 8 },
-        (_, index) => `- item ${index + 1}`
+        (_, index) => `- item ${index + 1}`,
       ).join('\n')
 
       await comfyPage.menu.topbar.newWorkflowButton.click()
@@ -217,10 +217,10 @@ test.describe('Preview as Text node', () => {
       const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
       const preview = comfyPage.vueNodes.getWidgetByName(
         'Preview as Text',
-        'preview_text'
+        'preview_text',
       )
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.output(id, { text: [source] })
@@ -275,7 +275,7 @@ test.describe('Preview as Text node', () => {
           })
         const isScrollable = () =>
           markdown.evaluate(
-            (element) => element.scrollHeight > element.clientHeight
+            (element) => element.scrollHeight > element.clientHeight,
           )
         await expect.poll(isScrollable).toBe(true)
 
@@ -309,7 +309,7 @@ test.describe('Preview as Text node', () => {
           .toBeCloseTo(fittedHeight + 60, 0)
         await expect.poll(() => heightOf(row)).toBeCloseTo(fittedRow + 60, 0)
       })
-    }
+    },
   )
 
   wstest(
@@ -320,11 +320,11 @@ test.describe('Preview as Text node', () => {
       await comfyPage.searchBoxV2.addNode('Preview as Text')
       const preview = comfyPage.vueNodes.getWidgetByName(
         'Preview as Text',
-        'preview_text'
+        'preview_text',
       )
       const id = await comfyPage.vueNodes.getNodeIdByTitle('Preview as Text')
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
 
@@ -333,7 +333,7 @@ test.describe('Preview as Text node', () => {
         ['JSON array', '[{"a": 1}, {"b": 2}]'],
         ['markdown-fenced JSON', '```json\n{"name":"Comfy"}\n```'],
         ['non-ASCII text', '你好，世界。'],
-        ['prompt with a trailing space', '"A red car" is a great prompt. ']
+        ['prompt with a trailing space', '"A red car" is a great prompt. '],
       ] as const
 
       for (const [label, text] of payloads) {
@@ -354,10 +354,10 @@ test.describe('Preview as Text node', () => {
           // The shape the Cloud backend produced when it misclassified the
           // text as a filename and dropped it from the payload (BE-3601).
           { text: [null] },
-          'recovered'
+          'recovered',
         ],
         ['output with no text key', {}, 'recovered again'],
-        ['nullish output', null, 'recovered from nullish']
+        ['nullish output', null, 'recovered from nullish'],
       ] as const
 
       for (const [label, output, recoveredText] of malformedOutputs) {
@@ -377,6 +377,6 @@ test.describe('Preview as Text node', () => {
         job.output(id, { text: ['recovered from nullish'] })
         await expect(preview).toHaveValue('recovered from nullish')
       })
-    }
+    },
   )
 })

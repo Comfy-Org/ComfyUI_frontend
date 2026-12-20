@@ -1,5 +1,5 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -8,7 +8,7 @@ import type { IComboWidget } from '@comfyorg/graph-model/widgets'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   createMediaNodeDef,
-  seedMediaNodeDefs
+  seedMediaNodeDefs,
 } from '@/platform/workflowErrors/missingMedia/__fixtures__/promotedMedia'
 import { guestShareFileUrl } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { api } from '@/scripts/api'
@@ -20,11 +20,11 @@ import {
   scanNodeMediaCandidates,
   verifyMediaCandidates,
   groupCandidatesByName,
-  groupCandidatesByMediaType
+  groupCandidatesByMediaType,
 } from './missingMediaScan'
 import {
   countMissingMediaReferences,
-  getMissingMediaReferences
+  getMissingMediaReferences,
 } from './missingMediaGrouping'
 import type { MissingMediaCandidate } from './types'
 
@@ -50,7 +50,7 @@ vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
       isTestGraph(graph)
         ? findNodeByExecutionId(graph, executionId)
         : graph.nodes.find(
-            (node) => String(node.id) === executionId.split(':').at(-1)
+            (node) => String(node.id) === executionId.split(':').at(-1),
           ),
     isExecutionPathActive: (graph: LGraph | TestGraph, executionId: string) => {
       const path = executionId.split(':')
@@ -61,7 +61,7 @@ vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => {
           : graph.nodes.find((node) => String(node.id) === prefix)
         return !!node && !isInactive(node)
       })
-    }
+    },
   }
 })
 
@@ -74,7 +74,7 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'))
 function makeCandidate(
   nodeId: string,
   name: string,
-  overrides: Partial<MissingMediaCandidate> = {}
+  overrides: Partial<MissingMediaCandidate> = {},
 ): MissingMediaCandidate {
   return {
     nodeId,
@@ -83,20 +83,20 @@ function makeCandidate(
     mediaType: 'image',
     name,
     isMissing: true,
-    ...overrides
+    ...overrides,
   }
 }
 
 function makeMediaCombo(
   name: string,
   value: string,
-  options: string[] = []
+  options: string[] = [],
 ): IComboWidget {
   return fromAny<IComboWidget, unknown>({
     type: 'combo',
     name,
     value,
-    options: { values: options }
+    options: { values: options },
   })
 }
 
@@ -105,7 +105,7 @@ function makeMediaNode(
   type: string,
   widgets: IComboWidget[],
   mode: number = 0,
-  executionId?: string
+  executionId?: string,
 ): LGraphNode {
   return fromAny<LGraphNode, unknown>({
     id,
@@ -114,7 +114,7 @@ function makeMediaNode(
     mode,
     isSubgraphNode: () => false,
     getSlotFromWidget: () => undefined,
-    _testExecutionId: executionId ?? String(id)
+    _testExecutionId: executionId ?? String(id),
   })
 }
 
@@ -129,7 +129,7 @@ function makeAsset(name: string, assetHash?: string): AssetItem {
     hash: assetHash,
     tags: ['input'],
     created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z'
+    updated_at: '2024-01-01T00:00:00Z',
   })
 }
 
@@ -149,7 +149,7 @@ describe('scanNodeMediaCandidates', () => {
     'preview.png [temp]',
     'preview.png[temp]',
     'preview.png [TEMP]',
-    'preview.png[TEMP] '
+    'preview.png[TEMP] ',
   ])('excludes explicit temp inputs (%s)', (value) => {
     const node = makeMediaNode(1, 'LoadImage', [makeMediaCombo('image', value)])
     const candidates = scanNodeMediaCandidates(makeGraph([node]), node)
@@ -160,7 +160,7 @@ describe('scanNodeMediaCandidates', () => {
     'ComfyUI_temp_abc_00001_.png',
     'ComfyUI_temp_abc_00001_.png [output]',
     'asset-hash.png',
-    'preview [temp] copy.png'
+    'preview [temp] copy.png',
   ])('keeps inputs without a temp suffix (%s)', (value) => {
     const node = makeMediaNode(1, 'LoadImage', [makeMediaCombo('image', value)])
 
@@ -182,12 +182,12 @@ describe('scanNodeMediaCandidates', () => {
       'image',
       'stale-local.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     input.widget = { name: widget.name }
     graph.add(node)
     const link = upstream.connect(0, node, 0)
-    if (!link) throw new Error('Expected regular media input link')
+    assert.exists(link, 'Expected regular media input link')
 
     expect(scanNodeMediaCandidates(graph, node)).toEqual([])
   })
@@ -197,7 +197,7 @@ describe('scanNodeMediaCandidates', () => {
       1,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      0
+      0,
     )
     const graph = makeGraph([node])
 
@@ -210,7 +210,7 @@ describe('scanNodeMediaCandidates', () => {
       widgetName: 'image',
       mediaType: 'image',
       name: 'photo.png',
-      isMissing: true
+      isMissing: true,
     })
   })
 
@@ -221,16 +221,16 @@ describe('scanNodeMediaCandidates', () => {
       vi.mocked(guestShareFileUrl).mockImplementation((filename) =>
         filename === 'abc.png'
           ? 'https://storage.example.com/abc.png'
-          : undefined
+          : undefined,
       )
       const node = makeMediaNode(1, 'LoadImage', [
-        makeMediaCombo('image', 'abc.png [input]')
+        makeMediaCombo('image', 'abc.png [input]'),
       ])
 
       expect(scanNodeMediaCandidates(makeGraph([node]), node)).toEqual([
-        expect.objectContaining({ name: 'abc.png [input]', isMissing: false })
+        expect.objectContaining({ name: 'abc.png [input]', isMissing: false }),
       ])
-    }
+    },
   )
 
   it('returns empty for non-media node types', () => {
@@ -238,7 +238,7 @@ describe('scanNodeMediaCandidates', () => {
       1,
       'KSampler',
       [makeMediaCombo('sampler', 'euler', ['euler', 'dpm'])],
-      0
+      0,
     )
     const graph = makeGraph([node])
 
@@ -264,7 +264,7 @@ describe('scanNodeMediaCandidates', () => {
         1,
         'LoadVideo',
         [makeMediaCombo('file', 'clip.mp4', [])],
-        0
+        0,
       )
       const graph = makeGraph([node])
       node.isUploading = true
@@ -272,7 +272,7 @@ describe('scanNodeMediaCandidates', () => {
       const result = scanNodeMediaCandidates(graph, node)
 
       expect(result).toEqual([])
-    }
+    },
   )
 
   it('detects missing media again after upload state clears', () => {
@@ -280,7 +280,7 @@ describe('scanNodeMediaCandidates', () => {
       1,
       'LoadVideo',
       [makeMediaCombo('file', 'clip.mp4', [])],
-      0
+      0,
     )
     const graph = makeGraph([node])
 
@@ -294,8 +294,8 @@ describe('scanNodeMediaCandidates', () => {
         widgetName: 'file',
         mediaType: 'video',
         name: 'clip.mp4',
-        isMissing: true
-      })
+        isMissing: true,
+      }),
     ])
   })
 
@@ -305,29 +305,29 @@ describe('scanNodeMediaCandidates', () => {
       widgetName: 'image',
       mediaType: 'image',
       value: 'photo.png [input]',
-      option: 'photo.png'
+      option: 'photo.png',
     },
     {
       nodeType: 'LoadImageMask',
       widgetName: 'image',
       mediaType: 'image',
       value: 'mask.png [input]',
-      option: 'mask.png'
+      option: 'mask.png',
     },
     {
       nodeType: 'LoadVideo',
       widgetName: 'file',
       mediaType: 'video',
       value: 'clip.mp4 [input]',
-      option: 'clip.mp4'
+      option: 'clip.mp4',
     },
     {
       nodeType: 'LoadAudio',
       widgetName: 'audio',
       mediaType: 'audio',
       value: 'sound.wav [input]',
-      option: 'sound.wav'
-    }
+      option: 'sound.wav',
+    },
   ])(
     'matches annotated $nodeType values against clean OSS options',
     ({ nodeType, widgetName, mediaType, value, option }) => {
@@ -335,7 +335,7 @@ describe('scanNodeMediaCandidates', () => {
         1,
         nodeType,
         [makeMediaCombo(widgetName, value, [option])],
-        0
+        0,
       )
       const graph = makeGraph([node])
 
@@ -347,27 +347,27 @@ describe('scanNodeMediaCandidates', () => {
         widgetName,
         mediaType,
         name: value,
-        isMissing: false
+        isMissing: false,
       })
-    }
+    },
   )
 
   it.for([
     {
       nodeType: 'LoadImage',
       widgetName: 'image',
-      value: 'photo.png [output]'
+      value: 'photo.png [output]',
     },
     {
       nodeType: 'LoadVideo',
       widgetName: 'file',
-      value: 'clip.mp4 [output]'
+      value: 'clip.mp4 [output]',
     },
     {
       nodeType: 'LoadAudio',
       widgetName: 'audio',
-      value: 'sound.wav [output]'
-    }
+      value: 'sound.wav [output]',
+    },
   ])(
     'leaves OSS $nodeType $value pending when not in options',
     ({ nodeType, widgetName, value }) => {
@@ -375,7 +375,7 @@ describe('scanNodeMediaCandidates', () => {
         1,
         nodeType,
         [makeMediaCombo(widgetName, value, ['other-file.png'])],
-        0
+        0,
       )
       const graph = makeGraph([node])
 
@@ -385,15 +385,15 @@ describe('scanNodeMediaCandidates', () => {
         nodeType,
         widgetName,
         name: value,
-        isMissing: undefined
+        isMissing: undefined,
       })
-    }
+    },
   )
 
   it.for([
     { value: 'photo.png', options: ['other.png'] },
     { value: 'photo.png', options: ['photo.png'] },
-    { value: 'photo.png [output]', options: ['photo.png [output]'] }
+    { value: 'photo.png [output]', options: ['photo.png [output]'] },
   ])(
     'defers $value to asset verification when the asset API is enabled and options are $options',
     ({ value, options }) => {
@@ -402,37 +402,37 @@ describe('scanNodeMediaCandidates', () => {
         1,
         'LoadImage',
         [makeMediaCombo('image', value, options)],
-        0
+        0,
       )
 
       const result = scanNodeMediaCandidates(makeGraph([node]), node)
 
       expect(result).toEqual([
-        expect.objectContaining({ name: value, isMissing: undefined })
+        expect.objectContaining({ name: value, isMissing: undefined }),
       ])
-    }
+    },
   )
 
   it('resolves OSS output annotations present in options', () => {
     const value = 'subfolder/photo.png [output]'
     const node = makeMediaNode(1, 'LoadImage', [
-      makeMediaCombo('image', value, [value])
+      makeMediaCombo('image', value, [value]),
     ])
 
     expect(scanNodeMediaCandidates(makeGraph([node]), node)).toEqual([
-      expect.objectContaining({ name: value, isMissing: false })
+      expect.objectContaining({ name: value, isMissing: false }),
     ])
   })
 
   it('reports a custom node whose input spec declares a media upload', () => {
     useNodeDefStore().addNodeDef(
-      createMediaNodeDef('ThirdPartyVideoLoader', 'clip', 'video_upload')
+      createMediaNodeDef('ThirdPartyVideoLoader', 'clip', 'video_upload'),
     )
     const node = makeMediaNode(
       1,
       'ThirdPartyVideoLoader',
       [makeMediaCombo('clip', 'gone.mp4', ['other.mp4'])],
-      0
+      0,
     )
 
     const result = scanNodeMediaCandidates(makeGraph([node]), node)
@@ -443,8 +443,8 @@ describe('scanNodeMediaCandidates', () => {
         widgetName: 'clip',
         mediaType: 'video',
         name: 'gone.mp4',
-        isMissing: true
-      })
+        isMissing: true,
+      }),
     ])
   })
 
@@ -453,7 +453,7 @@ describe('scanNodeMediaCandidates', () => {
       1,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png [input]', ['other.png'])],
-      0
+      0,
     )
     const graph = makeGraph([node])
 
@@ -461,7 +461,7 @@ describe('scanNodeMediaCandidates', () => {
 
     expect(result[0]).toMatchObject({
       name: 'photo.png [input]',
-      isMissing: true
+      isMissing: true,
     })
   })
 
@@ -473,10 +473,10 @@ describe('scanNodeMediaCandidates', () => {
         makeMediaCombo(
           'image',
           'clipspace/clipspace-painted-masked-1.png [input]',
-          ['photo.png']
-        )
+          ['photo.png'],
+        ),
       ],
-      0
+      0,
     )
     const graph = makeGraph([node])
 
@@ -484,7 +484,7 @@ describe('scanNodeMediaCandidates', () => {
 
     expect(result[0]).toMatchObject({
       name: 'clipspace/clipspace-painted-masked-1.png [input]',
-      isMissing: undefined
+      isMissing: undefined,
     })
   })
 
@@ -493,7 +493,7 @@ describe('scanNodeMediaCandidates', () => {
       1,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png[input]', ['photo.png'])],
-      0
+      0,
     )
     const graph = makeGraph([node])
 
@@ -501,7 +501,7 @@ describe('scanNodeMediaCandidates', () => {
 
     expect(result[0]).toMatchObject({
       name: 'photo.png[input]',
-      isMissing: false
+      isMissing: false,
     })
   })
 })
@@ -515,7 +515,7 @@ describe('isMissingMediaCandidateScopeActive', () => {
       'image',
       'missing.png',
       () => undefined,
-      { values: [] }
+      { values: [] },
     )
     graph.add(node)
     return { graph, node, widget }
@@ -561,7 +561,7 @@ describe('scanAllMediaCandidates', () => {
       1,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      2 // NEVER
+      2, // NEVER
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(0)
@@ -572,7 +572,7 @@ describe('scanAllMediaCandidates', () => {
       2,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      4 // BYPASS
+      4, // BYPASS
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(0)
@@ -583,7 +583,7 @@ describe('scanAllMediaCandidates', () => {
       3,
       'LoadImage',
       [makeMediaCombo('image', 'photo.png', ['other.png'])],
-      0 // ALWAYS
+      0, // ALWAYS
     )
     const result = scanAllMediaCandidates(makeGraph([node]))
     expect(result).toHaveLength(1)
@@ -596,7 +596,7 @@ describe('groupCandidatesByName', () => {
     const candidates = [
       makeCandidate('1', 'photo.png'),
       makeCandidate('2', 'photo.png'),
-      makeCandidate('3', 'other.png')
+      makeCandidate('3', 'other.png'),
     ]
 
     const result = groupCandidatesByName(candidates)
@@ -607,7 +607,7 @@ describe('groupCandidatesByName', () => {
     expect(photoGroup?.referencingNodes[0]).toMatchObject({
       nodeId: '1',
       nodeType: 'LoadImage',
-      widgetName: 'image'
+      widgetName: 'image',
     })
     expect(photoGroup?.mediaType).toBe('image')
     expect(photoGroup?.representative.nodeType).toBe('LoadImage')
@@ -627,14 +627,14 @@ describe('groupCandidatesByMediaType', () => {
       makeCandidate('1', 'sound.mp3', {
         nodeType: 'LoadAudio',
         widgetName: 'audio',
-        mediaType: 'audio'
+        mediaType: 'audio',
       }),
       makeCandidate('2', 'photo.png'),
       makeCandidate('3', 'clip.mp4', {
         nodeType: 'LoadVideo',
         widgetName: 'file',
-        mediaType: 'video'
-      })
+        mediaType: 'video',
+      }),
     ]
 
     const result = groupCandidatesByMediaType(candidates)
@@ -649,8 +649,8 @@ describe('groupCandidatesByMediaType', () => {
       makeCandidate('1', 'clip.mp4', {
         nodeType: 'LoadVideo',
         widgetName: 'file',
-        mediaType: 'video'
-      })
+        mediaType: 'video',
+      }),
     ]
 
     const result = groupCandidatesByMediaType(candidates)
@@ -662,7 +662,7 @@ describe('groupCandidatesByMediaType', () => {
     const candidates = [
       makeCandidate('1', 'a.png'),
       makeCandidate('2', 'b.png'),
-      makeCandidate('3', 'a.png')
+      makeCandidate('3', 'a.png'),
     ]
 
     const result = groupCandidatesByMediaType(candidates)
@@ -670,7 +670,7 @@ describe('groupCandidatesByMediaType', () => {
     expect(result[0].mediaType).toBe('image')
     expect(result[0].items).toHaveLength(2)
     expect(
-      result[0].items.find((i) => i.name === 'a.png')?.referencingNodes
+      result[0].items.find((i) => i.name === 'a.png')?.referencingNodes,
     ).toHaveLength(2)
   })
 })
@@ -680,18 +680,18 @@ describe('missing media references', () => {
     const groups = groupCandidatesByMediaType([
       makeCandidate('1', 'shared.png'),
       makeCandidate('2', 'shared.png'),
-      makeCandidate('3', 'other.png')
+      makeCandidate('3', 'other.png'),
     ])
 
     expect(groups).toHaveLength(1)
     expect(groups[0].items).toHaveLength(2)
     expect(countMissingMediaReferences(groups)).toBe(3)
     expect(
-      getMissingMediaReferences(groups).map(({ nodeRef }) => nodeRef)
+      getMissingMediaReferences(groups).map(({ nodeRef }) => nodeRef),
     ).toEqual([
       expect.objectContaining({ nodeId: '1' }),
       expect.objectContaining({ nodeId: '2' }),
-      expect.objectContaining({ nodeId: '3' })
+      expect.objectContaining({ nodeId: '3' }),
     ])
   })
 })
@@ -708,7 +708,7 @@ describe('verifyMediaCandidates', () => {
 
   function stubAssets({ input = [], output = [], remote = [] }: AssetSources) {
     vi.mocked(api.fetchApi).mockImplementation(async () =>
-      Response.json({ assets: remote, total: remote.length, has_more: false })
+      Response.json({ assets: remote, total: remote.length, has_more: false }),
     )
     const store = useAssetsStore()
     store.inputAssets = fromPartial({ items: input })
@@ -732,48 +732,48 @@ describe('verifyMediaCandidates', () => {
       name: 'photo.png',
       input: [makeAsset('photo.png')],
       isMissing: false,
-      fetched: false
+      fetched: false,
     },
     {
       source: 'output store',
       name: 'photo.png [output]',
       output: [makeAsset('photo.png')],
       isMissing: false,
-      fetched: false
+      fetched: false,
     },
     {
       source: 'store hash',
       name: blakeHash,
       input: [makeAsset('stored.png', blakeHash)],
       isMissing: false,
-      fetched: false
+      fetched: false,
     },
     {
       source: 'remote match',
       name: 'photo.png [input]',
       remote: [makeAsset('photo.png')],
       isMissing: false,
-      fetched: true
+      fetched: true,
     },
     {
       source: 'remote miss',
       name: 'photo.png [input]',
       isMissing: true,
-      fetched: true
+      fetched: true,
     },
     {
       source: 'store miss without assets',
       name: 'photo.png',
       assetsEnabled: false,
       isMissing: undefined,
-      fetched: false
+      fetched: false,
     },
     {
       source: 'store hash under a subfolder',
       name: 'myproject/aa11.png [output]',
       output: [makeAsset('img_00001_.png', 'aa11.png')],
       isMissing: false,
-      fetched: false
+      fetched: false,
     },
     {
       source: 'store name in another subfolder without assets',
@@ -781,8 +781,8 @@ describe('verifyMediaCandidates', () => {
       output: [makeAsset('photo.png')],
       assetsEnabled: false,
       isMissing: undefined,
-      fetched: false
-    }
+      fetched: false,
+    },
   ])(
     'resolves from $source',
     async ({ name, assetsEnabled = true, isMissing, fetched, ...sources }) => {
@@ -794,7 +794,7 @@ describe('verifyMediaCandidates', () => {
 
       expect(candidates[0].isMissing).toBe(isMissing)
       expect(hashLookups().length > 0).toBe(fetched)
-    }
+    },
   )
 
   it('queries remote assets once per name by unannotated name', async () => {
@@ -802,13 +802,13 @@ describe('verifyMediaCandidates', () => {
     const { signal } = new AbortController()
     const candidates = [
       makeCandidate('1', 'photo.png [input]', { isMissing: undefined }),
-      makeCandidate('2', 'photo.png [input]', { isMissing: undefined })
+      makeCandidate('2', 'photo.png [input]', { isMissing: undefined }),
     ]
 
     await verifyMediaCandidates(candidates, { signal })
 
     expect(hashLookups()).toEqual([
-      ['/assets?hash=photo.png&include_public=true&limit=1', { signal }]
+      ['/assets?hash=photo.png&include_public=true&limit=1', { signal }],
     ])
     expect(candidates.map((c) => c.isMissing)).toEqual([true, true])
   })
@@ -818,14 +818,14 @@ describe('verifyMediaCandidates', () => {
     const { signal } = new AbortController()
     const candidates = [
       makeCandidate('1', 'clipspace/blake3:bb22 [input]', {
-        isMissing: undefined
-      })
+        isMissing: undefined,
+      }),
     ]
 
     await verifyMediaCandidates(candidates, { signal })
 
     expect(hashLookups()).toEqual([
-      ['/assets?hash=blake3%3Abb22&include_public=true&limit=1', { signal }]
+      ['/assets?hash=blake3%3Abb22&include_public=true&limit=1', { signal }],
     ])
   })
 
@@ -834,7 +834,7 @@ describe('verifyMediaCandidates', () => {
     async (name) => {
       stubAssets({
         output: [makeAsset('folder-named.png', 'deadbeef')],
-        remote: [makeAsset('unrelated.png', 'cc33.png')]
+        remote: [makeAsset('unrelated.png', 'cc33.png')],
       })
       const candidates = [makeCandidate('1', name, { isMissing: undefined })]
 
@@ -842,14 +842,14 @@ describe('verifyMediaCandidates', () => {
 
       expect(candidates[0].isMissing).toBe(true)
       expect(hashLookups()).toEqual([])
-    }
+    },
   )
 
   it('leaves resolved candidates untouched', async () => {
     stubAssets({})
     const candidates = [
       makeCandidate('1', 'a.png', { isMissing: true }),
-      makeCandidate('2', 'b.png', { isMissing: false })
+      makeCandidate('2', 'b.png', { isMissing: false }),
     ]
 
     await verifyMediaCandidates(candidates)
@@ -864,8 +864,8 @@ describe('verifyMediaCandidates', () => {
 
     await expect(
       verifyMediaCandidates([
-        makeCandidate('1', 'photo.png', { isMissing: undefined })
-      ])
+        makeCandidate('1', 'photo.png', { isMissing: undefined }),
+      ]),
     ).rejects.toThrow('offline')
   })
 
@@ -875,11 +875,11 @@ describe('verifyMediaCandidates', () => {
     stubAssets({})
     vi.mocked(api.fetchApi).mockRejectedValue(controller.signal.reason)
     const candidates = [
-      makeCandidate('1', 'photo.png', { isMissing: undefined })
+      makeCandidate('1', 'photo.png', { isMissing: undefined }),
     ]
 
     await expect(
-      verifyMediaCandidates(candidates, { signal: controller.signal })
+      verifyMediaCandidates(candidates, { signal: controller.signal }),
     ).resolves.toBeUndefined()
     expect(candidates[0].isMissing).toBeUndefined()
   })

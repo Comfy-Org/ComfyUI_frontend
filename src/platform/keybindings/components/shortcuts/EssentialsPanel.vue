@@ -14,7 +14,7 @@ import { computed } from 'vue'
 
 import {
   ESSENTIALS_CONFIG,
-  useCommandSubcategories
+  useCommandSubcategories,
 } from '@/platform/keybindings/composables/useCommandSubcategories'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
@@ -23,11 +23,11 @@ import ShortcutsList from './ShortcutsList.vue'
 const commandStore = useCommandStore()
 
 const essentialsCommands = computed(() =>
-  commandStore.commands.filter((cmd) => cmd.category === 'essentials')
+  commandStore.commands.filter((cmd) => cmd.category === 'essentials'),
 )
 
 const { subcategories: essentialsSubcategories } = useCommandSubcategories(
   essentialsCommands,
-  ESSENTIALS_CONFIG
+  ESSENTIALS_CONFIG,
 )
 </script>

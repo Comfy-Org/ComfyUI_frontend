@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -17,15 +18,15 @@ async function readNodes(page: Page): Promise<RenderedGraphNode[]> {
   return page.evaluate(() =>
     window.app!.graph.nodes.map((node) => ({
       id: String(node.id),
-      pos: [node.pos[0], node.pos[1]] as [number, number]
-    }))
+      pos: [node.pos[0], node.pos[1]] as [number, number],
+    })),
   )
 }
 
 async function readGraphMouse(page: Page): Promise<[number, number]> {
   return page.evaluate(() => [
     window.app!.canvas.graph_mouse[0],
-    window.app!.canvas.graph_mouse[1]
+    window.app!.canvas.graph_mouse[1],
   ])
 }
 
@@ -42,7 +43,7 @@ test.describe(
 
     test('a node pasted right before a workflow-tab switch keeps its pasted position after the follower resubscribes', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
       // The follower binds and subscribes on the first turn's ack.
@@ -55,7 +56,7 @@ test.describe(
           await agentConversation.vueNodes.selectNode(before[2].id)
           await page.keyboard.press('ControlOrMeta+c')
           await page.locator('#graph-canvas').hover({
-            position: { x: 413, y: 547 }
+            position: { x: 413, y: 547 },
           })
           await expect.poll(() => readGraphMouse(page)).not.toEqual([0, 0])
           const pastePosition = await readGraphMouse(page)
@@ -66,9 +67,9 @@ test.describe(
             .toBe(before.length + 1)
           const beforeIds = new Set(before.map((node) => node.id))
           const node = (await readNodes(page)).find(
-            (candidate) => !beforeIds.has(candidate.id)
+            (candidate) => !beforeIds.has(candidate.id),
           )
-          if (!node) throw new Error('paste did not add a new node')
+          assert(node, 'paste did not add a new node')
           expect(node.pos[0]).toBeCloseTo(pastePosition[0], 6)
           expect(node.pos[1]).toBeCloseTo(pastePosition[1], 6)
           return node
@@ -91,7 +92,8 @@ test.describe(
         await expect
           .poll(
             async () =>
-              (await readNodes(page)).find((node) => node.id === pasted.id)?.pos
+              (await readNodes(page)).find((node) => node.id === pasted.id)
+                ?.pos,
           )
           .toEqual(pasted.pos)
       })
@@ -111,5 +113,5 @@ test.describe(
           .toContainEqual(pasted.pos)
       })
     })
-  }
+  },
 )

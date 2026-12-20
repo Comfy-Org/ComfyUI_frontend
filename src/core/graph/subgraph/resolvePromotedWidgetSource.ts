@@ -7,7 +7,7 @@ import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import { inputForWidget, promotedInputSource } from './promotedInputWidget'
 import {
   buildPromotedSourceExecutionId,
-  resolveConcretePromotedWidget
+  resolveConcretePromotedWidget,
 } from './resolveConcretePromotedWidget'
 
 type PromotedWidgetInput = INodeInputSlot & {
@@ -15,7 +15,7 @@ type PromotedWidgetInput = INodeInputSlot & {
 }
 
 function hasWidgetId(
-  input: INodeInputSlot | undefined
+  input: INodeInputSlot | undefined,
 ): input is PromotedWidgetInput {
   return input?.widgetId !== undefined
 }
@@ -31,7 +31,7 @@ interface ResolvedPromotedWidgetSource {
 export function resolvePromotedWidgetSource(
   rootGraph: LGraph | null | undefined,
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): ResolvedPromotedWidgetSource | undefined {
   if (!node.isSubgraphNode()) return undefined
 
@@ -44,7 +44,7 @@ export function resolvePromotedWidgetSource(
   const resolution = resolveConcretePromotedWidget(
     node,
     source.nodeId,
-    source.widgetName
+    source.widgetName,
   )
   if (resolution.status !== 'resolved') return undefined
 
@@ -57,11 +57,11 @@ export function resolvePromotedWidgetSource(
     sourceExecutionId: hostExecutionId
       ? buildPromotedSourceExecutionId(
           hostExecutionId,
-          resolution.resolved.nodePath
+          resolution.resolved.nodePath,
         )
       : undefined,
     sourceNode,
     sourceWidget,
-    sourceWidgetName: sourceWidget.name
+    sourceWidgetName: sourceWidget.name,
   }
 }

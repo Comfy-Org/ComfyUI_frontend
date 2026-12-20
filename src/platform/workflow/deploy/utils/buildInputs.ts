@@ -6,11 +6,11 @@ import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingM
 import { getCnrIdFromProperties } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import {
   collectReachableSubgraphDefinitions,
-  parseFlattenableSubgraphDefinitions
+  parseFlattenableSubgraphDefinitions,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 import type {
   FlattenableSubgraphDefinition,
-  FlattenableWorkflowNode
+  FlattenableWorkflowNode,
 } from '@/platform/workflow/core/utils/workflowFlattening'
 
 export interface NodePack {
@@ -27,7 +27,7 @@ export interface BuildInputs {
 }
 
 function widgetStrings(
-  values: readonly unknown[] | Record<string, unknown> | undefined
+  values: readonly unknown[] | Record<string, unknown> | undefined,
 ): string[] {
   if (!values) return []
   const list = Array.isArray(values) ? values : Object.values(values)
@@ -35,7 +35,7 @@ function widgetStrings(
 }
 
 function embeddedModelNames(
-  properties: Record<string, unknown> | undefined
+  properties: Record<string, unknown> | undefined,
 ): string[] {
   const models = properties?.models
   if (!Array.isArray(models)) return []
@@ -45,14 +45,14 @@ function embeddedModelNames(
     'name' in model &&
     typeof model.name === 'string'
       ? [model.name]
-      : []
+      : [],
   )
 }
 
 const CORE_PACK_ID = 'comfy-core'
 
 function recordedPack(
-  properties: Record<string, unknown> | undefined
+  properties: Record<string, unknown> | undefined,
 ): { id: string; version?: string } | undefined {
   const id = getCnrIdFromProperties(properties)
   if (!id || id === CORE_PACK_ID) return undefined
@@ -67,7 +67,7 @@ const zNode = z.object({
     .union([z.array(z.unknown()), z.record(z.string(), z.unknown())])
     .optional()
     .catch(undefined),
-  properties: z.record(z.string(), z.unknown()).optional().catch(undefined)
+  properties: z.record(z.string(), z.unknown()).optional().catch(undefined),
 })
 
 function parseNodes(nodes: readonly unknown[]): FlattenableWorkflowNode[] {
@@ -81,7 +81,7 @@ const zWorkflowShape = z.object({
   nodes: z.array(z.unknown()).catch([]),
   definitions: z
     .object({ subgraphs: z.array(z.unknown()).catch([]) })
-    .catch({ subgraphs: [] })
+    .catch({ subgraphs: [] }),
 })
 
 function workflowParts(graph: unknown): {
@@ -94,18 +94,18 @@ function workflowParts(graph: unknown): {
     roots: parseNodes(parsed.data.nodes),
     subgraphs: parseFlattenableSubgraphDefinitions(
       parsed.data.definitions.subgraphs,
-      parseNodes
-    )
+      parseNodes,
+    ),
   }
 }
 
 export type ModelInputLookup = (
-  nodeType: string
+  nodeType: string,
 ) => readonly (string | RegExp)[]
 
 function loaderModelValues(
   values: FlattenableWorkflowNode['widgets_values'],
-  inputs: readonly (string | RegExp)[]
+  inputs: readonly (string | RegExp)[],
 ): string[] {
   if (!values) return []
   if (Array.isArray(values))
@@ -115,13 +115,13 @@ function loaderModelValues(
     typeof value === 'string' &&
     value
       ? [value]
-      : []
+      : [],
   )
 }
 
 function modelNames(
   node: FlattenableWorkflowNode,
-  modelInputsFor: ModelInputLookup
+  modelInputsFor: ModelInputLookup,
 ): string[] {
   const embedded = embeddedModelNames(node.properties)
   const inputs = modelInputsFor(node.type)
@@ -132,14 +132,14 @@ function modelNames(
 export function deriveBuildInputs(
   graph: unknown,
   workflow: { name: string; fileName: string },
-  modelInputsFor: ModelInputLookup = () => []
+  modelInputsFor: ModelInputLookup = () => [],
 ): BuildInputs {
   const { roots, subgraphs } = workflowParts(graph)
   const definitions = collectReachableSubgraphDefinitions(roots, subgraphs)
   const subgraphIds = new Set(definitions.map((definition) => definition.id))
   const nodes = [
     ...roots,
-    ...definitions.flatMap((definition) => parseNodes(definition.nodes))
+    ...definitions.flatMap((definition) => parseNodes(definition.nodes)),
   ]
   const nodeClasses = new Set<string>()
   const packVersions = new Map<string, Set<string>>()
@@ -170,6 +170,6 @@ export function deriveBuildInputs(
     nodePacks: [...packVersions]
       .map(([id, versions]) => ({ id, versions: sorted(versions) }))
       .sort((a, b) => collator.compare(a.id, b.id)),
-    models: sorted(models)
+    models: sorted(models),
   }
 }

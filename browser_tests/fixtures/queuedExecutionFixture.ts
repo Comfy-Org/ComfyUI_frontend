@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -15,7 +15,7 @@ interface QueuedJob {
   id: string
   output: (
     node: string,
-    output: Parameters<ExecutionHelper['executed']>[2]
+    output: Parameters<ExecutionHelper['executed']>[2],
   ) => void
   progress: (node: string, value: number, max: number) => void
   start: () => void
@@ -28,7 +28,7 @@ export interface QueuedExecution {
 
 export const queuedExecutionFixture = mergeTests(
   comfyPageFixture,
-  webSocketFixture
+  webSocketFixture,
 ).extend<{
   queuedExecution: QueuedExecution
 }>({
@@ -44,7 +44,7 @@ export const queuedExecutionFixture = mergeTests(
     await page.route(promptUrl, async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       await route.fulfill({
-        json: { prompt_id: `test-job-${++jobCount}`, node_errors: {} }
+        json: { prompt_id: `test-job-${++jobCount}`, node_errors: {} },
       })
     })
 
@@ -55,9 +55,9 @@ export const queuedExecutionFixture = mergeTests(
             (response) =>
               promptUrl(new URL(response.url())) &&
               response.request().method() === 'POST' &&
-              response.ok()
+              response.ok(),
           ),
-          submit()
+          submit(),
         ])
         const { prompt_id: id } = acceptedPrompt.parse(await response.json())
         await expect
@@ -67,7 +67,7 @@ export const queuedExecutionFixture = mergeTests(
                 const executionStore = document
                   .getElementById('vue-app')
                   ?.__vue_app__?.config.globalProperties.$pinia._s.get(
-                    'execution'
+                    'execution',
                   )
                 const job: unknown = executionStore?.queuedJobs[jobId]
                 return (
@@ -77,7 +77,7 @@ export const queuedExecutionFixture = mergeTests(
                   !!job.workflow
                 )
               }, id),
-            { message: `Waiting for ComfyUI to register queued job ${id}` }
+            { message: `Waiting for ComfyUI to register queued job ${id}` },
           )
           .toBe(true)
         return {
@@ -93,12 +93,12 @@ export const queuedExecutionFixture = mergeTests(
           },
           start() {
             execution.executionStart(id)
-          }
+          },
         }
       },
       status(remaining) {
         execution.status(remaining)
-      }
+      },
     })
-  }
+  },
 })

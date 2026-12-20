@@ -657,7 +657,7 @@ export type AgentLlmError = {
      */
     message: string
     /**
-     * Set only on the proxy's admission refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`) or the pause (`agent_paused` or `workspace_paused`). Absent on Anthropic's own errors.
+     * Set only on the proxy's own refusals: the capacity wait (`queue_full`, `queue_position`, `user_inflight`, `workspace_inflight` or `lease_capped`), the pause (`agent_paused` or `workspace_paused`), or a CSAM 403 `content_restricted` (`csam_known`, `csam_turn_stopped` or `csam_unscannable`). Absent on Anthropic's own errors.
      */
     reason?: string
     /**
@@ -1198,6 +1198,12 @@ export type AgentStartTurnRequest = {
    * Filenames already uploaded to the input namespace, as on the message route.
    */
   attachments?: Array<string>
+  /**
+   * Optional nodes selected on the canvas ({node_ids, workflow_id}), as on the message route: context for "this node" prompts, never the request's target. Only with `workflow`, whose node ids it names; refused with 400 without it.
+   */
+  canvas_selection?: {
+    [key: string]: unknown
+  }
   model_selection?: AgentModelSelection
   /**
    * The user message that starts the turn.
@@ -1723,6 +1729,40 @@ export type AssetInfo = {
   storage_url: string
 }
 
+export type AssetLineageResponse = JobInputsResponse & {
+  asset: {
+    /**
+     * `blake3:<hex>`; null when not yet computed.
+     */
+    hash: string | null
+    id: string
+  }
+  capture: LineageCapture
+  /**
+   * The producing job. Null when there is none or the caller cannot read it; the two look the same on purpose.
+   */
+  job: {
+    create_time: string
+    id: string
+    /**
+     * The job's status, as on `GET /api/jobs/{job_id}`.
+     */
+    status: string
+  } | null
+}
+
+export type AssetLineageSourcesResponse = {
+  groups: Array<LineageGroup>
+  /**
+   * Pass back as `cursor` for the next page. Absent on the last page.
+   */
+  next_cursor?: string
+  /**
+   * The scan stopped at its cap of 1,000 readable candidates, so the list was cut.
+   */
+  truncated: boolean
+}
+
 /**
  * Metadata for a remotely hosted asset resolved by URL.
  */
@@ -1863,10 +1903,6 @@ export type AuthenticateResponse = {
    */
   method: 'sso' | 'password' | 'session' | 'firebase'
   /**
-   * The SSO organization's display name, when `method` is `sso`
-   */
-  organization_name?: string
-  /**
    * Path that starts the organization's SSO, when `method` is `sso`; add `return_to`
    */
   start_url?: string
@@ -2006,6 +2042,10 @@ export type AutoReloadSettings = {
    */
   last_failure_reason: string | null
   /**
+   * Latest unresolved pre-charge block. Null means there is no notice to show.
+   */
+  last_skipped_reload?: SkippedAutoReload | null
+  /**
    * The largest monthly_budget_cents an enabled save accepts.
    */
   max_monthly_budget_cents: number
@@ -2024,6 +2064,10 @@ export type AutoReloadSettings = {
    *
    */
   monthly_budget_is_default: boolean
+  /**
+   * Whether applicable tax counts toward the limit, even before enrollment. Credits use the subtotal.
+   */
+  monthly_limit_includes_tax?: boolean
   /**
    * Enabled, but no budget cycle is known, monthly_budget_cents is null, or the remaining budget cannot fund even the smallest automatic reload, from one credit below threshold_credits to target_credits. Always false when disabled. Read guidance only; it does not enforce charging.
    */
@@ -2115,12 +2159,12 @@ export type AutoReloadSettingsRequest = {
 }
 
 /**
- * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but auto top-up did not turn on; send the owner to set it up in Billing. not_attempted: the payment did not succeed (or the checkout expired). Not the current status; read GET /api/billing/auto-reload.
+ * Did auto top-up turn on with a purchase sent with auto_top_up; absent otherwise, so absence is not "off". pending: payment or activation has not finished; keep polling. on: on with auto_top_up's settings. failed: payment and credits stand but this purchase did not enable auto top-up. Direct the owner to set it up in Billing unless auto_top_up_activation_reason is consent_changed. In that case, explain that the terms changed without prompting the owner to re-enable it. not_attempted: the payment did not succeed (or the checkout expired). Read GET /api/billing/auto-reload for the current status.
  */
 export type AutoTopUpActivation = 'pending' | 'on' | 'failed' | 'not_attempted'
 
 /**
- * Only when auto_top_up_activation is failed. An auto_top_up_setup reason (GET /api/billing/capabilities) or activation_error. For support and analytics, not copy.
+ * Only when auto_top_up_activation is failed. A setup reason, activation_error or consent_changed. For consent_changed the terms changed during checkout. Never display a raw code.
  */
 export type AutoTopUpActivationReason = string
 
@@ -2195,10 +2239,9 @@ export type AutoTopUpSetup = {
 }
 
 /**
- * A billing address for a company Stripe customer. city and postal_code
- * are optional because some countries (e.g. Hong Kong, the UAE, Panama)
- * have no postal code and are not collected for them; Stripe validates
- * what a given country actually requires.
+ * A Stripe billing address. US subscription tax previews require city,
+ * state and postal_code in addition to line1 and country. Stripe validates
+ * the address requirements for other countries.
  *
  */
 export type BillingAddress = {
@@ -2211,6 +2254,37 @@ export type BillingAddress = {
   line2?: string
   postal_code?: string
   state?: string
+}
+
+export type BillingAddressSkip = {
+  /**
+   * Recovery action for this caller. Null means this session cannot act. The owner may still be able to help.
+   */
+  action: 'update_billing_address' | null
+  /**
+   * Stable key for deduplicating this notice across retries.
+   */
+  id: string
+  /**
+   * Why the reload stopped before payment.
+   */
+  reason: 'billing_address_missing'
+  /**
+   * Time of the first blocked attempt.
+   */
+  skipped_at: string
+}
+
+export type BillingAddressStatus = {
+  /**
+   * correction_required prompts the owner to correct a reviewed location.
+   * verified confirms that a previously flagged customer now has a recognized address.
+   * not_required hides the prompt without confirming a correction.
+   * unconfirmed retains an existing prompt for this workspace and never confirms success.
+   *
+   */
+  status: 'correction_required' | 'verified' | 'not_required' | 'unconfirmed'
+  workspace_id: string
 }
 
 /**
@@ -4176,6 +4250,14 @@ export type BillingPlansResponse = {
   team_credit_stops?: TeamCreditStops
 }
 
+export type BillingProfileSessionRequest = {
+  /**
+   * Exact Cloud Plan and Credits URL for this workspace.
+   */
+  return_url: string
+  workspace_id: string
+}
+
 /**
  * Answers "should this client show and apply a promotion right now?". Non-null means yes: show the offer, put `promotion_code` on plan links and follow `auto_apply` at checkout. Null means no promotion is running, and clients show and apply nothing. It is not a statement about the caller: it does not say this visitor or workspace qualifies, and a code restricted to first-time customers is still refused at checkout for anyone else.
  */
@@ -5358,7 +5440,7 @@ export type CccProviderList = {
 export type CccPublicItemsPage = ContentCatalogProjection & {
   has_more: boolean
   /**
-   * Opaque continuation bound to this query and publication identity; omitted on the last page.
+   * Opaque continuation bound to this query. It continues after a publication or revert at the current Live; omitted on the last page.
    */
   next_cursor?: string
   page_size: number
@@ -5447,6 +5529,10 @@ export type CccSiteTagUsageItem = {
  * One app page at its Draft head, with only what a Desktop card shows.
  */
 export type CccStaffApp = {
+  /**
+   * Badges configured on this draft's card. A crown is a display choice and does not determine whether a run costs credits.
+   */
+  badges?: Array<CccStaffAppBadge>
   description: string
   /**
    * The Draft head's compatibility.desktop.draft_page, returned only where catalog-api has draft links turned on (staging and production), and there present when it is an https address on a comfy-website-preview-pr-<n>.vercel.app preview deploy whose path starts with /apps/<slug>/, with no query or fragment. Absent when draft links are off, and when unset or anything else.
@@ -5482,6 +5568,19 @@ export type CccStaffApp = {
   status: 'not_live' | 'unpublished' | 'hidden' | 'scheduled' | 'live'
   title: string
   uid: string
+}
+
+export type CccStaffAppBadge = {
+  description?: {
+    en: string
+    'zh-CN'?: string
+  }
+  id: string
+  style: 'crown' | 'chip' | 'label'
+  text: {
+    en: string
+    'zh-CN'?: string
+  }
 }
 
 /**
@@ -6254,7 +6353,7 @@ export type CloudWorkflowCompatibility = {
   /**
    * The posted models Comfy Cloud's model list does not have in the posted folder and, for a signed-in caller, whose upload a run would pick (the newest with that name among the caller's own uploads and the public model catalog) is not in the posted folder either, in the order they were posted. A value VAELoader offers that is not a file in `vae` (`pixel_space`, a TAESD name), posted under `vae`, is not listed when the VAELoader a browser on Comfy Cloud (no pick) is served lists it. Absent when the request has no `models`.
    */
-  missing_models?: Array<CompatibilityModel>
+  missing_models?: Array<MissingCompatibilityModel>
   /**
    * The posted node types a browser on Comfy Cloud (no pick) is not served, hidden ones included, in the order they were posted.
    */
@@ -6262,7 +6361,7 @@ export type CloudWorkflowCompatibility = {
 }
 
 /**
- * A model file and the ComfyUI model folder it is read from.
+ * A model loader value and the ComfyUI model folder its input reads.
  */
 export type CompatibilityModel = {
   /**
@@ -6270,7 +6369,7 @@ export type CompatibilityModel = {
    */
   folder: string
   /**
-   * The file name, such as `sd_xl_base_1.0.safetensors`.
+   * The loader value, such as `sd_xl_base_1.0.safetensors` or `pixel_space`.
    */
   name: string
 }
@@ -6754,7 +6853,7 @@ export type DeploymentCompatibilityRequest = {
  */
 export type DeploymentModel = {
   /**
-   * Why the file could not be added, for the log; set once the entry has failed, and kept if it is then removed. Not for display: the editor says "<file> was not added to this deployment. Remove it and add it again."
+   * Why the file could not be added, or why its removal did not finish, for the log; set once the entry has failed, and kept if it is then removed. Not for display, and the editor cannot tell the two apart: it says "<file> was not added to or removed from this deployment. Remove it, then add it again if you still need it."
    */
   failure?: string
   /**
@@ -6770,7 +6869,7 @@ export type DeploymentModel = {
    */
   sizeBytes: number
   /**
-   * `adding` until the deployment's workers can use the file, `ready` once they can, `failed` where it could not be added, and `removing` once a removal was asked.
+   * `adding` until the deployment's workers can use the file, `ready` once they can, `failed` where it could not be added or where its removal did not finish, and `removing` once a removal was asked. A failed removal leaves the file where the workers may still load it, and removing the entry again retries it.
    */
   status: 'adding' | 'ready' | 'failed' | 'removing'
   /**
@@ -6799,7 +6898,7 @@ export type DeploymentModelUpload = {
    */
   blobId: string
   /**
-   * True when the request said `reuse: true` and the workspace already held these exact bytes: blobId names that blob, uploadUrl, expiresAt and parts are absent, and nothing is uploaded. False on every fresh upload, which comes in one of two forms: a single upload carries uploadUrl and expiresAt, and one the request asked for with `parts: true` carries `parts`, each piece with its own link, and neither uploadUrl nor expiresAt. Branch on this, not on uploadUrl being absent.
+   * True when the request allowed reuse and the workspace already held these bytes: blobId names a blob on them, uploadUrl, expiresAt and parts are absent, and nothing is uploaded. False on every fresh upload, which comes in one of two forms: a single upload carries uploadUrl and expiresAt, and one the request asked for with `parts: true` carries `parts`, each piece with its own link, and neither uploadUrl nor expiresAt. Branch on this, not on uploadUrl being absent.
    */
   deduplicated: boolean
   /**
@@ -6892,7 +6991,7 @@ export type DeploymentModelUploadRequest = {
    */
   parts?: boolean
   /**
-   * True lets comfy-builder answer with a blob the workspace already holds for these bytes, `deduplicated: true` and no uploadUrl.
+   * Whether comfy-builder may answer with a blob the workspace already holds for these bytes, `deduplicated: true` and no uploadUrl. False always gets a fresh upload. True or absent is reuse; comfy-builder's CreateBlobRequest.reuse says what it matches.
    */
   reuse?: boolean
   sha256: string
@@ -6951,6 +7050,10 @@ export type DeploymentStartPaymentRequired = {
   error_type?: string
   message: string
   [key: string]: unknown
+}
+
+export type DesktopLoginCodeCancelRequest = {
+  code: string
 }
 
 /**
@@ -7120,6 +7223,14 @@ export type DocSubscribedData = {
    */
   message?: string
   ok: boolean
+  /**
+   * Node classes a catalog_mismatch refusal named, sorted and de-duplicated. Only classes the agent's current node catalog defines are listed; a class the catalog does not know is user content and is never sent. Present only with catalog_mismatch, for telemetry.
+   */
+  refused_classes?: Array<string>
+  /**
+   * The doc host's uncapped count of catalog problems behind a catalog_mismatch refusal, including classes not listed in refused_classes. Present only with catalog_mismatch.
+   */
+  refused_total?: number
   /**
    * Current document sequence. On an accepted subscription, omission means sequence 0 (the document has not been minted yet).
    */
@@ -8495,6 +8606,25 @@ export type JobHeldBudget = {
 }
 
 /**
+ * A job's inputs as the caller sees them.
+ */
+export type JobInputsResponse = {
+  inputs: Array<LineageInput>
+  /**
+   * True when every file input the stored graph names has a recorded input link. Says nothing about whether the caller can read the matched record. Also false for a scan, a removed graph, or a call that left slots unresolved past its per-call cap (`reason: too_many_inputs`), none of which depends on the caller. Do not read false as an error: it says the list may be partial.
+   */
+  inputs_complete: boolean
+  /**
+   * False when no input links were recorded (jobs from before recording, or a lost write): `inputs` then come from a best-effort scan of the stored graph, each with `reason: not_recorded`, and an empty list does not mean the job read nothing.
+   */
+  inputs_recorded: boolean
+  /**
+   * Whether the job's stored graph is the one that ran: `intact` or `removed`. Null when the job has no capture. Open: clients tolerate unknown values.
+   */
+  stored_graph: string | null
+}
+
+/**
  * An asset produced by a job, enriched with the per-output node context
  * (`node_id`, `output_key`, `output_index`) correlated from the job's
  * execution outputs by content hash. The node-context fields are null
@@ -8673,6 +8803,114 @@ export type LabelRef = {
    * Slug identifier (e.g. "video-generation", "flux").
    */
   name: string
+}
+
+/**
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the saved workflow, every field is null, `pin` included, so a capture never reveals a workflow the caller cannot read. The fork ids are also null when not captured or not readable.
+ */
+export type LineageCapture = {
+  cloud_workflow_id: string | null
+  /**
+   * The version this one was copied from.
+   */
+  forked_from_version_id: string | null
+  /**
+   * The workflow this one was copied from.
+   */
+  forked_from_workflow_id: string | null
+  /**
+   * Whether the submitted canvas matched `workflow_version_id`: `verified`, `mismatch`, or `none` (no checked version). Null when the job has no checked version the caller can read. Open: clients tolerate unknown values.
+   */
+  pin: string | null
+  workflow_version_id: string | null
+} | null
+
+/**
+ * Copies of the same file with the same owner and sources ("N copies of the same upload"). Carries no owner id.
+ */
+export type LineageGroup = {
+  asset_ids: Array<string>
+  count: number
+  /**
+   * Set when the records were made by editing another file; `sources` then match that file.
+   */
+  edit: {
+    /**
+     * True for `edited`: the uploader's claim, which the server did not verify. False for `stripped`, the server's own record.
+     */
+    claimed: boolean
+    /**
+     * `edited` or `stripped`. Open: clients tolerate unknown values.
+     */
+    via: string
+  } | null
+  /**
+   * Readable outputs these records may have been made from.
+   */
+  sources: Array<LineageSource>
+  /**
+   * More readable sources matched than are listed.
+   */
+  sources_truncated: boolean
+}
+
+/**
+ * One input slot. When `state` is `unavailable`, `via`, `match`, `digest` and `asset_id` are null and `groups` is empty, so missing and restricted look the same.
+ */
+export type LineageInput = {
+  /**
+   * The matched record, set only when the caller can read it (`state` `ok` or `external`); null otherwise.
+   */
+  asset_id: string | null
+  /**
+   * `blake3:<hex>` of the bytes the job read.
+   */
+  digest: string | null
+  /**
+   * Readable candidate records, newest first, grouped as one card per set of copies with the same owner and sources. Hidden records are never listed or counted.
+   */
+  groups: Array<LineageGroup>
+  /**
+   * Position within a list-valued input; 0 otherwise.
+   */
+  item_index: number
+  /**
+   * How the record was matched; `digest` for every input today. Open: clients tolerate unknown values.
+   */
+  match: string | null
+  node_id: string
+  /**
+   * Set when the slot could not be checked against the graph: `not_recorded` (from a scan), `graph_removed` (the stored graph was removed, so which output used this input is unknown) or `too_many_inputs` (left unresolved past the per-call cap). Open: clients tolerate unknown values.
+   */
+  reason: string | null
+  /**
+   * The input name on the node.
+   */
+  slot: string
+  /**
+   * Opaque token naming this slot for `/lineage/sources`. Null when there is nothing to page.
+   */
+  slot_ref: string | null
+  /**
+   * `ok` (one readable record), `ambiguous` (several readable candidates), `deleted` (only soft-deleted records the caller can read remain), `external` (a readable record imported from a URL) or `unavailable` (everything else: nothing readable remains, someone else's deleted or hidden record, or a local file, whose `via` is null). Open: clients tolerate unknown values and render an unknown `state` as `unavailable`.
+   */
+  state: string
+  /**
+   * True when `groups` is not every readable match: the scan stopped at its candidate cap or the page is full. Page on with `GET /api/assets/{id}/lineage/sources` and `slot_ref`.
+   */
+  truncated: boolean
+  /**
+   * How the job got the file: `upload` or `output_ref` today. Open: clients tolerate unknown values.
+   */
+  via: string | null
+}
+
+export type LineageSource = {
+  asset_id: string
+  /**
+   * The output's job; null unless the caller can read it.
+   */
+  job_id: string | null
 }
 
 /**
@@ -8872,6 +9110,24 @@ export type Member = {
 }
 
 /**
+ * A missing model loader value and how to address it in Run on Comfy Cloud.
+ */
+export type MissingCompatibilityModel = {
+  /**
+   * The posted ComfyUI model folder.
+   */
+  folder: string
+  /**
+   * The posted model loader value.
+   */
+  name: string
+  /**
+   * True directs Run on Comfy Cloud to Deploy because this value is supplied by the loader rather than by a file in the posted folder (for example, a missing VAELoader TAESD value in `vae`). False directs the editor to the missing-models card; upload eligibility still depends on the file, folder, and workspace. Current servers include this field on every entry. When an older server omits it, the resolution is unknown.
+   */
+  requires_deployment?: boolean
+}
+
+/**
  * The `data` of a model_download WebSocket event: the latest state of one model file a Cloud job on a deployment downloads before ComfyUI starts it. Sent by the deployment's worker (services/comfy-deploy/containerruntime worker.py, _ModelNews) only when the job asked for live progress, for each file the job fetches and never for a file the release ships, all before the job's execution_start. A failed file ends the job: no other source is tried and the job is not retried, so its execution_error (or execution_interrupted, when a cancel was in flight) follows. New fields may be added; a client ignores the ones it does not read.
  */
 export type ModelDownloadData = {
@@ -9041,6 +9297,33 @@ export type ModelUploadTransferReport = {
   size_bytes: number
 }
 
+export type MonthlyLimitSkip = {
+  /**
+   * Recovery action for this caller. Null means this session cannot act. The owner may still be able to help.
+   */
+  action: 'change_monthly_limit' | null
+  /**
+   * Original total including tax in USD cents.
+   */
+  attempted_total_cents: number
+  /**
+   * Stable key for deduplicating this notice across retries.
+   */
+  id: string
+  /**
+   * Why the reload stopped before payment.
+   */
+  reason: 'monthly_limit'
+  /**
+   * USD cents left at that attempt. Read settings for the current budget.
+   */
+  remaining_limit_cents: number
+  /**
+   * Time of the first blocked attempt.
+   */
+  skipped_at: string
+}
+
 /**
  * The next charge to the card on file, as Stripe's invoice preview reported it, after proration, discounts, tax and account credit.
  */
@@ -9164,10 +9447,44 @@ export type OAuthAuthorizeRedirectResponse = {
 }
 
 /**
+ * Present when the user approves this sign-in for their whole account,
+ * not for one workspace, so the consent page asks for no workspace. The
+ * page then shows only the app, the account (`user_email`) and one
+ * Continue button: no workspace list, scopes or redirect URI. Continue
+ * posts `workspace_id` below with the usual decision, and the POST
+ * checks it as it checks a pick. The click stays: the app is a public
+ * client, so it is the only sign that the user started this sign-in.
+ *
+ * Set only for a first-party app whose grant may mint workspace tokens
+ * for every workspace the user belongs to: the client is on
+ * `WORKSPACE_MINT_OAUTH_CLIENTS` (Comfy Desktop), the request holds
+ * `comfy-cloud:workspace-token:mint` for the `comfy-cloud` audience, and
+ * `IngestConfig.OAuthCrossWorkspaceMintDisabled` is off. The app opens
+ * and switches workspaces itself. Absent for every other client, for a
+ * Desktop build that does not ask for the mint scope, while
+ * cross-workspace mints are switched off, and when the account has
+ * neither a personal workspace the page would list nor exactly one
+ * workspace: show the full consent screen with the workspace list.
+ *
+ */
+export type OAuthConsentAccountSignIn = {
+  /**
+   * The workspace to post as `workspace_id` when the user continues:
+   * their personal workspace, else (an SSO org has switched personal
+   * off) their only workspace. The grant is anchored to it, and the
+   * sign-in refreshes only while it stays usable. It is not the
+   * workspace the app opens.
+   *
+   */
+  workspace_id: string
+}
+
+/**
  * Server-side state describing the OAuth consent decision the user is being asked to make. Returned by GET /oauth/authorize when a valid Cloud session exists; the frontend renders the consent UI from this payload and POSTs the decision back. Browser never sees the original OAuth params on resume.
  *
  */
 export type OAuthConsentChallenge = {
+  account_sign_in?: OAuthConsentAccountSignIn
   /**
    * Human-readable name of the OAuth client requesting authorization, from oauth_clients.display_name.
    */
@@ -9209,6 +9526,18 @@ export type OAuthConsentChallenge = {
    * Scopes the client is requesting for this resource. The frontend should present these for the user to approve.
    */
   scopes: Array<string>
+  /**
+   * Display name of that account. Omitted when it has none.
+   */
+  user_display_name?: string
+  /**
+   * Email of the account the decision is made for: the signed-in
+   * session this challenge was read with. The consent page shows it so
+   * the user can check the account before continuing. Omitted when the
+   * session carries no email.
+   *
+   */
+  user_email?: string
   verified_client?: OAuthConsentVerifiedClient
   /**
    * Workspaces the user can select from. Membership is re-checked on POST.
@@ -9510,7 +9839,26 @@ export type PendingInvite = {
    */
   invited_at: string
   /**
-   * Invite token for constructing invite links. Empty for expired invites.
+   * Whether the invite can still be accepted, by the server's clock.
+   * Answers "does this email already have a live invite?" and "is this
+   * invite expired?"; clients read it instead of comparing
+   * `expires_at` with their own clock or checking `token`.
+   * - `pending`: the invite can still be accepted. Inviting the same
+   * email again is refused with 409 `CONFLICT` until the invite
+   * expires or is revoked.
+   * - `expired`: the invite can no longer be accepted. Inviting the
+   * same email again replaces it with a fresh invite.
+   * Absent only from servers that predate this field; treat absent as
+   * `pending`.
+   *
+   */
+  status?: 'pending' | 'expired'
+  /**
+   * Invite token for constructing invite links. Absent for expired
+   * invites, and for invites the caller may not manage (a Workspace
+   * admin gets the token of member invites only). Not an expiry
+   * signal: read `status` for that.
+   *
    */
   token?: string
 }
@@ -9823,6 +10171,7 @@ export type PreviewPlanInfo = {
  * Request body for previewing the cost of a plan subscription change.
  */
 export type PreviewSubscribeRequest = {
+  billing_address?: BillingAddress
   /**
    * Client-minted identifier for one checkout attempt, generated when
    * the customer starts checkout and sent on every request and
@@ -9861,6 +10210,10 @@ export type PreviewSubscribeResponse = {
   allowed: boolean
   amount_due_cents?: number
   /**
+   * The first invoice requires a quote with automatic tax before payment.
+   */
+  automatic_tax?: boolean
+  /**
    * Credit from the customer's existing account balance applied to
    * today's charge (the invoice's starting balance, capped at the
    * total). Present only on Stripe-rated quotes that invoice today in
@@ -9870,6 +10223,7 @@ export type PreviewSubscribeResponse = {
    *
    */
   balance_applied_cents?: number
+  billing_address_prefill?: BillingAddress
   /**
    * The date the current subscription is set to end because a
    * cancellation is scheduled. Present only when a cancellation is
@@ -10030,6 +10384,10 @@ export type PreviewSubscribeResponse = {
    *
    */
   subtotal_cents?: number
+  /**
+   * First invoice tax in cents. Absent while waiting for a billing address.
+   */
+  tax_cents?: number
   /**
    * Type of subscription transition
    */
@@ -10751,7 +11109,7 @@ export type ReleaseUnsupportedPacks = {
 }
 
 /**
- * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. hosted_invoice_url is a bearer payment link.
+ * The newest open renewal invoice of the workspace's Stripe subscription (active, or canceled but not yet ended). Returned only to workspace owners on the stripe billing rail while billing_status is payment_failed or paused, and not while a payment for it is processing. Carries no payment link: clients send the owner to the Stripe customer portal to pay.
  */
 export type RenewalInvoice = {
   /**
@@ -10762,10 +11120,6 @@ export type RenewalInvoice = {
    * Lowercase ISO currency code.
    */
   currency: string
-  /**
-   * Stripe-hosted page where the customer can pay the invoice.
-   */
-  hosted_invoice_url: string
   /**
    * When Stripe will next retry automatically; absent when no retry is scheduled.
    */
@@ -10899,10 +11253,6 @@ export type RevokeAllSessionsResponse = {
 }
 
 export type SsoDiscoverResponse = {
-  /**
-   * Display name of the organization, when `sso` is true
-   */
-  organization_name?: string
   /**
    * When `sso` is true: whether the organization requires SSO (true) or only offers it (false, an organization in optional mode, whose people keep their other sign-ins). Absent means required.
    */
@@ -11058,6 +11408,14 @@ export type SetProjectMemberRequest = {
   role: ProjectRole
 }
 
+export type SkippedAutoReload =
+  | ({
+      reason: 'monthly_limit'
+    } & MonthlyLimitSkip)
+  | ({
+      reason: 'billing_address_missing'
+    } & BillingAddressSkip)
+
 /**
  * The exhausted budget. Workspace Owners also receive its ID, scope ID, mode, and amounts.
  */
@@ -11154,6 +11512,8 @@ export type SubscribeRequest = {
   /**
    * Client-provided key to prevent duplicate operations.
    * If a billing op with this key already exists, returns the existing op instead of creating a new one.
+   * If that op failed, the request is refused with 400 PREVIOUS_OPERATION_FAILED; retry with a new key.
+   * If that op is parked until someone reconciles it, the request is refused with 400 BILLING_RECONCILIATION_REQUIRED.
    *
    */
   idempotency_key?: string
@@ -11545,6 +11905,116 @@ export type TasksListResponse = {
 }
 
 /**
+ * Workspace certificate review state. Receipt alone never changes the active Stripe tax treatment.
+ */
+export type TaxExemption = TaxExemptionState & {
+  /**
+   * Show upload only when true. False for ineligible accounts, readers without billing management, and pending, approved or declined submissions. This is a presentation hint only. Upload rechecks access and state.
+   */
+  can_upload: boolean
+  /**
+   * First effective day for approved.
+   */
+  effective_from?: string
+  /**
+   * Last effective day for approved or expired.
+   */
+  effective_to?: string
+  /**
+   * Sanitized display name in all states except none and not_eligible.
+   */
+  file_name?: string
+  /**
+   * Billing legal name when available to the caller.
+   */
+  legal_name?: string
+  /**
+   * Customer-facing correction requested for needs_changes.
+   */
+  reason?: string
+  /**
+   * Approved requires a confirmed Stripe application. Hide the section for not_eligible.
+   */
+  status:
+    | 'not_eligible'
+    | 'none'
+    | 'under_review'
+    | 'needs_changes'
+    | 'declined'
+    | 'approved'
+    | 'expired'
+  /**
+   * Submission time for under_review, always UTC with a trailing Z.
+   */
+  submitted_at?: string
+  workspace_id: string
+}
+
+export type TaxExemptionApproved = {
+  effective_from: string
+  effective_to: string
+  file_name: string
+  status: 'approved'
+}
+
+export type TaxExemptionDeclined = {
+  file_name: string
+  status: 'declined'
+}
+
+export type TaxExemptionExpired = {
+  effective_to: string
+  file_name: string
+  status: 'expired'
+}
+
+export type TaxExemptionNeedsChanges = {
+  file_name: string
+  reason: string
+  status: 'needs_changes'
+}
+
+export type TaxExemptionNone = {
+  status: 'none'
+}
+
+export type TaxExemptionNotEligible = {
+  status: 'not_eligible'
+}
+
+export type TaxExemptionState =
+  | ({
+      status: 'not_eligible'
+    } & TaxExemptionNotEligible)
+  | ({
+      status: 'none'
+    } & TaxExemptionNone)
+  | ({
+      status: 'under_review'
+    } & TaxExemptionUnderReview)
+  | ({
+      status: 'needs_changes'
+    } & TaxExemptionNeedsChanges)
+  | ({
+      status: 'declined'
+    } & TaxExemptionDeclined)
+  | ({
+      status: 'approved'
+    } & TaxExemptionApproved)
+  | ({
+      status: 'expired'
+    } & TaxExemptionExpired)
+
+export type TaxExemptionUnderReview = {
+  file_name: string
+  status: 'under_review'
+  /**
+   * Submission time, always UTC with a trailing Z.
+   */
+  submitted_at: string
+}
+
+/**
  * A selectable preset on the team pricing slider. Echoed on subscribe via
  * team_credit_stop_id; the backend owns the resolved amounts. credits is a
  * RAW monthly credit count (not cents). Save% is derived by the FE as
@@ -11776,6 +12246,22 @@ export type TopupPurchase = {
    */
   auto_top_up?: TopupAutoTopUpSettings
   /**
+   * Outcome of hosted enrollment, independent of the credit grant.
+   */
+  auto_top_up_activation?: 'pending' | 'on' | 'failed' | 'not_attempted'
+  /**
+   * Only on failed enrollment. consent_changed means a later settings, default card or spending limit change prevented activation. The credit purchase succeeded. Use the generic message for an absent or unrecognized reason.
+   */
+  auto_top_up_activation_reason?: 'consent_changed'
+  /**
+   * Present only for a fresh purchase eligible for hosted enrollment. A token is valid only for hosted checkout. Echo only after explicit confirmation of these exact terms.
+   */
+  auto_top_up_consent_token?: string
+  /**
+   * True asks to save the paid card as the default for future reloads. False uses the existing default card.
+   */
+  auto_top_up_save_card?: boolean
+  /**
    * The latest payment attempt; read GET /api/billing/ops/{id} for its details.
    */
   billing_op_id?: string
@@ -11783,6 +12269,10 @@ export type TopupPurchase = {
    * The latest attempt's operation status.
    */
   billing_op_status?: string
+  /**
+   * Monthly limit in cents fixed at purchase creation, including tax on automatic reloads. Present only on purchases bound to hosted enrollment. These purchases can never use in-page payment, even after a tax rollback. If the current quote no longer requires hosted checkout, start a new purchase. Keep the original monthly_budget_cents omission on submit.
+   */
+  effective_monthly_budget_cents?: number
   expires_at: string
   purchase_id: string
   /**
@@ -11833,6 +12323,10 @@ export type TopupQuoteResponse = {
    *
    */
   expires_at: string
+  /**
+   * True when a new manual purchase must use hosted Checkout to confirm the final total including tax. Omitted or false permits the ordinary payment selection. This is not authorization. A purchase ID must stay bound on the hosted route.
+   */
+  hosted_checkout_required?: boolean
   /**
    * Environment-configured Stripe payment method configuration for
    * one-time credit top-up checkout. Omitted when not configured.
@@ -12575,16 +13069,20 @@ export type WorkspaceDeploymentList = {
    */
   gone_default_deployment_id?: string
   /**
-   * The deployment this browser had picked, present only when it is no longer one of the workspace's live deployments (deleted, or no longer the workspace's). Every catalog read and submit already ran this browser on Comfy Cloud for it. The response leaves the cookie untouched, so an older listing cannot overwrite a newer pick. The stale cookie remains an explicit browser pick (pick_source `browser`), so a workspace default set later does not move this browser. The browser is on Comfy Cloud and picked_deployment_id is absent. Subsequent listings report the same gone id until the cookie changes or expires.
+   * The deployment this browser had picked, present only when it is no longer one of the workspace's live deployments (deleted, or no longer the workspace's). When pick_required is false (the default project or with Projects off), every catalog read and submit already ran this browser on Comfy Cloud for it; when pick_required is true (a non-default selected project), there is no Comfy Cloud fallback and the person must pick again. The response leaves the cookie untouched, so an older listing cannot overwrite a newer pick. The stale cookie remains an explicit browser pick (pick_source `browser`), so a workspace default set later does not move this browser. picked_deployment_id is absent. Subsequent listings report the same gone id until the cookie changes or expires.
    */
   gone_picked_deployment_id?: string
   items: Array<WorkspaceDeployment>
+  /**
+   * Whether the caller must pick a deployment before submitting a run in the selected project because the server will not fall back to Comfy Cloud. True in any project, including the default project and with Projects off, when the browser's pick belongs to another project (submit refuses it). Also true when, in a non-default selected project, the browser's pick is gone (submit refuses it), or there is no deployment pick and the project does not allow shared Comfy Cloud. Otherwise false: in the default project and when Projects is off a gone pick falls back to Comfy Cloud, and in a non-default project the browser's pick is a live deployment of that project or there is no deployment pick and the project allows shared Comfy Cloud. Do not infer this from gone_picked_deployment_id or shared_cloud_allowed alone.
+   */
+  pick_required: boolean
   /**
    * Where the current pick came from: `browser`, this browser's own pick cookie (a deployment, or Comfy Cloud with picked_deployment_id absent); `workspace_default`, the workspace's default deployment because the browser has no pick. Absent when there is neither.
    */
   pick_source?: 'browser' | 'workspace_default'
   /**
-   * The deployment this browser is on: its own pick, read from its pick cookie, or the workspace's default deployment when the browser has no pick (BE-17480); absent when the browser runs on Comfy Cloud. It is always one of the listed deployments: a pick or a default whose deployment is not among them (deleted, or no longer the workspace's) runs on Comfy Cloud, and is reported in gone_picked_deployment_id or gone_default_deployment_id instead. pick_source says which of the two it is.
+   * The deployment this browser is on: its own pick, read from its pick cookie, or the workspace's default deployment when the browser has no pick (BE-17480); absent when the browser runs on Comfy Cloud. It is one of the listed deployments, except for a browser pick of another project's deployment, which is reported here though it is not listed and requires a new pick (pick_required). A pick or a default whose deployment is gone (deleted, or no longer the workspace's) is reported in gone_picked_deployment_id or gone_default_deployment_id instead. pick_source says which of the two it is.
    */
   picked_deployment_id?: string
 }
@@ -12988,10 +13486,10 @@ export type MediaWorkspaceId = string
 /**
  * The project a request acts in. The operations that list it are the
  * ones that read it: they list workflows, runs or assets, count asset
- * tags, check an asset hash, create one, export assets, clear the
- * caller's queue or History, pick the deployment a browser runs on, or
- * serve the editor that deployment (the node, extension and model
- * lists). Absent means
+ * tags, check an asset hash, create one or import a model, export assets, clear the
+ * caller's queue or History, pick the deployment a browser runs on or
+ * list the deployments it may pick, or serve the editor that deployment
+ * (the node, extension and model lists). Absent means
  * the workspace's default project, which is how existing clients keep
  * working.
  *
@@ -13297,10 +13795,10 @@ export type AgentGetExecutionsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -13410,10 +13908,10 @@ export type AgentGetFeaturesData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -13647,7 +14145,7 @@ export type AgentLlmChatCompletionsErrors = {
    */
   402: AgentAdmissionError
   /**
-   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
@@ -13816,7 +14314,7 @@ export type AgentLlmResponsesErrors = {
    */
   402: AgentAdmissionError
   /**
-   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem.
+   * Refused, with one of two bodies. ErrorResponse: an ingest refusal of a request that changes data (see SessionWriteForbidden). AgentLLMOpenAIError: the LLM proxy does not serve this caller in this request format; today it refuses every local caller with `error.type` `permission_error`, so nothing ran and nothing was spent. Read it as "not served on this target", not as a credential problem. The LLM proxy also answers 403 with `error.type` `permission_error` and message `content_restricted` (reason `csam_known`, `csam_turn_stopped` or `csam_unscannable`) when the round carries a known CSAM image, an image link, file part or repeated key the scan cannot check, or its turn was stopped after a match (BE-25688, off by default): nothing was forwarded, and the turn must end without a retry or another model.
    */
   403: ErrorResponse | AgentLlmOpenAiError
   /**
@@ -14304,10 +14802,10 @@ export type AgentListThreadsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14414,10 +14912,10 @@ export type AgentCreateThreadData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14494,10 +14992,10 @@ export type AgentDeleteThreadData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14587,10 +15085,10 @@ export type AgentAnswerAskData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14699,10 +15197,10 @@ export type AgentGetMessagesData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14788,10 +15286,10 @@ export type AgentPostMessageData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14889,10 +15387,10 @@ export type AgentCancelMessageData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -14994,10 +15492,10 @@ export type AgentPutThreadModelSelectionData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -15095,10 +15593,10 @@ export type AgentStartTurnData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -15204,10 +15702,10 @@ export type AgentGetTurnData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -15300,10 +15798,10 @@ export type AgentCancelTurnData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -15452,10 +15950,10 @@ export type ListAssetsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -15707,10 +16205,10 @@ export type CreateAssetData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -16040,6 +16538,119 @@ export type GetAssetContentResponses = {
 export type GetAssetContentResponse =
   GetAssetContentResponses[keyof GetAssetContentResponses]
 
+export type GetAssetLineageData = {
+  body?: never
+  path: {
+    /**
+     * Asset ID
+     */
+    id: string
+  }
+  query?: never
+  url: '/api/assets/{id}/lineage'
+}
+
+export type GetAssetLineageErrors = {
+  /**
+   * The path `id` is not a UUID (refused before the handler runs), or `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `asset_not_found`: unknown, or not readable by the caller.
+   */
+  404: ErrorResponse
+  /**
+   * `not_implemented`: lineage reads are not served yet.
+   */
+  501: ErrorResponse
+}
+
+export type GetAssetLineageError =
+  GetAssetLineageErrors[keyof GetAssetLineageErrors]
+
+export type GetAssetLineageResponses = {
+  /**
+   * OK
+   */
+  200: AssetLineageResponse
+}
+
+export type GetAssetLineageResponse =
+  GetAssetLineageResponses[keyof GetAssetLineageResponses]
+
+export type GetAssetLineageSourcesData = {
+  body?: never
+  path: {
+    /**
+     * Asset ID
+     */
+    id: string
+  }
+  query: {
+    /**
+     * Opaque slot token from `GET /api/assets/{id}/lineage`. Do not build or edit one.
+     */
+    slot_ref: string
+    /**
+     * The previous page's `next_cursor`, unchanged. Opaque and not signed: the server re-derives scope and access from `slot_ref` alone on every page and treats the cursor only as an untrusted scan position.
+     */
+    cursor?: string
+    /**
+     * Most records per page. Above 50 is read as 50; zero or less is `422` `invalid_request`.
+     */
+    limit?: number
+  }
+  url: '/api/assets/{id}/lineage/sources'
+}
+
+export type GetAssetLineageSourcesErrors = {
+  /**
+   * `invalid_cursor`: the cursor is not well-formed. Also an `id` that is not a UUID, and `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `asset_not_found` when the asset is unknown or not readable by the caller; `job_not_found` for a bad `slot_ref`.
+   */
+  404: ErrorResponse
+  /**
+   * `invalid_request`: `limit` is zero or less.
+   */
+  422: ErrorResponse
+  /**
+   * `not_implemented`: lineage reads are not served yet.
+   */
+  501: ErrorResponse
+}
+
+export type GetAssetLineageSourcesError =
+  GetAssetLineageSourcesErrors[keyof GetAssetLineageSourcesErrors]
+
+export type GetAssetLineageSourcesResponses = {
+  /**
+   * OK
+   */
+  200: AssetLineageSourcesResponse
+}
+
+export type GetAssetLineageSourcesResponse =
+  GetAssetLineageSourcesResponses[keyof GetAssetLineageSourcesResponses]
+
 export type RemoveAssetTagsData = {
   body: {
     /**
@@ -16174,6 +16785,43 @@ export type CreateAssetDownloadData = {
       [key: string]: unknown
     }
   }
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path?: never
   query?: never
   url: '/api/assets/download'
@@ -16264,10 +16912,10 @@ export type CreateAssetExportData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -16411,10 +17059,10 @@ export type CreateAssetFromHashData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -16560,10 +17208,10 @@ export type CheckAssetByHashData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -16642,10 +17290,10 @@ export type ImportPublishedAssetsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -16850,10 +17498,10 @@ export type GetAssetTagHistogramData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -17003,6 +17651,41 @@ export type StartModelUploadData = {
   }
   headers?: {
     /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+    /**
      * The browser page's HTTPS origin, or local ComfyUI's loopback http://localhost:<port> or http://127.0.0.1:<port>, forwarded when opening a resumable session so its later responses carry CORS headers for that page.
      */
     Origin?: string
@@ -17059,6 +17742,43 @@ export type CompleteModelUploadData = {
      */
     tags: Array<string>
     upload_analytics?: ModelUploadAnalytics
+  }
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
   }
   path: {
     /**
@@ -17232,6 +17952,41 @@ export type CreateDesktopLoginCodeResponses = {
 export type CreateDesktopLoginCodeResponse =
   CreateDesktopLoginCodeResponses[keyof CreateDesktopLoginCodeResponses]
 
+export type CancelDesktopLoginCodeData = {
+  body: DesktopLoginCodeCancelRequest
+  path?: never
+  query?: never
+  url: '/api/auth/desktop-login-codes/cancel'
+}
+
+export type CancelDesktopLoginCodeErrors = {
+  /**
+   * Missing login code
+   */
+  400: ErrorResponse
+  /**
+   * Firebase authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Login code store unavailable
+   */
+  503: ErrorResponse
+}
+
+export type CancelDesktopLoginCodeError =
+  CancelDesktopLoginCodeErrors[keyof CancelDesktopLoginCodeErrors]
+
+export type CancelDesktopLoginCodeResponses = {
+  /**
+   * No pending sign-in remains for this code
+   */
+  204: void
+}
+
+export type CancelDesktopLoginCodeResponse =
+  CancelDesktopLoginCodeResponses[keyof CancelDesktopLoginCodeResponses]
+
 export type ExchangeDesktopLoginCodeData = {
   body: DesktopLoginCodeExchangeRequest
   path?: never
@@ -17252,6 +18007,10 @@ export type ExchangeDesktopLoginCodeErrors = {
    * Unknown, expired, or already-consumed code
    */
   404: ErrorResponse
+  /**
+   * The browser cancelled this sign-in (DESKTOP_LOGIN_CANCELLED). Stop polling.
+   */
+  410: ErrorResponse
   /**
    * Service unavailable - login code store or token minting not available
    */
@@ -17802,6 +18561,41 @@ export type RevokePartnerNodeSessionsResponses = {
 export type RevokePartnerNodeSessionsResponse =
   RevokePartnerNodeSessionsResponses[keyof RevokePartnerNodeSessionsResponses]
 
+export type GetBillingAddressStatusData = {
+  body?: never
+  path?: never
+  query?: never
+  url: '/api/billing/address-status'
+}
+
+export type GetBillingAddressStatusErrors = {
+  /**
+   * `code` is `workspace_id_invalid`: the `X-Comfy-Workspace-ID` header or `workspace_id` query value is malformed, or conflicts with another value or with the workspace the credential resolves to. Answered only while `web_session_enabled` is on for the user. See the `WebSessionAuth` scheme.
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Insufficient billing scope
+   */
+  403: ErrorResponse
+}
+
+export type GetBillingAddressStatusError =
+  GetBillingAddressStatusErrors[keyof GetBillingAddressStatusErrors]
+
+export type GetBillingAddressStatusResponses = {
+  /**
+   * Workspace correction status
+   */
+  200: BillingAddressStatus
+}
+
+export type GetBillingAddressStatusResponse =
+  GetBillingAddressStatusResponses[keyof GetBillingAddressStatusResponses]
+
 export type GetBillingAutoReloadData = {
   body?: never
   path?: never
@@ -18000,6 +18794,49 @@ export type GetBillingBalanceResponses = {
 
 export type GetBillingBalanceResponse =
   GetBillingBalanceResponses[keyof GetBillingBalanceResponses]
+
+export type CreateBillingProfileSessionData = {
+  body: BillingProfileSessionRequest
+  path?: never
+  query?: never
+  url: '/api/billing/billing-profile-session'
+}
+
+export type CreateBillingProfileSessionErrors = {
+  /**
+   * Invalid request or return URL
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * A refused request that changes data. For a web session, `code` is `csrf_invalid` (no `X-CSRF-Token`, or not the session's), `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email, or, on `POST /api/workspaces`, an account an SSO organization holds (its organization manages its workspaces; signing in again does not change it). On the plan-lifecycle writes (`POST /api/billing/subscribe`, `POST /api/billing/subscription/cancel`, `POST /api/billing/subscription/resubscribe`, `POST /api/billing/subscription/revert-scheduled-change`, `POST /api/billing/ops/{id}/cancel` and the `/api/billing/retention*` routes), `NOT_ORIGINAL_OWNER` means the caller is an owner but not the workspace's creator, and only the creator may change the plan; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever the flag.
+   */
+  403: ForbiddenError
+  /**
+   * The workspace or address correction eligibility changed
+   */
+  409: ErrorResponse
+  /**
+   * Unable to confirm eligibility or create a Stripe session
+   */
+  503: ErrorResponse
+}
+
+export type CreateBillingProfileSessionError =
+  CreateBillingProfileSessionErrors[keyof CreateBillingProfileSessionErrors]
+
+export type CreateBillingProfileSessionResponses = {
+  /**
+   * Single-use redirect URL
+   */
+  200: PaymentPortalResponse
+}
+
+export type CreateBillingProfileSessionResponse =
+  CreateBillingProfileSessionResponses[keyof CreateBillingProfileSessionResponses]
 
 export type ListBillingBudgetsData = {
   body?: never
@@ -19111,7 +19948,7 @@ export type SubscribeData = {
 
 export type SubscribeErrors = {
   /**
-   * Invalid request (e.g., invalid plan slug, incompatible plan)
+   * Invalid request (e.g., invalid plan slug, incompatible plan). PREVIOUS_OPERATION_FAILED: the billing op named by `idempotency_key` failed, so replaying that key can never succeed; retry with a new key. BILLING_RECONCILIATION_REQUIRED: the workspace's billing state needs someone to reconcile it, for example because a parked billing op holds the workspace, whether or not it is the op named by `idempotency_key`; neither a replay nor a new key can succeed until then, so send the user to support.
    */
   400: ErrorResponse
   /**
@@ -19152,7 +19989,7 @@ export type CancelSubscriptionData = {
 
 export type CancelSubscriptionErrors = {
   /**
-   * Invalid request (for example, no active subscription). Ambiguous legacy Stripe state uses code BILLING_RECONCILIATION_REQUIRED.
+   * Invalid request (for example, no active subscription). Ambiguous legacy Stripe state, or a parked billing op holding the workspace, uses code BILLING_RECONCILIATION_REQUIRED: only support can clear it, so do not retry.
    */
   400: ErrorResponse
   /**
@@ -19195,7 +20032,7 @@ export type ResubscribeData = {
 
 export type ResubscribeErrors = {
   /**
-   * Invalid request (e.g., no active subscription, not in cancellation grace period)
+   * Invalid request (e.g., no active subscription, not in cancellation grace period). SUBSCRIPTION_CHANGE_IN_PROGRESS: another subscription change holds the workspace; retry after it completes. BILLING_RECONCILIATION_REQUIRED: a parked billing op holds the workspace and only support can clear it, so send the user to support rather than retrying.
    */
   400: ErrorResponse
   /**
@@ -19265,6 +20102,105 @@ export type RevertScheduledChangeResponses = {
 
 export type RevertScheduledChangeResponse2 =
   RevertScheduledChangeResponses[keyof RevertScheduledChangeResponses]
+
+export type GetBillingTaxExemptionData = {
+  body?: never
+  path?: never
+  query: {
+    workspace_id: string
+  }
+  url: '/api/billing/tax-exemption'
+}
+
+export type GetBillingTaxExemptionErrors = {
+  /**
+   * Malformed request
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Access denied
+   */
+  403: ErrorResponse
+  /**
+   * Review service unavailable
+   */
+  503: ErrorResponse
+}
+
+export type GetBillingTaxExemptionError =
+  GetBillingTaxExemptionErrors[keyof GetBillingTaxExemptionErrors]
+
+export type GetBillingTaxExemptionResponses = {
+  /**
+   * Current workspace certificate status
+   */
+  200: TaxExemption
+}
+
+export type GetBillingTaxExemptionResponse =
+  GetBillingTaxExemptionResponses[keyof GetBillingTaxExemptionResponses]
+
+export type SubmitBillingTaxExemptionData = {
+  body: {
+    file: Blob | File
+    workspace_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/tax-exemption'
+}
+
+export type SubmitBillingTaxExemptionErrors = {
+  /**
+   * Malformed request
+   */
+  400: ErrorResponse
+  /**
+   * Authentication required
+   */
+  401: ErrorResponse
+  /**
+   * Access denied
+   */
+  403: ErrorResponse
+  /**
+   * Submission already under review
+   */
+  409: ErrorResponse
+  /**
+   * PDF exceeds 3 MB (3,000,000 bytes)
+   */
+  413: ErrorResponse
+  /**
+   * PDF required
+   */
+  415: ErrorResponse
+  /**
+   * Invalid PDF
+   */
+  422: ErrorResponse
+  /**
+   * Review service unavailable
+   */
+  503: ErrorResponse
+}
+
+export type SubmitBillingTaxExemptionError =
+  SubmitBillingTaxExemptionErrors[keyof SubmitBillingTaxExemptionErrors]
+
+export type SubmitBillingTaxExemptionResponses = {
+  /**
+   * Current workspace certificate status
+   */
+  200: TaxExemption
+}
+
+export type SubmitBillingTaxExemptionResponse =
+  SubmitBillingTaxExemptionResponses[keyof SubmitBillingTaxExemptionResponses]
 
 export type CreateTopupData = {
   body: CreateTopupRequest
@@ -19343,7 +20279,7 @@ export type CreateTopupCheckoutErrors = {
    */
   404: ErrorResponse
   /**
-   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly. `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key. `TOPUP_ENROLLMENT_PURCHASE_REQUIRED` requires a purchase with confirmed auto top-up terms.
    */
   409: ErrorResponse
   /**
@@ -19372,6 +20308,80 @@ export type CreateTopupCheckoutResponses = {
 
 export type CreateTopupCheckoutResponse2 =
   CreateTopupCheckoutResponses[keyof CreateTopupCheckoutResponses]
+
+export type PurchaseTopupCheckoutData = {
+  body: CreateTopupCheckoutRequest & {
+    /**
+     * Required with auto_top_up on fresh purchases. Echo the purchase's token only after explicitly confirming the card, threshold, target and tax-inclusive monthly limit.
+     */
+    auto_top_up_consent_token?: string
+    /**
+     * Ignored. Billing derives the Stripe key from the purchase.
+     */
+    idempotency_key?: string
+    /**
+     * The open purchase. Its amount and any auto top-up enrollment must match. No prior payment attempts are allowed.
+     */
+    purchase_id: string
+  }
+  path?: never
+  query?: never
+  url: '/api/billing/topup/checkout/purchase'
+}
+
+export type PurchaseTopupCheckoutErrors = {
+  /**
+   * Bad request (invalid amount or return URL)
+   */
+  400: ErrorResponse
+  /**
+   * Unauthorized
+   */
+  401: ErrorResponse
+  /**
+   * Forbidden. Buying credits is an owner action: the route is
+   * registered on the workspace-owner group, so a workspace member
+   * is rejected by middleware before the handler runs. Email
+   * verification is enforced on the same group.
+   * `TOPUP_PURCHASES_PAUSED` means credit purchases are paused; no
+   * session was created.
+   *
+   */
+  403: ErrorResponse
+  /**
+   * Not found (feature flag disabled for this caller)
+   */
+  404: ErrorResponse
+  /**
+   * Checkout cannot proceed. `TOPUP_CHECKOUT_BUSY` means retry shortly; `TOPUP_CHECKOUT_NOT_PAYABLE` requires a new purchase key.
+   */
+  409: ErrorResponse
+  /**
+   * `TOPUP_RATE_LIMITED`: the workspace made too many top-ups in a short time; no session was created. A later purchase is admitted again.
+   */
+  429: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+  /**
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase, return URL and expected operation if supplied.
+   */
+  503: ErrorResponse
+}
+
+export type PurchaseTopupCheckoutError =
+  PurchaseTopupCheckoutErrors[keyof PurchaseTopupCheckoutErrors]
+
+export type PurchaseTopupCheckoutResponses = {
+  /**
+   * Checkout session created
+   */
+  200: CreateTopupCheckoutResponse
+}
+
+export type PurchaseTopupCheckoutResponse =
+  PurchaseTopupCheckoutResponses[keyof PurchaseTopupCheckoutResponses]
 
 export type RecoverTopupCheckoutData = {
   body: CreateTopupCheckoutRequest & {
@@ -19429,7 +20439,7 @@ export type RecoverTopupCheckoutErrors = {
    */
   500: ErrorResponse
   /**
-   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase and expected operation.
+   * Temporary checkout or cleanup failure. `TOPUP_CHECKOUT_UNAVAILABLE`; retry with the same purchase, return URL and expected operation if supplied.
    */
   503: ErrorResponse
 }
@@ -19578,7 +20588,10 @@ export type CreateInteractiveTopupErrors = {
    */
   404: ErrorResponse
   /**
-   * Immutable request mismatch, another pending operation, or billing reconciliation required. Do not start another purchase while unresolved.
+   * Immutable request mismatch, another pending operation, billing reconciliation required, or a failed operation under this key.
+   * `PREVIOUS_OPERATION_FAILED` is terminal: the operation under this idempotency key failed for good, and the same key keeps answering this 409.
+   * The next Pay may start a new purchase with a new key. Unlike 503 `TOPUP_STATE_UNKNOWN`, which keeps the original request and key, nothing is left to retry under this key.
+   * Any other 409 keeps the original operation: do not start another purchase while it is unresolved.
    * With purchase_id, nothing was charged by this request and GET /api/billing/topup/purchases/{id} has the purchase's outcome:
    * `PURCHASE_ATTEMPT_IN_PROGRESS` (an earlier attempt is unresolved), `PURCHASE_ALREADY_PAID`, `PURCHASE_SUPERSEDED` (a newer purchase or hosted checkout replaced it),
    * `PURCHASE_EXPIRED`, or `PURCHASE_MISMATCH` (amount or auto_top_up differ from the purchase).
@@ -20095,10 +21108,10 @@ export type GetModelFoldersData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -20171,10 +21184,10 @@ export type GetModelsInFolderData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -20351,10 +21364,10 @@ export type GetExtensionsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -20939,10 +21952,10 @@ export type ManageHistoryData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -21031,10 +22044,10 @@ export type GetHistoryData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -21726,10 +22739,10 @@ export type CreateInputUploadUrlData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -21810,10 +22823,10 @@ export type InterruptJobData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -22019,10 +23032,10 @@ export type ListJobsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -22348,6 +23361,53 @@ export type CancelJobResponses = {
 
 export type CancelJobResponse = CancelJobResponses[keyof CancelJobResponses]
 
+export type GetJobInputsData = {
+  body?: never
+  path: {
+    /**
+     * Job identifier (UUID)
+     */
+    job_id: string
+  }
+  query?: never
+  url: '/api/jobs/{job_id}/inputs'
+}
+
+export type GetJobInputsErrors = {
+  /**
+   * The path `job_id` is not a UUID (refused before the handler runs), or `workspace_id_invalid` as `SessionWorkspaceIDInvalid` describes.
+   */
+  400: ErrorResponse
+  /**
+   * No valid credential, or an `Authorization` header, `X-API-Key` header or `?token=` next to the session cookie that could not be read, which is refused rather than answered with the session. `code` is `UNAUTHORIZED`.
+   */
+  401: ErrorResponse
+  /**
+   * A refused request. For a web session, `code` is `workspace_access_denied` (the selected workspace is unknown, deleted, or the user is not a member; the three look the same), `no_workspace_access` (the account has no personal workspace and is a member of no live workspace), `origin_not_allowed` or `cross_site_request`; see the `WebSessionAuth` scheme. For any credential, `sso_required` means an SSO organization holds the account (its email is on the organization's verified domains) and the credential is not an SSO sign-in, or the workspace is an SSO organization's and the account is not on its domains or the credential is not an SSO sign-in; `organization_id`, when present, names the organization to sign in with. `account_outside_organization` means the workspace is an SSO organization's and the account is on none of its domains, so no sign-in admits it; `organization_id` names the workspace's organization. `personal_workspace_disabled` means the workspace is the account's personal one and an SSO organization holds the account, so it cannot use it; `organization_id` names that organization. `FORBIDDEN` is the route's own authorization check failing, such as an unverified email. On `GET /api/billing/churnkey/auth`, `NOT_ORIGINAL_OWNER` means the caller is not the workspace's creator; it is returned only when the rollout mode is `creator`. A credential this route does not take gets AuthTypeNotAllowedError instead, and so does the session while `web_session_enabled` is off for the user, unless the operation says it takes the session whatever `web_session_enabled` says.
+   */
+  403: ForbiddenError
+  /**
+   * `job_not_found`: unknown, or not readable by the caller.
+   */
+  404: ErrorResponse
+  /**
+   * `not_implemented`: lineage reads are not served yet.
+   */
+  501: ErrorResponse
+}
+
+export type GetJobInputsError = GetJobInputsErrors[keyof GetJobInputsErrors]
+
+export type GetJobInputsResponses = {
+  /**
+   * OK
+   */
+  200: JobInputsResponse
+}
+
+export type GetJobInputsResponse =
+  GetJobInputsResponses[keyof GetJobInputsResponses]
+
 export type CancelJobsData = {
   body: JobsCancelRequest
   path?: never
@@ -22454,10 +23514,10 @@ export type GetNodeInfoData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -22952,10 +24012,10 @@ export type GetPromptInfoData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -23027,10 +24087,10 @@ export type ExecutePromptData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -23207,10 +24267,10 @@ export type GetQueueInfoData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -23282,10 +24342,10 @@ export type ManageQueueData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -23361,10 +24421,10 @@ export type GetReleaseUnsupportedPacksData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -23898,6 +24958,116 @@ export type UpdateSettingByIdResponses = {
 export type UpdateSettingByIdResponse =
   UpdateSettingByIdResponses[keyof UpdateSettingByIdResponses]
 
+export type GetSignedOutNodeInfoData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * A share listed for signed-out reads
+     */
+    share_id: string
+  }
+  url: '/api/signed_out/object_info'
+}
+
+export type GetSignedOutNodeInfoErrors = {
+  /**
+   * The share is not listed for signed-out reads
+   */
+  404: ErrorResponse
+  /**
+   * The node list is not ready
+   */
+  500: ErrorResponse
+}
+
+export type GetSignedOutNodeInfoError =
+  GetSignedOutNodeInfoErrors[keyof GetSignedOutNodeInfoErrors]
+
+export type GetSignedOutNodeInfoResponses = {
+  /**
+   * Success
+   */
+  200: {
+    [key: string]: NodeInfo
+  }
+}
+
+export type GetSignedOutNodeInfoResponse =
+  GetSignedOutNodeInfoResponses[keyof GetSignedOutNodeInfoResponses]
+
+export type GetSignedOutShareData = {
+  body?: never
+  path: {
+    /**
+     * The share ID of the published workflow.
+     */
+    share_id: string
+  }
+  query?: never
+  url: '/api/signed_out/shares/{share_id}'
+}
+
+export type GetSignedOutShareErrors = {
+  /**
+   * The share is not one a signed-out visitor may open, or it does not exist
+   */
+  404: ErrorResponse
+  /**
+   * Internal server error
+   */
+  500: ErrorResponse
+}
+
+export type GetSignedOutShareError =
+  GetSignedOutShareErrors[keyof GetSignedOutShareErrors]
+
+export type GetSignedOutShareResponses = {
+  /**
+   * The published workflow, with no asset statuses
+   */
+  200: PublishedWorkflowDetail
+}
+
+export type GetSignedOutShareResponse =
+  GetSignedOutShareResponses[keyof GetSignedOutShareResponses]
+
+export type GetSignedOutShareSnapshotData = {
+  body?: never
+  path: {
+    /**
+     * The share ID of the published workflow.
+     */
+    share_id: string
+    /**
+     * Which saved copy, the desktop or the phone layout.
+     */
+    variant: 'desktop' | 'phone'
+  }
+  query?: never
+  url: '/api/signed_out/shares/{share_id}/snapshot/{variant}'
+}
+
+export type GetSignedOutShareSnapshotErrors = {
+  /**
+   * No saved copy may be shown: the share is not one a signed-out visitor may open, the variant is unknown, or no copy is stored
+   */
+  404: ErrorResponse
+}
+
+export type GetSignedOutShareSnapshotError =
+  GetSignedOutShareSnapshotErrors[keyof GetSignedOutShareSnapshotErrors]
+
+export type GetSignedOutShareSnapshotResponses = {
+  /**
+   * The saved copy, as stored
+   */
+  200: string
+}
+
+export type GetSignedOutShareSnapshotResponse =
+  GetSignedOutShareSnapshotResponses[keyof GetSignedOutShareSnapshotResponses]
+
 export type GetSystemStatsData = {
   body?: never
   path?: never
@@ -23931,10 +25101,10 @@ export type ListTagsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -24265,10 +25435,10 @@ export type UploadImageData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -24366,10 +25536,10 @@ export type UploadMaskData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -24814,6 +25984,10 @@ export type PostUserdataFileErrors = {
    */
   409: string
   /**
+   * The body is larger than the most one userdata file may hold, or larger than this server can buffer. A workflow file (under `workflows/`, ending in `.json`) may hold 16 MiB (16,777,216 bytes), and any other file 32 MiB (33,554,432 bytes). A request whose Content-Length is over the cap is refused before the server reads its body; a chunked body is read up to the cap. Nothing was written, and sending the same body again gets the same answer.
+   */
+  413: string
+  /**
    * Another request is saving, deleting or moving the same file, and this save could not lock it in time. Nothing was written. The save can be sent again after Retry-After; the next try is not promised the lock, and saves of one file have no order.
    */
   429: string
@@ -24821,6 +25995,10 @@ export type PostUserdataFileErrors = {
    * General error
    */
   500: string
+  /**
+   * This server's upload buffer budget was full while it read the body. Nothing was written. The save can be sent again after Retry-After. `code` is `UPLOAD_BUDGET_EXHAUSTED`.
+   */
+  503: ErrorResponse
 }
 
 export type PostUserdataFileError =
@@ -26579,8 +27757,20 @@ export type ListContentCatalogItemsData = {
     sort?: 'sort_order' | 'title'
     limit?: number
     cursor?: string
+    locale?:
+      | 'en'
+      | 'zh-CN'
+      | 'ja'
+      | 'zh-TW'
+      | 'ko'
+      | 'es'
+      | 'pt-BR'
+      | 'ru'
+      | 'fr'
+      | 'tr'
+      | 'ar'
     /**
-     * Compatibility detail lookup, exclusive with all other query parameters. Select at most one eligible record by canonical path, UID or website detail slug, expanding the verified primary API file for that workflow only. A miss returns an empty page, never the collection. Collection reads never open API blobs. kind is a legacy alias for type and cannot be combined with type; slug accepts a canonical Hub pathname or native slug.
+     * Compatibility detail lookup. Only locale may accompany workflow_slug. Select at most one eligible record by canonical path, UID or website detail slug, expanding the verified primary API file for that workflow only. A miss returns an empty page, never the collection. Collection reads never open API blobs. kind is a legacy alias for type and cannot be combined with type; slug accepts a canonical Hub pathname or native slug.
      */
     workflow_slug?: string
   }
@@ -26593,7 +27783,7 @@ export type ListContentCatalogItemsErrors = {
    */
   400: ErrorResponse
   /**
-   * Cursor publication identity or public authority changed, or a guarded request was not a single detail lookup
+   * Public authority changed, or a guarded request was not a single detail lookup. A cursor does not cause it; a cursor continues after a publication.
    */
   409: ErrorResponse
   /**
@@ -27581,7 +28771,7 @@ export type GetCccPublicCacheAuthorityData = {
 
 export type GetCccPublicCacheAuthorityErrors = {
   /**
-   * Current authority unavailable; do not reuse an earlier artifact
+   * Current authority unavailable, and the pod has no earlier authority still inside its valid_until (at most one minute after its as_of); do not reuse an earlier artifact
    */
   503: unknown
 }
@@ -27699,14 +28889,17 @@ export type GetCccWebsiteRootPresentationErrors = {
    */
   400: unknown
   /**
-   * Public authority changed or the supplied pin is invalid
+   * Public authority changed or the supplied pin is invalid. An empty body with no Content-Type means a stale selection (a revision_id unlike current Live, or a pin unlike the current authority token) or an invalid pin, refused before any build. A JSON body with code ROOT_LIVE_MOVED means the selection was current when the build started, but Live or the authority token moved before the build finished (for example a publish job chunk); a mixed root is never sent. Ingest answers a pinned request whose origin read gets ROOT_LIVE_MOVED like a 5xx, with the filtered last good root of the locale marked STALE, and answers 409 only when it has no last good root. Every other 409 passes through Ingest as 409.
    */
-  409: unknown
+  409: ErrorResponse
   /**
    * Current complete presentation unavailable or over budget
    */
   503: unknown
 }
+
+export type GetCccWebsiteRootPresentationError =
+  GetCccWebsiteRootPresentationErrors[keyof GetCccWebsiteRootPresentationErrors]
 
 export type GetCccWebsiteRootPresentationResponses = {
   /**
@@ -28138,7 +29331,7 @@ export type ListCatalogTemplatesErrors = {
    */
   429: ErrorResponse
   /**
-   * `CATALOG_NOT_READY`: the pod has no snapshot yet, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. Local ComfyUI answers 503 `CATALOG_NOT_READY` with no Retry-After when it cannot reach the catalog (both modes) and, for `view=full`, has nothing cached. A client must treat any 503 as not ready
+   * `CATALOG_NOT_READY`: the pod has no snapshot yet, its snapshot was last confirmed current 1 hour ago or more, the surface has no published templates, or the mode is not available yet. When ingest cannot reach catalog-api, or catalog-api does not run, ingest answers 503 with no body and no Retry-After, like every catalog route. Local ComfyUI answers 503 `CATALOG_NOT_READY` with no Retry-After when it cannot reach the catalog (both modes) and, for `view=full`, has nothing cached. A client must treat any 503 as not ready
    */
   503: ErrorResponse
 }
@@ -28766,10 +29959,10 @@ export type ListWorkflowsData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -28860,10 +30053,10 @@ export type CreateWorkflowData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -29135,10 +30328,10 @@ export type ForkWorkflowData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -29331,10 +30524,10 @@ export type GetPublishedWorkflowData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -30695,10 +31888,10 @@ export type PickWorkspaceDeploymentData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -30788,10 +31981,10 @@ export type GetWorkspaceDeploymentCpuServerData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *
@@ -30873,6 +32066,43 @@ export type GetWorkspaceDeploymentCpuServerResponse =
 
 export type ListWorkspaceDeploymentsData = {
   body?: never
+  headers?: {
+    /**
+     * The project a request acts in. The operations that list it are the
+     * ones that read it: they list workflows, runs or assets, count asset
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
+     * the workspace's default project, which is how existing clients keep
+     * working.
+     *
+     * An operation on one existing workflow, run or asset does not take
+     * it: the row's own project decides. Any other operation that creates
+     * a workflow, run or asset acts in the default project until it lists
+     * this parameter.
+     *
+     * The project must be in the workspace the request resolves to. A
+     * project that does not exist, or that the caller may not view, is 404
+     * `not_found`; the two look the same. Where Projects is not enabled for
+     * the workspace the header is ignored.
+     *
+     * A Cloud JWT that carries a `project_id` claim acts only in that
+     * project. Without the header such a request acts in the claimed
+     * project; a header naming any other project, the default project
+     * included, is 403 `permission_denied`, and so is any such request
+     * where Projects is not enabled for the workspace. The refusal says the
+     * token is bound to another project, not what the caller's role allows.
+     * An operation that does not take this parameter, or that takes it only
+     * to pick the editor's deployment, refuses such a token with the same
+     * 403, and one open to anonymous callers answers it as an anonymous
+     * caller. The exceptions are billing status, partner-node renewal and
+     * revoke, secret resolution, and the permission check, which refuses
+     * any project but the token's.
+     *
+     */
+    'X-Comfy-Project-ID'?: string
+  }
   path: {
     /**
      * Workspace ID (w-{uuid} format)
@@ -30906,7 +32136,7 @@ export type ListWorkspaceDeploymentsErrors = {
    */
   403: ErrorResponse
   /**
-   * Workspace not found, or the caller is not a member
+   * Workspace not found, or the caller is not a member; or the project `X-Comfy-Project-ID` names does not exist or the caller may not view it (`not_found`)
    */
   404: ErrorResponse
   /**
@@ -30924,7 +32154,7 @@ export type ListWorkspaceDeploymentsError =
 
 export type ListWorkspaceDeploymentsResponses = {
   /**
-   * The workspace's live deployments, newest first
+   * The selected project's live deployments, newest first
    */
   200: WorkspaceDeploymentList
 }
@@ -32121,10 +33351,10 @@ export type GetWebsocketData = {
     /**
      * The project a request acts in. The operations that list it are the
      * ones that read it: they list workflows, runs or assets, count asset
-     * tags, check an asset hash, create one, export assets, clear the
-     * caller's queue or History, pick the deployment a browser runs on, or
-     * serve the editor that deployment (the node, extension and model
-     * lists). Absent means
+     * tags, check an asset hash, create one or import a model, export assets, clear the
+     * caller's queue or History, pick the deployment a browser runs on or
+     * list the deployments it may pick, or serve the editor that deployment
+     * (the node, extension and model lists). Absent means
      * the workspace's default project, which is how existing clients keep
      * working.
      *

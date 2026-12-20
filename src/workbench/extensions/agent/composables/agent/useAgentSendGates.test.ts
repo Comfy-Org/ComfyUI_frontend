@@ -20,8 +20,8 @@ describe('useAgentSendGates', () => {
 
     expect(
       trackAgentSendGated.mock.calls.map(
-        ([metadata]) => metadata.client_session_id
-      )
+        ([metadata]) => metadata.client_session_id,
+      ),
     ).toEqual(Array(3).fill(agentClientSessionId()))
   })
 
@@ -48,7 +48,7 @@ describe('useAgentSendGates', () => {
     gates.end({ gate: 'coach', outcome: 'dropped', reason: 'panel_closed' })
 
     expect(
-      trackAgentSendGated.mock.calls.map(([metadata]) => metadata.outcome)
+      trackAgentSendGated.mock.calls.map(([metadata]) => metadata.outcome),
     ).toEqual(['held', 'released'])
   })
 
@@ -72,7 +72,7 @@ describe('useAgentSendGates', () => {
     trackAgentSendGated.mockClear()
     gates.end(
       { gate: 'consent', outcome: 'released', reason: 'accepted' },
-      'client-message-2'
+      'client-message-2',
     )
     gates.end({ gate: 'consent', outcome: 'dropped', reason: 'panel_closed' })
 
@@ -80,11 +80,11 @@ describe('useAgentSendGates', () => {
       trackAgentSendGated.mock.calls.map(([metadata]) => [
         metadata.client_message_id,
         metadata.outcome,
-        metadata.thread_id
-      ])
+        metadata.thread_id,
+      ]),
     ).toEqual([
       ['client-message-2', 'released', 'thread-2'],
-      ['client-message-1', 'dropped', 'thread-1']
+      ['client-message-1', 'dropped', 'thread-1'],
     ])
   })
 })

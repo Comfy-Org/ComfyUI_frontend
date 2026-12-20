@@ -12,11 +12,11 @@ describe('SearchAutocomplete', () => {
         modelValue: 'abc',
         accessibleLabel: 'Rechercher',
         clearLabel: 'Effacer',
-        placeholder: 'Rechercher...'
-      }
+        placeholder: 'Rechercher...',
+      },
     })
     expect(
-      screen.getByRole('combobox', { name: 'Rechercher' })
+      screen.getByRole('combobox', { name: 'Rechercher' }),
     ).toHaveAttribute('placeholder', 'Rechercher...')
     expect(screen.getByRole('button', { name: 'Effacer' })).toBeVisible()
   })
@@ -31,23 +31,23 @@ describe('SearchAutocomplete', () => {
             template:
               '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
             props: ['modelValue'],
-            emits: ['update:modelValue']
+            emits: ['update:modelValue'],
           },
           ComboboxPortal: { template: '<div><slot /></div>' },
           ComboboxContent: { template: '<div><slot /></div>' },
           ComboboxItem: {
             template:
               '<button type="button" @click="$emit(\'select\', { preventDefault: () => {} })"><slot /></button>',
-            emits: ['select']
-          }
-        }
+            emits: ['select'],
+          },
+        },
       },
       props: {
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
         modelValue: '',
-        ...props
-      }
+        ...props,
+      },
     })
   }
 
@@ -76,7 +76,7 @@ describe('SearchAutocomplete', () => {
       const user = userEvent.setup()
       renderComponent({
         suggestions: ['foo', 'bar'],
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
       await user.click(screen.getByText('foo'))
       expect(onUpdateModelValue).toHaveBeenCalledWith('foo')
@@ -89,7 +89,7 @@ describe('SearchAutocomplete', () => {
         modelValue: 'fo',
         suggestions: ['foo'],
         updateModelOnSelect: false,
-        'onUpdate:modelValue': onUpdateModelValue
+        'onUpdate:modelValue': onUpdateModelValue,
       })
 
       await user.click(screen.getByText('foo'))
@@ -125,8 +125,8 @@ describe('SearchAutocomplete', () => {
         openOnFocus: true,
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
-        onHighlight
-      }
+        onHighlight,
+      },
     })
 
     const input = screen.getByRole('combobox')
@@ -151,8 +151,8 @@ describe('SearchAutocomplete', () => {
           openOnFocus: true,
           accessibleLabel: 'Search',
           clearLabel: 'Clear',
-          onHighlight
-        }
+          onHighlight,
+        },
       })
 
       const input = screen.getByRole('combobox')
@@ -165,16 +165,16 @@ describe('SearchAutocomplete', () => {
         key,
         shiftKey: true,
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       input.dispatchEvent(event)
 
       expect(event.defaultPrevented).toBe(false)
       expect(onHighlight).not.toHaveBeenCalled()
       expect(screen.getByRole('option', { name: 'bar' })).toHaveAttribute(
-        'data-highlighted'
+        'data-highlighted',
       )
-    }
+    },
   )
 
   it('lets Shift+Home reach leading-slot controls', () => {
@@ -183,9 +183,9 @@ describe('SearchAutocomplete', () => {
         modelValue: 'fo',
         suggestions: ['foo'],
         accessibleLabel: 'Search',
-        clearLabel: 'Clear'
+        clearLabel: 'Clear',
       },
-      slots: { leading: () => h('button', 'Filter chip') }
+      slots: { leading: () => h('button', 'Filter chip') },
     })
     const chip = screen.getByRole('button', { name: 'Filter chip' })
     const onChipKeydown = vi.fn()
@@ -195,8 +195,8 @@ describe('SearchAutocomplete', () => {
       new KeyboardEvent('keydown', {
         key: 'Home',
         shiftKey: true,
-        bubbles: true
-      })
+        bubbles: true,
+      }),
     )
 
     expect(onChipKeydown).toHaveBeenCalledOnce()
@@ -210,8 +210,8 @@ describe('SearchAutocomplete', () => {
         suggestions: [],
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
-        onHighlight
-      }
+        onHighlight,
+      },
     })
 
     await rerender({ suggestions: ['foo', 'bar'] })
@@ -222,7 +222,7 @@ describe('SearchAutocomplete', () => {
 
   it.for([
     { mode: 'single', selectedKeys: undefined, opens: true },
-    { mode: 'multiple', selectedKeys: [], opens: false }
+    { mode: 'multiple', selectedKeys: [], opens: false },
   ])(
     'in $mode mode, opens an empty-query list when suggestions arrive while focus is elsewhere: $opens',
     async ({ selectedKeys, opens }) => {
@@ -233,15 +233,15 @@ describe('SearchAutocomplete', () => {
           selectedKeys,
           openOnFocus: true,
           accessibleLabel: 'Search',
-          clearLabel: 'Clear'
-        }
+          clearLabel: 'Clear',
+        },
       })
 
       await rerender({ suggestions: ['foo', 'bar'] })
 
       if (opens) expect(await screen.findAllByRole('option')).toHaveLength(2)
       else expect(screen.queryByRole('option')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('in multiple mode, keeps the list closed for a typed query while focus is elsewhere', async () => {
@@ -252,8 +252,8 @@ describe('SearchAutocomplete', () => {
         selectedKeys: [],
         openOnFocus: true,
         accessibleLabel: 'Search',
-        clearLabel: 'Clear'
-      }
+        clearLabel: 'Clear',
+      },
     })
 
     await rerender({ suggestions: ['foo', 'bar'] })
@@ -268,8 +268,8 @@ describe('SearchAutocomplete', () => {
         suggestions: ['foo'],
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
-        activeDescendantId: 'chip-1'
-      }
+        activeDescendantId: 'chip-1',
+      },
     })
 
     const input = screen.getByRole('combobox')
@@ -285,15 +285,15 @@ describe('SearchAutocomplete', () => {
         suggestions: ['foo', 'bar'],
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
-        openOnFocus: true
-      }
+        openOnFocus: true,
+      },
     })
 
     await user.click(screen.getByRole('combobox'))
 
     expect(await screen.findByRole('option', { name: 'foo' })).toHaveAttribute(
       'aria-selected',
-      'false'
+      'false',
     )
   })
 
@@ -309,8 +309,8 @@ describe('SearchAutocomplete', () => {
         accessibleLabel: 'Search',
         clearLabel: 'Clear',
         onSelect,
-        'onUpdate:modelValue': onUpdateModelValue
-      }
+        'onUpdate:modelValue': onUpdateModelValue,
+      },
     })
 
     const input = screen.getByRole('combobox')

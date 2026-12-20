@@ -8,14 +8,14 @@ import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   listProjectsAtLimit,
   listProjectsByRole,
-  projectAsOwner
+  projectAsOwner,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   currentProjectId,
   notifyProjectNotFound,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import type { CreateEntry } from '@/platform/workspace/projects/projectsStore'
 
@@ -61,7 +61,7 @@ describe('useProjectsStore load', () => {
     const store = useProjectsStore()
     await store.load()
     vi.mocked(projectsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('refused', 403, 'projects_not_available')
+      new WorkspaceApiError('refused', 403, 'projects_not_available'),
     )
 
     await expect(store.load()).resolves.toBe('not_available')
@@ -81,7 +81,7 @@ describe('useProjectsStore load', () => {
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'failure_loading_projects' })
+      expect.objectContaining({ errorType: 'failure_loading_projects' }),
     )
     expect(store.projects).toEqual(listProjectsByRole.owner.projects)
   })
@@ -93,7 +93,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     vi.mocked(projectsApi.list).mockReturnValueOnce(
       new Promise<ListProjectsResponse>((resolve) => {
         finishOlder = resolve
-      })
+      }),
     )
     const store = useProjectsStore()
     const older = store.load()
@@ -113,7 +113,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     vi.mocked(projectsApi.list).mockReturnValueOnce(
       new Promise<ListProjectsResponse>((resolve) => {
         finishLate = resolve
-      })
+      }),
     )
     const late = store.load()
 
@@ -135,7 +135,7 @@ describe('useProjectsStore across requests and workspaces', () => {
     vi.mocked(projectsApi.list).mockReturnValueOnce(
       new Promise<ListProjectsResponse>((_, reject) => {
         refuseLate = reject
-      })
+      }),
     )
     const late = store.load()
 
@@ -158,12 +158,12 @@ describe('useProjectsStore across requests and workspaces', () => {
           new Promise<ListProjectsResponse>((resolve, reject) => {
             resolveOlder = resolve
             rejectOlder = reject
-          })
+          }),
         )
         .mockReturnValueOnce(
           new Promise<ListProjectsResponse>((resolve) => {
             resolveNewer = resolve
-          })
+          }),
         )
       const store = useProjectsStore()
       const older = store.load()
@@ -176,8 +176,8 @@ describe('useProjectsStore across requests and workspaces', () => {
           new WorkspaceApiError(
             'service unavailable',
             503,
-            'service_unavailable'
-          )
+            'service_unavailable',
+          ),
         )
       }
       resolveNewer(listProjectsByRole.owner)
@@ -187,14 +187,14 @@ describe('useProjectsStore across requests and workspaces', () => {
       expect(reportError).not.toHaveBeenCalled()
       expect(store.available).toBe(true)
       expect(store.quota).toEqual(listProjectsByRole.owner.quota)
-    }
+    },
   )
 
   it('asks again only after a workspace switch once Projects answered off', async () => {
     const store = useProjectsStore()
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-a' })
     vi.mocked(projectsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('refused', 403, 'projects_not_available')
+      new WorkspaceApiError('refused', 403, 'projects_not_available'),
     )
     await store.load()
     vi.mocked(projectsApi.list).mockClear()
@@ -228,7 +228,7 @@ describe('useProjectsStore createEntry', () => {
   it.for<[string, ListProjectsResponse, CreateEntry]>([
     ['under the limit', listProjectsByRole.owner, 'allowed'],
     ['at the limit', listProjectsAtLimit, 'limit_reached'],
-    ['without permission', listProjectsByRole.runner, 'hidden']
+    ['without permission', listProjectsByRole.runner, 'hidden'],
   ])('is decided $0', async ([, response, expected]) => {
     vi.mocked(projectsApi.list).mockResolvedValue(response)
     const store = useProjectsStore()
@@ -247,8 +247,8 @@ describe('useProjectsStore createEntry', () => {
       ...listProjectsAtLimit,
       quota: {
         ...listProjectsAtLimit.quota,
-        denied_reasons: { can_create: 'frozen' }
-      }
+        denied_reasons: { can_create: 'frozen' },
+      },
     })
     const store = useProjectsStore()
 
@@ -266,14 +266,14 @@ describe('useProjectsStore create', () => {
 
     expect(outcome).toEqual({
       ok: true,
-      project: { ...projectAsOwner, id: 'proj-created', name: 'Brand' }
+      project: { ...projectAsOwner, id: 'proj-created', name: 'Brand' },
     })
     expect(projectsApi.list).toHaveBeenCalledOnce()
   })
 
   it('returns the limit refusal and refreshes the quota', async () => {
     vi.mocked(projectsApi.create).mockRejectedValueOnce(
-      refusal('project_limit_reached')
+      refusal('project_limit_reached'),
     )
     const store = await availableStore()
     vi.mocked(projectsApi.list).mockResolvedValue(listProjectsAtLimit)
@@ -287,7 +287,7 @@ describe('useProjectsStore create', () => {
 
   it('returns a name clash without refreshing or reporting', async () => {
     vi.mocked(projectsApi.create).mockRejectedValueOnce(
-      refusal('project_name_taken')
+      refusal('project_name_taken'),
     )
     const store = await availableStore()
 
@@ -306,7 +306,7 @@ describe('useProjectsStore create', () => {
 
     expect(outcome).toEqual({
       ok: false,
-      failure: { kind: 'unknown', cause: expect.any(Error) }
+      failure: { kind: 'unknown', cause: expect.any(Error) },
     })
     expect(reportError).toHaveBeenCalledTimes(1)
   })
@@ -333,14 +333,14 @@ describe('useProjectsStore update', () => {
     const outcome = await store.update('proj-studio', { name: 'Renamed' })
 
     expect(projectsApi.update).toHaveBeenCalledWith('proj-studio', {
-      name: 'Renamed'
+      name: 'Renamed',
     })
     expect(outcome).toMatchObject({ ok: true, project: { name: 'Renamed' } })
   })
 
   it('returns the frozen refusal and refreshes so the project shows read-only', async () => {
     vi.mocked(projectsApi.update).mockRejectedValueOnce(
-      new WorkspaceApiError('frozen', 403, 'project_frozen')
+      new WorkspaceApiError('frozen', 403, 'project_frozen'),
     )
     const store = await availableStore()
 
@@ -394,8 +394,8 @@ describe('useProjectsStore selection', () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce({
       ...listProjectsByRole.owner,
       projects: listProjectsByRole.owner.projects.filter(
-        ({ is_default }) => is_default
-      )
+        ({ is_default }) => is_default,
+      ),
     })
 
     await store.load()
@@ -411,8 +411,8 @@ describe('useProjectsStore selection', () => {
     vi.mocked(projectsApi.list).mockResolvedValueOnce({
       ...listProjectsByRole.owner,
       projects: listProjectsByRole.owner.projects.filter(
-        ({ is_default }) => is_default
-      )
+        ({ is_default }) => is_default,
+      ),
     })
 
     notifyProjectNotFound('proj-studio')
@@ -444,7 +444,7 @@ describe('useProjectsStore selection', () => {
     const store = await loadedStore()
     store.select('proj-studio')
     vi.mocked(projectsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('refused', 403, 'projects_not_available')
+      new WorkspaceApiError('refused', 403, 'projects_not_available'),
     )
 
     await store.load()

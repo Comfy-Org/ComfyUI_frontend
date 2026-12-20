@@ -20,7 +20,7 @@ function setup({
   ready = true,
   retryAllowed = true,
   savingReference = false,
-  sendOutcome = 'sent'
+  sendOutcome = 'sent',
 }: {
   busy?: boolean
   ready?: boolean
@@ -33,10 +33,10 @@ function setup({
   const draftGeneration = ref(0)
   const draftKey = ref('thread:thread-1')
   const sendTurn = vi.fn<Options['dispatch']['sendTurn']>(
-    async () => sendOutcome
+    async () => sendOutcome,
   )
   const dispatchRetry = vi.fn<Options['dispatch']['dispatchRetry']>(
-    async () => {}
+    async () => {},
   )
   const submitDraft = vi.fn<Options['submitDraft']>(async () => true)
   const ensureRetryAllowed = vi.fn(async () => retryAllowed)
@@ -45,7 +45,7 @@ function setup({
     activeBlankChatTabPath: ref<string | null>(null),
     holdPendingSend: vi.fn(),
     releasePendingSendUnlessHeld: vi.fn(),
-    transferPendingSend: vi.fn()
+    transferPendingSend: vi.fn(),
   }
   const savingReferenceFor = vi.fn(() => savingReference)
   const deferCapture = vi.fn()
@@ -63,11 +63,11 @@ function setup({
           currentChatReady,
           selectedTargetPath: () => 'workflows/selected.json',
           savingReferenceFor,
-          deferCapture
+          deferCapture,
         })
         return () => null
-      }
-    })
+      },
+    }),
   )
   assert.exists(queued)
   return {
@@ -84,7 +84,7 @@ function setup({
     drafts,
     savingReferenceFor,
     deferCapture,
-    unmount
+    unmount,
   }
 }
 
@@ -93,9 +93,9 @@ function failedSend(
   failure: PendingSendFailure = {
     kind: 'network',
     message: 'offline',
-    retryable: true
+    retryable: true,
   },
-  workspaceId: string | null = null
+  workspaceId: string | null = null,
 ) {
   conversationStore.startPendingSend({
     clientMessageId: 'send-1',
@@ -104,7 +104,7 @@ function failedSend(
     text: 'make a cat',
     attachments: [],
     tags: [],
-    workflowReferences: []
+    workflowReferences: [],
   })
   conversationStore.failPendingSend('send-1', failure)
 }
@@ -123,7 +123,7 @@ describe('useAgentQueuedSend', () => {
 
     it('queues while busy and dispatches the item through sendTurn once idle', async () => {
       const { queued, queue, isBusy, sendTurn, submitDraft, drafts } = setup({
-        busy: true
+        busy: true,
       })
 
       queued.handleComposerSend('queued prompt', [])
@@ -144,11 +144,11 @@ describe('useAgentQueuedSend', () => {
         [],
         expect.objectContaining({
           tabPath: 'workflows/selected.json',
-          text: 'queued prompt'
-        })
+          text: 'queued prompt',
+        }),
       )
       expect(drafts.releasePendingSendUnlessHeld).toHaveBeenCalledWith(
-        meta.clientMessageId
+        meta.clientMessageId,
       )
       expect(queue.runningId).not.toBeNull()
 
@@ -172,7 +172,7 @@ describe('useAgentQueuedSend', () => {
     it('keeps the item queued when its draft generation changed during send', async () => {
       const { queued, queue, isBusy, sendTurn, draftGeneration } = setup({
         busy: true,
-        sendOutcome: 'withdrawn'
+        sendOutcome: 'withdrawn',
       })
       sendTurn.mockImplementation(async (...args) => {
         draftGeneration.value += 1
@@ -218,12 +218,12 @@ describe('useAgentQueuedSend', () => {
       expect(retried).toMatchObject({
         clientMessageId: retryId,
         status: 'sending',
-        text: 'make a cat'
+        text: 'make a cat',
       })
       expect(drafts.transferPendingSend).toHaveBeenCalledWith(
         'send-1',
         retryId,
-        'thread-1'
+        'thread-1',
       )
       expect(conversationStore.getPendingSend('send-1')).toBeUndefined()
     })
@@ -241,7 +241,7 @@ describe('useAgentQueuedSend', () => {
     it.for<[string, PendingSendFailure]>([
       [
         'non-retryable',
-        { kind: 'network', message: 'offline', retryable: false }
+        { kind: 'network', message: 'offline', retryable: false },
       ],
       ['disowned', { kind: 'disowned', message: 'disowned' }],
       ['target unavailable', { kind: 'target_unavailable', message: 'gone' }],
@@ -250,9 +250,9 @@ describe('useAgentQueuedSend', () => {
         {
           kind: 'retry_after',
           message: 'later',
-          retryAtMs: Date.now() + 60_000
-        }
-      ]
+          retryAtMs: Date.now() + 60_000,
+        },
+      ],
     ])('does not retry a %s failure', async ([, failure]) => {
       const { queued, conversationStore, dispatchRetry, ensureRetryAllowed } =
         setup()
@@ -306,7 +306,7 @@ describe('useAgentQueuedSend', () => {
 
     it('keeps the failed send when the retry prerequisites refuse', async () => {
       const { queued, conversationStore, dispatchRetry, drafts } = setup({
-        retryAllowed: false
+        retryAllowed: false,
       })
       failedSend(conversationStore)
 

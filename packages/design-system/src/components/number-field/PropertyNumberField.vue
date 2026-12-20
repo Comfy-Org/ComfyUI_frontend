@@ -25,7 +25,7 @@ const {
   value,
   min,
   max,
-  step = 1
+  step = 1,
 } = defineProps<{
   label: string
   value: number
@@ -42,7 +42,7 @@ watch(
   () => value,
   (next) => {
     draft.value = next
-  }
+  },
 )
 
 function onChange(): void {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import basic from '@e2e/assets/subgraphs/basic-subgraph.json' with { type: 'json' }
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 function isSourceTab(name: string) {
@@ -17,7 +17,7 @@ for (const reorder of [false, true]) {
       const {
         workflow,
         vueNodes,
-        menu: { topbar }
+        menu: { topbar },
       } = comfyPage
 
       await test.step('Open two versions of the same subgraph', async () => {
@@ -32,7 +32,7 @@ for (const reorder of [false, true]) {
           sampler.widgets_values[2] = version === 'Bravo' ? 37 : 12
           await workflow.loadWorkflow('subgraphs/basic-subgraph', {
             fileName: version,
-            workflow: { id: randomUUID(), definitions }
+            workflow: { id: randomUUID(), definitions },
           })
           await expect(vueNodes.getNodeByTitle(definition.name)).toBeVisible()
         }
@@ -84,7 +84,7 @@ for (const reorder of [false, true]) {
                 }
               }
             },
-            { once: true }
+            { once: true },
           )
         })
         await tab.getNode('Library Bravo').click()
@@ -92,7 +92,7 @@ for (const reorder of [false, true]) {
         await expect(vueNodes.getNodeLocator(id)).toBeVisible()
         await expect(comfyPage.page.locator('body')).toHaveAttribute(
           'data-resize-failed',
-          'yes'
+          'yes',
         )
         await expect.poll(() => workflow.getGraphNodeIds()).toEqual([id])
         await comfyPage.keyboard.undo()
@@ -107,9 +107,9 @@ for (const reorder of [false, true]) {
         await expect(sampler).toBeVisible()
         const steps = vueNodes.getWidgetRowByLabel(sampler, 'steps')
         await expect(vueNodes.getInputNumberControls(steps).input).toHaveValue(
-          '37'
+          '37',
         )
       })
-    }
+    },
   )
 }

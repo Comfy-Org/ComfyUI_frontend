@@ -5,12 +5,12 @@ import { useI18n } from 'vue-i18n'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentSkillSaveMode,
-  AgentSkillSaveOutcome
+  AgentSkillSaveOutcome,
 } from '@comfyorg/telemetry/types'
 
 import {
   publishSkillPack,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillDraftFields } from '@/platform/skills/stores/skillDraftStore'
@@ -19,7 +19,7 @@ import {
   CONTROL_CHARACTERS,
   codePointLength,
   MAX_DESCRIPTION_CODE_POINTS,
-  utf8ByteLength
+  utf8ByteLength,
 } from '@/platform/skills/types'
 
 type SkillPackSaveFailureOutcome = Exclude<AgentSkillSaveOutcome, 'saved'>
@@ -29,11 +29,11 @@ interface UseSkillPackFormOptions {
   onSaved?: (
     saved: SkillPack,
     submitted: SkillDraftFields,
-    mode: AgentSkillSaveMode
+    mode: AgentSkillSaveMode,
   ) => void
   onFailed?: (
     outcome: SkillPackSaveFailureOutcome,
-    mode: AgentSkillSaveMode
+    mode: AgentSkillSaveMode,
   ) => void
   onUnavailable?: () => void
 }
@@ -60,12 +60,12 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
   const form = reactive({
     name: initialPack.name,
     description: initialPack.description,
-    body: initialPack.body
+    body: initialPack.body,
   })
 
   const errors = reactive({
     description: '',
-    body: ''
+    body: '',
   })
 
   const bodyBytes = computed(() => utf8ByteLength(form.body))
@@ -85,7 +85,7 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
     }
     if (codePointLength(form.description) > MAX_DESCRIPTION_CODE_POINTS) {
       errors.description = t('skillPacks.errors.descriptionTooLong', {
-        max: MAX_DESCRIPTION_CODE_POINTS
+        max: MAX_DESCRIPTION_CODE_POINTS,
       })
       return false
     }
@@ -123,7 +123,7 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
     if (!(error instanceof SkillPacksApiError)) {
       reportError(error, {
         errorType: 'error_publishing_agent_skill_pack',
-        surface: 'agent'
+        surface: 'agent',
       })
     }
     onFailed?.(outcome, mode)
@@ -148,14 +148,14 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
     const submitted: SkillDraftFields = {
       name,
       description: form.description,
-      body: form.body
+      body: form.body,
     }
     loading.value = true
     try {
       const saved = await publishSkillPack({
         name,
         description: form.description,
-        body: form.body
+        body: form.body,
       })
       if (!store.isCurrentScope(requestScope, requestGeneration)) return
       store.upsertPack(saved, requestScope)
@@ -175,6 +175,6 @@ export function useSkillPackForm(options: UseSkillPackFormOptions) {
     fieldError,
     budgetError,
     bodyBytes,
-    handleSubmit
+    handleSubmit,
   }
 }

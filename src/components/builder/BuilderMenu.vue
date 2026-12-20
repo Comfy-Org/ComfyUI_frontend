@@ -25,7 +25,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import type {
   MenuItem,
-  MenuItemCommandEvent
+  MenuItemCommandEvent,
 } from '@comfyorg/design-system/lib/menu/types'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -47,20 +47,20 @@ const menuItems = computed<MenuItem[]>(() => [
     label: t('g.save'),
     icon: 'icon-[lucide--save]',
     disabled: !hasOutputs.value,
-    command: onSave
+    command: onSave,
   },
   { separator: true },
   {
     label: t('builderMenu.enterAppMode'),
     icon: 'icon-[lucide--panels-top-left]',
-    command: onEnterAppMode
+    command: onEnterAppMode,
   },
   { separator: true },
   {
     label: t('builderMenu.exitAppBuilder'),
     icon: 'icon-[lucide--x]',
-    command: onExitBuilder
-  }
+    command: onExitBuilder,
+  },
 ])
 
 async function onSave({ originalEvent }: MenuItemCommandEvent) {

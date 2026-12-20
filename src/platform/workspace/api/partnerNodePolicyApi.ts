@@ -5,21 +5,21 @@ import { api } from '@/scripts/api'
 const partnerProviderSchema = z.object({
   provider_id: z.string(),
   display_name: z.string(),
-  node_categories: z.array(z.string())
+  node_categories: z.array(z.string()),
 })
 
 const partnerProviderCatalogResponseSchema = z.object({
-  providers: z.array(partnerProviderSchema)
+  providers: z.array(partnerProviderSchema),
 })
 
 const partnerProviderPolicyEntrySchema = z.object({
   provider_id: z.string(),
-  enabled: z.boolean()
+  enabled: z.boolean(),
 })
 
 const partnerNodePolicyResponseSchema = z.object({
   enforcement_enabled: z.boolean(),
-  providers: z.array(partnerProviderPolicyEntrySchema)
+  providers: z.array(partnerProviderPolicyEntrySchema),
 })
 
 export interface PartnerProvider {
@@ -41,7 +41,7 @@ export interface PartnerNodePolicy {
 export class PartnerNodePolicyApiError extends Error {
   constructor(
     public readonly status: number,
-    message: string
+    message: string,
   ) {
     super(message)
     this.name = 'PartnerNodePolicyApiError'
@@ -49,14 +49,14 @@ export class PartnerNodePolicyApiError extends Error {
 }
 
 function normalizePolicy(
-  data: z.infer<typeof partnerNodePolicyResponseSchema>
+  data: z.infer<typeof partnerNodePolicyResponseSchema>,
 ): PartnerNodePolicy {
   return {
     enforcementEnabled: data.enforcement_enabled,
     providers: data.providers.map(({ provider_id, enabled }) => ({
       providerId: provider_id,
-      enabled
-    }))
+      enabled,
+    })),
   }
 }
 
@@ -73,25 +73,25 @@ export async function getPartnerProviders(): Promise<PartnerProvider[]> {
     ({ provider_id, display_name, node_categories }) => ({
       id: provider_id,
       displayName: display_name,
-      nodeCategories: node_categories
-    })
+      nodeCategories: node_categories,
+    }),
   )
 }
 
 export async function getPartnerNodePolicy(): Promise<PartnerNodePolicy | null> {
   const response = await api.fetchApi('/workspace/provider-policy', {
-    cache: 'no-store'
+    cache: 'no-store',
   })
   if (response.status === 404) return null
   if (!response.ok) throwResponseError(response)
 
   return normalizePolicy(
-    partnerNodePolicyResponseSchema.parse(await response.json())
+    partnerNodePolicyResponseSchema.parse(await response.json()),
   )
 }
 
 export async function updatePartnerNodePolicy(
-  policy: PartnerNodePolicy
+  policy: PartnerNodePolicy,
 ): Promise<PartnerNodePolicy> {
   const response = await api.fetchApi('/workspace/provider-policy', {
     method: 'PUT',
@@ -100,13 +100,13 @@ export async function updatePartnerNodePolicy(
       enforcement_enabled: policy.enforcementEnabled,
       providers: policy.providers.map(({ providerId, enabled }) => ({
         provider_id: providerId,
-        enabled
-      }))
-    })
+        enabled,
+      })),
+    }),
   })
   if (!response.ok) throwResponseError(response)
 
   return normalizePolicy(
-    partnerNodePolicyResponseSchema.parse(await response.json())
+    partnerNodePolicyResponseSchema.parse(await response.json()),
   )
 }

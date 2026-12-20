@@ -7,15 +7,15 @@ import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
   wstest.use({
     initialSettings: {
-      'Comfy.Queue.QPOV2': true
-    }
+      'Comfy.Queue.QPOV2': true,
+    },
   })
 
   wstest(
     'stays flush with the actionbar bottom while a job runs',
     async ({ comfyPage, queuedExecution }) => {
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.progress('3', 13, 20)
@@ -23,14 +23,14 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       await expect(comfyPage.actionbar.inlineProgressNodeFill).toBeVisible()
       await comfyPage.actionbar.expectInlineProgressFlushWithCardBottom()
       await comfyPage.actionbar.expectInlineProgressClearOfControls()
-    }
+    },
   )
 
   wstest(
     'grows with reported progress and clears when the job ends',
     async ({ comfyPage, queuedExecution }) => {
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.progress('3', 5, 20)
@@ -43,7 +43,7 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
 
       job.finish()
       await expect(comfyPage.actionbar.inlineProgress).toBeHidden()
-    }
+    },
   )
 
   wstest(
@@ -58,7 +58,7 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       const backgroundNodeId =
         await comfyPage.searchBoxV2.addNodeAndGetId('Preview Image')
       const backgroundJob = await queuedExecution.capture(() =>
-        runButton.click()
+        runButton.click(),
       )
       await topbar.getTab(0).click()
       await comfyPage.workflow.waitForWorkflowIdle()
@@ -75,22 +75,22 @@ wstest.describe('Docked actionbar run progress bar', { tag: ['@ui'] }, () => {
       visibleJob.progress('3', 10, 20)
       backgroundJob.finish()
       await comfyPage.actionbar.expectInlineProgressFilledFraction(0.5)
-    }
+    },
   )
 })
 
 wstest.describe('Queue progress overlay', { tag: ['@ui'] }, () => {
   wstest.use({
     initialSettings: {
-      'Comfy.Queue.QPOV2': false
-    }
+      'Comfy.Queue.QPOV2': false,
+    },
   })
 
   wstest(
     'updates visual progress without changing layout width',
     async ({ comfyPage, queuedExecution }) => {
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.progress('3', 5, 20)
@@ -102,17 +102,17 @@ wstest.describe('Queue progress overlay', { tag: ['@ui'] }, () => {
           progressNodeFill.evaluate(
             (element) =>
               element.getBoundingClientRect().width /
-              (element as HTMLElement).offsetWidth
-          )
+              (element as HTMLElement).offsetWidth,
+          ),
         )
         .toBeCloseTo(0.25, 1)
 
       const initialLayoutWidth = await progressNodeFill.evaluate(
-        (element) => (element as HTMLElement).offsetWidth
+        (element) => (element as HTMLElement).offsetWidth,
       )
 
       const animationStates = await progressNodeFill.evaluate((element) =>
-        element.getAnimations().map((animation) => animation.playState)
+        element.getAnimations().map((animation) => animation.playState),
       )
       expect(animationStates).toEqual(['paused'])
 
@@ -122,19 +122,19 @@ wstest.describe('Queue progress overlay', { tag: ['@ui'] }, () => {
           progressNodeFill.evaluate(
             (element) =>
               element.getBoundingClientRect().width /
-              (element as HTMLElement).offsetWidth
-          )
+              (element as HTMLElement).offsetWidth,
+          ),
         )
         .toBeCloseTo(0.9, 1)
 
       await expect
         .poll(() =>
           progressNodeFill.evaluate(
-            (element) => (element as HTMLElement).offsetWidth
-          )
+            (element) => (element as HTMLElement).offsetWidth,
+          ),
         )
         .toBe(initialLayoutWidth)
-    }
+    },
   )
 })
 
@@ -143,10 +143,10 @@ wstest.describe('Node progress bar', { tag: ['@ui', '@vue-nodes'] }, () => {
     'fills the track in proportion to the node progress, expanded and collapsed',
     async ({ comfyPage, queuedExecution }) => {
       const nodeId = await comfyPage.page.evaluate(() =>
-        String(window.app!.graph.nodes[0].id)
+        String(window.app!.graph.nodes[0].id),
       )
       const job = await queuedExecution.capture(() =>
-        comfyPage.runButton.click()
+        comfyPage.runButton.click(),
       )
       job.start()
       job.progress(nodeId, 5, 20)
@@ -159,16 +159,16 @@ wstest.describe('Node progress bar', { tag: ['@ui', '@vue-nodes'] }, () => {
       async function trackPlacement() {
         const [nodeBox, headerBox, trackBox] = await Promise.all(
           [node, vueNode.header, fill.locator('..')].map((locator) =>
-            locator.boundingBox()
-          )
+            locator.boundingBox(),
+          ),
         )
         if (!nodeBox || !headerBox || !trackBox) return null
         return {
           left: Math.round(trackBox.x - nodeBox.x),
           widthBeyondNode: Math.round(trackBox.width - nodeBox.width),
           centerBelowHeader: Math.round(
-            trackBox.y + trackBox.height / 2 - headerBox.y - headerBox.height
-          )
+            trackBox.y + trackBox.height / 2 - headerBox.y - headerBox.height,
+          ),
         }
       }
       await expect
@@ -198,6 +198,6 @@ wstest.describe('Node progress bar', { tag: ['@ui', '@vue-nodes'] }, () => {
 
       job.progress(nodeId, 10, 20)
       await expect.poll(filledFraction).toBeCloseTo(0.5, 2)
-    }
+    },
   )
 })

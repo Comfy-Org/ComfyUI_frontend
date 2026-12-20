@@ -5,11 +5,11 @@ import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import {
   MULTI_OUTPUT_FIRST,
   MULTI_OUTPUT_JOB_ID,
-  MULTI_OUTPUT_SECOND
+  MULTI_OUTPUT_SECOND,
 } from '@e2e/fixtures/data/assetFixtures'
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 
 // PM-1157/PM-1158: a reporter dragged one generation out of a multi-output job
@@ -39,21 +39,21 @@ test.describe(
           await route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify({ assets: [], total: 0, has_more: false })
-          })
+            body: JSON.stringify({ assets: [], total: 0, has_more: false }),
+          }),
       )
 
       await bootAgentApp(page, agentFlagEnabled, {
         assets: {
           assets: [MULTI_OUTPUT_FIRST, MULTI_OUTPUT_SECOND],
           total: 2,
-          has_more: false
-        }
+          has_more: false,
+        },
       })
     })
 
     test('attaches the nested output that was dragged, not the card representative', async ({
-      page
+      page,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -78,12 +78,12 @@ test.describe(
       // The dragged output, and only it: attaching the representative instead is
       // the PM-1157/PM-1158 failure, and a bare count assertion would pass.
       await expect(
-        agentPanel.attachmentChip(MULTI_OUTPUT_FIRST.name)
+        agentPanel.attachmentChip(MULTI_OUTPUT_FIRST.name),
       ).toBeVisible()
       await expect(
-        agentPanel.attachmentChip(MULTI_OUTPUT_SECOND.name)
+        agentPanel.attachmentChip(MULTI_OUTPUT_SECOND.name),
       ).toHaveCount(0)
       await expect(agentPanel.attachmentChips).toHaveCount(1)
     })
-  }
+  },
 )

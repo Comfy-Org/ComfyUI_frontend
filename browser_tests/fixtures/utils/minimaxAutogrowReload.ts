@@ -5,7 +5,7 @@ import {
   REFERENCE_NODE_ID,
   SEED_INPUT,
   SEED_SOURCE_NODE_ID,
-  SOURCE_NODE_ID
+  SOURCE_NODE_ID,
 } from '@e2e/fixtures/data/minimaxAutogrowReload'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 
@@ -36,7 +36,7 @@ export async function wireAndReopen(page: Page): Promise<ReferenceWiring> {
       referenceId,
       firstReference,
       nextReference,
-      seed
+      seed,
     }) => {
       const graph = window.app!.graph
       const byId = (id: number) =>
@@ -57,7 +57,7 @@ export async function wireAndReopen(page: Page): Promise<ReferenceWiring> {
         referenceLinked:
           reopened.inputs[reopened.findInputSlot(firstReference)].link != null,
         seedLinkBefore,
-        seedLinkAfter: reopened.inputs[reopened.findInputSlot(seed)].link
+        seedLinkAfter: reopened.inputs[reopened.findInputSlot(seed)].link,
       }
     },
     {
@@ -66,7 +66,7 @@ export async function wireAndReopen(page: Page): Promise<ReferenceWiring> {
       referenceId: REFERENCE_NODE_ID,
       firstReference: FIRST_REFERENCE_INPUT,
       nextReference: NEXT_REFERENCE_INPUT,
-      seed: SEED_INPUT
-    }
+      seed: SEED_INPUT,
+    },
   )
 }

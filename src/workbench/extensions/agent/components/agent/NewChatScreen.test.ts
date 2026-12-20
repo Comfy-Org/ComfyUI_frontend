@@ -15,7 +15,7 @@ import NewChatScreen from './NewChatScreen.vue'
 
 const overlay = vi.hoisted(() => ({
   count: 0,
-  context: undefined as unknown
+  context: undefined as unknown,
 }))
 vi.mock(
   import('@/platform/workflowErrors/overlay/useErrorOverlayState'),
@@ -23,16 +23,16 @@ vi.mock(
     useErrorOverlayState: () =>
       ({
         totalErrorCount: computed(() => overlay.count),
-        askAgentContext: computed(() => overlay.context)
-      }) as never
-  })
+        askAgentContext: computed(() => overlay.context),
+      }) as never,
+  }),
 )
 
 vi.mock(import('@comfyorg/telemetry'))
 
 const askAgentPort = {
   canAskAgent: ref(true),
-  askAgentAboutIssues: vi.fn(async () => {})
+  askAgentAboutIssues: vi.fn(async () => {}),
 }
 
 describe('NewChatScreen', () => {
@@ -44,23 +44,23 @@ describe('NewChatScreen', () => {
 
   const loading = {
     workflowName: 'portrait',
-    status: 'loading' as const
+    status: 'loading' as const,
   }
 
   const failed = {
     workflowName: 'portrait',
-    status: 'failed' as const
+    status: 'failed' as const,
   }
 
   function mount(props: Record<string, unknown> = {}) {
     return render(NewChatScreen, {
       props: {
-        ...props
+        ...props,
       },
       global: {
         plugins: [i18n],
-        provide: { [AskAgentPortKey]: askAgentPort }
-      }
+        provide: { [AskAgentPortKey]: askAgentPort },
+      },
     })
   }
 
@@ -70,7 +70,7 @@ describe('NewChatScreen', () => {
       count: 2,
       label: 'All issues',
       severity: 'error',
-      problems: []
+      problems: [],
     }
 
     beforeEach(() => {
@@ -86,36 +86,36 @@ describe('NewChatScreen', () => {
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Fix the 2 issues in this workflow'
-        })
+          name: 'Fix the 2 issues in this workflow',
+        }),
       )
 
       expect(askAgentPort.askAgentAboutIssues).toHaveBeenCalledWith({
         ...allIssues,
-        entryPoint: 'workflow_issues'
+        entryPoint: 'workflow_issues',
       })
     })
 
     it('counts the fix-issues click as a starter prompt click', async () => {
       const trackAgentStarterPromptClicked = vi.fn()
       vi.mocked(useTelemetry).mockReturnValue(
-        fromPartial<TelemetryDispatcher>({ trackAgentStarterPromptClicked })
+        fromPartial<TelemetryDispatcher>({ trackAgentStarterPromptClicked }),
       )
       const user = userEvent.setup()
       mount()
 
       await user.click(
         screen.getByRole('button', {
-          name: 'Fix the 2 issues in this workflow'
-        })
+          name: 'Fix the 2 issues in this workflow',
+        }),
       )
 
       expect(trackAgentStarterPromptClicked).toHaveBeenCalledWith(
         expect.objectContaining({
           prompt_id: 'fix_issues',
           prompt_index: 0,
-          draft_was_empty: true
-        })
+          draft_was_empty: true,
+        }),
       )
     })
 
@@ -124,7 +124,7 @@ describe('NewChatScreen', () => {
       mount()
 
       expect(
-        screen.queryByRole('button', { name: /Fix the 2 issues/ })
+        screen.queryByRole('button', { name: /Fix the 2 issues/ }),
       ).toBeNull()
     })
 
@@ -133,7 +133,7 @@ describe('NewChatScreen', () => {
       mount()
 
       expect(
-        screen.queryByRole('button', { name: /Fix the 2 issues/ })
+        screen.queryByRole('button', { name: /Fix the 2 issues/ }),
       ).toBeNull()
     })
   })
@@ -141,15 +141,15 @@ describe('NewChatScreen', () => {
   function loadingState() {
     return screen.getByRole('status', {
       name: i18n.global.t('agent.loadingWorkflowChats', {
-        workflowName: 'portrait'
-      })
+        workflowName: 'portrait',
+      }),
     })
   }
 
   function expectNoGreetingOrStarterPrompts() {
     expect(screen.queryByTestId('suggested-prompts')).toBeNull()
     expect(
-      screen.queryByText(i18n.global.t('agent.greetingQuestion'))
+      screen.queryByText(i18n.global.t('agent.greetingQuestion')),
     ).toBeNull()
   }
 
@@ -162,7 +162,7 @@ describe('NewChatScreen', () => {
       expect(screen.queryByRole('status')).toBeNull()
       expect(screen.getByTestId('workflow-chat-landing')).toHaveAttribute(
         'aria-busy',
-        'true'
+        'true',
       )
     })
 
@@ -187,7 +187,7 @@ describe('NewChatScreen', () => {
 
       expect(screen.getByTestId('suggested-prompts')).toBeVisible()
       expect(
-        screen.getByText(i18n.global.t('agent.greetingQuestion'))
+        screen.getByText(i18n.global.t('agent.greetingQuestion')),
       ).toBeVisible()
       expect(screen.queryByRole('status')).toBeNull()
     })
@@ -201,15 +201,15 @@ describe('NewChatScreen', () => {
 
       expect(screen.getByRole('alert')).toHaveTextContent(
         i18n.global.t('agent.followedChatOpenFailed', {
-          workflowName: 'portrait'
-        })
+          workflowName: 'portrait',
+        }),
       )
       expect(
         screen.getByRole('button', {
           name: i18n.global.t('agent.retryFollowedChat', {
-            workflowName: 'portrait'
-          })
-        })
+            workflowName: 'portrait',
+          }),
+        }),
       ).toBeVisible()
       expectNoGreetingOrStarterPrompts()
     })
@@ -240,9 +240,9 @@ describe('NewChatScreen', () => {
     await userEvent.click(
       screen.getByRole('button', {
         name: i18n.global.t('agent.retryFollowedChat', {
-          workflowName: 'portrait'
-        })
-      })
+          workflowName: 'portrait',
+        }),
+      }),
     )
 
     expect(emitted('retry')).toHaveLength(1)
@@ -262,9 +262,9 @@ describe('NewChatScreen', () => {
       expect(
         screen.getByRole('status', {
           name: i18n.global.t('agent.openingWorkflowChat', {
-            workflowName: 'portrait'
-          })
-        })
+            workflowName: 'portrait',
+          }),
+        }),
       ).toBeVisible()
     })
 

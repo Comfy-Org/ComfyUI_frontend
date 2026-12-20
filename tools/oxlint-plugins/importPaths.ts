@@ -37,7 +37,7 @@ function forEachImport(visit: (source: SourceNode, specifier: string) => void) {
     ImportDeclaration: check,
     ExportAllDeclaration: check,
     ExportNamedDeclaration: check,
-    ImportExpression: check
+    ImportExpression: check,
   }
 }
 
@@ -47,7 +47,7 @@ function isRelative(specifier: string): boolean {
 
 function resolveImport(
   context: Context,
-  specifier: string
+  specifier: string,
 ): string | undefined {
   if (isRelative(specifier)) {
     return path.resolve(path.dirname(context.filename), specifier)
@@ -80,7 +80,7 @@ function parseZone(value: JsonValue): Zone | undefined {
   return {
     target,
     from,
-    message: typeof message === 'string' ? message : undefined
+    message: typeof message === 'string' ? message : undefined,
   }
 }
 
@@ -105,31 +105,31 @@ export const noRestrictedPaths: Rule = {
                 from: {
                   anyOf: [
                     { type: 'string' },
-                    { type: 'array', items: { type: 'string' } }
-                  ]
+                    { type: 'array', items: { type: 'string' } },
+                  ],
                 },
-                message: { type: 'string' }
+                message: { type: 'string' },
               },
               required: ['target', 'from'],
-              additionalProperties: false
-            }
-          }
+              additionalProperties: false,
+            },
+          },
         },
         required: ['zones'],
-        additionalProperties: false
-      }
-    ]
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
     const applicableZones = zonesOf(context.options)
       .filter((zone) =>
-        isInside(path.resolve(context.cwd, zone.target), context.filename)
+        isInside(path.resolve(context.cwd, zone.target), context.filename),
       )
       .map((zone) => ({
         from: (typeof zone.from === 'string' ? [zone.from] : zone.from).map(
-          (directory) => path.resolve(context.cwd, directory)
+          (directory) => path.resolve(context.cwd, directory),
         ),
-        message: zone.message
+        message: zone.message,
       }))
     if (applicableZones.length === 0) return {}
 
@@ -137,20 +137,20 @@ export const noRestrictedPaths: Rule = {
       const resolved = resolveImport(context, specifier)
       if (resolved === undefined) return
       const zone = applicableZones.find((candidate) =>
-        candidate.from.some((directory) => isInside(directory, resolved))
+        candidate.from.some((directory) => isInside(directory, resolved)),
       )
       if (!zone) return
       context.report({
         node: source,
         message: [
           `Unexpected path "${specifier}" imported in restricted zone.`,
-          zone.message
+          zone.message,
         ]
           .filter(Boolean)
-          .join(' ')
+          .join(' '),
       })
     })
-  }
+  },
 }
 
 const MODULE_EXTENSIONS = [
@@ -160,7 +160,7 @@ const MODULE_EXTENSIONS = [
   '.d.ts',
   '.vue',
   '.js',
-  '.mjs'
+  '.mjs',
 ]
 
 function isFile(file: string): boolean {
@@ -184,7 +184,7 @@ function isDirectory(file: string): boolean {
 function resolveModuleFile(resolved: string): string | undefined {
   if (isFile(resolved)) return resolved
   const withExtension = MODULE_EXTENSIONS.map(
-    (extension) => resolved + extension
+    (extension) => resolved + extension,
   ).find(isFile)
   if (withExtension !== undefined) return withExtension
   if (isDirectory(resolved)) return resolved
@@ -211,7 +211,7 @@ export const noUselessPathSegments: Rule = {
           node: source,
           message: `Useless path segments for "${specifier}", should be "${proposed}"`,
           fix: (fixer) =>
-            fixer.replaceText(source, `${quote}${proposed}${quote}`)
+            fixer.replaceText(source, `${quote}${proposed}${quote}`),
         })
       }
 
@@ -225,7 +225,7 @@ export const noUselessPathSegments: Rule = {
       const resolved = resolveModuleFile(path.resolve(currentDir, specifier))
       if (resolved === undefined) return
       const expectedParents = countParents(
-        path.relative(currentDir, resolved).split(path.sep)
+        path.relative(currentDir, resolved).split(path.sep),
       )
       const segments = specifier.split('/')
       const actualParents = countParents(segments)
@@ -235,12 +235,12 @@ export const noUselessPathSegments: Rule = {
         toRelativeSpecifier(
           [
             ...segments.slice(0, expectedParents),
-            ...segments.slice(actualParents + excess)
-          ].join('/')
-        )
+            ...segments.slice(actualParents + excess),
+          ].join('/'),
+        ),
       )
     })
-  }
+  },
 }
 
 const packageRoots = new Map<string, string | undefined>()
@@ -259,7 +259,7 @@ function packageRootOf(directory: string): string | undefined {
 
 function packageName(root: string): string {
   const manifest = JSON.parse(
-    readFileSync(path.join(root, 'package.json'), 'utf8')
+    readFileSync(path.join(root, 'package.json'), 'utf8'),
   ) as { name?: string }
   return manifest.name ?? path.basename(root)
 }
@@ -272,21 +272,21 @@ export const noRelativePackages: Rule = {
       if (!isRelative(specifier)) return
       const resolved = path.resolve(path.dirname(context.filename), specifier)
       const importedRoot = packageRootOf(
-        isDirectory(resolved) ? resolved : path.dirname(resolved)
+        isDirectory(resolved) ? resolved : path.dirname(resolved),
       )
       if (importedRoot === undefined || importedRoot === ownRoot) return
       const proposed = [
         packageName(importedRoot),
-        ...path.relative(importedRoot, resolved).split(path.sep)
+        ...path.relative(importedRoot, resolved).split(path.sep),
       ]
         .filter((segment) => segment !== '')
         .join('/')
       context.report({
         node: source,
-        message: `Relative import from another package is not allowed. Use \`${proposed}\` instead of \`${specifier}\``
+        message: `Relative import from another package is not allowed. Use \`${proposed}\` instead of \`${specifier}\``,
       })
     })
-  }
+  },
 }
 
 function isBarePackageName(specifier: string): boolean {
@@ -299,17 +299,17 @@ export const noJsExtensionImports: Rule = {
       if (!specifier.endsWith('.js') || isBarePackageName(specifier)) return
       context.report({
         node: source,
-        message: `Drop the ".js" extension from "${specifier}". The bundler and TypeScript resolve extensionless specifiers.`
+        message: `Drop the ".js" extension from "${specifier}". The bundler and TypeScript resolve extensionless specifiers.`,
       })
     })
-  }
+  },
 }
 
 const PATH_BUILDERS = new Set(
   ['node:path', 'path'].flatMap((module) => [
     `${module}#join`,
-    `${module}#resolve`
-  ])
+    `${module}#resolve`,
+  ]),
 )
 const URL_CONSTRUCTORS = new Set(['global#URL', 'node:url#URL', 'url#URL'])
 
@@ -331,7 +331,7 @@ function importedExport(node: Node): string {
 
 function bindingName(
   context: Context,
-  identifier: Identifier
+  identifier: Identifier,
 ): string | undefined {
   let scope: ReturnType<Context['sourceCode']['getScope']> | null =
     context.sourceCode.getScope(identifier)
@@ -339,7 +339,7 @@ function bindingName(
     const variable = scope.set.get(identifier.name)
     if (variable) {
       const definition = variable.defs.find(
-        (candidate) => candidate.type === 'ImportBinding'
+        (candidate) => candidate.type === 'ImportBinding',
       )
       if (definition?.parent?.type !== 'ImportDeclaration') return
       return `${definition.parent.source.value}#${importedExport(definition.node)}`
@@ -354,7 +354,7 @@ function importedName(context: Context, callee: Node): string | undefined {
   if (callee.type !== 'MemberExpression' || callee.computed) return
   if (callee.property.type !== 'Identifier') return
   const module = importedName(context, callee.object)?.match(
-    /^(.+)#(?:default|\*)$/
+    /^(.+)#(?:default|\*)$/,
   )?.[1]
   return module && `${module}#${callee.property.name}`
 }
@@ -366,7 +366,7 @@ export const noRelativeParentPaths: Rule = {
       if (text !== '..' && !text?.startsWith('../')) return
       context.report({
         node,
-        message: `Parent-relative path "${text}". Join from a named root directory instead, or use dirname() for the parent of a computed path.`
+        message: `Parent-relative path "${text}". Join from a named root directory instead, or use dirname() for the parent of a computed path.`,
       })
     }
     return {
@@ -381,7 +381,7 @@ export const noRelativeParentPaths: Rule = {
       CallExpression(node) {
         if (PATH_BUILDERS.has(importedName(context, node.callee) ?? ''))
           node.arguments.forEach(check)
-      }
+      },
     }
-  }
+  },
 }

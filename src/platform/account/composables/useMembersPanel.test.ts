@@ -16,7 +16,7 @@ import type { BillingSubscriptionStatus } from '@comfyorg/billing-core'
 import { useAccountUI } from '@/platform/account/composables/useAccountUI'
 import type {
   WorkspacePendingInvite,
-  WorkspaceMember
+  WorkspaceMember,
 } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { describeServerFactGate } from '@/utils/__tests__/serverFactGate'
@@ -26,11 +26,11 @@ import {
   filterBySearch,
   sortMembers,
   sortPendingInvites,
-  useMembersPanel
+  useMembersPanel,
 } from '@/platform/account/composables/useMembersPanel'
 
 function createMember(
-  overrides: Partial<WorkspaceMember> = {}
+  overrides: Partial<WorkspaceMember> = {},
 ): WorkspaceMember {
   return {
     id: 'member-1',
@@ -39,19 +39,19 @@ function createMember(
     joinDate: new Date('2025-01-15'),
     role: 'member',
     isOriginalOwner: false,
-    ...overrides
+    ...overrides,
   }
 }
 
 function createInvite(
-  overrides: Partial<WorkspacePendingInvite> = {}
+  overrides: Partial<WorkspacePendingInvite> = {},
 ): WorkspacePendingInvite {
   return {
     id: 'invite-1',
     email: 'invitee@example.com',
     inviteDate: new Date('2025-03-01'),
     expiryDate: new Date('2025-04-01'),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -69,19 +69,19 @@ describe('sortMembers', () => {
       id: 'o',
       role: 'owner',
       email: 'boss@test.com',
-      joinDate: new Date('2025-03-01')
+      joinDate: new Date('2025-03-01'),
     })
     const current = createMember({
       id: 'me',
       role: 'member',
       email: 'me@test.com',
-      joinDate: new Date('2025-02-01')
+      joinDate: new Date('2025-02-01'),
     })
     const other = createMember({
       id: 'other',
       role: 'member',
       email: 'other@test.com',
-      joinDate: new Date('2025-01-01')
+      joinDate: new Date('2025-01-01'),
     })
 
     const result = sortMembers([other, current, owner], 'me@test.com')
@@ -91,11 +91,11 @@ describe('sortMembers', () => {
   it('sorts remaining members newest first', () => {
     const early = createMember({
       id: 'early',
-      joinDate: new Date('2025-01-01')
+      joinDate: new Date('2025-01-01'),
     })
     const late = createMember({
       id: 'late',
-      joinDate: new Date('2025-06-01')
+      joinDate: new Date('2025-06-01'),
     })
     const result = sortMembers([early, late], null)
     expect(result[0].id).toBe('late')
@@ -105,7 +105,7 @@ describe('sortMembers', () => {
   it('does not mutate the input array', () => {
     const members = [
       createMember({ id: 'b', joinDate: new Date('2025-06-01') }),
-      createMember({ id: 'a', joinDate: new Date('2025-01-01') })
+      createMember({ id: 'a', joinDate: new Date('2025-01-01') }),
     ]
     const original = [...members]
     sortMembers(members, null)
@@ -117,25 +117,25 @@ describe('sortMembers', () => {
       id: 'creator',
       role: 'owner',
       email: 'creator@test.com',
-      joinDate: new Date('2025-01-01')
+      joinDate: new Date('2025-01-01'),
     })
     const promoted = createMember({
       id: 'promoted',
       role: 'owner',
       email: 'me@test.com',
-      joinDate: new Date('2025-02-01')
+      joinDate: new Date('2025-02-01'),
     })
     const member = createMember({
       id: 'm',
       role: 'member',
       email: 'other@test.com',
-      joinDate: new Date('2025-03-01')
+      joinDate: new Date('2025-03-01'),
     })
 
     const result = sortMembers(
       [member, promoted, creator],
       'me@test.com',
-      'creator'
+      'creator',
     )
     expect(result.map((m) => m.id)).toEqual(['creator', 'promoted', 'm'])
   })
@@ -145,12 +145,12 @@ describe('filterBySearch', () => {
   const alice = createMember({
     id: '1',
     name: 'Alice',
-    email: 'alice@example.com'
+    email: 'alice@example.com',
   })
   const bob = createMember({
     id: '2',
     name: 'Bob',
-    email: 'bob@example.com'
+    email: 'bob@example.com',
   })
 
   it('returns all items when query is empty', () => {
@@ -179,11 +179,11 @@ describe('sortPendingInvites', () => {
   it('sorts by inviteDate descending by default', () => {
     const early = createInvite({
       id: 'e',
-      inviteDate: new Date('2025-01-01')
+      inviteDate: new Date('2025-01-01'),
     })
     const late = createInvite({
       id: 'l',
-      inviteDate: new Date('2025-06-01')
+      inviteDate: new Date('2025-06-01'),
     })
     const result = sortPendingInvites([early, late], 'inviteDate', 'desc')
     expect(result[0].id).toBe('l')
@@ -193,11 +193,11 @@ describe('sortPendingInvites', () => {
   it('sorts by expiryDate ascending', () => {
     const early = createInvite({
       id: 'e',
-      expiryDate: new Date('2025-01-01')
+      expiryDate: new Date('2025-01-01'),
     })
     const late = createInvite({
       id: 'l',
-      expiryDate: new Date('2025-06-01')
+      expiryDate: new Date('2025-06-01'),
     })
     const result = sortPendingInvites([early, late], 'expiryDate', 'asc')
     expect(result[0].id).toBe('e')
@@ -208,12 +208,12 @@ describe('sortPendingInvites', () => {
     const invites = [
       createInvite({
         id: 'b',
-        inviteDate: new Date('2025-06-01')
+        inviteDate: new Date('2025-06-01'),
       }),
       createInvite({
         id: 'a',
-        inviteDate: new Date('2025-01-01')
-      })
+        inviteDate: new Date('2025-01-01'),
+      }),
     ]
     const original = [...invites]
     sortPendingInvites(invites, 'inviteDate', 'desc')
@@ -231,7 +231,7 @@ const {
   mockIsTeamPlan,
   mockSubscriptionStatus,
   mockWorkspaceRole,
-  mockSubscription
+  mockSubscription,
 } = {
   mockMaxSeats: ref<number | null>(73),
   mockOccupiedSeats: ref<number | null>(0),
@@ -241,7 +241,7 @@ const {
     canInviteMembers: true,
     canManageInvites: true,
     canManageMembers: true,
-    canManageSubscription: true
+    canManageSubscription: true,
   }),
   mockUiConfig: ref({
     showMembersList: true,
@@ -253,7 +253,7 @@ const {
     pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
     headerGridCols: 'grid-cols-[50%_40%_10%]',
     workspaceMenuAction: 'delete',
-    workspaceMenuDisabledTooltip: null as string | null
+    workspaceMenuDisabledTooltip: null as string | null,
   }),
   mockCanAccessSubscriptionFeatures: ref(true),
   mockIsInitialized: ref(true),
@@ -264,7 +264,7 @@ const {
     | (Pick<SubscriptionInfo, 'tier' | 'isCancelled'> &
         Partial<Pick<SubscriptionInfo, 'endDate'>>)
     | null
-  >({ tier: 'PRO', isCancelled: false })
+  >({ tier: 'PRO', isCancelled: false }),
 }
 
 let workspaceStore: ReturnType<typeof useTeamWorkspaceStore> & {
@@ -288,8 +288,8 @@ function updateWorkspaceStore() {
       members: workspaceMembers,
       pendingInvites: workspacePendingInvites,
       membersLoaded: workspaceMembersLoaded,
-      pendingInvitesLoaded: true
-    }
+      pendingInvitesLoaded: true,
+    },
   ]
   workspaceStore.activeWorkspaceId = 'workspace-one'
 }
@@ -303,26 +303,26 @@ const mockActiveWorkspace = {
     }
     workspaceType = workspace.type
     updateWorkspaceStore()
-  }
+  },
 }
 
 const mockMembers = {
   set value(members: WorkspaceMember[]) {
     workspaceMembers = members
     updateWorkspaceStore()
-  }
+  },
 }
 
 const mockPendingInvites = {
   set value(pendingInvites: WorkspacePendingInvite[]) {
     workspacePendingInvites = pendingInvites
     updateWorkspaceStore()
-  }
+  },
 }
 
 function setOriginalOwner(id = 'creator-1') {
   mockMembers.value = [
-    createMember({ id, role: 'owner', isOriginalOwner: true })
+    createMember({ id, role: 'owner', isOriginalOwner: true }),
   ]
 }
 
@@ -336,7 +336,7 @@ vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -357,20 +357,20 @@ describe('useMembersPanel', () => {
       ...mockPermissions.value,
       canManageSubscription: receiveServerFact(
         'can_manage_subscription',
-        mockPermissions.value.canManageSubscription
-      )
+        mockPermissions.value.canManageSubscription,
+      ),
     }))
     const defaultUiConfig = workspaceUI.uiConfig.value
     workspaceUI.uiConfig = computed(() => ({
       ...defaultUiConfig,
       ...mockUiConfig.value,
       workspaceMenuAction:
-        mockUiConfig.value.workspaceMenuAction === 'delete' ? 'delete' : null
+        mockUiConfig.value.workspaceMenuAction === 'delete' ? 'delete' : null,
     }))
     workspaceUI.workspaceRole = computed(() => mockWorkspaceRole.value)
     const billingContext = useBillingContext()
     billingContext.canAccessSubscriptionFeatures = computed(
-      () => mockCanAccessSubscriptionFeatures.value
+      () => mockCanAccessSubscriptionFeatures.value,
     )
     billingContext.isInitialized = mockIsInitialized
     billingContext.isTeamPlan = computed(() => mockIsTeamPlan.value)
@@ -385,12 +385,12 @@ describe('useMembersPanel', () => {
             endDate: null,
             hasFunds: true,
             agentHasFunds: true,
-            ...mockSubscription.value
+            ...mockSubscription.value,
           }
-        : null
+        : null,
     )
     billingContext.subscriptionStatus = computed(
-      () => mockSubscriptionStatus.value
+      () => mockSubscriptionStatus.value,
     )
     billingContext.maxSeats = computed(() => mockMaxSeats.value)
     billingContext.occupiedSeats = computed(() => mockOccupiedSeats.value)
@@ -399,7 +399,7 @@ describe('useMembersPanel', () => {
         free: 1,
         standard: 1,
         creator: 5,
-        pro: 20
+        pro: 20,
       }
       return seats[tierKey] ?? 1
     })
@@ -424,10 +424,10 @@ describe('useMembersPanel', () => {
     mockSubscriptionStatus.value = 'active'
     mockWorkspaceRole.value = 'owner'
     useBillingCapabilities().canManageMembers = computed(() =>
-      receiveServerFact('can_manage_members', true)
+      receiveServerFact('can_manage_members', true),
     )
     useBillingCapabilities().canInviteMembers = computed(() =>
-      receiveServerFact('can_invite_members', true)
+      receiveServerFact('can_invite_members', true),
     )
     mockSubscription.value = { tier: 'PRO', isCancelled: false }
     mockPermissions.value = {
@@ -436,7 +436,7 @@ describe('useMembersPanel', () => {
       canInviteMembers: true,
       canManageInvites: true,
       canManageMembers: true,
-      canManageSubscription: true
+      canManageSubscription: true,
     }
     mockUiConfig.value = {
       showMembersList: true,
@@ -448,7 +448,7 @@ describe('useMembersPanel', () => {
       pendingGridCols: 'grid-cols-[50%_20%_20%_10%]',
       headerGridCols: 'grid-cols-[50%_40%_10%]',
       workspaceMenuAction: 'delete',
-      workspaceMenuDisabledTooltip: null
+      workspaceMenuDisabledTooltip: null,
     }
   })
 
@@ -459,8 +459,8 @@ describe('useMembersPanel', () => {
         setup() {
           result = useMembersPanel()
           return () => null
-        }
-      })
+        },
+      }),
     )
     app.use(pinia)
     app.use(createI18n({ legacy: false, locale: 'en', messages: { en: {} } }))
@@ -500,7 +500,7 @@ describe('useMembersPanel', () => {
         canViewPendingInvites: false,
         canInviteMembers: false,
         canManageInvites: false,
-        canManageMembers: false
+        canManageMembers: false,
       }
       mockUiConfig.value = {
         ...mockUiConfig.value,
@@ -509,7 +509,7 @@ describe('useMembersPanel', () => {
         showSearch: false,
         showRoleColumn: false,
         membersGridCols: 'grid-cols-1',
-        headerGridCols: 'grid-cols-1'
+        headerGridCols: 'grid-cols-1',
       }
 
       const panel = await setup()
@@ -525,12 +525,12 @@ describe('useMembersPanel', () => {
       { canManage: true, maxSeats: 1, status: 'active' as const },
       { canManage: true, maxSeats: 1, status: 'ended' as const },
       { canManage: false, maxSeats: 73, status: 'active' as const },
-      { canManage: false, maxSeats: 73, status: 'ended' as const }
+      { canManage: false, maxSeats: 73, status: 'ended' as const },
     ])(
       'renders a successful roster with $canManage management, $maxSeats seats and $status status',
       async ({ canManage, maxSeats, status }) => {
         useBillingCapabilities().canManageMembers = computed(() =>
-          receiveServerFact('can_manage_members', canManage)
+          receiveServerFact('can_manage_members', canManage),
         )
         mockMaxSeats.value = maxSeats
         mockSubscriptionStatus.value = status
@@ -547,7 +547,7 @@ describe('useMembersPanel', () => {
         expect(panel.showSearch.value).toBe(true)
         expect(panel.showViewTabs.value).toBe(canManage)
         expect(panel.memberMenuItems(createMember()).length > 0).toBe(canManage)
-      }
+      },
     )
 
     it.for([false, true])(
@@ -557,29 +557,29 @@ describe('useMembersPanel', () => {
         updateWorkspaceStore()
         workspaceStore.workspaces[0] = {
           ...workspaceStore.workspaces[0],
-          membersLoaded: loaded
+          membersLoaded: loaded,
         }
         useBillingCapabilities().canManageMembers = computed(() =>
-          receiveServerFact('can_manage_members', false)
+          receiveServerFact('can_manage_members', false),
         )
         const panel = await setup()
 
         expect(panel.permissions.value.canViewOtherMembers).toBe(loaded)
         expect(panel.uiConfig.value.showMembersList).toBe(loaded)
         expect(panel.showSearch.value).toBe(false)
-      }
+      },
     )
 
     it.for([false, true])(
       'keeps pending invitations available independently of personal roster readiness (loaded: %s)',
       async (loaded) => {
         mockMembers.value = [
-          createMember({ role: 'owner', email: 'owner@example.com' })
+          createMember({ role: 'owner', email: 'owner@example.com' }),
         ]
         mockPendingInvites.value = [createInvite()]
         workspaceStore.workspaces[0] = {
           ...workspaceStore.workspaces[0],
-          membersLoaded: loaded
+          membersLoaded: loaded,
         }
         const panel = await setup()
 
@@ -587,17 +587,17 @@ describe('useMembersPanel', () => {
         expect(panel.permissions.value.canViewPendingInvites).toBe(true)
         expect(panel.uiConfig.value.showPendingTab).toBe(true)
         expect(panel.showViewTabs.value).toBe(true)
-      }
+      },
     )
 
     it('keeps a successful personal single-member roster minimal regardless of seats or management', async () => {
       workspaceType = 'personal'
       mockMembers.value = [
-        createMember({ role: 'owner', email: 'owner@example.com' })
+        createMember({ role: 'owner', email: 'owner@example.com' }),
       ]
       mockMaxSeats.value = 73
       useBillingCapabilities().canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', true)
+        receiveServerFact('can_manage_members', true),
       )
       const panel = await setup()
 
@@ -613,29 +613,29 @@ describe('useMembersPanel', () => {
         ...mockUiConfig.value,
         showCreditsColumn: true,
         membersGridCols: 'grid-cols-[38%_18%_30%_14%]',
-        headerGridCols: 'grid-cols-[38%_18%_30%_14%]'
+        headerGridCols: 'grid-cols-[38%_18%_30%_14%]',
       }
 
       const panel = await setup()
 
       expect(panel.uiConfig.value.showCreditsColumn).toBe(true)
       expect(panel.uiConfig.value.membersGridCols).toBe(
-        'grid-cols-[38%_18%_30%_14%]'
+        'grid-cols-[38%_18%_30%_14%]',
       )
       expect(panel.uiConfig.value.headerGridCols).toBe(
-        'grid-cols-[38%_18%_30%_14%]'
+        'grid-cols-[38%_18%_30%_14%]',
       )
     })
 
     it('uses the single-user member layout for a personal plan', async () => {
       mockMembers.value = [
-        createMember({ role: 'owner', email: 'owner@example.com' })
+        createMember({ role: 'owner', email: 'owner@example.com' }),
       ]
       useBillingCapabilities().canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', false)
+        receiveServerFact('can_manage_members', false),
       )
       useBillingCapabilities().canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', false)
+        receiveServerFact('can_invite_members', false),
       )
       mockIsTeamPlan.value = false
       mockMaxSeats.value = 1
@@ -665,7 +665,7 @@ describe('useMembersPanel', () => {
         id: 'self',
         name: 'Owner User',
         email: 'owner@example.com',
-        role: 'owner'
+        role: 'owner',
       })
     })
   })
@@ -689,12 +689,12 @@ describe('useMembersPanel', () => {
       const alice = createMember({
         id: '1',
         name: 'Alice',
-        email: 'alice@example.com'
+        email: 'alice@example.com',
       })
       const bob = createMember({
         id: '2',
         name: 'Bob',
-        email: 'bob@example.com'
+        email: 'bob@example.com',
       })
       mockMembers.value = [alice, bob]
       const panel = await setup()
@@ -709,17 +709,17 @@ describe('useMembersPanel', () => {
         id: 'founder',
         email: 'founder@example.com',
         role: 'owner',
-        isOriginalOwner: true
+        isOriginalOwner: true,
       })
       const coOwner = createMember({
         id: 'co-owner',
         email: 'co@example.com',
-        role: 'owner'
+        role: 'owner',
       })
       const member = createMember({
         id: 'member',
         email: 'member@example.com',
-        role: 'member'
+        role: 'member',
       })
       mockMembers.value = [member, coOwner, founder]
       const panel = await setup()
@@ -753,25 +753,25 @@ describe('useMembersPanel', () => {
   describe('handleResendInvite', () => {
     it('resends the invite and shows a success toast', async () => {
       vi.mocked(workspaceStore.resendInvite).mockResolvedValue(
-        createInvite({ id: 'inv-1' })
+        createInvite({ id: 'inv-1' }),
       )
       const panel = await setup()
       await panel.handleResendInvite(createInvite({ id: 'inv-1' }))
       expect(workspaceStore.resendInvite).toHaveBeenCalledWith('inv-1')
       expect(useToast().success).toHaveBeenCalledWith(
         'workspacePanel.toast.inviteResent',
-        { duration: 2000 }
+        { duration: 2000 },
       )
     })
 
     it('shows error toast on failure', async () => {
       vi.mocked(workspaceStore.resendInvite).mockRejectedValue(
-        new Error('fail')
+        new Error('fail'),
       )
       const panel = await setup()
       await panel.handleResendInvite(createInvite({ id: 'inv-1' }))
       expect(useToast().error).toHaveBeenCalledWith(
-        'workspacePanel.toast.inviteResendFailed'
+        'workspacePanel.toast.inviteResendFailed',
       )
     })
   })
@@ -781,7 +781,7 @@ describe('useMembersPanel', () => {
       const panel = await setup()
       panel.handleRevokeInvite(createInvite({ id: 'inv-42' }))
       expect(useWorkspaceDialogs().showRevokeInviteDialog).toHaveBeenCalledWith(
-        'inv-42'
+        'inv-42',
       )
     })
   })
@@ -791,7 +791,7 @@ describe('useMembersPanel', () => {
       const panel = await setup()
       panel.handleRemoveMember(createMember({ id: 'mem-7' }))
       expect(useWorkspaceDialogs().showRemoveMemberDialog).toHaveBeenCalledWith(
-        'mem-7'
+        'mem-7',
       )
     })
   })
@@ -801,14 +801,14 @@ describe('useMembersPanel', () => {
       const panel = await setup()
       panel.handleChangeRole(
         createMember({ id: 'mem-7', name: 'Jane', role: 'member' }),
-        'owner'
+        'owner',
       )
       expect(
-        useWorkspaceDialogs().showChangeMemberRoleDialog
+        useWorkspaceDialogs().showChangeMemberRoleDialog,
       ).toHaveBeenCalledWith({
         memberId: 'mem-7',
         memberName: 'Jane',
-        targetRole: 'owner'
+        targetRole: 'owner',
       })
     })
 
@@ -816,22 +816,41 @@ describe('useMembersPanel', () => {
       const panel = await setup()
       panel.handleChangeRole(
         createMember({ id: 'own-2', name: 'Jane', role: 'owner' }),
-        'member'
+        'member',
       )
       expect(
-        useWorkspaceDialogs().showChangeMemberRoleDialog
+        useWorkspaceDialogs().showChangeMemberRoleDialog,
       ).toHaveBeenCalledWith({
         memberId: 'own-2',
         memberName: 'Jane',
-        targetRole: 'member'
+        targetRole: 'member',
       })
     })
+
+    it.for([
+      { case: 'empty', name: '' },
+      { case: 'only whitespace', name: '  ' },
+    ])(
+      'identifies the member by email when the display name is $case',
+      async ({ name }) => {
+        const panel = await setup()
+        panel.handleChangeRole(
+          createMember({ name, email: 'jane@example.com', role: 'member' }),
+          'owner',
+        )
+        expect(
+          useWorkspaceDialogs().showChangeMemberRoleDialog,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({ memberName: 'jane@example.com' }),
+        )
+      },
+    )
 
     it('is a no-op when the member already has the target role', async () => {
       const panel = await setup()
       panel.handleChangeRole(createMember({ role: 'member' }), 'member')
       expect(
-        useWorkspaceDialogs().showChangeMemberRoleDialog
+        useWorkspaceDialogs().showChangeMemberRoleDialog,
       ).not.toHaveBeenCalled()
     })
   })
@@ -839,13 +858,13 @@ describe('useMembersPanel', () => {
   describe('Workspace admin menu item', () => {
     const adminItem = (
       panel: Awaited<ReturnType<typeof setup>>,
-      member: WorkspaceMember
+      member: WorkspaceMember,
     ) =>
       panel
         .memberMenuItems(member)
         .find(
           (i) =>
-            typeof i.label === 'string' && i.label.includes('WorkspaceAdmin')
+            typeof i.label === 'string' && i.label.includes('WorkspaceAdmin'),
         )
 
     it.for([false, undefined])(
@@ -856,9 +875,9 @@ describe('useMembersPanel', () => {
         expect(adminItem(panel, member)).toBeUndefined()
         panel.handleSetWorkspaceAdmin(member)
         expect(
-          useWorkspaceDialogs().showWorkspaceAdminDialog
+          useWorkspaceDialogs().showWorkspaceAdminDialog,
         ).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('offers Make Workspace admin when the fact is true', async () => {
@@ -866,20 +885,20 @@ describe('useMembersPanel', () => {
       const member = createMember({
         id: 'mem-7',
         name: 'Jane',
-        canGrantWorkspaceAdmin: true
+        canGrantWorkspaceAdmin: true,
       })
       const item = adminItem(panel, member)
       expect(item?.label).toBe(
-        'workspacePanel.members.actions.makeWorkspaceAdmin'
+        'workspacePanel.members.actions.makeWorkspaceAdmin',
       )
 
       item?.command?.({ originalEvent: new Event('click'), item })
       expect(
-        useWorkspaceDialogs().showWorkspaceAdminDialog
+        useWorkspaceDialogs().showWorkspaceAdminDialog,
       ).toHaveBeenCalledWith({
         memberId: 'mem-7',
         memberName: 'Jane',
-        grant: true
+        grant: true,
       })
     })
 
@@ -888,16 +907,16 @@ describe('useMembersPanel', () => {
       const member = createMember({
         id: 'mem-7',
         workspaceAdmin: true,
-        canGrantWorkspaceAdmin: true
+        canGrantWorkspaceAdmin: true,
       })
       const item = adminItem(panel, member)
       expect(item?.label).toBe(
-        'workspacePanel.members.actions.removeWorkspaceAdmin'
+        'workspacePanel.members.actions.removeWorkspaceAdmin',
       )
 
       item?.command?.({ originalEvent: new Event('click'), item })
       expect(
-        useWorkspaceDialogs().showWorkspaceAdminDialog
+        useWorkspaceDialogs().showWorkspaceAdminDialog,
       ).toHaveBeenCalledWith(expect.objectContaining({ grant: false }))
     })
   })
@@ -913,13 +932,13 @@ describe('useMembersPanel', () => {
           role: 'member',
           canChangeRole: false,
           canRemove: false,
-          canGrantWorkspaceAdmin: true
-        })
+          canGrantWorkspaceAdmin: true,
+        }),
       )
 
       expect(items.map((item) => item.label)).toEqual([
         'workspacePanel.members.actions.makeWorkspaceAdmin',
-        'workspacePanel.members.actions.setCreditLimit'
+        'workspacePanel.members.actions.setCreditLimit',
       ])
     })
 
@@ -927,24 +946,24 @@ describe('useMembersPanel', () => {
       {
         case: 'refused both',
         caps: { canChangeRole: false, canRemove: false },
-        expected: []
+        expected: [],
       },
       {
         case: 'allowed only removal',
         caps: { canChangeRole: false, canRemove: true },
-        expected: ['workspacePanel.members.actions.removeMember']
+        expected: ['workspacePanel.members.actions.removeMember'],
       },
-      { case: 'sent no capabilities', caps: {}, expected: [] }
+      { case: 'sent no capabilities', caps: {}, expected: [] },
     ])(
       'offers only what the server allows when it $case',
       async ({ caps, expected }) => {
         const panel = await setup()
         const items = panel.memberMenuItems(
-          createMember({ role: 'owner', ...caps })
+          createMember({ role: 'owner', ...caps }),
         )
 
         expect(items.map((item) => item.label)).toEqual(expected)
-      }
+      },
     )
 
     it('builds a Change role radio group with the current role selected', async () => {
@@ -954,13 +973,13 @@ describe('useMembersPanel', () => {
       expect(items.map((i) => i.label)).toEqual([
         'workspacePanel.members.actions.changeRole',
         'workspacePanel.members.actions.setCreditLimit',
-        'workspacePanel.members.actions.removeMember'
+        'workspacePanel.members.actions.removeMember',
       ])
 
       const roleGroup = items[0].radioGroup
       expect(roleGroup?.options.map((i) => i.label)).toEqual([
         'workspaceSwitcher.roleOwner',
-        'workspaceSwitcher.roleMember'
+        'workspaceSwitcher.roleMember',
       ])
       expect(roleGroup?.value).toBe('member')
     })
@@ -972,7 +991,7 @@ describe('useMembersPanel', () => {
 
       expect(items.map((item) => item.label)).toEqual([
         'workspacePanel.members.actions.changeRole',
-        'workspacePanel.members.actions.removeMember'
+        'workspacePanel.members.actions.removeMember',
       ])
       expect(roleGroup?.value).toBe('owner')
     })
@@ -985,9 +1004,9 @@ describe('useMembersPanel', () => {
       ownerItem?.command()
 
       expect(
-        useWorkspaceDialogs().showChangeMemberRoleDialog
+        useWorkspaceDialogs().showChangeMemberRoleDialog,
       ).toHaveBeenCalledWith(
-        expect.objectContaining({ memberId: 'mem-9', targetRole: 'owner' })
+        expect.objectContaining({ memberId: 'mem-9', targetRole: 'owner' }),
       )
     })
 
@@ -998,11 +1017,11 @@ describe('useMembersPanel', () => {
 
       removeItem.command?.({
         originalEvent: new Event('click'),
-        item: removeItem
+        item: removeItem,
       })
 
       expect(useWorkspaceDialogs().showRemoveMemberDialog).toHaveBeenCalledWith(
-        'mem-9'
+        'mem-9',
       )
     })
 
@@ -1012,22 +1031,22 @@ describe('useMembersPanel', () => {
         id: 'mem-9',
         name: 'Jane',
         creditsUsedThisMonth: 645,
-        monthlyCreditLimit: 3000
+        monthlyCreditLimit: 3000,
       })
       const limitItem = panel.memberMenuItems(member)[1]
 
       limitItem.command?.({
         originalEvent: new Event('click'),
-        item: limitItem
+        item: limitItem,
       })
 
       expect(
-        useWorkspaceDialogs().showSetMemberCreditLimitDialog
+        useWorkspaceDialogs().showSetMemberCreditLimitDialog,
       ).toHaveBeenCalledWith({
         memberId: 'mem-9',
         memberName: 'Jane',
         creditsUsed: 645,
-        currentLimit: 3000
+        currentLimit: 3000,
       })
     })
 
@@ -1038,23 +1057,23 @@ describe('useMembersPanel', () => {
 
       limitItem.command?.({
         originalEvent: new Event('click'),
-        item: limitItem
+        item: limitItem,
       })
 
       expect(
-        useWorkspaceDialogs().showSetMemberCreditLimitDialog
+        useWorkspaceDialogs().showSetMemberCreditLimitDialog,
       ).toHaveBeenCalledWith({
         memberId: 'mem-9',
         memberName: 'Jane',
         creditsUsed: undefined,
-        currentLimit: undefined
+        currentLimit: undefined,
       })
     })
 
     it('returns no actions without member-management permission', async () => {
       mockWorkspaceRole.value = 'member'
       useBillingCapabilities().canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', false)
+        receiveServerFact('can_manage_members', false),
       )
       const panel = await setup()
 
@@ -1065,7 +1084,7 @@ describe('useMembersPanel', () => {
       setOriginalOwner()
       const panel = await setup()
       const items = panel.memberMenuItems(
-        actionable({ id: 'creator-1', role: 'owner' })
+        actionable({ id: 'creator-1', role: 'owner' }),
       )
 
       expect(items).toEqual([])
@@ -1077,7 +1096,7 @@ describe('useMembersPanel', () => {
 
       expect(panel.memberMenuItems(actionable()).map((i) => i.label)).toEqual([
         'workspacePanel.members.actions.changeRole',
-        'workspacePanel.members.actions.removeMember'
+        'workspacePanel.members.actions.removeMember',
       ])
     })
 
@@ -1088,7 +1107,7 @@ describe('useMembersPanel', () => {
 
       expect(panel.memberMenuItems(actionable()).map((i) => i.label)).toEqual([
         'workspacePanel.members.actions.changeRole',
-        'workspacePanel.members.actions.removeMember'
+        'workspacePanel.members.actions.removeMember',
       ])
     })
 
@@ -1098,7 +1117,7 @@ describe('useMembersPanel', () => {
       const panel = await setup()
 
       expect(
-        panel.memberMenuItems(actionable({ id: 'creator-1', role: 'owner' }))
+        panel.memberMenuItems(actionable({ id: 'creator-1', role: 'owner' })),
       ).toEqual([])
     })
   })
@@ -1106,17 +1125,17 @@ describe('useMembersPanel', () => {
   describe('workspace menu placement', () => {
     it.for([
       { inHeader: false, shown: true },
-      { inHeader: true, shown: false }
+      { inHeader: true, shown: false },
     ])(
       'keeps the menu in the Members controls: $shown (in header: $inHeader)',
       async ({ inHeader, shown }) => {
         vi.mocked(useAccountUI()).isWorkspaceMenuInHeader = computed(
-          () => inHeader
+          () => inHeader,
         )
         const panel = await setup()
 
         expect(panel.showWorkspaceMenu.value).toBe(shown)
-      }
+      },
     )
   })
 
@@ -1125,7 +1144,7 @@ describe('useMembersPanel', () => {
       setOriginalOwner()
       const panel = await setup()
       expect(panel.isOriginalOwner(createMember({ id: 'creator-1' }))).toBe(
-        true
+        true,
       )
       expect(panel.isOriginalOwner(createMember({ id: 'other' }))).toBe(false)
     })
@@ -1136,7 +1155,7 @@ describe('useMembersPanel', () => {
       const panel = await setup()
 
       expect(panel.isOriginalOwner(createMember({ id: 'creator-1' }))).toBe(
-        false
+        false,
       )
     })
   })
@@ -1144,7 +1163,7 @@ describe('useMembersPanel', () => {
   describe('single-member visibility gating', () => {
     it('hides search and view tabs when the owner is alone', async () => {
       mockMembers.value = [
-        createMember({ role: 'owner', email: 'owner@example.com' })
+        createMember({ role: 'owner', email: 'owner@example.com' }),
       ]
       const panel = await setup()
       expect(panel.showSearch.value).toBe(false)
@@ -1160,7 +1179,7 @@ describe('useMembersPanel', () => {
 
     it('shows view tabs for a lone owner with pending invites', async () => {
       mockMembers.value = [
-        createMember({ role: 'owner', email: 'owner@example.com' })
+        createMember({ role: 'owner', email: 'owner@example.com' }),
       ]
       mockPendingInvites.value = [createInvite()]
       const panel = await setup()
@@ -1178,7 +1197,7 @@ describe('useMembersPanel', () => {
 
     it('shows a successfully returned personal roster without management controls', async () => {
       useBillingCapabilities().canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', false)
+        receiveServerFact('can_manage_members', false),
       )
       mockIsTeamPlan.value = false
       mockMaxSeats.value = 1
@@ -1195,7 +1214,7 @@ describe('useMembersPanel', () => {
       panel.handleInviteMember()
       expect(useWorkspaceDialogs().showInviteMemberDialog).toHaveBeenCalled()
       expect(
-        useWorkspaceDialogs().showInviteMemberUpsellDialog
+        useWorkspaceDialogs().showInviteMemberUpsellDialog,
       ).not.toHaveBeenCalled()
     })
 
@@ -1203,7 +1222,7 @@ describe('useMembersPanel', () => {
       { name: 'at capacity', maxSeats: 73, occupiedSeats: 73 },
       { name: 'seatless', maxSeats: 1, occupiedSeats: 1 },
       { name: 'seat limit loading', maxSeats: null, occupiedSeats: 0 },
-      { name: 'occupancy loading', maxSeats: 73, occupiedSeats: null }
+      { name: 'occupancy loading', maxSeats: 73, occupiedSeats: null },
     ])(
       'uses the server invitation decision when $name',
       async ({ maxSeats, occupiedSeats }) => {
@@ -1214,9 +1233,9 @@ describe('useMembersPanel', () => {
         panel.handleInviteMember()
         expect(useWorkspaceDialogs().showInviteMemberDialog).toHaveBeenCalled()
         expect(
-          useWorkspaceDialogs().showInviteMemberUpsellDialog
+          useWorkspaceDialogs().showInviteMemberUpsellDialog,
         ).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('treats a zero backend limit as unlimited', async () => {
@@ -1245,7 +1264,7 @@ describe('useMembersPanel', () => {
       mockSubscription.value = {
         tier: 'ENTERPRISE',
         isCancelled: true,
-        endDate: '2027-01-15T00:00:00Z'
+        endDate: '2027-01-15T00:00:00Z',
       }
       const panel = await setup()
       expect(panel.showInviteButton.value).toBe(true)
@@ -1257,7 +1276,7 @@ describe('useMembersPanel', () => {
     it('hides denied invitations on an ended plan', async () => {
       mockSubscriptionStatus.value = 'ended'
       useBillingCapabilities().canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', false)
+        receiveServerFact('can_invite_members', false),
       )
       const panel = await setup()
       expect(panel.isPlanEnded.value).toBe(true)
@@ -1265,18 +1284,18 @@ describe('useMembersPanel', () => {
       expect(panel.showInviteButton.value).toBe(false)
       panel.handleInviteMember()
       expect(
-        useWorkspaceDialogs().showInviteMemberDialog
+        useWorkspaceDialogs().showInviteMemberDialog,
       ).not.toHaveBeenCalled()
     })
 
     it('keeps the ended invite button hidden from members', async () => {
       mockSubscriptionStatus.value = 'ended'
       useBillingCapabilities().canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', false)
+        receiveServerFact('can_invite_members', false),
       )
       mockPermissions.value = {
         ...mockPermissions.value,
-        canManageSubscription: false
+        canManageSubscription: false,
       }
       const panel = await setup()
       expect(panel.showInviteButton.value).toBe(false)
@@ -1296,7 +1315,7 @@ describe('useMembersPanel', () => {
       mockSubscriptionStatus.value = 'ended'
       mockSubscription.value = {
         tier: 'FUTURE_TIER' as never,
-        isCancelled: false
+        isCancelled: false,
       }
       const panel = await setup()
       expect(panel.isSalesManagedPlan.value).toBe(true)
@@ -1337,7 +1356,7 @@ describe('useMembersPanel', () => {
       mockSubscriptionStatus.value = 'ended'
       mockSubscription.value = {
         tier: 'FUTURE_TIER' as never,
-        isCancelled: false
+        isCancelled: false,
       }
       const panel = await setup()
       expect(panel.isPlanEnded.value).toBe(true)
@@ -1387,7 +1406,7 @@ describe('useMembersPanel', () => {
         mockSubscriptionStatus.value = 'ended'
         mockSubscription.value = { tier: 'ENTERPRISE', isCancelled: false }
         useBillingCapabilities().canInviteMembers = computed(() =>
-          receiveServerFact('can_invite_members', canInvite)
+          receiveServerFact('can_invite_members', canInvite),
         )
         const panel = await setup()
         expect(panel.isPlanEnded.value).toBe(true)
@@ -1397,12 +1416,12 @@ describe('useMembersPanel', () => {
         expect(panel.uiConfig.value.showMembersList).toBe(true)
         panel.handleInviteMember()
         expect(
-          useWorkspaceDialogs().showInviteMemberDialog
+          useWorkspaceDialogs().showInviteMemberDialog,
         ).toHaveBeenCalledTimes(canInvite ? 1 : 0)
         expect(
-          useWorkspaceDialogs().showInviteMemberUpsellDialog
+          useWorkspaceDialogs().showInviteMemberUpsellDialog,
         ).not.toHaveBeenCalled()
-      }
+      },
     )
 
     // A lapsed personal workspace is seatless and outside the ended
@@ -1412,7 +1431,7 @@ describe('useMembersPanel', () => {
       mockSubscriptionStatus.value = 'ended'
       mockMaxSeats.value = 1
       useBillingCapabilities().canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', false)
+        receiveServerFact('can_invite_members', false),
       )
       const panel = await setup()
       expect(panel.isPlanEnded.value).toBe(false)
@@ -1422,7 +1441,7 @@ describe('useMembersPanel', () => {
     it('enables invite for a Team-plan owner over personal defaults', async () => {
       mockPermissions.value = {
         ...mockPermissions.value,
-        canInviteMembers: false
+        canInviteMembers: false,
       }
       const panel = await setup()
       expect(panel.showInviteButton.value).toBe(true)
@@ -1432,7 +1451,7 @@ describe('useMembersPanel', () => {
     it('hides the invite button for workspace members', async () => {
       mockWorkspaceRole.value = 'member'
       useBillingCapabilities().canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', false)
+        receiveServerFact('can_invite_members', false),
       )
       const panel = await setup()
       expect(panel.showInviteButton.value).toBe(false)
@@ -1440,7 +1459,7 @@ describe('useMembersPanel', () => {
 
     it('keeps management available when a full workspace cannot invite', async () => {
       useBillingCapabilities().canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', false)
+        receiveServerFact('can_invite_members', false),
       )
       useBillingCapabilities().canChangeSeats = computed(() => false)
       mockSubscription.value = { tier: 'ENTERPRISE', isCancelled: true }
@@ -1466,22 +1485,22 @@ describe('useMembersPanel', () => {
 
       expect(workspaceStore.resendInvite).toHaveBeenCalledWith('inv-1')
       expect(useWorkspaceDialogs().showRevokeInviteDialog).toHaveBeenCalledWith(
-        'inv-1'
+        'inv-1',
       )
       expect(useWorkspaceDialogs().showRemoveMemberDialog).toHaveBeenCalledWith(
-        'member-1'
+        'member-1',
       )
       expect(
-        useWorkspaceDialogs().showChangeMemberRoleDialog
+        useWorkspaceDialogs().showChangeMemberRoleDialog,
       ).toHaveBeenCalled()
       expect(
-        useWorkspaceDialogs().showInviteMemberDialog
+        useWorkspaceDialogs().showInviteMemberDialog,
       ).not.toHaveBeenCalled()
     })
 
     it('hides management actions when the server denies member management', async () => {
       useBillingCapabilities().canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', false)
+        receiveServerFact('can_manage_members', false),
       )
       const panel = await setup()
       const member = createMember({ id: 'member-1' })
@@ -1494,14 +1513,14 @@ describe('useMembersPanel', () => {
       expect(panel.permissions.value.canViewPendingInvites).toBe(false)
       expect(workspaceStore.resendInvite).not.toHaveBeenCalled()
       expect(
-        useWorkspaceDialogs().showRevokeInviteDialog
+        useWorkspaceDialogs().showRevokeInviteDialog,
       ).not.toHaveBeenCalled()
 
       expect(
-        useWorkspaceDialogs().showRemoveMemberDialog
+        useWorkspaceDialogs().showRemoveMemberDialog,
       ).not.toHaveBeenCalled()
       expect(
-        useWorkspaceDialogs().showChangeMemberRoleDialog
+        useWorkspaceDialogs().showChangeMemberRoleDialog,
       ).not.toHaveBeenCalled()
     })
 
@@ -1512,31 +1531,31 @@ describe('useMembersPanel', () => {
       panel.handleInviteMember()
       expect(useWorkspaceDialogs().showInviteMemberDialog).toHaveBeenCalled()
       expect(
-        useWorkspaceDialogs().showInviteMemberUpsellDialog
+        useWorkspaceDialogs().showInviteMemberUpsellDialog,
       ).not.toHaveBeenCalled()
     })
   })
 
   function setCapability(
     name: 'canInviteMembers' | 'canManageMembers' | 'canChangeSeats',
-    value: boolean
+    value: boolean,
   ) {
     const capabilities = useBillingCapabilities()
     if (name === 'canChangeSeats') {
       capabilities.canChangeSeats = computed(() => value)
     } else if (name === 'canInviteMembers') {
       capabilities.canInviteMembers = computed(() =>
-        receiveServerFact('can_invite_members', value)
+        receiveServerFact('can_invite_members', value),
       )
     } else {
       capabilities.canManageMembers = computed(() =>
-        receiveServerFact('can_manage_members', value)
+        receiveServerFact('can_manage_members', value),
       )
     }
   }
 
   function flipCapability(
-    name: 'canInviteMembers' | 'canManageMembers' | 'canChangeSeats'
+    name: 'canInviteMembers' | 'canManageMembers' | 'canChangeSeats',
   ) {
     setCapability(name, !useBillingCapabilities()[name].value)
   }
@@ -1552,7 +1571,7 @@ describe('useMembersPanel', () => {
       name: 'an Enterprise tier',
       apply: () => {
         mockSubscription.value = { tier: 'ENTERPRISE', isCancelled: false }
-      }
+      },
     },
     {
       name: 'an ended Enterprise plan with one seat',
@@ -1560,46 +1579,46 @@ describe('useMembersPanel', () => {
         endPlan()
         mockSubscription.value = { tier: 'ENTERPRISE', isCancelled: false }
         mockMaxSeats.value = 1
-      }
+      },
     },
     {
       name: 'one seat',
       apply: () => {
         mockMaxSeats.value = 1
-      }
+      },
     },
     {
       name: 'a personal plan',
       apply: () => {
         mockIsTeamPlan.value = false
-      }
+      },
     },
     {
       name: 'a scheduled cancellation',
       apply: () => {
         mockSubscriptionStatus.value = 'canceled'
         mockSubscription.value = { tier: 'PRO', isCancelled: true }
-      }
+      },
     },
     {
       name: 'no subscription management',
       apply: () => {
         mockPermissions.value = {
           ...mockPermissions.value,
-          canManageSubscription: false
+          canManageSubscription: false,
         }
-      }
+      },
     },
     {
       name: 'the member role',
       apply: () => {
         mockWorkspaceRole.value = 'member'
-      }
+      },
     },
     {
       name: 'a flipped can_change_seats',
-      apply: () => flipCapability('canChangeSeats')
-    }
+      apply: () => flipCapability('canChangeSeats'),
+    },
   ]
 
   describeServerFactGate({
@@ -1609,14 +1628,14 @@ describe('useMembersPanel', () => {
       ...planAndRolePerturbations,
       {
         name: 'a flipped can_manage_members',
-        apply: () => flipCapability('canManageMembers')
-      }
+        apply: () => flipCapability('canManageMembers'),
+      },
     ],
     mount: setup,
     read: (panel) => ({
       showInviteButton: panel.showInviteButton.value,
-      canInviteMembers: panel.permissions.value.canInviteMembers
-    })
+      canInviteMembers: panel.permissions.value.canInviteMembers,
+    }),
   })
 
   describeServerFactGate({
@@ -1626,16 +1645,16 @@ describe('useMembersPanel', () => {
       ...planAndRolePerturbations,
       {
         name: 'a flipped can_invite_members',
-        apply: () => flipCapability('canInviteMembers')
-      }
+        apply: () => flipCapability('canInviteMembers'),
+      },
     ],
     mount: setup,
     read: (panel) => ({
       canManageMembers: panel.permissions.value.canManageMembers,
       canViewPendingInvites: panel.permissions.value.canViewPendingInvites,
       showPendingTab: panel.uiConfig.value.showPendingTab,
-      hasMemberActions: panel.memberMenuItems(createMember()).length > 0
-    })
+      hasMemberActions: panel.memberMenuItems(createMember()).length > 0,
+    }),
   })
 
   describeServerFactGate({
@@ -1645,23 +1664,23 @@ describe('useMembersPanel', () => {
         workspaceMembersLoaded = loaded
         workspaceType = 'team'
         mockMembers.value = [createMember(), createMember({ id: 'member-2' })]
-      }
+      },
     },
     perturbations: [
       ...planAndRolePerturbations,
       {
         name: 'a flipped can_manage_members',
-        apply: () => flipCapability('canManageMembers')
+        apply: () => flipCapability('canManageMembers'),
       },
       {
         name: 'a flipped can_invite_members',
-        apply: () => flipCapability('canInviteMembers')
-      }
+        apply: () => flipCapability('canInviteMembers'),
+      },
     ],
     mount: setup,
     read: (panel) => ({
       canViewOtherMembers: panel.permissions.value.canViewOtherMembers,
-      showMembersList: panel.uiConfig.value.showMembersList
-    })
+      showMembersList: panel.uiConfig.value.showMembersList,
+    }),
   })
 })

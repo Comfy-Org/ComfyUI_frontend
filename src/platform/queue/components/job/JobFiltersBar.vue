@@ -31,7 +31,7 @@ const {
   selectedSortMode,
   hasFailedJobs,
   hasHeldJobs = false,
-  hideShowAssetsAction
+  hideShowAssetsAction,
 } = defineProps<{
   selectedJobTab: JobTab
   selectedWorkflowFilter: 'all' | 'current'

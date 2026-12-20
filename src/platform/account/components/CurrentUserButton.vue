@@ -16,7 +16,7 @@
             :class="
               cn(
                 'flex items-center justify-center gap-1 rounded-full hover:bg-accent',
-                compact && 'size-full'
+                compact && 'size-full',
               )
             "
           >
@@ -35,7 +35,7 @@
         :class="
           cn(
             'overflow-visible border-border p-0 data-[state=closed]:animate-none data-[state=open]:animate-none',
-            popoverSizeClass
+            popoverSizeClass,
           )
         "
       >
@@ -75,7 +75,7 @@ import CurrentUserPopoverLegacy from './CurrentUserPopoverLegacy.vue'
 const {
   showArrow = true,
   compact = false,
-  side = 'bottom'
+  side = 'bottom',
 } = defineProps<{
   showArrow?: boolean
   compact?: boolean
@@ -87,11 +87,13 @@ const { isLoggedIn } = useCurrentUser()
 const { initState } = storeToRefs(useTeamWorkspaceStore())
 const { flags } = useFeatureFlags()
 const workspaceMenu = computed(() =>
-  flags.billingNewUxEnabled ? ProfileMenuWorkspace : CurrentUserPopoverWorkspace
+  flags.billingNewUxEnabled
+    ? ProfileMenuWorkspace
+    : CurrentUserPopoverWorkspace,
 )
 const flyoutSide = computed(() => (side === 'right' ? 'right' : 'left'))
 const showWorkspacePopover = computed(
-  () => isCloud || initState.value === 'ready'
+  () => isCloud || initState.value === 'ready',
 )
 const popoverSizeClass = computed(() => {
   if (!showWorkspacePopover.value) return 'w-80 rounded-lg'
@@ -112,7 +114,7 @@ const sidebarReference = computed(() => {
       const rect = trigger?.getBoundingClientRect() ?? new DOMRect()
       const sidebar = trigger?.closest('nav')?.getBoundingClientRect() ?? rect
       return new DOMRect(sidebar.x, rect.y, sidebar.width, rect.height)
-    }
+    },
   }
 })
 

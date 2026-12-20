@@ -7,6 +7,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import '@/scripts/changeTracker'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/scripts/app'))
 
@@ -18,7 +19,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: false }))
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/missingModel/composables/useMissingModelInteractions'),
-  () => ({ clearMissingModelState: vi.fn() })
+  () => ({ clearMissingModelState: vi.fn() }),
 )
 
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
@@ -28,7 +29,7 @@ function makeNodeWithPreview(id: number): LGraphNode {
     id,
     imgs: [{ src: 'blob:mask-edited' }],
     videoContainer: undefined,
-    graph: { setDirtyCanvas: vi.fn() }
+    graph: { setDirtyCanvas: vi.fn() },
   } as unknown as LGraphNode
 }
 
@@ -45,16 +46,19 @@ describe('FE-230 regression — workflow-load missing-media flagging must not wi
     useExecutionErrorStore()
     const missingMediaStore = useMissingMediaStore()
 
-    missingMediaStore.setMissingMedia([
-      {
-        nodeId: '42',
-        nodeType: 'LoadImage',
-        widgetName: 'image',
-        mediaType: 'image',
-        name: 'clipspace/clipspace-painted-masked-1.png [input]',
-        isMissing: true
-      }
-    ])
+    missingMediaStore.setMissingMedia(
+      toRootGraphId('9d4b2f6a-8c1e-4a3d-b7f5-0e2c6a9d1b8f'),
+      [
+        {
+          nodeId: '42',
+          nodeType: 'LoadImage',
+          widgetName: 'image',
+          mediaType: 'image',
+          name: 'clipspace/clipspace-painted-masked-1.png [input]',
+          isMissing: true,
+        },
+      ],
+    )
     await nextTick()
     await nextTick()
 

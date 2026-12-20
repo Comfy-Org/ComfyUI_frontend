@@ -12,7 +12,7 @@ export class NodeTemplatesHelper {
 
   constructor(
     private readonly comfyPage: ComfyPage,
-    private readonly userData: UserDataHelper
+    private readonly userData: UserDataHelper,
   ) {
     this.manageDialog = new NodeTemplatesManageDialog(comfyPage.page)
   }
@@ -30,9 +30,9 @@ export class NodeTemplatesHelper {
       JSON.stringify(
         templates.map(({ name, items }) => ({
           name,
-          data: JSON.stringify(items)
-        }))
-      )
+          data: JSON.stringify(items),
+        })),
+      ),
     )
   }
 
@@ -50,7 +50,7 @@ export class NodeTemplatesHelper {
           const link = input.link == null ? null : graph.links.get(input.link)
           const origin = link && graph.getNodeById(link.origin_id)
           return origin ? [[input.name, origin.title]] : []
-        })
+        }),
       )
     }, title)
   }
@@ -58,7 +58,7 @@ export class NodeTemplatesHelper {
   private async openCanvasMenu(): Promise<void> {
     await this.comfyPage.canvasOps.mouseClickAt(
       DefaultGraphNewMenuPositions.emptyCanvasClick,
-      { button: 'right' }
+      { button: 'right' },
     )
   }
 
@@ -81,7 +81,7 @@ export class NodeTemplatesHelper {
     const storeResponse = this.comfyPage.page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
-        response.url().includes(`/api/userdata/${TEMPLATES_FILE}`)
+        response.url().includes(`/api/userdata/${TEMPLATES_FILE}`),
     )
     await this.comfyPage.nodeOps.fillPromptDialog(name)
     const response = await storeResponse
