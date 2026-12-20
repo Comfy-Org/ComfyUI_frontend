@@ -26,10 +26,17 @@ const TEMPLATE_INSTRUCTIONS: readonly (readonly [string, RegExp])[] = [
   ['formatter ignore', /^(?:prettier|oxfmt)-ignore(?:-attribute)?$/],
 ]
 
+const EXPRESSION_INSTRUCTIONS = TEMPLATE_INSTRUCTIONS.filter(
+  ([name]) => name === 'fallow-ignore',
+)
+
 function templateInstruction(comment: TemplateComment): string | null {
-  if (comment.type !== 'HTMLComment') return null
+  const instructions =
+    comment.type === 'HTMLComment'
+      ? TEMPLATE_INSTRUCTIONS
+      : EXPRESSION_INSTRUCTIONS
   const text = comment.value.trim()
-  const match = TEMPLATE_INSTRUCTIONS.find(([, pattern]) => pattern.test(text))
+  const match = instructions.find(([, pattern]) => pattern.test(text))
   return match ? match[0] : null
 }
 
