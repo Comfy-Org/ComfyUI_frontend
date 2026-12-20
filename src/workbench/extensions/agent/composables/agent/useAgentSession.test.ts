@@ -2735,6 +2735,7 @@ describe('useAgentSession (v1 composition root)', () => {
       frame: unknown,
       receipt: AgentAnswerReceipt | Promise<AgentAnswerReceipt> = {
         status: 'answered',
+        selected: [],
       },
     ) {
       const answerAsk = vi.fn<AgentRestClient['answerAsk']>(() =>
@@ -2816,7 +2817,7 @@ describe('useAgentSession (v1 composition root)', () => {
 
   describe('ask_user', () => {
     const parkedOnQuestion = async (
-      receipt: AgentAnswerReceipt = { status: 'answered' },
+      receipt: AgentAnswerReceipt = { status: 'answered', selected: [] },
       minSelections = 1,
     ) => {
       const answerAsk = vi.fn<AgentRestClient['answerAsk']>(async () => receipt)
@@ -3098,6 +3099,7 @@ describe('useAgentSession (v1 composition root)', () => {
       async ([, otherText, superseded]) => {
         const { session } = await parkedOnQuestion({
           status: 'answered',
+          selected: [],
           other_text: otherText,
         })
 
@@ -3265,7 +3267,7 @@ describe('useAgentSession (v1 composition root)', () => {
       })
 
       emit(askResolved('msg-1', 'turn-1:call-1', []))
-      accept({ status: 'answered' })
+      accept({ status: 'answered', selected: [] })
       await answering
 
       expect(card()?.resolution).toEqual({ status: 'unconfirmed' })
@@ -3741,7 +3743,10 @@ describe('useAgentSession (v1 composition root)', () => {
       const events = fakeEvents()
       const session = useAgentSession({
         rest: fakeRest({
-          answerAsk: vi.fn(async () => ({ status: 'answered' as const })),
+          answerAsk: vi.fn(async () => ({
+            status: 'answered' as const,
+            selected: [],
+          })),
         }),
         events: events.source,
       })
