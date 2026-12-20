@@ -1,17 +1,17 @@
 <script setup lang="ts">
+import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import CollapseToggleButton from '@comfyorg/design-system/accordion/CollapseToggleButton'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { deriveWidgetVisibility } from '@/types/widgetVisibility'
 
-import { computedSectionDataList } from './widgetSections'
-import type { NodeWidgetsListList } from './widgetSections'
-import { searchWidgetsAndNodes } from './widgetSearch'
 import PanelSearchHeader from './PanelSearchHeader.vue'
 import SectionWidgets from './SectionWidgets.vue'
+import { searchWidgetsAndNodes } from './widgetSearch'
+import { computedSectionDataList } from './widgetSections'
+import type { NodeWidgetsListList } from './widgetSections'
 
 const { nodes, mustShowNodeTitle } = defineProps<{
   mustShowNodeTitle?: boolean
@@ -22,7 +22,7 @@ const { t } = useI18n()
 const searchQuery = ref('')
 
 const { widgetsSectionDataList, includesAdvanced } = computedSectionDataList(
-  () => nodes
+  () => nodes,
 )
 
 const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
@@ -48,11 +48,11 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
 })
 
 const isMultipleNodesSelected = computed(
-  () => widgetsSectionDataList.value.length > 1
+  () => widgetsSectionDataList.value.length > 1,
 )
 
 const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
-  widgetsSectionDataList.value
+  widgetsSectionDataList.value,
 )
 const isSearching = ref(false)
 
@@ -71,7 +71,7 @@ function setSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
 const isAllCollapsed = computed({
   get() {
     const normalAllCollapsed = searchedWidgetsSectionDataList.value.every(
-      ({ node }) => isSectionCollapsed(node.id)
+      ({ node }) => isSectionCollapsed(node.id),
     )
     const hasAdvanced = advancedWidgetsSectionDataList.value.length > 0
     return hasAdvanced
@@ -83,7 +83,7 @@ const isAllCollapsed = computed({
       setSectionCollapsed(node.id, collapse)
     }
     advancedCollapsed.value = collapse
-  }
+  },
 })
 
 async function searcher(query: string) {

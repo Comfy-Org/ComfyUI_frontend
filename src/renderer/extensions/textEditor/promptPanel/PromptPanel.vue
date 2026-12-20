@@ -66,28 +66,28 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import {
   getWidgetState,
   getWidgetTextareaAttributes,
   isWidgetAttached,
   isWidgetReadOnly,
-  useSetWidgetValue
+  useSetWidgetValue,
 } from '@/composables/graph/widgetValue'
-import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
-import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import PromptEditor from '@/renderer/extensions/textEditor/promptPanel/PromptEditor.vue'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
+import { showTextEditor } from '@/renderer/extensions/textEditor/textEditorDialog'
+import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { isLGraphNode } from '@/utils/litegraphUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const promptPanelStore = usePromptPanelStore()
 const propertiesPanelStore = usePropertiesPanelStore()
@@ -97,13 +97,13 @@ const setWidgetValue = useSetWidgetValue()
 
 const promptlessNode = ref<LGraphNode | null>(null)
 const editing = computed(() =>
-  promptlessNode.value ? null : promptPanelStore.target
+  promptlessNode.value ? null : promptPanelStore.target,
 )
 
 const panelIcon = computed(() =>
   settingStore.get('Comfy.Sidebar.Location') === 'right'
     ? 'icon-[lucide--panel-left]'
-    : 'icon-[lucide--panel-right]'
+    : 'icon-[lucide--panel-right]',
 )
 
 const selectedNode = computed(() => {
@@ -116,7 +116,7 @@ function isEditablePrompt(node: LGraphNode, widget: IBaseWidget) {
     getComponent(widget.type) === getComponent('textarea') &&
     !widget.hidden &&
     !node.inputs.some(
-      (input) => input.widget?.name === widget.name && input.link != null
+      (input) => input.widget?.name === widget.name && input.link != null,
     )
   )
 }
@@ -130,12 +130,12 @@ watch(
       return
     }
     const widget = node.widgets?.find((candidate) =>
-      isEditablePrompt(node, candidate)
+      isEditablePrompt(node, candidate),
     )
     promptlessNode.value = widget ? null : node
     if (widget) promptPanelStore.follow({ node, widget })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 let closeFocusView: (() => void) | undefined
@@ -157,13 +157,13 @@ function openFocusView({ node, widget }: PromptPanelTarget) {
         return
       }
       setWidgetValue(node, widget, text)
-    }
+    },
   })
 }
 
 watch(
   () => promptPanelStore.target,
-  () => closeFocusView?.()
+  () => closeFocusView?.(),
 )
 onBeforeUnmount(() => closeFocusView?.())
 </script>

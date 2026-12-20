@@ -1,14 +1,15 @@
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeValidationError } from '@/utils/executionErrorUtil'
-
 import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
 import type { NodeError, PromptError } from '@comfyorg/api-client/types'
+import { tryNormalizeNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
+import type { NodeValidationError } from '@/utils/executionErrorUtil'
+
 import {
   classifyValidationErrorAbsorption,
-  isMissingNodePromptErrorAbsorbed
+  isMissingNodePromptErrorAbsorbed,
 } from './missingResourceAbsorption'
 import type { MissingResourceAbsorption } from './missingResourceAbsorption'
 
@@ -44,15 +45,15 @@ export interface ErrorClassification {
 }
 
 export function classifyPanelErrors(
-  input: ErrorSeverityInput
+  input: ErrorSeverityInput,
 ): ErrorClassification {
   const promptError = input.promptError
     ? {
         error: input.promptError,
         isAbsorbed: isMissingNodePromptErrorAbsorbed(
           input.promptError,
-          input.hasMissingNodes
-        )
+          input.hasMissingNodes,
+        ),
       }
     : null
 
@@ -66,7 +67,7 @@ export function classifyPanelErrors(
         nodeId:
           rawExecutionNodeId === undefined
             ? null
-            : tryNormalizeNodeExecutionId(rawExecutionNodeId)
+            : tryNormalizeNodeExecutionId(rawExecutionNodeId),
       }
     : null
 
@@ -84,16 +85,16 @@ export function classifyPanelErrors(
                 input.missingModels,
                 input.missingMedia,
                 error,
-                nodeId
+                nodeId,
               )
-            : null
-        }))
+            : null,
+        })),
       }
-    }
+    },
   )
 
   const hasBlockingNodeError = nodeErrors.some(({ errors }) =>
-    errors.some(({ absorption }) => !absorption)
+    errors.some(({ absorption }) => !absorption),
   )
 
   return {
@@ -103,6 +104,6 @@ export function classifyPanelErrors(
     hasBlockingError:
       (promptError !== null && !promptError.isAbsorbed) ||
       executionError !== null ||
-      hasBlockingNodeError
+      hasBlockingNodeError,
   }
 }

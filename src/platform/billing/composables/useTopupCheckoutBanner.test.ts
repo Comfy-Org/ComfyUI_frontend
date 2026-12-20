@@ -15,18 +15,18 @@ import { useTopupCheckoutBanner } from './useTopupCheckoutBanner'
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/remote/ingest/ingestApi'), { spy: true })
 vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
-  ingestApiUrl: (path: string) => path
+  ingestApiUrl: (path: string) => path,
 }))
 vi.mock(import('@/platform/workspace/ports/workspaceIdentity'))
 beforeEach(() => {
   vi.mocked(useWorkspaceIdentity).mockReturnValue(
-    fromPartial({ workspaceTransitionGeneration: 0, activeWorkspaceId: 'w-1' })
+    fromPartial({ workspaceTransitionGeneration: 0, activeWorkspaceId: 'w-1' }),
   )
 })
 
 describe.for([
   ['current', useTopupCheckoutBanner],
-  ['legacy', useLegacyBanner]
+  ['legacy', useLegacyBanner],
 ] as const)('%s useTopupCheckoutBanner failure reporting', ([, useBanner]) => {
   beforeEach(() => {
     const list = vi.spyOn(billingApi, 'listTopupCheckouts')
@@ -47,18 +47,18 @@ describe.for([
     try {
       scope.run(() => useBanner(enabled))
       await vi.waitFor(() =>
-        expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce()
+        expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce(),
       )
       enabled.value = false
       await nextTick()
       enabled.value = true
       await vi.waitFor(() =>
-        expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2)
+        expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2),
       )
       await Promise.allSettled(
         vi
           .mocked(billingApi.listTopupCheckouts)
-          .mock.results.map((result) => result.value)
+          .mock.results.map((result) => result.value),
       )
     } finally {
       scope.stop()
@@ -72,7 +72,7 @@ describe.for([
     expect(reportError).toHaveBeenCalledExactlyOnceWith(timeout, {
       errorType: 'topup_checkout_read_failed',
       surface: 'billing',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
@@ -81,14 +81,14 @@ describe.for([
     const gateway = new WorkspaceApiError(
       'REQUEST_FAILED',
       502,
-      'REQUEST_FAILED'
+      'REQUEST_FAILED',
     )
     await readTwice(dropped, gateway)
 
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(reportError).toHaveBeenLastCalledWith(gateway, {
       errorType: 'topup_checkout_read_failed',
-      surface: 'billing'
+      surface: 'billing',
     })
   })
 
@@ -112,7 +112,7 @@ describe.for([
       data: JSON.stringify(payload),
       status: 200,
       statusText: 'OK',
-      headers: {}
+      headers: {},
     }))
     vi.mocked(requestAuth).mockResolvedValue({ adapter, headers: {} })
 
@@ -121,7 +121,7 @@ describe.for([
     expect(adapter).toHaveBeenCalledTimes(2)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(TypeError), {
       errorType: 'topup_checkout_read_failed',
-      surface: 'billing'
+      surface: 'billing',
     })
   })
 })

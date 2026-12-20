@@ -13,6 +13,6 @@ export const workflowJsonFixture = {
   nodes: [],
   links: [],
   extra: {
-    linearData: { inputs: [[`${sourceGraphId}:3:seed`, 'seed']] }
-  }
+    linearData: { inputs: [[`${sourceGraphId}:3:seed`, 'seed']] },
+  },
 } satisfies ComfyWorkflowJSON

@@ -28,28 +28,28 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type {
+  IWidgetVideoEditOptions,
+  VideoEditFeature,
+  VideoEditValue,
+} from '@comfyorg/graph-model/widgets'
 import { computed, nextTick, watch } from 'vue'
 
 import VideoEditPanel from '@/components/videoEdit/VideoEditPanel.vue'
 import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
-import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import { useVideoEditModel } from '@/composables/video/useVideoEditModel'
 import { useVideoFilmstrip } from '@/composables/video/useVideoFilmstrip'
 import type { FilmstripError } from '@/composables/video/useVideoFilmstrip'
 import { useVideoSourceUrl } from '@/composables/video/useVideoSourceUrl'
-import type {
-  IWidgetVideoEditOptions,
-  VideoEditFeature,
-  VideoEditValue
-} from '@comfyorg/graph-model/widgets'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   widgetName,
   widgetNodeLocatorId,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 
 const { widgetId, nodeId } = defineProps<{
@@ -58,20 +58,20 @@ const { widgetId, nodeId } = defineProps<{
 }>()
 
 const videoEditOptions = computed<IWidgetVideoEditOptions>(() =>
-  widgetOptions(widgetId)
+  widgetOptions(widgetId),
 )
 
 const modelValue = defineModel<VideoEditValue>({
-  default: () => ({})
+  default: () => ({}),
 })
 
 const features = computed(
-  (): VideoEditFeature[] => videoEditOptions.value.features ?? ['trim', 'crop']
+  (): VideoEditFeature[] => videoEditOptions.value.features ?? ['trim', 'crop'],
 )
 
 const node = useWidgetHostNode(
   () => nodeId,
-  () => widgetNodeLocatorId(widgetId)
+  () => widgetNodeLocatorId(widgetId),
 )
 
 const { videoUrl, status, onError, retry } = useVideoSourceUrl(node)
@@ -85,7 +85,7 @@ const {
   fps,
   fileSize,
   loading: filmstripLoading,
-  error: filmstripError
+  error: filmstripError,
 } = useVideoFilmstrip(videoUrl)
 
 watch(filmstripError, (error) => {
@@ -96,7 +96,7 @@ const hasSource = computed(() => status.value !== 'idle')
 const loading = computed(
   () =>
     status.value !== 'failed' &&
-    (filmstripLoading.value || status.value === 'retrying')
+    (filmstripLoading.value || status.value === 'retrying'),
 )
 const error = computed<FilmstripError | null>(() => {
   if (filmstripError.value === 'canvas-unavailable') return 'canvas-unavailable'
@@ -108,7 +108,7 @@ const { startFrame, endFrame, cropBounds } = useVideoEditModel(modelValue, {
   totalFrames,
   fps,
   width,
-  height
+  height,
 })
 
 function isVideoEditValue(value: unknown): value is VideoEditValue {
@@ -121,7 +121,7 @@ const { canUndo, canRedo, undo, redo, commit, syncBaseline } =
     read: () => modelValue.value,
     apply: (value) => {
       if (isVideoEditValue(value)) modelValue.value = value
-    }
+    },
   })
 void nextTick(syncBaseline)
 

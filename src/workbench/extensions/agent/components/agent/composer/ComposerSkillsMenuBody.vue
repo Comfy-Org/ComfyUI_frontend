@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-import { useI18n } from 'vue-i18n'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
 import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
+import { computed, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { SKILL_CATALOG_STATUS_LABELS } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type {
   BuiltinSkillCatalogStatus,
-  SkillCatalogStatus
+  SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+
 import ComposerBuiltinSkillsGroup from './ComposerBuiltinSkillsGroup.vue'
 
 const {
@@ -18,7 +20,7 @@ const {
   statusMessage,
   comfySkills = [],
   comfyStatus,
-  comfyStatusMessage
+  comfyStatusMessage,
 } = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus
@@ -36,7 +38,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const userSkillsLabelId = useId()
 const showComfyGroup = computed(
-  () => comfySkills.length > 0 || comfyStatus !== undefined
+  () => comfySkills.length > 0 || comfyStatus !== undefined,
 )
 </script>
 

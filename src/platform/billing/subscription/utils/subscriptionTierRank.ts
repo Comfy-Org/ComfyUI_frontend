@@ -18,17 +18,17 @@ const PLAN_ORDER: RankedPlanKey[] = [
   'yearly-standard',
   'monthly-pro',
   'monthly-creator',
-  'monthly-standard'
+  'monthly-standard',
 ]
 
 const PLAN_RANK = PLAN_ORDER.reduce<Map<RankedPlanKey, number>>(
   (acc, plan, index) => acc.set(plan, index),
-  new Map()
+  new Map(),
 )
 
 const toRankedPlanKey = (
   tierKey: TierKey,
-  billingCycle: BillingCycle
+  billingCycle: BillingCycle,
 ): RankedPlanKey | null => {
   if (tierKey === 'founder' || tierKey === 'free') return null
   return `${billingCycle}-${tierKey}`
@@ -36,7 +36,7 @@ const toRankedPlanKey = (
 
 export const getPlanRank = ({
   tierKey,
-  billingCycle
+  billingCycle,
 }: PlanDescriptor): number => {
   const planKey = toRankedPlanKey(tierKey, billingCycle)
   if (!planKey) return Number.POSITIVE_INFINITY
@@ -51,7 +51,7 @@ interface DowngradeCheckParams {
 
 export const isPlanDowngrade = ({
   current,
-  target
+  target,
 }: DowngradeCheckParams): boolean => {
   const currentRank = getPlanRank(current)
   const targetRank = getPlanRank(target)

@@ -2,9 +2,10 @@ import {
   appliedOpIds,
   readGraph,
   readMeta,
-  readStamps
+  readStamps,
 } from '@comfyorg/comfy-multi-player'
 import type * as Y from 'yjs'
+
 import { sanitizeSecrets } from '@/platform/telemetry/redact'
 
 import type { AgentCrdtStatus } from './agentCrdtStatus'
@@ -35,14 +36,14 @@ export function readCrdtSnapshot(
   base: Omit<
     CrdtDebugSnapshot,
     'meta' | 'nodeIds' | 'linkIds' | 'appliedOpIds' | 'stamps'
-  >
+  >,
 ): CrdtDebugSnapshot {
   const snapshot = {
     ...base,
     schemaError:
       base.schemaError === null
         ? null
-        : String(sanitizeSecrets(base.schemaError))
+        : String(sanitizeSecrets(base.schemaError)),
   }
   if (doc === null) {
     return {
@@ -51,7 +52,7 @@ export function readCrdtSnapshot(
       nodeIds: [],
       linkIds: [],
       appliedOpIds: [],
-      stamps: {}
+      stamps: {},
     }
   }
   try {
@@ -62,7 +63,7 @@ export function readCrdtSnapshot(
       nodeIds: Object.keys(graph.nodes),
       linkIds: Object.keys(graph.links),
       appliedOpIds: appliedOpIds(doc),
-      stamps: sanitizeSecrets(readStamps(doc))
+      stamps: sanitizeSecrets(readStamps(doc)),
     }
   } catch (error) {
     return {
@@ -73,7 +74,7 @@ export function readCrdtSnapshot(
       nodeIds: [],
       linkIds: [],
       appliedOpIds: [],
-      stamps: {}
+      stamps: {},
     }
   }
 }

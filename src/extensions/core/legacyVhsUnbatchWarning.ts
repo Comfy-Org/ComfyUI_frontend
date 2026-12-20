@@ -1,8 +1,9 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import type { ComfyExtension } from '@/types/comfy'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 let warned = false
 
@@ -17,7 +18,7 @@ export const legacyVhsUnbatchWarningExtension: ComfyExtension = {
     warned = true
     reportError(
       new Error(
-        'ComfyUI-VideoHelperSuite predates its MatchType Unbatch node. Its delayed cloneType callback reads app.graph and can disconnect links in the workflow on screen.'
+        'ComfyUI-VideoHelperSuite predates its MatchType Unbatch node. Its delayed cloneType callback reads app.graph and can disconnect links in the workflow on screen.',
       ),
       {
         errorType: 'deprecated_extension_graph_patch',
@@ -25,11 +26,11 @@ export const legacyVhsUnbatchWarningExtension: ComfyExtension = {
         level: 'warning',
         sentryMode: 'never',
         tags: { extension: 'VideoHelperSuite' },
-        context: { node: 'VHS_Unbatch', pattern: 'cloneType' }
-      }
+        context: { node: 'VHS_Unbatch', pattern: 'cloneType' },
+      },
     )
     useToast().warning(t('toastMessages.outdatedVideoHelperSuite'), {
-      description: t('toastMessages.outdatedVideoHelperSuiteDetail')
+      description: t('toastMessages.outdatedVideoHelperSuiteDetail'),
     })
-  }
+  },
 }

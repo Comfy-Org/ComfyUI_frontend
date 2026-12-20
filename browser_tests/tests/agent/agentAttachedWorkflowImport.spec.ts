@@ -1,8 +1,7 @@
+import { agentAttachedWorkflowImportTest as test } from '@e2e/tests/agent/agentAttachedWorkflowImportFixture'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentAttachedWorkflowImportTest as test } from '@e2e/tests/agent/agentAttachedWorkflowImportFixture'
 
 test(
   'imports an attached workflow into the Agent result without replacing the active canvas',
@@ -17,7 +16,7 @@ test(
       importedName,
       importedResultNode,
       topbar,
-      userRequest
+      userRequest,
     } = attachedWorkflowImport
 
     await attachedWorkflowImport.attachWorkflow()
@@ -27,7 +26,7 @@ test(
     await expect(agentPanel.userMessageBubbles).toHaveText([userRequest])
     await expect(agentPanel.stopButton).toBeVisible()
     expect(await attachedWorkflowImport.postedTurn()).toMatchObject(
-      expectedRequest
+      expectedRequest,
     )
     await expect(activeCanvasNode).toBeVisible()
     await expect(attachedSourceNode).toHaveCount(0)
@@ -51,7 +50,7 @@ test(
     await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
     await expect(importedResultNode).toBeVisible()
     await expect(activeCanvasNode).toHaveCount(0)
-  }
+  },
 )
 
 test(
@@ -60,8 +59,8 @@ test(
     tag: ['@cloud', '@agent', '@canvas', '@vue-nodes'],
     annotation: {
       type: 'source',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24854'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24854',
+    },
   },
   async ({ attachedWorkflowImport }) => {
     const { activeCanvasNode, importedResultNode, topbar } =
@@ -82,8 +81,8 @@ test(
     await expect(
       topbar.getTab(2).getByRole('img', {
         name: enMessages.g.agentWorking,
-        exact: true
-      })
+        exact: true,
+      }),
     ).toBeVisible()
     await expect(topbar.tabs).toHaveCount(3)
     await expect(topbar.getTab(1).and(topbar.getActiveTab())).toBeVisible()
@@ -97,5 +96,5 @@ test(
     await topbar.getTab(0).click()
     await expect(activeCanvasNode).toBeVisible()
     await expect(importedResultNode).toHaveCount(0)
-  }
+  },
 )

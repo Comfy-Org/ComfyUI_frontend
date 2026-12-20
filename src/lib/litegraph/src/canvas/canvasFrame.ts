@@ -7,11 +7,11 @@ const frames = new WeakMap<object, Record<FramePhase, Set<FrameCallback>>>()
 export function onCanvasFrame(
   canvas: object,
   phase: FramePhase,
-  callback: FrameCallback
+  callback: FrameCallback,
 ): () => void {
   const frame = frames.get(canvas) ?? {
     update: new Set<FrameCallback>(),
-    present: new Set<FrameCallback>()
+    present: new Set<FrameCallback>(),
   }
   frames.set(canvas, frame)
   const callbacks = frame[phase]
@@ -24,7 +24,7 @@ export function onCanvasFrame(
 export function runCanvasFramePhase(
   canvas: object,
   phase: FramePhase,
-  frameIntervalMs = 0
+  frameIntervalMs = 0,
 ): void {
   for (const callback of frames.get(canvas)?.[phase] ?? [])
     callback(frameIntervalMs)

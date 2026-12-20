@@ -8,24 +8,24 @@ import {
   memoryStorage,
   mintResponse,
   okFetch,
-  testUser
+  testUser,
 } from './__fixtures__/sessionFakes'
 import type {
   AccountIdentity,
   SessionClientOptions,
-  SessionSnapshot
+  SessionSnapshot,
 } from './session'
 import { createSessionClient } from './session'
 
 function makeClient(
   overrides: Partial<SessionClientOptions> = {},
-  port?: AccountIdentity
+  port?: AccountIdentity,
 ) {
   const storage = memoryStorage()
   const identity = manualIdentity()
   const client = createSessionClient(
     { exchangeUrl: EXCHANGE_URL, storage, ...overrides },
-    port ?? identity.port
+    port ?? identity.port,
   )
   return { client, storage, identity }
 }
@@ -46,14 +46,14 @@ describe('constructing with identity', () => {
       name: 'auto-mints on the first delivered user',
       options: {},
       phases: ['pending', 'minting', 'authenticated'],
-      mints: 1
+      mints: 1,
     },
     {
       name: 'with autoMint: false sets the user and leaves minting to the host',
       options: { autoMint: false },
       phases: ['pending', 'minting'],
-      mints: 0
-    }
+      mints: 0,
+    },
   ] as const)('$name', async ({ options, phases, mints }) => {
     const fetchImpl = okFetch()
     const identity = manualIdentity()
@@ -91,9 +91,9 @@ describe('dispose', () => {
     const { client } = makeClient(
       {
         fetchImpl,
-        refreshScheduler: {}
+        refreshScheduler: {},
       },
-      identity.port
+      identity.port,
     )
     identity.fire(testUser())
     await vi.waitFor(() => expect(client.getToken()).toBe('workspace-jwt'))
@@ -107,14 +107,14 @@ describe('dispose', () => {
     await vi.advanceTimersByTimeAsync(NINETY_MINUTES_MS * 10)
     expect(
       fetchImpl,
-      'a disposed client re-minting on a timer would resurrect a dead session'
+      'a disposed client re-minting on a timer would resurrect a dead session',
     ).toHaveBeenCalledOnce()
   })
 
   it('is a no-op on a client constructed without identity', () => {
     const client = createSessionClient({
       exchangeUrl: EXCHANGE_URL,
-      storage: memoryStorage()
+      storage: memoryStorage(),
     })
 
     client.dispose()
@@ -150,7 +150,7 @@ describe('dispose', () => {
     expect(client.getToken()).toBeUndefined()
     expect(
       storage.raw(),
-      'a mint that outlives its identity must not repopulate the cache'
+      'a mint that outlives its identity must not repopulate the cache',
     ).toBeNull()
   })
 
@@ -158,7 +158,7 @@ describe('dispose', () => {
     const fetchImpl = okFetch()
     const { client, storage, identity } = makeClient({
       fetchImpl,
-      refreshScheduler: {}
+      refreshScheduler: {},
     })
     const user = testUser()
     client.subscribe((snapshot) => {
@@ -172,7 +172,7 @@ describe('dispose', () => {
     expect(user.getIdToken).not.toHaveBeenCalled()
     expect(
       fetchImpl,
-      'a client disposed inside the publish no longer tracks the user it would mint for'
+      'a client disposed inside the publish no longer tracks the user it would mint for',
     ).not.toHaveBeenCalled()
     expect(storage.raw()).toBeNull()
   })
@@ -195,7 +195,7 @@ describe('dispose', () => {
 
     expect(
       first.getIdToken,
-      'the superseded first delivery must not mint'
+      'the superseded first delivery must not mint',
     ).not.toHaveBeenCalled()
     expect(second.getIdToken).toHaveBeenCalledOnce()
     expect(fetchImpl).toHaveBeenCalledOnce()
@@ -208,7 +208,7 @@ describe('dispose', () => {
     client.dispose()
 
     await expect(client.ensureFresh(testUser())).resolves.toMatchObject({
-      status: 'ok'
+      status: 'ok',
     })
 
     expect(storage.raw()).not.toBeNull()

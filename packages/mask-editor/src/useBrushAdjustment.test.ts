@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock<unknown>(import('./useCoordinateTransform'), () => ({
   useCoordinateTransform: () => ({
-    screenToCanvas: vi.fn(({ x, y }: { x: number; y: number }) => ({ x, y }))
-  })
+    screenToCanvas: vi.fn(({ x, y }: { x: number; y: number }) => ({ x, y })),
+  }),
 }))
 
 import { useMaskEditorStore } from './maskEditorStore'
@@ -13,7 +13,7 @@ function makePointerEvent(offsetX: number, offsetY: number): PointerEvent {
   return {
     offsetX,
     offsetY,
-    preventDefault: vi.fn()
+    preventDefault: vi.fn(),
   } as unknown as PointerEvent
 }
 
@@ -95,7 +95,7 @@ describe('handleBrushAdjustment', () => {
     const store = useMaskEditorStore()
     store.brushSettings.hardness = 0.9
     const { startBrushAdjustment, handleBrushAdjustment } = useBrushAdjustment({
-      brushAdjustmentSpeed: 10
+      brushAdjustmentSpeed: 10,
     })
     await startBrushAdjustment(makePointerEvent(100, 500))
     await handleBrushAdjustment(makePointerEvent(100, 0))
@@ -106,7 +106,7 @@ describe('handleBrushAdjustment', () => {
     const store = useMaskEditorStore()
     store.brushSettings.hardness = 0.5
     const { startBrushAdjustment, handleBrushAdjustment } = useBrushAdjustment({
-      useDominantAxis: true
+      useDominantAxis: true,
     })
     await startBrushAdjustment(makePointerEvent(0, 0))
     const sizeBefore = store.brushSettings.size
@@ -119,7 +119,7 @@ describe('handleBrushAdjustment', () => {
     const store = useMaskEditorStore()
     store.brushSettings.hardness = 0.5
     const { startBrushAdjustment, handleBrushAdjustment } = useBrushAdjustment({
-      useDominantAxis: true
+      useDominantAxis: true,
     })
     await startBrushAdjustment(makePointerEvent(0, 0))
     const sizeBefore = store.brushSettings.size

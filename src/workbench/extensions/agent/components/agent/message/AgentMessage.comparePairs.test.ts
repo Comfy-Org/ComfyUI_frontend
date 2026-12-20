@@ -6,7 +6,7 @@ import { i18n } from '@/i18n'
 import {
   toTurnId,
   zAgentMessages,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { createAgentEventTransport } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import type { AssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
@@ -20,7 +20,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 vi.mock(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   findOutputAsset: vi.fn(async () => undefined),
   findServerPreviewUrl: vi.fn(async () => null),
-  isAssetPreviewSupported: () => false
+  isAssetPreviewSupported: () => false,
 }))
 
 const pair: ComparePair = {
@@ -30,7 +30,7 @@ const pair: ComparePair = {
   after: { node_id: '9', filename: 'up.png', subfolder: '', type: 'output' },
   align: 'exact',
   job_id: 'job-1',
-  job_started_at: '2026-12-04T10:00:00Z'
+  job_started_at: '2026-12-04T10:00:00Z',
 }
 
 const reply = '![up.png](/api/view?filename=up.png&subfolder=&type=output)'
@@ -44,7 +44,7 @@ function liveTurn() {
     assert(
       event.type === 'agent_tool_call' ||
         event.type === 'agent_message_delta' ||
-        event.type === 'agent_message_done'
+        event.type === 'agent_message_done',
     )
     transport.ingest(event)
   }
@@ -56,9 +56,9 @@ function liveTurn() {
         tool_call_id: 'c1',
         tool_name: 'wait_for_job',
         status: 'success',
-        compare_pairs: comparePairs
+        compare_pairs: comparePairs,
       }),
-    finish: () => send('agent_message_done')
+    finish: () => send('agent_message_done'),
   }
 }
 
@@ -87,11 +87,11 @@ function restoredMessage(comparePairs: unknown): AssistantMessage {
             tool_call_id: 'c1',
             tool_name: 'wait_for_job',
             status: 'success',
-            compare_pairs: comparePairs
-          }
-        ]
-      }
-    }
+            compare_pairs: comparePairs,
+          },
+        ],
+      },
+    },
   ])
   const [message] = normalizeAgentTranscript(rows).messages
   assert(message)
@@ -104,10 +104,10 @@ describe('AgentMessage compare pairs while a reply streams', () => {
     turn.sendReply()
     render(AgentMessage, {
       props: { message: turn.message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(
-      await screen.findByRole('img', { name: 'up.png' })
+      await screen.findByRole('img', { name: 'up.png' }),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('reply-compare-asset')).toBeNull()
 
@@ -123,7 +123,7 @@ describe('AgentMessage compare pairs while a reply streams', () => {
 it('shows the slider on the reply image the restored tool call paired', () => {
   render(AgentMessage, {
     props: { message: restoredMessage([pair]) },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
   expect(screen.getByTestId('reply-compare-asset')).toBeInTheDocument()
@@ -131,13 +131,13 @@ it('shows the slider on the reply image the restored tool call paired', () => {
 
 describe.for([
   ['a live turn', liveMessage],
-  ['a reloaded turn', restoredMessage]
+  ['a reloaded turn', restoredMessage],
 ] as const)('AgentMessage compare pairs on %s', ([, build]) => {
   it('keeps the plain image and the tool call when the pairs are malformed', () => {
     const message = build([{ v: 2 }])
     render(AgentMessage, {
       props: { message },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(message.parts.some((part) => part.type === 'tool')).toBe(true)

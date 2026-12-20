@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useId } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { PromoRejection } from '@/checkout/promoEntry'
 
@@ -58,7 +57,7 @@ function edit(event: Event) {
         :class="
           cn(
             buttonVariants({ variant: 'textonly', size: 'icon' }),
-            'max-lg:size-10'
+            'max-lg:size-10',
           )
         "
         @click="emit('dismiss')"

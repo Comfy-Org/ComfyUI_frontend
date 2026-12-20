@@ -1,6 +1,6 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { describe, expect, it } from 'vitest'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { alignNodes, distributeNodes } from './arrange'
@@ -33,7 +33,7 @@ function pinnedNodeAt(pos: [number, number], size: [number, number]) {
 describe('alignNodes', () => {
   it.for<{ direction: 'left' | 'top'; axis: 0 | 1; expected: number }>([
     { direction: 'left', axis: 0, expected: 200 },
-    { direction: 'top', axis: 1, expected: 300 }
+    { direction: 'top', axis: 1, expected: 300 },
   ])(
     'lines nodes up on the $direction edge of align_to, not the selection',
     ({ direction, axis, expected }) => {
@@ -41,9 +41,9 @@ describe('alignNodes', () => {
       const reference = nodeAt([200, 300], [80, 40])
       const positions = alignNodes([first, reference], direction, reference)
       expect(positions.map(({ newPos }) => [newPos.x, newPos.y][axis])).toEqual(
-        [expected, expected]
+        [expected, expected],
       )
-    }
+    },
   )
 })
 
@@ -55,7 +55,7 @@ describe('pinned nodes', () => {
     const positions = alignNodes([pinned, free, reference], 'left', reference)
     expect(positions.map(({ node, newPos }) => [node, newPos.x])).toEqual([
       [free, 300],
-      [reference, 300]
+      [reference, 300],
     ])
   })
 
@@ -64,13 +64,13 @@ describe('pinned nodes', () => {
     const free = nodeAt([200, 100], [100, 50])
     const positions = alignNodes([pinned, free], 'left')
     expect(positions.map(({ node, newPos }) => [node, newPos.x])).toEqual([
-      [free, 50]
+      [free, 50],
     ])
   })
 
   it('distributeNodes moves nothing when any node is pinned', () => {
     const nodes = [0, 150, 400, 600].map((x, i) =>
-      (i === 2 ? pinnedNodeAt : nodeAt)([x, i * 200], [100, 40])
+      (i === 2 ? pinnedNodeAt : nodeAt)([x, i * 200], [100, 40]),
     )
     expect(distributeNodes(nodes, 'x')).toEqual([])
   })
@@ -90,7 +90,7 @@ describe('distributeNodes', () => {
     const nodes = [
       nodeAt([0, 30], [100, 40]),
       nodeAt([0, 130], [100, 20]),
-      nodeAt([0, 430], [100, 40])
+      nodeAt([0, 430], [100, 40]),
     ]
     const positions = distributeNodes(nodes, 'y')
     expect(positions.map(({ newPos }) => newPos.y)).toEqual([30, 240, 430])
@@ -105,18 +105,18 @@ describe('distributeNodes', () => {
     {
       name: 'crowded nodes that share one column stay put',
       lefts: [0, 10, 60],
-      expected: [0, 10, 60]
+      expected: [0, 10, 60],
     },
     {
       name: 'two nodes stay put',
       lefts: [0, 300],
-      expected: [0, 300]
+      expected: [0, 300],
     },
     {
       name: 'positions come back in input order, not sorted order',
       lefts: [400, 0, 150],
-      expected: [400, 0, 200]
-    }
+      expected: [400, 0, 200],
+    },
   ])('horizontally, $name', ({ lefts, expected }) => {
     const nodes = lefts.map((x, i) => nodeAt([x, i * 200], [100, 40]))
     const positions = distributeNodes(nodes, 'x')
