@@ -90,9 +90,9 @@ import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
 import {
   collectAllNodes,
-  forEachNode,
   getExecutionIdByNode,
   isExecutionPathActive,
+  mapUniqueNodes,
 } from '@/utils/graphTraversalUtil'
 import { executeWidgetsCallback } from '@/utils/litegraphUtil'
 
@@ -503,14 +503,14 @@ export class QueueSubmission {
             }
           }
 
-          const queuedNodes = collectAllNodes(queueingGraph)
+          const queuedNodes = mapUniqueNodes(queueingGraph, (node) => node)
 
-          forEachNode(queueingGraph, (node) => {
+          for (const node of queuedNodes) {
             for (const widget of node.widgets ?? []) {
               widget.beforeQueued?.({ isPartialExecution })
             }
             applyPromotedWidgetControl(node, 'beforeQueued')
-          })
+          }
 
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
