@@ -42,7 +42,7 @@ describe('Rectangle resize functionality', () => {
       expect(rect.findContainingCorner(100, 400, cornerSize)).toBeUndefined()
       expect(
         rect.findContainingCorner(50, 150, cornerSize),
-        'outside rectangle'
+        'outside rectangle',
       ).toBeUndefined()
     })
   })
