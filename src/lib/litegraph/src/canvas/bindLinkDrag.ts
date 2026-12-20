@@ -4,6 +4,7 @@ import type { LinkConnector } from './LinkConnector'
 import type { RenderLink } from './RenderLink'
 
 interface LinkPress {
+  capturesDisconnect: boolean
   pointerId?: number
   interrupt: () => void
   onInterrupt?: () => void
@@ -44,12 +45,17 @@ export function trackLinkPress(
   reset: () => void,
   {
     started = false,
+    capturesDisconnect = false,
     pointerId,
-  }: { started?: boolean; pointerId?: number } = {},
+  }: {
+    started?: boolean
+    pointerId?: number
+    capturesDisconnect?: boolean
+  } = {},
 ) {
   const pending =
     !started && connector.isConnecting ? connector.renderLinks.at(0) : undefined
-  const press: LinkPress = { pointerId, interrupt }
+  const press: LinkPress = { pointerId, interrupt, capturesDisconnect }
   linkPresses.set(connector, press)
   let wasInterrupted = false
   return { interrupt, finish }

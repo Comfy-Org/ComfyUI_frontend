@@ -14,6 +14,7 @@ import { useSharedCanvasPositionConversion } from '@/composables/element/useCanv
 import {
   canDisconnectSlot,
   canStartLinkDrag,
+  getLinkPress,
   trackLinkPress,
 } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import { isLinkRevealed } from '@/lib/litegraph/src/canvas/linkRevealState'
@@ -796,10 +797,16 @@ export function useSlotLinkInteraction({
       ? useWorkflowStore().activeWorkflow
       : null
     if (!canStartLinkDrag(linkConnector)) {
-      disconnectWorkflow?.changeTracker.captureCanvasState()
+      if (
+        disconnectWorkflow &&
+        !getLinkPress(linkConnector)?.capturesDisconnect
+      )
+        disconnectWorkflow.changeTracker.captureCanvasState()
       return
     }
-    linkPress = trackLinkPress(linkConnector, () => adapter.reset())
+    linkPress = trackLinkPress(linkConnector, () => adapter.reset(), {
+      capturesDisconnect: !!disconnectWorkflow,
+    })
     activeAdapter = adapter
     raf.cancel()
     dragContext.reset()

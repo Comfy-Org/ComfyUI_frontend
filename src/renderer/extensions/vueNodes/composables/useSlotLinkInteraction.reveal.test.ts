@@ -290,6 +290,30 @@ describe('hidden link visibility during slot drags', () => {
     },
   )
 
+  it.for(['blur', 'pointerup'] as const)(
+    'waits for %s before capturing overlapping input disconnects',
+    (ending) => {
+      const f = createFixture()
+      const captureCanvasState = vi.fn()
+      useWorkflowStore().activeWorkflow = fromPartial<LoadedComfyWorkflow>({
+        changeTracker: { captureCanvasState },
+      })
+      const modifiers = { ctrlKey: true, altKey: true }
+      f.slot(f.target, 'input').drag(1, modifiers)
+      f.slot(f.otherTarget, 'input').down(2, modifiers)
+      expect(f.graph.getLink(f.link.id)).toBeUndefined()
+      expect(f.graph.getLink(f.otherLink.id)).toBeUndefined()
+      expect(captureCanvasState).not.toHaveBeenCalled()
+
+      const end = {
+        blur: () => window.dispatchEvent(new Event('blur')),
+        pointerup: () => finish('pointerup'),
+      }
+      end[ending]()
+      expect(captureCanvasState).toHaveBeenCalledTimes(1)
+    },
+  )
+
   it('does not capture a disconnected input into another workflow on blur', () => {
     const f = createFixture()
     const captureCanvasState = vi.fn()
