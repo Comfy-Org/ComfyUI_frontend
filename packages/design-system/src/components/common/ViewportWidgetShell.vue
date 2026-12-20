@@ -43,9 +43,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { ref } from 'vue'
 
 const { bottomClass } = defineProps<{ bottomClass?: string }>()
 

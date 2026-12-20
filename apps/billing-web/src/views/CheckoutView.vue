@@ -1,15 +1,4 @@
 <script setup lang="ts">
-/**
- * The hosted checkout: the cloud app's embedded checkout steps
- * (`@comfyorg/account-ui/billing/checkout`) in the app's dialog frame, with
- * `commands.subscribe` behind them. The plan was chosen in the host app, so
- * every way out leads back there. A hosted continuation redirects this tab
- * and comes back on `/v1/result`.
- */
-import { useEventListener, useTimeoutFn } from '@vueuse/core'
-import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   BillingDeclineReason,
   BillingOperationState,
@@ -28,7 +17,6 @@ import {
   usePaymentMethods,
   usePlans,
 } from '@comfyorg/account-ui/billing'
-import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import type { CheckoutPlan } from '@comfyorg/account-ui/billing/checkout'
 import {
   CheckoutSubscribeConfirm,
@@ -36,19 +24,23 @@ import {
   CheckoutTransitionConfirm,
   isAnnualDuration,
 } from '@comfyorg/account-ui/billing/checkout'
+import type { StripePaymentPhase } from '@comfyorg/account-ui/billing/stripe'
 import {
   buildBillingEntryUrl,
   buildReturnUrl,
 } from '@comfyorg/billing-contract'
+/**
+ * The hosted checkout: the cloud app's embedded checkout steps
+ * (`@comfyorg/account-ui/billing/checkout`) in the app's dialog frame, with
+ * `commands.subscribe` behind them. The plan was chosen in the host app, so
+ * every way out leads back there. A hosted continuation redirects this tab
+ * and comes back on `/v1/result`.
+ */
+import { useEventListener, useTimeoutFn } from '@vueuse/core'
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-import { promoRejectionOf } from '@/checkout/promoEntry'
-import { supportLinkWithCode } from '@/checkout/payVerdict'
-import { createNamedSignup } from '@/checkout/namedSignup'
 import { withinCancellationDeadline } from '@/checkout/cancellationDeadline'
-import {
-  cancellationSettled,
-  useUnsettledCancellation,
-} from '@/checkout/unsettledCancellation'
 import { quoteFailureEndingOf } from '@/checkout/checkoutJourney'
 import type { PaymentChoice } from '@/checkout/checkoutRequest'
 import {
@@ -57,18 +49,25 @@ import {
   teamCheckoutPlan,
   tierCheckoutPlan,
 } from '@/checkout/checkoutRequest'
+import { createNamedSignup } from '@/checkout/namedSignup'
 import { operationPlanLabel, operationPlanOf } from '@/checkout/operationPlan'
-import SignupRecoveryActions from '@/components/SignupRecoveryActions.vue'
+import { supportLinkWithCode } from '@/checkout/payVerdict'
+import { promoRejectionOf } from '@/checkout/promoEntry'
+import {
+  cancellationSettled,
+  useUnsettledCancellation,
+} from '@/checkout/unsettledCancellation'
+import CheckoutFrame from '@/components/CheckoutFrame.vue'
 import CheckoutRefusal from '@/components/CheckoutRefusal.vue'
 import CheckoutTaxAlert from '@/components/CheckoutTaxAlert.vue'
-import CheckoutFrame from '@/components/CheckoutFrame.vue'
 import type { CheckoutToastItem } from '@/components/CheckoutToasts.vue'
 import CheckoutToasts from '@/components/CheckoutToasts.vue'
 import OperationPlanSummary from '@/components/OperationPlanSummary.vue'
+import SignupRecoveryActions from '@/components/SignupRecoveryActions.vue'
 import { useBilledWorkspace } from '@/composables/useBilledWorkspace'
 import { useCheckoutCopy } from '@/composables/useCheckoutCopy'
-import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useCheckoutJourney } from '@/composables/useCheckoutJourney'
+import { useCheckoutTaxQuote } from '@/composables/useCheckoutTaxQuote'
 import { useHostedCopy } from '@/composables/useHostedCopy'
 import { BILLING_WEB_ENV } from '@/config/env'
 import {

@@ -1,9 +1,10 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+
 import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
 import type {
   AgentErrorContext,
   AgentErrorProblem,
 } from '@/platform/workflowErrors/agentErrorContext'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 const NO_MESSAGE = 'The job failed without an error message.'
 

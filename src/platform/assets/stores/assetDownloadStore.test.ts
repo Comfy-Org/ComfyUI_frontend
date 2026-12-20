@@ -1,6 +1,11 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { TaskResponse } from '@comfyorg/api-client/taskSchema'
+import {
+  isDownloadCanceled,
+  useAssetDownloadStore,
+} from '@/platform/assets/stores/assetDownloadStore'
 import type {
   CancelTaskOutcome,
   TaskResult,
@@ -9,11 +14,6 @@ import {
   TaskNotFoundError,
   taskService,
 } from '@/platform/tasks/services/taskService'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
-import {
-  isDownloadCanceled,
-  useAssetDownloadStore,
-} from '@/platform/assets/stores/assetDownloadStore'
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))

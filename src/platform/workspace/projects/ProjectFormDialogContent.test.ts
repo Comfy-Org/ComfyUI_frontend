@@ -1,14 +1,15 @@
 import type { Project } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { cloneDeep } from 'es-toolkit'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@testing-library/vue'
+import { cloneDeep } from 'es-toolkit'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   frozenProject,
@@ -17,12 +18,11 @@ import {
   projectAsOwner,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))

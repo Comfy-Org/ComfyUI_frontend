@@ -1,6 +1,3 @@
-import { assert, describe, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
-
 import type {
   HostedTopupCheckoutResult,
   TopupCommand,
@@ -11,6 +8,8 @@ import {
   initialAddCreditsAmount,
   readBillingErrorCode,
 } from '@comfyorg/account-core/billing'
+import { assert, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
 
 import type {
   AddCreditsCheckoutResult,

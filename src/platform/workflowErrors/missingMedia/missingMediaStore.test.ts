@@ -1,12 +1,12 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { describe, expect, it } from 'vitest'
 
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from './missingMediaStore'
 import type { MissingMediaCandidate } from './types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const ROOT = toRootGraphId('11111111-1111-4111-8111-111111111111')
 

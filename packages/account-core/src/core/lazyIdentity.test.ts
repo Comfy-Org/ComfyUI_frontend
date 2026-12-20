@@ -2,6 +2,7 @@ import type { Mock } from 'vitest'
 import { describe, expect, it, vi } from 'vitest'
 
 import { createTestIdentity } from '#/testing'
+
 import type { AccountIdentity } from './identity'
 import type { LazyIdentity } from './lazyIdentity'
 import { createLazyIdentity, createUnavailableIdentity } from './lazyIdentity'

@@ -1,16 +1,16 @@
+import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
 
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
   addNode,
   createCanvas,
   pointerEvent,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
-import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { graphToPrompt } from '@/utils/executionUtil'

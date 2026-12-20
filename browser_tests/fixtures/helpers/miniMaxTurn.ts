@@ -1,10 +1,9 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import { mockAgentTurnApi } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { workflowId } from '@e2e/fixtures/data/agent/miniMaxMissing'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 export function widget(page: Page, name: string) {
   return page.getByRole(
     name === 'a' || name === 'b' ? 'spinbutton' : 'textbox',

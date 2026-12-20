@@ -1,10 +1,12 @@
-import {
-  paymentRecoveryAvailableFact,
-  runWorkflowsDenialFact,
-} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { render, screen, within } from '@testing-library/vue'
+import type { BillingSubscriptionStatus, Plan } from '@comfyorg/billing-core'
+import Button from '@comfyorg/design-system/button/Button'
+import type {
+  SubscriptionPaymentRecovery,
+  SubscriptionTier,
+} from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,23 +14,21 @@ import { computed, nextTick, ref } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { SubscriptionInfo } from '@/platform/billing/composables/types'
 import enMessages from '@/locales/en/main.json'
-import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
-import type {
-  SubscriptionPaymentRecovery,
-  SubscriptionTier,
-} from '@comfyorg/ingest-types'
-import type { BillingSubscriptionStatus, Plan } from '@comfyorg/billing-core'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { useDialogService } from '@/services/dialogService'
 import UnifiedPricingTable from '@/platform/billing/components/UnifiedPricingTable.vue'
+import {
+  paymentRecoveryAvailableFact,
+  runWorkflowsDenialFact,
+} from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
+import type { SubscriptionInfo } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
+import { useDialogService } from '@/services/dialogService'
 
 type PlanDecision = Pick<
   Plan,

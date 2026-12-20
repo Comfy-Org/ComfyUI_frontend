@@ -1,8 +1,7 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('Textarea', () => {
   it('renders a textarea element', () => {

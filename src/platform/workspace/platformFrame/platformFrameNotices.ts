@@ -1,12 +1,12 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { switchReloadNote } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { buildFailureLine } from '@/platform/workspace/platformFrame/buildFailureLine'
 import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { forgetBuildModels } from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { forgetBuildModels } from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import type { ToastId } from '@/types/toastId'
 
 const SHORT_NOTICE_MS = 8000

@@ -1,3 +1,13 @@
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
+import type { IComboWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
+import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { CAMERA_ANGLE_VIEW_WIDGET_NAME } from '@comfyorg/viewport3d/cameraAngle/types'
+import type { CameraAngleViewMode } from '@comfyorg/viewport3d/cameraAngle/types'
+import {
+  LOAD3D_NONE_MODEL,
+  SUPPORTED_EXTENSIONS_ACCEPT,
+} from '@comfyorg/viewport3d/load3d/constants'
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
 
@@ -5,27 +15,17 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
 import { isViewMode } from '@/extensions/core/load3d/cameraAngle/widgetBridge'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { recordModelChange } from '@/extensions/core/load3d/recordModelChange'
+import { reportLoadModelOutcome } from '@/extensions/core/load3d/reportLoadModelOutcome'
 import { isSupportedModelFilename } from '@/extensions/core/load3d/supportedModelFile'
 import { viewportMinHeight } from '@/extensions/core/load3d/viewportMinHeight'
 import { t } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { IComboWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
-import type { CustomInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { api } from '@/scripts/api'
 import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { CustomComfyWidgetConstructor } from '@/types/comfy'
 import { createAnnotatedPath } from '@/utils/createAnnotatedPath'
 import { addToComboValues } from '@/utils/litegraphUtil'
-import { CAMERA_ANGLE_VIEW_WIDGET_NAME } from '@comfyorg/viewport3d/cameraAngle/types'
-import type { CameraAngleViewMode } from '@comfyorg/viewport3d/cameraAngle/types'
-import {
-  LOAD3D_NONE_MODEL,
-  SUPPORTED_EXTENSIONS_ACCEPT,
-} from '@comfyorg/viewport3d/load3d/constants'
 
 const VIEWPORT_SHELL_MIN_HEIGHT = 300
 

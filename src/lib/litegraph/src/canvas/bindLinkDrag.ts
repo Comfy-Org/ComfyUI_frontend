@@ -1,4 +1,5 @@
 import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+
 import type { LinkConnector } from './LinkConnector'
 import type { RenderLink } from './RenderLink'
 

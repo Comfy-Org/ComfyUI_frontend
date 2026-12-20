@@ -1,7 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
-
-import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import type { Locator, Page } from '@playwright/test'
 
 export class QueuePanel {
   readonly overlayToggle: Locator

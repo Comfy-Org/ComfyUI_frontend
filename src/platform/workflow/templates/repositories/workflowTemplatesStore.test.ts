@@ -1,10 +1,10 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { i18n } from '@/i18n'
-import { api } from '@/scripts/api'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import { api } from '@/scripts/api'
 
 const sourceMocks = vi.hoisted(() => ({
   source: 'static' as 'catalog' | 'static',

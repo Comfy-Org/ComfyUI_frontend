@@ -1,7 +1,6 @@
-import { ref } from 'vue'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { SystemStats } from '@comfyorg/api-client/types'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
 import { useCopySystemInfo } from './useCopySystemInfo'
 

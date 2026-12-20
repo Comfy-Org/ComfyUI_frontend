@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { JobDetail } from '@comfyorg/api-client/jobs/jobTypes'
+import { describe, expect, it } from 'vitest'
 
 import {
   LOCAL_MCP_USAGE_SOURCE,

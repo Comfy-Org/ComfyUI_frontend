@@ -11,13 +11,13 @@ import {
   vi,
 } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   addNode,
   pointerEvent,
   createCanvas,
   keyEvent,
 } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -29,15 +29,15 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
   setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'

@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import ProjectItemNotFoundDialogContent from '@/platform/workspace/projects/ProjectItemNotFoundDialogContent.vue'
 import { PROJECT_ITEM_NOT_FOUND_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
+import ProjectItemNotFoundDialogContent from '@/platform/workspace/projects/ProjectItemNotFoundDialogContent.vue'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const i18n = createI18n({

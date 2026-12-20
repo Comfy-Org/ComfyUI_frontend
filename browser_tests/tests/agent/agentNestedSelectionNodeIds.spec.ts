@@ -1,8 +1,7 @@
+import { agentTest as test, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test, sentTurn } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent selection node ids for nested nodes (PM-680)',

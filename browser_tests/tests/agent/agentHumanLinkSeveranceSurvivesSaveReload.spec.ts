@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
-
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 // [1, 4, 1, 6, 0, 'CLIP'] in the seed: node 4's CLIP output into node 6's first

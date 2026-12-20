@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import type { SliderRootEmits, SliderRootProps } from 'reka-ui'
 import {
   SliderRange,
@@ -8,8 +9,6 @@ import {
 } from 'reka-ui'
 import { ref } from 'vue'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const {
   class: rootClass,

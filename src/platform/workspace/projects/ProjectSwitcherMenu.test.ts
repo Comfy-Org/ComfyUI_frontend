@@ -1,11 +1,10 @@
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
-
-import Menu from '@comfyorg/design-system/menu/Menu'
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 
 import { i18n } from '@/i18n'
 import { listProjectsAtLimit } from '@/platform/workspace/api/__fixtures__/projects'

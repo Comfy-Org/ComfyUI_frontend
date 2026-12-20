@@ -54,12 +54,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
 import { WORKFLOW_ACCEPT_STRING } from '@/platform/workflow/core/types/formats'
 
 import { START_SCREEN_COLUMN } from './startScreenShared'

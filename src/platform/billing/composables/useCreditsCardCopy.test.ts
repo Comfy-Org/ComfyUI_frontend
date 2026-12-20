@@ -1,11 +1,3 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
-import { createI18n } from 'vue-i18n'
-
-import type { BalanceInfo } from '@/platform/billing/composables/types'
-import enMessages from '@/locales/en/main.json'
 import {
   addCreditsAvailability,
   deriveCreditsCard,
@@ -16,6 +8,14 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { BillingCreditsCard } from '@comfyorg/account-ui/billing'
 import type { PlanRequiredNote } from '@comfyorg/account-ui/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import enMessages from '@/locales/en/main.json'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 
 import { useCreditsCardCopy } from './useCreditsCardCopy'
 

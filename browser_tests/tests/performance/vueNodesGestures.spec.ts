@@ -1,5 +1,11 @@
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import {
+  centerOnGraph,
+  measureLoad,
+  reportPerf,
+} from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 import type { PerfMeasurement } from '@e2e/fixtures/helpers/PerformanceHelper'
+import { createChainWorkflow } from '@e2e/fixtures/utils/chainWorkflow'
 import {
   measureNodeNudges,
   measureNodeSelect,
@@ -7,12 +13,6 @@ import {
   measureZoomFlicks,
   measureZoomSteps,
 } from '@e2e/fixtures/utils/gesturePerf'
-import {
-  centerOnGraph,
-  measureLoad,
-  reportPerf,
-} from '@e2e/fixtures/helpers/PanZoomPerfHelper'
-import { createChainWorkflow } from '@e2e/fixtures/utils/chainWorkflow'
 
 const NODE_COUNT = 1000
 const TEST_TIMEOUT_MS = 600_000
