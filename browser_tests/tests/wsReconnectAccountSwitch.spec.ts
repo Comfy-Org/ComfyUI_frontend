@@ -2,7 +2,7 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 
@@ -11,7 +11,7 @@ const test = mergeTests(comfyPageFixture, webSocketFixture)
 test.describe('WebSocket reconnect on account switch', { tag: '@ui' }, () => {
   test('tears down the old socket and re-handshakes on an identity switch', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const initialSocket = await getWebSocket()
     let initialClosed = false

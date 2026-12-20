@@ -15,14 +15,16 @@ test.describe(
     test('saving a mask registers the new image through the extension setter', async ({
       comfyPage,
       comfyFiles,
-      maskEditor
+      maskEditor,
     }) => {
       const subfolder = `preview-bridge-${randomUUID()}`
       await comfyPage.page.route('**/upload/image', async (route) => {
         const body = route.request().postDataBuffer()
         assert(body)
         const multipart = await new Response(new Uint8Array(body), {
-          headers: { 'Content-Type': route.request().headers()['content-type'] }
+          headers: {
+            'Content-Type': route.request().headers()['content-type'],
+          },
         }).formData()
         multipart.set('subfolder', subfolder)
         const headers = new Headers(route.request().headers())
@@ -30,7 +32,7 @@ test.describe(
         headers.delete('content-length')
         const response = await comfyPage.request.post(route.request().url(), {
           headers: Object.fromEntries(headers),
-          multipart
+          multipart,
         })
         const uploaded = zUploadImageResponse
           .required()
@@ -38,7 +40,7 @@ test.describe(
         comfyFiles.deleteAfterTest({
           filename: uploaded.name,
           subfolder: uploaded.subfolder,
-          type: uploaded.type
+          type: uploaded.type,
         })
         await route.fulfill({ response })
       })
@@ -62,7 +64,7 @@ test.describe(
 
       await test.step('Verify the new preview ID and registered mask path', async () => {
         const prompt = await comfyPage.workflow.getExportedWorkflow({
-          api: true
+          api: true,
         })
         expect(prompt[node.id]).toBeDefined()
         expect(prompt[node.id].inputs.image).toBe('$preview-after-mask')
@@ -71,10 +73,10 @@ test.describe(
           .poll(() => node.getProperty('properties'))
           .toMatchObject({
             registeredMaskPath: expect.stringMatching(
-              /clipspace-painted-masked-\d+\.png$/
-            )
+              /clipspace-painted-masked-\d+\.png$/,
+            ),
           })
       })
     })
-  }
+  },
 )

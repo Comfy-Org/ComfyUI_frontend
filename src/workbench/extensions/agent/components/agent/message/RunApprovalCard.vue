@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import Card from '@comfyorg/design-system/card/Card'
-import { computed, inject, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 
 import { formatCreditsRangeValue } from '@comfyorg/shared-frontend-utils/nodePricing'
 
 import type { RunApprovalPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import {
   agentBoundWorkflowActiveKey,
-  agentBoundWorkflowIdKey
+  agentBoundWorkflowIdKey,
 } from '@/workbench/extensions/agent/components/agent/agentBoundWorkflowId'
 import { useRunCostEstimate } from '@/workbench/extensions/agent/composables/useRunCostEstimate'
 
@@ -21,7 +22,7 @@ const { part, answering = false } = defineProps<{
 const boundWorkflowId = inject(agentBoundWorkflowIdKey, ref(undefined))
 const boundWorkflowActive = inject(agentBoundWorkflowActiveKey, ref(false))
 const hideWorkflowName = computed(
-  () => !!boundWorkflowId.value && part.workflowId === boundWorkflowId.value
+  () => !!boundWorkflowId.value && part.workflowId === boundWorkflowId.value,
 )
 const emit = defineEmits<{
   answer: [askId: string, selection: 'run' | 'cancel']
@@ -36,23 +37,50 @@ const workflowLabel = computed(
   () =>
     part.workflowName?.trim() ||
     part.workflowId?.trim() ||
-    t('agent.runApproval.thisWorkflow')
+    t('agent.runApproval.thisWorkflow'),
 )
 
 const isEstimable = computed(
-  () => hideWorkflowName.value && boundWorkflowActive.value
+  () => hideWorkflowName.value && boundWorkflowActive.value,
 )
 const estimateState = useRunCostEstimate(isEstimable)
 
-const costLine = computed(() => {
+const shownEstimate = computed(() => {
   const state = estimateState.value
   if (state.status !== 'available' || state.estimate.pricedCount === 0)
     return null
-  const { minUsd, maxUsd } = state.estimate
+  return state.estimate
+})
+
+const costLine = computed(() => {
+  const estimate = shownEstimate.value
+  if (!estimate) return null
   return t('agent.runApproval.estimateAtLeast', {
-    credits: formatCreditsRangeValue(minUsd, maxUsd)
+    credits: formatCreditsRangeValue(estimate.minUsd, estimate.maxUsd),
   })
 })
+
+let reportedEstimate = false
+watch(
+  shownEstimate,
+  (estimate) => {
+    if (!estimate || reportedEstimate) return
+    reportedEstimate = true
+    useTelemetry()?.trackAgentRunCostEstimateShown({
+      ask_id: part.askId,
+      workflow_id: part.workflowId ?? null,
+      min_credits: estimate.minCredits,
+      max_credits: estimate.maxCredits,
+      priced_count: estimate.pricedCount,
+      per_unit_count: estimate.perUnit.length,
+      unpriced_count: estimate.unpriced.length,
+      coverage: estimate.coverage,
+      is_lower_bound: estimate.isLowerBound,
+      approximate: estimate.approximate,
+    })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -68,7 +96,7 @@ const costLine = computed(() => {
           t(
             hideWorkflowName
               ? 'agent.runApproval.leadBound'
-              : 'agent.runApproval.lead'
+              : 'agent.runApproval.lead',
           )
         }}
       </p>
@@ -88,7 +116,7 @@ const costLine = computed(() => {
                 'openWorkflow',
                 part.askId,
                 part.workflowId,
-                part.workflowName
+                part.workflowName,
               )
             "
           >

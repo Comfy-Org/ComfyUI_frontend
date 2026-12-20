@@ -1,53 +1,60 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
+import { getActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { i18n } from '@/i18n'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { DEPLOYMENT_LISTING_BACKSTOP_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import { captureOpenWorkflow } from '@/platform/workspace/platformWorkflowHandoff'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useDeploymentStartStore } from '@/platform/workspace/stores/deploymentStartStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useApiKeyAuthStore } from '@/stores/apiKeyAuthStore'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
 
-import { KEPT_BUILD_KEY } from './platformFrameBuild'
+import {
+  KEPT_BUILD_KEY,
+  KEPT_BUILD_MAX_AGE_MS,
+  keepResolvedForBrowser,
+} from './platformFrameBuild'
 import {
   PLATFORM_FRAME_FINISH_GRACE_MS,
   PLATFORM_FRAME_RESUME_CHECK_MS,
   PLATFORM_FRAME_SIGN_IN_RETRY_MS,
   PLATFORM_FRAME_UNANSWERED_MS,
-  usePlatformFrameStore
+  usePlatformFrameStore,
 } from './platformFrameStore'
 import type { PlatformFrameRequest } from './platformFrameUrl'
 import { NEW_DEPLOYMENT_FROM_NODES } from './platformFrameWaysIn'
 
 const env = vi.hoisted(() => ({
   cloud: true,
-  platformBase: 'https://platform.comfy.org'
+  platformBase: 'https://platform.comfy.org',
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return env.cloud
-  }
+  },
 }))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => env.platformBase
+  getComfyPlatformBaseUrl: () => env.platformBase,
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
@@ -57,8 +64,8 @@ vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workspace/platformWorkflowHandoff'), () => ({
   captureOpenWorkflow: vi.fn(() => ({
     filename: 'portrait.json',
-    workflow: { nodes: [] }
-  }))
+    workflow: { nodes: [] },
+  })),
 }))
 
 const PLATFORM = 'https://platform.comfy.org'
@@ -70,7 +77,7 @@ function framedWindow() {
 
 function receive(data: unknown, source: Window) {
   window.dispatchEvent(
-    new MessageEvent('message', { data, origin: PLATFORM, source })
+    new MessageEvent('message', { data, origin: PLATFORM, source }),
   )
 }
 
@@ -80,10 +87,12 @@ function query(url: string): Record<string, string> {
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
+  i18n.global.locale.value = 'en'
   env.cloud = true
   env.platformBase = PLATFORM
   Object.assign(useFeatureFlags().flags, {
-    customDeploymentsEditorEnabled: true
+    customDeploymentsEditorEnabled: true,
   })
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
   const authStore = useAuthStore()
@@ -95,27 +104,35 @@ afterEach(() => {
   usePlatformFrameStore().close()
 })
 
+function buildFailedEvents() {
+  return vi
+    .mocked(useTelemetry()!.trackCustomDeploymentEvent)
+    .mock.calls.flatMap(([event]) =>
+      event.name === 'platform:editor_build_failed' ? [event.properties] : [],
+    )
+}
+
 describe('usePlatformFrameStore', () => {
   it.for([
     {
       label: 'the flag is off',
       setUp: () =>
         Object.assign(useFeatureFlags().flags, {
-          customDeploymentsEditorEnabled: false
-        })
+          customDeploymentsEditorEnabled: false,
+        }),
     },
     {
       label: 'the editor is not Comfy Cloud',
       setUp: () => {
         env.cloud = false
-      }
+      },
     },
     {
       label: 'the Platform address is not a web address',
       setUp: () => {
         env.platformBase = 'javascript:alert(1)'
-      }
-    }
+      },
+    },
   ])('opens nothing when $label', ({ setUp }) => {
     setUp()
     const store = usePlatformFrameStore()
@@ -128,24 +145,24 @@ describe('usePlatformFrameStore', () => {
   it.for<{ request: PlatformFrameRequest; params: Record<string, string> }>([
     {
       request: { step: 'new', startAtNodes: true },
-      params: { step: 'new', start: 'nodes' }
+      params: { step: 'new', start: 'nodes' },
     },
     {
       request: { step: 'new', handsOverWorkflow: true },
-      params: { step: 'new' }
+      params: { step: 'new' },
     },
     {
       request: { step: 'nodes', deploymentId: 'dep-1' },
-      params: { step: 'nodes', deployment: 'dep-1' }
+      params: { step: 'nodes', deployment: 'dep-1' },
     },
     {
       request: { step: 'update', deploymentId: 'dep-1' },
-      params: { step: 'update', deployment: 'dep-1' }
+      params: { step: 'update', deployment: 'dep-1' },
     },
     {
       request: { step: 'models', deploymentId: 'dep-1', startAtNodes: true },
-      params: { step: 'models', deployment: 'dep-1' }
-    }
+      params: { step: 'models', deployment: 'dep-1' },
+    },
   ])(
     'frames Platform at step=$request.step with the right address (case %$)',
     ({ request, params }) => {
@@ -158,10 +175,11 @@ describe('usePlatformFrameStore', () => {
       expect(query(url)).toEqual({
         ...params,
         workspace: 'ws-1',
-        parent: window.location.origin
+        locale: 'en',
+        parent: window.location.origin,
       })
       expect(store.session?.platformOrigin).toBe(PLATFORM)
-    }
+    },
   )
 
   it('hands over the open workflow only when the way in asks for it', () => {
@@ -173,7 +191,7 @@ describe('usePlatformFrameStore', () => {
     store.open({ step: 'new', handsOverWorkflow: true }, 'extensions')
     expect(store.session?.workflow).toEqual({
       filename: 'portrait.json',
-      workflow: { nodes: [] }
+      workflow: { nodes: [] },
     })
     expect(captureOpenWorkflow).toHaveBeenCalledOnce()
   })
@@ -188,7 +206,7 @@ describe('usePlatformFrameStore', () => {
 
     expect(query(store.session?.url ?? '')).toMatchObject({
       step: 'new',
-      start: 'nodes'
+      start: 'nodes',
     })
     await vi.waitFor(() =>
       expect(postMessage).toHaveBeenCalledWith(
@@ -196,10 +214,10 @@ describe('usePlatformFrameStore', () => {
           type: 'workflow',
           nonce: store.session?.nonce,
           filename: 'portrait.json',
-          workflow: { nodes: [] }
+          workflow: { nodes: [] },
         },
-        PLATFORM
-      )
+        PLATFORM,
+      ),
     )
   })
 
@@ -379,11 +397,11 @@ describe('usePlatformFrameStore', () => {
     expect(store.isUnanswered).toBe(false)
     expect(postMessage.mock.calls.map(([message]) => message.type)).toEqual([
       'sign-in-token',
-      'workflow'
+      'workflow',
     ])
     expect(postMessage).toHaveBeenCalledWith(
       { type: 'sign-in-token', token: 'aaa.bbb.ccc' },
-      PLATFORM
+      PLATFORM,
     )
   })
 
@@ -420,7 +438,7 @@ describe('usePlatformFrameStore', () => {
     expect(store.isUnanswered).toBe(false)
     expect(postMessage.mock.calls.map(([message]) => message.type)).toEqual([
       'sign-in-token',
-      'workflow'
+      'workflow',
     ])
   })
 
@@ -428,7 +446,7 @@ describe('usePlatformFrameStore', () => {
     beforeEach(() => {
       Object.assign(useAuthStore(), {
         currentUser: null,
-        sessionUser: { id: 'user-ana', email: 'ana@example.com' }
+        sessionUser: { id: 'user-ana', email: 'ana@example.com' },
       })
     })
 
@@ -480,6 +498,20 @@ describe('usePlatformFrameStore', () => {
       vi.advanceTimersByTime(PLATFORM_FRAME_SIGN_IN_RETRY_MS)
 
       expect(store.contentHeight).toBeNull()
+    })
+
+    it('forgets that the first page was signed out', () => {
+      vi.useFakeTimers()
+      const store = usePlatformFrameStore()
+      const { frame } = framedWindow()
+      store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+      store.attach(frame)
+
+      receive({ type: 'ready', signedIn: false }, frame)
+      expect(store.isSignedOut).toBe(true)
+      vi.advanceTimersByTime(PLATFORM_FRAME_SIGN_IN_RETRY_MS)
+
+      expect(store.isSignedOut).toBe(false)
     })
 
     it('waits for the reloaded page to answer', () => {
@@ -575,7 +607,7 @@ const RUNNING: Deployment = {
   release_version: 1,
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 const VERSION_PAGE = `${PLATFORM}/profile/builds/b-1/releases/r-2?workspace=ws-1`
@@ -583,7 +615,7 @@ const VERSION_PAGE = `${PLATFORM}/profile/builds/b-1/releases/r-2?workspace=ws-1
 function listing(items: Deployment[]) {
   return reduceDeploymentPick(
     { phase: 'idle' },
-    loadedEvent({ builds_visible: true, items })
+    loadedEvent({ builds_visible: true, items, pick_required: false }),
   )
 }
 
@@ -595,7 +627,7 @@ describe('following a build after the dialog closes', () => {
     releaseId: 'r-2',
     version: 2,
     deploymentId: 'dep-1',
-    deploymentName: 'portrait-upscale'
+    deploymentName: 'portrait-upscale',
   }
 
   function startBuild() {
@@ -622,9 +654,9 @@ describe('following a build after the dialog closes', () => {
       receive(
         {
           ...started,
-          models: ['juggernaut.safetensors', 'detail.safetensors']
+          models: ['juggernaut.safetensors', 'detail.safetensors'],
         },
-        frame
+        frame,
       )
       return { store, frame }
     }
@@ -633,7 +665,7 @@ describe('following a build after the dialog closes', () => {
       return useAssetDownloadStore().downloadList.map((row) => ({
         name: row.assetName,
         status: row.status,
-        step: row.buildStep
+        step: row.buildStep,
       }))
     }
 
@@ -645,17 +677,17 @@ describe('following a build after the dialog closes', () => {
         {
           name: 'juggernaut.safetensors',
           status: 'running',
-          step: { kind: 'building' }
+          step: { kind: 'building' },
         },
         {
           name: 'detail.safetensors',
           status: 'running',
-          step: { kind: 'building' }
-        }
+          step: { kind: 'building' },
+        },
       ])
     })
 
-    it('moves the rows through building, deploying and ready', () => {
+    it('moves the rows through building and deploying, then leaves ready to the ready toast', () => {
       const { frame } = startModelBuild()
 
       receive(
@@ -664,26 +696,23 @@ describe('following a build after the dialog closes', () => {
           releaseId: 'r-2',
           step: 4,
           of: 6,
-          label: 'Hash'
+          label: 'Hash',
         },
-        frame
+        frame,
       )
       expect(rows()[0].step).toEqual({ kind: 'building', step: 4, of: 6 })
 
       receive(
         { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
-        frame
+        frame,
       )
       expect(rows()[0].step).toEqual({ kind: 'deploying' })
 
       receive(
         { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-        frame
+        frame,
       )
-      expect(rows().map((row) => row.status)).toEqual([
-        'completed',
-        'completed'
-      ])
+      expect(rows()).toEqual([])
       expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
     })
 
@@ -692,21 +721,21 @@ describe('following a build after the dialog closes', () => {
 
       receive(
         { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
-        frame
+        frame,
       )
 
       expect(
         useAssetDownloadStore().downloadList.map((row) => [
           row.status,
-          row.error
-        ])
+          row.error,
+        ]),
       ).toEqual([
         ['failed', 'Link refused'],
-        ['failed', 'Link refused']
+        ['failed', 'Link refused'],
       ])
     })
 
-    it('shows the rows ready when the release is ready after a failure', () => {
+    it('takes the failed rows away when the release is ready after a failure', () => {
       const { frame } = startModelBuild()
 
       receive(
@@ -714,21 +743,19 @@ describe('following a build after the dialog closes', () => {
           type: 'deploy-failed',
           releaseId: 'r-2',
           deploymentId: 'dep-1',
-          reason: 'Timed out'
+          reason: 'Timed out',
         },
-        frame
+        frame,
       )
       expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
 
       receive(
         { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-        frame
+        frame,
       )
 
-      expect(rows().map((row) => row.status)).toEqual([
-        'completed',
-        'completed'
-      ])
+      expect(rows()).toEqual([])
+      expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
     })
 
     it('keeps the rows failed when progress arrives after a failure', () => {
@@ -736,7 +763,7 @@ describe('following a build after the dialog closes', () => {
 
       receive(
         { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
-        frame
+        frame,
       )
       receive(
         {
@@ -744,9 +771,9 @@ describe('following a build after the dialog closes', () => {
           releaseId: 'r-2',
           step: 5,
           of: 6,
-          label: 'Hash'
+          label: 'Hash',
         },
-        frame
+        frame,
       )
 
       expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
@@ -757,7 +784,7 @@ describe('following a build after the dialog closes', () => {
 
       receive(
         { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
-        frame
+        frame,
       )
       receive(
         {
@@ -765,9 +792,9 @@ describe('following a build after the dialog closes', () => {
           releaseId: 'r-2',
           step: 6,
           of: 6,
-          label: 'Hash'
+          label: 'Hash',
         },
-        frame
+        frame,
       )
 
       expect(rows()[0].step).toEqual({ kind: 'deploying' })
@@ -777,13 +804,13 @@ describe('following a build after the dialog closes', () => {
       const { frame } = startModelBuild()
       receive(
         { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
-        frame
+        frame,
       )
 
       receive(started, frame)
       receive(
         { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-        frame
+        frame,
       )
 
       expect(rows()).toEqual([])
@@ -793,7 +820,7 @@ describe('following a build after the dialog closes', () => {
       const { store, frame } = startModelBuild()
       receive(
         { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
-        frame
+        frame,
       )
       store.close()
       expect(rows().map((row) => row.status)).toEqual(['failed', 'failed'])
@@ -810,7 +837,7 @@ describe('following a build after the dialog closes', () => {
       const { frame } = startModelBuild()
       receive(
         { type: 'build-failed', releaseId: 'r-2', reason: 'Link refused' },
-        frame
+        frame,
       )
 
       replaceAccount()
@@ -832,7 +859,7 @@ describe('following a build after the dialog closes', () => {
 
       receive(
         { type: 'build-failed', releaseId: 'r-other', reason: 'x' },
-        frame
+        frame,
       )
 
       expect(rows().map((row) => row.status)).toEqual(['running', 'running'])
@@ -847,7 +874,7 @@ describe('following a build after the dialog closes', () => {
     })
   })
 
-  it('forgets the asked height once the build page shows', () => {
+  it('keeps the last asked height until the progress posts its own', () => {
     const pickStore = useDeploymentPickStore()
     pickStore.state = listing([RUNNING])
     vi.spyOn(pickStore, 'load').mockResolvedValue()
@@ -858,27 +885,53 @@ describe('following a build after the dialog closes', () => {
     receive({ type: 'content-height', height: 304 }, frame)
 
     receive(started, frame)
+    expect(store.contentHeight).toBe(304)
 
-    expect(store.contentHeight).toBeNull()
+    receive({ type: 'content-height', height: 276 }, frame)
+    expect(store.contentHeight).toBe(276)
   })
 
   function toastTitles(): string[] {
     return useToast().toasts.map((toast) => toast.title)
   }
 
-  it('keeps the same frame loaded and hidden once the build starts', () => {
+  it('keeps the same frame loaded and open on the progress once the build starts', () => {
     const { store } = startBuild()
 
     expect(store.session).not.toBeNull()
-    expect(store.isHidden).toBe(true)
+    expect(store.isHidden).toBe(false)
+    expect(store.followsBuild).toBe(true)
     expect(store.build).toMatchObject({
       deploymentId: 'dep-1',
       releaseId: 'r-2',
       previousReleaseId: 'r-1',
       previousVersion: 1,
-      stage: 'building'
+      stage: 'building',
     })
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  it('hides the frame and keeps following when Platform says Keep working', () => {
+    const { store, frame } = startBuild()
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.isHidden).toBe(true)
+    expect(store.session).not.toBeNull()
+    expect(store.followsBuild).toBe(true)
+    expect(toastTitles()).toEqual(['Building portrait-upscale'])
+  })
+
+  it('ignores Keep working from a frame that follows no build', () => {
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(frame)
+
+    receive({ type: 'dismiss' }, frame)
+
+    expect(store.session).not.toBeNull()
+    expect(store.isHidden).toBe(false)
   })
 
   it('follows progress, then deploying, for its own release only', () => {
@@ -890,26 +943,26 @@ describe('following a build after the dialog closes', () => {
         releaseId: 'r-2',
         step: 3,
         of: 5,
-        label: 'Installing'
+        label: 'Installing',
       },
-      frame
+      frame,
     )
     receive(
       {
         type: 'deploy-sent',
         releaseId: 'r-other',
-        deploymentId: 'dep-1'
+        deploymentId: 'dep-1',
       },
-      frame
+      frame,
     )
     expect(store.build).toMatchObject({
       stage: 'building',
-      progress: { step: 3, of: 5 }
+      progress: { step: 3, of: 5 },
     })
 
     receive(
       { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
-      frame
+      frame,
     )
     expect(store.build?.stage).toBe('deploying')
   })
@@ -919,7 +972,7 @@ describe('following a build after the dialog closes', () => {
 
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-2', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     expect(toastTitles()).toEqual(['Building portrait-upscale'])
@@ -933,11 +986,11 @@ describe('following a build after the dialog closes', () => {
 
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
@@ -950,13 +1003,13 @@ describe('following a build after the dialog closes', () => {
     {
       failed: 'build-failed',
       page: VERSION_PAGE,
-      title: 'Nothing changed: portrait-upscale still runs v1.'
+      title: 'Nothing changed: portrait-upscale still runs v1.',
     },
     {
       failed: 'deploy-failed',
       page: `${VERSION_PAGE}#deployments`,
-      title: "portrait-upscale didn't finish updating to v2."
-    }
+      title: "portrait-upscale didn't finish updating to v2.",
+    },
   ])(
     'on $failed, says what happened and View details opens the version on Platform',
     ({ failed, page, title }) => {
@@ -968,41 +1021,39 @@ describe('following a build after the dialog closes', () => {
           type: failed,
           releaseId: 'r-2',
           deploymentId: 'dep-1',
-          reason: 'pip install failed'
+          reason: 'pip install failed',
         },
-        frame
+        frame,
       )
 
       const [toast] = useToast().toasts
       expect(useToast().toasts).toHaveLength(1)
-      expect(toast).toMatchObject({
-        kind: 'error',
-        title,
-        description: 'pip install failed'
-      })
+      expect(toast).toMatchObject({ kind: 'error', title })
       toast.actions[0].onClick()
       expect(open).toHaveBeenCalledWith(page, '_blank', 'noopener,noreferrer')
       expect(store.build?.stage).toBe('failed')
       expect(sessionStorage.getItem(KEPT_BUILD_KEY)).toBeNull()
-    }
+    },
   )
 
   it.for([
     {
       failed: 'build-failed',
-      errorType: 'error_building_custom_deployment'
+      errorType: 'error_building_custom_deployment',
+      step: 'build',
     },
     {
       failed: 'deploy-failed',
-      errorType: 'error_deploying_custom_deployment'
-    }
-  ])('reports a $failed once to telemetry', ({ failed, errorType }) => {
+      errorType: 'error_deploying_custom_deployment',
+      step: 'deploy',
+    },
+  ])('reports a $failed once to telemetry', ({ failed, errorType, step }) => {
     const { frame } = startBuild()
     const failure = {
       type: failed,
       releaseId: 'r-2',
       deploymentId: 'dep-1',
-      reason: 'pip install failed'
+      reason: 'pip install failed',
     }
 
     receive(failure, frame)
@@ -1010,8 +1061,83 @@ describe('following a build after the dialog closes', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new Error('pip install failed'),
-      expect.objectContaining({ errorType, surface: 'workspace' })
+      expect.objectContaining({ errorType, surface: 'workspace' }),
     )
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ failed: step, release_id: 'r-2' }),
+    ])
+  })
+
+  it('reports a failure again when the same release starts again and fails', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed',
+    }
+
+    receive(failure, frame)
+    receive({ ...started, buildId: 'b-2' }, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', failed: 'build' }),
+      expect.objectContaining({ build_id: 'b-2', failed: 'build' }),
+    ])
+  })
+
+  it('reports a failure for each release of the same build', () => {
+    const { frame } = startBuild()
+
+    receive(
+      { type: 'build-failed', releaseId: 'r-2', reason: 'pip install failed' },
+      frame,
+    )
+    receive({ ...started, releaseId: 'r-3' }, frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-3', reason: 'pip install failed' },
+      frame,
+    )
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-2' }),
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-3' }),
+    ])
+  })
+
+  it('reports a failure once when its start is replayed after another build started', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed',
+    }
+
+    receive(failure, frame)
+    receive({ ...started, buildId: 'b-3', releaseId: 'r-3' }, frame)
+    receive(started, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', release_id: 'r-2' }),
+    ])
+  })
+
+  it('reports a failure once when the same build start is replayed after it', () => {
+    const { frame } = startBuild()
+    const failure = {
+      type: 'build-failed',
+      releaseId: 'r-2',
+      reason: 'pip install failed',
+    }
+
+    receive(failure, frame)
+    receive(started, frame)
+    receive(failure, frame)
+
+    expect(buildFailedEvents()).toEqual([
+      expect.objectContaining({ build_id: 'b-1', failed: 'build' }),
+    ])
   })
 
   it('offers Reload and Later when the editor runs on the updated deployment', () => {
@@ -1020,16 +1146,16 @@ describe('following a build after the dialog closes', () => {
 
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     const [toast] = useToast().toasts
     expect(toast.title).toBe(
-      'portrait-upscale now runs v2. Reload to use its nodes.'
+      'portrait-upscale now runs v2. Reload to use its nodes.',
     )
     expect(toast.actions.map((action) => action.label)).toEqual([
       'Reload',
-      'Later'
+      'Later',
     ])
   })
 
@@ -1041,13 +1167,13 @@ describe('following a build after the dialog closes', () => {
         fromPartial<ComfyWorkflow>({
           path: 'workflows/lora-stack.json',
           isLoaded: true,
-          isModified: true
-        })
-      ]
+          isModified: true,
+        }),
+      ],
     })
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     useToast().toasts[0].actions[0].onClick()
@@ -1057,9 +1183,9 @@ describe('following a build after the dialog closes', () => {
         expect.objectContaining({
           title: 'Save your workflows before reloading?',
           denyLabel: 'Reload without saving',
-          confirmLabel: 'Save and reload'
-        })
-      )
+          confirmLabel: 'Save and reload',
+        }),
+      ),
     )
   })
 
@@ -1069,7 +1195,7 @@ describe('following a build after the dialog closes', () => {
 
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     expect(toastTitles()).toEqual([])
@@ -1081,7 +1207,7 @@ describe('following a build after the dialog closes', () => {
 
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
@@ -1092,7 +1218,7 @@ describe('following a build after the dialog closes', () => {
     ...RUNNING,
     deployment_id: 'dep-9',
     release_id: 'r-9',
-    build_id: 'b-9'
+    build_id: 'b-9',
   }
 
   const startedNew = {
@@ -1101,7 +1227,7 @@ describe('following a build after the dialog closes', () => {
     buildId: 'b-9',
     releaseId: 'r-9',
     version: 1,
-    deploymentId: ''
+    deploymentId: '',
   }
 
   function readyNewDeployment() {
@@ -1117,11 +1243,11 @@ describe('following a build after the dialog closes', () => {
     receive(startedNew, frame)
     receive(
       { type: 'deploy-sent', releaseId: 'r-9', deploymentId: 'dep-9' },
-      frame
+      frame,
     )
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-9', releaseId: 'r-9' },
-      frame
+      frame,
     )
     const [toast] = useToast().toasts
     return { pickStore, toast, load }
@@ -1136,7 +1262,7 @@ describe('following a build after the dialog closes', () => {
     toast.actions[0].onClick()
 
     await vi.waitFor(() =>
-      expect(pick).toHaveBeenCalledExactlyOnceWith('dep-9')
+      expect(pick).toHaveBeenCalledExactlyOnceWith('dep-9'),
     )
   })
 
@@ -1145,9 +1271,10 @@ describe('following a build after the dialog closes', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items,
-        picked_deployment_id: picked
-      })
+        picked_deployment_id: picked,
+      }),
     )
   }
 
@@ -1195,9 +1322,9 @@ describe('following a build after the dialog closes', () => {
         expect.objectContaining({
           kind: 'error',
           title: 'Could not switch',
-          description: "Your deployments didn't load. Try again from Run on."
-        })
-      ])
+          description: "Your deployments didn't load. Try again from Run on.",
+        }),
+      ]),
     )
   })
 
@@ -1217,8 +1344,8 @@ describe('following a build after the dialog closes', () => {
       expect.objectContaining({
         kind: 'error',
         title: 'Could not switch',
-        description: "Your deployments didn't load. Try again from Run on."
-      })
+        description: "Your deployments didn't load. Try again from Run on.",
+      }),
     ])
     expect(pick).not.toHaveBeenCalled()
   })
@@ -1228,7 +1355,7 @@ describe('following a build after the dialog closes', () => {
     load.mockImplementation(async () => {
       pickStore.state = listing([
         RUNNING,
-        { ...NEW_DEPLOYMENT, status: 'stopped', can_start: true }
+        { ...NEW_DEPLOYMENT, status: 'stopped', can_start: true },
       ])
     })
     const pick = vi.spyOn(pickStore, 'pick').mockResolvedValue(null)
@@ -1261,7 +1388,7 @@ describe('following a build after the dialog closes', () => {
     toast.actions[0].onClick()
 
     await vi.waitFor(() =>
-      expect(pick).toHaveBeenCalledExactlyOnceWith('dep-9')
+      expect(pick).toHaveBeenCalledExactlyOnceWith('dep-9'),
     )
   })
 
@@ -1269,7 +1396,7 @@ describe('following a build after the dialog closes', () => {
     vi.useFakeTimers()
     const OTHER_ON_RELEASE: Deployment = {
       ...NEW_DEPLOYMENT,
-      deployment_id: 'dep-10'
+      deployment_id: 'dep-10',
     }
     const pickStore = useDeploymentPickStore()
     pickStore.state = listing([RUNNING])
@@ -1281,7 +1408,7 @@ describe('following a build after the dialog closes', () => {
     receive(startedNew, frame)
     receive(
       { type: 'deploy-sent', releaseId: 'r-9', deploymentId: 'dep-9' },
-      frame
+      frame,
     )
     reloadEditor(store)
     load.mockImplementation(async () => {
@@ -1295,7 +1422,7 @@ describe('following a build after the dialog closes', () => {
     toast.actions[0].onClick()
 
     await vi.waitFor(() =>
-      expect(pick).toHaveBeenCalledExactlyOnceWith('dep-9')
+      expect(pick).toHaveBeenCalledExactlyOnceWith('dep-9'),
     )
   })
 
@@ -1311,43 +1438,645 @@ describe('following a build after the dialog closes', () => {
         expect.objectContaining({
           kind: 'error',
           title: 'Could not switch',
-          description: 'Not allowed'
-        })
-      ])
+          description: 'Not allowed',
+        }),
+      ]),
     )
   })
 
   it('keeps the build for a reload until it is ready', () => {
     const { frame } = startBuild()
     expect(
-      JSON.parse(sessionStorage.getItem(KEPT_BUILD_KEY) ?? '{}')
+      JSON.parse(sessionStorage.getItem(KEPT_BUILD_KEY) ?? '{}'),
     ).toMatchObject({
       buildId: 'b-1',
       releaseId: 'r-2',
       workspaceId: 'ws-1',
-      stage: 'building'
+      stage: 'building',
     })
 
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
     expect(sessionStorage.getItem(KEPT_BUILD_KEY)).toBeNull()
   })
 
-  it('hides rather than closes while the build runs, and any way in shows it again', () => {
+  it('hides rather than closes while the build runs', () => {
     const { store } = startBuild()
     store.reveal()
 
     store.dismiss()
+
     expect(store.isHidden).toBe(true)
     expect(store.session).not.toBeNull()
+    expect(store.isShown).toBe(false)
+  })
 
-    expect(store.open({ step: 'new', startAtNodes: true }, 'extensions')).toBe(
-      true
-    )
+  it("shows a hidden build in the editor's new language", () => {
+    const { store } = startBuild()
+    store.dismiss()
+    i18n.global.locale.value = 'ja'
+
+    store.open({ step: 'models', deploymentId: 'dep-1' }, 'model_library')
+
+    expect(store.isShown).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+      locale: 'ja',
+    })
+  })
+
+  it('shows the build again when asked for the deployment that is building', () => {
+    const { store } = startBuild()
+    const buildFrame = store.session?.id
+
+    expect(
+      store.open({ step: 'models', deploymentId: 'dep-1' }, 'model_library'),
+    ).toBe(true)
+
     expect(store.isHidden).toBe(false)
+    expect(store.isShown).toBe(true)
+    expect(store.session?.id).toBe(buildFrame)
     expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+  })
+
+  it.for<{ label: string; request: PlatformFrameRequest }>([
+    {
+      label: 'another deployment',
+      request: { step: 'update', deploymentId: 'dep-2' },
+    },
+    {
+      label: 'models for another deployment',
+      request: { step: 'preinstall', deploymentId: 'dep-2' },
+    },
+    { label: 'a new deployment', request: { step: 'new', startAtNodes: true } },
+  ])(
+    'opens $label while the build runs, and keeps following the build',
+    ({ request }) => {
+      const { store } = startBuild()
+
+      expect(store.open(request, 'pencil')).toBe(true)
+
+      expect(store.isHidden).toBe(false)
+      expect(query(store.session?.url ?? '')).toMatchObject({
+        step: request.step,
+      })
+      expect(store.followsBuild).toBe(false)
+      expect(store.build).toMatchObject({
+        releaseId: 'r-2',
+        stage: 'building',
+      })
+    },
+  )
+
+  it('opens another deployment on the building release, not the build progress', () => {
+    const { store } = startBuild()
+    useDeploymentPickStore().state = listing([
+      { ...RUNNING, release_id: 'r-2' },
+      { ...RUNNING, deployment_id: 'dep-2', release_id: 'r-2' },
+    ])
+
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    expect(store.followsBuild).toBe(false)
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+  })
+
+  it('follows the build again, hidden, when the other dialog closes', () => {
+    const { store } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    store.dismiss()
+
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+      version: '2',
+    })
+  })
+
+  it('takes build news from the follow frame after the other dialog closes', () => {
+    const { store } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    store.dismiss()
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
+      frame,
+    )
+
+    expect(store.build?.stage).toBe('deploying')
+  })
+
+  it('shows the build progress from another dialog when asked for the building deployment', () => {
+    const { store } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+
+    expect(store.isHidden).toBe(false)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'follow' })
+  })
+
+  it('tells the build is ready from the listing while another dialog is open, and leaves that dialog open', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startBuild()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'update',
+      deployment: 'dep-2',
+    })
+    expect(store.isHidden).toBe(false)
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+    expect(store.session).not.toBeNull()
+    store.dismiss()
+    expect(store.session).toBeNull()
+  })
+
+  const SECOND = {
+    ...started,
+    buildId: 'b-2',
+    releaseId: 'r-7',
+    version: 4,
+    deploymentId: 'dep-2',
+    deploymentName: 'flux-studio',
+  }
+
+  function startSecondBuildBeside() {
+    const first = startBuild()
+    first.store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const { frame } = framedWindow()
+    first.store.attach(frame)
+    receive(SECOND, frame)
+    return { ...first, frame }
+  }
+
+  it('follows a second build started beside the first, and still tells when the first is ready', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
+  })
+
+  it('keeps the first build models in the import toast while a second build runs, then leaves them to the ready toast once the listing shows it ready', async () => {
+    vi.useFakeTimers()
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([RUNNING])
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const first = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(first.frame)
+    receive({ ...started, models: ['juggernaut.safetensors'] }, first.frame)
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const second = framedWindow()
+    store.attach(second.frame)
+    receive(SECOND, second.frame)
+    const statuses = () =>
+      useAssetDownloadStore().downloadList.map((row) => row.status)
+
+    expect(statuses()).toEqual(['running'])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(statuses()).toEqual([])
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+  })
+
+  it('shows a parked build models in the import toast again after the editor reloads, and leaves them to the ready toast once the listing shows it ready', async () => {
+    vi.useFakeTimers()
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([RUNNING])
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const first = framedWindow()
+    store.open({ step: 'preinstall', deploymentId: 'dep-1' }, 'errors_panel')
+    store.attach(first.frame)
+    receive({ ...started, models: ['juggernaut.safetensors'] }, first.frame)
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const second = framedWindow()
+    store.attach(second.frame)
+    receive(SECOND, second.frame)
+    store.close()
+    useToast().dismissAll()
+    useAssetDownloadStore().forgetBuildModels()
+    const rows = () =>
+      useAssetDownloadStore().downloadList.map((row) => ({
+        name: row.assetName,
+        status: row.status,
+      }))
+
+    expect(store.resume()).toBe(true)
+    expect(rows()).toEqual([
+      { name: 'juggernaut.safetensors', status: 'running' },
+    ])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(rows()).toEqual([])
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+  })
+
+  it('follows the first build again once the second one is ready', () => {
+    const { store, frame } = startSecondBuildBeside()
+
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-2', releaseId: 'r-7' },
+      frame,
+    )
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+    })
+  })
+
+  it('keeps the first build for a reload once the second one is ready', () => {
+    const { frame } = startSecondBuildBeside()
+
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-2', releaseId: 'r-7' },
+      frame,
+    )
+
+    expect(
+      JSON.parse(sessionStorage.getItem(KEPT_BUILD_KEY) ?? '{}'),
+    ).toMatchObject({ buildId: 'b-1', releaseId: 'r-2', stage: 'building' })
+  })
+
+  function finishSecondFromListing() {
+    const second = startSecondBuildBeside()
+    const pickStore = useDeploymentPickStore()
+    second.load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, deployment_id: 'dep-2', release_id: 'r-7' },
+      ])
+    })
+    return second
+  }
+
+  it('follows the first build straight away once the listing shows the second one ready', async () => {
+    vi.useFakeTimers()
+    const { store } = finishSecondFromListing()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+    expect(store.isHidden).toBe(true)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+    })
+  })
+
+  it('leaves a dialog opened after the second build is ready open, however often the listing shows it ready', async () => {
+    vi.useFakeTimers()
+    const { store } = finishSecondFromListing()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS * 3)
+
+    store.open({ step: 'new' }, 'pencil')
+    const opened = store.session?.id
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
+
+    expect(store.session?.id).toBe(opened)
+    expect(store.isHidden).toBe(false)
+  })
+
+  const THIRD = {
+    ...started,
+    buildId: 'b-3',
+    releaseId: 'r-9',
+    version: 5,
+    deploymentId: 'dep-3',
+    deploymentName: 'wan-video',
+  }
+
+  it('tells when each of two parked builds is ready', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    store.open({ step: 'update', deploymentId: 'dep-3' }, 'pencil')
+    const { frame } = framedWindow()
+    store.attach(frame)
+    receive(THIRD, frame)
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, release_id: 'r-2' },
+        { ...RUNNING, deployment_id: 'dep-2', release_id: 'r-7' },
+      ])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+    expect(toastTitles()).toContain('flux-studio now runs v4.')
+    expect(store.build).toMatchObject({ releaseId: 'r-9', stage: 'building' })
+  })
+
+  it('shows a parked build when its deployment is asked for, and parks the one that was followed', () => {
+    const { store } = startSecondBuildBeside()
+
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+    expect(store.followsBuild).toBe(true)
+    expect(store.isHidden).toBe(false)
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-2',
+    })
+    store.dismiss()
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
+  })
+
+  it('follows both builds again after the editor reloads', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    reloadEditor(store)
+
+    expect(store.resume()).toBe(true)
+    expect(store.build).toMatchObject({ releaseId: 'r-7', stage: 'building' })
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+  })
+
+  it.for([
+    { sent: [], step: 'unknown' },
+    {
+      sent: [{ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' }],
+      step: 'deploy',
+    },
+  ])(
+    'tells a resumed build failed when the listing shows it, though its frame says nothing, as a $step failure',
+    async ({ sent, step }) => {
+      vi.useFakeTimers()
+      const { store, frame, load } = startBuild()
+      for (const message of sent) receive(message, frame)
+      reloadEditor(store)
+      store.resume()
+      const pickStore = useDeploymentPickStore()
+      load.mockImplementation(async () => {
+        pickStore.state = listing([
+          { ...RUNNING, release_id: 'r-2', status: 'failed' },
+        ])
+      })
+
+      await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+      expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+      expect(toastTitles()).toHaveLength(1)
+      expect(buildFailedEvents()).toEqual([
+        expect.objectContaining({ failed: step, release_id: 'r-2' }),
+      ])
+    },
+  )
+
+  it('tells a resumed build failed once it has run past the age limit, and stops following it', async () => {
+    vi.useFakeTimers()
+    const { store } = startBuild()
+    reloadEditor(store)
+    store.resume()
+
+    await vi.advanceTimersByTimeAsync(
+      KEPT_BUILD_MAX_AGE_MS + PLATFORM_FRAME_RESUME_CHECK_MS,
+    )
+
+    expect(store.build).toBeNull()
+    expect(store.session).toBeNull()
+    expect(toastTitles()).toHaveLength(1)
+  })
+
+  it('starts the asked update instead of showing a build that has run past the age limit', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const { store } = startBuild()
+    store.dismiss()
+    vi.setSystemTime(Date.now() + KEPT_BUILD_MAX_AGE_MS + 60_000)
+
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'errors_panel')
+
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+    expect(store.followsBuild).toBe(false)
+  })
+
+  it('keeps a recent parked build when a build past the age limit is set aside for another deployment', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const startedAt = Date.now()
+    const first = startBuild()
+    vi.setSystemTime(startedAt + 90 * 60_000)
+    first.store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+    const { frame } = framedWindow()
+    first.store.attach(frame)
+    receive(SECOND, frame)
+    const { store } = first
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+    store.dismiss()
+    vi.setSystemTime(startedAt + KEPT_BUILD_MAX_AGE_MS + 60_000)
+
+    store.open({ step: 'update', deploymentId: 'dep-3' }, 'errors_panel')
+
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'update' })
+    expect(store.parkedBuilds).toEqual([
+      expect.objectContaining({ releaseId: 'r-7' }),
+    ])
+  })
+
+  it('clears the ready notice of a parked build resumed after a reload once another account takes over', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    reloadEditor(store)
+    store.resume()
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...RUNNING, release_id: 'r-2' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+
+    useAuthStore().currentUser = fromPartial<User>({ uid: 'uid-ben' })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(toastTitles()).not.toContain('portrait-upscale now runs v2.')
+  })
+
+  it('keeps following a build when another deployment on its release fails', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startBuild()
+    store.open({ step: 'new' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        {
+          ...RUNNING,
+          deployment_id: 'dep-5',
+          release_id: 'r-2',
+          status: 'failed',
+        },
+      ])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
+  })
+
+  it('keeps a new build running while another dialog is open and another deployment on its release fails', async () => {
+    vi.useFakeTimers()
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([RUNNING])
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', startAtNodes: true }, 'extensions')
+    store.attach(frame)
+    receive(startedNew, frame)
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        RUNNING,
+        { ...NEW_DEPLOYMENT, deployment_id: 'dep-5', status: 'failed' },
+      ])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', stage: 'building' })
+  })
+
+  it('tells a build failed when the listing shows its deployment failed while another dialog is open, then stops reading the listing', async () => {
+    vi.useFakeTimers()
+    const { store, load, frame } = startSecondBuildBeside()
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-2', releaseId: 'r-7' },
+      frame,
+    )
+    store.open({ step: 'new' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, release_id: 'r-2', status: 'failed' },
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+    const calls = load.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS * 3)
+
+    expect(load.mock.calls.length).toBe(calls)
+  })
+
+  it('stops reading the listing once the last parked build is ready', async () => {
+    vi.useFakeTimers()
+    const { store, load } = startSecondBuildBeside()
+    store.open({ step: 'update', deploymentId: 'dep-3' }, 'pencil')
+    const pickStore = useDeploymentPickStore()
+    const secondReady = {
+      ...RUNNING,
+      deployment_id: 'dep-2',
+      release_id: 'r-7',
+    }
+    load.mockImplementation(async () => {
+      pickStore.state = listing([secondReady])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(store.build).toBeNull()
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        secondReady,
+        { ...RUNNING, release_id: 'r-2' },
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+    expect(toastTitles()).toContain('portrait-upscale now runs v2.')
+    const calls = load.mock.calls.length
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS * 3)
+
+    expect(load.mock.calls.length).toBe(calls)
+  })
+
+  it('gives a dialog opened beside the build its own wait before saying Platform did not answer', async () => {
+    vi.useFakeTimers()
+    const { store } = startBuild()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_UNANSWERED_MS)
+    expect(store.isUnanswered).toBe(true)
+
+    store.open({ step: 'update', deploymentId: 'dep-2' }, 'pencil')
+
+    expect(store.isUnanswered).toBe(false)
+  })
+
+  it('shows a new build when its deployment is asked for before Platform names it', () => {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing([
+      RUNNING,
+      {
+        ...RUNNING,
+        deployment_id: 'dep-9',
+        release_id: 'r-9',
+        status: 'queued',
+      },
+    ])
+    vi.spyOn(pickStore, 'load').mockResolvedValue()
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new', startAtNodes: true }, 'extensions')
+    store.attach(frame)
+    receive(
+      {
+        ...started,
+        kind: 'new',
+        buildId: 'b-9',
+        releaseId: 'r-9',
+        version: 1,
+        deploymentId: '',
+      },
+      frame,
+    )
+    const buildFrame = store.session?.id
+
+    store.open({ step: 'update', deploymentId: 'dep-9' }, 'pencil')
+
+    expect(store.session?.id).toBe(buildFrame)
+    expect(store.isHidden).toBe(false)
   })
 
   function reloadEditor(store: ReturnType<typeof usePlatformFrameStore>) {
@@ -1368,7 +2097,8 @@ describe('following a build after the dialog closes', () => {
       release: 'r-2',
       version: '2',
       workspace: 'ws-1',
-      parent: window.location.origin
+      locale: 'en',
+      parent: window.location.origin,
     })
     expect(store.isHidden).toBe(true)
     expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'building' })
@@ -1381,21 +2111,21 @@ describe('following a build after the dialog closes', () => {
       setUp: (store: ReturnType<typeof usePlatformFrameStore>) => {
         reloadEditor(store)
         sessionStorage.clear()
-      }
+      },
     },
     {
       label: 'the flag is off',
       setUp: (store: ReturnType<typeof usePlatformFrameStore>) => {
         reloadEditor(store)
         Object.assign(useFeatureFlags().flags, {
-          customDeploymentsEditorEnabled: false
+          customDeploymentsEditorEnabled: false,
         })
-      }
+      },
     },
     {
       label: 'the frame is already open',
-      setUp: () => {}
-    }
+      setUp: () => {},
+    },
   ])('follows nothing again when $label', ({ setUp }) => {
     const { store } = startBuild()
     setUp(store)
@@ -1409,14 +2139,14 @@ describe('following a build after the dialog closes', () => {
     {
       label: 'another workspace',
       setUp: () =>
-        Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
+        Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' }),
     },
     {
       label: 'another account',
       setUp: () => {
         useAuthStore().currentUser = fromPartial<User>({ uid: 'uid-ben' })
-      }
-    }
+      },
+    },
   ])(
     'forgets a kept build from $label instead of following it',
     ({ setUp }) => {
@@ -1429,7 +2159,7 @@ describe('following a build after the dialog closes', () => {
       expect(store.build).toBeNull()
       expect(toastTitles()).toEqual([])
       expect(sessionStorage.getItem(KEPT_BUILD_KEY)).toBeNull()
-    }
+    },
   )
 
   it('waits for the workspace before following a kept build', () => {
@@ -1449,12 +2179,12 @@ describe('following a build after the dialog closes', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-2' })
 
     expect(store.open({ step: 'new', startAtNodes: true }, 'extensions')).toBe(
-      true
+      true,
     )
 
     expect(query(store.session?.url ?? '')).toMatchObject({
       step: 'new',
-      workspace: 'ws-2'
+      workspace: 'ws-2',
     })
     expect(store.isHidden).toBe(false)
   })
@@ -1467,15 +2197,15 @@ describe('following a build after the dialog closes', () => {
     type: 'deploy-failed',
     releaseId: 'r-2',
     deploymentId: 'dep-1',
-    reason: 'no GPU'
+    reason: 'no GPU',
   }
 
   it.for([
     { stage: 'building', news: [] },
     {
       stage: 'deploying',
-      news: [{ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' }]
-    }
+      news: [{ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' }],
+    },
   ])(
     'drops a build while $stage once another account takes over the editor',
     ({ news }) => {
@@ -1491,14 +2221,14 @@ describe('following a build after the dialog closes', () => {
       expect(reportError).not.toHaveBeenCalled()
       expect(sessionStorage.getItem(KEPT_BUILD_KEY)).toBeNull()
       expect(store.resume()).toBe(false)
-    }
+    },
   )
 
   it('clears every build notice of the account that left, not only the latest', () => {
     const { store, frame } = startBuild()
     receive(
       { type: 'build-failed', releaseId: 'r-2', reason: 'missing node' },
-      frame
+      frame,
     )
     const { frame: next } = framedWindow()
     store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
@@ -1519,7 +2249,7 @@ describe('following a build after the dialog closes', () => {
     const pickStore = useDeploymentPickStore()
     load.mockImplementation(async () => {
       pickStore.state = listing([
-        { ...RUNNING, release_id: 'r-2', release_version: 2 }
+        { ...RUNNING, release_id: 'r-2', release_version: 2 },
       ])
     })
     store.resume()
@@ -1539,11 +2269,11 @@ describe('following a build after the dialog closes', () => {
 
     receive(
       { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
-      frame
+      frame,
     )
     receive(
       { type: 'deployment-ready', deploymentId: 'dep-1', releaseId: 'r-2' },
-      frame
+      frame,
     )
 
     expect(toastTitles()).toEqual(['portrait-upscale now runs v2.'])
@@ -1560,13 +2290,13 @@ describe('following a build after the dialog closes', () => {
         type: 'deploy-failed',
         releaseId: 'r-2',
         deploymentId: 'dep-1',
-        reason: 'no GPU'
+        reason: 'no GPU',
       },
-      frame
+      frame,
     )
 
     expect(toastTitles()).toEqual([
-      "portrait-upscale didn't finish updating to v2."
+      "portrait-upscale didn't finish updating to v2.",
     ])
   })
 
@@ -1608,52 +2338,64 @@ describe('following a build after the dialog closes', () => {
         version: 3,
         deploymentId: 'dep-1',
         deploymentName: 'portrait-upscale',
-        models: ['flux.safetensors']
+        models: ['flux.safetensors'],
       },
-      frame
+      frame,
     )
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_FINISH_GRACE_MS)
 
     expect(store.session).not.toBeNull()
     expect(store.build?.buildId).toBe('b-2')
     expect(
-      useAssetDownloadStore().downloadList.map((row) => row.status)
+      useAssetDownloadStore().downloadList.map((row) => row.status),
     ).toEqual(['running'])
   })
 
-  it('keeps the quiet page while it finishes, showing it on any way in and hiding it on close', async () => {
+  it('keeps the quiet page hidden while it finishes', async () => {
     const { store } = resumeOntoLanded()
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
     const finishing = store.session
 
-    expect(store.open({ step: 'new' }, 'extensions')).toBe(true)
-    expect(store.session).toBe(finishing)
-    expect(store.isHidden).toBe(false)
-    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'follow' })
-
+    store.reveal()
     store.dismiss()
+
     expect(store.session).toBe(finishing)
     expect(store.isHidden).toBe(true)
   })
 
-  it('stops reading the listing once the resumed page sends news of the build', async () => {
+  it('opens what a way in asks for once the build it finished is ready', async () => {
+    const { store } = resumeOntoLanded()
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.open({ step: 'new' }, 'extensions')).toBe(true)
+
+    expect(store.isHidden).toBe(false)
+    expect(store.build).toBeNull()
+    expect(query(store.session?.url ?? '')).toMatchObject({ step: 'new' })
+  })
+
+  it('tells a resumed build failed from the listing when its page sends progress and then goes quiet', async () => {
     vi.useFakeTimers()
     const { store, load } = startBuild()
     reloadEditor(store)
     store.resume()
     const { frame } = framedWindow()
     store.attach(frame)
-    load.mockClear()
 
     receive(
       { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'dep-1' },
-      frame
+      frame,
     )
+    const pickStore = useDeploymentPickStore()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...RUNNING, release_id: 'r-2', status: 'failed' },
+      ])
+    })
     await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
 
-    expect(load).not.toHaveBeenCalled()
-    expect(store.build?.stage).toBe('deploying')
-    expect(store.session).not.toBeNull()
+    expect(store.build).toMatchObject({ releaseId: 'r-2', stage: 'failed' })
+    expect(toastTitles()).toHaveLength(1)
   })
 
   function funnelEvents() {
@@ -1673,8 +2415,8 @@ describe('following a build after the dialog closes', () => {
           entry: 'pencil',
           step: 'update',
           workspace_id: 'ws-1',
-          deployment_id: 'dep-1'
-        }
+          deployment_id: 'dep-1',
+        },
       },
       {
         name: 'platform:deployment_create_clicked',
@@ -1684,9 +2426,9 @@ describe('following a build after the dialog closes', () => {
           deployment_id: 'dep-1',
           release_id: 'r-2',
           build_id: 'b-1',
-          version: 2
-        }
-      }
+          version: 2,
+        },
+      },
     ])
   })
 
@@ -1695,7 +2437,7 @@ describe('following a build after the dialog closes', () => {
     store.dismiss()
     vi.mocked(useTelemetry()!.trackCustomDeploymentEvent).mockClear()
 
-    store.open({ step: 'new', startAtNodes: true }, 'extensions')
+    store.open({ step: 'update', deploymentId: 'dep-1' }, 'pencil')
 
     expect(funnelEvents()).toEqual([])
   })
@@ -1715,11 +2457,11 @@ describe('following a build after the dialog closes', () => {
 
   it('sends nothing with the flag off', () => {
     Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: false
+      customDeploymentsEditorEnabled: false,
     })
 
     expect(usePlatformFrameStore().open({ step: 'new' }, 'extensions')).toBe(
-      false
+      false,
     )
     expect(funnelEvents()).toEqual([])
   })
@@ -1737,12 +2479,12 @@ describe('following a build after the dialog closes', () => {
       const { store } = startBuild()
 
       expect(
-        store.open({ step: 'new', startAtNodes: true }, 'extensions')
+        store.open({ step: 'models', deploymentId: 'dep-1' }, 'model_library'),
       ).toBe(true)
 
       expect(store.isHidden).toBe(false)
       expect(query(store.session?.url ?? '')).toMatchObject({
-        step: 'update'
+        step: 'update',
       })
     })
 
@@ -1753,8 +2495,956 @@ describe('following a build after the dialog closes', () => {
       expect(store.resume()).toBe(true)
       expect(store.build).toMatchObject({
         accountId: 'user-key',
-        releaseId: 'r-2'
+        releaseId: 'r-2',
       })
     })
+  })
+})
+
+describe('following a build after every editor tab closed', () => {
+  const NOW = Date.parse('2026-12-04T23:46:30Z')
+
+  const CREATED: Deployment = {
+    deployment_id: 'dep-9',
+    deployment_name: 'qa-2-5',
+    release_id: 'r-9',
+    build_id: 'b-9',
+    build_name: 'g-clean',
+    release_version: 1,
+    status: 'queued',
+    can_start: false,
+    created_at: '2026-12-04T23:46:30Z',
+  }
+
+  const started = {
+    type: 'build-started',
+    kind: 'new',
+    buildId: 'b-9',
+    buildName: 'g-clean',
+    releaseId: 'r-9',
+    version: 1,
+    deploymentId: 'dep-9',
+    deploymentName: 'qa-2-5',
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW })
+  })
+
+  function listedOnLoad(items: Deployment[]) {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing(items)
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    return { pickStore, load }
+  }
+
+  function startInFirstTab() {
+    listedOnLoad([CREATED])
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive(started, frame)
+    return { store, frame }
+  }
+
+  function closeEveryTab(store: ReturnType<typeof usePlatformFrameStore>) {
+    store.close()
+    store.$dispose()
+    delete getActivePinia()?.state.value[store.$id]
+    useToast().dismissAll()
+    sessionStorage.clear()
+  }
+
+  function openNewTab(items: Deployment[]) {
+    vi.setSystemTime(NOW + 4 * 60_000)
+    const { pickStore, load } = listedOnLoad(items)
+    const store = usePlatformFrameStore()
+    const followed = store.followListed()
+    return { store, followed, pickStore, load }
+  }
+
+  it('tells the build is ready when it finished while no tab was open', () => {
+    closeEveryTab(startInFirstTab().store)
+
+    const { followed } = openNewTab([{ ...CREATED, status: 'ready' }])
+
+    expect(followed).toBe(true)
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' }),
+    ])
+  })
+
+  it('picks up the deploy when the deployment is starting, which an adopted build would skip', () => {
+    closeEveryTab(startInFirstTab().store)
+
+    const { store } = openNewTab([{ ...CREATED, status: 'starting' }])
+
+    expect(store.build).toMatchObject({
+      releaseId: 'r-9',
+      stage: 'deploying',
+    })
+    expect(query(store.session?.url ?? '')).toMatchObject({
+      step: 'follow',
+      release: 'r-9',
+    })
+    expect(store.isHidden).toBe(true)
+  })
+
+  it('follows the build quietly in the new tab while it still builds', () => {
+    closeEveryTab(startInFirstTab().store)
+
+    const { store } = openNewTab([CREATED])
+
+    expect(store.build).toMatchObject({
+      releaseId: 'r-9',
+      stage: 'building',
+      adopted: true,
+    })
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('takes the deployment from the listing when the build started without one', () => {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    closeEveryTab(first)
+
+    const { store } = openNewTab([{ ...CREATED, status: 'starting' }])
+
+    expect(store.build).toMatchObject({
+      deploymentId: 'dep-9',
+      stage: 'deploying',
+    })
+  })
+
+  it('keeps following a build with no deployment yet, and tells it once the listing shows it ready', async () => {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    closeEveryTab(first)
+    const { store, pickStore, load } = openNewTab([])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', deploymentId: '' })
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...CREATED, status: 'ready' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' }),
+    ])
+  })
+
+  function startWithoutDeployment() {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    closeEveryTab(first)
+  }
+
+  it('tells a build failed once its deployment shows up failed after reopening', async () => {
+    startWithoutDeployment()
+    const { store, pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...CREATED, status: 'failed' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({
+      stage: 'failed',
+      deploymentId: 'dep-9',
+    })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'error' }),
+    ])
+  })
+
+  it('leaves the deployment unresolved while two deployments share its release', async () => {
+    startWithoutDeployment()
+    const { store, pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...CREATED, deployment_id: 'dep-8', status: 'failed' },
+        CREATED,
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', deploymentId: '' })
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('saves the deployment id once the listing resolves it', async () => {
+    startWithoutDeployment()
+    const { pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([CREATED])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(
+      JSON.parse(
+        localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]',
+      ),
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' }),
+    ])
+  })
+
+  it('saves the deployment id the reopened follow frame sends', () => {
+    startWithoutDeployment()
+    const { store } = openNewTab([])
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      { type: 'deploy-sent', releaseId: 'r-9', deploymentId: 'dep-9' },
+      frame,
+    )
+
+    expect(
+      JSON.parse(
+        localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]',
+      ),
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' }),
+    ])
+  })
+
+  it('keeps a saved deployment id when the starting tab saves its build again without one', () => {
+    listedOnLoad([])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'new' }, 'extensions')
+    first.attach(frame)
+    receive({ ...started, deploymentId: '' }, frame)
+    keepResolvedForBrowser({ ...first.build!, deploymentId: 'dep-9' })
+
+    receive(
+      {
+        type: 'build-progress',
+        releaseId: 'r-9',
+        step: 2,
+        of: 7,
+        label: 'Hash',
+      },
+      frame,
+    )
+
+    expect(
+      JSON.parse(
+        localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]',
+      ),
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' }),
+    ])
+  })
+
+  it('saves the deployment id the first listing resolves', () => {
+    startWithoutDeployment()
+
+    openNewTab([CREATED])
+
+    expect(
+      JSON.parse(
+        localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]',
+      ),
+    ).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: 'dep-9' }),
+    ])
+  })
+
+  it('does not tell a sibling deployment on the same release as ready', async () => {
+    startWithoutDeployment()
+    const { store, pickStore, load } = openNewTab([])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([
+        { ...CREATED, deployment_id: 'dep-8', status: 'ready' },
+        CREATED,
+      ])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', deploymentId: '' })
+    expect(useToast().toasts).toEqual([])
+    expect(localStorage.getItem('Comfy.Deployment.BrowserBuilds')).toContain(
+      'r-9',
+    )
+  })
+
+  it('tells a parked build failed once its deployment shows up failed after reopening', async () => {
+    startWithoutDeployment()
+    const kept = JSON.parse(
+      localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]',
+    )
+    localStorage.setItem(
+      'Comfy.Deployment.BrowserBuilds',
+      JSON.stringify([
+        ...kept,
+        {
+          ...kept[0],
+          releaseId: 'r-10',
+          deploymentId: 'dep-10',
+          startedAt: kept[0].startedAt + 60_000,
+        },
+      ]),
+    )
+    const NEWER: Deployment = {
+      ...CREATED,
+      deployment_id: 'dep-10',
+      deployment_name: 'newer',
+      release_id: 'r-10',
+      build_id: 'b-10',
+    }
+    const { store, pickStore, load } = openNewTab([NEWER])
+    expect(store.parkedBuilds).toEqual([
+      expect.objectContaining({ releaseId: 'r-9', deploymentId: '' }),
+    ])
+
+    load.mockImplementation(async () => {
+      pickStore.state = listing([NEWER, { ...CREATED, status: 'failed' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.parkedBuilds).toEqual([])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'error' }),
+    ])
+  })
+
+  it('follows a newer build another editor started and parks the older one', () => {
+    closeEveryTab(startInFirstTab().store)
+    const NEWER: Deployment = {
+      ...CREATED,
+      deployment_id: 'dep-10',
+      deployment_name: 'newer',
+      release_id: 'r-10',
+      build_id: 'b-10',
+      created_at: '2026-12-04T23:48:30Z',
+    }
+
+    const { store } = openNewTab([CREATED, NEWER])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-10' })
+    expect(store.parkedBuilds).toEqual([
+      expect.objectContaining({ releaseId: 'r-9' }),
+    ])
+  })
+
+  it('lets the build go quietly once two listings miss its deployment, deleted while no tab was open', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { store, pickStore } = openNewTab([])
+    pickStore.state = listing([])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('keeps following when only one listing misses the deployment, as a listing fetched before it existed would', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { store } = openNewTab([])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({
+      releaseId: 'r-9',
+      deploymentId: 'dep-9',
+    })
+  })
+
+  it('counts a switch that keeps the same listing as one miss, not two', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { store, pickStore } = openNewTab([])
+    pickStore.state = { ...pickStore.state }
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9' })
+  })
+
+  it('keeps following an update build while its deployment stays stopped', async () => {
+    const UPDATING: Deployment = { ...CREATED, status: 'stopped' }
+    listedOnLoad([UPDATING])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'update', deploymentId: 'dep-9' }, 'pencil')
+    first.attach(frame)
+    receive({ ...started, kind: 'update' }, frame)
+    closeEveryTab(first)
+    const { store } = openNewTab([UPDATING])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9', kind: 'update' })
+  })
+
+  it('lets a restored update go quietly once the deployment moved to a later release', async () => {
+    listedOnLoad([{ ...CREATED, status: 'ready' }])
+    const first = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    first.open({ step: 'update', deploymentId: 'dep-9' }, 'pencil')
+    first.attach(frame)
+    receive({ ...started, kind: 'update', version: 2 }, frame)
+    closeEveryTab(first)
+    const { store } = openNewTab([
+      { ...CREATED, status: 'ready', release_id: 'r-10', release_version: 3 },
+    ])
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([])
+    expect(localStorage.getItem('Comfy.Deployment.BrowserBuilds')).toBeNull()
+  })
+
+  it('keeps the other builds when one kept entry no longer reads', () => {
+    closeEveryTab(startInFirstTab().store)
+    const kept = JSON.parse(
+      localStorage.getItem('Comfy.Deployment.BrowserBuilds') ?? '[]',
+    )
+    localStorage.setItem(
+      'Comfy.Deployment.BrowserBuilds',
+      JSON.stringify([{ releaseId: 'r-old' }, ...kept]),
+    )
+
+    const { store } = openNewTab([CREATED])
+
+    expect(store.build).toMatchObject({ releaseId: 'r-9' })
+  })
+
+  it('tells the ready build once the listing shows it ready', async () => {
+    closeEveryTab(startInFirstTab().store)
+    const { pickStore, load } = openNewTab([CREATED])
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...CREATED, status: 'ready' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(useToast().toasts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' }),
+      ]),
+    )
+  })
+
+  it('tells nothing again once a tab has told the build ready', () => {
+    const first = startInFirstTab()
+    receive(
+      { type: 'deployment-ready', deploymentId: 'dep-9', releaseId: 'r-9' },
+      first.frame,
+    )
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ title: 'qa-2-5 is ready' }),
+    ])
+    closeEveryTab(first.store)
+
+    const { store, followed } = openNewTab([{ ...CREATED, status: 'ready' }])
+
+    expect(followed).toBe(false)
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('waits for the listing before following the build again', () => {
+    closeEveryTab(startInFirstTab().store)
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = { phase: 'idle' }
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(false)
+
+    pickStore.state = listing([{ ...CREATED, status: 'ready' }])
+    expect(store.followListed()).toBe(true)
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'qa-2-5 is ready' }),
+    ])
+  })
+
+  it('leaves the build for its own workspace', () => {
+    closeEveryTab(startInFirstTab().store)
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-team' })
+
+    const { store, followed } = openNewTab([])
+
+    expect(followed).toBe(false)
+    expect(store.build).toBeNull()
+  })
+})
+
+describe('following a build another editor started', () => {
+  const NOW = Date.parse('2026-12-03T10:00:00Z')
+
+  const BUILDING: Deployment = {
+    deployment_id: 'dep-7',
+    deployment_name: 'face-swap',
+    release_id: 'r-7',
+    build_id: 'b-7',
+    build_name: 'face-swap',
+    release_version: 1,
+    status: 'queued',
+    can_start: false,
+    created_at: '2026-12-03T09:50:00Z',
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW })
+  })
+
+  function listedOnLoad(items: Deployment[]) {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = listing(items)
+    const load = vi.spyOn(pickStore, 'load').mockResolvedValue()
+    return { pickStore, load }
+  }
+
+  it('follows a new deployment the listing shows building, hidden at step=follow', () => {
+    listedOnLoad([RUNNING, BUILDING])
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(true)
+
+    expect(query(store.session?.url ?? '')).toEqual({
+      step: 'follow',
+      release: 'r-7',
+      version: '1',
+      workspace: 'ws-1',
+      locale: 'en',
+      parent: window.location.origin,
+    })
+    expect(store.isHidden).toBe(true)
+    expect(store.followsBuild).toBe(true)
+    expect(store.build).toMatchObject({
+      kind: 'new',
+      deploymentId: 'dep-7',
+      deploymentName: 'face-swap',
+      releaseId: 'r-7',
+      stage: 'building',
+    })
+  })
+
+  it('shows the progress its frame sends', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      {
+        type: 'build-progress',
+        releaseId: 'r-7',
+        step: 3,
+        of: 7,
+        label: 'Installing nodes',
+      },
+      frame,
+    )
+
+    expect(store.build?.progress).toMatchObject({ step: 3, of: 7 })
+  })
+
+  it('tells the build is ready once the listing shows it ready', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'ready' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'face-swap is ready' }),
+    ])
+  })
+
+  it('moves to deploying when the listing shows the deployment starting', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'starting' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ stage: 'deploying' })
+  })
+
+  it('follows the newest and keeps polling the others', async () => {
+    const OLDER: Deployment = {
+      ...BUILDING,
+      deployment_id: 'dep-6',
+      deployment_name: 'older',
+      release_id: 'r-6',
+      build_id: 'b-6',
+      created_at: '2026-12-03T09:40:00Z',
+    }
+    const { pickStore, load } = listedOnLoad([OLDER, BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...OLDER, status: 'ready' }, BUILDING])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7' })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'older is ready' }),
+    ])
+  })
+
+  it.for<{ label: string; items: Deployment[] }>([
+    { label: 'the listing shows nothing building', items: [RUNNING] },
+    {
+      label: 'the building deployment is older than a build can run',
+      items: [{ ...RUNNING, status: 'queued' }],
+    },
+    {
+      label: 'a deployment is starting, which a restart looks like too',
+      items: [{ ...BUILDING, status: 'provisioning' }],
+    },
+    {
+      label: 'the listed row names no build',
+      items: [{ ...BUILDING, build_id: undefined }],
+    },
+  ])('follows nothing when $label', ({ items }) => {
+    listedOnLoad(items)
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(false)
+    expect(store.session).toBeNull()
+  })
+
+  it('follows nothing when the listing hides builds', () => {
+    const pickStore = useDeploymentPickStore()
+    pickStore.state = reduceDeploymentPick(
+      { phase: 'idle' },
+      loadedEvent({
+        builds_visible: false,
+        items: [BUILDING],
+        pick_required: false,
+      }),
+    )
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(false)
+    expect(store.session).toBeNull()
+  })
+
+  it('does not read a restart of a deployment this tab saw stopped as a new build', () => {
+    const { pickStore } = listedOnLoad([{ ...BUILDING, status: 'stopped' }])
+    const store = usePlatformFrameStore()
+    expect(store.followListed()).toBe(false)
+
+    pickStore.state = listing([BUILDING])
+
+    expect(store.followListed()).toBe(false)
+    expect(store.build).toBeNull()
+  })
+
+  it('follows a new release of a deployment this tab saw stopped on an earlier one', () => {
+    const { pickStore } = listedOnLoad([{ ...BUILDING, status: 'stopped' }])
+    const store = usePlatformFrameStore()
+    store.followListed()
+
+    pickStore.state = listing([{ ...BUILDING, release_id: 'r-8' }])
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ releaseId: 'r-8' })
+  })
+
+  it('tells the build this tab started once, before its deployment is known', async () => {
+    const { pickStore, load } = listedOnLoad([])
+    const store = usePlatformFrameStore()
+    const { frame } = framedWindow()
+    store.open({ step: 'new' }, 'extensions')
+    store.attach(frame)
+    receive(
+      {
+        type: 'build-started',
+        kind: 'new',
+        buildId: 'b-7',
+        releaseId: 'r-7',
+        version: 1,
+        deploymentId: '',
+        deploymentName: 'face-swap',
+      },
+      frame,
+    )
+    store.close()
+    pickStore.state = listing([BUILDING])
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'ready' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(
+      useToast().toasts.filter((toast) => toast.kind === 'success'),
+    ).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'face-swap is ready' }),
+    ])
+  })
+
+  it('keeps an open frame and tells the listed build ready beside it', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.open({ step: 'new' }, 'extensions')
+    const before = store.session
+
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'ready' }])
+    })
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.session).toBe(before)
+    expect(store.build).toBeNull()
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'face-swap is ready' }),
+    ])
+  })
+
+  it('tells a build that starts while another is followed once it is ready', async () => {
+    const LATER: Deployment = {
+      ...BUILDING,
+      deployment_id: 'dep-8',
+      deployment_name: 'later',
+      release_id: 'r-8',
+      build_id: 'b-8',
+    }
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    pickStore.state = listing([BUILDING, LATER])
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([BUILDING, { ...LATER, status: 'ready' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7' })
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'success', title: 'later is ready' }),
+    ])
+  })
+
+  it('follows the next listed build once a followed one has failed', () => {
+    const NEXT: Deployment = {
+      ...BUILDING,
+      deployment_id: 'dep-8',
+      release_id: 'r-8',
+      build_id: 'b-8',
+    }
+    const { pickStore } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame,
+    )
+    pickStore.state = listing([BUILDING, NEXT])
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ releaseId: 'r-8', stage: 'building' })
+    expect(store.isHidden).toBe(true)
+  })
+
+  it('reports no failure for a build another editor started', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame,
+    )
+
+    expect(reportError).not.toHaveBeenCalled()
+    expect(buildFailedEvents()).toEqual([])
+    expect(useToast().toasts).toEqual([
+      expect.objectContaining({ kind: 'error' }),
+    ])
+  })
+
+  it('does not follow a build again once it has told its outcome', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame,
+    )
+    store.close()
+    load.mockResolvedValue()
+    pickStore.state = listing([BUILDING])
+
+    expect(store.followListed()).toBe(false)
+  })
+
+  it('keeps the told build in the tab, so a reload does not follow it again', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame,
+    )
+
+    expect(
+      JSON.parse(
+        sessionStorage.getItem('Comfy.Deployment.ToldReleases') ?? '[]',
+      ),
+    ).toEqual(['r-7'])
+  })
+
+  it('follows nothing for a deployment this tab started, after its Start settles', () => {
+    const { pickStore } = listedOnLoad([])
+    const starts = useDeploymentStartStore()
+    starts.starts = new Map([['dep-7', { phase: 'requested' }]])
+    pickStore.state = listing([BUILDING])
+    const store = usePlatformFrameStore()
+
+    expect(store.followListed()).toBe(false)
+
+    starts.starts = new Map()
+    pickStore.state = listing([{ ...BUILDING, status: 'provisioning' }])
+    pickStore.state = listing([BUILDING])
+
+    expect(store.followListed()).toBe(false)
+    expect(store.build).toBeNull()
+    expect(
+      JSON.parse(
+        sessionStorage.getItem('Comfy.Deployment.StartedHere') ?? '[]',
+      ),
+    ).toEqual(['dep-7'])
+  })
+
+  it('follows a new deployment of a Build whose earlier release was told', () => {
+    const NEXT_RELEASE: Deployment = {
+      ...BUILDING,
+      deployment_id: 'dep-8',
+      release_id: 'r-8',
+      release_version: 2,
+    }
+    const { pickStore } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    const { frame } = framedWindow()
+    store.attach(frame)
+    receive(
+      { type: 'build-failed', releaseId: 'r-7', reason: 'freeze failed' },
+      frame,
+    )
+    store.close()
+    pickStore.state = listing([BUILDING, NEXT_RELEASE])
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ releaseId: 'r-8' })
+  })
+
+  it('keeps following a picked-up build while its new deployment reads unhealthy', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'unhealthy' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toMatchObject({ releaseId: 'r-7' })
+  })
+
+  it('lets a picked-up build go quietly once the listing stops showing it', async () => {
+    const { pickStore, load } = listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    load.mockImplementation(async () => {
+      pickStore.state = listing([{ ...BUILDING, status: 'stopped' }])
+    })
+
+    await vi.advanceTimersByTimeAsync(PLATFORM_FRAME_RESUME_CHECK_MS)
+
+    expect(store.build).toBeNull()
+    expect(store.session).toBeNull()
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('shows no Building notice when a reload resumes a picked-up build', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    store.followListed()
+    store.close()
+    useToast().dismissAll()
+
+    expect(store.resume()).toBe(true)
+    expect(useToast().toasts).toEqual([])
+  })
+
+  it('names a picked-up build by its deployment id when the listing has no name', () => {
+    listedOnLoad([{ ...BUILDING, deployment_name: '', build_name: undefined }])
+    const store = usePlatformFrameStore()
+
+    store.followListed()
+
+    expect(store.build?.deploymentName).toBe('dep-7')
+  })
+
+  it('resumes the build this tab kept rather than one from the listing', () => {
+    listedOnLoad([BUILDING])
+    const store = usePlatformFrameStore()
+    sessionStorage.setItem(
+      KEPT_BUILD_KEY,
+      JSON.stringify({
+        kind: 'update',
+        buildId: 'b-1',
+        accountId: 'uid-ana',
+        workspaceId: 'ws-1',
+        deploymentId: 'dep-1',
+        deploymentName: 'portrait-upscale',
+        releaseId: 'r-2',
+        version: 2,
+        previousReleaseId: 'r-1',
+        previousVersion: 1,
+        stage: 'building',
+        progress: null,
+        startedAt: NOW - 60_000,
+      }),
+    )
+
+    expect(store.followListed()).toBe(true)
+    expect(store.build).toMatchObject({ kind: 'update', releaseId: 'r-2' })
   })
 })

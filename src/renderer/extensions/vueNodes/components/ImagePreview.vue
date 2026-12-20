@@ -107,7 +107,7 @@
         :alt="
           t('g.viewImageOfTotal', {
             index: currentIndex + 1,
-            total: items.length
+            total: items.length,
           })
         "
         draggable="false"
@@ -249,7 +249,7 @@
         :aria-label="
           $t('g.viewImageOfTotal', {
             index: index + 1,
-            total: displayUrls.length
+            total: displayUrls.length,
           })
         "
         @click="setCurrentIndex(index)"
@@ -263,7 +263,8 @@ import {
   computedAsync,
   useElementSize,
   useObjectUrl,
-  useTimeoutFn
+  useTimeoutFn,
+  whenever,
 } from '@vueuse/core'
 import {
   computed,
@@ -271,7 +272,8 @@ import {
   onBeforeUnmount,
   ref,
   useTemplateRef,
-  watch
+  watch,
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -289,37 +291,48 @@ import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { getGridThumbnailUrl } from '@/utils/imageUtil'
 import { resolveNode } from '@/utils/litegraphUtil'
-import { isHdrResult } from '@/utils/resultItem'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import { isHdrResult } from '@comfyorg/api-client/results/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-import { useImagePreviewStore } from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
+import {
+  DISPLAY_MAX_EDGE,
+  useImagePreviewStore,
+} from '@/renderer/extensions/vueNodes/stores/imagePreviewStore'
 import {
   IMAGE_PREVIEW_CONTENT_MIN_HEIGHT,
-  imageGridColumns
+  imageGridColumns,
 } from './imagePreviewLayout'
 
-const DISPLAY_MAX_EDGE = 1024
+import { useVisibleRunImage } from './useVisibleRunImage'
+
 const PRELOAD_MIN_SCALE = 1
 
 interface ImagePreviewProps {
   readonly items: readonly AugmentedResultItem[]
   readonly nodeId?: NodeId
   readonly fullResolution?: boolean
+  readonly soleImage?: boolean
 }
 
-const {
-  items,
-  nodeId,
-  fullResolution = false
-} = defineProps<ImagePreviewProps>()
+const { items, nodeId, fullResolution, soleImage } =
+  defineProps<ImagePreviewProps>()
 
 const { t } = useI18n()
 const maskEditor = useMaskEditor()
 const nodeOutputStore = useNodeOutputStore()
-const { getDisplayImage } = useImagePreviewStore()
+const imagePreviewStore = useImagePreviewStore()
+const observeRunImage = useVisibleRunImage()
+const {
+  getDisplayImage,
+  peekDisplayImage,
+  reportNodeImage,
+  releaseNodeImage,
+  rememberImageSize,
+  previewFor,
+} = imagePreviewStore
 const settingStore = useSettingStore()
 const { hasMultipleOutputs, showOutputsExportDialog } = useNodeOutputsExport()
 const toast = useToast()
@@ -331,7 +344,7 @@ function defaultViewMode(items: readonly unknown[]): ViewMode {
 }
 
 const { width: gridWidth, height: gridHeight } = useElementSize(
-  useTemplateRef('gridEl')
+  useTemplateRef('gridEl'),
 )
 
 const currentIndex = ref(0)
@@ -349,68 +362,135 @@ const { start: startDelayedLoader, stop: stopDelayedLoader } = useTimeoutFn(
   },
   250,
   // Make sure it doesnt run on component mount
-  { immediate: false }
+  { immediate: false },
 )
 
 const displayUrls = computed(() =>
-  items.map((item) => resultItemPreviewUrl(item, { fullRes: true }))
+  items.map((item) => resultItemPreviewUrl(item, { fullRes: true })),
 )
 const imageKeys = computed(() =>
   items.map(
-    (item, index) => `${resultItemUrl(item)}\n${displayUrls.value[index]}`
-  )
+    (item, index) => `${resultItemUrl(item)}\n${displayUrls.value[index]}`,
+  ),
 )
 const gridUrls = computed(() =>
-  items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item)))
+  items.map((item) => getGridThumbnailUrl(resultItemPreviewUrl(item))),
 )
 const currentItem = computed<AugmentedResultItem | undefined>(
-  () => items[currentIndex.value]
+  () => items[currentIndex.value],
 )
 const isHdr = computed(
-  () => currentItem.value !== undefined && isHdrResult(currentItem.value)
+  () => currentItem.value !== undefined && isHdrResult(currentItem.value),
 )
 const hasMultipleImages = computed(() => items.length > 1)
 const downscaleEnabled = computed(() =>
-  settingStore.get('Comfy.Node.DownscaleImagePreviews')
+  settingStore.get('Comfy.Node.DownscaleImagePreviews'),
 )
-const showFullResolution = computed(
-  () => !downscaleEnabled.value || (fullResolution && !hasMultipleImages.value)
-)
-
 const currentImageUrl = computed(
-  () => displayUrls.value[currentIndex.value] ?? ''
+  () => displayUrls.value[currentIndex.value] ?? '',
 )
+const budgetPreview = computed(() =>
+  nodeId === undefined || !soleImage || hasMultipleImages.value
+    ? 'copy'
+    : previewFor(nodeId, currentImageUrl.value),
+)
+const showFullResolution = computed(() => {
+  if (!downscaleEnabled.value) return true
+  if (hasMultipleImages.value) return false
+  return fullResolution || budgetPreview.value === 'full'
+})
+const currentImageKey = computed(() => imageKeys.value[currentIndex.value])
+const loadedOriginal = ref<string>()
+const awaitingOriginal = computed(
+  () =>
+    showFullResolution.value && loadedOriginal.value !== currentImageKey.value,
+)
+const awaitingBudget = computed(
+  () => !isHdr.value && budgetPreview.value === 'pending',
+)
+let lastDisplayImage: Awaited<ReturnType<typeof getDisplayImage>> | undefined
 const displayImage = computedAsync(async () => {
   const source = currentImageUrl.value
-  if (
-    viewMode.value !== 'gallery' ||
-    !source ||
-    isHdr.value ||
-    showFullResolution.value
+  if (viewMode.value !== 'gallery' || !source || isHdr.value) return undefined
+  if (!showFullResolution.value) {
+    if (awaitingBudget.value && !peekDisplayImage(source, DISPLAY_MAX_EDGE))
+      return undefined
+    lastDisplayImage = await getDisplayImage(source, DISPLAY_MAX_EDGE)
+    return lastDisplayImage
+  }
+  if (!awaitingOriginal.value) return undefined
+  return (
+    (await peekDisplayImage(source, DISPLAY_MAX_EDGE)) ??
+    (lastDisplayImage?.source === source ? lastDisplayImage : undefined)
   )
-    return undefined
-  return getDisplayImage(source, DISPLAY_MAX_EDGE)
 })
 const currentDisplayImage = computed(() =>
   displayImage.value?.source === currentImageUrl.value
     ? displayImage.value
-    : undefined
+    : undefined,
 )
 const displayImageUrl = useObjectUrl(() => currentDisplayImage.value?.blob)
-const loadedOriginal = ref<string>()
-const mainImageSrc = computed(() =>
-  isHdr.value || showFullResolution.value
-    ? currentImageUrl.value
-    : ((currentDisplayImage.value?.blob
-        ? displayImageUrl.value
-        : currentDisplayImage.value?.source) ??
-      (loadedOriginal.value === imageKeys.value[currentIndex.value]
-        ? currentImageUrl.value
-        : undefined))
+const displayCopySrc = computed(() =>
+  currentDisplayImage.value?.blob
+    ? displayImageUrl.value
+    : currentDisplayImage.value?.source,
 )
+const mainImageSrc = computed(() => {
+  if (isHdr.value) return currentImageUrl.value
+  if (showFullResolution.value)
+    return displayCopySrc.value ?? currentImageUrl.value
+  return (
+    displayCopySrc.value ??
+    (loadedOriginal.value === currentImageKey.value
+      ? currentImageUrl.value
+      : undefined)
+  )
+})
 const isDownscaled = computed(
-  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value
+  () => !!displayImageUrl.value && mainImageSrc.value === displayImageUrl.value,
 )
+whenever(isDownscaled, () => {
+  loadedOriginal.value = undefined
+})
+watch(
+  [
+    () =>
+      showFullResolution.value && isDownscaled.value
+        ? currentImageKey.value
+        : undefined,
+    downscaleEnabled,
+  ],
+  async ([key]) => {
+    if (!key) return
+    const decoded = await decodeImage(currentImageUrl.value)
+    if (decoded && showFullResolution.value && currentImageKey.value === key)
+      loadedOriginal.value = key
+  },
+)
+
+watchEffect((onCleanup) => {
+  const id = nodeId
+  const source = currentImageUrl.value
+  if (
+    id === undefined ||
+    !source ||
+    !soleImage ||
+    hasMultipleImages.value ||
+    isHdr.value
+  )
+    return
+  reportNodeImage(id, source)
+  onCleanup(() => releaseNodeImage(id, source))
+})
+
+async function decodeImage(url: string): Promise<boolean> {
+  const image = new Image()
+  image.src = url
+  return image.decode().then(
+    () => true,
+    () => false,
+  )
+}
 const canExportOutputs = computed(() => {
   const node = nodeId ? resolveNode(nodeId) : undefined
   return !!node && hasMultipleOutputs(node)
@@ -420,8 +500,8 @@ const gridCols = computed(() =>
     count: items.length,
     width: gridWidth.value,
     height: gridHeight.value,
-    aspectRatio: imageAspectRatio.value
-  })
+    aspectRatio: imageAspectRatio.value,
+  }),
 )
 
 const { camera } = useTransformState()
@@ -435,7 +515,7 @@ const preloadUrls = computed(() => {
       ? items
       : [
           items[(currentIndex.value + 1) % count],
-          items[(currentIndex.value - 1 + count) % count]
+          items[(currentIndex.value - 1 + count) % count],
         ]
   return candidates
     .filter((item) => !isHdrResult(item))
@@ -446,7 +526,7 @@ watch(
   (urls) => {
     for (const url of urls) void getDisplayImage(url, DISPLAY_MAX_EDGE)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -465,7 +545,7 @@ watch(
     failedHdrPreviews.value = []
     if (newUrls.length > 0) startDelayedLoader()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watch(
@@ -474,7 +554,7 @@ watch(
     if (fullRes === previousFullRes) return
     imageError.value = false
     if (src !== previousSrc) startDelayedLoader()
-  }
+  },
 )
 
 let isUnmounted = false
@@ -485,16 +565,28 @@ onBeforeUnmount(() => {
 function handleImageLoad(event: Event) {
   if (!event.target || !(event.target instanceof HTMLImageElement)) return
   const img = event.target
+  const index = currentIndex.value
+  const image = items[index]
+  if (img.getAttribute('src') === mainImageSrc.value) {
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'gallery' && currentIndex.value === index
+        ? items[index]
+        : undefined,
+    )
+  }
   if (img.getAttribute('src') === currentImageUrl.value)
-    loadedOriginal.value = imageKeys.value[currentIndex.value]
+    loadedOriginal.value = currentImageKey.value
   stopDelayedLoader()
   showLoader.value = false
   imageError.value = false
   const { width, height } = currentDisplayImage.value?.originalSize ?? {
     width: img.naturalWidth,
-    height: img.naturalHeight
+    height: img.naturalHeight,
   }
-  if (width && height) actualDimensions.value = `${width} x ${height}`
+  if (width && height) {
+    actualDimensions.value = `${width} x ${height}`
+    rememberImageSize(currentImageUrl.value, { width, height })
+  }
 
   if (nodeId && !isUnmounted) {
     nodeOutputStore.syncLegacyNodeImgs(nodeId, img, currentIndex.value)
@@ -502,8 +594,16 @@ function handleImageLoad(event: Event) {
 }
 
 function updateAspectRatio(event: Event, index: number) {
-  if (!(event.target instanceof HTMLImageElement) || index !== 0) return
-  const { naturalWidth, naturalHeight } = event.target
+  const img = event.target
+  if (!(img instanceof HTMLImageElement)) return
+  const image = items[index]
+  if (img.getAttribute('src') === gridUrls.value[index]) {
+    void observeRunImage(img, image, () =>
+      viewMode.value === 'grid' ? items[index] : undefined,
+    )
+  }
+  if (index !== 0) return
+  const { naturalWidth, naturalHeight } = img
   if (naturalWidth && naturalHeight) {
     imageAspectRatio.value = naturalWidth / naturalHeight
   }
@@ -550,11 +650,11 @@ function handleDownload() {
     downloadFile(
       resultItemUrl(items[currentIndex.value]),
       undefined,
-      'node_preview'
+      'node_preview',
     )
   } catch {
     toast.error(t('g.error'), {
-      description: t('g.failedToDownloadImage')
+      description: t('g.failedToDownloadImage'),
     })
   }
 }
@@ -588,7 +688,7 @@ function getNavigationDotClass(index: number) {
     'size-2 cursor-pointer rounded-full border-0 p-0 transition-all duration-200',
     index === currentIndex.value
       ? 'bg-foreground'
-      : 'bg-foreground/50 hover:bg-foreground/80'
+      : 'bg-foreground/50 hover:bg-foreground/80',
   )
 }
 
@@ -609,13 +709,13 @@ function handleKeyDown(event: KeyboardEvent) {
     case 'ArrowLeft':
       event.preventDefault()
       setCurrentIndex(
-        currentIndex.value > 0 ? currentIndex.value - 1 : items.length - 1
+        currentIndex.value > 0 ? currentIndex.value - 1 : items.length - 1,
       )
       break
     case 'ArrowRight':
       event.preventDefault()
       setCurrentIndex(
-        currentIndex.value < items.length - 1 ? currentIndex.value + 1 : 0
+        currentIndex.value < items.length - 1 ? currentIndex.value + 1 : 0,
       )
       break
     case 'Home':

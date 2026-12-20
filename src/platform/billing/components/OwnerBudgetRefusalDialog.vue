@@ -6,7 +6,11 @@
     @close="onClose"
   >
     <template #title>
-      {{ t('subscription.plansLink.runRefusedTitle') }}
+      {{
+        heldJob
+          ? t('subscription.plansLink.budgetRefused.owner.heldJobTitle')
+          : t('subscription.plansLink.runRefusedTitle')
+      }}
     </template>
 
     <div class="flex flex-col gap-3">
@@ -19,13 +23,13 @@
           size="md"
           class="self-start"
           :aria-expanded="showsOtherBudgets"
-          @click="showsOtherBudgets = !showsOtherBudgets"
+          @click="toggleOtherBudgets"
         >
           {{
             t(
               'subscription.plansLink.budgetRefused.owner.moreBudgets',
               { n: refusal.otherBudgets.length },
-              refusal.otherBudgets.length
+              refusal.otherBudgets.length,
             )
           }}
           <i
@@ -50,7 +54,7 @@
                 }}</span>
                 {{
                   t('subscription.plansLink.budgetRefused.owner.ofLimit', {
-                    limit: credits(budget.limitCredits)
+                    limit: credits(budget.limitCredits),
                   })
                 }}
               </span>
@@ -72,7 +76,7 @@
         :href="budgetsHref"
         target="_blank"
         :rel="platformLinkRel()"
-        @click="onClose"
+        @click="raiseBudget"
       >
         {{ t('subscription.plansLink.budgetRefused.owner.raiseBudget') }}
         <i class="icon-[lucide--arrow-up-right]" aria-hidden="true" />
@@ -90,29 +94,63 @@ import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
+import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
-import {
-  platformLink,
-  platformLinkRel
-} from '@/platform/workspace/utils/platformLink'
+import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
+import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
+import { useTelemetry } from '@comfyorg/telemetry'
 
-const { refusal, onClose } = defineProps<{
+const {
+  refusal,
+  onClose,
+  heldJob = false,
+} = defineProps<{
   refusal: OwnerBudgetRefusal
   onClose: () => void
+  heldJob?: boolean
 }>()
 
 const { canSetBudgets } = useBillingCapabilities()
 
+useTelemetry()?.trackBillingEvent({
+  operation: 'budget_refusal',
+  stage: 'viewed',
+  outcome: 'pending',
+  reason: refusal.reason,
+  view: 'owner',
+  has_reset_date: true,
+  can_set_budgets: canSetBudgets.value,
+})
+
 const { t, te, locale } = useI18n()
 
 const showsOtherBudgets = ref(false)
-const budgetsHref = platformLink('/profile/billing?tab=budgets')
+const { href: budgetsHref, track: trackRaiseBudget } = usePlatformHandoff(
+  '/profile/billing?tab=budgets',
+  { target: 'budgets' },
+)
+
+function raiseBudget() {
+  trackRaiseBudget()
+  onClose()
+}
+
+function toggleOtherBudgets() {
+  showsOtherBudgets.value = !showsOtherBudgets.value
+  if (!showsOtherBudgets.value) return
+  useTelemetry()?.trackBillingEvent({
+    operation: 'budget_refusal',
+    stage: 'other_budgets_expanded',
+    outcome: 'pending',
+    reason: refusal.reason,
+  })
+}
 
 function credits(value: number): string {
   return formatCredits({
     value,
     locale: locale.value,
-    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
   })
 }
 
@@ -122,20 +160,21 @@ function scopeLabel(scopeKind: string): string {
 }
 
 const body = computed(() => {
-  const ownerKey = canSetBudgets.value
-    ? `subscription.plansLink.budgetRefused.owner.${refusal.cap}`
-    : `subscription.plansLink.budgetRefused.owner.cannotRaise.${refusal.cap}`
-  const sentence = t(ownerKey, {
-    spent: credits(refusal.spentCredits),
-    limit: credits(refusal.limitCredits),
-    resetDate: formatResetDate(refusal.resetsAt)
-  })
+  const cap = heldJob && refusal.cap === 'apiKey' ? 'heldApiKey' : refusal.cap
+  const sentence = t(
+    ownerBudgetRefusalKey(cap, { canSetBudgets: canSetBudgets.value }),
+    {
+      spent: credits(refusal.spentCredits),
+      limit: credits(refusal.limitCredits),
+      resetDate: formatResetDate(refusal.resetsAt),
+    },
+  )
   return [
     sentence,
     t('subscription.plansLink.budgetRefused.runningJobsMayStop'),
     ...(refusal.otherBudgets.length === 0
       ? [t('subscription.plansLink.budgetRefused.owner.creditsDontRaiseBudget')]
-      : [])
+      : []),
   ].join(' ')
 })
 </script>

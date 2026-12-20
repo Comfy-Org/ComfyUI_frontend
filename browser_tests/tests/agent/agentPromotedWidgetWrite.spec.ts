@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
@@ -10,7 +11,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -20,7 +21,7 @@ import {
   PROMOTED_WIDGET_PROMPT_NODE_ID,
   PROMOTED_WIDGET_SAMPLER_NODE_ID,
   PROMOTED_WIDGET_SUBGRAPH_TYPE,
-  createPromotedWidgetWriteData
+  createPromotedWidgetWriteData,
 } from '@e2e/fixtures/data/agent/promotedWidgetWrite'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 
@@ -34,12 +35,12 @@ test.describe(
   () => {
     test('set_widget persists host promotions without changing interior defaults', async ({
       page,
-      agentFlagEnabled
+      agentFlagEnabled,
     }) => {
       test.setTimeout(60_000)
       const data = createPromotedWidgetWriteData()
       expect(data.catalog.types).not.toHaveProperty(
-        PROMOTED_WIDGET_SUBGRAPH_TYPE
+        PROMOTED_WIDGET_SUBGRAPH_TYPE,
       )
       const host = new HostDoc(WORKFLOW_ID, data.seed, data.catalog)
       const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
@@ -51,10 +52,10 @@ test.describe(
           await mockAgentTurnApi(page, {
             message_id: MESSAGE_ID,
             thread_id: THREAD_ID,
-            workflow_id: WORKFLOW_ID
+            workflow_id: WORKFLOW_ID,
           })
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
       await loadSeedIntoActiveTab(page, data.seed)
 
@@ -62,12 +63,12 @@ test.describe(
         const host = window.app!.graph.getNodeById(id)
         return (host?.widgets ?? []).map((widget) => [
           widget.name,
-          widget.value
+          widget.value,
         ])
       }, toNodeId(PROMOTED_WIDGET_HOST_NODE_ID))
       expect(
         hostWidgetsBefore.map(([name]) => name),
-        'the fixture must expose every promoted host widget'
+        'the fixture must expose every promoted host widget',
       ).toEqual([
         'text',
         'width',
@@ -75,13 +76,13 @@ test.describe(
         'unet_name',
         'clip_name',
         'vae_name',
-        'steps'
+        'steps',
       ])
       expect(hostWidgetsBefore).toEqual(
         expect.arrayContaining([
           ['text', data.interiorPrompt],
-          ['steps', data.interiorSteps]
-        ])
+          ['steps', data.interiorSteps],
+        ]),
       )
 
       const agentPanel = new AgentPanel(page)
@@ -98,7 +99,7 @@ test.describe(
             if (!host?.isSubgraphNode()) return null
             const hostWidgets = host.widgets.map((widget) => [
               widget.name,
-              widget.value
+              widget.value,
             ])
             const prompt =
               host.subgraph.getNodeById(promptId)?.widgets?.[0]?.value
@@ -110,8 +111,8 @@ test.describe(
           {
             hostId: toNodeId(PROMOTED_WIDGET_HOST_NODE_ID),
             promptId: toNodeId(PROMOTED_WIDGET_PROMPT_NODE_ID),
-            samplerId: toNodeId(PROMOTED_WIDGET_SAMPLER_NODE_ID)
-          }
+            samplerId: toNodeId(PROMOTED_WIDGET_SAMPLER_NODE_ID),
+          },
         )
       }
 
@@ -121,12 +122,12 @@ test.describe(
           ? PROMOTED_WIDGET_NEW_PROMPT
           : name === 'steps'
             ? PROMOTED_WIDGET_NEW_STEPS
-            : value
+            : value,
       ])
       const expectedState = {
         hostWidgets: expectedHostWidgets,
         prompt: data.interiorPrompt,
-        steps: data.interiorSteps
+        steps: data.interiorSteps,
       }
 
       await test.step('the write lands on the host, not on the interior defaults', async () => {
@@ -135,13 +136,13 @@ test.describe(
 
       await test.step('the write survives a graph serialization round trip', async () => {
         const serialized = await page.evaluate(() =>
-          window.app!.graph.serialize()
+          window.app!.graph.serialize(),
         )
         const validated = await validateComfyWorkflow(serialized)
-        if (!validated) throw new Error('Invalid serialized workflow')
+        assert(validated, 'Invalid serialized workflow')
         await loadIntoBootWorkflow(page, validated)
         await expect.poll(readState).toEqual(expectedState)
       })
     })
-  }
+  },
 )

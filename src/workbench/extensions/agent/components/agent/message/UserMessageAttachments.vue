@@ -5,7 +5,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { iconForMediaType } from '@/platform/assets/utils/mediaIconUtil'
 import { api } from '@/scripts/api'
 import { getMediaTypeFromFilename } from '@/utils/formatUtil'
-import { isHdrImageFilename } from '@/utils/hdrFormatUtil'
+import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 import type { UserAttachment } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
@@ -24,7 +24,7 @@ function attachmentIconClass(name: string): string {
 
 function attachmentUrl(
   item: UserAttachment,
-  kind: ReplyAsset['kind']
+  kind: ReplyAsset['kind'],
 ): string | undefined {
   const capturedUrl =
     kind === 'video' || kind === 'audio' ? item.mediaUrl : item.previewUrl
@@ -43,7 +43,7 @@ function gridAsset(item: UserAttachment): ReplyAsset | undefined {
     url,
     filename,
     kind,
-    label: filename === item.name ? undefined : item.name
+    label: filename === item.name ? undefined : item.name,
   }
 }
 

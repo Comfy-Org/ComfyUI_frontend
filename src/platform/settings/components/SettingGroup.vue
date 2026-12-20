@@ -6,7 +6,7 @@
         {{
           $t(
             `settingsCategories.${normalizeI18nKey(group.category)}`,
-            group.category
+            group.category,
           )
         }}
         &#8250;

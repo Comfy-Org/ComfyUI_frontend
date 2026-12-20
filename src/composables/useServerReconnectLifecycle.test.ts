@@ -1,10 +1,10 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope } from 'vue'
 
-import { useReconnectQueueRefresh } from '@/composables/useReconnectQueueRefresh'
 import { useReconnectingNotification } from '@/composables/useReconnectingNotification'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
 import { useReconnectNodeDefinitionRefresh } from '@/platform/customNodes/useReconnectNodeDefinitionRefresh'
+import { useReconnectQueueRefresh } from '@/platform/queue/runtime/useReconnectQueueRefresh'
 import { api } from '@/scripts/api'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -16,12 +16,13 @@ vi.mock(
   () => {
     const refreshNodeDefinitionsOnReconnect = vi.fn(async () => {})
     return {
-      useReconnectNodeDefinitionRefresh: () => refreshNodeDefinitionsOnReconnect
+      useReconnectNodeDefinitionRefresh: () =>
+        refreshNodeDefinitionsOnReconnect,
     }
-  }
+  },
 )
 
-vi.mock(import('@/composables/useReconnectQueueRefresh'), () => {
+vi.mock(import('@/platform/queue/runtime/useReconnectQueueRefresh'), () => {
   const refreshOnReconnect = vi.fn(async () => {})
   return { useReconnectQueueRefresh: () => refreshOnReconnect }
 })
@@ -34,8 +35,8 @@ vi.mock(import('@/composables/useReconnectingNotification'), () => {
     useReconnectingNotification: () => ({
       onReconnected,
       onReconnecting,
-      onRevokedSocketEnded
-    })
+      onRevokedSocketEnded,
+    }),
   }
 })
 
@@ -73,14 +74,14 @@ describe('useServerReconnectLifecycle', () => {
     api.dispatchCustomEvent('revokedSocketEnded')
 
     expect(
-      useReconnectingNotification().onRevokedSocketEnded
+      useReconnectingNotification().onRevokedSocketEnded,
     ).toHaveBeenCalledOnce()
     expect(useReconnectQueueRefresh()).not.toHaveBeenCalled()
   })
 
   it('refreshes the queue even while the node definition refresh is still running', () => {
     vi.mocked(useReconnectNodeDefinitionRefresh()).mockReturnValueOnce(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     startLifecycle()
 
@@ -99,9 +100,9 @@ describe('useServerReconnectLifecycle', () => {
       expect(reportError).toHaveBeenCalledWith(
         failure,
         expect.objectContaining({
-          errorType: 'failure_refreshing_queue_after_reconnect'
-        })
-      )
+          errorType: 'failure_refreshing_queue_after_reconnect',
+        }),
+      ),
     )
   })
 

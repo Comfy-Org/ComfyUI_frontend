@@ -6,17 +6,18 @@ import type { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSoc
 
 import type {
   AgentRunMode,
+  BillingBalanceResponse,
   BillingStatusResponse,
   GlobalSetting,
   ListAssetsResponse,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import {
   AGENT_CONSENT_SETTING_ID,
-  AGENT_ONBOARDED_SCOPES_SETTING_ID
+  AGENT_ONBOARDED_SCOPES_SETTING_ID,
 } from '@/platform/settings/constants/agent'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
@@ -31,7 +32,7 @@ import {
   AGENT_COMPOSER_THREAD_ID,
   agentComposerRunMode,
   createAgentComposerConversation,
-  createAgentComposerThreadList
+  createAgentComposerThreadList,
 } from '@e2e/fixtures/data/agent/agentComposerPerformance'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
@@ -40,6 +41,7 @@ import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { agentStorageScope } from '@e2e/fixtures/utils/agentStorageScope'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -56,7 +58,7 @@ function agentFeatures(agentFlag: boolean): RemoteConfig {
   return {
     'agent-in-app-experience': agentFlag,
     posthog_project_token: 'phc_e2e_agent_panel',
-    posthog_config: { advanced_disable_flags: true }
+    posthog_config: { advanced_disable_flags: true },
   }
 }
 
@@ -79,6 +81,7 @@ interface BootAgentAppOptions {
   assets?: ListAssetsResponse
   /** Replaces `mockBilling`'s default billing status. */
   billingStatus?: BillingStatusResponse
+  billingBalance?: BillingBalanceResponse
   beforeNavigate?: (page: Page) => Promise<void>
 }
 
@@ -91,8 +94,9 @@ async function mockAgentBoot(
     vueNodes,
     objectInfo,
     assets,
-    billingStatus
-  }: { agentFlag: boolean } & BootAgentAppOptions
+    billingBalance,
+    billingStatus,
+  }: { agentFlag: boolean } & BootAgentAppOptions,
 ): Promise<void> {
   const onboardedScopes: string[] = []
   onboardedScopesByPage.set(page, onboardedScopes)
@@ -104,21 +108,21 @@ async function mockAgentBoot(
       [AGENT_ONBOARDED_SCOPES_SETTING_ID]: onboardedScopes,
       ...settings,
       ...((vueNodes || cloudAppFixture.info().tags.includes('@vue-nodes')) && {
-        'Comfy.VueNodes.Enabled': true
-      })
+        'Comfy.VueNodes.Enabled': true,
+      }),
     },
-    objectInfo
+    objectInfo,
   })
-  await mockBilling(page, { billingStatus })
+  await mockBilling(page, { billingBalance, billingStatus })
   await mockAgentIdentity(page)
   const storedConsent: GlobalSetting = {
     key: AGENT_CONSENT_SETTING_ID,
     value: true,
-    updated_at: '2026-09-09T00:00:00Z'
+    updated_at: '2026-09-09T00:00:00Z',
   }
   await page.route(
     `**/api/global-settings/${AGENT_CONSENT_SETTING_ID}`,
-    (route) => route.fulfill(jsonRoute(storedConsent))
+    (route) => route.fulfill(jsonRoute(storedConsent)),
   )
   await page.route(
     `**/api/settings/${AGENT_ONBOARDED_SCOPES_SETTING_ID}`,
@@ -132,38 +136,47 @@ async function mockAgentBoot(
         onboardedScopes.splice(0, onboardedScopes.length, ...scopes)
       }
       return route.fulfill(jsonRoute(onboardedScopes))
-    }
+    },
   )
   const listedAssets: ListAssetsResponse = assets ?? {
     assets: [],
     total: 0,
-    has_more: false
+    has_more: false,
   }
   // Scoped to the list endpoint so a spec can still route `/api/assets/<id>/content`
   // for the file itself; `**/api/assets**` would otherwise swallow it.
   await page.route('**/api/assets?**', (r) =>
-    r.fulfill(jsonRoute(listedAssets))
+    r.fulfill(jsonRoute(listedAssets)),
   )
   await page.route('**/api/assets', (r) => r.fulfill(jsonRoute(listedAssets)))
   // The bootstrapped project token makes PostHogTelemetryProvider run a real
   // posthog.init(); route its ingest host so CI never emits live third-party
   // traffic under the fabricated token.
   await page.route('**://t.comfy.org/**', (r) =>
-    r.fulfill(jsonRoute({ status: 1 }))
+    r.fulfill(jsonRoute({ status: 1 })),
   )
 }
 
-export async function bootSubscribedAgentTab(
-  page: Page,
-  getAgentSocket: () => Promise<WebSocketRoute>,
-  turn: AgentTurnAccepted & { workflow_id: string },
+type BootSubscribedAgentTabOptions = Pick<BootAgentAppOptions, 'objectInfo'> & {
+  page: Page
+  getAgentSocket: () => Promise<WebSocketRoute>
+  turn: AgentTurnAccepted & { workflow_id: string }
   prompt: string
-) {
+}
+
+export async function bootSubscribedAgentTab({
+  page,
+  getAgentSocket,
+  turn,
+  prompt,
+  objectInfo,
+}: BootSubscribedAgentTabOptions) {
   await bootAgentApp(page, true, {
+    objectInfo,
     beforeNavigate: async (page) => {
       await mockAgentTurnApi(page, turn)
       await mockWorkflowPersistence(page, turn.workflow_id)
-    }
+    },
   })
   await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -174,7 +187,7 @@ export async function bootSubscribedAgentTab(
     agentPanel,
     socket,
     workflowId: turn.workflow_id,
-    prompt
+    prompt,
   })
   return socket
 }
@@ -182,18 +195,18 @@ export async function bootSubscribedAgentTab(
 export async function mockAgentTurnApi(
   page: Page,
   turnAccepted: AgentTurnAccepted,
-  beforeAccept?: () => Promise<void>
+  beforeAccept?: () => Promise<void>,
 ): Promise<void> {
   const threads = emptyAgentThreadList()
   const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
   await page.route('**/api/experiment/models', (route) =>
-    route.fulfill(jsonRoute([]))
+    route.fulfill(jsonRoute([])),
   )
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(threads))
+    route.fulfill(jsonRoute(threads)),
   )
   await page.route('**/api/agent/run-mode', (route) =>
-    route.fulfill(jsonRoute(runMode))
+    route.fulfill(jsonRoute(runMode)),
   )
   await page.route('**/api/agent/threads/*/messages', async (route) => {
     if (route.request().method() === 'GET') {
@@ -207,13 +220,13 @@ export async function mockAgentTurnApi(
 
 export async function mockWorkflowPersistence(
   page: Page,
-  workflowId: string
+  workflowId: string,
 ): Promise<void> {
   let savedName: string | undefined
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
-      new URL(request.url()).pathname.split('/userdata/')[1]
+      new URL(request.url()).pathname.split('/userdata/')[1],
     )
     if (request.method() !== 'POST' || !path.startsWith('workflows/'))
       return route.fallback()
@@ -221,7 +234,7 @@ export async function mockWorkflowPersistence(
     const saved: UserDataFullInfo = {
       path,
       modified: Date.now(),
-      size: request.postDataBuffer()?.length ?? 0
+      size: request.postDataBuffer()?.length ?? 0,
     }
     return route.fulfill(jsonRoute(saved))
   })
@@ -237,15 +250,15 @@ export async function mockWorkflowPersistence(
                 created_at: '2026-09-01T00:00:00Z',
                 updated_at: '2026-09-01T00:00:00Z',
                 created_by: 'test-user-e2e',
-                latest_version: 1
-              }
+                latest_version: 1,
+              },
             ],
       pagination: {
         has_more: false,
         limit: 100,
         offset: 0,
-        total: savedName === undefined ? 0 : 1
-      }
+        total: savedName === undefined ? 0 : 1,
+      },
     }
     return route.fulfill(jsonRoute(workflows))
   }
@@ -257,7 +270,7 @@ export async function sendUnsavedWorkflowPromptAndWaitForSubscribe(
   panel: Locator,
   hostSocket: AgentFollowerHostSocket,
   prompt: string,
-  { expectedConnections }: { expectedConnections?: number } = {}
+  { expectedConnections }: { expectedConnections?: number } = {},
 ): Promise<void> {
   if (expectedConnections !== undefined)
     await expect
@@ -294,7 +307,7 @@ export const agentTest = cloudAppFixture.extend<AgentFixtures>({
       })
     }
     await use(page)
-  }
+  },
 })
 
 type RestoredTargetlessAgentThreadFixtures = {
@@ -307,19 +320,19 @@ export const restoredTargetlessAgentThreadTest =
     agentComposerTurnCount: [0, { option: true }],
     agentComposerPanel: async (
       { page, agentFlagEnabled, agentComposerTurnCount },
-      use
+      use,
     ) => {
       const messages = createAgentComposerConversation(agentComposerTurnCount)
       const threads = createAgentComposerThreadList(messages)
 
       await page.route('**/api/experiment/models', (route) =>
-        route.fulfill(jsonRoute([]))
+        route.fulfill(jsonRoute([])),
       )
       await page.route('**/api/agent/threads?*', (route) =>
-        route.fulfill(jsonRoute(threads))
+        route.fulfill(jsonRoute(threads)),
       )
       await page.route('**/api/agent/run-mode', (route) =>
-        route.fulfill(jsonRoute(agentComposerRunMode))
+        route.fulfill(jsonRoute(agentComposerRunMode)),
       )
       await page.route('**/api/agent/threads/*/messages', (route) => {
         if (route.request().method() !== 'GET') return route.fallback()
@@ -328,22 +341,22 @@ export const restoredTargetlessAgentThreadTest =
       await page.addInitScript(
         ({ key, threadId }) => localStorage.setItem(key, threadId),
         {
-          key: StorageKeys.agentThread('personal'),
-          threadId: AGENT_COMPOSER_THREAD_ID
-        }
+          key: StorageKeys.agentThread(agentStorageScope()),
+          threadId: AGENT_COMPOSER_THREAD_ID,
+        },
       )
       await bootAgentApp(page, agentFlagEnabled)
 
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
       await use(agentPanel)
-    }
+    },
   })
 
 export async function bootAgentApp(
   page: Page,
   agentFlag: boolean,
-  options: BootAgentAppOptions = {}
+  options: BootAgentAppOptions = {},
 ): Promise<void> {
   const { onboardingCompleted = true } = options
   await page.addInitScript((completed) => {
@@ -371,7 +384,7 @@ export async function bootAgentApp(
  */
 export async function loadIntoBootWorkflow(
   page: Page,
-  json: ComfyWorkflowJSON
+  json: ComfyWorkflowJSON,
 ): Promise<void> {
   await page.waitForFunction(() => {
     const workspace = window.app?.extensionManager as WorkspaceStore | undefined
@@ -417,5 +430,5 @@ export const BLANK_WORKFLOW: ComfyWorkflowJSON = {
   last_link_id: 0,
   nodes: [],
   links: [],
-  version: 0.4
+  version: 0.4,
 }

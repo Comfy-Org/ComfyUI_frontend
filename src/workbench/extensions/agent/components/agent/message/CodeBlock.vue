@@ -21,23 +21,23 @@ const highlighted = ref<string | null>(null)
 watchDebounced(
   () => [code, lang] as const,
   async ([currentCode, currentLang], _prev, onCleanup) => {
-    let cancelled = false
+    let canceled = false
     onCleanup(() => {
-      cancelled = true
+      canceled = true
     })
     try {
       const { codeToHtml } = await import('shiki')
       const html = await codeToHtml(currentCode, {
         lang: currentLang,
         theme: 'github-dark',
-        colorReplacements: { '#24292e': 'transparent' }
+        colorReplacements: { '#24292e': 'transparent' },
       })
-      if (!cancelled) highlighted.value = html
+      if (!canceled) highlighted.value = html
     } catch {
-      if (!cancelled) highlighted.value = null
+      if (!canceled) highlighted.value = null
     }
   },
-  { immediate: true, debounce: 100 }
+  { immediate: true, debounce: 100 },
 )
 </script>
 
@@ -64,7 +64,7 @@ watchDebounced(
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />

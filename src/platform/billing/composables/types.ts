@@ -1,7 +1,7 @@
 import type {
   PeriodCreditGrant,
   SubscriptionPaymentRecovery,
-  SubscriptionState
+  SubscriptionState,
 } from '@comfyorg/ingest-types'
 import type { ComputedRef, Ref } from 'vue'
 
@@ -24,7 +24,7 @@ import type {
   SubscriptionDuration,
   SubscriptionTier,
   TeamCreditStops,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
 
 /** `unknown` until the active workspace has loaded; no billing call may be made yet. */
@@ -137,6 +137,12 @@ export interface BalanceInfo {
   maxTopupCredits?: number
   /** Served `low_balance`. Absent when the balance response omits it. */
   lowBalance?: boolean
+  /**
+   * Served `scoped_balance_cents.agent`: what is left of the Agent's own pot
+   * (free allowance and Agent promo credit), in cents. Not part of any total
+   * above. Absent when the pot was never held or the server omits the field.
+   */
+  agentScopedBalanceCents?: number
 }
 
 /** Whether the billing portal opened, and why not when it did not. */
@@ -160,16 +166,16 @@ export interface BillingActions {
   fetchBalance: (options?: BillingStatusReadOptions) => Promise<void>
   subscribe: (
     planSlug: string,
-    options?: SubscribeOptions
+    options?: SubscribeOptions,
   ) => Promise<SubscribeResponse | void>
   previewSubscribe: (
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ) => Promise<PreviewSubscribeResponse | null>
   manageSubscription: () => Promise<BillingPortalOutcome>
   cancelSubscription: (isScopeCurrent?: () => boolean) => Promise<void>
   /**
-   * Reactivates a cancelled-but-still-active subscription. The adapter
+   * Reactivates a canceled-but-still-active subscription. The adapter
    * refreshes status and balance internally on success.
    *
    * `source` identifies the click-time UI surface; the adapter ignores it

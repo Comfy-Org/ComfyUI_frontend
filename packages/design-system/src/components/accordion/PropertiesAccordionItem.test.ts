@@ -8,13 +8,13 @@ describe('PropertiesAccordionItem', () => {
   it('explains a disabled section on keyboard focus', async () => {
     const user = userEvent.setup()
     render(PropertiesAccordionItem, {
-      props: { disabled: true, label: 'Inputs', tooltip: 'Pick inputs first' }
+      props: { disabled: true, label: 'Inputs', tooltip: 'Pick inputs first' },
     })
 
     await user.tab()
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Pick inputs first'
+      'Pick inputs first',
     )
   })
 })

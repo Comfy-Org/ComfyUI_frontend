@@ -29,12 +29,12 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
     const node: MockNode = {
       id: 1,
       widgets: [{ name: 'image', value: 'outputs/foo.png [output]', callback }],
-      graph: { setDirtyCanvas: setDirty }
+      graph: { setDirtyCanvas: setDirty },
     }
 
     clearDeletedAssetWidgetValues(
       makeGraph([node]),
-      new Set(['outputs/foo.png [output]'])
+      new Set(['outputs/foo.png [output]']),
     )
 
     expect(node.widgets![0].value).toBe('')
@@ -51,16 +51,16 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
         {
           name: 'image',
           value: 'outputs/foo.png [output]',
-          callback: matchedCallback
+          callback: matchedCallback,
         },
-        { name: 'mask', value: 'inputs/keep.png', callback: keptCallback }
+        { name: 'mask', value: 'inputs/keep.png', callback: keptCallback },
       ],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearDeletedAssetWidgetValues(
       makeGraph([node]),
-      new Set(['outputs/foo.png [output]'])
+      new Set(['outputs/foo.png [output]']),
     )
 
     expect(node.widgets![0].value).toBe('')
@@ -78,19 +78,19 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
         {
           name: 'image',
           value: 'clipspace/clipspace-painted-masked-1.png [input]',
-          callback
-        }
+          callback,
+        },
       ],
-      graph: { setDirtyCanvas: setDirty }
+      graph: { setDirtyCanvas: setDirty },
     }
 
     clearDeletedAssetWidgetValues(
       makeGraph([node]),
-      new Set(['outputs/some-other-asset.png [output]'])
+      new Set(['outputs/some-other-asset.png [output]']),
     )
 
     expect(node.widgets![0].value).toBe(
-      'clipspace/clipspace-painted-masked-1.png [input]'
+      'clipspace/clipspace-painted-masked-1.png [input]',
     )
     expect(callback).not.toHaveBeenCalled()
     expect(setDirty).not.toHaveBeenCalled()
@@ -102,7 +102,7 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
     const node: MockNode = {
       id: 4,
       widgets: [{ name: 'image', value: 'outputs/foo.png [output]', callback }],
-      graph: { setDirtyCanvas: setDirty }
+      graph: { setDirtyCanvas: setDirty },
     }
 
     clearDeletedAssetWidgetValues(makeGraph([node]), new Set())
@@ -116,14 +116,14 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
     const node: MockNode = {
       id: 5,
       widgets: [{ name: 'image', value: 'outputs/foo.png [output]' }],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     expect(() =>
       clearDeletedAssetWidgetValues(
         makeGraph([node]),
-        new Set(['outputs/foo.png [output]'])
-      )
+        new Set(['outputs/foo.png [output]']),
+      ),
     ).not.toThrow()
 
     expect(node.widgets![0].value).toBe('')
@@ -135,21 +135,21 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
     const nodeA: MockNode = {
       id: 6,
       widgets: [
-        { name: 'image', value: 'outputs/a.png [output]', callback: cbA }
+        { name: 'image', value: 'outputs/a.png [output]', callback: cbA },
       ],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
     const nodeB: MockNode = {
       id: 7,
       widgets: [
-        { name: 'image', value: 'outputs/a.png [output]', callback: cbB }
+        { name: 'image', value: 'outputs/a.png [output]', callback: cbB },
       ],
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     clearDeletedAssetWidgetValues(
       makeGraph([nodeA, nodeB]),
-      new Set(['outputs/a.png [output]'])
+      new Set(['outputs/a.png [output]']),
     )
 
     expect(nodeA.widgets![0].value).toBe('')
@@ -163,7 +163,7 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
     (deletedValue) => {
       const { rootGraph, hosts, sourceNodes } = createPromotedMediaRuntime({
         hostValue: deletedValue,
-        sourceValue: 'kept-interior.png'
+        sourceValue: 'kept-interior.png',
       })
 
       clearDeletedAssetWidgetValues(rootGraph, new Set([deletedValue]))
@@ -171,20 +171,20 @@ describe('FE-230 clearDeletedAssetWidgetValues', () => {
       expect(hosts[0].widgets[0].value).toBe('')
       expect(hosts[0].serialize().widgets_values).toEqual([''])
       expect(sourceNodes[0].widgets?.[0].value).toBe('kept-interior.png')
-    }
+    },
   )
 
   it('does not affect nodes without widgets', () => {
     const node: MockNode = {
       id: 8,
-      graph: { setDirtyCanvas: vi.fn() }
+      graph: { setDirtyCanvas: vi.fn() },
     }
 
     expect(() =>
       clearDeletedAssetWidgetValues(
         makeGraph([node]),
-        new Set(['outputs/foo.png [output]'])
-      )
+        new Set(['outputs/foo.png [output]']),
+      ),
     ).not.toThrow()
   })
 })

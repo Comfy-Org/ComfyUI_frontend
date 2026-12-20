@@ -1,11 +1,17 @@
 import { useEventListener } from '@vueuse/core'
+import { clamp } from 'es-toolkit'
 import { computed, shallowRef } from 'vue'
 import type { CSSProperties, Ref } from 'vue'
 
 const DRAG_THRESHOLD_PX = 4
 const REORDER_STEPS: Partial<Record<string, number>> = {
   ArrowUp: -1,
-  ArrowDown: 1
+  ArrowDown: 1,
+}
+
+interface Section {
+  first: number
+  last: number
 }
 
 interface RowBox {
@@ -22,13 +28,14 @@ interface ReorderDrag {
   offset: number
   moved: boolean
   rows: readonly RowBox[]
+  section: Section
 }
 
 function dropIndex(rows: readonly RowBox[], from: number, offset: number) {
   const dragged = rows[from]
   const center = dragged.top + offset + dragged.height / 2
   return rows.filter(
-    (row, index) => index !== from && row.top + row.height / 2 < center
+    (row, index) => index !== from && row.top + row.height / 2 < center,
   ).length
 }
 
@@ -41,11 +48,23 @@ function shiftOf(drag: ReorderDrag, index: number): number {
   return 0
 }
 
-/** Drag and Alt + arrow key reordering for the rows of a subgraph IO panel. */
+function sectionOffset({ rows, from, section, offset }: ReorderDrag): number {
+  const dragged = rows[from]
+  const first = rows[section.first]
+  const last = rows[section.last]
+  return clamp(
+    offset,
+    first.top - dragged.top,
+    last.top + last.height - dragged.top - dragged.height,
+  )
+}
+
+/** Drag and Alt + arrow key reordering for the rows of a subgraph IO panel, each kept within its section. */
 export function useSubgraphIoReorder(
   rowElements: () => readonly HTMLElement[],
   panel: Readonly<Ref<HTMLElement | null>>,
-  onReorder: (from: number, to: number) => void
+  sectionOf: (index: number) => Section,
+  onReorder: (from: number, to: number) => void,
 ) {
   const drag = shallowRef<ReorderDrag>()
 
@@ -65,8 +84,9 @@ export function useSubgraphIoReorder(
       moved: false,
       rows: rowElements().map((row) => ({
         top: row.offsetTop,
-        height: row.offsetHeight
-      }))
+        height: row.offsetHeight,
+      })),
+      section: sectionOf(index),
     }
   }
 
@@ -76,11 +96,12 @@ export function useSubgraphIoReorder(
     const delta = event.clientY - current.startY
     if (!current.moved && Math.abs(delta) < DRAG_THRESHOLD_PX) return
     const offset = delta / current.scale
+    const { first, last } = current.section
     drag.value = {
       ...current,
       moved: true,
       offset,
-      to: dropIndex(current.rows, current.from, offset)
+      to: clamp(dropIndex(current.rows, current.from, offset), first, last),
     }
   }
 
@@ -94,35 +115,36 @@ export function useSubgraphIoReorder(
 
   useEventListener(window, 'pointermove', moveDrag, { capture: true })
   useEventListener(window, ['pointerup', 'pointercancel'], endDrag, {
-    capture: true
+    capture: true,
   })
 
-  function stepWithKeyboard(
-    event: KeyboardEvent,
-    index: number,
-    count: number
-  ): boolean {
+  function stepWithKeyboard(event: KeyboardEvent, index: number): boolean {
     const step = event.altKey ? REORDER_STEPS[event.key] : undefined
     if (step === undefined) return false
     event.preventDefault()
     event.stopPropagation()
     const target = index + step
-    if (drag.value || target < 0 || target >= count) return false
+    const { first, last } = sectionOf(index)
+    if (drag.value || target < first || target > last) return false
     onReorder(index, target)
     return true
   }
 
   const draggingIndex = computed(() =>
-    drag.value?.moved ? drag.value.from : undefined
+    drag.value?.moved ? drag.value.from : undefined,
   )
 
   function rowStyle(index: number): CSSProperties | undefined {
     const current = drag.value
     if (!current?.moved) return undefined
     const offset =
-      index === current.from ? current.offset : shiftOf(current, index)
+      index === current.from ? sectionOffset(current) : shiftOf(current, index)
     return offset ? { transform: `translateY(${offset}px)` } : undefined
   }
 
-  return { draggingIndex, rowStyle, startDrag, stepWithKeyboard }
+  function cancelDrag() {
+    drag.value = undefined
+  }
+
+  return { draggingIndex, rowStyle, startDrag, stepWithKeyboard, cancelDrag }
 }

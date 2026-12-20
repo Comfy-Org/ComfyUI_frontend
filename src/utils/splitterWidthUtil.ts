@@ -10,7 +10,7 @@ function isPositiveNumber(value: unknown): value is number {
 export function savedPanelPercent(
   readState: (stateKey: string) => string | null,
   stateKeys: string[],
-  edge: 'first' | 'last'
+  edge: 'first' | 'last',
 ): number | null {
   for (const stateKey of stateKeys) {
     try {

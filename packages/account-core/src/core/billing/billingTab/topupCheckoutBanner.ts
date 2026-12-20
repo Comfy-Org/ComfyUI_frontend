@@ -13,7 +13,7 @@ export interface TopupCheckoutSnapshot {
 const RANKED_KINDS = [
   'failed',
   'creditsApplying',
-  'processing'
+  'processing',
 ] as const satisfies readonly TopupCheckoutBanner['kind'][]
 
 function servedPaymentAmount(cents: number | null): number | null {
@@ -24,7 +24,7 @@ function servedPaymentAmount(cents: number | null): number | null {
 
 function bannerForCheckout(
   checkout: HostedTopupCheckout,
-  newestSessionId: string | null
+  newestSessionId: string | null,
 ): TopupCheckoutBanner | null {
   const sessionId = checkout.session_id
   switch (checkout.state) {
@@ -34,8 +34,8 @@ function bannerForCheckout(
             kind: 'failed',
             sessionId,
             paymentAmountCents: servedPaymentAmount(
-              checkout.payment_amount_cents
-            )
+              checkout.payment_amount_cents,
+            ),
           }
         : null
     case 'credits_applying':
@@ -54,13 +54,13 @@ export function topupCheckoutBannerKey(banner: TopupCheckoutBanner): string {
 /** The hosted top-up banner to show; a failed one only while newest. */
 export function selectTopupCheckoutBanner(
   snapshot: TopupCheckoutSnapshot,
-  dismissed: ReadonlySet<string>
+  dismissed: ReadonlySet<string>,
 ): TopupCheckoutBanner | null {
   const banners = snapshot.checkouts
     .map((checkout) => bannerForCheckout(checkout, snapshot.newestSessionId))
     .filter(
       (banner): banner is TopupCheckoutBanner =>
-        banner !== null && !dismissed.has(topupCheckoutBannerKey(banner))
+        banner !== null && !dismissed.has(topupCheckoutBannerKey(banner)),
     )
   for (const kind of RANKED_KINDS) {
     const banner = banners.find((candidate) => candidate.kind === kind)

@@ -3,14 +3,15 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'))
 
-import { TaskItemImpl, useQueueStore } from '@/stores/queueStore'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useAssetsSidebarBadgeStore } from '@/platform/assets/stores/assetsSidebarBadgeStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 const createHistoryTask = ({
   id,
   outputsCount,
-  hasPreview = true
+  hasPreview = true,
 }: {
   id: string
   outputsCount?: number
@@ -28,9 +29,9 @@ const createHistoryTask = ({
           subfolder: '',
           type: 'output',
           nodeId: '1',
-          mediaType: 'images'
+          mediaType: 'images',
         }
-      : undefined
+      : undefined,
   })
 
 describe('useAssetsSidebarBadgeStore', () => {
@@ -39,7 +40,7 @@ describe('useAssetsSidebarBadgeStore', () => {
     const assetsSidebarBadgeStore = useAssetsSidebarBadgeStore()
 
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', outputsCount: 2 })
+      createHistoryTask({ id: 'job-1', outputsCount: 2 }),
     ]
     await nextTick()
     expect(assetsSidebarBadgeStore.unseenAddedAssetsCount).toBe(0)
@@ -52,7 +53,7 @@ describe('useAssetsSidebarBadgeStore', () => {
   it('counts new history items after baseline hydration while assets tab is closed', async () => {
     const queueStore = useQueueStore()
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', outputsCount: 2 })
+      createHistoryTask({ id: 'job-1', outputsCount: 2 }),
     ]
     queueStore.hasFetchedHistorySnapshot = true
 
@@ -63,7 +64,7 @@ describe('useAssetsSidebarBadgeStore', () => {
 
     queueStore.historyTasks = [
       createHistoryTask({ id: 'job-2', hasPreview: true }),
-      ...queueStore.historyTasks
+      ...queueStore.historyTasks,
     ]
     await nextTick()
 
@@ -73,7 +74,7 @@ describe('useAssetsSidebarBadgeStore', () => {
   it('does not count preview fallback when server outputsCount is zero', async () => {
     const queueStore = useQueueStore()
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', outputsCount: 2 })
+      createHistoryTask({ id: 'job-1', outputsCount: 2 }),
     ]
     queueStore.hasFetchedHistorySnapshot = true
 
@@ -84,7 +85,7 @@ describe('useAssetsSidebarBadgeStore', () => {
 
     queueStore.historyTasks = [
       createHistoryTask({ id: 'job-2', outputsCount: 0, hasPreview: true }),
-      ...queueStore.historyTasks
+      ...queueStore.historyTasks,
     ]
     await nextTick()
 
@@ -96,7 +97,7 @@ describe('useAssetsSidebarBadgeStore', () => {
     const assetsSidebarBadgeStore = useAssetsSidebarBadgeStore()
 
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', hasPreview: true })
+      createHistoryTask({ id: 'job-1', hasPreview: true }),
     ]
     queueStore.hasFetchedHistorySnapshot = true
     await nextTick()
@@ -104,7 +105,7 @@ describe('useAssetsSidebarBadgeStore', () => {
     expect(assetsSidebarBadgeStore.unseenAddedAssetsCount).toBe(0)
 
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', outputsCount: 3 })
+      createHistoryTask({ id: 'job-1', outputsCount: 3 }),
     ]
     await nextTick()
 
@@ -116,7 +117,7 @@ describe('useAssetsSidebarBadgeStore', () => {
     const assetsSidebarBadgeStore = useAssetsSidebarBadgeStore()
 
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', outputsCount: 2 })
+      createHistoryTask({ id: 'job-1', outputsCount: 2 }),
     ]
     queueStore.hasFetchedHistorySnapshot = true
     await nextTick()
@@ -124,7 +125,7 @@ describe('useAssetsSidebarBadgeStore', () => {
     expect(assetsSidebarBadgeStore.unseenAddedAssetsCount).toBe(0)
 
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-2', outputsCount: 1 })
+      createHistoryTask({ id: 'job-2', outputsCount: 1 }),
     ]
     await nextTick()
 
@@ -132,7 +133,7 @@ describe('useAssetsSidebarBadgeStore', () => {
 
     queueStore.historyTasks = [
       createHistoryTask({ id: 'job-1', outputsCount: 1 }),
-      createHistoryTask({ id: 'job-2', outputsCount: 1 })
+      createHistoryTask({ id: 'job-2', outputsCount: 1 }),
     ]
     await nextTick()
 
@@ -145,7 +146,7 @@ describe('useAssetsSidebarBadgeStore', () => {
     const assetsSidebarBadgeStore = useAssetsSidebarBadgeStore()
 
     queueStore.historyTasks = [
-      createHistoryTask({ id: 'job-1', outputsCount: 2 })
+      createHistoryTask({ id: 'job-1', outputsCount: 2 }),
     ]
     queueStore.hasFetchedHistorySnapshot = true
     await nextTick()
@@ -153,7 +154,7 @@ describe('useAssetsSidebarBadgeStore', () => {
 
     queueStore.historyTasks = [
       createHistoryTask({ id: 'job-2', outputsCount: 4 }),
-      ...queueStore.historyTasks
+      ...queueStore.historyTasks,
     ]
     await nextTick()
     expect(assetsSidebarBadgeStore.unseenAddedAssetsCount).toBe(4)
@@ -164,7 +165,7 @@ describe('useAssetsSidebarBadgeStore', () => {
 
     queueStore.historyTasks = [
       createHistoryTask({ id: 'job-3', outputsCount: 4 }),
-      ...queueStore.historyTasks
+      ...queueStore.historyTasks,
     ]
     await nextTick()
     expect(assetsSidebarBadgeStore.unseenAddedAssetsCount).toBe(0)
@@ -174,7 +175,7 @@ describe('useAssetsSidebarBadgeStore', () => {
 
     queueStore.historyTasks = [
       createHistoryTask({ id: 'job-4', outputsCount: 1 }),
-      ...queueStore.historyTasks
+      ...queueStore.historyTasks,
     ]
     await nextTick()
     expect(assetsSidebarBadgeStore.unseenAddedAssetsCount).toBe(1)

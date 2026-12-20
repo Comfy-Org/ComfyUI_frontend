@@ -24,15 +24,15 @@ describe('extension toast API', () => {
         detail: 'Restart to apply',
         life: 3000,
         severity: 'warn',
-        summary: 'Update available'
+        summary: 'Update available',
       },
       expected: {
         closable: true,
         description: 'Restart to apply',
         duration: 3000,
         kind: 'warning',
-        title: 'Update available'
-      }
+        title: 'Update available',
+      },
     },
     {
       name: 'uses detail as the title when summary is missing',
@@ -42,29 +42,29 @@ describe('extension toast API', () => {
         description: undefined,
         duration: Number.POSITIVE_INFINITY,
         kind: 'error',
-        title: 'Copy failed'
-      }
+        title: 'Copy failed',
+      },
     },
     {
       name: 'keeps a zero life on screen until dismissed',
       message: { life: 0, severity: 'error', summary: 'Sync failed' },
-      expected: { duration: Number.POSITIVE_INFINITY, kind: 'error' }
+      expected: { duration: Number.POSITIVE_INFINITY, kind: 'error' },
     },
     {
       name: 'defaults a missing severity to info',
       message: { summary: 'Queued' },
-      expected: { kind: 'info', title: 'Queued' }
+      expected: { kind: 'info', title: 'Queued' },
     },
     {
       name: 'renders secondary severity as info',
       message: { severity: 'secondary', summary: 'Note' },
-      expected: { kind: 'info', title: 'Note' }
+      expected: { kind: 'info', title: 'Note' },
     },
     {
       name: 'renders success severity as success',
       message: { severity: 'success', summary: 'Installed' },
-      expected: { kind: 'success', title: 'Installed' }
-    }
+      expected: { kind: 'success', title: 'Installed' },
+    },
   ])('legacy add $name', ({ expected, message }) => {
     useWorkspaceStore().toast.add(message)
 
@@ -75,7 +75,7 @@ describe('extension toast API', () => {
     const { toast } = useWorkspaceStore()
     const message = fromAny<ToastMessageOptions, unknown>({
       severity: 'warning',
-      summary: 'Low disk space'
+      summary: 'Low disk space',
     })
 
     toast.add(message)
@@ -83,12 +83,12 @@ describe('extension toast API', () => {
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({ kind: 'warning', title: 'Low disk space' }),
-      expect.objectContaining({ kind: 'warning', title: 'Low disk space' })
+      expect.objectContaining({ kind: 'warning', title: 'Low disk space' }),
     ])
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'platform',
       errorType: 'deprecated_toast_warning_severity',
-      level: 'warning'
+      level: 'warning',
     })
   })
 
@@ -96,13 +96,13 @@ describe('extension toast API', () => {
     useWorkspaceStore().toast.add(
       fromAny<ToastMessageOptions, unknown>({
         severity: 'danger',
-        summary: 'Low disk space'
-      })
+        summary: 'Low disk space',
+      }),
     )
 
     expect(useToast().toasts).toEqual([])
     expect(console.error).toHaveBeenCalledWith(
-      expect.stringContaining('"danger"')
+      expect.stringContaining('"danger"'),
     )
   })
 
@@ -113,8 +113,8 @@ describe('extension toast API', () => {
       expect.objectContaining({
         description: undefined,
         kind: 'warning',
-        title: 'Missing model'
-      })
+        title: 'Missing model',
+      }),
     ])
   })
 
@@ -129,12 +129,12 @@ describe('extension toast API', () => {
           description: 'model.safetensors',
           id,
           kind,
-          title: 'Uploading'
-        })
+          title: 'Uploading',
+        }),
       ])
 
       toast.dismiss(id)
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 })

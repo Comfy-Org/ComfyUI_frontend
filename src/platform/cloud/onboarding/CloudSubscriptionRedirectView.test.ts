@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useAuthActions } from '@/composables/auth/useAuthActions'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
@@ -23,16 +23,16 @@ const mockRouterReplace = vi.fn()
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: () => ({
-    query: mockQuery
+    query: mockQuery,
   }),
   useRouter: () => ({
     push: mockRouterPush,
-    replace: mockRouterReplace
-  })
+    replace: mockRouterReplace,
+  }),
 }))
 
 // Firebase / subscription mocks
-vi.mock(import('@/composables/auth/useAuthActions'))
+vi.mock(import('@/platform/auth/composables/useAuthActions'))
 
 vi.mock(import('@/composables/useErrorHandling'))
 
@@ -45,7 +45,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/billing/composables/useBillingUI'))
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 const TEAM_CREDIT_STOPS = {
@@ -58,16 +58,16 @@ const TEAM_CREDIT_STOPS = {
         action: 'subscribe',
         list_price_cents: 70000,
         price_cents: 69000,
-        period_charge_cents: 69000
+        period_charge_cents: 69000,
       },
       yearly: {
         action: 'subscribe',
         list_price_cents: 70000,
         price_cents: 63000,
-        period_charge_cents: 756000
-      }
-    }
-  ]
+        period_charge_cents: 756000,
+      },
+    },
+  ],
 } satisfies TeamCreditStops
 
 function installBillingContextFixture() {
@@ -76,7 +76,7 @@ function installBillingContextFixture() {
   const teamCreditStops = ref<TeamCreditStops | null>(TEAM_CREDIT_STOPS)
   billing.isInitialized = ref(true)
   billing.canAccessSubscriptionFeatures = computed(
-    () => canAccessSubscriptionFeatures.value
+    () => canAccessSubscriptionFeatures.value,
   )
   billing.teamCreditStops = computed(() => teamCreditStops.value)
   vi.mocked(useBillingContext).mockReturnValue(billing)
@@ -89,10 +89,10 @@ const createI18nInstance = () =>
     messages: {
       en: {
         cloudOnboarding: {
-          skipToCloudApp: 'Skip to the cloud app'
+          skipToCloudApp: 'Skip to the cloud app',
         },
         g: {
-          comfyOrgLogoAlt: 'Comfy org logo'
+          comfyOrgLogoAlt: 'Comfy org logo',
         },
         subscription: {
           subscribeTo: 'Subscribe to {plan}',
@@ -101,11 +101,11 @@ const createI18nInstance = () =>
             standard: { name: 'Standard' },
             creator: { name: 'Creator' },
             pro: { name: 'Pro' },
-            founder: { name: 'Founder' }
-          }
-        }
-      }
-    }
+            founder: { name: 'Founder' },
+          },
+        },
+      },
+    },
   })
 
 const mountView = async (query: Record<string, unknown>) => {
@@ -113,8 +113,8 @@ const mountView = async (query: Record<string, unknown>) => {
 
   const { container } = render(CloudSubscriptionRedirectView, {
     global: {
-      plugins: [createI18nInstance()]
-    }
+      plugins: [createI18nInstance()],
+    },
   })
 
   await flushPromises()
@@ -156,13 +156,13 @@ describe('CloudSubscriptionRedirectView', () => {
       initialCheckout: {
         planMode: 'personal',
         tierKey: 'creator',
-        billingCycle: 'monthly'
-      }
+        billingCycle: 'monthly',
+      },
     })
 
     // Shows loading affordances
     expect(
-      screen.getByRole('link', { name: /skip to the cloud app/i })
+      screen.getByRole('link', { name: /skip to the cloud app/i }),
     ).toBeInTheDocument()
   })
 
@@ -178,15 +178,15 @@ describe('CloudSubscriptionRedirectView', () => {
 
   test('uses first value when subscriptionType is an array', async () => {
     await mountView({
-      tier: ['creator', 'pro']
+      tier: ['creator', 'pro'],
     })
 
     expect(mockRouterPush).not.toHaveBeenCalledWith('/')
     expect(screen.getByText('Subscribe to Creator')).toBeInTheDocument()
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
       expect.objectContaining({
-        initialCheckout: expect.objectContaining({ tierKey: 'creator' })
-      })
+        initialCheckout: expect.objectContaining({ tierKey: 'creator' }),
+      }),
     )
   })
 
@@ -206,10 +206,10 @@ describe('CloudSubscriptionRedirectView', () => {
           credits: 147700,
           usd: 700,
           discountedUsd: 630,
-          periodChargeUsd: { monthly: 690, yearly: 7560 }
+          periodChargeUsd: { monthly: 690, yearly: 7560 },
         },
-        billingCycle: 'yearly'
-      }
+        billingCycle: 'yearly',
+      },
     })
   })
 
@@ -225,7 +225,7 @@ describe('CloudSubscriptionRedirectView', () => {
       reason: 'deep_link',
       sameTab: true,
       planMode: 'team',
-      initialCheckout: undefined
+      initialCheckout: undefined,
     })
     expect(mockRouterPush).not.toHaveBeenCalled()
   })
@@ -272,7 +272,7 @@ describe('CloudSubscriptionRedirectView', () => {
     expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith({
       reason: 'deep_link',
       sameTab: true,
-      planMode: 'personal'
+      planMode: 'personal',
     })
   })
 
@@ -285,7 +285,7 @@ describe('CloudSubscriptionRedirectView', () => {
 
     function serveCanOpenPlans(granted: boolean) {
       useBillingCapabilities().canOpenPlans = computed(() =>
-        receiveServerFact('can_open_plans', granted)
+        receiveServerFact('can_open_plans', granted),
       )
     }
 
@@ -294,13 +294,13 @@ describe('CloudSubscriptionRedirectView', () => {
       billingUI.permissions = computed(() => ({
         canManageSubscription: receiveServerFact(
           'can_manage_subscription',
-          granted
+          granted,
         ),
         canManageSubscriptionLifecycle: receiveServerFact(
           'can_manage_subscription',
-          granted
+          granted,
         ),
-        canDowngradeToPersonal: false
+        canDowngradeToPersonal: false,
       }))
     }
 
@@ -309,7 +309,7 @@ describe('CloudSubscriptionRedirectView', () => {
       vi.mocked(useBillingCapabilities().initialize).mockReturnValue(
         new Promise<void>((resolve) => {
           settleCapabilitiesRead = resolve
-        })
+        }),
       )
 
       await mountView({ tier: 'standard' })
@@ -320,7 +320,7 @@ describe('CloudSubscriptionRedirectView', () => {
       await flushPromises()
 
       expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
-        expect.objectContaining({ reason: 'deep_link', sameTab: true })
+        expect.objectContaining({ reason: 'deep_link', sameTab: true }),
       )
       expect(mockRouterReplace).not.toHaveBeenCalled()
     })
@@ -341,7 +341,7 @@ describe('CloudSubscriptionRedirectView', () => {
       await mountView({ tier: 'standard' })
 
       expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
-        expect.objectContaining({ reason: 'deep_link', sameTab: true })
+        expect.objectContaining({ reason: 'deep_link', sameTab: true }),
       )
       expect(useBillingContext().manageSubscription).not.toHaveBeenCalled()
       expect(mockRouterReplace).not.toHaveBeenCalled()
@@ -359,12 +359,33 @@ describe('CloudSubscriptionRedirectView', () => {
       expect(useBillingContext().manageSubscription).not.toHaveBeenCalled()
     })
 
-    test('reads capabilities once more when the first read brings none', async () => {
+    test('routes on the second capabilities read when the first brings none', async () => {
+      const canOpenPlans = ref(false)
       useBillingCapabilities().hasResolvedCapabilities = computed(() => false)
+      useBillingCapabilities().canOpenPlans = computed(() =>
+        receiveServerFact('can_open_plans', canOpenPlans.value),
+      )
+      let settleSecondRead = () => {}
+      vi.mocked(useBillingCapabilities().refresh).mockReturnValue(
+        new Promise<void>((resolve) => {
+          settleSecondRead = () => {
+            canOpenPlans.value = true
+            resolve()
+          }
+        }),
+      )
 
       await mountView({ tier: 'standard' })
 
-      expect(useBillingCapabilities().refresh).toHaveBeenCalledOnce()
+      expect(mockRouterReplace).not.toHaveBeenCalled()
+
+      settleSecondRead()
+      await flushPromises()
+
+      expect(useSubscriptionDialog().showPricingTable).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'deep_link', sameTab: true }),
+      )
+      expect(mockRouterReplace).not.toHaveBeenCalled()
     })
 
     test('does not read capabilities again once they are served', async () => {
@@ -375,12 +396,12 @@ describe('CloudSubscriptionRedirectView', () => {
 
     test.for([
       { workspace: 'an inactive', active: false },
-      { workspace: 'an active', active: true }
+      { workspace: 'an active', active: true },
     ])(
       'moves a person who manages $workspace workspace but cannot open Plans to the app',
       async ({ active }) => {
         useBillingContext().canAccessSubscriptionFeatures = computed(
-          () => active
+          () => active,
         )
         serveCanOpenPlans(false)
 
@@ -389,7 +410,7 @@ describe('CloudSubscriptionRedirectView', () => {
         expect(mockRouterReplace).toHaveBeenCalledWith('/')
         expect(useSubscriptionDialog().showPricingTable).not.toHaveBeenCalled()
         expect(useBillingContext().manageSubscription).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 

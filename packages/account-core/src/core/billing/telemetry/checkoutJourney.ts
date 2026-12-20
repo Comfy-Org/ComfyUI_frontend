@@ -1,10 +1,9 @@
 import type { CapabilityDenialReason } from '#/core/billing/capabilityDenials'
-import type { BillingSurface } from './billingTelemetryEvent'
 import type {
   BillingTelemetryErrorCode,
-  BillingTelemetryFailureCategory
+  BillingTelemetryFailureCategory,
 } from './stages'
-import type { PaymentIntentSource } from './vocabulary'
+import type { BillingSurface, PaymentIntentSource } from './vocabulary'
 
 /**
  * Checkout-journey lifecycle events for the embedded-checkout rollout.
@@ -73,7 +72,10 @@ type CheckoutJourneyPreviewReady = {
   preview_revision?: string
 }
 /** Refusals the checkout names itself, beside the codes the billing events share. */
-type CheckoutPreviewErrorCode = 'quote_not_allowed' | 'plan_unavailable'
+type CheckoutPreviewErrorCode =
+  | 'quote_not_allowed'
+  | 'plan_unavailable'
+  | 'tax_address_form_unavailable'
 type CheckoutJourneyPreviewFailed = {
   phase: 'preview_failed'
   failure_category: BillingTelemetryFailureCategory
@@ -214,11 +216,11 @@ export const CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE: Record<
   submitted: 'billing.checkout.submitted',
   operation_linked: 'billing.checkout.operation_linked',
   abandoned: 'billing.checkout.abandoned',
-  ended: 'billing.checkout.ended'
+  ended: 'billing.checkout.ended',
 }
 
 export function getCheckoutJourneyTelemetryEventName(
-  event: CheckoutJourneyTelemetryEvent
+  event: CheckoutJourneyTelemetryEvent,
 ): CheckoutJourneyTelemetryEventName {
   return CHECKOUT_JOURNEY_EVENT_NAME_BY_PHASE[event.phase]
 }
@@ -233,12 +235,12 @@ function getContextPayload(event: CheckoutJourneyTelemetryEvent) {
     entry_flow: event.entry_flow,
     entry_source: event.entry_source,
     ...(event.assigned_arm !== undefined && {
-      assigned_arm: event.assigned_arm
+      assigned_arm: event.assigned_arm,
     }),
     ...(event.ui_mode !== undefined && { ui_mode: event.ui_mode }),
     ...(event.billing_op_id !== undefined && {
-      billing_op_id: event.billing_op_id
-    })
+      billing_op_id: event.billing_op_id,
+    }),
   }
 }
 
@@ -246,17 +248,17 @@ function getPreviewPayload(event: CheckoutJourneyPhaseEvent) {
   return {
     ...('preview_revision' in event &&
       event.preview_revision !== undefined && {
-        preview_revision: event.preview_revision
+        preview_revision: event.preview_revision,
       }),
     ...('failure_category' in event && {
-      failure_category: event.failure_category
+      failure_category: event.failure_category,
     }),
     ...('error_code' in event &&
       event.error_code !== undefined && { error_code: event.error_code }),
     ...('denial_reason' in event &&
       event.denial_reason !== undefined && {
-        denial_reason: event.denial_reason
-      })
+        denial_reason: event.denial_reason,
+      }),
   }
 }
 
@@ -264,7 +266,7 @@ function getPaymentFormPayload(event: CheckoutJourneyPhaseEvent) {
   return {
     ...('element' in event && { element: event.element }),
     ...('element_phase' in event && { element_phase: event.element_phase }),
-    ...('submit_phase' in event && { submit_phase: event.submit_phase })
+    ...('submit_phase' in event && { submit_phase: event.submit_phase }),
   }
 }
 
@@ -272,14 +274,14 @@ function getChoicePayload(event: CheckoutJourneyPhaseEvent) {
   return {
     ...('payment_intent_source' in event &&
       event.payment_intent_source !== undefined && {
-        payment_intent_source: event.payment_intent_source
+        payment_intent_source: event.payment_intent_source,
       }),
     ...('rail' in event && { rail: event.rail }),
     ...('method_kind' in event &&
       event.method_kind !== undefined && { method_kind: event.method_kind }),
     ...('result' in event && { result: event.result }),
     ...getPromoPayload(event),
-    ...('reason' in event && { reason: event.reason })
+    ...('reason' in event && { reason: event.reason }),
   }
 }
 
@@ -288,8 +290,8 @@ function getPromoPayload(event: CheckoutJourneyPhaseEvent) {
   return {
     prefilled: event.prefilled,
     ...(event.auto_applied !== undefined && {
-      auto_applied: event.auto_applied
-    })
+      auto_applied: event.auto_applied,
+    }),
   }
 }
 
@@ -299,19 +301,19 @@ function getExitPayload(event: CheckoutJourneyPhaseEvent) {
     ...('exit' in event && { exit: event.exit }),
     ...('ending_kind' in event && { ending_kind: event.ending_kind }),
     ...('attribution' in event &&
-      event.attribution !== undefined && { attribution: event.attribution })
+      event.attribution !== undefined && { attribution: event.attribution }),
   }
 }
 
 export function getCheckoutJourneyTelemetryEventPayload(
-  event: CheckoutJourneyTelemetryEvent
+  event: CheckoutJourneyTelemetryEvent,
 ) {
   return {
     ...getContextPayload(event),
     ...getPreviewPayload(event),
     ...getPaymentFormPayload(event),
     ...getChoicePayload(event),
-    ...getExitPayload(event)
+    ...getExitPayload(event),
   }
 }
 
@@ -321,10 +323,10 @@ export type CheckoutJourneyTelemetryEventPayload = ReturnType<
 
 /** Only the cloud build registers the sinks that call this. */
 export function getCloudAppCheckoutJourneyTelemetryEventPayload(
-  event: CheckoutJourneyTelemetryEvent
+  event: CheckoutJourneyTelemetryEvent,
 ): CheckoutJourneyTelemetryEventPayload & { billing_surface: BillingSurface } {
   return {
     ...getCheckoutJourneyTelemetryEventPayload(event),
-    billing_surface: 'cloud_app'
+    billing_surface: 'cloud_app',
   }
 }

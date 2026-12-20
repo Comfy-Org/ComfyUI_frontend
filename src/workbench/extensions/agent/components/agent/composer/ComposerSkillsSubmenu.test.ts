@@ -6,7 +6,7 @@ import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
   listSkillPacks,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
@@ -16,7 +16,7 @@ import Composer from '@/workbench/extensions/agent/components/agent/Composer.vue
 import { setupInlinePromptEditorDom } from './inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
@@ -34,7 +34,7 @@ function pack(name: string, description: string): SkillPack {
     body: 'User instructions',
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   }
 }
 
@@ -46,9 +46,9 @@ function mountComposer({
   userPacks = [pack('portrait', 'Compose a portrait')],
   comfySkills = [
     builtin('batch-generation', COMFY_BATCH_DESC),
-    builtin('product-ad', COMFY_PRODUCT_DESC)
+    builtin('product-ad', COMFY_PRODUCT_DESC),
   ],
-  skillsEnabled = true
+  skillsEnabled = true,
 }: {
   userPacks?: SkillPack[]
   comfySkills?: BuiltinSkill[]
@@ -68,13 +68,13 @@ function mountComposer({
 
   const rendered = render(Composer, {
     props: { hasWorkflowTarget: true },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return {
     ...rendered,
     skills,
     builtinStore,
-    composer: useAgentComposerStore()
+    composer: useAgentComposerStore(),
   }
 }
 
@@ -86,18 +86,18 @@ async function openSkillsSubmenu() {
 describe('Composer skills submenu groups', () => {
   beforeEach(() => {
     vi.mocked(listSkillPacks).mockResolvedValue([
-      pack('portrait', 'Compose a portrait')
+      pack('portrait', 'Compose a portrait'),
     ])
     vi.mocked(listBuiltinSkills).mockResolvedValue({
       status: 'ok',
       skills: [
         builtin('batch-generation', COMFY_BATCH_DESC),
-        builtin('product-ad', COMFY_PRODUCT_DESC)
-      ]
+        builtin('product-ad', COMFY_PRODUCT_DESC),
+      ],
     })
   })
 
-  it('renders Your skills and Comfy skills groups, name-only Comfy rows with hover description, dividers, and sticky Manage skills', async () => {
+  it('renders Your skills and Comfy skills groups, name-only Comfy rows with hover description, dividers, and pinned Manage skills', async () => {
     const { emitted } = mountComposer()
     await openSkillsSubmenu()
 
@@ -105,27 +105,32 @@ describe('Composer skills submenu groups', () => {
     const comfyGroup = screen.getByRole('group', { name: 'Comfy skills' })
 
     const userRow = within(userGroup).getByRole('menuitem', {
-      name: 'portrait'
+      name: 'portrait',
     })
     expect(userRow).toHaveTextContent('Compose a portrait')
 
     const comfyRow = within(comfyGroup).getByRole('menuitem', {
-      name: 'batch-generation'
+      name: 'batch-generation',
     })
     expect(comfyRow).toHaveTextContent(/^batch-generation$/)
     expect(comfyRow).toHaveAccessibleDescription(COMFY_BATCH_DESC)
 
     await userEvent.hover(comfyRow)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      COMFY_BATCH_DESC
+      COMFY_BATCH_DESC,
     )
 
     expect(screen.getAllByRole('separator')).toHaveLength(2)
 
     const footer = screen.getByTestId('skills-submenu-footer')
-    expect(footer).toHaveClass('sticky')
+    const scrollRegion = screen.getByTestId('skills-submenu-list')
+    expect(scrollRegion).toHaveClass('overflow-y-auto')
+    expect(scrollRegion).toContainElement(userGroup)
+    expect(scrollRegion).toContainElement(comfyGroup)
+    expect(scrollRegion).not.toContainElement(footer)
+    expect(footer).toHaveClass('shrink-0')
     const manage = within(footer).getByRole('menuitem', {
-      name: 'Manage skills'
+      name: 'Manage skills',
     })
     await userEvent.click(manage)
     expect(emitted().manageSkills).toEqual([[]])
@@ -147,7 +152,7 @@ describe('Composer skills submenu groups', () => {
     const batchRow = screen.getByRole('menuitem', { name: 'batch-generation' })
     expect(batchRow).toHaveFocus()
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      COMFY_BATCH_DESC
+      COMFY_BATCH_DESC,
     )
 
     await userEvent.keyboard('{ArrowDown}')
@@ -155,7 +160,7 @@ describe('Composer skills submenu groups', () => {
 
     await userEvent.keyboard('{ArrowDown}')
     expect(
-      screen.getByRole('menuitem', { name: 'Manage skills' })
+      screen.getByRole('menuitem', { name: 'Manage skills' }),
     ).toHaveFocus()
   })
 
@@ -163,21 +168,21 @@ describe('Composer skills submenu groups', () => {
     const { composer, emitted } = mountComposer()
     await openSkillsSubmenu()
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'portrait' })
+      await screen.findByRole('menuitem', { name: 'portrait' }),
     )
     expect(composer.prompt.references).toMatchObject([{ name: 'portrait' }])
     expect(emitted().send).toBeUndefined()
 
     await openSkillsSubmenu()
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'batch-generation' })
+      await screen.findByRole('menuitem', { name: 'batch-generation' }),
     )
     expect(composer.prompt.references).toEqual([
       expect.objectContaining({
         kind: 'skill',
         name: 'batch-generation',
-        description: COMFY_BATCH_DESC
-      })
+        description: COMFY_BATCH_DESC,
+      }),
     ])
     expect(emitted().send).toBeUndefined()
 
@@ -192,15 +197,15 @@ describe('Composer skills submenu groups', () => {
 
     const userGroup = await screen.findByRole('group', { name: 'Your skills' })
     expect(within(userGroup).getByRole('status')).toHaveTextContent(
-      'No skills yet'
+      'No skills yet',
     )
 
     const comfyGroup = screen.getByRole('group', { name: 'Comfy skills' })
     await userEvent.click(
-      within(comfyGroup).getByRole('menuitem', { name: 'batch-generation' })
+      within(comfyGroup).getByRole('menuitem', { name: 'batch-generation' }),
     )
     expect(composer.prompt.references).toMatchObject([
-      { name: 'batch-generation' }
+      { name: 'batch-generation' },
     ])
   })
 
@@ -215,19 +220,19 @@ describe('Composer skills submenu groups', () => {
 
     const userGroup = await screen.findByRole('group', { name: 'Your skills' })
     expect(within(userGroup).getByRole('status')).toHaveTextContent(
-      'Loading skills…'
+      'Loading skills…',
     )
     expect(
       within(screen.getByRole('group', { name: 'Comfy skills' })).getByRole(
         'menuitem',
-        { name: 'batch-generation' }
-      )
+        { name: 'batch-generation' },
+      ),
     ).toBeVisible()
   })
 
   it('shows failed status and isolated Retry under Your skills while Comfy skills remain available', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('server error', 500)
+      new SkillPacksApiError('server error', 500),
     )
     const { skills } = mountComposer({ userPacks: [] })
     skills.hasLoaded = false
@@ -238,19 +243,19 @@ describe('Composer skills submenu groups', () => {
 
     const userGroup = await screen.findByRole('group', { name: 'Your skills' })
     expect(within(userGroup).getByRole('status')).toHaveTextContent(
-      'Could not load skills. Try again.'
+      'Could not load skills. Try again.',
     )
     const comfyCallsBefore = vi.mocked(listBuiltinSkills).mock.calls.length
     vi.mocked(listSkillPacks).mockResolvedValueOnce([
-      pack('recovered', 'Recovered skill')
+      pack('recovered', 'Recovered skill'),
     ])
 
     await userEvent.click(
-      within(userGroup).getByRole('menuitem', { name: 'Retry' })
+      within(userGroup).getByRole('menuitem', { name: 'Retry' }),
     )
 
     expect(
-      await within(userGroup).findByRole('menuitem', { name: 'recovered' })
+      await within(userGroup).findByRole('menuitem', { name: 'recovered' }),
     ).toBeVisible()
     expect(listBuiltinSkills).toHaveBeenCalledTimes(comfyCallsBefore)
   })
@@ -267,13 +272,13 @@ describe('Composer skills submenu groups', () => {
 
     expect(
       await within(
-        await screen.findByRole('group', { name: 'Your skills' })
-      ).findByRole('menuitem', { name: 'portrait' })
+        await screen.findByRole('group', { name: 'Your skills' }),
+      ).findByRole('menuitem', { name: 'portrait' }),
     ).toBeVisible()
     expect(
       within(screen.getByRole('group', { name: 'Comfy skills' })).getByRole(
-        'status'
-      )
+        'status',
+      ),
     ).toHaveTextContent('Loading Comfy skills…')
   })
 
@@ -287,32 +292,32 @@ describe('Composer skills submenu groups', () => {
     await openSkillsSubmenu()
 
     const comfyGroup = await screen.findByRole('group', {
-      name: 'Comfy skills'
+      name: 'Comfy skills',
     })
     expect(within(comfyGroup).getByRole('status')).toHaveTextContent(
-      'Could not load Comfy skills. Try again.'
+      'Could not load Comfy skills. Try again.',
     )
     expect(
       within(screen.getByRole('group', { name: 'Your skills' })).getByRole(
         'menuitem',
-        { name: 'portrait' }
-      )
+        { name: 'portrait' },
+      ),
     ).toBeVisible()
 
     const userCallsBefore = vi.mocked(listSkillPacks).mock.calls.length
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [builtin('batch-generation', COMFY_BATCH_DESC)]
+      skills: [builtin('batch-generation', COMFY_BATCH_DESC)],
     })
 
     await userEvent.click(
-      within(comfyGroup).getByRole('menuitem', { name: 'Retry' })
+      within(comfyGroup).getByRole('menuitem', { name: 'Retry' }),
     )
 
     expect(
       await within(comfyGroup).findByRole('menuitem', {
-        name: 'batch-generation'
-      })
+        name: 'batch-generation',
+      }),
     ).toBeVisible()
     expect(listSkillPacks).toHaveBeenCalledTimes(userCallsBefore)
   })
@@ -322,25 +327,25 @@ describe('Composer skills submenu groups', () => {
       when: 'the built-in route returns 404',
       setup: async () => {
         vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
-          status: 'unavailable'
+          status: 'unavailable',
         })
         const mounted = mountComposer({ comfySkills: [] })
         mounted.builtinStore.hasLoaded = false
         mounted.builtinStore.catalogConfirmed = false
         await mounted.builtinStore.ensureSkills()
         return mounted
-      }
+      },
     },
     {
       when: 'the built-in catalog is confirmed empty',
       setup: async () => {
         vi.mocked(listBuiltinSkills).mockResolvedValue({
           status: 'ok',
-          skills: []
+          skills: [],
         })
         return mountComposer({ comfySkills: [] })
-      }
-    }
+      },
+    },
   ])(
     'falls back to the single-group menu with one separator and no error when $when',
     async ({ setup }) => {
@@ -348,14 +353,14 @@ describe('Composer skills submenu groups', () => {
       await openSkillsSubmenu()
 
       expect(
-        await screen.findByRole('menuitem', { name: 'portrait' })
+        await screen.findByRole('menuitem', { name: 'portrait' }),
       ).toBeVisible()
       expect(screen.queryByRole('group')).toBeNull()
       expect(screen.queryByText('Your skills')).toBeNull()
       expect(screen.queryByText('Comfy skills')).toBeNull()
       expect(screen.queryByRole('status')).toBeNull()
       expect(screen.getAllByRole('separator')).toHaveLength(1)
-    }
+    },
   )
 
   it('hides the Skills entry when skills are disabled even if built-in skills exist', async () => {
@@ -367,23 +372,23 @@ describe('Composer skills submenu groups', () => {
 
   it('hides a Comfy skill shadowed by a user pack and restores it once the user pack is deleted', async () => {
     vi.mocked(listSkillPacks).mockResolvedValue([
-      pack('product-ad', 'My own product ad')
+      pack('product-ad', 'My own product ad'),
     ])
     const { skills } = mountComposer({
-      userPacks: [pack('product-ad', 'My own product ad')]
+      userPacks: [pack('product-ad', 'My own product ad')],
     })
     await openSkillsSubmenu()
 
     const userGroup = await screen.findByRole('group', { name: 'Your skills' })
     const comfyGroup = screen.getByRole('group', { name: 'Comfy skills' })
     expect(
-      within(userGroup).getByRole('menuitem', { name: 'product-ad' })
+      within(userGroup).getByRole('menuitem', { name: 'product-ad' }),
     ).toBeVisible()
     expect(
-      within(comfyGroup).queryByRole('menuitem', { name: 'product-ad' })
+      within(comfyGroup).queryByRole('menuitem', { name: 'product-ad' }),
     ).toBeNull()
     expect(
-      screen.getAllByRole('menuitem', { name: 'product-ad' })
+      screen.getAllByRole('menuitem', { name: 'product-ad' }),
     ).toHaveLength(1)
 
     await userEvent.keyboard('{Escape}')
@@ -392,28 +397,30 @@ describe('Composer skills submenu groups', () => {
     await openSkillsSubmenu()
 
     const reopenedComfyGroup = await screen.findByRole('group', {
-      name: 'Comfy skills'
+      name: 'Comfy skills',
     })
     await waitFor(() =>
       expect(
-        within(reopenedComfyGroup).getByRole('menuitem', { name: 'product-ad' })
-      ).toBeVisible()
+        within(reopenedComfyGroup).getByRole('menuitem', {
+          name: 'product-ad',
+        }),
+      ).toBeVisible(),
     )
     expect(listBuiltinSkills).not.toHaveBeenCalled()
   })
 
   it('omits headers and second separator when all Comfy skills are shadowed by user packs', async () => {
     vi.mocked(listSkillPacks).mockResolvedValue([
-      pack('product-ad', 'My own product ad')
+      pack('product-ad', 'My own product ad'),
     ])
     mountComposer({
       userPacks: [pack('product-ad', 'My own product ad')],
-      comfySkills: [builtin('product-ad', COMFY_PRODUCT_DESC)]
+      comfySkills: [builtin('product-ad', COMFY_PRODUCT_DESC)],
     })
     await openSkillsSubmenu()
 
     expect(
-      await screen.findByRole('menuitem', { name: 'product-ad' })
+      await screen.findByRole('menuitem', { name: 'product-ad' }),
     ).toBeVisible()
     expect(screen.queryByRole('group')).toBeNull()
     expect(screen.getAllByRole('separator')).toHaveLength(1)
@@ -427,7 +434,7 @@ describe('Composer skills submenu groups', () => {
     vi.mocked(listBuiltinSkills).mockReturnValueOnce(
       new Promise((settle) => {
         resolveBuiltin = settle
-      })
+      }),
     )
     const { builtinStore } = mountComposer({ comfySkills: [] })
     builtinStore.hasLoaded = false
@@ -438,7 +445,7 @@ describe('Composer skills submenu groups', () => {
 
     const userGroup = await screen.findByRole('group', { name: 'Your skills' })
     const userRowBefore = within(userGroup).getByRole('menuitem', {
-      name: 'portrait'
+      name: 'portrait',
     })
     userRowBefore.focus()
     expect(userRowBefore).toHaveFocus()
@@ -455,15 +462,15 @@ describe('Composer skills submenu groups', () => {
     const hostReason =
       'The agent only works when ComfyUI is opened on this computer.'
     vi.mocked(listSkillPacks).mockRejectedValue(
-      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+      new SkillPacksApiError(hostReason, 403, 'agent_loopback_only'),
     )
     vi.mocked(listBuiltinSkills).mockResolvedValue({
       status: 'error',
-      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only'),
     })
     const { skills, builtinStore } = mountComposer({
       userPacks: [],
-      comfySkills: []
+      comfySkills: [],
     })
     skills.hasLoaded = false
     skills.catalogConfirmed = false
@@ -483,7 +490,7 @@ describe('Composer skills submenu groups', () => {
       'The agent only works when ComfyUI is opened on this computer.'
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'error',
-      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only')
+      error: new SkillPacksApiError(hostReason, 403, 'agent_loopback_only'),
     })
     const { builtinStore } = mountComposer({ comfySkills: [] })
     builtinStore.hasLoaded = false
@@ -493,15 +500,69 @@ describe('Composer skills submenu groups', () => {
     await openSkillsSubmenu()
 
     const comfyGroup = await screen.findByRole('group', {
-      name: 'Comfy skills'
+      name: 'Comfy skills',
     })
     await waitFor(() =>
       expect(within(comfyGroup).getByRole('status')).toHaveTextContent(
-        hostReason
-      )
+        hostReason,
+      ),
     )
     expect(
-      within(comfyGroup).queryByRole('menuitem', { name: 'Retry' })
+      within(comfyGroup).queryByRole('menuitem', { name: 'Retry' }),
     ).toBeNull()
+  })
+
+  it('uses a pointer cursor on skill menu items', async () => {
+    mountComposer()
+    await openSkillsSubmenu()
+
+    const back = await screen.findByRole('menuitem', { name: 'Back' })
+    const userSkill = screen.getByRole('menuitem', { name: 'portrait' })
+    const comfySkill = screen.getByRole('menuitem', {
+      name: 'batch-generation',
+    })
+    const manage = screen.getByRole('menuitem', { name: 'Manage skills' })
+
+    expect(back).toHaveClass('cursor-pointer')
+    expect(back).not.toHaveClass('cursor-default')
+    expect(userSkill).toHaveClass('cursor-pointer')
+    expect(userSkill).not.toHaveClass('cursor-default')
+    expect(comfySkill).toHaveClass('cursor-pointer')
+    expect(comfySkill).not.toHaveClass('cursor-default')
+    expect(manage).toHaveClass('cursor-pointer')
+    expect(manage).not.toHaveClass('cursor-default')
+  })
+
+  it('uses a pointer cursor on user and Comfy skill retry items', async () => {
+    vi.mocked(listSkillPacks).mockRejectedValueOnce(
+      new SkillPacksApiError('server error', 500),
+    )
+    vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
+      status: 'error',
+      error: new SkillPacksApiError('server error', 500),
+    })
+    const { skills, builtinStore } = mountComposer({
+      userPacks: [],
+      comfySkills: [],
+    })
+    skills.hasLoaded = false
+    skills.catalogConfirmed = false
+    builtinStore.hasLoaded = false
+    builtinStore.catalogConfirmed = false
+    builtinStore.catalogRequested = false
+
+    await openSkillsSubmenu()
+
+    const userRetry = within(
+      await screen.findByRole('group', { name: 'Your skills' }),
+    ).getByRole('menuitem', { name: 'Retry' })
+    const comfyRetry = within(
+      screen.getByRole('group', { name: 'Comfy skills' }),
+    ).getByRole('menuitem', { name: 'Retry' })
+
+    expect(userRetry).toHaveClass('cursor-pointer')
+    expect(userRetry).not.toHaveClass('cursor-default')
+    expect(comfyRetry).toHaveClass('cursor-pointer')
+    expect(comfyRetry).not.toHaveClass('cursor-default')
   })
 })

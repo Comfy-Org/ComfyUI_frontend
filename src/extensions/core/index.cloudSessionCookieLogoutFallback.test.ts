@@ -2,17 +2,17 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import type { WatchHandle } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import type { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: true
+  isNightly: true,
 }))
 vi.mock(import('./cloudSessionCookie'), () =>
-  Promise.reject(new Error('chunk fetch failed'))
+  Promise.reject(new Error('chunk fetch failed')),
 )
 
 const logoutHarness = vi.hoisted(() => {
@@ -21,24 +21,24 @@ const logoutHarness = vi.hoisted(() => {
     register: (next: () => void) => {
       callback = next
     },
-    trigger: () => callback?.()
+    trigger: () => callback?.(),
   }
 })
 
-vi.mock(import('@/composables/auth/useCurrentUser'), () => ({
+vi.mock(import('@/platform/auth/composables/useCurrentUser'), () => ({
   useCurrentUser: () =>
     fromPartial<ReturnType<typeof useCurrentUser>>({
       onUserLogout: (callback: () => void): WatchHandle => {
         logoutHarness.register(callback)
         const stop = () => {}
         return Object.assign(stop, { stop, pause: vi.fn(), resume: vi.fn() })
-      }
-    })
+      },
+    }),
 }))
 
 const clearOAuthRequestId = vi.fn()
 vi.mock(import('@/platform/cloud/oauth/oauthState'), () => ({
-  clearOAuthRequestId
+  clearOAuthRequestId,
 }))
 
 await Promise.all(
@@ -46,9 +46,9 @@ await Promise.all(
     import.meta.glob([
       './cloud*.ts',
       '!./*.test.ts',
-      '!./cloudSessionCookie.ts'
-    ])
-  ).map((load) => load())
+      '!./cloudSessionCookie.ts',
+    ]),
+  ).map((load) => load()),
 )
 const { registerCoreExtensions } = await import('./index')
 

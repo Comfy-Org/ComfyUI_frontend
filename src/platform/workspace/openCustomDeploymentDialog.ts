@@ -6,11 +6,13 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { t } from '@/i18n'
 import {
   DEPLOY_VIDEO_POSTER_SRC,
-  DEPLOY_VIDEO_SOURCES
+  DEPLOY_VIDEO_SOURCES,
 } from '@/platform/workflow/deploy/constants'
 import { CUSTOM_DEPLOYMENT_BRIEF } from '@/platform/workspace/customDeploymentBrief'
+import { issuesToastBuildOfferButton } from '@/platform/workspace/issuesToastBuildOfferButton'
 import { customDeploymentPitch } from '@/platform/workspace/customDeploymentPitch'
 import type { CustomDeploymentPitch } from '@/platform/workspace/customDeploymentPitch'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import type { PlatformFrameRequest } from '@/platform/workspace/platformFrame/platformFrameUrl'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -25,7 +27,8 @@ export async function openCardDialog(
   key: string,
   load: () => Promise<{ default?: Component } | undefined>,
   props: Record<string, unknown>,
-  isStillWanted: () => boolean = () => true
+  isStillWanted: () => boolean = () => true,
+  returnFocusTo?: () => HTMLElement | null,
 ): Promise<boolean> {
   const card = await load()
     .then(cardOf)
@@ -42,8 +45,9 @@ export async function openCardDialog(
     props: { ...props, onDone: hide, onDismiss: hide },
     dialogComponentProps: {
       dismissOnPointerDownOutside: true,
-      headless: true
-    }
+      headless: true,
+      returnFocusTo,
+    },
   })
   return true
 }
@@ -51,7 +55,7 @@ export async function openCardDialog(
 function openCustomDeploymentDialog(
   key: string,
   pitch: CustomDeploymentPitch,
-  frameRequest?: PlatformFrameRequest
+  frameRequest?: PlatformFrameRequest,
 ): Promise<boolean> {
   return openCardDialog(
     key,
@@ -61,8 +65,8 @@ function openCustomDeploymentDialog(
       frameRequest,
       frameEntry: frameRequest ? 'overview_dialog' : undefined,
       videoSources: DEPLOY_VIDEO_SOURCES,
-      posterSrc: DEPLOY_VIDEO_POSTER_SRC
-    }
+      posterSrc: DEPLOY_VIDEO_POSTER_SRC,
+    },
   )
 }
 
@@ -70,13 +74,13 @@ function openCustomDeploymentDialog(
 export function openCreateCustomDeploymentDialog(): Promise<boolean> {
   return openCustomDeploymentDialog(
     'global-create-custom-deployment',
-    customDeploymentPitch()
+    customDeploymentPitch(),
   )
 }
 
 /** Opens the Extensions dialog on Comfy Cloud; false if it could not load. */
 export function openDeployCustomNodesDialog(
-  frameRequest?: PlatformFrameRequest
+  frameRequest?: PlatformFrameRequest,
 ): Promise<boolean> {
   return openCustomDeploymentDialog(
     'global-deploy-custom-nodes',
@@ -86,14 +90,14 @@ export function openDeployCustomNodesDialog(
       points: [
         t('deploymentSwitcher.deployCustomNodes.pointNodes'),
         t('deploymentSwitcher.customDeployment.pointGpu'),
-        t('deploymentSwitcher.customDeployment.pointApi')
+        t('deploymentSwitcher.customDeployment.pointApi'),
       ],
       platformLabel: frameRequest
         ? t('platformFrame.getStarted')
         : t('deployToComfyApi.deployOnPlatform'),
-      brief: CUSTOM_DEPLOYMENT_BRIEF
+      brief: CUSTOM_DEPLOYMENT_BRIEF,
     },
-    frameRequest
+    frameRequest,
   )
 }
 
@@ -109,7 +113,7 @@ export function preloadWorkflowNeedsDeploymentDialog(): Promise<boolean> {
     .then(cardOf)
     .then(
       () => true,
-      () => false
+      () => false,
     )
 }
 
@@ -118,9 +122,40 @@ export function isWorkflowNeedsDeploymentDialogOpen(): boolean {
   return useDialogStore().isDialogOpen(WORKFLOW_NEEDS_DEPLOYMENT_KEY)
 }
 
-/** Opens the workflow deployment dialog, replacing an earlier one. */
+const NON_TEXT_INPUT_TYPES = new Set([
+  'button',
+  'checkbox',
+  'file',
+  'hidden',
+  'image',
+  'radio',
+  'range',
+  'reset',
+  'submit',
+])
+
+function isTextField(element: Element | null): element is HTMLElement {
+  return (
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement ||
+    (element instanceof HTMLInputElement &&
+      !NON_TEXT_INPUT_TYPES.has(element.type)) ||
+    (element instanceof HTMLElement && element.isContentEditable)
+  )
+}
+
+function issuesToastBuildOfferUnlessTyping(): () => HTMLElement | null {
+  const focusedAtOpen = document.activeElement
+  return () => {
+    if (isTextField(focusedAtOpen) && focusedAtOpen.isConnected) return null
+    if (usePlatformFrameStore().isShown) return null
+    return issuesToastBuildOfferButton.value
+  }
+}
+
+/** Opens the workflow deployment dialog, replacing an earlier one. Opened on its own, it hands focus to the issues toast's offer when it closes. */
 export async function openWorkflowNeedsDeploymentDialog(
-  entry: CustomDeploymentEntry = 'workflow_dialog'
+  entry: CustomDeploymentEntry = 'workflow_dialog',
 ): Promise<boolean> {
   const dialogStore = useDialogStore()
   if (isWorkflowNeedsDeploymentDialogOpen()) {
@@ -130,6 +165,10 @@ export async function openWorkflowNeedsDeploymentDialog(
   return openCardDialog(
     WORKFLOW_NEEDS_DEPLOYMENT_KEY,
     loadWorkflowNeedsDeploymentCard,
-    { entry }
+    { entry },
+    undefined,
+    entry === 'workflow_dialog'
+      ? issuesToastBuildOfferUnlessTyping()
+      : undefined,
   )
 }

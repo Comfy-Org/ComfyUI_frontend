@@ -3,7 +3,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { isDesktop } from '@/platform/distribution/types'
 import {
   WHITE_LISTED_URLS,
-  isModelUrlAllowlisted
+  isModelUrlAllowlisted,
 } from '@/platform/workflowErrors/missingModel/modelUrlAllowlist'
 import { useElectronDownloadStore } from '@/stores/electronDownloadStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
@@ -16,7 +16,7 @@ const ALLOWED_SUFFIXES = [
   '.sft',
   '.ckpt',
   '.pth',
-  '.pt'
+  '.pt',
 ] as const
 
 const MODEL_LIBRARY_TAB_ID = 'model-library'
@@ -144,7 +144,7 @@ export function hostReportsModelDownloadProgress(): boolean {
 export function dispatchModelDownload(
   model: ModelWithUrl,
   paths: Record<string, string[]>,
-  { revealLegacyDownload = true }: { revealLegacyDownload?: boolean } = {}
+  { revealLegacyDownload = true }: { revealLegacyDownload?: boolean } = {},
 ): ModelDownloadDispatchOutcome {
   if (!isModelDownloadable(model)) {
     return { status: 'not-dispatched', reason: 'not-downloadable' }
@@ -157,8 +157,8 @@ export function dispatchModelDownload(
         status: 'host-requested',
         host: 'desktop2',
         hostResult: Promise.resolve(
-          route.download(model.url, model.name, model.directory)
-        )
+          route.download(model.url, model.name, model.directory),
+        ),
       }
     } catch (error) {
       return { status: 'dispatch-failed', host: 'desktop2', error }
@@ -186,9 +186,9 @@ export function dispatchModelDownload(
         useElectronDownloadStore().start({
           url: model.url,
           savePath,
-          filename: model.name
-        })
-      )
+          filename: model.name,
+        }),
+      ),
     }
   } catch (error) {
     return { status: 'dispatch-failed', host: 'electron', error }
@@ -197,7 +197,7 @@ export function dispatchModelDownload(
 
 export function downloadModel(
   model: ModelWithUrl,
-  paths: Record<string, string[]>
+  paths: Record<string, string[]>,
 ): void {
   const outcome = dispatchModelDownload(model, paths)
 
@@ -205,7 +205,7 @@ export function downloadModel(
     reportError(outcome.error, {
       surface: 'platform',
       errorType: 'error_starting_model_download',
-      tags: { host: outcome.host }
+      tags: { host: outcome.host },
     })
     return
   }
@@ -216,7 +216,7 @@ export function downloadModel(
     reportError(error, {
       surface: 'platform',
       errorType: 'error_starting_model_download',
-      tags: { host: outcome.host }
+      tags: { host: outcome.host },
     })
   })
 }
@@ -254,7 +254,7 @@ export function clearMetadataCache(): void {
 
 async function fetchCivitaiMetadata(
   url: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<MetadataFetchResult> {
   try {
     const pathname = new URL(url).pathname
@@ -266,7 +266,7 @@ async function fetchCivitaiMetadata(
       return {
         metadata: { fileSize: null, gatedRepoUrl: null },
         resolution: 'failed',
-        cacheable: false
+        cacheable: false,
       }
     }
 
@@ -277,7 +277,7 @@ async function fetchCivitaiMetadata(
       return {
         metadata: { fileSize: null, gatedRepoUrl: null },
         resolution: 'failed',
-        cacheable: false
+        cacheable: false,
       }
     }
 
@@ -294,13 +294,13 @@ async function fetchCivitaiMetadata(
     return {
       metadata: { fileSize, gatedRepoUrl: null },
       resolution: 'resolved',
-      cacheable: true
+      cacheable: true,
     }
   } catch {
     return {
       metadata: { fileSize: null, gatedRepoUrl: null },
       resolution: 'failed',
-      cacheable: false
+      cacheable: false,
     }
   }
 }
@@ -312,7 +312,7 @@ function failedMetadataResult(): MetadataFetchResult {
   return {
     metadata: { fileSize: null, gatedRepoUrl: null },
     resolution: 'failed',
-    cacheable: false
+    cacheable: false,
   }
 }
 
@@ -333,32 +333,32 @@ function getResolvedHeadMetadata(response: Response): MetadataFetchResult {
   return {
     metadata: { fileSize, gatedRepoUrl: null },
     resolution: 'resolved',
-    cacheable: true
+    cacheable: true,
   }
 }
 
 function getFailedHeadMetadata(
   url: string,
-  response: Response
+  response: Response,
 ): MetadataFetchResult {
   const gatedRepoUrl = getGatedRepoUrl(url, response)
   if (!gatedRepoUrl) return failedMetadataResult()
   return {
     metadata: { fileSize: null, gatedRepoUrl },
     resolution: 'resolved',
-    cacheable: true
+    cacheable: true,
   }
 }
 
 async function fetchHeadMetadata(
   url: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<MetadataFetchResult> {
   try {
     // Deliberately uncredentialed HEADs prevent re-checks from clearing gating.
     const response = await fetch(url, {
       method: 'HEAD',
-      ...(signal && { signal })
+      ...(signal && { signal }),
     })
     return response.ok
       ? getResolvedHeadMetadata(response)
@@ -370,14 +370,14 @@ async function fetchHeadMetadata(
 
 async function fetchMetadataResult(
   url: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<ModelMetadataFetchOutcome> {
   const result = isCivitaiModelUrl(url)
     ? await fetchCivitaiMetadata(url, signal)
     : await fetchHeadMetadata(url, signal)
   const outcome: ModelMetadataFetchOutcome = {
     metadata: result.metadata,
-    resolution: result.resolution
+    resolution: result.resolution,
   }
   if (result.cacheable) metadataCache.set(url, outcome)
   return outcome
@@ -385,12 +385,12 @@ async function fetchMetadataResult(
 
 export async function fetchModelMetadataWithStatus(
   url: string,
-  { signal }: { signal?: AbortSignal } = {}
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<ModelMetadataFetchOutcome> {
   if (!isModelUrlAllowlisted(url)) {
     return {
       metadata: { fileSize: null, gatedRepoUrl: null },
-      resolution: 'resolved'
+      resolution: 'resolved',
     }
   }
 

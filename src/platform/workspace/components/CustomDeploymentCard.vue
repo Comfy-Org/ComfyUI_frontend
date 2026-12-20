@@ -37,12 +37,16 @@
       :class="
         cn(
           'flex flex-col gap-7 px-6 pt-5 pb-6 @xl:px-9 @xl:pb-8',
-          videoSources.length === 0 && 'pt-9'
+          videoSources.length === 0 && 'pt-9',
         )
       "
     >
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ pitch.title }}
         </DialogTitle>
         <MissingItemsTable
@@ -138,7 +142,7 @@ const {
   handsOverWorkflow = false,
   offersAgent = true,
   frameRequest,
-  frameEntry
+  frameEntry,
 } = defineProps<{
   pitch: CustomDeploymentPitch
   handsOverWorkflow?: boolean
@@ -160,7 +164,7 @@ defineOptions({ inheritAttrs: false })
 const { copyBrief, openBriefIn } = useDeploymentBriefHandoff(() => pitch)
 
 const createDeploymentUrl = computed(() =>
-  customDeploymentCreateUrl('custom-deployment-card')
+  customDeploymentCreateUrl('custom-deployment-card'),
 )
 
 const frames = usePlatformFrameStore()
@@ -168,7 +172,7 @@ const opensInEditor = computed(
   () =>
     frameRequest !== undefined &&
     frameEntry !== undefined &&
-    frames.isAvailable()
+    frames.isAvailable(),
 )
 
 function createOnPlatform(event: MouseEvent) {

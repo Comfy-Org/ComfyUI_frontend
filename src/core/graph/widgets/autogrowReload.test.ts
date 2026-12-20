@@ -2,11 +2,11 @@ import { assert, beforeEach, describe, expect, test, vi } from 'vitest'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ISerialisedGraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type {
   ComfyNodeDef as ComfyNodeDefV1,
-  InputSpec
+  InputSpec,
 } from '@comfyorg/object-info-parser'
 import { useLitegraphService } from '@/services/litegraphService'
 import { app } from '@/scripts/app'
@@ -22,7 +22,7 @@ function ag(
   inputType: string,
   key: string,
   names: string[],
-  min = 0
+  min = 0,
 ): InputSpec {
   return [
     'COMFY_AUTOGROW_V3',
@@ -30,9 +30,9 @@ function ag(
       template: {
         input: { required: { [key]: [inputType, {}] } },
         names,
-        min
-      }
-    }
+        min,
+      },
+    },
   ]
 }
 function seq(p: string, n: number) {
@@ -54,12 +54,12 @@ const seedanceInputs = {
     generate_audio: ['BOOLEAN', { default: true }],
     reference_images: ag('IMAGE', 'reference_image', seq('image', 9)),
     reference_videos: ag('VIDEO', 'reference_video', seq('video', 3)),
-    reference_audios: ag('AUDIO', 'reference_audio', seq('audio', 3))
+    reference_audios: ag('AUDIO', 'reference_audio', seq('audio', 3)),
   },
   optional: {
     auto_downscale: ['BOOLEAN', { default: true }],
-    reference_assets: ag('STRING', 'reference_asset', seq('asset', 9))
-  }
+    reference_assets: ag('STRING', 'reference_asset', seq('asset', 9)),
+  },
 }
 const def: ComfyNodeDefV1 = {
   name: TYPE,
@@ -74,15 +74,15 @@ const def: ComfyNodeDefV1 = {
         {
           options: [
             { key: 'Seedance 2.0', inputs: seedanceInputs },
-            { key: 'Seedance 2.0 Fast', inputs: seedanceInputs }
-          ]
-        }
-      ]
-    }
+            { key: 'Seedance 2.0 Fast', inputs: seedanceInputs },
+          ],
+        },
+      ],
+    },
   },
   output: ['VIDEO'],
   output_name: ['VIDEO'],
-  output_node: false
+  output_node: false,
 }
 
 function nonDefaultReferencesDef(referenceImages: InputSpec): ComfyNodeDefV1 {
@@ -100,15 +100,15 @@ function nonDefaultReferencesDef(referenceImages: InputSpec): ComfyNodeDefV1 {
                 inputs: {
                   required: {
                     reference_images: referenceImages,
-                    reference_videos: ag('VIDEO', 'video', seq('video', 3))
-                  }
-                }
-              }
-            ]
-          }
-        ]
-      }
-    }
+                    reference_videos: ag('VIDEO', 'video', seq('video', 3)),
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      },
+    },
   }
 }
 
@@ -119,9 +119,9 @@ const prefixImages: InputSpec = [
       input: { required: { image: ['IMAGE', {}] } },
       prefix: 'image_',
       min: 0,
-      max: 4
-    }
-  }
+      max: 4,
+    },
+  },
 ]
 
 class Src extends LGraphNode {
@@ -141,7 +141,9 @@ function linked(n: LGraphNode) {
 }
 function groupSlots(n: LGraphNode) {
   return n.inputs.flatMap(({ name }) =>
-    name.startsWith(`${IMAGES}.`) || name.startsWith(`${VIDEOS}.`) ? [name] : []
+    name.startsWith(`${IMAGES}.`) || name.startsWith(`${VIDEOS}.`)
+      ? [name]
+      : [],
   )
 }
 
@@ -180,7 +182,7 @@ function selectModel(node: LGraphNode, option: string) {
 function buildGraph(
   option: string | undefined,
   images: number,
-  videos: number
+  videos: number,
 ) {
   const graph = new LGraph()
   const node = LiteGraph.createNode(TYPE)
@@ -205,7 +207,7 @@ function withoutLinks(data: ISerialisedGraph, names: string[]) {
   const inputs = data.nodes.flatMap((node) => node.inputs ?? [])
   const outputs = data.nodes.flatMap((node) => node.outputs ?? [])
   const dropped = new Set(
-    inputs.filter(({ name }) => names.includes(name)).map(({ link }) => link)
+    inputs.filter(({ name }) => names.includes(name)).map(({ link }) => link),
   )
   const kept = (id: number) => !dropped.has(id)
   for (const input of inputs) if (!kept(input.link ?? -1)) input.link = null
@@ -227,9 +229,9 @@ function socketOnlyWorkflow(): SerialisableGraph {
     inputs: [],
     outputs: [
       { name: 'image', type: 'IMAGE', links: id < 4 ? [50 + id] : [] },
-      { name: 'video', type: 'VIDEO', links: id < 4 ? [] : [54] }
+      { name: 'video', type: 'VIDEO', links: id < 4 ? [] : [54] },
     ],
-    properties: {}
+    properties: {},
   }))
   return {
     id: 'ab000000-0000-4000-8000-00000000f243',
@@ -252,12 +254,16 @@ function socketOnlyWorkflow(): SerialisableGraph {
           { name: image(3), type: 'IMAGE', link: 53 },
           { name: video(1), type: 'VIDEO', link: 54 },
           { name: 'model.reference_audios.audio_1', type: 'AUDIO', link: null },
-          { name: 'model.reference_assets.asset_1', type: 'STRING', link: null }
+          {
+            name: 'model.reference_assets.asset_1',
+            type: 'STRING',
+            link: null,
+          },
         ],
         outputs: [{ name: 'VIDEO', type: 'VIDEO', links: [] }],
         properties: {},
-        widgets_values: ['Seedance 2.0', '', '480p', '16:9', 5, true, true]
-      }
+        widgets_values: ['Seedance 2.0', '', '480p', '16:9', 5, true, true],
+      },
     ],
     links: [51, 52, 53, 54].map((id) => ({
       id,
@@ -265,8 +271,8 @@ function socketOnlyWorkflow(): SerialisableGraph {
       origin_slot: id === 54 ? 1 : 0,
       target_id: 26,
       target_slot: id - 51,
-      type: id === 54 ? 'VIDEO' : 'IMAGE'
-    }))
+      type: id === 54 ? 'VIDEO' : 'IMAGE',
+    })),
   }
 }
 
@@ -291,9 +297,9 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(5)}<-6`,
         `${image(6)}<-7`,
         `${video(1)}<-8`,
-        `${video(2)}<-9`
+        `${video(2)}<-9`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)]
+      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)],
     },
     {
       name: 'option set, model saved first, no gaps',
@@ -309,9 +315,9 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(5)}<-6`,
         `${image(6)}<-7`,
         `${video(1)}<-8`,
-        `${video(2)}<-9`
+        `${video(2)}<-9`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)]
+      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)],
     },
     {
       name: 'untouched option, gaps inside the image group',
@@ -320,7 +326,7 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
       videos: 0,
       gaps: [image(3), image(4)],
       linked: [`${image(1)}<-2`, `${image(2)}<-3`, `${image(5)}<-6`],
-      slots: [...seq(`${IMAGES}.image`, 6), video(1)]
+      slots: [...seq(`${IMAGES}.image`, 6), video(1)],
     },
     {
       name: 'option set, model saved first, gaps in both groups',
@@ -332,10 +338,10 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(1)}<-2`,
         `${image(2)}<-3`,
         `${image(5)}<-6`,
-        `${video(2)}<-8`
+        `${video(2)}<-8`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 6), ...seq(`${VIDEOS}.video`, 3)]
-    }
+      slots: [...seq(`${IMAGES}.image`, 6), ...seq(`${VIDEOS}.video`, 3)],
+    },
   ])(
     '$name keeps its links and slots',
     ({ option, images, videos, gaps, linked: expectedLinked, slots }) => {
@@ -346,16 +352,16 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
 
       expect({
         linked: linked(reloadedNode),
-        slots: groupSlots(reloadedNode)
+        slots: groupSlots(reloadedNode),
       }).toEqual({ linked: expectedLinked, slots })
-    }
+    },
   )
 
   test.for([
     {
       images: 1,
       linked: [`${image(1)}<-2`, `${video(1)}<-3`, `${video(2)}<-4`],
-      slots: [image(1), image(2), video(1), video(2), video(3)]
+      slots: [image(1), image(2), video(1), video(2), video(3)],
     },
     {
       images: 6,
@@ -367,19 +373,19 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(5)}<-6`,
         `${image(6)}<-7`,
         `${video(1)}<-8`,
-        `${video(2)}<-9`
+        `${video(2)}<-9`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)]
-    }
+      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)],
+    },
   ])(
     '$images image and 2 video links keep their endpoints and slots over six reloads',
     ({ images, linked, slots }) => {
       const { graph, node } = buildGraph(undefined, images, 2)
 
       expect(sampleReloads(graph, Number(node.id), 6)).toEqual(
-        Array.from({ length: 6 }, () => ({ linked, slots }))
+        Array.from({ length: 6 }, () => ({ linked, slots })),
       )
-    }
+    },
   )
 
   test.for([
@@ -392,9 +398,9 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(2)}<-3`,
         `${image(3)}<-4`,
         `${image(4)}<-5`,
-        `${image(5)}<-6`
+        `${image(5)}<-6`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 6), video(1)]
+      slots: [...seq(`${IMAGES}.image`, 6), video(1)],
     },
     {
       min: 2,
@@ -408,9 +414,9 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(5)}<-6`,
         `${image(6)}<-7`,
         `${video(1)}<-8`,
-        `${video(2)}<-9`
+        `${video(2)}<-9`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)]
+      slots: [...seq(`${IMAGES}.image`, 7), ...seq(`${VIDEOS}.video`, 3)],
     },
     {
       min: 4,
@@ -427,41 +433,41 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(8)}<-9`,
         `${video(1)}<-10`,
         `${video(2)}<-11`,
-        `${video(3)}<-12`
+        `${video(3)}<-12`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 9), ...seq(`${VIDEOS}.video`, 3)]
-    }
+      slots: [...seq(`${IMAGES}.image`, 9), ...seq(`${VIDEOS}.video`, 3)],
+    },
   ])(
     'restores a non-default option with min=$min, $images images and $videos videos',
     async ({ min, images, videos, linked: expectedLinked, slots }) => {
       await useLitegraphService().registerNodeDef(
         TYPE,
-        nonDefaultReferencesDef(ag('IMAGE', 'image', seq('image', 9), min))
+        nonDefaultReferencesDef(ag('IMAGE', 'image', seq('image', 9), min)),
       )
       const { graph, node } = buildGraph('with references', images, videos)
 
       const reloadedNode = nodeIn(
         reloadAsTabSwitch(graph.serialize()),
-        Number(node.id)
+        Number(node.id),
       )
 
       expect({
         linked: linked(reloadedNode),
-        slots: groupSlots(reloadedNode)
+        slots: groupSlots(reloadedNode),
       }).toEqual({ linked: expectedLinked, slots })
-    }
+    },
   )
 
   test.for([
     { ordinal: 3, expected: `${IMAGES}.image_3` },
     { ordinal: 4, expected: undefined },
-    { ordinal: 900_000_000, expected: undefined }
+    { ordinal: 900_000_000, expected: undefined },
   ])(
     'bounds growth of prefix ordinal $ordinal by the group maximum',
     async ({ ordinal, expected }) => {
       await useLitegraphService().registerNodeDef(
         TYPE,
-        nonDefaultReferencesDef(prefixImages)
+        nonDefaultReferencesDef(prefixImages),
       )
       const { graph, node } = buildGraph('with references', 0, 0)
       vi.spyOn(graph, 'setDirtyCanvas').mockImplementation(() => {
@@ -472,13 +478,13 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
       const slot = growAutogrowInput(node, `${IMAGES}.image_${ordinal}`)
 
       expect({
-        input: slot === undefined ? undefined : node.inputs[slot].name,
-        slots: groupSlots(node)
+        input: node.inputs.at(slot ?? node.inputs.length)?.name,
+        slots: groupSlots(node),
       }).toEqual({
         input: expected,
-        slots: [`${IMAGES}.image_0`, image(1), image(2), image(3), video(1)]
+        slots: [`${IMAGES}.image_0`, image(1), image(2), image(3), video(1)],
       })
-    }
+    },
   )
 
   test('switching the option by hand hands over only the fresh layout', () => {
@@ -493,7 +499,7 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
     const { graph, node } = buildGraph(undefined, 6, 2)
     const reloadedNode = nodeIn(
       reloadAsTabSwitch(graph.serialize()),
-      Number(node.id)
+      Number(node.id),
     )
 
     selectModel(reloadedNode, 'Seedance 2.0 Fast')
@@ -509,9 +515,9 @@ describe('Autogrow-in-DynamicCombo links survive a workflow reload (FE-2443)', (
         `${image(1)}<-1`,
         `${image(2)}<-2`,
         `${image(3)}<-3`,
-        `${video(1)}<-4`
+        `${video(1)}<-4`,
       ],
-      slots: [...seq(`${IMAGES}.image`, 4), video(1), video(2)]
+      slots: [...seq(`${IMAGES}.image`, 4), video(1), video(2)],
     })
   })
 })

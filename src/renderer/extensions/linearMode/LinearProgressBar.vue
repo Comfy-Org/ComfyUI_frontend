@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useQueueProgress } from '@/composables/queue/useQueueProgress'
+import { useQueueProgress } from '@/platform/execution/composables/useQueueProgress'
 import { useExecutionStore } from '@/stores/executionStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -7,7 +7,7 @@ const {
   class: className,
   overallOpacity = 1,
   activeOpacity = 1,
-  rounded = false
+  rounded = false,
 } = defineProps<{
   class?: string
   overallOpacity?: number
@@ -25,7 +25,7 @@ const executionStore = useExecutionStore()
         'relative h-2 bg-secondary transition-opacity',
         !executionStore.isActiveWorkflowRunning && 'opacity-0',
         rounded && 'rounded-sm',
-        className
+        className,
       )
     "
   >

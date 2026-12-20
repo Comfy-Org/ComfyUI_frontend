@@ -1,7 +1,7 @@
 /**
  * The headless subscription checkout over the shared billing commands. The
  * request shape is the generated one; eligibility, single-flight, and the
- * eight-state outcome are the core's. Cancelling a subscription is not a
+ * eight-state outcome are the core's. Canceling a subscription is not a
  * checkout and stays on `client.commands` for the host to call.
  */
 import { ref, shallowReadonly } from 'vue'
@@ -10,7 +10,7 @@ import type { Ref } from 'vue'
 import type {
   PaymentPortalResult,
   SubscribeInput,
-  SubscriptionCommandResult
+  SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -26,7 +26,7 @@ export interface Checkout extends PaymentAttempt {
   readonly submitting: Readonly<Ref<boolean>>
   readonly result: Readonly<Ref<SubscriptionCommandResult | undefined>>
   readonly subscribe: (
-    input: SubscribeInput
+    input: SubscribeInput,
   ) => Promise<SubscriptionCommandResult>
   readonly resubscribe: () => Promise<SubscriptionCommandResult>
   /** Drops the settled attempt and resends the last subscribe request. */
@@ -39,7 +39,7 @@ export interface Checkout extends PaymentAttempt {
 
 const NOTHING_TO_RETRY: SubscriptionCommandResult = {
   status: 'error',
-  code: 'INVALID_REQUEST'
+  code: 'INVALID_REQUEST',
 }
 
 export function useCheckout(options: CheckoutOptions): Checkout {
@@ -52,7 +52,7 @@ export function useCheckout(options: CheckoutOptions): Checkout {
   let lastInput: SubscribeInput | undefined
 
   async function run(
-    command: () => Promise<SubscriptionCommandResult>
+    command: () => Promise<SubscriptionCommandResult>,
   ): Promise<SubscriptionCommandResult> {
     submitting.value = true
     const outcome = await command()
@@ -75,7 +75,7 @@ export function useCheckout(options: CheckoutOptions): Checkout {
   }
 
   async function openPaymentPortal(
-    input: { readonly returnUrl?: string } = {}
+    input: { readonly returnUrl?: string } = {},
   ) {
     const portal = await client.commands.openPaymentPortal(input)
     if (portal.status === 'ok') openUrl(portal.value.url, navigationMode)
@@ -89,6 +89,6 @@ export function useCheckout(options: CheckoutOptions): Checkout {
     subscribe,
     resubscribe: () => run(() => client.commands.resubscribe()),
     retry,
-    openPaymentPortal
+    openPaymentPortal,
   }
 }

@@ -5,7 +5,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import {
   layoutToYNode,
-  yNodeToLayout
+  yNodeToLayout,
 } from '@/renderer/core/layout/utils/mappers'
 import type { NodeLayoutMap } from '@/renderer/core/layout/utils/mappers'
 
@@ -17,7 +17,7 @@ describe('mappers', () => {
       size: { width: 111, height: 222 },
       zIndex: 5,
       visible: true,
-      bounds: { x: 12, y: 34, width: 111, height: 222 }
+      bounds: { x: 12, y: 34, width: 111, height: 222 },
     }
 
     const doc = new Y.Doc()
@@ -29,7 +29,7 @@ describe('mappers', () => {
 
   it('derives position, size and bounds from the one stored rect', () => {
     const doc = new Y.Doc()
-    const ynode = doc.getMap('node') as NodeLayoutMap
+    const ynode: NodeLayoutMap = doc.getMap('node')
     ynode.set('rect', [5, 6, 70, 80])
 
     const back = yNodeToLayout(ynode)
@@ -41,7 +41,7 @@ describe('mappers', () => {
 
   it('yields a usable layout for a map with no rect', () => {
     const doc = new Y.Doc()
-    const ynode = doc.getMap('node') as NodeLayoutMap
+    const ynode: NodeLayoutMap = doc.getMap('node')
 
     const back = yNodeToLayout(ynode)
 

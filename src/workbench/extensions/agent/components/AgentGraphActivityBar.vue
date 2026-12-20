@@ -50,15 +50,16 @@ const presentation = computed(() => ({
     : 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin',
   title: isComplete.value
     ? t('agent.nodesAdded', visibleState.value?.nodeIds.length ?? 0)
-    : t('agent.updatingGraph')
+    : t('agent.updatingGraph'),
 }))
 const liveNodes = computed(() => {
   const state = visibleState.value
   const graph = displayedGraph.value
-  if (!state || !graph) return []
+  const rootGraph = useApp().rootGraphOrUndefined
+  if (!state || !graph || !rootGraph) return []
   return state.nodeIds.flatMap((nodeId) => {
     const locator = createNodeLocatorId(null, nodeId)
-    const node = getNodeByLocatorId(useApp().rootGraph, locator)
+    const node = getNodeByLocatorId(rootGraph, locator)
     return locator && node?.graph === graph ? [node] : []
   })
 })
@@ -66,7 +67,7 @@ const liveNodeRects = computed(() =>
   liveNodes.value.map((node) => {
     const { x, y, width, height } = nodeBox(node)
     return { pos: [x, y] as const, size: [width, height] as const }
-  })
+  }),
 )
 
 const FRAME_PADDING = 40
@@ -74,7 +75,7 @@ const BATCH_SETTLE_MS = 150
 
 function intersectViewports(
   first: ReadOnlyRect,
-  second: ReadOnlyRect
+  second: ReadOnlyRect,
 ): ReadOnlyRect | null {
   const left = Math.max(first[0], second[0])
   const top = Math.max(first[1], second[1])
@@ -95,7 +96,7 @@ function uncoveredViewport(): ReadOnlyRect | null {
     panelRect.left - canvasRect.left,
     panelRect.top - canvasRect.top,
     panelRect.width,
-    panelRect.height
+    panelRect.height,
   ]
   const visibleViewport = measuredVisibleCanvasViewport(canvas)
   return visibleViewport
@@ -108,13 +109,13 @@ function uncoveredViewportInGraphSpace(): ReadOnlyRect | null {
   if (!canvas || !viewport || !(canvas.ds.scale > 0)) return null
   const [left, top] = canvas.ds.convertCanvasToOffset([
     viewport[0],
-    viewport[1]
+    viewport[1],
   ])
   return [
     left,
     top,
     viewport[2] / canvas.ds.scale,
-    viewport[3] / canvas.ds.scale
+    viewport[3] / canvas.ds.scale,
   ]
 }
 
@@ -149,7 +150,7 @@ function frameBatchIfUnseen(): void {
     batch: liveNodeRects.value,
     nodesNotInBatch: graph.nodes.filter((node) => !batchIds.has(node.id))
       .length,
-    viewport: uncoveredViewportInGraphSpace()
+    viewport: uncoveredViewportInGraphSpace(),
   })
   if (!frame) return
   if (viewNodes()) activity.markCurrentTurnFramed()
@@ -161,7 +162,7 @@ watch(
     if (settleTimer !== undefined) clearTimeout(settleTimer)
     settleTimer = setTimeout(frameBatchIfUnseen, BATCH_SETTLE_MS)
   },
-  { flush: 'post', immediate: true }
+  { flush: 'post', immediate: true },
 )
 onUnmounted(() => {
   if (settleTimer !== undefined) clearTimeout(settleTimer)

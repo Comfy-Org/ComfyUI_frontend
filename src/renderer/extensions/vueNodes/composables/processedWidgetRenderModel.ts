@@ -1,36 +1,34 @@
 import { computed } from 'vue'
+import type { ComputedRef } from 'vue'
+import type { NodeError } from '@comfyorg/api-client/types'
 
-import { showNodeOptions } from '@/composables/graph/useMoreOptionsMenu'
-import { autogrowInputRole } from '@/core/graph/widgets/dynamicWidgets'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type {
   WidgetGridItem,
-  WidgetSlotMetadata
+  WidgetSlotMetadata,
 } from '@/renderer/extensions/vueNodes/types/widgetGrid'
 import WidgetDOM from '@/renderer/extensions/vueNodes/widgets/components/WidgetDOM.vue'
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 import { getComponent } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
-import {
-  buildSlotMetadata,
-  createSlotMetadata
-} from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
+import { buildSlotMetadata } from '@/renderer/extensions/vueNodes/widgets/widgetSlotMetadata'
 import {
   setWidgetValue,
   widgetErrorTarget,
-  widgetSpec
+  widgetSpec,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetErrorTarget } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { withTextareaFloor } from '@/renderer/extensions/vueNodes/widgets/textareaFloor'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
 import type { WidgetRenderState } from '@/stores/widgetValueStore'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -41,7 +39,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   executionIdFromState,
-  getNodeByState
+  getNodeByState,
 } from '@/utils/graphTraversalUtil'
 
 type TooltipValueType = 'asset' | 'combo' | 'number' | 'text'
@@ -80,7 +78,7 @@ export interface ComputeProcessedWidgetsOptions {
 
 function getHostNode(
   rootGraph: LGraph | null,
-  nodeData: NodeState
+  nodeData: NodeState,
 ): LGraphNode | null {
   if (!rootGraph) return null
   return getNodeByState(rootGraph, nodeData)
@@ -89,43 +87,55 @@ function getHostNode(
 function isWidgetVisible(
   visibility: WidgetVisibilityComponent | undefined,
   showAdvanced: boolean,
-  ignoreAdvanced = false
+  ignoreAdvanced = false,
 ): boolean {
   if (!visibility) return true
   return isWidgetVisibleOnSurface(visibility, 'vueNode', {
-    showAdvanced: showAdvanced || ignoreAdvanced
+    showAdvanced: showAdvanced || ignoreAdvanced,
   })
 }
 
 function hasWidgetError(
   widget: { name: string; errorTarget?: WidgetErrorTarget },
-  nodeExecId: NodeExecutionId | null,
-  nodeErrors:
-    | { errors: { extra_info?: { input_name?: string } }[] }
-    | undefined,
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>,
-  missingModelStore: ReturnType<typeof useMissingModelStore>,
-  missingMediaStore: ReturnType<typeof useMissingMediaStore>
+  {
+    nodeExecId,
+    rootGraphId,
+    nodeErrors: rootNodeErrors,
+    missingModelStore,
+    missingMediaStore,
+  }: WidgetProcessingContext,
 ): boolean {
+  if (!rootGraphId) return false
+  const nodeErrors = rootNodeErrors.value
+  const hostErrors = nodeExecId ? nodeErrors?.[nodeExecId] : undefined
   const hasHostError =
-    !!nodeErrors?.errors.some(
-      (e) => e.extra_info?.input_name === widget.name
+    !!hostErrors?.errors.some(
+      (e) => e.extra_info?.input_name === widget.name,
     ) ||
     (nodeExecId !== null &&
-      (missingModelStore.isWidgetMissingModel(nodeExecId, widget.name) ||
-        missingMediaStore.isWidgetMissingMedia(nodeExecId, widget.name)))
+      (missingModelStore.isWidgetMissingModel(
+        rootGraphId,
+        nodeExecId,
+        widget.name,
+      ) ||
+        missingMediaStore.isWidgetMissingMedia(
+          rootGraphId,
+          nodeExecId,
+          widget.name,
+        )))
   const target = widget.errorTarget
   if (!target) return hasHostError
 
-  const sourceErrors = executionErrorStore.lastNodeErrors?.[target.executionId]
+  const sourceErrors = nodeErrors?.[target.executionId]
   return (
     hasHostError ||
     !!sourceErrors?.errors.some(
-      (e) => e.extra_info?.input_name === target.widgetName
+      (e) => e.extra_info?.input_name === target.widgetName,
     ) ||
     missingModelStore.isWidgetMissingModel(
+      rootGraphId,
       target.executionId,
-      target.widgetName
+      target.widgetName,
     )
   )
 }
@@ -134,7 +144,7 @@ function resolveWidgetIds(
   graphId: string | undefined,
   nodeId: NodeId,
   explicitWidgetIds: readonly WidgetId[] | undefined,
-  widgetValueStore: ReturnType<typeof useWidgetValueStore>
+  widgetValueStore: ReturnType<typeof useWidgetValueStore>,
 ): readonly WidgetId[] {
   if (explicitWidgetIds) return explicitWidgetIds
   const bareNodeId = stripGraphPrefix(nodeId)
@@ -148,9 +158,9 @@ interface WidgetProcessingContext {
   showAdvanced: boolean
   slotMetadata: Map<string, WidgetSlotMetadata>
   nodeExecId: NodeExecutionId | null
-  nodeErrors: Parameters<typeof hasWidgetError>[2]
+  rootGraphId: RootGraphId | undefined
+  nodeErrors: ComputedRef<Record<string, NodeError> | null>
   widgetValueStore: ReturnType<typeof useWidgetValueStore>
-  executionErrorStore: ReturnType<typeof useExecutionErrorStore>
   missingModelStore: ReturnType<typeof useMissingModelStore>
   missingMediaStore: ReturnType<typeof useMissingMediaStore>
   ui: WidgetUiCallbacks
@@ -158,7 +168,7 @@ interface WidgetProcessingContext {
 
 function resolveWidgetComponent(
   type: string,
-  renderState: WidgetRenderState
+  renderState: WidgetRenderState,
 ): ProcessedWidget['vueComponent'] {
   if (renderState.renderer === 'dom') return WidgetDOM
   if (renderState.renderer === 'legacy') return WidgetLegacy
@@ -175,7 +185,7 @@ function widgetTooltipFullValue(type: string, value: WidgetValue) {
 
 function widgetContextMenu(
   ctx: WidgetProcessingContext,
-  widgetName: string
+  widgetName: string,
 ): ((e: PointerEvent) => void) | undefined {
   const { handleNodeRightClick } = ctx.ui
   if (!handleNodeRightClick) return undefined
@@ -189,7 +199,7 @@ function widgetContextMenu(
 
 function processWidget(
   id: WidgetId,
-  ctx: WidgetProcessingContext
+  ctx: WidgetProcessingContext,
 ): ProcessedWidget | null {
   const widgetState = ctx.widgetValueStore.getWidget(id)
   if (!widgetState?.type) return null
@@ -203,20 +213,11 @@ function processWidget(
   const tooltipText = computed(() =>
     ctx.ui.getTooltipText(
       { name, tooltip: renderState.tooltip },
-      widgetTooltipFullValue(type, widgetState.value)
-    )
+      widgetTooltipFullValue(type, widgetState.value),
+    ),
   )
 
-  const error = computed(() =>
-    hasWidgetError(
-      { name, errorTarget },
-      ctx.nodeExecId,
-      ctx.nodeErrors,
-      ctx.executionErrorStore,
-      ctx.missingModelStore,
-      ctx.missingMediaStore
-    )
-  )
+  const error = computed(() => hasWidgetError({ name, errorTarget }, ctx))
 
   const vueComponent = resolveWidgetComponent(type, renderState)
   const rendersTextarea = vueComponent === getComponent('textarea')
@@ -248,14 +249,14 @@ function processWidget(
     visible: isWidgetVisible(
       visibility,
       ctx.showAdvanced,
-      slotInfo?.linked || slotInfo?.promoted
+      slotInfo?.linked || slotInfo?.promoted,
     ),
     suppressedByConnection: visibility?.suppression.byConnection ?? false,
     updateHandler: (next) => setWidgetValue(id, next),
     get tooltipText() {
       return tooltipText.value
     },
-    slotMetadata: slotInfo
+    slotMetadata: slotInfo,
   }
 }
 
@@ -266,7 +267,7 @@ export function computeProcessedWidgets({
   showAdvanced,
   isGraphReady,
   rootGraph,
-  ui
+  ui,
 }: ComputeProcessedWidgetsOptions): ProcessedWidget[] {
   if (!nodeData) return []
 
@@ -281,75 +282,35 @@ export function computeProcessedWidgets({
       : createNodeExecutionId([nodeData.id])
 
   const hostNode = getHostNode(rootGraph, nodeData)
+  const rootGraphId = rootGraph ? toRootGraphId(rootGraph.id) : undefined
   const ids = resolveWidgetIds(
     graphId,
     nodeData.id,
     widgetIds,
-    widgetValueStore
+    widgetValueStore,
   )
   const graphRef = hostNode?.graph ?? rootGraph
   const slotMetadata = buildSlotMetadata(
     hostNode?.inputs,
     graphRef,
-    nodeData.id
+    nodeData.id,
   )
   const ctx: WidgetProcessingContext = {
     nodeData,
     showAdvanced,
     slotMetadata,
     nodeExecId,
-    nodeErrors: nodeExecId
-      ? executionErrorStore.lastNodeErrors?.[nodeExecId]
-      : undefined,
+    rootGraphId,
+    nodeErrors: computed(() =>
+      rootGraphId ? executionErrorStore.nodeErrorsFor(rootGraphId) : null,
+    ),
     widgetValueStore,
-    executionErrorStore,
     missingModelStore,
     missingMediaStore,
-    ui
+    ui,
   }
 
   return Array.from(new Set(ids))
     .map((id) => processWidget(id, ctx))
     .filter((widget): widget is ProcessedWidget => widget !== null)
-}
-
-export function computeInputRows(
-  nodeData: NodeState | undefined,
-  rootGraph: LGraph | null
-): WidgetGridItem[] {
-  const hostNode = nodeData && getHostNode(rootGraph, nodeData)
-  const graphRef = hostNode?.graph
-  if (!nodeData || !hostNode || !graphRef) return []
-  const linkStore = useLinkStore()
-  const scope = graphScopeOf(graphRef)
-  return nodeData.inputs.flatMap((input, index) => {
-    const role = autogrowInputRole(hostNode, input)
-    if (!role) return []
-    const link = linkStore.getInputSlotLink(scope, nodeData.id, index)
-    return [
-      {
-        inputRole: role === 'group' ? 'autogrowGroup' : 'socket',
-        renderKey: `input:${input.name}`,
-        name: input.name,
-        label: input.label ?? input.localized_name,
-        type: String(input.type),
-        value: undefined,
-        slotMetadata: createSlotMetadata(input, index, link, graphRef),
-        visible: role === 'child'
-      }
-    ]
-  })
-}
-
-export function withInputRows(
-  widgets: WidgetGridItem[],
-  inputRows: WidgetGridItem[]
-): WidgetGridItem[] {
-  const rows = [...widgets]
-  for (const row of inputRows) {
-    const index = row.slotMetadata?.index ?? -1
-    const next = rows.findIndex((r) => (r.slotMetadata?.index ?? -1) > index)
-    rows.splice(next === -1 ? rows.length : next, 0, row)
-  }
-  return rows
 }

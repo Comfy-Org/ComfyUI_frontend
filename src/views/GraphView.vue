@@ -16,6 +16,7 @@
       </GraphCanvas>
     </div>
     <LinearView v-if="linearMode" />
+    <SignedOutPreviewBanner v-if="isGuestPreview && !linearMode" />
     <template v-if="isBuilderMode">
       <BuilderToolbar />
       <BuilderMenu />
@@ -24,7 +25,7 @@
   </div>
 
   <AppToaster />
-  <ToastDock>
+  <ToastDock v-show="!platformFrame.isShown">
     <ModelImportProgressDialog />
     <AssetExportProgressDialog />
     <ManagerProgressToast />
@@ -48,7 +49,7 @@ import {
   onMounted,
   ref,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 
 import { runWhenGlobalIdle } from '@/base/common/async'
@@ -60,13 +61,14 @@ import ToastDock from '@comfyorg/design-system/toast/ToastDock'
 import AppToaster from '@/components/common/AppToaster.vue'
 import TourOverlay from '@/platform/onboarding/TourOverlay.vue'
 import PlatformFrameHost from '@/platform/workspace/platformFrame/PlatformFrameHost.vue'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import FirstRunTour from '@/renderer/extensions/firstRunTour/FirstRunTour.vue'
 import { registerCoreBottomPanelTabs } from '@/composables/bottomPanelTabs/registerCoreBottomPanelTabs'
 import { useProgressTextPreviews } from '@/composables/node/useProgressTextPreviews'
 import { registerCoreSidebarTabs } from '@/composables/sidebarTabs/registerCoreSidebarTabs'
 import { useBrowserTabTitle } from '@/composables/useBrowserTabTitle'
 import { useCoreCommands } from '@/composables/useCoreCommands'
-import { useQueuePolling } from '@/platform/remote/comfyui/useQueuePolling'
+import { useQueuePolling } from '@/platform/queue/runtime/useQueuePolling'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useServerReconnectLifecycle } from '@/composables/useServerReconnectLifecycle'
 import { useProgressFavicon } from '@/composables/useProgressFavicon'
@@ -100,15 +102,18 @@ import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDep
 import { setMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement/missingNodesNotice'
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import { setupAutoQueueHandler } from '@/services/autoQueueService'
+import { setupAutoQueueHandler } from '@/platform/queue/runtime/autoQueueService'
 import { useKeybindingService } from '@/platform/keybindings/keybindingService'
 import { useAppMode } from '@/composables/useAppMode'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import SignedOutPreviewBanner from '@/platform/cloud/signedOutPreview/SignedOutPreviewBanner.vue'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useMenuItemStore } from '@/stores/menuItemStore'
 import { useModelStore } from '@/stores/modelStore'
@@ -116,8 +121,8 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import {
   useQueuePendingTaskCountStore,
-  useQueueStore
-} from '@/stores/queueStore'
+  useQueueStore,
+} from '@/platform/queue/stores/queueStore'
 import { useServerConfigStore } from '@/stores/serverConfigStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
@@ -131,19 +136,25 @@ import BuilderToolbar from '@/components/builder/BuilderToolbar.vue'
 import LinearView from '@/views/LinearView.vue'
 import ManagerProgressToast from '@/platform/customNodes/manager/components/ManagerProgressToast.vue'
 
-setupAutoQueueHandler()
+onBeforeUnmount(setupAutoQueueHandler())
 useProgressFavicon()
 useProgressTextPreviews()
 useBrowserTabTitle()
 useDesktopCloudNotification()
 useSafeExtensionBootNotice()
 if (isCloud) {
-  const { markFor } = useDeploymentCompatibility()
+  const { markFor, failedCheckNodeTypes, retryPending } =
+    useDeploymentCompatibility()
+  const check = {
+    markFor,
+    failedCheckNodeTypes: () => failedCheckNodeTypes.value,
+    retryPending: () => retryPending.value,
+  }
   onBeforeUnmount(
     setMissingNodesNotice(
-      (nodeTypes, opening) =>
-        void noticeMissingNodes(nodeTypes, markFor, opening)
-    )
+      (rootGraphId, nodeTypes, opening) =>
+        void noticeMissingNodes(rootGraphId, nodeTypes, check, opening),
+    ),
   )
 }
 
@@ -153,10 +164,12 @@ const themeStore = useThemeStore()
 const queueStore = useQueueStore()
 const assetsStore = useAssetsStore()
 const versionCompatibilityStore = useVersionCompatibilityStore()
+const platformFrame = usePlatformFrameStore()
 const legacyMenuContainerRef = ref<HTMLDivElement | null>(null)
 const graphReady = ref(false)
 const { isBuilderMode, mode, isAppMode } = useAppMode()
 const { linearMode } = storeToRefs(useCanvasStore())
+const isGuestPreview = computed(() => isSignedOutPreview())
 const templateInputDownloadStore = useTemplateInputDownloadStore()
 const templateInputGraphSync = startTemplateInputDownloadGraphSync({
   getReferencedInputNames: () =>
@@ -167,11 +180,11 @@ const templateInputGraphSync = startTemplateInputDownloadGraphSync({
       refreshDownloadedTemplateInputBindings(
         useApp().rootGraph,
         scanAllMediaCandidates(useApp().rootGraph),
-        new Set(completedInputNames)
+        new Set(completedInputNames),
       )
       await runMissingMediaPipeline({
         rootGraph: useApp().rootGraph,
-        silent: true
+        silent: true,
       })
     } finally {
       // The transfers finished even if rebinding them did not. Releasing them
@@ -183,9 +196,9 @@ const templateInputGraphSync = startTemplateInputDownloadGraphSync({
   reportError: (error) => {
     reportError(error, {
       surface: 'graph',
-      errorType: 'workflow_template_input_refresh_failed'
+      errorType: 'workflow_template_input_refresh_failed',
     })
-  }
+  },
 })
 const stopTemplateInputDownloadTracking = startTemplateInputDownloadTracking()
 const stopModelDownloadTracking = startModelDownloadTracking()
@@ -197,7 +210,7 @@ function startModelDownloadTracking() {
     reportError(error, {
       surface: 'graph',
       errorType: 'workflow_model_download_tracking_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return () => undefined
   }
@@ -211,7 +224,7 @@ function startTemplateInputDownloadTracking() {
           (progress) => {
             templateInputDownloadStore.updateProgress(progress)
             templateInputGraphSync.handleProgress(progress)
-          }
+          },
         )) ||
       (() => undefined)
     )
@@ -219,7 +232,7 @@ function startTemplateInputDownloadTracking() {
     reportError(error, {
       surface: 'graph',
       errorType: 'workflow_template_input_tracking_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return () => undefined
   }
@@ -251,11 +264,11 @@ watch(
     if (isDesktop) {
       electronAPI().changeTheme({
         color: 'rgba(0, 0, 0, 0)',
-        symbolColor: newTheme.controls.inputTextColor
+        symbolColor: newTheme.controls.inputTextColor,
       })
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 /**
@@ -271,20 +284,20 @@ if (isDesktop) {
     () => queueStore.tasks,
     (newTasks, oldTasks) => {
       const oldRunningTaskIds = new Set(
-        oldTasks.filter((task) => task.isRunning).map((task) => task.jobId)
+        oldTasks.filter((task) => task.isRunning).map((task) => task.jobId),
       )
       newTasks
         .filter((task) => oldRunningTaskIds.has(task.jobId) && task.isHistory)
         .forEach((task) => {
           electronAPI().Events.incrementUserProperty(
             `execution:${task.displayStatus.toLowerCase()}`,
-            1
+            1,
           )
           electronAPI().Events.trackEvent('execution', {
-            status: task.displayStatus.toLowerCase()
+            status: task.displayStatus.toLowerCase(),
           })
         })
-    }
+    },
   )
 }
 
@@ -292,7 +305,7 @@ watchEffect(() => {
   const fontSize = settingStore.get('Comfy.TextareaWidget.FontSize')
   document.documentElement.style.setProperty(
     '--comfy-textarea-font-size',
-    `${fontSize}px`
+    `${fontSize}px`,
   )
 })
 
@@ -300,7 +313,7 @@ watchEffect(() => {
   const padding = settingStore.get('Comfy.TreeExplorer.ItemPadding')
   document.documentElement.style.setProperty(
     '--tree-item-padding',
-    `${padding}px`
+    `${padding}px`,
   )
 })
 
@@ -380,6 +393,7 @@ onBeforeUnmount(() => {
 })
 
 useEventListener(window, 'keydown', useKeybindingService().keybindHandler)
+useChromeZoomForwarding()
 
 const { wrapWithErrorHandling, wrapWithErrorHandlingAsync } = useErrorHandling()
 
@@ -407,8 +421,8 @@ const onGraphReady = () => {
       useEventListener(document, 'visibilitychange', () => {
         telemetry.trackPageVisibilityChanged(
           getPageVisibilityMetadata(
-            document.visibilityState as 'visible' | 'hidden'
-          )
+            document.visibilityState as 'visible' | 'hidden',
+          ),
         )
       })
     }
@@ -443,7 +457,7 @@ const onGraphReady = () => {
         // Broadcast our heartbeat
         tabCountChannel.postMessage({
           type: 'heartbeat',
-          tabId: currentTabId
+          tabId: currentTabId,
         })
 
         // Track tab count (include current tab)
@@ -461,8 +475,8 @@ const onGraphReady = () => {
         getShellLayoutSnapshot({
           view_mode: mode.value,
           is_app_mode: isAppMode.value,
-          right_side_panel_open: usePropertiesPanelStore().isOpen
-        })
+          right_side_panel_open: usePropertiesPanelStore().isOpen,
+        }),
       )
     }
 
@@ -473,7 +487,7 @@ const onGraphReady = () => {
     // Load server config
     wrapWithErrorHandling(useServerConfigStore().loadServerConfig)(
       SERVER_CONFIG_ITEMS as ServerConfig<ServerConfigValue>[],
-      settingStore.get('Comfy.Server.ServerConfigValues')
+      settingStore.get('Comfy.Server.ServerConfigValues'),
     )
 
     // Load model folders
@@ -481,7 +495,7 @@ const onGraphReady = () => {
 
     // Non-blocking load of node frequencies
     void wrapWithErrorHandlingAsync(
-      useNodeFrequencyStore().loadNodeFrequencies
+      useNodeFrequencyStore().loadNodeFrequencies,
     )()
 
     // Node defs now available after comfyApp.setup.

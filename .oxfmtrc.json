@@ -3,7 +3,7 @@
   "singleQuote": true,
   "tabWidth": 2,
   "semi": false,
-  "trailingComma": "none",
+  "trailingComma": "all",
   "printWidth": 80,
   "ignorePatterns": [
     "eslint-suppressions.json",

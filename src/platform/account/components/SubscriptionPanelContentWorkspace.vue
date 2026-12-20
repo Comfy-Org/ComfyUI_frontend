@@ -99,7 +99,7 @@
                   :class="
                     cn(
                       'm-0 font-bold text-foreground',
-                      showInactiveTeamSubscription ? 'text-base' : 'text-sm'
+                      showInactiveTeamSubscription ? 'text-base' : 'text-sm',
                     )
                   "
                 >
@@ -107,7 +107,7 @@
                     $t(
                       showInactiveTeamSubscription
                         ? 'subscription.inactiveTeamTitle'
-                        : 'subscription.workspaceNotSubscribed'
+                        : 'subscription.workspaceNotSubscribed',
                     )
                   }}
                 </h3>
@@ -116,7 +116,7 @@
                     $t(
                       showInactiveTeamSubscription
                         ? 'subscription.inactiveTeamDescription'
-                        : 'subscription.subscriptionRequiredMessage'
+                        : 'subscription.subscriptionRequiredMessage',
                     )
                   }}
                 </div>
@@ -144,7 +144,7 @@
                     $t(
                       showInactiveTeamSubscription
                         ? 'subscription.reactivatePlan'
-                        : 'subscription.subscribeNow'
+                        : 'subscription.subscribeNow',
                     )
                   }}
                 </Button>
@@ -260,7 +260,7 @@
                     $t(
                       isCloud
                         ? 'subscription.billingAndInvoices'
-                        : 'subscription.manageBilling'
+                        : 'subscription.manageBilling',
                     )
                   }}
                 </Button>
@@ -268,7 +268,7 @@
                      hideLifecycleCapabilities closes this for sales-managed
                      tiers (cloud common/billing/policy/capabilities.go). -->
                 <Button
-                  v-if="isSubscriptionCancelled && canReactivatePlan"
+                  v-if="isSubscriptionCanceled && canReactivatePlan"
                   size="lg"
                   variant="primary"
                   class="font-normal"
@@ -279,7 +279,7 @@
                 </Button>
                 <Button
                   v-else-if="
-                    !isSubscriptionCancelled &&
+                    !isSubscriptionCanceled &&
                     canAccessSubscriptionFeatures &&
                     canChangePlan
                   "
@@ -358,7 +358,7 @@
                       'icon-[lucide--check] size-3',
                       showInactiveTeamSubscription
                         ? 'text-muted-foreground'
-                        : 'text-foreground'
+                        : 'text-foreground',
                     )
                   "
                 />
@@ -407,14 +407,12 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import {
   hasEndingNoticeStarted,
-  isWithinEnterpriseEndingNotice,
-  isSalesManagedTier
+  isSalesManagedTier,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { IngestSubscriptionTier } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierBenefit } from '@/platform/billing/subscription/utils/tierBenefits'
@@ -433,7 +431,7 @@ import { useWorkspaceUI } from '@/platform/workspace/composables/useWorkspaceUI'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import {
   formatSubscriptionDate,
-  resolveSubscriptionTierKey
+  resolveSubscriptionTierKey,
 } from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
 import { productLink } from '@/platform/links/productLink'
 
@@ -443,22 +441,22 @@ const [DefineWorkspaceMenu, WorkspaceMenu] = createReusableTemplate()
 
 const workspaceStore = useWorkspaceIdentity()
 const isInPersonalWorkspace = computed(
-  () => workspaceStore.isInPersonalWorkspace
+  () => workspaceStore.isInPersonalWorkspace,
 )
 const { isWorkspaceSubscribed } = storeToRefs(useWorkspaceBillingStateStore())
 const { workspaceRole } = useWorkspaceUI()
 const {
   permissions,
-  isSubscriptionCancelled,
+  isSubscriptionCancelled: isSubscriptionCanceled,
   canReactivatePlan,
-  canOpenPricingSurface
+  canOpenPricingSurface,
 } = useBillingUI()
 const {
   canChangeSeats,
   canSubscribeSelfServe,
   runDeniedPaymentPastDue,
   endingNoticeStartsAt,
-  planKind
+  planKind,
 } = useBillingCapabilities()
 const { maxAvailable: freeRunsAllowance, quotaEnabled: freeRunsQuotaEnabled } =
   useFreeTierQuota()
@@ -482,7 +480,7 @@ const {
   isLoading,
   error,
   manageSubscription,
-  initialize
+  initialize,
 } = useBillingContext()
 
 const { showPricingTable } = useSubscriptionDialog()
@@ -497,12 +495,12 @@ const isSubscriptionEnded = computed(() => {
   if (subscriptionStatus.value === 'ended') return true
   if (canAccessSubscriptionFeatures.value) return false
   return (
-    isSubscriptionCancelled.value ||
+    isSubscriptionCanceled.value ||
     (isInPersonalWorkspace.value && billingStatus.value === 'inactive')
   )
 })
 
-// Show subscribe prompt to owners without active subscription. A cancelled plan
+// Show subscribe prompt to owners without active subscription. A canceled plan
 // stays active until its end date, so it keeps the subscribed treatment.
 const showSubscribePrompt = computed(() => {
   if (
@@ -512,7 +510,7 @@ const showSubscribePrompt = computed(() => {
   )
     return false
   if (isSubscriptionEnded.value) return true
-  if (isSubscriptionCancelled.value) return false
+  if (isSubscriptionCanceled.value) return false
   if (
     subscription.value &&
     !isFreeTierPlan.value &&
@@ -524,7 +522,7 @@ const showSubscribePrompt = computed(() => {
 })
 
 const canChangePlan = computed(() =>
-  isCloud ? canChangeSeats.value : permissions.value.canManageSubscription
+  isCloud ? canChangeSeats.value : permissions.value.canManageSubscription,
 )
 
 // The never-subscribed upsell is Cloud-only; on Local the policy table keeps
@@ -534,7 +532,7 @@ const showTeamSubscribePrompt = computed(
   () =>
     showSubscribePrompt.value &&
     !isInPersonalWorkspace.value &&
-    (isCloud || (isSubscriptionEnded.value && isTeamPlan.value))
+    (isCloud || (isSubscriptionEnded.value && isTeamPlan.value)),
 )
 
 const showInactiveTeamSubscription = computed(
@@ -542,17 +540,17 @@ const showInactiveTeamSubscription = computed(
     permissions.value.canManageSubscription &&
     !isInPersonalWorkspace.value &&
     isSubscriptionEnded.value &&
-    isTeamPlan.value
+    isTeamPlan.value,
 )
 
 const isPersonalFree = computed(
   () =>
     isInPersonalWorkspace.value &&
-    (showSubscribePrompt.value || isFreeTierPlan.value)
+    (showSubscribePrompt.value || isFreeTierPlan.value),
 )
 
 const isTeamActive = computed(
-  () => isTeamPlan.value && canAccessSubscriptionFeatures.value
+  () => isTeamPlan.value && canAccessSubscriptionFeatures.value,
 )
 
 const isMemberView = computed(() => {
@@ -565,7 +563,7 @@ const isMemberView = computed(() => {
 })
 
 const showZeroState = computed(
-  () => showTeamSubscribePrompt.value || isMemberView.value
+  () => showTeamSubscribePrompt.value || isMemberView.value,
 )
 
 function handleSubscribeWorkspace() {
@@ -581,7 +579,7 @@ function handleUpgrade() {
 function handleViewMoreDetails() {
   window.open(
     productLink('https://comfy.org/cloud/pricing/', 'subscription_panel'),
-    '_blank'
+    '_blank',
   )
 }
 
@@ -590,58 +588,41 @@ async function handleRetry() {
 }
 
 const isYearlySubscription = computed(
-  () => subscription.value?.duration === 'ANNUAL'
+  () => subscription.value?.duration === 'ANNUAL',
 )
 
 const formattedRenewalDate = computed(() =>
-  formatSubscriptionDate(subscription.value?.renewalDate, locale.value)
+  formatSubscriptionDate(subscription.value?.renewalDate, locale.value),
 )
 
 const formattedEndDate = computed(() =>
-  formatSubscriptionDate(subscription.value?.endDate, locale.value)
+  formatSubscriptionDate(subscription.value?.endDate, locale.value),
 )
 
 const {
   scheduledChange,
   planName: scheduledPlanName,
-  formattedDate: formattedChangeDate
+  formattedDate: formattedChangeDate,
 } = useScheduledPlanChange()
 
 const isNonCatalogPlan = computed(() =>
-  isSalesManagedTier(subscription.value?.tier)
-)
-
-const isEnterprisePlan = computed(() =>
-  pendingServerFact('BE-25244', subscription.value?.tier === 'ENTERPRISE')
+  isSalesManagedTier(subscription.value?.tier),
 )
 
 const isEndedEnterprise = computed(
-  () =>
-    (flags.billingNewUxEnabled
-      ? planKind.value === 'sales_managed'
-      : isEnterprisePlan.value) && isSubscriptionEnded.value
+  () => planKind.value === 'sales_managed' && isSubscriptionEnded.value,
 )
 
-const hasScheduledEnterpriseEnd = computed(() => {
-  if (flags.billingNewUxEnabled) return endingNoticeStartsAt.value !== null
-  const endDate = subscription.value?.endDate
-  return pendingServerFact(
-    'BE-25244',
-    isEnterprisePlan.value && !!endDate && !Number.isNaN(Date.parse(endDate))
-  )
-})
+const hasScheduledEnterpriseEnd = computed(
+  () => endingNoticeStartsAt.value !== null,
+)
 
 const now = useTimestamp({ interval: 60_000 })
 
 const isQuietEnterpriseEnding = computed(
   () =>
     hasScheduledEnterpriseEnd.value &&
-    !(flags.billingNewUxEnabled
-      ? hasEndingNoticeStarted(endingNoticeStartsAt.value, now.value)
-      : pendingServerFact(
-          'BE-25244',
-          isWithinEnterpriseEndingNotice(subscription.value?.endDate, now.value)
-        ))
+    !hasEndingNoticeStarted(endingNoticeStartsAt.value, now.value),
 )
 
 const currentBillingBanner = useBillingBanner()
@@ -649,10 +630,10 @@ const legacyBillingBanner = useBillingBannerLegacy()
 const billingBannerKind = computed(() =>
   flags.billingNewUxEnabled
     ? currentBillingBanner.kind.value
-    : legacyBillingBanner.kind.value
+    : legacyBillingBanner.kind.value,
 )
 const creditsTile = computed(() =>
-  flags.billingNewUxEnabled ? CreditsTile : CreditsTileLegacy
+  flags.billingNewUxEnabled ? CreditsTile : CreditsTileLegacy,
 )
 
 // An end-dated Enterprise plan never shows the amber card; inside the notice
@@ -660,31 +641,31 @@ const creditsTile = computed(() =>
 // still rolling out, so the card stays wherever the ending banner is not shown.
 const showSubscriptionStateCard = computed(
   () =>
-    isSubscriptionCancelled.value &&
+    isSubscriptionCanceled.value &&
     !isSubscriptionEnded.value &&
     !hasScheduledEnterpriseEnd.value &&
-    billingBannerKind.value !== 'ending'
+    billingBannerKind.value !== 'ending',
 )
 
 const subscriptionStateCardTitle = computed(() =>
-  t('subscription.canceledCard.title')
+  t('subscription.canceledCard.title'),
 )
 
 const subscriptionStateCardDescription = computed(() =>
   formattedEndDate.value
     ? t('subscription.canceledCard.description', {
-        date: formattedEndDate.value
+        date: formattedEndDate.value,
       })
-    : t('subscription.canceledCard.descriptionWithoutDate')
+    : t('subscription.canceledCard.descriptionWithoutDate'),
 )
 
 const planStatusBadge = computed(() => {
   if (isSubscriptionEnded.value)
     return {
       label: t('subscription.inactive.badge'),
-      severity: 'secondary' as const
+      severity: 'secondary' as const,
     }
-  if (isSubscriptionCancelled.value && !hasScheduledEnterpriseEnd.value)
+  if (isSubscriptionCanceled.value && !hasScheduledEnterpriseEnd.value)
     return { label: t('subscription.canceled'), severity: 'warning' as const }
   return null
 })
@@ -692,7 +673,7 @@ const planStatusBadge = computed(() => {
 const planDateDisplay = computed(() => {
   if (!canAccessSubscriptionFeatures.value || isSubscriptionEnded.value)
     return ''
-  if (isSubscriptionCancelled.value) {
+  if (isSubscriptionCanceled.value) {
     if (isQuietEnterpriseEnding.value) return ''
     return formattedEndDate.value
       ? t('subscription.endsOnDate', { date: formattedEndDate.value })
@@ -702,7 +683,7 @@ const planDateDisplay = computed(() => {
     return scheduledPlanName.value && formattedChangeDate.value
       ? t('subscription.changesToPlanOnDate', {
           plan: scheduledPlanName.value,
-          date: formattedChangeDate.value
+          date: formattedChangeDate.value,
         })
       : ''
   }
@@ -726,7 +707,7 @@ const SALES_MANAGED_TIER_NAME_KEYS: Partial<
 > = { ENTERPRISE: 'subscription.tiers.enterprise.name' }
 
 function salesManagedTierNameKey(
-  tier: IngestSubscriptionTier | null | undefined
+  tier: IngestSubscriptionTier | null | undefined,
 ): string | undefined {
   return tier && Object.hasOwn(SALES_MANAGED_TIER_NAME_KEYS, tier)
     ? SALES_MANAGED_TIER_NAME_KEYS[tier]
@@ -737,7 +718,7 @@ const planDisplayName = computed(() => {
   if (isNonCatalogPlan.value)
     return t(
       salesManagedTierNameKey(subscription.value?.tier) ??
-        'subscription.unknownTierName'
+        'subscription.unknownTierName',
     )
   return isTeamPlan.value
     ? t('subscription.teamPlanName')
@@ -745,14 +726,14 @@ const planDisplayName = computed(() => {
 })
 
 const tierKey = computed(() =>
-  resolveSubscriptionTierKey(subscription.value?.tier)
+  resolveSubscriptionTierKey(subscription.value?.tier),
 )
 
 const TEAM_PERK_KEYS = [
   'inviteMembers',
   'concurrentRuns',
   'sharedCreditPool',
-  'rolePermissions'
+  'rolePermissions',
 ] as const
 
 const tierBenefits = computed((): TierBenefit[] => {
@@ -761,7 +742,7 @@ const tierBenefits = computed((): TierBenefit[] => {
     return TEAM_PERK_KEYS.map((key) => ({
       key,
       type: 'feature',
-      label: t(`subscription.teamPerks.${key}`)
+      label: t(`subscription.teamPerks.${key}`),
     }))
   }
   if (isPersonalFree.value) {
@@ -773,18 +754,18 @@ const tierBenefits = computed((): TierBenefit[] => {
               type: 'feature' as const,
               label: t(
                 'subscription.freePerks.freeRuns',
-                freeRunsAllowance.value
-              )
-            }
+                freeRunsAllowance.value,
+              ),
+            },
           ]
         : []),
       {
         key: 'maxRuntime',
         type: 'feature',
         label: t('subscription.freePerks.maxRuntime', {
-          duration: t('subscription.maxDuration.free')
-        })
-      }
+          duration: t('subscription.maxDuration.free'),
+        }),
+      },
     ]
   }
   return getCommonTierBenefits(tierKey.value, t, n)

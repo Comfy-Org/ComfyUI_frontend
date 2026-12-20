@@ -1,9 +1,16 @@
 import type { Locator, Page } from '@playwright/test'
 
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPageCore } from '@e2e/fixtures/comfyPageCore'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSelectDropdown'
+
+type ComfyPageHost = ComfyPageCore & {
+  readonly appMode: {
+    readonly linearWidgets: Locator
+    readonly runButton: Locator
+  }
+}
 
 /**
  * Helper for interacting with widgets rendered in app mode (linear view).
@@ -13,7 +20,7 @@ import { WidgetSelectDropdownFixture } from '@e2e/fixtures/components/WidgetSele
  * `graphId:nodeId:widgetName` WidgetEntityId.
  */
 export class AppModeWidgetHelper {
-  constructor(private readonly comfyPage: ComfyPage) {}
+  constructor(private readonly comfyPage: ComfyPageHost) {}
 
   private get page(): Page {
     return this.comfyPage.page
@@ -52,14 +59,14 @@ export class AppModeWidgetHelper {
 
     const bottomRightCorner = {
       x: box.x + box.width - 3,
-      y: box.y + box.height - 3
+      y: box.y + box.height - 3,
     }
     await this.page.mouse.move(bottomRightCorner.x, bottomRightCorner.y)
     await this.page.mouse.down()
     await this.page.mouse.move(
       bottomRightCorner.x,
       bottomRightCorner.y + deltaY,
-      { steps: 10 }
+      { steps: 10 },
     )
     await this.page.mouse.up()
   }
@@ -86,7 +93,7 @@ export class AppModeWidgetHelper {
   /** Select an option from a combo/select widget. */
   async selectOption(key: string, optionName: string) {
     await new WidgetSelectDefaultFixture(this.getWidgetItem(key)).selectOption(
-      optionName
+      optionName,
     )
   }
 
@@ -105,11 +112,11 @@ export class AppModeWidgetHelper {
           body: JSON.stringify({
             prompt_id: 'test-id',
             number: 1,
-            node_errors: {}
-          })
+            node_errors: {},
+          }),
         })
       },
-      { times: 1 }
+      { times: 1 },
     )
 
     const responsePromise = this.page.waitForResponse('**/api/prompt')

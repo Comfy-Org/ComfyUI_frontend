@@ -12,7 +12,7 @@ export class NodeTemplatesHelper {
 
   constructor(
     private readonly comfyPage: ComfyPage,
-    private readonly userData: UserDataHelper
+    private readonly userData: UserDataHelper,
   ) {
     this.manageDialog = new NodeTemplatesManageDialog(comfyPage.page)
   }
@@ -24,16 +24,47 @@ export class NodeTemplatesHelper {
     await this.userData.delete(TEMPLATES_FILE)
   }
 
+  async store(templates: { name: string; items: unknown }[]) {
+    await this.userData.write(
+      TEMPLATES_FILE,
+      JSON.stringify(
+        templates.map(({ name, items }) => ({
+          name,
+          data: JSON.stringify(items),
+        })),
+      ),
+    )
+  }
+
+  /**
+   * Title of the node linked into each connected input of the node titled `title`.
+   */
+  linkedInputOrigins(title: string): Promise<Record<string, string>> {
+    return this.comfyPage.page.evaluate((title) => {
+      const graph = window.app!.graph
+      const matches = graph.nodes.filter((n) => n.title === title)
+      if (matches.length !== 1) throw new Error(`Need one node "${title}"`)
+      const [node] = matches
+      return Object.fromEntries(
+        node.inputs.flatMap((input) => {
+          const link = input.link == null ? null : graph.links.get(input.link)
+          const origin = link && graph.getNodeById(link.origin_id)
+          return origin ? [[input.name, origin.title]] : []
+        }),
+      )
+    }, title)
+  }
+
   private async openCanvasMenu(): Promise<void> {
     await this.comfyPage.canvasOps.mouseClickAt(
       DefaultGraphNewMenuPositions.emptyCanvasClick,
-      { button: 'right' }
+      { button: 'right' },
     )
   }
 
   private async openTemplateSubmenu(): Promise<void> {
     await this.openCanvasMenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Node Templates')
+    await this.comfyPage.contextMenu.clickMenuEntry('Node Templates')
   }
 
   async saveKSamplerAsTemplate(name: string): Promise<void> {
@@ -46,13 +77,11 @@ export class NodeTemplatesHelper {
 
   async saveSelectionAsTemplate(name: string): Promise<void> {
     await this.openCanvasMenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem(
-      'Save Selected as Template'
-    )
+    await this.comfyPage.contextMenu.clickMenuEntry('Save Selected as Template')
     const storeResponse = this.comfyPage.page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
-        response.url().includes(`/api/userdata/${TEMPLATES_FILE}`)
+        response.url().includes(`/api/userdata/${TEMPLATES_FILE}`),
     )
     await this.comfyPage.nodeOps.fillPromptDialog(name)
     const response = await storeResponse
@@ -61,13 +90,13 @@ export class NodeTemplatesHelper {
 
   async insertTemplate(name: string): Promise<void> {
     await this.openTemplateSubmenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem(name)
+    await this.comfyPage.contextMenu.clickMenuEntry(name)
     await this.comfyPage.contextMenu.waitForHidden()
   }
 
   async openManageDialog(): Promise<void> {
     await this.openTemplateSubmenu()
-    await this.comfyPage.contextMenu.clickLitegraphMenuItem('Manage')
+    await this.comfyPage.contextMenu.clickMenuEntry('Manage')
     await this.manageDialog.waitForVisible()
   }
 }

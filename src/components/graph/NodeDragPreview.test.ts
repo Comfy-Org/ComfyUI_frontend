@@ -1,4 +1,4 @@
-import { render } from '@testing-library/vue'
+import { render, screen } from '@testing-library/vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -11,8 +11,8 @@ vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'),
 
   () => ({
-    default: { template: '<div data-testid="node-preview" />' }
-  })
+    default: { template: '<div data-testid="node-preview" />' },
+  }),
 )
 
 const nodeDef = fromPartial<ComfyNodeDefImpl>({ name: 'TestNode' })
@@ -61,6 +61,9 @@ describe('NodeDragPreview', () => {
     vi.advanceTimersByTime(16)
     await nextTick()
 
+    expect(screen.getByTestId('node-preview')).toHaveAttribute(
+      'data-translucent',
+    )
     expect(ghostElement()?.style.transform).toBe('translate(112px, 212px)')
 
     vi.advanceTimersByTime(16)

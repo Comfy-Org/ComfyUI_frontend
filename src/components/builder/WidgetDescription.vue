@@ -17,7 +17,7 @@ const { widget } = defineProps<{
 }>()
 
 const placeholder = computed(() =>
-  t('linearMode.arrange.descriptionPlaceholder')
+  t('linearMode.arrange.descriptionPlaceholder'),
 )
 
 const isEditing = ref(false)

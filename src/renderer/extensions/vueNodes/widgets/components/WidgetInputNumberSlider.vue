@@ -6,7 +6,7 @@
         cn(
           WidgetInputBaseClass,
           'flex items-center gap-2 pr-2 pl-3 not-disabled:bg-transparent not-disabled:hover:bg-muted',
-          useWidgetHeight()
+          useWidgetHeight(),
         )
       "
     >
@@ -24,11 +24,11 @@
         :min="options.min"
         :max="options.max"
         :disabled="options.disabled"
-        :format-options="{
-          minimumFractionDigits: precision,
-          maximumFractionDigits: precision
-        }"
+        :format-options="
+          numericFormatOptions(precision, { trimZeros, value: modelValue })
+        "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
+        @keydown.capture="stepByKey"
       >
         <NumberFieldInput
           :id="inputId"
@@ -49,14 +49,20 @@ import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldIn
 import { useWidgetHeight } from '@/types/widgetTypes'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
+  numericFormatOptions,
+  precisionOption,
+} from '@/lib/litegraph/src/utils/numericWidget'
+import {
   STANDARD_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
 import {
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { WidgetInputBaseClass } from './layout'
@@ -72,18 +78,19 @@ const options = computed(() => widgetOptions(widgetId))
 const modelValue = defineModel<number>({ default: 0 })
 const inputId = useId()
 
-const updateLocalValue = (newValue: number[] | undefined): void => {
-  if (newValue?.length) modelValue.value = newValue[0]
-}
-
 const filteredProps = computed(() =>
-  filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS),
 )
 
-const precision = computed(() => {
-  const p = options.value.precision
-  return typeof p === 'number' && p >= 0 ? p : undefined
-})
+const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros'),
+)
 
 const step = useNumberStepCalculation(options, precision, true)
+const { slideTo, stepByKey } = useSliderStepping(modelValue, options, step)
+
+function updateLocalValue(newValue: number[] | undefined) {
+  if (newValue?.length) slideTo(newValue[0])
+}
 </script>

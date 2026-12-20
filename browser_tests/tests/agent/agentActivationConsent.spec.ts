@@ -14,8 +14,8 @@ test.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true'
-      }
+        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+      },
     })
 
     test('opens before consent and resumes the held first send exactly once', async ({
@@ -23,23 +23,23 @@ test.describe(
       agentConsentWrites,
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       await expect(agentPanel.root).toBeVisible()
       await expect(agentPanel.openButton).toHaveAttribute(
         'aria-pressed',
-        'true'
+        'true',
       )
 
       await agentPanel.composer.fill('Build a product photo workflow')
       await agentPanel.sendButton.click()
 
       const dialog = comfyPage.page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
       await expect(dialog).toBeVisible()
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Build a product photo workflow'
+        'Build a product photo workflow',
       ])
       await expect(agentPanel.sendingSpinner).toBeVisible()
       expect(postedMessages).toHaveLength(0)
@@ -64,18 +64,18 @@ test.describe(
     test('keeps a cancelled held draft unsent and lets the user retry', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
       await agentPanel.composer.fill('Build a product photo workflow')
       await agentPanel.sendButton.click()
 
       const dialog = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
       await expect(dialog).toBeVisible()
       await expect(agentPanel.userMessageBubbles).toHaveText([
-        'Build a product photo workflow'
+        'Build a product photo workflow',
       ])
       await page.keyboard.press('Escape')
 
@@ -83,7 +83,7 @@ test.describe(
       expect(postedMessages).toHaveLength(0)
       await expect(agentPanel.userMessageBubbles).toHaveCount(0)
       await expect(agentPanel.composer).toHaveText(
-        'Build a product photo workflow'
+        'Build a product photo workflow',
       )
 
       await agentPanel.sendButton.click()
@@ -93,7 +93,47 @@ test.describe(
         .click()
       await expect.poll(() => postedMessages).toHaveLength(1)
     })
-  }
+
+    // FRONT-4420: https://linear.app/comfyorg/issue/FRONT-4420
+    test('withdraws a held send when consent is skipped and posts once after a later accept', async ({
+      agentPanel,
+      comfyPage,
+      postedMessages,
+    }) => {
+      const page = comfyPage.page
+      const dialog = page.getByRole('dialog', {
+        name: enMessages.agent.consent.title,
+      })
+      await agentPanel.composer.fill('Build a product photo workflow')
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.reject })
+        .click()
+
+      await expect(dialog).toHaveCount(0)
+      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
+      await expect(agentPanel.composer).toHaveText(
+        'Build a product photo workflow',
+      )
+      await expect(agentPanel.sendingSpinner).toHaveCount(0)
+      expect(postedMessages).toHaveLength(0)
+
+      await agentPanel.sendButton.click()
+      await expect(dialog).toBeVisible()
+      await dialog
+        .getByRole('button', { name: enMessages.agent.consent.accept })
+        .click()
+
+      await expect.poll(() => postedMessages).toHaveLength(1)
+      await expect(agentPanel.userMessageBubbles).toHaveText([
+        'Build a product photo workflow',
+      ])
+      await expect(agentPanel.composer).toHaveText('')
+      expect(postedMessages).toHaveLength(1)
+    })
+  },
 )
 
 telemetryTest.describe(
@@ -105,8 +145,8 @@ telemetryTest.describe(
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
           'true',
-        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true'
-      }
+        'Comfy.AgentPanel.onboarded.test-user-e2e.ws-personal': 'true',
+      },
     })
 
     telemetryTest(
@@ -116,12 +156,12 @@ telemetryTest.describe(
         agentPanel,
         comfyPage,
         consentTelemetry,
-        postedMessages
+        postedMessages,
       }) => {
         const page = comfyPage.page
         const paywall = agentPanel.creditsExhaustedPaywall
         const dialog = page.getByRole('dialog', {
-          name: enMessages.agent.consent.title
+          name: enMessages.agent.consent.title,
         })
 
         await agentBilling.waitForInitialStatusResponse()
@@ -129,7 +169,7 @@ telemetryTest.describe(
         const exhaustedStatus = page.waitForResponse(
           (response) =>
             response.request().method() === 'GET' &&
-            new URL(response.url()).pathname === '/api/billing/status'
+            new URL(response.url()).pathname === '/api/billing/status',
         )
         await comfyPage.workflow.reloadAndWaitForApp()
         await exhaustedStatus
@@ -152,8 +192,8 @@ telemetryTest.describe(
             consentTelemetry.filter(
               ({ event, properties }) =>
                 event === 'app:agent_paywall_shown' &&
-                properties.surface === 'credits_exhausted'
-            )
+                properties.surface === 'credits_exhausted',
+            ),
           ).toEqual([])
         } finally {
           acceptanceRefresh.release()
@@ -165,12 +205,12 @@ telemetryTest.describe(
           consentTelemetry.filter(
             ({ event, properties }) =>
               event === 'app:agent_paywall_shown' &&
-              properties.surface === 'credits_exhausted'
-          )
+              properties.surface === 'credits_exhausted',
+          ),
         ).toEqual([])
-      }
+      },
     )
-  }
+  },
 )
 
 test.describe(
@@ -183,14 +223,14 @@ test.describe(
       agentPanel,
       agentConsentWrites,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
       const consent = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
       const coach = page.getByRole('dialog', {
-        name: enMessages.agent.coachTitle
+        name: enMessages.agent.coachTitle,
       })
 
       await test.step('The launch card appears over Agent', async () => {
@@ -215,7 +255,7 @@ test.describe(
         await expect(consent).toHaveCount(0)
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -226,124 +266,58 @@ test.describe(
       agentConsentAccepted: false,
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
-          'true'
+          'true',
+      },
+    })
+
+    test('sends the first message after consent is saved while the tour is still open', async ({
+      agentConsentSave,
+      agentConsentWrites,
+      agentPanel,
+      comfyPage,
+      postedMessages,
+    }) => {
+      const page = comfyPage.page
+      const coach = page.getByRole('dialog', {
+        name: enMessages.agent.coachTitle,
+      })
+      let finishConsentSave!: () => void
+      agentConsentSave.pending = new Promise<void>((resolve) => {
+        finishConsentSave = resolve
+      })
+
+      await agentPanel.composer.fill('Build a product photo workflow')
+      await agentPanel.sendButton.click()
+      await expect(agentPanel.consentDialog).toBeVisible()
+      try {
+        await agentPanel.consentAcceptButton.click()
+        await expect.poll(() => agentConsentWrites).toEqual([true])
+        await expect(agentPanel.consentAcceptButton).toBeDisabled()
+        expect(postedMessages).toHaveLength(0)
+      } finally {
+        finishConsentSave()
       }
-    })
 
-    for (const tourAction of ['finish', 'skip'] as const) {
-      test(`resumes one held send after the user ${tourAction === 'finish' ? 'finishes' : 'skips'} the tour`, async ({
-        agentPanel,
-        comfyPage,
-        postedMessages
-      }) => {
-        const page = comfyPage.page
-        const consent = page.getByRole('dialog', {
-          name: enMessages.agent.consent.title
-        })
-
-        await expect(agentPanel.root).toBeVisible()
-        await expect(consent).toHaveCount(0)
-        await agentPanel.composer.fill('Build a product photo workflow')
-        await agentPanel.sendButton.click()
-
-        await expect(consent).toBeVisible()
-        expect(postedMessages).toHaveLength(0)
-        await consent
-          .getByRole('button', { name: enMessages.agent.consent.accept })
-          .click()
-
-        const coachTitles = [
-          enMessages.agent.coachTitle,
-          enMessages.agent.coachWorkflowTitle,
-          enMessages.agent.coachHistoryTitle
-        ]
-        await expect(
-          page.getByRole('dialog', { name: coachTitles[0] })
-        ).toBeVisible()
-        expect(postedMessages).toHaveLength(0)
-
-        if (tourAction === 'skip') {
-          await page
-            .getByRole('dialog', { name: coachTitles[0] })
-            .getByRole('button', { name: enMessages.agent.skip })
-            .click()
-        } else {
-          for (const [index, title] of coachTitles.entries()) {
-            await page
-              .getByRole('dialog', { name: title })
-              .getByRole('button', {
-                name:
-                  index === coachTitles.length - 1
-                    ? enMessages.onboardingCoachmarks.done
-                    : enMessages.g.next
-              })
-              .click()
-          }
-        }
-
-        await expect.poll(() => postedMessages).toHaveLength(1)
-        await agentPanel.openButton.click()
-        await expect(agentPanel.root).toHaveCount(0)
-        await agentPanel.openButton.click()
-        await expect(agentPanel.root).toBeVisible()
-        await expect(consent).toHaveCount(0)
-        await expect.poll(() => postedMessages).toHaveLength(1)
-      })
-    }
-
-    test('shows the hold notice and keeps the draft when the tour is left untouched', async ({
-      agentPanel,
-      comfyPage,
-      postedMessages
-    }) => {
-      const page = comfyPage.page
-      const consent = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
-      })
-      const coach = page.getByRole('dialog', {
-        name: enMessages.agent.coachTitle
-      })
-      const draft = 'Build a product photo workflow'
-
-      await agentPanel.composer.fill(draft)
-      await agentPanel.sendButton.click()
-      await consent
-        .getByRole('button', { name: enMessages.agent.consent.accept })
-        .click()
-
+      await expect(agentPanel.consentDialog).toHaveCount(0)
       await expect(coach).toBeVisible()
-      await expect(agentPanel.userMessageBubbles).toHaveText([draft])
-      await expect(coach.getByTestId('agent-coach-hold-notice')).toHaveText(
-        enMessages.agent.coachHoldNotice
-      )
-      expect(postedMessages).toHaveLength(0)
-
-      await agentPanel.openButton.dispatchEvent('click')
-      await expect(agentPanel.root).toHaveCount(0)
-      await agentPanel.openButton.click()
-      await expect(agentPanel.root).toBeVisible()
-      await expect(agentPanel.userMessageBubbles).toHaveCount(0)
-      await expect(agentPanel.composer).toHaveText(draft)
-      expect(postedMessages).toHaveLength(0)
-
-      await coach.getByRole('button', { name: enMessages.agent.skip }).click()
-      await expect(coach).toHaveCount(0)
-      await agentPanel.sendButton.click()
-      await expect(consent).toHaveCount(0)
       await expect.poll(() => postedMessages).toHaveLength(1)
+      expect(JSON.parse(postedMessages[0])).toMatchObject({
+        content: 'Build a product photo workflow',
+      })
+      await expect(agentPanel.sendingSpinner).toHaveCount(0)
     })
 
-    test('resumes the held send when App Mode defers the active tour', async ({
+    test('keeps the submitted message when App Mode defers the active tour', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
       const consent = page.getByRole('dialog', {
-        name: enMessages.agent.consent.title
+        name: enMessages.agent.consent.title,
       })
       const coach = page.getByRole('dialog', {
-        name: enMessages.agent.coachTitle
+        name: enMessages.agent.coachTitle,
       })
 
       await agentPanel.composer.fill('Build a product photo workflow')
@@ -353,13 +327,13 @@ test.describe(
         .click()
 
       await expect(coach).toBeVisible()
-      expect(postedMessages).toHaveLength(0)
+      await expect.poll(() => postedMessages).toHaveLength(1)
       await comfyPage.command.executeCommand('Comfy.ToggleLinear')
 
       await expect(coach).toHaveCount(0)
       await expect.poll(() => postedMessages).toHaveLength(1)
     })
-  }
+  },
 )
 
 test.describe(
@@ -371,7 +345,7 @@ test.describe(
     test('opens on activation and sends without another consent prompt', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       await expect(agentPanel.root).toBeVisible()
       await agentPanel.composer.fill('Build a product photo workflow')
@@ -379,22 +353,22 @@ test.describe(
 
       await expect(
         comfyPage.page.getByRole('dialog', {
-          name: enMessages.agent.consent.title
-        })
+          name: enMessages.agent.consent.title,
+        }),
       ).toHaveCount(0)
       await expect(agentPanel.composer).toHaveText('')
       await expect.poll(() => postedMessages).toHaveLength(1)
       expect(JSON.parse(postedMessages[0])).toMatchObject({
         content: 'Build a product photo workflow',
         client_message_id: expect.stringMatching(
-          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
         ),
         client_version: expect.stringMatching(
-          /^(?=.{1,64}$)[A-Za-z0-9.-]+\+([0-9a-f]{40}|unknown)$/
-        )
+          /^(?=.{1,64}$)[A-Za-z0-9.-]+\+([0-9a-f]{40}|unknown)$/,
+        ),
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -406,18 +380,18 @@ test.describe(
       agentPanelInitiallyOpen: true,
       initialLocalStorage: {
         'Comfy.AgentConsent.IntroductionResponded.test-user-e2e.ws-personal':
-          'true'
-      }
+          'true',
+      },
     })
 
     test('keeps the restored panel visible before consent', async ({
-      agentPanel
+      agentPanel,
     }) => {
       await expect(agentPanel.root).toBeVisible()
       await expect(agentPanel.openButton).toHaveAttribute(
         'aria-pressed',
-        'true'
+        'true',
       )
     })
-  }
+  },
 )

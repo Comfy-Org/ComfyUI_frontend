@@ -14,19 +14,22 @@ const MODE_WIDGET_NAME = 'preview_mode'
 const inputSpecTextPreview: CustomInputSpec = {
   name: PREVIEW_WIDGET_NAME,
   type: 'TEXT_PREVIEW',
-  isPreview: true
+  isPreview: true,
 }
 
 export function addTextPreviewWidgets(node: LGraphNode) {
   const widgetStore = useWidgetValueStore()
   let fallbackValue = ''
 
-  const previewWidgetId = () =>
-    widgetId(
-      resolveNodeRootGraphId(node, useApp().rootGraph.id),
-      node.id,
-      PREVIEW_WIDGET_NAME
+  const storedPreview = () => {
+    const graphId = resolveNodeRootGraphId(
+      node,
+      useApp().rootGraphOrUndefined?.id,
     )
+    return graphId
+      ? widgetStore.getWidget(widgetId(graphId, node.id, PREVIEW_WIDGET_NAME))
+      : undefined
+  }
 
   const preview = new ComponentWidgetImpl<string | object>({
     node,
@@ -39,15 +42,15 @@ export function addTextPreviewWidgets(node: LGraphNode) {
       hideInPanel: true,
       getMinHeight: () => 60,
       getValue: () => {
-        const stored = widgetStore.getWidget(previewWidgetId())?.value
+        const stored = storedPreview()?.value
         return typeof stored === 'string' ? stored : fallbackValue
       },
       setValue: (value: string | object) => {
         fallbackValue = typeof value === 'string' ? value : ''
-        const state = widgetStore.getWidget(previewWidgetId())
+        const state = storedPreview()
         if (state) state.value = fallbackValue
-      }
-    }
+      },
+    },
   })
   preview.serialize = false
   addWidget(node, preview)
@@ -57,9 +60,9 @@ export function addTextPreviewWidgets(node: LGraphNode) {
     MODE_WIDGET_NAME,
     [
       'BOOLEAN',
-      { label_on: 'Markdown', label_off: 'Plain text', default: false }
+      { label_on: 'Markdown', label_off: 'Plain text', default: false },
     ],
-    useApp()
+    useApp(),
   ).widget
 
   modeWidget.options.serialize = false

@@ -8,12 +8,29 @@ import type { SearchSurface } from '@comfyorg/telemetry/types'
 const DEBOUNCE_MS = 500
 const MAX_QUERY_CHARS = 100
 
+/** Sends one `app:search_query`; an empty query sends nothing. */
+export function trackSearchQuery(
+  surface: SearchSurface,
+  query: string,
+  resultCount: number,
+): void {
+  const trimmed = query.trim()
+  if (!trimmed) return
+  useTelemetry()?.trackSearchQuery({
+    surface,
+    query: trimmed.slice(0, MAX_QUERY_CHARS),
+    query_length: trimmed.length,
+    result_count: resultCount,
+    has_results: resultCount > 0,
+  })
+}
+
 /**
  * Fires `app:search_query` for the given surface, debounced 500ms.
  * Empty queries are skipped. `results` is read at fire time and only its
  * `.length` is observed, so callers can pass any reactive array (filtered
  * suggestions, displayed results, etc.). The pending debounced call is
- * cancelled on scope dispose so a user who types-and-closes within the
+ * canceled on scope dispose so a user who types-and-closes within the
  * window doesn't emit a stale event.
  *
  * The captured `query` is truncated to MAX_QUERY_CHARS to cap PII
@@ -24,19 +41,11 @@ const MAX_QUERY_CHARS = 100
 export function useSearchQueryTracking(
   surface: SearchSurface,
   query: Ref<string>,
-  results: Ref<{ length: number }>
+  results: Ref<{ length: number }>,
+  enabled: () => boolean = () => true,
 ): void {
   const fire = debounce((value: string) => {
-    const trimmed = value.trim()
-    if (!trimmed) return
-    const count = results.value.length
-    useTelemetry()?.trackSearchQuery({
-      surface,
-      query: trimmed.slice(0, MAX_QUERY_CHARS),
-      query_length: trimmed.length,
-      result_count: count,
-      has_results: count > 0
-    })
+    if (enabled()) trackSearchQuery(surface, value, results.value.length)
   }, DEBOUNCE_MS)
 
   watch(query, fire)

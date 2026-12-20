@@ -22,7 +22,7 @@ const { t } = useI18n()
 const searchQuery = ref('')
 
 const { widgetsSectionDataList, includesAdvanced } = computedSectionDataList(
-  () => nodes
+  () => nodes,
 )
 
 const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
@@ -48,11 +48,11 @@ const advancedWidgetsSectionDataList = computed((): NodeWidgetsListList => {
 })
 
 const isMultipleNodesSelected = computed(
-  () => widgetsSectionDataList.value.length > 1
+  () => widgetsSectionDataList.value.length > 1,
 )
 
 const searchedWidgetsSectionDataList = shallowRef<NodeWidgetsListList>(
-  widgetsSectionDataList.value
+  widgetsSectionDataList.value,
 )
 const isSearching = ref(false)
 
@@ -71,7 +71,7 @@ function setSectionCollapsed(nodeId: NodeId, collapsed: boolean) {
 const isAllCollapsed = computed({
   get() {
     const normalAllCollapsed = searchedWidgetsSectionDataList.value.every(
-      ({ node }) => isSectionCollapsed(node.id)
+      ({ node }) => isSectionCollapsed(node.id),
     )
     const hasAdvanced = advancedWidgetsSectionDataList.value.length > 0
     return hasAdvanced
@@ -83,7 +83,7 @@ const isAllCollapsed = computed({
       setSectionCollapsed(node.id, collapse)
     }
     advancedCollapsed.value = collapse
-  }
+  },
 })
 
 async function searcher(query: string) {

@@ -40,8 +40,9 @@ import type { LayoutMode } from '@/renderer/extensions/vueNodes/widgets/componen
 import {
   widgetControl,
   widgetName,
+  widgetSourceInput,
   widgetSpec,
-  widgetType
+  widgetType,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { parseComboSpecDescriptor } from '@/renderer/extensions/vueNodes/widgets/utils/comboSpecDescriptor'
 import type { ResultItemType } from '@comfyorg/api-client/resultItemTypeSchema'
@@ -57,9 +58,13 @@ const { widgetId, displayLabel, nodeType } = defineProps<{
 }>()
 
 const modelValue = defineModel<WidgetValue>()
-const filenameSummary = computed(() =>
-  assetService.isAssetBrowserEligible(nodeType ?? '', widgetName(widgetId))
-)
+const filenameSummary = computed(() => {
+  const source = widgetSourceInput(widgetId)
+  return assetService.isAssetBrowserEligible(
+    source.nodeType ?? nodeType,
+    source.name,
+  )
+})
 
 const comboSpec = computed<ComboInputSpec | undefined>(() => {
   const spec = widgetSpec(widgetId)
@@ -72,12 +77,12 @@ const isAssetMode = computed(
   () =>
     assetService.shouldUseWidgetAssetPicker(nodeType, widgetName(widgetId)) ||
     (assetService.isWidgetAssetPickerEnabled() &&
-      widgetType(widgetId) === 'asset')
+      widgetType(widgetId) === 'asset'),
 )
 
 const assetKind = computed(() => specDescriptor.value.kind)
 const isDropdownUIWidget = computed(
-  () => isAssetMode.value || assetKind.value !== 'unknown'
+  () => isAssetMode.value || assetKind.value !== 'unknown',
 )
 const allowUpload = computed(() => specDescriptor.value.allowUpload)
 const uploadFolder = computed<ResultItemType>(() => {

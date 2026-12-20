@@ -2,21 +2,22 @@ import {
   getBillingTelemetryEventName,
   getCheckoutJourneyTelemetryEventName,
   getCloudAppBillingTelemetryEventPayload,
-  getCloudAppCheckoutJourneyTelemetryEventPayload
+  getCloudAppCheckoutJourneyTelemetryEventPayload,
 } from '@comfyorg/account-core/billing'
 import type {
   BillingTelemetryEvent,
-  CheckoutJourneyTelemetryEvent
+  CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type {
   SsoTelemetryEvent,
-  WebSessionTelemetryEvent
+  WebSessionTelemetryEvent,
 } from '@comfyorg/account-core/telemetry'
 // oxlint-disable-next-line no-restricted-imports -- the telemetry layer owns the sinks that reportError() fans out to
 import { datadogRum } from '@datadog/browser-rum'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { BUILT_IN_THEME_PRESETS } from '@comfyorg/theme-core/builtInThemePresets'
+import { isDesktopRunImageOutputHost } from '@/platform/telemetry/desktopRunImageOutput'
 import { useThemeStore } from '@/platform/theme/themeStore'
 
 import type {
@@ -26,14 +27,17 @@ import type {
   AuthMetadata,
   BootstrapCompleteMetadata,
   ExecutionOutcomeMetadata,
+  RunImageOutputMetadata,
   FetchStatusRetryMetadata,
   FetchTimeoutMetadata,
   ImageLoadFailureMetadata,
+  AgentReplyMediaLoadFailureMetadata,
   TelemetryProvider,
   UnifiedAuthRefreshMetadata,
   UnifiedAuthRetryMetadata,
+  UnroutableJobFrameMetadata,
   WorkspaceScopeMismatchMetadata,
-  WorkspaceTelemetryContext
+  WorkspaceTelemetryContext,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
 
@@ -67,12 +71,16 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.FETCH_STATUS_RETRY, metadata)
   }
 
+  trackUnroutableJobFrame(metadata: UnroutableJobFrameMetadata): void {
+    datadogRum.addAction(TelemetryEvents.JOB_FRAME_UNROUTED, metadata)
+  }
+
   trackUnifiedAuthRetry(metadata: UnifiedAuthRetryMetadata): void {
     datadogRum.addAction(
       metadata.outcome === 'succeeded'
         ? TelemetryEvents.UNIFIED_AUTH_RETRY_SUCCEEDED
         : TelemetryEvents.UNIFIED_AUTH_RETRY_FAILED,
-      metadata
+      metadata,
     )
   }
 
@@ -81,7 +89,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
       metadata.outcome === 'succeeded'
         ? TelemetryEvents.UNIFIED_AUTH_REFRESH_SUCCEEDED
         : TelemetryEvents.UNIFIED_AUTH_REFRESH_FAILED,
-      metadata
+      metadata,
     )
   }
 
@@ -101,8 +109,25 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     datadogRum.addAction(TelemetryEvents.AGENT_TARGET_UNAVAILABLE, metadata)
   }
 
+  trackAgentReplyMediaLoadFailed(
+    metadata: AgentReplyMediaLoadFailureMetadata,
+  ): void {
+    datadogRum.addAction(
+      TelemetryEvents.AGENT_REPLY_MEDIA_LOAD_FAILED,
+      metadata,
+    )
+  }
+
   trackImageLoadFailed(metadata: ImageLoadFailureMetadata): void {
     datadogRum.addAction(TelemetryEvents.IMAGE_LOAD_FAILED, metadata)
+  }
+
+  trackCatalogTemplatesSessionStarted(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_SESSION_STARTED)
+  }
+
+  trackCatalogTemplatesRecovered(): void {
+    datadogRum.addAction(TelemetryEvents.CATALOG_TEMPLATES_RECOVERED)
   }
 
   trackBootstrapComplete({ outcome }: BootstrapCompleteMetadata): void {
@@ -113,7 +138,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
       theme: Object.hasOwn(BUILT_IN_THEME_PRESETS, activeTheme.id)
         ? activeTheme.id
         : 'custom',
-      color_scheme: colorScheme
+      color_scheme: colorScheme,
     })
   }
 
@@ -122,21 +147,21 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
       metadata.outcome === 'completed'
         ? TelemetryEvents.ASSET_DOWNLOAD_COMPLETED
         : TelemetryEvents.ASSET_DOWNLOAD_FAILED,
-      metadata
+      metadata,
     )
   }
 
   trackFeatureFlagEvaluation(key: string, value: unknown): void {
     datadogRum.addFeatureFlagEvaluation(
       key.replace(/[.:+\-=&|><!(){}[\]^"“”~*?\\\s]/g, '_'),
-      value
+      value,
     )
   }
 
   trackBillingEvent(event: BillingTelemetryEvent): void {
     datadogRum.addAction(
       getBillingTelemetryEventName(event),
-      getCloudAppBillingTelemetryEventPayload(event)
+      getCloudAppBillingTelemetryEventPayload(event),
     )
   }
 
@@ -151,7 +176,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
       id: context.workspace_id,
       type: context.workspace_type,
       role: context.workspace_role,
-      tier: context.workspace_tier
+      tier: context.workspace_tier,
     })
     datadogRum.setGlobalContextProperty('auth', { rail: context.auth_rail })
   }
@@ -164,7 +189,18 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
   trackCheckoutJourneyEvent(event: CheckoutJourneyTelemetryEvent): void {
     datadogRum.addAction(
       getCheckoutJourneyTelemetryEventName(event),
-      getCloudAppCheckoutJourneyTelemetryEventPayload(event)
+      getCloudAppCheckoutJourneyTelemetryEventPayload(event),
+    )
+  }
+
+  trackRunImageOutput(metadata: RunImageOutputMetadata): void {
+    if (isDesktopRunImageOutputHost()) return
+    const { started_at_unix_ms, duration_ms, phase, ...context } = metadata
+    datadogRum.addDurationVital(
+      phase === 'started'
+        ? 'app_workflow_run_image_output_started'
+        : 'app_workflow_run_image_output_resolved',
+      { startTime: started_at_unix_ms, duration: duration_ms, context },
     )
   }
 
@@ -176,7 +212,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
     success,
     failureReason,
     workflowContext,
-    trigger_source
+    trigger_source,
   }: ExecutionOutcomeMetadata): void {
     const originViewId = datadogRum.getInternalContext(startTime)?.view?.id
     const submissionStageAcceptedAt =
@@ -189,7 +225,7 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
         : Math.max(executionStartedAt, submissionStageAcceptedAt ?? startTime)
     const workflowEndedAt = Math.max(
       endTime,
-      executionStageStartedAt ?? submissionStageAcceptedAt ?? startTime
+      executionStageStartedAt ?? submissionStageAcceptedAt ?? startTime,
     )
     const terminalStage =
       executionStageStartedAt !== undefined
@@ -209,11 +245,11 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
         workflow_started_at_unix_ms: performance.timeOrigin + startTime,
         ...(submissionStageAcceptedAt !== undefined && {
           submission_accepted_at_unix_ms:
-            performance.timeOrigin + submissionStageAcceptedAt
+            performance.timeOrigin + submissionStageAcceptedAt,
         }),
         ...(executionStageStartedAt !== undefined && {
           execution_started_at_unix_ms:
-            performance.timeOrigin + executionStageStartedAt
+            performance.timeOrigin + executionStageStartedAt,
         }),
         workflow_ended_at_unix_ms: performance.timeOrigin + workflowEndedAt,
         submission_duration_ms:
@@ -221,14 +257,14 @@ export class DatadogRumTelemetryProvider implements TelemetryProvider {
         ...(submissionStageAcceptedAt !== undefined && {
           queue_wait_duration_ms:
             (executionStageStartedAt ?? workflowEndedAt) -
-            submissionStageAcceptedAt
+            submissionStageAcceptedAt,
         }),
         ...(executionStageStartedAt !== undefined && {
-          execution_duration_ms: workflowEndedAt - executionStageStartedAt
+          execution_duration_ms: workflowEndedAt - executionStageStartedAt,
         }),
         ...workflowContext,
-        ...(originViewId && { origin_view_id: originViewId })
-      }
+        ...(originViewId && { origin_view_id: originViewId }),
+      },
     })
   }
 }

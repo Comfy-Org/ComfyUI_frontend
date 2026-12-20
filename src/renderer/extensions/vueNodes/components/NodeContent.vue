@@ -21,6 +21,7 @@
         :items="media.items"
         :node-id
         :full-resolution
+        :sole-image
         class="flex-auto"
         :style="{ marginTop: `${IMAGE_PREVIEW_MARGIN_TOP}px` }"
       />
@@ -34,7 +35,7 @@ import { computed, onErrorCaptured, ref } from 'vue'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
-import type { AugmentedResultItem } from '@/utils/resultItem'
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
 import AudioPreview from '@comfyorg/design-system/media/AudioPreview'
@@ -42,10 +43,11 @@ import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 
-const { nodeId, media, fullResolution } = defineProps<{
+const { nodeId, media, fullResolution, soleImage } = defineProps<{
   nodeId?: NodeId
   media?: { type: 'video' | 'image' | 'audio'; items: AugmentedResultItem[] }
   fullResolution?: boolean
+  soleImage?: boolean
 }>()
 
 const hasMedia = computed(() => media && media.items.length > 0)

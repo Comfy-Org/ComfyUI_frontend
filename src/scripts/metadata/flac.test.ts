@@ -6,7 +6,7 @@ import {
   EXPECTED_PROMPT,
   EXPECTED_WORKFLOW,
   mockFileReaderAbort,
-  mockFileReaderError
+  mockFileReaderError,
 } from './__fixtures__/helpers'
 import { getFromFlacBuffer, getFromFlacFile } from './flac'
 
@@ -17,7 +17,7 @@ describe('FLAC metadata', () => {
     const bytes = fs.readFileSync(fixturePath)
     const buffer = bytes.buffer.slice(
       bytes.byteOffset,
-      bytes.byteOffset + bytes.byteLength
+      bytes.byteOffset + bytes.byteLength,
     )
 
     const result = getFromFlacBuffer(buffer)
@@ -37,7 +37,7 @@ describe('FLAC metadata', () => {
 
   it('returns empty for a FLAC without a Vorbis Comment block', () => {
     const buffer = new Uint8Array([
-      0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x00
+      0x66, 0x4c, 0x61, 0x43, 0x80, 0x00, 0x00, 0x00,
     ]).buffer
 
     const result = getFromFlacBuffer(buffer)
@@ -74,7 +74,7 @@ describe('FLAC metadata', () => {
     expect(result).toEqual({})
     expect(console.error).toHaveBeenCalledWith(
       'Parser: Error parsing FLAC metadata:',
-      expect.anything()
+      expect.anything(),
     )
   })
 })

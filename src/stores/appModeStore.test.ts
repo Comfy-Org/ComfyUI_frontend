@@ -10,39 +10,43 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   LGraphNode as LGraphNodeClass,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
-import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
+  createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type {
   InputWidgetConfig,
-  LinearInput,
-  LoadedComfyWorkflow
+  LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow as ComfyWorkflowClass } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { app } from '@/scripts/app'
 import { beginGraphLoad, endGraphLoad } from '@/core/graph/graphLoadState'
-import type { ChangeTracker } from '@/scripts/changeTracker'
 import {
   createMockChangeTracker,
-  createNodeState
+  createNodeState,
 } from '@/utils/__tests__/litegraphTestUtils'
 import { resolveNode } from '@/utils/litegraphUtil'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
-    rootGraph: { extra: {}, nodes: [{ id: 1 }], events: new EventTarget() },
+    get rootGraph() {
+      return undefined
+    },
+    get rootGraphOrUndefined() {
+      return this.rootGraph
+    },
     get isGraphReady() {
       return Boolean(this.rootGraph)
-    }
-  }
+    },
+  },
 }))
 
 vi.mock(import('@/utils/litegraphUtil'), { spy: true })
@@ -52,12 +56,12 @@ import { useAppModeStore } from './appModeStore'
 const mockResolveNode = vi.mocked(resolveNode)
 
 function createBuilderWorkflow(
-  activeMode: string = 'builder:inputs'
+  activeMode: string = 'builder:inputs',
 ): LoadedComfyWorkflow {
   const workflow = new ComfyWorkflowClass({
     path: 'workflows/test.json',
     modified: Date.now(),
-    size: 100
+    size: 100,
   })
   workflow.changeTracker = createMockChangeTracker()
   workflow.content = '{}'
@@ -66,39 +70,15 @@ function createBuilderWorkflow(
   return workflow as LoadedComfyWorkflow
 }
 
-function createBuilderWorkflowWithOutputs(
-  activeMode: string
-): LoadedComfyWorkflow {
-  mockResolveNode.mockReturnValue(fromAny({ id: 1 }))
-  const workflow = createBuilderWorkflow(activeMode)
-  workflow.changeTracker.activeState.extra ??= {}
-  workflow.changeTracker.activeState.extra.linearData = {
-    inputs: [],
-    outputs: [toNodeId(1)]
-  }
-  return workflow
-}
-
 function createWorkflowWithLinearData(
   activeMode: string,
-  inputs: LinearInput[],
-  outputs: SerializedNodeId[]
+  inputs: NonNullable<
+    NonNullable<ComfyWorkflowJSON['extra']>['linearData']
+  >['inputs'],
+  outputs: SerializedNodeId[],
 ): LoadedComfyWorkflow {
   const workflow = createBuilderWorkflow(activeMode)
-  workflow.changeTracker = createMockChangeTracker(
-    fromPartial<Partial<ChangeTracker>>({
-      activeState: {
-        last_node_id: 0,
-        last_link_id: 0,
-        nodes: [],
-        links: [],
-        groups: [],
-        config: {},
-        version: 0.4,
-        extra: { linearData: fromAny({ inputs, outputs }) }
-      }
-    })
-  )
+  workflow.changeTracker.activeState.extra = { linearData: { inputs, outputs } }
   return workflow
 }
 
@@ -107,31 +87,42 @@ const entityPrompt = `${rootGraphId}:1:prompt` as WidgetId
 const entitySeed = `${rootGraphId}:1:seed` as WidgetId
 const entitySteps = `${rootGraphId}:1:steps` as WidgetId
 
-function nodeWithWidgets(id: number, widgetNames: string[]) {
-  return fromAny<LGraphNode, unknown>({
-    id,
-    widgets: widgetNames.map((name) => ({
-      name,
-      widgetId: `${rootGraphId}:${id}:${name}` as WidgetId
-    }))
-  })
-}
-
 describe('appModeStore', () => {
   let workflowStore: ReturnType<typeof useWorkflowStore>
   let store: ReturnType<typeof useAppModeStore>
 
+  function nodeWithWidgets(id: number, widgetNames: string[]) {
+    const node = new LGraphNodeClass('Test Node')
+    node.id = toNodeId(id)
+    app.rootGraph.add(node)
+    for (const name of widgetNames) {
+      node.addWidget('string', name, '', () => undefined)
+    }
+    return node
+  }
+
+  function createBuilderWorkflowWithOutputs(
+    activeMode: string,
+  ): LoadedComfyWorkflow {
+    mockResolveNode.mockReturnValue(nodeWithWidgets(1, []))
+    return createWorkflowWithLinearData(activeMode, [], [toNodeId(1)])
+  }
+
   beforeEach(() => {
-    vi.mocked(app.rootGraph).extra = {}
-    endGraphLoad(app.rootGraph)
+    const testGraph = createTestRootGraph(rootGraphId)
+    vi.spyOn(app, 'rootGraph', 'get').mockReturnValue(testGraph)
     mockResolveNode.mockReturnValue(undefined)
     vi.spyOn(api, 'storeSetting').mockResolvedValue(new Response())
     vi.mocked(useCanvasStore().getCanvas).mockReturnValue(
-      fromPartial({ read_only: false })
+      fromPartial({ read_only: false }),
     )
-    vi.mocked(app.rootGraph).nodes = [{ id: toNodeId(1) } as LGraphNode]
+    nodeWithWidgets(1000, [])
     workflowStore = useWorkflowStore()
     store = useAppModeStore()
+    return () => {
+      endGraphLoad(testGraph)
+      testGraph.clear()
+    }
   })
 
   describe('enterBuilder', () => {
@@ -170,21 +161,16 @@ describe('appModeStore', () => {
 
     it('prunes selections from workflow state on entry', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
       workflowStore.activeWorkflow = createWorkflowWithLinearData(
         'graph',
         [
           [1, 'seed'],
-          [99, 'steps']
+          [99, 'steps'],
         ],
-        [toNodeId(1), toNodeId(99)]
+        [toNodeId(1), toNodeId(99)],
       )
       store.selectedInputs = [[42, 'prompt']]
       store.selectedOutputs = [toNodeId(42)]
@@ -199,21 +185,16 @@ describe('appModeStore', () => {
   describe('exitBuilder', () => {
     it('prunes selections from workflow state on exit', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
       workflowStore.activeWorkflow = createWorkflowWithLinearData(
         'builder:inputs',
         [
           [1, 'seed'],
-          [99, 'steps']
+          [99, 'steps'],
         ],
-        [toNodeId(1), toNodeId(99)]
+        [toNodeId(1), toNodeId(99)],
       )
       store.selectedInputs = [[42, 'prompt']]
       store.selectedOutputs = [toNodeId(42)]
@@ -227,80 +208,61 @@ describe('appModeStore', () => {
   })
 
   describe('loadSelections pruning', () => {
-    beforeEach(() => {
-      vi.mocked(app.rootGraph).id = rootGraphId
-    })
-
     it('migrates legacy node-id inputs to entity-id form and drops missing ones', () => {
-      const node1 = nodeWithWidgets(1, ['prompt'])
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
+      nodeWithWidgets(1, ['prompt'])
 
       store.loadSelections({
         inputs: [
           [1, 'prompt'],
-          [99, 'width']
-        ]
+          [99, 'width'],
+        ],
       })
 
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
     })
 
     it('preserves config through pruning', () => {
-      const node1 = nodeWithWidgets(1, ['prompt'])
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
+      nodeWithWidgets(1, ['prompt'])
 
       store.loadSelections({
-        inputs: [[1, 'prompt', { height: 150 }]]
+        inputs: [[1, 'prompt', { height: 150 }]],
       })
 
       expect(store.selectedInputs).toEqual([
-        [entityPrompt, 'prompt', { height: 150 }]
+        [entityPrompt, 'prompt', { height: 150 }],
       ])
     })
 
     it('passes through entries already in canonical entity-id form', () => {
-      const node1 = nodeWithWidgets(1, ['prompt'])
-      vi.mocked(app.rootGraph).nodes = [node1]
+      nodeWithWidgets(1, ['prompt'])
 
       store.loadSelections({
-        inputs: [[entityPrompt, 'prompt']]
+        inputs: [[entityPrompt, 'prompt']],
       })
 
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
     })
 
     it('drops legacy entries whose widget no longer exists', () => {
-      const node1 = nodeWithWidgets(1, ['prompt'])
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
+      nodeWithWidgets(1, ['prompt'])
 
       store.loadSelections({
         inputs: [
           [1, 'prompt'],
-          [1, 'deleted_widget']
-        ]
+          [1, 'deleted_widget'],
+        ],
       })
 
       expect(store.selectedInputs).toEqual([[entityPrompt, 'prompt']])
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('dropping legacy selectedInput tuple'),
-        expect.objectContaining({ widgetName: 'deleted_widget' })
+        expect.objectContaining({ widgetName: 'deleted_widget' }),
       )
     })
 
     it('removes outputs referencing deleted nodes on load', () => {
-      const node1 = { id: 1 }
-      mockResolveNode.mockImplementation((id) =>
-        id == 1 ? fromAny<LGraphNode, unknown>(node1) : undefined
-      )
+      nodeWithWidgets(1, [])
+      mockResolveNode.mockRestore()
 
       store.loadSelections({ outputs: [toNodeId(1), toNodeId(99)] })
 
@@ -308,17 +270,13 @@ describe('appModeStore', () => {
     })
 
     it('reloads selections on configured event', async () => {
-      const node1 = nodeWithWidgets(1, ['seed'])
-
-      // Initially nodes are not resolvable — pruning removes them
-      vi.mocked(app.rootGraph).nodes = []
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(() => null)
+      for (const node of app.rootGraph.nodes) app.rootGraph.remove(node)
       mockResolveNode.mockReturnValue(undefined)
       const inputs: [number, string][] = [[1, 'seed']]
       workflowStore.activeWorkflow = createWorkflowWithLinearData(
         'app',
         inputs,
-        [1]
+        [1],
       )
       store.loadSelections({ inputs })
       await nextTick()
@@ -326,16 +284,12 @@ describe('appModeStore', () => {
       expect(store.selectedInputs).toEqual([])
       expect(store.selectedOutputs).toEqual([])
 
-      // After graph configures, nodes become resolvable
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
+      const node1 = nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
       ;(app.rootGraph.events as EventTarget).dispatchEvent(
-        new Event('configured')
+        new Event('configured'),
       )
       await nextTick()
 
@@ -377,7 +331,7 @@ describe('appModeStore', () => {
     it('returns empty selections for undefined data', () => {
       expect(store.pruneLinearData(undefined)).toEqual({
         inputs: [],
-        outputs: []
+        outputs: [],
       })
     })
 
@@ -389,34 +343,29 @@ describe('appModeStore', () => {
         expect(
           store.pruneLinearData({
             inputs: [[1, 'seed']],
-            outputs: [toNodeId(1)]
-          })
+            outputs: [toNodeId(1)],
+          }),
         ).toEqual({
           inputs: [[1, 'seed']],
-          outputs: [toNodeId(1)]
+          outputs: [toNodeId(1)],
         })
       } finally {
         Object.defineProperty(app, 'rootGraph', {
           value: originalRootGraph,
-          writable: true
+          writable: true,
         })
       }
     })
 
     it('resolves mixed int/string node ids to the same node', () => {
-      const node3 = nodeWithWidgets(3, ['file'])
+      nodeWithWidgets(3, ['file'])
       const node5 = nodeWithWidgets(5, [
         'upscaler_model',
         'upscaler_resolution',
-        'upscaler_creativity'
+        'upscaler_creativity',
       ])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node3, node5]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(3) ? node3 : id === toNodeId(5) ? node5 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(5) ? node5 : undefined
+        id === toNodeId(5) ? node5 : undefined,
       )
 
       const result = store.pruneLinearData({
@@ -424,28 +373,24 @@ describe('appModeStore', () => {
           [3, 'file'],
           [5, 'upscaler_model'],
           [5, 'upscaler_resolution'],
-          ['5', 'upscaler_creativity']
+          ['5', 'upscaler_creativity'],
         ],
-        outputs: [5, '5']
+        outputs: [5, '5'],
       })
 
       expect(result.inputs).toEqual([
         [`${rootGraphId}:3:file`, 'file'],
         [`${rootGraphId}:5:upscaler_model`, 'upscaler_model'],
         [`${rootGraphId}:5:upscaler_resolution`, 'upscaler_resolution'],
-        [`${rootGraphId}:5:upscaler_creativity`, 'upscaler_creativity']
+        [`${rootGraphId}:5:upscaler_creativity`, 'upscaler_creativity'],
       ])
-      // intentional: the same node is referenced in both int and string form;
-      // duplicates are preserved and left for downstream consumers to dedupe
       expect(result.outputs).toEqual([toNodeId(5), toNodeId(5)])
     })
   })
 
   describe('loadSelections app-config warning', () => {
     it('warns when non-empty linearData resolves to nothing', () => {
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [nodeWithWidgets(1, ['seed'])]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(() => null)
+      nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockReturnValue(undefined)
 
       store.loadSelections({ inputs: [[99, 'gone']], outputs: [99] })
@@ -454,38 +399,28 @@ describe('appModeStore', () => {
       expect(store.selectedOutputs).toEqual([])
       expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when the config resolves', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({ inputs: [[1, 'seed']], outputs: [toNodeId(1)] })
 
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when only inputs resolve (partial resolution is success)', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({ inputs: [[1, 'seed']], outputs: [99] })
@@ -494,19 +429,14 @@ describe('appModeStore', () => {
       expect(store.selectedOutputs).toEqual([])
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when only outputs resolve (partial resolution is success)', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({ inputs: [[99, 'gone']], outputs: [1] })
@@ -515,12 +445,12 @@ describe('appModeStore', () => {
       expect(store.selectedOutputs.length).toBeGreaterThan(0)
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn for empty config', () => {
-      vi.mocked(app.rootGraph).nodes = [nodeWithWidgets(1, ['seed'])]
+      nodeWithWidgets(1, ['seed'])
 
       store.loadSelections({})
 
@@ -529,50 +459,41 @@ describe('appModeStore', () => {
 
     it('does not warn while a graph is still loading', () => {
       beginGraphLoad(app.rootGraph)
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [nodeWithWidgets(1, ['seed'])]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(() => null)
+      nodeWithWidgets(1, ['seed'])
       mockResolveNode.mockReturnValue(undefined)
 
       store.loadSelections({ inputs: [[99, 'gone']], outputs: [99] })
 
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
 
     it('does not warn when the graph has no nodes', () => {
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = []
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(() => null)
+      app.rootGraph.clear()
       mockResolveNode.mockReturnValue(undefined)
 
       store.loadSelections({ inputs: [[99, 'gone']], outputs: [99] })
 
       expect(console.warn).not.toHaveBeenCalledWith(
         expect.stringContaining('app config could not be interpreted'),
-        expect.anything()
+        expect.anything(),
       )
     })
   })
 
   describe('pruneLinearData during graph loading', () => {
     it('still upgrades legacy inputs but defers output pruning while the graph is loading', () => {
-      const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
+      nodeWithWidgets(1, ['seed'])
       beginGraphLoad(app.rootGraph)
 
       store.loadSelections({
         inputs: [
           [1, 'seed'],
-          [999, 'steps']
+          [999, 'steps'],
         ],
-        outputs: [1, 999]
+        outputs: [1, 999],
       })
 
       expect(store.selectedInputs).toEqual([[entitySeed, 'seed']])
@@ -581,21 +502,16 @@ describe('appModeStore', () => {
 
     it('prunes entries for deleted nodes when not loading', () => {
       const node1 = nodeWithWidgets(1, ['seed'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
 
       store.loadSelections({
         inputs: [
           [1, 'seed'],
-          [999, 'steps']
+          [999, 'steps'],
         ],
-        outputs: [1, 999]
+        outputs: [1, 999],
       })
 
       expect(store.selectedInputs).toEqual([[entitySeed, 'seed']])
@@ -606,13 +522,8 @@ describe('appModeStore', () => {
   describe('resetSelectedToWorkflow fallback', () => {
     function setupNodeWithSeedAndSteps() {
       const node1 = nodeWithWidgets(1, ['seed', 'steps'])
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [node1]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        id === toNodeId(1) ? node1 : null
-      )
       mockResolveNode.mockImplementation((id) =>
-        id === toNodeId(1) ? node1 : undefined
+        id === toNodeId(1) ? node1 : undefined,
       )
     }
 
@@ -620,12 +531,12 @@ describe('appModeStore', () => {
       setupNodeWithSeedAndSteps()
       const workflow = createBuilderWorkflow('app')
       workflow.changeTracker.activeState.extra = {}
-      workflow.changeTracker.initialState = fromAny({
+      workflow.changeTracker.initialState = {
         ...workflow.changeTracker.activeState,
         extra: {
-          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] }
-        }
-      })
+          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] },
+        },
+      }
       workflowStore.activeWorkflow = workflow
 
       store.resetSelectedToWorkflow()
@@ -638,14 +549,14 @@ describe('appModeStore', () => {
       setupNodeWithSeedAndSteps()
       const workflow = createBuilderWorkflow('app')
       workflow.changeTracker.activeState.extra = {
-        linearData: { inputs: [[1, 'steps']], outputs: [toNodeId(1)] }
+        linearData: { inputs: [[1, 'steps']], outputs: [toNodeId(1)] },
       }
-      workflow.changeTracker.initialState = fromAny({
+      workflow.changeTracker.initialState = {
         ...workflow.changeTracker.activeState,
         extra: {
-          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] }
-        }
-      })
+          linearData: { inputs: [[1, 'seed']], outputs: [toNodeId(1)] },
+        },
+      }
       workflowStore.activeWorkflow = workflow
 
       store.resetSelectedToWorkflow()
@@ -665,7 +576,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toEqual({
         inputs: [],
-        outputs: [toNodeId(1)]
+        outputs: [toNodeId(1)],
       })
     })
 
@@ -680,7 +591,7 @@ describe('appModeStore', () => {
       const linearData = app.rootGraph.extra.linearData
       expect(linearData).toEqual({
         inputs: [[entitySeed, 'seed', { height: 120 }]],
-        outputs: [toNodeId(1)]
+        outputs: [toNodeId(1)],
       })
       expect(() => structuredClone(linearData)).not.toThrow()
     })
@@ -691,7 +602,7 @@ describe('appModeStore', () => {
 
       const config: InputWidgetConfig & { layout: { order: number[] } } = {
         height: 120,
-        layout: reactive({ order: [1, 2] })
+        layout: reactive({ order: [1, 2] }),
       }
       store.selectedInputs.push([entitySeed, 'seed', config])
       await nextTick()
@@ -699,9 +610,9 @@ describe('appModeStore', () => {
       const linearData = app.rootGraph.extra.linearData
       expect(linearData).toEqual({
         inputs: [
-          [entitySeed, 'seed', { height: 120, layout: { order: [1, 2] } }]
+          [entitySeed, 'seed', { height: 120, layout: { order: [1, 2] } }],
         ],
-        outputs: []
+        outputs: [],
       })
       expect(() => structuredClone(linearData)).not.toThrow()
     })
@@ -715,7 +626,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toStrictEqual({
         inputs: [[entitySeed, 'seed']],
-        outputs: []
+        outputs: [],
       })
     })
 
@@ -735,7 +646,7 @@ describe('appModeStore', () => {
 
       const originalRootGraph = app.rootGraph
       const dataBefore = JSON.parse(
-        JSON.stringify(originalRootGraph.extra.linearData)
+        JSON.stringify(originalRootGraph.extra.linearData),
       )
       Object.defineProperty(app, 'rootGraph', { value: null, writable: true })
 
@@ -745,7 +656,7 @@ describe('appModeStore', () => {
       } finally {
         Object.defineProperty(app, 'rootGraph', {
           value: originalRootGraph,
-          writable: true
+          writable: true,
         })
       }
 
@@ -786,7 +697,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toEqual({
         inputs: [[42, 'prompt']],
-        outputs: []
+        outputs: [],
       })
     })
   })
@@ -794,8 +705,14 @@ describe('appModeStore', () => {
   describe('updateInputConfig', () => {
     const entity = 'g:1:prompt' as WidgetId
     const otherEntity = 'g:99:prompt' as WidgetId
-    const widget = fromAny<IBaseWidget, unknown>({ widgetId: entity })
-    const otherWidget = fromAny<IBaseWidget, unknown>({ widgetId: otherEntity })
+    const widget: IBaseWidget = {
+      widgetId: entity,
+      name: 'prompt',
+      type: 'string',
+      options: {},
+      y: 0,
+    }
+    const otherWidget: IBaseWidget = { ...widget, widgetId: otherEntity }
 
     it('sets config on an existing input', () => {
       store.selectedInputs.push([entity, 'prompt'])
@@ -817,8 +734,8 @@ describe('appModeStore', () => {
       store.selectedInputs.push([entity, 'prompt'])
 
       store.updateInputConfig(
-        fromAny<IBaseWidget, unknown>({ widgetId: undefined }),
-        { height: 200 }
+        { ...widget, widgetId: undefined },
+        { height: 200 },
       )
 
       expect(store.selectedInputs[0][2]).toBeUndefined()
@@ -827,7 +744,7 @@ describe('appModeStore', () => {
     it('merges existing config with new values', () => {
       const existingConfig: InputWidgetConfig & { width: number } = {
         height: 120,
-        width: 240
+        width: 240,
       }
       store.selectedInputs.push([entity, 'prompt', existingConfig])
 
@@ -846,7 +763,7 @@ describe('appModeStore', () => {
 
       expect(app.rootGraph.extra.linearData).toEqual({
         inputs: [[entity, 'prompt', { height: 300 }]],
-        outputs: []
+        outputs: [],
       })
     })
   })
@@ -855,10 +772,14 @@ describe('appModeStore', () => {
     it('removes the matching input entry only', () => {
       const promptEntity = 'g:1:prompt' as WidgetId
       const stepsEntity = 'g:2:steps' as WidgetId
-      const stepsWidget = fromAny<IBaseWidget, unknown>({
+      const stepsWidget: IBaseWidget = {
         widgetId: stepsEntity,
-        name: 'steps'
-      })
+        name: 'steps',
+        type: 'number',
+        value: 20,
+        options: {},
+        y: 0,
+      }
       store.selectedInputs.push([promptEntity, 'prompt'])
       store.selectedInputs.push([stepsEntity, 'steps'])
 
@@ -876,9 +797,9 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
-        true
+        true,
       )
     })
 
@@ -889,9 +810,9 @@ describe('appModeStore', () => {
       store.enterBuilder()
       await nextTick()
 
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -929,9 +850,9 @@ describe('appModeStore', () => {
       await nextTick()
 
       expect(workflowStore.activeWorkflow.activeMode).toBe('builder:arrange')
-      expect(useSettingStore().set).not.toHaveBeenCalledWith(
+      expect(useSettingStore().setInBackground).not.toHaveBeenCalledWith(
         'Comfy.VueNodes.Enabled',
-        expect.anything()
+        expect.anything(),
       )
     })
   })
@@ -990,7 +911,7 @@ describe('appModeStore', () => {
       workflowStore.activeWorkflow.activeMode = 'graph'
       await nextTick()
 
-      // The pending second frame from the first toggle is cancelled, so it can
+      // The pending second frame from the first toggle is canceled, so it can
       // no longer flip the displayed mode to 'app' before settling on 'graph'.
       advanceFrame()
       expect(store.displayViewMode).toBe('graph')
@@ -1008,7 +929,8 @@ describe('appModeStore', () => {
       const sourceWidgetName = 'text'
 
       const subgraph = createTestSubgraph({
-        inputs: [{ name: subgraphInputName, type: 'STRING' }]
+        rootGraph: app.rootGraph,
+        inputs: [{ name: subgraphInputName, type: 'STRING' }],
       })
       const interior = new LGraphNodeClass('Interior')
       const interiorInput = interior.addInput(subgraphInputName, 'STRING')
@@ -1018,31 +940,25 @@ describe('appModeStore', () => {
       subgraph.inputNode.slots[0].connect(interiorInput, interior)
 
       const host = createTestSubgraphNode(subgraph, { id: 5 })
-      const rootGraph = host.graph as LGraph
+      const rootGraph = app.rootGraph
       rootGraph.add(host)
       host._internalConfigureAfterSlots()
 
       const promotedEntityId = widgetId(
         rootGraph.id,
         host.id,
-        subgraphInputName
-      )
-
-      vi.mocked(app.rootGraph).id = rootGraph.id
-      vi.mocked(app.rootGraph).nodes = rootGraph.nodes
-      vi.mocked(app.rootGraph).getNodeById = vi.fn((id) =>
-        rootGraph.getNodeById(id)
+        subgraphInputName,
       )
 
       expect(rootGraph.getNodeById(interior.id)).toBeNull()
 
       const result = store.pruneLinearData({
         inputs: [[interior.id, sourceWidgetName, { height: 120 }]],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([
-        [promotedEntityId, subgraphInputName, { height: 120 }]
+        [promotedEntityId, subgraphInputName, { height: 120 }],
       ])
     })
 
@@ -1052,49 +968,46 @@ describe('appModeStore', () => {
       const sourceWidgetName = 'text'
       const rootEntityId =
         `${rootGraphId}:${sourceNodeId}:${sourceWidgetName}` as WidgetId
-      const rootNode = fromAny<LGraphNode, unknown>({
-        id: sourceNodeId,
-        widgets: [{ name: sourceWidgetName, widgetId: rootEntityId }]
-      })
+      const rootNode = nodeWithWidgets(sourceNodeId, [sourceWidgetName])
       const hostWidget = {
         name: 'Prompt',
         sourceNodeId: String(sourceNodeId),
         sourceWidgetName,
-        widgetId: `${rootGraphId}:${hostId}:Prompt` as WidgetId
+        widgetId: `${rootGraphId}:${hostId}:Prompt` as WidgetId,
       }
       const hostState = createNodeState({ id: toNodeId(hostId) })
       const hostNode = Object.assign(Object.create(SubgraphNode.prototype), {
         _state: hostState,
         _inputs: [{ name: 'Prompt', _widget: hostWidget }],
         widgets: [hostWidget],
-        isSubgraphNode: () => true
+        isSubgraphNode: () => true,
       }) as SubgraphNode
 
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [rootNode, hostNode]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(
+      vi.spyOn(app.rootGraph, 'nodes', 'get').mockReturnValue([
+        rootNode,
+        hostNode,
+      ])
+      vi.spyOn(app.rootGraph, 'getNodeById').mockImplementation(
         (id: SerializedNodeId | null | undefined) =>
-          id == sourceNodeId ? rootNode : id == hostId ? hostNode : null
+          id == sourceNodeId ? rootNode : id == hostId ? hostNode : null,
       )
 
       const result = store.pruneLinearData({
         inputs: [[sourceNodeId, sourceWidgetName, { height: 120 }]],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([
-        [rootEntityId, sourceWidgetName, { height: 120 }]
+        [rootEntityId, sourceWidgetName, { height: 120 }],
       ])
     })
 
     it('warns and drops a tuple whose target widget no longer resolves', () => {
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = []
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(() => null)
+      app.rootGraph.clear()
 
       const result = store.pruneLinearData({
         inputs: [[42, 'widget-name', { height: 42 }]],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([])
@@ -1102,8 +1015,8 @@ describe('appModeStore', () => {
         expect.stringContaining('legacy selectedInput tuple'),
         expect.objectContaining({
           storedId: 42,
-          widgetName: 'widget-name'
-        })
+          widgetName: 'widget-name',
+        }),
       )
     })
 
@@ -1115,18 +1028,17 @@ describe('appModeStore', () => {
       const hostNode = fromAny<LGraphNode, unknown>({
         id: hostId,
         isSubgraphNode: () => true,
-        widgets: [{ name: 'subgraph_input_name', widgetId: promotedEntityId }]
+        widgets: [{ name: 'subgraph_input_name', widgetId: promotedEntityId }],
       })
-      vi.mocked(app.rootGraph).id = rootGraphId
-      vi.mocked(app.rootGraph).nodes = [hostNode]
-      vi.mocked(app.rootGraph).getNodeById = vi.fn(
+      vi.spyOn(app.rootGraph, 'nodes', 'get').mockReturnValue([hostNode])
+      vi.spyOn(app.rootGraph, 'getNodeById').mockImplementation(
         (id: SerializedNodeId | null | undefined) =>
-          id == hostId ? hostNode : null
+          id == hostId ? hostNode : null,
       )
 
       const result = store.pruneLinearData({
         inputs: [[hostLocator, 'subgraph_input_name']],
-        outputs: []
+        outputs: [],
       })
 
       expect(result.inputs).toEqual([[promotedEntityId, 'subgraph_input_name']])

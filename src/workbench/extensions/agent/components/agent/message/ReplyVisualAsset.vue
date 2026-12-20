@@ -5,12 +5,13 @@ import { useI18n } from 'vue-i18n'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import type { ReplyVisualAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { reportReplyMediaLoadFailure } from '@/workbench/extensions/agent/utils/reportReplyMediaLoadFailure'
 
 const {
   asset,
   multi,
   modelThumbnailSrc,
-  unavailable = false
+  unavailable = false,
 } = defineProps<{
   asset: ReplyVisualAsset
   multi: boolean
@@ -29,13 +30,21 @@ const name = computed(() => asset.label ?? asset.filename)
 const loadErrored = ref(false)
 const loadFailed = computed(() => unavailable || loadErrored.value)
 
-function markUnavailable(): void {
+function markUnavailable(event: Event): void {
+  if (loadErrored.value) return
   loadErrored.value = true
   emit('unavailable')
+  const element = event.currentTarget
+  if (
+    asset.kind !== '3D' &&
+    (element instanceof HTMLImageElement || element instanceof HTMLVideoElement)
+  ) {
+    reportReplyMediaLoadFailure(asset.kind, element.currentSrc || asset.url)
+  }
 }
 
 const unavailableLabel = computed(() =>
-  t('agent.assetLoadFailed', { name: name.value }, { escapeParameter: false })
+  t('agent.assetLoadFailed', { name: name.value }, { escapeParameter: false }),
 )
 
 const label = computed(() =>
@@ -43,11 +52,11 @@ const label = computed(() =>
     ? unavailableLabel.value
     : asset.kind === 'video'
       ? t('agent.openVideo', { name: name.value }, { escapeParameter: false })
-      : name.value
+      : name.value,
 )
 
 const showPlayBadge = computed(
-  () => asset.kind === 'video' && !previewing.value && !loadFailed.value
+  () => asset.kind === 'video' && !previewing.value && !loadFailed.value,
 )
 
 function playPreview(event: Event): void {
@@ -75,7 +84,7 @@ function clearPreviewingUnlessLooping(event: Event): void {
       cn(
         'relative cursor-pointer overflow-hidden rounded-lg border-none p-0 disabled:cursor-default',
         multi && 'aspect-square bg-accent',
-        !multi && asset.kind === '3D' && 'justify-self-end'
+        !multi && asset.kind === '3D' && 'justify-self-end',
       )
     "
     @click="emit('inspect')"
@@ -88,7 +97,7 @@ function clearPreviewingUnlessLooping(event: Event): void {
           'flex items-center gap-2 bg-accent text-muted-foreground',
           multi
             ? 'size-full flex-col justify-center p-2 text-xs'
-            : 'px-3 py-2 text-sm'
+            : 'px-3 py-2 text-sm',
         )
       "
     >
@@ -134,7 +143,7 @@ function clearPreviewingUnlessLooping(event: Event): void {
       :class="
         cn(
           'flex items-center justify-center',
-          multi ? 'size-full' : 'aspect-square w-40 bg-accent'
+          multi ? 'size-full' : 'aspect-square w-40 bg-accent',
         )
       "
     >

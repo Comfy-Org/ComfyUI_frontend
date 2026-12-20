@@ -28,7 +28,7 @@ describe('registerWorkflowTabActivityTracker', () => {
     activity.markModified('workflows/a.json')
 
     workflowStore.activeWorkflow = createMockLoadedWorkflow({
-      path: 'workflows/a.json'
+      path: 'workflows/a.json',
     })
     await nextTick()
 
@@ -41,7 +41,7 @@ describe('registerWorkflowTabActivityTracker', () => {
     const second = createMockLoadedWorkflow({
       path: 'workflows/b.json',
       isTemporary: false,
-      unload: vi.fn()
+      unload: vi.fn(),
     })
     workflowStore.attachWorkflow(first, 0)
     workflowStore.attachWorkflow(second, 1)
@@ -60,7 +60,7 @@ describe('registerWorkflowTabActivityTracker', () => {
 
     stop()
     workflowStore.activeWorkflow = createMockLoadedWorkflow({
-      path: 'workflows/a.json'
+      path: 'workflows/a.json',
     })
     await nextTick()
 
@@ -78,7 +78,7 @@ describe('registerWorkflowTabActivityTracker', () => {
     stop()
     activity.markModified('workflows/a.json')
     workflowStore.activeWorkflow = createMockLoadedWorkflow({
-      path: 'workflows/a.json'
+      path: 'workflows/a.json',
     })
     await nextTick()
 
@@ -93,7 +93,7 @@ describe('registerWorkflowTabActivityTracker', () => {
     activity.markModified('workflows/a.json')
 
     workflowStore.activeWorkflow = createMockLoadedWorkflow({
-      path: 'workflows/a.json'
+      path: 'workflows/a.json',
     })
     await nextTick()
 
@@ -110,14 +110,14 @@ describe('registerWorkflowTabActivityTracker', () => {
     await nextTick()
     activity.markModified('workflows/a.json')
     workflowStore.activeWorkflow = createMockLoadedWorkflow({
-      path: 'workflows/a.json'
+      path: 'workflows/a.json',
     })
     await nextTick()
     expect(activity.unseenModifiedPaths.has('workflows/a.json')).toBe(false)
 
     activity.markModified('workflows/b.json')
     activity.setAgentTurnTabs([
-      { path: 'workflows/b.json', awaitingApproval: false }
+      { path: 'workflows/b.json', awaitingApproval: false },
     ])
     enabled.value = false
     await nextTick()

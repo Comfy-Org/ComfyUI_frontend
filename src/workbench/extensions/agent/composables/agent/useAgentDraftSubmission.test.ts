@@ -12,11 +12,11 @@ import type { GateHoldSnapshot } from '@/workbench/extensions/agent/stores/agent
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type {
   DraftSendOutcome,
-  SubmissionMeta
+  SubmissionMeta,
 } from './useAgentDraftSubmission'
 import {
   pendingAssetOwnerKey,
-  useAgentDraftSubmission
+  useAgentDraftSubmission,
 } from './useAgentDraftSubmission'
 import type { SelectedNode } from './useCanvasSelection'
 import { useCanvasSelection } from './useCanvasSelection'
@@ -30,7 +30,7 @@ type Send = (
   references: WorkflowReference[],
   meta: SubmissionMeta,
   releaseGate: () => void,
-  target: ComfyWorkflow
+  target: ComfyWorkflow,
 ) => Promise<DraftSendOutcome>
 
 const scopes: EffectScope[] = []
@@ -50,18 +50,18 @@ function setup() {
           id: 'upload-1',
           name: 'cat.png',
           ref: 'uploaded-cat',
-          previewUrl: 'blob:cat'
-        }
+          previewUrl: 'blob:cat',
+        },
       ],
       workflowReferences: [
-        { id: 'wf-reference', name: 'Lighting', textOffset: 0 }
-      ]
+        { id: 'wf-reference', name: 'Lighting', textOffset: 0 },
+      ],
     })
     const target = shallowRef<ComfyWorkflow | null>(
       createMockLoadedWorkflow({
         path: 'workflows/target.json',
-        instanceId: 'inst-target'
-      })
+        instanceId: 'inst-target',
+      }),
     )
     const nodeWorkflow = shallowRef(target.value)
     const editableWorkflowId = ref<string | undefined>('wf-target')
@@ -72,21 +72,21 @@ function setup() {
         composer.setNodeScope(workflow?.instanceId ?? workflow?.path ?? null),
       {
         immediate: true,
-        flush: 'sync'
-      }
+        flush: 'sync',
+      },
     )
     const selection = useCanvasSelection({
       staged: computed({ get: () => composer.nodes, set: composer.setNodes }),
       selection: [],
       isLive: true,
-      isTracking: false
+      isTracking: false,
     })
     selection.replace([{ id: '12', title: 'KSampler' }])
     const original = {
       draft: composer.draft,
       attachments: [...composer.attachments],
       references: [...composer.workflowReferences],
-      nodes: [...selection.staged.value]
+      nodes: [...selection.staged.value],
     }
     let resolveSend: (outcome: DraftSendOutcome) => void = () => {}
     const promise = new Promise<DraftSendOutcome>((resolve) => {
@@ -104,9 +104,9 @@ function setup() {
       selection: {
         ...selection,
         workflow: () => nodeWorkflow.value,
-        exit: () => {}
+        exit: () => {},
       },
-      send
+      send,
     }
     let submission = useAgentDraftSubmission(options)
     let mountedScope = scope
@@ -137,20 +137,27 @@ function setup() {
         return submission.submit(
           composer.draft.trim(),
           composer.attachments,
-          composer.workflowReferences
+          composer.workflowReferences,
         )
       },
       withdrawSubmission(
         clientMessageId: string,
         snapshot?: GateHoldSnapshot,
-        expectedRevision?: number
+        expectedRevision?: number,
       ) {
         submission.withdrawSubmission(
           clientMessageId,
           snapshot,
-          expectedRevision
+          expectedRevision,
         )
-      }
+      },
+      submitDirect: (
+        text: string,
+        nodes: SelectedNode[],
+        inputMethod:
+          | 'selection_toolbox'
+          | 'selection_toolbox_suggestion' = 'selection_toolbox',
+      ) => submission.submitDirect({ text, nodes, inputMethod }),
     }
   })
   if (!fixture) throw new Error('Draft submission scope did not run')
@@ -158,6 +165,35 @@ function setup() {
 }
 
 describe('Agent draft submission', () => {
+  it.for(['composer', 'toolbox'] as const)(
+    'keeps the instance address on pending and failed %s messages',
+    async (source) => {
+      const { selection, conversation, submit, submitDirect, send } = setup()
+      const nodes = [
+        { id: '12', title: 'KSampler', address: '71/12', hostPath: ['71'] },
+      ]
+      selection.replace(nodes)
+      send.mockImplementation(
+        async (_text, _attachments, _nodes, _refs, meta) => {
+          expect(conversation.entries).toMatchObject([
+            { tags: ['KSampler #71/12'], pending: { status: 'sending' } },
+          ])
+          conversation.failPendingSend(meta.clientMessageId, {
+            kind: 'network',
+            message: 'offline',
+          })
+          return 'failed'
+        },
+      )
+
+      await (source === 'composer' ? submit() : submitDirect('Explain', nodes))
+
+      expect(conversation.entries).toMatchObject([
+        { tags: ['KSampler #71/12'], pending: { status: 'failed' } },
+      ])
+    },
+  )
+
   it('restores an untouched skill draft with its references when a gate withdraws it', async () => {
     const { composer, conversation, submit, pending } = setup()
     composer.setSkillScope('workspace-a')
@@ -170,9 +206,9 @@ describe('Agent draft submission', () => {
           name: 'portrait',
           description: 'Use defaults',
           scope: 'workspace-a',
-          textOffset: composer.draft.length
-        }
-      ]
+          textOffset: composer.draft.length,
+        },
+      ],
     })
     const prompt = composer.prompt
     const sending = submit()
@@ -189,7 +225,7 @@ describe('Agent draft submission', () => {
       count: 1,
       label: 'Execution failed',
       severity: 'error',
-      problems: [{ category: 'execution_failure', message: 'boom' }]
+      problems: [{ category: 'execution_failure', message: 'boom' }],
     })
     const prompt = composer.prompt
     const sending = submit()
@@ -208,7 +244,7 @@ describe('Agent draft submission', () => {
       target,
       submit,
       send,
-      pending
+      pending,
     } = setup()
     send.mockImplementation(() => {
       expect(composer.draft).toBe('')
@@ -216,7 +252,7 @@ describe('Agent draft submission', () => {
       expect(composer.workflowReferences).toEqual([])
       expect(selection.staged.value).toEqual([])
       expect(conversation.entries).toMatchObject([
-        { role: 'user', text: 'Compare these', pending: { status: 'sending' } }
+        { role: 'user', text: 'Compare these', pending: { status: 'sending' } },
       ])
       return pending.promise
     })
@@ -230,10 +266,10 @@ describe('Agent draft submission', () => {
         clientMessageId: expect.any(String),
         inputMethod: 'typed',
         starterPrompt: null,
-        skillCount: 0
+        skillCount: 0,
       },
       expect.any(Function),
-      target.value
+      target.value,
     )
     composer.setText('Next prompt')
     conversation.takePendingSend(send.mock.calls[0][4].clientMessageId)
@@ -249,10 +285,10 @@ describe('Agent draft submission', () => {
         releaseGate()
         conversation.failPendingSend(meta.clientMessageId, {
           kind: 'network',
-          message: 'offline'
+          message: 'offline',
         })
         return 'failed'
-      }
+      },
     )
 
     await submit()
@@ -267,9 +303,9 @@ describe('Agent draft submission', () => {
         text: 'Compare these',
         pending: {
           status: 'failed',
-          failure: { kind: 'network', message: 'offline' }
-        }
-      }
+          failure: { kind: 'network', message: 'offline' },
+        },
+      },
     ])
   })
 
@@ -277,7 +313,7 @@ describe('Agent draft submission', () => {
     'cannot_submit',
     'no_target',
     'empty',
-    'attachment_uploading'
+    'attachment_uploading',
   ] as const)(
     'preserves the draft and reports why when final admission rejects it: %s',
     async (reason) => {
@@ -288,7 +324,7 @@ describe('Agent draft submission', () => {
         canSubmit,
         submit,
         send,
-        onRejected
+        onRejected,
       } = setup()
       if (reason === 'cannot_submit') canSubmit.value = false
       if (reason === 'no_target') target.value = null
@@ -296,7 +332,7 @@ describe('Agent draft submission', () => {
         composer.replaceDraft({
           text: ' ',
           attachments: [],
-          workflowReferences: composer.workflowReferences
+          workflowReferences: composer.workflowReferences,
         })
       }
       if (reason === 'attachment_uploading')
@@ -314,7 +350,7 @@ describe('Agent draft submission', () => {
       expect(composer.attachments).toEqual(attachments)
       expect(composer.workflowReferences).toEqual(references)
       expect(selection.staged.value).toEqual(nodes)
-    }
+    },
   )
 
   it('restores an untouched draft with its original whitespace and previews after immediate gate withdrawal', async () => {
@@ -339,7 +375,7 @@ describe('Agent draft submission', () => {
       name: 'clip.mp4',
       ref: 'clip.mp4',
       mediaKind: 'video',
-      mediaUrl: 'blob:video'
+      mediaUrl: 'blob:video',
     })
     composer.referenceAttachment('video')
     const sending = submit()
@@ -347,7 +383,7 @@ describe('Agent draft submission', () => {
     expect(revoke).not.toHaveBeenCalled()
     conversation.failPendingSend(send.mock.calls[0][4].clientMessageId, {
       kind: 'network',
-      message: 'offline'
+      message: 'offline',
     })
     pending.resolve('failed')
     await sending
@@ -355,7 +391,7 @@ describe('Agent draft submission', () => {
     expect(revoke).not.toHaveBeenCalled()
     conversation.takePendingSend(send.mock.calls[0][4].clientMessageId)
     composer.releaseRetainedAssets(
-      pendingAssetOwnerKey(send.mock.calls[0][4].clientMessageId)
+      pendingAssetOwnerKey(send.mock.calls[0][4].clientMessageId),
     )
     expect(revoke.mock.calls).toEqual([['blob:cat'], ['blob:video']])
   })
@@ -381,7 +417,7 @@ describe('Agent draft submission', () => {
     composer.addAttachment({
       id: 'upload-2',
       name: 'background.png',
-      ref: 'background.png'
+      ref: 'background.png',
     })
     const prompt = composer.prompt
     const attachments = [...composer.attachments]
@@ -392,7 +428,7 @@ describe('Agent draft submission', () => {
     expect(composer.prompt).toEqual(prompt)
     expect(composer.attachments).toEqual(attachments)
     expect(
-      composer.prompt.references.filter((item) => item.kind === 'asset')
+      composer.prompt.references.filter((item) => item.kind === 'asset'),
     ).toHaveLength(2)
   })
 
@@ -406,7 +442,7 @@ describe('Agent draft submission', () => {
 
     expect(composer.prompt).toEqual({ text: '', references: [] })
     expect(composer.attachments).toEqual([
-      { id: 'new', name: 'new.png', ref: 'new.png' }
+      { id: 'new', name: 'new.png', ref: 'new.png' },
     ])
   })
 
@@ -429,7 +465,7 @@ describe('Agent draft submission', () => {
       expect(composer.draft).toBe('')
       expect(composer.workflowReferences).toEqual([])
       expect(composer.attachments).toEqual([])
-    }
+    },
   )
 
   it('preserves a reference-only edit after reopening even when it is undone', async () => {
@@ -437,7 +473,7 @@ describe('Agent draft submission', () => {
     const sending = submit()
     remount()
     composer.setWorkflowReferences([
-      { id: 'wf-new', name: 'New reference', textOffset: 0 }
+      { id: 'wf-new', name: 'New reference', textOffset: 0 },
     ])
     composer.setWorkflowReferences([])
     pending.resolve('withdrawn')
@@ -455,7 +491,7 @@ describe('Agent draft submission', () => {
       send,
       onRejected,
       pending,
-      remount
+      remount,
     } = setup()
     const sending = submit()
     remount()
@@ -477,9 +513,9 @@ describe('Agent draft submission', () => {
       setup()
     const first = submit()
     remount()
-    const firstCancelled = composer.cancelGateHold()
-    assert.exists(firstCancelled)
-    withdrawSubmission(firstCancelled.clientMessageId, firstCancelled.snapshot)
+    const firstCanceled = composer.cancelGateHold()
+    assert.exists(firstCanceled)
+    withdrawSubmission(firstCanceled.clientMessageId, firstCanceled.snapshot)
     composer.setText('New chat draft')
     let resolveNext: (sent: DraftSendOutcome) => void = () => {}
     const next = new Promise<DraftSendOutcome>((resolve) => {
@@ -523,7 +559,7 @@ describe('Agent draft submission', () => {
       target,
       editableWorkflowId,
       submit,
-      pending
+      pending,
     } = setup()
     const sending = submit()
     target.value = createMockLoadedWorkflow({ path: 'workflows/lighting.json' })
@@ -545,11 +581,11 @@ describe('Agent draft submission', () => {
       target,
       nodeWorkflow,
       submit,
-      send
+      send,
     } = setup()
     nodeWorkflow.value = createMockLoadedWorkflow({
       path: 'workflows/other.json',
-      instanceId: 'inst-other'
+      instanceId: 'inst-other',
     })
     send.mockResolvedValue('withdrawn')
     await submit()
@@ -563,10 +599,10 @@ describe('Agent draft submission', () => {
         clientMessageId: expect.any(String),
         inputMethod: 'typed',
         starterPrompt: null,
-        skillCount: 0
+        skillCount: 0,
       },
       expect.any(Function),
-      target.value
+      target.value,
     )
     expect(composer.draft).toBe(original.draft)
     expect(selection.staged.value).toEqual([])
@@ -588,13 +624,13 @@ describe('Agent draft submission', () => {
   it.for([
     {
       origin: 'suggestion',
-      mark: (store: ComposerStore) => store.markSuggestedPrompt()
+      mark: (store: ComposerStore) => store.markSuggestedPrompt(),
     },
     {
       origin: 'edited',
       mark: (store: ComposerStore) =>
-        store.replacePrompt({ text: 'Compare these', workflowReferences: [] })
-    }
+        store.replacePrompt({ text: 'Compare these', workflowReferences: [] }),
+    },
   ])('reports the $origin the draft came from', async ({ origin, mark }) => {
     const { composer, submit, send } = setup()
     send.mockResolvedValue('sent')
@@ -606,7 +642,7 @@ describe('Agent draft submission', () => {
       clientMessageId: expect.any(String),
       inputMethod: origin,
       starterPrompt: null,
-      skillCount: 0
+      skillCount: 0,
     })
   })
 
@@ -621,7 +657,7 @@ describe('Agent draft submission', () => {
       clientMessageId: expect.any(String),
       inputMethod: 'suggestion',
       starterPrompt: { id: 'slot_2', clickId: 'click-1' },
-      skillCount: 0
+      skillCount: 0,
     })
   })
 
@@ -638,7 +674,7 @@ describe('Agent draft submission', () => {
       clientMessageId: expect.any(String),
       inputMethod: 'typed',
       starterPrompt: null,
-      skillCount: 0
+      skillCount: 0,
     })
   })
 
@@ -655,17 +691,17 @@ describe('Agent draft submission', () => {
         clientMessageId: expect.any(String),
         inputMethod: 'suggestion',
         starterPrompt: { id: 'slot_3', clickId: 'click-2' },
-        skillCount: 0
+        skillCount: 0,
       },
       {
         clientMessageId: expect.any(String),
         inputMethod: 'suggestion',
         starterPrompt: { id: 'slot_3', clickId: 'click-2' },
-        skillCount: 0
-      }
+        skillCount: 0,
+      },
     ])
     expect(send.mock.calls[1][4].clientMessageId).not.toBe(
-      send.mock.calls[0][4].clientMessageId
+      send.mock.calls[0][4].clientMessageId,
     )
   })
 
@@ -681,9 +717,9 @@ describe('Agent draft submission', () => {
           name: 'portrait',
           description: 'Use defaults',
           scope: 'workspace-a',
-          textOffset: composer.draft.length
-        }
-      ]
+          textOffset: composer.draft.length,
+        },
+      ],
     })
     send.mockResolvedValueOnce('sent')
 
@@ -694,8 +730,8 @@ describe('Agent draft submission', () => {
         clientMessageId: expect.any(String),
         inputMethod: 'typed',
         starterPrompt: null,
-        skillCount: 1
-      }
+        skillCount: 1,
+      },
     ])
   })
 
@@ -704,14 +740,14 @@ describe('Agent draft submission', () => {
       setup()
     const firstInstance = createMockLoadedWorkflow({
       path: 'workflows/target.json',
-      instanceId: 'inst-1'
+      instanceId: 'inst-1',
     })
     target.value = firstInstance
     nodeWorkflow.value = firstInstance
     composer.replaceDraft({
       text: '  ',
       attachments: [],
-      workflowReferences: []
+      workflowReferences: [],
     })
     composer.applyEditorPrompt({
       text: '@KSampler ',
@@ -720,16 +756,16 @@ describe('Agent draft submission', () => {
           kind: 'node',
           node: { id: '12', title: 'KSampler' },
           scope: 'inst-1',
-          textOffset: 0
-        }
-      ]
+          textOffset: 0,
+        },
+      ],
     })
     selection.replace([{ id: '12', title: 'KSampler' }])
 
     const sending = submit()
     target.value = createMockLoadedWorkflow({
       path: 'workflows/target.json',
-      instanceId: 'inst-2'
+      instanceId: 'inst-2',
     })
     pending.resolve('withdrawn')
     await sending
@@ -743,21 +779,21 @@ describe('Agent draft submission', () => {
       setup()
     const instance = createMockLoadedWorkflow({
       path: 'workflows/target.json',
-      instanceId: 'inst-1'
+      instanceId: 'inst-1',
     })
     target.value = instance
     nodeWorkflow.value = instance
     composer.replaceDraft({
       text: '  ',
       attachments: [],
-      workflowReferences: []
+      workflowReferences: [],
     })
     selection.replace([{ id: '12', title: 'KSampler' }])
 
     const sending = submit()
     target.value = createMockLoadedWorkflow({
       path: 'workflows/renamed.json',
-      instanceId: 'inst-1'
+      instanceId: 'inst-1',
     })
     pending.resolve('withdrawn')
     await sending
@@ -775,7 +811,7 @@ describe('Agent draft submission', () => {
     expect(composer.promptOrigin).toBe('suggestion')
     expect(composer.starterPrompt).toEqual({
       id: 'slot_3',
-      clickId: 'click-2'
+      clickId: 'click-2',
     })
   })
 
@@ -827,5 +863,83 @@ describe('Agent draft submission', () => {
 
     expect(conversation.hasSendingPendingSend).toBe(false)
     expect(composer.draft).toBe('pre-admission throw')
+  })
+
+  it('sends a direct submission without clobbering an existing panel draft or its origin', async () => {
+    const {
+      composer,
+      selection,
+      original,
+      target,
+      submitDirect,
+      send,
+      pending,
+    } = setup()
+    composer.markSuggestedPrompt({ id: 'slot_1', clickId: 'click-9' })
+    const sending = submitDirect(
+      'What does this node do?',
+      [{ id: '99', title: 'SaveImage' }],
+      'selection_toolbox_suggestion',
+    )
+
+    expect(send).toHaveBeenCalledWith(
+      'What does this node do?',
+      [],
+      [{ id: '99', title: 'SaveImage' }],
+      [],
+      {
+        clientMessageId: expect.any(String),
+        inputMethod: 'selection_toolbox_suggestion',
+        starterPrompt: null,
+        skillCount: 0,
+      },
+      expect.any(Function),
+      target.value,
+    )
+    expect(composer.draft).toBe(original.draft)
+    expect(composer.attachments).toEqual(original.attachments)
+    expect(selection.staged.value).toEqual(original.nodes)
+    expect(composer.promptOrigin).toBe('suggestion')
+    expect(composer.starterPrompt).toEqual({ id: 'slot_1', clickId: 'click-9' })
+
+    pending.resolve('sent')
+    expect(await sending).toBe('sent')
+    expect(composer.draft).toBe(original.draft)
+    expect(composer.promptOrigin).toBe('suggestion')
+  })
+
+  it('recovers a withdrawn direct submission into an empty panel composer with its nodes and origin', async () => {
+    const { composer, selection, submitDirect, send } = setup()
+    composer.clearDraft()
+    selection.replace([])
+    send.mockResolvedValue('withdrawn')
+
+    const outcome = await submitDirect(
+      'Why is this failing?',
+      [{ id: '99', title: 'KSampler' }],
+      'selection_toolbox',
+    )
+
+    expect(outcome).toBe('withdrawn')
+    expect(composer.draft.trim()).toBe('Why is this failing?')
+    expect(selection.staged.value).toEqual([{ id: '99', title: 'KSampler' }])
+    expect(composer.promptOrigin).toBe('selection_toolbox')
+  })
+
+  it('keeps an existing panel draft intact when a direct submission withdraws', async () => {
+    const { composer, original, submitDirect, send } = setup()
+    composer.markSuggestedPrompt({ id: 'slot_2', clickId: 'click-4' })
+    send.mockResolvedValue('withdrawn')
+
+    const outcome = await submitDirect(
+      'Why is this failing?',
+      [{ id: '99', title: 'KSampler' }],
+      'selection_toolbox',
+    )
+
+    expect(outcome).toBe('withdrawn_unrestored')
+    expect(composer.draft).toBe(original.draft)
+    expect(composer.promptOrigin).toBe('suggestion')
+    expect(composer.starterPrompt).toEqual({ id: 'slot_2', clickId: 'click-4' })
   })
 })

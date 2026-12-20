@@ -4,23 +4,23 @@ import type { MaybeRef } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   createSceneHoverHandlers,
-  useViewportNodeWiring
+  useViewportNodeWiring,
 } from '@/extensions/core/load3d/composables/useViewportNodeWiring'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import {
   getNodeWidgetValue,
-  setNodeWidgetValue
+  setNodeWidgetValue,
 } from '@/core/graph/widgets/nodeWidgetValues'
 import { LightInfoViewport } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import type { LightTransformGizmoMode } from '@comfyorg/viewport3d/lightInfo/LightInfoViewport'
 import { normalizeLightsValue } from '@comfyorg/viewport3d/lightInfo/lightsValue'
 import {
   cloneLights,
-  createDefaultLight
+  createDefaultLight,
 } from '@comfyorg/viewport3d/lightInfo/types'
 import type {
   LightInfoEntry,
-  LightInfoType
+  LightInfoType,
 } from '@comfyorg/viewport3d/lightInfo/types'
 import { t } from '@/i18n'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
@@ -32,7 +32,7 @@ const EDITOR_WIDGET_NAME = 'editor_state'
 
 export function useLightInfo(
   nodeRef: MaybeRef<LGraphNode | undefined>,
-  historyScope: () => WidgetHistoryScope | null = () => null
+  historyScope: () => WidgetHistoryScope | null = () => null,
 ) {
   let viewport: LightInfoViewport | null = null
   let host: LGraphNode | null = null
@@ -44,7 +44,7 @@ export function useLightInfo(
   const selectedIndex = ref(-1)
 
   const selectedLight = computed<LightInfoEntry | null>(
-    () => lights.value[selectedIndex.value] ?? null
+    () => lights.value[selectedIndex.value] ?? null,
   )
 
   const {
@@ -54,11 +54,11 @@ export function useLightInfo(
     redo,
     commit: commitHistory,
     syncBaseline,
-    discardHistory
+    discardHistory,
   } = useWidgetValueHistory({
     scope: historyScope,
     read: () => lights.value,
-    apply: (value) => commit(normalizeLightsValue(value))
+    apply: (value) => commit(normalizeLightsValue(value)),
   })
 
   const initialize = (container: HTMLElement): void => {
@@ -69,7 +69,7 @@ export function useLightInfo(
     try {
       host = raw
       lights.value = normalizeLightsValue(
-        getNodeWidgetValue(raw, EDITOR_WIDGET_NAME)
+        getNodeWidgetValue(raw, EDITOR_WIDGET_NAME),
       )
       selectedIndex.value = lights.value.length ? 0 : -1
       syncBaseline()
@@ -81,7 +81,7 @@ export function useLightInfo(
         onSelectLight: (index) => {
           selectedIndex.value = index
         },
-        onEditEnd: () => commitHistory()
+        onEditEnd: () => commitHistory(),
       })
       viewport.applyLights(lights.value, selectedIndex.value)
       observeExternalChanges(raw)
@@ -89,7 +89,7 @@ export function useLightInfo(
     } catch (error) {
       reportError(error, {
         errorType: 'failure_initializing_light_info_viewport',
-        surface: 'graph'
+        surface: 'graph',
       })
       cleanup()
       useToast().warning(t('toastMessages.failedToInitializeLightInfoViewer'))
@@ -106,7 +106,7 @@ export function useLightInfo(
   }
 
   const { handleMouseEnter, handleMouseLeave } = createSceneHoverHandlers(
-    () => viewport?.viewport
+    () => viewport?.viewport,
   )
 
   const setGizmosVisible = (on: boolean): void => {
@@ -152,11 +152,11 @@ export function useLightInfo(
     if (!current) return
     const next = [...lights.value]
     next[selectedIndex.value] = normalizeLightsValue([
-      { ...current, ...patch }
+      { ...current, ...patch },
     ])[0]
     commit(next)
     commitHistory(
-      `light:${selectedIndex.value}:${Object.keys(patch).sort().join(',')}`
+      `light:${selectedIndex.value}:${Object.keys(patch).sort().join(',')}`,
     )
   }
 
@@ -171,7 +171,7 @@ export function useLightInfo(
       position: { ...current.position },
       ...(base.target && current.target
         ? { target: { ...current.target } }
-        : {})
+        : {}),
     }
     commit(next)
     commitHistory()
@@ -245,6 +245,6 @@ export function useLightInfo(
     canUndo,
     canRedo,
     undo,
-    redo
+    redo,
   }
 }

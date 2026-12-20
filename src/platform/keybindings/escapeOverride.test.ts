@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   clearEscapeOverrides,
   consultEscapeOverride,
-  registerEscapeOverride
+  registerEscapeOverride,
 } from './escapeOverride'
 
 function escapeEvent(): KeyboardEvent {

@@ -27,7 +27,7 @@ interface ErrorPlacement {
 }
 
 export function getLiftedErrorSource(
-  error: NodeValidationError
+  error: NodeValidationError,
 ): LiftedErrorExtraInfo | null {
   const extraInfo = error.extra_info
   if (!extraInfo) return null
@@ -58,7 +58,7 @@ function getHostExecutionId(executionId: string): NodeExecutionId | null {
 export function resolveLiftChain(
   rootGraph: LGraph,
   executionId: string,
-  inputName: string
+  inputName: string,
 ): LiftedSurface[] {
   const chain: LiftedSurface[] = []
   let currentExecId = executionId
@@ -89,27 +89,27 @@ export function resolveLiftChain(
 function createEmptyNodeError(nodeError: NodeError): NodeError {
   return {
     ...nodeError,
-    errors: []
+    errors: [],
   }
 }
 
 // Lifted host entries use the host title for display; SubgraphNode.type is a UUID.
 function createLiftedHostEntry(
   rootGraph: LGraph,
-  hostExecId: string
+  hostExecId: string,
 ): NodeError {
   return {
     class_type:
       getNodeByExecutionId(rootGraph, hostExecId)?.title ?? hostExecId,
     dependent_outputs: [],
-    errors: []
+    errors: [],
   }
 }
 
 function toErrorPlacement(
   rootGraph: LGraph,
   executionId: string,
-  error: NodeValidationError
+  error: NodeValidationError,
 ): ErrorPlacement {
   const inputName = error.extra_info?.input_name
   const surface =
@@ -121,14 +121,14 @@ function toErrorPlacement(
     return {
       kind: 'own',
       targetExecId: executionId,
-      error
+      error,
     }
   }
 
   const liftedExtraInfo: LiftedErrorExtraInfo = {
     input_name: surface.hostInputName,
     source_execution_id: executionId,
-    source_input_name: inputName
+    source_input_name: inputName,
   }
 
   return {
@@ -138,22 +138,22 @@ function toErrorPlacement(
       ...error,
       extra_info: {
         ...error.extra_info,
-        ...liftedExtraInfo
-      }
-    }
+        ...liftedExtraInfo,
+      },
+    },
   }
 }
 
 export function liftNodeErrorsToBoundary(
   rootGraph: LGraph,
-  nodeErrors: Record<string, NodeError>
+  nodeErrors: Record<string, NodeError>,
 ): Record<string, NodeError> {
   const output: Record<string, NodeError> = {}
   const placements = Object.entries(nodeErrors).flatMap(
     ([executionId, nodeError]) =>
       nodeError.errors.map((error) =>
-        toErrorPlacement(rootGraph, executionId, error)
-      )
+        toErrorPlacement(rootGraph, executionId, error),
+      ),
   )
 
   for (const [executionId, nodeError] of Object.entries(nodeErrors)) {
@@ -164,11 +164,11 @@ export function liftNodeErrorsToBoundary(
 
   const placementsByTarget = groupBy(
     placements,
-    (placement) => placement.targetExecId
+    (placement) => placement.targetExecId,
   )
 
   for (const [targetExecId, targetPlacements] of Object.entries(
-    placementsByTarget
+    placementsByTarget,
   )) {
     const existingEntry = Object.hasOwn(nodeErrors, targetExecId)
       ? nodeErrors[targetExecId]
@@ -179,14 +179,14 @@ export function liftNodeErrorsToBoundary(
 
     const [ownErrors, liftedErrors] = partition(
       targetPlacements,
-      (placement) => placement.kind === 'own'
+      (placement) => placement.kind === 'own',
     )
 
     output[targetExecId] = {
       ...baseEntry,
       errors: [...ownErrors, ...liftedErrors].map(
-        (placement) => placement.error
-      )
+        (placement) => placement.error,
+      ),
     }
   }
 

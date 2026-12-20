@@ -6,7 +6,7 @@ import { AgentCrdtDocLifecycle } from './agentCrdtDocLifecycle'
 import {
   STALE_AFTER_MS,
   SUBSCRIBE_ACK_TIMEOUT_MS,
-  SUBSCRIBE_CATCHUP_GRACE_MS
+  SUBSCRIBE_CATCHUP_GRACE_MS,
 } from './lifecycleTiming'
 import { recordDevEvent } from './crdtLog'
 
@@ -17,7 +17,7 @@ const GAVE_UP_REPORT = {
   surface: 'agent',
   errorType: 'failure_confirming_agent_doc_subscribe',
   level: 'warning',
-  tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' }
+  tags: { feature_area: 'agent', operation: 'sync', outcome: 'gave_up' },
 }
 
 /**
@@ -35,7 +35,7 @@ function wire(reconnectTransport?: () => void) {
     () => workflowId,
     resubscribe,
     onGaveUp,
-    reconnectTransport
+    reconnectTransport,
   )
   return {
     lifecycle,
@@ -43,7 +43,7 @@ function wire(reconnectTransport?: () => void) {
     onGaveUp,
     retarget(next: string | null) {
       workflowId = next
-    }
+    },
   }
 }
 
@@ -55,10 +55,11 @@ function devEvents(): { kind: string; detail: unknown }[] {
 
 function refuseWithDelays(
   lifecycle: AgentCrdtDocLifecycle,
-  delays: readonly number[]
+  delays: readonly number[],
+  code?: string,
 ): void {
   for (const delay of delays) {
-    lifecycle.onSubscribeRefused()
+    lifecycle.onSubscribeRefused(code)
     vi.advanceTimersByTime(delay)
   }
 }
@@ -80,8 +81,8 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_ack_timeout',
-        detail: { attempt: 1, workflowId: WORKFLOW_ID }
-      }
+        detail: { attempt: 1, workflowId: WORKFLOW_ID },
+      },
     ])
   })
 
@@ -90,7 +91,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
       resubscribe,
-      vi.fn()
+      vi.fn(),
     )
     lifecycle.onSubscribeSent(WORKFLOW_ID)
 
@@ -112,7 +113,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
       resubscribe,
-      vi.fn()
+      vi.fn(),
     )
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     vi.advanceTimersByTime(1000)
@@ -126,7 +127,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     vi.advanceTimersByTime(1)
     expect(resubscribe).toHaveBeenCalledTimes(1)
     expect(devEvents()).toEqual([
-      { kind: 'catchup_probe', detail: { workflowId: WORKFLOW_ID } }
+      { kind: 'catchup_probe', detail: { workflowId: WORKFLOW_ID } },
     ])
 
     // The grace probe hands off to the full-budget recency probe: the next
@@ -139,7 +140,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(resubscribe).toHaveBeenCalledTimes(2)
     expect(devEvents().at(-1)).toEqual({
       kind: 'stale_probe',
-      detail: { workflowId: WORKFLOW_ID }
+      detail: { workflowId: WORKFLOW_ID },
     })
   })
 
@@ -148,7 +149,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
       resubscribe,
-      vi.fn()
+      vi.fn(),
     )
     lifecycle.onSubscribeConfirmed()
 
@@ -174,7 +175,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
       resubscribe,
-      onGaveUp
+      onGaveUp,
     )
 
     // The initial subscribe also confirms with no catch-up content, arming
@@ -201,7 +202,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(resubscribe).toHaveBeenCalledTimes(2)
     expect(devEvents().map(({ kind }) => kind)).toEqual([
       'catchup_probe',
-      'stale_probe'
+      'stale_probe',
     ])
   })
 
@@ -221,8 +222,8 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 1, workflowId: WORKFLOW_ID }
-      }
+        detail: { attempt: 1, workflowId: WORKFLOW_ID },
+      },
     ])
   })
 
@@ -236,21 +237,21 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(onGaveUp).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      GAVE_UP_REPORT
+      GAVE_UP_REPORT,
     )
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_ack_timeout',
-        detail: { attempt: 1, workflowId: WORKFLOW_ID }
+        detail: { attempt: 1, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_ack_timeout',
-        detail: { attempt: 2, workflowId: WORKFLOW_ID }
+        detail: { attempt: 2, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_ack_timeout',
-        detail: { attempt: 2, workflowId: WORKFLOW_ID, terminal: true }
-      }
+        detail: { attempt: 2, workflowId: WORKFLOW_ID, terminal: true },
+      },
     ])
 
     vi.advanceTimersByTime(3 * SUBSCRIBE_ACK_TIMEOUT_MS)
@@ -330,8 +331,8 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_ack_timeout',
-        detail: { attempt: 1, workflowId: WORKFLOW_ID }
-      }
+        detail: { attempt: 1, workflowId: WORKFLOW_ID },
+      },
     ])
   })
 
@@ -349,12 +350,13 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
   it.for([
     {
       label: 'clearForRetarget',
-      cancel: (lifecycle: AgentCrdtDocLifecycle) => lifecycle.clearForRetarget()
+      cancel: (lifecycle: AgentCrdtDocLifecycle) =>
+        lifecycle.clearForRetarget(),
     },
     {
       label: 'destroy',
-      cancel: (lifecycle: AgentCrdtDocLifecycle) => lifecycle.destroy()
-    }
+      cancel: (lifecycle: AgentCrdtDocLifecycle) => lifecycle.destroy(),
+    },
   ])('$label while an ack is pending cancels the timer', ({ cancel }) => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
     lifecycle.onSubscribeSent(WORKFLOW_ID)
@@ -382,7 +384,7 @@ describe('AgentCrdtDocLifecycle ack timeout', () => {
     expect(onGaveUp).toHaveBeenCalledTimes(1)
     expect(devEvents().at(-1)).toEqual({
       kind: 'subscribe_ack_timeout',
-      detail: { attempt: 3, workflowId: WORKFLOW_ID, terminal: true }
+      detail: { attempt: 3, workflowId: WORKFLOW_ID, terminal: true },
     })
 
     vi.advanceTimersByTime(3 * SUBSCRIBE_ACK_TIMEOUT_MS)
@@ -401,7 +403,7 @@ describe('AgentCrdtDocLifecycle socket loss', () => {
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
       resubscribe,
-      onGaveUp
+      onGaveUp,
     )
     lifecycle.onSubscribeConfirmed()
 
@@ -483,10 +485,10 @@ describe('AgentCrdtDocLifecycle socket loss', () => {
 
     expect(resubscribe).toHaveBeenCalledTimes(4)
     expect(reconnectTransport).toHaveBeenCalledOnce()
-    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout')
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout', {})
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      GAVE_UP_REPORT
+      GAVE_UP_REPORT,
     )
   })
 
@@ -521,6 +523,7 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     expect(resubscribe).toHaveBeenCalledTimes(1)
 
     lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
     lifecycle.onSubscribeRefused()
 
     vi.advanceTimersByTime(499)
@@ -529,7 +532,7 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     expect(resubscribe).toHaveBeenCalledTimes(2)
     expect(devEvents().at(-1)).toEqual({
       kind: 'subscribe_retry',
-      detail: { attempt: 1, workflowId: WORKFLOW_ID }
+      detail: { attempt: 1, workflowId: WORKFLOW_ID },
     })
   })
 
@@ -578,41 +581,43 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
 
     expect(resubscribe).toHaveBeenCalledTimes(6)
     expect(lifecycle.refusalIsFinal()).toBe(true)
-    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted')
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+      refusalCode: 'none',
+    })
     expect(reportError).toHaveBeenCalledOnce()
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 1, workflowId: WORKFLOW_ID }
+        detail: { attempt: 1, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 2, workflowId: WORKFLOW_ID }
+        detail: { attempt: 2, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 3, workflowId: WORKFLOW_ID }
+        detail: { attempt: 3, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 4, workflowId: WORKFLOW_ID }
+        detail: { attempt: 4, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 5, workflowId: WORKFLOW_ID }
+        detail: { attempt: 5, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_retry',
-        detail: { attempt: 6, workflowId: WORKFLOW_ID }
+        detail: { attempt: 6, workflowId: WORKFLOW_ID },
       },
       {
         kind: 'subscribe_retry',
         detail: {
           attempt: 6,
           workflowId: WORKFLOW_ID,
-          terminal: true
-        }
-      }
+          terminal: true,
+        },
+      },
     ])
 
     lifecycle.retry()
@@ -625,13 +630,16 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     expect(
       devEvents()
         .slice(-2)
-        .map(({ kind }) => kind)
+        .map(({ kind }) => kind),
     ).toEqual(['subscribe_retry', 'subscribe_retry'])
 
     refuseWithDelays(lifecycle, [1_000, 2_000, 4_000, 8_000, 16_000])
     lifecycle.onSubscribeRefused()
 
-    expect(onGaveUp).toHaveBeenCalledTimes(2)
+    expect(onGaveUp.mock.calls).toEqual([
+      ['retry_exhausted', { refusalCode: 'none' }],
+      ['retry_exhausted', undefined],
+    ])
     expect(reportError).toHaveBeenCalledOnce()
   })
 
@@ -642,7 +650,9 @@ describe('AgentCrdtDocLifecycle refusal exhaustion', () => {
     refuseWithDelays(lifecycle, [500, 1_000, 2_000, 4_000, 8_000, 16_000])
     vi.advanceTimersByTime(SUBSCRIBE_ACK_TIMEOUT_MS)
 
-    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted')
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+      refusalCode: 'none',
+    })
   })
 })
 
@@ -662,13 +672,13 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(onGaveUp).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
-      GAVE_UP_REPORT
+      GAVE_UP_REPORT,
     )
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_refused_permanent',
-        detail: { code: 'schema_version_mismatch', terminal: true }
-      }
+        detail: { code: 'schema_version_mismatch', terminal: true },
+      },
     ])
 
     lifecycle.onSubscribeSent(WORKFLOW_ID)
@@ -676,6 +686,129 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     vi.advanceTimersByTime(10 * SUBSCRIBE_ACK_TIMEOUT_MS)
     expect(resubscribe).not.toHaveBeenCalled()
   })
+
+  it('reports the refusal code and keeps elapsed seconds in context', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.runOnlyPendingTimers()
+    }
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+      refusalCode: 'unauthorized',
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized',
+      },
+      context: { since_confirm_s: expect.any(Number) },
+    })
+    const context = vi.mocked(reportError).mock.calls[0][1].context
+    expect(context?.since_confirm_s).toBeGreaterThanOrEqual(3600)
+  })
+
+  it.for(['clearForRetarget', 'clearForNewDocument'] as const)(
+    'drops the previous document diagnostics on %s',
+    (reset) => {
+      const { lifecycle, onGaveUp } = wire()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeConfirmed()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      lifecycle.onSubscribeRefused('unauthorized')
+      vi.setSystemTime(Date.now() + 3_600_000)
+
+      lifecycle[reset]()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+      for (let i = 0; i < 10 && onGaveUp.mock.calls.length === 0; i++) {
+        lifecycle.onSubscribeRefused()
+        vi.runOnlyPendingTimers()
+      }
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        ...GAVE_UP_REPORT,
+        tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'none' },
+      })
+    },
+  )
+
+  it('keeps the previous document diagnostics across an activity reset', () => {
+    const { lifecycle, onGaveUp } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeConfirmed()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    lifecycle.onSubscribeRefused('unauthorized')
+    vi.setSystemTime(Date.now() + 3_600_000)
+
+    lifecycle.resetForActivityChange()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    vi.advanceTimersByTime(3 * SUBSCRIBE_ACK_TIMEOUT_MS)
+
+    expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('timeout', {
+      refusalCode: 'unauthorized',
+    })
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refusal_code: 'unauthorized',
+      },
+      context: { since_confirm_s: expect.any(Number) },
+    })
+  })
+
+  it('maps an unrecognized refusal code to a bounded telemetry value', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+    refuseWithDelays(
+      lifecycle,
+      [500, 1_000, 2_000, 4_000, 8_000, 16_000],
+      'workspace-secret-123',
+    )
+    lifecycle.onSubscribeRefused('workspace-secret-123')
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: { ...GAVE_UP_REPORT.tags, refusal_code: 'other' },
+    })
+  })
+
+  it.for([
+    'too_large',
+    'engine_mismatch',
+    'conflict',
+    'forbidden',
+    'too_many',
+    'invalid_frame',
+  ] as const)(
+    'names the doc-host refusal code %s in the give-up report',
+    (code) => {
+      const { lifecycle, onGaveUp } = wire()
+      lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+      refuseWithDelays(
+        lifecycle,
+        [500, 1_000, 2_000, 4_000, 8_000, 16_000],
+        code,
+      )
+      lifecycle.onSubscribeRefused(code)
+
+      expect(onGaveUp).toHaveBeenCalledExactlyOnceWith('retry_exhausted', {
+        refusalCode: code,
+      })
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+        ...GAVE_UP_REPORT,
+        tags: { ...GAVE_UP_REPORT.tags, refusal_code: code },
+      })
+    },
+  )
 
   it('a different refusal code still retries with backoff', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
@@ -694,7 +827,7 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     const lifecycle = new AgentCrdtDocLifecycle(
       () => WORKFLOW_ID,
       resubscribe,
-      vi.fn()
+      vi.fn(),
     )
     lifecycle.onSubscribeRefused('doc_not_found')
 
@@ -717,7 +850,10 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     lifecycle.onSubscribeRefused('schema_version_mismatch')
     lifecycle.onSubscribeRefused('schema_version_mismatch')
 
-    expect(onGaveUp.mock.calls).toEqual([['retry_exhausted'], ['refused']])
+    expect(onGaveUp.mock.calls).toEqual([
+      ['retry_exhausted', { refusalCode: 'none' }],
+      ['refused'],
+    ])
     expect(reportError).toHaveBeenCalledTimes(2)
   })
 
@@ -778,21 +914,58 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
       expect(onGaveUp).toHaveBeenCalledTimes(1)
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
-        GAVE_UP_REPORT
+        GAVE_UP_REPORT,
       )
       expect(devEvents()).toEqual([
         {
           kind: 'subscribe_refused_permanent',
-          detail: { code, terminal: true }
-        }
+          detail: { code, terminal: true },
+        },
       ])
 
       lifecycle.onSubscribeSent(WORKFLOW_ID)
       lifecycle.onSubscribeRefused('doc_not_found')
       vi.advanceTimersByTime(10 * SUBSCRIBE_ACK_TIMEOUT_MS)
       expect(resubscribe).not.toHaveBeenCalled()
-    }
+    },
   )
+
+  it('a catalog_mismatch give-up reports the refused classes and total', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+    const long = 'L'.repeat(190)
+    const classes = ['FishAudioTextToSpeech', long, 'Zeta']
+
+    lifecycle.onSubscribeRefused('catalog_mismatch', {
+      refusedClasses: classes,
+      refusedTotal: 11,
+    })
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      ...GAVE_UP_REPORT,
+      tags: {
+        ...GAVE_UP_REPORT.tags,
+        refused_classes: 'FishAudioTextToSpeech,Zeta',
+        refused_total: 11,
+      },
+      context: { refused_class_list: classes },
+    })
+  })
+
+  it('ignores class details on a permanent refusal that is not catalog_mismatch', () => {
+    const { lifecycle } = wire()
+    lifecycle.onSubscribeSent(WORKFLOW_ID)
+
+    lifecycle.onSubscribeRefused('schema_version_mismatch', {
+      refusedClasses: ['KSampler'],
+      refusedTotal: 1,
+    })
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      GAVE_UP_REPORT,
+    )
+  })
 
   it('unsupported gives up immediately with no retry but never notifies', () => {
     const { lifecycle, resubscribe, onGaveUp } = wire()
@@ -879,14 +1052,14 @@ describe('AgentCrdtDocLifecycle schema_version_mismatch refusal', () => {
     expect(devEvents()).toEqual([
       {
         kind: 'subscribe_ack_timeout',
-        detail: { attempt: 1, workflowId: WORKFLOW_ID }
-      }
+        detail: { attempt: 1, workflowId: WORKFLOW_ID },
+      },
     ])
 
     // A genuinely new failure after a fresh send still latches normally.
     lifecycle.onSubscribeSent(WORKFLOW_ID)
     const notifiedAgain = lifecycle.onSubscribeRefused(
-      'schema_version_mismatch'
+      'schema_version_mismatch',
     )
     expect(notifiedAgain).toBe(true)
     expect(onGaveUp).toHaveBeenCalledTimes(1)
@@ -964,7 +1137,7 @@ describe('AgentCrdtDocLifecycle page session nonce', () => {
 
     expect(createUuidv4).toHaveBeenCalledOnce()
     expect(
-      JSON.parse(sessionStorage.getItem('Comfy.Agent.CrdtDocId')!).nonce
+      JSON.parse(sessionStorage.getItem('Comfy.Agent.CrdtDocId')!).nonce,
     ).toBe(JSON.parse(firstRecord!).nonce)
     expect(lifecycle.readPersistedDocId()).toBe(WORKFLOW_ID)
     lifecycle.destroy()

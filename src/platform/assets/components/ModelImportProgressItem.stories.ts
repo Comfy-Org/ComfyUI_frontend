@@ -8,13 +8,13 @@ const meta: Meta<typeof ProgressToastItem> = {
   title: 'Toast/ProgressToastItem',
   component: ProgressToastItem,
   parameters: {
-    layout: 'padded'
+    layout: 'padded',
   },
   decorators: [
     () => ({
-      template: '<div class="w-[400px] bg-background p-4"><story /></div>'
-    })
-  ]
+      template: '<div class="w-[400px] bg-background p-4"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -30,7 +30,7 @@ function createMockJob(overrides: Partial<AssetDownload> = {}): AssetDownload {
     progress: 0,
     status: 'created',
     lastUpdate: Date.now(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -38,9 +38,9 @@ export const Pending: Story = {
   args: {
     job: createMockJob({
       status: 'created',
-      assetName: 'sd-xl-base-1.0.safetensors'
-    })
-  }
+      assetName: 'sd-xl-base-1.0.safetensors',
+    }),
+  },
 }
 
 export const Running: Story = {
@@ -48,9 +48,9 @@ export const Running: Story = {
     job: createMockJob({
       status: 'running',
       progress: 0.45,
-      assetName: 'lora-detail-enhancer.safetensors'
-    })
-  }
+      assetName: 'lora-detail-enhancer.safetensors',
+    }),
+  },
 }
 
 export const RunningAlmostComplete: Story = {
@@ -58,9 +58,9 @@ export const RunningAlmostComplete: Story = {
     job: createMockJob({
       status: 'running',
       progress: 0.92,
-      assetName: 'vae-ft-mse-840000.safetensors'
-    })
-  }
+      assetName: 'vae-ft-mse-840000.safetensors',
+    }),
+  },
 }
 
 export const Completed: Story = {
@@ -68,9 +68,9 @@ export const Completed: Story = {
     job: createMockJob({
       status: 'completed',
       progress: 1,
-      assetName: 'controlnet-canny.safetensors'
-    })
-  }
+      assetName: 'controlnet-canny.safetensors',
+    }),
+  },
 }
 
 export const Failed: Story = {
@@ -78,9 +78,9 @@ export const Failed: Story = {
     job: createMockJob({
       status: 'failed',
       progress: 0.23,
-      assetName: 'unreachable-model.safetensors'
-    })
-  }
+      assetName: 'unreachable-model.safetensors',
+    }),
+  },
 }
 
 export const LongFileName: Story = {
@@ -89,7 +89,7 @@ export const LongFileName: Story = {
       status: 'running',
       progress: 0.67,
       assetName:
-        'very-long-model-name-with-lots-of-descriptive-text-v2.1-final-release.safetensors'
-    })
-  }
+        'very-long-model-name-with-lots-of-descriptive-text-v2.1-final-release.safetensors',
+    }),
+  },
 }

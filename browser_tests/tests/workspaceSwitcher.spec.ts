@@ -6,7 +6,7 @@ import {
   OFF_SCREEN_WORKSPACE_NAME,
   PERSONAL_WORKSPACE_NAME,
   TEAM_WORKSPACE_NAME,
-  createManyWorkspacesResponse
+  createManyWorkspacesResponse,
 } from '@e2e/fixtures/data/workspaceSwitcher'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
 import { workspaceSwitcherTest as test } from '@e2e/fixtures/workspaceSwitcherFixture'
@@ -23,7 +23,7 @@ const SWITCHER_VISIBLE_ROW_LIMIT = 6
 
 function profileMenuOf(page: Page) {
   return page.locator('[data-slot="popover-content"]', {
-    has: page.getByTestId('current-user-popover')
+    has: page.getByTestId('current-user-popover'),
   })
 }
 
@@ -38,17 +38,17 @@ async function switcherListLayout(list: Locator) {
   const rowCount = await rows.count()
   const [listBox, ...rowBoxes] = await Promise.all([
     boxOf(list),
-    ...Array.from({ length: rowCount }, (_, i) => boxOf(rows.nth(i)))
+    ...Array.from({ length: rowCount }, (_, i) => boxOf(rows.nth(i))),
   ])
   const listBottom = listBox.y + listBox.height
   return {
     visibleRows: rowBoxes.filter(
-      (row) => row.y + row.height > listBox.y + 0.5 && row.y < listBottom - 0.5
+      (row) => row.y + row.height > listBox.y + 0.5 && row.y < listBottom - 0.5,
     ).length,
     fullyVisibleRows: rowBoxes.filter(
       (row) =>
-        row.y >= listBox.y - 0.5 && row.y + row.height <= listBottom + 0.5
-    ).length
+        row.y >= listBox.y - 0.5 && row.y + row.height <= listBottom + 0.5,
+    ).length,
   }
 }
 
@@ -63,9 +63,9 @@ async function creditsFlyoutLayout(page: Page) {
     boxOf(
       page
         .getByTestId('credits-menu-item')
-        .getByText('Credits', { exact: true })
+        .getByText('Credits', { exact: true }),
     ),
-    boxOf(page.getByTestId('credits-breakdown').locator('span').first())
+    boxOf(page.getByTestId('credits-breakdown').locator('span').first()),
   ])
   return {
     width: Math.round(flyoutBox.width),
@@ -74,13 +74,13 @@ async function creditsFlyoutLayout(page: Page) {
     runsPastMenuBottom:
       flyoutBox.y + flyoutBox.height > menu.y + menu.height + 0.5,
     startsAboveMenuTop: flyoutBox.y < menu.y - 0.5,
-    opensBesideCreditsRow: flyoutBox.y < row.y + row.height
+    opensBesideCreditsRow: flyoutBox.y < row.y + row.height,
   }
 }
 
 test.describe('Workspace switcher', { tag: '@cloud' }, () => {
   test('renders a long team workspace name on a single line', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -97,7 +97,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
   })
 
   test('opens the switcher toward the canvas, 8px right of the sidebar profile menu, level with its top and 256px wide', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -110,7 +110,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     const panel = page.getByTestId('workspace-switcher-panel')
     await expect(panel).toBeVisible()
     await expect(
-      panel.getByText('Workspaces only affect which credits you use.')
+      panel.getByText('Workspaces only affect which credits you use.'),
     ).toHaveCount(0)
 
     const profileMenu = profileMenuOf(page)
@@ -118,25 +118,25 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       .poll(async () => {
         const [panelBox, profileBox] = await Promise.all([
           panel.boundingBox(),
-          profileMenu.boundingBox()
+          profileMenu.boundingBox(),
         ])
         if (!panelBox || !profileBox) return null
         return {
           gap: Math.round(panelBox.x - (profileBox.x + profileBox.width)),
           topBelowMenuTop: Math.round(panelBox.y - profileBox.y),
-          width: Math.round(panelBox.width)
+          width: Math.round(panelBox.width),
         }
       })
       .toEqual({
         gap: FLYOUT_GAP_PX,
         topBelowMenuTop: 0,
-        width: FLYOUT_WIDTH_PX
+        width: FLYOUT_WIDTH_PX,
       })
     await expect(panel).toBeInViewport({ ratio: 1 })
   })
 
   test('lays out the single-line menu rows 40px tall', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -146,14 +146,14 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       'credits-menu-item',
       'workspace-settings-menu-item',
       'user-settings-menu-item',
-      'logout-menu-item'
+      'logout-menu-item',
     ]
     await expect(page.getByTestId('logout-menu-item')).toBeVisible()
 
     await expect
       .poll(async () => {
         const boxes = await Promise.all(
-          rowTestIds.map((testId) => boxOf(page.getByTestId(testId)))
+          rowTestIds.map((testId) => boxOf(page.getByTestId(testId))),
         )
         return boxes.map((box) => Math.round(box.height))
       })
@@ -161,7 +161,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
   })
 
   test('shows six workspace rows and scrolls to the seventh', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -174,14 +174,14 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
 
     const list = page.getByTestId('workspace-switcher-list')
     await expect(
-      list.getByRole('button').nth(SWITCHER_VISIBLE_ROW_LIMIT)
+      list.getByRole('button').nth(SWITCHER_VISIBLE_ROW_LIMIT),
     ).toBeAttached()
 
     await expect
       .poll(() => switcherListLayout(list))
       .toEqual({
         visibleRows: SWITCHER_VISIBLE_ROW_LIMIT,
-        fullyVisibleRows: SWITCHER_VISIBLE_ROW_LIMIT
+        fullyVisibleRows: SWITCHER_VISIBLE_ROW_LIMIT,
       })
 
     const seventhRow = list.getByRole('button').nth(SWITCHER_VISIBLE_ROW_LIMIT)
@@ -192,7 +192,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       .poll(async () => {
         const [listBox, rowBox] = await Promise.all([
           boxOf(list),
-          boxOf(seventhRow)
+          boxOf(seventhRow),
         ])
         return (
           rowBox.y >= listBox.y - 0.5 &&
@@ -204,7 +204,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
 
   test.describe('credits flyout', () => {
     test('opens 8px right of the menu, 256px wide, its first line level with the Credits row', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -221,20 +221,20 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
           firstLineBelowCreditsLabel: 0,
           runsPastMenuBottom: false,
           startsAboveMenuTop: false,
-          opensBesideCreditsRow: true
+          opensBesideCreditsRow: true,
         })
       const menuFill = await profileMenuOf(page).evaluate(
-        (menu) => getComputedStyle(menu).backgroundColor
+        (menu) => getComputedStyle(menu).backgroundColor,
       )
       await expect(
         page.locator('[data-side]').filter({
-          has: page.getByTestId('credits-flyout')
-        })
+          has: page.getByTestId('credits-flyout'),
+        }),
       ).toHaveCSS('background-color', menuFill)
     })
 
     test('lays out Add credits and Billing settings as 40px menu rows led by an icon', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -252,24 +252,24 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
             async () => {
               const [rowBox, labelBox] = await Promise.all([
                 boxOf(row),
-                boxOf(label)
+                boxOf(label),
               ])
               return {
                 height: Math.round(rowBox.height),
-                labelInset: Math.round(labelBox.x - rowBox.x)
+                labelInset: Math.round(labelBox.x - rowBox.x),
               }
             },
-            { message: `${name} row height and label inset` }
+            { message: `${name} row height and label inset` },
           )
           .toEqual({
             height: FLYOUT_ROW_HEIGHT_PX,
-            labelInset: FLYOUT_ROW_LABEL_INSET_PX
+            labelInset: FLYOUT_ROW_LABEL_INSET_PX,
           })
       }
     })
 
     test('closes the Credits flyout when the workspace switcher opens', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await comfyPage.toast.closeToasts()
@@ -287,7 +287,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     })
 
     test('keeps a clicked flyout open after the pointer leaves until Escape, without opening Settings', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -315,7 +315,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     })
 
     test('moves focus into a flyout opened with Enter, tabs through its actions, and returns to Credits on Escape', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -325,7 +325,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       const flyout = page.getByTestId('credits-flyout')
       const addCredits = flyout.getByRole('button', { name: 'Add credits' })
       const billingSettings = flyout.getByRole('button', {
-        name: 'Billing settings'
+        name: 'Billing settings',
       })
 
       await test.step('the hover preview offers an enabled Add credits', async () => {
@@ -350,7 +350,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
             firstLineBelowCreditsLabel: 0,
             runsPastMenuBottom: false,
             startsAboveMenuTop: false,
-            opensBesideCreditsRow: true
+            opensBesideCreditsRow: true,
           })
       })
 
@@ -370,7 +370,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     })
 
     test('closes a clicked flyout on a click elsewhere in the menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -386,13 +386,13 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     })
 
     test('keeps a flyout taller than the space below the Credits row inside the menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
       await comfyPage.toast.closeToasts()
       await page.addStyleTag({
-        content: '[data-testid="credits-flyout"] { min-height: 260px; }'
+        content: '[data-testid="credits-flyout"] { min-height: 260px; }',
       })
       await page.getByRole('button', { name: 'Current user' }).click()
       await page.getByTestId('credits-menu-item').hover()
@@ -403,7 +403,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
           const layout = await creditsFlyoutLayout(page)
           return {
             runsPastMenuBottom: layout.runsPastMenuBottom,
-            startsAboveMenuTop: layout.startsAboveMenuTop
+            startsAboveMenuTop: layout.startsAboveMenuTop,
           }
         })
         .toEqual({ runsPastMenuBottom: false, startsAboveMenuTop: false })
@@ -414,7 +414,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     test.use({ billingNewUx: false })
 
     test('opens the switcher to the left of the profile menu without overlap', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -430,7 +430,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
         .poll(async () => {
           const [panelBox, profileBox] = await Promise.all([
             panel.boundingBox(),
-            profileMenu.boundingBox()
+            profileMenu.boundingBox(),
           ])
           if (!panelBox || !profileBox) return Number.POSITIVE_INFINITY
           return panelBox.x + panelBox.width - profileBox.x
@@ -443,24 +443,24 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     {
       name: 'desktop',
       viewport: { width: 1280, height: 720 },
-      reducedMotion: 'no-preference'
+      reducedMotion: 'no-preference',
     },
     {
       name: 'short viewport',
       viewport: { width: 1024, height: 600 },
-      reducedMotion: 'no-preference'
+      reducedMotion: 'no-preference',
     },
     {
       name: 'reduced motion',
       viewport: { width: 1280, height: 720 },
-      reducedMotion: 'reduce'
-    }
+      reducedMotion: 'reduce',
+    },
   ] as const) {
     test.describe(name, () => {
       test.use({ viewport, reducedMotion })
 
       test('keeps the switcher clear throughout its entrance', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const page = comfyPage.page
         await comfyPage.toast.closeToasts()
@@ -470,7 +470,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
         await expect(page.getByTestId('current-user-popover')).toBeVisible()
         await page.addStyleTag({
           content:
-            '[data-testid="workspace-switcher-panel"] { animation-play-state: paused; }'
+            '[data-testid="workspace-switcher-panel"] { animation-play-state: paused; }',
         })
         await page.getByTestId('workspace-switcher-trigger').click()
 
@@ -491,7 +491,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
           })
         })
         expect(Math.min(...leftEdges)).toBeGreaterThanOrEqual(
-          profileBox!.x + profileBox!.width
+          profileBox!.x + profileBox!.width,
         )
       })
     })
@@ -501,7 +501,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     test.use({ viewport: { width: 390, height: 844 } })
 
     test('keeps the switcher on screen and switches workspaces', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
 
@@ -518,7 +518,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
 
       await page.getByRole('button', { name: 'Current user' }).click()
       await expect(
-        page.getByTestId('workspace-switcher-trigger')
+        page.getByTestId('workspace-switcher-trigger'),
       ).toContainText(TEAM_WORKSPACE_NAME)
     })
   })
@@ -558,11 +558,11 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       await expect(offScreenRow).toBeInViewport()
 
       await expectElementScreenshot(list, 'workspace-switcher-scrolled.png')
-    }
+    },
   )
 
   test('opens the create-workspace dialog with DES-246 copy', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -574,14 +574,14 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
 
     await expect(
       page.getByText(
-        'Workspaces keep your projects and files organized. Subscribe to a Team plan to invite members.'
-      )
+        'Workspaces keep your projects and files organized. Subscribe to a Team plan to invite members.',
+      ),
     ).toBeVisible()
     await expect(page.getByPlaceholder('Ex: Comfy Org')).toBeVisible()
   })
 
   test('refreshes billing capabilities after switching workspaces', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
 
@@ -593,7 +593,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       (response) =>
         response.url().includes('/api/billing/capabilities') &&
         response.request().headers()['authorization'] ===
-          'Bearer mock-workspace-token-ws-team-long'
+          'Bearer mock-workspace-token-ws-team-long',
     )
     await page.getByTestId('workspace-switcher-trigger').click()
     await page
@@ -609,7 +609,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
   })
 
   test('isolates all open workflow tabs between workspaces', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.slow()
     const page = comfyPage.page
@@ -620,7 +620,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
     await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
     await comfyPage.menu.topbar.saveWorkflow(personalWorkflows[0])
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
@@ -654,7 +654,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       .poll(() => comfyPage.menu.topbar.getTabNames())
       .toEqual(personalWorkflows)
     await expect(comfyPage.menu.topbar.getActiveTab()).toContainText(
-      personalWorkflows[1]
+      personalWorkflows[1],
     )
 
     await comfyPage.workflow.reloadAndWaitForApp()
@@ -674,7 +674,7 @@ test.describe('Workspace switcher', { tag: '@cloud' }, () => {
       .poll(() => comfyPage.menu.topbar.getTabNames())
       .toEqual(teamWorkflows)
     await expect(comfyPage.menu.topbar.getActiveTab()).toContainText(
-      teamWorkflows[1]
+      teamWorkflows[1],
     )
 
     await comfyPage.workflow.reloadAndWaitForApp()

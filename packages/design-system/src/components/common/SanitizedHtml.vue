@@ -16,7 +16,7 @@ defineOptions({ inheritAttrs: false })
 const {
   html,
   as = 'div',
-  profile = 'default'
+  profile = 'default',
 } = defineProps<{
   html: string
   as?: 'div' | 'span'
@@ -51,10 +51,10 @@ const sanitizedHtml = computed(() =>
       'preload',
       'poster',
       'target',
-      'rel'
+      'rel',
     ],
     FORBID_TAGS: ['form', 'input', 'button'],
-    FORBID_ATTR: profile === 'highlighted-code' ? [] : ['style']
-  })
+    FORBID_ATTR: profile === 'highlighted-code' ? [] : ['style'],
+  }),
 )
 </script>

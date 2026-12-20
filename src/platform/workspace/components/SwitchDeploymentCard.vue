@@ -20,7 +20,7 @@
         :class="
           cn(
             'ml-auto flex shrink-0 items-center gap-1 pl-2 text-xs',
-            runs(choice) ? 'text-success' : 'text-muted-foreground'
+            runs(choice) ? 'text-success' : 'text-muted-foreground',
           )
         "
       >
@@ -40,7 +40,11 @@
   >
     <section class="flex flex-col gap-7 px-6 pt-9 pb-6 @xl:px-9 @xl:pb-8">
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ $t('deploymentSwitcher.workflowNeedsDeployment.title') }}
         </DialogTitle>
         <MissingItemsTable v-if="missing.length > 0" :rows="missing" />
@@ -135,10 +139,14 @@ import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsa
 import { useDeploymentSwitchGuard } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import {
   NEW_DEPLOYMENT_FOR_WORKFLOW,
-  openPlatformFrameOnClick
+  openPlatformFrameOnClick,
 } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { handOverWorkflowOnClick } from '@/platform/workspace/platformWorkflowHandoff'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import {
+  DEPLOYMENT_SWITCH_CANCELED,
+  useDeploymentPickStore,
+} from '@/platform/workspace/stores/deploymentPickStore'
+import { trackDeploymentSwitchClicked } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { canSwitchTo } from '@/platform/workspace/workflowDeploymentOffer'
 import type { DeploymentChoice } from '@/platform/workspace/workflowDeploymentOffer'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
@@ -151,6 +159,8 @@ const { choices, missing } = defineProps<{
 const emit = defineEmits<{
   done: []
   dismiss: []
+  createClicked: []
+  switchClicked: []
 }>()
 
 const { t } = useI18n()
@@ -165,7 +175,7 @@ const [DefineOption, ReuseOption] = createReusableTemplate<{
 
 const selectId = useId()
 const createDeploymentUrl = computed(() =>
-  customDeploymentCreateUrl('switch-deployment-card')
+  customDeploymentCreateUrl('switch-deployment-card'),
 )
 
 function runs(choice: DeploymentChoice): boolean {
@@ -184,8 +194,8 @@ const selected = computed(
     choices.find(
       (choice) =>
         canSwitchTo(choice) &&
-        choice.deployment.deployment_id === chosenId.value
-    ) ?? choices.find(canSwitchTo)
+        choice.deployment.deployment_id === chosenId.value,
+    ) ?? choices.find(canSwitchTo),
 )
 
 function choose(value: AcceptableValue) {
@@ -196,12 +206,13 @@ const isSettling = ref(false)
 const isSwitching = computed(() => isSettling.value || isPicking.value)
 
 function createOnPlatform(event: MouseEvent) {
+  if (!isSwitching.value) emit('createClicked')
   if (
     !isSwitching.value &&
     !openPlatformFrameOnClick(
       event,
       NEW_DEPLOYMENT_FOR_WORKFLOW,
-      'workflow_dialog'
+      'workflow_dialog',
     )
   )
     handOverWorkflowOnClick(event, 'switch-deployment-card')
@@ -211,22 +222,25 @@ function createOnPlatform(event: MouseEvent) {
 async function switchDeployment() {
   const deployment = selected.value?.deployment
   if (!deployment || isSwitching.value) return
+  emit('switchClicked')
+  trackDeploymentSwitchClicked('build_offer', deployment.deployment_id)
   isSettling.value = true
   try {
     const confirmed = await confirmUnsavedWorkBeforeSwitch(
-      deploymentFullLabel(deployment)
+      deploymentFullLabel(deployment),
     )
     if (!confirmed) return
     const refusal = await withoutLeavePrompt(() =>
-      pickStore.pick(deployment.deployment_id)
+      pickStore.pick(deployment.deployment_id),
     )
+    if (refusal === DEPLOYMENT_SWITCH_CANCELED) return
     if (refusal === null) {
       landWhenAlreadyPicked()
       return
     }
     useToast().error(t('deploymentSwitcher.failedToSwitch'), {
       description: refusal,
-      duration: 8000
+      duration: 8000,
     })
   } finally {
     isSettling.value = false

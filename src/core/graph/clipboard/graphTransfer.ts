@@ -3,7 +3,7 @@ import type {
   LGraph,
   LGraphCanvas,
   Subgraph,
-  SubgraphId
+  SubgraphId,
 } from '@comfyorg/graph-model/entityRegistry'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
@@ -15,7 +15,7 @@ import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   ClipboardItems,
-  ISerialisedNode
+  ISerialisedNode,
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -24,7 +24,7 @@ import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { Reroute } from '@/lib/litegraph/src/Reroute'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
-import { detachSerialisedLinks } from '@/lib/litegraph/src/linkDeduplication'
+import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
@@ -34,6 +34,7 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { forEachNode } from '@/utils/graphTraversalUtil'
 import { createUuidv4 } from '@/utils/uuid'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
+import { claimedLabel } from '@/core/graph/namedOutputs/namedOutputs'
 
 export interface InsertResult {
   created: Positionable[]
@@ -58,10 +59,17 @@ interface ClipboardPasteContext {
   graph: LGraph
   items: InitializedClipboardItems
   result: InsertResult
-  targetSlotByLink: Map<LinkId, number>
+  documentSlotNames: Map<LGraphNode, DocumentSlotNames>
+  targetNameByLink: Map<LinkId, string>
+}
+
+interface DocumentSlotNames {
+  inputs: readonly string[]
+  outputs: readonly string[]
 }
 
 export interface InsertOptions {
+  finalizeNode?: (node: LGraphNode) => void
   connectInputs?: boolean
 
   position?: Point
@@ -69,14 +77,14 @@ export interface InsertOptions {
 
 export function serializeItems(
   canvas: LGraphCanvas,
-  items?: Iterable<Positionable>
+  items?: Iterable<Positionable>,
 ): ClipboardItems {
-  const serialisable: Required<ClipboardItems> = {
+  const serializable: Required<ClipboardItems> = {
     nodes: [],
     groups: [],
     reroutes: [],
     links: [],
-    subgraphs: []
+    subgraphs: [],
   }
   const subgraphs = new Set<Subgraph>()
   for (const item of items ?? canvas.selectedItems) {
@@ -90,7 +98,7 @@ export function serializeItems(
       cloned.inputs = item
         .serialize()
         .inputs?.map((input) => ({ ...input, link: null }))
-      serialisable.nodes.push(cloned)
+      serializable.nodes.push(cloned)
       for (const { link: linkId } of item.inputs) {
         if (linkId == null) continue
 
@@ -98,21 +106,21 @@ export function serializeItems(
         const link = graph?.links.get(linkId)
         if (!graph || !link) continue
 
-        serialisable.links.push({
+        serializable.links.push({
           ...link.asSerialisable(),
           ...useLinkPresentationStore().getPresentation(
             graphScopeOf(graph),
-            linkId
-          )
+            linkId,
+          ),
         })
       }
       if (item instanceof SubgraphNode) {
         subgraphs.add(item.subgraph)
       }
     } else if (item instanceof LGraphGroup) {
-      serialisable.groups.push(item.serialize())
+      serializable.groups.push(item.serialize())
     } else if (item instanceof Reroute) {
-      serialisable.reroutes.push(item.asSerialisable())
+      serializable.reroutes.push(item.asSerialisable())
     }
   }
   for (const subgraph of subgraphs) {
@@ -121,16 +129,16 @@ export function serializeItems(
         subgraphs.add(node.subgraph)
       }
     }
-    serialisable.subgraphs.push(structuredClone(subgraph.asSerialisable()))
+    serializable.subgraphs.push(structuredClone(subgraph.asSerialisable()))
   }
-  return serialisable
+  return serializable
 }
 
 export function insertItems(
   canvas: LGraphCanvas,
 
   clipboardItems: ClipboardItems,
-  options: InsertOptions = {}
+  options: InsertOptions = {},
 ): InsertResult | undefined {
   const { connectInputs = false, position = canvas.graph_mouse } = options
   if (!LiteGraph.ctrl_shift_v_paste_connect_unselected_outputs && connectInputs)
@@ -153,7 +161,7 @@ export function insertItems(
       links: new Map(),
       nodes: new Map(),
       reroutes: new Map(),
-      subgraphs: new Map()
+      subgraphs: new Map(),
     }
     const context: ClipboardPasteContext = {
       connectInputs,
@@ -162,7 +170,8 @@ export function insertItems(
       graph,
       items,
       result,
-      targetSlotByLink: new Map()
+      documentSlotNames: new Map(),
+      targetNameByLink: new Map(),
     }
 
     remapClipboardSubgraphIds(items)
@@ -175,12 +184,14 @@ export function insertItems(
       result.created.push(group)
     }
     for (const info of items.nodes) {
-      const node = LiteGraph.createNode(info.type)
+      const node = LiteGraph.createNode(info.type, undefined, {
+        targetGraph: graph,
+      })
       if (!node) continue
 
       result.nodes.set(serializeNodeId(info.id), node)
       info.id = -1
-      const linkByInputName = detachSerialisedLinks(info)
+      recordDocumentSlots(context, node, info)
       node.pos = [info.pos[0] + context.dx, info.pos[1] + context.dy]
       try {
         graph.add(node)
@@ -191,11 +202,6 @@ export function insertItems(
       }
       node.configure(info)
 
-      recordClipboardTargetSlots(
-        info,
-        linkByInputName,
-        context.targetSlotByLink
-      )
       configurePastedSubgraphNode(node, info)
     }
     createClipboardReroutes(context)
@@ -207,6 +213,9 @@ export function insertItems(
     canvas.selectItems(result.created)
     forEachNode(graph, (n) => n.onGraphConfigured?.())
     forEachNode(graph, (n) => n.onAfterGraphConfigured?.())
+    if (options.finalizeNode) {
+      for (const node of result.nodes.values()) options.finalizeNode(node)
+    }
   } catch (error) {
     operationFailed = true
     operationError = error
@@ -234,7 +243,7 @@ export function insertItems(
   if (operationFailed && closingErrors.length) {
     const combinedError = new AggregateError(
       [operationError, ...closingErrors],
-      'Clipboard paste and change finalization both failed'
+      'Clipboard paste and change finalization both failed',
     )
     combinedError.cause = operationError
     throw combinedError
@@ -244,13 +253,13 @@ export function insertItems(
   if (closingErrors.length)
     throw new AggregateError(
       closingErrors,
-      'Clipboard paste change finalization failed'
+      'Clipboard paste change finalization failed',
     )
   return result
 }
 
 function initializeClipboardItems(
-  clipboardItems: ClipboardItems
+  clipboardItems: ClipboardItems,
 ): InitializedClipboardItems {
   const items = cloneDeep(clipboardItems)
   return {
@@ -258,7 +267,7 @@ function initializeClipboardItems(
     links: items.links ?? [],
     nodes: items.nodes ?? [],
     reroutes: items.reroutes ?? [],
-    subgraphs: items.subgraphs ?? []
+    subgraphs: items.subgraphs ?? [],
   }
 }
 
@@ -287,20 +296,20 @@ function rollbackClipboardPaste(graph: LGraph, result: InsertResult): void {
     } catch (error) {
       reportError(error, {
         errorType: 'failure_rolling_back_clipboard_item',
-        surface: 'graph'
+        surface: 'graph',
       })
     }
   }
 
   const registeredSubgraphs = [...result.subgraphs.values()].filter(
-    (subgraph) => graph.rootGraph.subgraphs.get(subgraph.id) === subgraph
+    (subgraph) => graph.rootGraph.subgraphs.get(subgraph.id) === subgraph,
   )
   try {
     graph.releaseSubgraphs(registeredSubgraphs)
   } catch (error) {
     reportError(error, {
       errorType: 'failure_rolling_back_clipboard_subgraphs',
-      surface: 'graph'
+      surface: 'graph',
     })
   }
 }
@@ -315,7 +324,7 @@ function remapClipboardSubgraphIds(items: InitializedClipboardItems): void {
 
   const allNodes = [
     ...items.nodes,
-    ...items.subgraphs.flatMap((subgraph) => subgraph.nodes ?? [])
+    ...items.subgraphs.flatMap((subgraph) => subgraph.nodes ?? []),
   ]
   for (const node of allNodes) {
     const nextType = remappedIds.get(node.type)
@@ -328,28 +337,44 @@ function createClipboardSubgraphs(context: ClipboardPasteContext): void {
   for (const subgraph of graph.createSubgraphs(items.subgraphs, {
     nodeIds: items.nodes
       .map((node) => parseNodeId(node.id))
-      .filter((id): id is NodeId => id !== null)
+      .filter((id): id is NodeId => id !== null),
   })) {
     result.subgraphs.set(subgraph.id, subgraph)
   }
 }
 
-function recordClipboardTargetSlots(
+function recordDocumentSlots(
+  context: ClipboardPasteContext,
+  node: LGraphNode,
   info: ISerialisedNode,
-  linkByInputName: Map<string, LinkId>,
-  targetSlotByLink: Map<LinkId, number>
 ): void {
-  for (const [slot, input] of (info.inputs ?? []).entries()) {
-    const linkId = linkByInputName.get(input.name)
-    if (linkId != null && !targetSlotByLink.has(linkId)) {
-      targetSlotByLink.set(linkId, slot)
-    }
-  }
+  const { documentSlotNames, targetNameByLink } = context
+  for (const [name, linkId] of detachSerializedLinks(info))
+    if (!targetNameByLink.has(linkId)) targetNameByLink.set(linkId, name)
+  documentSlotNames.set(node, {
+    inputs: (info.inputs ?? []).map((input) => input.name),
+    outputs: (info.outputs ?? []).map((output) => output.name),
+  })
+}
+
+/**
+ * Index of the one live slot named `name`, else `savedSlot` when no slot or
+ * several slots have that name.
+ */
+export function liveSlotByName(
+  slots: readonly { name: string }[],
+  name: string | undefined,
+  savedSlot: number,
+): number {
+  const matches = slots.flatMap((slot, index) =>
+    slot.name === name ? [index] : [],
+  )
+  return matches.length === 1 ? matches[0] : savedSlot
 }
 
 function configurePastedSubgraphNode(
   node: LGraphNode,
-  info: ISerialisedNode
+  info: ISerialisedNode,
 ): void {
   if (!(node instanceof SubgraphNode)) return
 
@@ -379,18 +404,32 @@ function createClipboardReroutes(context: ClipboardPasteContext): void {
 
 function createClipboardLink(
   context: ClipboardPasteContext,
-  info: InitializedClipboardItems['links'][number]
+  info: InitializedClipboardItems['links'][number],
 ): void {
-  const { graph, result, targetSlotByLink } = context
+  const { graph, result, documentSlotNames, targetNameByLink } = context
   const targetNode = result.nodes.get(serializeNodeId(info.target_id))
   if (!targetNode) return
 
+  const targetSlot = liveSlotByName(
+    targetNode.inputs,
+    targetNameByLink.get(toLinkId(info.id)) ??
+      documentSlotNames.get(targetNode)?.inputs[info.target_slot],
+    info.target_slot,
+  )
+
   const [originNode, afterRerouteId] = clipboardLinkOrigin(context, info)
-  const link = originNode?.connect(
+  if (!originNode) return
+
+  const originSlot = liveSlotByName(
+    originNode.outputs,
+    documentSlotNames.get(originNode)?.outputs[info.origin_slot],
     info.origin_slot,
+  )
+  const link = originNode.connect(
+    originSlot,
     targetNode,
-    targetSlotByLink.get(toLinkId(info.id)) ?? info.target_slot,
-    afterRerouteId
+    targetSlot,
+    afterRerouteId,
   )
   if (!link) return
 
@@ -398,20 +437,23 @@ function createClipboardLink(
     graphScopeOf(graph),
     {
       hidden: info.hidden === true,
-      label: typeof info.label === 'string' ? info.label : undefined
+      label:
+        typeof info.label === 'string'
+          ? claimedLabel(originNode, link.origin_slot, info.label)
+          : undefined,
     },
-    link.id
+    link.id,
   )
   result.links.set(toLinkId(info.id), link)
 }
 
 function clipboardLinkOrigin(
   context: ClipboardPasteContext,
-  info: InitializedClipboardItems['links'][number]
+  info: InitializedClipboardItems['links'][number],
 ): [LGraphNode | null | undefined, RerouteId | undefined] {
   const { connectInputs, graph, result } = context
   let originNode: LGraphNode | null | undefined = result.nodes.get(
-    serializeNodeId(info.origin_id)
+    serializeNodeId(info.origin_id),
   )
   let afterRerouteId =
     info.parentId == null
@@ -465,13 +507,13 @@ function updateClipboardNodeLayout(context: ClipboardPasteContext): void {
         x: node.pos[0],
         y: node.pos[1],
         width: node.size[0],
-        height: node.size[1]
-      }
+        height: node.size[1],
+      },
     }))
 
   const rootGraphId = graph.rootGraph.id
   layoutStore.batchUpdateNodeBounds(rootGraphId, positions, {
-    source: LayoutSource.Canvas
+    source: LayoutSource.Canvas,
   })
   const { setNodeZIndex } = useLayoutMutations(LayoutSource.Canvas)
   for (const { nodeId } of positions) {

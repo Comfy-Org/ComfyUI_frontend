@@ -1,7 +1,7 @@
 import { computed } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useTelemetry } from '@comfyorg/telemetry'
 
 import { openTypeformDialog } from '@/platform/surveys/openTypeformDialog'
@@ -12,16 +12,16 @@ import { openFeedbackDialog } from './feedbackDialog'
 vi.mock(import('@/i18n'))
 
 vi.mock(import('@/platform/surveys/openTypeformDialog'), () => ({
-  openTypeformDialog: vi.fn()
+  openTypeformDialog: vi.fn(),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
-  isNightly: false
+  isNightly: false,
 }))
 
 describe('openFeedbackDialog', () => {
@@ -32,7 +32,7 @@ describe('openFeedbackDialog', () => {
       key: 'global-feedback',
       typeformId: FEEDBACK_TYPEFORM_ID,
       title: 'feedback.title',
-      hiddenFields: 'distribution=ccloud,source=action-bar'
+      hiddenFields: 'distribution=ccloud,source=action-bar',
     })
   })
 
@@ -44,8 +44,8 @@ describe('openFeedbackDialog', () => {
     expect(openTypeformDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         hiddenFields:
-          'distribution=ccloud,source=action-bar,email=user@example.com'
-      })
+          'distribution=ccloud,source=action-bar,email=user@example.com',
+      }),
     )
   })
 
@@ -54,7 +54,7 @@ describe('openFeedbackDialog', () => {
 
     expect(useTelemetry()?.trackUiButtonClicked).toHaveBeenCalledWith({
       button_id: 'feedback_button_clicked',
-      element_group: 'topbar'
+      element_group: 'topbar',
     })
   })
 

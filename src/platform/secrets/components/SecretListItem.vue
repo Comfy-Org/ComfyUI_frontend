@@ -73,7 +73,7 @@ import type { SecretMetadata } from '@/platform/secrets/types'
 const {
   secret,
   loading = false,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   secret: SecretMetadata
   loading?: boolean
@@ -102,18 +102,18 @@ const createdAtLabel = computed(() =>
     ? t(
         'secrets.createdAt',
         { date: createdDate.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
-    : ''
+    : '',
 )
 const lastUsedLabel = computed(() =>
   lastUsedDate.value
     ? t(
         'secrets.lastUsed',
         { date: lastUsedDate.value },
-        { escapeParameter: false }
+        { escapeParameter: false },
       )
-    : ''
+    : '',
 )
 const editLabel = computed(() => t('g.edit'))
 const deleteLabel = computed(() => t('g.delete'))
