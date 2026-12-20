@@ -25,7 +25,7 @@ export class MobileAppHelper {
     await this.workflows.click()
     const workflow = this.page.getByRole('menuitemradio', {
       name: workflowName,
-      exact: true
+      exact: true,
     })
     await workflow.click()
     await this.workflows.click()
@@ -33,8 +33,8 @@ export class MobileAppHelper {
       this.page.getByRole('menuitemradio', {
         name: workflowName,
         exact: true,
-        checked: true
-      })
+        checked: true,
+      }),
     ).toBeVisible()
     await this.page.keyboard.press('Escape')
     await expect(workflow).toBeHidden()

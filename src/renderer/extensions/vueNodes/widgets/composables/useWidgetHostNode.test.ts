@@ -45,7 +45,7 @@ describe('useWidgetHostNode', () => {
 
     const node = scopedOwner(
       canvasNode.id,
-      createNodeLocatorId(null, locatedNode.id)
+      createNodeLocatorId(null, locatedNode.id),
     )
 
     expect(node.value).toBe(locatedNode)

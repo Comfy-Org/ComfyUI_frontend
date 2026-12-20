@@ -1,16 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import axios from 'axios'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { NodeSearchService } from '@/services/nodeSearchService'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
   [
     {
       input: {
         required: {
-          ckpt_name: [['model1.safetensors', 'model2.ckpt'], {}]
-        }
+          ckpt_name: [['model1.safetensors', 'model2.ckpt'], {}],
+        },
       },
       output: ['MODEL', 'CLIP', 'VAE'],
       output_is_list: [false, false, false],
@@ -20,7 +22,7 @@ const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
       description: '',
       python_module: 'nodes',
       category: 'loaders',
-      output_node: false
+      output_node: false,
     },
     {
       input: {
@@ -31,18 +33,18 @@ const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
             {
               default: 0,
               min: 0,
-              max: 63
-            }
+              max: 63,
+            },
           ],
           length: [
             'INT',
             {
               default: 1,
               min: 1,
-              max: 64
-            }
-          ]
-        }
+              max: 64,
+            },
+          ],
+        },
       },
       output: ['LATENT'],
       output_is_list: [false],
@@ -52,14 +54,10 @@ const EXAMPLE_NODE_DEFS: ComfyNodeDefImpl[] = (
       description: '',
       python_module: 'nodes',
       category: 'latent/batch',
-      output_node: false
-    }
+      output_node: false,
+    },
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
   [
@@ -74,7 +72,7 @@ const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
       python_module: 'nodes',
       category: 'loaders',
       output_node: false,
-      search_aliases: ['ckpt', 'model loader', 'checkpoint']
+      search_aliases: ['ckpt', 'model loader', 'checkpoint'],
     },
     {
       input: { required: {} },
@@ -87,7 +85,7 @@ const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
       python_module: 'nodes',
       category: 'loaders',
       output_node: false,
-      search_aliases: ['img', 'picture']
+      search_aliases: ['img', 'picture'],
     },
     {
       input: { required: {} },
@@ -99,28 +97,37 @@ const NODE_DEFS_WITH_SEARCH_ALIASES: ComfyNodeDefImpl[] = (
       description: '',
       python_module: 'nodes',
       category: 'latent',
-      output_node: false
+      output_node: false,
       // No search_aliases
-    }
+    },
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 describe('nodeSearchService', () => {
   it('searches with input filter', () => {
     const service = new NodeSearchService(EXAMPLE_NODE_DEFS)
     const inputFilter = service.inputTypeFilter
     expect(
-      service.searchNode('L', [{ filterDef: inputFilter, value: 'LATENT' }])
+      service.searchNode('L', [{ filterDef: inputFilter, value: 'LATENT' }]),
     ).toHaveLength(1)
     // Wildcard should match all.
     expect(
-      service.searchNode('L', [{ filterDef: inputFilter, value: '*' }])
+      service.searchNode('L', [{ filterDef: inputFilter, value: '*' }]),
     ).toHaveLength(2)
     expect(service.searchNode('L')).toHaveLength(2)
+  })
+
+  it('lists the more used of two equally matching nodes first', async () => {
+    vi.spyOn(axios, 'get').mockResolvedValue({
+      data: { CheckpointLoaderSimple: 10 },
+    })
+    await useNodeFrequencyStore().loadNodeFrequencies()
+    const service = new NodeSearchService(NODE_DEFS_WITH_SEARCH_ALIASES)
+
+    expect(service.searchNode('load').map(({ name }) => name)).toEqual([
+      'CheckpointLoaderSimple',
+      'LoadImage',
+    ])
   })
 
   describe('search_aliases', () => {
@@ -138,7 +145,7 @@ describe('nodeSearchService', () => {
       const modelResults = service.searchNode('model')
       expect(modelResults.length).toBeGreaterThanOrEqual(1)
       expect(
-        modelResults.some((r) => r.name === 'CheckpointLoaderSimple')
+        modelResults.some((r) => r.name === 'CheckpointLoaderSimple'),
       ).toBe(true)
     })
 
@@ -189,11 +196,11 @@ const DYNAMIC_COMBO_NODE_DEFS: ComfyNodeDefImpl[] = (
               options: [
                 {
                   key: 'option1',
-                  inputs: { required: { suboption: [['1x'], {}] } }
+                  inputs: { required: { suboption: [['1x'], {}] } },
                 },
                 {
                   key: 'option3',
-                  inputs: { required: { image: ['IMAGE', {}] } }
+                  inputs: { required: { image: ['IMAGE', {}] } },
                 },
                 {
                   key: 'option4',
@@ -205,36 +212,32 @@ const DYNAMIC_COMBO_NODE_DEFS: ComfyNodeDefImpl[] = (
                           options: [
                             {
                               key: 'opt2',
-                              inputs: { optional: { mask1: ['MASK', {}] } }
-                            }
-                          ]
-                        }
-                      ]
-                    }
-                  }
-                }
-              ]
-            }
-          ]
-        }
+                              inputs: { optional: { mask1: ['MASK', {}] } },
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
       },
       output: ['IMAGE'],
       output_is_list: [false],
       output_name: ['IMAGE'],
-      output_node: false
-    }
+      output_node: false,
+    },
   ] as ComfyNodeDef[]
-).map((nodeDef: ComfyNodeDef) => {
-  const def = new ComfyNodeDefImpl(nodeDef)
-  def['postProcessSearchScores'] = (s) => s
-  return def
-})
+).map((nodeDef: ComfyNodeDef) => new ComfyNodeDefImpl(nodeDef))
 
 describe('input filtering for nested dynamic inputs', () => {
   const search = (value: string) => {
     const service = new NodeSearchService(DYNAMIC_COMBO_NODE_DEFS)
     return service.searchNode('Dynamic', [
-      { filterDef: service.inputTypeFilter, value }
+      { filterDef: service.inputTypeFilter, value },
     ])
   }
 

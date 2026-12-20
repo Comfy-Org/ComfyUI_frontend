@@ -27,10 +27,10 @@ const {
 >()
 
 const selectedItems = defineModel<SelectOption[]>({
-  required: true
+  required: true,
 })
 const searchQuery = defineModel<string>('searchQuery', {
-  default: ''
+  default: '',
 })
 const { t } = useI18n()
 </script>

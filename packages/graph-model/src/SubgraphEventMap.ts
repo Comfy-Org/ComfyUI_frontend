@@ -2,7 +2,7 @@ import type {
   Subgraph,
   SubgraphInput,
   SubgraphNode,
-  SubgraphOutput
+  SubgraphOutput,
 } from './entityRegistry'
 
 import type { IBaseWidget } from './widgets'

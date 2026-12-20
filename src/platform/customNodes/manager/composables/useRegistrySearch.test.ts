@@ -9,7 +9,7 @@ import { useRegistrySearchGateway } from '@/services/gateway/registrySearchGatew
 import type {
   SearchMode,
   SearchPacksOutcome,
-  SearchPacksResult
+  SearchPacksResult,
 } from '@/types/searchServiceTypes'
 import { useRegistrySearch } from '@/platform/customNodes/manager/composables/useRegistrySearch'
 
@@ -17,19 +17,19 @@ vi.mock(import('@/services/gateway/registrySearchGateway'), () => {
   const gateway = {
     searchPacks: vi.fn(),
     clearSearchCache: vi.fn(),
-    resetCircuits: vi.fn()
+    resetCircuits: vi.fn(),
   }
   return { useRegistrySearchGateway: () => gateway }
 })
 
 const succeeded = (result: SearchPacksResult): SearchPacksOutcome => ({
   ok: true,
-  result
+  result,
 })
 
 const failed = (message: string): SearchPacksOutcome => ({
   ok: false,
-  cause: new Error(message)
+  cause: new Error(message),
 })
 
 const packs = (count: number): SearchPacksResult['nodePacks'] =>
@@ -37,7 +37,7 @@ const packs = (count: number): SearchPacksResult['nodePacks'] =>
 
 async function searchWith(result: SearchPacksResult) {
   vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-    succeeded(result)
+    succeeded(result),
   )
   const search = useRegistrySearch({ query: 'test', searchMode: 'packs' })
   await until(search.isLoading).toBe(false)
@@ -49,40 +49,40 @@ describe('useRegistrySearch', () => {
     { hasMore: true, count: 3, expected: true },
     { hasMore: false, count: DEFAULT_PAGE_SIZE, expected: false },
     { hasMore: undefined, count: DEFAULT_PAGE_SIZE, expected: true },
-    { hasMore: undefined, count: 3, expected: false }
+    { hasMore: undefined, count: 3, expected: false },
   ])(
     'reports hasMore $expected when the provider says $hasMore for $count packs',
     async ({ hasMore, count, expected }) => {
       const search = await searchWith({
         nodePacks: packs(count),
         querySuggestions: [],
-        hasMore
+        hasMore,
       })
 
       expect(toValue(search.hasMore)).toBe(expected)
-    }
+    },
   )
 
   it.for([
     { rawResultsEmpty: true, count: 3, expected: true },
     { rawResultsEmpty: false, count: 3, expected: false },
     { rawResultsEmpty: undefined, count: 0, expected: true },
-    { rawResultsEmpty: undefined, count: 3, expected: false }
+    { rawResultsEmpty: undefined, count: 3, expected: false },
   ])(
     'reports rawResultsEmpty $expected when the provider says $rawResultsEmpty for $count packs',
     async ({ rawResultsEmpty, count, expected }) => {
       const search = await searchWith({
         nodePacks: packs(count),
         querySuggestions: [],
-        rawResultsEmpty
+        rawResultsEmpty,
       })
 
       expect(search.firstPage.value).toEqual({
         status: 'loaded',
         query: 'test',
-        rawResultsEmpty: expected
+        rawResultsEmpty: expected,
       })
-    }
+    },
   )
 
   it('keeps no first page while the next search loads, then reports its query', async () => {
@@ -95,8 +95,8 @@ describe('useRegistrySearch', () => {
         succeeded({
           nodePacks: packs(1),
           querySuggestions: [],
-          rawResultsEmpty: true
-        })
+          rawResultsEmpty: true,
+        }),
       )
       .mockReturnValueOnce(nextSearch)
     const query = ref('kijai/comfyui-kjnodes')
@@ -106,7 +106,7 @@ describe('useRegistrySearch', () => {
     expect(search.firstPage.value).toEqual({
       status: 'loaded',
       query: 'kijai/comfyui-kjnodes',
-      rawResultsEmpty: true
+      rawResultsEmpty: true,
     })
 
     query.value = 'comfyui-manager'
@@ -117,14 +117,14 @@ describe('useRegistrySearch', () => {
     resolveNextSearch({
       nodePacks: [],
       querySuggestions: [],
-      rawResultsEmpty: true
+      rawResultsEmpty: true,
     })
     await until(search.isLoading).toBe(false)
 
     expect(search.firstPage.value).toEqual({
       status: 'loaded',
       query: 'comfyui-manager',
-      rawResultsEmpty: true
+      rawResultsEmpty: true,
     })
   })
 
@@ -133,14 +133,14 @@ describe('useRegistrySearch', () => {
       change: 'mode',
       initial: { query: 'comfyui-manager', searchMode: 'nodes' as const },
       initialAttributes: ['comfy_nodes'],
-      changed: { query: 'comfyui-manager', searchMode: 'packs' as const }
+      changed: { query: 'comfyui-manager', searchMode: 'packs' as const },
     },
     {
       change: 'query',
       initial: { query: 'comfyui-kjnodes', searchMode: 'packs' as const },
       initialAttributes: ['name', 'description'],
-      changed: { query: 'comfyui-manager', searchMode: 'packs' as const }
-    }
+      changed: { query: 'comfyui-manager', searchMode: 'packs' as const },
+    },
   ])(
     'reruns the first-page search when the $change changes while it loads',
     async ({ initial, initialAttributes, changed }) => {
@@ -150,23 +150,23 @@ describe('useRegistrySearch', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveStaleSearch = (result) => resolve(succeeded(result))
-          })
+          }),
         )
         .mockResolvedValueOnce(
           succeeded({
             nodePacks: [{ id: 'current-pack' }],
             querySuggestions: [],
             hasMore: true,
-            rawResultsEmpty: false
-          })
+            rawResultsEmpty: false,
+          }),
         )
         .mockResolvedValueOnce(
           succeeded({
             nodePacks: [{ id: 'current-pack-2' }],
             querySuggestions: [],
             hasMore: false,
-            rawResultsEmpty: false
-          })
+            rawResultsEmpty: false,
+          }),
         )
       const query = ref(initial.query)
       const searchMode = ref<SearchMode>(initial.searchMode)
@@ -180,7 +180,7 @@ describe('useRegistrySearch', () => {
         nodePacks: [{ id: 'stale-pack' }],
         querySuggestions: [],
         hasMore: true,
-        rawResultsEmpty: true
+        rawResultsEmpty: true,
       })
       await until(search.isLoading).toBe(false)
 
@@ -188,14 +188,14 @@ describe('useRegistrySearch', () => {
       expect(search.firstPage.value).toEqual({
         status: 'loaded',
         query: changed.query,
-        rawResultsEmpty: false
+        rawResultsEmpty: false,
       })
 
       await search.loadMore()
 
       expect(toValue(search.items)).toEqual([
         { id: 'current-pack' },
-        { id: 'current-pack-2' }
+        { id: 'current-pack-2' },
       ])
       expect(
         vi
@@ -203,14 +203,14 @@ describe('useRegistrySearch', () => {
           .mock.calls.map(([searched, params]) => [
             searched,
             params.pageNumber,
-            params.restrictSearchableAttributes
-          ])
+            params.restrictSearchableAttributes,
+          ]),
       ).toEqual([
         [initial.query, 0, initialAttributes],
         [changed.query, 0, ['name', 'description']],
-        [changed.query, 1, ['name', 'description']]
+        [changed.query, 1, ['name', 'description']],
       ])
-    }
+    },
   )
 
   it('reruns without reporting an error when a search fails after the mode changed', async () => {
@@ -220,14 +220,14 @@ describe('useRegistrySearch', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           failStaleSearch = (cause) => resolve({ ok: false, cause })
-        })
+        }),
       )
       .mockResolvedValueOnce(
         succeeded({
           nodePacks: [{ id: 'current-pack' }],
           querySuggestions: [],
-          rawResultsEmpty: false
-        })
+          rawResultsEmpty: false,
+        }),
       )
     const searchMode = ref<SearchMode>('nodes')
     const search = useRegistrySearch({ query: 'comfyui-manager', searchMode })
@@ -243,7 +243,7 @@ describe('useRegistrySearch', () => {
     expect(search.firstPage.value).toEqual({
       status: 'loaded',
       query: 'comfyui-manager',
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     })
   })
 
@@ -254,8 +254,8 @@ describe('useRegistrySearch', () => {
           nodePacks: [{ id: 'nodes-pack' }],
           querySuggestions: [],
           hasMore: true,
-          rawResultsEmpty: true
-        })
+          rawResultsEmpty: true,
+        }),
       )
       .mockReturnValueOnce(new Promise(() => {}))
     const searchMode = ref<SearchMode>('nodes')
@@ -280,18 +280,18 @@ describe('useRegistrySearch', () => {
           nodePacks: [{ id: 'nodes-pack' }],
           querySuggestions: [],
           hasMore: true,
-          rawResultsEmpty: false
-        })
+          rawResultsEmpty: false,
+        }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveStalePage = (result) => resolve(succeeded(result))
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveFirstPage = (result) => resolve(succeeded(result))
-        })
+        }),
       )
     const searchMode = ref<SearchMode>('nodes')
     const search = useRegistrySearch({ query: 'comfyui-manager', searchMode })
@@ -304,7 +304,7 @@ describe('useRegistrySearch', () => {
       nodePacks: [{ id: 'stale-pack' }],
       querySuggestions: [{ query: 'stale-suggestion', popularity: 1 }],
       hasMore: true,
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     })
 
     expect(await loadingMore).toBe(false)
@@ -315,7 +315,7 @@ describe('useRegistrySearch', () => {
       nodePacks: [{ id: 'packs-pack' }],
       querySuggestions: [],
       hasMore: false,
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     })
     await until(search.isLoading).toBe(false)
 
@@ -326,12 +326,12 @@ describe('useRegistrySearch', () => {
         .mocked(searchPacks)
         .mock.calls.map(([, params]) => [
           params.pageNumber,
-          params.restrictSearchableAttributes
-        ])
+          params.restrictSearchableAttributes,
+        ]),
     ).toEqual([
       [0, ['comfy_nodes']],
       [1, ['comfy_nodes']],
-      [0, ['name', 'description']]
+      [0, ['name', 'description']],
     ])
   })
 
@@ -341,18 +341,18 @@ describe('useRegistrySearch', () => {
     const onePackPage = (id: string): SearchPacksResult => ({
       nodePacks: [{ id }],
       querySuggestions: [],
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     })
     vi.mocked(searchPacks)
       .mockReturnValueOnce(
         new Promise((resolve) =>
-          staleResolvers.push((result) => resolve(succeeded(result)))
-        )
+          staleResolvers.push((result) => resolve(succeeded(result))),
+        ),
       )
       .mockReturnValueOnce(
         new Promise((resolve) =>
-          staleResolvers.push((result) => resolve(succeeded(result)))
-        )
+          staleResolvers.push((result) => resolve(succeeded(result))),
+        ),
       )
       .mockResolvedValueOnce(succeeded(onePackPage('latest-pack')))
     const query = ref('comfyui-kjnodes')
@@ -372,10 +372,10 @@ describe('useRegistrySearch', () => {
     expect(search.firstPage.value).toEqual({
       status: 'loaded',
       query: 'gguf',
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     })
     expect(
-      vi.mocked(searchPacks).mock.calls.map(([searched]) => searched)
+      vi.mocked(searchPacks).mock.calls.map(([searched]) => searched),
     ).toEqual(['comfyui-kjnodes', 'comfyui-manager', 'gguf'])
   })
 
@@ -389,13 +389,13 @@ describe('useRegistrySearch', () => {
             nodePacks: [{ id: 'gguf-1' }],
             querySuggestions: [{ query: 'gguf', popularity: 1 }],
             hasMore: true,
-            rawResultsEmpty: false
-          })
+            rawResultsEmpty: false,
+          }),
         )
         .mockReturnValueOnce(
           new Promise((resolve) => {
             settleStalePage = resolve
-          })
+          }),
         )
         .mockReturnValueOnce(new Promise(() => {}))
       const query = ref('gguf')
@@ -418,21 +418,21 @@ describe('useRegistrySearch', () => {
           nodePacks: [{ id: 'stale-gguf-2' }],
           querySuggestions: [{ query: 'stale-suggestion', popularity: 1 }],
           hasMore: true,
-          rawResultsEmpty: false
-        })
+          rawResultsEmpty: false,
+        }),
       )
 
       expect(toValue(search.items)).toEqual([])
       expect(search.firstPage.value).toEqual({ status: 'loading' })
       expect(search.suggestions.value).not.toContainEqual({
         query: 'stale-suggestion',
-        popularity: 1
+        popularity: 1,
       })
     })
 
     it('neither reports nor ends pagination when the page fails', async () => {
       const search = await searchWhileQueryChangesBack(
-        failed('search unavailable')
+        failed('search unavailable'),
       )
 
       expect(reportError).not.toHaveBeenCalled()
@@ -442,12 +442,12 @@ describe('useRegistrySearch', () => {
 
   it('reports no failure while the results are off screen', async () => {
     vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValue(
-      failed('search unavailable')
+      failed('search unavailable'),
     )
     const search = useRegistrySearch({
       query: '',
       searchMode: 'packs',
-      isVisible: false
+      isVisible: false,
     })
     await until(search.isLoading).toBe(false)
 
@@ -460,7 +460,7 @@ describe('useRegistrySearch', () => {
     vi.mocked(searchPacks)
       .mockResolvedValueOnce(failed('search unavailable'))
       .mockResolvedValueOnce(
-        succeeded({ nodePacks: packs(1), querySuggestions: [] })
+        succeeded({ nodePacks: packs(1), querySuggestions: [] }),
       )
     const search = useRegistrySearch({ query: 'gguf', searchMode: 'packs' })
     await until(search.isLoading).toBe(false)
@@ -477,8 +477,8 @@ describe('useRegistrySearch', () => {
         succeeded({
           nodePacks: [],
           querySuggestions: [],
-          rawResultsEmpty: true
-        })
+          rawResultsEmpty: true,
+        }),
       )
       .mockResolvedValueOnce(failed('search unavailable'))
     const query = ref('comfyui-manager')
@@ -491,13 +491,13 @@ describe('useRegistrySearch', () => {
 
     expect(search.firstPage.value).toEqual({
       status: 'failed',
-      query: 'comfyui-kjnodes'
+      query: 'comfyui-kjnodes',
     })
     expect(reportError).toHaveBeenCalledWith(new Error('search unavailable'), {
       errorType: 'error_searching_registry_packs',
       surface: 'platform',
       level: 'warning',
-      tags: { outcome: 'degraded' }
+      tags: { outcome: 'degraded' },
     })
   })
 
@@ -515,11 +515,11 @@ describe('useRegistrySearch', () => {
 
     expect(search.firstPage.value).toEqual({
       status: 'failed',
-      query: 'comfyui-kjnodes'
+      query: 'comfyui-kjnodes',
     })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       new Error('search unavailable'),
-      expect.objectContaining({ errorType: 'error_searching_registry_packs' })
+      expect.objectContaining({ errorType: 'error_searching_registry_packs' }),
     )
   })
 
@@ -530,8 +530,8 @@ describe('useRegistrySearch', () => {
         succeeded({
           nodePacks: packs(1),
           querySuggestions: [],
-          rawResultsEmpty: false
-        })
+          rawResultsEmpty: false,
+        }),
       )
       .mockResolvedValueOnce(failed('search unavailable again'))
     const query = ref('comfyui-manager')
@@ -547,7 +547,7 @@ describe('useRegistrySearch', () => {
 
     expect(vi.mocked(reportError).mock.calls.map(([error]) => error)).toEqual([
       new Error('search unavailable'),
-      new Error('search unavailable again')
+      new Error('search unavailable again'),
     ])
   })
 
@@ -558,7 +558,7 @@ describe('useRegistrySearch', () => {
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveStaleSearch = (result) => resolve(succeeded(result))
-        })
+        }),
       )
       .mockResolvedValueOnce(failed('search unavailable again'))
     const query = ref('comfyui-manager')
@@ -572,13 +572,13 @@ describe('useRegistrySearch', () => {
     resolveStaleSearch({
       nodePacks: packs(1),
       querySuggestions: [],
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     })
     await until(search.isLoading).toBe(false)
 
     expect(vi.mocked(reportError).mock.calls.map(([error]) => error)).toEqual([
       new Error('search unavailable'),
-      new Error('search unavailable again')
+      new Error('search unavailable again'),
     ])
   })
 
@@ -588,16 +588,16 @@ describe('useRegistrySearch', () => {
         succeeded({
           nodePacks: packs(1),
           querySuggestions: [{ query: 'comfyui-manager', popularity: 1 }],
-          rawResultsEmpty: false
-        })
+          rawResultsEmpty: false,
+        }),
       )
       .mockResolvedValueOnce(failed('search unavailable'))
       .mockResolvedValueOnce(
         succeeded({
           nodePacks: packs(1),
           querySuggestions: [],
-          rawResultsEmpty: false
-        })
+          rawResultsEmpty: false,
+        }),
       )
     const query = ref('comfyui-manager')
     const search = useRegistrySearch({ query, searchMode: 'packs' })
@@ -611,7 +611,7 @@ describe('useRegistrySearch', () => {
 
     expect(search.firstPage.value).toEqual({
       status: 'failed',
-      query: 'comfyui-kjnodes'
+      query: 'comfyui-kjnodes',
     })
     expect(toValue(search.items)).toEqual([])
     expect(search.suggestions.value).toEqual([])
@@ -632,8 +632,8 @@ describe('useRegistrySearch', () => {
       succeeded({
         nodePacks: packs(1),
         querySuggestions: [],
-        rawResultsEmpty: false
-      })
+        rawResultsEmpty: false,
+      }),
     )
     const query = ref(' comfyui-manager')
     const search = useRegistrySearch({ query, searchMode: 'packs' })
@@ -647,7 +647,7 @@ describe('useRegistrySearch', () => {
     expect(
       vi
         .mocked(useRegistrySearchGateway().searchPacks)
-        .mock.calls.map(([searched]) => searched)
+        .mock.calls.map(([searched]) => searched),
     ).toEqual(['comfyui-manager'])
   })
 
@@ -657,12 +657,12 @@ describe('useRegistrySearch', () => {
     vi.mocked(searchPacks).mockReturnValueOnce(
       new Promise((resolve) => {
         failSearch = (cause) => resolve({ ok: false, cause })
-      })
+      }),
     )
     const query = ref('gguf')
     const scope = effectScope()
     const search = scope.run(() =>
-      useRegistrySearch({ query, searchMode: 'packs' })
+      useRegistrySearch({ query, searchMode: 'packs' }),
     )!
     await until(search.isLoading).toBe(true)
 
@@ -680,17 +680,17 @@ describe('useRegistrySearch', () => {
       nodePacks: [{ id: 'gguf-1' }],
       querySuggestions: [],
       hasMore: true,
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     }
     const secondPageResult: SearchPacksResult = {
       nodePacks: [{ id: 'gguf-2' }],
       querySuggestions: [],
       hasMore: false,
-      rawResultsEmpty: false
+      rawResultsEmpty: false,
     }
 
     async function searchUntilSecondPageFails(
-      searchMode: MaybeRefOrGetter<SearchMode> = 'packs'
+      searchMode: MaybeRefOrGetter<SearchMode> = 'packs',
     ) {
       vi.mocked(useRegistrySearchGateway().searchPacks)
         .mockResolvedValueOnce(succeeded(firstPageResult))
@@ -707,7 +707,7 @@ describe('useRegistrySearch', () => {
         .mock.calls.map(([query, params]) => [
           query,
           params.pageNumber,
-          params.restrictSearchableAttributes
+          params.restrictSearchableAttributes,
         ])
 
     it('keeps the loaded packs and pauses pagination until it is retried', async () => {
@@ -717,7 +717,7 @@ describe('useRegistrySearch', () => {
       expect(search.firstPage.value).toEqual({
         status: 'loaded',
         query: 'gguf',
-        rawResultsEmpty: false
+        rawResultsEmpty: false,
       })
       expect(search.isNextPageFailed.value).toBe(true)
       expect(toValue(search.hasMore)).toBe(false)
@@ -734,7 +734,7 @@ describe('useRegistrySearch', () => {
 
     it('ignores a retry when no page failed', async () => {
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValueOnce(
-        succeeded(firstPageResult)
+        succeeded(firstPageResult),
       )
       const search = useRegistrySearch({ query: 'gguf', searchMode: 'packs' })
       await until(search.isLoading).toBe(false)
@@ -748,7 +748,7 @@ describe('useRegistrySearch', () => {
     it('loads the same page for the same search when retried', async () => {
       const search = await searchUntilSecondPageFails()
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValueOnce(
-        succeeded(secondPageResult)
+        succeeded(secondPageResult),
       )
 
       expect(await search.retryNextPage()).toBe(true)
@@ -756,32 +756,32 @@ describe('useRegistrySearch', () => {
       expect(useRegistrySearchGateway().resetCircuits).toHaveBeenCalledOnce()
       expect(toValue(search.items)).toEqual([
         { id: 'gguf-1' },
-        { id: 'gguf-2' }
+        { id: 'gguf-2' },
       ])
       expect(search.isNextPageFailed.value).toBe(false)
       expect(searchedPages()).toEqual([
         ['gguf', 0, ['name', 'description']],
         ['gguf', 1, ['name', 'description']],
-        ['gguf', 1, ['name', 'description']]
+        ['gguf', 1, ['name', 'description']],
       ])
     })
 
     it('requests the page once when retried again while the retry loads', async () => {
       const search = await searchUntilSecondPageFails()
       vi.mocked(useRegistrySearchGateway().searchPacks).mockResolvedValueOnce(
-        succeeded(secondPageResult)
+        succeeded(secondPageResult),
       )
 
       await Promise.all([
         search.retryNextPage(),
         search.retryNextPage(),
-        search.loadMore()
+        search.loadMore(),
       ])
 
       expect(searchedPages()).toHaveLength(3)
       expect(toValue(search.items)).toEqual([
         { id: 'gguf-1' },
-        { id: 'gguf-2' }
+        { id: 'gguf-2' },
       ])
     })
 
@@ -793,15 +793,15 @@ describe('useRegistrySearch', () => {
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveRetry = (result) => resolve(succeeded(result))
-          })
+          }),
         )
         .mockResolvedValueOnce(
           succeeded({
             nodePacks: [{ id: 'nodes-pack' }],
             querySuggestions: [],
             hasMore: false,
-            rawResultsEmpty: false
-          })
+            rawResultsEmpty: false,
+          }),
         )
       const retrying = search.retryNextPage()
 
@@ -828,8 +828,8 @@ describe('useRegistrySearch analytics tags', () => {
       succeeded({
         nodePacks: packs(DEFAULT_PAGE_SIZE),
         querySuggestions: [],
-        hasMore: true
-      })
+        hasMore: true,
+      }),
     )
     return useRegistrySearch({ query, searchMode: 'packs', isTypedQuery })
   }
@@ -843,7 +843,7 @@ describe('useRegistrySearch analytics tags', () => {
 
   it.for([
     { query: '', isTypedQuery: true, case: 'the empty listing' },
-    { query: 'comfyui-kjnodes', isTypedQuery: false, case: 'a deep link' }
+    { query: 'comfyui-kjnodes', isTypedQuery: false, case: 'a deep link' },
   ])('leaves $case untagged', async ({ query, isTypedQuery }) => {
     const search = searchFor(query, isTypedQuery)
     await until(search.isLoading).toBe(false)

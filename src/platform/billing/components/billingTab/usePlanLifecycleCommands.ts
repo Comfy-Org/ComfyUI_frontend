@@ -23,7 +23,7 @@ const REVERT_POLL_ATTEMPTS = 20
 type RevertSettlement = { settled: true } | { settled: false; cause: unknown }
 
 async function readRevertOperation(
-  opId: string
+  opId: string,
 ): Promise<RevertSettlement | null> {
   try {
     const operation = await billingApi.getBillingOpStatus(opId)
@@ -33,7 +33,7 @@ async function readRevertOperation(
       settled: false,
       cause:
         operation.error_message ??
-        `Scheduled change revert ended as ${operation.status}`
+        `Scheduled change revert ended as ${operation.status}`,
     }
   } catch (cause) {
     return { settled: false, cause }

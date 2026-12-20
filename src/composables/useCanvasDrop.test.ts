@@ -16,16 +16,16 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 
 vi.mock(import('@/composables/usePragmaticDragAndDrop'), () => ({
   usePragmaticDraggable: vi.fn(),
-  usePragmaticDroppable: vi.fn()
+  usePragmaticDroppable: vi.fn(),
 }))
 
 vi.mock<unknown>(
   import('@/composables/element/useCanvasPositionConversion'),
   () => ({
     useSharedCanvasPositionConversion: () => ({
-      clientPosToCanvasPos: (pos: [number, number]) => pos
-    })
-  })
+      clientPosToCanvasPos: (pos: [number, number]) => pos,
+    }),
+  }),
 )
 
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
@@ -44,12 +44,12 @@ function registerDrop() {
 describe('useCanvasDrop', () => {
   it.for([
     { selector: 'model_a', description: 'exact widget name' },
-    { selector: /^model_/, description: 'widget name pattern' }
+    { selector: /^model_/, description: 'widget name pattern' },
   ])(
     'drops a model into the first widget matching $description',
     async ({ selector }) => {
       useNodeDefStore().nodeDefsByName = {
-        TestLoader: fromPartial<ComfyNodeDefImpl>({ name: 'TestLoader' })
+        TestLoader: fromPartial<ComfyNodeDefImpl>({ name: 'TestLoader' }),
       }
       useModelToNodeStore().quickRegister('test-models', 'TestLoader', selector)
       const node = new LGraphNode('Test loader')
@@ -60,7 +60,7 @@ describe('useCanvasDrop', () => {
         'text',
         'model_b',
         'B.safetensors',
-        () => {}
+        () => {},
       )
       assert.exists(app.canvas.graph)
       vi.spyOn(app.canvas.graph, 'getNodeOnPos').mockReturnValue(node)
@@ -73,25 +73,25 @@ describe('useCanvasDrop', () => {
             data: {
               type: 'tree-explorer-node',
               data: {
-                data: new ComfyModelDef('C.safetensors', 'test-models', 0)
-              }
-            }
-          }
-        })
+                data: new ComfyModelDef('C.safetensors', 'test-models', 0),
+              },
+            },
+          },
+        }),
       )
 
       expect([strength.value, first.value, second.value]).toEqual([
         0.5,
         'C.safetensors',
-        'B.safetensors'
+        'B.safetensors',
       ])
       expect(useLitegraphService().addNodeOnGraph).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     { selectOnly: false, inserts: 1 },
-    { selectOnly: true, inserts: 0 }
+    { selectOnly: true, inserts: 0 },
   ])(
     'a sidebar workflow dropped with selectOnly=$selectOnly is inserted $inserts times',
     async ({ selectOnly, inserts }) => {
@@ -108,15 +108,15 @@ describe('useCanvasDrop', () => {
                 data: new ComfyWorkflow({
                   path: 'workflows/dropped.json',
                   modified: 0,
-                  size: 0
-                })
-              }
-            }
-          }
-        })
+                  size: 0,
+                }),
+              },
+            },
+          },
+        }),
       )
 
       expect(useWorkflowService().insertWorkflow).toHaveBeenCalledTimes(inserts)
-    }
+    },
   )
 })

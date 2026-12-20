@@ -16,10 +16,10 @@ function renderBanner(banner: PlanCheckoutBanner) {
         createI18n({
           legacy: false,
           locale: 'en',
-          messages: { en: enMessages }
-        })
-      ]
-    }
+          messages: { en: enMessages },
+        }),
+      ],
+    },
   })
 }
 
@@ -28,18 +28,18 @@ describe('BillingPlanCheckoutBanner', () => {
     renderBanner({
       kind: 'verifyPayment',
       opId: 'op-1',
-      actionUrl: 'https://pay.example/verify'
+      actionUrl: 'https://pay.example/verify',
     })
 
     expect(screen.getByRole('status')).toHaveTextContent('Verify your payment')
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Your bank requires additional verification to complete this payment.'
+      'Your bank requires additional verification to complete this payment.',
     )
     const action = screen.getByRole('link', { name: 'Complete verification' })
     expect(action).toHaveAttribute('href', 'https://pay.example/verify')
     expect(action).toHaveAttribute('data-variant', 'inverted')
     expect(
-      screen.queryByRole('button', { name: 'Dismiss' })
+      screen.queryByRole('button', { name: 'Dismiss' }),
     ).not.toBeInTheDocument()
   })
 
@@ -54,17 +54,17 @@ describe('BillingPlanCheckoutBanner', () => {
       banner: {
         kind: 'verifyPayment',
         opId: 'op-1',
-        actionUrl: 'https://pay.example/verify'
+        actionUrl: 'https://pay.example/verify',
       },
       role: 'link',
-      name: 'Complete verification'
+      name: 'Complete verification',
     },
     {
       case: 'Dismiss',
       banner: { kind: 'paymentReceived', opId: 'op-1' },
       role: 'button',
-      name: 'Dismiss'
-    }
+      name: 'Dismiss',
+    },
   ])(
     'uses the 12px banner shell with an md $case',
     ({ banner, role, name }) => {
@@ -72,7 +72,7 @@ describe('BillingPlanCheckoutBanner', () => {
 
       expect(screen.getByRole('status')).toHaveClass('rounded-xl', 'p-3')
       expect(screen.getByRole(role, { name })).toHaveClass('h-8')
-    }
+    },
   )
 
   it('shows verify payment with no link when the operation omits action_url', () => {
@@ -86,7 +86,7 @@ describe('BillingPlanCheckoutBanner', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Payment received')
     expect(screen.getByRole('status')).toHaveTextContent(
-      "Your plan is activating. You won't be charged again."
+      "Your plan is activating. You won't be charged again.",
     )
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
@@ -94,7 +94,7 @@ describe('BillingPlanCheckoutBanner', () => {
   it('dismisses from the button', async () => {
     const { emitted } = renderBanner({
       kind: 'paymentReceived',
-      opId: 'op-1'
+      opId: 'op-1',
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))

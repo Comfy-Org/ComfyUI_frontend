@@ -16,7 +16,7 @@ const STATUS_PRIORITY = [
   'NodeVersionStatusFlagged',
   'NodeVersionStatusPending',
   'NodeStatusActive',
-  'NodeVersionStatusActive'
+  'NodeVersionStatusActive',
 ] as const
 
 /**
@@ -30,7 +30,7 @@ export function usePacksStatus(nodePacks: Ref<NodePack[]>) {
     return nodePacks.value.some((pack) => {
       if (!pack.id) return false
       const conflicts = conflictDetectionStore.getConflictsForPackageByID(
-        pack.id
+        pack.id,
       )
       return (
         conflicts?.conflicts.some((c) => c.type === 'import_failed') || false
@@ -59,6 +59,6 @@ export function usePacksStatus(nodePacks: Ref<NodePack[]>) {
 
   return {
     hasImportFailed,
-    overallStatus
+    overallStatus,
   }
 }

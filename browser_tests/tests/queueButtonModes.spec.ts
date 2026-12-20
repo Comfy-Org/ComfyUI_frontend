@@ -30,7 +30,7 @@ test.describe('Queue button modes', { tag: '@ui' }, () => {
   })
 
   test('Selecting a non-default mode updates the Run button label', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const queueButton = comfyPage.actionbar.queueButton
     const options = await queueButton.openOptions()
@@ -45,13 +45,13 @@ test.describe('Queue button modes', { tag: '@ui' }, () => {
     let promptQueued = false
     const mockResponse: PromptResponse = {
       prompt_id: 'test-id',
-      node_errors: {}
+      node_errors: {},
     }
     await comfyPage.page.route('**/api/prompt', async (route) => {
       promptQueued = true
       await route.fulfill({
         status: 200,
-        body: JSON.stringify(mockResponse)
+        body: JSON.stringify(mockResponse),
       })
     })
 

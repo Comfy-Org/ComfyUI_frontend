@@ -28,7 +28,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const library = new Map<string, string[]>()
@@ -46,9 +46,9 @@ function renderSection(searchQuery = '') {
       components: { TooltipProvider, WorkspaceLibrarySection },
       setup: () => ({ searchQuery }),
       template:
-        '<TooltipProvider><WorkspaceLibrarySection :search-query="searchQuery" /></TooltipProvider>'
+        '<TooltipProvider><WorkspaceLibrarySection :search-query="searchQuery" /></TooltipProvider>',
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return { user, ...view }
 }
@@ -62,9 +62,9 @@ beforeEach(() => {
       if (failOnce.delete(name)) throw new Error('inventory unavailable')
       return {
         names: library.get(name) ?? [],
-        blocked: blockedLibrary.get(name) ?? []
+        blocked: blockedLibrary.get(name) ?? [],
       }
-    }
+    },
   )
   vi.mocked(useFeatureFlags().flags).runtimeLibraryModelsEnabled = true
   Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
@@ -73,7 +73,7 @@ beforeEach(() => {
     release_id: 'release-1',
     status: 'ready',
     can_start: false,
-    created_at: '2026-10-01T00:00:00Z'
+    created_at: '2026-10-01T00:00:00Z',
   }
 })
 
@@ -82,7 +82,7 @@ describe('WorkspaceLibrarySection', () => {
     renderSection()
 
     expect(
-      screen.getByRole('button', { name: 'Workspace library' })
+      screen.getByRole('button', { name: 'Workspace library' }),
     ).toHaveAttribute('aria-expanded', 'false')
     expect(assetService.getWorkspaceLibraryModels).not.toHaveBeenCalled()
   })
@@ -92,8 +92,8 @@ describe('WorkspaceLibrarySection', () => {
 
     expect(
       screen.getByRole('button', {
-        name: 'Models in your workspace. Ones not in this build download when a job needs them.'
-      })
+        name: 'Models in your workspace. Ones not in this build download when a job needs them.',
+      }),
     ).toBeInTheDocument()
   })
 
@@ -104,7 +104,7 @@ describe('WorkspaceLibrarySection', () => {
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
 
     expect(
-      await screen.findByRole('button', { name: 'detail-tweaker.safetensors' })
+      await screen.findByRole('button', { name: 'detail-tweaker.safetensors' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'loras' })).toBeInTheDocument()
     expect(assetService.getWorkspaceLibraryModels).toHaveBeenCalledWith('loras')
@@ -115,8 +115,8 @@ describe('WorkspaceLibrarySection', () => {
       modelFolders: [
         folder('diffusion_models'),
         folder('text_encoders'),
-        folder('vae')
-      ]
+        folder('vae'),
+      ],
     })
     library.set('loras', ['be26685_test_lora.safetensors'])
     const { user } = renderSection()
@@ -125,8 +125,8 @@ describe('WorkspaceLibrarySection', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: 'be26685_test_lora.safetensors'
-      })
+        name: 'be26685_test_lora.safetensors',
+      }),
     ).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'loras' })).toBeInTheDocument()
   })
@@ -134,7 +134,7 @@ describe('WorkspaceLibrarySection', () => {
   it('marks each model as from the workspace, not as a download a build may not need, and counts them in the header', async () => {
     library.set('loras', [
       'detail-tweaker.safetensors',
-      'portrait-detail.safetensors'
+      'portrait-detail.safetensors',
     ])
     library.set('checkpoints', ['sd_xl_base_1.0.safetensors'])
     const { user } = renderSection()
@@ -144,13 +144,13 @@ describe('WorkspaceLibrarySection', () => {
 
     await waitFor(() =>
       expect(
-        screen.getAllByRole('img', { name: 'From your workspace' })
-      ).toHaveLength(3)
+        screen.getAllByRole('img', { name: 'From your workspace' }),
+      ).toHaveLength(3),
     )
     expect(screen.queryByText(/download/i)).toBeNull()
     expect(screen.queryByRole('img', { name: /download/i })).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Workspace library 3 models' })
+      screen.getByRole('button', { name: 'Workspace library 3 models' }),
     ).toBeInTheDocument()
   })
 
@@ -159,27 +159,27 @@ describe('WorkspaceLibrarySection', () => {
     blockedLibrary.set('loras', ['banned-style.safetensors'])
     vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue({
       nodeDef: fromPartial<ComfyNodeDefImpl>({ name: 'LoraLoader' }),
-      key: 'lora_name'
+      key: 'lora_name',
     })
     const { user } = renderSection()
 
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
 
     expect(
-      await screen.findByRole('button', { name: 'Workspace library 1 model' })
+      await screen.findByRole('button', { name: 'Workspace library 1 model' }),
     ).toBeInTheDocument()
     const [runnable, blocked] = screen.getAllByRole('listitem')
     expect(runnable).toHaveTextContent('detail-tweaker.safetensors')
     expect(
       within(runnable).queryByRole('img', {
-        name: "Blocked by this Build's model rules"
-      })
+        name: "Blocked by this Build's model rules",
+      }),
     ).toBeNull()
     expect(blocked).toHaveTextContent('banned-style.safetensors')
     expect(
       within(blocked).getByRole('img', {
-        name: "Blocked by this Build's model rules"
-      })
+        name: "Blocked by this Build's model rules",
+      }),
     ).toHaveAttribute('title', "Blocked by this Build's model rules")
     expect(within(blocked).queryByRole('button')).toBeNull()
 
@@ -195,11 +195,11 @@ describe('WorkspaceLibrarySection', () => {
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'checkpoints' })
+      await screen.findByRole('heading', { name: 'checkpoints' }),
     ).toBeInTheDocument()
     expect(screen.getByText('banned-base.safetensors')).toBeInTheDocument()
     expect(
-      screen.queryByText('No models in your workspace library.')
+      screen.queryByText('No models in your workspace library.'),
     ).not.toBeInTheDocument()
   })
 
@@ -207,18 +207,18 @@ describe('WorkspaceLibrarySection', () => {
     library.set('loras', ['detail-tweaker.safetensors'])
     blockedLibrary.set('loras', [
       'banned-style.safetensors',
-      'other-ban.safetensors'
+      'other-ban.safetensors',
     ])
     const { user } = renderSection('style')
 
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
 
     expect(
-      await screen.findByText('banned-style.safetensors')
+      await screen.findByText('banned-style.safetensors'),
     ).toBeInTheDocument()
     expect(screen.queryByText('other-ban.safetensors')).toBeNull()
     expect(
-      screen.queryByRole('button', { name: 'detail-tweaker.safetensors' })
+      screen.queryByRole('button', { name: 'detail-tweaker.safetensors' }),
     ).toBeNull()
   })
 
@@ -226,7 +226,7 @@ describe('WorkspaceLibrarySection', () => {
     library.set('loras', ['detail-tweaker.safetensors'])
     library.set('checkpoints', [
       'sd_xl_base_1.0.safetensors',
-      'sd_xl_refiner_1.0.safetensors'
+      'sd_xl_refiner_1.0.safetensors',
     ])
     const libraryModels = useDeploymentLibraryModelsStore()
     libraryModels.refresh('loras')
@@ -243,7 +243,7 @@ describe('WorkspaceLibrarySection', () => {
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
 
     expect(
-      await screen.findByText('No models in your workspace library.')
+      await screen.findByText('No models in your workspace library.'),
     ).toBeInTheDocument()
   })
 
@@ -255,23 +255,23 @@ describe('WorkspaceLibrarySection', () => {
 
     expect(await screen.findByText('No Results')).toBeInTheDocument()
     expect(
-      screen.queryByText('No models in your workspace library.')
+      screen.queryByText('No models in your workspace library.'),
     ).not.toBeInTheDocument()
   })
 
   it('says the library failed to load instead of calling it empty', async () => {
     vi.mocked(assetService.getWorkspaceLibraryModels).mockRejectedValue(
-      new Error('inventory unavailable')
+      new Error('inventory unavailable'),
     )
     const { user } = renderSection()
 
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
 
     expect(
-      await screen.findByText("Couldn't load your workspace library.")
+      await screen.findByText("Couldn't load your workspace library."),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('No models in your workspace library.')
+      screen.queryByText('No models in your workspace library.'),
     ).not.toBeInTheDocument()
   })
 
@@ -284,15 +284,15 @@ describe('WorkspaceLibrarySection', () => {
     await user.click(await screen.findByRole('button', { name: 'Retry' }))
 
     expect(
-      await screen.findByRole('button', { name: 'detail-tweaker.safetensors' })
+      await screen.findByRole('button', { name: 'detail-tweaker.safetensors' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText("Couldn't load your workspace library.")
+      screen.queryByText("Couldn't load your workspace library."),
     ).not.toBeInTheDocument()
     expect(
       vi
         .mocked(assetService.getWorkspaceLibraryModels)
-        .mock.calls.filter(([name]) => name === 'loras')
+        .mock.calls.filter(([name]) => name === 'loras'),
     ).toHaveLength(2)
   })
 
@@ -300,53 +300,53 @@ describe('WorkspaceLibrarySection', () => {
     library.set('loras', ['detail-tweaker.safetensors'])
     const provider = {
       nodeDef: fromPartial<ComfyNodeDefImpl>({ name: 'LoraLoader' }),
-      key: 'lora_name'
+      key: 'lora_name',
     }
     vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue(provider)
     const { user } = renderSection()
 
     await user.click(screen.getByRole('button', { name: 'Workspace library' }))
     await user.click(
-      await screen.findByRole('button', { name: 'detail-tweaker.safetensors' })
+      await screen.findByRole('button', { name: 'detail-tweaker.safetensors' }),
     )
 
     expect(useModelToNodeStore().getNodeProvider).toHaveBeenCalledWith('loras')
     expect(startModelLoaderDrag).toHaveBeenCalledWith(
       provider,
-      'detail-tweaker.safetensors'
+      'detail-tweaker.safetensors',
     )
   })
 
   it.for([
     ['unet', 'UNETLoader', 'unet_name'],
     ['clip', 'CLIPLoader', 'clip_name'],
-    ['t2i_adapter', 'ControlNetLoader', 'control_net_name']
+    ['t2i_adapter', 'ControlNetLoader', 'control_net_name'],
   ])(
     'places the %s loader for a model in that legacy folder',
     async ([legacyFolder, loaderName, key]) => {
       useNodeDefStore().nodeDefsByName = {
-        [loaderName]: fromPartial<ComfyNodeDefImpl>({ name: loaderName })
+        [loaderName]: fromPartial<ComfyNodeDefImpl>({ name: loaderName }),
       }
       library.set(legacyFolder, ['legacy-model.safetensors'])
       const { user } = renderSection()
 
       await user.click(
-        screen.getByRole('button', { name: 'Workspace library' })
+        screen.getByRole('button', { name: 'Workspace library' }),
       )
       await user.click(
-        await screen.findByRole('button', { name: 'legacy-model.safetensors' })
+        await screen.findByRole('button', { name: 'legacy-model.safetensors' }),
       )
 
       expect(assetService.getWorkspaceLibraryModels).toHaveBeenCalledWith(
-        legacyFolder
+        legacyFolder,
       )
       expect(startModelLoaderDrag).toHaveBeenCalledWith(
         expect.objectContaining({
           nodeDef: expect.objectContaining({ name: loaderName }),
-          key
+          key,
         }),
-        'legacy-model.safetensors'
+        'legacy-model.safetensors',
       )
-    }
+    },
   )
 })

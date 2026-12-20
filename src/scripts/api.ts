@@ -1,15 +1,19 @@
 import { ComfyApi as ComfyApiClient } from '@comfyorg/api-client/ComfyApi'
 import type { FreeMemoryResult } from '@comfyorg/api-client/ComfyApi'
+import { agentSocketPolicy } from '@comfyorg/api-client/agentWsPolicy'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { currentProjectScope } from '@/platform/remote/ingest/selectedProject'
+import {
+  currentProjectScope,
+  notifyProjectNotFound,
+} from '@/platform/remote/ingest/selectedProject'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
 
 function featureFlagOverride<T>(
-  featureName: string & { readonly valueType?: T }
+  featureName: string & { readonly valueType?: T },
 ): T | undefined {
   const sessionOverride = getSessionOverride<T>(featureName)
   return sessionOverride !== undefined
@@ -24,9 +28,9 @@ function notifyFreeMemory(result: FreeMemoryResult): void {
       t(
         result.freedExecutionCache
           ? 'toastMessages.modelsAndCacheCleared'
-          : 'toastMessages.modelsUnloaded'
+          : 'toastMessages.modelsUnloaded',
       ),
-      { duration: 3000 }
+      { duration: 3000 },
     )
     return
   }
@@ -34,8 +38,8 @@ function notifyFreeMemory(result: FreeMemoryResult): void {
     t(
       result.reason === 'rejected'
         ? 'toastMessages.unloadModelsFailed'
-        : 'toastMessages.unloadModelsError'
-    )
+        : 'toastMessages.unloadModelsError',
+    ),
   )
 }
 
@@ -47,5 +51,7 @@ export const api = new ComfyApi({
   },
   featureFlagOverride,
   onFreeMemory: notifyFreeMemory,
-  projectScope: currentProjectScope
+  projectScope: currentProjectScope,
+  onProjectNotFound: notifyProjectNotFound,
+  socketPolicy: agentSocketPolicy,
 })

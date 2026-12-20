@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import type {
   BillingCapabilitiesResponse,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
 import type {
   Member,
-  WorkspaceWithRole
+  WorkspaceWithRole,
 } from '@/platform/workspace/api/workspaceApi'
 
 import { mockBilling } from '@e2e/fixtures/utils/cloudBillingMocks'
@@ -70,8 +70,8 @@ export async function setupCloudApp(
     features,
     billingStatus,
     billingCapabilities,
-    billingCapabilitiesStatus
-  }: CloudAppSetupOptions
+    billingCapabilitiesStatus,
+  }: CloudAppSetupOptions,
 ) {
   await mockCloudBoot(page, { features: features ?? {} })
   await mockGraphBootExtras(page)
@@ -79,7 +79,7 @@ export async function setupCloudApp(
     workspaceId: workspace.id,
     billingStatus,
     billingCapabilities,
-    billingCapabilitiesStatus
+    billingCapabilitiesStatus,
   })
   await mockWorkspace(page, workspace, members)
   await bootCloud(page)

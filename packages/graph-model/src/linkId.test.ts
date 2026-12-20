@@ -20,12 +20,12 @@ describe('canonicalLinkIdPattern', () => {
     '1.5',
     ' 1',
     'NaN',
-    'Infinity'
+    'Infinity',
   ])
 
   it.for([...samples])('accepts %j exactly when parseLinkId does', (value) => {
     expect(canonicalLinkIdPattern.test(value)).toBe(
-      parseLinkId(value) !== undefined
+      parseLinkId(value) !== undefined,
     )
   })
 })

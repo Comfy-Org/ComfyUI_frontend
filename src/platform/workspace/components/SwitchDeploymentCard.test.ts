@@ -11,7 +11,7 @@ import enMessages from '@/locales/en/main.json'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
@@ -27,30 +27,30 @@ import SwitchDeploymentCard from './SwitchDeploymentCard.vue'
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 vi.mock(import('@/composables/useExternalLink'), () => ({
   useExternalLink: () =>
     fromPartial<ReturnType<typeof useExternalLink>>({
-      buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`
-    })
+      buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`,
+    }),
 }))
 
 vi.mock(import('@/platform/workspace/confirmUnsavedWorkBeforeSwitch'), () => ({
   confirmUnsavedWorkBeforeSwitch: vi.fn(),
-  unsavedWorkflows: vi.fn(() => [])
+  unsavedWorkflows: vi.fn(() => []),
 }))
 
 vi.mock(import('@/platform/workspace/deploymentSwitchReload'), () => ({
   reloadForDeploymentSwitch: vi.fn(),
-  takeDeploymentSwitchLanding: vi.fn(() => false)
+  takeDeploymentSwitchLanding: vi.fn(() => false),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function deployment(id: string, name: string): WorkspaceDeployment {
@@ -62,28 +62,28 @@ function deployment(id: string, name: string): WorkspaceDeployment {
     release_version: 4,
     status: 'ready',
     created_at: '2026-10-01T00:00:00Z',
-    can_start: false
+    can_start: false,
   }
 }
 
 const CHOICES: DeploymentChoice[] = [
   {
     deployment: deployment('dep-prod', 'Studio production'),
-    mark: { kind: 'runs' }
+    mark: { kind: 'runs' },
   },
   {
     deployment: deployment('dep-staging', 'Studio staging'),
-    mark: { kind: 'runs' }
+    mark: { kind: 'runs' },
   },
   {
     deployment: { ...deployment('dep-paused', 'Paused'), status: 'stopped' },
-    mark: { kind: 'runs' }
+    mark: { kind: 'runs' },
   },
   {
     deployment: deployment('dep-exp', 'Experiments'),
-    mark: { kind: 'missing', nodeTypes: ['BiRefNet_Zho'] }
+    mark: { kind: 'missing', nodeTypes: ['BiRefNet_Zho'] },
   },
-  { deployment: deployment('dep-old', 'Archive'), mark: { kind: 'unknown' } }
+  { deployment: deployment('dep-old', 'Archive'), mark: { kind: 'unknown' } },
 ]
 
 function renderCard() {
@@ -99,12 +99,12 @@ function renderCard() {
         {
           label: '2 missing node packs',
           name: 'ComfyUI-BiRefNet',
-          more: '+1 more'
-        }
+          more: '+1 more',
+        },
       ],
-      onDone
+      onDone,
     },
-    global: { plugins: [pinia, i18n] }
+    global: { plugins: [pinia, i18n] },
   })
   return { pick, onDone, user }
 }
@@ -119,17 +119,17 @@ describe('SwitchDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Run this workflow on a Custom Build'
-      })
+        name: 'Run this workflow on a Custom Build',
+      }),
     ).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Run on' })).toHaveTextContent(
-      /^Acme Studio pipeline\s*Studio production\s*v4\s*Runs this workflow$/
+      /^Acme Studio pipeline\s*Studio production\s*v4\s*Runs this workflow$/,
     )
     expect(
-      screen.getByRole('link', { name: /Create on Platform/ })
+      screen.getByRole('link', { name: /Create on Platform/ }),
     ).toHaveAttribute(
       'href',
-      'https://platform.comfy.org/profile/builds?utm_source=comfyui&utm_medium=app&utm_content=switch-deployment-card'
+      'https://platform.comfy.org/profile/builds?utm_source=comfyui&utm_medium=app&utm_content=switch-deployment-card',
     )
   })
 
@@ -139,18 +139,18 @@ describe('SwitchDeploymentCard', () => {
     const user = userEvent.setup()
     render(
       { components: { GlobalDialog }, template: '<GlobalDialog />' },
-      { global: { plugins: [pinia, i18n] } }
+      { global: { plugins: [pinia, i18n] } },
     )
 
     await openCardDialog(
       'switch-card-focus',
       async () => ({ default: SwitchDeploymentCard }),
-      { choices: CHOICES, missing: [] }
+      { choices: CHOICES, missing: [] },
     )
 
     const dialog = await screen.findByRole('dialog')
     const title = within(dialog).getByRole('heading', {
-      name: 'Run this workflow on a Custom Build'
+      name: 'Run this workflow on a Custom Build',
     })
     await waitFor(() => expect(title).toHaveFocus())
     await user.keyboard('{Enter}')
@@ -168,7 +168,7 @@ describe('SwitchDeploymentCard', () => {
     await user.click(screen.getByRole('button', { name: 'Switch' }))
 
     expect(confirmUnsavedWorkBeforeSwitch).toHaveBeenCalledWith(
-      'Acme Studio pipeline · Studio staging'
+      'Acme Studio pipeline · Studio staging',
     )
     expect(pick).toHaveBeenCalledWith('dep-staging')
   })
@@ -179,24 +179,24 @@ describe('SwitchDeploymentCard', () => {
     await user.click(screen.getByRole('combobox', { name: 'Run on' }))
 
     expect(
-      await screen.findByRole('option', { name: /Experiments/ })
+      await screen.findByRole('option', { name: /Experiments/ }),
     ).toHaveTextContent('Missing 1 node')
     expect(screen.getByRole('option', { name: /Experiments/ })).toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
     expect(screen.getByRole('option', { name: /Archive/ })).toHaveTextContent(
-      'Not checked'
+      'Not checked',
     )
     expect(
-      screen.getByRole('option', { name: /Studio staging/ })
+      screen.getByRole('option', { name: /Studio staging/ }),
     ).not.toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByRole('option', { name: /Paused/ })).toHaveTextContent(
-      'Stopped'
+      'Stopped',
     )
     expect(screen.getByRole('option', { name: /Paused/ })).not.toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
   })
 
@@ -207,9 +207,10 @@ describe('SwitchDeploymentCard', () => {
       { phase: 'idle' },
       loadedEvent({
         builds_visible: true,
+        pick_required: false,
         items: CHOICES.map((choice) => choice.deployment),
-        picked_deployment_id: 'dep-prod'
-      })
+        picked_deployment_id: 'dep-prod',
+      }),
     )
     store.bootDeployment = null
 
@@ -237,8 +238,8 @@ describe('SwitchDeploymentCard', () => {
       expect.objectContaining({
         kind: 'error',
         title: 'Could not switch',
-        description: 'This deployment is stopped'
-      })
+        description: 'This deployment is stopped',
+      }),
     )
     expect(screen.getByRole('button', { name: 'Switch' })).toBeEnabled()
   })
@@ -248,7 +249,7 @@ describe('SwitchDeploymentCard', () => {
     useWorkflowStore().activeWorkflow = fromPartial({
       filename: 'portrait',
       activeState: { nodes: [] },
-      changeTracker: { prepareForSave: vi.fn() }
+      changeTracker: { prepareForSave: vi.fn() },
     })
     const open = vi
       .spyOn(window, 'open')
@@ -257,7 +258,7 @@ describe('SwitchDeploymentCard', () => {
     document.addEventListener(
       'click',
       (event) => followed.push(!event.defaultPrevented),
-      { once: true }
+      { once: true },
     )
     const { onDone, user } = renderCard()
 
@@ -265,9 +266,9 @@ describe('SwitchDeploymentCard', () => {
 
     expect(open).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(
-        /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=[A-Za-z0-9_-]{16,64}&utm_source=comfy_cloud&utm_medium=app&utm_content=switch-deployment-card$/
+        /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=[A-Za-z0-9_-]{16,64}&utm_source=comfy_cloud&utm_medium=app&utm_content=switch-deployment-card$/,
       ),
-      '_blank'
+      '_blank',
     )
     expect(followed).toEqual([false])
     expect(onDone).toHaveBeenCalledOnce()
@@ -278,11 +279,11 @@ describe('SwitchDeploymentCard', () => {
     useWorkflowStore().activeWorkflow = fromPartial({
       filename: 'portrait',
       activeState: { nodes: [] },
-      changeTracker: { prepareForSave: vi.fn() }
+      changeTracker: { prepareForSave: vi.fn() },
     })
     const open = vi.spyOn(window, 'open')
     vi.mocked(confirmUnsavedWorkBeforeSwitch).mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const followed: boolean[] = []
     const { user } = renderCard()
@@ -293,7 +294,7 @@ describe('SwitchDeploymentCard', () => {
         followed.push(!event.defaultPrevented)
         event.preventDefault()
       },
-      { once: true }
+      { once: true },
     )
 
     await user.click(screen.getByRole('link', { name: /Create on Platform/ }))

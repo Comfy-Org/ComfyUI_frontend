@@ -6,7 +6,7 @@ import {
   getAssetFileUrl,
   getAssetInlineMediaUrl,
   getAssetUrl,
-  getAssetViewUrl
+  getAssetViewUrl,
 } from '@/platform/assets/utils/assetUrlUtil'
 import { getAssetSubfolder } from '@comfyorg/assets-core/metadata'
 import { api } from '@/scripts/api'
@@ -21,13 +21,13 @@ const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 beforeEach(() => {
   mockIsCloud.value = false
   vi.mocked(api.apiURL).mockImplementation(
-    (path) => `http://localhost:8188/api${path}`
+    (path) => `http://localhost:8188/api${path}`,
   )
 })
 function createAsset(overrides: Partial<AssetItem> = {}): AssetItem {
@@ -35,14 +35,15 @@ function createAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     id: 'asset-1',
     name: 'clip.webm',
     tags: ['output'],
-    ...overrides
+    ...overrides,
   } as AssetItem
 }
 
 describe('getAssetSubfolder', () => {
   it('reads the subfolder from preview_url', () => {
     const asset = createAsset({
-      preview_url: '/api/view?filename=clip.webm&type=output&subfolder=vid/2026'
+      preview_url:
+        '/api/view?filename=clip.webm&type=output&subfolder=vid/2026',
     })
 
     expect(getAssetSubfolder(asset)).toBe('vid/2026')
@@ -51,7 +52,7 @@ describe('getAssetSubfolder', () => {
   it('falls back to user_metadata when preview_url carries no subfolder', () => {
     const asset = createAsset({
       preview_url: '/api/view?filename=clip.webm&type=output',
-      user_metadata: { subfolder: 'vid/2026' }
+      user_metadata: { subfolder: 'vid/2026' },
     })
 
     expect(getAssetSubfolder(asset)).toBe('vid/2026')
@@ -61,8 +62,8 @@ describe('getAssetSubfolder', () => {
     expect(getAssetSubfolder(createAsset())).toBe('')
     expect(
       getAssetSubfolder(
-        createAsset({ user_metadata: { subfolder: undefined } })
-      )
+        createAsset({ user_metadata: { subfolder: undefined } }),
+      ),
     ).toBe('')
   })
 })
@@ -70,7 +71,8 @@ describe('getAssetSubfolder', () => {
 describe('getAssetUrl', () => {
   it('includes the subfolder carried by preview_url', () => {
     const asset = createAsset({
-      preview_url: '/api/view?filename=clip.webm&type=output&subfolder=vid/2026'
+      preview_url:
+        '/api/view?filename=clip.webm&type=output&subfolder=vid/2026',
     })
 
     expect(getAssetUrl(asset)).toContain('subfolder=vid%2F2026')
@@ -79,7 +81,7 @@ describe('getAssetUrl', () => {
   it('includes the subfolder taken from the user_metadata fallback', () => {
     const asset = createAsset({
       preview_url: '/api/view?filename=clip.webm&type=output',
-      user_metadata: { subfolder: 'vid/2026' }
+      user_metadata: { subfolder: 'vid/2026' },
     })
 
     expect(getAssetUrl(asset)).toContain('subfolder=vid%2F2026')
@@ -96,11 +98,11 @@ describe('getAssetViewUrl', () => {
       name: 'sky.exr',
       tags: ['hdr', 'output'],
       loader_path: 'renders/sky.exr',
-      preview_url: '/api/assets/sky-preview/content'
+      preview_url: '/api/assets/sky-preview/content',
     })
 
     expect(getAssetViewUrl(asset)).toBe(
-      'http://localhost:8188/api/view?filename=sky.exr&type=output&subfolder=renders'
+      'http://localhost:8188/api/view?filename=sky.exr&type=output&subfolder=renders',
     )
   })
 
@@ -108,27 +110,27 @@ describe('getAssetViewUrl', () => {
     const asset = createAsset({
       name: 'sky.hdr',
       tags: ['input'],
-      loader_path: 'sky.hdr'
+      loader_path: 'sky.hdr',
     })
 
     expect(getAssetViewUrl(asset)).toBe(
-      'http://localhost:8188/api/view?filename=sky.hdr&type=input'
+      'http://localhost:8188/api/view?filename=sky.hdr&type=input',
     )
   })
 
   it.for([
     { guard: 'a root tag', tags: [], loader_path: 'renders/sky.exr' },
-    { guard: 'a loader_path', tags: ['output'], loader_path: undefined }
+    { guard: 'a loader_path', tags: ['output'], loader_path: undefined },
   ])('falls back to getAssetUrl without $guard', ({ tags, loader_path }) => {
     const asset = createAsset({
       name: 'sky.exr',
       tags,
       loader_path,
-      preview_url: '/api/view?filename=sky.exr&type=output&subfolder=renders'
+      preview_url: '/api/view?filename=sky.exr&type=output&subfolder=renders',
     })
 
     expect(getAssetViewUrl(asset)).toBe(
-      'http://localhost:8188/api/view?filename=sky.exr&type=output&subfolder=renders'
+      'http://localhost:8188/api/view?filename=sky.exr&type=output&subfolder=renders',
     )
   })
 })
@@ -154,7 +156,7 @@ describe('getAssetInlineMediaUrl', () => {
     const asset = createAsset({ hash: 'abc123.webm', tags: ['input'] })
 
     expect(
-      new URL(getAssetInlineMediaUrl(asset)).searchParams.get('type')
+      new URL(getAssetInlineMediaUrl(asset)).searchParams.get('type'),
     ).toBe('input')
   })
 
@@ -162,7 +164,7 @@ describe('getAssetInlineMediaUrl', () => {
     mockIsCloud.value = true
 
     expect(getAssetInlineMediaUrl(createAsset())).toBe(
-      'http://localhost:8188/api/assets/asset-1/content?disposition=inline'
+      'http://localhost:8188/api/assets/asset-1/content?disposition=inline',
     )
   })
 
@@ -170,7 +172,7 @@ describe('getAssetInlineMediaUrl', () => {
     const asset = createAsset({ hash: 'blake3:deadbeef' })
 
     expect(getAssetInlineMediaUrl(asset)).toBe(
-      'http://localhost:8188/api/assets/asset-1/content?disposition=inline'
+      'http://localhost:8188/api/assets/asset-1/content?disposition=inline',
     )
   })
 })
@@ -185,11 +187,11 @@ describe('getAssetFileUrl', () => {
       const asset = createAsset({
         id: '9a7111df-ccba-4be6-8057-c673755d097c',
         name: 'ComfyUI_00110.glb',
-        display_name: '3d/ComfyUI_00110.glb'
+        display_name: '3d/ComfyUI_00110.glb',
       })
 
       expect(getAssetFileUrl(asset)).toBe(
-        'http://localhost:8188/api/assets/9a7111df-ccba-4be6-8057-c673755d097c/content'
+        'http://localhost:8188/api/assets/9a7111df-ccba-4be6-8057-c673755d097c/content',
       )
     })
 
@@ -204,13 +206,13 @@ describe('getAssetFileUrl', () => {
           outputCount: 2,
           allOutputs: [
             { assetId: 'asset-model-earlier', filename: 'ComfyUI_00110.glb' },
-            { assetId: 'asset-model-later', filename: 'ComfyUI_00110.glb' }
-          ] as AugmentedResultItem[]
-        }
+            { assetId: 'asset-model-later', filename: 'ComfyUI_00110.glb' },
+          ] as AugmentedResultItem[],
+        },
       })
 
       expect(getAssetFileUrl(asset)).toBe(
-        'http://localhost:8188/api/assets/asset-model-later/content'
+        'http://localhost:8188/api/assets/asset-model-later/content',
       )
     })
 
@@ -219,11 +221,11 @@ describe('getAssetFileUrl', () => {
         id: 'asset-model',
         name: 'mesh.glb',
         preview_id: 'asset-thumb',
-        preview_url: '/api/view?type=output&filename=thumb.png'
+        preview_url: '/api/view?type=output&filename=thumb.png',
       })
 
       expect(getAssetFileUrl(asset)).toBe(
-        'http://localhost:8188/api/assets/asset-model/content'
+        'http://localhost:8188/api/assets/asset-model/content',
       )
     })
 
@@ -231,7 +233,7 @@ describe('getAssetFileUrl', () => {
       const asset = createAsset({ id: 'asset-1' })
 
       expect(getAssetFileUrl(asset, { disposition: 'inline' })).toBe(
-        'http://localhost:8188/api/assets/asset-1/content?disposition=inline'
+        'http://localhost:8188/api/assets/asset-1/content?disposition=inline',
       )
     })
   })
@@ -239,18 +241,18 @@ describe('getAssetFileUrl', () => {
   describe('with history-backed assets', () => {
     it('uses preview_url, which already points at the file', () => {
       const asset = createAsset({
-        preview_url: '/api/view?filename=clip.webm&type=output&subfolder=vid'
+        preview_url: '/api/view?filename=clip.webm&type=output&subfolder=vid',
       })
 
       expect(getAssetFileUrl(asset)).toBe(
-        '/api/view?filename=clip.webm&type=output&subfolder=vid'
+        '/api/view?filename=clip.webm&type=output&subfolder=vid',
       )
     })
 
     it('builds a /view url from the metadata subfolder when preview_url is absent', () => {
       const asset = createAsset({
         name: 'mesh.glb',
-        user_metadata: { subfolder: '3d' }
+        user_metadata: { subfolder: '3d' },
       })
 
       const { searchParams } = new URL(getAssetFileUrl(asset))

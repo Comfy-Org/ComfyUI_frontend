@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import {
   agentTest as test,
   bootAgentApp,
-  mockAgentTurnApi
+  mockAgentTurnApi,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentSharedHostFixture } from '@e2e/fixtures/agentSharedHostFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -27,18 +27,18 @@ const promptNode = {
   inputs: [],
   outputs: [],
   properties: {},
-  widgets_values: ['shared seed']
+  widgets_values: ['shared seed'],
 }
 
 async function bootSharedPage(page: Parameters<typeof bootAgentApp>[0]) {
   await mockAgentTurnApi(page, {
     thread_id: THREAD_ID,
     message_id: MESSAGE_ID,
-    workflow_id: WORKFLOW_ID
+    workflow_id: WORKFLOW_ID,
   })
   await bootAgentApp(page, true, {
     objectInfo: 'server',
-    vueNodes: true
+    vueNodes: true,
   })
   await new AgentPanel(page).open()
 }
@@ -48,7 +48,7 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
     test('replicates client and host widget edits between independently connected pages', async ({
-      browser
+      browser,
     }) => {
       test.setTimeout(90_000)
       const contextA = await browser.newContext()
@@ -59,7 +59,7 @@ test.describe(
         const sharedHost = new AgentSharedHostFixture(
           WORKFLOW_ID,
           { nodes: [], links: [] },
-          { types: { CLIPTextEncode: { widget_order: ['text'] } } }
+          { types: { CLIPTextEncode: { widget_order: ['text'] } } },
         )
 
         await sharedHost.attach(pageA)
@@ -72,14 +72,14 @@ test.describe(
           type: 'agent_active_tab',
           data: {
             workflow_id: WORKFLOW_ID,
-            name: 'Shared workflow'
-          }
+            name: 'Shared workflow',
+          },
         })
         await expect(
-          pageA.getByRole('tab', { name: /Shared workflow/ })
+          pageA.getByRole('tab', { name: /Shared workflow/ }),
         ).toHaveAttribute('aria-selected', 'true')
         await expect(
-          pageB.getByRole('tab', { name: /Shared workflow/ })
+          pageB.getByRole('tab', { name: /Shared workflow/ }),
         ).toHaveAttribute('aria-selected', 'true')
         await sharedHost.waitForSubscribers()
 
@@ -89,8 +89,8 @@ test.describe(
             node_id: NODE_ID,
             class_type: 'CLIPTextEncode',
             pos: promptNode.pos,
-            node: promptNode
-          }
+            node: promptNode,
+          },
         ])
 
         const textboxA = new VueNodeHelpers(pageA)
@@ -111,8 +111,8 @@ test.describe(
             op: 'set_widget',
             node_id: NODE_ID,
             widget: 'text',
-            value: HOST_VALUE
-          }
+            value: HOST_VALUE,
+          },
         ])
         await expect(textboxA).toHaveValue(HOST_VALUE)
         await expect(textboxB).toHaveValue(HOST_VALUE)
@@ -121,5 +121,5 @@ test.describe(
         await contextB.close()
       }
     })
-  }
+  },
 )

@@ -21,7 +21,7 @@ describe('layoutStore node layout refs', () => {
       size: { width: 200, height: 100 },
       zIndex: 0,
       visible: true,
-      bounds: { x, y: 100, width: 200, height: 100 }
+      bounds: { x, y: 100, width: 200, height: 100 },
     }
   }
 
@@ -33,7 +33,7 @@ describe('layoutStore node layout refs', () => {
       layout: layoutAt(NODE, x),
       timestamp: 1,
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
   }
 
@@ -45,7 +45,7 @@ describe('layoutStore node layout refs', () => {
       position: { x, y: 100 },
       timestamp: 2,
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
   }
 
@@ -56,7 +56,7 @@ describe('layoutStore node layout refs', () => {
       nodeId: NODE,
       timestamp: 3,
       source: LayoutSource.Canvas,
-      actor: 'test'
+      actor: 'test',
     })
   }
 

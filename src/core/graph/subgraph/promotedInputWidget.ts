@@ -23,7 +23,7 @@ export interface PromotedSource {
  */
 export function promotedInputSource(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): PromotedSource | undefined {
   if (!input.widgetId) return undefined
   return resolveSubgraphInputTarget(node, input.name)
@@ -32,7 +32,7 @@ export function promotedInputSource(
 /** The host input slot backing a projected widget, matched by widgetId. */
 export function inputForWidget(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): INodeInputSlot | undefined {
   return node.getSlotFromWidget(widget)
 }
@@ -91,7 +91,7 @@ export function promotedInputWidget(input: INodeInputSlot): IBaseWidget | null {
     // back to the store.
     callback(next) {
       store.setValue(id, next)
-    }
+    },
   }
 }
 

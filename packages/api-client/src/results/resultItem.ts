@@ -2,7 +2,7 @@ import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   getMediaTypeFromFilename,
-  isHdrImageFilename
+  isHdrImageFilename,
 } from '@comfyorg/shared-frontend-utils/formatUtil'
 
 export interface AugmentedResultItem extends ResultItem {
@@ -81,7 +81,7 @@ export function isTextResult(item: AugmentedResultItem): boolean {
 }
 
 export function resultItemHtmlVideoType(
-  item: AugmentedResultItem
+  item: AugmentedResultItem,
 ): string | undefined {
   if (item.filename.endsWith('.webm')) return 'video/webm'
   if (item.filename.endsWith('.mp4')) return 'video/mp4'
@@ -94,7 +94,7 @@ export function resultItemHtmlVideoType(
 }
 
 export function resultItemHtmlAudioType(
-  item: AugmentedResultItem
+  item: AugmentedResultItem,
 ): string | undefined {
   if (item.filename.endsWith('.mp3')) return 'audio/mpeg'
   if (item.filename.endsWith('.wav')) return 'audio/wav'
@@ -103,7 +103,10 @@ export function resultItemHtmlAudioType(
   return undefined
 }
 
+const IMAGE_COMPARE_INPUT_COPY_KEYS = new Set(['a_images', 'b_images'])
+
 export function resultItemSupportsPreview(item: AugmentedResultItem): boolean {
+  if (IMAGE_COMPARE_INPUT_COPY_KEYS.has(item.mediaType)) return false
   return (
     isImageResult(item) ||
     isVideoResult(item) ||
@@ -114,7 +117,7 @@ export function resultItemSupportsPreview(item: AugmentedResultItem): boolean {
 }
 
 export function filterPreviewableResults(
-  items: readonly AugmentedResultItem[]
+  items: readonly AugmentedResultItem[],
 ): AugmentedResultItem[] {
   return items.filter(resultItemSupportsPreview)
 }

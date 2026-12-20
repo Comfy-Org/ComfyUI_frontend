@@ -6,7 +6,7 @@ import {
   useElementBounding,
   useEventListener,
   useTimeoutFn,
-  useWindowSize
+  useWindowSize,
 } from '@vueuse/core'
 import { FocusScope } from 'reka-ui'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
@@ -16,7 +16,7 @@ import {
   CARD_GAP,
   SPOTLIGHT_PAD,
   clampSpotlight,
-  unionRect
+  unionRect,
 } from '@/platform/onboarding/coachmarkLayout'
 import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -24,7 +24,7 @@ import type { AgentOnboardingAction } from '@comfyorg/telemetry/types'
 import type { CoachStep } from '@/workbench/extensions/agent/composables/agent/useOnboarding'
 import {
   reportMissingCoachTarget,
-  useOnboarding
+  useOnboarding,
 } from '@/workbench/extensions/agent/composables/agent/useOnboarding'
 
 /** Long enough for any panel layout to settle; a target still absent is a regression. */
@@ -55,13 +55,13 @@ defineExpose({
   restart: () => {
     reportedShown = false
     restart()
-  }
+  },
 })
 
 const titleId = useId()
 const bodyId = useId()
 const advanceLabelKey = computed(() =>
-  isLast.value ? 'onboardingCoachmarks.done' : 'g.next'
+  isLast.value ? 'onboardingCoachmarks.done' : 'g.next',
 )
 const target = ref<HTMLElement | null>(null)
 const visible = computed(() => active.value && target.value !== null)
@@ -108,7 +108,7 @@ function reportStep(action: AgentOnboardingAction): void {
     step: index.value + 1,
     card: step.value.card,
     total: steps.length,
-    action
+    action,
   })
 }
 
@@ -138,11 +138,11 @@ watch(completed, (isCompleted) => {
 const targetObserver = new MutationObserver(resolveTargets)
 targetObserver.observe(document.body, {
   childList: true,
-  subtree: true
+  subtree: true,
 })
 let reportedStalled = false
 const missingTarget = computed(() =>
-  active.value && !target.value ? step.value.target : null
+  active.value && !target.value ? step.value.target : null,
 )
 const { start: startMissingTargetTimer, stop: stopMissingTargetTimer } =
   useTimeoutFn(
@@ -153,7 +153,7 @@ const { start: startMissingTargetTimer, stop: stopMissingTargetTimer } =
       emit('stalled')
     },
     TARGET_MISSING_AFTER_MS,
-    { immediate: false }
+    { immediate: false },
   )
 watch(
   missingTarget,
@@ -161,7 +161,7 @@ watch(
     stopMissingTargetTimer()
     if (selector) startMissingTargetTimer(selector, index.value + 1)
   },
-  { immediate: true }
+  { immediate: true },
 )
 onBeforeUnmount(() => {
   targetObserver.disconnect()
@@ -176,7 +176,7 @@ watch([target, () => step.value?.tooltip], ([element, text], _, onCleanup) => {
 
 const tooltipStyle = computed(() => ({
   left: `${bounds.right.value}px`,
-  top: `${bounds.top.value + bounds.height.value / 2}px`
+  top: `${bounds.top.value + bounds.height.value / 2}px`,
 }))
 
 watch(
@@ -185,16 +185,16 @@ watch(
     await nextTick()
     resolveTargets()
   },
-  { immediate: true, flush: 'post' }
+  { immediate: true, flush: 'post' },
 )
 
 const middleware = computed<Middleware[]>(() => {
   return [
     offset({
       mainAxis: CARD_GAP,
-      crossAxis: step.value?.placement === 'left-start' ? -16 : 0
+      crossAxis: step.value?.placement === 'left-start' ? -16 : 0,
     }),
-    shift({ padding: 8, crossAxis: true })
+    shift({ padding: 8, crossAxis: true }),
   ]
 })
 
@@ -214,10 +214,10 @@ const { floatingStyles, isPositioned, middlewareData } = useFloating(
           : 'left-start',
     middleware: () => [
       ...middleware.value,
-      arrow({ element: arrowElement, padding: ARROW_CORNER_CLEARANCE })
+      arrow({ element: arrowElement, padding: ARROW_CORNER_CLEARANCE }),
     ],
-    whileElementsMounted: autoUpdate
-  }
+    whileElementsMounted: autoUpdate,
+  },
 )
 
 const arrowStyle = computed(() => {
@@ -230,17 +230,17 @@ const arrowStyle = computed(() => {
 })
 
 const cardBorderClass = computed(() =>
-  index.value < 2 ? 'border-muted-foreground' : 'border-smoke-500/20'
+  index.value < 2 ? 'border-muted-foreground' : 'border-smoke-500/20',
 )
 const cardStyle = computed(() => ({
   ...floatingStyles.value,
-  opacity: isPositioned.value ? 1 : 0
+  opacity: isPositioned.value ? 1 : 0,
 }))
 
 const {
   isPending: nudged,
   start: startNudgeTimer,
-  stop: stopNudgeTimer
+  stop: stopNudgeTimer,
 } = useTimeoutFn(() => undefined, NUDGE_MS, { immediate: false })
 const nudgedAttribute = computed(() => (nudged.value ? '' : undefined))
 watch([index, active], stopNudgeTimer)
@@ -254,7 +254,7 @@ const spotlightStyle = computed(() => {
     bounds.left.value,
     bounds.top.value,
     bounds.width.value,
-    bounds.height.value
+    bounds.height.value,
   )
   const hasTooltip = tooltipBounds.width.value > 0
   return clampSpotlight(
@@ -265,12 +265,12 @@ const spotlightStyle = computed(() => {
             tooltipBounds.left.value,
             tooltipBounds.top.value,
             tooltipBounds.width.value,
-            tooltipBounds.height.value
-          )
+            tooltipBounds.height.value,
+          ),
         )
       : targetRect,
     hasTooltip ? SPOTLIGHT_PAD : 0,
-    { width: width.value, height: height.value }
+    { width: width.value, height: height.value },
   )
 })
 
@@ -284,7 +284,7 @@ useEventListener(
     if (isLast.value) onNext()
     else onSkip()
   },
-  { capture: true }
+  { capture: true },
 )
 </script>
 
@@ -334,7 +334,7 @@ useEventListener(
               'fixed box-border flex max-h-[calc(100vh-16px)] w-[307px] max-w-[calc(100vw-16px)] flex-col gap-3 rounded-2xl border bg-background p-4 text-foreground shadow-lg transition-shadow',
               cardBorderClass,
               nudged &&
-                'ring-2 ring-foreground ring-offset-2 ring-offset-background'
+                'ring-2 ring-foreground ring-offset-2 ring-offset-background',
             )
           "
         >
@@ -347,7 +347,7 @@ useEventListener(
             :class="
               cn(
                 'pointer-events-none absolute -right-2 size-4 rotate-45 border-t border-r bg-background',
-                cardBorderClass
+                cardBorderClass,
               )
             "
           />
@@ -357,7 +357,7 @@ useEventListener(
                 {{
                   $t('agent.coachProgress', {
                     current: index + 1,
-                    total: steps.length
+                    total: steps.length,
                   })
                 }}
               </p>

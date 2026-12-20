@@ -22,6 +22,7 @@
     </MenuItem>
   </TextTooltip>
   <MenuItem
+    v-if="canCreate"
     :class="switcherItemClass"
     data-testid="deployment-switcher-create"
     @select="emit('createCustomDeployment')"
@@ -42,13 +43,16 @@ import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { trackDeploymentLinkOpened } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import {
   platformSurfaceLink,
-  platformLinkRel
+  platformLinkRel,
 } from '@/platform/workspace/utils/platformLink'
 import { switcherItemClass } from './deploymentSwitcherStyles'
 
-const { hasDeployments } = defineProps<{ hasDeployments: boolean }>()
+const { hasDeployments, canCreate = true } = defineProps<{
+  hasDeployments: boolean
+  canCreate?: boolean
+}>()
 const emit = defineEmits<{ createCustomDeployment: [] }>()
 const buildsUrl = computed(() =>
-  platformSurfaceLink('/profile/builds', 'deployment-switcher')
+  platformSurfaceLink('/profile/builds', 'deployment-switcher'),
 )
 </script>

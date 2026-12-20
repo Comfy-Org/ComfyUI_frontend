@@ -7,13 +7,13 @@ import {
   splitLaunchArgs,
   withFrontendRoot,
   withLaunchArg,
-  withoutFrontendOverride
+  withoutFrontendOverride,
 } from './qa-desktop-frontend-args'
 
 describe('splitLaunchArgs', () => {
   it('keeps a quoted value with spaces as one token', () => {
     expect(
-      splitLaunchArgs('--enable-manager --front-end-root "/a b/dist" --x 1')
+      splitLaunchArgs('--enable-manager --front-end-root "/a b/dist" --x 1'),
     ).toEqual(['--enable-manager', '--front-end-root', '/a b/dist', '--x', '1'])
   })
 })
@@ -23,30 +23,30 @@ describe('withFrontendRoot', () => {
     {
       name: 'adds the override to plain args',
       args: '--enable-manager',
-      expected: '--enable-manager --front-end-root /qa/pr-1'
+      expected: '--enable-manager --front-end-root /qa/pr-1',
     },
     {
       name: 'replaces an existing quoted root',
       args: '--enable-manager --front-end-root "/old dir/dist" --listen',
-      expected: '--enable-manager --listen --front-end-root /qa/pr-1'
+      expected: '--enable-manager --listen --front-end-root /qa/pr-1',
     },
     {
       name: 'replaces a --front-end-version override',
       args: '--front-end-version Comfy-Org/ComfyUI_frontend@1.56.2',
-      expected: '--front-end-root /qa/pr-1'
+      expected: '--front-end-root /qa/pr-1',
     },
     {
       name: 'replaces an equals-form override',
       args: '--front-end-root=/old --cpu',
-      expected: '--cpu --front-end-root /qa/pr-1'
-    }
+      expected: '--cpu --front-end-root /qa/pr-1',
+    },
   ])('$name', ({ args, expected }) => {
     expect(withFrontendRoot(args, '/qa/pr-1')).toBe(expected)
   })
 
   it('quotes a root that contains spaces', () => {
     expect(withFrontendRoot('', '/Users/qa/Comfy QA/pr-1')).toBe(
-      '--front-end-root "/Users/qa/Comfy QA/pr-1"'
+      '--front-end-root "/Users/qa/Comfy QA/pr-1"',
     )
   })
 })
@@ -55,8 +55,8 @@ describe('withoutFrontendOverride', () => {
   it('removes the override and keeps every other arg', () => {
     expect(
       withoutFrontendOverride(
-        '--enable-manager --front-end-root "/a b" --comfy-api-base https://x'
-      )
+        '--enable-manager --front-end-root "/a b" --comfy-api-base https://x',
+      ),
     ).toBe('--enable-manager --comfy-api-base https://x')
   })
 })
@@ -80,14 +80,14 @@ describe('pickInstall', () => {
       name: 'several local installs',
       installs: [local, portable],
       wanted: undefined,
-      message: /More than one/
+      message: /More than one/,
     },
     {
       name: 'no match',
       installs: [local],
       wanted: 'nope',
-      message: /No matching/
-    }
+      message: /No matching/,
+    },
   ])('asks for --install with $name', ({ installs, wanted, message }) => {
     expect(() => pickInstall(installs, wanted)).toThrow(message)
   })
@@ -102,11 +102,11 @@ describe('pickBuildRun', () => {
       pickBuildRun(
         [
           { databaseId: 3, status: 'completed', hasArtifact: false },
-          { databaseId: 2, status: 'completed', hasArtifact: true }
+          { databaseId: 2, status: 'completed', hasArtifact: true },
         ],
         sha,
-        hint
-      )
+        hint,
+      ),
     ).toBe(2)
   })
 
@@ -114,18 +114,18 @@ describe('pickBuildRun', () => {
     {
       name: 'the build is still running',
       runs: [{ databaseId: 4, status: 'in_progress', hasArtifact: false }],
-      message: /still running \(run 4\)/
+      message: /still running \(run 4\)/,
     },
     {
       name: 'the build has expired',
       runs: [{ databaseId: 5, status: 'completed', hasArtifact: false }],
-      message: /expired.*rerun 5/
+      message: /expired.*rerun 5/,
     },
     {
       name: 'there is no build',
       runs: [],
-      message: /No CI build found for abcdef1/
-    }
+      message: /No CI build found for abcdef1/,
+    },
   ])('explains when $name', ({ runs, message }) => {
     expect(() => pickBuildRun(runs, sha, hint)).toThrow(message)
   })
@@ -136,21 +136,21 @@ describe('withLaunchArg', () => {
     {
       name: 'adds a missing flag',
       args: '--enable-manager',
-      expected: '--enable-manager --comfy-api-base https://a.test'
+      expected: '--enable-manager --comfy-api-base https://a.test',
     },
     {
       name: 'replaces a spaced value',
       args: '--comfy-api-base https://old.test --listen',
-      expected: '--listen --comfy-api-base https://a.test'
+      expected: '--listen --comfy-api-base https://a.test',
     },
     {
       name: 'replaces an = value',
       args: '--comfy-api-base=https://old.test --listen',
-      expected: '--listen --comfy-api-base https://a.test'
-    }
+      expected: '--listen --comfy-api-base https://a.test',
+    },
   ])('$name', ({ args, expected }) => {
     expect(withLaunchArg(args, '--comfy-api-base', 'https://a.test')).toBe(
-      expected
+      expected,
     )
   })
 })
@@ -160,8 +160,8 @@ describe('pickEnv', () => {
     expect(pickEnv('staging')).toMatchObject({
       apiBase: 'https://stagingapi.comfy.org',
       buildEnv: {
-        VITE_STAGING_CLOUD_BASE_URL: 'https://stagingcloud.comfy.org'
-      }
+        VITE_STAGING_CLOUD_BASE_URL: 'https://stagingcloud.comfy.org',
+      },
     })
   })
 

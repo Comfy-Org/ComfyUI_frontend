@@ -8,7 +8,7 @@ describe('nodeFilterUtil', () => {
   // Helper to create a mock node
   const createMockNode = (
     id: number,
-    isOutputNode: boolean = false
+    isOutputNode: boolean = false,
   ): LGraphNode => {
     // Create a custom class with the nodeData static property
     class MockNode extends LGraphNode {
@@ -31,7 +31,7 @@ describe('nodeFilterUtil', () => {
         createMockNode(1, false),
         createMockNode(2, true),
         createMockNode(3, false),
-        createMockNode(4, true)
+        createMockNode(4, true),
       ]
 
       const result = filterOutputNodes(nodes)
@@ -43,7 +43,7 @@ describe('nodeFilterUtil', () => {
       const nodes = [
         createMockNode(1, true),
         createMockNode(2, true),
-        createMockNode(3, true)
+        createMockNode(3, true),
       ]
 
       const result = filterOutputNodes(nodes)
@@ -55,7 +55,7 @@ describe('nodeFilterUtil', () => {
       const nodes = [
         createMockNode(1, false),
         createMockNode(2, false),
-        createMockNode(3, false)
+        createMockNode(3, false),
       ]
 
       const result = filterOutputNodes(nodes)
@@ -91,7 +91,7 @@ describe('nodeFilterUtil', () => {
         createMockNode(2, true),
         createMockNode(3, false),
         createMockNode(4, true),
-        createMockNode(5, false)
+        createMockNode(5, false),
       ]
 
       const result = selectedNodes.filter(isOutputNode)

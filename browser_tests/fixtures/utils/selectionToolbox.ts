@@ -12,7 +12,7 @@ export async function openMoreOptions(comfyPage: ComfyPage): Promise<Locator> {
 
   const moreOptionsBtn = comfyPage.selectionToolbox.getByRole('button', {
     name: 'More Options',
-    exact: true
+    exact: true,
   })
   await expect(moreOptionsBtn).toBeVisible()
   await moreOptionsBtn.click()

@@ -8,7 +8,7 @@ import { useUserStore } from '@/platform/localUsers/userStore'
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/views/GraphView.vue'), () => ({ default: fromPartial({}) }))
 vi.mock(import('@/platform/localUsers/UserSelectView.vue'), () => ({
-  default: fromPartial({})
+  default: fromPartial({}),
 }))
 
 describe('router page views', () => {

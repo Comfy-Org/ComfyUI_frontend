@@ -13,7 +13,7 @@ export type CatalogParams = Record<string, string | number>
 export function translateCatalogMessage(
   key: string,
   fallback: string,
-  params?: CatalogParams
+  params?: CatalogParams,
 ): string {
   if (te(key))
     return params ? t(key, params, { escapeParameter: false }) : t(key)
@@ -28,7 +28,7 @@ export function translateCatalogMessage(
 export function translateOptionalCatalogMessage(
   key: string,
   fallback?: string,
-  params?: CatalogParams
+  params?: CatalogParams,
 ): string | undefined {
   if (te(key))
     return params ? t(key, params, { escapeParameter: false }) : t(key)

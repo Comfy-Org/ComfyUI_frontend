@@ -5,7 +5,7 @@ import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { tagSentryEvaluatedCommandCaller } from './sentryEvaluatedCommandCaller'
 import {
   sentryThirdPartyErrorFilter,
-  tagSentryNonFirstPartyOrigin
+  tagSentryNonFirstPartyOrigin,
 } from './thirdPartyErrorNoise'
 import { tagSentryStaleChunkCause } from './sentryStaleChunkCause'
 import { addVueDirectiveDiagnostics } from './vueDirectiveErrorDiagnostics'
@@ -18,7 +18,7 @@ import { addVueDirectiveDiagnostics } from './vueDirectiveErrorDiagnostics'
  */
 function groupWorkspaceApiError(
   event: ErrorEvent,
-  hint: EventHint
+  hint: EventHint,
 ): ErrorEvent {
   const error = hint.originalException
   if (!(error instanceof WorkspaceApiError)) return event
@@ -33,15 +33,15 @@ function groupWorkspaceApiError(
       ...event.tags,
       workspace_api_status: status,
       workspace_api_code: code,
-      ...(operation && { workspace_api_operation: operation })
+      ...(operation && { workspace_api_operation: operation }),
     },
-    ...(operation && { fingerprint: [error.name, operation, status, code] })
+    ...(operation && { fingerprint: [error.name, operation, status, code] }),
   }
 }
 
 export function sentryBeforeSend(
   event: ErrorEvent,
-  hint: EventHint
+  hint: EventHint,
 ): ErrorEvent | null {
   const kept = sentryThirdPartyErrorFilter(event, hint)
   return (
@@ -49,10 +49,10 @@ export function sentryBeforeSend(
     groupWorkspaceApiError(
       tagSentryEvaluatedCommandCaller(
         tagSentryNonFirstPartyOrigin(
-          tagSentryStaleChunkCause(addVueDirectiveDiagnostics(kept, hint))
-        )
+          tagSentryStaleChunkCause(addVueDirectiveDiagnostics(kept, hint)),
+        ),
       ),
-      hint
+      hint,
     )
   )
 }

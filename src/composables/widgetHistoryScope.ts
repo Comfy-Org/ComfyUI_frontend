@@ -1,7 +1,7 @@
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import {
   widgetName,
-  widgetNodeLocatorId
+  widgetNodeLocatorId,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useApp } from '@/scripts/appInstance'
 import type { WidgetHistoryScope } from '@/stores/widgetHistoryStore'
@@ -12,7 +12,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 export function locateWidgetNode(
   id: WidgetId,
-  fallbackNodeId?: NodeId
+  fallbackNodeId?: NodeId,
 ): { graph: LGraph; nodeId: NodeId } | null {
   const nodeLocatorId = widgetNodeLocatorId(id)
   const located = nodeLocatorId ? parseNodeLocatorId(nodeLocatorId) : null
@@ -30,13 +30,13 @@ export function locateWidgetNode(
 
 export function widgetHistoryScope(
   id: WidgetId,
-  fallbackNodeId?: NodeId
+  fallbackNodeId?: NodeId,
 ): WidgetHistoryScope | null {
   const location = locateWidgetNode(id, fallbackNodeId)
   return location
     ? {
         rootGraphId: useApp().rootGraph.id,
-        widgetId: widgetId(location.graph.id, location.nodeId, widgetName(id))
+        widgetId: widgetId(location.graph.id, location.nodeId, widgetName(id)),
       }
     : null
 }

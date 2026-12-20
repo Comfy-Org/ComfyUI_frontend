@@ -9,7 +9,7 @@ const legacyNodeBadgeFixture = base.extend<{
 }>({
   legacyNodeBadges: async ({ page }, use) => {
     await use(new LegacyNodeBadgeHelper(page))
-  }
+  },
 })
 
 export const test = mergeTests(comfyPageFixture, legacyNodeBadgeFixture)

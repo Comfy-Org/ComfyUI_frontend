@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import type {
   CreditsFlyoutPlan,
-  CreditsFlyoutState
+  CreditsFlyoutState,
 } from '@comfyorg/account-core/billing'
 
 import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
@@ -18,13 +18,13 @@ const PLAN: CreditsFlyoutPlan = {
   topUpInUse: false,
   showUsage: true,
   planDate: { kind: 'refills', date: '2026-10-28T00:00:00Z' },
-  cadence: 'monthly'
+  cadence: 'monthly',
 }
 
 function renderBreakdown(state: CreditsFlyoutState, note?: string) {
   render(BillingCreditsBreakdown, {
     props: { state, copy: creditsBreakdownCopy, locale: 'en' },
-    slots: note ? { topUpNote: `<p>${note}</p>` } : {}
+    slots: note ? { topUpNote: `<p>${note}</p>` } : {},
   })
 }
 
@@ -68,7 +68,7 @@ describe('BillingCreditsBreakdown', () => {
 
   it.for([
     { case: 'not served', planPoolCredits: null },
-    { case: 'zero', planPoolCredits: 0 }
+    { case: 'zero', planPoolCredits: 0 },
   ])(
     'shows remaining plan credits without a total or bar when the total is $case',
     ({ planPoolCredits }) => {
@@ -76,13 +76,13 @@ describe('BillingCreditsBreakdown', () => {
 
       expect(plan()).toBe('2,110')
       expect(meter()).toBeNull()
-    }
+    },
   )
 
   it('shows top-up credits with pending usage and the host note when there is no plan', () => {
     renderBreakdown(
       { kind: 'noPlan', topUpCents: 373.5, pendingChargesCents: 135.5 },
-      "Buying credits doesn't start a Cloud plan."
+      "Buying credits doesn't start a Cloud plan.",
     )
 
     expect(shows('Plan credits')).toBe(false)
@@ -99,7 +99,7 @@ describe('BillingCreditsBreakdown', () => {
     expect(topUp()).toBe('—')
     expect(meter()).toBeNull()
     expect(screen.getByRole('alert').textContent.trim()).toBe(
-      "Couldn't load your balance."
+      "Couldn't load your balance.",
     )
   })
 

@@ -35,11 +35,11 @@ import { productLink } from '@/platform/links/productLink'
 
 const termsUrl = productLink(
   'https://comfy.org/terms-of-service/',
-  'cloud_onboarding_footer'
+  'cloud_onboarding_footer',
 )
 const privacyUrl = productLink(
   'https://comfy.org/privacy-policy/',
-  'cloud_onboarding_footer'
+  'cloud_onboarding_footer',
 )
 
 const { t } = useI18n()

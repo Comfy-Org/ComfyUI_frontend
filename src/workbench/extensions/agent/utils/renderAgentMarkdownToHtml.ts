@@ -14,7 +14,7 @@ class DoubleTildeTokenizer extends Tokenizer {
       type: 'text' as const,
       raw: '~',
       text: '~',
-      escaped: this.lexer.state.inRawBlock
+      escaped: this.lexer.state.inRawBlock,
     }
   }
 }
@@ -23,7 +23,7 @@ class DoubleTildeTokenizer extends Tokenizer {
 export function lexAgentMarkdown(markdown: string): TokensList {
   return marked.lexer(markdown, {
     ...marked.defaults,
-    tokenizer: new DoubleTildeTokenizer()
+    tokenizer: new DoubleTildeTokenizer(),
   })
 }
 
@@ -31,10 +31,10 @@ export function lexAgentMarkdown(markdown: string): TokensList {
 export function renderAgentMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  renderTable?: Renderer['table'],
 ): string {
   return renderMarkdownToHtml(markdown, baseUrl, {
     table: renderTable,
-    tokenizer: new DoubleTildeTokenizer()
+    tokenizer: new DoubleTildeTokenizer(),
   })
 }

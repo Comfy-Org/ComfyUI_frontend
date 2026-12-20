@@ -14,14 +14,14 @@ const {
   autofocus = false,
   debounceMs = 250,
   debounceMaxWaitMs = 1000,
-  class: customClass
+  class: customClass,
 } = defineProps<{
   accessibleLabel: string
   clearLabel: string
   placeholder?: string
   searcher?: (
     query: string,
-    onCleanup: (cleanupFn: () => void) => void
+    onCleanup: (cleanupFn: () => void) => void,
   ) => Promise<void>
   updateKey?: MaybeRefOrGetter<unknown>
   autofocus?: boolean
@@ -42,12 +42,12 @@ onMounted(() => {
 })
 
 defineExpose({
-  focus: () => inputRef.value?.focus()
+  focus: () => inputRef.value?.focus(),
 })
 
 const isQuerying = ref(false)
 const debouncedSearchQuery = refDebounced(searchQuery, debounceMs, {
-  maxWait: debounceMaxWaitMs
+  maxWait: debounceMaxWaitMs,
 })
 watch(searchQuery, (value) => {
   isQuerying.value = value !== debouncedSearchQuery.value
@@ -72,7 +72,7 @@ watch(
         if (!isCleanup) isQuerying.value = false
       })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function handleFocus(event: FocusEvent) {
@@ -97,7 +97,7 @@ function handleKeydownEnter(event: KeyboardEvent) {
         'flex flex-1 items-center',
         'border-0 text-foreground',
         'focus-within:ring focus-within:ring-ring',
-        customClass
+        customClass,
       )
     "
   >
@@ -110,7 +110,7 @@ function handleKeydownEnter(event: KeyboardEvent) {
             : 'icon-[lucide--search]',
           searchQuery?.trim() !== ''
             ? 'text-foreground'
-            : 'text-muted-foreground group-focus-within:text-foreground group-hover:text-foreground'
+            : 'text-muted-foreground group-focus-within:text-foreground group-hover:text-foreground',
         )
       "
     />

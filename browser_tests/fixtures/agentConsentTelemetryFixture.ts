@@ -34,7 +34,8 @@ const test = mergeTests(agentConsentTest, hostTelemetryFixture)
 export const agentConsentTelemetryTest = test.extend<{
   consentTelemetry: CapturedTelemetryEvent[]
 }>({
-  consentTelemetry: async ({ hostTelemetry }, use) => use(hostTelemetry),
+  consentTelemetry: async ({ hostTelemetryWithoutBuildStamp }, use) =>
+    use(hostTelemetryWithoutBuildStamp),
   page: async ({ page }, use) => {
     // Layered over the fixture's own `/api/features`, which the later route
     // wins. Keep the authenticated allowlist grant from the base fixture: that
@@ -47,16 +48,16 @@ export const agentConsentTelemetryTest = test.extend<{
       posthog_config: {
         advanced_disable_flags: true,
         bootstrap: {
-          featureFlags: { 'agent-in-app-experience': true }
-        }
-      }
+          featureFlags: { 'agent-in-app-experience': true },
+        },
+      },
     }
     await page.route('**/api/features', (route) =>
-      route.fulfill(jsonRoute(features))
+      route.fulfill(jsonRoute(features)),
     )
     await page.route('**://t.comfy.org/**', (route) =>
-      route.fulfill(jsonRoute({ status: 1 }))
+      route.fulfill(jsonRoute({ status: 1 })),
     )
     await use(page)
-  }
+  },
 })

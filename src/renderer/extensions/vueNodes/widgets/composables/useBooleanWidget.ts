@@ -6,7 +6,7 @@ import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 export const useBooleanWidget = () => {
   const widgetConstructor: ComfyWidgetConstructorV2 = (
     node: LGraphNode,
-    inputSpec: InputSpec
+    inputSpec: InputSpec,
   ) => {
     if (!isBooleanInputSpec(inputSpec)) {
       throw new Error(`Invalid input data: ${inputSpec}`)
@@ -15,7 +15,7 @@ export const useBooleanWidget = () => {
     const defaultVal = inputSpec.default ?? false
     const options = {
       on: inputSpec.label_on,
-      off: inputSpec.label_off
+      off: inputSpec.label_off,
     }
 
     return node.addWidget(
@@ -23,7 +23,7 @@ export const useBooleanWidget = () => {
       inputSpec.name,
       defaultVal,
       () => {},
-      options
+      options,
     )
   }
 

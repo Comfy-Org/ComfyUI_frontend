@@ -70,7 +70,7 @@ const fetchNodeDefs = async () => {
       packId,
       version,
       page: 1,
-      limit: 256
+      limit: 256,
     })
     registryNodeDefs.value = response?.comfy_nodes ?? null
   }

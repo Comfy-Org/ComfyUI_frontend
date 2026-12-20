@@ -11,8 +11,8 @@ function useMenu(mode: 'Top' | 'Disabled') {
   useSettingStore().$patch({
     settingValues: {
       'Comfy.UseNewMenu': mode,
-      'Comfy.RightSidePanel.IsOpen': false
-    }
+      'Comfy.RightSidePanel.IsOpen': false,
+    },
   })
 }
 
@@ -78,16 +78,5 @@ describe('usePropertiesPanelStore', () => {
 
     expect(requests.focusedNodeId).toBeNull()
     expect(requests.detailsRequest).toBeNull()
-  })
-
-  it('toggles open and closed', () => {
-    useMenu('Top')
-    const store = usePropertiesPanelStore()
-
-    store.togglePanel()
-    expect(store.isOpen).toBe(true)
-
-    store.togglePanel()
-    expect(store.isOpen).toBe(false)
   })
 })

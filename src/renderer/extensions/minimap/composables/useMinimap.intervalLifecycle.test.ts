@@ -6,7 +6,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick, shallowRef } from 'vue'
 
@@ -18,7 +18,7 @@ import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvasElement
+  createTestCanvasElement,
 } from '@/utils/__tests__/canvasTestUtils'
 
 import { useMinimap } from './useMinimap'
@@ -31,7 +31,7 @@ async function mountMinimap(mounted = true) {
     id: toNodeId('node'),
     pos: [0, 0],
     renderingSize: [100, 50],
-    mode: 0
+    mode: 0,
   })
   const graph = fromPartial<LGraph>({
     id: 'root',
@@ -39,14 +39,14 @@ async function mountMinimap(mounted = true) {
     isRootGraph: true,
     _nodes: [node],
     _groups: [],
-    events: new CustomEventTarget<LGraphEventMap>()
+    events: new CustomEventTarget<LGraphEventMap>(),
   })
   const host = fromPartial<LGraphCanvas>({
     graph,
     canvas: createTestCanvasElement({ width: 1000, height: 800 }),
     ds: { scale: 1, offset: [0, 0] },
     dpr: 1,
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   })
   useCanvasStore().canvas = host
   await nextTick()
@@ -55,21 +55,21 @@ async function mountMinimap(mounted = true) {
   const element = createTestCanvasElement({
     width: 250,
     height: 200,
-    ctx: context
+    ctx: context,
   })
   const canvasRef = shallowRef<HTMLCanvasElement | null>(
-    mounted ? element : null
+    mounted ? element : null,
   )
   const container = document.createElement('div')
   vi.spyOn(container, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 250, 200)
+    new DOMRect(0, 0, 250, 200),
   )
   const scope = effectScope()
   onTestFinished(() => scope.stop())
   const added = vi.spyOn(graph.events, 'addEventListener')
   const removed = vi.spyOn(graph.events, 'removeEventListener')
   const minimap = scope.run(() =>
-    useMinimap({ canvasRef, containerRef: shallowRef(container) })
+    useMinimap({ canvasRef, containerRef: shallowRef(container) }),
   )
   assert.exists(minimap)
   await nextTick()
@@ -85,7 +85,7 @@ async function mountMinimap(mounted = true) {
     minimap,
     added,
     removed,
-    container
+    container,
   }
 }
 
@@ -181,7 +181,7 @@ describe('minimap scoped scheduling', () => {
     canvasRef.value = createTestCanvasElement({
       width: 250,
       height: 200,
-      ctx: replacementContext
+      ctx: replacementContext,
     })
     await nextTick()
 
@@ -199,7 +199,7 @@ describe('minimap scoped scheduling', () => {
       canvas: createTestCanvasElement({ width: 1600, height: 900 }),
       ds: host.ds,
       dpr: host.dpr,
-      setDirty: vi.fn()
+      setDirty: vi.fn(),
     })
     await nextTick()
 
@@ -215,7 +215,7 @@ describe('minimap scoped scheduling', () => {
     expect(context.clearRect).toHaveBeenCalledWith(0, 0, 250, 200)
     expect(removed).toHaveBeenCalledWith('configured', expect.any(Function))
     minimap.handlePointerDown(
-      new PointerEvent('pointerdown', { clientX: 80, clientY: 70 })
+      new PointerEvent('pointerdown', { clientX: 80, clientY: 70 }),
     )
     minimap.handleWheel(new WheelEvent('wheel', { deltaY: -100 }))
     expect(host.setDirty).not.toHaveBeenCalled()
@@ -248,7 +248,7 @@ describe('minimap scoped scheduling', () => {
         minimap,
         added,
         removed,
-        container
+        container,
       } = await mountMinimap()
       const replacement = fromPartial<LGraph>({
         id: 'replacement',
@@ -256,18 +256,18 @@ describe('minimap scoped scheduling', () => {
         isRootGraph: true,
         _nodes: graph._nodes,
         _groups: [],
-        events: new CustomEventTarget<LGraphEventMap>()
+        events: new CustomEventTarget<LGraphEventMap>(),
       })
       const replacementAdded = vi.spyOn(replacement.events, 'addEventListener')
       const nextGraphs: Record<string, LGraph | null> = {
         stop: graph,
         'null-before-stop': null,
-        'replacement-before-stop': replacement
+        'replacement-before-stop': replacement,
       }
       useCanvasStore().currentGraph = nextGraphs[transition]
       scope.stop()
       const configuredListener = added.mock.calls.find(
-        ([name]) => name === 'configured'
+        ([name]) => name === 'configured',
       )?.[1]
       expect(configuredListener).toBeDefined()
       expect(removed).toHaveBeenCalledWith('configured', configuredListener)
@@ -284,11 +284,11 @@ describe('minimap scoped scheduling', () => {
 
       expect(replacementAdded).not.toHaveBeenCalledWith(
         'configured',
-        expect.any(Function)
+        expect.any(Function),
       )
       expect(context.clearRect).not.toHaveBeenCalled()
       expect(container.getBoundingClientRect).not.toHaveBeenCalled()
       expect(minimap.viewportTransforms.value).toBe(before)
-    }
+    },
   )
 })

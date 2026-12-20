@@ -32,7 +32,7 @@ const { button, open } = usePlatformBillingLink(
   platformAutoTopUpPath('turn_on'),
   {
     target: 'auto_top_up',
-    action: 'turn_on'
-  }
+    action: 'turn_on',
+  },
 )
 </script>

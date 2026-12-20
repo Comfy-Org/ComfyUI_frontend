@@ -30,10 +30,12 @@ interface TopupBalanceSource {
  */
 export function watchForTopupBalanceUpdate({
   source,
-  onBalanceIncreased
+  canVerifyReceipt,
+  onBalanceIncreased,
 }: {
   source: TopupBalanceSource
-  onBalanceIncreased?: () => Promise<unknown>
+  canVerifyReceipt?: () => boolean
+  onBalanceIncreased?: () => Promise<'retry' | void>
 }): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined')
     return () => {}
@@ -46,6 +48,7 @@ export function watchForTopupBalanceUpdate({
   let stopped = false
   let running = false
   let runs = 0
+  let verifyingPayment = false
 
   const stop = () => {
     stopped = true
@@ -81,10 +84,30 @@ export function watchForTopupBalanceUpdate({
 
   const refreshDependents = async () => {
     try {
-      await onBalanceIncreased?.()
+      return await onBalanceIncreased?.()
     } catch (error) {
       console.warn('[Billing] Top-up dependent refresh failed', error)
     }
+  }
+
+  let pendingBalance: Promise<boolean> | undefined
+  function refreshBalance() {
+    pendingBalance ??= refresh().finally(() => {
+      pendingBalance = undefined
+    })
+    return pendingBalance
+  }
+
+  async function checkPayment() {
+    const balance = refreshBalance()
+    const bound = canVerifyReceipt?.()
+    if (!bound) {
+      const increased = await balance
+      const retry = bound === undefined && verifyingPayment
+      if (stopped || !(increased || retry)) return
+    }
+    verifyingPayment = (await refreshDependents()) === 'retry'
+    if (!verifyingPayment) stop()
   }
 
   async function onReturn() {
@@ -96,13 +119,9 @@ export function watchForTopupBalanceUpdate({
     const isStopped = () => stopped
 
     for (const gap of gaps) {
-      await wait(gap)
+      if (gap > 0) await wait(gap)
       if (isStopped()) return
-      if (await refresh()) {
-        await refreshDependents()
-        stop()
-        return
-      }
+      await checkPayment()
       if (isStopped()) return
     }
 

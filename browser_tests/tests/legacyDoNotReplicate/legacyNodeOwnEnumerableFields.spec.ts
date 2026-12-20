@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { BAD_DO_NOT_DO_THIS_LegacyApiHelper } from '@e2e/fixtures/helpers/BAD_DO_NOT_DO_THIS_LegacyApiHelper'
 
@@ -12,7 +12,7 @@ test(
     const legacyApi = new BAD_DO_NOT_DO_THIS_LegacyApiHelper(comfyPage.page)
 
     const result = await legacyApi.getOwnEnumerableShellKeys(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
 
     expect(result.hasOwnInputs).toBe(true)
@@ -21,7 +21,7 @@ test(
     expect(result.hasOwnProperties).toBe(true)
     expect(result.hasOwnBoxcolor).toBe(true)
     expect(result.ownKeys).toEqual(
-      expect.arrayContaining(['inputs', 'outputs', 'properties', 'boxcolor'])
+      expect.arrayContaining(['inputs', 'outputs', 'properties', 'boxcolor']),
     )
-  }
+  },
 )

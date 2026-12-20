@@ -4,7 +4,7 @@ import type {
   GestureEvent,
   GesturePoint,
   GesturePolicy,
-  GestureState
+  GestureState,
 } from './canvas/reduceGesture'
 import { idleGesture, reduceGesture } from './canvas/reduceGesture'
 import type { CompassCorners } from '@comfyorg/shared-frontend-utils/geometry'
@@ -73,7 +73,7 @@ export class CanvasPointer {
   static gesturePolicy(): GesturePolicy {
     return {
       maxClickDrift: CanvasPointer.maxClickDrift,
-      doubleClickTime: CanvasPointer.doubleClickTime
+      doubleClickTime: CanvasPointer.doubleClickTime,
     }
   }
 
@@ -191,16 +191,17 @@ export class CanvasPointer {
     this.eDown = e
     this.pointerId = e.pointerId
     this.releaseCapture = captureGesture(this.element, e.pointerId, () =>
-      this.reset()
+      this.reset(),
     )
     this.dispatch(
       {
         type: 'down',
         position: positionOf(e),
         timeStamp: e.timeStamp,
-        policy: CanvasPointer.gesturePolicy()
+        button: e.button,
+        policy: CanvasPointer.gesturePolicy(),
       },
-      e
+      e,
     )
   }
 
@@ -242,13 +243,13 @@ export class CanvasPointer {
     return {
       type: 'up',
       position: positionOf(e),
-      acceptsDoubleClick: !!this.onDoubleClick
+      acceptsDoubleClick: !!this.onDoubleClick,
     }
   }
 
   private dispatch(
     event: GestureEvent,
-    e: CanvasPointerEvent
+    e: CanvasPointerEvent,
   ): GestureEffect[] {
     const { state, effects } = reduceGesture(this.state, event)
     this.state = state
@@ -263,7 +264,7 @@ export class CanvasPointer {
       movePress: () => this.onDrag?.(e),
       moveDrag: () => this.onDrag?.(e),
       endDrag: () => this.onDragEnd?.(e),
-      cancelDrag: () => this.onDragCancel?.()
+      cancelDrag: () => this.onDragCancel?.(),
     }
     for (const effect of effects) handlers[effect]()
     return effects

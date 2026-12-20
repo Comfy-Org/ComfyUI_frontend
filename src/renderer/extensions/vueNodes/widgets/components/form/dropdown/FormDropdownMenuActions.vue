@@ -11,7 +11,7 @@ import { usePopoverViewportDismiss } from '@comfyorg/design-system/lib/popover/u
 import type {
   FilterOption,
   OwnershipFilterOption,
-  OwnershipOption
+  OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -37,24 +37,24 @@ const emit = defineEmits<{
 
 const layoutMode = defineModel<LayoutMode>('layoutMode')
 const thumbnailSize = defineModel<number>('thumbnailSize', {
-  default: THUMBNAIL_SIZE.default
+  default: THUMBNAIL_SIZE.default,
 })
 const searchQuery = defineModel<string>('searchQuery')
 const sortSelected = defineModel<string>('sortSelected')
 const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected', {
-  default: 'all'
+  default: 'all',
 })
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected', {
-  default: () => new Set()
+  default: () => new Set(),
 })
 
 const actionButtonStyle = cn(
-  'h-8 rounded-lg bg-zinc-500/20 outline-1 -outline-offset-1 outline-node-border transition-all duration-150'
+  'h-8 rounded-lg bg-zinc-500/20 outline-1 -outline-offset-1 outline-node-border transition-all duration-150',
 )
 
 const actionPopoverClass = cn(
   DROPDOWN_PANEL_CLASS,
-  'pointer-events-auto flex w-auto min-w-32 flex-col gap-2 rounded-lg border-none bg-node p-2 shadow-lg outline -outline-offset-1 outline-node-border data-[state=closed]:animate-none data-[state=open]:animate-none'
+  'pointer-events-auto flex w-auto min-w-32 flex-col gap-2 rounded-lg border-none bg-node p-2 shadow-lg outline -outline-offset-1 outline-node-border data-[state=closed]:animate-none data-[state=open]:animate-none',
 )
 
 const layoutSwitchItemStyle =
@@ -94,10 +94,10 @@ const isBaseModelPopoverOpen = ref(false)
 
 usePopoverViewportDismiss(isSortPopoverOpen, () => unrefElement(sortTriggerRef))
 usePopoverViewportDismiss(isOwnershipPopoverOpen, () =>
-  unrefElement(ownershipTriggerRef)
+  unrefElement(ownershipTriggerRef),
 )
 usePopoverViewportDismiss(isBaseModelPopoverOpen, () =>
-  unrefElement(baseModelTriggerRef)
+  unrefElement(baseModelTriggerRef),
 )
 
 function toggleBaseModelSelection(item: FilterOption) {
@@ -125,7 +125,7 @@ function handleSearchEnter(event: KeyboardEvent) {
         cn(
           actionButtonStyle,
           'min-w-0 hover:outline-muted-foreground/80',
-          'focus-within:ring-0 focus-within:outline-ring/80'
+          'focus-within:ring-0 focus-within:outline-ring/80',
         )
       "
       @enter="handleSearchEnter"
@@ -151,7 +151,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -194,7 +194,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -245,7 +245,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -292,7 +292,7 @@ function handleSearchEnter(event: KeyboardEvent) {
           :class="
             cn(
               actionButtonStyle,
-              'hover:outline-muted-foreground active:scale-95'
+              'hover:outline-muted-foreground active:scale-95',
             )
           "
         >
@@ -338,7 +338,7 @@ function handleSearchEnter(event: KeyboardEvent) {
       :class="
         cn(
           actionButtonStyle,
-          'flex items-center justify-center gap-1 p-1 hover:outline-muted-foreground'
+          'flex items-center justify-center gap-1 p-1 hover:outline-muted-foreground',
         )
       "
     >

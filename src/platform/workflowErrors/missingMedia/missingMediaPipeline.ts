@@ -4,7 +4,7 @@ import {
   isMissingMediaCandidateActive,
   isMissingMediaCandidateScopeActive,
   scanAllMediaCandidates,
-  verifyMediaCandidates
+  verifyMediaCandidates,
 } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
 import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
@@ -12,7 +12,8 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
+import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 interface RunMissingMediaPipelineOptions {
   rootGraph: LGraph
@@ -22,25 +23,25 @@ interface RunMissingMediaPipelineOptions {
 
 function cacheMediaCandidates(
   wf: Pick<ComfyWorkflow, 'pendingWarnings'> | null | undefined,
-  confirmed: MissingMediaCandidate[]
+  confirmed: MissingMediaCandidate[],
 ) {
   if (!wf) return
   updatePendingWarnings(wf, {
-    missingMediaCandidates: confirmed
+    missingMediaCandidates: confirmed,
   })
 }
 
 export async function runMissingMediaPipeline({
   rootGraph,
   silent = false,
-  onVerified
+  onVerified,
 }: RunMissingMediaPipelineOptions): Promise<void> {
   const missingMediaStore = useMissingMediaStore()
-  const activeWf = useWorkspaceStore().workflow.activeWorkflow
+  const rootGraphId = toRootGraphId(rootGraph.id)
+  const activeWf = findWorkflowOwningRootGraph(rootGraphId)
   const allCandidates = scanAllMediaCandidates(rootGraph)
-  // Drop candidates whose enclosing subgraph is muted/bypassed.
   const candidates = allCandidates.filter((candidate) =>
-    isMissingMediaCandidateScopeActive(rootGraph, candidate)
+    isMissingMediaCandidateScopeActive(rootGraph, candidate),
   )
 
   if (!candidates.length) {
@@ -51,22 +52,23 @@ export async function runMissingMediaPipeline({
 
   const pending = candidates.some((c) => c.isMissing === undefined)
   if (pending) {
-    const controller = missingMediaStore.createVerificationAbortController()
+    const controller = missingMediaStore.restartVerification(rootGraphId)
     void verifyMediaCandidates(candidates, { signal: controller.signal })
       .then(() => {
         if (controller.signal.aborted) return
-        // Re-check ancestor after async verification (see model pipeline).
         const confirmed = candidates.filter((candidate) =>
-          isMissingMediaCandidateActive(rootGraph, candidate)
+          isMissingMediaCandidateActive(rootGraph, candidate),
         )
         if (confirmed.length) {
-          useExecutionErrorStore().surfaceMissingMedia(confirmed, { silent })
+          useExecutionErrorStore().surfaceMissingMedia(rootGraphId, confirmed, {
+            silent,
+          })
         }
         cacheMediaCandidates(activeWf, confirmed)
         onVerified?.(
           candidates.filter((candidate) =>
-            isMissingMediaCandidateScopeActive(rootGraph, candidate)
-          )
+            isMissingMediaCandidateScopeActive(rootGraph, candidate),
+          ),
         )
       })
       .catch((err) => {
@@ -74,14 +76,17 @@ export async function runMissingMediaPipeline({
         useToast().warning(
           st(
             'toastMessages.missingMediaVerificationFailed',
-            'Failed to verify missing media. Some inputs may not be shown in the Issues tab.'
+            'Failed to verify missing media. Some inputs may not be shown in the Issues tab.',
           ),
-          { duration: 5000 }
+          { duration: 5000 },
         )
       })
+      .finally(() => missingMediaStore.endVerification(rootGraphId, controller))
   } else {
     const confirmed = candidates.filter((c) => c.isMissing === true)
-    useExecutionErrorStore().surfaceMissingMedia(confirmed, { silent })
+    useExecutionErrorStore().surfaceMissingMedia(rootGraphId, confirmed, {
+      silent,
+    })
     cacheMediaCandidates(activeWf, confirmed)
     onVerified?.(candidates)
   }

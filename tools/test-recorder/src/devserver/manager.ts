@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import type { Distribution } from './distributions'
 import {
   differentCheckoutInstructions,
-  probeDevServer
+  probeDevServer,
 } from '../checks/devServer'
 import { devServerPort, devServerUrl } from '../checks/devServerUrl'
 
@@ -37,7 +37,7 @@ function devServerArgs(script: string): string[] {
 
 function unverifiableReuseInstructions(
   port: number,
-  backendUrl: string | undefined
+  backendUrl: string | undefined,
 ): string[] {
   const backend = backendUrl ?? 'the selected backend'
   // Only guaranteed to differ from the port already serving; nothing probes it.
@@ -61,13 +61,13 @@ function unverifiableReuseInstructions(
     '',
     'Export DEV_SERVER_CF_ACCESS_CLIENT_ID and',
     'DEV_SERVER_CF_ACCESS_CLIENT_SECRET in that terminal if the backend is',
-    'behind Cloudflare Access.'
+    'behind Cloudflare Access.',
   ]
 }
 
 export async function ensureDevServer(
   distribution: Distribution,
-  projectRoot: string
+  projectRoot: string,
 ): Promise<ManagedDevServer> {
   const url = devServerUrl()
   const initial = await probeDevServer(url, projectRoot)
@@ -84,20 +84,20 @@ export async function ensureDevServer(
       throw new Error(
         unverifiableReuseInstructions(
           devServerPort(),
-          distribution.backendUrl
-        ).join('\n')
+          distribution.backendUrl,
+        ).join('\n'),
       )
     }
     return { url, ownedByUs: false, reused: true, stop: () => {} }
   }
   if (initial.status === 'different-checkout') {
     throw new Error(
-      differentCheckoutInstructions(devServerPort(), projectRoot).join('\n')
+      differentCheckoutInstructions(devServerPort(), projectRoot).join('\n'),
     )
   }
   if (initial.status === 'not-vite') {
     throw new Error(
-      `Something is listening on ${url}, but it is not a Vite dev server.`
+      `Something is listening on ${url}, but it is not a Vite dev server.`,
     )
   }
 
@@ -107,7 +107,7 @@ export async function ensureDevServer(
     detached: true,
     env: distribution.backendUrl
       ? { ...process.env, DEV_SERVER_COMFYUI_URL: distribution.backendUrl }
-      : process.env
+      : process.env,
   })
   let spawnError: Error | undefined
   child.once('error', (error) => {
@@ -149,13 +149,13 @@ export async function ensureDevServer(
     if (child.exitCode !== null) {
       stop()
       throw new Error(
-        `Dev server (${distribution.script}) exited before becoming ready.`
+        `Dev server (${distribution.script}) exited before becoming ready.`,
       )
     }
   }
 
   stop()
   throw new Error(
-    `Dev server (${distribution.script}) did not become ready at ${url} within 60 seconds.`
+    `Dev server (${distribution.script}) did not become ready at ${url} within 60 seconds.`,
   )
 }

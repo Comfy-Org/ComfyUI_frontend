@@ -1,4 +1,5 @@
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore' // oxlint-disable-line comfy/no-restricted-paths
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { createApp, defineComponent } from 'vue'
@@ -20,41 +21,48 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
  */
 
 const preservedQueryMocks = vi.hoisted(() => ({
-  clearPreservedQuery: vi.fn()
+  clearPreservedQuery: vi.fn(),
 }))
 
 // Mock vue-router
 let mockQueryParams: Record<string, string | string[] | undefined> = {}
+let mockHash: string | undefined
 const mockRouterReplace = vi.fn()
 
 vi.mock<unknown>(import('vue-router'), () => ({
   useRoute: vi.fn(() => ({
-    query: mockQueryParams
+    query: mockQueryParams,
+    get hash() {
+      return mockHash
+    },
   })),
   useRouter: vi.fn(() => ({
-    replace: mockRouterReplace
-  }))
+    replace: mockRouterReplace,
+  })),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 
 // Mock template workflows composable
 const mockLoadTemplates = vi.fn(async () => true)
 const mockLoadWorkflowTemplate = vi.fn<
   ReturnType<typeof useTemplateWorkflows>['loadWorkflowTemplate']
->(async () => 'loaded')
+>(async (_template, _source, activation) => {
+  activation?.onActivated?.(fromPartial({ instanceId: 'template' }))
+  return 'loaded'
+})
 
 vi.mock<unknown>(
   import('@/platform/workflow/templates/composables/useTemplateWorkflows'),
   () => ({
     useTemplateWorkflows: () => ({
       loadTemplates: mockLoadTemplates,
-      loadWorkflowTemplate: mockLoadWorkflowTemplate
-    })
-  })
+      loadWorkflowTemplate: mockLoadWorkflowTemplate,
+    }),
+  }),
 )
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -68,8 +76,8 @@ function useTemplateUrlLoader() {
       setup() {
         result = createTemplateUrlLoader()
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(i18n)
   app.mount(document.createElement('div'))
@@ -87,6 +95,7 @@ beforeEach(() => {
 describe('useTemplateUrlLoader', () => {
   beforeEach(() => {
     mockQueryParams = {}
+    mockHash = undefined
     Object.assign(useCanvasStore(), { linearMode: false })
   })
 
@@ -109,14 +118,46 @@ describe('useTemplateUrlLoader', () => {
     expect(mockLoadTemplates).toHaveBeenCalledTimes(1)
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined,
     )
+    expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
+  })
+
+  it('retains the template URL intent until startup navigation settles', async () => {
+    mockQueryParams = {
+      template: 'flux_simple',
+      source: 'default',
+      mode: 'linear',
+      workspace: 'workspace-2',
+    }
+    const loader = useTemplateUrlLoader()
+
+    const activation = { isReady: () => true, isCurrent: () => true }
+    expect(await loader.loadTemplateFromUrl(true, activation)).toEqual({
+      id: 'flux_simple',
+      source: 'default',
+    })
+    expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+      'flux_simple',
+      'default',
+      expect.objectContaining(activation),
+    )
+    expect(mockRouterReplace).not.toHaveBeenCalled()
+    expect(preservedQueryMocks.clearPreservedQuery).not.toHaveBeenCalled()
+
+    mockHash = '#current-subgraph'
+    await loader.clearTemplateUrlIntent()
+    expect(mockRouterReplace).toHaveBeenCalledWith({
+      query: { workspace: 'workspace-2' },
+      hash: '#current-subgraph',
+    })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledTimes(1)
   })
 
   it.for([
     { name: 'default', source: undefined, asked: [[['flux_simple']]] },
-    { name: 'custom', source: 'my-pack', asked: [] }
+    { name: 'custom', source: 'my-pack', asked: [] },
   ])(
     'asks the catalog by name before it opens a $name template link',
     async ({ source, asked }) => {
@@ -130,7 +171,7 @@ describe('useTemplateUrlLoader', () => {
 
       expect(resolve.mock.calls).toEqual(asked)
       expect(mockLoadWorkflowTemplate).toHaveBeenCalled()
-    }
+    },
   )
 
   it('uses default source when source param is not provided', async () => {
@@ -141,7 +182,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined,
     )
   })
 
@@ -149,11 +191,15 @@ describe('useTemplateUrlLoader', () => {
     mockQueryParams = { template: 'custom-template', source: 'custom-module' }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
-    await loadTemplateFromUrl()
+    await expect(loadTemplateFromUrl()).resolves.toEqual({
+      id: 'custom-template',
+      source: 'custom-module',
+    })
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'custom-template',
-      'custom-module'
+      'custom-module',
+      undefined,
     )
   })
 
@@ -167,7 +213,7 @@ describe('useTemplateUrlLoader', () => {
       await loadTemplateFromUrl()
 
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it('handles array query params correctly', () => {
@@ -208,7 +254,7 @@ describe('useTemplateUrlLoader', () => {
       'flux-kontext-dev',
       'template123',
       'My_Template-2',
-      'templates-1_click_multiple_scene_angles-v1.0' // template with version number containing dot
+      'templates-1_click_multiple_scene_angles-v1.0', // template with version number containing dot
     ]
 
     for (const template of validTemplates) {
@@ -218,7 +264,11 @@ describe('useTemplateUrlLoader', () => {
       const { loadTemplateFromUrl } = useTemplateUrlLoader()
       await loadTemplateFromUrl()
 
-      expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(template, 'default')
+      expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
+        template,
+        'default',
+        undefined,
+      )
     }
   })
 
@@ -244,7 +294,8 @@ describe('useTemplateUrlLoader', () => {
 
       expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
         'flux_simple',
-        source
+        source,
+        undefined,
       )
     }
   })
@@ -257,7 +308,7 @@ describe('useTemplateUrlLoader', () => {
     await loadTemplateFromUrl()
 
     expect(useToast().error).toHaveBeenCalledWith('Error', {
-      description: i18n.global.t('templateWorkflows.error.loading')
+      description: i18n.global.t('templateWorkflows.error.loading'),
     })
   })
 
@@ -266,14 +317,14 @@ describe('useTemplateUrlLoader', () => {
       template: 'flux_simple',
       source: 'custom',
       mode: 'linear',
-      other: 'param'
+      other: 'param',
     }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
     await loadTemplateFromUrl()
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
   })
 
@@ -285,7 +336,7 @@ describe('useTemplateUrlLoader', () => {
     await loadTemplateFromUrl()
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
   })
 
@@ -297,7 +348,7 @@ describe('useTemplateUrlLoader', () => {
     await loadTemplateFromUrl()
 
     expect(mockRouterReplace).toHaveBeenCalledWith({
-      query: { other: 'param' }
+      query: { other: 'param' },
     })
   })
 
@@ -309,9 +360,26 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      expect.objectContaining({ onActivated: expect.any(Function) }),
     )
     expect(useCanvasStore().linearMode).toBe(true)
+  })
+
+  it('leaves the current workflow mode alone after template input sync', async () => {
+    mockQueryParams = { template: 'flux_simple', mode: 'linear' }
+    mockLoadWorkflowTemplate.mockImplementationOnce(
+      async (_template, _source, activation) => {
+        activation?.onActivated?.(fromPartial({ instanceId: 'template' }))
+        await Promise.resolve()
+        useCanvasStore().linearMode = false
+        return 'loaded'
+      },
+    )
+
+    await useTemplateUrlLoader().loadTemplateFromUrl(true)
+
+    expect(useCanvasStore().linearMode).toBe(false)
   })
 
   it('does not set linear mode when template loading fails', async () => {
@@ -332,7 +400,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined,
     )
     expect(useCanvasStore().linearMode).toBe(false)
   })
@@ -350,7 +419,7 @@ describe('useTemplateUrlLoader', () => {
     // Vue Router can return string[] for duplicate params
     mockQueryParams = {
       template: 'flux_simple',
-      mode: ['linear', 'graph']
+      mode: ['linear', 'graph'],
     }
 
     const { loadTemplateFromUrl } = useTemplateUrlLoader()
@@ -367,11 +436,12 @@ describe('useTemplateUrlLoader', () => {
     await loadTemplateFromUrl()
 
     expect(console.warn).toHaveBeenCalledWith(
-      '[useTemplateUrlLoader] Unsupported mode parameter: unsupported. Supported modes: linear'
+      '[useTemplateUrlLoader] Unsupported mode parameter: unsupported. Supported modes: linear',
     )
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      undefined,
     )
     expect(useCanvasStore().linearMode).toBe(false)
   })
@@ -384,7 +454,8 @@ describe('useTemplateUrlLoader', () => {
 
     expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
       'flux_simple',
-      'default'
+      'default',
+      expect.objectContaining({ onActivated: expect.any(Function) }),
     )
     expect(useCanvasStore().linearMode).toBe(true)
   })
@@ -402,11 +473,12 @@ describe('useTemplateUrlLoader', () => {
       await loadTemplateFromUrl()
 
       expect(console.warn).toHaveBeenCalledWith(
-        `[useTemplateUrlLoader] Unsupported mode parameter: ${mode}. Supported modes: linear`
+        `[useTemplateUrlLoader] Unsupported mode parameter: ${mode}. Supported modes: linear`,
       )
       expect(mockLoadWorkflowTemplate).toHaveBeenCalledWith(
         'flux_simple',
-        'default'
+        'default',
+        undefined,
       )
       expect(useCanvasStore().linearMode).toBe(false)
     }

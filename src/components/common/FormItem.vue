@@ -66,7 +66,7 @@ function getFormAttrs(item: FormItem) {
         props.item.name,
         (v: unknown) => (formValue.value = v),
         formValue.value,
-        item.attrs
+        item.attrs,
       )
   }
   switch (item.type) {
@@ -81,7 +81,7 @@ function getFormAttrs(item: FormItem) {
           ? options?.map((option) =>
               typeof option === 'string'
                 ? { name: option, value: option }
-                : { name: option.text, value: option.value ?? option.text }
+                : { name: option.text, value: option.value ?? option.text },
             )
           : options
       attrs['class'] = 'w-44'

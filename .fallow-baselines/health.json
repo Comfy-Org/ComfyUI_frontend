@@ -776,7 +776,7 @@
         "count": 1
       }
     },
-    "src/composables/graph/contextMenuConverter.ts": {
+    "src/renderer/extensions/graphContextMenu/contextMenuConverter.ts": {
       "complexity_high": {
         "count": 2
       },
@@ -803,17 +803,17 @@
         "count": 3
       }
     },
-    "src/composables/graph/useGroupMenuOptions.ts": {
+    "src/renderer/extensions/graphContextMenu/useGroupMenuOptions.ts": {
       "crap_moderate": {
         "count": 1
       }
     },
-    "src/composables/graph/useImageMenuOptions.ts": {
+    "src/renderer/extensions/graphContextMenu/useImageMenuOptions.ts": {
       "crap_moderate": {
         "count": 1
       }
     },
-    "src/composables/graph/useMoreOptionsMenu.ts": {
+    "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts": {
       "complexity_critical": {
         "count": 1
       },
@@ -972,7 +972,7 @@
         "count": 1
       }
     },
-    "src/composables/useContextMenuTranslation.ts": {
+    "src/renderer/extensions/graphContextMenu/useContextMenuTranslation.ts": {
       "crap_moderate": {
         "count": 1
       }
@@ -3132,7 +3132,7 @@
     "src/composables/useCanvasDrop.ts:complexity",
     "src/renderer/extensions/linearMode/LinearControls.vue:complexity",
     "src/platform/customNodes/manager/components/manager/button/PackEnableToggle.vue:circular dependency",
-    "src/composables/graph/useMoreOptionsMenu.ts:circular dependency",
+    "src/renderer/extensions/graphContextMenu/useMoreOptionsMenu.ts:circular dependency",
     "src/platform/workflowErrors/missingMedia/missingMediaStore.ts:circular dependency",
     "src/stores/assetsStore.ts:complexity",
     "src/platform/workflow/sharing/components/ShareWorkflowDialogContent.vue:complexity",
@@ -3219,7 +3219,7 @@
     "src/components/helpcenter/HelpCenterMenuContent.vue:complexity",
     "src/scripts/pnginfo.ts:complexity",
     "src/scripts/metadata/png.ts:complexity",
-    "src/composables/graph/useSelectionMenuOptions.ts:circular dependency",
+    "src/renderer/extensions/graphContextMenu/useSelectionMenuOptions.ts:circular dependency",
     "src/lib/litegraph/src/widgets/LegacyWidget.ts:circular dependency",
     "src/platform/customNodes/manager/composables/useManagerDialog.ts:circular dependency",
     "browser_tests/fixtures/components/SubgraphEditor.ts:circular dependency",

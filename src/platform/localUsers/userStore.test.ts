@@ -30,7 +30,7 @@ describe('userStore', () => {
 
     it('retries on a subsequent call when the first fetch failed', async () => {
       vi.mocked(api.getUserConfig).mockRejectedValueOnce(
-        new Error('network down')
+        new Error('network down'),
       )
       vi.mocked(api.getUserConfig).mockResolvedValueOnce({ storage: 'server' })
       const store = useUserStore()
@@ -45,13 +45,13 @@ describe('userStore', () => {
 
     it('deduplicates concurrent calls before the first fetch resolves', async () => {
       let resolveConfig: (
-        value: Awaited<ReturnType<typeof api.getUserConfig>>
+        value: Awaited<ReturnType<typeof api.getUserConfig>>,
       ) => void = () => {}
       vi.mocked(api.getUserConfig).mockImplementation(
         () =>
           new Promise((resolve) => {
             resolveConfig = resolve
-          })
+          }),
       )
       const store = useUserStore()
 

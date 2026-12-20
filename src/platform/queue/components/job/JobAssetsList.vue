@@ -37,7 +37,7 @@
                   'size-full shrink-0 cursor-default text-foreground transition-colors hover:bg-accent',
                   row.job.state === 'running' && 'bg-secondary',
                   row.job.isFocused && 'ring-1 ring-primary ring-inset',
-                  row.job.canFocus && 'cursor-pointer'
+                  row.job.canFocus && 'cursor-pointer',
                 )
               "
               :preview-url="getJobPreviewUrl(row.job)"
@@ -54,10 +54,7 @@
               @preview-click="emitViewItem(row.job)"
               @click.stop="focusJob(row.job)"
             >
-              <template
-                v-if="heldJobActions && row.job.state === 'held'"
-                #leading
-              >
+              <template v-if="canSelectHeld(row.job)" #leading>
                 <Checkbox
                   :model-value="selectedJobIds.includes(row.job.id)"
                   :aria-label="t('queue.held.select')"
@@ -85,7 +82,7 @@
                   <i class="icon-[lucide--trash-2]" />
                 </Button>
                 <Button
-                  v-else-if="heldJobActions && row.job.canResume"
+                  v-else-if="canResumeHeld(row.job)"
                   variant="muted-textonly"
                   size="sm"
                   @click.stop="emit('resumeItem', row.job)"
@@ -132,6 +129,7 @@ import type { VirtualItem } from '@tanstack/vue-virtual'
 import type { CSSProperties } from 'vue'
 import { useVirtualizer } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 import JobDetailsHoverPopover from '@/platform/queue/components/job/JobDetailsHoverPopover.vue'
@@ -139,18 +137,18 @@ import Button from '@comfyorg/design-system/button/Button'
 import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import type {
   JobGroup,
-  JobListItem
+  JobListItem,
 } from '@/platform/queue/presentation/queueDisplay'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 import {
   isImageResult,
-  isVideoResult
+  isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
 import AssetsListItem from '@/platform/assets/components/AssetsListItem.vue'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   iconForJobState,
-  isActiveJobState
+  isActiveJobState,
 } from '@/platform/queue/presentation/queueDisplay'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -165,13 +163,13 @@ const DETAILS_SHOW_DELAY_MS = 200
 const DETAILS_HIDE_DELAY_MS = 150
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const {
   displayedJobGroups,
   heldJobActions = false,
-  reserveSelectionBarSpace = false
+  reserveSelectionBarSpace = false,
 } = defineProps<{
   displayedJobGroups: JobGroup[]
   heldJobActions?: boolean
@@ -179,7 +177,7 @@ const {
 }>()
 
 const selectedJobIds = defineModel<string[]>('selectedJobIds', {
-  default: () => []
+  default: () => [],
 })
 
 const emit = defineEmits<{
@@ -191,6 +189,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { can, canCancelQueue, canCancelJob, canDeleteJob } =
+  useProjectPermissions()
 const scrollContainer = ref<HTMLElement | null>(null)
 const hoveredJobId = ref<string | null>(null)
 const activeRowElement = ref<HTMLElement | null>(null)
@@ -201,7 +201,7 @@ const hideTimerJobId = ref<string | null>(null)
 const showTimer = ref<number | null>(null)
 const flatRows = computed(() => buildVirtualJobRows(displayedJobGroups))
 const hasJobRows = computed(() =>
-  flatRows.value.some((row) => row.type === 'job')
+  flatRows.value.some((row) => row.type === 'job'),
 )
 const virtualizer = useVirtualizer({
   get count(): number {
@@ -217,7 +217,7 @@ const virtualizer = useVirtualizer({
   getScrollElement() {
     return scrollContainer.value
   },
-  overscan: 12
+  overscan: 12,
 })
 const virtualRows = computed(() => {
   const rows = flatRows.value
@@ -232,8 +232,8 @@ const virtualWrapperStyle = computed<CSSProperties>(() => ({
   position: 'relative',
   width: '100%',
   ...(flatRows.value.length > 0 && {
-    height: `${virtualizer.value.getTotalSize()}px`
-  })
+    height: `${virtualizer.value.getTotalSize()}px`,
+  }),
 }))
 function getVirtualRowStyle(virtualItem: VirtualItem): CSSProperties {
   return {
@@ -243,14 +243,14 @@ function getVirtualRowStyle(virtualItem: VirtualItem): CSSProperties {
     width: '100%',
     height: `${virtualItem.size}px`,
     transform: `translateY(${virtualItem.start}px)`,
-    overflowAnchor: 'none'
+    overflowAnchor: 'none',
   }
 }
 
 function getRowHeight(
   row: VirtualJobRow,
   index: number,
-  rows: VirtualJobRow[]
+  rows: VirtualJobRow[],
 ): number {
   if (row.type === 'header') {
     return HEADER_ROW_HEIGHT
@@ -299,7 +299,7 @@ function resetActiveDetails() {
 
 function hasDisplayedJob(jobId: string) {
   return displayedJobGroups.some((group) =>
-    group.items.some((item) => item.id === jobId)
+    group.items.some((item) => item.id === jobId),
   )
 }
 
@@ -361,7 +361,7 @@ function onJobEnter(job: JobListItem, event: MouseEvent) {
   activeRowElement.value = rowElement
   const nextActive = {
     jobId: job.id,
-    workflowId: job.taskRef?.workflowId
+    workflowId: job.taskRef?.workflowId,
   }
 
   if (isDetailsOpen.value && activeDetails.value?.jobId === job.id) {
@@ -383,11 +383,32 @@ function toggleSelected(jobId: string, selected: boolean | 'indeterminate') {
 }
 
 function isCancelable(job: JobListItem) {
-  return job.showClear !== false && isActiveJobState(job.state)
+  return (
+    canCancelJob(job.taskRef?.job) &&
+    job.showClear !== false &&
+    isActiveJobState(job.state)
+  )
 }
 
 function isFailedDeletable(job: JobListItem) {
-  return job.showClear !== false && job.state === 'failed'
+  return (
+    canDeleteJob(job.taskRef?.job) &&
+    job.showClear !== false &&
+    (job.state === 'failed' || job.state === 'cancelled')
+  )
+}
+
+function canSelectHeld(job: JobListItem) {
+  return (
+    heldJobActions &&
+    canCancelQueue() &&
+    canCancelJob(job.taskRef?.job) &&
+    job.state === 'held'
+  )
+}
+
+function canResumeHeld(job: JobListItem) {
+  return heldJobActions && can('project.queue', 'write_own') && job.canResume
 }
 
 function getPreviewOutput(job: JobListItem) {
@@ -418,7 +439,7 @@ async function focusJob(job: JobListItem) {
   const workflow = executionStore.openWorkflowForJob(job.id)
   if (!workflow) return
   const opened = await useWorkflowService().openWorkflow(workflow, {
-    initiator: 'user'
+    initiator: 'user',
   })
   if (opened) executionStore.focusJob(job.id)
 }
@@ -476,7 +497,7 @@ watch(
     if (!hasDisplayedJob(currentActive.jobId)) {
       resetActiveDetails()
     }
-  }
+  },
 )
 
 onBeforeUnmount(resetActiveDetails)

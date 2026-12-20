@@ -4,7 +4,7 @@ import type { Ref } from 'vue'
 
 import {
   createTemplateSearchIndex,
-  searchTemplates
+  searchTemplates,
 } from '@comfyorg/shared-frontend-utils/templateSearch'
 import {
   RUNS_ON_COMFYUI,
@@ -13,20 +13,20 @@ import {
   filterByRunsOn,
   isTemplateVisibleForDistributions,
   largestUsage,
-  sortTemplates
+  sortTemplates,
 } from '@comfyorg/shared-frontend-utils/templateFilters'
 import type {
   TemplateBrowseSort,
-  TemplateSortMode
+  TemplateSortMode,
 } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { TEMPLATES_DEFAULT_SORT } from '@/platform/settings/constants/templates'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
 import {
   trackSearchQuery,
-  useSearchQueryTracking
+  useSearchQueryTracking,
 } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { useTemplateRankingStore } from '@/platform/workflow/templates/stores/templateRankingStore'
@@ -37,9 +37,11 @@ export type LocalTelemetryMode = 'send' | 'skip' | 'hold'
 
 const SEARCH_DEFAULT_SORT: TemplateSortMode = 'popular'
 
+export { isTemplateVisibleForDistributions }
+
 export function useTemplateFiltering<T extends TemplateInfo>(
   templates: Ref<T[]> | T[],
-  options: { telemetryMode?: () => LocalTelemetryMode } = {}
+  options: { telemetryMode?: () => LocalTelemetryMode } = {},
 ) {
   const settingStore = useSettingStore()
   const systemStatsStore = useSystemStatsStore()
@@ -47,16 +49,16 @@ export function useTemplateFiltering<T extends TemplateInfo>(
 
   const searchQuery = ref('')
   const selectedModels = ref<string[]>(
-    settingStore.get('Comfy.Templates.SelectedModels')
+    settingStore.get('Comfy.Templates.SelectedModels'),
   )
   const selectedUseCases = ref<string[]>(
-    settingStore.get('Comfy.Templates.SelectedUseCases')
+    settingStore.get('Comfy.Templates.SelectedUseCases'),
   )
   const selectedRunsOn = ref<string[]>(
-    settingStore.get('Comfy.Templates.SelectedRunsOn')
+    settingStore.get('Comfy.Templates.SelectedRunsOn'),
   )
   const sortBy = ref<TemplateBrowseSort>(
-    settingStore.get('Comfy.Templates.SortBy')
+    settingStore.get('Comfy.Templates.SortBy'),
   )
 
   const templatesArray = computed(() => {
@@ -64,35 +66,18 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     return Array.isArray(templateData) ? templateData : []
   })
 
-  const distributions = computed<TemplateIncludeOnDistributionEnum[]>(() => {
-    switch (__DISTRIBUTION__) {
-      case 'cloud':
-        return [TemplateIncludeOnDistributionEnum.Cloud]
-      case 'localhost':
-        return [TemplateIncludeOnDistributionEnum.Local]
-      case 'desktop':
-      default:
-        if (systemStatsStore.systemStats?.system.os === 'darwin') {
-          return [
-            TemplateIncludeOnDistributionEnum.Desktop,
-            TemplateIncludeOnDistributionEnum.Mac
-          ]
-        }
-        return [
-          TemplateIncludeOnDistributionEnum.Desktop,
-          TemplateIncludeOnDistributionEnum.Windows
-        ]
-    }
-  })
+  const distributions = computed(() =>
+    templateDistributions(() => systemStatsStore.systemStats?.system.os),
+  )
 
   const visibleTemplates = computed(() => {
     return templatesArray.value.filter((t) =>
-      isTemplateVisibleForDistributions(t, distributions.value)
+      isTemplateVisibleForDistributions(t, distributions.value),
     )
   })
 
   const searchIndex = computed(() =>
-    createTemplateSearchIndex(visibleTemplates.value)
+    createTemplateSearchIndex(visibleTemplates.value),
   )
 
   const availableModels = computed(() => {
@@ -117,31 +102,31 @@ export function useTemplateFiltering<T extends TemplateInfo>(
 
   const availableRunsOn = computed(() => [
     RUNS_ON_COMFYUI,
-    RUNS_ON_EXTERNAL_API
+    RUNS_ON_EXTERNAL_API,
   ])
 
   const activeModels = computed(() =>
     selectedModels.value.filter((model) =>
-      availableModels.value.includes(model)
-    )
+      availableModels.value.includes(model),
+    ),
   )
 
   const activeUseCases = computed(() =>
     selectedUseCases.value.filter((useCase) =>
-      availableUseCases.value.includes(useCase)
-    )
+      availableUseCases.value.includes(useCase),
+    ),
   )
 
   const inactiveModels = computed(() =>
     selectedModels.value.filter(
-      (model) => !availableModels.value.includes(model)
-    )
+      (model) => !availableModels.value.includes(model),
+    ),
   )
 
   const inactiveUseCases = computed(() =>
     selectedUseCases.value.filter(
-      (useCase) => !availableUseCases.value.includes(useCase)
-    )
+      (useCase) => !availableUseCases.value.includes(useCase),
+    ),
   )
 
   const hasActiveQuery = computed(() => searchQuery.value.trim().length > 0)
@@ -153,7 +138,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   const activeSort = computed(() =>
     hasActiveQuery.value
       ? searchSort.value
-      : (categorySort.value ?? sortBy.value)
+      : (categorySort.value ?? sortBy.value),
   )
 
   const sortSelection = computed<TemplateSortMode>({
@@ -165,7 +150,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       }
       categorySort.value = null
       sortBy.value = value
-    }
+    },
   })
 
   const filteredBySearch = computed(() => {
@@ -174,7 +159,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     }
 
     const templatesByName = new Map(
-      visibleTemplates.value.map((template) => [template.name, template])
+      visibleTemplates.value.map((template) => [template.name, template]),
     )
     return searchTemplates(searchIndex.value, searchQuery.value)
       .map((name) => templatesByName.get(name))
@@ -185,20 +170,20 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     filterByAnySelected(
       filteredBySearch.value,
       activeModels.value,
-      (template) => template.models
-    )
+      (template) => template.models,
+    ),
   )
 
   const filteredByUseCases = computed(() =>
     filterByAnySelected(
       filteredByModels.value,
       activeUseCases.value,
-      (template) => template.tags
-    )
+      (template) => template.tags,
+    ),
   )
 
   const filteredByRunsOn = computed(() =>
-    filterByRunsOn(filteredByUseCases.value, selectedRunsOn.value)
+    filterByRunsOn(filteredByUseCases.value, selectedRunsOn.value),
   )
 
   watch(
@@ -206,7 +191,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     (templates) => {
       rankingStore.largestUsageScore = largestUsage(templates)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const sortedTemplates = computed(() =>
@@ -214,9 +199,9 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       rankingStore.computeDefaultScore(
         template.date,
         template.searchRank,
-        template.usage
-      )
-    )
+        template.usage,
+      ),
+    ),
   )
 
   const filteredTemplates = computed(() => sortedTemplates.value)
@@ -254,7 +239,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
   }
 
   useSearchQueryTracking('templates', searchQuery, filteredTemplates, () =>
-    sendsNow('search')
+    sendsNow('search'),
   )
 
   interface FilterInputs {
@@ -288,7 +273,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       selected_runs_on: filters.runsOn,
       sort_by: filters.sort,
       filtered_count: filters.filtered,
-      total_count: filters.total
+      total_count: filters.total,
     })
   }
 
@@ -298,7 +283,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
       models: selectedModels.value,
       tags: selectedUseCases.value,
       runsOn: selectedRunsOn.value,
-      sort: activeSort.value
+      sort: activeSort.value,
     }
   }
 
@@ -306,7 +291,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     return {
       ...currentInputs(),
       filtered: filteredCount.value,
-      total: totalCount.value
+      total: totalCount.value,
     }
   }
 
@@ -321,7 +306,7 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     const filters = {
       ...answer,
       filtered: answer.total,
-      total: answer.scopeTotal
+      total: answer.scopeTotal,
     }
     if (isActive(filters)) trackFilterChange(filters)
   }
@@ -348,39 +333,39 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     () => {
       if (isActive(currentInputs())) debouncedTrackFilterChange()
     },
-    { deep: true }
+    { deep: true },
   )
 
   watchDebounced(
     selectedModels,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SelectedModels', newValue)
+      settingStore.setInBackground('Comfy.Templates.SelectedModels', newValue)
     },
-    { debounce: 500, deep: true }
+    { debounce: 500, deep: true },
   )
 
   watchDebounced(
     selectedUseCases,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SelectedUseCases', newValue)
+      settingStore.setInBackground('Comfy.Templates.SelectedUseCases', newValue)
     },
-    { debounce: 500, deep: true }
+    { debounce: 500, deep: true },
   )
 
   watchDebounced(
     selectedRunsOn,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SelectedRunsOn', newValue)
+      settingStore.setInBackground('Comfy.Templates.SelectedRunsOn', newValue)
     },
-    { debounce: 500, deep: true }
+    { debounce: 500, deep: true },
   )
 
   watchDebounced(
     sortBy,
     (newValue) => {
-      void settingStore.set('Comfy.Templates.SortBy', newValue)
+      settingStore.setInBackground('Comfy.Templates.SortBy', newValue)
     },
-    { debounce: 500 }
+    { debounce: 500 },
   )
 
   return {
@@ -408,6 +393,6 @@ export function useTemplateFiltering<T extends TemplateInfo>(
     removeRunsOnFilter,
     reportCatalogAnswer,
     holdUnanswered,
-    flushHeld
+    flushHeld,
   }
 }

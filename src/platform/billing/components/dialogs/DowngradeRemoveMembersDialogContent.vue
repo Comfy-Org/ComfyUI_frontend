@@ -12,7 +12,7 @@
       {{ bodyText }}
     </p>
     <ProjectChangeNotice :change="projectChange" />
-    <label class="flex flex-col gap-2">
+    <label v-if="requiresTypedConfirmation" class="flex flex-col gap-2">
       {{ $t('subscription.downgrade.confirmationPrompt', { phrase }) }}
       <Input
         v-model="typedValue"
@@ -64,13 +64,13 @@ const {
   requiresReactivation = false,
   chargeCents = 0,
   projectChange,
-  onConfirm
+  onConfirm,
 } = defineProps<{
   planName: string
   planSlug: string
   /** Members are being removed on this change. */
   requiresRemoval?: boolean
-  /** Subscription is cancelled and this change resumes it; the BE requires
+  /** Subscription is canceled and this change resumes it; the BE requires
    *  explicit confirmation of the charge or it rejects the change. */
   requiresReactivation?: boolean
   chargeCents?: number
@@ -95,23 +95,28 @@ watch(
   [() => requiresReactivation, () => chargeCents, () => projectChange],
   () => {
     typedValue.value = ''
-  }
+  },
 )
 
-const isConfirmed = computed(() => typedValue.value === phrase)
+const requiresTypedConfirmation = computed(
+  () => requiresRemoval || !hasProjectChange(projectChange),
+)
+const isConfirmed = computed(
+  () => !requiresTypedConfirmation.value || typedValue.value === phrase,
+)
 
 const chargeDisplay = computed(
-  () => `$${formatUsdFromCents({ cents: chargeCents })}`
+  () => `$${formatUsdFromCents({ cents: chargeCents })}`,
 )
 const bodyText = computed(() => {
   if (requiresRemoval && requiresReactivation) {
     return t('subscription.downgrade.bodyRemovalAndReactivation', {
-      amount: chargeDisplay.value
+      amount: chargeDisplay.value,
     })
   }
   if (requiresReactivation) {
     return t('subscription.downgrade.bodyReactivation', {
-      amount: chargeDisplay.value
+      amount: chargeDisplay.value,
     })
   }
   return requiresRemoval || !hasProjectChange(projectChange)
@@ -132,7 +137,7 @@ async function onConfirmDowngrade() {
     dialogStore.closeDialog({ key: 'downgrade-remove-members' })
   } catch (error) {
     toast.error(t('subscription.downgrade.failed'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     isLoading.value = false

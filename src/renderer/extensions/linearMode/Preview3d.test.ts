@@ -31,9 +31,9 @@ vi.mock<unknown>(
       selectedAnimation: 0,
       animationProgress: 0,
       animationDuration: 0,
-      ...viewerOverrides
-    })
-  })
+      ...viewerOverrides,
+    }),
+  }),
 )
 
 vi.mock<unknown>(
@@ -50,7 +50,7 @@ vi.mock<unknown>(
         'canUseLighting',
         'canExport',
         'materialModes',
-        'hasSkeleton'
+        'hasSkeleton',
       ],
       template: `
       <div data-testid="load3d-controls"
@@ -60,16 +60,16 @@ vi.mock<unknown>(
            :data-has-skeleton="hasSkeleton"
            :data-material-modes="JSON.stringify(materialModes)"
       />
-    `
-    }
-  })
+    `,
+    },
+  }),
 )
 
 vi.mock<unknown>(
   import('@/extensions/core/load3d/components/controls/AnimationControls.vue'),
   () => ({
-    default: { template: '<div />' }
-  })
+    default: { template: '<div />' },
+  }),
 )
 
 describe('Preview3d', () => {
@@ -78,11 +78,11 @@ describe('Preview3d', () => {
   })
 
   async function renderPreview3d(
-    modelUrl = 'http://localhost/view?filename=model.glb'
+    modelUrl = 'http://localhost/view?filename=model.glb',
   ) {
     const result = render(
       (await import('@/renderer/extensions/linearMode/Preview3d.vue')).default,
-      { props: { modelUrl } }
+      { props: { modelUrl } },
     )
     await nextTick()
     await nextTick()
@@ -95,7 +95,7 @@ describe('Preview3d', () => {
     expect(initializeStandaloneViewer).toHaveBeenCalledOnce()
     expect(initializeStandaloneViewer).toHaveBeenCalledWith(
       expect.any(HTMLElement),
-      'http://localhost/view?filename=model.glb'
+      'http://localhost/view?filename=model.glb',
     )
 
     unmount()
@@ -126,7 +126,7 @@ describe('Preview3d', () => {
     expect(initializeStandaloneViewer).toHaveBeenCalledTimes(1)
     expect(initializeStandaloneViewer).toHaveBeenCalledWith(
       expect.any(HTMLElement),
-      url
+      url,
     )
 
     cleanup.mockClear()
@@ -140,7 +140,7 @@ describe('Preview3d', () => {
       canUseLighting: false,
       canExport: false,
       materialModes: [],
-      hasSkeleton: true
+      hasSkeleton: true,
     })
 
     const { unmount } = await renderPreview3d()
@@ -157,14 +157,14 @@ describe('Preview3d', () => {
 
   it('reinitializes when modelUrl changes on existing instance', async () => {
     const result = await renderPreview3d(
-      'http://localhost/view?filename=model-a.glb'
+      'http://localhost/view?filename=model-a.glb',
     )
     expect(initializeStandaloneViewer).toHaveBeenCalledOnce()
 
     vi.clearAllMocks()
 
     await result.rerender({
-      modelUrl: 'http://localhost/view?filename=model-b.glb'
+      modelUrl: 'http://localhost/view?filename=model-b.glb',
     })
     await nextTick()
     await nextTick()
@@ -173,7 +173,7 @@ describe('Preview3d', () => {
     expect(initializeStandaloneViewer).toHaveBeenCalledOnce()
     expect(initializeStandaloneViewer).toHaveBeenCalledWith(
       expect.any(HTMLElement),
-      'http://localhost/view?filename=model-b.glb'
+      'http://localhost/view?filename=model-b.glb',
     )
 
     result.unmount()

@@ -19,14 +19,14 @@ export function useAskAgentAboutIssues() {
 
   async function askAgentAboutIssues(
     context: AgentErrorContext,
-    { beforeAttach, report }: AskAgentOptions = {}
+    { beforeAttach, report }: AskAgentOptions = {},
   ): Promise<void> {
     if (!panelStore.enabled) return
     const requestIn = (origin: ComfyWorkflow | null): AgentErrorContext => ({
       entryPoint: 'workflow_issues',
       ...context,
       workflowName: context.workflowName ?? origin?.filename,
-      workflowPath: origin?.path ?? null
+      workflowPath: origin?.path ?? null,
     })
     const request = requestIn(workflowStore.activeWorkflow)
 
@@ -48,8 +48,8 @@ export function useAskAgentAboutIssues() {
       attach().catch((error: unknown) =>
         reportError(error, {
           surface: 'agent',
-          errorType: 'agent_ask_attach_failure'
-        })
+          errorType: 'agent_ask_attach_failure',
+        }),
       )
     }
 
@@ -61,12 +61,12 @@ export function useAskAgentAboutIssues() {
     panelStore.suppressRestoredOpen()
     try {
       await withConsent('button_click', attachReportingFailure, {
-        errorContext: beforeAttach ? undefined : request
+        errorContext: beforeAttach ? undefined : request,
       })
     } catch (error) {
       reportError(error, {
         surface: 'agent',
-        errorType: 'agent_consent_setting_load_failure'
+        errorType: 'agent_consent_setting_load_failure',
       })
     }
   }

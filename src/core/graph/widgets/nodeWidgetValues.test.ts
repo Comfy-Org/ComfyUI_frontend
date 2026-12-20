@@ -29,25 +29,25 @@ function registeredId(node: LGraphNode) {
 
 function makeMockNode({
   registered = false,
-  widgetValue = 'legacy.png'
+  widgetValue = 'legacy.png',
 }: { registered?: boolean; widgetValue?: string } = {}): LGraphNode {
   const nodeId = toNodeId(1)
   if (registered) {
     useWidgetValueStore().registerWidget(
       widgetId(GRAPH_ID, nodeId, WIDGET_NAME),
-      { type: 'string', value: 'stored.png', options: {} }
+      { type: 'string', value: 'stored.png', options: {} },
     )
   }
   const node = createMockLGraphNode({
     id: nodeId,
-    graph: { rootGraph: { id: GRAPH_ID } }
+    graph: { rootGraph: { id: GRAPH_ID } },
   })
   node.widgets = [
     fromPartial<IBaseWidget>({
       name: WIDGET_NAME,
       type: 'string',
-      value: widgetValue
-    })
+      value: widgetValue,
+    }),
   ]
   return node
 }
@@ -64,7 +64,7 @@ describe('getNodeWidgetValue', () => {
     const node = makeMockNode({ registered: true, widgetValue: 'stale.png' })
     useWidgetValueStore().setValue(
       widgetId(GRAPH_ID, node.id, WIDGET_NAME),
-      null
+      null,
     )
 
     expect(getNodeWidgetValue(node, WIDGET_NAME)).toBeNull()
@@ -91,7 +91,7 @@ describe('setNodeWidgetValue', () => {
     expect(setNodeWidgetValue(node, WIDGET_NAME, 'next.png')).toBe(true)
 
     expect(useWidgetValueStore().getWidget(registeredId(node))?.value).toBe(
-      'next.png'
+      'next.png',
     )
   })
 
@@ -106,13 +106,13 @@ describe('setNodeWidgetValue', () => {
   it('is a no-op when the widget exists nowhere', () => {
     const node = createMockLGraphNode({
       id: toNodeId(1),
-      graph: { rootGraph: { id: GRAPH_ID } }
+      graph: { rootGraph: { id: GRAPH_ID } },
     })
 
     expect(setNodeWidgetValue(node, WIDGET_NAME, 'next.png')).toBe(false)
 
     expect(
-      useWidgetValueStore().getWidget(widgetId(GRAPH_ID, node.id, WIDGET_NAME))
+      useWidgetValueStore().getWidget(widgetId(GRAPH_ID, node.id, WIDGET_NAME)),
     ).toBeUndefined()
   })
 })

@@ -13,7 +13,7 @@ export const mockPersonalWorkspace: WorkspaceWithRole = {
   type: 'personal',
   created_at: '2026-01-01T00:00:00Z',
   joined_at: '2026-01-01T00:00:00Z',
-  role: 'owner'
+  role: 'owner',
 }
 
 export const mockTeamWorkspace: WorkspaceWithRole = {
@@ -22,13 +22,13 @@ export const mockTeamWorkspace: WorkspaceWithRole = {
   type: 'team',
   created_at: '2026-01-02T00:00:00Z',
   joined_at: '2026-01-02T00:00:00Z',
-  role: 'member'
+  role: 'member',
 }
 
 export function makeWorkspaceTokenResponse(
   workspace: WorkspaceWithRole,
   token: string,
-  expiresInMs = 60 * 60 * 1000
+  expiresInMs = 60 * 60 * 1000,
 ): WorkspaceTokenResponse {
   return {
     token,
@@ -37,10 +37,10 @@ export function makeWorkspaceTokenResponse(
     workspace: {
       id: workspace.id,
       name: workspace.name,
-      type: workspace.type
+      type: workspace.type,
     },
     role: workspace.role,
-    permissions: []
+    permissions: [],
   }
 }
 
@@ -49,5 +49,5 @@ export function makeWorkspaceTokenResponse(
 // that init call so per-test mocks only see explicit switches.
 export const defaultWorkspaceTokenResponse = makeWorkspaceTokenResponse(
   mockPersonalWorkspace,
-  'init-token'
+  'init-token',
 )

@@ -22,14 +22,14 @@ watch(
     player.value.pause()
     player.value.currentTime = 0
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(
   () => mediaUrl,
   () => {
     player.value?.pause()
     failed.value = false
-  }
+  },
 )
 defineExpose({ focus: () => player.value?.focus() })
 </script>

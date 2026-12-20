@@ -25,17 +25,17 @@ import {
   loadPackQuarantine,
   loadUnjoinedYamlPacks,
   packIdentity,
-  staleLocalExpectations
+  staleLocalExpectations,
 } from '@e2e/fixtures/customNode/manifest'
 import { consoleErrorExclusionsForPacks } from '@e2e/fixtures/customNode/consoleErrorLedger'
 import {
   CUSTOM_NODE_TIER_NODE_EXCLUSIONS,
-  tierNodeExclusionProblems
+  tierNodeExclusionProblems,
 } from '@e2e/fixtures/customNode/tierNodeExclusions'
 import { ROUNDTRIP_NODE_LOSS_EXPECTATIONS_LITEGRAPH } from '@e2e/fixtures/customNode/valueDrift'
 import {
   provesRefIsMissing,
-  provesRequirementIsUnsatisfiable
+  provesRequirementIsUnsatisfiable,
 } from './customNodeQuarantineProbe'
 
 const run = promisify(execFile)
@@ -49,14 +49,14 @@ async function dryRunPython(): Promise<string> {
     'python3.13',
     'python3.12',
     'python3.11',
-    'python'
+    'python',
   ].filter((candidate): candidate is string => candidate !== undefined)
   for (const candidate of new Set(candidates)) {
     try {
       const { stdout } = await run(
         candidate,
         ['-m', 'pip', 'install', '--help'],
-        { timeout: 30_000 }
+        { timeout: 30_000 },
       )
       if (stdout.includes('--dry-run')) return candidate
     } catch {
@@ -76,7 +76,7 @@ async function refStillMissing(deployRef: string): Promise<boolean> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       await run('git', ['-C', dir, 'fetch', '--depth', '1', 'origin', sha], {
-        timeout: 90_000
+        timeout: 90_000,
       })
       return false
     } catch (error) {
@@ -84,18 +84,18 @@ async function refStillMissing(deployRef: string): Promise<boolean> {
       lastError = error
       if (attempt < 2)
         await new Promise((resolve) =>
-          setTimeout(resolve, (attempt + 1) * 1000)
+          setTimeout(resolve, (attempt + 1) * 1000),
         )
     }
   }
   throw new Error(`could not conclusively recheck ${deployRef}`, {
-    cause: lastError
+    cause: lastError,
   })
 }
 
 async function requirementsStillUnsatisfiable(
   deployRef: string,
-  failurePattern: string
+  failurePattern: string,
 ): Promise<boolean> {
   const [url, sha] = deployRef.split(/@(?=[^@]*$)/)
   const slug = url.split('github.com/')[1]
@@ -111,12 +111,12 @@ async function requirementsStillUnsatisfiable(
       '--retry-connrefused',
       '--max-time',
       '30',
-      `https://raw.githubusercontent.com/${slug}/${sha}/requirements.txt`
+      `https://raw.githubusercontent.com/${slug}/${sha}/requirements.txt`,
     ])
     body = stdout
   } catch (error) {
     throw new Error(`could not fetch requirements for ${deployRef}`, {
-      cause: error
+      cause: error,
     })
   }
   const dir = mkdtempSync(join(tmpdir(), 'cnq-'))
@@ -135,16 +135,16 @@ async function requirementsStillUnsatisfiable(
         '--target',
         join(dir, 'target'),
         '-r',
-        file
+        file,
       ],
-      { timeout: 300_000 }
+      { timeout: 300_000 },
     )
     return false
   } catch (error) {
     if (provesRequirementIsUnsatisfiable(error, failurePattern)) return true
     throw new Error(
       `could not conclusively resolve requirements for ${deployRef}`,
-      { cause: error }
+      { cause: error },
     )
   }
 }
@@ -152,7 +152,7 @@ async function requirementsStillUnsatisfiable(
 async function stillBroken(
   pack: string,
   entry: QuarantinedPack,
-  deployRef: string
+  deployRef: string,
 ): Promise<boolean> {
   switch (entry.class) {
     case 'unfetchable-ref':
@@ -170,14 +170,14 @@ const quarantine = customNodesManifest() === 'cloud' ? loadPackQuarantine() : {}
 const manifest = new Map(loadFullManifest().map((e) => [e.pack, e]))
 const unjoinedYamlPacks = loadUnjoinedYamlPacks()
 const manifestPackByFoldedName = new Map(
-  [...manifest.keys()].map((pack) => [pack.toLowerCase(), pack])
+  [...manifest.keys()].map((pack) => [pack.toLowerCase(), pack]),
 )
 const entries = Object.entries(quarantine)
 const connectivityExclusions = [
   ...connectivityExpectations.connectRejected,
   ...connectivityExpectations.deterministicSlotContractMismatch,
   ...connectivityExpectations.dynamicSlotCleanupStalled,
-  ...connectivityExpectations.roundtripLost
+  ...connectivityExpectations.roundtripLost,
 ].flatMap((group) => {
   const pack = manifestPackByFoldedName.get(group.pack.toLowerCase())
   return pack
@@ -189,8 +189,8 @@ const connectivityExclusions = [
           restore: group.restore,
           scope: 'connectivity breadth sweep',
           tier: 'S4' as const,
-          mode: 'expected-failure' as const
-        }
+          mode: 'expected-failure' as const,
+        },
       ]
     : []
 })
@@ -202,11 +202,11 @@ const note = (line: string) => {
 }
 
 note(
-  `## Pack-level coverage exclusions - **${entries.length + unjoinedYamlPacks.length} of ${manifest.size + unjoinedYamlPacks.length} packs**`
+  `## Pack-level coverage exclusions - **${entries.length + unjoinedYamlPacks.length} of ${manifest.size + unjoinedYamlPacks.length} packs**`,
 )
 note('')
 note(
-  'These are whole-pack skips: the pack was not installed, so **no S-tier ran** for it.'
+  'These are whole-pack skips: the pack was not installed, so **no S-tier ran** for it.',
 )
 note('')
 
@@ -218,13 +218,13 @@ for (const pack of unjoinedYamlPacks) {
   note(`- **PACK - SKIP - NO S-TIER RAN - ${pack}** \`unjoined-object-info\``)
   note('  - meaning: no test surface exercised this pack')
   note(
-    '  - the pinned Cloud YAML names the pack, but its object_info snapshot has no nodes attributable to it'
+    '  - the pinned Cloud YAML names the pack, but its object_info snapshot has no nodes attributable to it',
   )
   note(
-    '  - to remove: fix the pack attribution or registration, then regenerate the cloud manifest'
+    '  - to remove: fix the pack attribution or registration, then regenerate the cloud manifest',
   )
   process.stdout.write(
-    `::warning title=Pack excluded from the suite::${pack} - no nodes joined from the pinned object_info snapshot\n`
+    `::warning title=Pack excluded from the suite::${pack} - no nodes joined from the pinned object_info snapshot\n`,
   )
 }
 
@@ -243,13 +243,13 @@ for (const [pack, entry] of entries) {
     const detail = error instanceof Error ? error.message : String(error)
     inconclusive.push(`${pack}: ${detail}`)
     note(
-      `- **PACK - SKIP - NO S-TIER RAN - ${pack} - PROBE INCONCLUSIVE** \`${entry.class}\``
+      `- **PACK - SKIP - NO S-TIER RAN - ${pack} - PROBE INCONCLUSIVE** \`${entry.class}\``,
     )
     note('  - meaning: no test surface exercised this pack')
     note(`  - ${entry.reason}`)
     note(`  - gate failure: ${detail}`)
     process.stdout.write(
-      `::error title=Pack exclusion probe inconclusive::${pack} - ${detail}\n`
+      `::error title=Pack exclusion probe inconclusive::${pack} - ${detail}\n`,
     )
     continue
   }
@@ -260,13 +260,13 @@ for (const [pack, entry] of entries) {
         ? 'still excluded'
         : '**FIXED UPSTREAM**'
   note(
-    `- **PACK - SKIP - NO S-TIER RAN - ${pack}** \`${entry.class}\` - ${status}`
+    `- **PACK - SKIP - NO S-TIER RAN - ${pack}** \`${entry.class}\` - ${status}`,
   )
   note('  - meaning: no test surface exercised this pack')
   note(`  - ${entry.reason}`)
   note(`  - to remove: ${entry.upstreamFix}`)
   process.stdout.write(
-    `::warning title=Pack excluded from the suite::${pack} - ${entry.reason}\n`
+    `::warning title=Pack excluded from the suite::${pack} - ${entry.reason}\n`,
   )
   if (entry.class !== 'requires-gpu-runner' && !broken) stale.push(pack)
 }
@@ -274,39 +274,39 @@ for (const [pack, entry] of entries) {
 const tierNodeProblems = tierNodeExclusionProblems(loadAllManifestTargets())
 const currentManifestTargets = [...manifest.values()].map((entry) => ({
   identity: packIdentity(entry),
-  pack: entry.pack
+  pack: entry.pack,
 }))
 const applicableTierNodeExclusions = CUSTOM_NODE_TIER_NODE_EXCLUSIONS.filter(
   (exclusion) =>
     currentManifestTargets.some(
       (target) =>
         target.pack.toLowerCase() === exclusion.pack.toLowerCase() &&
-        target.identity === exclusion.identity
-    )
+        target.identity === exclusion.identity,
+    ),
 )
 const excludedTierSurfaces = applicableTierNodeExclusions.reduce(
   (total, exclusion) => total + exclusion.tiers.length,
-  0
+  0,
 )
 note('')
 note(
-  `## Tier-scoped node coverage exclusions - **${applicableTierNodeExclusions.length} node, ${excludedTierSurfaces} S-tier surfaces**`
+  `## Tier-scoped node coverage exclusions - **${applicableTierNodeExclusions.length} node, ${excludedTierSurfaces} S-tier surfaces**`,
 )
 note('')
 note(
-  'The pack still has an exact registration-count sentinel and its other nodes run. Only the named node is excluded from the named tiers.'
+  'The pack still has an exact registration-count sentinel and its other nodes run. Only the named node is excluded from the named tiers.',
 )
 note('')
 for (const exclusion of applicableTierNodeExclusions) {
   note(
-    `- **${exclusion.tiers.join('/')} - SKIP - NODE NOT EXERCISED - ${exclusion.pack} / ${exclusion.nodeType}**`
+    `- **${exclusion.tiers.join('/')} - SKIP - NODE NOT EXERCISED - ${exclusion.pack} / ${exclusion.nodeType}**`,
   )
   note(`  - pinned artifact: ${exclusion.identity}`)
   note(`  - reason: ${exclusion.reason}`)
   note(`  - to remove: ${exclusion.restore}`)
   note(`  - ticket: ${exclusion.ticket}`)
   process.stdout.write(
-    `::warning title=${exclusion.tiers.join('/')} node coverage skipped::${exclusion.pack} / ${exclusion.nodeType} - ${exclusion.reason}\n`
+    `::warning title=${exclusion.tiers.join('/')} node coverage skipped::${exclusion.pack} / ${exclusion.nodeType} - ${exclusion.reason}\n`,
   )
 }
 
@@ -320,8 +320,8 @@ const nodeExclusions = [
         ...exclusion,
         scope: 'save/reload sweep',
         tier: 'S3' as const,
-        mode: 'expected-failure' as const
-      }))
+        mode: 'expected-failure' as const,
+      })),
     ),
   ...Object.entries(FRONTEND_ASSET_EXCLUSIONS)
     .filter(([pack]) => manifest.has(pack))
@@ -332,27 +332,27 @@ const nodeExclusions = [
       restore: exclusion.restore,
       scope: 'frontend asset registration',
       tier: 'S11' as const,
-      mode: 'expected-failure' as const
+      mode: 'expected-failure' as const,
     })),
   ...consoleErrorExclusionsForPacks([...manifest.keys()]),
-  ...connectivityExclusions
+  ...connectivityExclusions,
 ].sort(
   (left, right) =>
     left.tier.localeCompare(right.tier, undefined, { numeric: true }) ||
-    left.label.localeCompare(right.label)
+    left.label.localeCompare(right.label),
 )
 const unknownNodeExclusions: string[] = []
 const exactDefects = nodeExclusions.filter(
-  (exclusion) => exclusion.mode === 'expected-failure'
+  (exclusion) => exclusion.mode === 'expected-failure',
 ).length
 const conditionalAllowances = nodeExclusions.length - exactDefects
 note('')
 note(
-  `## Tier-scoped acceptance ledger - **${exactDefects} exact defects, ${conditionalAllowances} conditional allowances**`
+  `## Tier-scoped acceptance ledger - **${exactDefects} exact defects, ${conditionalAllowances} conditional allowances**`,
 )
 note('')
 note(
-  'These are assertion exceptions, not skipped tests. The named S-tier still ran. An exact defect must reproduce its recorded outcome; a conditional S8 allowance accepts only the named error signature if environmental state triggers it.'
+  'These are assertion exceptions, not skipped tests. The named S-tier still ran. An exact defect must reproduce its recorded outcome; a conditional S8 allowance accepts only the named error signature if environmental state triggers it.',
 )
 note('')
 for (const exclusion of nodeExclusions) {
@@ -365,7 +365,7 @@ for (const exclusion of nodeExclusions) {
   note(`  - ${exclusion.reason}`)
   note(`  - to remove: ${exclusion.restore}`)
   process.stdout.write(
-    `::warning title=${exclusion.tier} accepted defect::${exclusion.label} - ${exclusion.reason}\n`
+    `::warning title=${exclusion.tier} accepted defect::${exclusion.label} - ${exclusion.reason}\n`,
   )
   if (!manifest.has(exclusion.pack)) unknownNodeExclusions.push(exclusion.label)
 }
@@ -374,20 +374,20 @@ say('')
 const problems: string[] = [...inconclusive, ...tierNodeProblems]
 if (stale.length)
   problems.push(
-    `${stale.join(', ')} now install cleanly - remove them from packQuarantine.json and let them back into the population`
+    `${stale.join(', ')} now install cleanly - remove them from packQuarantine.json and let them back into the population`,
   )
 if (unknown.length)
   problems.push(
-    `${unknown.join(', ')} are quarantined but not in the manifest - drop the entries`
+    `${unknown.join(', ')} are quarantined but not in the manifest - drop the entries`,
   )
 if (unknownNodeExclusions.length)
   problems.push(
-    `${unknownNodeExclusions.join(', ')} exclude node checks for packs outside the manifest`
+    `${unknownNodeExclusions.join(', ')} exclude node checks for packs outside the manifest`,
   )
 const staleBaselines = staleLocalExpectations()
 if (staleBaselines.length)
   problems.push(
-    `${staleBaselines.join(', ')} now register the count the manifest expects - drop them from localExpectations.json`
+    `${staleBaselines.join(', ')} now register the count the manifest expects - drop them from localExpectations.json`,
   )
 for (const problem of problems) {
   note(`- **PROBLEM** ${problem}`)

@@ -23,7 +23,7 @@ function baseDecorator() {
         <div class="bg-background p-6">
           <story />
         </div>
-      `
+      `,
   }
 }
 
@@ -31,9 +31,9 @@ const meta: Meta<StoryArgs> = {
   title: 'Components/Sidebar/AssetsSidebarListView',
   component: AssetsSidebarListView,
   parameters: {
-    layout: 'centered'
+    layout: 'centered',
   },
-  decorators: [baseDecorator]
+  decorators: [baseDecorator],
 }
 
 export default meta
@@ -48,7 +48,7 @@ const sampleJobs: JobListItem[] = [
     meta: '8:59:30pm',
     state: 'pending',
     iconName: iconForJobState('pending'),
-    showClear: true
+    showClear: true,
   },
   {
     id: 'job-init-1',
@@ -56,7 +56,7 @@ const sampleJobs: JobListItem[] = [
     meta: '8:59:35pm',
     state: 'initialization',
     iconName: iconForJobState('initialization'),
-    showClear: true
+    showClear: true,
   },
   {
     id: 'job-running-1',
@@ -66,8 +66,8 @@ const sampleJobs: JobListItem[] = [
     iconName: iconForJobState('running'),
     showClear: true,
     progressTotalPercent: 30,
-    progressCurrentPercent: 70
-  }
+    progressCurrentPercent: 70,
+  },
 ]
 
 const sampleAssets: AssetItem[] = [
@@ -81,8 +81,8 @@ const sampleAssets: AssetItem[] = [
     user_metadata: {
       jobId: 'job-running-1',
       nodeId: 12,
-      executionTimeInSeconds: 1.84
-    }
+      executionTimeInSeconds: 1.84,
+    },
   }),
   fromPartial({
     id: 'asset-video-1',
@@ -92,8 +92,8 @@ const sampleAssets: AssetItem[] = [
     size: 8394820,
     tags: [],
     user_metadata: {
-      duration: 132000
-    }
+      duration: 132000,
+    },
   }),
   fromPartial({
     id: 'asset-audio-1',
@@ -102,15 +102,15 @@ const sampleAssets: AssetItem[] = [
     size: 5242880,
     tags: [],
     user_metadata: {
-      duration: 200000
-    }
+      duration: 200000,
+    },
   }),
   fromPartial({
     id: 'asset-3d-1',
     name: 'scene-01.glb',
     created_at: baseTimestamp,
     size: 134217728,
-    tags: []
+    tags: [],
   }),
   fromPartial({
     id: 'asset-text-1',
@@ -118,7 +118,7 @@ const sampleAssets: AssetItem[] = [
     created_at: baseTimestamp,
     preview_url: '/assets/images/default-template.png',
     size: 2048,
-    tags: []
+    tags: [],
   }),
   fromPartial({
     id: 'asset-other-1',
@@ -126,26 +126,26 @@ const sampleAssets: AssetItem[] = [
     created_at: baseTimestamp,
     preview_url: '/assets/images/default-template.png',
     size: 4096,
-    tags: []
-  })
+    tags: [],
+  }),
 ]
 
 export const RunningAndGenerated: Story = {
   args: {
     assets: sampleAssets,
-    jobs: sampleJobs
+    jobs: sampleJobs,
   },
-  render: renderAssetsSidebarListView
+  render: renderAssetsSidebarListView,
 }
 
 export const TextAndMiscGeneratedAssets: Story = {
   args: {
     assets: sampleAssets.filter((asset) =>
-      ['.txt', '.bin'].some((suffix) => asset.name.endsWith(suffix))
+      ['.txt', '.bin'].some((suffix) => asset.name.endsWith(suffix)),
     ),
-    jobs: []
+    jobs: [],
   },
-  render: renderAssetsSidebarListView
+  render: renderAssetsSidebarListView,
 }
 
 function renderAssetsSidebarListView(args: StoryArgs) {
@@ -155,7 +155,7 @@ function renderAssetsSidebarListView(args: StoryArgs) {
       setMockJobItems(args.jobs)
       const { assetItems, selectableAssets, isStackExpanded, toggleStack } =
         useOutputStacks({
-          assets: toRef(args, 'assets')
+          assets: toRef(args, 'assets'),
         })
       const selectedIds = new Set(args.selectedAssetIds ?? [])
       function isSelected(assetId: string) {
@@ -168,7 +168,7 @@ function renderAssetsSidebarListView(args: StoryArgs) {
         selectableAssets,
         isSelected,
         isStackExpanded,
-        toggleStack
+        toggleStack,
       }
     },
     template: `
@@ -181,6 +181,6 @@ function renderAssetsSidebarListView(args: StoryArgs) {
           :toggle-stack="toggleStack"
         />
       </div>
-    `
+    `,
   }
 }
