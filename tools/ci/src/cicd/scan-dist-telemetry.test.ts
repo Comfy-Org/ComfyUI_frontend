@@ -57,7 +57,7 @@ describe('scanDistDirectory', () => {
     },
     {
       checkId: 'posthog',
-      file: 'assets/chunk.js',
+      file: 'assets/posthog-sdk.js',
       content: 'const sdk = "posthog-js";',
     },
     {
