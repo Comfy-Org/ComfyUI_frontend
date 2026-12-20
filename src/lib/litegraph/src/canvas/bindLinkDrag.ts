@@ -58,7 +58,11 @@ export function trackLinkPress(
   const press: LinkPress = { pointerId, interrupt, capturesDisconnect }
   linkPresses.set(connector, press)
   let wasInterrupted = false
-  return { interrupt, finish }
+  return { interrupt, finish, hasPendingLink }
+
+  function hasPendingLink() {
+    return pending !== undefined && connector.renderLinks[0] === pending
+  }
 
   function interrupt() {
     wasInterrupted = true
@@ -71,7 +75,7 @@ export function trackLinkPress(
       wasInterrupted && connector.isConnecting
         ? connector.renderLinks.at(0)
         : undefined
-    if (interrupted && interrupted === pending) return
+    if (hasPendingLink()) return
     reset()
     if (interrupted && connector.renderLinks[0] === interrupted)
       interruptedLinks.add(interrupted)
@@ -90,7 +94,9 @@ export function bindLinkDrag(
     pointerId: pointer.pointerId,
   })
   canvasWindow?.addEventListener('blur', cancelDrag)
-  pointer.onDragEnd = drop
+  pointer.onDragEnd = (event) => {
+    if (!press.hasPendingLink()) return drop(event)
+  }
   pointer.finally = finalize
 
   function cancelDrag() {

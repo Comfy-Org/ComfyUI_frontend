@@ -630,6 +630,23 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(connector.renderLinks.at(0)).toBe(pending)
     })
 
+    it('does not complete a pending link when dragging a different output to an input', () => {
+      const original = a.addOutput('original', 'number')
+      a.addOutput('other', 'number')
+      b.addInput('target', 'number')
+      a.updateArea()
+      b.updateArea()
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, original)
+      const pending = connector.renderLinks.at(0)
+      assert.exists(pending)
+
+      gesture.drag(a.getOutputPos(1), b.getInputPos(0))
+
+      expect(graph.links.size).toBe(0)
+      expect(connector.renderLinks.at(0)).toBe(pending)
+    })
+
     it('starts a link drag from an output slot only once the pointer moves past the click drift', () => {
       const output = a.addOutput('value', 'number')
       a.updateArea()

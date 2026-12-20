@@ -622,6 +622,13 @@ describe('SubgraphIO - Advanced Scenarios', () => {
       expect([...port.pos]).toEqual(before)
       expect(canvas.selectedItems.has(port)).toBe(false)
       expect(connector.renderLinks.at(0)).toBe(pending)
+
+      const drop = vi.spyOn(connector, 'dropLinks')
+      canvas.processMouseDown(pointerEvent('pointerdown', cx, cy))
+      canvas.processMouseMove(pointerEvent('pointermove', cx + 40, cy + 20))
+      canvas.processMouseUp(pointerEvent('pointerup', cx + 80, cy + 40))
+      expect(drop).not.toHaveBeenCalled()
+      expect(connector.renderLinks.at(0)).toBe(pending)
     },
   )
 
