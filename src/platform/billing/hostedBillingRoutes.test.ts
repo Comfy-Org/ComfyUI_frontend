@@ -1,6 +1,6 @@
 import type {
   BillingEnvironment,
-  BillingIntent
+  BillingIntent,
 } from '@comfyorg/billing-contract'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -8,11 +8,11 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { hostedBillingRoute } from './hostedBillingRoutes'
 
 const cloudBaseUrl = vi.hoisted(() => ({
-  value: 'https://testcloud.comfy.org'
+  value: 'https://testcloud.comfy.org',
 }))
 
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyCloudBaseUrl: () => cloudBaseUrl.value
+  getComfyCloudBaseUrl: () => cloudBaseUrl.value,
 }))
 
 const BILLING_WEB = new URL('https://billing.comfy.org')
@@ -20,7 +20,7 @@ const BILLING_WEB = new URL('https://billing.comfy.org')
 function entryUrl(
   intent: BillingIntent,
   environment: BillingEnvironment = 'production',
-  base: URL = BILLING_WEB
+  base: URL = BILLING_WEB,
 ): string | undefined {
   const route = hostedBillingRoute('billing_web', intent, {}, base, environment)
   return route.kind === 'billing_web' ? route.url.href : undefined
@@ -35,10 +35,10 @@ describe('hostedBillingRoute', () => {
     ['pricing', 'https://billing.comfy.org/v1/pricing'],
     ['subscription', 'https://billing.comfy.org/v1/subscription'],
     ['payment-methods', 'https://billing.comfy.org/v1/payment-methods'],
-    ['checkout', 'https://billing.comfy.org/v1/checkout']
+    ['checkout', 'https://billing.comfy.org/v1/checkout'],
   ] as const)('mints %s at its contract route', ([intent, path]) => {
     expect(entryUrl(intent)).toBe(
-      `${path}?product=comfyui&return_to=comfyui_workspace`
+      `${path}?product=comfyui&return_to=comfyui_workspace`,
     )
   })
 
@@ -46,18 +46,18 @@ describe('hostedBillingRoute', () => {
     'mints the same workspace return in %s',
     (environment) => {
       expect(entryUrl('payment-methods', environment)).toContain(
-        'return_to=comfyui_workspace'
+        'return_to=comfyui_workspace',
       )
-    }
+    },
   )
 
   it.for([
     ['https://billing.comfy.org/billing/', '/billing/v1/pricing'],
     ['https://billing.comfy.org/app', '/app/v1/pricing'],
-    ['https://billing.comfy.org/', '/v1/pricing']
+    ['https://billing.comfy.org/', '/v1/pricing'],
   ] as const)('serves %s beneath its own path prefix', ([base, path]) => {
     expect(entryUrl('pricing', 'production', new URL(base))).toBe(
-      `https://billing.comfy.org${path}?product=comfyui&return_to=comfyui_workspace`
+      `https://billing.comfy.org${path}?product=comfyui&return_to=comfyui_workspace`,
     )
   })
 
@@ -65,14 +65,14 @@ describe('hostedBillingRoute', () => {
     'leaves %s on the provider while the server says stripe',
     (intent) => {
       expect(
-        hostedBillingRoute('stripe', intent, {}, BILLING_WEB, 'production')
+        hostedBillingRoute('stripe', intent, {}, BILLING_WEB, 'production'),
       ).toEqual({ kind: 'provider' })
-    }
+    },
   )
 
   it('stays on the provider when no billing-web origin is configured', () => {
     expect(
-      hostedBillingRoute('billing_web', 'pricing', {}, null, 'production')
+      hostedBillingRoute('billing_web', 'pricing', {}, null, 'production'),
     ).toEqual({ kind: 'provider' })
   })
 
@@ -83,8 +83,8 @@ describe('hostedBillingRoute', () => {
         'pricing',
         {},
         new URL('http://billing.example.com'),
-        'production'
-      )
+        'production',
+      ),
     ).toEqual({ kind: 'provider' })
   })
 
@@ -95,13 +95,13 @@ describe('hostedBillingRoute', () => {
         'pricing',
         { plan: 'pro-monthly', workspaceId: 'ws-team' },
         BILLING_WEB,
-        'production'
-      )
+        'production',
+      ),
     ).toEqual({
       kind: 'billing_web',
       url: new URL(
-        'https://billing.comfy.org/v1/pricing?product=comfyui&return_to=comfyui_workspace&plan=pro-monthly&workspace=ws-team'
-      )
+        'https://billing.comfy.org/v1/pricing?product=comfyui&return_to=comfyui_workspace&plan=pro-monthly&workspace=ws-team',
+      ),
     })
   })
 
@@ -112,20 +112,20 @@ describe('hostedBillingRoute', () => {
         'checkout',
         { plan: 'team_per_credit_annual', teamCreditStopId: 'stop_700' },
         BILLING_WEB,
-        'production'
-      )
+        'production',
+      ),
     ).toEqual({
       kind: 'billing_web',
       url: new URL(
-        'https://billing.comfy.org/v1/checkout?product=comfyui&return_to=comfyui_workspace&plan=team_per_credit_annual&team_credit_stop_id=stop_700'
-      )
+        'https://billing.comfy.org/v1/checkout?product=comfyui&return_to=comfyui_workspace&plan=team_per_credit_annual&team_credit_stop_id=stop_700',
+      ),
     })
   })
 
   it.for([
     'https://cloud.comfy.org',
     'https://stagingcloud.comfy.org',
-    'https://testcloud.comfy.org'
+    'https://testcloud.comfy.org',
   ] as const)('mints an entry for the %s backend', (baseUrl) => {
     cloudBaseUrl.value = baseUrl
     vi.stubEnv('VITE_BILLING_WEB_URL', 'https://billing.comfy.org')
@@ -133,8 +133,8 @@ describe('hostedBillingRoute', () => {
     expect(hostedBillingRoute('billing_web', 'pricing')).toEqual({
       kind: 'billing_web',
       url: new URL(
-        'https://billing.comfy.org/v1/pricing?product=comfyui&return_to=comfyui_workspace'
-      )
+        'https://billing.comfy.org/v1/pricing?product=comfyui&return_to=comfyui_workspace',
+      ),
     })
   })
 
@@ -143,7 +143,7 @@ describe('hostedBillingRoute', () => {
     vi.stubEnv('VITE_BILLING_WEB_URL', 'https://billing.comfy.org')
 
     expect(hostedBillingRoute('billing_web', 'pricing')).toEqual({
-      kind: 'provider'
+      kind: 'provider',
     })
   })
 
@@ -152,21 +152,21 @@ describe('hostedBillingRoute', () => {
     vi.stubEnv('VITE_BILLING_WEB_URL', 'https://billing.comfy.org')
 
     expect(hostedBillingRoute('billing_web', 'pricing')).toEqual({
-      kind: 'provider'
+      kind: 'provider',
     })
   })
 
   it('mints an entry against a server-provided billing-web origin', () => {
     useRemoteConfigStore().acceptConfig(
       { billing_web_url: 'https://stagingbilling.comfy.org' },
-      false
+      false,
     )
 
     expect(hostedBillingRoute('billing_web', 'pricing')).toEqual({
       kind: 'billing_web',
       url: new URL(
-        'https://stagingbilling.comfy.org/v1/pricing?product=comfyui&return_to=comfyui_workspace'
-      )
+        'https://stagingbilling.comfy.org/v1/pricing?product=comfyui&return_to=comfyui_workspace',
+      ),
     })
   })
 })

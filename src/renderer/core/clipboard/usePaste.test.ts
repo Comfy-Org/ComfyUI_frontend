@@ -1,3 +1,4 @@
+import { setProjectSwitching } from '@/platform/workspace/projects/projectSwitchState'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import {
@@ -8,7 +9,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope } from 'vue'
 import type { EffectScope } from 'vue'
@@ -17,17 +18,17 @@ import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import type {
   LGraphCanvas,
   LGraphNode,
-  Positionable
+  Positionable,
 } from '@/lib/litegraph/src/litegraph'
 import { useCopy } from './useCopy'
 import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
 import {
   serializeItems,
-  insertItems
+  insertItems,
 } from '@/core/graph/clipboard/graphTransfer'
 import {
   forgetCanvasCopy,
-  pasteFromCanvasClipboard
+  pasteFromCanvasClipboard,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { app } from '@/scripts/app'
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -42,7 +43,7 @@ import {
   pasteImageNode,
   pasteImageNodes,
   pasteVideoNode,
-  pasteVideoNodes
+  pasteVideoNodes,
 } from './mediaClipboard'
 
 vi.mock(import('firebase/auth'))
@@ -51,27 +52,27 @@ function createMockNode(): LGraphNode {
   return createMockLGraphNode({
     pos: [0, 0],
     pasteFile: vi.fn(),
-    pasteFiles: vi.fn()
+    pasteFiles: vi.fn(),
   })
 }
 
 function createImageFile(
   name: string = 'test.png',
-  type: string = 'image/png'
+  type: string = 'image/png',
 ): File {
   return new File([''], name, { type })
 }
 
 function createAudioFile(
   name: string = 'test.mp3',
-  type: string = 'audio/mpeg'
+  type: string = 'audio/mpeg',
 ): File {
   return new File([''], name, { type })
 }
 
 function createVideoFile(
   name: string = 'test.mp4',
-  type: string = 'video/mp4'
+  type: string = 'video/mp4',
 ): File {
   return new File([''], name, { type })
 }
@@ -87,7 +88,7 @@ function pastedClipboard(kind: 'workflow JSON' | 'an image'): DataTransfer {
   const dataTransfer = new DataTransfer()
   dataTransfer.setData(
     'text/plain',
-    JSON.stringify({ version: '1.0', nodes: [], extra: {} })
+    JSON.stringify({ version: '1.0', nodes: [], extra: {} }),
   )
   return dataTransfer
 }
@@ -112,7 +113,7 @@ function mountRichTextEditor() {
 const mockCanvas = fromPartial<LGraphCanvas>({
   current_node: null,
   graph_mouse: [100, 200],
-  selectedItems: new Set<Positionable>()
+  selectedItems: new Set<Positionable>(),
 })
 
 function selectOnly(node: LGraphNode) {
@@ -142,7 +143,7 @@ beforeEach(() => {
     nodes: new Map(),
     links: new Map(),
     reroutes: new Map(),
-    subgraphs: new Map()
+    subgraphs: new Map(),
   }))
   vi.mocked(pasteFromCanvasClipboard).mockImplementation(vi.fn())
   mockWorkspaceStore = useWorkspaceStore()
@@ -173,7 +174,7 @@ describe('pasteImageNode', () => {
 
     await pasteImageNode(mockCanvas, dataTransfer.items)
 
-    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage', undefined)
     expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
   })
 
@@ -237,11 +238,37 @@ describe('pasteImageNodes', () => {
     const result = await pasteImageNodes(mockCanvas, [file1, file2])
 
     expect(createNode).toHaveBeenCalledTimes(2)
-    expect(createNode).toHaveBeenNthCalledWith(1, mockCanvas, 'LoadImage')
-    expect(createNode).toHaveBeenNthCalledWith(2, mockCanvas, 'LoadImage')
+    expect(createNode).toHaveBeenNthCalledWith(
+      1,
+      mockCanvas,
+      'LoadImage',
+      undefined,
+    )
+    expect(createNode).toHaveBeenNthCalledWith(
+      2,
+      mockCanvas,
+      'LoadImage',
+      undefined,
+    )
     expect(mockNode1.pasteFile).toHaveBeenCalledWith(file1)
     expect(mockNode2.pasteFile).toHaveBeenCalledWith(file2)
     expect(result).toEqual([mockNode1, mockNode2])
+  })
+
+  it('passes the node-add source through to createNode', async () => {
+    vi.mocked(createNode).mockResolvedValue(createMockNode())
+
+    await pasteImageNodes(
+      mockCanvas,
+      [createImageFile('dropped.png')],
+      'file_drop_alt',
+    )
+
+    expect(createNode).toHaveBeenCalledWith(
+      mockCanvas,
+      'LoadImage',
+      'file_drop_alt',
+    )
   })
 
   it('should handle empty file list', async () => {
@@ -262,7 +289,7 @@ describe('pasteAudioNode', () => {
 
     await pasteAudioNode(mockCanvas, dataTransfer.items)
 
-    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio')
+    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio', undefined)
     expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
   })
 
@@ -314,8 +341,18 @@ describe('pasteAudioNodes', () => {
     const result = await pasteAudioNodes(mockCanvas, [file1, file2])
 
     expect(createNode).toHaveBeenCalledTimes(2)
-    expect(createNode).toHaveBeenNthCalledWith(1, mockCanvas, 'LoadAudio')
-    expect(createNode).toHaveBeenNthCalledWith(2, mockCanvas, 'LoadAudio')
+    expect(createNode).toHaveBeenNthCalledWith(
+      1,
+      mockCanvas,
+      'LoadAudio',
+      undefined,
+    )
+    expect(createNode).toHaveBeenNthCalledWith(
+      2,
+      mockCanvas,
+      'LoadAudio',
+      undefined,
+    )
     expect(mockNode1.pasteFile).toHaveBeenCalledWith(file1)
     expect(mockNode2.pasteFile).toHaveBeenCalledWith(file2)
     expect(result).toEqual([mockNode1, mockNode2])
@@ -350,7 +387,7 @@ describe('pasteVideoNode', () => {
 
     await pasteVideoNode(mockCanvas, dataTransfer.items)
 
-    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo')
+    expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo', undefined)
     expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
   })
 
@@ -402,8 +439,18 @@ describe('pasteVideoNodes', () => {
     const result = await pasteVideoNodes(mockCanvas, [file1, file2])
 
     expect(createNode).toHaveBeenCalledTimes(2)
-    expect(createNode).toHaveBeenNthCalledWith(1, mockCanvas, 'LoadVideo')
-    expect(createNode).toHaveBeenNthCalledWith(2, mockCanvas, 'LoadVideo')
+    expect(createNode).toHaveBeenNthCalledWith(
+      1,
+      mockCanvas,
+      'LoadVideo',
+      undefined,
+    )
+    expect(createNode).toHaveBeenNthCalledWith(
+      2,
+      mockCanvas,
+      'LoadVideo',
+      undefined,
+    )
     expect(mockNode1.pasteFile).toHaveBeenCalledWith(file1)
     expect(mockNode2.pasteFile).toHaveBeenCalledWith(file2)
     expect(result).toEqual([mockNode1, mockNode2])
@@ -447,7 +494,11 @@ describe('usePaste', () => {
     document.dispatchEvent(event)
 
     await vi.waitFor(() => {
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadImage',
+        undefined,
+      )
       expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
     })
   })
@@ -486,7 +537,11 @@ describe('usePaste', () => {
     document.dispatchEvent(event)
 
     await vi.waitFor(() => {
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadAudio')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadAudio',
+        undefined,
+      )
       expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
     })
   })
@@ -495,7 +550,7 @@ describe('usePaste', () => {
     const mockNode = createMockLGraphNode({
       is_selected: true,
       pasteFile: vi.fn(),
-      pasteFiles: vi.fn()
+      pasteFiles: vi.fn(),
     })
     selectOnly(mockNode)
     mockNode.previewMediaType = 'audio'
@@ -525,7 +580,11 @@ describe('usePaste', () => {
     document.dispatchEvent(event)
 
     await vi.waitFor(() => {
-      expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadVideo')
+      expect(createNode).toHaveBeenCalledWith(
+        mockCanvas,
+        'LoadVideo',
+        undefined,
+      )
       expect(mockNode.pasteFile).toHaveBeenCalledWith(file)
     })
   })
@@ -534,7 +593,7 @@ describe('usePaste', () => {
     const mockNode = createMockLGraphNode({
       is_selected: true,
       pasteFile: vi.fn(),
-      pasteFiles: vi.fn()
+      pasteFiles: vi.fn(),
     })
     selectOnly(mockNode)
     mockNode.previewMediaType = 'video'
@@ -555,7 +614,7 @@ describe('usePaste', () => {
   it.for([
     { clipboard: 'workflow JSON', target: 'editor' },
     { clipboard: 'workflow JSON', target: 'paragraph' },
-    { clipboard: 'an image', target: 'paragraph' }
+    { clipboard: 'an image', target: 'paragraph' },
   ] as const)(
     'pasting $clipboard into a contenteditable $target leaves the graph alone',
     ({ clipboard, target }) => {
@@ -565,14 +624,14 @@ describe('usePaste', () => {
       editor[target].dispatchEvent(
         new ClipboardEvent('paste', {
           bubbles: true,
-          clipboardData: pastedClipboard(clipboard)
-        })
+          clipboardData: pastedClipboard(clipboard),
+        }),
       )
 
       expect(app.loadGraphData).not.toHaveBeenCalled()
       expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
       expect(createNode).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(['workflow JSON', 'an image'] as const)(
@@ -586,14 +645,14 @@ describe('usePaste', () => {
         new ClipboardEvent('paste', {
           bubbles: true,
           cancelable: true,
-          clipboardData: pastedClipboard(clipboard)
-        })
+          clipboardData: pastedClipboard(clipboard),
+        }),
       )
 
       expect(app.loadGraphData).not.toHaveBeenCalled()
       expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
       expect(createNode).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('should handle workflow JSON paste', async () => {
@@ -613,7 +672,7 @@ describe('usePaste', () => {
         true,
         true,
         null,
-        { initiator: 'user' }
+        { initiator: 'user' },
       )
     })
   })
@@ -621,14 +680,14 @@ describe('usePaste', () => {
   it.for([
     { version: '1.0', extra: {} },
     { version: '1.0', nodes: [] },
-    { version: '1.0', nodes: {}, extra: {} }
+    { version: '1.0', nodes: {}, extra: {} },
   ])('does not load malformed workflow JSON %j', async (workflow) => {
     usePaste()
     const dataTransfer = new DataTransfer()
     dataTransfer.setData('text/plain', JSON.stringify(workflow))
 
     document.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: dataTransfer })
+      new ClipboardEvent('paste', { clipboardData: dataTransfer }),
     )
 
     await vi.waitFor(() => {
@@ -649,8 +708,8 @@ describe('usePaste', () => {
     input.dispatchEvent(
       new ClipboardEvent('paste', {
         bubbles: true,
-        clipboardData: dataTransfer
-      })
+        clipboardData: dataTransfer,
+      }),
     )
 
     await vi.waitFor(() => {
@@ -661,7 +720,7 @@ describe('usePaste', () => {
 
   it.for([
     { clipboard: 'node JSON', collaborator: 'pasteFromClipboard' },
-    { clipboard: 'an image', collaborator: 'createNode' }
+    { clipboard: 'an image', collaborator: 'createNode' },
   ] as const)(
     'pasting $clipboard while the canvas is select-only never reaches $collaborator',
     ({ clipboard, collaborator }) => {
@@ -671,7 +730,7 @@ describe('usePaste', () => {
       })
       const collaborators = {
         pasteFromClipboard: pasteFromCanvasClipboard,
-        createNode
+        createNode,
       }
       usePaste()
       const dataTransfer =
@@ -681,11 +740,11 @@ describe('usePaste', () => {
       if (clipboard === 'node JSON') dataTransfer.setData('text/plain', '{}')
 
       document.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData: dataTransfer })
+        new ClipboardEvent('paste', { clipboardData: dataTransfer }),
       )
 
       expect(collaborators[collaborator]).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('should ignore paste when shift is down', () => {
@@ -705,7 +764,7 @@ describe('usePaste', () => {
     const mockNode = createMockLGraphNode({
       is_selected: true,
       pasteFile: vi.fn(),
-      pasteFiles: vi.fn()
+      pasteFiles: vi.fn(),
     })
     selectOnly(mockNode)
     mockNode.previewMediaType = 'image'
@@ -738,7 +797,7 @@ describe('usePaste', () => {
       groups: [],
       reroutes: [],
       links: [],
-      subgraphs: []
+      subgraphs: [],
     }
     vi.mocked(serializeItems).mockReturnValue(copiedItems(data))
     scope.run(useGraphClipboard)
@@ -750,7 +809,7 @@ describe('usePaste', () => {
     expect(insertItems).toHaveBeenCalledWith(
       mockCanvas,
       data,
-      expect.any(Object)
+      expect.any(Object),
     )
 
     scope.stop()
@@ -780,7 +839,7 @@ describe('usePaste', () => {
       expect(insertItems).toHaveBeenCalledWith(
         mockCanvas,
         data,
-        expect.any(Object)
+        expect.any(Object),
       )
     })
   })
@@ -792,7 +851,7 @@ describe('usePaste', () => {
     const dataTransfer = new DataTransfer()
     dataTransfer.setData('text/html', html)
     document.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: dataTransfer })
+      new ClipboardEvent('paste', { clipboardData: dataTransfer }),
     )
 
     await vi.waitFor(() => {
@@ -808,7 +867,7 @@ describe('usePaste', () => {
     { name: 'malformed group', data: { groups: [{ id: 1 }] } },
     { name: 'malformed reroute', data: { reroutes: [{ id: 1 }] } },
     { name: 'malformed link', data: { links: [{ id: 1 }] } },
-    { name: 'malformed subgraph', data: { subgraphs: [{ id: 'invalid' }] } }
+    { name: 'malformed subgraph', data: { subgraphs: [{ id: 'invalid' }] } },
   ])(
     'rejects malformed Comfy metadata without stale fallback: $name',
     async ({ data }) => {
@@ -821,17 +880,17 @@ describe('usePaste', () => {
       dataTransfer.setData('text/plain', 'some text')
 
       document.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData: dataTransfer })
+        new ClipboardEvent('paste', { clipboardData: dataTransfer }),
       )
 
       await vi.waitFor(() => {
         expect(insertItems).not.toHaveBeenCalled()
         expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
         expect(useToast().toasts).toContainEqual(
-          expect.objectContaining({ kind: 'error' })
+          expect.objectContaining({ kind: 'error' }),
         )
       })
-    }
+    },
   )
 
   it('rejects invalid Comfy JSON without stale fallback', async () => {
@@ -844,14 +903,14 @@ describe('usePaste', () => {
     dataTransfer.setData('text/plain', 'some text')
 
     document.dispatchEvent(
-      new ClipboardEvent('paste', { clipboardData: dataTransfer })
+      new ClipboardEvent('paste', { clipboardData: dataTransfer }),
     )
 
     await vi.waitFor(() => {
       expect(insertItems).not.toHaveBeenCalled()
       expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
     })
   })
@@ -866,7 +925,7 @@ describe('usePaste', () => {
       groups: [],
       reroutes: [],
       links: [],
-      subgraphs: []
+      subgraphs: [],
     }
     const html = clipboardHtml(data)
 
@@ -881,7 +940,7 @@ describe('usePaste', () => {
 
     await vi.waitFor(() => {
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
       expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
     })
@@ -892,8 +951,8 @@ describe('usePaste', () => {
       selectOnly(
         createMockLGraphNode({
           is_selected: true,
-          previewMediaType: 'image'
-        })
+          previewMediaType: 'image',
+        }),
       )
       scope.run(useCopy)
       usePaste()
@@ -933,8 +992,8 @@ describe('usePaste', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'info',
-          title: 'Nothing to paste into this node'
-        })
+          title: 'Nothing to paste into this node',
+        }),
       ])
     })
 
@@ -942,7 +1001,7 @@ describe('usePaste', () => {
       { fault: 'available storage', methods: [] },
       { fault: 'QuotaExceededError', methods: ['setItem'] },
       { fault: 'SecurityError on read', methods: ['getItem'] },
-      { fault: 'SecurityError', methods: ['getItem', 'setItem', 'removeItem'] }
+      { fault: 'SecurityError', methods: ['getItem', 'setItem', 'removeItem'] },
     ] satisfies {
       fault: string
       methods: ('getItem' | 'setItem' | 'removeItem')[]
@@ -953,7 +1012,7 @@ describe('usePaste', () => {
         const spies = methods.map((method) =>
           vi.spyOn(localStorage, method).mockImplementation(() => {
             throw new DOMException('Storage unavailable', fault)
-          })
+          }),
         )
         onTestFinished(() => spies.forEach((spy) => spy.mockRestore()))
         const earlier = copyNodes({ nodes: [], groups: [] })
@@ -965,10 +1024,10 @@ describe('usePaste', () => {
         expect(insertItems).toHaveBeenCalledExactlyOnceWith(
           mockCanvas,
           { nodes: [] },
-          {}
+          {},
         )
         expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('prefers a file over current graph metadata in the same paste', () => {
@@ -1022,7 +1081,7 @@ describe('usePaste', () => {
       paste(clipboardWithoutMetadata)
 
       expect(pasteFromCanvasClipboard).toHaveBeenCalledExactlyOnceWith(
-        mockCanvas
+        mockCanvas,
       )
       expect(useToast().toasts).toEqual([])
     })
@@ -1039,7 +1098,11 @@ describe('usePaste', () => {
       paste(createDataTransfer([createImageFile()]))
 
       await vi.waitFor(() => {
-        expect(createNode).toHaveBeenCalledWith(mockCanvas, 'LoadImage')
+        expect(createNode).toHaveBeenCalledWith(
+          mockCanvas,
+          'LoadImage',
+          undefined,
+        )
       })
       expect(node.pasteFile).not.toHaveBeenCalled()
     })
@@ -1048,12 +1111,12 @@ describe('usePaste', () => {
       {
         platform: 'Windows',
         wrap: (html: string) =>
-          `<html>\r\n<body>\r\n<!--StartFragment-->${html}<!--EndFragment-->\r\n</body>\r\n</html>`
+          `<html>\r\n<body>\r\n<!--StartFragment-->${html}<!--EndFragment-->\r\n</body>\r\n</html>`,
       },
       {
         platform: 'macOS',
-        wrap: (html: string) => `<meta charset='utf-8'>${html}`
-      }
+        wrap: (html: string) => `<meta charset='utf-8'>${html}`,
+      },
     ])(
       'runs the default paste for the latest copy as $platform returns it',
       ({ wrap }) => {
@@ -1067,10 +1130,10 @@ describe('usePaste', () => {
         expect(insertItems).toHaveBeenCalledExactlyOnceWith(
           mockCanvas,
           { nodes: [] },
-          {}
+          {},
         )
         expect(useToast().toasts).toEqual([])
-      }
+      },
     )
   })
 })
@@ -1127,5 +1190,33 @@ describe('cloneDataTransfer', () => {
 
     expect(cloned.getData('text/plain')).toBe('test')
     expect(Array.from(cloned.files)).toContain(file)
+  })
+})
+
+describe('usePaste project-switch isolation', () => {
+  it('skips canvas paste while a project switch is in progress', async () => {
+    const scope = effectScope()
+    const canvas = fromPartial<LGraphCanvas>({
+      selectedItems: new Set(),
+      pasteFromClipboard: vi.fn(),
+    })
+    useCanvasStore().canvas = canvas
+
+    scope.run(usePasteImpl)
+    onTestFinished(() => {
+      setProjectSwitching(false)
+      scope.stop()
+    })
+
+    setProjectSwitching(true)
+    const event = new ClipboardEvent('paste', {
+      clipboardData: createDataTransfer(),
+      bubbles: true,
+      cancelable: true,
+    })
+    document.dispatchEvent(event)
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(pasteFromCanvasClipboard).not.toHaveBeenCalled()
   })
 })

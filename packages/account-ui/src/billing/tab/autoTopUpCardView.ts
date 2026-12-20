@@ -2,7 +2,7 @@ import { formatPlanDate } from '@comfyorg/account-core/billing'
 import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
-  AutoTopUpOffView
+  AutoTopUpOffView,
 } from '@comfyorg/account-core/billing'
 
 type AutoReloadSettings = Extract<
@@ -49,6 +49,8 @@ export interface AutoTopUpCardCopy {
   readonly limit: (spent: string, limit: string) => string
   readonly limitTooltip: (date: string) => string
   readonly limitTooltipNoDate: string
+  readonly limitTooltipWithTax: (date: string) => string
+  readonly limitTooltipWithTaxNoDate: string
   readonly paused: (date: string) => string
   readonly pausedNoDate: string
   readonly pausedByRemainder: (date: string) => string
@@ -75,47 +77,47 @@ const SERVED_STATUSES: ReadonlySet<string> = new Set<ServedStatus>([
   'off',
   'on_hold',
   'paused_by_budget',
-  'on'
+  'on',
 ])
 
 const KEYS = {
   failed: {
     status: 'failed',
     action: 'update_payment',
-    actionLabel: 'updatePayment'
+    actionLabel: 'updatePayment',
   },
   turnedOff: {
     status: 'turnedOff',
     action: 'update_payment',
-    actionLabel: 'updatePayment'
+    actionLabel: 'updatePayment',
   },
   off: { status: 'off', action: 'turn_on', actionLabel: 'turnOn' },
   on_hold: {
     status: 'onHold',
     action: 'update_payment',
-    actionLabel: 'updatePayment'
+    actionLabel: 'updatePayment',
   },
   paused_by_budget: {
     status: 'limitReached',
     action: 'manage',
-    actionLabel: 'manage'
+    actionLabel: 'manage',
   },
   maximumReached: {
     status: 'maximumReached',
     action: 'manage',
-    actionLabel: 'manage'
+    actionLabel: 'manage',
   },
   noPaymentMethod: {
     status: 'off',
     action: 'update_payment',
-    actionLabel: 'addPaymentMethod'
+    actionLabel: 'addPaymentMethod',
   },
   noDefaultPaymentMethod: {
     status: 'off',
     action: 'update_payment',
-    actionLabel: 'updatePayment'
+    actionLabel: 'updatePayment',
   },
-  on: { status: 'on', action: 'manage', actionLabel: 'manage' }
+  on: { status: 'on', action: 'manage', actionLabel: 'manage' },
 } as const satisfies Record<
   AutoTopUpViewKey,
   {
@@ -128,7 +130,7 @@ const KEYS = {
 /** The card's view for served settings; an unknown served status reads as off. */
 export function autoTopUpViewKey(
   settings: AutoReloadSettings,
-  offView: AutoTopUpOffView
+  offView: AutoTopUpOffView,
 ): AutoTopUpViewKey {
   const { status } = settings
   if (!SERVED_STATUSES.has(status)) return 'off'
@@ -145,15 +147,20 @@ export function autoTopUpViewKey(
   return status
 }
 
-/** The status, action and lines the card shows for served settings. */
+/** The status, action and lines the card shows for served settings; `limitIncludesTax` says the limit tooltip includes tax. */
 export function autoTopUpCardView(
   settings: AutoReloadSettings,
   offView: AutoTopUpOffView,
   copy: AutoTopUpCardCopy,
-  locale: string
+  locale: string,
+  limitIncludesTax = false,
 ): AutoTopUpCardView {
   const key = autoTopUpViewKey(settings, offView)
-  return { key, ...KEYS[key], lines: linesFor(key, settings, copy, locale) }
+  return {
+    key,
+    ...KEYS[key],
+    lines: linesFor(key, settings, copy, locale, limitIncludesTax),
+  }
 }
 
 interface LineContext {
@@ -164,7 +171,7 @@ interface LineContext {
   tooltip: string
   budgetLine: (
     dated: (date: string) => string,
-    undated: string
+    undated: string,
   ) => AutoTopUpLine
 }
 
@@ -186,11 +193,11 @@ const LINES: Record<
     ...rule,
     settings.paused_by_budget_remainder
       ? budgetLine(copy.pausedByRemainder, copy.pausedByRemainderNoDate)
-      : budgetLine(copy.paused, copy.pausedNoDate)
+      : budgetLine(copy.paused, copy.pausedNoDate),
   ],
   maximumReached: ({ rule, copy, budgetLine }) => [
     ...rule,
-    budgetLine(copy.maximumReached, copy.maximumReachedNoDate)
+    budgetLine(copy.maximumReached, copy.maximumReachedNoDate),
   ],
   on: ({ rule, copy, settings, locale, tooltip }) =>
     settings.monthly_budget_cents === null
@@ -200,24 +207,27 @@ const LINES: Record<
           {
             text: copy.limit(
               usd(settings.spent_this_cycle_cents, locale),
-              usd(settings.monthly_budget_cents, locale)
+              usd(settings.monthly_budget_cents, locale),
             ),
-            tooltip
-          }
-        ]
+            tooltip,
+          },
+        ],
 }
 
 function linesFor(
   key: AutoTopUpViewKey,
   settings: AutoReloadSettings,
   copy: AutoTopUpCardCopy,
-  locale: string
+  locale: string,
+  limitIncludesTax: boolean,
 ): AutoTopUpLine[] {
   const resetsAt = settings.cycle_resets_at
   const resetDay =
     resetsAt === null ? null : formatPlanDate(resetsAt, locale, 'monthly')
-  const tooltip =
-    resetDay === null ? copy.limitTooltipNoDate : copy.limitTooltip(resetDay)
+  const [dated, undated] = limitIncludesTax
+    ? [copy.limitTooltipWithTax, copy.limitTooltipWithTaxNoDate]
+    : [copy.limitTooltip, copy.limitTooltipNoDate]
+  const tooltip = resetDay === null ? undated : dated(resetDay)
   return LINES[key]({
     settings,
     copy,
@@ -226,20 +236,20 @@ function linesFor(
     tooltip,
     budgetLine: (dated, undated) => ({
       text: resetDay === null ? undated : dated(resetDay),
-      tooltip
-    })
+      tooltip,
+    }),
   })
 }
 
 function ruleLines(
   { target_credits: target, threshold_credits: threshold }: AutoReloadSettings,
   copy: AutoTopUpCardCopy,
-  locale: string
+  locale: string,
 ): AutoTopUpLine[] {
   if (target === null || threshold === null) return []
   const credits = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 })
   return [
-    { text: copy.rule(credits.format(target), credits.format(threshold)) }
+    { text: copy.rule(credits.format(target), credits.format(threshold)) },
   ]
 }
 
@@ -248,6 +258,6 @@ function usd(cents: number, locale: string): string {
     style: 'currency',
     currency: 'USD',
     minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   }).format(cents / 100)
 }

@@ -24,13 +24,13 @@ export function useAgentExtensionNotices() {
       actions: [
         {
           label: t('g.manageExtensions'),
-          onClick: () => settingsDialog.show('extension')
+          onClick: () => settingsDialog.show('extension'),
         },
         {
           label: t('g.disableExtension'),
-          onClick: () => disableExtension(extension)
-        }
-      ]
+          onClick: () => disableExtension(extension),
+        },
+      ],
     })
   }
 
@@ -38,7 +38,7 @@ export function useAgentExtensionNotices() {
     [
       () => settingStore.isReady,
       () => extensionStore.agentExtensions,
-      () => extensionStore.areLateCustomNodesPending
+      () => extensionStore.areLateCustomNodesPending,
     ],
     ([settingsReady, extensions, pending]) => {
       if (!settingsReady || pending) return
@@ -52,10 +52,10 @@ export function useAgentExtensionNotices() {
         notified.add(extension.name)
         showNotice(extension)
       })
-      void settingStore.set('Comfy.Extension.SeenAgentExtensions', [
-        ...notified
+      settingStore.setInBackground('Comfy.Extension.SeenAgentExtensions', [
+        ...notified,
       ])
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

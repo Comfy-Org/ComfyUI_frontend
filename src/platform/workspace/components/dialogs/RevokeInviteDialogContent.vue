@@ -56,7 +56,7 @@ async function onRevoke() {
     dialogStore.closeDialog({ key: 'revoke-invite' })
   } catch (error) {
     toast.error(t('g.error'), {
-      description: getErrorMessage(error)
+      description: getErrorMessage(error),
     })
   } finally {
     loading.value = false

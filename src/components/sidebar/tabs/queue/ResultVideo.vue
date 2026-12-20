@@ -22,13 +22,14 @@ import { computed, onActivated, ref, useTemplateRef, watch } from 'vue'
 
 import { useTelemetry } from '@comfyorg/telemetry'
 
+import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   resultItemUrl,
-  resultItemVhsAdvancedPreviewUrl
+  resultItemVhsAdvancedPreviewUrl,
 } from '@/utils/resultItemUrl'
 import { resultItemHtmlVideoType } from '@comfyorg/api-client/results/resultItem'
 
@@ -49,13 +50,14 @@ const settingStore = useSettingStore()
 const { isExtensionInstalled, isExtensionEnabled } = useExtensionStore()
 
 const playsResolvedUrl = computed(
-  () => !!props.result.url && props.result.filenameIsDisplayName === true
+  () => !!props.result.url && props.result.filenameIsDisplayName === true,
 )
 
 const vhsPreviewFailed = ref(false)
 
 const vhsAdvancedPreviews = computed(() => {
   return (
+    !isCloud &&
     !playsResolvedUrl.value &&
     !vhsPreviewFailed.value &&
     isExtensionInstalled('VideoHelperSuite.Core') &&
@@ -68,7 +70,7 @@ const vhsAdvancedPreviews = computed(() => {
 const url = computed(() =>
   vhsAdvancedPreviews.value
     ? resultItemVhsAdvancedPreviewUrl(props.result)
-    : resultItemUrl(props.result)
+    : resultItemUrl(props.result),
 )
 
 /**
@@ -90,7 +92,7 @@ function reportLoadFailure(): void {
       attempts: 1,
       timed_out: false,
       media_error_code: mediaErrorCode,
-      vhs_preview: vhsPreview
+      vhs_preview: vhsPreview,
     })
   })
 }
@@ -106,6 +108,6 @@ watch(url, () => videoElement.value?.load(), { flush: 'post' })
 const htmlVideoType = computed(() =>
   vhsAdvancedPreviews.value
     ? 'video/webm'
-    : resultItemHtmlVideoType(props.result)
+    : resultItemHtmlVideoType(props.result),
 )
 </script>

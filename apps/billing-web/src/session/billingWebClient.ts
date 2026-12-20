@@ -25,7 +25,7 @@ import type {
   BillingTransport,
   CredentialedWebSession,
   OperationOutcomeRead,
-  WorkspaceInviteCommands
+  WorkspaceInviteCommands,
 } from '@comfyorg/account-core/billing'
 import {
   createAutoTopUpReader,
@@ -43,7 +43,7 @@ import {
   createWorkspaceInviteCommands,
   readOperationOutcome,
   sessionBillingScopeSource,
-  toBillingTelemetryEvent
+  toBillingTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type { BillingClient } from '@comfyorg/account-ui/billing'
 import { disposeBillingClient } from '@comfyorg/account-ui/billing'
@@ -61,7 +61,7 @@ import { billingWebTelemetry } from '@/telemetry/billingWebTelemetry'
 const pointerStorage: BillingOperationPointerStorage = {
   getItem: (key) => globalThis.sessionStorage.getItem(key),
   setItem: (key, value) => globalThis.sessionStorage.setItem(key, value),
-  removeItem: (key) => globalThis.sessionStorage.removeItem(key)
+  removeItem: (key) => globalThis.sessionStorage.removeItem(key),
 }
 
 function pinnedWorkspaceId(session: BillingSession): string | undefined {
@@ -94,12 +94,12 @@ export function disposeBillingWebClient(client: BillingWebClient): void {
 }
 
 export function createBillingWebClient(
-  session: BillingSession
+  session: BillingSession,
 ): BillingWebClient {
   const transport = createSessionBillingTransport({
     session,
     resolveUrl,
-    workspaceId: () => targetWorkspaceId(session)
+    workspaceId: () => targetWorkspaceId(session),
   })
   return composeBillingWebClient(transport, sessionBillingScopeSource(session))
 }
@@ -113,9 +113,9 @@ const SESSION_ENDING_REFUSALS = new Map<number, ReadonlySet<unknown>>([
       'sso_required',
       'account_outside_organization',
       'personal_workspace_disabled',
-      'workspace_access_denied'
-    ])
-  ]
+      'workspace_access_denied',
+    ]),
+  ],
 ])
 
 async function isScopedSessionRefusal(response: Response): Promise<boolean> {
@@ -134,7 +134,7 @@ async function isScopedSessionRefusal(response: Response): Promise<boolean> {
 }
 
 const TRACED_WRITE_URLS = new Map(
-  Array.from(TRACED_WRITES, ([route, write]) => [resolveUrl(route), write])
+  Array.from(TRACED_WRITES, ([route, write]) => [resolveUrl(route), write]),
 )
 
 function noteHandoffPayment(event: PaymentEvent | undefined): void {
@@ -165,20 +165,20 @@ function handoffFetch(onSessionRefused: () => void): typeof fetch {
 
 export function createHandoffBillingClient(
   session: BillingSession,
-  onSessionRefused: () => void
+  onSessionRefused: () => void,
 ): BillingWebClient {
   const transport = createSessionBillingTransport({
     session,
     resolveUrl,
     workspaceId: () => pinnedWorkspaceId(session),
-    fetchImpl: handoffFetch(onSessionRefused)
+    fetchImpl: handoffFetch(onSessionRefused),
   })
   const client = composeBillingWebClient(
     transport,
-    sessionBillingScopeSource(session)
+    sessionBillingScopeSource(session),
   )
   client.lifecycle.subscribe((operation) =>
-    noteHandoffPayment(paymentEventOf(operation))
+    noteHandoffPayment(paymentEventOf(operation)),
   )
   return client
 }
@@ -186,13 +186,13 @@ export function createHandoffBillingClient(
 /** Reads how the payment an ended handoff tab is still checking ended, with the bearer that tab kept. */
 export function readPaymentOutcome(
   { reference, token }: CheckingPayment,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<OperationOutcomeRead> {
   return readOperationOutcome({
     operationId: reference,
     token,
     resolveUrl,
-    signal
+    signal,
   })
 }
 
@@ -210,14 +210,14 @@ export function createWebSessionBillingClient(unified: {
     resolveUrl,
     scopeSource,
     webSession,
-    fetchImpl
+    fetchImpl,
   })
   return composeBillingWebClient(transport, unified.scopeSource)
 }
 
 function composeBillingWebClient(
   transport: BillingTransport,
-  scopeSource: BillingScopeSource
+  scopeSource: BillingScopeSource,
 ): BillingWebClient {
   const readerOptions = { transport, scopeSource }
   const capabilities = createCapabilitiesReader(readerOptions)
@@ -234,7 +234,7 @@ function composeBillingWebClient(
     retainSettledPointer: true,
     embeddedCheckoutAvailable: () => billingWebStripeKey() !== undefined,
     onTelemetry: (event) =>
-      billingWebTelemetry.trackBillingEvent(toBillingTelemetryEvent(event))
+      billingWebTelemetry.trackBillingEvent(toBillingTelemetryEvent(event)),
   })
 
   return {
@@ -253,7 +253,7 @@ function composeBillingWebClient(
       lifecycle,
       statusReader: status,
       capabilities,
-      credits
-    })
+      credits,
+    }),
   }
 }

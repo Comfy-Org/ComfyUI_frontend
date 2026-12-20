@@ -19,7 +19,7 @@ function workflowWithId(id: string | undefined): ComfyWorkflowJSON {
     links: [],
     groups: [],
     extra: {},
-    version: 0.4
+    version: 0.4,
   }
 }
 
@@ -33,7 +33,7 @@ describe('api queuePrompt workflow_metadata', () => {
   async function postedBody(id: string | undefined) {
     await api.queuePrompt(0, {
       output: {},
-      workflow: workflowWithId(id)
+      workflow: workflowWithId(id),
     })
     const [, init] = fetchApiSpy.mock.calls[0]
     if (typeof init?.body !== 'string')
@@ -44,19 +44,19 @@ describe('api queuePrompt workflow_metadata', () => {
   it.for([
     {
       name: 'a routable workflow id',
-      id: '11111111-2222-3333-4444-555555555555'
+      id: '11111111-2222-3333-4444-555555555555',
     },
-    { name: 'an id the server did not normalise', id: 'graph-7' }
+    { name: 'an id the server did not normalise', id: 'graph-7' },
   ])('sends $name as workflow_metadata', async ({ id }) => {
     expect(await postedBody(id)).toMatchObject({
-      workflow_metadata: { workflow_id: id }
+      workflow_metadata: { workflow_id: id },
     })
   })
 
   it.for([
     { name: 'the all-zero sentinel', id: zeroUuid },
     { name: 'an absent id', id: undefined },
-    { name: 'an empty id', id: '' }
+    { name: 'an empty id', id: '' },
   ])('omits workflow_metadata for $name', async ({ id }) => {
     expect(await postedBody(id)).not.toHaveProperty('workflow_metadata')
   })
@@ -88,7 +88,7 @@ describe('api queuePrompt loaded release', () => {
     api.loadedReleaseId = 'r-2'
 
     expect(await postedHeaders()).toMatchObject({
-      'Comfy-Loaded-Release': 'r-2'
+      'Comfy-Loaded-Release': 'r-2',
     })
   })
 

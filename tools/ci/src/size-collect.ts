@@ -28,7 +28,7 @@ async function run() {
   if (existsSync(assetsDir)) {
     const files = await readdir(assetsDir)
     const jsFiles = files.filter(
-      (file) => file.endsWith('.js') && !file.includes('legacy')
+      (file) => file.endsWith('.js') && !file.includes('legacy'),
     )
 
     for (const file of jsFiles) {
@@ -45,14 +45,14 @@ async function run() {
         category,
         size,
         gzip,
-        brotli
+        brotli,
       })
 
       console.log(
         `${pico.green(file)} ${pico.dim(`[${category}]`)} - ` +
           `Size: ${prettyBytes(size)} / ` +
           `Gzip: ${prettyBytes(gzip)} / ` +
-          `Brotli: ${prettyBytes(brotli)}`
+          `Brotli: ${prettyBytes(brotli)}`,
       )
     }
   }
@@ -64,12 +64,12 @@ async function run() {
     await writeFile(
       path.join(sizeDir, fileName),
       JSON.stringify(bundle, null, 2),
-      'utf-8'
+      'utf-8',
     )
   }
 
   console.log(
-    pico.green(`\n✓ Collected size data for ${bundles.length} bundles\n`)
+    pico.green(`\n✓ Collected size data for ${bundles.length} bundles\n`),
   )
   console.log(pico.blue(`Data saved to: ${sizeDir}\n`))
 }

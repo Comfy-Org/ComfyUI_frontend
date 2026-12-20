@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { VideoPreview } from '@e2e/fixtures/components/VideoPreview'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -15,7 +15,7 @@ const CENTER_TOLERANCE_PX = 1
 const videoShapeFixtures = [
   [file2, 'landscape'],
   [file3, 'square'],
-  [file4, 'portrait']
+  [file4, 'portrait'],
 ] as const
 
 type ThumbnailShape = (typeof videoShapeFixtures)[number][1]
@@ -36,7 +36,7 @@ interface VideoPreviewLayout {
 }
 
 async function readVideoPreviewLayout(
-  preview: Locator
+  preview: Locator,
 ): Promise<VideoPreviewLayout | null> {
   return await preview.evaluate((previewElement) => {
     const video = previewElement.querySelector('video')
@@ -58,7 +58,7 @@ async function readVideoPreviewLayout(
       videoIntrinsicHeight: video.videoHeight,
       videoIntrinsicWidth: video.videoWidth,
       videoX: videoRect.x,
-      videoY: videoRect.y
+      videoY: videoRect.y,
     }
   })
 }
@@ -73,16 +73,16 @@ async function requireBoundingBox(locator: Locator, subject: string) {
 async function expectNodeBoxUnchanged(
   locator: Locator,
   before: { height: number; width: number },
-  subject: string
+  subject: string,
 ) {
   const after = await requireBoundingBox(locator, subject)
   expect(
     Math.abs(after.width - before.width),
-    `${subject} should not change node width`
+    `${subject} should not change node width`,
   ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX)
   expect(
     Math.abs(after.height - before.height),
-    `${subject} should not change node height`
+    `${subject} should not change node height`,
   ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX)
 }
 
@@ -108,7 +108,7 @@ function objectPositionFractions(objectPosition: string) {
 
   return {
     x: objectPositionFraction(x),
-    y: objectPositionFraction(y)
+    y: objectPositionFraction(y),
   }
 }
 
@@ -119,7 +119,7 @@ function getPaintedVideoRect({
   videoIntrinsicHeight,
   videoIntrinsicWidth,
   videoX,
-  videoY
+  videoY,
 }: VideoPreviewLayout) {
   const videoAspectRatio = videoIntrinsicWidth / videoIntrinsicHeight
   const boxAspectRatio = videoBoxWidth / videoBoxHeight
@@ -137,18 +137,18 @@ function getPaintedVideoRect({
     height: paintedHeight,
     width: paintedWidth,
     x: videoX + (videoBoxWidth - paintedWidth) * position.x,
-    y: videoY + (videoBoxHeight - paintedHeight) * position.y
+    y: videoY + (videoBoxHeight - paintedHeight) * position.y,
   }
 }
 
 function expectAspectRatioMatchesShape(
   aspectRatio: number,
-  shape: ThumbnailShape
+  shape: ThumbnailShape,
 ) {
   if (shape === 'landscape') {
     expect(
       aspectRatio,
-      'landscape fixture should be wider than tall'
+      'landscape fixture should be wider than tall',
     ).toBeGreaterThan(1)
     return
   }
@@ -156,14 +156,14 @@ function expectAspectRatioMatchesShape(
   if (shape === 'portrait') {
     expect(
       aspectRatio,
-      'portrait fixture should be taller than wide'
+      'portrait fixture should be taller than wide',
     ).toBeLessThan(1)
     return
   }
 
   expect(
     Math.abs(aspectRatio - 1),
-    'square fixture should have matching width and height'
+    'square fixture should have matching width and height',
   ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX / 100)
 }
 
@@ -180,7 +180,7 @@ async function expectCenteredVideoPreview(preview: Locator) {
 
   expect(
     layout.wrapperHeight,
-    'video preview should keep a usable minimum frame height'
+    'video preview should keep a usable minimum frame height',
   ).toBeGreaterThanOrEqual(MIN_PREVIEW_FRAME_HEIGHT - CENTER_TOLERANCE_PX)
   expect(layout.videoBoxWidth).toBeGreaterThan(0)
   expect(layout.videoBoxHeight).toBeGreaterThan(0)
@@ -198,23 +198,23 @@ async function expectCenteredVideoPreview(preview: Locator) {
 
   expect(
     Math.abs(paintedVideoCenterX - wrapperCenterX),
-    'painted video should be horizontally centered in the preview space'
+    'painted video should be horizontally centered in the preview space',
   ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX)
   expect(
     Math.abs(paintedVideoCenterY - wrapperCenterY),
-    'painted video should be vertically centered in the preview space'
+    'painted video should be vertically centered in the preview space',
   ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX)
   expect(layout.videoBoxWidth).toBeLessThanOrEqual(
-    layout.wrapperWidth + CENTER_TOLERANCE_PX
+    layout.wrapperWidth + CENTER_TOLERANCE_PX,
   )
   expect(layout.videoBoxHeight).toBeLessThanOrEqual(
-    layout.wrapperHeight + CENTER_TOLERANCE_PX
+    layout.wrapperHeight + CENTER_TOLERANCE_PX,
   )
   expect(paintedVideo.width).toBeLessThanOrEqual(
-    layout.wrapperWidth + CENTER_TOLERANCE_PX
+    layout.wrapperWidth + CENTER_TOLERANCE_PX,
   )
   expect(paintedVideo.height).toBeLessThanOrEqual(
-    layout.wrapperHeight + CENTER_TOLERANCE_PX
+    layout.wrapperHeight + CENTER_TOLERANCE_PX,
   )
 
   return layout
@@ -242,7 +242,7 @@ test.describe(
 
       await test.step('Upload a video file', async () => {
         await loadVideo.upload.setInputFiles(
-          assetPath(`workflowInMedia/${file1}`)
+          assetPath(`workflowInMedia/${file1}`),
         )
         comfyFiles.deleteAfterTest({ filename: file1, type: 'input' })
         await expect(loadVideoNode).toContainText(file1)
@@ -257,12 +257,12 @@ test.describe(
           const initialSrc = await loadVideo.videoSrc()
           const nodeBoxBeforeLoad = await requireBoundingBox(
             loadVideoNode,
-            `Load Video node before loading ${filename}`
+            `Load Video node before loading ${filename}`,
           )
           await loadVideo.upload.setInputFiles(assetPath(`video/${filename}`))
           comfyFiles.deleteAfterTest({
             filename,
-            type: 'input'
+            type: 'input',
           })
           await expect(loadVideoNode).toContainText(filename)
           await expect.poll(() => loadVideo.videoSrc()).not.toEqual(initialSrc)
@@ -271,7 +271,7 @@ test.describe(
           await expectNodeBoxUnchanged(
             loadVideoNode,
             nodeBoxBeforeLoad,
-            `Load Video node after loading ${filename}`
+            `Load Video node after loading ${filename}`,
           )
           const updatedVideoAspectRatio =
             layout.videoIntrinsicWidth / layout.videoIntrinsicHeight
@@ -283,10 +283,10 @@ test.describe(
       await test.step('Keep video centered after horizontal resize', async () => {
         const nodeBox = await requireBoundingBox(
           loadVideoNode,
-          'Load Video node before horizontal resize'
+          'Load Video node before horizontal resize',
         )
         const initialLayout = await expectCenteredVideoPreview(
-          loadVideo.preview
+          loadVideo.preview,
         )
 
         await loadVideoFixture.resizeFromCorner('SE', 180, 0)
@@ -297,21 +297,21 @@ test.describe(
         const layout = await expectCenteredVideoPreview(loadVideo.preview)
         expect(
           layout.wrapperWidth - initialLayout.wrapperWidth,
-          'video preview space should grow with a wider node'
+          'video preview space should grow with a wider node',
         ).toBeGreaterThan(100)
         expect(
           Math.abs(layout.wrapperHeight - initialLayout.wrapperHeight),
-          'horizontal resize should not change the preview space height'
+          'horizontal resize should not change the preview space height',
         ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX)
       })
 
       await test.step('Keep video centered after vertical resize', async () => {
         const nodeBox = await requireBoundingBox(
           loadVideoNode,
-          'Load Video node before vertical resize'
+          'Load Video node before vertical resize',
         )
         const initialLayout = await expectCenteredVideoPreview(
-          loadVideo.preview
+          loadVideo.preview,
         )
 
         await loadVideoFixture.resizeFromCorner('SE', 0, 180)
@@ -322,11 +322,11 @@ test.describe(
         const layout = await expectCenteredVideoPreview(loadVideo.preview)
         expect(
           layout.wrapperHeight - initialLayout.wrapperHeight,
-          'video preview space should grow with a taller node'
+          'video preview space should grow with a taller node',
         ).toBeGreaterThan(100)
         expect(
           Math.abs(layout.wrapperWidth - initialLayout.wrapperWidth),
-          'vertical resize should not change the preview space width'
+          'vertical resize should not change the preview space width',
         ).toBeLessThanOrEqual(CENTER_TOLERANCE_PX)
       })
 
@@ -344,11 +344,11 @@ test.describe(
                 ...names.map((filename) => ({
                   type: 'input' as const,
                   filename,
-                  subfolder: ''
-                }))
+                  subfolder: '',
+                })),
               )
             },
-            [file1, file2]
+            [file1, file2],
           )
         } finally {
           await comfyPage.menu.topbar.setVueNodesEnabled(true)
@@ -372,5 +372,5 @@ test.describe(
         expect(download.suggestedFilename()).toBe(file2)
       })
     })
-  }
+  },
 )

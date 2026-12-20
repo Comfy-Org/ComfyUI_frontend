@@ -7,7 +7,7 @@ import MenuSeparator from '@comfyorg/design-system/menu/MenuSeparator'
 import { SKILL_CATALOG_STATUS_LABELS } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type {
   BuiltinSkillCatalogStatus,
-  SkillCatalogStatus
+  SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import ComposerBuiltinSkillsGroup from './ComposerBuiltinSkillsGroup.vue'
@@ -18,7 +18,7 @@ const {
   statusMessage,
   comfySkills = [],
   comfyStatus,
-  comfyStatusMessage
+  comfyStatusMessage,
 } = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus
@@ -36,7 +36,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const userSkillsLabelId = useId()
 const showComfyGroup = computed(
-  () => comfySkills.length > 0 || comfyStatus !== undefined
+  () => comfySkills.length > 0 || comfyStatus !== undefined,
 )
 </script>
 
@@ -57,6 +57,7 @@ const showComfyGroup = computed(
       <MenuItem
         v-for="skill in skills"
         :key="skill.name"
+        class="cursor-pointer"
         :aria-label="skill.name"
         :aria-description="skill.description"
         @select="emit('pick', skill)"
@@ -78,7 +79,11 @@ const showComfyGroup = computed(
       >
         {{ statusMessage ?? t(SKILL_CATALOG_STATUS_LABELS[status]) }}
       </div>
-      <MenuItem v-if="status === 'failed'" @select.prevent="emit('retry')">
+      <MenuItem
+        v-if="status === 'failed'"
+        class="cursor-pointer"
+        @select.prevent="emit('retry')"
+      >
         <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
         <span>{{ t('g.retry') }}</span>
       </MenuItem>
@@ -96,7 +101,7 @@ const showComfyGroup = computed(
   </div>
   <div data-testid="skills-submenu-footer" class="shrink-0 px-1 pb-1">
     <MenuSeparator class="mt-0" />
-    <MenuItem @select="emit('manage')">
+    <MenuItem class="cursor-pointer" @select="emit('manage')">
       <i aria-hidden="true" class="icon-[lucide--settings-2]" />
       <span>{{ t('agent.manageSkills') }}</span>
     </MenuItem>

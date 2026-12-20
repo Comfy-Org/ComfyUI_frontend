@@ -6,14 +6,14 @@ import { createI18n } from 'vue-i18n'
 import HdriMenuGroup from '@/extensions/core/load3d/components/menubar/HdriMenuGroup.vue'
 import type {
   HDRIConfig,
-  LightConfig
+  LightConfig,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function makeConfig(hdri?: Partial<HDRIConfig>): LightConfig {
@@ -25,9 +25,9 @@ function makeConfig(hdri?: Partial<HDRIConfig>): LightConfig {
           hdriPath: '',
           showAsBackground: false,
           intensity: 1,
-          ...hdri
+          ...hdri,
         }
-      : undefined
+      : undefined,
   }
 }
 
@@ -40,7 +40,7 @@ type Props = {
 function renderGroup(props: Props = {}) {
   const result = render(HdriMenuGroup, {
     props: { config: makeConfig({}), ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup() }
 }
@@ -56,7 +56,7 @@ describe('HdriMenuGroup', () => {
     renderGroup({ config: makeConfig({ hdriPath: '' }), sceneHasImage: true })
 
     expect(
-      screen.queryByRole('button', { name: 'Upload' })
+      screen.queryByRole('button', { name: 'Upload' }),
     ).not.toBeInTheDocument()
   })
 

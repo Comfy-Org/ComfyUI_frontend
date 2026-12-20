@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   LGraph,
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
@@ -19,7 +19,7 @@ function createCanvas() {
     graph: null,
     subgraph: undefined,
     setGraph: vi.fn(),
-    animateToBounds: vi.fn()
+    animateToBounds: vi.fn(),
   })
   vi.mocked(canvas.setGraph).mockImplementation((graph) => {
     canvas.graph = graph
@@ -31,7 +31,7 @@ let navigationStore: ReturnType<typeof useSubgraphNavigationStore>
 const animationFrame = vi.hoisted(() => vi.fn())
 
 vi.mock(import('@/composables/canvas/visibleCanvasViewport'), () => ({
-  visibleCanvasViewport: () => viewport
+  visibleCanvasViewport: () => viewport,
 }))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => routeHash }))
@@ -41,8 +41,8 @@ vi.mock<unknown>(import('vue-router'), () => ({
   useRouter: () => ({
     push: vi.fn(),
     replace: vi.fn(),
-    options: { history: { state: {} } }
-  })
+    options: { history: { state: {} } },
+  }),
 }))
 
 import { useFocusNode } from './useFocusNode'
@@ -60,7 +60,7 @@ describe('useFocusNode', () => {
       async (graph: LGraph) => {
         canvasStore.canvas!.graph = graph
         return true
-      }
+      },
     )
     animationFrame.mockReset()
     animationFrame.mockImplementation((callback: FrameRequestCallback) => {
@@ -89,7 +89,7 @@ describe('useFocusNode', () => {
     expect(navigationStore.navigateToGraph).toHaveBeenCalledWith(graph)
     expect(canvasStore.canvas!.setGraph).not.toHaveBeenCalled()
     expect(canvasStore.canvas!.animateToBounds).toHaveBeenCalledWith(bounds, {
-      viewport
+      viewport,
     })
   })
 
@@ -97,7 +97,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: false, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [10, 20, 30, 40]
+      boundingRect: [10, 20, 30, 40],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     const staleCanvas = canvasStore.canvas!
@@ -113,7 +113,7 @@ describe('useFocusNode', () => {
     expect(staleCanvas.animateToBounds).not.toHaveBeenCalled()
     expect(replacementCanvas.animateToBounds).toHaveBeenCalledWith(
       node.boundingRect,
-      { viewport }
+      { viewport },
     )
   })
 
@@ -121,7 +121,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: false, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [10, 20, 30, 40]
+      boundingRect: [10, 20, 30, 40],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     const staleCanvas = canvasStore.canvas!
@@ -140,7 +140,7 @@ describe('useFocusNode', () => {
     const competingGraph = { isRootGraph: true } as LGraph
     const node = {
       graph,
-      boundingRect: [10, 20, 30, 40]
+      boundingRect: [10, 20, 30, 40],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     const focusPromise = useFocusNode().focusNodeInstance(node)
@@ -157,7 +157,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: true, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [1, 2, 3, 4]
+      boundingRect: [1, 2, 3, 4],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     canvasStore.canvas!.graph = graph
@@ -167,7 +167,7 @@ describe('useFocusNode', () => {
     expect(canvasStore.canvas!.setGraph).not.toHaveBeenCalled()
     expect(canvasStore.canvas!.animateToBounds).toHaveBeenCalledWith(
       node.boundingRect,
-      { viewport }
+      { viewport },
     )
   })
 
@@ -175,7 +175,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: false, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [1, 2, 3, 4]
+      boundingRect: [1, 2, 3, 4],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     vi.mocked(navigationStore.navigateToGraph).mockImplementation(async () => {
@@ -192,7 +192,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: true, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [1, 2, 3, 4]
+      boundingRect: [1, 2, 3, 4],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     canvasStore.canvas!.graph = graph
@@ -206,7 +206,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: false, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [1, 2, 3, 4]
+      boundingRect: [1, 2, 3, 4],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     vi.mocked(navigationStore.navigateToGraph).mockImplementation(async () => {
@@ -224,7 +224,7 @@ describe('useFocusNode', () => {
     const graph = { isRootGraph: false, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [1, 2, 3, 4]
+      boundingRect: [1, 2, 3, 4],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     const staleCanvas = canvasStore.canvas!
@@ -246,7 +246,7 @@ describe('useFocusNode', () => {
     const otherGraph = { isRootGraph: false, nodes: [] } as unknown as LGraph
     const node = {
       graph,
-      boundingRect: [1, 2, 3, 4]
+      boundingRect: [1, 2, 3, 4],
     } as unknown as LGraphNode
     graph.nodes.push(node)
     vi.mocked(navigationStore.navigateToGraph).mockImplementation(async () => {

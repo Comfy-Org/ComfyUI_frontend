@@ -15,7 +15,7 @@ export type PromptQueueRow = {
 const {
   items,
   expanded = true,
-  editDisabled = false
+  editDisabled = false,
 } = defineProps<{
   items: readonly PromptQueueRow[]
   expanded?: boolean
@@ -67,7 +67,7 @@ function statusIcon(status: PromptQueueRowStatus): string {
             'size-3.5',
             expanded
               ? 'icon-[lucide--chevron-down]'
-              : 'icon-[lucide--chevron-up]'
+              : 'icon-[lucide--chevron-up]',
           )
         "
       />
@@ -87,7 +87,7 @@ function statusIcon(status: PromptQueueRowStatus): string {
           :class="
             cn(
               'min-w-0 flex-1 truncate text-xs text-muted-foreground',
-              item.status === 'running' && 'agent-shimmer-text'
+              item.status === 'running' && 'agent-shimmer-text',
             )
           "
         >

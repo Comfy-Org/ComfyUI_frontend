@@ -2,13 +2,13 @@ import {
   MAX_DESCRIPTION_CODE_POINTS,
   MAX_NAME_LENGTH,
   PACK_NAME_PATTERN,
-  codePointLength
+  codePointLength,
 } from '@/platform/skills/types'
 
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import type {
   PromptSnapshot,
-  WorkflowReference
+  WorkflowReference,
 } from '@/workbench/extensions/agent/types/workflowReference'
 
 // encodeURIComponent throws on an unpaired UTF-16 surrogate. The ES2023 lib
@@ -26,11 +26,11 @@ export function serializeSkillReference(skill: SkillReferenceMetadata): string {
 
 export function parseSkillReferenceText(
   content: string,
-  workflowReferences: WorkflowReference[] = []
+  workflowReferences: WorkflowReference[] = [],
 ): PromptSnapshot {
   for (const match of content.matchAll(
     // Tolerates a legacy `&id`; skills resolve by name.
-    /(\[Use the saved skill \/([A-Za-z0-9._-]+)\]\(skill:\/\/\2\?description=([^\s)&]*))(?:&id=[A-Za-z0-9_-]{1,128})?\)/g
+    /(\[Use the saved skill \/([A-Za-z0-9._-]+)\]\(skill:\/\/\2\?description=([^\s)&]*))(?:&id=[A-Za-z0-9_-]{1,128})?\)/g,
   )) {
     const [, canonical, name] = match
     if (name.length > MAX_NAME_LENGTH || !PACK_NAME_PATTERN.test(name)) continue
@@ -52,16 +52,16 @@ export function parseSkillReferenceText(
         textOffset:
           reference.textOffset <= start
             ? reference.textOffset
-            : Math.max(start, reference.textOffset - match[0].length)
+            : Math.max(start, reference.textOffset - match[0].length),
       })),
       skillReference: {
         name,
         description,
         textOffset: start,
         workflowIndex: workflowReferences.filter(
-          (reference) => reference.textOffset <= start
-        ).length
-      }
+          (reference) => reference.textOffset <= start,
+        ).length,
+      },
     }
   }
   return { text: content, workflowReferences }

@@ -14,7 +14,7 @@ const {
   blockedReason,
   ariaDisabled,
   cancelEditDisabled,
-  disabled
+  disabled,
 } = defineProps<{
   editing: boolean
   showStop: boolean

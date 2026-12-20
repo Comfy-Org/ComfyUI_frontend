@@ -2,13 +2,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { blankGraph, defaultGraph } from '@/scripts/defaultGraph'
+import {
+  blankGraph,
+  defaultGraph,
+  stableDiffusion15Graph,
+  zImageTurboGraph,
+} from '@/scripts/defaultGraph'
 
 import {
   getDefaultWorkflow,
   initDefaultWorkflow,
-  resetDefaultWorkflowForTesting
+  resetDefaultWorkflowForTesting,
 } from './defaultWorkflowService'
 
 vi.mock(import('@/scripts/api'))
@@ -20,13 +26,13 @@ const PREFETCH_TIMEOUT_MS = 10_000
 
 const servedWorkflow: ComfyWorkflowJSON = {
   ...blankGraph,
-  last_node_id: 42
+  last_node_id: 42,
 }
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -37,14 +43,14 @@ function errorResponse(status: number): Response {
 function notJsonResponse(): Response {
   return new Response('<html>nope</html>', {
     status: 200,
-    headers: { 'Content-Type': 'text/html' }
+    headers: { 'Content-Type': 'text/html' },
   })
 }
 
 function stalledBodyResponse(): Response {
   return new Response(new ReadableStream({ start() {} }), {
     status: 200,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -54,12 +60,12 @@ function abortingBodyResponse(signal: AbortSignal): Response {
       start(controller) {
         signal.addEventListener('abort', () => {
           controller.error(
-            new DOMException('The operation was aborted.', 'AbortError')
+            new DOMException('The operation was aborted.', 'AbortError'),
           )
         })
-      }
+      },
     }),
-    { status: 200, headers: { 'Content-Type': 'application/json' } }
+    { status: 200, headers: { 'Content-Type': 'application/json' } },
   )
 }
 
@@ -81,7 +87,7 @@ describe('defaultWorkflowService', () => {
 
     expect(fetchApi).toHaveBeenCalledWith(
       '/default_workflow',
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
     expect(getDefaultWorkflow()).toEqual(servedWorkflow)
   })
@@ -120,8 +126,8 @@ describe('defaultWorkflowService', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'default_workflow_route_unavailable'
-      })
+        errorType: 'default_workflow_route_unavailable',
+      }),
     )
   })
 
@@ -133,7 +139,7 @@ describe('defaultWorkflowService', () => {
     expect(getDefaultWorkflow()).toEqual(defaultGraph)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'default_workflow_invalid' })
+      expect.objectContaining({ errorType: 'default_workflow_invalid' }),
     )
   })
 
@@ -145,7 +151,7 @@ describe('defaultWorkflowService', () => {
     expect(getDefaultWorkflow()).toEqual(defaultGraph)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'default_workflow_fetch_failed' })
+      expect.objectContaining({ errorType: 'default_workflow_fetch_failed' }),
     )
   })
 
@@ -162,7 +168,7 @@ describe('defaultWorkflowService', () => {
     await Promise.all([
       initDefaultWorkflow(),
       initDefaultWorkflow(),
-      initDefaultWorkflow()
+      initDefaultWorkflow(),
     ])
     await initDefaultWorkflow()
 
@@ -180,7 +186,7 @@ describe('defaultWorkflowService', () => {
     expect(getDefaultWorkflow()).toEqual(defaultGraph)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'default_workflow_timed_out' })
+      expect.objectContaining({ errorType: 'default_workflow_timed_out' }),
     )
     vi.useRealTimers()
   })
@@ -196,7 +202,7 @@ describe('defaultWorkflowService', () => {
     expect(getDefaultWorkflow()).toEqual(defaultGraph)
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
-      expect.objectContaining({ errorType: 'default_workflow_timed_out' })
+      expect.objectContaining({ errorType: 'default_workflow_timed_out' }),
     )
     vi.useRealTimers()
   })
@@ -217,7 +223,7 @@ describe('defaultWorkflowService', () => {
   it('reports the timeout once when the abort makes the body reject', async () => {
     vi.useFakeTimers()
     fetchApi.mockImplementation((_route, options) =>
-      Promise.resolve(abortingBodyResponse(options!.signal!))
+      Promise.resolve(abortingBodyResponse(options!.signal!)),
     )
 
     const ready = initDefaultWorkflow()
@@ -234,8 +240,8 @@ describe('defaultWorkflowService', () => {
     fetchApi.mockResolvedValue(
       jsonResponse({
         ...servedWorkflow,
-        id: '11111111-1111-4111-8111-111111111111'
-      })
+        id: '11111111-1111-4111-8111-111111111111',
+      }),
     )
 
     await initDefaultWorkflow()
@@ -245,6 +251,24 @@ describe('defaultWorkflowService', () => {
 
   it('never exposes a document id, so each caller mints its own', () => {
     expect(getDefaultWorkflow()).not.toHaveProperty('id')
+  })
+})
+
+describe('defaultWorkflowService with a named graph selected', () => {
+  beforeEach(() => {
+    resetDefaultWorkflowForTesting()
+    fetchApi.mockResolvedValue(jsonResponse(servedWorkflow))
+  })
+
+  it.for([
+    ['Stable Diffusion 1.5', stableDiffusion15Graph],
+    ['Z-Image Turbo', zImageTurboGraph],
+  ] as const)('uses %s over the served workflow', async ([option, graph]) => {
+    vi.spyOn(useSettingStore(), 'get').mockReturnValue(option)
+
+    await initDefaultWorkflow()
+
+    expect(getDefaultWorkflow()).toEqual(graph)
   })
 })
 

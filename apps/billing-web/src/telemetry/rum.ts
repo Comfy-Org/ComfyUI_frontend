@@ -9,7 +9,7 @@ import {
   isRumErrorNoise,
   redactSensitiveText,
   REPORTED_ERROR_PREFIX,
-  stripUrlQuery
+  stripUrlQuery,
 } from '@comfyorg/shared-frontend-utils/telemetry'
 
 import type { BillingWebEnv } from '@/config/env'
@@ -59,7 +59,7 @@ const DEPLOY_ENV_BY_BILLING_WEB_ENV: Readonly<
 > = {
   production: 'prod-v2',
   staging: 'stg-v2',
-  test: 'test-v2'
+  test: 'test-v2',
 }
 
 /**
@@ -68,7 +68,7 @@ const DEPLOY_ENV_BY_BILLING_WEB_ENV: Readonly<
  */
 export function initBillingWebRum({
   hostname,
-  version
+  version,
 }: BillingWebRumOptions): void {
   const family = resolveHostEnv(hostname)
   if (!family || datadogRum.getInitConfiguration()) return
@@ -81,7 +81,7 @@ export function initBillingWebRum({
     beforeSend: billingWebRumBeforeSend,
     sessionSampleRate: 100,
     sessionReplaySampleRate: 0,
-    sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE
+    sessionPersistence: COMFY_RUM_SESSION_PERSISTENCE,
   })
 }
 
@@ -95,7 +95,7 @@ function changesUnderRedaction(text: string | undefined): boolean {
 function hasSensitiveCause({ causes = [] }: ScrubbableError): boolean {
   return causes.some(
     ({ message, stack }) =>
-      changesUnderRedaction(message) || changesUnderRedaction(stack)
+      changesUnderRedaction(message) || changesUnderRedaction(stack),
   )
 }
 
@@ -152,25 +152,25 @@ export function clearRumUser(): void {
 /** Never throws: a failing reporter must not become a second failure in the billing flow. */
 export function reportBillingWebError(
   cause: unknown,
-  { errorType, context }: ReportBillingWebErrorOptions
+  { errorType, context }: ReportBillingWebErrorOptions,
 ): void {
   try {
     const error = cause instanceof Error ? cause : new Error(String(cause))
     console.error(
       `${REPORTED_ERROR_PREFIX}${errorType}`,
-      redactSensitiveText(error.message)
+      redactSensitiveText(error.message),
     )
     datadogRum.addError(
       Object.assign(new Error(error.message), {
         name: errorType,
-        stack: error.stack
+        stack: error.stack,
       }),
       {
         ...context,
         error_type: errorType,
         surface: 'billing',
-        billing_surface: 'billing_web'
-      }
+        billing_surface: 'billing_web',
+      },
     )
   } catch {
     return

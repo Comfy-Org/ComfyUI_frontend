@@ -9,7 +9,7 @@
     >
       {{
         $t('workspacePanel.billingTab.plan.actions.stay', {
-          plan: stay.planName
+          plan: stay.planName,
         })
       }}
     </Button>
@@ -37,13 +37,13 @@ import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
   resumeIntent,
-  stayIntent
+  stayIntent,
 } from '@comfyorg/account-core/billing'
 import type {
   PlanConfirmEvent,
   PlanConfirmState,
   PlanLifecycleIntent,
-  PlanRowState
+  PlanRowState,
 } from '@comfyorg/account-core/billing'
 import BillingPlanConfirmDialog from '@/platform/billing/components/billingTab/BillingPlanConfirmDialog.vue'
 import { usePlanLifecycleCommands } from '@/platform/billing/components/billingTab/usePlanLifecycleCommands'

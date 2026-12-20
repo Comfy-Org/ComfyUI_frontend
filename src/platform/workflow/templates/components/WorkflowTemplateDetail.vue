@@ -7,7 +7,7 @@ import WorkflowTemplateDetailGroup from '@/platform/workflow/templates/component
 import Button from '@comfyorg/design-system/button/Button'
 import type {
   TemplateDetailGroup,
-  TemplateAssetSetup
+  TemplateAssetSetup,
 } from '@/platform/workflow/templates/types/templateDetail'
 
 const {
@@ -17,7 +17,7 @@ const {
   cloudUrl,
   isPartnerNode = false,
   openPending = false,
-  assetSetup
+  assetSetup,
 } = defineProps<{
   title: string
   description: string
@@ -49,7 +49,7 @@ const downloadAssetsAndOpenLabel = computed(() => {
 })
 
 defineExpose({
-  focus: () => detailRoot.value?.focus()
+  focus: () => detailRoot.value?.focus(),
 })
 </script>
 
@@ -59,7 +59,7 @@ defineExpose({
     data-testid="template-workflow-detail"
     :aria-label="title"
     tabindex="-1"
-    class="@container/template-detail flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground"
+    class="@container/template-detail flex size-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground outline-none"
   >
     <div
       class="grid min-h-0 flex-1 grid-cols-1 overflow-hidden border-t border-border/50 @[48rem]/template-detail:grid-cols-[minmax(20rem,5fr)_minmax(0,6fr)] @[48rem]/template-detail:grid-rows-[auto_minmax(0,1fr)]"
@@ -82,7 +82,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeTitle'
-                    : 'templateWorkflows.detail.cloudUpsellTitle'
+                    : 'templateWorkflows.detail.cloudUpsellTitle',
                 )
               }}
             </h3>
@@ -91,7 +91,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeDescription'
-                    : 'templateWorkflows.detail.cloudUpsellDescription'
+                    : 'templateWorkflows.detail.cloudUpsellDescription',
                 )
               }}
             </p>

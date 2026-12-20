@@ -4,7 +4,7 @@
     :class="
       cn(
         'grid w-full items-center border-b border-border/30 p-2 last:border-0',
-        isSingleSeatPlan ? 'grid-cols-1' : gridCols
+        isSingleSeatPlan ? 'grid-cols-1' : gridCols,
       )
     "
   >
@@ -91,7 +91,6 @@ import { useI18n } from 'vue-i18n'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
 import Button from '@comfyorg/design-system/button/Button'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import type { WorkspaceMember } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -101,7 +100,7 @@ const {
   showCreditsColumn = false,
   canManageMembers = false,
   isSingleSeatPlan = false,
-  menuItems = []
+  menuItems = [],
 } = defineProps<{
   member: WorkspaceMember
   isCurrentUser: boolean
@@ -115,17 +114,15 @@ const {
 }>()
 
 const { n, t } = useI18n()
-const { flags } = useFeatureFlags()
 const roleLabel = computed(() => {
   if (member.role === 'owner') return t('workspaceSwitcher.roleOwner')
-  if (flags.projectsEnabled && member.workspaceAdmin)
-    return t('workspaceSwitcher.roleWorkspaceAdmin')
+  if (member.workspaceAdmin) return t('workspaceSwitcher.roleWorkspaceAdmin')
   return t('workspaceSwitcher.roleMember')
 })
 const hasCreditLimit = computed(
   () =>
     member.monthlyCreditLimit !== null &&
-    member.monthlyCreditLimit !== undefined
+    member.monthlyCreditLimit !== undefined,
 )
 const hasCreditUsage = computed(() => member.creditsUsedThisMonth !== undefined)
 const creditsLabel = computed(() => {
@@ -146,11 +143,11 @@ const creditUsagePercent = computed(() => {
 const creditUsageValueText = computed(() =>
   t('subscription.monthlyUsageProgress', {
     used: n(member.creditsUsedThisMonth ?? 0),
-    total: n(member.monthlyCreditLimit ?? 0)
-  })
+    total: n(member.monthlyCreditLimit ?? 0),
+  }),
 )
 
 const memberInitial = computed(() =>
-  (member.name?.trim() || member.email).charAt(0).toUpperCase()
+  (member.name?.trim() || member.email).charAt(0).toUpperCase(),
 )
 </script>

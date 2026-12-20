@@ -9,7 +9,7 @@ import type { ColorWidget as ColorWidgetType } from '@/lib/litegraph/src/widgets
 type LGraphCanvasType = InstanceType<typeof LGraphCanvas>
 
 function createMockWidgetConfig(
-  overrides: Partial<IColorWidget> = {}
+  overrides: Partial<IColorWidget> = {},
 ): IColorWidget {
   return {
     type: 'color',
@@ -17,13 +17,13 @@ function createMockWidgetConfig(
     value: '#ff0000',
     options: {},
     y: 0,
-    ...overrides
+    ...overrides,
   }
 }
 
 function createMockCanvas(): LGraphCanvasType {
   return {
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   } as Partial<LGraphCanvasType> as LGraphCanvasType
 }
 
@@ -68,7 +68,7 @@ describe('ColorWidget', () => {
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       expect(input).toBeTruthy()
       expect(input.parentElement).toBe(document.body)
@@ -77,13 +77,13 @@ describe('ColorWidget', () => {
     it('should set input value from widget value', () => {
       widget = new ColorWidget(
         createMockWidgetConfig({ value: '#00ff00' }),
-        node
+        node,
       )
 
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       expect(input.value).toBe('#00ff00')
     })
@@ -91,13 +91,13 @@ describe('ColorWidget', () => {
     it('should display integer-backed colors as hex', () => {
       widget = new ColorWidget(
         createMockWidgetConfig({ value: 0x45edf5 }),
-        node
+        node,
       )
 
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       expect(input.value).toBe('#45edf5')
     })
@@ -108,7 +108,7 @@ describe('ColorWidget', () => {
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       expect(input.value).toBe('#000000')
     })
@@ -120,7 +120,7 @@ describe('ColorWidget', () => {
       widget.onClick({ e: event, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       expect(input.style.left).toBe('150px')
       expect(input.style.top).toBe('250px')
@@ -132,7 +132,7 @@ describe('ColorWidget', () => {
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       const clickSpy = vi.spyOn(input, 'click')
 
@@ -157,16 +157,16 @@ describe('ColorWidget', () => {
     it('should update input value when clicking with different widget values', () => {
       const widget1 = new ColorWidget(
         createMockWidgetConfig({ value: '#ff0000' }),
-        node
+        node,
       )
       const widget2 = new ColorWidget(
         createMockWidgetConfig({ value: '#0000ff' }),
-        node
+        node,
       )
 
       widget1.onClick({ e: mockEvent, node, canvas: mockCanvas })
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       expect(input.value).toBe('#ff0000')
 
@@ -179,14 +179,14 @@ describe('ColorWidget', () => {
     it('should call setValue when color input changes', () => {
       widget = new ColorWidget(
         createMockWidgetConfig({ value: '#ff0000' }),
-        node
+        node,
       )
       const setValueSpy = vi.spyOn(widget, 'setValue')
 
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       input.value = '#00ff00'
       input.dispatchEvent(new Event('change'))
@@ -194,21 +194,21 @@ describe('ColorWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith('#00ff00', {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
     it('should preserve integer-backed colors when the input changes', () => {
       widget = new ColorWidget(
         createMockWidgetConfig({ value: 0x45edf5 }),
-        node
+        node,
       )
       const setValueSpy = vi.spyOn(widget, 'setValue')
 
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       input.value = '#00ff00'
       input.dispatchEvent(new Event('change'))
@@ -216,7 +216,7 @@ describe('ColorWidget', () => {
       expect(setValueSpy).toHaveBeenCalledWith(0x00ff00, {
         e: mockEvent,
         node,
-        canvas: mockCanvas
+        canvas: mockCanvas,
       })
     })
 
@@ -226,7 +226,7 @@ describe('ColorWidget', () => {
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       input.value = '#00ff00'
       input.dispatchEvent(new Event('change'))
@@ -241,7 +241,7 @@ describe('ColorWidget', () => {
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
 
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
 
       input.value = '#00ff00'
@@ -261,7 +261,7 @@ describe('ColorWidget', () => {
       // First click and change
       widget.onClick({ e: mockEvent, node, canvas: mockCanvas })
       const input = document.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       input.value = '#00ff00'
       input.dispatchEvent(new Event('change'))
@@ -275,12 +275,12 @@ describe('ColorWidget', () => {
       expect(setValueSpy).toHaveBeenNthCalledWith(
         1,
         '#00ff00',
-        expect.any(Object)
+        expect.any(Object),
       )
       expect(setValueSpy).toHaveBeenNthCalledWith(
         2,
         '#0000ff',
-        expect.any(Object)
+        expect.any(Object),
       )
     })
   })

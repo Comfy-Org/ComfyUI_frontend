@@ -11,7 +11,7 @@ import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 const {
   template,
   isHovered,
-  hoverZoom = 0
+  hoverZoom = 0,
 } = defineProps<{
   template: TemplateInfo
   baseImageSrc: string
@@ -23,7 +23,7 @@ const {
   hoverZoom?: number
 }>()
 const isVideo = computed(
-  () => template.mediaType === 'video' || template.mediaSubtype === 'webp'
+  () => template.mediaType === 'video' || template.mediaSubtype === 'webp',
 )
 </script>
 

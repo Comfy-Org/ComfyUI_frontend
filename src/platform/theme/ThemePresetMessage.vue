@@ -59,7 +59,7 @@ const themeStore = useThemeStore()
 const themeService = useThemeService()
 const { presets, activePresetId } = storeToRefs(themeStore)
 const paletteOptions = computed(() =>
-  presets.value.map(({ id, name }) => ({ name, value: id }))
+  presets.value.map(({ id, name }) => ({ name, value: id })),
 )
 
 const importCustomPalette = async () => {

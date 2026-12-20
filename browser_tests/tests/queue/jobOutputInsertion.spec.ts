@@ -12,12 +12,13 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
+      await comfyPage.newTabStart.dismiss()
       await comfyPage.expectNodeCount(0)
       await comfyPage.toast.closeToasts()
       const panel = new PropertiesPanel(comfyPage.page)
       await panel.open(comfyPage.actionbar.propertiesButton)
       await expect(
-        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+        comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
       ).toBeHidden()
       await expect(panel.errorsTab).toBeHidden()
       await comfyPage.queuePanel.open()
@@ -25,7 +26,7 @@ test.describe(
 
     for (const scenario of jobOutputInsertionCases) {
       test(`does not surface errors when inserting the owned ${scenario.mediaKind} job asset`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const panel = new PropertiesPanel(comfyPage.page)
         await expect(panel.root).toBeVisible()
@@ -38,12 +39,12 @@ test.describe(
           .poll(
             async () =>
               (await comfyPage.nodeOps.getNodeRefsByType(scenario.nodeType))
-                .length
+                .length,
           )
           .toBe(initialLoaderCount + 1)
 
         await expectNoErrorUiAfterVerification(comfyPage, panel)
       })
     }
-  }
+  },
 )

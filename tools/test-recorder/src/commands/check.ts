@@ -19,7 +19,7 @@ import { fetchEnvInfo } from '../devserver/envInfo'
 export async function runChecks(
   distribution: Distribution,
   projectRoot?: string,
-  options: { showHeader?: boolean } = {}
+  options: { showHeader?: boolean } = {},
 ): Promise<{
   results: CheckResult[]
   allPassed: boolean
@@ -31,7 +31,7 @@ export async function runChecks(
       'A backend behind Cloudflare Access bounces every request to its login ' +
         'page, leaving the app on the loading screen. Export ' +
         'DEV_SERVER_CF_ACCESS_CLIENT_ID and DEV_SERVER_CF_ACCESS_CLIENT_SECRET ' +
-        'to reach one.'
+        'to reach one.',
     ])
   }
 
@@ -39,7 +39,7 @@ export async function runChecks(
     const env = await fetchEnvInfo(distribution.backendUrl)
     if (env.ok) {
       info([
-        `${env.deployEnvironment}: backend ${env.cloudVersion}, ComfyUI ${env.comfyuiVersion}`
+        `${env.deployEnvironment}: backend ${env.cloudVersion}, ComfyUI ${env.comfyuiVersion}`,
       ])
     } else {
       info(['Environment version information is currently unavailable.'])
@@ -86,7 +86,7 @@ export async function runChecks(
     alert(`${result.name} must be fixed before recording`, [
       ...(result.installInstructions ?? []),
       '',
-      'The rest of the flow is blocked until this is resolved.'
+      'The rest of the flow is blocked until this is resolved.',
     ])
   }
 

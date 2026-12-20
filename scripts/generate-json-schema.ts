@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import {
   zComfyWorkflow,
-  zComfyWorkflow1
+  zComfyWorkflow1,
 } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyNodeDef as zComfyNodeDefV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { zComfyNodeDef as zComfyNodeDefV1 } from '@comfyorg/object-info-parser'
@@ -12,7 +12,7 @@ import { zComfyNodeDef as zComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 function toNamedJsonSchema(schema: z.ZodType, title: string) {
   return {
     title,
-    ...z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })
+    ...z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }),
   }
 }
 
@@ -34,22 +34,22 @@ if (!fs.existsSync(outputDir)) {
 // Write schemas to files
 fs.writeFileSync(
   path.join(outputDir, 'workflow-0_4.json'),
-  JSON.stringify(workflow04Schema, null, 2)
+  JSON.stringify(workflow04Schema, null, 2),
 )
 
 fs.writeFileSync(
   path.join(outputDir, 'workflow-1_0.json'),
-  JSON.stringify(workflow1Schema, null, 2)
+  JSON.stringify(workflow1Schema, null, 2),
 )
 
 fs.writeFileSync(
   path.join(outputDir, 'node-def-v1.json'),
-  JSON.stringify(nodeDefV1Schema, null, 2)
+  JSON.stringify(nodeDefV1Schema, null, 2),
 )
 
 fs.writeFileSync(
   path.join(outputDir, 'node-def-v2.json'),
-  JSON.stringify(nodeDefV2Schema, null, 2)
+  JSON.stringify(nodeDefV2Schema, null, 2),
 )
 
 console.log('JSON Schemas generated successfully!')

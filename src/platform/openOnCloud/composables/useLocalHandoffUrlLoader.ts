@@ -6,18 +6,20 @@ import { t } from '@/i18n'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import {
   LOCAL_HANDOFF_PARAM,
   isLocalOrigin,
   localHandoffReady,
-  zLocalHandoffWorkflow
+  zLocalHandoffWorkflow,
 } from '@/platform/openOnCloud/localHandoffProtocol'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { useApp } from '@/scripts/appInstance'
+import { isGraphLoadFailurePresented } from '@/services/graphLoadFailure'
 import { takeDesktopWorkflowHandoff } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.LOCAL_HANDOFF
@@ -27,14 +29,34 @@ const NOTICE_MS = 8000
 function showMissingWorkflow() {
   useToast().error(t('openOnCloud.handoffMissing'), {
     description: t('openOnCloud.handoffMissingDetail'),
-    duration: NOTICE_MS
+    duration: NOTICE_MS,
   })
+}
+
+async function openHandedOffWebAppRun(
+  filename: string,
+  prompt: ComfyApiWorkflow,
+): Promise<void> {
+  try {
+    await useApp().loadApiJson(prompt, filename, {
+      initiator: 'user',
+      newWorkflow: true,
+    })
+  } catch (error) {
+    reportError(error, {
+      errorType: 'failure_loading_open_on_cloud_workflow',
+      surface: 'graph',
+    })
+    if (!isGraphLoadFailurePresented(error))
+      useToast().error(t('openOnCloud.handoffFailed'), { duration: NOTICE_MS })
+  }
 }
 
 async function openHandedOffWorkflow(
   filename: string,
-  data: unknown
+  data: unknown,
 ): Promise<void> {
+  if (useApp().isApiJson(data)) return openHandedOffWebAppRun(filename, data)
   const toast = useToast()
   const workflow = await validateComfyWorkflow(data)
   if (!workflow) {
@@ -47,20 +69,20 @@ async function openHandedOffWorkflow(
       true,
       true,
       filename,
-      { initiator: 'user' }
+      { initiator: 'user', newWorkflow: true },
     )
     if (outcome === false || outcome === undefined) return
   } catch (error) {
     reportError(error, {
       errorType: 'failure_loading_open_on_cloud_workflow',
-      surface: 'graph'
+      surface: 'graph',
     })
     toast.error(t('openOnCloud.handoffFailed'), { duration: NOTICE_MS })
     return
   }
   toast.info(t('openOnCloud.openedFromLocal'), {
     description: t('openOnCloud.openedFromLocalDetail'),
-    duration: NOTICE_MS
+    duration: NOTICE_MS,
   })
 }
 
@@ -85,7 +107,7 @@ function requestWorkflow(opener: Window, nonce: string): void {
 }
 
 export function useLocalHandoffUrlLoader(
-  getOpener: () => Window | null = () => window.opener
+  getOpener: () => Window | null = () => window.opener,
 ) {
   const route = useRoute()
   const router = useRouter()
@@ -113,7 +135,7 @@ export function useLocalHandoffUrlLoader(
     const stripped = router.replace({ query: cleanQuery }).catch((error) => {
       console.warn(
         '[useLocalHandoffUrlLoader] Failed to clean URL params:',
-        error
+        error,
       )
     })
     clearPreservedQuery(NAMESPACE)

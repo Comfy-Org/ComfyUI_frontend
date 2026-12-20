@@ -28,7 +28,7 @@ import type { CheckoutCopy } from './checkoutCopy'
 const {
   appliedCode,
   disabled = false,
-  copy
+  copy,
 } = defineProps<{
   /** The code the current quote was priced with. */
   appliedCode: string | undefined
@@ -47,7 +47,7 @@ watch(
   () => appliedCode,
   (applied) => {
     code.value = applied ?? ''
-  }
+  },
 )
 
 function invalidateEditedCode() {

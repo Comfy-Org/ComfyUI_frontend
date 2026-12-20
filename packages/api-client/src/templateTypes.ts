@@ -1,3 +1,5 @@
+import type { CatalogTemplate } from '@comfyorg/ingest-types'
+
 import type { TemplateInput } from './templateSchema'
 
 export interface LogoInfo {
@@ -76,6 +78,7 @@ export interface TemplateInfo {
   workflowSha256?: string
   /** One or two thumbnails in catalog media. Empty when the static thumbnails are current. */
   thumbnailUrls?: string[]
+  inputUrls?: CatalogTemplate['inputUrls']
 }
 
 export enum TemplateIncludeOnDistributionEnum {
@@ -83,7 +86,7 @@ export enum TemplateIncludeOnDistributionEnum {
   Local = 'local',
   Desktop = 'desktop',
   Mac = 'mac',
-  Windows = 'windows'
+  Windows = 'windows',
 }
 
 export interface WorkflowTemplates {

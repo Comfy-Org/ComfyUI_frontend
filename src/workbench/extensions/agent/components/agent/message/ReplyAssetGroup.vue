@@ -2,12 +2,14 @@
 import {
   computed,
   defineAsyncComponent,
+  inject,
   markRaw,
   nextTick,
   onBeforeUnmount,
   ref,
+  toValue,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -16,22 +18,32 @@ import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/
 import type { ModelThumbnailResult } from '@/extensions/core/load3d/components/modelThumbnail'
 import { generateModelThumbnail } from '@/extensions/core/load3d/components/modelThumbnail'
 import Button from '@comfyorg/design-system/button/Button'
+import ImageCompare from '@comfyorg/design-system/media/ImageCompare'
+import ImageCompareDialog from '@comfyorg/design-system/media/ImageCompareDialog'
 import {
   findOutputAsset,
   findServerPreviewUrl,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { useDialogStore } from '@/stores/dialogStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
+import {
+  AGENT_TURN_COMPARE_PAIRS,
+  useBoundComparePairs,
+} from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
+import {
+  trackCompareInspection,
+  trackCompareTile,
+} from '@/workbench/extensions/agent/utils/compareTelemetry'
 import type {
   ReplyAsset,
-  ReplyVisualAsset as ReplyVisualAssetData
+  ReplyVisualAsset as ReplyVisualAssetData,
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
   isReplyAudioAsset,
   isReplyVisualAsset,
-  replyAssetResultItem
+  replyAssetResultItem,
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import ReplyAudioAssetGroup from './ReplyAudioAssetGroup.vue'
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
@@ -51,7 +63,7 @@ const collapsible = computed(() => visual.value.length > COLLAPSED_COUNT)
 const visibleVisual = computed(() =>
   expanded.value || !collapsible.value
     ? visual.value
-    : visual.value.slice(0, COLLAPSED_COUNT)
+    : visual.value.slice(0, COLLAPSED_COUNT),
 )
 
 const multi = computed(() => visual.value.length > 1)
@@ -60,12 +72,12 @@ const AUDIO_COLLAPSED_COUNT = 5
 
 const audioExpanded = ref(false)
 const audioCollapsible = computed(
-  () => audio.value.length > AUDIO_COLLAPSED_COUNT
+  () => audio.value.length > AUDIO_COLLAPSED_COUNT,
 )
 const visibleAudio = computed(() =>
   audioExpanded.value || !audioCollapsible.value
     ? audio.value
-    : audio.value.slice(0, AUDIO_COLLAPSED_COUNT)
+    : audio.value.slice(0, AUDIO_COLLAPSED_COUNT),
 )
 
 const gridColsClass = computed(() => {
@@ -78,23 +90,71 @@ const gridColsClass = computed(() => {
 
 const unavailableUrls = ref(new Set<string>())
 
+const injectedComparePairs = inject(AGENT_TURN_COMPARE_PAIRS, () => [])
+const { boundCompareFor, dismissCompareFor } = useBoundComparePairs(
+  () => assets,
+  () => toValue(injectedComparePairs),
+)
+const inspectedCompareUrl = ref<string | null>(null)
+
+function markCompareFailed(asset: ReplyVisualAssetData): void {
+  dismissCompareFor(asset)
+  if (inspectedCompareUrl.value === asset.url) inspectedCompareUrl.value = null
+}
+
+const compareGridClass = computed(() =>
+  multi.value
+    ? '@container-size aspect-square overflow-hidden rounded-lg bg-accent'
+    : undefined,
+)
+const compareMaxHeight = computed(() => (multi.value ? '100cqh' : undefined))
+
+const visibleTiles = computed(() =>
+  visibleVisual.value.map((asset) => ({
+    asset,
+    name: asset.label ?? asset.filename,
+    compare: boundCompareFor(asset),
+  })),
+)
+
+const comparePositions = ref<Record<string, number>>({})
+const inspectedCompare = computed(() => {
+  const asset = visual.value.find(
+    (candidate) => candidate.url === inspectedCompareUrl.value,
+  )
+  const bound = asset ? boundCompareFor(asset) : null
+  return asset && bound
+    ? { asset, name: asset.label ?? asset.filename, ...bound }
+    : null
+})
+
+function closeCompare(open: boolean): void {
+  if (!open) inspectedCompareUrl.value = null
+}
+
+function dragResult(event: DragEvent, asset: ReplyVisualAssetData): void {
+  const url = new URL(asset.url, window.location.href).href
+  event.dataTransfer?.setData('text/uri-list', url)
+  event.dataTransfer?.setData('text/plain', url)
+}
+
 function markUnavailable(asset: ReplyVisualAssetData): void {
   unavailableUrls.value = new Set(unavailableUrls.value).add(asset.url)
 }
 
 const galleryAssets = computed(() =>
   visual.value.filter(
-    (asset) => asset.kind !== '3D' && !unavailableUrls.value.has(asset.url)
-  )
+    (asset) => asset.kind !== '3D' && !unavailableUrls.value.has(asset.url),
+  ),
 )
 const galleryItems = computed(() =>
-  galleryAssets.value.map(replyAssetResultItem)
+  galleryAssets.value.map(replyAssetResultItem),
 )
 const galleryUrl = ref<string | null>(null)
 const galleryIndex = computed(() =>
   galleryUrl.value === null
     ? -1
-    : galleryAssets.value.findIndex((asset) => asset.url === galleryUrl.value)
+    : galleryAssets.value.findIndex((asset) => asset.url === galleryUrl.value),
 )
 
 function setGalleryIndex(index: number): void {
@@ -191,15 +251,15 @@ function loadModelThumbnail(
     attempts = 0,
     busyAttempts = 0,
     checkServerPreview = true,
-    generateOnPreviewMiss = true
-  }: ThumbnailLoadOptions = {}
+    generateOnPreviewMiss = true,
+  }: ThumbnailLoadOptions = {},
 ): void {
   const controller = markRaw(new AbortController())
   thumbnailState.value[url] = {
     phase: 'loading',
     controller,
     attempts,
-    busyAttempts
+    busyAttempts,
   }
 
   const previewLookup = checkServerPreview
@@ -214,10 +274,10 @@ function loadModelThumbnail(
           controller,
           attempts,
           busyAttempts,
-          generateOnPreviewMiss
+          generateOnPreviewMiss,
         },
-        preview
-      )
+        preview,
+      ),
     )
     .catch(() => {
       if (!mounted || !owns(url, controller)) return
@@ -227,7 +287,7 @@ function loadModelThumbnail(
 
 async function handlePreviewLookup(
   load: ActiveThumbnailLoad,
-  preview: string | null
+  preview: string | null,
 ): Promise<void> {
   const { url, filename, controller, attempts, busyAttempts } = load
   if (!mounted || !owns(url, controller)) return
@@ -239,7 +299,7 @@ async function handlePreviewLookup(
     scheduleThumbnailLoad(url, filename, {
       attempts,
       busyAttempts,
-      delay: THUMBNAIL_RETRY_DELAY_MS
+      delay: THUMBNAIL_RETRY_DELAY_MS,
     })
     return
   }
@@ -254,7 +314,7 @@ async function handlePreviewLookup(
 
 function publishThumbnailResult(
   load: ActiveThumbnailLoad,
-  result: ModelThumbnailResult
+  result: ModelThumbnailResult,
 ): void {
   const { url, filename, attempts, busyAttempts } = load
   if (result.status === 'rendered') {
@@ -273,27 +333,27 @@ function scheduleThumbnailLoad(
     attempts,
     busyAttempts,
     delay,
-    checkServerPreview = true
+    checkServerPreview = true,
   }: {
     attempts: number
     busyAttempts: number
     delay: number
     checkServerPreview?: boolean
-  }
+  },
 ): void {
   const timeout = setTimeout(() => {
     if (!mounted) return
     loadModelThumbnail(url, filename, {
       attempts,
       busyAttempts,
-      checkServerPreview
+      checkServerPreview,
     })
   }, delay)
   thumbnailState.value[url] = {
     phase: 'retryPending',
     timeout: markRaw(timeout),
     attempts,
-    busyAttempts
+    busyAttempts,
   }
 }
 
@@ -302,7 +362,7 @@ function scheduleThumbnailRetry(
   filename: string,
   attempts: number,
   busyAttempts = 0,
-  status: 'failed' | 'busy' = 'failed'
+  status: 'failed' | 'busy' = 'failed',
 ): void {
   if (
     (status === 'failed' && attempts >= MAX_THUMBNAIL_RETRIES) ||
@@ -317,14 +377,14 @@ function scheduleThumbnailRetry(
     status === 'busy'
       ? Math.min(
           THUMBNAIL_RETRY_DELAY_MS * 2 ** busyAttempts,
-          MAX_THUMBNAIL_BUSY_DELAY_MS
+          MAX_THUMBNAIL_BUSY_DELAY_MS,
         )
       : THUMBNAIL_RETRY_DELAY_MS
   scheduleThumbnailLoad(url, filename, {
     attempts: nextAttempts,
     busyAttempts: nextBusyAttempts,
     delay,
-    checkServerPreview: status !== 'busy'
+    checkServerPreview: status !== 'busy',
   })
 }
 
@@ -335,7 +395,7 @@ function hideThumbnail(url: string): void {
   thumbnailState.value[url] = {
     phase: 'paused',
     attempts: state && 'attempts' in state ? state.attempts : 0,
-    busyAttempts: state && 'busyAttempts' in state ? state.busyAttempts : 0
+    busyAttempts: state && 'busyAttempts' in state ? state.busyAttempts : 0,
   }
 }
 
@@ -345,7 +405,7 @@ function showThumbnail(url: string, filename: string): void {
   else if (state.phase === 'paused') {
     loadModelThumbnail(url, filename, {
       attempts: state.attempts,
-      busyAttempts: state.busyAttempts
+      busyAttempts: state.busyAttempts,
     })
   }
 }
@@ -353,7 +413,7 @@ function showThumbnail(url: string, filename: string): void {
 watch(
   () => [
     ...visibleVisual.value.filter((asset) => asset.kind === '3D'),
-    ...visibleAudio.value
+    ...visibleAudio.value,
   ],
   (lookups) => {
     if (!isAssetPreviewSupported()) return
@@ -376,11 +436,11 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue')
+  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
 )
 
 function refreshModelThumbnail(asset: ReplyAsset): void {
@@ -388,7 +448,7 @@ function refreshModelThumbnail(asset: ReplyAsset): void {
   if (!mounted || !isAssetPreviewSupported() || state?.phase === 'ready') return
   cancelThumbnailState(state)
   loadModelThumbnail(asset.url, asset.filename, {
-    generateOnPreviewMiss: false
+    generateOnPreviewMiss: false,
   })
 }
 
@@ -406,8 +466,8 @@ function inspect(asset: ReplyVisualAssetData): void {
       props: { modelUrl: asset.url },
       dialogComponentProps: {
         ...LOAD3D_VIEWER_DIALOG_PROPS,
-        onClose: () => refreshModelThumbnail(asset)
-      }
+        onClose: () => refreshModelThumbnail(asset),
+      },
     })
     return
   }
@@ -424,16 +484,71 @@ function inspect(asset: ReplyVisualAssetData): void {
     class="my-4 flex flex-col gap-2 outline-none"
   >
     <div v-if="visibleVisual.length" :class="cn('grid gap-1', gridColsClass)">
-      <ReplyVisualAsset
-        v-for="asset in visibleVisual"
+      <template
+        v-for="{ asset, name, compare } in visibleTiles"
         :key="asset.url"
-        :asset
-        :multi
-        :model-thumbnail-src="modelThumbnailSrc(asset.url)"
-        :unavailable="unavailableUrls.has(asset.url)"
-        @inspect="inspect(asset)"
-        @unavailable="markUnavailable(asset)"
-      />
+      >
+        <div
+          v-if="compare"
+          data-testid="reply-compare-asset"
+          class="relative flex items-center justify-center"
+          :class="compareGridClass"
+        >
+          <ImageCompare
+            v-model:position="comparePositions[asset.url]"
+            :after-url="asset.url"
+            :before-url="compare.beforeUrl"
+            :align="compare.pair.align"
+            :after-alt="name"
+            :divider-label="
+              t('agent.compare.divider', { name }, { escapeParameter: false })
+            "
+            :before-label="t('agent.compare.before')"
+            :after-label="t('agent.compare.after')"
+            :max-height="compareMaxHeight"
+            @shown="trackCompareTile(compare.pair, 'shown')"
+            @dragged="trackCompareTile(compare.pair, 'dragged')"
+            @unavailable="markCompareFailed(asset)"
+          >
+            <button
+              type="button"
+              data-testid="reply-compare-inspect"
+              class="absolute inset-0 cursor-zoom-in touch-pan-y rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+              :aria-label="t('agent.compare.inspect')"
+              @click="inspectedCompareUrl = asset.url"
+            />
+            <div class="absolute top-1.5 right-1.5 z-20">
+              <Button
+                type="button"
+                variant="overlay-white"
+                size="icon"
+                draggable="true"
+                data-testid="reply-compare-open"
+                :aria-label="
+                  t(
+                    'agent.compare.openResult',
+                    { name },
+                    { escapeParameter: false },
+                  )
+                "
+                @click="inspect(asset)"
+                @dragstart="dragResult($event, asset)"
+              >
+                <i aria-hidden="true" class="icon-[lucide--image]" />
+              </Button>
+            </div>
+          </ImageCompare>
+        </div>
+        <ReplyVisualAsset
+          v-else
+          :asset
+          :multi
+          :model-thumbnail-src="modelThumbnailSrc(asset.url)"
+          :unavailable="unavailableUrls.has(asset.url)"
+          @inspect="inspect(asset)"
+          @unavailable="markUnavailable(asset)"
+        />
+      </template>
     </div>
 
     <Button
@@ -460,6 +575,38 @@ function inspect(asset: ReplyVisualAssetData): void {
       :collapsible="audioCollapsible"
       :expanded="audioExpanded"
       @toggle="audioExpanded = !audioExpanded"
+    />
+
+    <ImageCompareDialog
+      v-if="inspectedCompare"
+      v-model:position="comparePositions[inspectedCompare.asset.url]"
+      :open="true"
+      :after-url="inspectedCompare.asset.url"
+      :before-url="inspectedCompare.beforeUrl"
+      :align="inspectedCompare.pair.align"
+      :after-alt="inspectedCompare.name"
+      :title="
+        t(
+          'agent.compare.lightboxTitle',
+          { name: inspectedCompare.name },
+          { escapeParameter: false },
+        )
+      "
+      :description="t('agent.compare.lightboxDescription')"
+      :divider-label="
+        t(
+          'agent.compare.divider',
+          { name: inspectedCompare.name },
+          { escapeParameter: false },
+        )
+      "
+      :before-label="t('agent.compare.before')"
+      :after-label="t('agent.compare.after')"
+      :close-label="t('agent.close')"
+      @inspected="trackCompareInspection(inspectedCompare.pair, $event)"
+      @dragged="trackCompareTile(inspectedCompare.pair, 'dragged')"
+      @update:open="closeCompare"
+      @unavailable="markCompareFailed(inspectedCompare.asset)"
     />
 
     <MediaLightbox

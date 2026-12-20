@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   hasCompleteSentryUploadConfig,
-  resolveSentryUploadConfig
+  resolveSentryUploadConfig,
 } from './sentryUploadConfig'
 
 describe('resolveSentryUploadConfig', () => {
@@ -12,12 +12,12 @@ describe('resolveSentryUploadConfig', () => {
         SENTRY_AUTH_TOKEN: 'token',
         SENTRY_ORG: 'comfy-org',
         SENTRY_PROJECT: 'cloud-frontend-staging',
-        SENTRY_PROJECT_PROD: 'cloud-frontend-prod'
-      })
+        SENTRY_PROJECT_PROD: 'cloud-frontend-prod',
+      }),
     ).toEqual({
       authToken: 'token',
       org: 'comfy-org',
-      project: ['cloud-frontend-staging', 'cloud-frontend-prod']
+      project: ['cloud-frontend-staging', 'cloud-frontend-prod'],
     })
   })
 
@@ -26,8 +26,8 @@ describe('resolveSentryUploadConfig', () => {
       resolveSentryUploadConfig({
         SENTRY_AUTH_TOKEN: 'token',
         SENTRY_ORG: 'comfy-org',
-        SENTRY_PROJECT: 'cloud-frontend-staging'
-      })
+        SENTRY_PROJECT: 'cloud-frontend-staging',
+      }),
     ).toThrow('missing SENTRY_PROJECT_PROD')
   })
 
@@ -37,8 +37,8 @@ describe('resolveSentryUploadConfig', () => {
         SENTRY_AUTH_TOKEN: 'token',
         SENTRY_ORG: 'comfy-org',
         SENTRY_PROJECT: 'cloud-frontend',
-        SENTRY_PROJECT_PROD: 'cloud-frontend'
-      })
+        SENTRY_PROJECT_PROD: 'cloud-frontend',
+      }),
     ).toThrow('must name different projects')
   })
 
@@ -52,11 +52,11 @@ describe('resolveSentryUploadConfig', () => {
         SENTRY_AUTH_TOKEN: 'token',
         SENTRY_ORG: 'comfy-org',
         SENTRY_PROJECT: 'cloud-frontend-staging',
-        SENTRY_PROJECT_PROD: 'cloud-frontend-prod'
-      })
+        SENTRY_PROJECT_PROD: 'cloud-frontend-prod',
+      }),
     ).toBe(true)
     expect(hasCompleteSentryUploadConfig({ SENTRY_AUTH_TOKEN: 'token' })).toBe(
-      false
+      false,
     )
   })
 })

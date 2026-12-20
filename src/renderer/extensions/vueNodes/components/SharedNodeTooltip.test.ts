@@ -25,10 +25,19 @@ function renderHost(delayDuration?: number) {
           <div data-node-tooltip="">empty</div>
           <div data-node-tooltip="" data-node-tooltip-title="">empty title</div>
           <div data-node-tooltip="" data-node-tooltip-title="Full title">titled</div>
+          <div data-node-tooltip="Row tip">
+            <span data-node-tooltip-heading>Full label</span>
+            <button>value</button>
+          </div>
+          <div data-node-tooltip="">
+            <span data-node-tooltip-heading>Bare label</span>
+            <button>bare value</button>
+          </div>
+          <span>cover</span>
           <SharedNodeTooltip v-if="mounted" :delay-duration />
         </TooltipProvider>
       </div>
-    `
+    `,
   })
 
   render(Host)
@@ -36,7 +45,7 @@ function renderHost(delayDuration?: number) {
     user: userEvent.setup({ advanceTimers: vi.advanceTimersByTime }),
     text,
     present,
-    mounted
+    mounted,
   }
 }
 
@@ -80,7 +89,7 @@ describe('SharedNodeTooltip', () => {
     expect(screen.getByText('first')).not.toHaveAttribute('aria-describedby')
     expect(screen.getByTestId('tooltip-content')).toHaveAttribute(
       'data-side',
-      'left'
+      'left',
     )
   })
 
@@ -96,7 +105,7 @@ describe('SharedNodeTooltip', () => {
 
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
       expect(screen.getByText('first')).not.toHaveAttribute('aria-describedby')
-    }
+    },
   )
 
   it('shows the title of an element that has no other text', async () => {
@@ -106,6 +115,98 @@ describe('SharedNodeTooltip', () => {
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
 
     expect(screen.getByRole('tooltip')).toHaveTextContent('Full title')
+  })
+
+  it.for<{
+    hover: string
+    padding: number
+    headingWidth: number
+    topmostAtEnd: string | null
+    expected: RegExp
+  }>([
+    {
+      hover: 'value',
+      padding: 0,
+      headingWidth: 79.5,
+      topmostAtEnd: null,
+      expected: /^Full label Row tip$/,
+    },
+    {
+      hover: 'value',
+      padding: 0,
+      headingWidth: 80,
+      topmostAtEnd: null,
+      expected: /^Row tip$/,
+    },
+    {
+      hover: 'value',
+      padding: 0,
+      headingWidth: 80,
+      topmostAtEnd: 'cover',
+      expected: /^Full label Row tip$/,
+    },
+    {
+      hover: 'value',
+      padding: 0,
+      headingWidth: 80,
+      topmostAtEnd: 'Full label',
+      expected: /^Row tip$/,
+    },
+    {
+      hover: 'bare value',
+      padding: 0,
+      headingWidth: 79.5,
+      topmostAtEnd: null,
+      expected: /^Bare label$/,
+    },
+    {
+      hover: 'value',
+      padding: 20,
+      headingWidth: 79.5,
+      topmostAtEnd: null,
+      expected: /^Full label Row tip$/,
+    },
+  ])(
+    'shows $expected over $hover when 80px of heading text sits in $headingWidth px after $padding px padding under $topmostAtEnd',
+    async ({ hover, padding, headingWidth, topmostAtEnd, expected }) => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10 - padding, 0, padding + headingWidth, 20),
+      )
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(10, 0, 80, 20),
+      )
+      vi.spyOn(document, 'elementFromPoint').mockImplementation((x, y) =>
+        topmostAtEnd && x === 89 && y === 10
+          ? screen.getByText(topmostAtEnd)
+          : null,
+      )
+      const { user } = renderHost()
+
+      await user.hover(screen.getByText(hover))
+      await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+
+      expect(screen.getByRole('tooltip')).toHaveTextContent(expected)
+    },
+  )
+
+  it('drops the heading once the heading fits again', async () => {
+    vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(10, 0, 80, 20),
+    )
+    const headingRect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(10, 0, 40, 20))
+    const { user } = renderHost()
+
+    await user.hover(screen.getByText('value'))
+    await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Full label Row tip')
+    await user.unhover(screen.getByText('value'))
+    headingRect.mockReturnValue(new DOMRect(10, 0, 80, 20))
+    await user.hover(screen.getByText('value'))
+    await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/^Row tip$/)
   })
 
   it('shows the new text when the hovered element changes it', async () => {
@@ -134,7 +235,7 @@ describe('SharedNodeTooltip', () => {
 
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
       expect(first).not.toHaveAttribute('aria-describedby')
-    }
+    },
   )
 
   it.for([0, OPEN_DELAY_MS])(
@@ -151,7 +252,7 @@ describe('SharedNodeTooltip', () => {
 
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
       expect(first).not.toHaveAttribute('aria-describedby')
-    }
+    },
   )
 
   it('restores the provider delay when an open tooltip unmounts', async () => {
@@ -214,15 +315,17 @@ describe('SharedNodeTooltip', () => {
 
   it.for([
     { name: 'touch', pointerType: 'touch', buttons: 0 },
-    { name: 'held mouse', pointerType: 'mouse', buttons: 1 }
+    { name: 'held mouse', pointerType: 'mouse', buttons: 1 },
   ])('does not open for $name movement', async ({ pointerType, buttons }) => {
     renderHost()
 
-    screen
-      .getByText('first')
-      .dispatchEvent(
-        new PointerEvent('pointermove', { bubbles: true, pointerType, buttons })
-      )
+    screen.getByText('first').dispatchEvent(
+      new PointerEvent('pointermove', {
+        bubbles: true,
+        pointerType,
+        buttons,
+      }),
+    )
     await vi.advanceTimersByTimeAsync(OPEN_DELAY_MS)
 
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()

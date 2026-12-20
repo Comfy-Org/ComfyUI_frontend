@@ -8,7 +8,7 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
   test('P2-01: deleting the open chat sends DELETE, opens new chat, and removes it from History', async ({
     page,
     agentPanel,
-    chatDeleteServer
+    chatDeleteServer,
   }) => {
     await agentPanel.openChatFromHistory('Duck workflow chat')
     await agentPanel.expectUserMessages(['Build a duck'])
@@ -28,8 +28,8 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
     await expect(
       agentPanel.root.getByRole('button', {
         name: 'Duck workflow chat',
-        exact: true
-      })
+        exact: true,
+      }),
     ).toHaveCount(0)
   })
 
@@ -37,17 +37,17 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
     page,
     agentPanel,
     chatDeleteServer,
-    toast
+    toast,
   }) => {
     chatDeleteServer.setFailDeletes(true)
     await agentPanel.historyButton.click()
 
-    const rowTitle = agentPanel.root.getByRole('button', {
+    const rowTitle = agentPanel.historyRecentRegion.getByRole('button', {
       name: 'Duck workflow chat',
-      exact: true
+      exact: true,
     })
     await expect(rowTitle).toBeVisible()
-    await agentPanel.root
+    await agentPanel.historyRecentRegion
       .getByRole('button', { name: enMessages.agent.chatOptions })
       .click()
     await page
@@ -67,6 +67,11 @@ test.describe('Agent chat deletion', { tag: ['@cloud', '@agent'] }, () => {
       .poll(() => chatDeleteServer.deleteRequests)
       .toEqual(['th-1', 'th-1'])
     await expect(errorToast).toHaveCount(0)
-    await expect(rowTitle).toHaveCount(0)
+    await expect(
+      agentPanel.root.getByRole('button', {
+        name: 'Duck workflow chat',
+        exact: true,
+      }),
+    ).toHaveCount(0)
   })
 })

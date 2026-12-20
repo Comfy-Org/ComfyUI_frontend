@@ -2,7 +2,7 @@ import type {
   AgentMessage,
   AgentPostMessageRequest,
   AgentRunMode,
-  AgentSkillListResponse
+  AgentSkillListResponse,
 } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { expect } from '@playwright/test'
@@ -11,7 +11,7 @@ import type { Page, Route, WebSocketRoute } from '@playwright/test'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   AgentTurnAccepted,
-  AgentWsEvent
+  AgentWsEvent,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
@@ -21,7 +21,7 @@ import { WorkflowsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   agentThreadSummary,
-  agentUserTranscript
+  agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -30,12 +30,12 @@ import { nextFrame } from '@e2e/fixtures/utils/timing'
 const WORKFLOWS = [
   { name: 'Portrait', id: 'af1dcab5-b7e9-47ac-b1cf-c6fd1f803a31' },
   { name: 'Landscape', id: 'b98ed2f5-089b-46e8-b650-9d8c387bb15b' },
-  { name: 'Still Life', id: 'c23d77bf-68dc-45e3-b8bf-8f142d570e31' }
+  { name: 'Still Life', id: 'c23d77bf-68dc-45e3-b8bf-8f142d570e31' },
 ]
 const THREADS = [
   'e43232b2-1f56-4f7f-a905-a808dce1b811',
   'fbd667e5-137e-4a8a-ab28-c3b6101d85dc',
-  'a89fc2bf-3fdd-4d61-9305-e316fa079323'
+  'a89fc2bf-3fdd-4d61-9305-e316fa079323',
 ]
 const SKILL_NAME = 'tab-preservation'
 const SKILLS: AgentSkillListResponse = {
@@ -47,9 +47,9 @@ const SKILLS: AgentSkillListResponse = {
       body: 'Reply briefly; do not run workflows.',
       body_hash: 'a'.repeat(64),
       created_at: '2026-10-16T00:00:00Z',
-      updated_at: '2026-10-16T00:00:00Z'
-    }
-  ]
+      updated_at: '2026-10-16T00:00:00Z',
+    },
+  ],
 }
 
 function deferred() {
@@ -91,7 +91,7 @@ class TabChatTransitions {
 
   constructor(
     private readonly page: Page,
-    private readonly blankMode = false
+    private readonly blankMode = false,
   ) {
     this.panel = new AgentPanel(page)
     this.topbar = new Topbar(page)
@@ -101,16 +101,16 @@ class TabChatTransitions {
       : WORKFLOWS.map(({ name, id }, index) =>
           agentThreadSummary(THREADS[index], `${name} chat`, {
             workflow_id: id,
-            preview: `${name} existing request`
-          })
+            preview: `${name} existing request`,
+          }),
         )
     this.transcripts = blankMode
       ? {}
       : Object.fromEntries(
           WORKFLOWS.map(({ name, id }, index) => [
             THREADS[index],
-            agentUserTranscript(THREADS[index], id, `${name} existing request`)
-          ])
+            agentUserTranscript(THREADS[index], id, `${name} existing request`),
+          ]),
         )
   }
 
@@ -120,10 +120,10 @@ class TabChatTransitions {
       (route) => {
         if (route.request().method() !== 'GET')
           this.unexpectedMutations.push(
-            `${route.request().method()} ${new URL(route.request().url()).pathname}`
+            `${route.request().method()} ${new URL(route.request().url()).pathname}`,
           )
         return route.fulfill({ status: 404, json: {} })
-      }
+      },
     )
     await this.page.routeWebSocket(AGENT_SOCKET_URL, (socket) => {
       this.agentSocket = socket
@@ -134,9 +134,9 @@ class TabChatTransitions {
           type: 'status',
           data: {
             sid: 'tab-chats',
-            status: { exec_info: { queue_remaining: 0 } }
-          }
-        })
+            status: { exec_info: { queue_remaining: 0 } },
+          },
+        }),
       )
     })
   }
@@ -153,28 +153,28 @@ class TabChatTransitions {
           groups: [],
           config: {},
           extra: {},
-          version: 0.4
-        }
+          version: 0.4,
+        },
       })),
       threads: this.threadsList,
-      transcripts: this.transcripts
+      transcripts: this.transcripts,
     })
     await chats.route(this.page)
     const runMode: AgentRunMode = { mode: 'ask_approval', credit_limit: null }
     await this.page.route('**/api/agent/run-mode', (route) =>
-      route.fulfill(jsonRoute(runMode))
+      route.fulfill(jsonRoute(runMode)),
     )
     await this.page.route('**/api/experiment/models', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await this.page.route('**/api/agent/skills', (route) =>
-      route.fulfill(jsonRoute(SKILLS))
+      route.fulfill(jsonRoute(SKILLS)),
     )
     await this.page.route('**/api/internal/cloud_analytics', (route) =>
-      route.fulfill({ status: 204 })
+      route.fulfill({ status: 204 }),
     )
     await this.page.route('**/api/agent/threads/*/messages', (route) =>
-      this.handleMessages(route)
+      this.handleMessages(route),
     )
   }
 
@@ -196,7 +196,7 @@ class TabChatTransitions {
 
   private async acceptMessage(
     route: Route,
-    requestedThreadId: string
+    requestedThreadId: string,
   ): Promise<void> {
     const body = zAgentPostMessageRequest.parse(route.request().postDataJSON())
     const threadId =
@@ -211,8 +211,8 @@ class TabChatTransitions {
       this.threadsList.push(
         agentThreadSummary(threadId, body.content, {
           workflow_id: body.workflow_id ?? '',
-          preview: body.content
-        })
+          preview: body.content,
+        }),
       )
     this.transcripts[threadId] = [
       ...existing,
@@ -228,8 +228,8 @@ class TabChatTransitions {
           text: body.content,
           ...(body.client_message_id
             ? { client_message_id: body.client_message_id }
-            : {})
-        }
+            : {}),
+        },
       },
       {
         id: messageId,
@@ -239,13 +239,13 @@ class TabChatTransitions {
         status: 'streaming',
         seq: existing.length + 2,
         workflow_id: body.workflow_id,
-        content: { text: '' }
-      }
+        content: { text: '' },
+      },
     ]
     const accepted: AgentTurnAccepted = {
       message_id: messageId,
       thread_id: threadId,
-      workflow_id: body.workflow_id
+      workflow_id: body.workflow_id,
     }
     await route.fulfill({ ...jsonRoute(accepted), status: 202 })
   }
@@ -261,7 +261,7 @@ class TabChatTransitions {
       await route.fulfill(
         held && held.status >= 400
           ? { status: held.status, json: { error: 'Transcript unavailable' } }
-          : jsonRoute(this.transcripts[threadId] ?? [])
+          : jsonRoute(this.transcripts[threadId] ?? []),
       )
       if (held) await (await route.request().response())?.finished()
     } finally {
@@ -272,7 +272,7 @@ class TabChatTransitions {
   async openChat(index: number): Promise<void> {
     await this.panel.openChatFromHistory(`${WORKFLOWS[index].name} chat`)
     await expect(this.panel.userMessageBubbles).toHaveText([
-      `${WORKFLOWS[index].name} existing request`
+      `${WORKFLOWS[index].name} existing request`,
     ])
   }
 
@@ -284,23 +284,23 @@ class TabChatTransitions {
     return this.panel.root.getByRole('status', {
       name: enMessages.agent.openingWorkflowChat.replace(
         '{workflowName}',
-        WORKFLOWS[index].name
+        WORKFLOWS[index].name,
       ),
-      exact: true
+      exact: true,
     })
   }
 
   working(index: number) {
     return this.tab(index).getByRole('img', {
       name: enMessages.g.agentWorking,
-      exact: true
+      exact: true,
     })
   }
 
   updated(index: number) {
     return this.tab(index).getByRole('img', {
       name: enMessages.g.agentFinishedUnseen,
-      exact: true
+      exact: true,
     })
   }
 
@@ -311,7 +311,7 @@ class TabChatTransitions {
       started: false,
       entered: deferred(),
       release: deferred(),
-      settled: deferred()
+      settled: deferred(),
     }
     this.held = held
     return {
@@ -321,31 +321,137 @@ class TabChatTransitions {
         await held.settled.promise
         if (this.held === held) this.held = undefined
         await nextFrame(this.page)
-      }
+      },
     }
   }
 
-  sendDelta(index: number, delta: string): void {
+  private activeTurn(index: number) {
     const threadId = THREADS[index]
     const assistant = this.transcripts[threadId].findLast(
-      (message) => message.role === 'assistant'
+      (message) => message.role === 'assistant',
     )
     if (!assistant || !this.agentSocket)
       throw new Error('No accepted turn and connected fixture agent socket')
+    return { threadId, assistant, socket: this.agentSocket }
+  }
+
+  sendDelta(index: number, delta: string): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
     const currentText =
       typeof assistant.content?.text === 'string' ? assistant.content.text : ''
     assistant.content = { ...assistant.content, text: `${currentText}${delta}` }
     const event: AgentWsEvent = {
       type: 'agent_message_delta',
-      data: { message_id: assistant.id, thread_id: threadId, delta }
+      data: { message_id: assistant.id, thread_id: threadId, delta },
     }
-    this.agentSocket.send(JSON.stringify(event))
+    socket.send(JSON.stringify(event))
+  }
+
+  sendThinking(index: number, delta: string): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_thinking',
+      data: { message_id: assistant.id, thread_id: threadId, delta },
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  sendToolCall(
+    index: number,
+    toolCallId: string,
+    toolName: string,
+    status: 'running' | 'success' | 'error',
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_tool_call',
+      data: {
+        tool_call_id: toolCallId,
+        tool_name: toolName,
+        status,
+        ...(status === 'success' && { duration_ms: 1200 }),
+        message_id: assistant.id,
+        thread_id: threadId,
+      },
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  sendTurnStatus(
+    index: number,
+    status: {
+      phase?: 'wait' | 'pause' | 'fail'
+      reason: string
+      position?: number
+      wait_seconds?: number
+      limit?: number
+    },
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_turn_status',
+      data: {
+        phase: status.phase ?? 'wait',
+        reason: status.reason,
+        position: status.position ?? 1,
+        wait_seconds: status.wait_seconds ?? 15,
+        ...(status.limit !== undefined && { limit: status.limit }),
+        message_id: assistant.id,
+        thread_id: threadId,
+      },
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  sendAsk(
+    index: number,
+    askId = 'ask-1',
+    prompt = 'Which styles should I try?',
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_ask',
+      data: {
+        thread_id: threadId,
+        message_id: assistant.id,
+        ask_id: askId,
+        kind: 'ask_user',
+        prompt,
+        options: [
+          { id: 'oil', label: 'Oil painting', description: 'Thick strokes' },
+          { id: 'ink', label: 'Ink sketch' },
+        ],
+        min_selections: 1,
+        max_selections: 1,
+        allow_other: false,
+      },
+    }
+    socket.send(JSON.stringify(event))
+  }
+
+  resolveAsk(
+    index: number,
+    askId = 'ask-1',
+    selected: string[] = ['oil'],
+  ): void {
+    const { threadId, assistant, socket } = this.activeTurn(index)
+    const event: AgentWsEvent = {
+      type: 'agent_ask_resolved',
+      data: {
+        thread_id: threadId,
+        message_id: assistant.id,
+        ask_id: askId,
+        status: 'answered',
+        selected,
+      },
+    }
+    socket.send(JSON.stringify(event))
   }
 
   setAssistantReply(index: number, text: string): void {
     const threadId = THREADS[index]
     const assistant = this.transcripts[threadId].findLast(
-      (message) => message.role === 'assistant'
+      (message) => message.role === 'assistant',
     )
     if (!assistant) throw new Error('No assistant row in fixture transcript')
     assistant.content = { ...assistant.content, text }
@@ -360,7 +466,7 @@ class TabChatTransitions {
       const gate: NonNullable<typeof window.__heldGraphLoad> = {
         reached: false,
         release,
-        abortedLoads: []
+        abortedLoads: [],
       }
       window.__heldGraphLoad = gate
       let holdNext = true
@@ -374,19 +480,19 @@ class TabChatTransitions {
         },
         onGraphLoadError: (error) => {
           gate.abortedLoads.push((error as Error).name)
-        }
+        },
       })
     })
     this.graphLoadHeld = true
     return {
       reached: async () => {
         await this.page.waitForFunction(
-          () => window.__heldGraphLoad?.reached === true
+          () => window.__heldGraphLoad?.reached === true,
         )
       },
       release: () => this.releaseGraphLoad(),
       abortedLoads: () =>
-        this.page.evaluate(() => window.__heldGraphLoad!.abortedLoads)
+        this.page.evaluate(() => window.__heldGraphLoad!.abortedLoads),
     }
   }
 
@@ -397,18 +503,13 @@ class TabChatTransitions {
   }
 
   complete(index: number): void {
-    const threadId = THREADS[index]
-    const assistant = this.transcripts[threadId].findLast(
-      (message) => message.role === 'assistant'
-    )
-    if (!assistant || !this.agentSocket)
-      throw new Error('No accepted turn and connected fixture agent socket')
+    const { threadId, assistant, socket } = this.activeTurn(index)
     assistant.status = 'complete'
     const event: AgentWsEvent = {
       type: 'agent_message_done',
-      data: { message_id: assistant.id, thread_id: threadId }
+      data: { message_id: assistant.id, thread_id: threadId },
     }
-    this.agentSocket.send(JSON.stringify(event))
+    socket.send(JSON.stringify(event))
   }
 
   async dispose(): Promise<void> {
@@ -424,7 +525,7 @@ async function withTabChatTransitions(
   agentFlagEnabled: boolean,
   blankMode: boolean,
   setup: (fixture: TabChatTransitions) => Promise<void>,
-  use: (fixture: TabChatTransitions) => Promise<void>
+  use: (fixture: TabChatTransitions) => Promise<void>,
 ): Promise<void> {
   const fixture = new TabChatTransitions(page, blankMode)
   await fixture.install()
@@ -436,12 +537,12 @@ async function withTabChatTransitions(
           bootstrap: {
             featureFlags: {
               'agent-in-app-experience': true,
-              'agent-skill-packs': true
-            }
-          }
-        }
+              'agent-skill-packs': true,
+            },
+          },
+        },
       },
-      beforeNavigate: () => fixture.routeChats()
+      beforeNavigate: () => fixture.routeChats(),
     })
     await fixture.panel.open()
     await setup(fixture)
@@ -466,7 +567,7 @@ export const tabChatTransitionsTest = agentTest.extend<{
         await fixture.openChat(2)
         await fixture.openChat(0)
       },
-      use
+      use,
     )
   },
   blankTabChats: async ({ page, agentFlagEnabled }, use) => {
@@ -484,10 +585,10 @@ export const tabChatTransitionsTest = agentTest.extend<{
         await workflowsTab.close()
         await fixture.tab(0).click()
         await expect(
-          fixture.tab(0).and(fixture.topbar.getActiveTab())
+          fixture.tab(0).and(fixture.topbar.getActiveTab()),
         ).toBeVisible()
       },
-      use
+      use,
     )
-  }
+  },
 })

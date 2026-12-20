@@ -32,7 +32,7 @@ export interface MediaUiDiagnosticSource {
 
 function selectedMediaPresent(node: LGraphNode, widgetName: string): boolean {
   const value = node.widgets?.find(
-    (widget) => widget.name === widgetName
+    (widget) => widget.name === widgetName,
   )?.value
   return (
     value !== undefined && value !== null && value !== '' && value !== 'none'
@@ -40,7 +40,7 @@ function selectedMediaPresent(node: LGraphNode, widgetName: string): boolean {
 }
 
 function nodeRootsById(
-  root: ParentNode
+  root: ParentNode,
 ): ReadonlyMap<string, readonly HTMLElement[]> {
   const roots = new Map<string, HTMLElement[]>()
   for (const element of root.querySelectorAll<HTMLElement>('[data-node-id]')) {
@@ -72,14 +72,14 @@ function mediaKinds(evidence: {
     evidence.outputImageCount > 0,
     evidence.imageUrlCount > 0,
     evidence.legacyImageCount > 0,
-    evidence.vueImageCount > 0
+    evidence.vueImageCount > 0,
   ].some(Boolean)
   const hasAudio = [
     evidence.previewMediaType === 'audio',
     evidence.selectedAudioPresent,
     evidence.outputAudioCount > 0,
     evidence.audioUiRegistered,
-    evidence.vueAudioCount > 0
+    evidence.vueAudioCount > 0,
   ].some(Boolean)
   if (hasImage) kinds.push('image')
   if (hasAudio) kinds.push('audio')
@@ -88,11 +88,11 @@ function mediaKinds(evidence: {
 
 function descendantCount(
   roots: readonly HTMLElement[],
-  selector: string
+  selector: string,
 ): number {
   return roots.reduce(
     (count, element) => count + element.querySelectorAll(selector).length,
-    0
+    0,
   )
 }
 
@@ -102,7 +102,7 @@ function outputCounts(output: NodeExecutionOutput | undefined): {
 } {
   return {
     image: output?.images?.length ?? 0,
-    audio: output?.audio?.length ?? 0
+    audio: output?.audio?.length ?? 0,
   }
 }
 
@@ -111,7 +111,7 @@ function audioUiWidget(node: LGraphNode) {
 }
 
 function audioElementFor(
-  widget: ReturnType<typeof audioUiWidget>
+  widget: ReturnType<typeof audioUiWidget>,
 ): HTMLAudioElement | null {
   if (!widget) return null
   return isDOMWidget<HTMLAudioElement, string>(widget) ? widget.element : null
@@ -128,7 +128,7 @@ function audioElementState(element: HTMLAudioElement | null): {
   return {
     connected: element.isConnected,
     sourcePresent: Boolean(element.currentSrc || element.getAttribute('src')),
-    hiddenAsEmpty: element.classList.contains('empty-audio-widget')
+    hiddenAsEmpty: element.classList.contains('empty-audio-widget'),
   }
 }
 
@@ -136,7 +136,7 @@ function diagnosticForNode(
   node: LGraphNode,
   source: Omit<MediaUiDiagnosticSource, 'nodes' | 'root'> & {
     nodeRootsById: ReadonlyMap<string, readonly HTMLElement[]>
-  }
+  },
 ): MediaUiDiagnostic | null {
   const output = source.getNodeOutputs(node)
   const imageUrls = source.getNodeImageUrls(node) ?? []
@@ -159,7 +159,7 @@ function diagnosticForNode(
     selectedAudioPresent,
     audioUiRegistered: audioUi !== undefined,
     vueImageCount,
-    vueAudioCount
+    vueAudioCount,
   })
   if (!kinds.length) return null
 
@@ -174,7 +174,7 @@ function diagnosticForNode(
     resolvedImageUrlCount: imageUrls.length,
     legacyImageCount: legacyImages.length,
     loadedLegacyImageCount: legacyImages.filter(
-      (image) => image.complete && image.naturalWidth > 0
+      (image) => image.complete && image.naturalWidth > 0,
     ).length,
     vueNodeCount: roots.length,
     vueImageCount,
@@ -183,12 +183,12 @@ function diagnosticForNode(
     audioElementConnected: audioState.connected,
     audioSourcePresent: audioState.sourcePresent,
     audioHiddenAsEmpty: audioState.hiddenAsEmpty,
-    hideOutputImages: node.hideOutputImages ?? false
+    hideOutputImages: node.hideOutputImages ?? false,
   }
 }
 
 function isDiagnostic(
-  diagnostic: MediaUiDiagnostic | null
+  diagnostic: MediaUiDiagnostic | null,
 ): diagnostic is MediaUiDiagnostic {
   return diagnostic !== null
 }
@@ -197,12 +197,12 @@ export function collectMediaUiDiagnostics({
   nodes,
   getNodeOutputs,
   getNodeImageUrls,
-  root
+  root,
 }: MediaUiDiagnosticSource): MediaUiDiagnostic[] {
   const source = {
     getNodeOutputs,
     getNodeImageUrls,
-    nodeRootsById: nodeRootsById(root)
+    nodeRootsById: nodeRootsById(root),
   }
   return nodes
     .map((node) => diagnosticForNode(node, source))

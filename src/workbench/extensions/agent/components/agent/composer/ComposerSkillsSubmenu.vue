@@ -7,7 +7,7 @@ import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
 import type {
   BuiltinSkillCatalogStatus,
-  SkillCatalogStatus
+  SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
 import ComposerSkillsMenuBody from './ComposerSkillsMenuBody.vue'
@@ -18,7 +18,7 @@ const {
   statusMessage,
   comfySkills = [],
   comfyStatus,
-  comfyStatusMessage
+  comfyStatusMessage,
 } = defineProps<{
   skills: SkillReferenceMetadata[]
   status?: SkillCatalogStatus
@@ -69,7 +69,7 @@ watch(open, (isOpen) => {
         @manage="emit('manage')"
       >
         <template #prepend>
-          <MenuItem @select.prevent="open = false">
+          <MenuItem class="cursor-pointer" @select.prevent="open = false">
             <i aria-hidden="true" class="icon-[lucide--chevron-left]" />
             <span>{{ t('g.back') }}</span>
           </MenuItem>

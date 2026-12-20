@@ -19,7 +19,7 @@ export const zPublishedManifest = z.object({
   exports: z.record(z.string(), z.unknown()),
   dependencies: zSpecifiers.optional(),
   peerDependencies: zSpecifiers.optional(),
-  optionalDependencies: zSpecifiers.optional()
+  optionalDependencies: zSpecifiers.optional(),
 })
 
 export type PublishedManifest = z.infer<typeof zPublishedManifest>
@@ -47,7 +47,7 @@ const REGEXP_SPECIAL = /[.+^${}()|[\]\\]/g
 const DEPENDENCY_GROUPS = [
   'dependencies',
   'peerDependencies',
-  'optionalDependencies'
+  'optionalDependencies',
 ] as const
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,7 +59,7 @@ function exportTargets(value: unknown): string[] {
   if (value === null) return []
   if (isRecord(value)) return Object.values(value).flatMap(exportTargets)
   throw new Error(
-    `Malformed export target: expected a string, an object, or null, got ${typeof value} ${JSON.stringify(value)}`
+    `Malformed export target: expected a string, an object, or null, got ${typeof value} ${JSON.stringify(value)}`,
   )
 }
 
@@ -74,18 +74,18 @@ function packedFileMatcher(target: string): RegExp {
 
 export function findPublishableViolations({
   files,
-  manifest
+  manifest,
 }: PackedPackage): PublishableViolation[] {
   const violations: PublishableViolation[] = []
 
   const unexpected = files.filter(
-    (path) => !PACKED_ROOT_FILES.has(path) && !path.startsWith(DIST_DIR)
+    (path) => !PACKED_ROOT_FILES.has(path) && !path.startsWith(DIST_DIR),
   )
   if (unexpected.length > 0) {
     violations.push({
       title: 'Unexpected files in tarball',
       message: 'Packed tarball contains files outside dist:',
-      details: unexpected
+      details: unexpected,
     })
   }
 
@@ -94,20 +94,20 @@ export function findPublishableViolations({
     violations.push({
       title: 'Source files in tarball',
       message: 'Packed tarball contains source, test, or fixture files:',
-      details: nonPublic
+      details: nonPublic,
     })
   }
 
   const targets = [...new Set(exportTargets(manifest.exports))]
 
   const escapingDist = targets.filter(
-    (target) => target !== MANIFEST_TARGET && !target.startsWith(DIST_TARGET)
+    (target) => target !== MANIFEST_TARGET && !target.startsWith(DIST_TARGET),
   )
   if (escapingDist.length > 0) {
     violations.push({
       title: 'Exports escape dist',
       message: 'Published exports must resolve to compiled dist output:',
-      details: escapingDist
+      details: escapingDist,
     })
   }
 
@@ -119,21 +119,21 @@ export function findPublishableViolations({
     violations.push({
       title: 'Exports missing from tarball',
       message: 'Published exports point at files the tarball does not contain:',
-      details: missing
+      details: missing,
     })
   }
 
   const unrewritten = DEPENDENCY_GROUPS.flatMap((group) =>
     Object.entries(manifest[group] ?? {})
       .filter(([, specifier]) => WORKSPACE_ONLY_SPECIFIER.test(specifier))
-      .map(([name, specifier]) => `${group}.${name}: ${specifier}`)
+      .map(([name, specifier]) => `${group}.${name}: ${specifier}`),
   )
   if (unrewritten.length > 0) {
     violations.push({
       title: 'Unresolved workspace specifiers',
       message:
         'Published manifest must not contain catalog:/workspace: ranges:',
-      details: unrewritten
+      details: unrewritten,
     })
   }
 
@@ -142,14 +142,14 @@ export function findPublishableViolations({
 
 export function formatViolations(
   violations: PublishableViolation[],
-  { annotate = false }: { annotate?: boolean } = {}
+  { annotate = false }: { annotate?: boolean } = {},
 ): string {
   return violations
     .map(({ title, message, details }) =>
       [
         annotate ? `::error title=${title}::${message}` : message,
-        ...details
-      ].join('\n')
+        ...details,
+      ].join('\n'),
     )
     .join('\n')
 }

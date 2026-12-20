@@ -26,11 +26,12 @@ const MIXED_ASSETS: Asset[] = (['images', 'video', 'audio', '3D'] as const).map(
       id: `${kind}-${String(i + 1).padStart(3, '0')}`,
       name: filename,
       tags: ['output'],
+      can_modify: true,
       preview_url: `/api/view?filename=${filename}&type=output`,
       created_at: createdAt,
-      updated_at: createdAt
+      updated_at: createdAt,
     }
-  }
+  },
 )
 
 // MediaAssetCard renders the filename *without* extension via
@@ -63,7 +64,7 @@ const test = comfyPageFixture.extend<{
           return route.fulfill({
             status: 200,
             contentType: 'application/json',
-            body: JSON.stringify(makeAssetsResponse([]))
+            body: JSON.stringify(makeAssetsResponse([])),
           })
         }
 
@@ -85,13 +86,13 @@ const test = comfyPageFixture.extend<{
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse(matches))
+          body: JSON.stringify(makeAssetsResponse(matches)),
         })
       })
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
+    { auto: true },
   ],
   stubInputFiles: [
     async ({ page }, use) => {
@@ -100,19 +101,19 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify([])
-        })
+          body: JSON.stringify([]),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
   test('Filter menu groups media type and date under Attribute', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -133,14 +134,14 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
       tab.filterImageCheckbox,
       tab.filterVideoCheckbox,
       tab.filterAudioCheckbox,
-      tab.filter3DCheckbox
+      tab.filter3DCheckbox,
     ]) {
       await expect(cb).toHaveAttribute('aria-checked', 'false')
     }
   })
 
   test('Selecting only "Image" hides non-image assets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -191,7 +192,7 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
 
   test('Search results support arrow navigation and Enter selection', async ({
     comfyPage,
-    page
+    page,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -237,7 +238,7 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
 
   test('Date and media filters compose and applied controls can clear them', async ({
     comfyPage,
-    page
+    page,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -268,7 +269,7 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
   })
 
   test('Unchecking the active filter restores previously hidden cards', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -285,9 +286,33 @@ test.describe('Assets sidebar - attribute filters', { tag: '@cloud' }, () => {
     // and audio cover the restoration path; once #11635 is fixed, add the
     // 3D card back to this assertion list.
     await expect(tab.getAssetCardByName(imageCardName)).toBeVisible({
-      timeout: 10_000
+      timeout: 10_000,
     })
     await expect(tab.getAssetCardByName(videoCardName)).toBeVisible()
     await expect(tab.getAssetCardByName(audioCardName)).toBeVisible()
+  })
+
+  test('Unchecking the active filter restores the 3D preview card', async ({
+    comfyPage,
+  }) => {
+    test.fail(
+      true,
+      'https://github.com/Comfy-Org/ComfyUI_frontend/issues/11635: the 3D preview card stays unmounted after its filter is cleared',
+    )
+    test.slow()
+
+    const tab = comfyPage.menu.assetsTab
+    await tab.open()
+    await tab.waitForAssets()
+
+    await tab.openFilterMenu()
+    await tab.toggleMediaTypeFilter('image')
+    await expect(tab.assetCards).toHaveCount(1)
+
+    await tab.toggleMediaTypeFilter('image')
+
+    const threeDCard = tab.getAssetCardByName(threeDCardName)
+    await expect(threeDCard).toBeVisible({ timeout: 10_000 })
+    await expect(threeDCard.getByText('3D Model')).toHaveCount(1)
   })
 })

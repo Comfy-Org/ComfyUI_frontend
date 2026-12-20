@@ -17,7 +17,7 @@ export const layerEditorExtension: ComfyExtension = {
         const { useLayerEditor } =
           await import('@/renderer/extensions/layerEditor/composables/useLayerEditor')
         useLayerEditor().openLayerEditor(selectedNode)
-      }
-    }
-  ]
+      },
+    },
+  ],
 }

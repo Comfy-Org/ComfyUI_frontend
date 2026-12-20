@@ -13,7 +13,7 @@ const NODE_CLICK_SCREEN_POSITION = { x: 400, y: 400 }
 export const AGENT_COPY_PASTE_SCENARIO = {
   conversation: 'agent-rec-three-sequential-adds',
   agentAddedStandInType: 'EmptyLatentImage',
-  earlierNode: { id: '9', type: 'SaveImage' }
+  earlierNode: { id: '9', type: 'SaveImage' },
 } as const
 
 type LiveGraphNode = Pick<LGraphNode, 'type'> & { id: string }
@@ -26,11 +26,11 @@ export class AgentCopyPasteDriver {
 
   constructor(
     private readonly page: Page,
-    private readonly conversation: AgentConversationHarness
+    private readonly conversation: AgentConversationHarness,
   ) {
     this.clipboard = new ClipboardHelper(
       new KeyboardHelper(page, page.locator('#graph-canvas')),
-      page
+      page,
     )
     this.command = new CommandHelper(page)
     this.composer = conversation.composer
@@ -45,8 +45,8 @@ export class AgentCopyPasteDriver {
       .poll(() => this.graphNodes())
       .toContainEqual(
         expect.objectContaining({
-          type: AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType
-        })
+          type: AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType,
+        }),
       )
   }
 
@@ -54,8 +54,8 @@ export class AgentCopyPasteDriver {
     return this.page.evaluate(() =>
       window.app!.graph.nodes.map((node) => ({
         id: String(node.id),
-        type: node.type
-      }))
+        type: node.type,
+      })),
     )
   }
 
@@ -64,7 +64,7 @@ export class AgentCopyPasteDriver {
       ({ id, at }) => {
         const canvas = window.app!.canvas
         const node = window.app!.graph.nodes.find(
-          (node) => String(node.id) === id
+          (node) => String(node.id) === id,
         )
         if (!node) throw new Error(`no live node ${id}`)
         const { scale } = canvas.ds
@@ -72,7 +72,7 @@ export class AgentCopyPasteDriver {
         canvas.ds.offset[1] = at.y / scale - node.pos[1]
         canvas.setDirty(true, true)
       },
-      { id: nodeId, at: NODE_CLICK_SCREEN_POSITION }
+      { id: nodeId, at: NODE_CLICK_SCREEN_POSITION },
     )
     const node = this.conversation.vueNodes.getNodeLocator(nodeId)
     const header = node.locator('.lg-node-header')
@@ -91,11 +91,11 @@ export class AgentCopyPasteDriver {
 
   async nodeOfType(type: string): Promise<LiveGraphNode> {
     const matches = (await this.graphNodes()).filter(
-      (node) => node.type === type
+      (node) => node.type === type,
     )
     if (matches.length !== 1)
       throw new Error(
-        `expected exactly one live ${type} node, found ${matches.length}`
+        `expected exactly one live ${type} node, found ${matches.length}`,
       )
     return matches[0]
   }
@@ -111,5 +111,5 @@ export const agentCopyPasteTest = agentConversationTest.extend<{
 }>({
   agentCopyPaste: async ({ page, agentConversation }, use) => {
     await use(new AgentCopyPasteDriver(page, agentConversation))
-  }
+  },
 })

@@ -27,7 +27,7 @@ import { isCloud, isDesktop } from '@/platform/distribution/types'
 import {
   reportPreloadError,
   reportPreloadErrorUnlessExtensionImport,
-  reportResourceLoadError
+  reportResourceLoadError,
 } from '@/platform/telemetry/assetLoadErrorReporting'
 import '@/scripts/app'
 import { useApp } from '@/scripts/appInstance'
@@ -36,18 +36,20 @@ import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { electronAPI } from '@/utils/envUtil'
 import {
   isAppChunkLoadFailure,
-  parsePreloadError
+  parsePreloadError,
 } from '@/utils/preloadErrorUtil'
 import { useConflictDetection } from '@/platform/customNodes/manager/composables/useConflictDetection'
+import { useProjectSelectionEffects } from '@/platform/workspace/projects/useProjectSelectionEffects'
 
 provide(AskAgentPortKey, createAskAgentPort())
 const workspaceStore = useWorkspaceStore()
 useApp().extensionManager = Object.assign(workspaceStore, {
-  dialog: markRaw(createExtensionDialogService())
+  dialog: markRaw(createExtensionDialogService()),
 })
 
 const conflictDetection = useConflictDetection()
 useAgentExtensionNotices()
+if (isCloud) useProjectSelectionEffects()
 const isLoading = computed<boolean>(() => workspaceStore.spinner)
 
 watch(
@@ -57,7 +59,7 @@ watch(
       document.getElementById('splash-loader')?.remove()
     }
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 const showContextMenu = (event: MouseEvent) => {
@@ -110,7 +112,7 @@ onMounted(() => {
           reportResourceLoadError(target.href, 'link')
         }
       },
-      true
+      true,
     )
   }
 

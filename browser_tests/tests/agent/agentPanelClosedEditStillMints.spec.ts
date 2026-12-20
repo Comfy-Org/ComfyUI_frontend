@@ -17,9 +17,9 @@ test.describe(
           {
             type: 'issue',
             description:
-              'https://linear.app/comfyorg/issue/PM-2451/sentry-alert-on-cloud-frontend-prod-failure-syncing-agent-edit'
-          }
-        ]
+              'https://linear.app/comfyorg/issue/PM-2451/sentry-alert-on-cloud-frontend-prod-failure-syncing-agent-edit',
+          },
+        ],
       },
       async ({ offlineEdit }) => {
         await test.step('the agent builds two prompt nodes', async () => {
@@ -47,7 +47,7 @@ test.describe(
             .poll(() => offlineEdit.documentPromptValues(), {
               timeout: 60_000,
               message:
-                'the document must hold the edit made with the panel closed'
+                'the document must hold the edit made with the panel closed',
             })
             .toEqual(offlineEdit.humanPrompts)
         })
@@ -82,7 +82,7 @@ test.describe(
           expect(draft).not.toContain(offlineEdit.agentPrompts[0])
           expect(draft).not.toContain(offlineEdit.agentPrompts[1])
         })
-      }
+      },
     )
-  }
+  },
 )

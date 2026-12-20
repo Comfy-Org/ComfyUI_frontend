@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { assert, describe, expect, it } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -10,7 +10,7 @@ import { computedSectionDataList } from './widgetSections'
 describe('computedSectionDataList', () => {
   function createWidget(
     name: string,
-    options: IWidgetOptions = {}
+    options: IWidgetOptions = {},
   ): IBaseWidget {
     return { name, type: 'number', options, y: 0 }
   }
@@ -19,12 +19,12 @@ describe('computedSectionDataList', () => {
     const node = new LGraphNode('Load3D')
     node.widgets = [
       createWidget('seed'),
-      createWidget('viewport', { hideInPanel: true })
+      createWidget('viewport', { hideInPanel: true }),
     ]
 
     const { widgetsSectionDataList } = computedSectionDataList([node])
     const shownNames = widgetsSectionDataList.value[0].widgets.map(
-      ({ widget }) => widget.name
+      ({ widget }) => widget.name,
     )
 
     expect(shownNames).toEqual(['seed'])
@@ -37,12 +37,12 @@ describe('computedSectionDataList', () => {
       createWidget('seed'),
       createWidget('preview', { canvasOnly: true }),
       createWidget('internal', { hidden: true }),
-      createWidget('viewport', { hideInPanel: true })
+      createWidget('viewport', { hideInPanel: true }),
     ]
 
     const { widgetsSectionDataList } = computedSectionDataList([node])
     const shownNames = widgetsSectionDataList.value[0].widgets.map(
-      ({ widget }) => widget.name
+      ({ widget }) => widget.name,
     )
 
     expect(shownNames).toEqual(['seed'])
@@ -57,14 +57,14 @@ describe('computedSectionDataList', () => {
       createWidget('panel-hidden', { hideInPanel: true }),
       createWidget('canvas-only', { canvasOnly: true }),
       createWidget('advanced', { advanced: true }),
-      connected
+      connected,
     ]
     const connectedVisibility = deriveWidgetVisibility(connected)
     connectedVisibility.suppression.byConnection = true
     const registeredConnected = node.widgets.at(-1)
-    if (!registeredConnected) throw new Error('Missing connected widget')
+    assert.exists(registeredConnected, 'Missing connected widget')
     Object.defineProperty(registeredConnected, 'visibility', {
-      value: connectedVisibility
+      value: connectedVisibility,
     })
 
     const { widgetsSectionDataList } = computedSectionDataList([node])

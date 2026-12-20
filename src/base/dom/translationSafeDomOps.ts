@@ -13,13 +13,13 @@ export function installTranslationSafeDomOps(): void {
   proto.insertBefore = function <T extends Node>(
     this: Node,
     node: T,
-    child: Node | null
+    child: Node | null,
   ): T {
     if (child && child.parentNode !== this) {
       return nativeInsertBefore.call(
         this,
         node,
-        directChildContaining(this, child)
+        directChildContaining(this, child),
       ) as T
     }
     return nativeInsertBefore.call(this, node, child) as T

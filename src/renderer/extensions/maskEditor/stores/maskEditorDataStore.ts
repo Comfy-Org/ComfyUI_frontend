@@ -4,7 +4,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type {
   CanvasBlobLayer,
-  ImageOutput
+  ImageOutput,
 } from '@comfyorg/mask-editor/imageOutput'
 
 export interface ImageRef {
@@ -75,6 +75,6 @@ export const useMaskEditorDataStore = defineStore('maskEditorData', () => {
     isReady,
 
     reset,
-    setLoading
+    setLoading,
   }
 })

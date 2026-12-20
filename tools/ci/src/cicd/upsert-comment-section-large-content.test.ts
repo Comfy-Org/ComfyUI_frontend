@@ -10,7 +10,7 @@ function findOversizedReport() {
 
   while (report.length <= 16 * 1024 * 1024) {
     const result = spawnSync(process.execPath, ['-e', ''], {
-      env: { ...process.env, INPUT_SECTION_CONTENT: report }
+      env: { ...process.env, INPUT_SECTION_CONTENT: report },
     })
     if (
       result.error &&
@@ -37,7 +37,7 @@ afterAll(() => rmSync(tempDirectory, { recursive: true }))
 describe('large comment section content', () => {
   it('crosses the process environment limit when passed inline', () => {
     const result = spawnSync(process.execPath, ['-e', ''], {
-      env: { ...process.env, INPUT_SECTION_CONTENT: report }
+      env: { ...process.env, INPUT_SECTION_CONTENT: report },
     })
 
     expect(result.error).toMatchObject({ code: 'E2BIG' })
@@ -48,12 +48,12 @@ describe('large comment section content', () => {
       process.execPath,
       [
         '-e',
-        "process.stdout.write(require('node:fs').readFileSync(process.env.INPUT_SECTION_CONTENT_FILE, 'utf8'))"
+        "process.stdout.write(require('node:fs').readFileSync(process.env.INPUT_SECTION_CONTENT_FILE, 'utf8'))",
       ],
       {
         env: { ...process.env, INPUT_SECTION_CONTENT_FILE: reportPath },
-        maxBuffer: report.length * 2
-      }
+        maxBuffer: report.length * 2,
+      },
     )
 
     expect(result.error).toBeUndefined()

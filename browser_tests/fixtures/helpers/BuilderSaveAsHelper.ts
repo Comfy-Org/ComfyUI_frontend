@@ -23,7 +23,7 @@ export class BuilderSaveAsHelper {
   constructor(private readonly comfyPage: ComfyPageCore) {
     this.dialog = this.page.locator('[data-dialog-key="builder-save"]')
     this.successDialog = this.page.locator(
-      '[aria-labelledby="builder-save-success"]'
+      '[aria-labelledby="builder-save-success"]',
     )
     this.title = this.dialog.getByText('Save as')
     this.radioGroup = this.dialog.getByRole('radiogroup')
@@ -31,7 +31,7 @@ export class BuilderSaveAsHelper {
     this.saveButton = this.dialog.getByRole('button', { name: 'Save' })
     this.successMessage = this.successDialog.getByText('Successfully saved')
     this.viewAppButton = this.successDialog.getByRole('button', {
-      name: 'View app'
+      name: 'View app',
     })
     this.closeButton = this.successDialog
       .getByRole('button', { name: 'Close', exact: true })
@@ -39,16 +39,16 @@ export class BuilderSaveAsHelper {
     // The icon-only X carries an aria-label, while the footer Close button
     // is named by its text — getByLabel only matches the former.
     this.dismissButton = this.successDialog.getByLabel('Close', {
-      exact: true
+      exact: true,
     })
     this.exitBuilderButton = this.successDialog.getByRole('button', {
-      name: 'Exit builder'
+      name: 'Exit builder',
     })
     this.overwriteDialog = this.page.getByRole('dialog', {
-      name: 'Overwrite existing file?'
+      name: 'Overwrite existing file?',
     })
     this.overwriteButton = this.overwriteDialog.getByRole('button', {
-      name: 'Overwrite'
+      name: 'Overwrite',
     })
   }
 

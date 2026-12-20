@@ -7,7 +7,7 @@ import { useAssetsUrlLoader } from '@/platform/assets/composables/useAssetsUrlLo
 import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
@@ -20,7 +20,7 @@ vi.mock(import('@/scripts/app'))
 async function setupNavigation(query: string) {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: {} }]
+    routes: [{ path: '/', component: {} }],
   })
   onTestFinished(() => router.options.history.destroy())
   installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
@@ -39,7 +39,7 @@ async function setupNavigation(query: string) {
 describe('graph navigation queries', () => {
   it('preserves unrelated queries through graph switches and history without replaying consumed actions', async () => {
     const { router, navigation, assets, subgraph } = await setupNavigation(
-      'assets=1&utm_campaign=graph_link&filter=one&filter=two&flag'
+      'assets=1&utm_campaign=graph_link&filter=one&filter=two&flag',
     )
     await assets.loadAssetsFromUrl()
     const rootHash = `#${app.rootGraph.id}`
@@ -48,39 +48,39 @@ describe('graph navigation queries', () => {
     expect(router.currentRoute.value.query).toEqual({
       utm_campaign: 'graph_link',
       filter: ['one', 'two'],
-      flag: null
+      flag: null,
     })
     expect(router.currentRoute.value.hash).toBe(`#${subgraph.id}`)
 
     router.back()
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.hash).toBe(rootHash)
+      expect(router.currentRoute.value.hash).toBe(rootHash),
     )
     expect(app.canvas.graph).toBe(app.rootGraph)
     expect(router.currentRoute.value.query).toEqual({
       utm_campaign: 'graph_link',
       filter: ['one', 'two'],
-      flag: null
+      flag: null,
     })
 
     router.forward()
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.hash).toBe(`#${subgraph.id}`)
+      expect(router.currentRoute.value.hash).toBe(`#${subgraph.id}`),
     )
     expect(app.canvas.graph).toBe(subgraph)
     expect(router.currentRoute.value.query).toEqual({
       utm_campaign: 'graph_link',
       filter: ['one', 'two'],
-      flag: null
+      flag: null,
     })
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.ASSETS, 'assets')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.ASSETS, 'assets'),
     ).toBeUndefined()
   })
 
   it('does not restore consumed actions when graph navigation overtakes their cleanup', async () => {
     const { router, navigation, assets, subgraph } = await setupNavigation(
-      'assets=1&utm_campaign=graph_link&payment_intent_client_secret=secret'
+      'assets=1&utm_campaign=graph_link&payment_intent_client_secret=secret',
     )
     let markCleanupStarted: (() => void) | undefined
     let resumeCleanup: (() => void) | undefined
@@ -108,11 +108,11 @@ describe('graph navigation queries', () => {
     }
 
     expect(router.currentRoute.value.query).toEqual({
-      utm_campaign: 'graph_link'
+      utm_campaign: 'graph_link',
     })
     expect(router.currentRoute.value.hash).toBe(`#${subgraph.id}`)
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.ASSETS, 'assets')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.ASSETS, 'assets'),
     ).toBeUndefined()
   })
 })

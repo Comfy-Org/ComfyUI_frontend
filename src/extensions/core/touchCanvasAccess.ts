@@ -25,8 +25,8 @@ function reportMissingCanvas(entryPoint: string, e: Event) {
       hasWindowApp: window.app !== undefined,
       hasCanvasEl: canvasEl !== undefined,
       canvasElConnected: canvasEl?.isConnected,
-      targetIsCanvasEl: canvasEl !== undefined && e.target === canvasEl
-    }
+      targetIsCanvasEl: canvasEl !== undefined && e.target === canvasEl,
+    },
   })
 }
 

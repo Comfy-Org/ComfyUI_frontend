@@ -1,24 +1,43 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
 
 import type { CatalogTemplatesPage } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
+import { useSystemStatsStore } from '@/stores/systemStatsStore'
+import { api } from '@/scripts/api'
 import {
   nextTemplateQueryState,
-  useTemplateQuery
+  useTemplateQuery,
 } from '@/platform/workflow/templates/composables/useTemplateQuery'
 import type {
   TemplatePage,
   TemplateQuery,
   TemplateQueryEvent,
-  TemplateQueryState
+  TemplateQueryState,
 } from '@/platform/workflow/templates/composables/useTemplateQuery'
 
 const mocks = vi.hoisted(() => ({
   source: 'catalog' as 'catalog' | 'static',
   fallBackToStatic: vi.fn(),
-  fallBackElsewhere: () => {}
+  fallBackElsewhere: () => {},
+  returnToCatalog: () => {},
 }))
+
+vi.mock(
+  import('@/platform/workflow/templates/utils/templateDistributions'),
+  async () => {
+    const { TemplateIncludeOnDistributionEnum } =
+      await import('@comfyorg/api-client/templateTypes')
+    return {
+      templateDistributions: (serverOs: () => string | undefined) => [
+        serverOs() === 'darwin'
+          ? TemplateIncludeOnDistributionEnum.Mac
+          : TemplateIncludeOnDistributionEnum.Local,
+      ],
+    }
+  },
+)
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useCatalogTemplateSource'),
@@ -29,15 +48,22 @@ vi.mock(
       mocks.source = 'static'
       fallbacks.value += 1
     }
+    mocks.returnToCatalog = () => {
+      mocks.source = 'catalog'
+      fallbacks.value += 1
+    }
     return {
       useCatalogTemplateSource: () => ({
         source: () => (fallbacks.value >= 0 ? mocks.source : mocks.source),
         fallBackToStatic: mocks.fallBackToStatic,
+        resumeCatalog: () => mocks.source === 'catalog',
+        retryCatalog: () => {},
+        attempt: () => 0,
         endpointUrl: '/api/v1/catalog/templates',
-        usageSource: 'comfy-cloud'
-      })
+        usageSource: 'comfy-cloud',
+      }),
     }
-  }
+  },
 )
 
 function item(name: string): CatalogTemplatesPage['items'][number] {
@@ -52,7 +78,7 @@ function item(name: string): CatalogTemplatesPage['items'][number] {
     thumbnailUrls: [],
     inputUrls: {},
     inputSha256: {},
-    category: { key: 'foundation-image', title: 'Image' }
+    category: { key: 'foundation-image', title: 'Image' },
   }
 }
 
@@ -62,7 +88,7 @@ function answer(names: string[], nextCursor?: string): CatalogTemplatesPage {
     total: names.length,
     items: names.map(item),
     next_cursor: nextCursor,
-    facets: { categories: [], models: [], tags: [], runs_on: [] }
+    facets: { categories: [], models: [], tags: [], runs_on: [] },
   }
 }
 
@@ -72,23 +98,24 @@ const browse: TemplateQuery = {
   models: [],
   tags: [],
   runsOn: [],
-  sort: 'popular'
+  sort: 'popular',
 }
 const search: TemplateQuery = { ...browse, q: 'flux' }
 
 const readyPage: TemplatePage = {
+  snapshotIds: { a: 'snap', b: 'snap' },
   items: answer(['a', 'b']).items,
   total: 4,
   scopeTotal: 9,
   nextCursor: 'cursor-1',
-  facets: answer([]).facets
+  facets: answer([]).facets,
 }
 
 const ready: TemplateQueryState = {
   mode: 'server',
   status: 'ready',
   query: browse,
-  page: readyPage
+  page: readyPage,
 }
 
 describe('nextTemplateQueryState', () => {
@@ -106,63 +133,63 @@ describe('nextTemplateQueryState', () => {
       to: () => ({
         status: 'loading',
         query: search,
-        shown: readyPage
-      })
+        shown: readyPage,
+      }),
     },
     {
       name: 'the answer to the current query shows its cards',
       from: { mode: 'server', status: 'loading', query: search },
       event: { type: 'answer', query: search, page: answer(['x']) },
-      to: () => ({ status: 'ready', query: search })
+      to: () => ({ status: 'ready', query: search }),
     },
     {
       name: 'the answer to an older query changes nothing',
       from: { mode: 'server', status: 'loading', query: search },
       event: { type: 'answer', query: browse, page: answer(['x']) },
       to: (from) => from,
-      same: true
+      same: true,
     },
     {
       name: 'an empty first page with no search and no filter moves to the static list',
       from: { mode: 'server', status: 'loading', query: browse },
       event: { type: 'answer', query: browse, page: answer([]) },
-      to: () => ({ mode: 'browser', reason: 'empty' })
+      to: () => ({ mode: 'browser', reason: 'empty' }),
     },
     {
       name: 'an empty search answer shows no templates',
       from: { mode: 'server', status: 'loading', query: search },
       event: { type: 'answer', query: search, page: answer([]) },
-      to: () => ({ status: 'ready' })
+      to: () => ({ status: 'ready' }),
     },
     {
       name: 'asking for more without a cursor changes nothing',
       from: {
         ...ready,
-        page: { ...readyPage, nextCursor: undefined }
+        page: { ...readyPage, nextCursor: undefined },
       },
       event: { type: 'load_more' },
       to: (from) => from,
-      same: true
+      same: true,
     },
     {
       name: 'asking for more with a cursor starts loading more',
       from: ready,
       event: { type: 'load_more' },
-      to: () => ({ status: 'loading_more' })
+      to: () => ({ status: 'loading_more' }),
     },
     {
       name: 'a failure moves to the static list',
       from: ready,
       event: { type: 'failed', reason: 'timeout' },
-      to: () => ({ mode: 'browser', reason: 'timeout' })
+      to: () => ({ mode: 'browser', reason: 'timeout' }),
     },
     {
       name: 'the static list stays for the session',
       from: { mode: 'browser', reason: 'http' },
       event: { type: 'query', query: search },
       to: (from) => from,
-      same: true
-    }
+      same: true,
+    },
   ])('$name', ({ from, event, to, same }) => {
     const next = nextTemplateQueryState(from, event)
     if (same) expect(next).toBe(from)
@@ -172,13 +199,13 @@ describe('nextTemplateQueryState', () => {
   it('shows the cards of the answer to the current query', () => {
     const next = nextTemplateQueryState(
       { mode: 'server', status: 'loading', query: search },
-      { type: 'answer', query: search, page: answer(['x', 'y']) }
+      { type: 'answer', query: search, page: answer(['x', 'y']) },
     )
 
     expect(
       next.mode === 'server' && next.status === 'ready'
         ? next.page.items.map(({ name }) => name)
-        : []
+        : [],
     ).toEqual(['x', 'y'])
   })
 
@@ -186,39 +213,39 @@ describe('nextTemplateQueryState', () => {
     {
       name: 'the Popular sidebar item',
       query: { ...browse, category: 'popular' },
-      mode: 'browser'
+      mode: 'browser',
     },
     {
       name: 'a sort change',
       query: { ...browse, sort: 'newest' },
-      mode: 'browser'
+      mode: 'browser',
     },
     {
       name: 'a category',
       query: { ...browse, category: 'foundation-image' },
-      mode: 'server'
+      mode: 'server',
     },
     {
       name: 'the Node graph tab',
       query: { ...browse, isApp: false },
-      mode: 'server'
+      mode: 'server',
     },
     {
       name: 'a model filter',
       query: { ...browse, models: ['Flux'] },
-      mode: 'server'
+      mode: 'server',
     },
     {
       name: 'a runs-on filter',
       query: { ...browse, runsOn: ['ComfyUI'] },
-      mode: 'server'
-    }
+      mode: 'server',
+    },
   ])('an empty first page with $name gives $mode mode', ({ query, mode }) => {
     expect(
       nextTemplateQueryState(
         { mode: 'server', status: 'loading', query },
-        { type: 'answer', query, page: answer([]) }
-      ).mode
+        { type: 'answer', query, page: answer([]) },
+      ).mode,
     ).toBe(mode)
   })
 
@@ -227,16 +254,29 @@ describe('nextTemplateQueryState', () => {
     const next = nextTemplateQueryState(loadingMore, {
       type: 'more_answer',
       query: browse,
-      page: answer(['b', 'c', 'd'])
+      page: answer(['b', 'c', 'd']),
     })
 
     expect(next).toMatchObject({ status: 'ready' })
     expect(
       next.mode === 'server' && next.status === 'ready'
         ? next.page.items.map(({ name }) => name)
-        : []
+        : [],
     ).toEqual(['a', 'b', 'c', 'd'])
     expect(next).toMatchObject({ page: { scopeTotal: 9 } })
+  })
+
+  it('keeps the snapshot each shown template was listed in when a later page comes from a new one', () => {
+    const loadingMore = nextTemplateQueryState(ready, { type: 'load_more' })
+    const next = nextTemplateQueryState(loadingMore, {
+      type: 'more_answer',
+      query: browse,
+      page: { ...answer(['b', 'c']), snapshot_id: 'snap-2' },
+    })
+
+    expect(next).toMatchObject({
+      page: { snapshotIds: { a: 'snap', b: 'snap', c: 'snap-2' } },
+    })
   })
 })
 
@@ -249,7 +289,7 @@ describe('useTemplateQuery', () => {
       models: [],
       tags: [],
       runsOn: [],
-      sort: 'popular'
+      sort: 'popular',
     })
     const searchText = ref('')
     scope = effectScope()
@@ -266,9 +306,11 @@ describe('useTemplateQuery', () => {
 
   beforeEach(() => {
     mocks.source = 'catalog'
+    vi.spyOn(api, 'getSystemStats').mockReturnValue(new Promise(() => {}))
+    useSystemStatsStore().systemStats = null
     vi.useFakeTimers()
     vi.mocked(fetch).mockImplementation(async () =>
-      Response.json(answer(['a']))
+      Response.json(answer(['a'])),
     )
   })
 
@@ -285,6 +327,15 @@ describe('useTemplateQuery', () => {
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'flag_off' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("asks the local surface with this install's distribution", async () => {
+    start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    const params = new URLSearchParams(requestedQueries()[0])
+    expect(params.get('surface')).toBe('local_templates')
+    expect(params.getAll('distribution')).toEqual(['local'])
   })
 
   it('asks once, 250 ms after the last key, also for one character', async () => {
@@ -310,9 +361,9 @@ describe('useTemplateQuery', () => {
         new Promise((resolve) => {
           if (init?.signal) signals.push(init.signal)
           init?.signal?.addEventListener('abort', () =>
-            resolve(new Response('', { status: 499 }))
+            resolve(new Response('', { status: 499 })),
           )
-        })
+        }),
     )
     const { filters, state } = start()
     await nextTick()
@@ -326,6 +377,9 @@ describe('useTemplateQuery', () => {
   })
 
   it('moves to the static list on a failure, reports it once and stops asking', async () => {
+    mocks.fallBackToStatic.mockImplementation(() => {
+      mocks.source = 'static'
+    })
     vi.mocked(fetch).mockResolvedValue(new Response('', { status: 503 }))
     const { state, filters } = start()
     await vi.advanceTimersByTimeAsync(0)
@@ -333,9 +387,12 @@ describe('useTemplateQuery', () => {
     expect(state.value).toEqual({
       mode: 'browser',
       reason: 'http',
-      httpStatus: 503
+      httpStatus: 503,
     })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith('http', 503)
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith({
+      reason: 'http',
+      status: 503,
+    })
 
     vi.mocked(fetch).mockClear()
     filters.value = { ...filters.value, category: 'foundation-video' }
@@ -369,10 +426,9 @@ describe('useTemplateQuery', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(state.value).toEqual({ mode: 'browser', reason: 'empty' })
-    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith(
-      'empty',
-      undefined
-    )
+    expect(mocks.fallBackToStatic).toHaveBeenCalledExactlyOnceWith({
+      reason: 'empty',
+    })
   })
 
   it.for(['a new query', 'closing the dialog'])(
@@ -385,7 +441,7 @@ describe('useTemplateQuery', () => {
           (_input, init) =>
             new Promise(() => {
               if (init?.signal) signals.push(init.signal)
-            })
+            }),
         )
       const { loadMore, filters } = start()
       await vi.advanceTimersByTimeAsync(0)
@@ -400,7 +456,7 @@ describe('useTemplateQuery', () => {
       }
 
       expect(signals[0].aborted).toBe(true)
-    }
+    },
   )
 
   it('loads the next page with the cursor and appends it', async () => {
@@ -417,7 +473,7 @@ describe('useTemplateQuery', () => {
     expect(
       state.value.mode === 'server' && state.value.status === 'ready'
         ? state.value.page.items.map(({ name }) => name)
-        : []
+        : [],
     ).toEqual(['a', 'b', 'c'])
   })
 
@@ -436,7 +492,7 @@ describe('useTemplateQuery', () => {
     expect(
       state.value.mode === 'server' && state.value.status === 'ready'
         ? state.value.page.items.map(({ name }) => name)
-        : []
+        : [],
     ).toEqual(['a', 'b', 'c'])
   })
 
@@ -444,13 +500,13 @@ describe('useTemplateQuery', () => {
     {
       name: 'the same cursor comes back',
       cursorFor: () => 'cursor-1',
-      pages: 2
+      pages: 2,
     },
     {
       name: 'five pages in a row bring only repeats',
       cursorFor: (call: number) => `cursor-${call}`,
-      pages: 6
-    }
+      pages: 6,
+    },
   ])(
     'stops loading quietly, still on the catalog, when $name',
     async ({ cursorFor, pages }) => {
@@ -468,7 +524,7 @@ describe('useTemplateQuery', () => {
       expect(fetch).toHaveBeenCalledTimes(pages)
       expect(state.value).toMatchObject({ mode: 'server', status: 'ready' })
       expect(mocks.fallBackToStatic).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('sends the default sort when Relevance arrives before the search text', async () => {
@@ -480,6 +536,40 @@ describe('useTemplateQuery', () => {
 
     expect(requestedQueries().at(-1)).toContain('sort=default')
     expect(requestedQueries().at(-1)).not.toContain('sort=relevance')
+  })
+
+  it.for([
+    { name: 'the server flags arrive after the dialog opened', from: 'static' },
+    { name: 'a retry after a fallback', from: 'catalog' },
+  ] as const)('returns to the catalog when $name', async ({ from }) => {
+    mocks.source = from
+    const { state } = start()
+    await vi.advanceTimersByTimeAsync(0)
+    if (from === 'catalog') mocks.fallBackElsewhere()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(state.value.mode).toBe('browser')
+    vi.mocked(fetch).mockClear()
+
+    mocks.returnToCatalog()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(state.value).toMatchObject({ mode: 'server', status: 'ready' })
+  })
+
+  it('asks again when the server OS arrives after the first page', async () => {
+    start()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.mocked(fetch).mockClear()
+
+    useSystemStatsStore().systemStats = fromPartial({
+      system: { os: 'darwin' },
+    })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(fetch).toHaveBeenCalledOnce()
+    const params = new URLSearchParams(requestedQueries()[0])
+    expect(params.getAll('distribution')).toEqual(['mac'])
   })
 
   it('stops asking the catalog after another screen moves the session to the static list', async () => {
@@ -494,7 +584,7 @@ describe('useTemplateQuery', () => {
     expect(fetch).not.toHaveBeenCalled()
     expect(state.value).toEqual({
       mode: 'browser',
-      reason: 'fallback_elsewhere'
+      reason: 'fallback_elsewhere',
     })
   })
 
@@ -511,12 +601,12 @@ describe('useTemplateQuery', () => {
     expect(state.value).toMatchObject({
       mode: 'server',
       status: 'ready',
-      page: { items: [], total: 0 }
+      page: { items: [], total: 0 },
     })
     expect(
       state.value.mode === 'server' && state.value.status === 'ready'
         ? state.value.page.facets
-        : undefined
+        : undefined,
     ).toBeDefined()
   })
 
@@ -528,25 +618,25 @@ describe('useTemplateQuery', () => {
       change: 'category',
       apply: ({ filters }) => {
         filters.value = { ...filters.value, category: 'foundation-video' }
-      }
+      },
     },
     {
       change: 'type',
       apply: ({ filters }) => {
         filters.value = { ...filters.value, isApp: true }
-      }
+      },
     },
     {
       change: 'language',
       apply: ({ locale }) => {
         locale.value = 'ja'
-      }
-    }
+      },
+    },
   ])(
     'drops the shown counts and menus when the $change changes during a search longer than the endpoint accepts',
     async ({ apply }) => {
       vi.mocked(fetch).mockResolvedValue(
-        Response.json({ ...answer(['a']), scope_total: 9 })
+        Response.json({ ...answer(['a']), scope_total: 9 }),
       )
       const started = start()
       await vi.advanceTimersByTimeAsync(0)
@@ -561,10 +651,10 @@ describe('useTemplateQuery', () => {
       expect(started.state.value).toEqual(
         expect.objectContaining({
           status: 'ready',
-          page: { items: [], total: 0 }
-        })
+          page: { items: [], total: 0 },
+        }),
       )
-    }
+    },
   )
 
   it.for(['a first page', 'a next page'] as const)(
@@ -575,11 +665,11 @@ describe('useTemplateQuery', () => {
         (_input, init) =>
           new Promise<Response>(() => {
             if (init?.signal) signals.push(init.signal)
-          })
+          }),
       )
       if (pending === 'a next page')
         vi.mocked(fetch).mockResolvedValueOnce(
-          Response.json(answer(['a'], 'cursor-1'))
+          Response.json(answer(['a'], 'cursor-1')),
         )
       const { state, loadMore } = start()
       await vi.advanceTimersByTimeAsync(0)
@@ -592,10 +682,10 @@ describe('useTemplateQuery', () => {
       expect(signals.at(-1)?.aborted).toBe(true)
       expect(state.value).toEqual({
         mode: 'browser',
-        reason: 'fallback_elsewhere'
+        reason: 'fallback_elsewhere',
       })
       expect(mocks.fallBackToStatic).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('aborts and sends nothing while paused, then resumes from the current inputs', async () => {
@@ -609,7 +699,7 @@ describe('useTemplateQuery', () => {
       models: [],
       tags: [],
       runsOn: [],
-      sort: 'popular'
+      sort: 'popular',
     })
     const searchText = ref('')
     const paused = ref(false)
@@ -619,7 +709,7 @@ describe('useTemplateQuery', () => {
       (_input, init) =>
         new Promise<Response>(() => {
           if (init?.signal) signals.push(init.signal)
-        })
+        }),
     )
     filters.value = { ...filters.value, category: 'foundation-video' }
     await nextTick()

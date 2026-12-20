@@ -8,7 +8,7 @@ import {
   checkCommandLocales,
   collectDeclaredCommands,
   findCommandLocaleGaps,
-  formatGap
+  formatGap,
 } from './check-command-locales'
 
 const LOAD3D_FILE = 'src/extensions/core/load3d/load3d.ts'
@@ -29,18 +29,18 @@ export const load3dExtension: ComfyExtension = {
 
 const VIEWER_ENTRY = {
   Comfy_3DViewer_Open3DViewer: {
-    label: 'Open 3D Viewer (Beta) for Selected Node'
-  }
+    label: 'Open 3D Viewer (Beta) for Selected Node',
+  },
 }
 
 describe('collectDeclaredCommands', () => {
   test('finds an id in a ComfyExtension commands array', () => {
     const { declared, unresolved } = collectDeclaredCommands(
       LOAD3D_FILE,
-      LAZY_EXTENSION
+      LAZY_EXTENSION,
     )
     expect(declared).toEqual([
-      { id: 'Comfy.3DViewer.Open3DViewer', file: LOAD3D_FILE, line: 6 }
+      { id: 'Comfy.3DViewer.Open3DViewer', file: LOAD3D_FILE, line: 6 },
     ])
     expect(unresolved).toEqual([])
   })
@@ -54,10 +54,10 @@ describe('collectDeclaredCommands', () => {
     `
     expect(
       collectDeclaredCommands('src/composables/useCoreCommands.ts', fixture)
-        .declared
+        .declared,
     ).toEqual([
       expect.objectContaining({ id: 'Comfy.Undo' }),
-      expect.objectContaining({ id: 'Comfy.Redo' })
+      expect.objectContaining({ id: 'Comfy.Redo' }),
     ])
   })
 
@@ -65,10 +65,10 @@ describe('collectDeclaredCommands', () => {
     const asConst = `const commands = [{ id: 'Comfy.A' }] as const`
     const satisfied = `const commands = [{ id: 'Comfy.B' }] satisfies ComfyCommand[]`
     expect(collectDeclaredCommands('a.ts', asConst).declared).toEqual([
-      expect.objectContaining({ id: 'Comfy.A' })
+      expect.objectContaining({ id: 'Comfy.A' }),
     ])
     expect(collectDeclaredCommands('b.ts', satisfied).declared).toEqual([
-      expect.objectContaining({ id: 'Comfy.B' })
+      expect.objectContaining({ id: 'Comfy.B' }),
     ])
   })
 
@@ -86,7 +86,7 @@ describe('collectDeclaredCommands', () => {
     `
     expect(collectDeclaredCommands('src/x.ts', fixture)).toEqual({
       declared: [],
-      unresolved: []
+      unresolved: [],
     })
   })
 
@@ -94,7 +94,7 @@ describe('collectDeclaredCommands', () => {
     const fixture = `const commands = [{ id: \`Comfy.\${suffix}\`, function: run }]`
     const { declared, unresolved } = collectDeclaredCommands(
       'src/x.ts',
-      fixture
+      fixture,
     )
     expect(declared).toEqual([])
     expect(unresolved).toEqual([{ file: 'src/x.ts', line: 1 }])
@@ -109,7 +109,7 @@ describe('collectDeclaredCommands', () => {
           commands: buildCommands()
         }
       `,
-      line: 4
+      line: 4,
     },
     {
       name: 'typed factory',
@@ -121,7 +121,7 @@ describe('collectDeclaredCommands', () => {
           }
         }
       `,
-      line: 5
+      line: 5,
     },
     {
       name: 'shorthand property',
@@ -132,18 +132,18 @@ describe('collectDeclaredCommands', () => {
           commands
         }
       `,
-      line: 5
-    }
+      line: 5,
+    },
   ])(
     'reports non-literal commands in a $name as unresolved',
     ({ source, line }) => {
       const { declared, unresolved } = collectDeclaredCommands(
         'src/x.ts',
-        source
+        source,
       )
       expect(declared).toEqual([])
       expect(unresolved).toEqual([{ file: 'src/x.ts', line }])
-    }
+    },
   )
 
   test('ignores non-literal commands on unrelated objects', () => {
@@ -154,19 +154,19 @@ describe('collectDeclaredCommands', () => {
     `
     expect(collectDeclaredCommands('src/x.ts', fixture)).toEqual({
       declared: [],
-      unresolved: []
+      unresolved: [],
     })
   })
 
   test.for([
     {
       name: 'identifier element',
-      source: `const command = { id: 'Comfy.A' }; const commands = [command]`
+      source: `const command = { id: 'Comfy.A' }; const commands = [command]`,
     },
     {
       name: 'shorthand id',
-      source: `const id = 'Comfy.A'; const commands = [{ id }]`
-    }
+      source: `const id = 'Comfy.A'; const commands = [{ id }]`,
+    },
   ])('reports an unresolved $name', ({ source }) => {
     const { declared, unresolved } = collectDeclaredCommands('src/x.ts', source)
     expect(declared).toEqual([])
@@ -176,20 +176,20 @@ describe('collectDeclaredCommands', () => {
 
 describe('findCommandLocaleGaps', () => {
   const declared = [
-    { id: 'Comfy.3DViewer.Open3DViewer', file: LOAD3D_FILE, line: 60 }
+    { id: 'Comfy.3DViewer.Open3DViewer', file: LOAD3D_FILE, line: 60 },
   ]
 
   test('reports the id the locale regeneration pruned', () => {
     expect(
-      findCommandLocaleGaps(declared, { Comfy_Undo: { label: 'Undo' } })
+      findCommandLocaleGaps(declared, { Comfy_Undo: { label: 'Undo' } }),
     ).toEqual([
       {
         id: 'Comfy.3DViewer.Open3DViewer',
         key: 'Comfy_3DViewer_Open3DViewer',
         file: LOAD3D_FILE,
         line: 60,
-        reason: 'missing-entry'
-      }
+        reason: 'missing-entry',
+      },
     ])
   })
 
@@ -200,21 +200,21 @@ describe('findCommandLocaleGaps', () => {
   test.for([
     {
       name: 'absent label',
-      catalog: { Comfy_3DViewer_Open3DViewer: {} }
+      catalog: { Comfy_3DViewer_Open3DViewer: {} },
     },
     {
       name: 'blank label',
-      catalog: { Comfy_3DViewer_Open3DViewer: { label: '   ' } }
+      catalog: { Comfy_3DViewer_Open3DViewer: { label: '   ' } },
     },
     {
       name: 'tooltip without a label',
       catalog: {
-        Comfy_3DViewer_Open3DViewer: { tooltip: 'Open it' }
-      }
-    }
+        Comfy_3DViewer_Open3DViewer: { tooltip: 'Open it' },
+      },
+    },
   ])('rejects $name', ({ catalog }) => {
     expect(findCommandLocaleGaps(declared, catalog)[0]?.reason).toBe(
-      'missing-label'
+      'missing-label',
     )
   })
 
@@ -225,7 +225,7 @@ describe('findCommandLocaleGaps', () => {
 
   test('names the declaration site and the missing key', () => {
     expect(formatGap(findCommandLocaleGaps(declared, {})[0])).toBe(
-      `${LOAD3D_FILE}:60 command 'Comfy.3DViewer.Open3DViewer' has no commands.Comfy_3DViewer_Open3DViewer entry`
+      `${LOAD3D_FILE}:60 command 'Comfy.3DViewer.Open3DViewer' has no commands.Comfy_3DViewer_Open3DViewer entry`,
     )
   })
 })
@@ -257,8 +257,8 @@ describe('checkCommandLocales over a repository tree', () => {
     expect(checkCommandLocales(root).gaps).toEqual([
       expect.objectContaining({
         id: 'Comfy.3DViewer.Open3DViewer',
-        reason: 'missing-entry'
-      })
+        reason: 'missing-entry',
+      }),
     ])
   })
 
@@ -273,7 +273,7 @@ describe('checkCommandLocales over a repository tree', () => {
     write(
       LOAD3D_FILE,
       `const sharedCommands = [{ id: 'Comfy.Shared' }]
-const commands = [...sharedCommands]`
+const commands = [...sharedCommands]`,
     )
     writeCatalog({ Comfy_Shared: { label: 'Shared' } })
     const result = spawnSync(
@@ -281,24 +281,24 @@ const commands = [...sharedCommands]`
       [
         '--import',
         TSX_LOADER,
-        join(process.cwd(), 'scripts/check-command-locales.ts')
+        join(process.cwd(), 'scripts/check-command-locales.ts'),
       ],
-      { cwd: root, encoding: 'utf8' }
+      { cwd: root, encoding: 'utf8' },
     )
     expect(result.status).toBe(1)
     expect(result.stderr).toContain(
-      `${LOAD3D_FILE}:2 command id cannot be resolved statically`
+      `${LOAD3D_FILE}:2 command id cannot be resolved statically`,
     )
   })
 
   test('skips test files, so a fixture command needs no locale entry', () => {
     write(
       'src/extensions/core/load3d/load3dLazy.test.ts',
-      `const extension = { commands: [{ id: 'test.lazy3d.command' }] }`
+      `const extension = { commands: [{ id: 'test.lazy3d.command' }] }`,
     )
     write(
       'src/platform/extensions/__tests__/helpers.ts',
-      `const commands = [{ id: 'test.helper.command' }]`
+      `const commands = [{ id: 'test.helper.command' }]`,
     )
     writeCatalog(VIEWER_ENTRY)
     expect(checkCommandLocales(root).gaps).toEqual([])

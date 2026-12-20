@@ -34,7 +34,7 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
 
       // Create media recorder
       mediaRecorder.value = new ExtendableMediaRecorder(stream.value, {
-        mimeType: 'audio/wav'
+        mimeType: 'audio/wav',
       }) as unknown as MediaRecorder
 
       mediaRecorder.value.ondataavailable = (e) => {
@@ -107,6 +107,6 @@ export function useAudioRecorder(options: AudioRecorderOptions = {}) {
     mediaRecorder,
     startRecording,
     stopRecording,
-    dispose
+    dispose,
   }
 }

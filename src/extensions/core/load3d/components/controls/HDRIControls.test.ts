@@ -20,19 +20,19 @@ const i18n = createI18n({
           uploadFile: 'Upload HDRI',
           changeFile: 'Change HDRI',
           showAsBackground: 'Show as background',
-          removeFile: 'Remove HDRI'
-        }
+          removeFile: 'Remove HDRI',
+        },
       },
-      toastMessages: { unsupportedHDRIFormat: 'Unsupported HDRI format' }
-    }
-  }
+      toastMessages: { unsupportedHDRIFormat: 'Unsupported HDRI format' },
+    },
+  },
 })
 
 const defaultConfig: HDRIConfig = {
   enabled: false,
   hdriPath: '',
   showAsBackground: false,
-  intensity: 1
+  intensity: 1,
 }
 
 type RenderOpts = {
@@ -51,11 +51,11 @@ function renderComponent(opts: RenderOpts = {}) {
         if (v) config.value = v
       },
       hasBackgroundImage: opts.hasBackgroundImage ?? false,
-      onUpdateHdriFile: opts.onUpdateHdriFile
+      onUpdateHdriFile: opts.onUpdateHdriFile,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return { ...utils, config, user: userEvent.setup() }
@@ -67,34 +67,34 @@ describe('HDRIControls', () => {
       renderComponent()
 
       expect(
-        screen.getByRole('button', { name: 'Upload HDRI' })
+        screen.getByRole('button', { name: 'Upload HDRI' }),
       ).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'HDRI' })
+        screen.queryByRole('button', { name: 'HDRI' }),
       ).not.toBeInTheDocument()
     })
 
     it('renders the change / toggle / show-as-bg / remove buttons when an HDRI is loaded', () => {
       renderComponent({
-        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' }
+        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' },
       })
 
       expect(
-        screen.getByRole('button', { name: 'Change HDRI' })
+        screen.getByRole('button', { name: 'Change HDRI' }),
       ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'HDRI' })).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Show as background' })
+        screen.getByRole('button', { name: 'Show as background' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Remove HDRI' })
+        screen.getByRole('button', { name: 'Remove HDRI' }),
       ).toBeInTheDocument()
     })
 
     it('hides the entire control when a background image is set and no HDRI is loaded', () => {
       const { container } = renderComponent({
         hasBackgroundImage: true,
-        config: { ...defaultConfig, hdriPath: '' }
+        config: { ...defaultConfig, hdriPath: '' },
       })
 
       expect(container.querySelector('button')).toBeNull()
@@ -103,11 +103,11 @@ describe('HDRIControls', () => {
     it('still renders when a background image is set but an HDRI is loaded', () => {
       renderComponent({
         hasBackgroundImage: true,
-        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' }
+        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' },
       })
 
       expect(
-        screen.getByRole('button', { name: 'Change HDRI' })
+        screen.getByRole('button', { name: 'Change HDRI' }),
       ).toBeInTheDocument()
     })
   })
@@ -115,7 +115,7 @@ describe('HDRIControls', () => {
   describe('toggle buttons', () => {
     it('flips enabled in the v-model when the HDRI button is clicked', async () => {
       const { user, config } = renderComponent({
-        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' }
+        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' },
       })
 
       await user.click(screen.getByRole('button', { name: 'HDRI' }))
@@ -125,11 +125,11 @@ describe('HDRIControls', () => {
 
     it('flips showAsBackground in the v-model when the show-as-background button is clicked', async () => {
       const { user, config } = renderComponent({
-        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' }
+        config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' },
       })
 
       await user.click(
-        screen.getByRole('button', { name: 'Show as background' })
+        screen.getByRole('button', { name: 'Show as background' }),
       )
 
       expect(config.value.showAsBackground).toBe(true)
@@ -141,7 +141,7 @@ describe('HDRIControls', () => {
       const onUpdateHdriFile = vi.fn()
       const { user } = renderComponent({
         config: { ...defaultConfig, hdriPath: '/api/hdri/test.hdr' },
-        onUpdateHdriFile
+        onUpdateHdriFile,
       })
 
       await user.click(screen.getByRole('button', { name: 'Remove HDRI' }))
@@ -154,10 +154,10 @@ describe('HDRIControls', () => {
       const { container } = renderComponent({ onUpdateHdriFile })
 
       const fileInput = container.querySelector(
-        'input[type="file"]'
+        'input[type="file"]',
       ) as HTMLInputElement
       const file = new File(['hdri-data'], 'sky.hdr', {
-        type: 'application/octet-stream'
+        type: 'application/octet-stream',
       })
       Object.defineProperty(fileInput, 'files', { value: [file] })
       fileInput.dispatchEvent(new Event('change'))
@@ -171,7 +171,7 @@ describe('HDRIControls', () => {
       const { container } = renderComponent({ onUpdateHdriFile })
 
       const fileInput = container.querySelector(
-        'input[type="file"]'
+        'input[type="file"]',
       ) as HTMLInputElement
       const file = new File(['data'], 'photo.jpg', { type: 'image/jpeg' })
       Object.defineProperty(fileInput, 'files', { value: [file] })
@@ -181,8 +181,8 @@ describe('HDRIControls', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'warning',
-          title: 'Unsupported HDRI format'
-        })
+          title: 'Unsupported HDRI format',
+        }),
       ])
     })
   })

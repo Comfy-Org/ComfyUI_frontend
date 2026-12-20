@@ -27,40 +27,43 @@ const settingsDialog = useSettingsDialog()
 const showAdvancedParameters = computed({
   get: () => settingStore.get('Comfy.Node.AlwaysShowAdvancedWidgets'),
   set: (value) =>
-    settingStore.set('Comfy.Node.AlwaysShowAdvancedWidgets', value)
+    settingStore.setInBackground('Comfy.Node.AlwaysShowAdvancedWidgets', value),
 })
 
 const showToolbox = computed({
   get: () => settingStore.get('Comfy.Canvas.SelectionToolbox'),
-  set: (value) => settingStore.set('Comfy.Canvas.SelectionToolbox', value)
+  set: (value) =>
+    settingStore.setInBackground('Comfy.Canvas.SelectionToolbox', value),
 })
 
 const nodes2Enabled = computed({
   get: () => settingStore.get('Comfy.VueNodes.Enabled'),
-  set: (value) => settingStore.set('Comfy.VueNodes.Enabled', value)
+  set: (value) => settingStore.setInBackground('Comfy.VueNodes.Enabled', value),
 })
 
 // CANVAS settings
 const gridSpacing = computed({
   get: () => settingStore.get('Comfy.SnapToGrid.GridSize'),
-  set: (value) => settingStore.set('Comfy.SnapToGrid.GridSize', value)
+  set: (value) =>
+    settingStore.setInBackground('Comfy.SnapToGrid.GridSize', value),
 })
 
 const snapToGrid = computed({
   get: () => settingStore.get('pysssss.SnapToGrid'),
-  set: (value) => settingStore.set('pysssss.SnapToGrid', value)
+  set: (value) => settingStore.setInBackground('pysssss.SnapToGrid', value),
 })
 
 // CONNECTION LINKS settings
 const linkShape = computed({
   get: () => settingStore.get('Comfy.Graph.LinkMarkers'),
-  set: (value) => settingStore.set('Comfy.Graph.LinkMarkers', value)
+  set: (value) =>
+    settingStore.setInBackground('Comfy.Graph.LinkMarkers', value),
 })
 
 const linkShapeOptions = computed(() => [
   { value: LinkMarkerShape.None, name: t('g.none') },
   { value: LinkMarkerShape.Circle, name: t('shape.circle') },
-  { value: LinkMarkerShape.Arrow, name: t('shape.arrow') }
+  { value: LinkMarkerShape.Arrow, name: t('shape.arrow') },
 ])
 
 let theOldLinkRenderMode: LinkRenderType = LiteGraph.SPLINE_LINK
@@ -72,8 +75,8 @@ const showConnectedLinks = computed({
       theOldLinkRenderMode = oldLinkRenderMode
     }
     const newMode = value ? theOldLinkRenderMode : LiteGraph.HIDDEN_LINK
-    settingStore.set('Comfy.LinkRenderMode', newMode)
-  }
+    settingStore.setInBackground('Comfy.LinkRenderMode', newMode)
+  },
 })
 
 const GRID_SIZE_MIN = 1

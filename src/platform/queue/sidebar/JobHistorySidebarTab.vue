@@ -31,7 +31,7 @@
         class="flex items-center justify-between px-4 pb-2 text-xs leading-none"
       >
         <span class="text-muted-foreground">{{ activeQueueSummary }}</span>
-        <div class="flex items-center gap-2">
+        <div v-if="canCancelQueue()" class="flex items-center gap-2">
           <span>
             {{ t('sideToolbar.queueProgressOverlay.clearQueueTooltip') }}
           </span>
@@ -87,9 +87,10 @@ import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActions
 import Menu from '@comfyorg/design-system/menu/Menu'
 import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import {
   getVisibleJobTabs,
-  jobTabLabelKeys
+  jobTabLabelKeys,
 } from '@/platform/queue/composables/jobTabs'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import { useJobList } from '@/platform/queue/composables/useJobList'
@@ -109,10 +110,11 @@ import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { is3DResult } from '@comfyorg/api-client/results/resultItem'
 
 const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue')
+  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
 )
 
 const { t, n } = useI18n()
+const { canCancelQueue } = useProjectPermissions()
 const commandStore = useCommandStore()
 const dialogStore = useDialogStore()
 const queueStore = useQueueStore()
@@ -136,11 +138,11 @@ const {
   searchQuery,
   hasFailedJobs,
   filteredTasks,
-  groupedJobItems
+  groupedJobItems,
 } = useJobList()
 
 const visibleJobTabs = computed(() =>
-  getVisibleJobTabs({ hasFailedJobs: hasFailedJobs.value })
+  getVisibleJobTabs({ hasFailedJobs: hasFailedJobs.value }),
 )
 
 const displayedJobGroups = computed(() => groupedJobItems.value)
@@ -149,13 +151,13 @@ const queuedCount = computed(() => queueStore.pendingTasks.length)
 
 const runningJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.runningJobsLabel', {
-    count: n(runningCount.value)
-  })
+    count: n(runningCount.value),
+  }),
 )
 const queuedJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.queuedJobsLabel', {
-    count: n(queuedCount.value)
-  })
+    count: n(queuedCount.value),
+  }),
 )
 const activeQueueSummary = computed(() => {
   if (runningCount.value === 0 && queuedCount.value === 0) {
@@ -169,7 +171,7 @@ const activeQueueSummary = computed(() => {
   }
   return t('sideToolbar.queueProgressOverlay.runningQueuedSummary', {
     running: runningJobsLabel.value,
-    queued: queuedJobsLabel.value
+    queued: queuedJobsLabel.value,
   })
 })
 
@@ -181,7 +183,7 @@ const clearQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
 const {
   galleryActiveIndex,
   galleryItems,
-  onViewItem: openResultGallery
+  onViewItem: openResultGallery,
 } = useResultGallery(() => filteredTasks.value)
 
 const onViewItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
@@ -194,9 +196,9 @@ const onViewItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
       title: item.title,
       component: Load3dViewerContent,
       props: {
-        modelUrl: previewOutput.url || ''
+        modelUrl: previewOutput.url || '',
       },
-      dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
+      dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
     })
     return
   }
@@ -212,12 +214,12 @@ const currentMenuItem = ref<JobListItem | null>(null)
 const {
   menuProps: jobMenuProps,
   show: showJobMenu,
-  toggle: toggleJobMenu
+  toggle: toggleJobMenu,
 } = usePointMenu()
 
 const { jobMenuEntries, cancelJob } = useJobMenu(
   () => currentMenuItem.value,
-  onInspectAsset
+  onInspectAsset,
 )
 const onCancelItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
   trackFeatureUsed()

@@ -3,24 +3,24 @@ import { every, filter, head, isEmpty, isEqual, map } from 'es-toolkit/compat'
 import type { ColorOption, LGraph } from '@/lib/litegraph/src/litegraph'
 import type {
   ExecutedWsMessage,
-  ResultItem
+  ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import {
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
   LiteGraph,
-  isColorable
+  isColorable,
 } from '@/lib/litegraph/src/litegraph'
 import type {
   ExportedSubgraph,
   ISerialisableNodeInput,
-  ISerialisedGraph
+  ISerialisedGraph,
 } from '@comfyorg/graph-model/serialisation'
 import type {
   IBaseWidget,
   IComboWidget,
-  WidgetCallbackOptions
+  WidgetCallbackOptions,
 } from '@comfyorg/graph-model/widgets'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
@@ -31,7 +31,7 @@ import { UNASSIGNED_NODE_ID, parseNodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   ensureUniqueWidgetNames,
-  widgetId
+  widgetId,
 } from '@comfyorg/graph-model/widgetId'
 
 type ImageNode = LGraphNode & { imgs: HTMLImageElement[] | undefined }
@@ -57,7 +57,7 @@ export function isVideoNode(node: LGraphNode | undefined): node is VideoNode {
  * Check if output data indicates animated content (animated webp/png or video).
  */
 export function isAnimatedOutput(
-  output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined
+  output: Pick<ExecutedWsMessage['output'], 'animated'> | undefined,
 ): boolean {
   return !!output?.animated?.find(Boolean)
 }
@@ -66,15 +66,15 @@ export function isAnimatedOutput(
  * Check if output data indicates video content (animated but not webp/png).
  */
 export function isVideoOutput(
-  output: ExecutedWsMessage['output'] | undefined
+  output: ExecutedWsMessage['output'] | undefined,
 ): boolean {
   if (!isAnimatedOutput(output)) return false
 
   const isAnimatedWebp = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.webp')
+    img?.filename?.endsWith('.webp'),
   )
   const isAnimatedPng = output?.images?.some((img: ResultItem | null) =>
-    img?.filename?.endsWith('.png')
+    img?.filename?.endsWith('.png'),
   )
   return !isAnimatedWebp && !isAnimatedPng
 }
@@ -92,7 +92,7 @@ export function resolveComboValues(widget: IComboWidget): (string | number)[] {
 
 export function addToComboValues(
   widget: Pick<IComboWidget, 'options'>,
-  value: string
+  value: string,
 ) {
   const values = widget.options.values
   if (Array.isArray(values) && !values.includes(value)) {
@@ -103,7 +103,7 @@ export function addToComboValues(
 /**
  * True while the canvas is a picking surface rather than an editable one: its
  * own `selectOnly` flag is set, or the interaction mode the application
- * injected reads select-only (ADR-CANVAS-INTERACTION-0035).
+ * injected reads select-only (ADR-CANVAS-INTERACTION-agent-node-picking-policy).
  *
  * The canvas pointer and key dispatch and the command store read the mode
  * themselves. The document-level paste, drop and history listeners guard with
@@ -139,7 +139,7 @@ export const getItemsColorOption = (items: unknown[]): ColorOption | null => {
 export function executeWidgetsCallback(
   nodes: LGraphNode[],
   callbackName: 'onRemove' | 'beforeQueued' | 'afterQueued',
-  options?: WidgetCallbackOptions
+  options?: WidgetCallbackOptions,
 ) {
   for (const node of nodes) {
     for (const widget of node.widgets ?? []) {
@@ -162,24 +162,26 @@ export function executeWidgetsCallback(
 export function migrateWidgetsValues<TWidgetValue>(
   inputDefs: Record<string, InputSpec>,
   widgets: IBaseWidget[],
-  widgetsValues: TWidgetValue[]
+  widgetsValues: TWidgetValue[],
 ): TWidgetValue[] {
   if (
     Object.values(inputDefs).some((input) =>
-      inputSpecTree(input).some((spec) => spec.type === 'COMFY_DYNAMICGROUP_V3')
+      inputSpecTree(input).some(
+        (spec) => spec.type === 'COMFY_DYNAMICGROUP_V3',
+      ),
     )
   )
     return widgetsValues
 
   const widgetNames = new Set(widgets.map((w) => w.name))
   const originalWidgetsInputs = Object.values(inputDefs).filter(
-    (input) => widgetNames.has(input.name) || input.forceInput
+    (input) => widgetNames.has(input.name) || input.forceInput,
   )
   const skippedWidgetNames = new Set(
     map(
       filter(widgets, (widget) => widget.serialize === false),
-      (widget) => widget.name
-    )
+      (widget) => widget.name,
+    ),
   )
 
   const widgetIndexHasForceInput = originalWidgetsInputs.flatMap((input) => {
@@ -191,7 +193,7 @@ export function migrateWidgetsValues<TWidgetValue>(
 
   const serializableWidgetCount = filter(
     widgets,
-    (widget) => widget.serialize !== false
+    (widget) => widget.serialize !== false,
   ).length
   if (
     !widgetIndexHasForceInput.includes(true) &&
@@ -202,7 +204,7 @@ export function migrateWidgetsValues<TWidgetValue>(
 
   const compactedWidgetValues = filter(
     widgetsValues,
-    (_, index) => widgets[index]?.serialize !== false
+    (_, index) => widgets[index]?.serialize !== false,
   )
   const alignedWidgetValues =
     compactedWidgetValues.length === widgetIndexHasForceInput.length
@@ -215,7 +217,7 @@ export function migrateWidgetsValues<TWidgetValue>(
 
   return filter(
     alignedWidgetValues,
-    (_, index) => !widgetIndexHasForceInput[index]
+    (_, index) => !widgetIndexHasForceInput[index],
   )
 }
 
@@ -254,7 +256,7 @@ function matchesLegacyApi(input: ISerialisableNodeInput) {
  */
 function compressSubgraphWidgetInputSlots(
   subgraphs: ExportedSubgraph[] | undefined,
-  visited = new WeakSet<ExportedSubgraph>()
+  visited = new WeakSet<ExportedSubgraph>(),
 ) {
   if (!subgraphs) return
 
@@ -287,7 +289,7 @@ export function getLinkTypeColor(typeName: string): string {
 
 export function resolveNode(
   nodeId: SerializedNodeId,
-  graph: LGraph | null | undefined = useApp().rootGraph
+  graph: LGraph | null | undefined = useApp().rootGraph,
 ): LGraphNode | undefined {
   const parsedNodeId = parseNodeId(nodeId)
   if (!graph || !parsedNodeId) return undefined
@@ -302,7 +304,7 @@ export function resolveNode(
 export function resolveNodeWidget(
   nodeId: SerializedNodeId,
   widgetName?: string,
-  graph: LGraph | undefined = useApp().rootGraphOrUndefined
+  graph: LGraph | undefined = useApp().rootGraphOrUndefined,
 ): [LGraphNode, IBaseWidget] | [LGraphNode] | [] {
   if (!graph) return []
   if (widgetName && typeof nodeId === 'string') {
@@ -331,14 +333,14 @@ export function resolveNodeWidget(
 
 export function getWidgetIdForNode(
   node: LGraphNode,
-  widget: Pick<IBaseWidget, 'name' | 'widgetId'>
+  widget: Pick<IBaseWidget, 'name' | 'widgetId'>,
 ): WidgetId | undefined {
   if (widget.widgetId) return widget.widgetId
   const graphId = node.graph?.rootGraph.id
   const nodeId = parseNodeId(node.id)
   if (!graphId || !nodeId || nodeId === UNASSIGNED_NODE_ID) return undefined
   const liveEntry = [...mapLiveWidgetsById(node)].find(
-    ([, candidate]) => candidate === widget
+    ([, candidate]) => candidate === widget,
   )
   if (liveEntry) return liveEntry[0]
   return widgetId(graphId, nodeId, widget.name)
@@ -349,7 +351,7 @@ export function getWidgetIdForNode(
  * lets callers resolve widgets by id in O(1) instead of rescanning.
  */
 export function mapLiveWidgetsById(
-  node: LGraphNode
+  node: LGraphNode,
 ): Map<WidgetId, IBaseWidget> {
   const byId = new Map<WidgetId, IBaseWidget>()
   const widgets = node.widgets ?? []

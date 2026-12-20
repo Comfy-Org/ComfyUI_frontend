@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import type {
   PreviewSubscribeResult,
-  SubscriptionPreview
+  SubscriptionPreview,
 } from '@comfyorg/account-core/billing'
 import { readBillingErrorCode } from '@comfyorg/account-core/billing'
 import { BILLING_CLIENT_KEY } from '@comfyorg/account-ui/billing'
@@ -17,7 +17,7 @@ import { recordBillingEntry } from '@/entry/billingEntry'
 import { createBillingI18n } from '@/i18n'
 import type {
   FakeBillingClient,
-  FakeBillingClientOptions
+  FakeBillingClientOptions,
 } from '@/test/fakeBillingClient'
 import {
   createFakeBillingClient,
@@ -25,7 +25,7 @@ import {
   hostedPendingOperation,
   pendingOperation,
   previewOf,
-  succeededOperation
+  succeededOperation,
 } from '@/test/fakeBillingClient'
 import { WORKSPACE_INVITES_KEY } from '@/session/workspaceInvites'
 import CheckoutView from '@/views/CheckoutView.vue'
@@ -37,12 +37,12 @@ const CHECKOUT_PATH = `/v1/checkout?${ENTRY_QUERY}&plan=creator_monthly`
 
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
-  CLOUD_BASE_URL: 'https://testcloud.comfy.org'
+  CLOUD_BASE_URL: 'https://testcloud.comfy.org',
 }))
 
 vi.mock(import('@/config/stripeKey'), () => ({
   awaitBillingWebStripeKey: () => Promise.resolve('pk_test_example'),
-  useBillingWebStripeKey: () => ref('pk_test_example')
+  useBillingWebStripeKey: () => ref('pk_test_example'),
 }))
 
 vi.mock(import('@/session/billingWebSession'), async () => {
@@ -52,27 +52,27 @@ vi.mock(import('@/session/billingWebSession'), async () => {
       phase: computed(() => 'signed-out' as const),
       user: computed(() => null),
       session: computed(() => undefined),
-      failure: computed(() => undefined)
-    })
+      failure: computed(() => undefined),
+    }),
   }
 })
 
 vi.mock(import('@/entry/workspaceBinding'), () => ({
   boundWorkspaceId: () => undefined,
-  bindEntryWorkspace: () => false
+  bindEntryWorkspace: () => false,
 }))
 
 vi.mock(import('@/session/stripeChallengePort'), () => ({
   createDeferredStripeChallengePort: () => ({
     handleNextAction: async () => ({}),
-    leavesPage: () => Promise.resolve(true)
-  })
+    leavesPage: () => Promise.resolve(true),
+  }),
 }))
 
 let reportPhase: (phase: StripePaymentPhase) => void = () => {}
 let reportConfirm: (
   confirmationToken: string,
-  methodType?: string
+  methodType?: string,
 ) => void = () => {}
 
 /** The card form is covered in its package; here it takes the place of the provider's form. */
@@ -81,7 +81,7 @@ const PaymentFormStub = defineComponent({
   props: {
     submitLabel: { type: String, default: '' },
     isLoading: { type: Boolean, default: false },
-    canSubmit: { type: Boolean, default: true }
+    canSubmit: { type: Boolean, default: true },
   },
   emits: ['confirm', 'phase'],
   setup(props, { emit }) {
@@ -93,11 +93,11 @@ const PaymentFormStub = defineComponent({
         {
           type: 'submit',
           disabled: !props.canSubmit,
-          'aria-busy': props.isLoading || undefined
+          'aria-busy': props.isLoading || undefined,
         },
-        props.submitLabel
+        props.submitLabel,
       )
-  }
+  },
 })
 
 function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
@@ -106,7 +106,7 @@ function cardQuote(overrides: Partial<SubscriptionPreview> = {}) {
     quote_version: 3,
     amount_due_cents: 2800,
     currency: 'usd',
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -114,16 +114,16 @@ async function renderCheckout(
   path = CHECKOUT_PATH,
   options: FakeBillingClientOptions = {},
   arrange: (fake: FakeBillingClient) => void = () => {},
-  errorHandler?: (error: unknown) => void
+  errorHandler?: (error: unknown) => void,
 ) {
   recordBillingEntry(parseBillingEntry(path))
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/v1/checkout', component: CheckoutView }]
+    routes: [{ path: '/v1/checkout', component: CheckoutView }],
   })
   const fake = createFakeBillingClient({
     preview: { status: 'ok', value: cardQuote() },
-    ...options
+    ...options,
   })
   arrange(fake)
   await router.push(path)
@@ -133,11 +133,11 @@ async function renderCheckout(
       plugins: [createBillingI18n(), router],
       provide: {
         [BILLING_CLIENT_KEY]: fake.client,
-        [WORKSPACE_INVITES_KEY]: fake.invites
+        [WORKSPACE_INVITES_KEY]: fake.invites,
       },
       stubs: { CheckoutPaymentForm: PaymentFormStub },
-      ...(errorHandler === undefined ? {} : { config: { errorHandler } })
-    }
+      ...(errorHandler === undefined ? {} : { config: { errorHandler } }),
+    },
   })
   return { ...fake, router }
 }
@@ -154,7 +154,7 @@ function journey(): ReportedAction[] {
     .mock.calls.filter(([name]) => name.startsWith('billing.checkout.'))
     .map(([name, context]) => ({
       name,
-      ...Object.fromEntries(Object.entries(context ?? {}))
+      ...Object.fromEntries(Object.entries(context ?? {})),
     }))
 }
 
@@ -170,20 +170,20 @@ describe('the embedded checkout journey', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
   it('continues the cloud journey and entry the link carries', async () => {
     await renderCheckout(
-      `${CHECKOUT_PATH}&correlation_id=journey-7&source=agent_paywall`
+      `${CHECKOUT_PATH}&correlation_id=journey-7&source=agent_paywall`,
     )
 
     await waitFor(() =>
       expect(journeyNames()).toEqual([
         'billing.checkout.entered',
-        'billing.checkout.preview_ready'
-      ])
+        'billing.checkout.preview_ready',
+      ]),
     )
     const [entered, ready] = journey()
     expect(entered).toMatchObject({
@@ -194,13 +194,13 @@ describe('the embedded checkout journey', () => {
       entry_source: 'agent_paywall',
       payment_intent_source: 'agent_paywall',
       assignment_status: 'unavailable',
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
     expect(ready).toMatchObject({
       phase: 'preview_ready',
       checkout_journey_id: 'journey-7',
       entry_flow: 'initial_subscription',
-      preview_revision: 'q_1:3'
+      preview_revision: 'q_1:3',
     })
   })
 
@@ -225,39 +225,39 @@ describe('the embedded checkout journey', () => {
       options: {
         preview: {
           status: 'ok',
-          value: cardQuote({ transition_type: 'upgrade' })
-        }
+          value: cardQuote({ transition_type: 'upgrade' }),
+        },
       },
-      last: { phase: 'preview_ready', entry_flow: 'paid_upgrade' }
+      last: { phase: 'preview_ready', entry_flow: 'paid_upgrade' },
     },
     {
       name: 'a quote the server refuses fails the preview',
       options: {
-        preview: { status: 'ok', value: cardQuote({ allowed: false }) }
+        preview: { status: 'ok', value: cardQuote({ allowed: false }) },
       },
       last: {
         phase: 'preview_failed',
         failure_category: 'api_rejected',
-        error_code: 'quote_not_allowed'
-      }
+        error_code: 'quote_not_allowed',
+      },
     },
     {
       name: 'a quote that never got an answer fails as a network failure',
       options: { preview: { status: 'error', code: 'REQUEST_FAILED' } },
-      last: { phase: 'preview_failed', failure_category: 'network' }
+      last: { phase: 'preview_failed', failure_category: 'network' },
     },
     {
       name: 'a quote the server answered with an error fails as a rejection',
       options: {
-        preview: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 }
+        preview: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
       },
-      last: { phase: 'preview_failed', failure_category: 'api_rejected' }
+      last: { phase: 'preview_failed', failure_category: 'api_rejected' },
     },
     {
       name: 'a refused session fails as a rejection',
       options: { preview: { status: 'error', code: 'ACCESS_DENIED' } },
-      last: { phase: 'preview_failed', failure_category: 'api_rejected' }
-    }
+      last: { phase: 'preview_failed', failure_category: 'api_rejected' },
+    },
   ])('$name', async ({ options, last }) => {
     await renderCheckout(CHECKOUT_PATH, options)
 
@@ -273,12 +273,12 @@ describe('the embedded checkout journey', () => {
     {
       name: 'the payment element mounting',
       phase: { phase: 'payment_element_ready', element: 'payment' },
-      reported: { phase: 'payment_element_ready', element: 'payment' }
+      reported: { phase: 'payment_element_ready', element: 'payment' },
     },
     {
       name: 'the address element mounting',
       phase: { phase: 'payment_element_ready', element: 'address' },
-      reported: { phase: 'payment_element_ready', element: 'address' }
+      reported: { phase: 'payment_element_ready', element: 'address' },
     },
     {
       name: 'the payment element failing to load',
@@ -286,41 +286,41 @@ describe('the embedded checkout journey', () => {
         phase: 'payment_element_failed',
         element: 'payment',
         element_phase: 'mount',
-        error_code: 'invalid_request_error'
+        error_code: 'invalid_request_error',
       },
       reported: {
         phase: 'payment_element_failed',
         element: 'payment',
         element_phase: 'mount',
-        error_code: 'invalid_request_error'
-      }
+        error_code: 'invalid_request_error',
+      },
     },
     {
       name: 'the form attempting to submit',
       phase: { phase: 'payment_submit_attempted' },
-      reported: { phase: 'payment_submit_attempted' }
+      reported: { phase: 'payment_submit_attempted' },
     },
     {
       name: 'the form failing to validate',
       phase: {
         phase: 'payment_submit_failed',
         submit_phase: 'validation',
-        error_code: 'incomplete_number'
+        error_code: 'incomplete_number',
       },
       reported: {
         phase: 'payment_submit_failed',
         submit_phase: 'validation',
-        error_code: 'incomplete_number'
-      }
+        error_code: 'incomplete_number',
+      },
     },
     {
       name: 'the form failing to mint a token',
       phase: { phase: 'payment_submit_failed', submit_phase: 'token_creation' },
       reported: {
         phase: 'payment_submit_failed',
-        submit_phase: 'token_creation'
-      }
-    }
+        submit_phase: 'token_creation',
+      },
+    },
   ])('reports $name as the cloud app does', async ({ phase, reported }) => {
     await renderCheckout()
     await screen.findByRole('button', { name: 'Pay and subscribe' })
@@ -332,7 +332,7 @@ describe('the embedded checkout journey', () => {
       name: `billing.checkout.${phase.phase}`,
       ...reported,
       ui_mode: 'embedded',
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
   })
 
@@ -340,8 +340,8 @@ describe('the embedded checkout journey', () => {
     const fake = await renderCheckout(CHECKOUT_PATH, {
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') },
+      },
     })
     await screen.findByRole('button', { name: 'Pay and subscribe' })
 
@@ -359,8 +359,8 @@ describe('the embedded checkout journey', () => {
         'billing.checkout.method_selected',
         'billing.checkout.submitted',
         'billing.checkout.operation_linked',
-        'billing.checkout.ended'
-      ])
+        'billing.checkout.ended',
+      ]),
     )
     const [, , , , , submitted, linked] = journey()
     expect(submitted).not.toHaveProperty('billing_op_id')
@@ -379,23 +379,23 @@ describe('the embedded checkout journey', () => {
       'billing.checkout.entered',
       'billing.checkout.preview_ready',
       'billing.checkout.method_selected',
-      'billing.checkout.submitted'
+      'billing.checkout.submitted',
     ])
   })
 
   it('reports no operation for one the checkout recovered rather than paid', async () => {
     await renderCheckout(CHECKOUT_PATH, {
-      recover: { status: 'ok', value: pendingOperation('op_old') }
+      recover: { status: 'ok', value: pendingOperation('op_old') },
     })
 
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Pay and subscribe' })
-      ).toHaveAttribute('aria-busy', 'true')
+        screen.getByRole('button', { name: 'Pay and subscribe' }),
+      ).toHaveAttribute('aria-busy', 'true'),
     )
     expect(journeyNames()).toEqual([
       'billing.checkout.entered',
-      'billing.checkout.preview_ready'
+      'billing.checkout.preview_ready',
     ])
   })
 
@@ -409,19 +409,19 @@ describe('the embedded checkout journey', () => {
       name: 'a new card',
       options: {},
       choose: () => reportConfirm('ctoken_1', 'card'),
-      selected: { rail: 'new', method_kind: 'card' }
+      selected: { rail: 'new', method_kind: 'card' },
     },
     {
       name: 'a new Alipay account',
       options: {},
       choose: () => reportConfirm('ctoken_1', 'alipay'),
-      selected: { rail: 'new', method_kind: 'alipay' }
+      selected: { rail: 'new', method_kind: 'alipay' },
     },
     {
       name: 'a new method of any other type',
       options: {},
       choose: () => reportConfirm('ctoken_1', 'sepa_debit'),
-      selected: { rail: 'new', method_kind: 'other' }
+      selected: { rail: 'new', method_kind: 'other' },
     },
     {
       name: 'the saved card the confirm preselects',
@@ -434,33 +434,33 @@ describe('the embedded checkout journey', () => {
               type: 'card',
               brand: 'visa',
               last4: '4242',
-              is_default: true
-            }
-          ]
-        }
+              is_default: true,
+            },
+          ],
+        },
       },
       choose: async () => {
         await screen.findByText('visa •••• 4242')
         await userEvent.click(
-          screen.getByRole('button', { name: 'Pay and subscribe' })
+          screen.getByRole('button', { name: 'Pay and subscribe' }),
         )
       },
-      selected: { rail: 'saved', method_kind: 'card' }
+      selected: { rail: 'saved', method_kind: 'card' },
     },
     {
       name: 'the method on file for a plan change',
       options: {
         preview: {
           status: 'ok',
-          value: cardQuote({ transition_type: 'upgrade' })
-        }
+          value: cardQuote({ transition_type: 'upgrade' }),
+        },
       },
       choose: async () =>
         userEvent.click(
-          await screen.findByRole('button', { name: 'Confirm upgrade' })
+          await screen.findByRole('button', { name: 'Confirm upgrade' }),
         ),
-      selected: { rail: 'on_file' }
-    }
+      selected: { rail: 'on_file' },
+    },
   ])(
     'reports $name as the method chosen, just before the submit',
     async ({ options, choose, selected }) => {
@@ -472,14 +472,14 @@ describe('the embedded checkout journey', () => {
       await waitFor(() =>
         expect(journeyNames().slice(-2)).toEqual([
           'billing.checkout.method_selected',
-          'billing.checkout.submitted'
-        ])
+          'billing.checkout.submitted',
+        ]),
       )
       expect(journey().at(-2)).toMatchObject({
         phase: 'method_selected',
-        ...selected
+        ...selected,
       })
-    }
+    },
   )
 
   it('leaves a method the form could not name without a kind', async () => {
@@ -502,9 +502,9 @@ describe('the embedded checkout journey', () => {
       name: 'a code the server priced',
       answer: {
         status: 'ok',
-        value: cardQuote({ promotion_code: 'SPRING', quote_version: 4 })
+        value: cardQuote({ promotion_code: 'SPRING', quote_version: 4 }),
       },
-      result: 'applied'
+      result: 'applied',
     },
     {
       name: 'a code the server refused',
@@ -514,11 +514,11 @@ describe('the embedded checkout journey', () => {
         httpStatus: 400,
         serverCode: readBillingErrorCode({
           code: 'PROMOTION_CODE_INVALID',
-          message: 'refused'
-        })
+          message: 'refused',
+        }),
       },
-      result: 'rejected'
-    }
+      result: 'rejected',
+    },
   ])(
     'reports $name as $result, never the code itself',
     async ({ answer, result }) => {
@@ -526,22 +526,22 @@ describe('the embedded checkout journey', () => {
       await screen.findByRole('button', { name: 'Pay and subscribe' })
       await userEvent.type(
         screen.getByRole('textbox', { name: 'Promo code' }),
-        'SPRING'
+        'SPRING',
       )
       fake.previewSubscribe.mockResolvedValue(answer)
 
       await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
 
       await waitFor(() =>
-        expect(journeyNames().at(-1)).toBe('billing.checkout.promo')
+        expect(journeyNames().at(-1)).toBe('billing.checkout.promo'),
       )
       expect(journey().at(-1)).toMatchObject({
         phase: 'promo',
         result,
-        prefilled: false
+        prefilled: false,
       })
       expect(JSON.stringify(journey())).not.toContain('SPRING')
-    }
+    },
   )
 
   it('reports nothing for a code that no quote could judge', async () => {
@@ -549,11 +549,11 @@ describe('the embedded checkout journey', () => {
     await screen.findByRole('button', { name: 'Pay and subscribe' })
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Promo code' }),
-      'SPRING'
+      'SPRING',
     )
     fake.previewSubscribe.mockResolvedValue({
       status: 'error',
-      code: 'REQUEST_FAILED'
+      code: 'REQUEST_FAILED',
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
@@ -561,7 +561,7 @@ describe('the embedded checkout journey', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(journeyNames()).toEqual([
       'billing.checkout.entered',
-      'billing.checkout.preview_ready'
+      'billing.checkout.preview_ready',
     ])
   })
 
@@ -569,13 +569,13 @@ describe('the embedded checkout journey', () => {
     {
       name: 'the quote the server prices again unchanged',
       requoted: cardQuote(),
-      ready: 1
+      ready: 1,
     },
     {
       name: 'a quote of a new revision',
       requoted: cardQuote({ quote_version: 4 }),
-      ready: 2
-    }
+      ready: 2,
+    },
   ])(
     'reports $ready preview_ready for $name after a stale quote',
     async ({ requoted, ready }) => {
@@ -583,7 +583,7 @@ describe('the embedded checkout journey', () => {
       await waitFor(() => expect(journey()).toHaveLength(2))
       fake.subscribe.mockResolvedValueOnce({
         status: 'error',
-        code: 'QUOTE_STALE'
+        code: 'QUOTE_STALE',
       })
       fake.previewSubscribe.mockResolvedValue({ status: 'ok', value: requoted })
 
@@ -592,10 +592,10 @@ describe('the embedded checkout journey', () => {
       expect(await screen.findByRole('alert')).toBeInTheDocument()
       expect(
         journeyNames().filter(
-          (name) => name === 'billing.checkout.preview_ready'
-        )
+          (name) => name === 'billing.checkout.preview_ready',
+        ),
       ).toHaveLength(ready)
-    }
+    },
   )
 
   it('links each attempt to its own operation, never the one a declined attempt left', async () => {
@@ -620,18 +620,18 @@ describe('the embedded checkout journey', () => {
     await waitFor(() =>
       expect(
         journeyNames().filter(
-          (name) => name === 'billing.checkout.operation_linked'
-        )
-      ).toHaveLength(2)
+          (name) => name === 'billing.checkout.operation_linked',
+        ),
+      ).toHaveLength(2),
     )
     const submissions = journey().filter(
-      ({ name }) => name === 'billing.checkout.submitted'
+      ({ name }) => name === 'billing.checkout.submitted',
     )
     expect(submissions[1]).not.toHaveProperty('billing_op_id')
     expect(
       journey().filter(
-        ({ name }) => name === 'billing.checkout.operation_linked'
-      )
+        ({ name }) => name === 'billing.checkout.operation_linked',
+      ),
     ).toMatchObject([{ billing_op_id: 'op_1' }, { billing_op_id: 'op_2' }])
   })
 
@@ -641,15 +641,15 @@ describe('the embedded checkout journey', () => {
     await waitFor(() => expect(journey()).toHaveLength(2))
     fake.subscribe.mockResolvedValueOnce({
       status: 'error',
-      code: 'QUOTE_STALE'
+      code: 'QUOTE_STALE',
     })
     fake.previewSubscribe
       .mockImplementationOnce(
-        () => new Promise((resolve) => (answerOvertaken = resolve))
+        () => new Promise((resolve) => (answerOvertaken = resolve)),
       )
       .mockResolvedValueOnce({
         status: 'ok',
-        value: cardQuote({ quote_version: 5 })
+        value: cardQuote({ quote_version: 5 }),
       })
     reportConfirm('ctoken_1', 'card')
     await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(2))
@@ -659,9 +659,9 @@ describe('the embedded checkout journey', () => {
     await waitFor(() =>
       expect(
         journeyNames().filter(
-          (name) => name === 'billing.checkout.preview_ready'
-        )
-      ).toHaveLength(2)
+          (name) => name === 'billing.checkout.preview_ready',
+        ),
+      ).toHaveLength(2),
     )
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
@@ -677,10 +677,10 @@ describe('the embedded checkout journey', () => {
     await screen.findByRole('button', { name: 'Pay and subscribe' })
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Promo code' }),
-      'SPRING'
+      'SPRING',
     )
     fake.previewSubscribe.mockImplementationOnce(
-      () => new Promise((resolve) => (answerOvertaken = resolve))
+      () => new Promise((resolve) => (answerOvertaken = resolve)),
     )
     await userEvent.click(screen.getByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(fake.previewSubscribe).toHaveBeenCalledTimes(2))
@@ -692,10 +692,10 @@ describe('the embedded checkout journey', () => {
 
     answerOvertaken({
       status: 'ok',
-      value: cardQuote({ promotion_code: 'SPRING', quote_version: 4 })
+      value: cardQuote({ promotion_code: 'SPRING', quote_version: 4 }),
     })
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Apply' })).toBeEnabled(),
     )
 
     expect(journeyNames()).not.toContain('billing.checkout.promo')
@@ -704,7 +704,7 @@ describe('the embedded checkout journey', () => {
   describe('the operation a Pay links', () => {
     const linked = () =>
       journey().filter(
-        ({ name }) => name === 'billing.checkout.operation_linked'
+        ({ name }) => name === 'billing.checkout.operation_linked',
       )
     const payButton = () =>
       screen.getByRole('button', { name: 'Pay and subscribe' })
@@ -712,9 +712,9 @@ describe('the embedded checkout journey', () => {
     it.for<{ name: string; code: 'OPERATION_ALREADY_PENDING' | 'CONFLICT' }>([
       {
         name: 'a Pay refused because an operation is already pending',
-        code: 'OPERATION_ALREADY_PENDING'
+        code: 'OPERATION_ALREADY_PENDING',
       },
-      { name: 'a Pay refused as a conflict', code: 'CONFLICT' }
+      { name: 'a Pay refused as a conflict', code: 'CONFLICT' },
     ])(
       'does not link the operation the SDK surfaces after $name',
       async ({ code }) => {
@@ -726,16 +726,16 @@ describe('the embedded checkout journey', () => {
 
         fake.publishOperation(pendingOperation('op_old'))
         await waitFor(() =>
-          expect(payButton()).toHaveAttribute('aria-busy', 'true')
+          expect(payButton()).toHaveAttribute('aria-busy', 'true'),
         )
         reportPhase({ phase: 'payment_submit_attempted' })
 
         expect(linked()).toHaveLength(0)
         expect(journey().at(-1)).toMatchObject({
-          name: 'billing.checkout.payment_submit_attempted'
+          name: 'billing.checkout.payment_submit_attempted',
         })
         expect(journey().at(-1)).not.toHaveProperty('billing_op_id')
-      }
+      },
     )
 
     it.for<{
@@ -748,18 +748,18 @@ describe('the embedded checkout journey', () => {
         fail: (fake) =>
           fake.subscribe.mockResolvedValueOnce({
             status: 'error',
-            code: 'REQUEST_FAILED'
+            code: 'REQUEST_FAILED',
           }),
-        settled: () => screen.findByRole('alert')
+        settled: () => screen.findByRole('alert'),
       },
       {
         name: 'a Pay whose command rejects',
         fail: (fake) =>
           fake.subscribe.mockRejectedValueOnce(
-            new TypeError('Failed to fetch')
+            new TypeError('Failed to fetch'),
           ),
-        settled: () => waitFor(() => expect(vueErrors).toHaveLength(1))
-      }
+        settled: () => waitFor(() => expect(vueErrors).toHaveLength(1)),
+      },
     ])(
       'does not link an operation that appears after $name',
       async ({ fail, settled }) => {
@@ -767,7 +767,7 @@ describe('the embedded checkout journey', () => {
           CHECKOUT_PATH,
           {},
           () => {},
-          (error) => vueErrors.push(error)
+          (error) => vueErrors.push(error),
         )
         await waitFor(() => expect(journey()).toHaveLength(2))
         fail(fake)
@@ -776,19 +776,19 @@ describe('the embedded checkout journey', () => {
 
         fake.publishOperation(pendingOperation('op_late'))
         await waitFor(() =>
-          expect(payButton()).toHaveAttribute('aria-busy', 'true')
+          expect(payButton()).toHaveAttribute('aria-busy', 'true'),
         )
 
         expect(linked()).toHaveLength(0)
-      }
+      },
     )
 
     it('links the operation a Pay issued once, with its id, whatever follows', async () => {
       await renderCheckout(CHECKOUT_PATH, {
         subscribe: {
           status: 'ok',
-          value: { phase: 'succeeded', operation: succeededOperation('op_9') }
-        }
+          value: { phase: 'succeeded', operation: succeededOperation('op_9') },
+        },
       })
       await waitFor(() => expect(journey()).toHaveLength(2))
 
@@ -804,7 +804,7 @@ describe('the embedded checkout exits and endings', () => {
   beforeEach(() => {
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
     vi.spyOn(window.location, 'assign').mockImplementation(() => {})
     vi.spyOn(window, 'close').mockImplementation(() => {})
@@ -824,21 +824,21 @@ describe('the embedded checkout exits and endings', () => {
       name: 'the customer goes Back',
       leave: () =>
         userEvent.click(screen.getByRole('button', { name: 'Back' })),
-      exit: 'back'
+      exit: 'back',
     },
     {
       name: 'the customer closes the checkout',
       leave: () =>
         userEvent.click(screen.getByRole('button', { name: 'Close' })),
-      exit: 'close'
-    }
+      exit: 'close',
+    },
   ])(
     'reports a checkout abandoned once, at its last phase, when $name',
     async ({ leave, exit }) => {
       await renderCheckout()
       await screen.findByRole('button', { name: 'Pay and subscribe' })
       await waitFor(() =>
-        expect(journeyNames()).toContain('billing.checkout.preview_ready')
+        expect(journeyNames()).toContain('billing.checkout.preview_ready'),
       )
 
       await leave()
@@ -850,10 +850,10 @@ describe('the embedded checkout exits and endings', () => {
           last_phase: 'preview_ready',
           exit,
           ui_mode: 'embedded',
-          billing_surface: 'billing_web'
-        })
+          billing_surface: 'billing_web',
+        }),
       ])
-    }
+    },
   )
 
   it('reports no abandon for a page handed to a hosted payment step', async () => {
@@ -861,7 +861,7 @@ describe('the embedded checkout exits and endings', () => {
     await screen.findByRole('button', { name: 'Pay and subscribe' })
 
     fake.publishOperation(
-      hostedPendingOperation('https://hooks.stripe.test/redirect/op_1')
+      hostedPendingOperation('https://hooks.stripe.test/redirect/op_1'),
     )
     await waitFor(() => expect(window.location.assign).toHaveBeenCalled())
     leavePage()
@@ -891,7 +891,7 @@ describe('the embedded checkout exits and endings', () => {
     leavePage()
 
     expect(exitsOf()).toEqual([
-      expect.objectContaining({ last_phase: 'submitted', exit: 'page_exit' })
+      expect.objectContaining({ last_phase: 'submitted', exit: 'page_exit' }),
     ])
   })
 
@@ -900,9 +900,9 @@ describe('the embedded checkout exits and endings', () => {
       name: 'a saved Alipay account, which pays on its own site',
       type: 'alipay',
       label: 'Alipay',
-      exits: 0
+      exits: 0,
     },
-    { name: 'a saved card', type: 'card', label: 'visa •••• 4242', exits: 1 }
+    { name: 'a saved card', type: 'card', label: 'visa •••• 4242', exits: 1 },
   ])(
     'reports $exits abandon when the page goes away during a Pay with $name',
     async ({ type, label, exits }) => {
@@ -915,30 +915,30 @@ describe('the embedded checkout exits and endings', () => {
               type,
               brand: 'visa',
               last4: '4242',
-              is_default: true
-            }
-          ]
-        }
+              is_default: true,
+            },
+          ],
+        },
       })
       await screen.findByText(label)
       fake.subscribe.mockImplementation(() => new Promise(() => {}))
 
       await userEvent.click(
-        screen.getByRole('button', { name: 'Pay and subscribe' })
+        screen.getByRole('button', { name: 'Pay and subscribe' }),
       )
       await waitFor(() => expect(fake.subscribe).toHaveBeenCalled())
       leavePage()
 
       expect(exitsOf()).toHaveLength(exits)
-    }
+    },
   )
 
   it('reports the success its own payment reached, and no abandon after it', async () => {
     await renderCheckout(CHECKOUT_PATH, {
       subscribe: {
         status: 'ok',
-        value: { phase: 'succeeded', operation: succeededOperation('op_9') }
-      }
+        value: { phase: 'succeeded', operation: succeededOperation('op_9') },
+      },
     })
     await screen.findByRole('button', { name: 'Pay and subscribe' })
 
@@ -954,15 +954,15 @@ describe('the embedded checkout exits and endings', () => {
         phase: 'ended',
         ending_kind: 'success',
         attribution: 'started',
-        billing_op_id: 'op_9'
-      })
+        billing_op_id: 'op_9',
+      }),
     ])
     expect(exitsOf()).toEqual([])
   })
 
   it('reports a success this page recovered rather than paid as followed', async () => {
     await renderCheckout(CHECKOUT_PATH, {
-      recover: { status: 'ok', value: succeededOperation('op_old') }
+      recover: { status: 'ok', value: succeededOperation('op_old') },
     })
 
     await screen.findByRole('heading', { name: "You're all set" })
@@ -970,7 +970,7 @@ describe('the embedded checkout exits and endings', () => {
 
     expect(endingsOf()[0]).toMatchObject({
       ending_kind: 'success',
-      attribution: 'followed'
+      attribution: 'followed',
     })
     expect(endingsOf()[0]).not.toHaveProperty('billing_op_id')
   })
@@ -983,7 +983,7 @@ describe('the embedded checkout exits and endings', () => {
     {
       name: 'a session the quote refused',
       preview: { status: 'error', code: 'ACCESS_DENIED' },
-      kind: 'refused'
+      kind: 'refused',
     },
     {
       name: 'a plan the catalog does not have',
@@ -993,16 +993,16 @@ describe('the embedded checkout exits and endings', () => {
         httpStatus: 400,
         serverCode: readBillingErrorCode({
           code: 'INVALID_PLAN',
-          message: 'unknown plan'
-        })
+          message: 'unknown plan',
+        }),
       },
-      kind: 'plan_unavailable'
+      kind: 'plan_unavailable',
     },
     {
       name: 'a quote that never got an answer',
       preview: { status: 'error', code: 'REQUEST_FAILED' },
-      kind: 'load_failed'
-    }
+      kind: 'load_failed',
+    },
   ])(
     'reports the ending screen of $name without an attribution, and no abandon after it',
     async ({ preview, kind }) => {
@@ -1013,10 +1013,10 @@ describe('the embedded checkout exits and endings', () => {
       leavePage()
 
       expect(endingsOf()).toEqual([
-        expect.objectContaining({ phase: 'ended', ending_kind: kind })
+        expect.objectContaining({ phase: 'ended', ending_kind: kind }),
       ])
       expect(endingsOf()[0]).not.toHaveProperty('attribution')
       expect(exitsOf()).toEqual([])
-    }
+    },
   )
 })

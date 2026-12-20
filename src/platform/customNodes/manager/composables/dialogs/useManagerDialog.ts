@@ -7,7 +7,7 @@ import { useDialogStore } from '@/stores/dialogStore'
 import {
   ManagerUIState,
   getManagerUIState,
-  showIncompatibleManagerToast
+  showIncompatibleManagerToast,
 } from '@/platform/customNodes/manager/composables/useManagerState'
 import type { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import ManagerDialog from '@/platform/customNodes/manager/components/manager/ManagerDialog.vue'
@@ -37,8 +37,8 @@ export function useManagerDialog() {
       props: {
         onClose: hide,
         initialTab,
-        initialPackId
-      }
+        initialPackId,
+      },
     })
   }
 
@@ -63,7 +63,7 @@ export function useManagerDialog() {
         } catch {
           if (options?.showToastOnLegacyError !== false) {
             useToast().error(t('g.error'), {
-              description: t('manager.legacyMenuNotAvailable')
+              description: t('manager.legacyMenuNotAvailable'),
             })
           } else {
             settingsDialog.show('extension')
@@ -75,7 +75,7 @@ export function useManagerDialog() {
       case ManagerUIState.NEW_UI:
         if (options?.isLegacyOnly) {
           useToast().error(t('g.error'), {
-            description: t('manager.legacyMenuNotAvailable')
+            description: t('manager.legacyMenuNotAvailable'),
           })
         } else {
           show(options?.initialTab, options?.initialPackId)
@@ -87,6 +87,6 @@ export function useManagerDialog() {
   return {
     show,
     hide,
-    openManager
+    openManager,
   }
 }

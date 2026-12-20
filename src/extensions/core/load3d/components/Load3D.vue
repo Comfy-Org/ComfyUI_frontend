@@ -61,11 +61,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, toRaw, watch } from 'vue'
 
 import Load3DMenuBar from '@/extensions/core/load3d/components/Load3DMenuBar.vue'
 import Load3DScene from '@/extensions/core/load3d/components/Load3DScene.vue'
 import { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
+import { setAnimationStripShown } from '@/extensions/core/load3d/viewportMinHeight'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -78,7 +79,7 @@ const {
   nodeId,
   canUseRecording = true,
   canUseHdri = true,
-  canUseBackgroundImage = true
+  canUseBackgroundImage = true,
 } = defineProps<{
   widget?: ComponentWidget<string[]>
   nodeId?: NodeId
@@ -140,10 +141,18 @@ const {
   handleToggleGizmo,
   handleSetGizmoMode,
   handleResetGizmoTransform,
-  cleanup
+  cleanup,
 } = useLoad3d(node)
 
+watch(
+  [node, () => animations.value.length > 0],
+  ([liveNode, shown]) => {
+    if (liveNode) setAnimationStripShown(toRaw(liveNode), { shown })
+  },
+  { immediate: true },
+)
+
 const enable3DViewer = computed(() =>
-  useSettingStore().get('Comfy.Load3D.3DViewerEnable')
+  useSettingStore().get('Comfy.Load3D.3DViewerEnable'),
 )
 </script>

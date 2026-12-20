@@ -3,18 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
+import { useApp } from '@/scripts/appInstance'
 
 import {
   createEmptyIndex,
-  upsertEntry
+  upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { MAX_DRAFTS } from '@/platform/workflow/persistence/base/draftTypes'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import {
   readIndex,
-  resetStorageAvailable
+  resetStorageAvailable,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 vi.mock(import('@/scripts/api'))
@@ -28,7 +30,7 @@ vi.mock(import('@/scripts/app'))
 
 const reportErrorMock = vi.hoisted(() => vi.fn<typeof reportError>())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: reportErrorMock
+  reportError: reportErrorMock,
 }))
 
 const WORKSPACE = 'personal'
@@ -48,7 +50,7 @@ function quotaError(): DOMException {
 let activeSpy: MockInstance | null = null
 
 function withQuotaMock(
-  predicate: (key: string, value: string) => boolean
+  predicate: (key: string, value: string) => boolean,
 ): MockInstance {
   const realSetItem = localStorage.setItem.bind(localStorage)
   activeSpy = vi
@@ -73,14 +75,14 @@ function failPayloadWrites(failTimes = Infinity): MockInstance {
 
 function saveNumberedDrafts(
   store: ReturnType<typeof useWorkflowDraftStoreV2>,
-  count: number
+  count: number,
 ): void {
   Array.from({ length: count }, (_, i) => i).forEach((i) => {
     expect(
       store.saveDraft(`workflows/draft${i}.json`, `{"id":${i}}`, {
         name: `draft${i}`,
-        isTemporary: true
-      })
+        isTemporary: true,
+      }),
     ).toBe(true)
   })
 }
@@ -107,7 +109,7 @@ describe('workflowDraftStoreV2', () => {
     const { index } = upsertEntry(
       readIndex(WORKSPACE) ?? createEmptyIndex(),
       'workflows/another-tab.json',
-      { name: 'another-tab', isTemporary: true, updatedAt: Date.now() }
+      { name: 'another-tab', isTemporary: true, updatedAt: Date.now() },
     )
     localStorage.setItem(INDEX_KEY, JSON.stringify(index))
     const persistedIndex = localStorage.getItem(INDEX_KEY)
@@ -122,7 +124,7 @@ describe('workflowDraftStoreV2', () => {
 
       const result = store.saveDraft('workflows/test.json', '{"nodes":[]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       expect(result).toBe(true)
@@ -132,7 +134,7 @@ describe('workflowDraftStoreV2', () => {
       expect(index?.order).toHaveLength(1)
 
       const payloadKeys = Object.keys(localStorage).filter((k) =>
-        k.startsWith(PAYLOAD_PREFIX)
+        k.startsWith(PAYLOAD_PREFIX),
       )
       expect(payloadKeys).toHaveLength(1)
     })
@@ -151,7 +153,7 @@ describe('workflowDraftStoreV2', () => {
 
       const saved = store.saveDraft('workflows/volatile.json', '{"nodes":[]}', {
         name: 'volatile',
-        isTemporary: true
+        isTemporary: true,
       })
       local.mockRestore()
       session.mockRestore()
@@ -164,12 +166,12 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/test.json', '{"nodes":[]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       store.saveDraft('workflows/test.json', '{"nodes":[1,2,3]}', {
         name: 'test-updated',
-        isTemporary: false
+        isTemporary: false,
       })
 
       const draft = store.getDraft('workflows/test.json')
@@ -186,17 +188,17 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft(path, '{"nodes":[]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
       store.setLineage(path, { workflowId: 'wf-1', lineageSeq: 12 })
       store.saveDraft(path, '{"nodes":[1]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       expect(store.getDraft(path)?.lineage).toEqual({
         workflowId: 'wf-1',
-        lineageSeq: 12
+        lineageSeq: 12,
       })
     })
 
@@ -205,22 +207,22 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
       store.saveDraft(COLLIDING_PATH_B, '{"nodes":["b"]}', {
         name: 'b',
-        isTemporary: false
+        isTemporary: false,
       })
 
       store.reset()
 
       expect(store.getDraft(COLLIDING_PATH_A)).toMatchObject({
         data: '{"nodes":["a"]}',
-        name: 'a'
+        name: 'a',
       })
       expect(store.getDraft(COLLIDING_PATH_B)).toMatchObject({
         data: '{"nodes":["b"]}',
-        name: 'b'
+        name: 'b',
       })
     })
 
@@ -229,11 +231,11 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
       store.saveDraft(COLLIDING_PATH_B, '{"nodes":["b"]}', {
         name: 'b',
-        isTemporary: false
+        isTemporary: false,
       })
 
       store.removeDraft(COLLIDING_PATH_A)
@@ -242,7 +244,7 @@ describe('workflowDraftStoreV2', () => {
       expect(store.getDraft(COLLIDING_PATH_A)).toBeNull()
       expect(store.getDraft(COLLIDING_PATH_B)).toMatchObject({
         data: '{"nodes":["b"]}',
-        name: 'b'
+        name: 'b',
       })
     })
 
@@ -251,29 +253,29 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
       store.saveDraft(COLLIDING_PATH_B, '{"nodes":["b"]}', {
         name: 'b',
-        isTemporary: false
+        isTemporary: false,
       })
 
       store.setLineage(COLLIDING_PATH_B, {
         workflowId: 'wf-b',
-        lineageSeq: 7
+        lineageSeq: 7,
       })
       store.saveDraft(COLLIDING_PATH_B, '{"nodes":["b","b2"]}', {
         name: 'b',
-        isTemporary: false
+        isTemporary: false,
       })
       store.reset()
 
       expect(store.getDraft(COLLIDING_PATH_B)).toMatchObject({
         data: '{"nodes":["b","b2"]}',
-        lineage: { workflowId: 'wf-b', lineageSeq: 7 }
+        lineage: { workflowId: 'wf-b', lineageSeq: 7 },
       })
       expect(store.getDraft(COLLIDING_PATH_A)).toMatchObject({
-        data: '{"nodes":["a"]}'
+        data: '{"nodes":["a"]}',
       })
       expect(store.getDraft(COLLIDING_PATH_A)?.lineage).toBeUndefined()
     })
@@ -284,13 +286,13 @@ describe('workflowDraftStoreV2', () => {
       store.setLineage(COLLIDING_PATH_A, { workflowId: 'wf-a', lineageSeq: 3 })
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
       store.reset()
 
       expect(store.getDraft(COLLIDING_PATH_A)).toMatchObject({
         data: '{"nodes":["a"]}',
-        lineage: { workflowId: 'wf-a', lineageSeq: 3 }
+        lineage: { workflowId: 'wf-a', lineageSeq: 3 },
       })
     })
 
@@ -300,12 +302,12 @@ describe('workflowDraftStoreV2', () => {
       store.setLineage(COLLIDING_PATH_A, { workflowId: 'wf-a', lineageSeq: 3 })
       store.saveDraft(COLLIDING_PATH_B, '{"nodes":["b"]}', {
         name: 'b',
-        isTemporary: false
+        isTemporary: false,
       })
       store.reset()
 
       expect(store.getDraft(COLLIDING_PATH_B)).toMatchObject({
-        data: '{"nodes":["b"]}'
+        data: '{"nodes":["b"]}',
       })
       expect(store.getDraft(COLLIDING_PATH_B)?.lineage).toBeUndefined()
     })
@@ -316,23 +318,23 @@ describe('workflowDraftStoreV2', () => {
       store.setLineage(COLLIDING_PATH_A, { workflowId: 'wf-a', lineageSeq: 4 })
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
       store.moveDraft(COLLIDING_PATH_A, 'workflows/renamed.json', 'renamed')
 
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["new"]}', {
         name: 'new',
-        isTemporary: false
+        isTemporary: false,
       })
       store.reset()
 
       expect(store.getDraft(COLLIDING_PATH_A)).toMatchObject({
-        data: '{"nodes":["new"]}'
+        data: '{"nodes":["new"]}',
       })
       expect(store.getDraft(COLLIDING_PATH_A)?.lineage).toBeUndefined()
       expect(store.getDraft('workflows/renamed.json')?.lineage).toEqual({
         workflowId: 'wf-a',
-        lineageSeq: 4
+        lineageSeq: 4,
       })
     })
 
@@ -341,7 +343,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
 
       const payloadWrites = () =>
@@ -360,7 +362,7 @@ describe('workflowDraftStoreV2', () => {
       store.reset()
       expect(store.getDraft(COLLIDING_PATH_B)).toMatchObject({
         data: '{"nodes":["a"]}',
-        name: 'renamed'
+        name: 'renamed',
       })
       expect(store.getDraft(COLLIDING_PATH_A)).toBeNull()
     })
@@ -370,11 +372,11 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft(COLLIDING_PATH_A, '{"nodes":["a"]}', {
         name: 'a',
-        isTemporary: false
+        isTemporary: false,
       })
       store.saveDraft(COLLIDING_PATH_B, '{"nodes":["b"]}', {
         name: 'b',
-        isTemporary: false
+        isTemporary: false,
       })
 
       store.moveDraft(COLLIDING_PATH_B, 'workflows/renamed.json', 'renamed')
@@ -382,12 +384,12 @@ describe('workflowDraftStoreV2', () => {
 
       expect(store.getDraft('workflows/renamed.json')).toMatchObject({
         data: '{"nodes":["b"]}',
-        name: 'renamed'
+        name: 'renamed',
       })
       expect(store.getDraft(COLLIDING_PATH_B)).toBeNull()
       expect(store.getDraft(COLLIDING_PATH_A)).toMatchObject({
         data: '{"nodes":["a"]}',
-        name: 'a'
+        name: 'a',
       })
     })
 
@@ -397,7 +399,7 @@ describe('workflowDraftStoreV2', () => {
       const lineage = { workflowId: 'wf-1', lineageSeq: 12 }
       store.saveDraft(path, '{"nodes":[]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
       store.setLineage(path, lineage)
       const setItemSpy = vi.spyOn(localStorage, 'setItem')
@@ -407,29 +409,47 @@ describe('workflowDraftStoreV2', () => {
       expect(setItemSpy).not.toHaveBeenCalled()
     })
 
-    it('keeps payload updatedAt stable when only recency is refreshed', () => {
+    it('keeps payload updatedAt stable when only recency is refreshed', async () => {
       const store = useWorkflowDraftStoreV2()
 
       store.saveDraft('workflows/a.json', '{"id":"a"}', {
         name: 'a',
-        isTemporary: true
+        isTemporary: true,
       })
       const initialUpdatedAt = store.getDraft('workflows/a.json')!.updatedAt
 
       vi.advanceTimersByTime(60_000)
       store.saveDraft('workflows/b.json', '{"id":"b"}', {
         name: 'b',
-        isTemporary: true
+        isTemporary: true,
       })
-      expect(store.getMostRecentPath()).toBe('workflows/b.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true }),
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenLastCalledWith(
+        { id: 'b' },
+        true,
+        true,
+        'b',
+        { opening: 'reopened' },
+      )
 
       vi.advanceTimersByTime(60_000)
       store.markDraftUsed('workflows/a.json')
 
       expect(store.getDraft('workflows/a.json')!.updatedAt).toBe(
-        initialUpdatedAt
+        initialUpdatedAt,
       )
-      expect(store.getMostRecentPath()).toBe('workflows/a.json')
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true }),
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenLastCalledWith(
+        { id: 'a' },
+        true,
+        true,
+        'a',
+        { opening: 'reopened' },
+      )
     })
 
     it('keeps all parked workflows when saving the 33rd draft', () => {
@@ -440,8 +460,8 @@ describe('workflowDraftStoreV2', () => {
       expect(
         store.saveDraft('workflows/draft32.json', '{"id":32}', {
           name: 'draft32',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(true)
       expect(readIndex(WORKSPACE)?.order).toHaveLength(MAX_DRAFTS + 1)
       expect(store.getDraft('workflows/draft0.json')?.data).toBe('{"id":0}')
@@ -457,11 +477,11 @@ describe('workflowDraftStoreV2', () => {
           'workflows/draft0.json',
           '{"id":0,"checkpoint":true}',
           { name: 'draft0', isTemporary: true },
-          { evict: false }
-        )
+          { evict: false },
+        ),
       ).toBe(true)
       expect(store.getDraft('workflows/draft0.json')?.data).toBe(
-        '{"id":0,"checkpoint":true}'
+        '{"id":0,"checkpoint":true}',
       )
       expect(readIndex(WORKSPACE)?.order).toHaveLength(MAX_DRAFTS + 1)
     })
@@ -475,11 +495,11 @@ describe('workflowDraftStoreV2', () => {
           'workflows/recovery.json',
           '{"recovered":true}',
           { name: 'recovery', isTemporary: true },
-          { evict: false }
-        )
+          { evict: false },
+        ),
       ).toBe(true)
       expect(store.getDraft('workflows/recovery.json')?.data).toBe(
-        '{"recovered":true}'
+        '{"recovered":true}',
       )
       expect(readIndex(WORKSPACE)?.order).toHaveLength(MAX_DRAFTS + 2)
     })
@@ -488,25 +508,25 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/first.json', '{"id":"first"}', {
         name: 'first',
-        isTemporary: true
+        isTemporary: true,
       })
       store.saveDraft('workflows/second.json', '{"id":"second"}', {
         name: 'second',
-        isTemporary: true
+        isTemporary: true,
       })
       failPayloadWrites()
 
       const result = store.saveDraft('workflows/new.json', '{"id":"new"}', {
         name: 'new',
-        isTemporary: true
+        isTemporary: true,
       })
 
       expect(result).toBe(false)
       expect(store.getDraft('workflows/first.json')?.data).toBe(
-        '{"id":"first"}'
+        '{"id":"first"}',
       )
       expect(store.getDraft('workflows/second.json')?.data).toBe(
-        '{"id":"second"}'
+        '{"id":"second"}',
       )
       expect(store.getDraft('workflows/new.json')).toBeNull()
     })
@@ -515,27 +535,27 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/parked.json', '{"id":"parked"}', {
         name: 'parked',
-        isTemporary: true
+        isTemporary: true,
       })
       failPayloadWrites(1)
 
       expect(
         store.saveDraft('workflows/failed.json', '{"id":"failed"}', {
           name: 'failed',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
       expect(
         store.saveDraft('workflows/recovered.json', '{"id":"recovered"}', {
           name: 'recovered',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(true)
 
       expect(store.getDraft('workflows/parked.json')).not.toBeNull()
       expect(store.getDraft('workflows/failed.json')).toBeNull()
       expect(store.getDraft('workflows/recovered.json')?.data).toBe(
-        '{"id":"recovered"}'
+        '{"id":"recovered"}',
       )
     })
 
@@ -551,7 +571,7 @@ describe('workflowDraftStoreV2', () => {
 
       const ok = store.saveDraft('workflows/incoming.json', '{"id":"new"}', {
         name: 'incoming',
-        isTemporary: true
+        isTemporary: true,
       })
       expect(ok).toBe(false)
       expect(indexFailureInjected).toBe(true)
@@ -565,7 +585,7 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/existing.json', '{"version":1}', {
         name: 'existing',
-        isTemporary: true
+        isTemporary: true,
       })
       let indexFailureInjected = false
       withQuotaMock((key) => {
@@ -576,11 +596,11 @@ describe('workflowDraftStoreV2', () => {
 
       const ok = store.saveDraft('workflows/existing.json', '{"version":2}', {
         name: 'existing',
-        isTemporary: true
+        isTemporary: true,
       })
       expect(ok).toBe(false)
       expect(store.getDraft('workflows/existing.json')?.data).toBe(
-        '{"version":1}'
+        '{"version":1}',
       )
     })
   })
@@ -592,34 +612,34 @@ describe('workflowDraftStoreV2', () => {
     function saveAt(
       store: ReturnType<typeof useWorkflowDraftStoreV2>,
       name: string,
-      at: number
+      at: number,
     ): void {
       vi.setSystemTime(at)
       expect(
         store.saveDraft(`workflows/${name}.json`, `{"id":"${name}"}`, {
           name,
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(true)
     }
 
     const keepAll = {
       matchesSaved: () => false,
-      isOpen: () => false
+      isOpen: () => false,
     }
 
     function saveIncoming(
       store: ReturnType<typeof useWorkflowDraftStoreV2>,
       options: Parameters<
         ReturnType<typeof useWorkflowDraftStoreV2>['saveDraft']
-      >[3] = { evictionPolicy: keepAll }
+      >[3] = { evictionPolicy: keepAll },
     ): boolean {
       vi.setSystemTime(NOW)
       return store.saveDraft(
         'workflows/incoming.json',
         '{"id":"incoming"}',
         { name: 'incoming', isTemporary: true },
-        options
+        options,
       )
     }
 
@@ -634,10 +654,10 @@ describe('workflowDraftStoreV2', () => {
 
       expect(saveIncoming(store)).toBe(false)
       expect(store.getDraft('workflows/ancient.json')?.data).toBe(
-        '{"id":"ancient"}'
+        '{"id":"ancient"}',
       )
       expect(readIndex(WORKSPACE)?.order).toContain(
-        hashPath('workflows/ancient.json')
+        hashPath('workflows/ancient.json'),
       )
     })
 
@@ -652,9 +672,9 @@ describe('workflowDraftStoreV2', () => {
           evictionPolicy: {
             ...keepAll,
             matchesSaved: (path, data) =>
-              path === 'workflows/saved.json' && data === '{"id":"saved"}'
-          }
-        })
+              path === 'workflows/saved.json' && data === '{"id":"saved"}',
+          },
+        }),
       ).toBe(true)
 
       expect(store.getDraft('workflows/saved.json')).toBeNull()
@@ -669,7 +689,7 @@ describe('workflowDraftStoreV2', () => {
       expect(saveIncoming(store)).toBe(false)
 
       expect(store.getDraft('workflows/recent.json')?.data).toBe(
-        '{"id":"recent"}'
+        '{"id":"recent"}',
       )
     })
 
@@ -683,9 +703,9 @@ describe('workflowDraftStoreV2', () => {
           evictionPolicy: {
             ...keepAll,
             matchesSaved: () => true,
-            isOpen: (path) => path === 'workflows/open.json'
-          }
-        })
+            isOpen: (path) => path === 'workflows/open.json',
+          },
+        }),
       ).toBe(false)
 
       expect(store.getDraft('workflows/open.json')).not.toBeNull()
@@ -697,7 +717,7 @@ describe('workflowDraftStoreV2', () => {
       failPayloadWrites(1)
 
       expect(
-        saveIncoming(store, { evict: false, evictionPolicy: keepAll })
+        saveIncoming(store, { evict: false, evictionPolicy: keepAll }),
       ).toBe(false)
 
       expect(store.getDraft('workflows/ancient.json')).not.toBeNull()
@@ -718,7 +738,7 @@ describe('workflowDraftStoreV2', () => {
       saveAt(store, 'shared', NOW - 60 * DAY_MS)
       localStorage.setItem(
         payloadKey('workflows/shared.json'),
-        JSON.stringify({ data: '{"id":"edited"}', updatedAt: NOW - DAY_MS })
+        JSON.stringify({ data: '{"id":"edited"}', updatedAt: NOW - DAY_MS }),
       )
       failPayloadWrites(1)
 
@@ -726,7 +746,7 @@ describe('workflowDraftStoreV2', () => {
 
       expect(
         JSON.parse(localStorage.getItem(payloadKey('workflows/shared.json'))!)
-          .data
+          .data,
       ).toBe('{"id":"edited"}')
     })
 
@@ -735,7 +755,7 @@ describe('workflowDraftStoreV2', () => {
       saveAt(store, 'saved', NOW - DAY_MS)
       localStorage.setItem(
         payloadKey('workflows/saved.json'),
-        JSON.stringify({ data: '{"id":"edited"}', updatedAt: NOW - DAY_MS })
+        JSON.stringify({ data: '{"id":"edited"}', updatedAt: NOW - DAY_MS }),
       )
       failPayloadWrites(1)
 
@@ -743,13 +763,13 @@ describe('workflowDraftStoreV2', () => {
         saveIncoming(store, {
           evictionPolicy: {
             ...keepAll,
-            matchesSaved: (_path, data) => data === '{"id":"saved"}'
-          }
-        })
+            matchesSaved: (_path, data) => data === '{"id":"saved"}',
+          },
+        }),
       ).toBe(false)
 
       expect(
-        localStorage.getItem(payloadKey('workflows/saved.json'))
+        localStorage.getItem(payloadKey('workflows/saved.json')),
       ).toContain('edited')
     })
 
@@ -761,8 +781,8 @@ describe('workflowDraftStoreV2', () => {
       expect(
         saveIncoming(store, {
           evictionPolicy: keepAll,
-          minUpdatedAt: NOW + 60 * DAY_MS
-        })
+          minUpdatedAt: NOW + 60 * DAY_MS,
+        }),
       ).toBe(false)
       expect(store.getDraft('workflows/recent.json')).not.toBeNull()
     })
@@ -773,7 +793,7 @@ describe('workflowDraftStoreV2', () => {
       const meta = { name: 'recovered', isTemporary: true }
       vi.setSystemTime(NOW - 60 * DAY_MS)
       expect(
-        store.saveDraft(path, '{"recovered":true}', meta, { evict: false })
+        store.saveDraft(path, '{"recovered":true}', meta, { evict: false }),
       ).toBe(true)
       expect(store.saveDraft(path, '{"edited":true}', meta)).toBe(true)
       failPayloadWrites(1)
@@ -795,15 +815,15 @@ describe('workflowDraftStoreV2', () => {
             matchesSaved: () => {
               localStorage.setItem(
                 key,
-                JSON.stringify({ data: '{"edited":true}', updatedAt: NOW })
+                JSON.stringify({ data: '{"edited":true}', updatedAt: NOW }),
               )
               return true
-            }
-          }
-        })
+            },
+          },
+        }),
       ).toBe(false)
       expect(store.getDraft('workflows/saved.json')?.data).toBe(
-        '{"edited":true}'
+        '{"edited":true}',
       )
     })
 
@@ -818,18 +838,18 @@ describe('workflowDraftStoreV2', () => {
       const persisted = readIndex(WORKSPACE) ?? createEmptyIndex()
       delete persisted.entries[hashPath(oldPath)]
       persisted.order = persisted.order.filter(
-        (key) => key !== hashPath(oldPath)
+        (key) => key !== hashPath(oldPath),
       )
       const meta = { name: 'recreated', isTemporary: true }
       const { index } = upsertEntry(persisted, path, {
         ...meta,
-        updatedAt: NOW
+        updatedAt: NOW,
       })
       localStorage.setItem(INDEX_KEY, JSON.stringify(index))
       localStorage.removeItem(payloadKey(oldPath))
       localStorage.setItem(
         payloadKey(path),
-        JSON.stringify({ data: '{"old":true}', updatedAt: NOW })
+        JSON.stringify({ data: '{"old":true}', updatedAt: NOW }),
       )
       failPayloadWrites(1)
 
@@ -837,9 +857,9 @@ describe('workflowDraftStoreV2', () => {
         store.saveDraft(path, '{"new":true}', meta, {
           evictionPolicy: {
             ...keepAll,
-            matchesSaved: (path) => path === 'workflows/stale.json'
-          }
-        })
+            matchesSaved: (path) => path === 'workflows/stale.json',
+          },
+        }),
       ).toBe(true)
       expect(store.getDraft(path, { fresh: true })?.data).toBe('{"new":true}')
       expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(path)])
@@ -856,22 +876,22 @@ describe('workflowDraftStoreV2', () => {
       const stored = upsertEntry(createEmptyIndex(), oldPath, {
         name: 'original',
         isTemporary: true,
-        updatedAt: NOW
+        updatedAt: NOW,
       }).index
       const { index } = upsertEntry(stored, path, { ...meta, updatedAt: NOW })
       localStorage.setItem(INDEX_KEY, JSON.stringify(index))
       localStorage.setItem(
         payloadKey(oldPath),
-        JSON.stringify({ data: '{"original":true}', updatedAt: NOW })
+        JSON.stringify({ data: '{"original":true}', updatedAt: NOW }),
       )
       localStorage.setItem(
         payloadKey(path),
-        JSON.stringify({ data: '{"recreated":true}', updatedAt: NOW })
+        JSON.stringify({ data: '{"recreated":true}', updatedAt: NOW }),
       )
 
       expect(store.saveDraft(path, '{"new":true}', meta)).toBe(true)
       expect(store.getDraft(oldPath, { fresh: true })?.data).toBe(
-        '{"original":true}'
+        '{"original":true}',
       )
       expect(store.getDraft(path, { fresh: true })?.data).toBe('{"new":true}')
     })
@@ -884,12 +904,12 @@ describe('workflowDraftStoreV2', () => {
       const { index } = upsertEntry(persisted, recentPath, {
         name: 'recent',
         isTemporary: true,
-        updatedAt: NOW
+        updatedAt: NOW,
       })
       localStorage.setItem(INDEX_KEY, JSON.stringify(index))
       localStorage.setItem(
         payloadKey(recentPath),
-        JSON.stringify({ data: '{"recent":true}', updatedAt: NOW })
+        JSON.stringify({ data: '{"recent":true}', updatedAt: NOW }),
       )
       failPayloadWrites()
 
@@ -897,9 +917,9 @@ describe('workflowDraftStoreV2', () => {
         saveIncoming(store, {
           evictionPolicy: {
             ...keepAll,
-            matchesSaved: (path) => path !== 'workflows/recent.json'
-          }
-        })
+            matchesSaved: (path) => path !== 'workflows/recent.json',
+          },
+        }),
       ).toBe(false)
       expect(store.getDraft(recentPath)?.data).toBe('{"recent":true}')
       expect(readIndex(WORKSPACE)?.order).toEqual([hashPath(recentPath)])
@@ -916,23 +936,23 @@ describe('workflowDraftStoreV2', () => {
         saveIncoming(store, {
           evictionPolicy: {
             ...keepAll,
-            matchesSaved: (path) => path !== 'workflows/recent.json'
-          }
-        })
+            matchesSaved: (path) => path !== 'workflows/recent.json',
+          },
+        }),
       ).toBe(false)
 
       expect(store.getDraft('workflows/recent.json')).not.toBeNull()
       expect(readIndex(WORKSPACE)?.order).toEqual([
-        hashPath('workflows/recent.json')
+        hashPath('workflows/recent.json'),
       ])
       expect(reportErrorMock).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
           context: expect.objectContaining({
             evictedDrafts: 2,
-            remainingDrafts: 1
-          })
-        })
+            remainingDrafts: 1,
+          }),
+        }),
       )
     })
   })
@@ -945,20 +965,20 @@ describe('workflowDraftStoreV2', () => {
       expect(
         store.saveDraft('workflows/retrying.json', '{"version":1}', {
           name: 'retrying',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
       expect(
         store.saveDraft('workflows/retrying.json', '{"version":2}', {
           name: 'retrying',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
       expect(
         store.saveDraft('workflows/other.json', '{"version":1}', {
           name: 'other',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
 
       expect(reportErrorMock).toHaveBeenCalledTimes(2)
@@ -972,14 +992,14 @@ describe('workflowDraftStoreV2', () => {
       expect(
         store.saveDraft(path, '{"version":1}', {
           name: 'retrying',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
       expect(
         store.saveDraft(path, '{"version":2}', {
           name: 'retrying',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(true)
 
       activeSpy?.mockRestore()
@@ -988,8 +1008,8 @@ describe('workflowDraftStoreV2', () => {
       expect(
         store.saveDraft(path, '{"version":3}', {
           name: 'retrying',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
 
       expect(reportErrorMock).toHaveBeenCalledTimes(2)
@@ -1002,15 +1022,15 @@ describe('workflowDraftStoreV2', () => {
       expect(
         store.saveDraft('workflows/index-failure.json', '{}', {
           name: 'index-failure',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
 
       expect(reportErrorMock).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          context: expect.objectContaining({ writeTarget: 'index' })
-        })
+          context: expect.objectContaining({ writeTarget: 'index' }),
+        }),
       )
     })
 
@@ -1018,7 +1038,7 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/existing.json', '{"id":1}', {
         name: 'existing',
-        isTemporary: true
+        isTemporary: true,
       })
       const realSetItem = localStorage.setItem.bind(localStorage)
       activeSpy = vi
@@ -1032,14 +1052,14 @@ describe('workflowDraftStoreV2', () => {
       expect(() =>
         store.saveDraft('workflows/incoming.json', '{"id":"new"}', {
           name: 'incoming',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toThrow(DOMException)
       expect(
-        localStorage.getItem(payloadKey('workflows/existing.json'))
+        localStorage.getItem(payloadKey('workflows/existing.json')),
       ).not.toBeNull()
       expect(localStorage.getItem(INDEX_KEY)).toContain(
-        hashPath('workflows/existing.json')
+        hashPath('workflows/existing.json'),
       )
     })
 
@@ -1047,15 +1067,15 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/a.json', '{"id":"a"}', {
         name: 'a',
-        isTemporary: true
+        isTemporary: true,
       })
       failPayloadWrites()
 
       expect(
         store.saveDraft('workflows/incoming.json', '{"id":"new"}', {
           name: 'incoming',
-          isTemporary: true
-        })
+          isTemporary: true,
+        }),
       ).toBe(false)
 
       expect(reportErrorMock).toHaveBeenCalledWith(expect.any(Error), {
@@ -1068,12 +1088,14 @@ describe('workflowDraftStoreV2', () => {
           incomingPayloadBytes: expect.any(Number),
           writeTarget: 'payload',
           evictedDrafts: 0,
+          draftStorage: 'localStorage',
+          draftStoreBytes: 0,
           storageTotalBytes: expect.any(Number),
           storageDraftBytes: expect.any(Number),
           storageKeyCount: 2,
           largestOtherStorageKey: null,
-          largestOtherStorageKeyBytes: 0
-        }
+          largestOtherStorageKeyBytes: 0,
+        },
       })
     })
 
@@ -1081,7 +1103,7 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/a.json', '{"id":"a"}', {
         name: 'a',
-        isTemporary: true
+        isTemporary: true,
       })
       localStorage.setItem('Comfy.Big:client-1', 'x'.repeat(1000))
       localStorage.setItem('small', 'y')
@@ -1089,13 +1111,13 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/incoming.json', '{"id":"new"}', {
         name: 'incoming',
-        isTemporary: true
+        isTemporary: true,
       })
 
       const draftBytes = [INDEX_KEY, payloadKey('workflows/a.json')].reduce(
         (sum, key) =>
           sum + (key.length + localStorage.getItem(key)!.length) * 2,
-        0
+        0,
       )
       const bigBytes = ('Comfy.Big:client-1'.length + 1000) * 2
       const smallBytes = ('small'.length + 1) * 2
@@ -1107,9 +1129,9 @@ describe('workflowDraftStoreV2', () => {
             storageDraftBytes: draftBytes,
             storageKeyCount: 4,
             largestOtherStorageKey: 'Comfy.Big',
-            largestOtherStorageKeyBytes: bigBytes
-          })
-        })
+            largestOtherStorageKeyBytes: bigBytes,
+          }),
+        }),
       )
     })
 
@@ -1121,7 +1143,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/multibyte.json', data, {
         name: 'mb',
-        isTemporary: true
+        isTemporary: true,
       })
 
       const envelope = JSON.stringify({ data, updatedAt: 0 })
@@ -1132,9 +1154,9 @@ describe('workflowDraftStoreV2', () => {
         expect.any(Error),
         expect.objectContaining({
           context: expect.objectContaining({
-            incomingPayloadBytes: expectedBytes
-          })
-        })
+            incomingPayloadBytes: expectedBytes,
+          }),
+        }),
       )
     })
   })
@@ -1145,7 +1167,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/test.json', '{}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
       expect(store.getDraft('workflows/test.json')).not.toBeNull()
 
@@ -1153,7 +1175,7 @@ describe('workflowDraftStoreV2', () => {
       expect(store.getDraft('workflows/test.json')).toBeNull()
 
       const payloadKeys = Object.keys(localStorage).filter((k) =>
-        k.startsWith(PAYLOAD_PREFIX)
+        k.startsWith(PAYLOAD_PREFIX),
       )
       expect(payloadKeys).toHaveLength(0)
     })
@@ -1164,12 +1186,12 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/test.json', '{}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
       store.removeDraft('workflows/test.json')
       store.saveDraft('workflows/test.json', '{}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       expect(reportErrorMock).toHaveBeenCalledTimes(2)
@@ -1182,7 +1204,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/old.json', '{"data":"test"}', {
         name: 'old',
-        isTemporary: true
+        isTemporary: true,
       })
 
       store.moveDraft('workflows/old.json', 'workflows/new.json', 'new')
@@ -1200,7 +1222,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/same.json', '{"data":"test"}', {
         name: 'same',
-        isTemporary: true
+        isTemporary: true,
       })
 
       store.moveDraft('workflows/same.json', 'workflows/same.json', 'same')
@@ -1216,7 +1238,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/old.json', '{"data":"test"}', {
         name: 'old',
-        isTemporary: true
+        isTemporary: true,
       })
       const originalUpdatedAt = store.getDraft('workflows/old.json')!.updatedAt
 
@@ -1224,44 +1246,386 @@ describe('workflowDraftStoreV2', () => {
       store.moveDraft('workflows/old.json', 'workflows/new.json', 'new')
 
       expect(store.getDraft('workflows/new.json')!.updatedAt).toBe(
-        originalUpdatedAt
+        originalUpdatedAt,
+      )
+    })
+
+    it('preserves main rename semantics even when another tab wrote the destination to localStorage', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true,
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const storedIndex = JSON.parse(localStorage.getItem(indexKey)!)
+      const otherKey = StorageKeys.draftKey('workflows/new.json')
+      storedIndex.order.push(otherKey)
+      storedIndex.entries[otherKey] = {
+        path: 'workflows/new.json',
+        name: 'new',
+        isTemporary: true,
+        updatedAt: Date.now(),
+      }
+      localStorage.setItem(indexKey, JSON.stringify(storedIndex))
+
+      store.moveDraft('workflows/old.json', 'workflows/new.json', 'new')
+
+      expect(store.getDraft('workflows/old.json')).toBeNull()
+      expect(store.getDraft('workflows/new.json')?.data).toBe('{"data":"mine"}')
+    })
+  })
+
+  describe('tryMoveDraft', () => {
+    it('refuses to move when another tab wrote the destination to localStorage', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true,
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const storedIndex = JSON.parse(localStorage.getItem(indexKey)!)
+      const otherKey = StorageKeys.draftKey('workflows/new.json')
+      storedIndex.order.push(otherKey)
+      storedIndex.entries[otherKey] = {
+        path: 'workflows/new.json',
+        name: 'new',
+        isTemporary: true,
+        updatedAt: Date.now(),
+      }
+      localStorage.setItem(indexKey, JSON.stringify(storedIndex))
+
+      expect(
+        store.tryMoveDraft('workflows/old.json', 'workflows/new.json', 'new'),
+      ).toBe(false)
+      expect(store.getDraft('workflows/old.json')?.data).toBe('{"data":"mine"}')
+    })
+
+    it('rolls back the cached index when persisting the move fails', () => {
+      const store = useWorkflowDraftStoreV2()
+      store.saveDraft('workflows/old.json', '{"data":"mine"}', {
+        name: 'old',
+        isTemporary: true,
+      })
+      const indexKey = StorageKeys.draftIndex('personal')
+      const realSetItem = localStorage.setItem.bind(localStorage)
+      vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+        if (key === indexKey) {
+          throw new DOMException('Quota exceeded', 'QuotaExceededError')
+        }
+        realSetItem(key, value)
+      })
+
+      expect(
+        store.tryMoveDraft('workflows/old.json', 'workflows/new.json', 'new'),
+      ).toBe(false)
+      expect(store.getDraft('workflows/old.json')?.data).toBe('{"data":"mine"}')
+      expect(store.getDraft('workflows/new.json')).toBeNull()
+    })
+  })
+
+  describe('legacy project draft newer-wins read', () => {
+    it('returns the legacy copy when only legacy exists or legacy is newer, and returns the project copy when project is newer', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-1'
+      store.saveDraft(projectDraftKey, '{"id":"legacy-v1"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.hasDraft(projectDraftKey)).toBe(true)
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v1"}')
+
+        vi.advanceTimersByTime(5_000)
+        expect(
+          store.saveDraft(projectDraftKey, '{"id":"project-v2"}', {
+            name: 'studio.json',
+            isTemporary: false,
+          }),
+        ).toBe(true)
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"project-v2"}',
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v1"}')
+
+      vi.advanceTimersByTime(5_000)
+      store.saveDraft(projectDraftKey, '{"id":"legacy-v3"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-v3"}')
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('lets a newer old-tab write to legacy win after a project save', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-old-tab'
+
+      setSelectedProjectId('proj-studio')
+      try {
+        store.saveDraft(projectDraftKey, '{"id":"project-save"}', {
+          name: 'studio.json',
+          isTemporary: false,
+        })
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      vi.advanceTimersByTime(5_000)
+      store.saveDraft(projectDraftKey, '{"id":"newer-old-tab"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-old-tab"}',
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('removes both project and legacy copies on explicit removeDraft', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-discard'
+      store.saveDraft(projectDraftKey, '{"id":"legacy-copy"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        vi.advanceTimersByTime(5_000)
+        store.saveDraft(projectDraftKey, '{"id":"project-copy"}', {
+          name: 'studio.json',
+          isTemporary: false,
+        })
+
+        store.removeDraft(projectDraftKey)
+
+        expect(store.getDraft(projectDraftKey)).toBeNull()
+        expect(store.hasDraft(projectDraftKey)).toBe(false)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+    })
+
+    it('preserves and returns the legacy draft when a cached project index entry has a missing payload', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-missing-payload'
+
+      setSelectedProjectId('proj-studio')
+      const projectScope = store.getScope()
+      try {
+        store.saveDraft(projectDraftKey, '{"id":"project-copy"}', {
+          name: 'studio.json',
+          isTemporary: false,
+        })
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      store.saveDraft(projectDraftKey, '{"id":"legacy-copy"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+      localStorage.removeItem(
+        StorageKeys.draftPayload(projectDraftKey, projectScope),
+      )
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"legacy-copy"}',
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(projectDraftKey)?.data).toBe('{"id":"legacy-copy"}')
+    })
+
+    it('never reads legacy project drafts for another project or in the default project', () => {
+      const store = useWorkflowDraftStoreV2()
+      const studioDraftKey = 'projects/proj-studio/wf-1'
+      const otherDraftKey = 'projects/proj-other/wf-2'
+      store.saveDraft(otherDraftKey, '{"id":"other-project"}', {
+        name: 'other.json',
+        isTemporary: false,
+      })
+
+      expect(store.getDraft(studioDraftKey)).toBeNull()
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(otherDraftKey)).toBeNull()
+        expect(store.hasDraft(otherDraftKey)).toBe(false)
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+
+      expect(store.getDraft(otherDraftKey)?.data).toBe('{"id":"other-project"}')
+    })
+
+    it('prefers a newer persisted project-scope draft written by another tab over a legacy copy even with a warm cache', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-warm-cache'
+      store.saveDraft(projectDraftKey, '{"id":"older-legacy"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"older-legacy"}',
+        )
+
+        vi.advanceTimersByTime(5_000)
+        const projectScope = store.getScope()
+        const draftKey = StorageKeys.draftKey(projectDraftKey)
+        const newerTimestamp = Date.now()
+        localStorage.setItem(
+          StorageKeys.draftPayload(projectDraftKey, projectScope),
+          JSON.stringify({
+            data: '{"id":"newer-from-other-tab"}',
+            updatedAt: newerTimestamp,
+          }),
+        )
+        localStorage.setItem(
+          StorageKeys.draftIndex(projectScope),
+          JSON.stringify({
+            v: 2,
+            updatedAt: newerTimestamp,
+            order: [draftKey],
+            entries: {
+              [draftKey]: {
+                path: projectDraftKey,
+                name: 'studio.json',
+                isTemporary: false,
+                updatedAt: newerTimestamp,
+              },
+            },
+          }),
+        )
+
+        expect(store.getDraft(projectDraftKey)?.data).toBe(
+          '{"id":"newer-from-other-tab"}',
+        )
+      } finally {
+        setSelectedProjectId(undefined)
+      }
+    })
+
+    it('deletes only the legacy payload on discard without overwriting concurrent writes to the shared workspace index', () => {
+      const store = useWorkflowDraftStoreV2()
+      const projectDraftKey = 'projects/proj-studio/wf-concurrent-discard'
+      const unrelatedPath = 'workflows/other-tab.json'
+      store.saveDraft(projectDraftKey, '{"id":"discard-me"}', {
+        name: 'studio.json',
+        isTemporary: false,
+      })
+
+      const legacyIndexKey = StorageKeys.draftIndex('personal')
+      const unrelatedDraftKey = StorageKeys.draftKey(unrelatedPath)
+      const unrelatedPayloadKey = StorageKeys.draftPayload(
+        unrelatedPath,
+        'personal',
+      )
+      const realGetItem = localStorage.getItem.bind(localStorage)
+      let injected = false
+      const getItemSpy = vi
+        .spyOn(localStorage, 'getItem')
+        .mockImplementation((key) => {
+          const result = realGetItem(key)
+          if (!injected && key === legacyIndexKey && result) {
+            injected = true
+            const updated = JSON.parse(result)
+            updated.order.push(unrelatedDraftKey)
+            updated.entries[unrelatedDraftKey] = {
+              path: unrelatedPath,
+              name: 'other-tab.json',
+              isTemporary: true,
+              updatedAt: Date.now(),
+            }
+            localStorage.setItem(
+              unrelatedPayloadKey,
+              JSON.stringify({
+                data: '{"id":"unrelated-tab-draft"}',
+                updatedAt: Date.now(),
+              }),
+            )
+            localStorage.setItem(legacyIndexKey, JSON.stringify(updated))
+          }
+          return result
+        })
+
+      setSelectedProjectId('proj-studio')
+      try {
+        store.removeDraft(projectDraftKey)
+        expect(store.getDraft(projectDraftKey)).toBeNull()
+      } finally {
+        getItemSpy.mockRestore()
+        setSelectedProjectId(undefined)
+      }
+
+      store.reset()
+      expect(store.getDraft(projectDraftKey)).toBeNull()
+      expect(store.getDraft(unrelatedPath)?.data).toBe(
+        '{"id":"unrelated-tab-draft"}',
       )
     })
   })
 
-  describe('getMostRecentPath', () => {
-    it('returns most recently saved path', () => {
-      const store = useWorkflowDraftStoreV2()
-
-      store.saveDraft('workflows/a.json', '{}', {
-        name: 'a',
-        isTemporary: true
-      })
-      store.saveDraft('workflows/b.json', '{}', {
-        name: 'b',
-        isTemporary: true
-      })
-
-      expect(store.getMostRecentPath()).toBe('workflows/b.json')
-    })
-
-    it('returns null when no drafts', () => {
-      const store = useWorkflowDraftStoreV2()
-      expect(store.getMostRecentPath()).toBeNull()
-    })
-  })
-
   describe('loadPersistedWorkflow', () => {
+    it('restores the most recently saved draft', async () => {
+      const store = useWorkflowDraftStoreV2()
+
+      store.saveDraft('workflows/a.json', '{"id":"a"}', {
+        name: 'a',
+        isTemporary: true,
+      })
+      store.saveDraft('workflows/b.json', '{"id":"b"}', {
+        name: 'b',
+        isTemporary: true,
+      })
+
+      expect(
+        await store.loadPersistedWorkflow({ fallbackToLatestDraft: true }),
+      ).toBe(true)
+      expect(useApp().loadGraphData).toHaveBeenCalledExactlyOnceWith(
+        { id: 'b' },
+        true,
+        true,
+        'b',
+        { opening: 'reopened' },
+      )
+    })
+
     it('loads from preferred path when available', async () => {
       const store = useWorkflowDraftStoreV2()
 
       store.saveDraft('workflows/test.json', '{"nodes":[]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       const result = await store.loadPersistedWorkflow({
-        preferredPath: 'workflows/test.json'
+        preferredPath: 'workflows/test.json',
       })
 
       expect(result).toBe(true)
@@ -1272,12 +1636,12 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/recent.json', '{"nodes":[]}', {
         name: 'recent',
-        isTemporary: true
+        isTemporary: true,
       })
 
       const result = await store.loadPersistedWorkflow({
         preferredPath: 'workflows/missing.json',
-        fallbackToLatestDraft: true
+        fallbackToLatestDraft: true,
       })
 
       expect(result).toBe(true)
@@ -1287,22 +1651,23 @@ describe('workflowDraftStoreV2', () => {
       const store = useWorkflowDraftStoreV2()
 
       const result = await store.loadPersistedWorkflow({
-        fallbackToLatestDraft: true
+        fallbackToLatestDraft: true,
       })
 
       expect(result).toBe(false)
+      expect(useApp().loadGraphData).not.toHaveBeenCalled()
     })
 
     it('does not apply a draft after its identity becomes stale', async () => {
       const store = useWorkflowDraftStoreV2()
       store.saveDraft('workflows/test.json', '{"nodes":[]}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       const result = await store.loadPersistedWorkflow({
         preferredPath: 'workflows/test.json',
-        isCurrent: () => false
+        isCurrent: () => false,
       })
       const { app } = (await vi.importMock('@/scripts/app')) as {
         app: { loadGraphData: MockInstance }
@@ -1319,7 +1684,7 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/test.json', '{}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       store.reset()
@@ -1334,12 +1699,12 @@ describe('workflowDraftStoreV2', () => {
 
       store.saveDraft('workflows/test.json', '{}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
       store.reset()
       store.saveDraft('workflows/test.json', '{}', {
         name: 'test',
-        isTemporary: true
+        isTemporary: true,
       })
 
       expect(reportErrorMock).toHaveBeenCalledTimes(2)
