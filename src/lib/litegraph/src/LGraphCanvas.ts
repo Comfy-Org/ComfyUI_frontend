@@ -120,7 +120,7 @@ import { LinkConnector } from './canvas/LinkConnector'
 import { deferCanvasReadOnly, holdCanvasReadOnly } from './canvas/readOnly'
 import {
   bindLinkDrag,
-  canDisconnectInput,
+  canDisconnectSlot,
   canStartLinkDrag,
   getLinkPress,
 } from './canvas/bindLinkDrag'
@@ -2842,17 +2842,15 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             return
           }
 
+          const breaksLink = LiteGraph.shift_click_do_break_link_from
+            ? e.shiftKey
+            : isBreakLinkClick(e)
+          if (breaksLink && !canDisconnectSlot(linkConnector)) return
+
           this._linkConnectorDrop(() =>
             linkConnector.dragNewFromOutput(graph, node, output),
           )
-
-          if (LiteGraph.shift_click_do_break_link_from) {
-            if (e.shiftKey) {
-              node.disconnectOutput(i)
-            }
-          } else if (isBreakLinkClick(e)) {
-            node.disconnectOutput(i)
-          }
+          if (breaksLink) node.disconnectOutput(i)
 
           pointer.onDoubleClick = () => node.onOutputDblClick?.(i, e)
           pointer.onClick = () => {
@@ -2901,7 +2899,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             hasInputLink &&
             (isBreakLinkClick(e) || LiteGraph.click_do_break_link_to)
           if (breaksLink) {
-            if (!canDisconnectInput(linkConnector)) return
+            if (!canDisconnectSlot(linkConnector)) return
             node.disconnectInput(i, true)
           }
           const movesLink =

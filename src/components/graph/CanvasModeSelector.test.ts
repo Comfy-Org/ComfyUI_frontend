@@ -74,6 +74,21 @@ describe('CanvasModeSelector', () => {
     expect(screen.getByRole('button', { name: 'Canvas Mode' })).toHaveFocus()
   })
 
+  it('forwards a later Hand choice while a temporary lock keeps the canvas read-only', async () => {
+    useCanvasStore().canvas = fromPartial({ read_only: true })
+    const { user } = await openMenu()
+    await user.click(screen.getByRole('menuitemradio', { name: 'Select' }))
+    expect(useCommandStore().execute).toHaveBeenCalledWith(
+      'Comfy.Canvas.Unlock',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Canvas Mode' }))
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Hand' }))
+    expect(useCommandStore().execute).toHaveBeenLastCalledWith(
+      'Comfy.Canvas.Lock',
+    )
+  })
+
   it('should render menu with menuitemradio roles and aria-checked', async () => {
     await openMenu()
 

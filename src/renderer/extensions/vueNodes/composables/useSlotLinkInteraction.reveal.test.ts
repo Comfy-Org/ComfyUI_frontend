@@ -243,13 +243,19 @@ describe('hidden link visibility during slot drags', () => {
     },
   )
 
-  it('keeps an input connected when another press blocks its replacement', () => {
-    const f = createFixture()
-    f.slot(f.source).down(1)
-    f.slot(f.otherTarget, 'input').drag(2, { ctrlKey: true, altKey: true })
-    window.dispatchEvent(new Event('blur'))
-    expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
-  })
+  it.for(['input', 'output'] as const)(
+    'keeps the %s connected when another press is waiting for movement',
+    (type) => {
+      const f = createFixture()
+      f.slot(f.source).down(1)
+      f.slot({ input: f.otherTarget, output: f.otherSource }[type], type).drag(
+        2,
+        { ctrlKey: true, altKey: true },
+      )
+      window.dispatchEvent(new Event('blur'))
+      expect(f.graph.getLink(f.otherLink.id)).toBe(f.otherLink)
+    },
+  )
 
   it('does not retain a reveal when an extension cancels the drag start', () => {
     const f = createFixture()

@@ -18,7 +18,7 @@ export function canStartLinkDrag(connector: LinkConnector): boolean {
   return !connector.isConnecting
 }
 
-export function canDisconnectInput(connector: LinkConnector): boolean {
+export function canDisconnectSlot(connector: LinkConnector): boolean {
   if (linkPresses.has(connector)) return connector.isConnecting
   return canStartLinkDrag(connector)
 }

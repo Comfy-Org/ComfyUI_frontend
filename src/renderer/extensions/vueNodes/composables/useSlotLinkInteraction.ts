@@ -8,7 +8,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import {
-  canDisconnectInput,
+  canDisconnectSlot,
   canStartLinkDrag,
   trackLinkPress,
 } from '@/lib/litegraph/src/canvas/bindLinkDrag'
@@ -772,6 +772,13 @@ export function useSlotLinkInteraction({
       event.altKey &&
       !event.shiftKey
 
+    const { linkConnector } = adapter
+    if (
+      (shouldBatchDisconnectOutputLinks || shouldBreakExistingInputLink) &&
+      !canDisconnectSlot(linkConnector)
+    )
+      return
+
     if (shouldBatchDisconnectOutputLinks && resolvedNode) {
       resolvedNode.disconnectOutput(index)
       canvas.setDirty(true, true)
@@ -780,9 +787,7 @@ export function useSlotLinkInteraction({
       return
     }
 
-    const { linkConnector } = adapter
     if (shouldBreakExistingInputLink) {
-      if (!canDisconnectInput(linkConnector)) return
       resolvedNode?.disconnectInput(index, true)
     }
     if (!canStartLinkDrag(linkConnector)) return

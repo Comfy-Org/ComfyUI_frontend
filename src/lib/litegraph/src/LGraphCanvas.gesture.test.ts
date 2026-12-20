@@ -930,6 +930,26 @@ describe('LGraphCanvas pointer gestures', () => {
       },
     )
 
+    it('keeps output links when a second pointer tries to break them before drag start', () => {
+      const links = connectTwoOutputLinks()
+      const [x, y] = a.getOutputPos(0)
+      gesture.press([x, y])
+      canvas.processMouseDown(
+        new PointerEvent('pointerdown', {
+          pointerId: 2,
+          isPrimary: false,
+          button: 0,
+          buttons: 1,
+          clientX: x,
+          clientY: y,
+          ctrlKey: true,
+          altKey: true,
+        }),
+      )
+      window.dispatchEvent(new Event('blur'))
+      expect([...graph.links.keys()]).toEqual(links)
+    })
+
     it('dragging from an output selects no links', () => {
       connectTwoOutputLinks()
 
