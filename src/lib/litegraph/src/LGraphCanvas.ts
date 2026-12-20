@@ -117,6 +117,7 @@ import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { LinkConnector } from './canvas/LinkConnector'
+import { deferCanvasReadOnly, holdCanvasReadOnly } from './canvas/readOnly'
 import {
   bindLinkDrag,
   canDisconnectInput,
@@ -754,8 +755,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     draggingCanvas: boolean
     release: () => void
   } | null = null
-  private readonly _readOnlyHolds = new Set<symbol>()
-  private _requestedReadOnly = false
 
   // #region Legacy accessors
   /** @deprecated @inheritdoc {@link LGraphCanvasState.readOnly} */
@@ -764,33 +763,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   set read_only(value: boolean) {
-    this._requestedReadOnly = value
-    if (!this._readOnlyHolds.size) this._setReadOnly(value)
-    else if (!value && !getLinkPress(this.linkConnector)?.onBlur)
-      this._interruptSpacePan()
-  }
-
-  toggleReadOnly(): void {
-    if (this._readOnlyHolds.size) {
-      this._requestedReadOnly = !this._requestedReadOnly
-    } else {
-      this.read_only = !this.read_only
+    if (deferCanvasReadOnly(this, { requested: value })) {
+      if (!value && !getLinkPress(this.linkConnector)?.onBlur)
+        this._interruptSpacePan()
+      return
     }
-  }
-
-  holdReadOnly(): () => void {
-    const hold = Symbol()
-    if (!this._readOnlyHolds.size) this._requestedReadOnly = this.read_only
-    this._readOnlyHolds.add(hold)
-    this._setReadOnly(true)
-    return () => {
-      if (this._readOnlyHolds.delete(hold) && !this._readOnlyHolds.size) {
-        this._setReadOnly(this._requestedReadOnly)
-      }
-    }
-  }
-
-  private _setReadOnly(value: boolean): void {
     const changed = this.state.readOnly !== value
     this.state.readOnly = value
     this._updateCursorStyle()
@@ -2385,7 +2362,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         pointerId: e instanceof PointerEvent ? e.pointerId : null,
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        release: this.holdReadOnly(),
+        release: holdCanvasReadOnly(this),
       }
       return
     }
@@ -4066,7 +4043,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (e.key === ' ') {
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          release: this.holdReadOnly(),
+          release: holdCanvasReadOnly(this),
         }
         const press = getLinkPress(this.linkConnector)
         if (press) press.onBlur = this._interruptSpacePan

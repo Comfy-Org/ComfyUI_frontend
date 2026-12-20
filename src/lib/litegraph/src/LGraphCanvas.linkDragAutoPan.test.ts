@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { toggleCanvasReadOnly } from '@/lib/litegraph/src/canvas/readOnly'
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
@@ -248,6 +249,19 @@ describe('LGraphCanvas link drag auto-pan', () => {
     window.dispatchEvent(new Event('blur'))
     canvas.read_only = false
     expect(canvas.read_only).toBe(false)
+  })
+
+  it('honors Toggle Lock after the link ends without a Space keyup', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.read_only = true
+    canvas.pointer.reset()
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.read_only).toBe(true)
+
+    toggleCanvasReadOnly(canvas)
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.dragging_canvas).toBe(false)
   })
 
   it('leaves an ordinary Space pan alone after the link press finishes', () => {

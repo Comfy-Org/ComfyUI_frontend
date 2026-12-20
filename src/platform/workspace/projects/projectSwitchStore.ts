@@ -2,6 +2,7 @@ import type { ProjectSwitchOutcome } from '@comfyorg/telemetry/types'
 import { defineStore } from 'pinia'
 import { nextTick, ref, watch } from 'vue'
 
+import { holdCanvasReadOnly } from '@/lib/litegraph/src/canvas/readOnly'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -345,7 +346,8 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     leavingActive: ComfyWorkflow | null,
     discardedDrafts: ReadonlyMap<string, string>,
   ): Promise<boolean> {
-    const releaseReadOnly = currentCanvas()?.holdReadOnly()
+    const canvas = currentCanvas()
+    const releaseReadOnly = canvas && holdCanvasReadOnly(canvas)
     setProjectSwitching(true)
     try {
       const holding = await holdBlankTab()
