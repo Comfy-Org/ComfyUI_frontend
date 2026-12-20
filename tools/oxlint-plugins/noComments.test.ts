@@ -122,6 +122,13 @@ export { size }
 }
 `,
     },
+    {
+      name: '@ts-expect-error naming the compiler error a test asserts',
+      filename: 'widget.test.ts',
+      code: `// @ts-expect-error string is not assignable to number
+const a: number = 'x'
+`,
+    },
   ],
   invalid: [
     {
@@ -296,6 +303,14 @@ function b(value) {}
         { messageId: 'instructionWithProse' },
         { messageId: 'instructionWithProse' },
       ],
+    },
+    {
+      name: '@ts-expect-error with prose outside a test file',
+      filename: 'widget.ts',
+      code: `// @ts-expect-error string is not assignable to number
+const a: number = 'x'
+`,
+      errors: [{ messageId: 'instructionWithProse' }],
     },
     {
       name: 'eslint config words in a line comment are prose',

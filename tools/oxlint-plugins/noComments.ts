@@ -28,6 +28,7 @@ interface Instruction {
   readonly pattern: RegExp
   readonly blockOnly?: boolean
   readonly javaScriptOnly?: boolean
+  readonly testOnly?: boolean
 }
 
 const DIRECTIVE_END = String.raw`(?![\w-])`
@@ -49,6 +50,11 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
       String.raw`^(?:eslint|eslint-env|globals?|exported)\s+${CONFIG_ENTRY}(?:\s*,\s*${CONFIG_ENTRY})*`,
     ),
     blockOnly: true,
+  },
+  {
+    name: '@ts-expect-error naming the compiler error a test asserts',
+    pattern: /^@ts-expect-error(?![\w-])[^\n]*$/,
+    testOnly: true,
   },
   {
     name: '@ts- directive',
@@ -101,6 +107,7 @@ export const MACHINE_INSTRUCTIONS: readonly Instruction[] = [
 
 const JAVASCRIPT_FILE = /\.(?:js|mjs|cjs|jsx)$/
 const DECLARATION_FILE = /\.d\.[cm]?ts$/
+const TEST_FILE = /\.test\.tsx?$/
 
 function isJsdoc(comment: ScriptComment): boolean {
   return (
@@ -137,9 +144,10 @@ function matchInstruction(
 ): CommentClass | null {
   const text = commentText(comment)
   const instructions = MACHINE_INSTRUCTIONS.filter(
-    ({ blockOnly, javaScriptOnly }) =>
+    ({ blockOnly, javaScriptOnly, testOnly }) =>
       !(blockOnly && comment.type !== 'Block') &&
-      !(javaScriptOnly && !JAVASCRIPT_FILE.test(filename)),
+      !(javaScriptOnly && !JAVASCRIPT_FILE.test(filename)) &&
+      !(testOnly && !TEST_FILE.test(filename)),
   )
   for (const instruction of instructions) {
     const match = instruction.pattern.exec(text)

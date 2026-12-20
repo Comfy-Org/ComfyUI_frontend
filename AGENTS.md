@@ -283,6 +283,8 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-descriptive-title.md`: as many up
   - Tool directives (`eslint-disable-next-line`, `@ts-expect-error`,
     `fallow-ignore`, `@vitest-environment`) are machine instructions, and the
     suppression rules above govern them. Never append a prose reason to one.
+    The exception is `@ts-expect-error` in a test, which names the compiler
+    error it asserts.
   - Rationale, history, ticket links, workarounds, TODOs, and "why" belong in
     the commit message, the PR description, an issue, or an ADR. They never go
     in a code comment.
