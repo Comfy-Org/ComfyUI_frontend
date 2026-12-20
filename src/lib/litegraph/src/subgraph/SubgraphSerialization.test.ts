@@ -587,7 +587,7 @@ describe('SubgraphSerialization - Data Integrity', () => {
     const subgraphBIds = new Set(subgraphB.nodes.map((node) => String(node.id)))
 
     const rootNodeA = graph.getNodeById(toNodeId(102))
-    if (!rootNodeA) throw new Error('Missing root node 102')
+    assert.exists(rootNodeA, 'Missing root node 102')
     const rootProxyWidgetsA = rootNodeA.properties.proxyWidgets
     expect(Array.isArray(rootProxyWidgetsA)).toBe(true)
     for (const entry of rootProxyWidgetsA as string[][]) {
@@ -595,7 +595,7 @@ describe('SubgraphSerialization - Data Integrity', () => {
     }
 
     const rootNodeB = graph.getNodeById(toNodeId(103))
-    if (!rootNodeB) throw new Error('Missing root node 103')
+    assert.exists(rootNodeB, 'Missing root node 103')
     const rootProxyWidgetsB = rootNodeB.properties.proxyWidgets
     expect(Array.isArray(rootProxyWidgetsB)).toBe(true)
     for (const entry of rootProxyWidgetsB as string[][]) {

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyPageFixture as test,
   comfyExpect as expect
@@ -166,8 +167,7 @@ test.describe('Builder save flow', { tag: ['@ui'] }, () => {
     // State 1: Disabled "Save as" (no outputs selected)
     await expect(appMode.footer.saveAsButton).toBeVisible()
     const disabledBox = await appMode.footer.saveAsButton.boundingBox()
-    if (!disabledBox)
-      throw new Error('saveAsButton boundingBox returned null while visible')
+    assert(disabledBox, 'saveAsButton boundingBox returned null while visible')
     const disabledWidth = disabledBox.width
 
     // Select I/O to enable the button

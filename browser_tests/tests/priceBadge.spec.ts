@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyPageFixture as test,
   comfyExpect as expect
@@ -48,8 +49,7 @@ test.describe('Price badge', { tag: '@vue-nodes' }, () => {
 
     const nodeBox = await node.boundingBox()
     const badgeBox = await node.priceBadge.boundingBox()
-    if (!(nodeBox && badgeBox))
-      throw new Error('Pricing badge layout is unavailable')
+    assert(nodeBox && badgeBox, 'Pricing badge layout is unavailable')
 
     expect(badgeBox.height).toBe(20)
     expect(badgeBox.x + badgeBox.width).toBeCloseTo(nodeBox.x + nodeBox.width)
