@@ -54,7 +54,7 @@ function rerouteChain(id: number, graphId: UUID = rootA): RerouteChain {
   return { id: toRerouteId(id), graphId: toOwningGraphId(graphId) }
 }
 
-describe('store collision contracts (EX-002, ADR-ECS-IDENTITY-0016)', () => {
+describe('store collision contracts (EX-002, ADR-ECS-IDENTITY-entity-id-collision-policy-and-recovery)', () => {
   it('nodeDataStore rejects a registration at an occupied identity key', () => {
     const store = useNodeDataStore()
     const incumbent = nodeState(1)
