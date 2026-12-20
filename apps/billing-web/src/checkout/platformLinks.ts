@@ -6,7 +6,7 @@ type PlansArrival = Pick<BillingEntry, 'teamCreditStopId' | 'correlationId'>
 
 function platformLink(
   path: `/${string}`,
-  params: Readonly<Record<string, string | undefined>>
+  params: Readonly<Record<string, string | undefined>>,
 ): string {
   const url = new URL(path, PLATFORM_BASE_URL)
   for (const [name, value] of Object.entries(params))
@@ -18,13 +18,13 @@ function platformLink(
 export function platformPlansUrl(
   arrival: PlansArrival | undefined,
   workspaceId: string | undefined,
-  asksTeam = arrival?.teamCreditStopId !== undefined
+  asksTeam = arrival?.teamCreditStopId !== undefined,
 ): string {
   return platformLink('/settings/billing/plans', {
     pricing: asksTeam ? 'team' : undefined,
     stop: asksTeam ? arrival?.teamCreditStopId : undefined,
     correlation_id: arrival?.correlationId,
-    workspace: workspaceId
+    workspace: workspaceId,
   })
 }
 

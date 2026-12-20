@@ -21,11 +21,11 @@ const i18n = createI18n({
           clearQueued: 'Clear queued',
           viewAllJobs: 'View all jobs',
           cancelJobTooltip: 'Cancel job',
-          clearQueueTooltip: 'Clear queue'
-        }
-      }
-    }
-  }
+          clearQueueTooltip: 'Clear queue',
+        },
+      },
+    },
+  },
 })
 
 const defaultProps = {
@@ -36,15 +36,15 @@ const defaultProps = {
   currentNodeName: 'Sampler',
   runningCount: 1,
   queuedCount: 2,
-  bottomRowClass: 'flex custom-bottom-row'
+  bottomRowClass: 'flex custom-bottom-row',
 }
 
 const renderComponent = (props: Record<string, unknown> = {}) =>
   render(QueueOverlayActive, {
     props: { ...defaultProps, ...props },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
 describe('QueueOverlayActive', () => {
@@ -59,7 +59,7 @@ describe('QueueOverlayActive', () => {
       queuedCount: 3,
       onInterruptAll: interruptAllSpy,
       onClearQueued: clearQueuedSpy,
-      onViewAllJobs: viewAllJobsSpy
+      onViewAllJobs: viewAllJobsSpy,
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -81,7 +81,7 @@ describe('QueueOverlayActive', () => {
     expect(screen.getByText('40%')).toBeInTheDocument()
 
     await user.click(
-      screen.getByRole('button', { name: 'Interrupt all running jobs' })
+      screen.getByRole('button', { name: 'Interrupt all running jobs' }),
     )
     expect(interruptAllSpy).toHaveBeenCalledOnce()
 
@@ -99,16 +99,16 @@ describe('QueueOverlayActive', () => {
     renderComponent({ runningCount: 0, queuedCount: 0 })
 
     expect(
-      screen.queryByRole('button', { name: 'Interrupt all running jobs' })
+      screen.queryByRole('button', { name: 'Interrupt all running jobs' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Clear queued' })
+      screen.queryByRole('button', { name: 'Clear queued' }),
     ).not.toBeInTheDocument()
   })
 
   it.for([
     { name: 'Interrupt all running jobs', tooltip: 'Cancel job' },
-    { name: 'Clear queued', tooltip: 'Clear queue' }
+    { name: 'Clear queued', tooltip: 'Clear queue' },
   ])('describes $name with a translated tooltip', async ({ name, tooltip }) => {
     const user = userEvent.setup()
     renderComponent()

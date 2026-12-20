@@ -48,7 +48,7 @@ export class ComfyButton implements ComfyComponent {
     classList = 'comfyui-button',
     visibilitySetting,
     app,
-    enabled = true
+    enabled = true,
   }: ComfyButtonProps) {
     this.element = $el(
       'button',
@@ -64,16 +64,16 @@ export class ComfyButton implements ComfyComponent {
           if (this.overIcon) {
             this.updateIcon()
           }
-        }
+        },
       },
-      [this.iconElement, this.contentElement]
+      [this.iconElement, this.contentElement],
     )
 
     this.icon = prop(
       this,
       'icon',
       icon,
-      toggleElement(this.iconElement, { onShow: this.updateIcon })
+      toggleElement(this.iconElement, { onShow: this.updateIcon }),
     )
     this.overIcon = prop(this, 'overIcon', overIcon, () => {
       if (this.isOver) {
@@ -92,8 +92,8 @@ export class ComfyButton implements ComfyComponent {
           } else {
             el.replaceChildren(v)
           }
-        }
-      })
+        },
+      }),
     )
 
     this.tooltip = prop(this, 'tooltip', tooltip, (v) => {
@@ -131,7 +131,7 @@ export class ComfyButton implements ComfyComponent {
       }
       app.ui.settings.addEventListener(
         visibilitySetting.id + '.change',
-        settingUpdated
+        settingUpdated,
       )
       settingUpdated()
     }

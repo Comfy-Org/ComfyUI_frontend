@@ -22,14 +22,14 @@ const mockSurveyConfig = vi.hoisted(() => ({
     featureId: 'error-panel',
     typeformId: 'iFp4p4mV',
     triggerThreshold: 3,
-    presentation: 'inline-cta' as const
-  }
+    presentation: 'inline-cta' as const,
+  },
 }))
 const mockOpen = vi.hoisted(() => vi.fn())
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -41,12 +41,12 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return mockIsDesktop.value
-  }
+  },
 }))
 
 vi.mock(import('./surveyRegistry'), () => ({
   getSurveyConfig: (id: string) =>
-    id === FEATURE_ID ? mockSurveyConfig.value : undefined
+    id === FEATURE_ID ? mockSurveyConfig.value : undefined,
 }))
 
 vi.mock(import('./useErrorSurveyPopoverState'), () => ({
@@ -54,8 +54,8 @@ vi.mock(import('./useErrorSurveyPopoverState'), () => ({
     isPopoverOpen: ref(false),
     hasOpenedOnce: ref(false),
     open: mockOpen,
-    close: vi.fn()
-  })
+    close: vi.fn(),
+  }),
 }))
 
 describe('ErrorPanelSurveyCta', () => {
@@ -64,7 +64,7 @@ describe('ErrorPanelSurveyCta', () => {
     existing[featureId] = {
       useCount,
       firstUsed: Date.now() - 1000,
-      lastUsed: Date.now()
+      lastUsed: Date.now(),
     }
     localStorage.setItem(FEATURE_USAGE_KEY, JSON.stringify(existing))
   }
@@ -72,7 +72,7 @@ describe('ErrorPanelSurveyCta', () => {
   function readSurveyState() {
     return JSON.parse(
       localStorage.getItem(SURVEY_STATE_KEY) ??
-        '{"optedOut":false,"seenSurveys":{}}'
+        '{"optedOut":false,"seenSurveys":{}}',
     )
   }
 
@@ -86,7 +86,7 @@ describe('ErrorPanelSurveyCta', () => {
       featureId: FEATURE_ID,
       typeformId: 'iFp4p4mV',
       triggerThreshold: 3,
-      presentation: PRESENTATION_INLINE_CTA
+      presentation: PRESENTATION_INLINE_CTA,
     }
   })
 
@@ -94,7 +94,7 @@ describe('ErrorPanelSurveyCta', () => {
     const { default: ErrorPanelSurveyCta } =
       await import('./ErrorPanelSurveyCta.vue')
     return render(ErrorPanelSurveyCta, {
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
   }
 
@@ -141,7 +141,7 @@ describe('ErrorPanelSurveyCta', () => {
       featureId: FEATURE_ID,
       typeformId: 'invalid id with spaces!',
       triggerThreshold: 3,
-      presentation: PRESENTATION_INLINE_CTA
+      presentation: PRESENTATION_INLINE_CTA,
     }
     setFeatureUsage(FEATURE_ID, 5)
 
@@ -173,7 +173,7 @@ describe('ErrorPanelSurveyCta', () => {
 
     const cta = screen.getByTestId(CTA_TEST_ID)
     const dismissButton = within(cta).getByRole('button', {
-      name: CLOSE_BUTTON_NAME
+      name: CLOSE_BUTTON_NAME,
     })
     await user.click(dismissButton)
     await nextTick()

@@ -36,7 +36,7 @@ export function fullResolutionSrc(img: HTMLImageElement): string {
 export function getImageFileUrl(img: HTMLImageElement): URL {
   const url = new URL(
     img.dataset.fileUrl ?? fullResolutionSrc(img),
-    img.baseURI
+    img.baseURI,
   )
   url.searchParams.delete('preview')
   return url

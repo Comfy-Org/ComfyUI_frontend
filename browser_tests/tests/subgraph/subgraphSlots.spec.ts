@@ -10,7 +10,7 @@ import { SubgraphHelper } from '@e2e/fixtures/helpers/SubgraphHelper'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import {
   expectSlotsWithinBounds,
-  measureNodeSlotOffsets
+  measureNodeSlotOffsets,
 } from '@e2e/fixtures/utils/slotBoundsUtil'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -24,8 +24,8 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)'
-    }
+      'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
+    },
   })
 
   test.describe('I/O Slot Management', () => {
@@ -38,11 +38,11 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       const initialCount = await comfyPage.subgraph.getSlotCount('input')
       const vaeEncodeNodes = await comfyPage.nodeOps.getNodeRefsByType(
         'VAEEncode',
-        true
+        true,
       )
       expect(
         vaeEncodeNodes.length,
-        'Expected at least one VAEEncode node'
+        'Expected at least one VAEEncode node',
       ).toBeGreaterThan(0)
       const [vaeEncodeNode] = vaeEncodeNodes
 
@@ -63,11 +63,11 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       const initialCount = await comfyPage.subgraph.getSlotCount('output')
       const vaeEncodeNodes = await comfyPage.nodeOps.getNodeRefsByType(
         'VAEEncode',
-        true
+        true,
       )
       expect(
         vaeEncodeNodes.length,
-        'Expected at least one VAEEncode node'
+        'Expected at least one VAEEncode node',
       ).toBeGreaterThan(0)
       const [vaeEncodeNode] = vaeEncodeNodes
 
@@ -105,12 +105,12 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       })
 
       test('Removing an input slot disconnects every link it has', async ({
-        comfyPage
+        comfyPage,
       }) => {
         expect(await comfyPage.subgraph.getSlotCount('input')).toBe(1)
         expect(await comfyPage.subgraph.getInteriorLinkCounts()).toEqual({
           ioLinks: 3,
-          connectedInputs: 3
+          connectedInputs: 3,
         })
 
         await comfyPage.subgraph.removeSlot('input')
@@ -122,11 +122,11 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
           .toBe(0)
         expect(await comfyPage.subgraph.getInteriorLinkCounts()).toEqual({
           ioLinks: 0,
-          connectedInputs: 0
+          connectedInputs: 0,
         })
 
         await expect(
-          comfyPage.page.evaluate(() => window.app!.graphToPrompt())
+          comfyPage.page.evaluate(() => window.app!.graphToPrompt()),
         ).resolves.toBeTruthy()
       })
     })
@@ -150,7 +150,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
     })
 
     test('Can rename an input slot from the context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -185,7 +185,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.subgraph.doubleClickInputSlot(initialInputLabel!)
 
       await comfyPage.nodeOps.promptDialogInput.waitFor({
-        state: 'visible'
+        state: 'visible',
       })
       await comfyPage.nodeOps.promptDialogInput.fill(RENAMED_INPUT_NAME)
       await comfyPage.page.keyboard.press('Enter')
@@ -210,7 +210,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.subgraph.doubleClickOutputSlot(initialOutputLabel!)
 
       await comfyPage.nodeOps.promptDialogInput.waitFor({
-        state: 'visible'
+        state: 'visible',
       })
       const renamedOutputName = 'renamed_output'
       await comfyPage.nodeOps.promptDialogInput.fill(renamedOutputName)
@@ -226,7 +226,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
     })
 
     test('Right-click context menu still works alongside double-click', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -240,7 +240,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await comfyPage.contextMenu.clickMenuItemExact('Rename Slot')
 
       await comfyPage.nodeOps.promptDialogInput.waitFor({
-        state: 'visible'
+        state: 'visible',
       })
       const rightClickRenamedName = 'right_click_renamed'
       await comfyPage.nodeOps.promptDialogInput.fill(rightClickRenamedName)
@@ -256,7 +256,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
     })
 
     test('Can double-click on slot label text to rename', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -284,7 +284,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
   test.describe('Subgraph Slot Rename Dialog', () => {
     test('Shows current slot label (not stale) in rename dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -294,7 +294,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       const initialInputLabel = await comfyPage.subgraph.getSlotLabel('input')
       assert(
         initialInputLabel !== null,
-        'Expected subgraph to have an input slot label for rightClickInputSlot'
+        'Expected subgraph to have an input slot label for rightClickInputSlot',
       )
 
       await comfyPage.subgraph.rightClickInputSlot(initialInputLabel)
@@ -316,7 +316,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
             const graph = window.app!.canvas.graph
             if (!graph || !('inputNode' in graph)) return null
             return graph.inputs.at(0)?.label || null
-          })
+          }),
         )
         .toBe(RENAMED_SLOT_NAME)
 
@@ -326,7 +326,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await expect(comfyPage.nodeOps.promptDialogInput).toBeVisible()
 
       await expect(comfyPage.nodeOps.promptDialogInput).toHaveValue(
-        RENAMED_SLOT_NAME
+        RENAMED_SLOT_NAME,
       )
 
       await comfyPage.nodeOps.promptDialogInput.fill('')
@@ -344,7 +344,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
     })
 
     test('Shows current output slot label in rename dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('subgraphs/basic-subgraph')
 
@@ -354,7 +354,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       const initialOutputLabel = await comfyPage.subgraph.getSlotLabel('output')
       assert(
         initialOutputLabel !== null,
-        'Expected subgraph to have an output slot label for rightClickOutputSlot'
+        'Expected subgraph to have an output slot label for rightClickOutputSlot',
       )
 
       await comfyPage.subgraph.rightClickOutputSlot(initialOutputLabel)
@@ -376,7 +376,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
       await expect(comfyPage.nodeOps.promptDialogInput).toBeVisible()
 
       await expect(comfyPage.nodeOps.promptDialogInput).toHaveValue(
-        RENAMED_SLOT_NAME
+        RENAMED_SLOT_NAME,
       )
     })
   })
@@ -389,15 +389,15 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         initialSettings: {
           'Comfy.UseNewMenu': 'Disabled',
           'Comfy.NodeSearchBoxImpl': 'v1 (legacy)',
-          'Comfy.VueNodes.Enabled': false
-        }
+          'Comfy.VueNodes.Enabled': false,
+        },
       })
 
       test('Renaming a subgraph input slot updates the widget label on the parent node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/test-values-input-subgraph'
+          'subgraphs/test-values-input-subgraph',
         )
 
         const subgraphNodeId = toNodeId(19)
@@ -406,13 +406,13 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
           if (!node) return false
 
           const seedInputIndex = node.inputs.findIndex(
-            (input) => input.name === 'seed'
+            (input) => input.name === 'seed',
           )
           return node.disconnectInput(seedInputIndex)
         }, subgraphNodeId)
         expect(
           disconnected,
-          'Expected the parent seed input to disconnect'
+          'Expected the parent seed input to disconnect',
         ).toBe(true)
         await comfyPage.nextFrame()
 
@@ -456,10 +456,10 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
               const node = window.app!.canvas.graph!.getNodeById(nodeId)
               if (!node) return null
               const widget = node.widgets?.find((entry: { name: string }) =>
-                entry.name.includes('seed')
+                entry.name.includes('seed'),
               )
               return widget?.label || widget?.name || null
-            }, subgraphNodeId)
+            }, subgraphNodeId),
           )
           .toBe(RENAMED_LABEL)
 
@@ -469,18 +469,18 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         await expect(seedWidgetAfter).toBeVisible()
         await SubgraphHelper.expectWidgetBelowHeader(
           subgraphNodeAfter,
-          seedWidgetAfter
+          seedWidgetAfter,
         )
       })
-    }
+    },
   )
 
   test.describe('Subgraph IO panel port menu', { tag: '@vue-nodes' }, () => {
     test('Right-clicking a promoted widget renames its port', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-two-hosts-three-promoted-widgets'
+        'subgraphs/subgraph-two-hosts-three-promoted-widgets',
       )
       await fitToViewInstant(comfyPage)
       await comfyPage.vueNodes.enterSubgraph('12')
@@ -496,8 +496,8 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         await comfyPage.nodeOps.fillPromptDialog('renamed_text')
         await expect(
           comfyPage.subgraph.inputPorts.and(
-            comfyPage.page.getByLabel('renamed_text', { exact: true })
-          )
+            comfyPage.page.getByLabel('renamed_text', { exact: true }),
+          ),
         ).toBeAttached()
       })
     })
@@ -505,17 +505,17 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
   test.describe('Subgraph promoted widget-input slot position', () => {
     test('Promoted text widget slot is positioned at widget row, not header', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       await expect
         .poll(async () => {
           const result = await SubgraphHelper.getTextSlotPosition(
             comfyPage.page,
-            '11'
+            '11',
           )
           return result?.hasPos && result.posY! > result.titleHeight
         })
@@ -523,17 +523,17 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
     })
 
     test('Slot position remains correct after renaming subgraph input label', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/subgraph-with-promoted-text-widget'
+        'subgraphs/subgraph-with-promoted-text-widget',
       )
 
       await expect
         .poll(async () => {
           const result = await SubgraphHelper.getTextSlotPosition(
             comfyPage.page,
-            '11'
+            '11',
           )
           return result?.hasPos && result.posY! > result.titleHeight
         })
@@ -541,7 +541,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
       const before = await SubgraphHelper.getTextSlotPosition(
         comfyPage.page,
-        '11'
+        '11',
       )
 
       const subgraphNode = await comfyPage.nodeOps.getNodeRefById('11')
@@ -551,7 +551,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         const graph = window.app!.canvas.graph
         if (!graph || !('inputNode' in graph)) return null
         const textInput = graph.inputs.find(
-          (input: { type: string }) => input.type === 'STRING'
+          (input: { type: string }) => input.type === 'STRING',
         )
         return textInput?.label || textInput?.name || null
       })
@@ -572,7 +572,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
         .poll(async () => {
           const result = await SubgraphHelper.getTextSlotPosition(
             comfyPage.page,
-            '11'
+            '11',
           )
           return (
             result?.hasPos &&
@@ -593,19 +593,19 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
 
         const workflowPath = resolve(
           import.meta.dirname,
-          '../../assets/subgraphs/basic-subgraph.json'
+          '../../assets/subgraphs/basic-subgraph.json',
         )
         const workflow = JSON.parse(
-          readFileSync(workflowPath, 'utf-8')
+          readFileSync(workflowPath, 'utf-8'),
         ) as ComfyWorkflowJSON
         workflow.extra = {
           ...workflow.extra,
-          workflowRendererVersion: 'LG'
+          workflowRendererVersion: 'LG',
         }
 
         await comfyPage.page.evaluate(async (wf) => {
           await window.app!.loadGraphData(wf, true, true, null, {
-            openSource: 'template'
+            openSource: 'template',
           })
         }, workflow)
         await comfyPage.nextFrame()
@@ -617,15 +617,15 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
             comfyPage.page.evaluate(
               () =>
                 window.app!.graph._nodes.filter((n) => n.isSubgraphNode())
-                  .length
-            )
+                  .length,
+            ),
           )
           .toBeGreaterThan(0)
 
         const nodeIds = await comfyPage.page.evaluate(() =>
           window
             .app!.graph._nodes.filter((n) => n.isSubgraphNode())
-            .map((n) => String(n.id))
+            .map((n) => String(n.id)),
         )
 
         for (const nodeId of nodeIds) {
@@ -638,7 +638,7 @@ test.describe('Subgraph Slots', { tag: ['@slow', '@subgraph'] }, () => {
             .not.toBeNull()
           expectSlotsWithinBounds(data!, SLOT_BOUNDS_MARGIN, `Node ${nodeId}`)
         }
-      }
+      },
     )
   })
 })
@@ -662,14 +662,14 @@ test(
 
     const portNames = () =>
       comfyPage.subgraph.inputPorts.evaluateAll((elements) =>
-        elements.map((element) => element.getAttribute('aria-label'))
+        elements.map((element) => element.getAttribute('aria-label')),
       )
     const inputLinkCounts = () =>
       comfyPage.page.evaluate(() =>
         app!.canvas.subgraph?.inputs.map(({ name, linkIds }) => ({
           name,
-          links: linkIds.length
-        }))
+          links: linkIds.length,
+        })),
       )
     const twoLinkPorts = await portNames()
     const twoLinkInputs = await inputLinkCounts()
@@ -686,21 +686,21 @@ test(
       const { subgraph } = comfyPage
       await expect(
         subgraph.inputPort('positive'),
-        'an incompatible input dims while an INT link is dragged'
+        'an incompatible input dims while an INT link is dragged',
       ).toHaveCSS('opacity', '0.4')
       await expect(
         subgraph.inputPort('seed'),
-        'a compatible input stays fully visible'
+        'a compatible input stays fully visible',
       ).toHaveCSS('opacity', '1')
       await expectRegionScreenshot(
         comfyPage.page,
         [
           subgraph.inputSocket('positive'),
           subgraph.inputSocket('seed'),
-          subgraph.addInputSocket
+          subgraph.addInputSocket,
         ],
         'vue-io-highlight.png',
-        { padding: 6 }
+        { padding: 6 },
       )
 
       await stepsSlot.hover()
@@ -712,7 +712,7 @@ test(
     const slotParent = ksampler.getWidgetSlotContainer('steps')
     await expect(slotParent, 'unconnected slot is hidden').toHaveCSS(
       'opacity',
-      '0'
+      '0',
     )
 
     await test.step('Connect I/O to node with snap', async () => {
@@ -733,7 +733,7 @@ test(
 
     await expect(slotParent, 'connected slot is visible').not.toHaveCSS(
       'opacity',
-      '0'
+      '0',
     )
 
     await test.step('Can disconnect link by right click', async () => {
@@ -747,5 +747,5 @@ test(
       await expect.poll(portNames).toEqual(twoLinkPorts)
       await expect.poll(inputLinkCounts).toEqual(twoLinkInputs)
     })
-  }
+  },
 )

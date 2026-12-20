@@ -9,7 +9,7 @@ import { nextTick, ref } from 'vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   OnboardingTourStepStage,
-  OnboardingTourStepMetadata
+  OnboardingTourStepMetadata,
 } from '@comfyorg/telemetry/types'
 
 import { clearCoachmarks } from './coachmarkRegistry'
@@ -27,7 +27,7 @@ const trackOnboardingTour = vi.mocked<
 
 function step(
   name: string,
-  overrides: Partial<SpotlightStep> = {}
+  overrides: Partial<SpotlightStep> = {},
 ): SpotlightStep {
   return { kind: 'spotlight', name, placement: 'center', ...overrides }
 }
@@ -46,7 +46,7 @@ beforeEach(() => {
     (key: string, value: unknown) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
       return Promise.resolve({ status: 'saved' })
-    }
+    },
   )
   Object.assign(useAppModeStore(), { hasOutputs: false })
 })
@@ -72,12 +72,12 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
     await expect(store.startTour('firstRun')).resolves.toBe(false)
     expect(store.activeTour, 'an empty resolution must not open a tour').toBe(
-      null
+      null,
     )
     expect(stages()).not.toContain('started')
     expect(
       stages(),
-      'a pin set covering no real traffic has to be tellable apart from nobody qualifying'
+      'a pin set covering no real traffic has to be tellable apart from nobody qualifying',
     ).toContain('not_started')
   })
 
@@ -89,10 +89,10 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     await expect(store.startTour('firstRun')).resolves.toBe(false)
     expect(
       trackOnboardingTour,
-      'counted as a plain no-start, a repeat user reads as a tour that failed to open'
+      'counted as a plain no-start, a repeat user reads as a tour that failed to open',
     ).toHaveBeenCalledWith(
       'not_started',
-      expect.objectContaining({ not_started_reason: 'already_seen' })
+      expect.objectContaining({ not_started_reason: 'already_seen' }),
     )
   })
 
@@ -106,7 +106,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
   it('stays startable after a resolver rejects', async () => {
     registerTour('firstRun', () =>
-      Promise.reject(new Error('unreadable graph'))
+      Promise.reject(new Error('unreadable graph')),
     )
     const store = mountStore()
 
@@ -115,13 +115,13 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     registerTour('firstRun', () => Promise.resolve([step('run')]))
     await expect(
       store.startTour('firstRun'),
-      'one unreadable graph must not cost the user every tour after it'
+      'one unreadable graph must not cost the user every tour after it',
     ).resolves.toBe(true)
   })
 
   it('tells a resolver that crashed apart from one with nothing to show', async () => {
     registerTour('firstRun', () =>
-      Promise.reject(new Error('unreadable graph'))
+      Promise.reject(new Error('unreadable graph')),
     )
     const store = mountStore()
 
@@ -129,10 +129,10 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
     expect(
       trackOnboardingTour,
-      'sharing a reason with an empty pin set reports the tour crash rate as zero'
+      'sharing a reason with an empty pin set reports the tour crash rate as zero',
     ).toHaveBeenCalledWith(
       'not_started',
-      expect.objectContaining({ not_started_reason: 'resolver_failed' })
+      expect.objectContaining({ not_started_reason: 'resolver_failed' }),
     )
   })
 
@@ -146,15 +146,15 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
     expect(
       trackOnboardingTour.mock.calls.filter(
-        ([stage]) => stage === 'not_started'
+        ([stage]) => stage === 'not_started',
       ),
-      'the trigger re-fires on every mode change, so the funnel would count edges not users'
+      'the trigger re-fires on every mode change, so the funnel would count edges not users',
     ).toHaveLength(1)
   })
 
   it('runs the steps its resolver builds', async () => {
     registerTour('firstRun', () =>
-      Promise.resolve([step('upload'), step('run')])
+      Promise.resolve([step('upload'), step('run')]),
     )
     const store = mountStore()
 
@@ -175,16 +175,16 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
     expect(
       store.activeTour,
-      'a tour whose targets are no longer laid out points at nothing'
+      'a tour whose targets are no longer laid out points at nothing',
     ).toBeNull()
     expect(trackOnboardingTour).toHaveBeenCalledWith(
       'skipped',
-      expect.objectContaining({ skip_reason: 'trigger_lost' })
+      expect.objectContaining({ skip_reason: 'trigger_lost' }),
     )
     holds.value = true
     await expect(
       store.startTour('firstRun'),
-      'the context went, not the user, so the tour is still owed'
+      'the context went, not the user, so the tour is still owed',
     ).resolves.toBe(true)
   })
 
@@ -217,7 +217,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
       release = resolve
     })
     registerTour('firstRun', () =>
-      Promise.resolve([step('upload', { onEnter: () => entered })])
+      Promise.resolve([step('upload', { onEnter: () => entered })]),
     )
     const store = mountStore()
 
@@ -239,8 +239,8 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     registerTour('firstRun', () =>
       Promise.resolve([
         step('upload', { onEnter: () => framed }),
-        step('prompt', { onEnter: () => framed })
-      ])
+        step('prompt', { onEnter: () => framed }),
+      ]),
     )
     const store = mountStore()
 
@@ -248,7 +248,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     await nextTick()
     expect(
       store.step,
-      'a card placed against a view still flying reads as a glitch'
+      'a card placed against a view still flying reads as a glitch',
     ).toBeNull()
 
     release()
@@ -260,7 +260,7 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     await nextTick()
     expect(
       store.step?.name,
-      'a card that blanks out on every step reads as a restart, not a next step'
+      'a card that blanks out on every step reads as a restart, not a next step',
     ).toBe('prompt')
   })
 
@@ -269,8 +269,8 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
       Promise.resolve([
         step('prompt'),
         step('run', { selfAdvancing: true }),
-        step('result')
-      ])
+        step('result'),
+      ]),
     )
     const store = mountStore()
     await store.startTour('firstRun')
@@ -279,14 +279,14 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
     store.next()
     await nextTick()
     expect(store.canGoBack, 'Run is reachable from the step before it').toBe(
-      true
+      true,
     )
 
     store.next()
     await nextTick()
     expect(
       store.canGoBack,
-      'Back into Run strands the user on a step whose only exit queues a second run'
+      'Back into Run strands the user on a step whose only exit queues a second run',
     ).toBe(false)
   })
 
@@ -299,15 +299,15 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
 
     expect(
       trackOnboardingTour,
-      'a postponement counted as a plain skip reads as a user who refused the tour'
+      'a postponement counted as a plain skip reads as a user who refused the tour',
     ).toHaveBeenCalledWith(
       'skipped',
-      expect.objectContaining({ skip_reason: 'postponed' })
+      expect.objectContaining({ skip_reason: 'postponed' }),
     )
     expect(store.activeTour).toBeNull()
     await expect(
       store.startTour('firstRun'),
-      'a user turned away at the paywall has still not had their tour'
+      'a user turned away at the paywall has still not had their tour',
     ).resolves.toBe(true)
   })
 
@@ -319,9 +319,9 @@ describe('onboardingTourStore — runtime-resolved tours', () => {
           onEnter: (s) => {
             signal = s
             return new Promise<void>(() => {})
-          }
-        })
-      ])
+          },
+        }),
+      ]),
     )
     const store = mountStore()
     await store.startTour('firstRun')

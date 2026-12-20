@@ -1,10 +1,10 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   getNodeInfo,
-  routeObjectInfoFromSetupApi
+  routeObjectInfoFromSetupApi,
 } from '@e2e/fixtures/utils/objectInfo'
 
 test.describe(
@@ -14,19 +14,19 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.VueNodes.Enabled': true,
-        'Comfy.Workflow.NamedValuesRestore': false
-      }
+        'Comfy.Workflow.NamedValuesRestore': false,
+      },
     })
 
     test('an empty fallback list activates the existing named register', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const unrouteObjectInfo = await routeObjectInfoFromSetupApi(
         comfyPage.page,
         (objectInfo) => {
           const kSampler = getNodeInfo(objectInfo, 'KSampler')
           kSampler.fallbackWidgetsValuesNames = []
-        }
+        },
       )
 
       try {
@@ -41,37 +41,37 @@ test.describe(
                 cfg: 6,
                 sampler_name: 'heun',
                 scheduler: 'karras',
-                denoise: 0.75
-              }
-            }
-          }
+                denoise: 0.75,
+              },
+            },
+          },
         })
 
         const node = comfyPage.vueNodes.getNodeLocator('3')
         await expect(
-          node.getByRole('spinbutton', { name: 'seed', exact: true })
+          node.getByRole('spinbutton', { name: 'seed', exact: true }),
         ).toHaveValue('987654321')
         await expect(
-          node.getByRole('spinbutton', { name: 'steps', exact: true })
+          node.getByRole('spinbutton', { name: 'steps', exact: true }),
         ).toHaveValue('37')
         await expect(
-          node.getByRole('spinbutton', { name: 'cfg', exact: true })
+          node.getByRole('spinbutton', { name: 'cfg', exact: true }),
         ).toHaveValue('6.00')
         await expect(
-          node.getByRole('spinbutton', { name: 'denoise', exact: true })
+          node.getByRole('spinbutton', { name: 'denoise', exact: true }),
         ).toHaveValue('0.75')
         await expect(
-          node.getByRole('button', { name: 'Fixed Value', exact: true })
+          node.getByRole('button', { name: 'Fixed Value', exact: true }),
         ).toBeVisible()
         await expect(
-          node.getByRole('combobox', { name: 'sampler_name', exact: true })
+          node.getByRole('combobox', { name: 'sampler_name', exact: true }),
         ).toContainText('heun')
         await expect(
-          node.getByRole('combobox', { name: 'scheduler', exact: true })
+          node.getByRole('combobox', { name: 'scheduler', exact: true }),
         ).toContainText('karras')
       } finally {
         await unrouteObjectInfo()
       }
     })
-  }
+  },
 )

@@ -21,13 +21,13 @@ test.describe('Vue Nodes Zoom', { tag: '@vue-nodes' }, () => {
       await comfyPage.page.keyboard.down('Shift')
       await comfyPage.canvasOps.dragAndDrop(
         { x: 200, y: 300 },
-        { x: nodeMidpointX, y: nodeMidpointY }
+        { x: nodeMidpointX, y: nodeMidpointY },
       )
 
       await expectElementScreenshot(
         comfyPage.canvas,
-        'zoomed-in-ctrl-shift.png'
+        'zoomed-in-ctrl-shift.png',
       )
-    }
+    },
   )
 })

@@ -7,7 +7,7 @@ RuleTester.describe = describe
 RuleTester.it = it
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-positional-boolean-params', noPositionalBooleanParams, {
   valid: [
     {
@@ -19,7 +19,7 @@ export function select(node: Node, options: { append?: boolean } = {}) {}
 export function deselect(node: Node, options?: boolean | DeselectOptions) {}
 export function legacy(node: Node, append: boolean): void
 export function legacy(node: Node, options?: unknown) {}
-`
+`,
     },
     {
       name: 'callbacks whose signature the caller owns, accessors, and constructors',
@@ -31,8 +31,8 @@ class Canvas {
   set flag(value: boolean) {}
   constructor(id: string, visible: boolean) {}
 }
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -45,8 +45,8 @@ export default function (name: string, strict: boolean | undefined) {}
       errors: [
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
+        { messageId: 'positionalBoolean' },
+      ],
     },
     {
       name: 'module-private and nested functions with a flag beside other parameters',
@@ -60,8 +60,8 @@ function outer() {
       errors: [
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
+        { messageId: 'positionalBoolean' },
+      ],
     },
     {
       name: 'methods of any visibility report each flag',
@@ -80,8 +80,8 @@ export class Canvas {
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
         { messageId: 'positionalBoolean' },
-        { messageId: 'positionalBoolean' }
-      ]
-    }
-  ]
+        { messageId: 'positionalBoolean' },
+      ],
+    },
+  ],
 })

@@ -11,7 +11,7 @@
         :class="
           cn(
             'pointer-events-auto relative flex w-fit max-w-120 min-w-80 flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
-            hasError ? 'border-l-destructive' : 'border-l-warning'
+            hasError ? 'border-l-destructive' : 'border-l-warning',
           )
         "
       >
@@ -23,7 +23,7 @@
                 'mt-0.5 size-5',
                 hasError
                   ? 'icon-[comfy--circle-alert-filled] text-destructive'
-                  : 'icon-[comfy--triangle-alert-filled] text-warning'
+                  : 'icon-[comfy--triangle-alert-filled] text-warning',
               )
             "
           />
@@ -44,7 +44,7 @@
             :class="
               cn(
                 'm-0 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground',
-                !overlayUnclamped && 'line-clamp-3'
+                !overlayUnclamped && 'line-clamp-3',
               )
             "
           >
@@ -131,14 +131,14 @@ const {
   overlayTitle,
   overlayUnclamped,
   overlayGroupKeys,
-  askAgentContext
+  askAgentContext,
 } = useErrorOverlayState()
 
 const issuesToastBuildOffer = isCloud ? useIssuesToastBuildOffer() : null
 const buildOffer = computed(() =>
   appMode || !overlayGroupKeys.value.includes('missing_node')
     ? null
-    : (issuesToastBuildOffer?.offer.value ?? null)
+    : (issuesToastBuildOffer?.offer.value ?? null),
 )
 
 const message = computed(() =>
@@ -146,7 +146,7 @@ const message = computed(() =>
   overlayMessage.value ===
     t('errorCatalog.missingErrors.missing_node.displayMessageCloud')
     ? t('errorOverlay.missingNodesOnCloud')
-    : overlayMessage.value
+    : overlayMessage.value,
 )
 
 function dismiss() {

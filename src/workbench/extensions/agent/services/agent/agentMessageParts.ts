@@ -1,12 +1,12 @@
 import type {
   AgentAskConflict,
   AgentAskOption,
-  AgentExtensionChangedData
+  AgentExtensionChangedData,
 } from '@comfyorg/ingest-types'
 import {
   zAgentDeleteApprovalContext,
   zAgentPausedContext,
-  zAgentRunApprovalContext
+  zAgentRunApprovalContext,
 } from '@comfyorg/ingest-types/zod'
 import { isEqual, uniqBy } from 'es-toolkit'
 import { microUsdToCredits } from '@comfyorg/shared-frontend-utils/creditsUtil'
@@ -14,7 +14,7 @@ import { microUsdToCredits } from '@comfyorg/shared-frontend-utils/creditsUtil'
 import type {
   AgentMessages,
   RenderedAskKind,
-  TurnId
+  TurnId,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type { ComparePair } from '@/workbench/extensions/agent/types/comparePair'
 import { RENDERED_ASK_KINDS } from '@/workbench/extensions/agent/schemas/agentApiSchema'
@@ -50,7 +50,7 @@ export interface ToolPart {
 }
 
 export function isUnconfirmedCanvasWrite(
-  part: Pick<ToolPart, 'ok' | 'canvasConfirmed'>
+  part: Pick<ToolPart, 'ok' | 'canvasConfirmed'>,
 ): boolean {
   return part.ok !== false && part.canvasConfirmed === false
 }
@@ -134,7 +134,7 @@ function resolutionScore(resolution: AskUserResolution): number {
 
 export function settleResolution(
   shown: AskUserResolution | undefined,
-  next: AskUserResolution
+  next: AskUserResolution,
 ): AskUserResolution {
   return shown === undefined || resolutionScore(next) > resolutionScore(shown)
     ? next
@@ -144,7 +144,7 @@ export function settleResolution(
 export function toAskResolution({
   status,
   selected,
-  other_text: otherText
+  other_text: otherText,
 }: Pick<
   AgentAskConflict,
   'status' | 'selected' | 'other_text'
@@ -236,28 +236,28 @@ const ASK_KIND_BY_PART_TYPE: Record<AskPart['type'], RenderedAskKind> = {
   runApproval: 'run_approval',
   askUser: 'ask_user',
   deleteApproval: 'delete_approval',
-  paused: 'paused'
+  paused: 'paused',
 }
 
 /** The wire kind of the ask card with this id, if one is among the parts. */
 export function askKindOf(
   parts: readonly MessagePart[],
-  askId: string
+  askId: string,
 ): RenderedAskKind | undefined {
   const part = parts.find(
     (candidate): candidate is AskPart =>
-      isAskPart(candidate) && candidate.askId === askId
+      isAskPart(candidate) && candidate.askId === askId,
   )
   return part && ASK_KIND_BY_PART_TYPE[part.type]
 }
 
 export function askMinSelectionsOf(
   parts: readonly MessagePart[],
-  askId: string
+  askId: string,
 ): number | undefined {
   const part = parts.find(
     (candidate): candidate is AskPart =>
-      isAskPart(candidate) && candidate.askId === askId
+      isAskPart(candidate) && candidate.askId === askId,
   )
   if (!part) return undefined
   return part.type === 'askUser' ? part.minSelections : 1
@@ -266,7 +266,7 @@ export function askMinSelectionsOf(
 export function retireAskParts(
   parts: MessagePart[],
   askId: string,
-  resolution: AskUserResolution
+  resolution: AskUserResolution,
 ): MessagePart[] {
   const next = parts.flatMap((part): MessagePart[] => {
     if (askIdOf(part) !== askId) return [part]
@@ -275,7 +275,7 @@ export function retireAskParts(
     if (!isAskPart(part) || part.type === 'runApproval') return []
     const settled = settleResolution(part.resolution, resolution)
     return [
-      settled === part.resolution ? part : { ...part, resolution: settled }
+      settled === part.resolution ? part : { ...part, resolution: settled },
     ]
   })
   return next.length === parts.length &&
@@ -286,7 +286,7 @@ export function retireAskParts(
 
 export function retireKnownAskParts(
   parts: MessagePart[],
-  resolutions: ReadonlyMap<string, AskUserResolution>
+  resolutions: ReadonlyMap<string, AskUserResolution>,
 ): MessagePart[] {
   if (resolutions.size === 0) return parts
   const next = parts.flatMap((part): MessagePart[] => {
@@ -311,7 +311,7 @@ const ASK_LIMITS = {
   options: 50,
   prompt: 2000,
   label: 200,
-  description: 500
+  description: 500,
 } as const
 
 function clip(text: string, max: number): string {
@@ -325,13 +325,13 @@ function toAskUserOptions(options: AgentAskOption[]): AgentAskOption[] {
       id,
       label: clip(label, ASK_LIMITS.label),
       description:
-        clip(description?.trim() ?? '', ASK_LIMITS.description) || undefined
+        clip(description?.trim() ?? '', ASK_LIMITS.description) || undefined,
     }))
 }
 
 export function choosableCount({
   options,
-  allowOther
+  allowOther,
 }: Pick<AskUserPart, 'options' | 'allowOther'>): number {
   return options.length + (allowOther ? 1 : 0)
 }
@@ -348,12 +348,12 @@ function toAskUserPart(ask: AskInput): AskUserPart | undefined {
     options,
     minSelections: Math.max(0, ask.min_selections),
     maxSelections,
-    allowOther: ask.allow_other
+    allowOther: ask.allow_other,
   }
 }
 
 function toDeleteTargets(
-  context: AskInput['context']
+  context: AskInput['context'],
 ): Pick<DeleteApprovalPart, 'nodes' | 'hiddenNodeCount'> | undefined {
   const parsed = zAgentDeleteApprovalContext.safeParse(context)
   if (!parsed.success) return undefined
@@ -364,7 +364,7 @@ function toDeleteTargets(
       const name = title?.trim() || type?.trim()
       return { id, name: name ? clip(name, ASK_LIMITS.label) : undefined }
     }),
-    hiddenNodeCount
+    hiddenNodeCount,
   }
 }
 
@@ -380,7 +380,7 @@ function toDeleteApprovalPart(ask: AskInput): DeleteApprovalPart | undefined {
     type: 'deleteApproval',
     askId: ask.ask_id,
     prompt: clip(ask.prompt, ASK_LIMITS.prompt),
-    ...targets
+    ...targets,
   }
 }
 
@@ -390,7 +390,7 @@ function toPausedPart(ask: AskInput): PausedPart | undefined {
   const offersResume =
     isEqual(
       ask.options.map(({ id }) => id),
-      ['resume']
+      ['resume'],
     ) &&
     ask.min_selections <= 1 &&
     ask.max_selections === 1 &&
@@ -402,7 +402,7 @@ function toPausedPart(ask: AskInput): PausedPart | undefined {
     prompt: clip(ask.prompt, ASK_LIMITS.prompt),
     message: clip(context.message, ASK_LIMITS.prompt),
     reason: context.reason,
-    recheckAfterSeconds: Math.max(0, context.recheck_after_seconds)
+    recheckAfterSeconds: Math.max(0, context.recheck_after_seconds),
   }
 }
 
@@ -416,12 +416,12 @@ const ASK_PART_BUILDERS: Record<
       type: 'runApproval',
       askId: ask.ask_id,
       workflowId: context?.workflow_id || undefined,
-      workflowName: context?.workflow_name || undefined
+      workflowName: context?.workflow_name || undefined,
     }
   },
   ask_user: toAskUserPart,
   delete_approval: toDeleteApprovalPart,
-  paused: toPausedPart
+  paused: toPausedPart,
 }
 
 function isRenderedAskKind(kind: AskInput['kind']): kind is RenderedAskKind {
@@ -445,11 +445,11 @@ export function toAskPart(ask: AskInput): AskPart | undefined {
 /** The server's answer deadline for the ask with this id, if one is among the parts. */
 export function askExpiresAtMsOf(
   parts: readonly MessagePart[],
-  askId: string
+  askId: string,
 ): number | undefined {
   const part = parts.find(
     (candidate): candidate is AskPart =>
-      isAskPart(candidate) && candidate.askId === askId
+      isAskPart(candidate) && candidate.askId === askId,
   )
   return part?.expiresAtMs
 }
@@ -501,7 +501,7 @@ export interface AssistantMessage {
 }
 
 export function creditsFromChargeMicroUsd(
-  chargeMicroUsd: unknown
+  chargeMicroUsd: unknown,
 ): number | undefined {
   if (
     typeof chargeMicroUsd !== 'number' ||
@@ -518,7 +518,7 @@ export function createAssistantMessage(id: TurnId): AssistantMessage {
     role: 'assistant',
     parts: [],
     streaming: true,
-    thinking: false
+    thinking: false,
   }
 }
 
@@ -527,7 +527,7 @@ export function snapshotMessage(message: AssistantMessage): AssistantMessage {
     ...message,
     parts: message.parts.map((part) => ({ ...part })),
     ...(message.waitHint !== undefined && {
-      waitHint: { ...message.waitHint }
-    })
+      waitHint: { ...message.waitHint },
+    }),
   }
 }

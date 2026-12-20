@@ -5,7 +5,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.use({
   deviceScaleFactor: 1.5,
-  initialSettings: { 'Comfy.LinkRelease.Action': 'no action' }
+  initialSettings: { 'Comfy.LinkRelease.Action': 'no action' },
 })
 
 test.describe('Link interaction at emulated display scaling', () => {
@@ -15,7 +15,7 @@ test.describe('Link interaction at emulated display scaling', () => {
     async ({ comfyPage }) => {
       test.slow()
       await expectExactEndpointRoundTrip(comfyPage)
-    }
+    },
   )
 
   test(
@@ -24,7 +24,7 @@ test.describe('Link interaction at emulated display scaling', () => {
     async ({ comfyPage }) => {
       test.slow()
       await expectExactEndpointRoundTrip(comfyPage)
-    }
+    },
   )
 })
 
@@ -40,7 +40,7 @@ async function expectExactEndpointRoundTrip(comfyPage: ComfyPage) {
   await test.step('disconnect the prompt input', async () => {
     await comfyPage.canvasOps.dragAndDrop(await input.getPosition(), {
       x: 800,
-      y: 100
+      y: 100,
     })
     await input.expectLinkCount(0)
   })
@@ -48,7 +48,7 @@ async function expectExactEndpointRoundTrip(comfyPage: ComfyPage) {
   await test.step('reconnect the exact endpoint', async () => {
     await comfyPage.canvasOps.dragAndDrop(
       await output.getPosition(),
-      await input.getPosition()
+      await input.getPosition(),
     )
     // Node ids serialize as strings, so normalize before comparing rather
     // than asserting on the current runtime type.
@@ -60,14 +60,14 @@ async function expectExactEndpointRoundTrip(comfyPage: ComfyPage) {
           origin_id: String(link.origin_id),
           origin_slot: link.origin_slot,
           target_id: String(link.target_id),
-          target_slot: link.target_slot
+          target_slot: link.target_slot,
         }
       })
       .toEqual({
         origin_id: '4',
         origin_slot: 1,
         target_id: '6',
-        target_slot: input.index
+        target_slot: input.index,
       })
     await output.expectLinkCount(2)
   })

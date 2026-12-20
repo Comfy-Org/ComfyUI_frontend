@@ -25,7 +25,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
  */
 export async function mockSavedWorkflowPersistence(
   page: Page,
-  workflowId: string
+  workflowId: string,
 ): Promise<{
   savedName: () => string | undefined
   /** The exact bytes the last save under `savedName()` posted. */
@@ -50,7 +50,7 @@ export async function mockSavedWorkflowPersistence(
     if (request.method() !== 'GET') return route.fallback()
     if (url.searchParams.get('dir') !== 'workflows') return route.fallback()
     const listing: UserDataFullInfo[] = [...savedWorkflowInfo.values()].map(
-      (info) => ({ ...info, path: info.path.slice('workflows/'.length) })
+      (info) => ({ ...info, path: info.path.slice('workflows/'.length) }),
     )
     return route.fulfill(jsonRoute(listing))
   })
@@ -58,7 +58,7 @@ export async function mockSavedWorkflowPersistence(
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
-      new URL(request.url()).pathname.split('/userdata/')[1]
+      new URL(request.url()).pathname.split('/userdata/')[1],
     )
     if (!path.startsWith('workflows/')) return route.fallback()
     if (request.method() === 'GET') {
@@ -74,7 +74,7 @@ export async function mockSavedWorkflowPersistence(
     const saved: UserDataFullInfo = {
       path,
       modified: Date.now(),
-      size: request.postDataBuffer()?.length ?? 0
+      size: request.postDataBuffer()?.length ?? 0,
     }
     savedWorkflowInfo.set(path, saved)
     return route.fulfill(jsonRoute(saved))
@@ -92,15 +92,15 @@ export async function mockSavedWorkflowPersistence(
                 created_at: '2026-09-01T00:00:00Z',
                 updated_at: '2026-09-01T00:00:00Z',
                 created_by: 'test-user-e2e',
-                latest_version: 1
-              }
+                latest_version: 1,
+              },
             ],
       pagination: {
         has_more: false,
         limit: 100,
         offset: 0,
-        total: savedName === undefined ? 0 : 1
-      }
+        total: savedName === undefined ? 0 : 1,
+      },
     }
     return route.fulfill(jsonRoute(workflows))
   })
@@ -117,6 +117,6 @@ export async function mockSavedWorkflowPersistence(
         throw new Error('no workflow has been saved yet')
       }
       savedWorkflowContent.set(`workflows/${savedName}.json`, content)
-    }
+    },
   }
 }

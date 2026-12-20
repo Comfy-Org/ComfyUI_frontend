@@ -19,7 +19,7 @@
         cn(
           'm-0 flex items-center gap-1 rounded-xl border border-border px-5 py-4 text-sm text-muted-foreground',
           classes?.card,
-          classes?.unavailable
+          classes?.unavailable,
         )
       "
       role="alert"
@@ -37,7 +37,7 @@
         cn(
           'flex flex-col items-start gap-3 rounded-xl border px-5 py-4 @lg:flex-row @lg:items-center @lg:justify-between @lg:gap-4',
           tone.border,
-          classes?.card
+          classes?.card,
         )
       "
     >
@@ -46,7 +46,7 @@
           :class="
             cn(
               'm-0 flex items-center gap-2 text-sm font-medium text-foreground',
-              classes?.title
+              classes?.title,
             )
           "
         >
@@ -56,7 +56,7 @@
               cn(
                 'flex items-center gap-1 text-xs font-normal',
                 tone.text,
-                classes?.status
+                classes?.status,
               )
             "
             data-testid="billing-auto-top-up-status"
@@ -103,7 +103,7 @@ import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
   AutoTopUpOffView,
-  AutoTopUpOffViewFacts
+  AutoTopUpOffViewFacts,
 } from '@comfyorg/account-core/billing'
 import { isAutoTopUpNotAvailable } from '@comfyorg/account-core/billing'
 import type { ButtonVariants } from '@comfyorg/design-system/button.variants'
@@ -132,7 +132,7 @@ const DOT: Record<AutoTopUpViewKey, string> = {
   maximumReached: 'bg-warning-background',
   noPaymentMethod: 'bg-muted-foreground',
   noDefaultPaymentMethod: 'bg-muted-foreground',
-  on: 'bg-success'
+  on: 'bg-success',
 }
 
 const DEFAULT_VARIANTS: Record<AutoTopUpViewKey, ActionVariant> = {
@@ -144,7 +144,7 @@ const DEFAULT_VARIANTS: Record<AutoTopUpViewKey, ActionVariant> = {
   maximumReached: 'secondary',
   noPaymentMethod: 'secondary',
   noDefaultPaymentMethod: 'secondary',
-  on: 'secondary'
+  on: 'secondary',
 }
 
 const {
@@ -157,7 +157,7 @@ const {
   actionHidden = false,
   limitIncludesTax = false,
   variants,
-  classes
+  classes,
 } = defineProps<{
   state: AutoTopUpCardState
   offView: AutoTopUpOffView
@@ -184,18 +184,18 @@ const emit = defineEmits<{
 const view = computed(() =>
   state.kind === 'loaded'
     ? autoTopUpCardView(state.settings, offView, copy, locale, limitIncludesTax)
-    : null
+    : null,
 )
 
 const tone = computed(() =>
   view.value?.key === 'failed' || view.value?.key === 'turnedOff'
     ? DANGER
-    : NEUTRAL
+    : NEUTRAL,
 )
 
 const actionVariant = computed(() =>
   view.value
     ? (variants?.[view.value.key] ?? DEFAULT_VARIANTS[view.value.key])
-    : undefined
+    : undefined,
 )
 </script>

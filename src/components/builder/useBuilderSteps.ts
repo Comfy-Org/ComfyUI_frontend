@@ -7,7 +7,7 @@ import { useAppMode } from '@/composables/useAppMode'
 const BUILDER_STEPS = [
   'builder:inputs',
   'builder:outputs',
-  'builder:arrange'
+  'builder:arrange',
 ] as const
 
 export type BuilderStepId = (typeof BUILDER_STEPS)[number]
@@ -25,7 +25,7 @@ export function useBuilderSteps(options?: { hasOutputs?: Ref<boolean> }) {
   })
 
   const activeStepIndex = computed(() =>
-    BUILDER_STEPS.indexOf(activeStep.value)
+    BUILDER_STEPS.indexOf(activeStep.value),
   )
 
   const isFirstStep = computed(() => activeStepIndex.value === 0)
@@ -39,7 +39,7 @@ export function useBuilderSteps(options?: { hasOutputs?: Ref<boolean> }) {
   const isSelectStep = computed(
     () =>
       activeStep.value === 'builder:inputs' ||
-      activeStep.value === 'builder:outputs'
+      activeStep.value === 'builder:outputs',
   )
 
   function goBack() {
@@ -60,6 +60,6 @@ export function useBuilderSteps(options?: { hasOutputs?: Ref<boolean> }) {
     isSelectStep,
     navigateToStep: setMode,
     goBack,
-    goNext
+    goNext,
   }
 }

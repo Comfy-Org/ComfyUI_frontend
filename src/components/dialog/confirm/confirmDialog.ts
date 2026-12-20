@@ -15,7 +15,7 @@ interface ConfirmDialogOptions {
 }
 
 export function showConfirmDialog(
-  options: ConfirmDialogOptions
+  options: ConfirmDialogOptions,
 ): DialogInstance {
   const dialogStore = useDialogStore()
   const { key, headerProps, props, footerProps, onRemoved } = options
@@ -29,7 +29,7 @@ export function showConfirmDialog(
     footerProps,
     dialogComponentProps: {
       flush: true,
-      onRemoved
-    }
+      onRemoved,
+    },
   })
 }

@@ -25,7 +25,7 @@ let workspaceStore: ReturnType<typeof useWorkspaceStore>
 describe('useBrowserTabTitle', () => {
   beforeEach(() => {
     vi.mocked(t).mockImplementation((key: unknown, fallback: unknown) =>
-      String(key) === 'g.nodesRunning' ? 'nodes running' : String(fallback)
+      String(key) === 'g.nodesRunning' ? 'nodes running' : String(fallback),
     )
     executionStore = useExecutionStore()
     settingStore = useSettingStore()
@@ -36,7 +36,7 @@ describe('useBrowserTabTitle', () => {
       isIdle: true,
       executionProgress: 0,
       executingNode: null,
-      executingNodeProgress: 0
+      executingNodeProgress: 0,
     })
     executionStore.nodeProgressStates = {}
 
@@ -71,7 +71,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: false,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -87,7 +87,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: true,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -107,7 +107,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: true,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -128,7 +128,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: true,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -144,7 +144,7 @@ describe('useBrowserTabTitle', () => {
     >({
       filename: 'myFlow',
       isModified: false,
-      isPersisted: true
+      isPersisted: true,
     })
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -168,8 +168,8 @@ describe('useBrowserTabTitle', () => {
     Object.assign(executionStore, { executionProgress: 0.4 })
     Object.assign(executionStore, {
       executingNode: {
-        type: 'Foo'
-      }
+        type: 'Foo',
+      },
     })
     executionStore.nodeProgressStates = {
       '1': {
@@ -177,8 +177,8 @@ describe('useBrowserTabTitle', () => {
         value: 5,
         max: 10,
         node_id: '1',
-        prompt_id: 'test'
-      }
+        prompt_id: 'test',
+      },
     }
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -196,15 +196,15 @@ describe('useBrowserTabTitle', () => {
         value: 5,
         max: 10,
         node_id: '1',
-        prompt_id: 'test'
+        prompt_id: 'test',
       },
       '2': {
         state: 'running',
         value: 8,
         max: 10,
         node_id: '2',
-        prompt_id: 'test'
-      }
+        prompt_id: 'test',
+      },
     }
     const scope = effectScope()
     scope.run(() => useBrowserTabTitle())
@@ -240,11 +240,11 @@ describe('useBrowserTabTitle', () => {
           value: 5,
           max: 10,
           node_id: '1',
-          prompt_id: 'test'
-        }
+          prompt_id: 'test',
+        },
       }
       Object.assign(executionStore, {
-        executingNode: { type: 'Foo', title: 'Foo' }
+        executingNode: { type: 'Foo', title: 'Foo' },
       })
       useBrowserTabTitleStore().setPrefix('feature', 'Input needed')
       const scope = effectScope()

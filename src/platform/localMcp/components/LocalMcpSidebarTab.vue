@@ -125,7 +125,7 @@ import {
   getLocalMcpAddress,
   getLocalMcpClients,
   LOCAL_MCP_DOCS_URL,
-  LOCAL_MCP_INSTALL_COMMAND
+  LOCAL_MCP_INSTALL_COMMAND,
 } from '@/platform/localMcp/localMcpClients'
 import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import { useLocalMcpStore } from '@/platform/localMcp/useLocalMcpStore'
@@ -134,7 +134,7 @@ const address = getLocalMcpAddress(window.location)
 const tools = ref<LocalMcpTools | null>(null)
 const installing = ref(false)
 const clients = computed(() =>
-  getLocalMcpClients(address, tools.value ?? undefined)
+  getLocalMcpClients(address, tools.value ?? undefined),
 )
 const store = useLocalMcpStore()
 const { copyToClipboard } = useCopyToClipboard()

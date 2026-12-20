@@ -68,7 +68,7 @@ import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 const {
   disabled = false,
   widgetId,
-  nodeId
+  nodeId,
 } = defineProps<{
   disabled?: boolean
   widgetId?: WidgetId
@@ -80,7 +80,7 @@ const emit = defineEmits<{
 }>()
 
 const modelValue = defineModel<Bounds>({
-  default: () => ({ x: 0, y: 0, width: 512, height: 512 })
+  default: () => ({ x: 0, y: 0, width: 512, height: 512 }),
 })
 
 const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
@@ -88,7 +88,7 @@ const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
   read: () => modelValue.value,
   apply: (value) => {
     if (isBoundsObject(value)) modelValue.value = value
-  }
+  },
 })
 
 function boundsField(field: keyof Bounds) {
@@ -98,7 +98,7 @@ function boundsField(field: keyof Bounds) {
       modelValue.value = { ...modelValue.value, [field]: value }
       emit('editEnd', field)
       void nextTick(() => commit(field))
-    }
+    },
   })
 }
 

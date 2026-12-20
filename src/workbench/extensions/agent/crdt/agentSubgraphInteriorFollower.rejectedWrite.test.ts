@@ -2,7 +2,7 @@ import { mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -11,12 +11,12 @@ import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  enableSubgraphNodeCreation
+  enableSubgraphNodeCreation,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
@@ -36,7 +36,7 @@ class InteriorNode extends LGraphNode {
 }
 
 const CATALOG: WidgetCatalog = {
-  types: { 'interior-node': { widget_order: ['value', 'detail'] } }
+  types: { 'interior-node': { widget_order: ['value', 'detail'] } },
 }
 
 function workflow(): WorkflowJSON {
@@ -60,7 +60,7 @@ function startFollower(catalog: WidgetCatalog = CATALOG) {
   const update = Y.encodeStateAsUpdate(hostDoc)
   follower.applyRemoteUpdate(update)
   expect(
-    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update })
+    adapter.applyFrame({ workflowId: 'workflow', seq: 1, update }),
   ).toMatchObject({ applied: true })
   const host = graph.getNodeById(toNodeId(HOST_ID)) as SubgraphNode
   expect(host).toBeInstanceOf(SubgraphNode)
@@ -81,7 +81,7 @@ function interiorWidgetWrite(widget: string, value: number): Op {
     widget,
     value,
     path: [String(HOST_ID), String(INTERIOR_ID)],
-    inner_widget: widget
+    inner_widget: widget,
   }
 }
 
@@ -116,7 +116,7 @@ describe('revertRejected on a rejected interior widget write (FRONT-5238)', () =
 
   it.for<[string, WidgetCatalog]>([
     ['named', CATALOG],
-    ['positional', { types: {} } satisfies WidgetCatalog]
+    ['positional', { types: {} } satisfies WidgetCatalog],
   ])(
     'keeps a newer pending write to another widget of a %s interior node',
     ([, catalog]) => {
@@ -128,11 +128,11 @@ describe('revertRejected on a rejected interior widget write (FRONT-5238)', () =
         'workflow',
         [interiorWidgetWrite('value', 99)],
         undefined,
-        [interiorWidgetWrite('detail', 55)]
+        [interiorWidgetWrite('detail', 55)],
       )
 
       expect(widgetValue(interior, 'value')).toBe(1)
       expect(widgetValue(interior, 'detail')).toBe(55)
-    }
+    },
   )
 })

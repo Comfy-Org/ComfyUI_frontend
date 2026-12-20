@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import {
   NESTED_INNER_ID,
   NESTED_OUTER_ID,
-  agentTupleLinkNestedSubgraphDefinition
+  agentTupleLinkNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
@@ -18,7 +18,7 @@ test.describe(
 
     test('registers the definition with its interior connections', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -27,7 +27,7 @@ test.describe(
 
       await test.step('the host seeds a definition with tuple links', () =>
         agentConversation.pushNestedDefinition(
-          agentTupleLinkNestedSubgraphDefinition()
+          agentTupleLinkNestedSubgraphDefinition(),
         ))
 
       await test.step('both definitions register with their links', async () => {
@@ -41,11 +41,11 @@ test.describe(
                     const subgraph = subgraphs.get(id)
                     if (!subgraph) return null
                     const interior = new Set(
-                      subgraph.nodes.map((node) => String(node.id))
+                      subgraph.nodes.map((node) => String(node.id)),
                     )
                     return [...subgraph.links.values()].map((link) => ({
                       fromInterior: interior.has(String(link.origin_id)),
-                      toOutput: String(link.target_id) === '-20'
+                      toOutput: String(link.target_id) === '-20',
                     }))
                   }
                   return {
@@ -53,32 +53,32 @@ test.describe(
                       subgraphs.get(outerId)?.nodes.map(({ type }) => type) ??
                       null,
                     outerLinks: links(outerId),
-                    innerLinks: links(innerId)
+                    innerLinks: links(innerId),
                   }
                 },
-                [NESTED_OUTER_ID, NESTED_INNER_ID] as const
+                [NESTED_OUTER_ID, NESTED_INNER_ID] as const,
               ),
-            { timeout: 15_000 }
+            { timeout: 15_000 },
           )
           .toEqual({
             outerNodes: [NESTED_INNER_ID],
             outerLinks: [{ fromInterior: true, toOutput: true }],
-            innerLinks: [{ fromInterior: true, toOutput: true }]
+            innerLinks: [{ fromInterior: true, toOutput: true }],
           })
       })
 
       await test.step('the definition renders as a usable canvas node', async () => {
         const nodeId = await agentConversation.addNodeOfType(
           NESTED_OUTER_ID,
-          [300, 300]
+          [300, 300],
         )
         await nextFrame(page)
         const renderedNode = agentConversation.vueNodes.getNodeLocator(nodeId)
         await expect(renderedNode).toBeVisible()
         await expect(renderedNode.getByTestId('node-title')).toHaveText(
-          'nested definition'
+          'nested definition',
         )
       })
     })
-  }
+  },
 )

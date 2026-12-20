@@ -16,7 +16,7 @@ const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
@@ -52,12 +52,12 @@ const GRAPH_ID = 'maskeditor-loader-test'
 function createLoadImageNode(
   widgetValue: string,
   images?: LGraphNode['images'],
-  nodeId = toNodeId(7)
+  nodeId = toNodeId(7),
 ): LGraphNode {
   useWidgetValueStore().registerWidget(widgetId(GRAPH_ID, nodeId, 'image'), {
     type: 'string',
     value: widgetValue,
-    options: {}
+    options: {},
   })
   return fromAny<LGraphNode, unknown>({
     id: nodeId,
@@ -65,11 +65,11 @@ function createLoadImageNode(
     imgs: [
       {
         src: 'http://localhost:8188/api/view?filename=whatever.png',
-        dataset: {}
-      }
+        dataset: {},
+      },
     ],
     images,
-    graph: { rootGraph: { id: GRAPH_ID } }
+    graph: { rootGraph: { id: GRAPH_ID } },
   })
 }
 
@@ -84,7 +84,7 @@ function requestedLayerUrls(layerFilename: string): string[] {
 describe('useMaskEditorLoader', () => {
   beforeEach(() => {
     vi.mocked(api.apiURL).mockImplementation(
-      (route) => `http://localhost:8188/api${route}`
+      (route) => `http://localhost:8188/api${route}`,
     )
     mockDataStore = useMaskEditorDataStore()
     requestedUrls.length = 0
@@ -104,14 +104,14 @@ describe('useMaskEditorLoader', () => {
     const oldNode = createLoadImageNode('old.png [input]')
     const oldLoad = useMaskEditorLoader().loadFromNode(
       oldNode,
-      controller.signal
+      controller.signal,
     )
     controller.abort()
     vi.mocked(globalThis.queueMicrotask).mockRestore()
     const currentNode = createLoadImageNode(
       'current.png [input]',
       undefined,
-      toNodeId(8)
+      toNodeId(8),
     )
     await useMaskEditorLoader().loadFromNode(currentNode)
 
@@ -129,7 +129,7 @@ describe('useMaskEditorLoader', () => {
 
     for (const layerFilename of [
       'clipspace-mask-123.png',
-      'clipspace-paint-123.png'
+      'clipspace-paint-123.png',
     ]) {
       const layerUrls = requestedLayerUrls(layerFilename)
       expect(layerUrls.length).toBeGreaterThan(0)
@@ -139,20 +139,20 @@ describe('useMaskEditorLoader', () => {
     }
     expect(mockDataStore.inputData).toMatchObject({
       sourceRef: { filename: 'clipspace-mask-123.png', type: 'input' },
-      nodeId: toNodeId(7)
+      nodeId: toNodeId(7),
     })
   })
 
   it('loads layer files from the clipspace subfolder for legacy saves', async () => {
     const node = createLoadImageNode(
-      'clipspace/clipspace-painted-masked-123.png [input]'
+      'clipspace/clipspace-painted-masked-123.png [input]',
     )
 
     await useMaskEditorLoader().loadFromNode(node)
 
     for (const layerFilename of [
       'clipspace-mask-123.png',
-      'clipspace-paint-123.png'
+      'clipspace-paint-123.png',
     ]) {
       const layerUrls = requestedLayerUrls(layerFilename)
       expect(layerUrls.length).toBeGreaterThan(0)
@@ -171,8 +171,8 @@ describe('useMaskEditorLoader', () => {
           painted_masked: 'hash-painted-masked.png',
           painted: 'hash-painted.png',
           paint: 'hash-paint.png',
-          mask: 'hash-mask.png'
-        })
+          mask: 'hash-mask.png',
+        }),
     } as Response)
     const node = createLoadImageNode('clipspace-painted-masked-123.png [input]')
 
@@ -196,7 +196,7 @@ describe('useMaskEditorLoader', () => {
     expect(mockDataStore.inputData).toMatchObject({
       sourceRef: { filename: 'clipspace-painted-masked-123.png' },
       paintLayer: undefined,
-      nodeId: toNodeId(7)
+      nodeId: toNodeId(7),
     })
   })
 
@@ -206,7 +206,7 @@ describe('useMaskEditorLoader', () => {
     await useMaskEditorLoader().loadFromNode(node)
 
     expect(mockDataStore.inputData).toMatchObject({
-      sourceRef: { filename: 'whatever.png' }
+      sourceRef: { filename: 'whatever.png' },
     })
   })
 
@@ -223,7 +223,7 @@ describe('useMaskEditorLoader', () => {
     expect(mockDataStore.inputData).toMatchObject({
       sourceRef: { filename: 'original.png' },
       baseLayer: { url: expect.stringContaining('filename=original.png') },
-      maskLayer: { url: expect.stringContaining('filename=original.png') }
+      maskLayer: { url: expect.stringContaining('filename=original.png') },
     })
     expect(requestedUrls.some((url) => url.startsWith('blob:'))).toBe(false)
   })
@@ -235,7 +235,7 @@ describe('useMaskEditorLoader', () => {
     await expect(useMaskEditorLoader().loadFromNode(node)).rejects.toThrow()
     expect(mockDataStore.setLoading).toHaveBeenLastCalledWith(
       false,
-      expect.any(String)
+      expect.any(String),
     )
   })
 })

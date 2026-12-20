@@ -21,6 +21,6 @@ export function useNodeZIndex() {
   }
 
   return {
-    bringNodeToFront
+    bringNodeToFront,
   }
 }

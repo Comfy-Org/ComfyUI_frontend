@@ -14,16 +14,16 @@ class UnresolvedDuplicateWidgetScenario {
     private readonly comfyPage: ComfyPage,
     public readonly nodeId: string,
     public readonly node: Locator,
-    public readonly workflowName: string
+    public readonly workflowName: string,
   ) {}
 
   static async create(
     comfyPage: ComfyPage,
-    testInfo: TestInfo
+    testInfo: TestInfo,
   ): Promise<UnresolvedDuplicateWidgetScenario> {
     await comfyPage.nodeOps.clearGraph()
     const nodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
-      'Unresolved Duplicate'
+      'Unresolved Duplicate',
     )
     const node = comfyPage.vueNodes.getNodeLocator(nodeId)
     const workflowName = `renamable-duplicate-widget-${testInfo.parallelIndex}-${testInfo.retry}-${Date.now()}`
@@ -31,7 +31,7 @@ class UnresolvedDuplicateWidgetScenario {
       comfyPage,
       nodeId,
       node,
-      workflowName
+      workflowName,
     )
   }
 
@@ -40,7 +40,7 @@ class UnresolvedDuplicateWidgetScenario {
       ({ nodeId }) => {
         const graph = window.app!.graph
         const node = graph.nodes.find(
-          (candidate) => String(candidate.id) === nodeId
+          (candidate) => String(candidate.id) === nodeId,
         )
         if (!node) throw new Error(`node ${nodeId} not found`)
 
@@ -51,11 +51,11 @@ class UnresolvedDuplicateWidgetScenario {
         Object.defineProperty(target, 'name', {
           get: () => 'alpha',
           set: () => undefined,
-          configurable: true
+          configurable: true,
         })
         graph.add(node)
       },
-      { nodeId: this.nodeId }
+      { nodeId: this.nodeId },
     )
     await this.comfyPage.nextFrame()
   }
@@ -65,12 +65,12 @@ class UnresolvedDuplicateWidgetScenario {
       (request) =>
         request.method() === 'POST' &&
         decodeURIComponent(new URL(request.url()).pathname).endsWith(
-          `/workflows/${this.workflowName}.json`
-        )
+          `/workflows/${this.workflowName}.json`,
+        ),
     )
     await this.comfyPage.menu.topbar.saveWorkflowAs(this.workflowName)
     const saved = zComfyWorkflow.parse(
-      JSON.parse((await savedRequest).postData() ?? '{}')
+      JSON.parse((await savedRequest).postData() ?? '{}'),
     )
     return saved.nodes.find(({ type }) => type === NODE_TYPE)?.widgets_values
   }
@@ -83,14 +83,14 @@ const unresolvedDuplicateWidgetFixture = base.extend<{
   unresolvedDuplicateWidget: async ({ comfyPage }, use, testInfo) => {
     const scenario = await UnresolvedDuplicateWidgetScenario.create(
       comfyPage,
-      testInfo
+      testInfo,
     )
     await use(scenario)
     await comfyPage.workflow.deleteWorkflow(scenario.workflowName)
-  }
+  },
 })
 
 export const test = mergeTests(
   comfyPageFixture,
-  unresolvedDuplicateWidgetFixture
+  unresolvedDuplicateWidgetFixture,
 )

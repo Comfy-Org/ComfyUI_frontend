@@ -43,7 +43,7 @@
       :class="
         cn(
           'pointer-events-auto absolute inset-0',
-          !useMaskScrim && !targetRect && 'bg-black/60'
+          !useMaskScrim && !targetRect && 'bg-black/60',
         )
       "
     />
@@ -56,7 +56,7 @@
           !targetMoves &&
             'motion-safe:transition-[left,top,width,height,opacity] motion-safe:duration-300',
           !useMaskScrim &&
-            'shadow-[0_0_0_9999px_color-mix(in_srgb,var(--color-black)_60%,transparent)]'
+            'shadow-[0_0_0_9999px_color-mix(in_srgb,var(--color-black)_60%,transparent)]',
         )
       "
       :style="spotlightStyle"
@@ -82,7 +82,7 @@
             glides
               ? 'motion-safe:transition-[left,top,opacity]'
               : 'motion-safe:transition-opacity',
-            cardVisible ? 'pointer-events-auto' : 'pointer-events-none'
+            cardVisible ? 'pointer-events-auto' : 'pointer-events-none',
           )
         "
         :style="cardStyle"
@@ -93,7 +93,7 @@
           :class="
             cn(
               'absolute icon-[lucide--mouse-pointer-2] text-foreground drop-shadow-md',
-              cursorClass
+              cursorClass,
             )
           "
           aria-hidden="true"
@@ -103,7 +103,7 @@
           :subtitle="
             t('onboardingCoachmarks.stepLabel', {
               current: countedStepIdx + 1,
-              total: countedStepsTotal
+              total: countedStepsTotal,
             })
           "
           :subtitle-id="subtitleId"
@@ -170,7 +170,7 @@ import {
   clampSpotlightRect,
   cursorEdgeClass,
   hitRegionPath,
-  noTargetCardLeft
+  noTargetCardLeft,
 } from './coachmarkLayout'
 import type { SpotlightStep } from './onboardingTours'
 import { useCoachmarkTarget } from './useCoachmarkTarget'
@@ -187,7 +187,7 @@ const {
   countedStepIdx,
   countedStepsTotal,
   waitingForTarget,
-  stepSettled
+  stepSettled,
 } = defineProps<{
   step: SpotlightStep
   title: string
@@ -223,7 +223,7 @@ const {
   targetMoves,
   floatingStyles,
   isPositioned,
-  placement
+  placement,
 } = useCoachmarkTarget(() => step, cardRef)
 
 // Last step's "Done" already dismisses, so hide Skip there.
@@ -250,7 +250,7 @@ useEventListener(
     e.stopPropagation()
     emit('skip')
   },
-  { capture: true }
+  { capture: true },
 )
 
 watch(
@@ -258,7 +258,7 @@ watch(
   () => {
     if (!waitingForTarget) void focusPrimary()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function viewport() {
@@ -272,7 +272,7 @@ const useMaskScrim = computed(() => !!step.interactive)
 const scrimHole = computed(() =>
   targetRect.value
     ? clampSpotlightRect(targetRect.value, SPOTLIGHT_PAD, viewport())
-    : null
+    : null,
 )
 
 const spotlightStyle = computed(() => {
@@ -283,7 +283,7 @@ const spotlightStyle = computed(() => {
     top: `${hole.y}px`,
     width: `${hole.width}px`,
     height: `${hole.height}px`,
-    opacity: '1'
+    opacity: '1',
   }
 })
 
@@ -314,13 +314,13 @@ const cardStyle = computed(() => {
       maxWidth,
       left: `${noTargetCardLeft(windowWidth.value)}px`,
       top: '30%',
-      opacity
+      opacity,
     }
   }
   return { ...floatingStyles.value, width, maxWidth, opacity }
 })
 
 const cursorClass = computed(() =>
-  step.cursor && hasTarget.value ? cursorEdgeClass(placement.value) : ''
+  step.cursor && hasTarget.value ? cursorEdgeClass(placement.value) : '',
 )
 </script>

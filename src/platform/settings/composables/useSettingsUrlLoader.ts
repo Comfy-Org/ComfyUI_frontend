@@ -3,7 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
@@ -14,7 +14,7 @@ const NAMESPACE = PRESERVED_QUERY_NAMESPACES.SETTINGS
 const DEEP_LINKABLE_PANELS: Record<string, SettingPanelType> = {
   'plan-credits': 'workspace',
   members: 'workspace-members',
-  account: 'user'
+  account: 'user',
 }
 
 const BILLING_PANEL: SettingPanelType = 'workspace'
@@ -52,6 +52,6 @@ export function useSettingsUrlLoader() {
   }
 
   return {
-    loadSettingsFromUrl
+    loadSettingsFromUrl,
   }
 }

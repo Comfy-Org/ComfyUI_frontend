@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IBaseWidget,
-  IWidgetAssetOptions
+  IWidgetAssetOptions,
 } from '@comfyorg/graph-model/widgets'
 import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -16,7 +16,7 @@ vi.mock(import('@/platform/assets/composables/useAssetBrowserDialog'), () => {
   const show = vi.fn()
   const browse = vi.fn()
   return {
-    useAssetBrowserDialog: () => ({ show, browse })
+    useAssetBrowserDialog: () => ({ show, browse }),
   }
 })
 
@@ -37,7 +37,7 @@ function checkpointAsset(name: string): AssetItem {
     mime_type: 'application/octet-stream',
     tags: [],
     created_at: '2024-01-01T00:00:00Z',
-    updated_at: '2024-01-01T00:00:00Z'
+    updated_at: '2024-01-01T00:00:00Z',
   }
 }
 
@@ -50,7 +50,7 @@ function createAssetWidgetNode() {
 }
 
 function assertAssetOptions(
-  options: unknown
+  options: unknown,
 ): asserts options is IWidgetAssetOptions {
   if (!options || typeof options !== 'object') {
     throw new Error('Expected asset widget options')
@@ -81,7 +81,7 @@ describe('createAssetWidget', () => {
     const widget = createAssetWidget({
       node,
       widgetName: 'ckpt_name',
-      nodeTypeForBrowser: 'CheckpointLoaderSimple'
+      nodeTypeForBrowser: 'CheckpointLoaderSimple',
     })
 
     assertAssetOptions(widget.options)
@@ -90,7 +90,7 @@ describe('createAssetWidget', () => {
     expect(firstShowOptions().pickingFor).toEqual({
       nodeId: String(node.id),
       nodeTitle: 'Load Checkpoint',
-      widgetName: 'ckpt_name'
+      widgetName: 'ckpt_name',
     })
   })
 
@@ -101,7 +101,7 @@ describe('createAssetWidget', () => {
       widgetName: 'ckpt_name',
       nodeTypeForBrowser: 'CheckpointLoaderSimple',
       inputNameForBrowser: 'ckpt_name',
-      defaultValue: 'fake_model.safetensors'
+      defaultValue: 'fake_model.safetensors',
     })
 
     assertAssetOptions(widget.options)
@@ -111,7 +111,7 @@ describe('createAssetWidget', () => {
     expect(showOptions).toMatchObject({
       nodeType: 'CheckpointLoaderSimple',
       inputName: 'ckpt_name',
-      currentValue: 'fake_model.safetensors'
+      currentValue: 'fake_model.safetensors',
     })
 
     showOptions.onAssetSelected?.(checkpointAsset('real_model.safetensors'))
@@ -121,7 +121,7 @@ describe('createAssetWidget', () => {
       'ckpt_name',
       'real_model.safetensors',
       'fake_model.safetensors',
-      widget
+      widget,
     )
     expect(captureCanvasState).toHaveBeenCalledOnce()
   })
@@ -134,7 +134,7 @@ describe('createAssetWidget', () => {
       widgetName: 'ckpt_name',
       nodeTypeForBrowser: 'CheckpointLoaderSimple',
       inputNameForBrowser: 'ckpt_name',
-      defaultValue: 'fake_model.safetensors'
+      defaultValue: 'fake_model.safetensors',
     })
     assertAssetOptions(sourceWidget.options)
     const hostCallback = vi.fn<NonNullable<IBaseWidget['callback']>>()
@@ -148,7 +148,7 @@ describe('createAssetWidget', () => {
       callback: hostCallback,
       options: sourceWidget.options,
       node: hostNode,
-      y: 0
+      y: 0,
     }
 
     await sourceWidget.options.openModal(hostWidget)
@@ -157,7 +157,7 @@ describe('createAssetWidget', () => {
     expect(showOptions).toMatchObject({
       nodeType: 'CheckpointLoaderSimple',
       inputName: 'ckpt_name',
-      currentValue: 'fake_model.safetensors'
+      currentValue: 'fake_model.safetensors',
     })
 
     showOptions.onAssetSelected?.(checkpointAsset('real_model.safetensors'))
@@ -169,7 +169,7 @@ describe('createAssetWidget', () => {
       'host_ckpt_name',
       'real_model.safetensors',
       'fake_model.safetensors',
-      hostWidget
+      hostWidget,
     )
     expect(captureCanvasState).toHaveBeenCalledOnce()
   })

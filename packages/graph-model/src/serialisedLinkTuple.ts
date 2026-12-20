@@ -7,5 +7,5 @@ export type SerializedLLinkArray = [
   origin_slot: number,
   target_id: SerializedNodeId,
   target_slot: number,
-  type: ISlotType
+  type: ISlotType,
 ]

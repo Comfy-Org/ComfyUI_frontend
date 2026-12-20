@@ -23,7 +23,7 @@ export function viewedRootGraphId(): RootGraphId | undefined {
 
 /** Lets the canvas layer supply the root graph on screen; the returned function withdraws it. */
 export function provideViewedRootGraph(
-  next: ViewedRootGraphSource
+  next: ViewedRootGraphSource,
 ): () => void {
   source.value = next
   return () => {

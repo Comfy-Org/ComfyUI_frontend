@@ -48,7 +48,7 @@ describe('slot identity', () => {
       name: 'input',
       type: 'INT',
       link: null,
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
 
     node.inputs = [input]
@@ -64,7 +64,7 @@ describe('slot identity', () => {
       name: 'output',
       type: 'INT',
       links: [],
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
 
     node.outputs = [output]

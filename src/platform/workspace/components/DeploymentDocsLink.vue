@@ -20,6 +20,6 @@ import { useExternalLink } from '@/composables/useExternalLink'
 const { buildDocsUrl } = useExternalLink()
 const docsUrl = buildDocsUrl('/development/overview', {
   campaign: 'deployment_docs_link',
-  includeLocale: true
+  includeLocale: true,
 })
 </script>

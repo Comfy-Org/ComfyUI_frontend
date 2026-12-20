@@ -5,18 +5,18 @@ export const selectTriggerVariants = cva({
   variants: {
     size: {
       md: 'h-8',
-      lg: 'h-10'
+      lg: 'h-10',
     },
     border: {
       none: 'border-transparent focus-visible:border-border data-[state=open]:border-border',
       active: 'border-foreground',
-      invalid: 'border-destructive'
-    }
+      invalid: 'border-destructive',
+    },
   },
   defaultVariants: {
     size: 'lg',
-    border: 'none'
-  }
+    border: 'none',
+  },
 })
 
 export const selectItemVariants = cva({
@@ -26,12 +26,12 @@ export const selectItemVariants = cva({
       multi:
         'h-10 shrink-0 gap-2 rounded-lg data-highlighted:bg-muted data-highlighted:hover:bg-muted',
       single:
-        'relative w-full justify-between gap-3 rounded-sm py-3 text-sm select-none focus:bg-accent data-[state=checked]:bg-muted data-[state=checked]:hover:bg-muted'
-    }
+        'relative w-full justify-between gap-3 rounded-sm py-3 text-sm select-none focus:bg-accent data-[state=checked]:bg-muted data-[state=checked]:hover:bg-muted',
+    },
   },
   defaultVariants: {
-    layout: 'multi'
-  }
+    layout: 'multi',
+  },
 })
 
 export const selectContentClass =

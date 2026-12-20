@@ -7,7 +7,7 @@ const rules = [
     'jameswalker55/comfyui-various',
     'JWStringMultiline',
     'text',
-    'PrimitiveStringMultiline'
+    'PrimitiveStringMultiline',
   ],
   ['comfyui_lc123_nodes', 'LCPositive', 'positive', 'PrimitiveStringMultiline'],
   ['comfyui_lc123_nodes', 'LCNegative', 'negative', 'PrimitiveStringMultiline'],
@@ -22,19 +22,19 @@ const rules = [
     'comfyui-crystools',
     'Primitive string [Crystools]',
     'string',
-    'PrimitiveString'
+    'PrimitiveString',
   ],
   [
     'comfyui-crystools',
     'Primitive string multiline [Crystools]',
     'string',
-    'PrimitiveStringMultiline'
+    'PrimitiveStringMultiline',
   ],
   [
     'comfyui-crystools',
     'Primitive boolean [Crystools]',
     'boolean',
-    'PrimitiveBoolean'
+    'PrimitiveBoolean',
   ],
   ['comfyui-crystools', 'Primitive integer [Crystools]', 'int', 'PrimitiveInt'],
   ['comfyui_layerstyle', 'LayerUtility: String', 'string', 'PrimitiveString'],
@@ -42,7 +42,7 @@ const rules = [
     'comfyui_layerstyle',
     'LayerUtility: TextBox',
     'text',
-    'PrimitiveStringMultiline'
+    'PrimitiveStringMultiline',
   ],
   ['comfyui_layerstyle', 'LayerUtility: Seed', 'seed', 'SeedNode'],
   ['cg-use-everywhere', 'Simple String', 'string', 'PrimitiveString'],
@@ -50,13 +50,13 @@ const rules = [
     'was-node-suite-comfyui',
     'Logic Boolean Primitive',
     'boolean',
-    'PrimitiveBoolean'
+    'PrimitiveBoolean',
   ],
   [
     'comfyui-image-saver',
     'String Literal (Image Saver)',
     'string',
-    'PrimitiveStringMultiline'
+    'PrimitiveStringMultiline',
   ],
   ['comfyui-image-saver', 'Int Literal (Image Saver)', 'int', 'PrimitiveInt'],
   ['derfuu_comfyui_moddednodes', 'DF_Text', 'Text', 'PrimitiveString'],
@@ -64,9 +64,9 @@ const rules = [
     'derfuu_comfyui_moddednodes',
     'DF_Text_Box',
     'Text',
-    'PrimitiveStringMultiline'
+    'PrimitiveStringMultiline',
   ],
-  ['controlaltai-nodes', 'BooleanBasic', 'boolean', 'PrimitiveBoolean']
+  ['controlaltai-nodes', 'BooleanBasic', 'boolean', 'PrimitiveBoolean'],
 ] as const
 
 const control = 'control_after_generate'
@@ -76,7 +76,7 @@ const definitions = {
   PrimitiveStringMultiline: ['STRING', 'string'],
   PrimitiveBoolean: ['BOOLEAN', 'boolean'],
   PrimitiveInt: ['INT', 'number'],
-  SeedNode: ['INT', 'number']
+  SeedNode: ['INT', 'number'],
 } as const
 
 interface SavedNode {
@@ -99,7 +99,7 @@ export function getCoreEquivalent(node: SavedNode): NodeReplacement | null {
 export function getInstalledCoreEquivalent(
   type: string,
   pythonModule: string,
-  serialize: () => SavedNode | null
+  serialize: () => SavedNode | null,
 ): NodeReplacement | null {
   const rule = rules.find(([, oldId]) => oldId === type)
   if (!rule) return null
@@ -119,7 +119,7 @@ function matchesPorts(node: SavedNode, field: string, slotType: string) {
       (Array.isArray(node.inputs) &&
         node.inputs.length <= 1 &&
         node.inputs.every(
-          (input) => input?.name === field && input?.type === slotType
+          (input) => input?.name === field && input?.type === slotType,
         )))
   )
 }
@@ -152,7 +152,7 @@ function isSeedValue(value: unknown, mode: unknown): boolean {
 
 function validateMapping(
   node: SavedNode,
-  [, oldId, field, target]: (typeof rules)[number]
+  [, oldId, field, target]: (typeof rules)[number],
 ): NodeReplacement | null {
   const [slotType, valueType] = definitions[target]
   if (!matchesPorts(node, field, slotType)) return null
@@ -170,7 +170,7 @@ function validateMapping(
   if (seed && !isSeedValue(value, mode)) return null
 
   const inputMapping: NonNullable<NodeReplacement['input_mapping']> = [
-    { old_id: field, new_id: seed ? 'seed' : 'value' }
+    { old_id: field, new_id: seed ? 'seed' : 'value' },
   ]
   if (seed) inputMapping.push({ old_id: control, new_id: control })
   if (target === 'PrimitiveInt')
@@ -181,6 +181,6 @@ function validateMapping(
     old_widget_ids: keys,
     input_mapping: inputMapping,
     output_mapping: null,
-    editorOnly: true
+    editorOnly: true,
   }
 }

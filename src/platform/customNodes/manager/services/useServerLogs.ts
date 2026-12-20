@@ -24,7 +24,7 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   const {
     ui_id,
     immediate = false,
-    messageFilter = (msg: string) => Boolean(msg.trim())
+    messageFilter = (msg: string) => Boolean(msg.trim()),
   } = options
 
   const { setSubscribed } = useLogSubscriptionStore()
@@ -72,12 +72,12 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
       stopTaskStarted = useEventListener(
         api,
         MANAGER_WS_TASK_STARTED_NAME,
-        handleTaskStarted
+        handleTaskStarted,
       )
       stopTaskDone = useEventListener(
         api,
         MANAGER_WS_TASK_DONE_NAME,
-        handleTaskDone
+        handleTaskDone,
       )
     }
 
@@ -98,7 +98,7 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
     start().catch((error: unknown) => {
       reportError(error, {
         surface: 'platform',
-        errorType: 'failure_starting_server_log_stream'
+        errorType: 'failure_starting_server_log_stream',
       })
     })
   }
@@ -111,6 +111,6 @@ export const useServerLogs = (options: UseServerLogsOptions = {}) => {
   return {
     logs,
     startListening: start,
-    stopListening
+    stopListening,
   }
 }

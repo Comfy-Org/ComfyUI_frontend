@@ -15,7 +15,7 @@ test('my test', async ({ page }) => {
   it('applies all applicable regex rules', () => {
     const result = transform(rawCodegenOutput, {
       testName: 'canvas-test',
-      tags: ['@canvas']
+      tags: ['@canvas'],
     })
     expect(result.code).toContain('comfyPageFixture as test')
     expect(result.code).toMatch(/async \(\{ comfyPage ?\}\)/)
@@ -28,7 +28,7 @@ test('my test', async ({ page }) => {
   it('wraps test in describe block', () => {
     const result = transform(rawCodegenOutput, {
       testName: 'canvas-test',
-      tags: ['@canvas']
+      tags: ['@canvas'],
     })
     expect(result.code).toContain('test.describe(')
     expect(result.code).toContain('"canvas test"')
@@ -36,7 +36,7 @@ test('my test', async ({ page }) => {
 
   it('injects feature flags between imports and the test suite', () => {
     const result = transform(rawCodegenOutput, {
-      featureFlags: { onboarding_tour_enabled: true }
+      featureFlags: { onboarding_tour_enabled: true },
     })
     const importAt = result.code.indexOf("from '@e2e/fixtures/ComfyPage'")
     const useAt = result.code.indexOf('test.use({')
@@ -54,7 +54,7 @@ test('pos test', async ({ page }) => {
 })`
     const result = transform(input)
     expect(result.warnings).toContainEqual(
-      expect.stringContaining('pixel coordinates')
+      expect.stringContaining('pixel coordinates'),
     )
   })
 
@@ -66,7 +66,7 @@ test('upload', async ({ page }) => {
 })`
     const result = transform(input)
     expect(result.warnings).toContainEqual(
-      expect.stringContaining('will not exist where tests run')
+      expect.stringContaining('will not exist where tests run'),
     )
   })
 
@@ -115,7 +115,7 @@ describe('formatTransformSummary', () => {
       code: '',
       appliedRules: [{ name: 'test-rule', description: 'Did a thing' }],
       warnings: [],
-      securityFindings: []
+      securityFindings: [],
     })
     expect(lines).toEqual(['✅ Did a thing'])
   })
@@ -125,7 +125,7 @@ describe('formatTransformSummary', () => {
       code: '',
       appliedRules: [],
       warnings: ['Something is wrong'],
-      securityFindings: []
+      securityFindings: [],
     })
     expect(lines).toEqual(['⚠️  Something is wrong'])
   })
@@ -135,7 +135,7 @@ describe('formatTransformSummary', () => {
       code: '',
       appliedRules: [],
       warnings: [],
-      securityFindings: []
+      securityFindings: [],
     })
     expect(lines).toEqual([])
   })
@@ -145,7 +145,7 @@ describe('formatTransformSummary', () => {
       code: '',
       appliedRules: [],
       warnings: [],
-      securityFindings: ['Removed typing into a sensitive field (line 4)']
+      securityFindings: ['Removed typing into a sensitive field (line 4)'],
     })
     expect(lines).toEqual(['🔒 Removed typing into a sensitive field (line 4)'])
   })

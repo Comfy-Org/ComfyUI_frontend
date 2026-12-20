@@ -17,7 +17,7 @@ export interface ExpectedAssetPreview extends Size2D {
 export async function dropAssets(
   page: Page,
   panel: Locator,
-  assets: ExpectedAssetPreview[]
+  assets: ExpectedAssetPreview[],
 ) {
   for (const { filename, kind } of assets) {
     const payload: DraggedAssetInfo = {
@@ -25,7 +25,7 @@ export async function dropAssets(
       subfolder: '',
       type: 'output',
       attachment_ref: filename,
-      media_kind: kind
+      media_kind: kind,
     }
     const dataTransfer = await page.evaluateHandle(
       ({ mime, payload }) => {
@@ -33,7 +33,7 @@ export async function dropAssets(
         transfer.setData(mime, JSON.stringify(payload))
         return transfer
       },
-      { mime: MIME_ASSET_INFO, payload }
+      { mime: MIME_ASSET_INFO, payload },
     )
     await panel.dispatchEvent('drop', { dataTransfer })
     await dataTransfer.dispose()
@@ -43,7 +43,7 @@ export async function dropAssets(
 export async function expectAssets(
   panel: Locator,
   assets: ExpectedAssetPreview[],
-  timeout = 10_000
+  timeout = 10_000,
 ) {
   const previews = panel.getByTestId(/^reply-(image|video)-preview$/)
   await expect(previews).toHaveCount(assets.length, { timeout })
@@ -60,32 +60,32 @@ export async function expectAssets(
                 filename: element.alt,
                 kind: 'image',
                 width: element.naturalWidth,
-                height: element.naturalHeight
+                height: element.naturalHeight,
               }
             }
             if (element instanceof HTMLVideoElement) {
               return {
                 filename: element.currentSrc
                   ? new URL(element.currentSrc, location.href).searchParams.get(
-                      'filename'
+                      'filename',
                     )
                   : null,
                 kind: 'video',
                 width: element.videoWidth,
-                height: element.videoHeight
+                height: element.videoHeight,
               }
             }
             return null
-          })
+          }),
         ),
-      { timeout }
+      { timeout },
     )
     .toEqual(
       assets.map(({ filename, kind, width, height }) => ({
         filename,
         kind,
         width,
-        height
-      }))
+        height,
+      })),
     )
 }

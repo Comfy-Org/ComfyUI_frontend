@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   liveCloudBillingConfigSchema,
-  loadLiveCloudBillingConfig
+  loadLiveCloudBillingConfig,
 } from '@e2e/fixtures/utils/liveCloudBillingConfig'
 
 const sandboxConfig = {
   PLAYWRIGHT_TEST_URL: 'http://localhost:5173',
   PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org',
   CLOUD_ACCOUNT_EMAIL: 'billing-e2e@example.com',
-  CLOUD_ACCOUNT_PASSWORD: 'test-password'
+  CLOUD_ACCOUNT_PASSWORD: 'test-password',
 }
 
 describe('Live Cloud billing prerequisites', () => {
@@ -18,13 +18,13 @@ describe('Live Cloud billing prerequisites', () => {
     'https://testcloud.comfy.org.example.com',
     'https://testcloud.comfy.org/redirect',
     'http://testcloud.comfy.org',
-    'not-a-url'
+    'not-a-url',
   ])('rejects an unsafe backend: %s', (PLAYWRIGHT_SETUP_API_URL) => {
     expect(
       liveCloudBillingConfigSchema.safeParse({
         ...sandboxConfig,
-        PLAYWRIGHT_SETUP_API_URL
-      }).success
+        PLAYWRIGHT_SETUP_API_URL,
+      }).success,
     ).toBe(false)
   })
 
@@ -32,14 +32,14 @@ describe('Live Cloud billing prerequisites', () => {
     expect(
       liveCloudBillingConfigSchema.safeParse({
         ...sandboxConfig,
-        PLAYWRIGHT_TEST_URL: 'https://cloud.comfy.org'
-      }).success
+        PLAYWRIGHT_TEST_URL: 'https://cloud.comfy.org',
+      }).success,
     ).toBe(false)
   })
 
   it('accepts a local frontend backed by test Cloud', () => {
     expect(liveCloudBillingConfigSchema.safeParse(sandboxConfig).success).toBe(
-      true
+      true,
     )
   })
 
@@ -49,8 +49,8 @@ describe('Live Cloud billing prerequisites', () => {
       liveCloudBillingConfigSchema.safeParse({
         ...sandboxConfig,
         PLAYWRIGHT_TEST_URL: target,
-        PLAYWRIGHT_SETUP_API_URL: target
-      }).success
+        PLAYWRIGHT_SETUP_API_URL: target,
+      }).success,
     ).toBe(true)
   })
 
@@ -67,13 +67,13 @@ describe('Frontend origins', () => {
     'http://localhost:5173/app',
     'http://localhost:5173/?x=1',
     'http://localhost:5173/#x',
-    'http://user:pass@localhost:5173'
+    'http://user:pass@localhost:5173',
   ])('rejects non-origin frontend %s', (PLAYWRIGHT_TEST_URL) => {
     expect(
       liveCloudBillingConfigSchema.safeParse({
         ...sandboxConfig,
-        PLAYWRIGHT_TEST_URL
-      }).success
+        PLAYWRIGHT_TEST_URL,
+      }).success,
     ).toBe(false)
   })
 
@@ -81,7 +81,7 @@ describe('Frontend origins', () => {
     const config = liveCloudBillingConfigSchema.parse({
       ...sandboxConfig,
       PLAYWRIGHT_TEST_URL: 'http://localhost:5173/',
-      PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org/'
+      PLAYWRIGHT_SETUP_API_URL: 'https://testcloud.comfy.org/',
     })
     expect(config.PLAYWRIGHT_TEST_URL).toBe('http://localhost:5173')
     expect(config.PLAYWRIGHT_SETUP_API_URL).toBe('https://testcloud.comfy.org')

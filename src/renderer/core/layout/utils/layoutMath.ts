@@ -1,6 +1,6 @@
 import type {
   Bounds,
-  Point2D as Point
+  Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { NodeLayout } from '@comfyorg/graph-model/layout'
 
@@ -38,7 +38,7 @@ function segmentTouchesBounds(a: Point, b: Point, bounds: Bounds): boolean {
     [-dx, a.x - left],
     [dx, right - a.x],
     [-dy, a.y - top],
-    [dy, bottom - a.y]
+    [dy, bottom - a.y],
   ]
   for (const [p, q] of clips) {
     if (p === 0) {
@@ -55,7 +55,7 @@ function segmentTouchesBounds(a: Point, b: Point, bounds: Bounds): boolean {
 
 export function polylineIntersectsBounds(
   points: readonly Point[],
-  bounds: Bounds
+  bounds: Bounds,
 ): boolean {
   for (let i = 1; i < points.length; i++) {
     if (segmentTouchesBounds(points[i - 1], points[i], bounds)) return true
@@ -81,6 +81,6 @@ export function calculateBounds(nodes: NodeLayout[]): Bounds {
     x: minX,
     y: minY,
     width: maxX - minX,
-    height: maxY - minY
+    height: maxY - minY,
   }
 }

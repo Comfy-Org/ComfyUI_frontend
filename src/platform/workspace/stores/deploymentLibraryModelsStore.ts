@@ -22,7 +22,7 @@ const NO_NAMES: readonly string[] = []
 const UNREAD_FOLDER: LibraryFolder = {
   names: NO_NAMES,
   blocked: NO_NAMES,
-  status: 'loading'
+  status: 'loading',
 }
 
 export const WORKER_MODEL_FOLDERS = new Set([
@@ -50,7 +50,7 @@ export const WORKER_MODEL_FOLDERS = new Set([
   'frame_interpolation',
   'geometry_estimation',
   'optical_flow',
-  'detection'
+  'detection',
 ])
 
 export function deploymentDownloads(folder: string, name?: string): boolean {
@@ -62,7 +62,7 @@ export function deploymentDownloads(folder: string, name?: string): boolean {
         (!name.startsWith('.') &&
           !/[/\\\0]/.test(name) &&
           !name.includes('..') &&
-          name.toLowerCase().endsWith('.safetensors')))
+          name.toLowerCase().endsWith('.safetensors'))),
   )
 }
 
@@ -93,7 +93,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
         latestRequest.clear()
         loadWatchedFolders()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     watch(
@@ -107,7 +107,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
         folders.clear()
         latestRequest.clear()
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     watch(
@@ -115,7 +115,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
       (completed) => {
         if (!completed || !folders.has(completed.modelType)) return
         refresh(completed.modelType)
-      }
+      },
     )
 
     onScopeDispose(assetService.onAssetsChanged(refreshLoaded))
@@ -140,7 +140,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
       const previous = folders.get(folder) ?? UNREAD_FOLDER
       const entry: LibraryFolder = {
         ...previous,
-        status: previous.status === 'ready' ? 'ready' : 'loading'
+        status: previous.status === 'ready' ? 'ready' : 'loading',
       }
       folders.set(folder, entry)
       void assetService.getWorkspaceLibraryModels(folder).then(
@@ -151,7 +151,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
           folders.set(folder, {
             names: names.filter(downloadable),
             blocked: blocked.filter(downloadable),
-            status: 'ready'
+            status: 'ready',
           })
         },
         (err: unknown) => {
@@ -161,9 +161,9 @@ export const useDeploymentLibraryModelsStore = defineStore(
             surface: 'workspace',
             errorType: 'error_loading_library_models',
             level: 'warning',
-            tags: { folder }
+            tags: { folder },
           })
-        }
+        },
       )
     }
 
@@ -198,7 +198,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
       watchedFolders.set(folder, (watchedFolders.get(folder) ?? 0) + 1)
       if (!folders.has(folder)) refresh(folder)
       const stopWatch = listeners.run(() =>
-        watch(() => namesIn(folder), onChange)
+        watch(() => namesIn(folder), onChange),
       )
       let stopped = false
       return () => {
@@ -221,8 +221,8 @@ export const useDeploymentLibraryModelsStore = defineStore(
               if (statusOf(folder) === 'loading') return
               stop?.()
               resolve()
-            }
-          )
+            },
+          ),
         )
         if (!stop) resolve()
       })
@@ -237,7 +237,7 @@ export const useDeploymentLibraryModelsStore = defineStore(
       hasLoaded,
       waitForSettled,
       refresh,
-      refreshLoaded
+      refreshLoaded,
     }
-  }
+  },
 )

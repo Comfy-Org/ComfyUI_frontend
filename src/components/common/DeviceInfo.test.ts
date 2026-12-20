@@ -14,7 +14,7 @@ function createDevice(overrides: Partial<DeviceStats> = {}): DeviceStats {
     vram_free: 512,
     torch_vram_total: 2048,
     torch_vram_free: 256,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -36,8 +36,8 @@ describe('DeviceInfo', () => {
         vram_total: 1024,
         vram_free: 0,
         torch_vram_total: 1048576,
-        torch_vram_free: 1073741824
-      })
+        torch_vram_free: 1073741824,
+      }),
     )
 
     expect(screen.getByText('1 KB')).toBeTruthy()

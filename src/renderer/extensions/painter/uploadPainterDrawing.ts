@@ -11,7 +11,7 @@ type PainterUpload = { ok: true; path: string } | { ok: false; error: Error }
 
 function uploadFailed(
   toastMessage: string,
-  error: Error = new Error(toastMessage)
+  error: Error = new Error(toastMessage),
 ): PainterUpload {
   useToast().warning(toastMessage)
   return { ok: false, error }
@@ -19,7 +19,7 @@ function uploadFailed(
 
 export async function uploadPainterDrawing(
   nodeId: NodeId,
-  blob: Blob
+  blob: Blob,
 ): Promise<PainterUpload> {
   const body = new FormData()
   body.append('image', blob, `painter-${nodeId}-${Date.now()}.png`)
@@ -32,7 +32,7 @@ export async function uploadPainterDrawing(
   } catch (cause) {
     const message = t('painter.uploadError', {
       status: 0,
-      statusText: getErrorMessage(cause) ?? t('g.unknownError')
+      statusText: getErrorMessage(cause) ?? t('g.unknownError'),
     })
     return uploadFailed(message, new Error(message, { cause }))
   }
@@ -42,8 +42,8 @@ export async function uploadPainterDrawing(
     return uploadFailed(
       t('painter.uploadError', {
         status: resp.status,
-        statusText: bodyText || resp.statusText || 'unknown error'
-      })
+        statusText: bodyText || resp.statusText || 'unknown error',
+      }),
     )
   }
 
@@ -53,7 +53,7 @@ export async function uploadPainterDrawing(
   } catch (cause) {
     const message = t('painter.uploadError', {
       status: resp.status,
-      statusText: getErrorMessage(cause) ?? t('g.unknownError')
+      statusText: getErrorMessage(cause) ?? t('g.unknownError'),
     })
     return uploadFailed(message, new Error(message, { cause }))
   }
@@ -62,13 +62,13 @@ export async function uploadPainterDrawing(
     return uploadFailed(
       t('painter.uploadMissingName'),
       new Error(
-        `Painter upload succeeded (${resp.status}) but response is missing 'name'`
-      )
+        `Painter upload succeeded (${resp.status}) but response is missing 'name'`,
+      ),
     )
   }
 
   return {
     ok: true,
-    path: createAnnotatedPath(data.name, { subfolder: data.subfolder })
+    path: createAnnotatedPath(data.name, { subfolder: data.subfolder }),
   }
 }

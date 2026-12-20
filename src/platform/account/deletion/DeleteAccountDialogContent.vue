@@ -99,7 +99,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useFreshSignIn } from '@/platform/auth/composables/useFreshSignIn'
 import {
   readAccountDeletionEligibility,
-  requestAccountDeletion
+  requestAccountDeletion,
 } from '@/platform/account/deletion/accountDeletionApi'
 import type { AccountDeletionBlocker } from '@/platform/account/deletion/accountDeletionApi'
 import { DELETE_ACCOUNT_DIALOG_KEY } from '@/platform/account/deletion/constants'
@@ -121,7 +121,7 @@ const BLOCKER_KEYS: Readonly<Record<AccountDeletionBlocker, string>> = {
   team_workspace_owner: 'auth.deleteAccount.blockers.team_workspace_owner',
   managed_by_organization:
     'auth.deleteAccount.blockers.managed_by_organization',
-  self_serve_unavailable: 'auth.deleteAccount.blockers.self_serve_unavailable'
+  self_serve_unavailable: 'auth.deleteAccount.blockers.self_serve_unavailable',
 }
 
 const { t } = useI18n()
@@ -138,10 +138,10 @@ const emailRejected = ref(false)
 const submitting = ref(false)
 
 const emailMatches = computed(
-  () => typedEmail.value.trim().toLowerCase() === email.trim().toLowerCase()
+  () => typedEmail.value.trim().toLowerCase() === email.trim().toLowerCase(),
 )
 const canSubmit = computed(
-  () => state.value.kind === 'ready' && emailMatches.value && !submitting.value
+  () => state.value.kind === 'ready' && emailMatches.value && !submitting.value,
 )
 
 function isDesktopCloudView(): boolean {
@@ -178,8 +178,8 @@ function lockDismissal(locked: boolean) {
     key: DELETE_ACCOUNT_DIALOG_KEY,
     dialogComponentProps: {
       closable: !locked,
-      dismissOnPointerDownOutside: !locked
-    }
+      dismissOnPointerDownOutside: !locked,
+    },
   })
 }
 
@@ -208,11 +208,11 @@ async function onDelete() {
       } catch (err) {
         reportError(err, {
           surface: 'auth',
-          errorType: 'account_deletion_sign_out_failed'
+          errorType: 'account_deletion_sign_out_failed',
         })
       }
       window.location.assign(
-        router.resolve({ name: 'cloud-account-deleted' }).href
+        router.resolve({ name: 'cloud-account-deleted' }).href,
       )
       return
     }
@@ -227,7 +227,7 @@ async function onDelete() {
       return
     case 'failed':
       toast.error(t('auth.deleteAccount.failed'), {
-        description: outcome.message
+        description: outcome.message,
       })
   }
 }

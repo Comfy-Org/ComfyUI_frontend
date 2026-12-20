@@ -30,7 +30,7 @@
         :class="
           cn(
             'm-0 text-sm font-normal select-none',
-            showPublishToHubTab && 'sr-only'
+            showPublishToHubTab && 'sr-only',
           )
         "
       >
@@ -206,7 +206,7 @@ import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useComfyHubPublishDialog } from '@/platform/workflow/sharing/composables/useComfyHubPublishDialog'
 import type {
   WorkflowPublishResult,
-  WorkflowPublishStatus
+  WorkflowPublishStatus,
 } from '@/platform/workflow/sharing/types/shareTypes'
 import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -237,7 +237,7 @@ type DialogMode = 'shareLink' | 'publishToHub'
 
 function resolveDialogStateFromStatus(
   status: WorkflowPublishStatus,
-  workflow: { lastModified: number }
+  workflow: { lastModified: number },
 ): { publishResult: WorkflowPublishResult | null; dialogState: DialogState } {
   if (!status.isPublished) return { publishResult: null, dialogState: 'ready' }
   const publishedAtMs = status.publishedAt.getTime()
@@ -246,9 +246,9 @@ function resolveDialogStateFromStatus(
     publishResult: {
       shareId: status.shareId,
       shareUrl: status.shareUrl,
-      publishedAt: status.publishedAt
+      publishedAt: status.publishedAt,
     },
-    dialogState: lastModifiedMs > publishedAtMs ? 'stale' : 'shared'
+    dialogState: lastModifiedMs > publishedAtMs ? 'stale' : 'shared',
   }
 }
 
@@ -269,7 +269,7 @@ function focusActiveNameInput() {
 }
 
 const isTemporary = computed(
-  () => workflowStore.activeWorkflow?.isTemporary ?? false
+  () => workflowStore.activeWorkflow?.isTemporary ?? false,
 )
 
 watch(dialogState, async (state) => {
@@ -282,7 +282,7 @@ watch(dialogState, async (state) => {
 const {
   state: assetInfo,
   isLoading: isLoadingAssets,
-  execute: reloadAssets
+  execute: reloadAssets,
 } = useAsyncState(() => shareService.getShareableAssets(), [])
 
 const requiresAcknowledgment = computed(() => assetInfo.value.length > 0)
@@ -318,7 +318,7 @@ const formattedDate = computed(() => {
   return publishResult.value.publishedAt.toLocaleDateString(locale.value, {
     year: 'numeric',
     month: 'long',
-    day: 'numeric'
+    day: 'numeric',
   })
 })
 
@@ -344,7 +344,7 @@ async function refreshDialogState() {
     dialogState.value = 'unsaved'
     useTelemetry()?.trackShareFlow({
       step: 'save_prompted',
-      ...shareFlowContext.value
+      ...shareFlowContext.value,
     })
     syncWorkflowName()
     return
@@ -381,7 +381,7 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
 
     const saved = workflow.isTemporary
       ? await workflowService.saveWorkflowAs(workflow, {
-          filename: workflowName.value.trim()
+          filename: workflowName.value.trim(),
         })
       : await workflowService.saveWorkflow(workflow)
     if (!saved) return
@@ -394,14 +394,14 @@ const { isLoading: isSaving, execute: handleSave } = useAsyncState(
   undefined,
   {
     immediate: false,
-    onError: toastErrorHandler
-  }
+    onError: toastErrorHandler,
+  },
 )
 
 const {
   state: publishResult,
   isLoading: isPublishing,
-  execute: handlePublish
+  execute: handlePublish,
 } = useAsyncState(
   async (): Promise<WorkflowPublishResult | null> => {
     const workflow = workflowStore.activeWorkflow
@@ -415,7 +415,7 @@ const {
 
     const result = await shareService.publishWorkflow(
       workflow.path,
-      publishableAssets
+      publishableAssets,
     )
     if (!result.ok) {
       toast.error(t('g.error'), { description: result.message })
@@ -426,7 +426,7 @@ const {
     useTelemetry()?.trackShareFlow({
       step: 'link_created',
       ...shareFlowContext.value,
-      share_id: result.shareId
+      share_id: result.shareId,
     })
 
     return result
@@ -437,9 +437,9 @@ const {
     onError: (error) => {
       console.error('Failed to publish workflow:', error)
       toast.error(t('g.error'), {
-        description: getErrorMessage(error) ?? t('g.error')
+        description: getErrorMessage(error) ?? t('g.error'),
       })
-    }
-  }
+    },
+  },
 )
 </script>

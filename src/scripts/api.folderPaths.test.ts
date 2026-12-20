@@ -36,8 +36,8 @@ describe('getFolderPaths', () => {
       expect.stringMatching(/\/folder_paths$/),
       {
         signal,
-        timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS
-      }
+        timeout: FETCH_RESPONSE_HEADERS_TIMEOUT_MS,
+      },
     )
   })
 
@@ -50,7 +50,7 @@ describe('getFolderPaths', () => {
     })
 
     await expect(
-      api.getFolderPaths({ signal: controller.signal })
+      api.getFolderPaths({ signal: controller.signal }),
     ).rejects.toBe(canceled)
   })
 })

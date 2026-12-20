@@ -12,12 +12,12 @@ const card: SavedPaymentMethod = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 }
 const alipay: SavedPaymentMethod = {
   id: 'pm_alipay',
   type: 'alipay',
-  is_default: false
+  is_default: false,
 }
 
 function renderMethods(methods: SavedPaymentMethod[]) {
@@ -29,8 +29,8 @@ function renderMethods(methods: SavedPaymentMethod[]) {
       copy: checkoutCopy.savedMethod,
       selectedMethodId: 'pm_card',
       onChangePaymentMethod,
-      'onUpdate:selectedMethodId': onUpdate
-    }
+      'onUpdate:selectedMethodId': onUpdate,
+    },
   })
   return { onChangePaymentMethod, onUpdate }
 }
@@ -53,7 +53,7 @@ describe('CheckoutSavedMethods', () => {
     const { onUpdate, onChangePaymentMethod } = renderMethods([card, alipay])
     await userEvent.click(screen.getByRole('combobox'))
     await userEvent.click(
-      screen.getByRole('option', { name: 'Add new payment method' })
+      screen.getByRole('option', { name: 'Add new payment method' }),
     )
     expect(onUpdate).toHaveBeenCalledWith(null)
     expect(onChangePaymentMethod).toHaveBeenCalledOnce()

@@ -8,11 +8,11 @@ import type { ChatSession } from '@/workbench/extensions/agent/stores/agent/agen
 import type {
   ChatHistoryItem,
   HistoryGroups,
-  WorkflowHistoryGroup
+  WorkflowHistoryGroup,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 import {
   buildHistoryGroups,
-  EMPTY_HISTORY_GROUPS
+  EMPTY_HISTORY_GROUPS,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
 
 import ChatHistoryScreen from './ChatHistoryScreen.vue'
@@ -22,7 +22,7 @@ const originalSession: ChatSession = {
   title: 'Original title',
   updatedAt: 1,
   titleSource: 'server',
-  workflowId: 'wf-1'
+  workflowId: 'wf-1',
 }
 
 const secondSession: ChatSession = {
@@ -30,25 +30,25 @@ const secondSession: ChatSession = {
   title: 'Second title',
   updatedAt: 2,
   titleSource: 'server',
-  workflowId: 'wf-1'
+  workflowId: 'wf-1',
 }
 
 function itemOf(
   session: ChatSession,
-  overrides: Partial<Omit<ChatHistoryItem, 'session'>> = {}
+  overrides: Partial<Omit<ChatHistoryItem, 'session'>> = {},
 ): ChatHistoryItem {
   return {
     session,
     workflowName: 'Portrait retouch',
     isCurrent: false,
-    ...overrides
+    ...overrides,
   }
 }
 
 function closedGroup(
   key: string,
   workflowName: string,
-  items: ChatHistoryItem[]
+  items: ChatHistoryItem[],
 ): WorkflowHistoryGroup {
   return {
     key,
@@ -56,7 +56,7 @@ function closedGroup(
     workflowName,
     isOpen: false,
     isCurrent: false,
-    items
+    items,
   }
 }
 
@@ -64,7 +64,7 @@ function groupsWithTitle(title: string): HistoryGroups {
   const item = itemOf({ ...originalSession, title })
   return {
     recent: [item],
-    workflows: [closedGroup('wf-1', 'Portrait retouch', [item])]
+    workflows: [closedGroup('wf-1', 'Portrait retouch', [item])],
   }
 }
 
@@ -73,7 +73,7 @@ function groupsWithTwoRows(secondTitle: string): HistoryGroups {
   const second = itemOf({ ...secondSession, title: secondTitle })
   return {
     recent: [first, second],
-    workflows: [closedGroup('wf-1', 'Portrait retouch', [first, second])]
+    workflows: [closedGroup('wf-1', 'Portrait retouch', [first, second])],
   }
 }
 
@@ -81,8 +81,8 @@ function renderScreen(groups: HistoryGroups = EMPTY_HISTORY_GROUPS) {
   return render(ChatHistoryScreen, {
     props: { groups },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 }
 
@@ -97,11 +97,11 @@ function workflowsRegion() {
 async function openRename(
   user: ReturnType<typeof userEvent.setup>,
   rowIndex = 0,
-  section: 'recent' | 'workflows' = 'recent'
+  section: 'recent' | 'workflows' = 'recent',
 ): Promise<HTMLInputElement> {
   const region = section === 'recent' ? recentRegion() : workflowsRegion()
   await user.click(
-    within(region).getAllByRole('button', { name: 'Chat options' })[rowIndex]
+    within(region).getAllByRole('button', { name: 'Chat options' })[rowIndex],
   )
   await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
   return screen.findByRole<HTMLInputElement>('textbox', { name: 'Rename' })
@@ -117,7 +117,7 @@ describe('ChatHistoryScreen', () => {
     renderScreen()
 
     expect(
-      screen.getByRole('button', { name: 'Back to previous chat' })
+      screen.getByRole('button', { name: 'Back to previous chat' }),
     ).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Chat history' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Chat history' })).toBeNull()
@@ -130,13 +130,13 @@ describe('ChatHistoryScreen', () => {
     renderScreen()
 
     const back = screen.getByRole('button', {
-      name: 'Back to previous chat'
+      name: 'Back to previous chat',
     })
     expect(screen.queryByRole('tooltip')).toBeNull()
     await user.hover(back)
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Back to previous chat'
+      'Back to previous chat',
     )
   })
 
@@ -145,7 +145,7 @@ describe('ChatHistoryScreen', () => {
     const { emitted } = renderScreen()
 
     await user.click(
-      screen.getByRole('button', { name: 'Back to previous chat' })
+      screen.getByRole('button', { name: 'Back to previous chat' }),
     )
 
     expect(emitted().back).toEqual([[]])
@@ -161,42 +161,45 @@ describe('ChatHistoryScreen', () => {
           title: 'Fix skin tone',
           updatedAt: now - 4 * 60_000,
           titleSource: 'server',
-          workflowId: 'wf-portrait'
+          workflowId: 'wf-portrait',
         },
         {
           id: 'th-2',
           title: 'Try ControlNet depth',
           updatedAt: now - 38 * 60_000,
           titleSource: 'server',
-          workflowId: 'wf-archviz'
+          workflowId: 'wf-archviz',
         },
         {
           id: 'th-3',
           title: 'Smooth motion loop',
           updatedAt: now - 2 * 3_600_000,
           titleSource: 'server',
-          workflowId: 'wf-closed'
+          workflowId: 'wf-closed',
         },
         {
           id: 'th-4',
           title: 'Older closed chat',
           updatedAt: now - 2 * 86_400_000,
           titleSource: 'server',
-          workflowId: 'wf-closed'
-        }
+          workflowId: 'wf-closed',
+        },
       ],
       activeSessionId: 'th-1',
       currentWorkflowId: 'wf-portrait',
       workflowsById: new Map([
         ['wf-portrait', { name: 'Portrait retouch', isOpen: true }],
         ['wf-archviz', { name: 'ArchViz LoRA', isOpen: true }],
-        ['wf-closed', { name: 'AnimateDiff test', isOpen: false }]
+        ['wf-closed', { name: 'AnimateDiff test', isOpen: false }],
       ]),
       statusBySessionId: new Map([
         ['th-2', { kind: 'waiting', labelKey: 'g.agentNeedsApproval' }],
-        ['th-3', { kind: 'failed', labelKey: WORKFLOW_STATUS_I18N_KEYS.failed }]
+        [
+          'th-3',
+          { kind: 'failed', labelKey: WORKFLOW_STATUS_I18N_KEYS.failed },
+        ],
       ]),
-      fallbackWorkflowName: 'Untitled workflow'
+      fallbackWorkflowName: 'Untitled workflow',
     })
 
     const { rerender } = renderScreen(groups)
@@ -205,24 +208,24 @@ describe('ChatHistoryScreen', () => {
     const workflowsSection = screen.getByRole('region', { name: 'Workflows' })
 
     expect(
-      within(recentRegion).getByRole('button', { name: 'Fix skin tone' })
+      within(recentRegion).getByRole('button', { name: 'Fix skin tone' }),
     ).toBeVisible()
     expect(within(recentRegion).getByText('Portrait retouch')).toBeVisible()
     expect(within(recentRegion).getByText('ArchViz LoRA')).toBeVisible()
     expect(
       within(recentRegion)
         .getAllByTestId('workflow-tab-status')
-        .map((icon) => icon.getAttribute('data-status'))
+        .map((icon) => icon.getAttribute('data-status')),
     ).toEqual(['waiting', 'failed'])
 
     const portraitToggle = within(workflowsSection).getByRole('button', {
-      name: 'Portrait retouch'
+      name: 'Portrait retouch',
     })
     const archvizToggle = within(workflowsSection).getByRole('button', {
-      name: 'ArchViz LoRA'
+      name: 'ArchViz LoRA',
     })
     const closedToggle = within(workflowsSection).getByRole('button', {
-      name: 'AnimateDiff test'
+      name: 'AnimateDiff test',
     })
 
     expect(portraitToggle).toHaveAttribute('aria-expanded', 'true')
@@ -232,18 +235,18 @@ describe('ChatHistoryScreen', () => {
       expect(toggle).toHaveClass('font-medium', 'text-foreground')
       expect(toggle).not.toHaveClass('text-muted-foreground')
       expect(within(toggle).getByTestId('workflow-group-chevron')).toHaveClass(
-        'icon-[lucide--chevron-down]'
+        'icon-[lucide--chevron-down]',
       )
       expect(
-        within(toggle).getByTestId('workflow-group-chevron')
+        within(toggle).getByTestId('workflow-group-chevron'),
       ).not.toHaveClass('icon-[lucide--chevron-right]')
     }
 
     const openRow = within(workflowsSection).getByRole('button', {
-      name: 'Fix skin tone'
+      name: 'Fix skin tone',
     })
     const closedRow = within(workflowsSection).getByRole('button', {
-      name: 'Older closed chat'
+      name: 'Older closed chat',
     })
     expect(openRow).toBeVisible()
     expect(openRow).toHaveClass('text-foreground/85')
@@ -253,40 +256,40 @@ describe('ChatHistoryScreen', () => {
     await user.click(closedToggle)
     expect(closedToggle).toHaveAttribute('aria-expanded', 'false')
     expect(
-      within(closedToggle).getByTestId('workflow-group-chevron')
+      within(closedToggle).getByTestId('workflow-group-chevron'),
     ).toHaveClass('icon-[lucide--chevron-right]')
     expect(
-      within(closedToggle).getByTestId('workflow-group-chevron')
+      within(closedToggle).getByTestId('workflow-group-chevron'),
     ).not.toHaveClass('icon-[lucide--chevron-down]')
     expect(
       within(workflowsSection).queryByRole('button', {
-        name: 'Older closed chat'
-      })
+        name: 'Older closed chat',
+      }),
     ).toBeNull()
 
     await rerender({ groups: { ...groups, workflows: [...groups.workflows] } })
     expect(closedToggle).toHaveAttribute('aria-expanded', 'false')
     expect(
       within(workflowsSection).queryByRole('button', {
-        name: 'Older closed chat'
-      })
+        name: 'Older closed chat',
+      }),
     ).toBeNull()
 
     await user.click(closedToggle)
     expect(closedToggle).toHaveAttribute('aria-expanded', 'true')
     expect(
-      within(closedToggle).getByTestId('workflow-group-chevron')
+      within(closedToggle).getByTestId('workflow-group-chevron'),
     ).toHaveClass('icon-[lucide--chevron-down]')
     expect(
       within(workflowsSection).getByRole('button', {
-        name: 'Older closed chat'
-      })
+        name: 'Older closed chat',
+      }),
     ).toBeVisible()
 
     await user.click(portraitToggle)
     expect(portraitToggle).toHaveAttribute('aria-expanded', 'false')
     expect(
-      within(workflowsSection).queryByRole('button', { name: 'Fix skin tone' })
+      within(workflowsSection).queryByRole('button', { name: 'Fix skin tone' }),
     ).toBeNull()
   })
 
@@ -307,7 +310,7 @@ describe('ChatHistoryScreen', () => {
 
     await user.click(recent.getByRole('button', { name: 'Untitled' }))
     await user.click(
-      recent.getAllByRole('button', { name: 'Copy as markdown' })[1]
+      recent.getAllByRole('button', { name: 'Copy as markdown' })[1],
     )
     await user.click(recent.getAllByRole('button', { name: 'Chat options' })[1])
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
@@ -331,26 +334,26 @@ describe('ChatHistoryScreen', () => {
           workflowName: 'Portrait retouch',
           isOpen: true,
           isCurrent: true,
-          items: [item]
-        }
-      ]
+          items: [item],
+        },
+      ],
     })
 
     const recentSection = screen.getByRole('region', { name: 'Recent' })
     const workflowsSection = screen.getByRole('region', { name: 'Workflows' })
 
     await user.click(
-      within(recentSection).getByRole('button', { name: 'Chat options' })
+      within(recentSection).getByRole('button', { name: 'Chat options' }),
     )
     await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
 
     expect(screen.getAllByRole('textbox', { name: 'Rename' })).toHaveLength(1)
     expect(
-      within(workflowsSection).getByRole('button', { name: 'Original title' })
+      within(workflowsSection).getByRole('button', { name: 'Original title' }),
     ).toBeVisible()
 
     const input = screen.getByRole<HTMLInputElement>('textbox', {
-      name: 'Rename'
+      name: 'Rename',
     })
     await user.clear(input)
     await user.type(input, 'Updated title{Enter}')
@@ -380,11 +383,11 @@ describe('ChatHistoryScreen', () => {
     renderScreen(groupsWithTitle('Original title'))
 
     await user.hover(
-      within(recentRegion()).getByRole('button', { name: 'Copy as markdown' })
+      within(recentRegion()).getByRole('button', { name: 'Copy as markdown' }),
     )
 
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Copy as markdown'
+      'Copy as markdown',
     )
   })
 
@@ -398,11 +401,11 @@ describe('ChatHistoryScreen', () => {
     expect(
       within(menu)
         .getAllByRole('menuitem')
-        .map((item) => item.textContent)
+        .map((item) => item.textContent),
     ).toEqual(['Rename', 'Delete'])
     await user.click(within(menu).getByRole('menuitem', { name: 'Rename' }))
     const input = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: 'Rename'
+      name: 'Rename',
     })
 
     expect(input).toHaveFocus()
@@ -416,7 +419,7 @@ describe('ChatHistoryScreen', () => {
   it('emits trimmed rename and renders the parent-updated title', async () => {
     const user = userEvent.setup()
     const { emitted, rerender } = renderScreen(
-      groupsWithTitle('Original title')
+      groupsWithTitle('Original title'),
     )
     const input = await openRename(user)
 
@@ -428,7 +431,7 @@ describe('ChatHistoryScreen', () => {
     await rerender({ groups: groupsWithTitle('Findable title') })
 
     expect(
-      within(recentRegion()).getByRole('button', { name: 'Findable title' })
+      within(recentRegion()).getByRole('button', { name: 'Findable title' }),
     ).toBeVisible()
   })
 
@@ -442,7 +445,7 @@ describe('ChatHistoryScreen', () => {
 
     expect(screen.queryByRole('textbox', { name: 'Rename' })).toBeNull()
     expect(
-      within(recentRegion()).getByRole('button', { name: 'Original title' })
+      within(recentRegion()).getByRole('button', { name: 'Original title' }),
     ).toBeVisible()
     expect(screen.queryByText('Discarded')).toBeNull()
     expect(emitted().rename).toBeUndefined()
@@ -466,7 +469,7 @@ describe('ChatHistoryScreen', () => {
     renderScreen(groupsWithTitle('Original title'))
 
     const trigger = within(recentRegion()).getByRole('button', {
-      name: 'Chat options'
+      name: 'Chat options',
     })
     await user.click(trigger)
     await screen.findByRole('menuitem', { name: 'Rename' })
@@ -487,7 +490,7 @@ describe('ChatHistoryScreen', () => {
 
     expect(screen.queryByRole('textbox', { name: 'Rename' })).toBeNull()
     expect(
-      within(recentRegion()).getByRole('button', { name: 'Original title' })
+      within(recentRegion()).getByRole('button', { name: 'Original title' }),
     ).toBeVisible()
     expect(emitted().rename).toBeUndefined()
   })
@@ -504,9 +507,9 @@ describe('ChatHistoryScreen', () => {
           workflowName: 'Portrait retouch',
           isOpen: true,
           isCurrent: false,
-          items: [item]
-        }
-      ]
+          items: [item],
+        },
+      ],
     })
     const input = await openRename(user, 0, 'workflows')
 
@@ -523,14 +526,14 @@ describe('ChatHistoryScreen', () => {
             workflowName: 'Lighting study',
             isOpen: true,
             isCurrent: false,
-            items: [itemOf({ ...originalSession, workflowId: 'wf-2' })]
-          }
-        ]
-      }
+            items: [itemOf({ ...originalSession, workflowId: 'wf-2' })],
+          },
+        ],
+      },
     })
 
     const moved = await screen.findByRole<HTMLInputElement>('textbox', {
-      name: 'Rename'
+      name: 'Rename',
     })
     expect(moved).toHaveFocus()
     expect(moved.value).toBe('Half typed')
@@ -554,7 +557,7 @@ describe('ChatHistoryScreen', () => {
     renderScreen(groupsWithTitle('   '))
 
     expect(
-      within(recentRegion()).getByRole('button', { name: 'Untitled' })
+      within(recentRegion()).getByRole('button', { name: 'Untitled' }),
     ).toBeVisible()
   })
 
@@ -581,9 +584,9 @@ describe('ChatHistoryScreen', () => {
           workflowName: 'Portrait retouch',
           isOpen: true,
           isCurrent: false,
-          items: [item]
-        }
-      ]
+          items: [item],
+        },
+      ],
     })
     const input = await openRename(user, 0, 'workflows')
 
@@ -600,15 +603,15 @@ describe('ChatHistoryScreen', () => {
             workflowName: 'Lighting study',
             isOpen: true,
             isCurrent: false,
-            items: [itemOf({ ...originalSession, workflowId: 'wf-2' })]
-          }
-        ]
-      }
+            items: [itemOf({ ...originalSession, workflowId: 'wf-2' })],
+          },
+        ],
+      },
     })
 
     expect(emitted().rename).toBeUndefined()
     expect(
-      screen.queryByRole('button', { name: 'Renamed mid-move' })
+      screen.queryByRole('button', { name: 'Renamed mid-move' }),
     ).toBeNull()
   })
 
@@ -635,7 +638,7 @@ describe('ChatHistoryScreen', () => {
   it.for([
     { state: 'open', isOpen: true, collapseFirst: false },
     { state: 'closed', isOpen: false, collapseFirst: false },
-    { state: 'manually collapsed', isOpen: false, collapseFirst: true }
+    { state: 'manually collapsed', isOpen: false, collapseFirst: true },
   ])(
     'moves the active rename editor and draft to the $state workflow row when a newer chat pushes the 5th Recent chat out',
     async ({ isOpen, collapseFirst }) => {
@@ -646,40 +649,40 @@ describe('ChatHistoryScreen', () => {
           title: 'Chat 1',
           updatedAt: 500,
           titleSource: 'server',
-          workflowId: 'wf-1'
+          workflowId: 'wf-1',
         },
         {
           id: 'thread-2',
           title: 'Chat 2',
           updatedAt: 400,
           titleSource: 'server',
-          workflowId: 'wf-1'
+          workflowId: 'wf-1',
         },
         {
           id: 'thread-3',
           title: 'Chat 3',
           updatedAt: 300,
           titleSource: 'server',
-          workflowId: 'wf-1'
+          workflowId: 'wf-1',
         },
         {
           id: 'thread-4',
           title: 'Chat 4',
           updatedAt: 200,
           titleSource: 'server',
-          workflowId: 'wf-1'
+          workflowId: 'wf-1',
         },
         {
           id: 'thread-5',
           title: 'Chat 5',
           updatedAt: 100,
           titleSource: 'server',
-          workflowId: 'wf-target'
-        }
+          workflowId: 'wf-target',
+        },
       ]
       const workflowsById = new Map([
         ['wf-1', { name: 'Portrait retouch', isOpen: true }],
-        ['wf-target', { name: 'Target workflow', isOpen }]
+        ['wf-target', { name: 'Target workflow', isOpen }],
       ])
       const { emitted, rerender } = renderScreen(
         buildHistoryGroups({
@@ -687,13 +690,13 @@ describe('ChatHistoryScreen', () => {
           activeSessionId: null,
           currentWorkflowId: 'wf-1',
           workflowsById,
-          fallbackWorkflowName: 'Untitled workflow'
-        })
+          fallbackWorkflowName: 'Untitled workflow',
+        }),
       )
 
       if (collapseFirst) {
         const targetToggle = within(workflowsRegion()).getByRole('button', {
-          name: 'Target workflow'
+          name: 'Target workflow',
         })
         await user.click(targetToggle)
         expect(targetToggle).toHaveAttribute('aria-expanded', 'false')
@@ -702,12 +705,12 @@ describe('ChatHistoryScreen', () => {
       const recent = within(recentRegion())
       await user.click(
         recent.getAllByRole('button', {
-          name: 'Chat options'
-        })[4]
+          name: 'Chat options',
+        })[4],
       )
       await user.click(await screen.findByRole('menuitem', { name: 'Rename' }))
       const input = await screen.findByRole<HTMLInputElement>('textbox', {
-        name: 'Rename'
+        name: 'Rename',
       })
       await user.clear(input)
       await user.type(input, 'Draft title')
@@ -718,9 +721,9 @@ describe('ChatHistoryScreen', () => {
           title: 'Newest chat',
           updatedAt: 600,
           titleSource: 'server',
-          workflowId: 'wf-1'
+          workflowId: 'wf-1',
         },
-        ...cachedSessions
+        ...cachedSessions,
       ]
       await rerender({
         groups: buildHistoryGroups({
@@ -728,14 +731,14 @@ describe('ChatHistoryScreen', () => {
           activeSessionId: null,
           currentWorkflowId: 'wf-1',
           workflowsById,
-          fallbackWorkflowName: 'Untitled workflow'
-        })
+          fallbackWorkflowName: 'Untitled workflow',
+        }),
       })
 
       const workflows = within(workflowsRegion())
       const movedInput = await workflows.findByRole<HTMLInputElement>(
         'textbox',
-        { name: 'Rename' }
+        { name: 'Rename' },
       )
       expect(screen.getAllByRole('textbox', { name: 'Rename' })).toHaveLength(1)
       expect(movedInput).toHaveFocus()
@@ -744,13 +747,13 @@ describe('ChatHistoryScreen', () => {
 
       await user.type(movedInput, ' saved{Enter}')
       expect(emitted().rename).toEqual([['thread-5', 'Draft title saved']])
-    }
+    },
   )
 
   it('clears the active rename when the renamed chat is removed from history', async () => {
     const user = userEvent.setup()
     const { emitted, rerender } = renderScreen(
-      groupsWithTwoRows('Second title')
+      groupsWithTwoRows('Second title'),
     )
     const input = await openRename(user, 1)
 

@@ -34,7 +34,7 @@ export class ContextMenu {
   /** The item named `name`, or the submenu item litegraph names `name >`. */
   menuItem(name: string): Locator {
     return this.anyMenu.getByRole('menuitem', {
-      name: new RegExp(`^${escapeRegExp(name)}( >)?$`)
+      name: new RegExp(`^${escapeRegExp(name)}( >)?$`),
     })
   }
 
@@ -54,7 +54,7 @@ export class ContextMenu {
           area === 'padding'
             ? parseFloat(getComputedStyle(element).paddingLeft) / 2
             : width / 2,
-        y: height / 2
+        y: height / 2,
       }
     }, area)
     await item.hover({ position })
@@ -69,7 +69,7 @@ export class ContextMenu {
         .filter((element) => item.contains(element))
         .map((element) => getComputedStyle(element).backgroundColor)
         .find(
-          (color) => color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent'
+          (color) => color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent',
         )
       return { row, content }
     })
@@ -90,7 +90,7 @@ export class ContextMenu {
         paddingBottom: style.paddingBottom,
         paddingLeft: style.paddingLeft,
         paddingRight: style.paddingRight,
-        paddingTop: style.paddingTop
+        paddingTop: style.paddingTop,
       }
     })
   }
@@ -140,7 +140,7 @@ export class ContextMenu {
         const initialTransform = {
           x: ds.offset[0],
           y: ds.offset[1],
-          scale: ds.scale
+          scale: ds.scale,
         }
         const initialNode = nodeElement.getBoundingClientRect()
         const initialMenu = menu.getBoundingClientRect()
@@ -164,8 +164,8 @@ export class ContextMenu {
                 menuRect.x -
                   (nodeRect.x + (initialMenu.x - initialNode.x) * scale),
                 menuRect.y -
-                  (nodeRect.y + (initialMenu.y - initialNode.y) * scale)
-              )
+                  (nodeRect.y + (initialMenu.y - initialNode.y) * scale),
+              ),
             )
           }
 
@@ -174,15 +174,15 @@ export class ContextMenu {
             errors,
             nodeMovement: Math.hypot(
               finalNode.x - initialNode.x,
-              finalNode.y - initialNode.y
-            )
+              finalNode.y - initialNode.y,
+            ),
           }
         } finally {
           ds.offset = [initialTransform.x, initialTransform.y]
           ds.scale = initialTransform.scale
         }
       },
-      { nodeElement, motion }
+      { nodeElement, motion },
     )
   }
 
@@ -193,7 +193,7 @@ export class ContextMenu {
   async clickMenuEntry(name: string): Promise<void> {
     await this.page
       .locator('.litemenu-entry:visible, [role="menuitem"]:visible', {
-        hasText: name
+        hasText: name,
       })
       .last()
       .click()
@@ -201,7 +201,7 @@ export class ContextMenu {
 
   litegraphMenuContaining(name: string): Locator {
     return this.litegraphContextMenu.filter({
-      has: this.page.getByRole('menuitem', { name, exact: true })
+      has: this.page.getByRole('menuitem', { name, exact: true }),
     })
   }
 
@@ -235,7 +235,7 @@ export class ContextMenu {
         cancelable: true,
         button: 2,
         clientX: x + width / 2,
-        clientY: y + height / 2
+        clientY: y + height / 2,
       })
       element.dispatchEvent(event)
       await new Promise((resolve) => setTimeout(resolve))
@@ -249,7 +249,7 @@ export class ContextMenu {
     await locator.dispatchEvent('contextmenu', {
       bubbles: true,
       cancelable: true,
-      button: 2
+      button: 2,
     })
     await expect(this.anyMenu).toBeVisible()
     return this
@@ -271,7 +271,7 @@ export class ContextMenu {
     await Promise.all([
       this.ariaMenu.waitFor({ state: 'hidden' }),
       this.litegraphMenu.waitFor({ state: 'hidden' }),
-      this.litegraphContextMenu.waitFor({ state: 'hidden' })
+      this.litegraphContextMenu.waitFor({ state: 'hidden' }),
     ])
   }
 }

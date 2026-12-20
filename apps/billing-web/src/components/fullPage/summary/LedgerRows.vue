@@ -16,12 +16,12 @@ const { t } = useI18n()
 const deductions = computed(() =>
   ledger.balance === undefined
     ? ledger.discounts
-    : [...ledger.discounts, ledger.balance]
+    : [...ledger.discounts, ledger.balance],
 )
 
 /** Deductions continue the item list unless a Subtotal divides them off. */
 const continuesItems = computed(
-  () => ledger.items.length > 0 && ledger.subtotal === undefined
+  () => ledger.items.length > 0 && ledger.subtotal === undefined,
 )
 </script>
 
@@ -52,7 +52,7 @@ const continuesItems = computed(
       :class="
         cn(
           'm-0 flex list-none flex-col gap-4 p-0',
-          continuesItems ? 'pt-4' : 'pt-6'
+          continuesItems ? 'pt-4' : 'pt-6',
         )
       "
     >

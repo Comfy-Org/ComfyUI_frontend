@@ -13,21 +13,21 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import type { DeploymentCompatibilityMark } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import {
   COMPATIBILITY_WAIT_MS,
-  noticeMissingNodes
+  noticeMissingNodes,
 } from '@/platform/workspace/noticeMissingNodes'
 import {
   openWorkflowNeedsDeploymentDialog,
-  preloadWorkflowNeedsDeploymentDialog
+  preloadWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import type {
   CompatibilityCheck,
-  MarkFor
+  MarkFor,
 } from '@/platform/workspace/workflowDeploymentOffer'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
@@ -37,21 +37,21 @@ vi.mock(import('@/composables/useFeatureFlags'))
 const offered = vi.hoisted(() => ({ value: true }))
 vi.mock(
   import('@/platform/workspace/composables/useDeploymentSwitcherOffered'),
-  () => ({ useDeploymentSwitcherOffered: () => computed(() => offered.value) })
+  () => ({ useDeploymentSwitcherOffered: () => computed(() => offered.value) }),
 )
 
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'), () => ({
   openCreateCustomDeploymentDialog: vi.fn(),
   openDeployCustomNodesDialog: vi.fn(),
   openWorkflowNeedsDeploymentDialog: vi.fn(),
-  preloadWorkflowNeedsDeploymentDialog: vi.fn(async () => true)
+  preloadWorkflowNeedsDeploymentDialog: vi.fn(async () => true),
 }))
 
 vi.mock(import('@/platform/workspace/openWorkflowForCheck'), () => ({
   openWorkflowForCheck: () => ({
     nodeTypes: ['BiRefNet', 'EmptyImage', 'SaveImage'],
-    missingNodeTypes: ['BiRefNet']
-  })
+    missingNodeTypes: ['BiRefNet'],
+  }),
 }))
 
 type ActiveWorkflow = NonNullable<
@@ -66,28 +66,28 @@ const deployment: WorkspaceDeployment = {
   release_id: 'rel-3',
   status: 'ready',
   created_at: '2026-10-01T00:00:00Z',
-  can_start: false
+  can_start: false,
 }
 
 const stopped: WorkspaceDeployment = {
   ...deployment,
   deployment_id: 'dep-stopped',
-  status: 'stopped'
+  status: 'stopped',
 }
 
 const UNSUPPORTED: MissingNodeType[] = [
-  { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false }
+  { type: 'BiRefNet', cnrId: 'comfyui-birefnet', isReplaceable: false },
 ]
 
 const RUNS: DeploymentCompatibilityMark = { kind: 'runs' }
 const LACKS_BIREFNET: DeploymentCompatibilityMark = {
   kind: 'missing',
-  nodeTypes: ['BiRefNet']
+  nodeTypes: ['BiRefNet'],
 }
 
 const cloudMark = shallowRef<DeploymentCompatibilityMark | null>(null)
 const deploymentMarks = shallowRef<Record<string, DeploymentCompatibilityMark>>(
-  {}
+  {},
 )
 const markFor: MarkFor = (id) =>
   id === null ? cloudMark.value : (deploymentMarks.value[id] ?? null)
@@ -97,7 +97,7 @@ const check: CompatibilityCheck = {
   markFor,
   failedCheckNodeTypes: () =>
     checkFailed.value ? ['BiRefNet', 'EmptyImage', 'SaveImage'] : null,
-  retryPending: () => retryPending.value
+  retryPending: () => retryPending.value,
 }
 
 function checkAnswers(marks: Record<string, DeploymentCompatibilityMark>) {
@@ -108,13 +108,13 @@ function checkAnswers(marks: Record<string, DeploymentCompatibilityMark>) {
 function listing(
   served: boolean,
   bootDeployment: WorkspaceDeployment | null,
-  items: WorkspaceDeployment[] = []
+  items: WorkspaceDeployment[] = [],
 ) {
   const store = useDeploymentPickStore()
   store.state = served
     ? reduceDeploymentPick(
         { phase: 'idle' },
-        loadedEvent({ builds_visible: true, items, pick_required: false })
+        loadedEvent({ builds_visible: true, items, pick_required: false }),
       )
     : { phase: 'hidden' }
   store.bootDeployment = bootDeployment
@@ -129,14 +129,14 @@ function listingAnswersLater(): () => void {
   vi.spyOn(useDeploymentPickStore(), 'loadOnce').mockReturnValue(
     new Promise<void>((resolve) => {
       answer = resolve
-    })
+    }),
   )
   return answer
 }
 
 function anotherWorkflowOpens() {
   useWorkflowStore().activeWorkflow = fromPartial<ActiveWorkflow>({
-    path: 'workflows/other.json'
+    path: 'workflows/other.json',
   })
 }
 
@@ -147,7 +147,7 @@ function workflowOnScreen(workflow: Partial<ActiveWorkflow> = {}) {
   useWorkflowStore().activeWorkflow = fromPartial<ActiveWorkflow>({
     path: 'workflows/missing.json',
     graph,
-    ...workflow
+    ...workflow,
   })
 }
 
@@ -175,23 +175,23 @@ describe(noticeMissingNodes, () => {
     it.for([
       {
         finds: 'a ready deployment that runs this workflow',
-        marks: { 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET }
+        marks: { 'dep-1': RUNS, 'dep-stopped': LACKS_BIREFNET },
       },
       {
         finds: 'that only a stopped deployment runs this workflow',
-        marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS }
+        marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': RUNS },
       },
       {
         finds: 'that every deployment lacks its nodes',
-        marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET }
+        marks: { 'dep-1': LACKS_BIREFNET, 'dep-stopped': LACKS_BIREFNET },
       },
       {
         finds: 'a deployment it could not check and none that runs it',
         marks: {
           'dep-1': LACKS_BIREFNET,
-          'dep-stopped': { kind: 'unknown' }
-        }
-      }
+          'dep-stopped': { kind: 'unknown' },
+        },
+      },
     ] satisfies {
       finds: string
       marks: Record<string, DeploymentCompatibilityMark>
@@ -336,27 +336,27 @@ describe(noticeMissingNodes, () => {
       when: 'the editor is not on Comfy Cloud',
       offer: false,
       boot: null,
-      nodes: UNSUPPORTED
+      nodes: UNSUPPORTED,
     },
     {
       when: 'it runs on a deployment',
       offer: true,
       boot: deployment,
-      nodes: UNSUPPORTED
+      nodes: UNSUPPORTED,
     },
     {
       when: 'every missing node has a replacement',
       offer: true,
       boot: null,
-      nodes: [{ type: 'OldSampler', isReplaceable: true }]
+      nodes: [{ type: 'OldSampler', isReplaceable: true }],
     },
     {
       when: 'the workspace has a deployment the compatibility check is off for',
       offer: true,
       boot: null,
       nodes: UNSUPPORTED,
-      deployments: [deployment]
-    }
+      deployments: [deployment],
+    },
   ] satisfies {
     when: string
     offer: boolean
@@ -374,7 +374,7 @@ describe(noticeMissingNodes, () => {
 
       expect(useErrorOverlayStore().isErrorOverlayOpenFor(ROOT)).toBe(true)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('shows the error overlay before the deployments listing answers', () => {
@@ -391,13 +391,13 @@ describe(noticeMissingNodes, () => {
     {
       answers: 'within the wait',
       after: DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS - 1,
-      calls: 1
+      calls: 1,
     },
     {
       answers: 'after the wait',
       after: DEPLOYMENT_LISTING_MISSING_NODES_WAIT_MS,
-      calls: 0
-    }
+      calls: 0,
+    },
   ])(
     'opens the dialog only when the deployments listing answers $answers',
     async ({ after, calls }) => {
@@ -413,7 +413,7 @@ describe(noticeMissingNodes, () => {
       await noticed
 
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledTimes(calls)
-    }
+    },
   )
 
   it('opens no dialog for a workflow no longer active when the deployments listing never answers', async () => {
@@ -445,12 +445,12 @@ describe(noticeMissingNodes, () => {
   it.for([
     {
       when: 'the user closed the error overlay',
-      meanwhile: () => useErrorOverlayStore().dismissErrorOverlay(ROOT)
+      meanwhile: () => useErrorOverlayStore().dismissErrorOverlay(ROOT),
     },
     {
       when: 'another workflow is in front',
-      meanwhile: anotherWorkflowOpens
-    }
+      meanwhile: anotherWorkflowOpens,
+    },
   ])(
     'does not open the dialog when, by the time the listing answers, $when',
     async ({ meanwhile }) => {
@@ -464,7 +464,7 @@ describe(noticeMissingNodes, () => {
       await noticed
 
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('opens no dialog, so shows no load error, when the dialog cannot load', async () => {
@@ -515,7 +515,7 @@ describe(noticeMissingNodes, () => {
 
   it('still opens the dialog for nodes a reopened workflow left to the error overlay, once a workflow with them is brought in', async () => {
     const rmbg: MissingNodeType[] = [
-      { type: 'RMBG', cnrId: 'comfyui-rmbg', isReplaceable: false }
+      { type: 'RMBG', cnrId: 'comfyui-rmbg', isReplaceable: false },
     ]
     listing(true, null)
     workflowMissing(rmbg)
@@ -534,7 +534,7 @@ describe(noticeMissingNodes, () => {
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledOnce()
 
     const others: MissingNodeType[] = [
-      { type: 'RMBG', cnrId: 'comfyui-rmbg', isReplaceable: false }
+      { type: 'RMBG', cnrId: 'comfyui-rmbg', isReplaceable: false },
     ]
     workflowMissing(others)
     await noticeMissingNodes(ROOT, others, check)
@@ -557,7 +557,7 @@ describe(noticeMissingNodes, () => {
     listing(true, null)
     workflowMissing(UNSUPPORTED)
     vi.mocked(openWorkflowNeedsDeploymentDialog).mockRejectedValueOnce(
-      new Error('chunk failed')
+      new Error('chunk failed'),
     )
     await noticeMissingNodes(ROOT, UNSUPPORTED, check)
     await noticeMissingNodes(ROOT, UNSUPPORTED, check)
@@ -570,7 +570,7 @@ describe(noticeMissingNodes, () => {
       type: 'BiRefNet',
       cnrId: 'comfyui-birefnet',
       isReplaceable: false,
-      nodeId
+      nodeId,
     }))
     listing(true, null)
     workflowMissing(UNSUPPORTED)

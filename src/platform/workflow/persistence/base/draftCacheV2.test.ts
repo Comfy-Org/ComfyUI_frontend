@@ -13,7 +13,7 @@ import {
   removeOrphanedEntries,
   resolveDraftKey,
   touchOrder,
-  upsertEntry
+  upsertEntry,
 } from './draftCacheV2'
 import { hashPath } from './hashUtil'
 
@@ -50,8 +50,8 @@ describe('draftCacheV2', () => {
         {
           name: 'a',
           isTemporary: true,
-          updatedAt: Date.now()
-        }
+          updatedAt: Date.now(),
+        },
       )
 
       expect(updated.order).toHaveLength(1)
@@ -64,12 +64,12 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
       index = upsertEntry(index, 'workflows/b.json', {
         name: 'b',
         isTemporary: true,
-        updatedAt: 2000
+        updatedAt: 2000,
       }).index
 
       const keyA = hashPath('workflows/a.json')
@@ -79,7 +79,7 @@ describe('draftCacheV2', () => {
       const { index: updated } = upsertEntry(index, 'workflows/a.json', {
         name: 'a-updated',
         isTemporary: false,
-        updatedAt: 3000
+        updatedAt: 3000,
       })
 
       expect(updated.order).toEqual([keyB, keyA])
@@ -96,7 +96,7 @@ describe('draftCacheV2', () => {
           index,
           `workflows/draft${i}.json`,
           { name: `draft${i}`, isTemporary: true, updatedAt: i },
-          limit
+          limit,
         ).index
       }
 
@@ -106,7 +106,7 @@ describe('draftCacheV2', () => {
         index,
         'workflows/new.json',
         { name: 'new', isTemporary: true, updatedAt: 100 },
-        limit
+        limit,
       )
 
       expect(updated.order).toHaveLength(3)
@@ -121,14 +121,14 @@ describe('draftCacheV2', () => {
         index,
         'workflows/only.json',
         { name: 'only', isTemporary: true, updatedAt: 1000 },
-        1
+        1,
       ).index
 
       const { index: updated, evicted } = upsertEntry(
         index,
         'workflows/only.json',
         { name: 'only-updated', isTemporary: true, updatedAt: 2000 },
-        1
+        1,
       )
 
       expect(updated.order).toHaveLength(1)
@@ -142,12 +142,12 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/test.json', {
         name: 'test',
         isTemporary: true,
-        updatedAt: Date.now()
+        updatedAt: Date.now(),
       }).index
 
       const { index: updated, removedKey } = removeEntry(
         index,
-        'workflows/test.json'
+        'workflows/test.json',
       )
 
       expect(updated.order).toHaveLength(0)
@@ -159,7 +159,7 @@ describe('draftCacheV2', () => {
       const index = createEmptyIndex()
       const { index: updated, removedKey } = removeEntry(
         index,
-        'workflows/missing.json'
+        'workflows/missing.json',
       )
 
       expect(updated).toBe(index)
@@ -173,26 +173,26 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/old.json', {
         name: 'old',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
 
       const result = moveEntry(
         index,
         'workflows/old.json',
         'workflows/new.json',
-        'new'
+        'new',
       )
 
       expect(result).not.toBeNull()
       expect(result!.index.entries[result!.newKey].name).toBe('new')
       expect(result!.index.entries[result!.newKey].path).toBe(
-        'workflows/new.json'
+        'workflows/new.json',
       )
       expect(getEntryByPath(result!.index, 'workflows/new.json')).toMatchObject(
         {
           name: 'new',
-          path: 'workflows/new.json'
-        }
+          path: 'workflows/new.json',
+        },
       )
       expect(getEntryByPath(result!.index, 'workflows/old.json')).toBeNull()
     })
@@ -202,14 +202,14 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/old.json', {
         name: 'old',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
 
       const result = moveEntry(
         index,
         'workflows/old.json',
         'workflows/new.json',
-        'new'
+        'new',
       )
 
       expect(result!.oldKey).toBe(result!.newKey)
@@ -222,19 +222,19 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/ewip.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
 
       const result = moveEntry(
         index,
         'workflows/ewip.json',
         'workflows/4hbab.json',
-        'renamed'
+        'renamed',
       )
 
       expect(result!.oldKey).toBe(result!.newKey)
       expect(
-        getEntryByPath(result!.index, 'workflows/4hbab.json')
+        getEntryByPath(result!.index, 'workflows/4hbab.json'),
       ).toMatchObject({ name: 'renamed', path: 'workflows/4hbab.json' })
       expect(getEntryByPath(result!.index, 'workflows/ewip.json')).toBeNull()
     })
@@ -245,7 +245,7 @@ describe('draftCacheV2', () => {
         index,
         'workflows/missing.json',
         'workflows/new.json',
-        'new'
+        'new',
       )
       expect(result).toBeNull()
     })
@@ -255,19 +255,19 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
       index = upsertEntry(index, 'workflows/b.json', {
         name: 'b',
         isTemporary: true,
-        updatedAt: 2000
+        updatedAt: 2000,
       }).index
 
       const result = moveEntry(
         index,
         'workflows/a.json',
         'workflows/b.json',
-        'b-renamed'
+        'b-renamed',
       )
       expect(result).toBeNull()
     })
@@ -277,19 +277,19 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
       index = upsertEntry(index, 'workflows/b.json', {
         name: 'b',
         isTemporary: true,
-        updatedAt: 2000
+        updatedAt: 2000,
       }).index
 
       const result = moveEntry(
         index,
         'workflows/a.json',
         'workflows/c.json',
-        'c'
+        'c',
       )
 
       const keyB = hashPath('workflows/b.json')
@@ -302,7 +302,7 @@ describe('draftCacheV2', () => {
       return upsertEntry(createEmptyIndex(), path, {
         name,
         isTemporary: false,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
     }
 
@@ -310,11 +310,11 @@ describe('draftCacheV2', () => {
       const cached = indexWith('workflows/a.json', 'a')
 
       expect(adoptContendedSlot(cached, cached, 'workflows/a.json')).toBe(
-        cached
+        cached,
       )
       expect(adoptContendedSlot(cached, null, 'workflows/a.json')).toBe(cached)
       expect(
-        adoptContendedSlot(cached, createEmptyIndex(), 'workflows/a.json')
+        adoptContendedSlot(cached, createEmptyIndex(), 'workflows/a.json'),
       ).toBe(cached)
     })
 
@@ -324,7 +324,7 @@ describe('draftCacheV2', () => {
         cached,
         'workflows/a.json',
         'workflows/b.json',
-        'b'
+        'b',
       )!.index
 
       const adopted = adoptContendedSlot(cached, stored, 'workflows/a.json')
@@ -342,13 +342,13 @@ describe('draftCacheV2', () => {
         indexWith('workflows/a.json', 'a'),
         'workflows/a.json',
         'workflows/b.json',
-        'b'
+        'b',
       )!.index
 
       const adopted = adoptContendedSlot(
         createEmptyIndex(),
         stored,
-        'workflows/a.json'
+        'workflows/a.json',
       )
 
       const slot = hashPath('workflows/a.json')
@@ -363,12 +363,12 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
       index = upsertEntry(index, 'workflows/b.json', {
         name: 'b',
         isTemporary: true,
-        updatedAt: 2000
+        updatedAt: 2000,
       }).index
 
       expect(getMostRecentKey(index)).toBe(hashPath('workflows/b.json'))
@@ -385,7 +385,7 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/test.json', {
         name: 'test',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
 
       const entry = getEntryByPath(index, 'workflows/test.json')
@@ -405,12 +405,12 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
       index = upsertEntry(index, 'workflows/b.json', {
         name: 'b',
         isTemporary: true,
-        updatedAt: 2000
+        updatedAt: 2000,
       }).index
 
       const existingKeys = new Set([hashPath('workflows/a.json')])
@@ -426,17 +426,17 @@ describe('draftCacheV2', () => {
       index = upsertEntry(index, 'workflows/a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1000
+        updatedAt: 1000,
       }).index
       index = upsertEntry(index, 'workflows/b.json', {
         name: 'b',
         isTemporary: true,
-        updatedAt: 2000
+        updatedAt: 2000,
       }).index
       index = upsertEntry(index, 'workflows/c.json', {
         name: 'c',
         isTemporary: true,
-        updatedAt: 3000
+        updatedAt: 3000,
       }).index
 
       const keyA = hashPath('workflows/a.json')
@@ -452,14 +452,14 @@ describe('draftCacheV2', () => {
     const drafts = [
       { key: 'unsaved', path: 'unsaved.json', data: '{}' },
       { key: 'closed', path: 'closed.json', data: '{"saved":true}' },
-      { key: 'open', path: 'open.json', data: '{"saved":true}' }
+      { key: 'open', path: 'open.json', data: '{"saved":true}' },
     ]
 
     expect(
       selectRedundantDrafts(drafts, {
         matchesSaved: (_path, data) => data === '{"saved":true}',
-        isOpen: (path) => path === 'open.json'
-      })
+        isOpen: (path) => path === 'open.json',
+      }),
     ).toEqual([drafts[1]])
   })
 
@@ -468,7 +468,7 @@ describe('draftCacheV2', () => {
       const { index } = upsertEntry(createEmptyIndex(), 'a.json', {
         name: 'a',
         isTemporary: true,
-        updatedAt: 1
+        updatedAt: 1,
       })
 
       const result = removeKeys(index, [hashPath('a.json')])

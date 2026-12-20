@@ -9,7 +9,7 @@ import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCu
 import { useMissingNodeDeploymentOffer } from '@/platform/workspace/composables/useMissingNodeDeploymentOffer'
 import {
   loadedEvent,
-  reduceDeploymentPick
+  reduceDeploymentPick,
 } from '@/platform/workspace/deploymentPickState'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
@@ -21,7 +21,7 @@ import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
 vi.mock(
-  import('@/platform/workspace/composables/useMissingNodeDeploymentOffer')
+  import('@/platform/workspace/composables/useMissingNodeDeploymentOffer'),
 )
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'))
 
@@ -44,9 +44,9 @@ function loadDeployments(ids: string[]) {
         release_id: `rel-${id}`,
         status: 'ready',
         created_at: '2026-10-01T00:00:00Z',
-        can_start: false
-      }))
-    })
+        can_start: false,
+      })),
+    }),
   )
 }
 
@@ -54,10 +54,10 @@ beforeEach(() => {
   offer.value = null
   needsDeployment.value = true
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
-    computed(() => needsDeployment.value)
+    computed(() => needsDeployment.value),
   )
   vi.mocked(useMissingNodeDeploymentOffer).mockReturnValue({
-    offer: computed(() => offer.value)
+    offer: computed(() => offer.value),
   } as ReturnType<typeof useMissingNodeDeploymentOffer>)
   vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValue(true)
 })
@@ -95,7 +95,7 @@ describe('useCustomDeploymentSetup', () => {
 
     expect(open).toHaveBeenCalledExactlyOnceWith(
       NEW_DEPLOYMENT_FOR_WORKFLOW,
-      'errors_panel'
+      'errors_panel',
     )
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
@@ -109,7 +109,7 @@ describe('useCustomDeploymentSetup', () => {
 
     expect(open).toHaveBeenCalledExactlyOnceWith(
       NEW_DEPLOYMENT_FOR_WORKFLOW,
-      'errors_panel'
+      'errors_panel',
     )
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
@@ -131,7 +131,7 @@ describe('useCustomDeploymentSetup', () => {
 
     expect(open).not.toHaveBeenCalled()
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-      'errors_panel'
+      'errors_panel',
     )
   })
 
@@ -142,7 +142,7 @@ describe('useCustomDeploymentSetup', () => {
     useCustomDeploymentSetup().setUp()
 
     expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-      'errors_panel'
+      'errors_panel',
     )
   })
 
@@ -153,10 +153,10 @@ describe('useCustomDeploymentSetup', () => {
         {
           type: 'VHS_VideoCombine',
           cnrId: 'comfyui-videohelpersuite',
-          isReplaceable: false
-        }
+          isReplaceable: false,
+        },
       ],
-      covers: true
+      covers: true,
     },
     {
       missing: 'a core node beside a custom node',
@@ -164,22 +164,22 @@ describe('useCustomDeploymentSetup', () => {
         {
           type: 'VHS_VideoCombine',
           cnrId: 'comfyui-videohelpersuite',
-          isReplaceable: false
+          isReplaceable: false,
         },
-        { type: 'NewCoreNode', cnrId: 'comfy-core', isReplaceable: false }
+        { type: 'NewCoreNode', cnrId: 'comfy-core', isReplaceable: false },
       ],
-      covers: false
+      covers: false,
     },
     {
       missing: 'a node from an unknown pack',
       nodeTypes: ['UnknownNode'],
-      covers: false
+      covers: false,
     },
     {
       missing: 'a custom node with no pack id',
       nodeTypes: [{ type: 'QwenImage21Cache', isReplaceable: false }],
-      covers: false
-    }
+      covers: false,
+    },
   ])(
     'a custom deployment covers every missing node with $missing: $covers',
     ({ nodeTypes, covers }) => {
@@ -189,8 +189,8 @@ describe('useCustomDeploymentSetup', () => {
       useMissingNodesErrorStore().setMissingNodeTypes(ROOT, nodeTypes)
 
       expect(useCustomDeploymentSetup().coversEveryMissingNode.value).toBe(
-        covers
+        covers,
       )
-    }
+    },
   )
 })

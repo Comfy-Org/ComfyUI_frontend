@@ -13,31 +13,31 @@ describe('LocalWidgetWrites', () => {
       name: 'holds a differing doc value while the write is out',
       noted: [setWidget('hello')],
       docValue: 'stale',
-      held: true
+      held: true,
     },
     {
       name: 'settles on the doc value the write carried',
       noted: [setWidget('hello')],
       docValue: 'hello',
-      held: false
+      held: false,
     },
     {
       name: 'compares by value, not identity',
       noted: [setWidget([1, 2])],
       docValue: [1, 2],
-      held: false
+      held: false,
     },
     {
       name: 'keeps only the latest local value of a register',
       noted: [setWidget('hel'), setWidget('hello')],
       docValue: 'hel',
-      held: true
+      held: true,
     },
     {
       name: 'ignores registers nothing local wrote',
       noted: [setWidget('hello', 'seed')],
       docValue: 'anything',
-      held: false
+      held: false,
     },
     {
       name: 'ignores interior writes',
@@ -48,11 +48,11 @@ describe('LocalWidgetWrites', () => {
           widget: 'text',
           value: 'hello',
           path: ['host'],
-          inner_widget: 'text'
-        } satisfies GraphOperation
+          inner_widget: 'text',
+        } satisfies GraphOperation,
       ],
       docValue: 'anything',
-      held: false
+      held: false,
     },
     {
       name: 'ignores other op kinds',
@@ -60,12 +60,12 @@ describe('LocalWidgetWrites', () => {
         {
           op: 'delete_node',
           node_id: 7,
-          removed_links: []
-        } satisfies GraphOperation
+          removed_links: [],
+        } satisfies GraphOperation,
       ],
       docValue: 'anything',
-      held: false
-    }
+      held: false,
+    },
   ])('$name', ({ noted, docValue, held }) => {
     const writes = new LocalWidgetWrites()
     writes.note(noted)
@@ -93,7 +93,7 @@ describe('LocalWidgetWrites', () => {
     writes.note([setWidget('hello'), setWidget(5, 'seed')])
     expect(writes.holds('7', 'text', 'agent')).toBe(true)
     expect(writes.settle([setWidget('hello'), setWidget(5, 'seed')])).toEqual([
-      setWidget('hello')
+      setWidget('hello'),
     ])
     expect(writes.settle([setWidget('hello')])).toEqual([])
   })

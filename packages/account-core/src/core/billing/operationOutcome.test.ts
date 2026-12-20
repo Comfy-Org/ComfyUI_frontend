@@ -11,7 +11,7 @@ function read(overrides: Partial<OperationOutcomeReadOptions> = {}) {
     operationId: 'op-1',
     token: 'scoped-session-1',
     resolveUrl: (route) => `https://cloud.test/api${route}`,
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -19,7 +19,7 @@ function neverAnswering(): typeof fetch {
   return (_input, init) =>
     new Promise((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () =>
-        reject(new DOMException('aborted', 'AbortError'))
+        reject(new DOMException('aborted', 'AbortError')),
       )
     })
 }
@@ -42,7 +42,7 @@ describe('readOperationOutcome', () => {
     expect(init).toMatchObject({ method: 'GET', credentials: 'omit' })
     expect(init?.body).toBeUndefined()
     expect(fetchRequests()[0].headers.get('Authorization')).toBe(
-      'Bearer scoped-session-1'
+      'Bearer scoped-session-1',
     )
   })
 
@@ -52,16 +52,16 @@ describe('readOperationOutcome', () => {
       respondToFetch(OUTCOME_URL, () => Response.json({ status }))
 
       await expect(read()).resolves.toEqual({ kind: 'outcome', status })
-    }
+    },
   )
 
   it.for([
     { status: 401, code: 'INVALID_CREDENTIAL' },
     { status: 403, code: 'HANDOFF_DISABLED' },
-    { status: 404, code: 'NOT_FOUND' }
+    { status: 404, code: 'NOT_FOUND' },
   ])('reads a $status $code as a refusal', async ({ status, code }) => {
     respondToFetch(OUTCOME_URL, () =>
-      Response.json({ code, message: 'no' }, { status })
+      Response.json({ code, message: 'no' }, { status }),
     )
 
     await expect(read()).resolves.toEqual({ kind: 'refused' })
@@ -71,24 +71,27 @@ describe('readOperationOutcome', () => {
     {
       name: 'a server error',
       answer: () =>
-        Response.json({ code: 'INTERNAL_ERROR', message: 'x' }, { status: 500 })
+        Response.json(
+          { code: 'INTERNAL_ERROR', message: 'x' },
+          { status: 500 },
+        ),
     },
     {
       name: 'a session check Cloud could not make',
-      answer: () => new Response(null, { status: 503 })
+      answer: () => new Response(null, { status: 503 }),
     },
     {
       name: 'a request that never reached Cloud',
-      answer: () => Promise.reject(new TypeError('offline'))
+      answer: () => Promise.reject(new TypeError('offline')),
     },
     {
       name: 'a status this build does not know',
-      answer: () => Response.json({ status: 'refunded' })
+      answer: () => Response.json({ status: 'refunded' }),
     },
     {
       name: 'an answer that is not JSON',
-      answer: () => new Response('<html>', { status: 200 })
-    }
+      answer: () => new Response('<html>', { status: 200 }),
+    },
   ])('reads $name as no answer, not as a refusal', async ({ answer }) => {
     respondToFetch(OUTCOME_URL, answer)
 
@@ -107,7 +110,7 @@ describe('readOperationOutcome', () => {
     const caller = new AbortController()
     const reading = read({
       fetchImpl: neverAnswering(),
-      signal: caller.signal
+      signal: caller.signal,
     })
 
     caller.abort()

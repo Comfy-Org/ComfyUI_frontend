@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 
 import {
   STALE_SESSION_CLIENT_ID,
-  agentLocalRunTest as test
+  agentLocalRunTest as test,
 } from '@e2e/fixtures/agentLocalRunClientIdFixture'
 import { QueuePanel } from '@e2e/fixtures/components/QueuePanel'
 import { COMFY_SOCKET_SID } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -19,9 +19,9 @@ test.describe(
         runningOutline,
         outputImage,
         outputFilename,
-        openPeer
+        openPeer,
       },
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       expect(turnPosts()).toHaveLength(1)
@@ -37,7 +37,7 @@ test.describe(
 
       const queuePanel = new QueuePanel(page)
       await expect(
-        queuePanel.overlay.getByText(/^Current node:.*25%$/)
+        queuePanel.overlay.getByText(/^Current node:.*25%$/),
       ).toBeVisible()
 
       await Promise.all([finishRunForUser(jobId), peer.finishRunForUser(jobId)])
@@ -46,7 +46,9 @@ test.describe(
       await expect(outputImage).toBeVisible()
       await expect(outputImage).toHaveAttribute(
         'src',
-        new RegExp(outputFilename(jobId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        new RegExp(
+          outputFilename(jobId).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        ),
       )
 
       await queuePanel.open()
@@ -62,7 +64,7 @@ test.describe(
       test.use({ socketReportsId: false })
 
       test('the turn omits client_id rather than borrowing a stale one', async ({
-        rig: { turnPosts }
+        rig: { turnPosts },
       }) => {
         expect(turnPosts()).toHaveLength(1)
         const [body] = turnPosts()
@@ -78,9 +80,9 @@ test.describe(
           settleExecutionFrames,
           finishRunForUser,
           runningOutline,
-          outputImage
+          outputImage,
         },
-        page
+        page,
       }) => {
         const jobId = 'agent-local-run-unaddressed'
         await expect(harness.sourceNode).toBeVisible()
@@ -99,5 +101,5 @@ test.describe(
         await expect(outputImage).toHaveCount(0)
       })
     })
-  }
+  },
 )

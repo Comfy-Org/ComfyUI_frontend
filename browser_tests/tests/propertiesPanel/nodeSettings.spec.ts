@@ -61,7 +61,7 @@ test.describe('Properties panel - Node settings', { tag: '@vue-nodes' }, () => {
             const selected = window.app!.canvas.selected_nodes
             const node = Object.values(selected)[0]
             return node.color != null
-          })
+          }),
         )
         .toBe(true)
     })
@@ -75,7 +75,7 @@ test.describe('Properties panel - Node settings', { tag: '@vue-nodes' }, () => {
             const selected = window.app!.canvas.selected_nodes
             const node = Object.values(selected)[0]
             return node.color != null
-          })
+          }),
         )
         .toBe(true)
 
@@ -87,7 +87,7 @@ test.describe('Properties panel - Node settings', { tag: '@vue-nodes' }, () => {
             const selected = window.app!.canvas.selected_nodes
             const node = Object.values(selected)[0]
             return node.color
-          })
+          }),
         )
         .toBeFalsy()
     })

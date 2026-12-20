@@ -17,7 +17,7 @@ import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError
 import {
   MAX_SCHEDULED_REFRESH_RETRIES,
   TOKEN_REFRESH_BUFFER_MS,
-  WORKSPACE_STORAGE_KEYS
+  WORKSPACE_STORAGE_KEYS,
 } from '@/platform/workspace/workspaceConstants'
 import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
 import type { AuthHeader } from '@comfyorg/api-client/authTypes'
@@ -28,7 +28,7 @@ const WorkspaceIdentitySchema = zWorkspaceWithRole.pick({
   id: true,
   name: true,
   type: true,
-  role: true
+  role: true,
 })
 
 const WorkspaceTokenResponseSchema = z.object({
@@ -37,7 +37,7 @@ const WorkspaceTokenResponseSchema = z.object({
   user_id: z.string().optional(),
   workspace: zWorkspaceWithRole.pick({ id: true, name: true, type: true }),
   role: zWorkspaceWithRole.shape.role,
-  permissions: z.array(z.string())
+  permissions: z.array(z.string()),
 })
 
 export type WorkspaceTokenResponse = z.infer<
@@ -58,7 +58,7 @@ const PERMANENT_AUTH_ERROR_CODES = new Set([
   'SSO_REQUIRED',
   'WORKSPACE_NOT_FOUND',
   'INVALID_FIREBASE_TOKEN',
-  'NOT_AUTHENTICATED'
+  'NOT_AUTHENTICATED',
 ])
 
 function isPermanentAuthError(err: unknown): err is WorkspaceAuthError {
@@ -77,37 +77,37 @@ function isTransientAuthError(err: unknown): err is WorkspaceAuthError {
 function notAuthenticatedError(): WorkspaceAuthError {
   return new WorkspaceAuthError(
     t('workspaceAuth.errors.notAuthenticated'),
-    'NOT_AUTHENTICATED'
+    'NOT_AUTHENTICATED',
   )
 }
 
 function tokenExchangeFailedError(error: string): WorkspaceAuthError {
   return new WorkspaceAuthError(
     t('workspaceAuth.errors.tokenExchangeFailed', { error }),
-    'TOKEN_EXCHANGE_FAILED'
+    'TOKEN_EXCHANGE_FAILED',
   )
 }
 
 function tokenExchangeErrorForStatus(
   status: number,
-  body: ErrorResponse
+  body: ErrorResponse,
 ): WorkspaceAuthError {
   if (status === 401) {
     return new WorkspaceAuthError(
       t('workspaceAuth.errors.invalidFirebaseToken'),
-      'INVALID_FIREBASE_TOKEN'
+      'INVALID_FIREBASE_TOKEN',
     )
   }
   if (status === 403) {
     return new WorkspaceAuthError(
       t('workspaceAuth.errors.accessDenied'),
-      isSsoRequiredRefusal(status, body) ? 'SSO_REQUIRED' : 'ACCESS_DENIED'
+      isSsoRequiredRefusal(status, body) ? 'SSO_REQUIRED' : 'ACCESS_DENIED',
     )
   }
   if (status === 404) {
     return new WorkspaceAuthError(
       t('workspaceAuth.errors.workspaceNotFound'),
-      'WORKSPACE_NOT_FOUND'
+      'WORKSPACE_NOT_FOUND',
     )
   }
   return tokenExchangeFailedError(body.message)
@@ -129,7 +129,7 @@ function parseMintedToken(rawData: unknown, ownerUid: string): MintedToken {
     token: data.token,
     expiresAt,
     workspace: { ...data.workspace, role: data.role },
-    ownerUid
+    ownerUid,
   }
 }
 
@@ -161,7 +161,7 @@ export interface LegacyWorkspaceTokenRailDeps {
   switchWorkspace: (workspaceId: string) => Promise<void>
   endWorkspaceSession: (
     revokedWorkspaceId?: string,
-    refusalCode?: string
+    refusalCode?: string,
   ) => boolean
   persistWorkspaceIdentity: (workspace: WorkspaceIdentity) => void
   clearSessionStorage: () => void
@@ -185,7 +185,7 @@ export function createLegacyWorkspaceTokenRail({
   clearSessionStorage,
   surfacePermanentAuthError,
   reportTransientRecoveryFailure,
-  reportPermanentAuthFailure
+  reportPermanentAuthFailure,
 }: LegacyWorkspaceTokenRailDeps) {
   const workspaceToken = ref<string | null>(null)
   const workspaceTokenExpiresAt = ref<number | null>(null)
@@ -261,20 +261,20 @@ export function createLegacyWorkspaceTokenRail({
     stopRefreshTimer()
     const timeUntilRefreshBuffer = Math.max(
       0,
-      timeUntilExpiry - TOKEN_REFRESH_BUFFER_MS
+      timeUntilExpiry - TOKEN_REFRESH_BUFFER_MS,
     )
     refreshTimerId = setTimeout(
       () => {
         void refreshToken()
       },
-      Math.min(delayMs, timeUntilRefreshBuffer)
+      Math.min(delayMs, timeUntilRefreshBuffer),
     )
     return true
   }
 
   function isStaleWorkspaceRequest(
     capturedRequestId: number,
-    ownerUid?: string | null
+    ownerUid?: string | null,
   ): boolean {
     return (
       capturedRequestId !== refreshRequestId ||
@@ -286,7 +286,7 @@ export function createLegacyWorkspaceTokenRail({
     workspace: WorkspaceIdentity,
     token: string,
     expiresAt: number,
-    ownerUid: string
+    ownerUid: string,
   ): void {
     persistWorkspaceIdentity(workspace)
     const persisted =
@@ -294,7 +294,7 @@ export function createLegacyWorkspaceTokenRail({
         'ok' &&
       safeSessionStorage.setItem(
         WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
-        expiresAt.toString()
+        expiresAt.toString(),
       ) === 'ok' &&
       safeSessionStorage.setItem(WORKSPACE_STORAGE_KEYS.OWNER_UID, ownerUid) ===
         'ok'
@@ -315,20 +315,20 @@ export function createLegacyWorkspaceTokenRail({
 
   function readStoredSession(): StoredSession | null {
     const workspaceJson = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
     )
     const token = safeSessionStorage.getItem(WORKSPACE_STORAGE_KEYS.TOKEN)
     const expiresAtStr = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.EXPIRES_AT
+      WORKSPACE_STORAGE_KEYS.EXPIRES_AT,
     )
     const ownerUid = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.OWNER_UID
+      WORKSPACE_STORAGE_KEYS.OWNER_UID,
     )
     if (!workspaceJson || !token || !expiresAtStr || !ownerUid) return null
     if (!isCurrentUser(ownerUid)) return null
 
     const parseResult = WorkspaceIdentitySchema.safeParse(
-      JSON.parse(workspaceJson)
+      JSON.parse(workspaceJson),
     )
     if (!parseResult.success) return null
 
@@ -336,7 +336,7 @@ export function createLegacyWorkspaceTokenRail({
       workspace: parseResult.data,
       token,
       expiresAt: parseInt(expiresAtStr, 10),
-      ownerUid
+      ownerUid,
     }
   }
 
@@ -383,15 +383,15 @@ export function createLegacyWorkspaceTokenRail({
       method: 'POST',
       headers: {
         Authorization: `Bearer ${firebaseToken}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(workspaceId ? { workspace_id: workspaceId } : {})
+      body: JSON.stringify(workspaceId ? { workspace_id: workspaceId } : {}),
     })
 
     if (!response.ok) {
       throw tokenExchangeErrorForStatus(
         response.status,
-        await parseErrorResponse(response)
+        await parseErrorResponse(response),
       )
     }
 
@@ -415,7 +415,7 @@ export function createLegacyWorkspaceTokenRail({
 
       if (isStaleWorkspaceRequest(capturedRequestId, ownerUid)) {
         console.warn(
-          'Aborting stale workspace switch: workspace context changed before commit'
+          'Aborting stale workspace switch: workspace context changed before commit',
         )
         return
       }
@@ -437,7 +437,7 @@ export function createLegacyWorkspaceTokenRail({
       if (isStaleWorkspaceRequest(capturedRequestId, capturedOwnerUid)) {
         console.warn(
           'Aborting stale workspace switch: workspace context changed before error commit',
-          err
+          err,
         )
         return
       }
@@ -485,7 +485,7 @@ export function createLegacyWorkspaceTokenRail({
   // The workspace selection itself is invalid (revoked or deleted), so
   // abandoning it can help — unlike a plain auth failure.
   function isWorkspaceSelectionInvalid(
-    err: unknown
+    err: unknown,
   ): err is WorkspaceAuthError {
     return (
       err instanceof WorkspaceAuthError &&
@@ -511,7 +511,7 @@ export function createLegacyWorkspaceTokenRail({
 
   function handleRecoveryFailure(
     err: unknown,
-    failedWorkspaceId?: string
+    failedWorkspaceId?: string,
   ): void {
     let invalidSelectionHandled = false
     if (isPermanentRecoveryFailure(err)) {
@@ -520,7 +520,7 @@ export function createLegacyWorkspaceTokenRail({
         failedWorkspaceId && isWorkspaceSelectionInvalid(err)
           ? failedWorkspaceId
           : undefined,
-        err.code
+        err.code,
       )
       if (hadContext) {
         surfacePermanentAuthError(err, 'legacy_recovery_refused')
@@ -535,7 +535,7 @@ export function createLegacyWorkspaceTokenRail({
   async function canRecheckAfterInFlightSwitch(
     inFlight: Promise<void>,
     ownerUid: string,
-    targetWorkspaceId: string | undefined
+    targetWorkspaceId: string | undefined,
   ): Promise<boolean> {
     await inFlight.catch(() => {})
     if (!isCurrentUser(ownerUid)) return false
@@ -543,7 +543,7 @@ export function createLegacyWorkspaceTokenRail({
   }
 
   function canStartRecoveryMint(
-    targetWorkspaceId: string | undefined
+    targetWorkspaceId: string | undefined,
   ): targetWorkspaceId is string {
     if (!targetWorkspaceId || Date.now() < recoveryCooldownUntil) return false
     return isCloud || activeWorkspaceId() === targetWorkspaceId
@@ -551,7 +551,7 @@ export function createLegacyWorkspaceTokenRail({
 
   async function recoverWorkspaceToken(
     ownerUid: string,
-    targetWorkspaceId: string | undefined
+    targetWorkspaceId: string | undefined,
   ): Promise<string | null> {
     if (!canStartRecoveryMint(targetWorkspaceId)) return null
     try {
@@ -577,7 +577,7 @@ export function createLegacyWorkspaceTokenRail({
    * null so callers fail closed rather than downgrade to the personal identity.
    */
   async function ensureWorkspaceToken(
-    preferredWorkspaceId?: string
+    preferredWorkspaceId?: string,
   ): Promise<string | null> {
     const ownerUid = currentUserUid()
     if (!ownerUid) return null
@@ -594,7 +594,7 @@ export function createLegacyWorkspaceTokenRail({
       const mayRecheck = await canRecheckAfterInFlightSwitch(
         inFlightSwitchPromise,
         ownerUid,
-        targetWorkspaceId
+        targetWorkspaceId,
       )
       if (!mayRecheck) return null
     }
@@ -603,7 +603,7 @@ export function createLegacyWorkspaceTokenRail({
   }
 
   async function ensureWorkspaceAuthHeader(
-    preferredWorkspaceId?: string
+    preferredWorkspaceId?: string,
   ): Promise<AuthHeader | null> {
     const token = await ensureWorkspaceToken(preferredWorkspaceId)
     return token ? { Authorization: `Bearer ${token}` } : null
@@ -612,25 +612,25 @@ export function createLegacyWorkspaceTokenRail({
   function endRefreshOnPermanentError(
     err: WorkspaceAuthError,
     workspaceId: string,
-    capturedRequestId: number
+    capturedRequestId: number,
   ): void {
     if (isStaleWorkspaceRequest(capturedRequestId)) return
     reportPermanentAuthFailure(err, 'legacy_refresh_permanent')
     console.error('Workspace access revoked or auth invalid:', err)
     endWorkspaceSession(
       isWorkspaceSelectionInvalid(err) ? workspaceId : undefined,
-      err.code
+      err.code,
     )
   }
 
   async function waitForRefreshBackoff(
     attempt: number,
-    err: unknown
+    err: unknown,
   ): Promise<void> {
     const delayMs = refreshBackoffMs(attempt)
     console.warn(
       `Token refresh failed (attempt ${attempt + 1}/${REFRESH_ATTEMPT_MAX_RETRIES + 1}), retrying in ${delayMs}ms:`,
-      err
+      err,
     )
     await delay(delayMs)
   }
@@ -638,19 +638,19 @@ export function createLegacyWorkspaceTokenRail({
   function preserveTokenAfterExhaustedRefresh(err: unknown): void {
     error.value = null
     const retryScheduled = scheduleTokenRefreshRetry(
-      refreshBackoffMs(REFRESH_ATTEMPT_MAX_RETRIES)
+      refreshBackoffMs(REFRESH_ATTEMPT_MAX_RETRIES),
     )
     console.warn(
       retryScheduled
         ? 'Failed to refresh workspace token after retries; preserving existing valid token and retrying later:'
         : 'Failed to refresh workspace token after retries; preserving existing valid token until expiry:',
-      err
+      err,
     )
   }
 
   function settleExhaustedRefresh(
     err: unknown,
-    capturedRequestId: number
+    capturedRequestId: number,
   ): void {
     if (isStaleWorkspaceRequest(capturedRequestId)) return
     if (isTransientAuthError(err) && hasValidWorkspaceToken()) {
@@ -678,7 +678,7 @@ export function createLegacyWorkspaceTokenRail({
     for (let attempt = 0; attempt <= REFRESH_ATTEMPT_MAX_RETRIES; attempt++) {
       if (isStaleWorkspaceRequest(capturedRequestId)) {
         console.warn(
-          'Aborting stale token refresh: workspace context changed during refresh'
+          'Aborting stale token refresh: workspace context changed during refresh',
         )
         return
       }
@@ -709,7 +709,7 @@ export function createLegacyWorkspaceTokenRail({
       return null
     }
     return {
-      Authorization: `Bearer ${workspaceToken.value}`
+      Authorization: `Bearer ${workspaceToken.value}`,
     }
   }
 
@@ -760,6 +760,6 @@ export function createLegacyWorkspaceTokenRail({
     retireLegacyToken,
     dispose,
     stopRefreshTimer,
-    clearLegacyContext
+    clearLegacyContext,
   }
 }

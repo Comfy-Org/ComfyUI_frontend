@@ -15,7 +15,7 @@ const hueBackground = computed(() => `hsl(${hue}, 100%, 50%)`)
 
 const handleStyle = computed(() => ({
   left: `${saturation.value}%`,
-  top: `${100 - value.value}%`
+  top: `${100 - value.value}%`,
 }))
 
 function updateFromPointer(e: PointerEvent) {

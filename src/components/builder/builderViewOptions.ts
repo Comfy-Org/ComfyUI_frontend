@@ -4,7 +4,7 @@ import { useApp } from '@/scripts/appInstance'
 
 export function setWorkflowDefaultView(
   workflow: LoadedComfyWorkflow,
-  openAsApp: boolean
+  openAsApp: boolean,
 ) {
   workflow.initialMode = openAsApp ? 'app' : 'graph'
   const extra = useApp().rootGraphOrUndefined?.extra
@@ -12,6 +12,6 @@ export function setWorkflowDefaultView(
   extra.linearMode = openAsApp
   workflow.changeTracker.captureCanvasState()
   useTelemetry()?.trackDefaultViewSet({
-    default_view: openAsApp ? 'app' : 'graph'
+    default_view: openAsApp ? 'app' : 'graph',
   })
 }

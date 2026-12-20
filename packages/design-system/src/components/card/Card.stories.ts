@@ -11,7 +11,7 @@ const meta: Meta<typeof Card> = {
   tags: ['autodocs'],
   args: { surface: 'background' },
   argTypes: {
-    surface: { control: 'select', options: ['background', 'secondary'] }
+    surface: { control: 'select', options: ['background', 'secondary'] },
   },
   render: (args) => ({
     components: { Button, Card, CardFooter, CardHeader },
@@ -29,8 +29,8 @@ const meta: Meta<typeof Card> = {
           <Button variant="primary" size="lg">Save</Button>
         </CardFooter>
       </Card>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta

@@ -3,7 +3,7 @@ import { promiseTimeout } from '@vueuse/core'
 
 import type {
   ComfyDesktop2Bridge,
-  ComfyTemplateInputAsset
+  ComfyTemplateInputAsset,
 } from '@comfyorg/comfyui-desktop-bridge-types'
 
 type BridgeProvider = () => ComfyDesktop2Bridge | undefined
@@ -19,7 +19,7 @@ const NO_ASSETS: readonly ComfyTemplateInputAsset[] = []
 
 export async function resolveTemplateInputAssets(
   templateId: string,
-  getBridge: BridgeProvider
+  getBridge: BridgeProvider,
 ): Promise<readonly ComfyTemplateInputAsset[]> {
   const bridge = getBridge()
   if (!bridge?.getTemplateInputAssets || bridge.isRemote?.()) return []
@@ -28,7 +28,7 @@ export async function resolveTemplateInputAssets(
     return (
       (await Promise.race([
         bridge.getTemplateInputAssets(templateId),
-        promiseTimeout(LOOKUP_TIMEOUT_MS).then(() => NO_ASSETS)
+        promiseTimeout(LOOKUP_TIMEOUT_MS).then(() => NO_ASSETS),
       ])) ?? NO_ASSETS
     )
   } catch {
@@ -38,7 +38,7 @@ export async function resolveTemplateInputAssets(
 
 export function getPendingTemplateSampleInputs(
   inputs: readonly TemplateInput[],
-  assets: readonly ComfyTemplateInputAsset[]
+  assets: readonly ComfyTemplateInputAsset[],
 ): TemplateInput[] {
   return inputs.filter(
     (input) =>
@@ -46,8 +46,8 @@ export function getPendingTemplateSampleInputs(
         (asset) =>
           asset.filename === input.file &&
           asset.mediaType === input.mediaType &&
-          asset.availability === 'present'
-      )
+          asset.availability === 'present',
+      ),
   )
 }
 
@@ -56,14 +56,14 @@ export function startMissingTemplateInputDownloads(
   assets: readonly ComfyTemplateInputAsset[],
   {
     getBridge,
-    reportError
+    reportError,
   }: {
     getBridge: BridgeProvider
     reportError: (error: unknown) => void
-  }
+  },
 ): void {
   const missingAssets = assets.filter(
-    ({ availability }) => availability === 'missing'
+    ({ availability }) => availability === 'missing',
   )
   if (!missingAssets.length) return
 
@@ -80,7 +80,7 @@ export function startMissingTemplateInputDownloads(
       const result = await downloadInput(templateId, assetId)
       if (result.status === 'not-started' && !firstError) {
         firstError = new Error(
-          `Template input download not started: ${result.reason}`
+          `Template input download not started: ${result.reason}`,
         )
       }
     } catch (error) {

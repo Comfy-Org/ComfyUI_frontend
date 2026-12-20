@@ -25,14 +25,14 @@ const rows = computed(() => {
     {
       key: 'vertices',
       label: t('load3d.stats.vertices'),
-      count: stats.vertices
+      count: stats.vertices,
     },
     { key: 'edges', label: t('load3d.stats.edges'), count: stats.edges },
     {
       key: 'triangles',
       label: t('load3d.stats.triangles'),
-      count: stats.triangles
-    }
+      count: stats.triangles,
+    },
   ].map(({ count, ...row }) => ({ ...row, value: formatter.format(count) }))
 })
 </script>

@@ -7,7 +7,7 @@ import type { NextInvoiceInputs } from './useNextInvoice'
 import { deriveNextInvoice } from './useNextInvoice'
 
 function makeSubscription(
-  overrides: Partial<SubscriptionInfo> = {}
+  overrides: Partial<SubscriptionInfo> = {},
 ): SubscriptionInfo {
   return {
     isActive: true,
@@ -20,7 +20,7 @@ function makeSubscription(
     isCancelled: false,
     hasFunds: true,
     agentHasFunds: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -37,9 +37,9 @@ function makePlan(overrides: Partial<Plan> = {}): Plan {
     seat_summary: {
       seat_count: 1,
       total_cost_cents: 2000,
-      total_credits_cents: 2000
+      total_credits_cents: 2000,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -56,14 +56,14 @@ const teamCreditStops: TeamCreditStops = {
         action: 'subscribe',
         list_price_cents: 32000,
         price_cents: 30400,
-        period_charge_cents: 30400
+        period_charge_cents: 30400,
       },
       yearly: {
         action: 'subscribe',
         list_price_cents: 32000,
         price_cents: 28800,
-        period_charge_cents: 345600
-      }
+        period_charge_cents: 345600,
+      },
     },
     {
       id: 'stop-640',
@@ -72,20 +72,20 @@ const teamCreditStops: TeamCreditStops = {
         action: 'subscribe',
         list_price_cents: 64000,
         price_cents: 60800,
-        period_charge_cents: 60800
+        period_charge_cents: 60800,
       },
       yearly: {
         action: 'subscribe',
         list_price_cents: 64000,
         price_cents: 57600,
-        period_charge_cents: 691200
-      }
-    }
-  ]
+        period_charge_cents: 691200,
+      },
+    },
+  ],
 }
 
 function makeInputs(
-  overrides: Partial<NextInvoiceInputs> = {}
+  overrides: Partial<NextInvoiceInputs> = {},
 ): NextInvoiceInputs {
   return {
     subscription: makeSubscription(),
@@ -93,7 +93,7 @@ function makeInputs(
     plans: [makePlan()],
     teamCreditStops: null,
     currentTeamCreditStop: null,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -102,7 +102,7 @@ describe(deriveNextInvoice, () => {
     expect(deriveNextInvoice(makeInputs())).toEqual({
       amountCents: 2000,
       renewalDate: '2026-08-01T00:00:00Z',
-      duration: 'MONTHLY'
+      duration: 'MONTHLY',
     })
   })
 
@@ -115,8 +115,8 @@ describe(deriveNextInvoice, () => {
       currentTeamCreditStop: {
         id: 'stop-320',
         credits_monthly: 32000,
-        stop_usd: 320
-      }
+        stop_usd: 320,
+      },
     })
 
     expect(deriveNextInvoice(inputs)?.amountCents).toBe(30400)
@@ -129,14 +129,14 @@ describe(deriveNextInvoice, () => {
       currentTeamCreditStop: {
         id: 'stop-640',
         credits_monthly: 64000,
-        stop_usd: 640
-      }
+        stop_usd: 640,
+      },
     })
 
     expect(deriveNextInvoice(inputs)).toEqual({
       amountCents: 57600 * 12,
       renewalDate: '2026-08-01T00:00:00Z',
-      duration: 'ANNUAL'
+      duration: 'ANNUAL',
     })
   })
 
@@ -144,28 +144,28 @@ describe(deriveNextInvoice, () => {
     const inputs = makeInputs({
       subscription: makeSubscription({
         duration: 'ANNUAL',
-        planSlug: 'standard-yearly'
+        planSlug: 'standard-yearly',
       }),
       planSlug: 'standard-yearly',
       plans: [
         makePlan({
           slug: 'standard-yearly',
           duration: 'ANNUAL',
-          price_cents: 21600
-        })
-      ]
+          price_cents: 21600,
+        }),
+      ],
     })
 
     expect(deriveNextInvoice(inputs)).toEqual({
       amountCents: 21600,
       renewalDate: '2026-08-01T00:00:00Z',
-      duration: 'ANNUAL'
+      duration: 'ANNUAL',
     })
   })
 
   it('passes a null renewalDate through (scheduled-cancellation window)', () => {
     const inputs = makeInputs({
-      subscription: makeSubscription({ renewalDate: null })
+      subscription: makeSubscription({ renewalDate: null }),
     })
 
     expect(deriveNextInvoice(inputs)?.renewalDate).toBeNull()
@@ -177,8 +177,8 @@ describe(deriveNextInvoice, () => {
       currentTeamCreditStop: {
         id: 'stop-unknown',
         credits_monthly: 1000,
-        stop_usd: 10
-      }
+        stop_usd: 10,
+      },
     })
 
     expect(deriveNextInvoice(inputs)?.amountCents).toBe(2000)
@@ -188,23 +188,23 @@ describe(deriveNextInvoice, () => {
     ['no subscription', { subscription: null }],
     [
       'inactive subscription',
-      { subscription: makeSubscription({ isActive: false }) }
+      { subscription: makeSubscription({ isActive: false }) },
     ],
     [
       'cancelled subscription',
-      { subscription: makeSubscription({ isCancelled: true }) }
+      { subscription: makeSubscription({ isCancelled: true }) },
     ],
     ['unresolvable plan slug', { planSlug: 'unknown-plan' }],
     [
       'annual sub whose slug resolves only to a monthly plan',
-      { subscription: makeSubscription({ duration: 'ANNUAL' }) }
+      { subscription: makeSubscription({ duration: 'ANNUAL' }) },
     ],
     ['empty plan list (legacy billing)', { plans: [] }],
-    ['zero-price plan (free tier)', { plans: [makePlan({ price_cents: 0 })] }]
+    ['zero-price plan (free tier)', { plans: [makePlan({ price_cents: 0 })] }],
   ] satisfies [string, Partial<NextInvoiceInputs>][])(
     'returns null for %s',
     ([, overrides]) => {
       expect(deriveNextInvoice(makeInputs(overrides))).toBeNull()
-    }
+    },
   )
 })

@@ -63,6 +63,6 @@ export function useLoad3dDrag(options: UseLoad3dDragOptions) {
     dragMessage,
     handleDragOver,
     handleDragLeave,
-    handleDrop
+    handleDrop,
   }
 }

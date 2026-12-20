@@ -11,7 +11,7 @@ import {
   sparkline,
   trendArrow,
   trendDirection,
-  zScore
+  zScore,
 } from './perf-stats'
 
 interface PerfMeasurement {
@@ -74,28 +74,28 @@ const REPORTED_METRICS: MetricDef[] = [
   {
     key: 'styleRecalcDurationMs',
     label: 'style recalc duration',
-    unit: 'ms'
+    unit: 'ms',
   },
   { key: 'layouts', label: 'layout count', unit: '', minAbsDelta: 5 },
   {
     key: 'styleRecalcs',
     label: 'style recalc count',
     unit: '',
-    minAbsDelta: 5
+    minAbsDelta: 5,
   },
   { key: 'taskDurationMs', label: 'task duration', unit: 'ms' },
   { key: 'scriptDurationMs', label: 'script duration', unit: 'ms' },
   { key: 'totalBlockingTimeMs', label: 'TBT', unit: 'ms' },
   { key: 'heapUsedBytes', label: 'heap used', unit: 'bytes' },
   { key: 'domNodes', label: 'DOM nodes', unit: '', minAbsDelta: 5 },
-  { key: 'eventListeners', label: 'event listeners', unit: '', minAbsDelta: 5 }
+  { key: 'eventListeners', label: 'event listeners', unit: '', minAbsDelta: 5 },
 ]
 
 /** Target: P5 FPS ≥ 52 */
 const TARGET_P5_FPS = 52
 
 function groupByName(
-  measurements: PerfMeasurement[]
+  measurements: PerfMeasurement[],
 ): Map<string, PerfMeasurement[]> {
   const map = new Map<string, PerfMeasurement[]>()
   for (const m of measurements) {
@@ -127,7 +127,7 @@ function loadHistoricalReports(): PerfReport[] {
 function getHistoricalStats(
   reports: PerfReport[],
   testName: string,
-  metric: MetricKey
+  metric: MetricKey,
 ): MetricStats {
   const values: number[] = []
   for (const r of reports) {
@@ -144,10 +144,10 @@ function getHistoricalStats(
 function getHistoricalTimeSeries(
   reports: PerfReport[],
   testName: string,
-  metric: MetricKey
+  metric: MetricKey,
 ): number[] {
   const sorted = [...reports].sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
   )
   const values: number[] = []
   for (const r of sorted) {
@@ -179,7 +179,7 @@ function formatDelta(pct: number | null): string {
 
 function getMetricValue(
   sample: PerfMeasurement,
-  key: MetricKey
+  key: MetricKey,
 ): number | null {
   const value = sample[key]
   return Number.isFinite(value) ? value : null
@@ -195,7 +195,7 @@ function meanMetric(samples: PerfMeasurement[], key: MetricKey): number | null {
 
 function medianMetric(
   samples: PerfMeasurement[],
-  key: MetricKey
+  key: MetricKey,
 ): number | null {
   const values = samples
     .map((s) => getMetricValue(s, key))
@@ -226,21 +226,21 @@ function isFrameMetric(key: MetricKey): key is FrameMetricKey {
 
 function frameSampled(
   samples: PerfMeasurement[],
-  key: FrameMetricKey
+  key: FrameMetricKey,
 ): PerfMeasurement[] {
   return samples.filter((s) => (getMetricValue(s, key) ?? 0) > 0)
 }
 
 function sampledFrameMetric(
   samples: PerfMeasurement[],
-  key: FrameMetricKey
+  key: FrameMetricKey,
 ): number | null {
   return medianMetric(frameSampled(samples, key), key)
 }
 
 function reportedMedian(
   samples: PerfMeasurement[],
-  key: MetricKey
+  key: MetricKey,
 ): number | null {
   return isFrameMetric(key)
     ? sampledFrameMetric(samples, key)
@@ -249,11 +249,11 @@ function reportedMedian(
 
 function reportedMean(
   samples: PerfMeasurement[],
-  key: MetricKey
+  key: MetricKey,
 ): number | null {
   return meanMetric(
     isFrameMetric(key) ? frameSampled(samples, key) : samples,
-    key
+    key,
   )
 }
 
@@ -264,7 +264,7 @@ interface FpsTargetTally {
 }
 
 function tallyFpsTarget(
-  prGroups: Map<string, PerfMeasurement[]>
+  prGroups: Map<string, PerfMeasurement[]>,
 ): FpsTargetTally {
   const tally: FpsTargetTally = { below: 0, sampled: 0, unsampled: 0 }
   for (const prSamples of prGroups.values()) {
@@ -291,14 +291,14 @@ function percentDelta(prVal: number, baseVal: number): number | null {
 
 function baselineMedian(
   baseSamples: PerfMeasurement[] | undefined,
-  key: MetricKey
+  key: MetricKey,
 ): number | null {
   return baseSamples?.length ? reportedMedian(baseSamples, key) : null
 }
 
 function formatIfPresent(
   value: number | null,
-  format: (value: number) => string
+  format: (value: number) => string,
 ): string | null {
   return value === null ? null : format(value)
 }
@@ -311,25 +311,25 @@ function p5FpsPart(p95Frame: number): string {
 
 function scenarioSummary(
   testName: string,
-  prSamples: PerfMeasurement[]
+  prSamples: PerfMeasurement[],
 ): string | null {
   const parts = [
     formatIfPresent(
       sampledFrameMetric(prSamples, 'frameDurationMs'),
-      (ms) => `${frameTimeToFps(ms).toFixed(1)} avg FPS`
+      (ms) => `${frameTimeToFps(ms).toFixed(1)} avg FPS`,
     ),
     formatIfPresent(
       sampledFrameMetric(prSamples, 'p95FrameDurationMs'),
-      p5FpsPart
+      p5FpsPart,
     ),
     formatIfPresent(
       medianMetric(prSamples, 'totalBlockingTimeMs'),
-      (ms) => `${ms.toFixed(0)}ms TBT`
+      (ms) => `${ms.toFixed(0)}ms TBT`,
     ),
     formatIfPresent(
       medianMetric(prSamples, 'heapUsedBytes'),
-      (bytes) => `${formatBytes(bytes)} heap`
-    )
+      (bytes) => `${formatBytes(bytes)} heap`,
+    ),
   ].filter((part): part is string => part !== null)
 
   return parts.length > 0 ? `**${testName}**: ${parts.join(' · ')}` : null
@@ -337,7 +337,7 @@ function scenarioSummary(
 
 function performanceNotice(
   { below, unsampled }: FpsTargetTally,
-  regressions: number
+  regressions: number,
 ): string[] {
   const notice: string[] = []
   const fpsMiss = `❌ **${plural(below, 'scenario')} below the ≥${TARGET_P5_FPS} P5 FPS target**`
@@ -345,23 +345,23 @@ function performanceNotice(
   if (below > 0 && regressions > 0) {
     notice.push(
       `> ${fpsMiss} · ${regressed}. Expand the scenario timings and regressions below and profile the affected scenarios before merging.`,
-      ''
+      '',
     )
   } else if (below > 0) {
     notice.push(
       `> ❌ **${plural(below, 'scenario')} below the ≥${TARGET_P5_FPS} P5 FPS target.** Expand the scenario timings below and profile the affected scenarios before merging.`,
-      ''
+      '',
     )
   } else if (regressions > 0) {
     notice.push(
       `> ${regressed}. Review the regressions below and profile the affected scenarios before merging.`,
-      ''
+      '',
     )
   }
   if (unsampled > 0) {
     notice.push(
       `> ⚠️ ${plural(unsampled, 'scenario')} recorded no frame samples, so ${unsampled === 1 ? 'its' : 'their'} FPS could not be checked against the target. Check the perf test logs for a frame sampling timeout.`,
-      ''
+      '',
     )
   }
   return notice
@@ -382,7 +382,7 @@ function renderHeadlineSummary(prGroups: Map<string, PerfMeasurement[]>): {
       '> ' + summaries.join('\n> '),
       '',
       '</details>',
-      ''
+      '',
     )
   }
 
@@ -406,7 +406,7 @@ function compareMetric(
   metric: MetricDef,
   prSamples: PerfMeasurement[],
   baseSamples: PerfMeasurement[] | undefined,
-  historical: PerfReport[]
+  historical: PerfReport[],
 ): ComparedRow | null {
   const { key, label, unit, minAbsDelta } = metric
   const prVal = reportedMedian(prSamples, key)
@@ -416,7 +416,7 @@ function compareMetric(
   if (baseVal === null) {
     return {
       row: `| ${testName}: ${label} | — | ${formatValue(prVal, unit)} | new | — |`,
-      flagged: false
+      flagged: false,
     }
   }
 
@@ -426,12 +426,12 @@ function compareMetric(
     z,
     computeCV(histStats),
     prVal - baseVal,
-    minAbsDelta
+    minAbsDelta,
   )
 
   return {
     row: `| ${testName}: ${label} | ${formatValue(baseVal, unit)} | ${formatValue(prVal, unit)} | ${formatDelta(percentDelta(prVal, baseVal))} | ${formatSignificance(sig, z)} |`,
-    flagged: isNoteworthy(sig)
+    flagged: isNoteworthy(sig),
   }
 }
 
@@ -442,13 +442,13 @@ function regressionVerdict(count: number): string {
 function renderFullReport(
   prGroups: Map<string, PerfMeasurement[]>,
   baseline: PerfReport,
-  historical: PerfReport[]
+  historical: PerfReport[],
 ): RenderedReport {
   const lines: string[] = []
   const baselineGroups = groupByName(baseline.measurements)
   const tableHeader = [
     '| Metric | Baseline | PR (median) | Δ | Sig |',
-    '|--------|----------|----------|---|-----|'
+    '|--------|----------|----------|---|-----|',
   ]
 
   const compared = [...prGroups].flatMap(([testName, prSamples]) =>
@@ -458,9 +458,9 @@ function renderFullReport(
         metric,
         prSamples,
         baselineGroups.get(testName),
-        historical
-      )
-    ).filter((row): row is ComparedRow => row !== null)
+        historical,
+      ),
+    ).filter((row): row is ComparedRow => row !== null),
   )
   const allRows = compared.map(({ row }) => row)
   const flaggedRows = compared
@@ -480,7 +480,7 @@ function renderFullReport(
       ...flaggedRows,
       '',
       '</details>',
-      ''
+      '',
     )
   }
 
@@ -492,10 +492,10 @@ function renderFullReport(
       ...allRows,
       '',
       '</details>',
-      ''
+      '',
     ],
     renderHistoricalVariance(prGroups, historical),
-    renderTrend(prGroups, historical)
+    renderTrend(prGroups, historical),
   ]
 
   return { status, regressions: flaggedRows.length, lines, details }
@@ -503,13 +503,13 @@ function renderFullReport(
 
 function renderHistoricalVariance(
   prGroups: Map<string, PerfMeasurement[]>,
-  historical: PerfReport[]
+  historical: PerfReport[],
 ): string[] {
   const lines = [
     `<details><summary>Historical variance (up to ${historical.length} runs per metric)</summary>`,
     '',
     '| Metric | μ | σ | CV |',
-    '|--------|---|---|-----|'
+    '|--------|---|---|-----|',
   ]
   for (const [testName] of prGroups) {
     for (const { key, label, unit } of REPORTED_METRICS) {
@@ -517,7 +517,7 @@ function renderHistoricalVariance(
       if (stats.n < 2) continue
       const cv = computeCV(stats)
       lines.push(
-        `| ${testName}: ${label} | ${formatValue(stats.mean, unit)} | ${formatValue(stats.stddev, unit)} | ${cv.toFixed(1)}% |`
+        `| ${testName}: ${label} | ${formatValue(stats.mean, unit)} | ${formatValue(stats.stddev, unit)} | ${cv.toFixed(1)}% |`,
       )
     }
   }
@@ -527,7 +527,7 @@ function renderHistoricalVariance(
 
 function renderTrend(
   prGroups: Map<string, PerfMeasurement[]>,
-  historical: PerfReport[]
+  historical: PerfReport[],
 ): string[] {
   const trendRows: string[] = []
   for (const [testName] of prGroups) {
@@ -537,7 +537,7 @@ function renderTrend(
       const arrow = trendArrow(trendDirection(series))
       const last = series[series.length - 1]
       trendRows.push(
-        `| ${testName}: ${label} | ${sparkline(series)} | ${arrow} | ${formatValue(last, unit)} |`
+        `| ${testName}: ${label} | ${sparkline(series)} | ${arrow} | ${formatValue(last, unit)} |`,
       )
     }
   }
@@ -550,14 +550,14 @@ function renderTrend(
     '|--------|-------|-----|--------|',
     ...trendRows,
     '',
-    '</details>'
+    '</details>',
   ]
 }
 
 function renderColdStartReport(
   prGroups: Map<string, PerfMeasurement[]>,
   baseline: PerfReport,
-  historicalCount: number
+  historicalCount: number,
 ): RenderedReport {
   const lines: string[] = []
   const baselineGroups = groupByName(baseline.measurements)
@@ -565,7 +565,7 @@ function renderColdStartReport(
     '<details><summary>All metrics (cold start)</summary>',
     '',
     '| Metric | Baseline | PR | Δ |',
-    '|--------|----------|-----|---|'
+    '|--------|----------|-----|---|',
   )
 
   for (const [testName, prSamples] of prGroups) {
@@ -579,7 +579,7 @@ function renderColdStartReport(
       lines.push(
         baseVal === null
           ? `| ${testName}: ${label} | — | ${formatValue(prVal, unit)} | new |`
-          : `| ${testName}: ${label} | ${formatValue(baseVal, unit)} | ${formatValue(prVal, unit)} | ${formatDelta(percentDelta(prVal, baseVal))} |`
+          : `| ${testName}: ${label} | ${formatValue(baseVal, unit)} | ${formatValue(prVal, unit)} | ${formatDelta(percentDelta(prVal, baseVal))} |`,
       )
     }
   }
@@ -588,19 +588,19 @@ function renderColdStartReport(
   return {
     status: `ℹ️ Collecting baseline variance (${historicalCount}/15 runs)`,
     lines: ['> Significance will appear after 2 main branch runs.', ''],
-    details: [lines]
+    details: [lines],
   }
 }
 
 function renderNoBaselineReport(
-  prGroups: Map<string, PerfMeasurement[]>
+  prGroups: Map<string, PerfMeasurement[]>,
 ): RenderedReport {
   const lines: string[] = []
   lines.push(
     '<details><summary>Absolute values</summary>',
     '',
     '| Metric | Value |',
-    '|--------|-------|'
+    '|--------|-------|',
   )
   for (const [testName, prSamples] of prGroups) {
     for (const { key, label, unit } of REPORTED_METRICS) {
@@ -613,12 +613,12 @@ function renderNoBaselineReport(
   return {
     status: 'ℹ️ No baseline — significance unavailable',
     lines: [],
-    details: [lines]
+    details: [lines],
   }
 }
 
 function renderComparison(
-  prGroups: Map<string, PerfMeasurement[]>
+  prGroups: Map<string, PerfMeasurement[]>,
 ): RenderedReport {
   if (!existsSync(BASELINE_PATH)) return renderNoBaselineReport(prGroups)
   const baseline: PerfReport = JSON.parse(readFileSync(BASELINE_PATH, 'utf-8'))
@@ -632,8 +632,8 @@ function renderRawData(current: PerfReport): string[] {
   const rawData = {
     ...current,
     measurements: current.measurements.map(
-      ({ allFrameDurationsMs: _, ...rest }) => rest
-    )
+      ({ allFrameDurationsMs: _, ...rest }) => rest,
+    ),
   }
   return [
     '',
@@ -643,7 +643,7 @@ function renderRawData(current: PerfReport): string[] {
     JSON.stringify(rawData, null, 2),
     '```',
     '',
-    '</details>'
+    '</details>',
   ]
 }
 
@@ -665,7 +665,7 @@ function fitDetails(lines: string[], details: string[][]): string[] {
   if (omitted) {
     body.push(
       '',
-      '> Some tables were left out to fit GitHub’s comment size limit. The full data is in the `perf-metrics` artifact of the CI: Performance Report run.'
+      '> Some tables were left out to fit GitHub’s comment size limit. The full data is in the `perf-metrics` artifact of the CI: Performance Report run.',
     )
   }
   return body
@@ -674,7 +674,7 @@ function fitDetails(lines: string[], details: string[][]): string[] {
 function perfHeadingStatus(
   current: PerfReport,
   prGroups: Map<string, PerfMeasurement[]>,
-  reportStatus: string
+  reportStatus: string,
 ): string {
   if (current.measurements.length === 0)
     return '⚠️ No measurements recorded — check the perf test logs'
@@ -692,8 +692,8 @@ function main() {
       renderPrReportSection({
         icon: '⚡',
         title: 'Performance',
-        status: '⏭️ No metrics found — perf tests may not have run'
-      }) + '\n'
+        status: '⏭️ No metrics found — perf tests may not have run',
+      }) + '\n',
     )
     process.exit(0)
   }
@@ -705,7 +705,7 @@ function main() {
   const headline = renderHeadlineSummary(prGroups)
   const body = fitDetails(
     [...headline.lines, ...report.lines],
-    [...report.details, renderRawData(current)]
+    [...report.details, renderRawData(current)],
   )
   const status = perfHeadingStatus(current, prGroups, report.status)
 
@@ -716,10 +716,10 @@ function main() {
       status,
       notice: performanceNotice(
         tallyFpsTarget(prGroups),
-        report.regressions ?? 0
+        report.regressions ?? 0,
       ).join('\n'),
-      body: body.join('\n')
-    }) + '\n'
+      body: body.join('\n'),
+    }) + '\n',
   )
 }
 

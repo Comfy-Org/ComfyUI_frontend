@@ -4,15 +4,15 @@ import { safeSessionStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   skipLeavePromptOnce,
-  takeLeavePromptSkip
+  takeLeavePromptSkip,
 } from '@/platform/workflow/management/leavePrompt'
 import {
   hasPendingDeploymentSwitchProject,
-  writeDeploymentSwitchProject
+  writeDeploymentSwitchProject,
 } from './deploymentSwitchProject'
 import {
   reloadForDeploymentSwitch,
-  takeDeploymentSwitchLanding
+  takeDeploymentSwitchLanding,
 } from './deploymentSwitchReload'
 
 describe('deployment switch reload', () => {
@@ -43,7 +43,7 @@ describe('deployment switch reload', () => {
 
       expect(onStay).toHaveBeenCalledOnce()
       expect(takeDeploymentSwitchLanding()).toBe(false)
-    }
+    },
   )
 
   it('still reloads when the tab cannot store the landing mark', () => {
@@ -74,15 +74,15 @@ describe('deployment switch reload', () => {
     expect(
       writeDeploymentSwitchProject({
         workspaceId: 'ws-1',
-        projectId: 'proj-b'
-      })
+        projectId: 'proj-b',
+      }),
     ).toBe('quota-exceeded')
 
     const onStay = vi.fn()
     const toastsBefore = useToast().toasts.length
     reloadForDeploymentSwitch(onStay, {
       workspaceId: 'ws-1',
-      projectId: 'proj-b'
+      projectId: 'proj-b',
     })
 
     expect(reload).not.toHaveBeenCalled()
@@ -98,15 +98,15 @@ describe('deployment switch reload', () => {
     expect(
       writeDeploymentSwitchProject({
         workspaceId: 'ws-1',
-        projectId: 'proj-b'
-      })
+        projectId: 'proj-b',
+      }),
     ).toBe('failed')
     expect(writeDeploymentSwitchProject(null)).toBe('ok')
 
     const onStay = vi.fn()
     reloadForDeploymentSwitch(onStay, {
       workspaceId: 'ws-1',
-      projectId: 'proj-b'
+      projectId: 'proj-b',
     })
     expect(reload).not.toHaveBeenCalled()
     expect(onStay).toHaveBeenCalledOnce()
@@ -126,7 +126,7 @@ describe('deployment switch reload', () => {
     skipLeavePromptOnce()
     reloadForDeploymentSwitch(() => {}, {
       workspaceId: 'ws-1',
-      projectId: 'proj-b'
+      projectId: 'proj-b',
     })
     expect(reload).not.toHaveBeenCalled()
     expect(takeLeavePromptSkip()).toBe(false)
@@ -136,7 +136,7 @@ describe('deployment switch reload', () => {
     const onStay = vi.fn()
     reloadForDeploymentSwitch(onStay, {
       workspaceId: 'ws-1',
-      projectId: 'proj-b'
+      projectId: 'proj-b',
     })
 
     window.dispatchEvent(new Event('pointerdown'))

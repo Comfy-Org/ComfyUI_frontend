@@ -12,12 +12,12 @@ import {
   WEB_SESSION_CSRF_TOKEN,
   WEB_SESSION_MINT,
   WORKSPACE_ACCESS_DENIED,
-  currentWorkspace
+  currentWorkspace,
 } from '@e2e/fixtures/data/webSession'
 import {
   PERSONAL_WORKSPACE_NAME,
   TEAM_WORKSPACE_NAME,
-  WORKSPACE_SWITCHER_WORKSPACES
+  WORKSPACE_SWITCHER_WORKSPACES,
 } from '@e2e/fixtures/data/workspaceSwitcher'
 import { webSessionTest as test } from '@e2e/fixtures/webSessionFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
@@ -47,14 +47,14 @@ async function postPrompt(page: Page) {
     void window.app!.api.fetchApi('/prompt', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: '{}'
+      body: '{}',
     })
   })
 }
 
 async function mockPromptAccepted(page: Page) {
   await page.route('**/api/prompt', (route) =>
-    route.fulfill(jsonRoute(PROMPT_ACCEPTED))
+    route.fulfill(jsonRoute(PROMPT_ACCEPTED)),
   )
 }
 
@@ -63,11 +63,11 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
 
   test.describe('booted in the team workspace', () => {
     test.use({
-      initialLocalStorage: { 'Comfy.Workspace.LastWorkspaceId': 'ws-team' }
+      initialLocalStorage: { 'Comfy.Workspace.LastWorkspaceId': 'ws-team' },
     })
 
     test('a prompt request rides the cookie session with the CSRF token and workspace', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await mockPromptAccepted(page)
@@ -84,13 +84,13 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       expect(headers['x-comfy-client']).toMatch(/^@comfyorg\/account-core\//)
       expect(headers['authorization']).toBeUndefined()
       expect(headers['cookie']).toContain(
-        `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`
+        `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`,
       )
     })
 
     test('the prompt carries the one workspace token minted from the session', async ({
       comfyPage,
-      tokenMints
+      tokenMints,
     }) => {
       const page = comfyPage.page
       await mockPromptAccepted(page)
@@ -105,28 +105,28 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
         {
           body: { workspace_id: TEAM_WORKSPACE_ID },
           authorization: undefined,
-          workspace: TEAM_WORKSPACE_ID
-        }
+          workspace: TEAM_WORKSPACE_ID,
+        },
       ])
       expect(zPromptRequest.parse(request.postDataJSON()).extra_data).toEqual(
         expect.objectContaining({
-          auth_token_comfy_org: WEB_SESSION_MINT.token
-        })
+          auth_token_comfy_org: WEB_SESSION_MINT.token,
+        }),
       )
     })
 
     test('a read names the workspace without a CSRF token', async ({
       comfyPage,
-      workspaceReads
+      workspaceReads,
     }) => {
       await comfyPage.waitForAppReady()
       await expect
         .poll(async () => {
           const headers = await Promise.all(
-            workspaceReads.map((read) => read.allHeaders())
+            workspaceReads.map((read) => read.allHeaders()),
           )
           return headers.filter(
-            (h) => h[WORKSPACE_HEADER] === TEAM_WORKSPACE_ID
+            (h) => h[WORKSPACE_HEADER] === TEAM_WORKSPACE_ID,
           ).length
         })
         .toBeGreaterThan(0)
@@ -139,7 +139,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
     })
 
     test('[E2E-06] [FS-14] a denied workspace is dropped once and never replayed in personal', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       const promptWorkspaces: (string | null)[] = []
@@ -154,7 +154,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
           await route.fulfill({
             status: 403,
             contentType: 'application/json',
-            body: JSON.stringify(WORKSPACE_ACCESS_DENIED)
+            body: JSON.stringify(WORKSPACE_ACCESS_DENIED),
           })
           return
         }
@@ -162,7 +162,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       })
 
       const personalRead = page.waitForRequest((request) =>
-        isCurrentWorkspaceRead(request, PERSONAL_WORKSPACE_ID)
+        isCurrentWorkspaceRead(request, PERSONAL_WORKSPACE_ID),
       )
       await postPrompt(page)
       await personalRead
@@ -172,14 +172,14 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       await page.keyboard.press('Escape')
       await page.getByRole('button', { name: 'Current user' }).click()
       await expect(
-        page.getByTestId('workspace-switcher-trigger')
+        page.getByTestId('workspace-switcher-trigger'),
       ).toContainText(PERSONAL_WORKSPACE_NAME)
       expect(promptWorkspaces).toEqual([TEAM_WORKSPACE_ID])
     })
   })
 
   test("a member of another user's personal-type Team workspace runs in that workspace, not in Personal", async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const shared = SHARED_PERSONAL_TEAM_WORKSPACE
@@ -208,7 +208,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
   })
 
   test('a session revoked elsewhere sends the open tab to the login page when it becomes visible', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     await comfyPage.waitForAppReady()
@@ -219,12 +219,12 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
         ? route.fulfill({
             status: 401,
             contentType: 'application/json',
-            body: JSON.stringify(SESSION_REVOKED)
+            body: JSON.stringify(SESSION_REVOKED),
           })
-        : route.fallback()
+        : route.fallback(),
     )
     await page.evaluate(() =>
-      document.dispatchEvent(new Event('visibilitychange'))
+      document.dispatchEvent(new Event('visibilitychange')),
     )
 
     await expect(page).toHaveURL(/\/cloud\/login/)
@@ -232,7 +232,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
 
   test('[E2E-03] switching workspace goes over the session, and every later mint and the next Run use the new workspace', async ({
     comfyPage,
-    tokenMints
+    tokenMints,
   }) => {
     const page = comfyPage.page
     await mockPromptAccepted(page)
@@ -247,7 +247,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       await expect(switcherPanel).toBeVisible()
 
       const teamRead = page.waitForRequest((request) =>
-        isCurrentWorkspaceRead(request, TEAM_WORKSPACE_ID)
+        isCurrentWorkspaceRead(request, TEAM_WORKSPACE_ID),
       )
       await switcherPanel.getByText(TEAM_WORKSPACE_NAME).click()
       await teamRead
@@ -256,7 +256,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
 
       expect(
         tokenMints.filter(({ authorization }) => authorization !== undefined),
-        'the switch exchanged a Firebase token instead of using the session'
+        'the switch exchanged a Firebase token instead of using the session',
       ).toEqual([])
     })
 
@@ -272,9 +272,9 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
         new Set(
           tokenMints
             .slice(mintsBeforeTeamRead)
-            .map(({ workspace }) => workspace)
+            .map(({ workspace }) => workspace),
         ),
-        'a token was minted for another workspace after the switch'
+        'a token was minted for another workspace after the switch',
       ).toEqual(new Set([TEAM_WORKSPACE_ID]))
     })
   })
@@ -283,30 +283,30 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
     test.use({ firebaseLogin: false })
 
     test('signing out of Cloud ends the shared session without a Firebase login', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await comfyPage.waitForAppReady()
       await page.route('**/cloud/login', (route) =>
-        route.fulfill({ contentType: 'text/html', body: '<html></html>' })
+        route.fulfill({ contentType: 'text/html', body: '<html></html>' }),
       )
       await page.route('**/api/auth/session', (route) =>
         route.request().method() === 'DELETE'
           ? route.fulfill(
-              jsonRoute({ success: true } satisfies DeleteSessionResponse)
+              jsonRoute({ success: true } satisfies DeleteSessionResponse),
             )
-          : route.fallback()
+          : route.fallback(),
       )
       await comfyPage.toast.closeToasts()
       await comfyPage.currentUserPopover.open()
       const deletion = page.waitForRequest(
         (request) =>
           request.method() === 'DELETE' &&
-          new URL(request.url()).pathname === '/api/auth/session'
+          new URL(request.url()).pathname === '/api/auth/session',
       )
       await page.getByTestId('logout-menu-item').click()
       expect(await (await deletion).headerValue('cookie')).toContain(
-        `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`
+        `${WEB_SESSION_COOKIE.name}=${WEB_SESSION_COOKIE.value}`,
       )
       await expect(page).toHaveURL(/\/cloud\/login/)
     })
@@ -314,7 +314,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
     test('boots on the session: no login page, the session user, a Run on the cookie, no Firebase traffic', async ({
       comfyPage,
       firebaseRequests,
-      credentialedFeatureReads
+      credentialedFeatureReads,
     }) => {
       const page = comfyPage.page
       await mockPromptAccepted(page)
@@ -337,7 +337,7 @@ test.describe('Unified web session', { tag: '@cloud' }, () => {
       expect(firebaseRequests).toEqual([])
       expect(credentialedFeatureReads.length).toBeGreaterThan(0)
       expect(credentialedFeatureReads[0].headers()['x-comfy-client']).toMatch(
-        /^@comfyorg\/account-core\//
+        /^@comfyorg\/account-core\//,
       )
     })
   })

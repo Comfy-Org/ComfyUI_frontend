@@ -10,13 +10,13 @@ export const SKILL_CATALOG_STATUS_LABELS = {
   loading: 'agent.skillsLoading',
   empty: 'agent.noSkillsYet',
   failed: 'agent.skillsLoadError',
-  unavailable: 'agent.skillsUnavailable'
+  unavailable: 'agent.skillsUnavailable',
 } as const satisfies Record<SkillCatalogStatus, string>
 
 export const BUILTIN_SKILL_CATALOG_STATUS_LABELS = {
   loading: 'agent.comfySkillsLoading',
   failed: 'agent.comfySkillsLoadError',
-  refused: 'agent.comfySkillsLoadError'
+  refused: 'agent.comfySkillsLoadError',
 } as const satisfies Record<BuiltinSkillCatalogStatus, string>
 
 export function useSkillCatalogStatus() {

@@ -20,11 +20,11 @@ describe('agentGraphActivityStore', () => {
     activity.startTurn()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(2), toNodeId(3)]
+      [toNodeId(2), toNodeId(3)],
     )
 
     activity.finishTurn()
@@ -34,7 +34,7 @@ describe('agentGraphActivityStore', () => {
       phase: 'complete',
       workflowId: 'wf-1',
       rootGraphId: 'graph-1',
-      nodeIds: ['1', '2', '3']
+      nodeIds: ['1', '2', '3'],
     })
   })
 
@@ -42,13 +42,13 @@ describe('agentGraphActivityStore', () => {
     const activity = useAgentGraphActivityStore()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     expect(activity.state).toEqual({
       phase: 'running',
       workflowId: 'wf-1',
       rootGraphId: 'graph-1',
-      nodeIds: ['1']
+      nodeIds: ['1'],
     })
     activity.resetWorkflow('wf-1')
     expect(activity.state).toEqual({ phase: 'idle' })
@@ -59,13 +59,13 @@ describe('agentGraphActivityStore', () => {
     activity.startTurn(TURN_1)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     activity.finishTurn()
     activity.startTurn(TURN_1)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(2)]
+      [toNodeId(2)],
     )
 
     expect(activity.state).toMatchObject({ nodeIds: ['1', '2'] })
@@ -76,13 +76,13 @@ describe('agentGraphActivityStore', () => {
     activity.startTurn(TURN_1)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     activity.finishTurn()
     activity.startTurn(TURN_2)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(2)]
+      [toNodeId(2)],
     )
 
     expect(activity.state).toMatchObject({ nodeIds: ['2'] })
@@ -93,7 +93,7 @@ describe('agentGraphActivityStore', () => {
     activity.startTurn(TURN_1)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     activity.finishTurn()
     vi.advanceTimersByTime(1_000)
@@ -101,12 +101,12 @@ describe('agentGraphActivityStore', () => {
     activity.startTurn(TURN_1)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(2)]
+      [toNodeId(2)],
     )
 
     expect(activity.state).toMatchObject({
       phase: 'running',
-      nodeIds: ['1', '2']
+      nodeIds: ['1', '2'],
     })
   })
 
@@ -114,13 +114,13 @@ describe('agentGraphActivityStore', () => {
     const activity = useAgentGraphActivityStore()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     activity.finishTurn()
     vi.advanceTimersByTime(500)
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(2)]
+      [toNodeId(2)],
     )
     activity.finishTurn()
     vi.advanceTimersByTime(500)
@@ -143,7 +143,7 @@ describe('agentGraphActivityStore', () => {
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
       [toNodeId(1)],
-      TURN_1
+      TURN_1,
     )
     activity.finishTurn()
     vi.advanceTimersByTime(1_000)
@@ -153,7 +153,7 @@ describe('agentGraphActivityStore', () => {
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
       [toNodeId(2), toNodeId(3), toNodeId(4)],
-      TURN_2
+      TURN_2,
     )
     expect(activity.state).toMatchObject({ nodeIds: ['2', '3', '4'] })
 
@@ -163,7 +163,7 @@ describe('agentGraphActivityStore', () => {
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
       [toNodeId(1)],
-      TURN_1
+      TURN_1,
     )
 
     expect(activity.state).toMatchObject({ nodeIds: ['2', '3', '4'] })
@@ -175,7 +175,7 @@ describe('agentGraphActivityStore', () => {
     const activity = useAgentGraphActivityStore()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1)]
+      [toNodeId(1)],
     )
     expect(activity.state).toMatchObject({ nodeIds: ['1'] })
   })
@@ -184,7 +184,7 @@ describe('agentGraphActivityStore', () => {
     const activity = useAgentGraphActivityStore()
     activity.recordMaterialized(
       { workflowId: 'wf-1', rootGraphId: ROOT_GRAPH_ID },
-      [toNodeId(1), toNodeId(2)]
+      [toNodeId(1), toNodeId(2)],
     )
 
     activity.removeNodes([toNodeId(1)])

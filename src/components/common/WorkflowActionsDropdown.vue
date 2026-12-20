@@ -44,14 +44,14 @@ const appModeStore = useAppModeStore()
 
 const { menuItems } = useWorkflowActionsMenu(
   () => useCommandStore().execute('Comfy.RenameWorkflow'),
-  { isRoot: true }
+  { isRoot: true },
 )
 
 function onMenuItemActivate(item: object) {
   if (!('id' in item) || typeof item.id !== 'string') return
   useTelemetry()?.trackUiButtonClicked({
     button_id: `workflow_actions_${snakeCase(item.id)}_clicked`,
-    element_group: 'workflow_actions'
+    element_group: 'workflow_actions',
   })
 }
 
@@ -71,21 +71,21 @@ const segments = computed<ViewModeSegment[]>(() =>
         label: t('breadcrumbsMenu.graph'),
         switchLabel: t('breadcrumbsMenu.enterNodeGraph'),
         switchTooltip:
-          t('breadcrumbsMenu.enterNodeGraph') + toggleShortcut.value
+          t('breadcrumbsMenu.enterNodeGraph') + toggleShortcut.value,
       },
       {
         mode: 'app',
         icon: 'icon-[lucide--panels-top-left]',
         label: t('breadcrumbsMenu.app'),
         switchLabel: t('breadcrumbsMenu.enterAppMode'),
-        switchTooltip: t('breadcrumbsMenu.enterAppMode') + toggleShortcut.value
-      }
+        switchTooltip: t('breadcrumbsMenu.enterAppMode') + toggleShortcut.value,
+      },
     ] as const
   ).map((seg) => ({
     ...seg,
     active: appModeStore.viewMode === seg.mode,
-    displayActive: appModeStore.displayViewMode === seg.mode
-  }))
+    displayActive: appModeStore.displayViewMode === seg.mode,
+  })),
 )
 
 // Display-inactive segment first (left), display-active last (right). The
@@ -100,7 +100,7 @@ function onOpenChange(open: boolean) {
   if (!open) return
   useTelemetry()?.trackUiButtonClicked({
     button_id: source,
-    element_group: 'workflow_actions'
+    element_group: 'workflow_actions',
   })
 }
 
@@ -108,7 +108,7 @@ function switchMode() {
   dropdownOpen.value = false
   restoreFocusOnMount = true
   void useCommandStore().execute('Comfy.ToggleLinear', {
-    metadata: { source }
+    metadata: { source },
   })
 }
 
@@ -200,7 +200,7 @@ onMounted(async () => {
                   'flex h-8 gap-0 rounded-lg font-normal transition-[background-color,color,transform] duration-200',
                   seg.displayActive
                     ? 'bg-secondary pr-2 pl-2.5 group-data-[state=open]:bg-secondary/80 group-data-[state=open]:shadow-md hover:bg-secondary'
-                    : 'w-8 text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    : 'w-8 text-muted-foreground hover:bg-secondary hover:text-foreground',
                 )
               "
               @click="onSegmentClick(seg, $event)"
@@ -213,7 +213,7 @@ onMounted(async () => {
                     'grid transition-[grid-template-columns,opacity] duration-200',
                     seg.displayActive
                       ? 'ml-1.5 grid-cols-[1fr] opacity-100'
-                      : 'grid-cols-[0fr] opacity-0'
+                      : 'grid-cols-[0fr] opacity-0',
                   )
                 "
               >

@@ -3,7 +3,7 @@ import {
   zAgentReadableAttachmentExtension,
   zAgentReferenceAttachmentExtension,
   zAgentRetainedAttachmentExtension,
-  zAgentViewableAttachmentExtension
+  zAgentViewableAttachmentExtension,
 } from '@comfyorg/ingest-types/zod'
 
 import type { VideoExtension } from '@/utils/formatUtil'
@@ -17,20 +17,20 @@ export type AgentAttachCapability =
 
 const CAPABILITY_BY_EXTENSION = new Map<string, AgentAttachCapability>([
   ...zAgentViewableAttachmentExtension.options.map(
-    (extension) => [extension, 'view'] as const
+    (extension) => [extension, 'view'] as const,
   ),
   ...zAgentProbeableAttachmentExtension.options.map(
-    (extension) => [extension, 'probe'] as const
+    (extension) => [extension, 'probe'] as const,
   ),
   ...zAgentReferenceAttachmentExtension.options.map(
-    (extension) => [extension, 'reference'] as const
+    (extension) => [extension, 'reference'] as const,
   ),
   ...zAgentReadableAttachmentExtension.options.map(
-    (extension) => [extension, 'read'] as const
+    (extension) => [extension, 'read'] as const,
   ),
   ...zAgentRetainedAttachmentExtension.options.map(
-    (extension) => [extension, 'retain'] as const
-  )
+    (extension) => [extension, 'retain'] as const,
+  ),
 ])
 
 export const AGENT_ATTACH_ACCEPT = [...CAPABILITY_BY_EXTENSION.keys()].join(',')
@@ -44,7 +44,7 @@ function extensionOf(filename: string): string {
 }
 
 export function agentAttachCapability(
-  filename: string
+  filename: string,
 ): AgentAttachCapability | undefined {
   return CAPABILITY_BY_EXTENSION.get(extensionOf(filename))
 }
@@ -85,7 +85,7 @@ const ISO_BASE_MEDIA_BOXES = [
   'wide',
   'free',
   'skip',
-  'pnot'
+  'pnot',
 ] as const
 const EBML_MAGIC = '\x1a\x45\xdf\xa3'
 
@@ -103,7 +103,7 @@ const VIDEO_CONTAINER_CHECKS: Partial<Record<string, VideoContainerCheck>> = {
   mov: isIsoBaseMedia,
   webm: isEbml,
   mkv: isEbml,
-  avi: (bytes) => bytesMatch(bytes, 0, 'RIFF') && bytesMatch(bytes, 8, 'AVI ')
+  avi: (bytes) => bytesMatch(bytes, 0, 'RIFF') && bytesMatch(bytes, 8, 'AVI '),
 } satisfies Record<VideoExtension, VideoContainerCheck>
 
 export function isValidAgentAttachment(file: File): boolean | Promise<boolean> {

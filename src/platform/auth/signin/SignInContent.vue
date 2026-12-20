@@ -194,17 +194,17 @@ import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
 import type {
   SignInData,
-  SignUpData
+  SignUpData,
 } from '@/platform/auth/signin/signInSchema'
 import {
   desktopHostReportsSignInFailures,
   isDesktopHostSessionActive,
-  requestDesktopHostSignIn
+  requestDesktopHostSignIn,
 } from '@/platform/auth/desktopHost/desktopHostSession'
 import { isCloud } from '@/platform/distribution/types'
 import {
   platformLinkRel,
-  platformSurfaceLink
+  platformSurfaceLink,
 } from '@/platform/workspace/utils/platformLink'
 import { isHostWhitelisted } from '@/platform/auth/signin/signInHostWhitelist'
 import { normalizeHost } from '@/utils/loopbackHost'
@@ -216,11 +216,11 @@ import { productLink } from '@/platform/links/productLink'
 
 const termsUrl = productLink(
   'https://comfy.org/terms-of-service/',
-  'sign_in_dialog'
+  'sign_in_dialog',
 )
 const privacyUrl = productLink(
   'https://comfy.org/privacy-policy/',
-  'sign_in_dialog'
+  'sign_in_dialog',
 )
 
 const { onSuccess } = defineProps<{
@@ -244,7 +244,7 @@ const signInWithDesktopHost = async () => {
   const toast = useToast()
   const continueInBrowser = toast.info(
     t('auth.desktopHost.continueInBrowser'),
-    { duration: 6000 }
+    { duration: 6000 },
   )
   const signedIn = await requestDesktopHostSignIn()
   toast.dismiss(continueInBrowser)
@@ -255,7 +255,7 @@ const signInWithDesktopHost = async () => {
   toast.error(t('auth.desktopHost.signInFailed'), { duration: 6000 })
 }
 const apiKeysUrl = computed(() =>
-  platformSurfaceLink('/profile/api-keys', 'sign-in-dialog')
+  platformSurfaceLink('/profile/api-keys', 'sign-in-dialog'),
 )
 
 const toggleState = () => {
@@ -265,7 +265,7 @@ const toggleState = () => {
 
 const { signInWithGoogle, signInWithGithub } = useSocialSignIn({
   isNewUser: () => !isSignIn.value,
-  onSignedIn: onSuccess
+  onSignedIn: onSuccess,
 })
 
 const signInWithEmail = async (values: SignInData) => {
@@ -281,7 +281,7 @@ const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
     await authActions.signUpWithEmail(
       values.email,
       values.password,
-      turnstileToken
+      turnstileToken,
     )
   ) {
     onSuccess()

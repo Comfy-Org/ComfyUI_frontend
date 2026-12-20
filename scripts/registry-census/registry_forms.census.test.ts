@@ -27,9 +27,9 @@ describe('registry form census', () => {
       expect(registryForms.registered).toBe(classes)
       const verdicts = Object.values(registryForms.histogram).reduce(
         (a, b) => a + b,
-        0
+        0,
       )
       expect(verdicts).toBe(classes)
-    }
+    },
   )
 })
