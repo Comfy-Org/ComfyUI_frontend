@@ -1,9 +1,5 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import type { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
+import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import type { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -14,7 +10,6 @@ import {
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
@@ -23,7 +18,11 @@ import {
   agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import type { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 // Found while landing https://github.com/Comfy-Org/ComfyUI_frontend/pull/25395:
 // a widget write from inside the bound workflow's subgraph, arriving while the

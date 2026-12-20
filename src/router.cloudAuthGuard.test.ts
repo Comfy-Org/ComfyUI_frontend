@@ -1,16 +1,16 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { User } from 'firebase/auth'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { cloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { resolveWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { getSurveyCompletedStatus } from '@/platform/cloud/onboarding/auth'
 import { createAppRouter } from '@/router'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,

@@ -3,14 +3,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
 import {
   createMockCanvas,
   createMockCanvasRenderingContext2D,
   createTestCanvasElement,
   stubCanvasGetContext,
 } from '@/utils/__tests__/canvasTestUtils'
-
-import TransformPane from '@/renderer/core/layout/transform/TransformPane.vue'
 
 function createMockLGraphCanvas() {
   return createMockCanvas({

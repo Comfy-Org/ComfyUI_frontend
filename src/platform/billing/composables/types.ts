@@ -1,16 +1,4 @@
 import type {
-  PeriodCreditGrant,
-  SubscriptionPaymentRecovery,
-  SubscriptionState,
-} from '@comfyorg/ingest-types'
-import type { ComputedRef, Ref } from 'vue'
-
-import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
-import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
-import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
-import type {
   BillingStatus,
   BillingSubscriptionStatus,
   CreateTopupResponse,
@@ -26,6 +14,18 @@ import type {
   TeamCreditStops,
   TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
+import type {
+  PeriodCreditGrant,
+  SubscriptionPaymentRecovery,
+  SubscriptionState,
+} from '@comfyorg/ingest-types'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import type { ComputedRef, Ref } from 'vue'
+
+import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
+import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
+import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
+import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 
 /** `unknown` until the active workspace has loaded; no billing call may be made yet. */
 export type BillingType = 'workspace' | 'unknown'

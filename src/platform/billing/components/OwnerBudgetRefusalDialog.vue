@@ -86,19 +86,19 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import { formatCredits } from '@/base/credits/comfyCredits'
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import type { OwnerBudgetRefusal } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { ownerBudgetRefusalKey } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import { formatResetDate } from '@/platform/workflowErrors/errorCatalog/promptErrorResolver'
-import { usePlatformHandoff } from '@/platform/billing/composables/usePlatformHandoff'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
-import { useTelemetry } from '@comfyorg/telemetry'
 
 const {
   refusal,

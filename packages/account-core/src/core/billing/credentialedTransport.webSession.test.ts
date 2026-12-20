@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { FakeWebSessionState } from '#/testing'
-import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
 import { COMFY_CLIENT, createRequestAuthorizer } from '#/core/requestAuth'
 import type { WebSession } from '#/core/sessionContracts'
 import { readWebSession } from '#/core/webSession'
+import type { FakeWebSessionState } from '#/testing'
+import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
+
 import type { BillingScope } from './billingScope'
 import { createCredentialedBillingTransport } from './credentialedTransport'
 

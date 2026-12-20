@@ -1,3 +1,4 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
 import {
@@ -12,22 +13,20 @@ import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
-import { openHdrViewer } from '@/services/hdrViewerService'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { PROJECT_ITEM_NOT_FOUND_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { api } from '@/scripts/api'
+import { openHdrViewer } from '@/services/hdrViewerService'
 import { useDialogStore } from '@/stores/dialogStore'
 import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 import { pagedItems } from '@/utils/pagedList'
-
-import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => distribution)

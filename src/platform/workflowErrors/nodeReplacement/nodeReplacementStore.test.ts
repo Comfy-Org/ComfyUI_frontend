@@ -1,16 +1,16 @@
-import type { NodeReplacementResponse } from './types'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { LGraph, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
+
 import { fetchNodeReplacements } from './nodeReplacementService'
 import { useNodeReplacementStore } from './nodeReplacementStore'
+import type { NodeReplacementResponse } from './types'
 
 vi.mock(import('./nodeReplacementService'), () => ({
   fetchNodeReplacements: vi.fn(),

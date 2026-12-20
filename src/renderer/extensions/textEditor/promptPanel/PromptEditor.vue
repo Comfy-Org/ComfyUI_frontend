@@ -20,6 +20,7 @@
 </template>
 
 <script setup lang="ts">
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import {
   computed,
   onBeforeUnmount,
@@ -35,7 +36,6 @@ import {
   isWidgetReadOnly,
   useSetWidgetValue,
 } from '@/composables/graph/widgetValue'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { PromptPanelTarget } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'

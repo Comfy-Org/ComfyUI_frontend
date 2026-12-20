@@ -1,9 +1,8 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
-
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 import { useAssetGridSelection } from './useAssetGridSelection'
 

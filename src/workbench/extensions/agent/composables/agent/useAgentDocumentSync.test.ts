@@ -1,13 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import * as workflowService from '@/platform/workflow/core/services/workflowService'
 import { retainDocOpMinterForPage } from '@/workbench/extensions/agent/agentPageOpMinter'
-import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import type { AgentCrdtStatus } from '@/workbench/extensions/agent/crdt/agentCrdtStatus'
+import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/agentDocFrameTransport'
 import {
   retainAgentFollowerSessionsForPage,
   useAgentCrdtFollower,

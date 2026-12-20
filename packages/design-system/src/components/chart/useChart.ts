@@ -14,7 +14,6 @@ import {
   Tooltip,
 } from 'chart.js'
 import { onBeforeUnmount, onMounted, toRaw, watch } from 'vue'
-
 import type { Ref } from 'vue'
 
 export type SupportedChartType = 'bar' | 'line'

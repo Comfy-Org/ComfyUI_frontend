@@ -8,15 +8,15 @@
 </template>
 
 <script setup lang="ts">
+import Chart from '@comfyorg/design-system/chart/Chart'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { ChartData } from 'chart.js'
 import { computed } from 'vue'
 
-import Chart from '@comfyorg/design-system/chart/Chart'
 import {
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import type { ChartWidgetOptions } from './WidgetChart.types'
 

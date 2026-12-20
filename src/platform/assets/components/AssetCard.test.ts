@@ -1,21 +1,20 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
-import { useDialogStore } from '@/stores/dialogStore'
-import { fromPartial } from '@total-typescript/shoehorn'
-
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
+import AssetCard from '@/platform/assets/components/AssetCard.vue'
+import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
+import * as resolveModelNodeFromAsset from '@/platform/assets/integration/resolveModelNodeFromAsset'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import AssetCard from '@/platform/assets/components/AssetCard.vue'
-import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
-import userEvent from '@testing-library/user-event'
-import * as resolveModelNodeFromAsset from '@/platform/assets/integration/resolveModelNodeFromAsset'
+import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(
   import('@/platform/assets/integration/resolveModelNodeFromAsset'),

@@ -1,6 +1,6 @@
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { EffectScope } from 'vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import {
   usePreviewImageUrls,

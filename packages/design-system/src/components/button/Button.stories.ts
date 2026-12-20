@@ -1,3 +1,4 @@
+import { FOR_STORIES } from '@comfyorg/design-system/button.variants'
 import type {
   Meta,
   StoryObj,
@@ -5,7 +6,6 @@ import type {
 } from '@storybook/vue3-vite'
 
 import Button from './Button.vue'
-import { FOR_STORIES } from '@comfyorg/design-system/button.variants'
 
 interface ButtonPropsAndStoryArgs extends ComponentPropsAndSlots<
   typeof Button

@@ -1,9 +1,9 @@
-import { expect } from '@playwright/test'
-
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { OVERFLOW_PLAIN_NODE_ID } from '@e2e/fixtures/data/agent/overflowWidgetPlainNode'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { overflowPlainNodeTest as test } from '@e2e/tests/agent/agentOverflowPlainNodeFixture'
-import { OVERFLOW_PLAIN_NODE_ID } from '@e2e/fixtures/data/agent/overflowWidgetPlainNode'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(

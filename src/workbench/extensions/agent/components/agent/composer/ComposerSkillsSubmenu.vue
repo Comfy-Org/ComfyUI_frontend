@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuSub from '@comfyorg/design-system/menu/MenuSub'
 import MenuSubContent from '@comfyorg/design-system/menu/MenuSubContent'
 import MenuSubTrigger from '@comfyorg/design-system/menu/MenuSubTrigger'
+import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import type {
   BuiltinSkillCatalogStatus,
   SkillCatalogStatus,
 } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+
 import ComposerSkillsMenuBody from './ComposerSkillsMenuBody.vue'
 
 const {

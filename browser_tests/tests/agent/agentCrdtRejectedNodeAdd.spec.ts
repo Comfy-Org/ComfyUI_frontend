@@ -1,12 +1,6 @@
-import { expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -20,6 +14,10 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { pinCanvasTransform } from '@e2e/fixtures/utils/pinCanvasTransform'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 /**
  * Extracted from the superseded frontend #18210 (`claude/pending-op-tracker-

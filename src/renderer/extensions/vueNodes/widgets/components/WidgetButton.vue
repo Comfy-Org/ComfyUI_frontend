@@ -13,18 +13,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { computed } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
+import { invokeButtonWidgetCallback } from '@/renderer/extensions/vueNodes/widgets/utils/invokeButtonWidgetCallback'
 import {
   widgetLabel,
   widgetLive,
   widgetName,
   widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { invokeButtonWidgetCallback } from '@/renderer/extensions/vueNodes/widgets/utils/invokeButtonWidgetCallback'
 import { useApp } from '@/scripts/appInstance'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   BADGE_EXCLUDED_PROPS,
   filterWidgetProps,

@@ -20,9 +20,9 @@ import type {
   SignInState,
 } from '@/auth/signInState'
 import { signInTransition } from '@/auth/signInState'
-import en from '@/locales/en/main.json' with { type: 'json' }
 import { resolveBillingWebIdentity } from '@/config/firebase'
 import { boundWorkspaceId } from '@/entry/workspaceBinding'
+import en from '@/locales/en/main.json' with { type: 'json' }
 import {
   billingWebSessionClient,
   useBillingWebSession,

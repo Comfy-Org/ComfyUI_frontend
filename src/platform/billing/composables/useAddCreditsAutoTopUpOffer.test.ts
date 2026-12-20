@@ -1,9 +1,8 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, effectScope } from 'vue'
-
 import type { SavedPaymentMethod } from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, effectScope } from 'vue'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { activateBillingScope } from '@/platform/billing/__tests__/activateBillingScope'
@@ -21,12 +20,12 @@ import {
   usePrefetchAddCreditsAutoTopUpOffer,
 } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useBillingAutoTopUpCard } from '@/platform/billing/composables/useBillingAutoTopUpCard'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import {
   setLocalAutoTopUpAtCheckoutEnabled,
   setLocalBillingWebEnabled,
 } from '@/platform/billing/localBillingWebEnabled'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingSdkStore } from '@/platform/billing/sdk/billingSdkStore'
 
 vi.mock(import('firebase/auth'), { spy: true })

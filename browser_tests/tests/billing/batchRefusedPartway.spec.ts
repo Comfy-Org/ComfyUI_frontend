@@ -1,8 +1,6 @@
-import { expect, mergeTests } from '@playwright/test'
 import type { PromptPaymentRequired } from '@comfyorg/ingest-types'
-
-import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
+import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   DEFAULT_TEAM_MEMBERS,
   TEAM_BILLING_STATUS,
@@ -13,6 +11,7 @@ import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(mockCloudComfyPageFixture, webSocketFixture)
 

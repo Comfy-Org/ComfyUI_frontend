@@ -1,8 +1,6 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
-
 import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentConversationTest, hostTelemetryFixture)
 

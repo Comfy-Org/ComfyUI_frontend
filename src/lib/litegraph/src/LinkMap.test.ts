@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import {
   toOwningGraphId,
   toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { describe, expect, it, vi } from 'vitest'
+
 import { createMockLLink } from '@/utils/__tests__/litegraphTestUtils'
 
 import { LinkMap } from './LinkMap'

@@ -1,12 +1,13 @@
+import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import en from '@/locales/en/main.json' with { type: 'json' }
 import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+
 import CloudAuthTimeoutView from './CloudAuthTimeoutView.vue'
 
 vi.mock(import('@/platform/auth/composables/useAuthActions'), () => {
