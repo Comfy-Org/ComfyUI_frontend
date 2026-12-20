@@ -222,6 +222,35 @@ describe('LGraphCanvas link drag auto-pan', () => {
     },
   )
 
+  it('releases Space on blur after an off-canvas zoom release', () => {
+    startZoom()
+    space('keydown')
+    document.body.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true }),
+    )
+    expect(canvas.read_only).toBe(true)
+
+    window.dispatchEvent(new Event('blur'))
+    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
+    expect(canvas.read_only).toBe(false)
+    expect(canvas.dragging_canvas).toBe(false)
+  })
+
+  it('stops listening on Space keyup after an off-canvas zoom release', () => {
+    startZoom()
+    space('keydown')
+    document.body.dispatchEvent(
+      new PointerEvent('pointerup', { bubbles: true }),
+    )
+    space('keyup')
+    expect(canvas.read_only).toBe(false)
+
+    space('keydown')
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.read_only).toBe(true)
+    space('keyup')
+  })
+
   it('restores editing when zoom starts before Space during a link drag', () => {
     dragLinkTo(300, 300)
     startZoom()

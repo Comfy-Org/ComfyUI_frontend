@@ -3244,6 +3244,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     canvasWindow.removeEventListener('blur', this._onZoomBlur)
     canvasWindow.removeEventListener('pointerup', this._onZoomPointerEnd, true)
     this._dragZoomStart = null
+    if (this._spaceKeyHeld)
+      canvasWindow.addEventListener('blur', this._interruptSpacePan)
     start.release()
   }
 
@@ -4018,6 +4020,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!held) return
     const press = getLinkPress(this.linkConnector)
     if (press) delete press.onBlur
+    this.getCanvasWindow().removeEventListener('blur', this._interruptSpacePan)
     this._spaceKeyHeld = null
     held.release()
   }
