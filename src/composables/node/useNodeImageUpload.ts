@@ -1,4 +1,8 @@
-import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
+import type { DroppedFileInfo } from '@/composables/node/useNodeDragAndDrop'
+import {
+  describeDroppedOutput,
+  useNodeDragAndDrop,
+} from '@/composables/node/useNodeDragAndDrop'
 import { useNodeFileInput } from '@/composables/node/useNodeFileInput'
 import { useNodePaste } from '@/composables/node/useNodePaste'
 import { t } from '@/i18n'
@@ -72,7 +76,7 @@ const uploadFile = async (
 }
 
 interface ImageUploadOptions {
-  fileFilter?: (file: File) => boolean
+  fileFilter?: (file: DroppedFileInfo) => boolean
   onUploadComplete: (paths: (string | ResultItem)[]) => void
   allow_batch?: boolean
   /**
@@ -153,12 +157,15 @@ export const useNodeImageUpload = (
     }
   }
 
-  // Handle drag & drop
   useNodeDragAndDrop(node, {
     fileFilter,
     onReject: options.onReject,
     onDrop: handleUploadBatch,
     async onResultItemDrop(item, uploadFromUri) {
+      if (fileFilter && !fileFilter(describeDroppedOutput(item))) {
+        useToast().warning(t('mediaAsset.unsupportedFileType'))
+        return
+      }
       if (isCloud && item.type === 'temp' && item.filename) {
         const query = new URLSearchParams({
           filename: item.filename,
@@ -180,7 +187,6 @@ export const useNodeImageUpload = (
     },
   })
 
-  // Handle paste
   useNodePaste(node, {
     fileFilter,
     onReject: options.onReject,
@@ -188,7 +194,6 @@ export const useNodeImageUpload = (
     onPaste: handleUploadBatch,
   })
 
-  // Handle file input
   const { openFileSelection } = useNodeFileInput(node, {
     fileFilter,
     onReject: options.onReject,

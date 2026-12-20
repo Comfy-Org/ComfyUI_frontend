@@ -1,5 +1,6 @@
 import { isComboWidget, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useNodeImage, useNodeVideo } from '@/composables/node/useNodeImage'
+import type { DroppedFileInfo } from '@/composables/node/useNodeDragAndDrop'
 import { useNodeImageUpload } from '@/composables/node/useNodeImageUpload'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -22,7 +23,7 @@ import {
   isUploadableVideo,
 } from '@/utils/mediaUploadUtil'
 
-function isImageFile(file: File) {
+function isImageFile(file: DroppedFileInfo) {
   return file.type.startsWith('image/')
 }
 
@@ -62,7 +63,11 @@ export const useImageUploadWidget = () => {
       if (isVideo || !LiteGraph.vueNodesMode) showPreview({ block: false })
     }
 
-    const fileFilter = isVideo ? isUploadableVideo : isImageFile
+    const loadableKind = isVideo ? 'video' : 'image'
+    function fileFilter(file: DroppedFileInfo) {
+      if (file.kind) return file.kind === loadableKind || file.kind === 'other'
+      return isVideo ? isUploadableVideo(file) : isImageFile(file)
+    }
     function alertExtensionlessVideo(files: File[]) {
       if (!files.some(isUntypedOrVideoWithoutExtension)) return false
       useToast().warning(t('g.videoFilenameExtensionRequired'))
@@ -78,7 +83,6 @@ export const useImageUploadWidget = () => {
         : createAnnotatedPath(value)
     }
 
-    // Setup file upload handling
     let rollback: (() => void) | undefined
     const { openFileSelection } = useNodeImageUpload(node, {
       allow_batch,
@@ -121,7 +125,6 @@ export const useImageUploadWidget = () => {
     })
 
     const offCanvasTier = isComboWidget(fileComboWidget) ? 'never' : 'shown'
-    // Create the button widget for selecting the files
     const uploadWidget = node.addWidget(
       'button',
       inputName,
@@ -139,7 +142,6 @@ export const useImageUploadWidget = () => {
     )
     uploadWidget.label = t('g.choose_file_to_upload')
 
-    // Add our own callback to the combo widget to render an image when it changes
     fileComboWidget.callback = function () {
       node.imgs = undefined
       nodeOutputStore.setNodeOutputs(node, String(fileComboWidget.value), {
@@ -149,9 +151,6 @@ export const useImageUploadWidget = () => {
       node.graph?.setDirtyCanvas(true)
     }
 
-    // On load if we have a value then render the image
-    // The value isn't set immediately so we need to wait a moment
-    // No change callbacks seem to be fired on initial setting of the value
     requestAnimationFrame(() => {
       const fileValue = fileComboWidget.value as
         | string

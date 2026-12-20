@@ -289,7 +289,8 @@ export const uploadAudioExtension: ComfyExtension = {
           return files
         }
 
-        const isAudioFile = (file: File) => file.type.startsWith('audio/')
+        const isAudioFile = (file: Pick<File, 'type'>) =>
+          file.type.startsWith('audio/')
 
         const { openFileSelection } = useNodeFileInput(node, {
           accept: 'audio/*',
