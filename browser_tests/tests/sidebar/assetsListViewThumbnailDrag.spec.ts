@@ -144,7 +144,7 @@ test.describe('Assets list view thumbnail drag', { tag: '@cloud' }, () => {
     expect(dragStartPayload?.types).toContain('text/uri-list')
     expect(
       dragStartPayload?.uriList,
-      "the drag URI names the asset's file, never its preview (ADR-ASSETS-DRAG-DROP-0035)",
+      "the drag URI names the asset's file, never its preview (ADR-ASSETS-DRAG-DROP-asset-card-drag-uses-file-url)",
     ).toContain(ASSET_CONTENT_PATH)
   })
 })
