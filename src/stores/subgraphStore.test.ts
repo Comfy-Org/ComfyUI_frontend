@@ -73,6 +73,16 @@ const mockGraph = {
   definitions: { subgraphs: [{ id: '123' }] },
 }
 
+function appendToSubgraphDefinitions(
+  state: ComfyWorkflowJSON,
+  node: object,
+): void {
+  for (const definition of (state.definitions?.subgraphs ?? []) as {
+    nodes?: unknown[]
+  }[])
+    definition.nodes = [...(definition.nodes ?? []), node]
+}
+
 describe('useSubgraphStore', () => {
   let store: ReturnType<typeof useSubgraphStore>
   async function mockFetch(
@@ -270,12 +280,10 @@ describe('useSubgraphStore', () => {
         properties: hiddenNode.properties as ComfyNode['properties'],
       },
     ]
-    for (const definition of (workflow.activeState.definitions?.subgraphs ??
-      []) as { nodes?: unknown[] }[])
-      definition.nodes = [
-        ...(definition.nodes ?? []),
-        { ...hiddenNode, id: 999 },
-      ]
+    appendToSubgraphDefinitions(workflow.activeState, {
+      ...hiddenNode,
+      id: 999,
+    })
     vi.mocked(api.storeUserData).mockClear()
     vi.mocked(api.storeUserData).mockImplementation(async () =>
       Response.json({
@@ -297,8 +305,9 @@ describe('useSubgraphStore', () => {
       }[]
     ).flatMap((definition) => definition.nodes ?? [])
     expect(savedNested).toContainEqual(expect.objectContaining({ id: 999 }))
-    for (const node of savedNested)
-      expect(node.properties).not.toHaveProperty('hiddenInputs')
+    expect(
+      savedNested.filter((node) => 'hiddenInputs' in (node.properties ?? {})),
+    ).toEqual([])
 
     const reinserted = createTestSubgraphNode(subgraph, { id: 77 })
     reinserted.configure(saved.nodes[0] as never)
@@ -335,12 +344,10 @@ describe('useSubgraphStore', () => {
         properties: hiddenNode.properties as ComfyNode['properties'],
       },
     ]
-    for (const definition of (workflow.activeState.definitions?.subgraphs ??
-      []) as { nodes?: unknown[] }[])
-      definition.nodes = [
-        ...(definition.nodes ?? []),
-        { ...hiddenNode, id: 999 },
-      ]
+    appendToSubgraphDefinitions(workflow.activeState, {
+      ...hiddenNode,
+      id: 999,
+    })
     vi.mocked(api.storeUserData).mockClear()
     vi.mocked(api.storeUserData).mockImplementation(async () => {
       const tracker = workflow.changeTracker
