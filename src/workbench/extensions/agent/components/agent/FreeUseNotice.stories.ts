@@ -13,7 +13,8 @@ function clearFreeUseNoticeDismissals() {
     }
   }
   return {
-    template: '<div class="agent-scope w-[388px] bg-background"><story /></div>'
+    template:
+      '<div class="agent-scope w-[388px] bg-background"><story /></div>',
   }
 }
 
@@ -24,7 +25,7 @@ const meta: Meta<typeof FreeUseNotice> = {
   parameters: { layout: 'centered' },
   globals: { theme: 'dark' },
   args: { onNotice: fn() },
-  decorators: [clearFreeUseNoticeDismissals]
+  decorators: [clearFreeUseNoticeDismissals],
 }
 
 export default meta
@@ -33,5 +34,5 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 
 export const DefaultLight: Story = {
-  globals: { theme: 'light' }
+  globals: { theme: 'light' },
 }

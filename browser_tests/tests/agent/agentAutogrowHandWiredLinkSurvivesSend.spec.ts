@@ -9,7 +9,7 @@ import {
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
   autogrowHandWiredLinkTest as test,
-  sendSecondTurnAndReconnectFirstSlot
+  sendSecondTurnAndReconnectFirstSlot,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 
 interface SerializedLink {
@@ -27,13 +27,13 @@ function linkOriginsById(serialized: SerializedWorkflow): Map<number, string> {
     (serialized.links ?? []).map((raw) => {
       const [id, originNodeId] = raw as [number, number]
       return [id, String(originNodeId)]
-    })
+    }),
   )
 }
 
 function linksOnAutogrowNode(serialized: SerializedWorkflow): SerializedLink[] {
   const node = serialized.nodes.find(
-    (candidate) => String(candidate.id) === String(GPT_NODE_ID)
+    (candidate) => String(candidate.id) === String(GPT_NODE_ID),
   )
   const linksById = linkOriginsById(serialized)
   return (node?.inputs ?? [])
@@ -43,7 +43,7 @@ function linksOnAutogrowNode(serialized: SerializedWorkflow): SerializedLink[] {
       const originNodeId = linksById.get(linkId)
       if (originNodeId === undefined) {
         throw new Error(
-          `link ${linkId} on slot ${input.name} has no entry in the serialized workflow's links`
+          `link ${linkId} on slot ${input.name} has no entry in the serialized workflow's links`,
         )
       }
       return { originNodeId, targetSlotName: input.name }
@@ -53,12 +53,12 @@ function linksOnAutogrowNode(serialized: SerializedWorkflow): SerializedLink[] {
 const expectedImageInputs = [
   { name: IMAGE_1_NAME, originNodeId: String(SOURCE_AGENT_ID) },
   { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) },
-  { name: IMAGE_3_NAME, originNodeId: null }
+  { name: IMAGE_3_NAME, originNodeId: null },
 ]
 
 const expectedLinks = [
   { originNodeId: String(SOURCE_AGENT_ID), targetSlotName: IMAGE_1_NAME },
-  { originNodeId: String(SOURCE_HAND_ID), targetSlotName: IMAGE_2_NAME }
+  { originNodeId: String(SOURCE_HAND_ID), targetSlotName: IMAGE_2_NAME },
 ]
 
 const SETTLE_TIMEOUT = 20_000
@@ -67,8 +67,26 @@ test.describe(
   'A hand-wired autogrow link survives a later agent turn',
   { tag: ['@cloud', '@agent', '@vue-nodes'] },
   () => {
+    test('exports the hand-wired link without advancing the sequential counter', async ({
+      autogrowHandWiredLink: { page },
+    }) => {
+      test.info().annotations.push({
+        type: 'issue',
+        description: 'https://linear.app/comfyorg/issue/FRONT-5234',
+      })
+      const workflow = await page.evaluate(
+        async () => (await window.app!.graphToPrompt()).workflow,
+      )
+      const ids = [...linkOriginsById(workflow)]
+        .filter(([, origin]) => origin === String(SOURCE_HAND_ID))
+        .map(([id]) => id)
+      expect(ids).toHaveLength(1)
+      expect(ids[0]).toBeGreaterThanOrEqual(2 ** 41)
+      expect(workflow.last_link_id).toBe(SEED_LINK_ID)
+    })
+
     test('keeps the hand-wired link on its own slot name after the agent reconnects another slot and sends', async ({
-      autogrowHandWiredLink
+      autogrowHandWiredLink,
     }) => {
       const { page, readImageInputs } = autogrowHandWiredLink
 
@@ -79,10 +97,10 @@ test.describe(
         .toEqual(expectedImageInputs)
 
       const serialized = await page.evaluate(
-        async () => (await window.app!.graphToPrompt()).workflow
+        async () => (await window.app!.graphToPrompt()).workflow,
       )
       expect(linksOnAutogrowNode(serialized)).toEqual(expectedLinks)
       expect(linkOriginsById(serialized).has(SEED_LINK_ID)).toBe(false)
     })
-  }
+  },
 )

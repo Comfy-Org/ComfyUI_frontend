@@ -35,22 +35,28 @@ export type BillingFailure = {
 
 export function matchesServerCode(
   failure: Pick<BillingFailure, 'serverCode'>,
-  code: string
+  code: string,
 ): boolean {
   return failure.serverCode === code
 }
 
 export const PURCHASE_REFUSAL_SERVER_CODES: readonly string[] = [
   'TOPUP_RATE_LIMITED',
-  'TOPUP_PURCHASES_PAUSED'
+  'TOPUP_PURCHASES_PAUSED',
 ]
 
 export function isPurchaseRefusal(
-  failure: Pick<BillingFailure, 'serverCode'>
+  failure: Pick<BillingFailure, 'serverCode'>,
 ): boolean {
   return PURCHASE_REFUSAL_SERVER_CODES.some((code) =>
-    matchesServerCode(failure, code)
+    matchesServerCode(failure, code),
   )
+}
+
+export function isPreviousOperationFailed(
+  failure: Pick<BillingFailure, 'serverCode'>,
+): boolean {
+  return matchesServerCode(failure, 'PREVIOUS_OPERATION_FAILED')
 }
 
 export function unwrapServerCode(code: BillingServerCode): string {
@@ -83,5 +89,5 @@ export interface BillingHttpResponse {
 }
 
 export type BillingTransport = (
-  request: BillingRequest
+  request: BillingRequest,
 ) => Promise<BillingResult<BillingHttpResponse>>

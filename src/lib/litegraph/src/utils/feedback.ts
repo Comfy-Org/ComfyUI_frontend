@@ -21,7 +21,7 @@ export function defineDeprecatedProperty<T>(
   target: T,
   deprecatedKey: string,
   currentKey: keyof T & string,
-  message: string
+  message: string,
 ): void {
   Object.defineProperty(target, deprecatedKey, {
     get() {
@@ -33,6 +33,6 @@ export function defineDeprecatedProperty<T>(
       this[currentKey] = value
     },
     configurable: true,
-    enumerable: false
+    enumerable: false,
   })
 }

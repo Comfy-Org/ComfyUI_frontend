@@ -3,7 +3,7 @@ import {
   zBillingCapabilities,
   zBillingCapabilitiesResponse,
   zBillingCapabilityRolloutDefaults,
-  zBillingCapabilityScope
+  zBillingCapabilityScope,
 } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
@@ -12,6 +12,7 @@ import type { BillingScope, BillingScopeSource } from './billingScope'
 import { sameBillingScope } from './billingScope'
 import type { CapabilityDenials } from './capabilityDenials'
 import { decodeCapabilityDenials } from './capabilityDenials'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 import type { ValidatedBillingResponse } from './sharedRead'
 import { wireCents } from './wireCents'
@@ -37,13 +38,15 @@ const CapabilitiesBodySchema = z.object({
   auto_top_up_member_view: zAutoTopUpMemberView
     .extend({
       target_credits: wireCents.nullable(),
-      threshold_credits: wireCents.nullable()
+      threshold_credits: wireCents.nullable(),
     })
     .optional()
     .catch(undefined),
   auto_top_up_setup: zBillingCapabilitiesResponse.shape.auto_top_up_setup,
   billing_notice_audience:
-    zBillingCapabilitiesResponse.shape.billing_notice_audience,
+    zBillingCapabilitiesResponse.shape.billing_notice_audience
+      .optional()
+      .catch(undefined),
   billing_web_checkout_ui:
     zBillingCapabilitiesResponse.shape.billing_web_checkout_ui
       .optional()
@@ -60,12 +63,14 @@ const CapabilitiesBodySchema = z.object({
   expires_at: z.string(),
   has_parked_billing_operation:
     zBillingCapabilitiesResponse.shape.has_parked_billing_operation,
+  has_resumable_held_jobs:
+    zBillingCapabilitiesResponse.shape.has_resumable_held_jobs,
   payment_recovery_available:
     zBillingCapabilitiesResponse.shape.payment_recovery_available,
   plan_kind: zBillingCapabilitiesResponse.shape.plan_kind,
   resolved_for: zBillingCapabilityScope,
   revision: z.number(),
-  rollout_defaults_applied: zBillingCapabilityRolloutDefaults
+  rollout_defaults_applied: zBillingCapabilityRolloutDefaults,
 })
 
 type CapabilitiesBody = z.infer<typeof CapabilitiesBodySchema>
@@ -86,6 +91,7 @@ export interface CapabilitiesSnapshot {
   readonly cancelTakesEffectImmediately?: boolean
   readonly endingNoticeStartsAt?: string
   readonly hasParkedBillingOperation?: boolean
+  readonly hasResumableHeldJobs?: boolean
   readonly paymentRecoveryAvailable?: boolean
   readonly planKind?: z.infer<
     typeof zBillingCapabilitiesResponse.shape.plan_kind
@@ -96,14 +102,11 @@ export interface CapabilitiesSnapshot {
   readonly freshUntil: number
 }
 
-export interface CapabilitiesReadOptions {
-  readonly signal?: AbortSignal
-  readonly forceRefresh?: boolean
-}
+export type CapabilitiesReadOptions = ScopedReadOptions
 
 export interface CapabilitiesReader {
   read: (
-    options?: CapabilitiesReadOptions
+    options?: CapabilitiesReadOptions,
   ) => Promise<BillingResult<CapabilitiesSnapshot>>
   getSnapshot: () => CapabilitiesSnapshot | undefined
   invalidate: (revision?: number) => void
@@ -117,7 +120,7 @@ export interface CapabilitiesReaderOptions {
 }
 
 export function readCapabilityRevision(
-  header: (name: string) => string | null
+  header: (name: string) => string | null,
 ): number | undefined {
   const raw = header(CAPABILITY_REVISION_HEADER)
   if (raw === null) return undefined
@@ -136,29 +139,28 @@ function freshUntilFrom(expiresAt: string, now: number): number {
 function freshSnapshot(
   snapshot: CapabilitiesSnapshot | undefined,
   scope: CapabilityScope,
-  forceRefresh: boolean,
-  now: number
+  now: number,
 ): CapabilitiesSnapshot | undefined {
-  if (forceRefresh || snapshot === undefined) return undefined
+  if (snapshot === undefined) return undefined
   if (!sameBillingScope(snapshot.scope, scope)) return undefined
   return snapshot.freshUntil > now ? snapshot : undefined
 }
 
 function snapshotAfterInvalidation(
   snapshot: CapabilitiesSnapshot,
-  invalidated: boolean
+  invalidated: boolean,
 ): CapabilitiesSnapshot {
   return invalidated ? { ...snapshot, freshUntil: 0 } : snapshot
 }
 
 export function createCapabilitiesReader(
-  options: CapabilitiesReaderOptions
+  options: CapabilitiesReaderOptions,
 ): CapabilitiesReader {
   const { transport, scopeSource, now = Date.now } = options
 
   function projectCapabilities(
     response: ValidatedBillingResponse<CapabilitiesBody>,
-    scope: CapabilityScope
+    scope: CapabilityScope,
   ): BillingResult<CapabilitiesSnapshot> {
     const { data, body, httpStatus } = response
 
@@ -167,7 +169,7 @@ export function createCapabilitiesReader(
     }
 
     const denials = decodeCapabilityDenials(
-      (body as { denied_reasons?: unknown }).denied_reasons
+      (body as { denied_reasons?: unknown }).denied_reasons,
     )
 
     return {
@@ -184,13 +186,14 @@ export function createCapabilitiesReader(
         denials,
         endingNoticeStartsAt: data.ending_notice_starts_at,
         hasParkedBillingOperation: data.has_parked_billing_operation,
+        hasResumableHeldJobs: data.has_resumable_held_jobs,
         paymentRecoveryAvailable: data.payment_recovery_available,
         planKind: data.plan_kind,
         rolloutDefaultsApplied: data.rollout_defaults_applied,
         revision: data.revision,
         scope,
-        freshUntil: freshUntilFrom(data.expires_at, now())
-      }
+        freshUntil: freshUntilFrom(data.expires_at, now()),
+      },
     }
   }
 
@@ -204,10 +207,9 @@ export function createCapabilitiesReader(
     route: CAPABILITIES_ROUTE,
     parse: (body) => CapabilitiesBodySchema.safeParse(body),
     timeoutMs: () => CAPABILITIES_TIMEOUT_MS,
-    cached: (snapshot, scope, readOptions) =>
-      freshSnapshot(snapshot, scope, readOptions?.forceRefresh === true, now()),
+    cached: (snapshot, scope) => freshSnapshot(snapshot, scope, now()),
     project: projectCapabilities,
-    publish: snapshotAfterInvalidation
+    publish: snapshotAfterInvalidation,
   })
 
   return {
@@ -220,6 +222,6 @@ export function createCapabilitiesReader(
       if (revision !== undefined && snapshot.revision === revision) return
       reader.setSnapshot({ ...snapshot, freshUntil: 0 })
     },
-    dispose: reader.dispose
+    dispose: reader.dispose,
   }
 }

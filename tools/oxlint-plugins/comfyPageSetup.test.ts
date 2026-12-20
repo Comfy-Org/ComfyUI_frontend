@@ -79,8 +79,8 @@ function lint(targets: string[]): readonly Diagnostic[] {
       {
         cwd: path.resolve('.'),
         encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe']
-      }
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
     )
   } catch (err) {
     const failed = err as { stdout?: string; stderr?: string; status?: number }
@@ -97,7 +97,7 @@ function lint(targets: string[]): readonly Diagnostic[] {
   }
   if (diagnostics === undefined) {
     throw new Error(
-      `Could not read Oxlint's JSON report (${failure ?? 'exit 0'}). stdout: ${stdout.slice(0, 400)}`
+      `Could not read Oxlint's JSON report (${failure ?? 'exit 0'}). stdout: ${stdout.slice(0, 400)}`,
     )
   }
 
@@ -117,12 +117,12 @@ describe('comfyPage rules', () => {
     writeFileSync(path.join(fixtureProbeDir, 'fixture.ts'), fixtureProbe)
     writeFileSync(
       path.join(specProbeDir, 'settings-hooks.spec.ts'),
-      settingsHooks
+      settingsHooks,
     )
     writeFileSync(path.join(specProbeDir, 'settings-hooks.ts'), settingsHooks)
     writeFileSync(
       path.join(specProbeDir, 'settings-accepted.spec.ts'),
-      acceptedSettings
+      acceptedSettings,
     )
     writeFileSync(path.join(fixtureProbeDir, 'settings.spec.ts'), settingsHooks)
     writeFileSync(path.join(billingProbeDir, 'settings.spec.ts'), settingsHooks)
@@ -130,7 +130,7 @@ describe('comfyPage rules', () => {
     const diagnostics = lint(probeDirs)
     findings = diagnostics.filter((diagnostic) => diagnostic.code === RULE_CODE)
     settingsFindings = diagnostics.filter(
-      (diagnostic) => diagnostic.code === 'comfy(prefer-initial-settings)'
+      (diagnostic) => diagnostic.code === 'comfy(prefer-initial-settings)',
     )
   })
 
@@ -142,7 +142,7 @@ describe('comfyPage rules', () => {
 
   it('reports a redundant comfyPage.setup() call in a spec at error severity', () => {
     const reported = findings.filter((finding) =>
-      finding.filename?.includes('reported.spec.ts')
+      finding.filename?.includes('reported.spec.ts'),
     )
     expect(reported).toHaveLength(1)
     expect(reported[0]?.severity).toBe('error')
@@ -151,14 +151,14 @@ describe('comfyPage rules', () => {
 
   it('allows startup configured through fixture options and unrelated setup() methods', () => {
     const accepted = findings.filter((finding) =>
-      finding.filename?.includes('accepted.spec.ts')
+      finding.filename?.includes('accepted.spec.ts'),
     )
     expect(accepted).toHaveLength(0)
   })
 
   it('does not apply to fixtures, which own the single legitimate setup() call', () => {
     const fixtureFindings = findings.filter((finding) =>
-      finding.filename?.includes('fixture.ts')
+      finding.filename?.includes('fixture.ts'),
     )
     expect(fixtureFindings).toHaveLength(0)
     expect(findings).toHaveLength(1)
@@ -166,28 +166,28 @@ describe('comfyPage rules', () => {
 
   it('reports startup and reset hooks as errors, including custom test aliases', () => {
     const reported = settingsFindings.filter((finding) =>
-      finding.filename?.endsWith('settings-hooks.spec.ts')
+      finding.filename?.endsWith('settings-hooks.spec.ts'),
     )
     expect(reported).toHaveLength(2)
     expect(reported).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           severity: 'error',
-          message: expect.stringContaining('initialSettings')
+          message: expect.stringContaining('initialSettings'),
         }),
         expect.objectContaining({
           severity: 'error',
-          message: expect.stringContaining('teardown')
-        })
-      ])
+          message: expect.stringContaining('teardown'),
+        }),
+      ]),
     )
   })
 
   it('allows runtime changes and unrelated setters, and excludes hooks outside browser specs', () => {
     expect(
       settingsFindings.filter(
-        (finding) => !finding.filename?.endsWith('settings-hooks.spec.ts')
-      )
+        (finding) => !finding.filename?.endsWith('settings-hooks.spec.ts'),
+      ),
     ).toEqual([])
   })
 })

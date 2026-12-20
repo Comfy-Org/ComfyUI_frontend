@@ -16,7 +16,7 @@ vi.mock(import('@/platform/assets/integration/startModelNodeDragFromAsset'))
 
 const asset = fromPartial<AssetItem>({
   id: 'asset-1',
-  name: 'model.safetensors'
+  name: 'model.safetensors',
 })
 
 async function selectAsset() {
@@ -31,8 +31,8 @@ describe('openModelLibraryBrowser', () => {
   beforeEach(() => {
     vi.mocked(useFeatureFlags).mockReturnValue(
       fromPartial<ReturnType<typeof useFeatureFlags>>({
-        flags: { assetsEnabled: true }
-      })
+        flags: { assetsEnabled: true },
+      }),
     )
   })
 
@@ -41,7 +41,7 @@ describe('openModelLibraryBrowser', () => {
       code: 'NO_PROVIDER',
       message: 'No node provider registered for category: lama',
       assetId: 'asset-1',
-      details: { candidates: ['lama'] }
+      details: { candidates: ['lama'] },
     })
 
     await selectAsset()
@@ -51,8 +51,8 @@ describe('openModelLibraryBrowser', () => {
       expect.objectContaining({
         tags: { code: 'NO_PROVIDER' },
         level: 'warning',
-        sentryMode: 'never'
-      })
+        sentryMode: 'never',
+      }),
     )
     const [toast] = useToast().toasts
     expect(toast.kind).toBe('warning')
@@ -62,7 +62,7 @@ describe('openModelLibraryBrowser', () => {
     vi.mocked(startModelNodeDragFromAsset).mockReturnValue({
       code: 'INVALID_ASSET',
       message: 'Asset has no tags defined',
-      assetId: 'asset-1'
+      assetId: 'asset-1',
     })
 
     await selectAsset()

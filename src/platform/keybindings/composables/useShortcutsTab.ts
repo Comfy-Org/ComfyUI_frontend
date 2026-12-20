@@ -14,7 +14,7 @@ export const useShortcutsTab = (): BottomPanelExtension[] => {
       titleKey: 'shortcuts.essentials',
       component: markRaw(EssentialsPanel),
       type: 'vue',
-      targetPanel: 'shortcuts'
+      targetPanel: 'shortcuts',
     },
     {
       id: 'shortcuts-view-controls',
@@ -22,7 +22,7 @@ export const useShortcutsTab = (): BottomPanelExtension[] => {
       titleKey: 'shortcuts.viewControls',
       component: markRaw(ViewControlsPanel),
       type: 'vue',
-      targetPanel: 'shortcuts'
-    }
+      targetPanel: 'shortcuts',
+    },
   ]
 }

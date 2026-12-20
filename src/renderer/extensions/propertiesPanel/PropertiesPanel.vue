@@ -47,8 +47,8 @@ const panelClass = computed(() =>
   cn(
     'flex size-full flex-col bg-background',
     promptPanelStore.isActive &&
-      'pointer-events-auto overflow-hidden rounded-xl border border-border shadow-lg'
-  )
+      'pointer-events-auto overflow-hidden rounded-xl border border-border shadow-lg',
+  ),
 )
 const settingStore = useSettingStore()
 const { t } = useI18n()
@@ -59,13 +59,13 @@ const { selectedItems: directlySelectedItems } = storeToRefs(canvasStore)
 const { activeTab, isEditingSubgraph } = storeToRefs(propertiesPanelStore)
 
 const sidebarLocation = computed<'left' | 'right'>(() =>
-  settingStore.get('Comfy.Sidebar.Location')
+  settingStore.get('Comfy.Sidebar.Location'),
 )
 
 const panelIcon = computed(() =>
   sidebarLocation.value === 'right'
     ? 'icon-[lucide--panel-left]'
-    : 'icon-[lucide--panel-right]'
+    : 'icon-[lucide--panel-right]',
 )
 
 const { flattedItems, selectedNodes, selectedGroups, nodeToParentGroup } =
@@ -109,13 +109,13 @@ const selectedNodesKey = computed(() => {
 const singleSubgraphKey = computed(() =>
   selectedSingleNode.value
     ? `${workflowKey.value}:${selectedSingleNode.value.id}`
-    : ''
+    : '',
 )
 
 function closePanel() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'right_side_panel_closed',
-    element_group: 'right_side_panel'
+    element_group: 'right_side_panel',
   })
   propertiesPanelStore.closePanel()
 }
@@ -134,16 +134,20 @@ type PropertiesPanelTabList = Array<{
   }
 }>
 
-const { hasRelevantErrors, hasPendingErrorScanSelected, hasBlockingError } =
-  useErrorsTabIndicator({
-    hasSelection,
-    selectedNodes,
-    currentGraph: () => canvasStore.currentGraph
-  })
+const {
+  hasRelevantErrors,
+  hasOnlyWarnings,
+  hasPendingErrorScanSelected,
+  hasBlockingError,
+} = useErrorsTabIndicator({
+  hasSelection,
+  selectedNodes,
+  currentGraph: () => canvasStore.currentGraph,
+})
 
 const deprecatedNodesStore = useDeprecatedNodesStore()
 const hasDeprecatedNodes = computed(
-  () => deprecatedNodesStore.nodeTypes.length > 0
+  () => deprecatedNodesStore.nodeTypes.length > 0,
 )
 
 function errorsTabIcon() {
@@ -153,19 +157,21 @@ function errorsTabIcon() {
         'ml-1',
         hasBlockingError.value
           ? 'icon-[comfy--circle-alert-filled] bg-destructive'
-          : 'icon-[comfy--triangle-alert-filled] bg-warning'
+          : 'icon-[comfy--triangle-alert-filled] bg-warning',
       ),
       label: () =>
         t(
           hasBlockingError.value
             ? 'rightSidePanel.severityErrorLabel'
-            : 'rightSidePanel.severitySetupLabel'
-        )
+            : hasOnlyWarnings.value
+              ? 'rightSidePanel.severityWarningLabel'
+              : 'rightSidePanel.severitySetupLabel',
+        ),
     }
   if (hasDeprecatedNodes.value)
     return {
       className: 'ml-1 icon-[lucide--info] bg-muted-foreground',
-      label: () => t('nodeReplacement.deprecatedNodesLabel')
+      label: () => t('nodeReplacement.deprecatedNodesLabel'),
     }
   return undefined
 }
@@ -182,7 +188,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
     list.push({
       label: () => t('rightSidePanel.errors'),
       value: 'errors',
-      icon: errorsTabIcon()
+      icon: errorsTabIcon(),
     })
   }
 
@@ -191,13 +197,13 @@ const tabs = computed<PropertiesPanelTabList>(() => {
       flattedItems.value.length > 1
         ? t('rightSidePanel.nodes')
         : t('rightSidePanel.parameters'),
-    value: 'parameters'
+    value: 'parameters',
   })
 
   if (!hasSelection.value) {
     list.push({
       label: () => t('rightSidePanel.nodes'),
-      value: 'nodes'
+      value: 'nodes',
     })
   }
 
@@ -205,7 +211,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
     if (selectedSingleNode.value && !isSingleSubgraphNode.value) {
       list.push({
         label: () => t('rightSidePanel.info'),
-        value: 'info'
+        value: 'info',
       })
     }
   }
@@ -215,7 +221,7 @@ const tabs = computed<PropertiesPanelTabList>(() => {
       hasSelection.value
         ? t('g.settings')
         : t('rightSidePanel.globalSettings.title'),
-    value: 'settings'
+    value: 'settings',
   })
 
   return list
@@ -250,7 +256,7 @@ function resolveTitle() {
       const fallbackNodeTitle = t('rightSidePanel.fallbackNodeTitle')
       return resolveNodeDisplayName(nodes[0], {
         emptyLabel: fallbackNodeTitle,
-        untitledLabel: fallbackNodeTitle
+        untitledLabel: fallbackNodeTitle,
       })
     }
   }
@@ -332,7 +338,7 @@ function handleTitleCancel() {
             :class="cn(isEditingSubgraph && 'bg-muted')"
             @click="
               propertiesPanelStore.openPanel(
-                isEditingSubgraph ? 'parameters' : 'subgraph'
+                isEditingSubgraph ? 'parameters' : 'subgraph',
               )
             "
           >

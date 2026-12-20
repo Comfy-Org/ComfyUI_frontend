@@ -43,11 +43,11 @@ export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
   'workflow-running': 'sideToolbar.workflowTab.status.workflowRunning',
   'agent-replied': 'sideToolbar.workflowTab.status.agentReplied',
   'run-finished': 'sideToolbar.workflowTab.status.runFinished',
-  unsaved: 'sideToolbar.workflowTab.status.unsavedChanges'
+  unsaved: 'sideToolbar.workflowTab.status.unsavedChanges',
 }
 
 export function resolvePrimaryTabStatus(
-  signals: TabStatusSignals
+  signals: TabStatusSignals,
 ): ResolvedTabPrimaryStatus | undefined {
   if (signals.awaitingApproval) {
     return { kind: 'waiting', labelKey: 'g.agentNeedsApproval' }
@@ -78,7 +78,7 @@ export function resolvePrimaryTabStatus(
 }
 
 export function resolveTabPopoverStatuses(
-  signals: TabStatusSignals
+  signals: TabStatusSignals,
 ): TabPopoverStatusKind[] {
   const statuses: TabPopoverStatusKind[] = []
   if (signals.awaitingApproval) {

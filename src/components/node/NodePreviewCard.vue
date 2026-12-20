@@ -107,7 +107,7 @@ const {
   nodeDef,
   showInputsAndOutputs = true,
   showCategoryPath = false,
-  scaleFactor = 0.5
+  scaleFactor = 0.5,
 } = defineProps<{
   nodeDef: ComfyNodeDefImpl
   showInputsAndOutputs?: boolean
@@ -134,7 +134,7 @@ const inputs = computed(() => {
     .filter((input) => !input.hidden)
     .map((input) => ({
       name: input.name,
-      type: input.type
+      type: input.type,
     }))
 })
 
@@ -142,7 +142,7 @@ const outputs = computed(() => {
   if (!nodeDef.outputs) return []
   return nodeDef.outputs.map((output) => ({
     name: output.name,
-    type: output.type
+    type: output.type,
   }))
 })
 </script>

@@ -10,7 +10,7 @@ export function useNodeAnimatedImage() {
     if (!node.widgets) return
 
     const widgetIdx = node.widgets.findIndex(
-      (w) => w.name === ANIM_PREVIEW_WIDGET
+      (w) => w.name === ANIM_PREVIEW_WIDGET,
     )
 
     node.imgs[0].classList.value = 'block size-full object-contain'
@@ -23,7 +23,7 @@ export function useNodeAnimatedImage() {
       element.appendChild(node.imgs[0])
       const widget = node.addDOMWidget(ANIM_PREVIEW_WIDGET, 'img', element, {
         hideOnZoom: false,
-        surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
+        surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
       })
       node.overIndex = 0
 
@@ -32,7 +32,7 @@ export function useNodeAnimatedImage() {
         handlePointerDown,
         handlePointerMove,
         handlePointerUp,
-        forwardEventToCanvas
+        forwardEventToCanvas,
       } = useCanvasInteractions()
       node.imgs[0].style.pointerEvents = 'none'
       const controller = new AbortController()
@@ -44,7 +44,7 @@ export function useNodeAnimatedImage() {
         'pointerdown',
         (e) =>
           e.button !== 2 ? handlePointerDown(e) : forwardEventToCanvas(e),
-        { capture: true, signal }
+        { capture: true, signal },
       )
 
       widget.onRemove = useChainCallback(widget.onRemove, () => {
@@ -59,7 +59,7 @@ export function useNodeAnimatedImage() {
     if (!node.widgets) return
 
     const widgetIdx = node.widgets.findIndex(
-      (w) => w.name === ANIM_PREVIEW_WIDGET
+      (w) => w.name === ANIM_PREVIEW_WIDGET,
     )
 
     if (widgetIdx > -1) {
@@ -70,6 +70,6 @@ export function useNodeAnimatedImage() {
 
   return {
     showAnimatedPreview,
-    removeAnimatedPreview
+    removeAnimatedPreview,
   }
 }

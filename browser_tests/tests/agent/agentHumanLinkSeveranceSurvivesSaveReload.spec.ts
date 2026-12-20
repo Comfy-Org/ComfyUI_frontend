@@ -22,8 +22,8 @@ function promptRequest(page: Page): Promise<Request> {
     (request) =>
       request.method() === 'POST' &&
       /\/api\/agent\/threads\/[^/]+\/messages$/.test(
-        new URL(request.url()).pathname
-      )
+        new URL(request.url()).pathname,
+      ),
   )
 }
 
@@ -35,7 +35,7 @@ function draftGraph(request: Request): DraftGraph {
   const graph = content as DraftGraph | undefined
   if (!Array.isArray(graph?.links) || !Array.isArray(graph.nodes))
     throw new Error(
-      `the turn's POST carried no draft workflow to assert on: ${posted?.slice(0, 300) ?? '<no body>'}`
+      `the turn's POST carried no draft workflow to assert on: ${posted?.slice(0, 300) ?? '<no body>'}`,
     )
   return graph
 }
@@ -61,10 +61,10 @@ function inputLinkIds(node: { inputs?: unknown } | undefined): number[] {
 function inputLinkAt(
   graph: DraftGraph,
   nodeId: number,
-  inputName: string
+  inputName: string,
 ): number | null {
   const node = graph.nodes.find(
-    (candidate) => (candidate as { id?: unknown }).id === nodeId
+    (candidate) => (candidate as { id?: unknown }).id === nodeId,
   ) as { inputs?: unknown } | undefined
   if (node === undefined)
     throw new Error(`the draft workflow has no node ${nodeId}`)
@@ -73,7 +73,7 @@ function inputLinkAt(
     (candidate) =>
       typeof candidate === 'object' &&
       candidate !== null &&
-      (candidate as { name?: unknown }).name === inputName
+      (candidate as { name?: unknown }).name === inputName,
   ) as { link?: unknown } | undefined
   const link = input?.link
   return typeof link === 'number' ? link : null
@@ -81,13 +81,13 @@ function inputLinkAt(
 
 function hostLinkIds(conversation: AgentConversationHarness): number[] {
   return SEED_NODE_IDS.flatMap((id) =>
-    inputLinkIds(conversation.hostNode(id))
+    inputLinkIds(conversation.hostNode(id)),
   ).sort((a, b) => a - b)
 }
 
 async function canvasLinkIds(page: Page): Promise<number[]> {
   const ids = await page.evaluate(() =>
-    [...window.app!.graph.links.keys()].map(Number)
+    [...window.app!.graph.links.keys()].map(Number),
   )
   return ids.sort((a, b) => a - b)
 }
@@ -101,7 +101,7 @@ test.describe(
     test('keeps the severed connection out of the document the agent reads after a save and reload', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(120_000)
 
@@ -116,7 +116,7 @@ test.describe(
         const seeded = draftGraph(await seededTurn)
         expect(linkIds(seeded)).toEqual(SEEDED_LINK_IDS)
         expect(
-          inputLinkAt(seeded, SEVERED_TARGET.node, SEVERED_TARGET.input)
+          inputLinkAt(seeded, SEVERED_TARGET.node, SEVERED_TARGET.input),
         ).toBe(SEVERED_LINK_ID)
         expect(hostLinkIds(agentConversation)).toEqual(SEEDED_LINK_IDS)
         expect(await canvasLinkIds(page)).toEqual(SEEDED_LINK_IDS)
@@ -125,13 +125,13 @@ test.describe(
       await test.step('the user severs one connection on the canvas', async () => {
         await comfyPage.settings.setSetting(
           'Comfy.LinkRelease.Action',
-          'no action'
+          'no action',
         )
         const targetNode = await comfyPage.nodeOps.getNodeRefById(
-          SEVERED_TARGET.node
+          SEVERED_TARGET.node,
         )
         const targetInput = await targetNode.getInputByName(
-          SEVERED_TARGET.input
+          SEVERED_TARGET.input,
         )
         const emptyCanvasPosition = await page.evaluate(() => {
           const app = window.app!
@@ -153,16 +153,16 @@ test.describe(
         })
         await comfyPage.canvasOps.dragAndDrop(
           await targetInput.getPosition(),
-          emptyCanvasPosition
+          emptyCanvasPosition,
         )
         await targetInput.expectLinkCount(0)
         await expect.poll(() => canvasLinkIds(page)).toEqual(SURVIVING_LINK_IDS)
         await expect
           .poll(() =>
-            agentConversation.humanOpFrames().flatMap((frame) => frame.ops)
+            agentConversation.humanOpFrames().flatMap((frame) => frame.ops),
           )
           .toEqual(
-            expect.arrayContaining([expect.stringMatching(/^disconnect/)])
+            expect.arrayContaining([expect.stringMatching(/^disconnect/)]),
           )
       })
 
@@ -171,7 +171,7 @@ test.describe(
           .poll(() => hostLinkIds(agentConversation))
           .toEqual(SURVIVING_LINK_IDS)
         const severedNode = agentConversation.hostNode(
-          String(SEVERED_TARGET.node)
+          String(SEVERED_TARGET.node),
         )
         expect(severedNode).toBeDefined()
         expect(inputLinkIds(severedNode)).toEqual([])
@@ -190,12 +190,12 @@ test.describe(
             response.request().method() === 'GET' &&
             decodeURIComponent(new URL(response.url()).pathname) ===
               `/api/userdata/workflows/${SAVED_NAME}.json`,
-          { timeout: 60_000 }
+          { timeout: 60_000 },
         )
         await page.reload({ waitUntil: 'domcontentloaded' })
         await expect(agentConversation.panel).toBeVisible({ timeout: 30_000 })
         await expect(
-          agentConversation.topbar.getWorkflowTab(SAVED_NAME)
+          agentConversation.topbar.getWorkflowTab(SAVED_NAME),
         ).toBeVisible({ timeout: 30_000 })
         await agentConversation.topbar.getWorkflowTab(SAVED_NAME).click()
         expect((await restored).ok()).toBe(true)
@@ -209,7 +209,7 @@ test.describe(
         const reloaded = draftGraph(await reloadedTurn)
         expect(linkIds(reloaded)).toEqual(SURVIVING_LINK_IDS)
         expect(
-          inputLinkAt(reloaded, SEVERED_TARGET.node, SEVERED_TARGET.input)
+          inputLinkAt(reloaded, SEVERED_TARGET.node, SEVERED_TARGET.input),
         ).toBeNull()
         await expect
           .poll(() => agentConversation.subscribeCount())
@@ -224,8 +224,8 @@ test.describe(
       await page.screenshot({ path: after })
       await testInfo.attach('after-reload', {
         path: after,
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
     })
-  }
+  },
 )

@@ -7,7 +7,7 @@ const WORKFLOWS = join(import.meta.dirname, '../../../.github/workflows')
 
 export function workflowStepRun(workflow: string, job: string, step: string) {
   const steps = parseDocument(
-    readFileSync(join(WORKFLOWS, workflow), 'utf8')
+    readFileSync(join(WORKFLOWS, workflow), 'utf8'),
   ).getIn(['jobs', job, 'steps'])
   const found = isSeq(steps)
     ? steps.items.find((item) => isMap(item) && item.get('name') === step)

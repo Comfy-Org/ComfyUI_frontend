@@ -16,6 +16,6 @@ export function createBoundedOperation(): BoundedOperation {
     },
     abandon() {
       generation += 1
-    }
+    },
   }
 }

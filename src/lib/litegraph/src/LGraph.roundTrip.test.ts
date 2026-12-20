@@ -12,21 +12,21 @@ const FIXTURE_NODE_TYPES = {
   VAEDecode: {
     inputs: [
       ['samples', 'LATENT'],
-      ['vae', 'VAE']
+      ['vae', 'VAE'],
     ],
     outputs: [['IMAGE', 'IMAGE']],
-    widgets: []
+    widgets: [],
   },
   SaveImage: {
     inputs: [['images', 'IMAGE']],
     outputs: [],
-    widgets: [['filename_prefix', 'ComfyUI']]
+    widgets: [['filename_prefix', 'ComfyUI']],
   },
   InvertMask: {
     inputs: [['mask', 'MASK']],
     outputs: [['MASK', 'MASK']],
-    widgets: []
-  }
+    widgets: [],
+  },
 } as const satisfies Record<
   string,
   {
@@ -62,16 +62,16 @@ interface RoundTripFixture {
 const fixtures: RoundTripFixture[] = [
   {
     name: 'linked nodes',
-    graph: fromAny<ISerialisedGraph, unknown>(linkedNodes)
+    graph: fromAny<ISerialisedGraph, unknown>(linkedNodes),
   },
   {
     name: 'floating link',
-    graph: fromAny<ISerialisedGraph, unknown>(floatingLink)
+    graph: fromAny<ISerialisedGraph, unknown>(floatingLink),
   },
   {
     name: 'complex reroutes',
-    graph: fromAny<ISerialisedGraph, unknown>(reroutesComplex)
-  }
+    graph: fromAny<ISerialisedGraph, unknown>(reroutesComplex),
+  },
 ]
 
 function roundTrip(source: ISerialisedGraph) {
@@ -91,15 +91,17 @@ function nodeKeys(graph: Pick<ISerialisedGraph, 'nodes'>) {
         inputs: (node.inputs ?? []).map((i) => [
           i.name,
           i.type,
-          i.link ?? null
+          i.link ?? null,
         ]),
         outputs: (node.outputs ?? []).map((o) => [
           o.name,
           o.type,
-          [...(o.links ?? [])].sort(ascending)
+          [...(o.links ?? [])].sort(ascending),
         ]),
-        widgets_values: node.widgets_values?.length ? node.widgets_values : null
-      })
+        widgets_values: node.widgets_values?.length
+          ? node.widgets_values
+          : null,
+      }),
     )
     .sort()
 }
@@ -116,8 +118,8 @@ function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
         parentId: reroute.parentId ?? null,
         pos: reroute.pos,
         linkIds: [...reroute.linkIds].sort(ascending),
-        floating: reroute.floating ?? null
-      })
+        floating: reroute.floating ?? null,
+      }),
     )
     .sort()
 }
@@ -125,7 +127,7 @@ function rerouteKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
 function linkExtensionKeys(graph: Pick<ISerialisedGraph, 'extra'>) {
   return (graph.extra?.linkExtensions ?? [])
     .map((ext) =>
-      JSON.stringify({ id: ext.id, parentId: ext.parentId ?? null })
+      JSON.stringify({ id: ext.id, parentId: ext.parentId ?? null }),
     )
     .sort()
 }
@@ -154,8 +156,8 @@ function withGroups(graph: ISerialisedGraph): ISerialisedGraph {
     ...structuredClone(graph),
     groups: [
       { id: 1, title: 'first', bounding: [0, 0, 140, 90] },
-      { id: 2, title: 'second', bounding: [200, 40, 180, 120] }
-    ]
+      { id: 2, title: 'second', bounding: [200, 40, 180, 120] },
+    ],
   }
 }
 
@@ -173,7 +175,7 @@ describe('LGraph round trip preserves the input', () => {
         'keeps every link, with its endpoints',
         () => {
           expectPreserved(linkKeys(graph), linkKeys(roundTrip(graph)))
-        }
+        },
       )
 
       test.skipIf(floatingLinkKeys(graph).length === 0)(
@@ -181,24 +183,25 @@ describe('LGraph round trip preserves the input', () => {
         () => {
           expectPreserved(
             floatingLinkKeys(graph),
-            floatingLinkKeys(roundTrip(graph))
+            floatingLinkKeys(roundTrip(graph)),
           )
-        }
+        },
       )
 
       test.skipIf(rerouteKeys(graph).length === 0)(
         'keeps every reroute, with its parent, position and links',
         () => {
           expectPreserved(rerouteKeys(graph), rerouteKeys(roundTrip(graph)))
-        }
+        },
       )
 
       test.skipIf(
-        linkExtensionKeys(graph).length === 0 || rerouteKeys(graph).length === 0
+        linkExtensionKeys(graph).length === 0 ||
+          rerouteKeys(graph).length === 0,
       )('keeps the reroute-to-link association in extra.linkExtensions', () => {
         expectPreserved(
           linkExtensionKeys(graph),
-          linkExtensionKeys(roundTrip(graph))
+          linkExtensionKeys(roundTrip(graph)),
         )
       })
 

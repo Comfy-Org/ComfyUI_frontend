@@ -5,7 +5,7 @@ export {
   CORRUPTED_PROMPT,
   SENTINEL_HEIGHT,
   SENTINEL_PROMPT,
-  SENTINEL_WIDTH
+  SENTINEL_WIDTH,
 } from '@e2e/fixtures/helpers/AgentMultiAutogrowRealignHarness'
 
 export const agentMultiAutogrowRealignTest = agentTest.extend<{
@@ -16,5 +16,5 @@ export const agentMultiAutogrowRealignTest = agentTest.extend<{
     await harness.setUp()
     await harness.bindAndAwaitFirstTurn()
     await use(harness)
-  }
+  },
 })

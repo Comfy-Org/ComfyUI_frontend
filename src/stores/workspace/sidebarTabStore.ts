@@ -25,7 +25,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
 
   const attributeRegistrationsTo = <T>(
     extensionName: string,
-    run: () => T
+    run: () => T,
   ): T => {
     const previous = registeringExtensionName
     registeringExtensionName = extensionName
@@ -39,7 +39,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
   const registerSidebarTab = (
     tab: SidebarTabExtension,
     options?: { prepend?: boolean },
-    sourceExtensionName?: string
+    sourceExtensionName?: string,
   ) => {
     const source = sourceExtensionName ?? registeringExtensionName
     if (source) {
@@ -65,7 +65,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
         'model-library': 'sideToolbar.modelLibrary',
         workflows: 'sideToolbar.workflows',
         assets: 'sideToolbar.assets',
-        'job-history': 'queue.jobHistory'
+        'job-history': 'queue.jobHistory',
       }
 
       const key = menubarLabelKeys[tab.id]
@@ -89,7 +89,7 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
         toggleSidebarTab(tab.id)
       },
       active: () => activeSidebarTab.value?.id === tab.id,
-      source: 'System'
+      source: 'System',
     })
   }
 
@@ -120,6 +120,6 @@ export const useSidebarTabStore = defineStore('sidebarTab', () => {
     attributeRegistrationsTo,
     getSourceExtensionName,
     registerSidebarTab,
-    unregisterSidebarTab
+    unregisterSidebarTab,
   }
 })

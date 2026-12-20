@@ -204,7 +204,7 @@ CI runs everything.
 3. Use vue-i18n in composition API for any string literals. Place new translation entries in src/locales/en/main.json. Use the plurals system in i18n instead of hardcoding pluralization in templates.
 4. PrimeVue has been removed. Its imports are permanently banned; use components from `@comfyorg/design-system`.
 5. Add tests for changed behavioral contracts or reproduced bugs when existing tests do not cover them. Behavior-preserving refactors need no new tests. Follow `docs/guidance/testing-principles.md` before proposing or writing tests.
-6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. Only machine instructions are allowed (see Common Pitfalls)
+6. Do not write code comments. Make the code say it with names, extracted functions, types, and tests. Only machine instructions are allowed, plus JSDoc on exported symbols of the published types (see Common Pitfalls)
 7. Whenever a new piece of code is written, the author should ask themselves 'is there a simpler way to introduce the same functionality?'. If the answer is yes, the simpler course should be chosen
 8. Avoid mutable state, prefer immutability and assignment at point of declaration
 9. Favor pure functions (especially testable ones)
@@ -230,9 +230,9 @@ All architectural decisions are documented in `docs/adr/`. Code changes must be 
 
 When working from a TDD or design doc, record its tradeoffs, alternatives considered, and rejected options as a new ADR, keeping only the context a future maintainer cannot read off the code, and model its structure on an existing ADR in `docs/adr/`.
 
-ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as many upper-case tags as the name needs to be descriptive and no more, ordered broad-to-narrow, the first naming the subsystem that owns the invariant (a compound term such as `SERVER-FACTS` counts as one), then the next unused four-digit sequence number. Each ADR opens with `# ADR-<IDENTIFIER>: Title`, a `Date: YYYY-MM-DD` line, and a `## Status` section (`Proposed`, `Accepted`, `Rejected`, `Deprecated`, or `Superseded`). `pnpm adr:check` enforces the filename, heading, date, status, and identifier uniqueness. There is no index file; list the directory to find ADRs.
+ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-descriptive-title.md`: as many upper-case tags as the name needs to be descriptive and no more, ordered broad-to-narrow, the first naming the subsystem that owns the invariant (a compound term such as `SERVER-FACTS` counts as one), then a lowercase title slug. The filename stem is the ADR's identifier, as in `ADR-API-SERVER-FACTS-server-facts-are-rendered-not-derived`. Add a four-digit sequence number after the tags only when two ADRs would otherwise share tags and slug, and then number both. Each ADR opens with `# ADR-<IDENTIFIER>: Title`, a `Date: YYYY-MM-DD` line, and a `## Status` section (`Proposed`, `Accepted`, `Rejected`, `Deprecated`, or `Superseded`). `pnpm adr:check` enforces the filename, the heading matching the stem, the date, the status, and numbers only where names collide. There is no index file; list the directory to find ADRs.
 
-### Entity Architecture Constraints (ADR-CRDT-LAYOUT-0003 + ADR-ECS-0008)
+### Entity Architecture Constraints (ADR-ECS-entity-data-lives-in-dedicated-stores-as-plain-data)
 
 1. **Command pattern for durable layout mutations**: Persistent node, group, and reroute geometry changes must flow through serializable `LayoutOperation` objects rather than direct property access. Transient renderer measurements remain outside that command stream. Do not generalize layout command coverage to all ECS mutations; non-layout stores currently expose direct actions, and graph operations still coordinate imperative class callbacks.
 2. **Dedicated stores over instance state**: Entity data lives in dedicated Pinia stores keyed by each concern's established ID type. Most entity IDs are branded numbers; node IDs may be numbers or strings, graph IDs are UUID strings, and scoped concerns may use composite string keys such as `WidgetId` (`graphId:nodeId:name`, see `packages/graph-model/src/widgetId.ts`). Prefer a focused store to a single unified registry. Do not add new instance properties/methods to entity classes for data that belongs in a store. Do not use OOP inheritance for entity modeling.
@@ -247,7 +247,7 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
   `isCloud`. Local UI state (loading, in-flight, form validity) may only
   disable the control, never grant it. A missing fact is a backend ticket plus
   `pendingServerFact('BE-xxxx', expr)`, never another field. See
-  `docs/adr/API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md`
+  `docs/adr/API-SERVER-FACTS-server-facts-are-rendered-not-derived.md`
 - NEVER change the `@comfyorg/comfy-multi-player` pin in `pnpm-workspace.yaml` by hand. Cloud opens the
   `sync-multiplayer-pin-*` PR that moves it
 - NEVER approve or merge any PR that changes the `@comfyorg/comfy-multi-player` pin, manual or automated, unless its
@@ -280,11 +280,12 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
     `@comfyorg/comfyui-frontend-types` entry reaches. Extension authors read
     that JSDoc, so `comfy/no-comments` exempts it; keep it only for a contract
     the name and type cannot show, and keep `@deprecated` replacement pointers
-    and `@internal` there (see ADR DEVEX-LINT-0132).
+    and `@internal` there (see ADR-DEVEX-LINT-lint-and-pre-commit-configuration-constraints).
   - The other exception is a machine instruction with no prose after it:
     `oxlint-disable-next-line`, `@ts-expect-error`, `fallow-ignore`,
     `@vitest-environment`, `@deprecated`, `// falls through`, and the others
     `comfy/no-comments` accepts. The suppression rules above govern them.
+    A `@ts-expect-error` in a test names the compiler error it asserts.
     A licence that must ship with copied code stays as a `/*!` comment;
     attribution goes in `THIRD_PARTY_NOTICES.md`.
   - `comfy/no-comments` (oxlint) and `template-comments/no-template-comments`
@@ -319,7 +320,7 @@ ADR files are named `<DOMAIN>[-<SUBDOMAIN>...]-<NNNN>-descriptive-title.md`: as 
   - Each raw sink reaches one console, so the failure reads as zero in the other
 - NEVER call PostHog's `capture` directly or rename a live event
   - Add new events to `TelemetryEvents` as `domain:object_verb`, past tense, plus one line in `packages/telemetry/event-names.baseline.json`
-  - Renames and removals need the `posthog-event-change` label; see `docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md`
+  - Renames and removals need the `posthog-event-change` label; see `docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md`
 - NEVER use the `dark:` tailwind variant
   - Instead use a semantic value from the `style.css` theme
     - e.g. `bg-node-component-surface`

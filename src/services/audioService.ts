@@ -15,7 +15,7 @@ export const useAudioService = () => {
   const handleError = (
     type: AudioRecordingError['type'],
     message: string,
-    originalError?: unknown
+    originalError?: unknown,
   ) => {
     console.error(`Audio Service Error (${type}):`, message, originalError)
   }
@@ -63,6 +63,6 @@ export const useAudioService = () => {
   return {
     convertBlobToFileAndSubmit,
     registerWavEncoder,
-    stopAllTracks
+    stopAllTracks,
   }
 }

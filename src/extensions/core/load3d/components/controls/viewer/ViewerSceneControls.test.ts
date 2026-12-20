@@ -17,10 +17,10 @@ const i18n = createI18n({
         uploadBackgroundImage: 'Upload background image',
         tiledMode: 'Tiled',
         panoramaMode: 'Panorama',
-        removeBackgroundImage: 'Remove background image'
-      }
-    }
-  }
+        removeBackgroundImage: 'Remove background image',
+      },
+    },
+  },
 })
 
 type RenderProps = {
@@ -36,7 +36,7 @@ function renderComponent(overrides: RenderProps = {}) {
   const backgroundColor = ref<string>(overrides.backgroundColor ?? '#282828')
   const showGrid = ref<boolean>(overrides.showGrid ?? true)
   const backgroundRenderMode = ref<'tiled' | 'panorama'>(
-    overrides.backgroundRenderMode ?? 'tiled'
+    overrides.backgroundRenderMode ?? 'tiled',
   )
 
   const utils = render(ViewerSceneControls, {
@@ -51,15 +51,15 @@ function renderComponent(overrides: RenderProps = {}) {
       },
       backgroundRenderMode: backgroundRenderMode.value,
       'onUpdate:backgroundRenderMode': (
-        v: 'tiled' | 'panorama' | undefined
+        v: 'tiled' | 'panorama' | undefined,
       ) => {
         if (v) backgroundRenderMode.value = v
       },
       hasBackgroundImage: overrides.hasBackgroundImage ?? false,
       disableBackgroundUpload: overrides.disableBackgroundUpload ?? false,
-      onUpdateBackgroundImage: overrides.onUpdateBackgroundImage
+      onUpdateBackgroundImage: overrides.onUpdateBackgroundImage,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
   return {
@@ -67,7 +67,7 @@ function renderComponent(overrides: RenderProps = {}) {
     backgroundColor,
     showGrid,
     backgroundRenderMode,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -82,22 +82,22 @@ describe('ViewerSceneControls', () => {
     it('renders the upload button when uploads are not disabled', () => {
       renderComponent({
         hasBackgroundImage: false,
-        disableBackgroundUpload: false
+        disableBackgroundUpload: false,
       })
 
       expect(
-        screen.getByRole('button', { name: /upload background image/i })
+        screen.getByRole('button', { name: /upload background image/i }),
       ).toBeInTheDocument()
     })
 
     it('hides the upload button when uploads are disabled', () => {
       renderComponent({
         hasBackgroundImage: false,
-        disableBackgroundUpload: true
+        disableBackgroundUpload: true,
       })
 
       expect(
-        screen.queryByRole('button', { name: /upload background image/i })
+        screen.queryByRole('button', { name: /upload background image/i }),
       ).not.toBeInTheDocument()
     })
 
@@ -105,13 +105,13 @@ describe('ViewerSceneControls', () => {
       renderComponent({ hasBackgroundImage: false })
 
       expect(
-        screen.queryByRole('button', { name: 'Tiled' })
+        screen.queryByRole('button', { name: 'Tiled' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Panorama' })
+        screen.queryByRole('button', { name: 'Panorama' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /remove background image/i })
+        screen.queryByRole('button', { name: /remove background image/i }),
       ).not.toBeInTheDocument()
     })
   })
@@ -122,7 +122,7 @@ describe('ViewerSceneControls', () => {
 
       expect(screen.queryByText('Background color')).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: /upload background image/i })
+        screen.queryByRole('button', { name: /upload background image/i }),
       ).not.toBeInTheDocument()
     })
 
@@ -131,17 +131,17 @@ describe('ViewerSceneControls', () => {
 
       expect(screen.getByRole('button', { name: 'Tiled' })).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Panorama' })
+        screen.getByRole('button', { name: 'Panorama' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: /remove background image/i })
+        screen.getByRole('button', { name: /remove background image/i }),
       ).toBeInTheDocument()
     })
 
     it('updates backgroundRenderMode v-model to tiled when the tiled button is clicked', async () => {
       const { user, backgroundRenderMode } = renderComponent({
         hasBackgroundImage: true,
-        backgroundRenderMode: 'panorama'
+        backgroundRenderMode: 'panorama',
       })
 
       await user.click(screen.getByRole('button', { name: 'Tiled' }))
@@ -152,7 +152,7 @@ describe('ViewerSceneControls', () => {
     it('updates backgroundRenderMode v-model to panorama when the panorama button is clicked', async () => {
       const { user, backgroundRenderMode } = renderComponent({
         hasBackgroundImage: true,
-        backgroundRenderMode: 'tiled'
+        backgroundRenderMode: 'tiled',
       })
 
       await user.click(screen.getByRole('button', { name: 'Panorama' }))
@@ -164,11 +164,11 @@ describe('ViewerSceneControls', () => {
       const onUpdateBackgroundImage = vi.fn()
       const { user } = renderComponent({
         hasBackgroundImage: true,
-        onUpdateBackgroundImage
+        onUpdateBackgroundImage,
       })
 
       await user.click(
-        screen.getByRole('button', { name: /remove background image/i })
+        screen.getByRole('button', { name: /remove background image/i }),
       )
 
       expect(onUpdateBackgroundImage).toHaveBeenCalledWith(null)

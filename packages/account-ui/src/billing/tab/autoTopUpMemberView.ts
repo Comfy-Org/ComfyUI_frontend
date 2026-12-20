@@ -33,7 +33,7 @@ const STATUS: Record<ServedStatus, AutoTopUpStatusLabel> = {
   on: 'on',
   on_hold: 'onHold',
   paused_by_budget: 'limitReached',
-  failed: 'failed'
+  failed: 'failed',
 }
 
 function isServedStatus(status: string): status is ServedStatus {
@@ -63,7 +63,7 @@ interface LineContext {
 function budgetLine(
   { view, locale }: LineContext,
   dated: (date: string) => string,
-  undated: string
+  undated: string,
 ): string {
   const resetsAt = view.cycle_resets_at
   return resetsAt === null
@@ -92,23 +92,23 @@ const LINES: Record<
     budgetLine(
       context,
       context.copy.limitReached,
-      context.copy.limitReachedNoDate
+      context.copy.limitReachedNoDate,
     ),
   maximumReached: (context) =>
     budgetLine(
       context,
       context.copy.maximumReached,
-      context.copy.maximumReachedNoDate
+      context.copy.maximumReachedNoDate,
     ),
   failed: ({ copy }) => copy.failed,
   turnedOff: ({ copy }) => copy.turnedOff,
-  onHold: ({ copy }) => copy.onHold
+  onHold: ({ copy }) => copy.onHold,
 }
 
 export function autoTopUpMemberView(
   view: AutoTopUpMemberView | null | undefined,
   copy: AutoTopUpMemberBlockCopy,
-  locale: string
+  locale: string,
 ): AutoTopUpMemberBlockView | null {
   if (!view) return null
   const status = statusOf(view)

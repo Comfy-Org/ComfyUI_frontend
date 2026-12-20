@@ -10,7 +10,7 @@ import AssetFilterBar from '@/platform/assets/components/AssetFilterBar.vue'
 import {
   createAssetWithSpecificBaseModel,
   createAssetWithSpecificExtension,
-  createAssetWithoutBaseModel
+  createAssetWithoutBaseModel,
 } from '@/platform/assets/fixtures/ui-mock-assets'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { AssetFilterState } from '@comfyorg/assets-core/filtering'
@@ -19,8 +19,8 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: {}
-  }
+    en: {},
+  },
 })
 
 vi.mock<unknown>(
@@ -32,7 +32,7 @@ vi.mock<unknown>(
         modelValue: Array,
         label: String,
         options: Array,
-        class: String
+        class: String,
       },
       emits: ['update:modelValue'],
       template: `
@@ -43,9 +43,9 @@ vi.mock<unknown>(
           </option>
         </select>
       </div>
-    `
-    }
-  })
+    `,
+    },
+  }),
 )
 
 vi.mock<unknown>(
@@ -57,7 +57,7 @@ vi.mock<unknown>(
         modelValue: String,
         label: String,
         options: Array,
-        class: String
+        class: String,
       },
       emits: ['update:modelValue'],
       template: `
@@ -68,9 +68,9 @@ vi.mock<unknown>(
           </option>
         </select>
       </div>
-    `
-    }
-  })
+    `,
+    },
+  }),
 )
 
 function mountAssetFilterBar(props = {}) {
@@ -78,21 +78,21 @@ function mountAssetFilterBar(props = {}) {
   const { container } = render(AssetFilterBar, {
     props: { ...props, onFilterChange },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { container, onFilterChange }
 }
 
 function findFileFormatsFilter(container: Element) {
   return container.querySelector(
-    '[data-component-id="asset-filter-file-formats"]'
+    '[data-component-id="asset-filter-file-formats"]',
   )
 }
 
 function findBaseModelsFilter(container: Element) {
   return container.querySelector(
-    '[data-component-id="asset-filter-base-models"]'
+    '[data-component-id="asset-filter-base-models"]',
   )
 }
 
@@ -107,20 +107,20 @@ describe('AssetFilterBar', () => {
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificExtension('ckpt'),
         createAssetWithSpecificBaseModel('sd15'),
-        createAssetWithSpecificBaseModel('sdxl')
+        createAssetWithSpecificBaseModel('sdxl'),
       ]
       const { container, onFilterChange } = mountAssetFilterBar({ assets })
 
       const fileFormatEl = findFileFormatsFilter(container)!
       const fileFormatSelectEl = fileFormatEl.querySelector(
-        'select'
+        'select',
       ) as HTMLSelectElement
       const fileFormatOptions = fileFormatEl.querySelectorAll('option')
       const ckptOption = Array.from(fileFormatOptions).find(
-        (o) => o.value === 'ckpt'
+        (o) => o.value === 'ckpt',
       ) as HTMLOptionElement
       const safetensorsOption = Array.from(fileFormatOptions).find(
-        (o) => o.value === 'safetensors'
+        (o) => o.value === 'safetensors',
       ) as HTMLOptionElement
       ckptOption.selected = true
       safetensorsOption.selected = true
@@ -130,11 +130,11 @@ describe('AssetFilterBar', () => {
 
       const baseModelEl = findBaseModelsFilter(container)!
       const baseModelSelectEl = baseModelEl.querySelector(
-        'select'
+        'select',
       ) as HTMLSelectElement
       const baseModelOptions = baseModelEl.querySelectorAll('option')
       const sdxlOption = Array.from(baseModelOptions).find(
-        (o) => o.value === 'sdxl'
+        (o) => o.value === 'sdxl',
       ) as HTMLOptionElement
       sdxlOption.selected = true
       await fireEvent.change(baseModelSelectEl)
@@ -163,16 +163,16 @@ describe('AssetFilterBar', () => {
     it('ensures AssetFilterState interface compliance', async () => {
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
-        createAssetWithSpecificBaseModel('sd15')
+        createAssetWithSpecificBaseModel('sd15'),
       ]
       const { container, onFilterChange } = mountAssetFilterBar({ assets })
 
       const fileFormatEl = findFileFormatsFilter(container)!
       const fileFormatSelectEl = fileFormatEl.querySelector(
-        'select'
+        'select',
       ) as HTMLSelectElement
       const firstOption = fileFormatEl.querySelector(
-        'option'
+        'option',
       ) as HTMLOptionElement
       firstOption.selected = true
       await fireEvent.change(fileFormatSelectEl)
@@ -187,10 +187,10 @@ describe('AssetFilterBar', () => {
       expect(typeof filterState.sortBy).toBe('string')
 
       expect(filterState.fileFormats.every((f) => typeof f === 'string')).toBe(
-        true
+        true,
       )
       expect(filterState.baseModels.every((m) => typeof m === 'string')).toBe(
-        true
+        true,
       )
     })
   })
@@ -200,7 +200,7 @@ describe('AssetFilterBar', () => {
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificExtension('ckpt'),
-        createAssetWithSpecificExtension('pt')
+        createAssetWithSpecificExtension('pt'),
       ]
 
       const { container } = mountAssetFilterBar({ assets })
@@ -210,12 +210,12 @@ describe('AssetFilterBar', () => {
       expect(
         Array.from(options).map((o) => ({
           name: o.textContent.trim(),
-          value: o.value
-        }))
+          value: o.value,
+        })),
       ).toEqual([
         { name: '.ckpt', value: 'ckpt' },
         { name: '.pt', value: 'pt' },
-        { name: '.safetensors', value: 'safetensors' }
+        { name: '.safetensors', value: 'safetensors' },
       ])
     })
 
@@ -223,7 +223,7 @@ describe('AssetFilterBar', () => {
       const assets = [
         createAssetWithSpecificBaseModel('sd15'),
         createAssetWithSpecificBaseModel('sdxl'),
-        createAssetWithSpecificBaseModel('sd35')
+        createAssetWithSpecificBaseModel('sd35'),
       ]
 
       const { container } = mountAssetFilterBar({ assets })
@@ -233,12 +233,12 @@ describe('AssetFilterBar', () => {
       expect(
         Array.from(options).map((o) => ({
           name: o.textContent.trim(),
-          value: o.value
-        }))
+          value: o.value,
+        })),
       ).toEqual([
         { name: 'sd15', value: 'sd15' },
         { name: 'sd35', value: 'sd35' },
-        { name: 'sdxl', value: 'sdxl' }
+        { name: 'sdxl', value: 'sdxl' },
       ])
     })
   })
@@ -261,7 +261,7 @@ describe('AssetFilterBar', () => {
     it('shows both filters when options are available', () => {
       const assets = [
         createAssetWithSpecificExtension('safetensors'),
-        createAssetWithSpecificBaseModel('sd15')
+        createAssetWithSpecificBaseModel('sd15'),
       ]
       const { container } = mountAssetFilterBar({ assets })
 

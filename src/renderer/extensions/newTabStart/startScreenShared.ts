@@ -22,7 +22,7 @@ export function startScreenEscape({
   handled,
   fromStartScreen,
   menuOpen,
-  modalOpen
+  modalOpen,
 }: {
   handled: boolean
   fromStartScreen: boolean
@@ -58,7 +58,7 @@ export function startScreenBox(canvas: Box, sidePanel: Box | null): Box {
     left: Math.min(canvas.left, sidePanel.left),
     top: Math.min(canvas.top, sidePanel.top),
     right: Math.max(canvas.right, sidePanel.right),
-    bottom: Math.max(canvas.bottom, sidePanel.bottom)
+    bottom: Math.max(canvas.bottom, sidePanel.bottom),
   }
 }
 
@@ -67,7 +67,7 @@ function toBox(bounds: ReturnType<typeof useElementBounding>): Box {
     left: bounds.left.value,
     top: bounds.top.value,
     right: bounds.right.value,
-    bottom: bounds.bottom.value
+    bottom: bounds.bottom.value,
   }
 }
 
@@ -78,19 +78,19 @@ export function useStartScreenArea() {
     document.getElementById(
       settingStore.get('Comfy.Sidebar.Location') === 'left'
         ? 'last-side-panel'
-        : 'first-side-panel'
-    )
+        : 'first-side-panel',
+    ),
   )
   return computed(() => {
     const box = startScreenBox(
       toBox(canvas),
-      sidePanel.width.value > 0 ? toBox(sidePanel) : null
+      sidePanel.width.value > 0 ? toBox(sidePanel) : null,
     )
     return {
       top: `${box.top}px`,
       left: `${box.left}px`,
       width: `${box.right - box.left}px`,
-      height: `${box.bottom - box.top}px`
+      height: `${box.bottom - box.top}px`,
     }
   })
 }

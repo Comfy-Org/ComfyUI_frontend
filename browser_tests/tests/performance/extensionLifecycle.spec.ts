@@ -29,7 +29,7 @@ type InstrumentationScope = Window & {
 
 async function installDrawInstrumentation(
   comfyPage: ComfyPage,
-  target: DrawTarget
+  target: DrawTarget,
 ) {
   await comfyPage.page.evaluate((drawTarget) => {
     const app = window.app
@@ -49,13 +49,13 @@ async function installDrawInstrumentation(
       labelMeasurements: 0,
       rerouteFacadeReads: 0,
       dirtyTimerTicks: 0,
-      listenerCalls: 0
+      listenerCalls: 0,
     }
     const listener = () => counters.listenerCalls++
     const wrapper: typeof drawOwner.drawNode = function (
       this: typeof canvas,
       node,
-      context
+      context,
     ) {
       originalDrawNode.call(this, node, context)
       counters.wrapperCalls++
@@ -101,9 +101,9 @@ async function installDrawInstrumentation(
         delete scope.__extensionLifecyclePerf
         return {
           ...counters,
-          restored: drawOwner.drawNode === originalDrawNode
+          restored: drawOwner.drawNode === originalDrawNode,
         }
-      }
+      },
     }
   }, target)
 }
@@ -119,7 +119,7 @@ async function runRedrawFrames(comfyPage: ComfyPage) {
           app.canvas.canvas.dispatchEvent(new Event('extension-perf-refresh'))
         }
       },
-      frame % REFRESH_INTERVAL === 0
+      frame % REFRESH_INTERVAL === 0,
     )
     await comfyPage.nextFrame()
   }
@@ -153,7 +153,7 @@ test.describe('Extension lifecycle performance', { tag: ['@perf'] }, () => {
     await comfyPage.perf.startMeasuring()
     await runRedrawFrames(comfyPage)
     const measurement = await comfyPage.perf.stopMeasuring(
-      'extension-clean-combined-draw'
+      'extension-clean-combined-draw',
     )
     recordMeasurement(measurement)
 
@@ -169,7 +169,7 @@ test.describe('Extension lifecycle performance', { tag: ['@perf'] }, () => {
     await comfyPage.perf.startMeasuring()
     await runRedrawFrames(comfyPage)
     const measurement = await comfyPage.perf.stopMeasuring(
-      'extension-rgthree-prototype-draw'
+      'extension-rgthree-prototype-draw',
     )
     recordMeasurement(measurement)
 

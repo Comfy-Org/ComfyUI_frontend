@@ -14,21 +14,21 @@ import PackVersionBadge from './PackVersionBadge.vue'
 vi.mock(import('@/config'), () => ({
   default: {
     app_title: 'ComfyUI',
-    app_version: '1.0.0'
-  }
+    app_version: '1.0.0',
+  },
 }))
 
 const mockNodePack = {
   id: 'test-pack',
   name: 'Test Pack',
   latest_version: {
-    version: '1.0.0'
-  }
+    version: '1.0.0',
+  },
 }
 
 const mockInstalledPacks = {
   'test-pack': { ver: '1.5.0', cnr_id: 'test-pack', enabled: true },
-  'installed-pack': { ver: '2.0.0', cnr_id: 'installed-pack', enabled: true }
+  'installed-pack': { ver: '2.0.0', cnr_id: 'installed-pack', enabled: true },
 }
 
 vi.mock<unknown>(
@@ -36,16 +36,16 @@ vi.mock<unknown>(
 
   () => ({
     usePackUpdateStatus: vi.fn(() => ({
-      isUpdateAvailable: false
-    }))
-  })
+      isUpdateAvailable: false,
+    })),
+  }),
 )
 
 const PackVersionSelectorPopoverStub = {
   name: 'PackVersionSelectorPopover',
   template:
     '<div><button data-testid="cancel-btn" @click="$emit(\'cancel\')">Cancel</button><button data-testid="submit-btn" @click="$emit(\'submit\')">Submit</button></div>',
-  emits: ['cancel', 'submit']
+  emits: ['cancel', 'submit'],
 }
 
 describe('PackVersionBadge', () => {
@@ -57,26 +57,26 @@ describe('PackVersionBadge', () => {
   })
 
   function renderComponent({
-    props = {}
+    props = {},
   }: { props?: Record<string, unknown> } = {}) {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
 
     return render(PackVersionBadge, {
       props: {
         nodePack: mockNodePack,
         isSelected: false,
-        ...props
+        ...props,
       },
       global: {
         plugins: [i18n],
         stubs: {
-          PackVersionSelectorPopover: PackVersionSelectorPopoverStub
-        }
-      }
+          PackVersionSelectorPopover: PackVersionSelectorPopoverStub,
+        },
+      },
     })
   }
 
@@ -91,12 +91,12 @@ describe('PackVersionBadge', () => {
       id: 'uninstalled-pack',
       name: 'Uninstalled Pack',
       latest_version: {
-        version: '3.0.0'
-      }
+        version: '3.0.0',
+      },
     }
 
     renderComponent({
-      props: { nodePack: uninstalledPack }
+      props: { nodePack: uninstalledPack },
     })
 
     expect(screen.getByRole('button', { name: /3\.0\.0/ })).toBeInTheDocument()
@@ -105,11 +105,11 @@ describe('PackVersionBadge', () => {
   it('falls back to NIGHTLY when no latest_version and not installed', () => {
     const noVersionPack = {
       id: 'no-version-pack',
-      name: 'No Version Pack'
+      name: 'No Version Pack',
     }
 
     renderComponent({
-      props: { nodePack: noVersionPack }
+      props: { nodePack: noVersionPack },
     })
 
     expect(screen.getByRole('button', { name: /nightly/ })).toBeInTheDocument()
@@ -117,11 +117,11 @@ describe('PackVersionBadge', () => {
 
   it('falls back to NIGHTLY when nodePack.id is missing', () => {
     const invalidPack = {
-      name: 'Invalid Pack'
+      name: 'Invalid Pack',
     }
 
     renderComponent({
-      props: { nodePack: invalidPack }
+      props: { nodePack: invalidPack },
     })
 
     expect(screen.getByRole('button', { name: /nightly/ })).toBeInTheDocument()
@@ -161,7 +161,7 @@ describe('PackVersionBadge', () => {
   describe('selection state changes', () => {
     it('closes the popover when card is deselected', async () => {
       const { rerender } = renderComponent({
-        props: { isSelected: true }
+        props: { isSelected: true },
       })
 
       await userEvent
@@ -171,13 +171,13 @@ describe('PackVersionBadge', () => {
       await rerender({ nodePack: mockNodePack, isSelected: false })
 
       await waitFor(() =>
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       )
     })
 
     it('does not close the popover when card is selected', async () => {
       const { rerender } = renderComponent({
-        props: { isSelected: false }
+        props: { isSelected: false },
       })
 
       await userEvent
@@ -191,7 +191,7 @@ describe('PackVersionBadge', () => {
 
     it('does not close the popover when isSelected remains false', async () => {
       const { rerender } = renderComponent({
-        props: { isSelected: false }
+        props: { isSelected: false },
       })
 
       await userEvent
@@ -205,7 +205,7 @@ describe('PackVersionBadge', () => {
 
     it('does not close the popover when isSelected remains true', async () => {
       const { rerender } = renderComponent({
-        props: { isSelected: true }
+        props: { isSelected: true },
       })
 
       await userEvent
@@ -239,7 +239,7 @@ describe('PackVersionBadge', () => {
 
       expect(screen.getByRole('button', { name: /1\.5\.0/ })).toHaveFocus()
       expect(await screen.findByRole('tooltip')).toHaveTextContent(
-        enMessages.manager.enablePackToChangeVersion
+        enMessages.manager.enablePackToChangeVersion,
       )
     })
 
@@ -247,7 +247,7 @@ describe('PackVersionBadge', () => {
       const { container } = renderComponent()
 
       const chevronIcon = container.querySelector(
-        '[class*="lucide--chevron-right"]'
+        '[class*="lucide--chevron-right"]',
       )
       expect(chevronIcon).not.toBeInTheDocument()
     })
@@ -256,7 +256,7 @@ describe('PackVersionBadge', () => {
       const { container } = renderComponent()
 
       const updateIcon = container.querySelector(
-        '[class*="lucide--circle-arrow-up"]'
+        '[class*="lucide--circle-arrow-up"]',
       )
       expect(updateIcon).not.toBeInTheDocument()
     })
@@ -268,15 +268,15 @@ describe('PackVersionBadge', () => {
         act: async (badge: HTMLElement) => {
           badge.focus()
           await userEvent.keyboard('{Enter}')
-        }
+        },
       },
       {
         name: 'Space',
         act: async (badge: HTMLElement) => {
           badge.focus()
           await userEvent.keyboard(' ')
-        }
-      }
+        },
+      },
     ])('does not open the version selector on $name', async ({ act }) => {
       renderComponent()
 

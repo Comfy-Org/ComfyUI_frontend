@@ -9,18 +9,18 @@ describe('the auto top-up offer event', () => {
     const event = {
       operation: 'auto_top_up_offer',
       stage,
-      outcome: 'pending'
+      outcome: 'pending',
     } as const
 
     expect(getBillingTelemetryEventName(event)).toBe(
-      `billing.auto_top_up_offer.${stage}`
+      `billing.auto_top_up_offer.${stage}`,
     )
     expect(Object.values(BILLING_TELEMETRY_EVENTS)).toContain(
-      `billing.auto_top_up_offer.${stage}`
+      `billing.auto_top_up_offer.${stage}`,
     )
     expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
       ...event,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
   })
 })

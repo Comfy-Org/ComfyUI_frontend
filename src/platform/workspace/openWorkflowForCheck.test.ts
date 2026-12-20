@@ -10,8 +10,8 @@ vi.mock(
   import('@/platform/workspace/composables/useDeploymentCompatibility'),
   () => ({
     workflowNodeTypes: vi.fn(() => ['BiRefNet', 'SaveImage']),
-    useDeploymentCompatibility: vi.fn()
-  })
+    useDeploymentCompatibility: vi.fn(),
+  }),
 )
 
 describe(openWorkflowForCheck, () => {
@@ -24,11 +24,11 @@ describe(openWorkflowForCheck, () => {
     expect(
       openWorkflowForCheck([
         { type: 'BiRefNet', isReplaceable: false },
-        'workflow>Cutout'
-      ])
+        'workflow>Cutout',
+      ]),
     ).toEqual({
       nodeTypes: ['BiRefNet', 'SaveImage'],
-      missingNodeTypes: ['BiRefNet', 'workflowCutout']
+      missingNodeTypes: ['BiRefNet', 'workflowCutout'],
     })
   })
 

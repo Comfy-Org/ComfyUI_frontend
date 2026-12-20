@@ -27,7 +27,7 @@ describe('node shell state', () => {
   function statesIn(subgraph: Subgraph): NodeState[] {
     return useNodeDataStore().getGraphNodesFor(
       subgraph.rootGraph.id,
-      subgraph.id
+      subgraph.id,
     )
   }
 
@@ -38,7 +38,7 @@ describe('node shell state', () => {
       createInputSlotView,
       'Node',
       'some/type',
-      undefined
+      undefined,
     )
 
     expect(state.id).toBe(UNASSIGNED_NODE_ID)
@@ -53,7 +53,7 @@ describe('node shell state', () => {
       createInputSlotView,
       '',
       undefined,
-      undefined
+      undefined,
     )
 
     expect(state.title).toBe('Unnamed')
@@ -67,14 +67,14 @@ describe('node shell state', () => {
       createInputSlotView,
       'Node',
       'some/type',
-      undefined
+      undefined,
     )
 
     state.inputs.push({
       name: 'in',
       type: 'INT',
       link: null,
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     })
 
     expect(state.inputs[0]).toBeInstanceOf(NodeInputSlot)
@@ -142,8 +142,8 @@ describe('node registration invariants', () => {
       {
         nodeId: node.id,
         previousRootGraphId: first.id,
-        nextRootGraphId: second.id
-      }
+        nextRootGraphId: second.id,
+      },
     )
     setAssertReporter(null)
   })
@@ -157,7 +157,7 @@ describe('node registration invariants', () => {
       createInputSlotView,
       'Node',
       'test',
-      undefined
+      undefined,
     )
 
     expect(() => unregisterNodeState(node)).toThrow(/identity drift/)
@@ -176,14 +176,14 @@ describe('node registration invariants', () => {
       createInputSlotView,
       'Node',
       'test',
-      undefined
+      undefined,
     )
 
     unregisterNodeState(node)
 
     expect(reporter).toHaveBeenCalledWith(
       expect.stringContaining('identity drift'),
-      { nodeId: node.id, rootGraphId: graph.id }
+      { nodeId: node.id, rootGraphId: graph.id },
     )
     setAssertReporter(null)
   })

@@ -14,8 +14,8 @@ test(
     tag: ['@cloud', '@agent'],
     annotation: {
       type: 'issue',
-      description: 'https://github.com/Comfy-Org/cloud/issues/21313'
-    }
+      description: 'https://github.com/Comfy-Org/cloud/issues/21313',
+    },
   },
   async ({ acceptedTurns, agentPanel, getAgentSocket }) => {
     await agentPanel.open()
@@ -29,16 +29,16 @@ test(
     const warningStart = 'This conversation got too long for the model.'
     const warningEnd = 'Start a new chat to continue.'
     const warning = agentPanel.root.getByText(`${warningStart} ${warningEnd}`, {
-      exact: true
+      exact: true,
     })
 
     await test.step('the warning starts while completion is still pending', async () => {
       send({
         type: 'agent_message_delta',
-        data: { thread_id, message_id, delta: warningStart }
+        data: { thread_id, message_id, delta: warningStart },
       })
       await expect(
-        agentPanel.root.getByText(warningStart, { exact: true })
+        agentPanel.root.getByText(warningStart, { exact: true }),
       ).toBeVisible()
       await expect(agentPanel.stopButton).toBeVisible()
     })
@@ -46,11 +46,11 @@ test(
     await test.step('an unrelated completion leaves Stop available', async () => {
       send({
         type: 'agent_message_done',
-        data: { thread_id, message_id: 'unrelated-turn', usage: null }
+        data: { thread_id, message_id: 'unrelated-turn', usage: null },
       })
       send({
         type: 'agent_message_delta',
-        data: { thread_id, message_id, delta: ` ${warningEnd}` }
+        data: { thread_id, message_id, delta: ` ${warningEnd}` },
       })
       await expect(warning).toBeVisible()
       await expect(agentPanel.stopButton).toBeVisible()
@@ -60,11 +60,11 @@ test(
     await test.step('matching completion restores Send and preserves the warning', async () => {
       send({
         type: 'agent_message_done',
-        data: { thread_id, message_id, usage: null }
+        data: { thread_id, message_id, usage: null },
       })
       await expect(agentPanel.sendButton).toBeVisible()
       await expect(agentPanel.stopButton).toHaveCount(0)
       await expect(warning).toBeVisible()
     })
-  }
+  },
 )

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   readWorkflowDraftLineage,
-  writeWorkflowDraftLineage
+  writeWorkflowDraftLineage,
 } from '@/platform/workflow/core/services/workflowService'
 import { useApp } from '@/scripts/appInstance'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
@@ -14,11 +14,11 @@ import type { AgentDocFrameTransport } from '@/workbench/extensions/agent/crdt/a
 import type { LiveGraphApplierDeps } from '@/workbench/extensions/agent/crdt/liveGraphApplier'
 import {
   retainAgentFollowerSessionsForPage,
-  useAgentCrdtFollower
+  useAgentCrdtFollower,
 } from '@/workbench/extensions/agent/crdt/useAgentCrdtFollower'
 import {
   formatWorkflowSyncErrorDetail,
-  workflowSyncErrorTelemetryCode
+  workflowSyncErrorTelemetryCode,
 } from '@/workbench/extensions/agent/crdt/workflowSyncErrorDetail'
 import type { CanvasConfirmation } from '@/workbench/extensions/agent/services/agent/agentEventTransport'
 import { areAgentWorkflowIdsEquivalent } from '@/workbench/extensions/agent/services/agent/agentWorkflowId'
@@ -67,7 +67,7 @@ export function useAgentDocumentSync({
   canvasFor,
   boundRootGraphId,
   visibleWorkflowIdFor,
-  openWorkflowsHoldingNode
+  openWorkflowsHoldingNode,
 }: AgentDocumentSyncOptions) {
   const { t } = useI18n()
   const toast = useToast()
@@ -81,7 +81,7 @@ export function useAgentDocumentSync({
     status: crdtStatus,
     debugSnapshot: crdtDebugSnapshot,
     retrySubscription,
-    canResumeHeldWorkflow
+    canResumeHeldWorkflow,
   } = useAgentCrdtFollower(boundWorkflowId, {
     transport,
     userId: () => userId.value,
@@ -101,7 +101,7 @@ export function useAgentDocumentSync({
           graphActivity.recordMaterialized(
             { workflowId, rootGraphId: toRootGraphId(rootGraph.id) },
             nodeIds,
-            conversationStore.activeTurnId
+            conversationStore.activeTurnId,
           )
           if (isTurnIdle()) graphActivity.finishTurn()
         }
@@ -111,13 +111,15 @@ export function useAgentDocumentSync({
         const path = bindingStore.tabPathFor(workflowId)
         if (path) writeWorkflowDraftLineage(path, { workflowId, lineageSeq })
       },
-      onSyncError: (message, code) => {
+      onSyncError: (message, code, catalog) => {
         toast.error(t('agent.workflowSyncFailedTitle'), {
-          description: formatWorkflowSyncErrorDetail(t, message, code)
+          description: formatWorkflowSyncErrorDetail(t, message, code),
         })
         trackAgentError('workflow_sync_failed', 'post_acceptance', 'toast', {
           retryable: false,
-          syncErrorCode: workflowSyncErrorTelemetryCode(code)
+          syncErrorCode: workflowSyncErrorTelemetryCode(code),
+          refusedClasses: catalog?.refusedClasses,
+          refusedTotal: catalog?.refusedTotal,
         })
       },
       onSyncGaveUp({ reason, refusalCode }) {
@@ -130,22 +132,24 @@ export function useAgentDocumentSync({
           {
             retryable: true,
             syncErrorCode: reason,
-            syncRefusalCode: refusalCode
-          }
+            syncRefusalCode: refusalCode,
+          },
         )
-      }
+      },
     },
     applierDeps: {
       getCanvas: () => useApp().canvas,
       withRemoteActor: renderer.withRemoteActor,
-      viewportBounds: renderer.viewportBounds
+      viewportBounds: renderer.viewportBounds,
+      holdsLocalLink: ({ graphId, nodeId, inputName }) =>
+        docOpMinter.defersLinkIntent(graphId, nodeId, inputName),
     },
     canvasFor,
     knownLineageFor(workflowId) {
       const path = bindingStore.tabPathFor(workflowId)
       const lineage = path ? readWorkflowDraftLineage(path) : null
       return lineage?.workflowId === workflowId ? lineage.lineageSeq : null
-    }
+    },
   })
   retainAgentFollowerSessionsForPage(transport)
   const docOpMinter = retainDocOpMinterForPage(transport, {
@@ -169,10 +173,10 @@ export function useAgentDocumentSync({
         : (boundOrOpenWorkflowFor(bound)?.graph ?? null)
     },
     tabPathForWorkflow: (workflowId) => bindingStore.tabPathFor(workflowId),
-    showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths)
+    showWaitingEdits: (tabPaths) => tabActivity.setWaitingEditPaths(tabPaths),
   })
   watch([() => crdtStatus.value.connected, boundWorkflowId], () =>
-    docOpMinter.deliverHeldRestores()
+    docOpMinter.deliverHeldRestores(),
   )
 
   function canvasConfirmationState(workflowId?: string): CanvasConfirmation {
@@ -191,7 +195,7 @@ export function useAgentDocumentSync({
   }
   conversationStore.setCanvasSyncGate(
     canvasConfirmationState,
-    () => crdtStatus.value.outcomes.appliedLive
+    () => crdtStatus.value.outcomes.appliedLive,
   )
   let gateInstalled = true
   function releaseCanvasSyncGate(): void {
@@ -206,6 +210,6 @@ export function useAgentDocumentSync({
     crdtDebugSnapshot,
     retrySubscription,
     canResumeHeldWorkflow,
-    releaseCanvasSyncGate
+    releaseCanvasSyncGate,
   }
 }

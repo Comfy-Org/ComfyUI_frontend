@@ -17,17 +17,17 @@ describe('SetNodeColor', () => {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
     })
 
     await user.tab()
 
     expect(screen.getByRole('button', { name: 'No Color' })).toHaveFocus()
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'No Color'
+      'No Color',
     )
   })
 })

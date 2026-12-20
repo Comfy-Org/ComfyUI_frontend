@@ -17,7 +17,7 @@ interface TopUpPlanCreditFacts {
 }
 
 export function topUpPlanCreditLine(
-  facts: TopUpPlanCreditFacts
+  facts: TopUpPlanCreditFacts,
 ): TopUpPlanCreditLine | null {
   if (!facts.isCloud) return null
   if (!facts.isBillingInitialized) return null
@@ -31,7 +31,7 @@ export function topUpPlanCreditLine(
 }
 
 export function planCreditLine(
-  facts: TopUpPlanCreditFacts & { planKind: PlanKind | null }
+  facts: TopUpPlanCreditFacts & { planKind: PlanKind | null },
 ): PlanCreditLine | null {
   const line = topUpPlanCreditLine(facts)
   return line === 'planRequiredResubscribe' &&

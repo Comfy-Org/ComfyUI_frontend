@@ -1,7 +1,7 @@
 import {
   canonicalCombo,
   canvasCommandForWrittenKeys,
-  modifierLabel
+  modifierLabel,
 } from '@/platform/keybindings/canvasActionShortcuts'
 
 export type KeySequenceResolver = (commandId: string) => string[][]
@@ -12,7 +12,7 @@ const NON_PROSE_ELEMENTS = new Set([
   'KBD',
   'A',
   'SCRIPT',
-  'STYLE'
+  'STYLE',
 ])
 
 const INLINE_ELEMENTS = new Set([
@@ -41,7 +41,7 @@ const INLINE_ELEMENTS = new Set([
   'DEL',
   'RUBY',
   'RT',
-  'RP'
+  'RP',
 ])
 
 const MODIFIER = String.raw`ctrl|control|cmd|command|meta|⌘|alt|option|opt|⌥|shift|⇧`
@@ -99,7 +99,7 @@ function comboKeys(combo: string): string[] | undefined {
 
 function liveKeys(
   written: string[],
-  resolve: KeySequenceResolver
+  resolve: KeySequenceResolver,
 ): string[] | undefined {
   const commandId = canvasCommandForWrittenKeys(written)
   if (!commandId) return written
@@ -124,7 +124,7 @@ function matchesIn(text: string, resolve: KeySequenceResolver): Match[] {
       matches.push({
         start: match.index,
         end: match.index + match[0].length,
-        keys
+        keys,
       })
     }
   }
@@ -184,7 +184,7 @@ function blockOf(node: Text): Element | null {
 function proseRuns(root: DocumentFragment): Text[][] {
   const walker = document.createTreeWalker(
     root,
-    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
   )
   const runs: Text[][] = []
   let current: Text[] = []
@@ -217,7 +217,7 @@ function proseRuns(root: DocumentFragment): Text[][] {
 
 export function renderShortcutKeycaps(
   html: string,
-  resolve: KeySequenceResolver
+  resolve: KeySequenceResolver,
 ): string {
   if (!html.includes('+')) return html
 

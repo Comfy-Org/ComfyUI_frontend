@@ -11,7 +11,7 @@ function signinReason(phase: BillingWebSessionPhase | undefined) {
 }
 
 export function reportSigninRequired(
-  phase: BillingWebSessionPhase | undefined
+  phase: BillingWebSessionPhase | undefined,
 ): void {
   const reason = signinReason(phase)
   if (reason === undefined) return
@@ -19,20 +19,20 @@ export function reportSigninRequired(
     operation: 'web_session',
     stage: 'signin_required',
     outcome: 'pending',
-    reason
+    reason,
   })
 }
 
 export function reportSessionEstablished(
   origin: 'restored' | 'interactive',
-  mode: WebSessionMode
+  mode: WebSessionMode,
 ): void {
   trackOncePerTab({
     operation: 'web_session',
     stage: 'established',
     outcome: 'pending',
     origin,
-    mode
+    mode,
   })
 }
 
@@ -42,8 +42,8 @@ export function reportSessionFailed(code: SessionErrorCode): void {
       operation: 'web_session',
       stage: 'failed',
       outcome: 'pending',
-      error_code: code
+      error_code: code,
     },
-    code
+    code,
   )
 }

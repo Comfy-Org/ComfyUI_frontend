@@ -18,7 +18,7 @@ describe('useTransformSettling', () => {
 
   it('should track wheel events and settle after delay', async () => {
     const { isTransforming } = useTransformSettling(element, {
-      settleDelay: 200
+      settleDelay: 200,
     })
 
     expect(isTransforming.value).toBe(false)
@@ -37,7 +37,7 @@ describe('useTransformSettling', () => {
 
   it('should reset settle timer on subsequent wheel events', async () => {
     const { isTransforming } = useTransformSettling(element, {
-      settleDelay: 300
+      settleDelay: 300,
     })
 
     element.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
@@ -59,7 +59,7 @@ describe('useTransformSettling', () => {
 
   it('should track pointer drag as pan interaction', async () => {
     const { isTransforming } = useTransformSettling(element, {
-      settleDelay: 200
+      settleDelay: 200,
     })
 
     element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
@@ -76,11 +76,11 @@ describe('useTransformSettling', () => {
 
   it('should not treat right-click as pan', async () => {
     const { isTransforming } = useTransformSettling(element, {
-      settleDelay: 200
+      settleDelay: 200,
     })
 
     element.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, button: 2 })
+      new PointerEvent('pointerdown', { bubbles: true, button: 2 }),
     )
     element.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }))
     await nextTick()
@@ -100,7 +100,7 @@ describe('useTransformSettling', () => {
   it('should work with ref target', async () => {
     const targetRef = ref<HTMLElement | null>(null)
     const { isTransforming } = useTransformSettling(targetRef, {
-      settleDelay: 200
+      settleDelay: 200,
     })
 
     expect(isTransforming.value).toBe(false)
@@ -146,7 +146,7 @@ describe('useTransformSettling', () => {
         const { isTransforming } = useTransformSettling(element)
         return { isTransforming }
       },
-      template: '<div>{{ isTransforming }}</div>'
+      template: '<div>{{ isTransforming }}</div>',
     }
 
     const { unmount } = render(TestComponent)
@@ -157,7 +157,7 @@ describe('useTransformSettling', () => {
     expect(removeEventListenerSpy).toHaveBeenCalledWith(
       'wheel',
       expect.any(Function),
-      expect.objectContaining({ capture: true })
+      expect.objectContaining({ capture: true }),
     )
   })
 
@@ -165,13 +165,13 @@ describe('useTransformSettling', () => {
     const addEventListenerSpy = vi.spyOn(element, 'addEventListener')
 
     useTransformSettling(element, {
-      passive: true
+      passive: true,
     })
 
     expect(addEventListenerSpy).toHaveBeenCalledWith(
       'wheel',
       expect.any(Function),
-      expect.objectContaining({ passive: true, capture: true })
+      expect.objectContaining({ passive: true, capture: true }),
     )
   })
 })

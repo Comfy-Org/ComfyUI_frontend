@@ -14,7 +14,7 @@ export function useSelectedLiteGraphItems() {
   }
 
   const filterSelectableItems = (
-    items: Set<Positionable>
+    items: Set<Positionable>,
   ): Set<Positionable> => {
     const result = new Set<Positionable>()
     for (const item of items) {
@@ -44,14 +44,14 @@ export function useSelectedLiteGraphItems() {
         if (isLGraphNode(item)) return [item]
         if (isLGraphGroup(item)) return [...item.children].filter(isLGraphNode)
         return []
-      })
+      }),
     )
 
   const getSelectedNodes = (): LGraphNode[] => {
     const nodeArray = getSelectedNodesShallow()
 
     const hasSubgraphs = nodeArray.some(
-      (node) => node.isSubgraphNode() && node.subgraph
+      (node) => node.isSubgraphNode() && node.subgraph,
     )
     if (!hasSubgraphs) return nodeArray
 
@@ -85,6 +85,6 @@ export function useSelectedLiteGraphItems() {
     getSelectedNodesShallow,
     getSelectedNodes,
     areAllSelectedNodesInMode,
-    toggleSelectedNodesMode
+    toggleSelectedNodesMode,
   }
 }

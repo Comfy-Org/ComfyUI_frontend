@@ -55,7 +55,7 @@ export interface DialogInstance {
 export interface ShowDialogOptions<
   H extends Component = Component,
   B extends Component = Component,
-  F extends Component = Component
+  F extends Component = Component,
 > {
   key?: string
   title?: string
@@ -93,12 +93,12 @@ export const useDialogStore = defineStore('dialog', () => {
 
   function insertDialogByPriority(dialog: DialogInstance) {
     const insertIndex = dialogStack.value.findIndex(
-      (d) => d.priority <= dialog.priority
+      (d) => d.priority <= dialog.priority,
     )
     dialogStack.value.splice(
       insertIndex === -1 ? dialogStack.value.length : insertIndex,
       0,
-      dialog
+      dialog,
     )
   }
 
@@ -137,7 +137,7 @@ export const useDialogStore = defineStore('dialog', () => {
   function createDialog<
     H extends Component = Component,
     B extends Component = Component,
-    F extends Component = Component
+    F extends Component = Component,
   >(options: ShowDialogOptions<H, B, F> & { key: string }) {
     const evicted =
       dialogStack.value.length >= 10 ? dialogStack.value.shift() : undefined
@@ -162,8 +162,8 @@ export const useDialogStore = defineStore('dialog', () => {
         closable: true,
         dismissOnPointerDownOutside: true,
         ...options.dialogComponentProps,
-        maximized: options.dialogComponentProps?.maximized ?? false
-      }
+        maximized: options.dialogComponentProps?.maximized ?? false,
+      },
     }
 
     insertDialogByPriority(dialog)
@@ -176,7 +176,7 @@ export const useDialogStore = defineStore('dialog', () => {
   function showDialog<
     H extends Component = Component,
     B extends Component = Component,
-    F extends Component = Component
+    F extends Component = Component,
   >(options: ShowDialogOptions<H, B, F>) {
     const dialogKey = options.key || genDialogKey()
 
@@ -219,14 +219,14 @@ export const useDialogStore = defineStore('dialog', () => {
     if (options.contentProps) {
       dialog.contentProps = {
         ...dialog.contentProps,
-        ...options.contentProps
+        ...options.contentProps,
       }
     }
 
     if (options.dialogComponentProps) {
       dialog.dialogComponentProps = {
         ...dialog.dialogComponentProps,
-        ...options.dialogComponentProps
+        ...options.dialogComponentProps,
       }
     }
 
@@ -241,6 +241,6 @@ export const useDialogStore = defineStore('dialog', () => {
     showExtensionDialog,
     isDialogOpen,
     updateDialog,
-    activeKey
+    activeKey,
   }
 })

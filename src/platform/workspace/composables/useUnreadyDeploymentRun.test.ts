@@ -10,7 +10,7 @@ import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projec
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -28,7 +28,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 const runStands = () => true
@@ -37,10 +37,11 @@ const PICKED = 'dep-a1a1a1a1-0000-4000-8000-000000000001'
 
 function listingWith(
   status: WorkspaceDeployment['status'],
-  pickedDeploymentId: string | null = PICKED
+  pickedDeploymentId: string | null = PICKED,
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     ...(pickedDeploymentId === null
       ? {}
       : { picked_deployment_id: pickedDeploymentId }),
@@ -50,9 +51,9 @@ function listingWith(
         release_id: 'r-1',
         status,
         can_start: status !== 'ready',
-        created_at: '2026-10-01T00:00:00Z'
-      }
-    ]
+        created_at: '2026-10-01T00:00:00Z',
+      },
+    ],
   }
 }
 
@@ -69,7 +70,7 @@ describe('useUnreadyDeploymentRun', () => {
     useDeploymentPickStore().switcherMounts = 1
     vi.spyOn(workspaceApi, 'getReleaseUnsupportedPacks').mockResolvedValue({
       release_id: 'r-1',
-      packs: []
+      packs: [],
     })
   })
 
@@ -79,7 +80,7 @@ describe('useUnreadyDeploymentRun', () => {
     { status: 'failed', reason: 'failed' },
     { status: 'queued', reason: 'starting' },
     { status: 'starting', reason: 'starting' },
-    { status: 'provisioning', reason: 'starting' }
+    { status: 'provisioning', reason: 'starting' },
   ])(
     'opens the Run on menu in place of a Run when the picked deployment is $status',
     async ({ status, reason }) => {
@@ -91,7 +92,7 @@ describe('useUnreadyDeploymentRun', () => {
       expect(unreadyReason.value).toBe(reason)
       expect(await openSwitcherInsteadOfRun(runStands)).toBe(true)
       expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore + 1)
-    }
+    },
   )
 
   it('lets the original Run go ahead when a fresh listing says the same deployment is ready', async () => {
@@ -134,7 +135,7 @@ describe('useUnreadyDeploymentRun', () => {
         () =>
           new Promise((resolve) => {
             answerFirstRead = () => resolve(listingWith('ready'))
-          })
+          }),
       )
       .mockResolvedValue(listingWith('ready'))
 
@@ -149,33 +150,33 @@ describe('useUnreadyDeploymentRun', () => {
 
   it.for<{ status: WorkspaceDeployment['status'] }>([
     { status: 'stopped' },
-    { status: 'ready' }
+    { status: 'ready' },
   ])(
     'drops the Run without opening the menu when it no longer stands after a fresh listing says $status',
     async ({ status }) => {
       await loadListing(listingWith('stopped'))
       const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-        listingWith(status)
+        listingWith(status),
       )
       const asksBefore = useDeploymentPickStore().switcherOpenAsks
 
       expect(await openSwitcherInsteadOfRun(() => false)).toBe(true)
 
       expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-    }
+    },
   )
 
   it.for<{ status: WorkspaceDeployment['status'] }>([
     { status: 'stopped' },
-    { status: 'ready' }
+    { status: 'ready' },
   ])(
     'drops the Run without opening the menu when App mode is entered while a fresh listing that says $status is read',
     async ({ status }) => {
       await loadListing(listingWith('stopped'))
       const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-        listingWith(status)
+        listingWith(status),
       )
       const asksBefore = useDeploymentPickStore().switcherOpenAsks
 
@@ -186,19 +187,19 @@ describe('useUnreadyDeploymentRun', () => {
 
       expect(await run).toBe(true)
       expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-    }
+    },
   )
 
   it.for<{ status: WorkspaceDeployment['status'] }>([
     { status: 'stopped' },
-    { status: 'ready' }
+    { status: 'ready' },
   ])(
     'drops the Run without opening the menu when App mode is entered and left again while a fresh listing that says $status is read',
     async ({ status }) => {
       await loadListing(listingWith('stopped'))
       const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
       vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-        listingWith(status)
+        listingWith(status),
       )
       const asksBefore = useDeploymentPickStore().switcherOpenAsks
       const graphWorkflow = useWorkflowStore().activeWorkflow
@@ -211,14 +212,14 @@ describe('useUnreadyDeploymentRun', () => {
 
       expect(await run).toBe(true)
       expect(useDeploymentPickStore().switcherOpenAsks).toBe(asksBefore)
-    }
+    },
   )
 
   it('lets a Run in App mode go ahead while a Run from the graph is still being checked', async () => {
     await loadListing(listingWith('stopped'))
     const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
     vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-      listingWith('stopped')
+      listingWith('stopped'),
     )
 
     const graphRun = openSwitcherInsteadOfRun(runStands)
@@ -234,7 +235,7 @@ describe('useUnreadyDeploymentRun', () => {
     await loadListing(listingWith('stopped'))
     const { openSwitcherInsteadOfRun } = useUnreadyDeploymentRun()
     vi.spyOn(workspaceApi, 'listDeployments').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const asksBefore = useDeploymentPickStore().switcherOpenAsks
     vi.useFakeTimers()
@@ -252,15 +253,15 @@ describe('useUnreadyDeploymentRun', () => {
   it.for<{ when: string; arrange: () => Promise<void> }>([
     {
       when: 'the picked deployment is ready',
-      arrange: () => loadListing(listingWith('ready'))
+      arrange: () => loadListing(listingWith('ready')),
     },
     {
       when: 'the editor runs on Comfy Cloud',
-      arrange: () => loadListing(listingWith('stopped', null))
+      arrange: () => loadListing(listingWith('stopped', null)),
     },
     {
       when: 'the listing has not answered',
-      arrange: async () => {}
+      arrange: async () => {},
     },
     {
       when: 'App mode hides the Run on menu',
@@ -269,31 +270,31 @@ describe('useUnreadyDeploymentRun', () => {
         useWorkflowStore().activeWorkflow = fromPartial<
           NonNullable<ReturnType<typeof useWorkflowStore>['activeWorkflow']>
         >({ activeMode: 'app' })
-      }
+      },
     },
     {
       when: 'no Run on menu is mounted to open',
       arrange: async () => {
         await loadListing(listingWith('stopped'))
         useDeploymentPickStore().switcherMounts = 0
-      }
+      },
     },
     {
       when: 'the editor is not Comfy Cloud',
       arrange: async () => {
         await loadListing(listingWith('stopped'))
         distribution.isCloud = false
-      }
+      },
     },
     {
       when: 'the person signed in with an API key',
       arrange: async () => {
         await loadListing(listingWith('stopped'))
         Object.assign(useCurrentUser(), {
-          isApiKeyLogin: computed(() => true)
+          isApiKeyLogin: computed(() => true),
         })
-      }
-    }
+      },
+    },
   ])('lets Run go ahead when $when', async ({ arrange }) => {
     await arrange()
     const { unreadyReason, openSwitcherInsteadOfRun } =

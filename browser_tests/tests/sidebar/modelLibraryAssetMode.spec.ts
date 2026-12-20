@@ -3,7 +3,7 @@ import { expect, mergeTests } from '@playwright/test'
 import type { Asset } from '@comfyorg/ingest-types'
 import {
   assetApiFixture,
-  assetRequestIncludesTag
+  assetRequestIncludesTag,
 } from '@e2e/fixtures/assetApiFixture'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
@@ -17,7 +17,7 @@ import {
   MODEL_TYPE_CHECKPOINT_SCANNED,
   MODEL_TYPE_LORA,
   MODEL_TYPE_LORA_README,
-  STABLE_CHECKPOINT
+  STABLE_CHECKPOINT,
 } from '@e2e/fixtures/data/assetFixtures'
 import { withModels } from '@e2e/fixtures/helpers/AssetHelper'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
@@ -32,8 +32,8 @@ const REGISTERED_FOLDERS: ModelFolderInfo[] = [
   {
     name: 'checkpoints',
     folders: ['/models/checkpoints'],
-    extensions: ['.safetensors', '.gguf']
-  }
+    extensions: ['.safetensors', '.gguf'],
+  },
 ]
 
 const WALK_ASSETS: Asset[] = [
@@ -42,37 +42,37 @@ const WALK_ASSETS: Asset[] = [
   MODEL_TYPE_CHECKPOINT_GGUF,
   MODEL_TYPE_CHECKPOINT_ORPHAN,
   MODEL_TYPE_LORA,
-  MODEL_TYPE_LORA_README
+  MODEL_TYPE_LORA_README,
 ]
 
 test.use({
   initialSettings: {
-    'Comfy.ModelLibrary.UseAssetBrowser': false
-  }
+    'Comfy.ModelLibrary.UseAssetBrowser': false,
+  },
 })
 
 test.describe('Model library sidebar - asset mode', () => {
   test.use({
     modelLibraryOptions: {
       folders: REGISTERED_FOLDERS,
-      operators: [withModels(WALK_ASSETS)]
-    }
+      operators: [withModels(WALK_ASSETS)],
+    },
   })
 
   test.beforeEach(async ({ assetApi: _, comfyPage }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({
       supports_model_type_tags: true,
-      assets: true
+      assets: true,
     })
     const modelWalkResponse = comfyPage.page.waitForResponse(
       (response) =>
         response.request().method() === 'GET' &&
-        assetRequestIncludesTag(response.url(), 'models')
+        assetRequestIncludesTag(response.url(), 'models'),
     )
     await comfyPage.menu.modelLibraryTab.open()
     await modelWalkResponse
     await expect(
-      comfyPage.menu.modelLibraryTab.modelTree.locator('.pi-spinner')
+      comfyPage.menu.modelLibraryTab.modelTree.locator('.pi-spinner'),
     ).toHaveCount(0)
   })
 
@@ -83,7 +83,7 @@ test.describe('Model library sidebar - asset mode', () => {
   })
 
   test('Buckets assets only under their tagged category', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -105,7 +105,7 @@ test.describe('Model library sidebar - asset mode', () => {
   })
 
   test('Hides orphan assets that have no loader path', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -115,7 +115,7 @@ test.describe('Model library sidebar - asset mode', () => {
   })
 
   test('Eager-loads models and drops the load-all button', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -129,7 +129,7 @@ test.describe('Model library sidebar - asset mode', () => {
   })
 
   test('Applies registered extension allowlists verbatim and default-filters match-all folders', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -154,15 +154,15 @@ test.describe('Model library sidebar - asset mode', () => {
             .find(
               (mutation) =>
                 mutation.method === 'POST' &&
-                mutation.endpoint.endsWith('/assets/seed')
-            )?.body
+                mutation.endpoint.endsWith('/assets/seed'),
+            )?.body,
       )
       .toEqual({ roots: ['models'] })
   })
 
   test('Live-updates the tree when the scan fast-phase completes', async ({
     comfyPage,
-    assetApi
+    assetApi,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -171,11 +171,11 @@ test.describe('Model library sidebar - asset mode', () => {
     await expect(tab.getLeafByLabel('freshly_scanned')).toHaveCount(0)
 
     assetApi.configure(
-      withModels([...WALK_ASSETS, MODEL_TYPE_CHECKPOINT_SCANNED])
+      withModels([...WALK_ASSETS, MODEL_TYPE_CHECKPOINT_SCANNED]),
     )
     await dispatchApiCustomEvent(
       comfyPage.page,
-      ASSETS_SEED_FAST_COMPLETE_EVENT
+      ASSETS_SEED_FAST_COMPLETE_EVENT,
     )
 
     await expect(tab.getLeafByLabel('freshly_scanned')).toBeVisible()
@@ -183,7 +183,7 @@ test.describe('Model library sidebar - asset mode', () => {
 
   test('Active search results update when the scan fast-phase completes', async ({
     comfyPage,
-    assetApi
+    assetApi,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -194,18 +194,18 @@ test.describe('Model library sidebar - asset mode', () => {
     await expect(tab.leafNodes).toHaveCount(0)
 
     assetApi.configure(
-      withModels([...WALK_ASSETS, MODEL_TYPE_CHECKPOINT_SCANNED])
+      withModels([...WALK_ASSETS, MODEL_TYPE_CHECKPOINT_SCANNED]),
     )
     await dispatchApiCustomEvent(
       comfyPage.page,
-      ASSETS_SEED_FAST_COMPLETE_EVENT
+      ASSETS_SEED_FAST_COMPLETE_EVENT,
     )
 
     await expect(tab.getLeafByLabel('freshly_scanned')).toBeVisible()
   })
 
   test('Placing a model fills the loader with the category-relative loader path', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.nodeOps.clearGraph()
     const tab = comfyPage.menu.modelLibraryTab
@@ -215,25 +215,25 @@ test.describe('Model library sidebar - asset mode', () => {
     await tab.getLeafByLabel('sd_xl_base_1.0').click()
 
     const ghost = comfyPage.page.locator(
-      '[data-node-id="preview-CheckpointLoaderSimple"]'
+      '[data-node-id="preview-CheckpointLoaderSimple"]',
     )
     await expect(ghost).toBeVisible()
     await comfyPage.expectNodeCount(0)
 
     const canvasBox = (await comfyPage.canvas.boundingBox())!
     await comfyPage.canvas.click({
-      position: { x: canvasBox.width / 2, y: canvasBox.height / 2 }
+      position: { x: canvasBox.width / 2, y: canvasBox.height / 2 },
     })
 
     await comfyPage.expectNodeCount(1)
 
     const [loader] = await comfyPage.nodeOps.getNodeRefsByType(
-      'CheckpointLoaderSimple'
+      'CheckpointLoaderSimple',
     )
     expect(loader).toBeDefined()
     const widget = await loader.getWidgetByName('ckpt_name')
     expect(await widget.getValue()).toBe(
-      MODEL_TYPE_CHECKPOINT_NESTED.loader_path
+      MODEL_TYPE_CHECKPOINT_NESTED.loader_path,
     )
   })
 })
@@ -242,13 +242,13 @@ test.describe('Model library sidebar - asset mode enabled after the tab opens', 
   test.use({
     modelLibraryOptions: {
       folders: REGISTERED_FOLDERS,
-      operators: [withModels(WALK_ASSETS)]
-    }
+      operators: [withModels(WALK_ASSETS)],
+    },
   })
 
   test('Eager-loads the asset-backed folders', async ({
     assetApi: _,
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: false })
     const tab = comfyPage.menu.modelLibraryTab
@@ -257,7 +257,7 @@ test.describe('Model library sidebar - asset mode enabled after the tab opens', 
 
     await comfyPage.featureFlags.setServerFlagsPersistent({
       supports_model_type_tags: true,
-      assets: true
+      assets: true,
     })
 
     await expect(tab.getFolderLeafCount('checkpoints')).toBeVisible()
@@ -273,13 +273,13 @@ test.describe('Model library sidebar - asset mode when the walk fails', () => {
     await assetApi.mockError(500)
     await comfyPage.featureFlags.setServerFlagsPersistent({
       supports_model_type_tags: true,
-      assets: true
+      assets: true,
     })
     await comfyPage.menu.modelLibraryTab.open()
   })
 
   test('Degrades gracefully instead of hanging the panel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -293,7 +293,7 @@ test.describe('Model library sidebar - asset mode when the walk fails', () => {
     const retriedWalk = comfyPage.page.waitForResponse(
       (response) =>
         response.url().includes('/api/assets') &&
-        response.request().method() === 'GET'
+        response.request().method() === 'GET',
     )
     await tab.getFolderByLabel('checkpoints').click()
     expect((await retriedWalk).status()).toBe(500)
@@ -305,19 +305,19 @@ test.describe('Model library sidebar - asset mode before the loader_path cutover
   test.use({
     modelLibraryOptions: {
       folders: REGISTERED_FOLDERS,
-      operators: [withModels([MODEL_TYPE_CHECKPOINT_PRE_CUTOVER])]
-    }
+      operators: [withModels([MODEL_TYPE_CHECKPOINT_PRE_CUTOVER])],
+    },
   })
 
   test.beforeEach(async ({ assetApi: _, comfyPage }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({
       supports_model_type_tags: true,
-      assets: true
+      assets: true,
     })
   })
 
   test('Empties the tree when no walked asset carries a loader path', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const warnings: string[] = []
     comfyPage.page.on('console', (message) => {
@@ -329,7 +329,7 @@ test.describe('Model library sidebar - asset mode before the loader_path cutover
 
     await expect
       .poll(() =>
-        warnings.some((warning) => warning.includes('has no loader_path'))
+        warnings.some((warning) => warning.includes('has no loader_path')),
       )
       .toBe(true)
 
@@ -348,27 +348,27 @@ test.describe('Model library sidebar - asset mode with a legacy bare tag', () =>
         {
           name: 'checkpoints',
           folders: ['/models/checkpoints'],
-          extensions: ['.safetensors']
-        }
+          extensions: ['.safetensors'],
+        },
       ],
       operators: [
         withModels([
           MODEL_TYPE_CHECKPOINT_ROOT,
-          MODEL_TYPE_CHECKPOINT_LEGACY_TAG
-        ])
-      ]
-    }
+          MODEL_TYPE_CHECKPOINT_LEGACY_TAG,
+        ]),
+      ],
+    },
   })
 
   test.beforeEach(async ({ assetApi: _, comfyPage }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({
       supports_model_type_tags: true,
-      assets: true
+      assets: true,
     })
   })
 
   test('Falls back to legacy bare-tag grouping instead of dropping the asset', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.modelLibraryTab.open()
     const tab = comfyPage.menu.modelLibraryTab
@@ -386,34 +386,34 @@ test.describe('Model library sidebar - asset mode with a mid-retag twin tag', ()
         {
           name: 'checkpoints',
           folders: ['/models/checkpoints'],
-          extensions: ['.safetensors']
+          extensions: ['.safetensors'],
         },
         {
           name: 'loras',
           folders: ['/models/loras'],
-          extensions: ['.safetensors']
-        }
+          extensions: ['.safetensors'],
+        },
       ],
       operators: [
         withModels([
           MODEL_TYPE_CHECKPOINT_ROOT,
           MODEL_TYPE_CHECKPOINT_MID_RETAG,
-          MODEL_TYPE_LORA
-        ])
-      ]
-    }
+          MODEL_TYPE_LORA,
+        ]),
+      ],
+    },
   })
 
   test.beforeEach(async ({ assetApi: _, comfyPage }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({
       supports_model_type_tags: true,
-      assets: true
+      assets: true,
     })
     await comfyPage.menu.modelLibraryTab.open()
   })
 
   test('Groups a model_type-covered asset once and ignores its bare-tag twins', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.modelLibraryTab
 
@@ -424,10 +424,10 @@ test.describe('Model library sidebar - asset mode with a mid-retag twin tag', ()
     await expect(tab.getLeafByLabel('detail_enhancer_v1.2')).toBeVisible()
 
     await expect(
-      tab.getLeavesInFolder('detail_enhancer_v1.2', 'loras')
+      tab.getLeavesInFolder('detail_enhancer_v1.2', 'loras'),
     ).toHaveCount(1)
     await expect(
-      tab.getLeavesInFolder('mid_retag_checkpoint', 'loras')
+      tab.getLeavesInFolder('mid_retag_checkpoint', 'loras'),
     ).toHaveCount(0)
   })
 })
@@ -439,11 +439,11 @@ test.describe('Model library sidebar - asset mode on bare-tag backends', () => {
         {
           name: 'checkpoints',
           folders: ['/models/checkpoints'],
-          extensions: ['.safetensors']
-        }
+          extensions: ['.safetensors'],
+        },
       ],
-      operators: [withModels([STABLE_CHECKPOINT])]
-    }
+      operators: [withModels([STABLE_CHECKPOINT])],
+    },
   })
 
   test.beforeEach(async ({ assetApi: _, page }) => {
@@ -451,11 +451,11 @@ test.describe('Model library sidebar - asset mode on bare-tag backends', () => {
   })
 
   test('Buckets by bare tags and names leaves from the filename', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({
       assets: true,
-      supports_model_type_tags: false
+      supports_model_type_tags: false,
     })
     await comfyPage.menu.modelLibraryTab.open()
     const tab = comfyPage.menu.modelLibraryTab
@@ -465,11 +465,11 @@ test.describe('Model library sidebar - asset mode on bare-tag backends', () => {
   })
 
   test('Defaults to bare-tag bucketing when the capability flag is absent', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.featureFlags.setServerFlagsPersistent({ assets: true })
     await comfyPage.featureFlags.clearServerFlagsPersistent([
-      'supports_model_type_tags'
+      'supports_model_type_tags',
     ])
     await comfyPage.menu.modelLibraryTab.open()
     const tab = comfyPage.menu.modelLibraryTab

@@ -4,7 +4,7 @@ const STORAGE_KEY = 'comfy.billing-web.checkout-promo-auto-applied.v1'
 
 export function autoAppliesCode(
   promotion: ServedPromotion | null,
-  code: string | undefined
+  code: string | undefined,
 ): boolean {
   return (
     promotion?.autoApply === true &&
@@ -14,7 +14,7 @@ export function autoAppliesCode(
 
 export function createAutoApplyClaim(
   identity: () => string,
-  storage: () => Storage = () => globalThis.sessionStorage
+  storage: () => Storage = () => globalThis.sessionStorage,
 ): () => boolean {
   return () => {
     try {

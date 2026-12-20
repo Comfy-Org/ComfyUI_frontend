@@ -10,7 +10,7 @@ const GIT_SHOW_MAX_BUFFER = 10 * 1024 * 1024
 const SOURCE_PATTERNS = [
   'src/**/*.{js,ts,vue}',
   'packages/mask-editor/src/ui/**/*.{ts,vue}',
-  '!src/locales/**/*'
+  '!src/locales/**/*',
 ]
 const DYNAMICALLY_REFERENCED_KEYS = [
   /^commands\./,
@@ -22,24 +22,24 @@ const DYNAMICALLY_REFERENCED_KEYS = [
   /^color\./,
   /^onboardingCoachmarks\.[^.]+\.[^.]+\./,
   /^addCreditsDialog\./,
-  /\.options\./
+  /\.options\./,
 ]
 const KEYS_GENERATED_BY_COLLECT_I18N_GENERAL = [
   /^menuLabels\./,
   /^settingsCategories\./,
   /^serverConfigItems\./,
   /^serverConfigCategories\./,
-  /^nodeCategories\./
+  /^nodeCategories\./,
 ]
 const IGNORE_PATTERNS = [
   ...DYNAMICALLY_REFERENCED_KEYS,
-  ...KEYS_GENERATED_BY_COLLECT_I18N_GENERAL
+  ...KEYS_GENERATED_BY_COLLECT_I18N_GENERAL,
 ]
 
 function getStagedLocaleFiles(): string[] {
   try {
     const output = execSync('git diff --cached --name-only --diff-filter=AM', {
-      encoding: 'utf-8'
+      encoding: 'utf-8',
     })
     return output
       .split('\n')
@@ -72,7 +72,7 @@ function getNewKeysFromStagedFiles(stagedFiles: string[]): Set<string> {
     try {
       const stagedContent = execSync(`git show :${file}`, {
         encoding: 'utf-8',
-        maxBuffer: GIT_SHOW_MAX_BUFFER
+        maxBuffer: GIT_SHOW_MAX_BUFFER,
       })
       const stagedData: LocaleData = JSON.parse(stagedContent)
       const stagedKeys = new Set(extractKeys(stagedData))
@@ -81,7 +81,7 @@ function getNewKeysFromStagedFiles(stagedFiles: string[]): Set<string> {
       try {
         const headContent = execSync(`git show HEAD:${file}`, {
           encoding: 'utf-8',
-          maxBuffer: GIT_SHOW_MAX_BUFFER
+          maxBuffer: GIT_SHOW_MAX_BUFFER,
         })
         const headData: LocaleData = JSON.parse(headContent)
         headKeys = new Set(extractKeys(headData))
@@ -113,20 +113,20 @@ function isKeyUsed(key: string, sourceFiles: string[]): boolean {
 
   const translateCallWithFullKey = new RegExp(
     `[t$]\\s*\\(\\s*['"\`]${escapedKey}['"\`]`,
-    'g'
+    'g',
   )
   const translateCallWithAnyNamespaceAndLastPart = new RegExp(
     `[t$]\\s*\\(\\s*['"\`][^'"]+\\.${escapedLastPart}['"\`]`,
-    'g'
+    'g',
   )
   const quotedFullKeyForDynamicLookup = new RegExp(
     `['"\`]${escapedKey}['"\`]`,
-    'g'
+    'g',
   )
   const patterns = [
     translateCallWithFullKey,
     translateCallWithAnyNamespaceAndLastPart,
-    quotedFullKeyForDynamicLookup
+    quotedFullKeyForDynamicLookup,
   ]
 
   for (const file of sourceFiles) {
@@ -174,7 +174,7 @@ async function checkNewUnusedKeys() {
 
     console.warn(`\n✨ Total unused new keys: ${unusedNewKeys.length}`)
     console.warn(
-      '\nThese keys were added but are not used anywhere in the codebase.'
+      '\nThese keys were added but are not used anywhere in the codebase.',
     )
     console.warn('Consider using them or removing them in a future update.')
 

@@ -2,7 +2,7 @@ import { onScopeDispose } from 'vue'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import {
   canObserveVisibleRunImage,
-  runImageOutput
+  runImageOutput,
 } from '@/platform/telemetry/runImageOutput'
 import { useDialogStore } from '@/stores/dialogStore'
 import { isModalOpen } from '@/utils/modalUtil'
@@ -23,7 +23,7 @@ const visibilityEvents = [
   'transitioncancel',
   'animationstart',
   'animationend',
-  'animationcancel'
+  'animationcancel',
 ] as const
 const visibilityMutationOptions: MutationObserverInit = {
   subtree: true,
@@ -40,8 +40,8 @@ const visibilityMutationOptions: MutationObserverInit = {
     'hidden',
     'inert',
     'open',
-    'style'
-  ]
+    'style',
+  ],
 }
 let recheckFrame: number | undefined
 let visibilityChanges: MutationObserver | undefined
@@ -97,7 +97,7 @@ type PreviewBounds = {
 
 function uncoveredAreas(
   area: PreviewBounds,
-  cover: DOMRectReadOnly
+  cover: DOMRectReadOnly,
 ): PreviewBounds[] {
   const left = Math.max(area.left, cover.left)
   const right = Math.min(area.right, cover.right)
@@ -109,7 +109,7 @@ function uncoveredAreas(
     { ...area, right: left },
     { ...area, left: right },
     { left, right, top: area.top, bottom: top },
-    { left, right, top: bottom, bottom: area.bottom }
+    { left, right, top: bottom, bottom: area.bottom },
   ].filter((bounds) => bounds.right > bounds.left && bounds.bottom > bounds.top)
 }
 
@@ -136,7 +136,7 @@ function previewHitAt(image: HTMLImageElement, x: number, y: number) {
       .find(
         (hit) =>
           reachesPreview(image, hit) ||
-          !hit.closest(transparentPreviewHitSelector)
+          !hit.closest(transparentPreviewHitSelector),
       ) ?? null
   )
 }
@@ -149,7 +149,7 @@ function hasExposedCorner(image: HTMLImageElement, area: PreviewBounds) {
     const ys = [area.top + yInset, area.bottom - yInset]
     if (
       xs.some((x) =>
-        ys.some((y) => reachesPreview(image, previewHitAt(image, x, y)))
+        ys.some((y) => reachesPreview(image, previewHitAt(image, x, y))),
       )
     )
       return true
@@ -161,12 +161,12 @@ function hasExposedSample(
   image: HTMLImageElement,
   {
     boundingClientRect: bounds,
-    intersectionRect: clip
-  }: IntersectionObserverEntry
+    intersectionRect: clip,
+  }: IntersectionObserverEntry,
 ): boolean {
   const scale = Math.min(
     bounds.width / image.naturalWidth,
-    bounds.height / image.naturalHeight
+    bounds.height / image.naturalHeight,
   )
   const width = image.naturalWidth * scale
   const height = image.naturalHeight * scale
@@ -213,7 +213,7 @@ function hasOpaqueBackground(element: Element) {
   return (
     element.checkVisibility({
       opacityProperty: true,
-      visibilityProperty: true
+      visibilityProperty: true,
     }) && hasOpaqueAncestors(element)
   )
 }
@@ -243,7 +243,7 @@ function overlaps(element: Element, clip: DOMRectReadOnly) {
 
 function probeImageExposure(
   image: HTMLImageElement,
-  entry: IntersectionObserverEntry
+  entry: IntersectionObserverEntry,
 ) {
   const document = image.ownerDocument
   const clip = entry.intersectionRect
@@ -251,7 +251,7 @@ function probeImageExposure(
     .filter((element) => !element.contains(image) && overlaps(element, clip))
     .filter(hasOpaqueBackground)
   const graphNodes = Array.from(
-    document.querySelectorAll<HTMLElement>(interactionProbeSelector)
+    document.querySelectorAll<HTMLElement>(interactionProbeSelector),
   ).filter((node) => node.contains(image) || overlaps(node, clip))
   if (!covers.length && !graphNodes.length)
     return hasExposedSample(image, entry)
@@ -259,13 +259,13 @@ function probeImageExposure(
   const pointerOverrides = new Map(
     [
       ...covers,
-      ...graphNodes.filter((node) => node.matches('.pointer-events-none'))
+      ...graphNodes.filter((node) => node.matches('.pointer-events-none')),
     ]
       .filter(
         (element) =>
-          element instanceof HTMLElement || element instanceof SVGElement
+          element instanceof HTMLElement || element instanceof SVGElement,
       )
-      .map((element) => [element, element.getAttribute('style')] as const)
+      .map((element) => [element, element.getAttribute('style')] as const),
   )
   const inertOverrides = graphNodes.flatMap((node) => {
     const inert = node.getAttribute('inert')
@@ -295,7 +295,7 @@ function probeImageExposure(
 
 function hasOverlappingMotion(
   image: HTMLImageElement,
-  bounds: DOMRectReadOnly
+  bounds: DOMRectReadOnly,
 ) {
   if (
     !Reflect.has(image.ownerDocument, 'getAnimations') ||
@@ -350,14 +350,14 @@ export function useVisibleRunImage() {
   function observeExposure(
     element: HTMLImageElement,
     candidate: PendingImage,
-    entry: IntersectionObserverEntry
+    entry: IntersectionObserverEntry,
   ) {
     const hitTestBlocked = isModalOpen(dialogs.dialogStack.length)
     if (
       hitTestBlocked ||
       !element.checkVisibility({
         opacityProperty: true,
-        visibilityProperty: true
+        visibilityProperty: true,
       }) ||
       !probeImageExposure(element, entry)
     ) {
@@ -397,13 +397,13 @@ export function useVisibleRunImage() {
 
   function isCurrentImage(
     element: HTMLImageElement,
-    candidate: PendingImage
+    candidate: PendingImage,
   ): boolean {
     return (
       element.isConnected &&
       runImageOutput.isSameTrackedImage(
         candidate.image,
-        candidate.currentImage()
+        candidate.currentImage(),
       ) &&
       element.currentSrc === candidate.src &&
       element.complete &&
@@ -421,7 +421,7 @@ export function useVisibleRunImage() {
   async function observeImage(
     element: HTMLImageElement,
     image: AugmentedResultItem | undefined,
-    currentImage: () => AugmentedResultItem | undefined
+    currentImage: () => AugmentedResultItem | undefined,
   ): Promise<void> {
     if (
       !image ||
@@ -432,7 +432,7 @@ export function useVisibleRunImage() {
     const candidate: PendingImage = {
       image,
       currentImage,
-      src: element.currentSrc
+      src: element.currentSrc,
     }
     if (!isCurrentImage(element, candidate)) return
     try {
@@ -447,14 +447,14 @@ export function useVisibleRunImage() {
     )
       return
     observer ??= new IntersectionObserver(observeIntersections, {
-      threshold: [0, 0.001]
+      threshold: [0, 0.001],
     })
     stop(element)
     if (!pending.size)
       document.addEventListener('visibilitychange', reobserveOnVisible)
     pending.set(element, candidate)
     candidate.stopTracking = runImageOutput.watchTrackedImage(image, () =>
-      stop(element)
+      stop(element),
     )
     reobserve(element)
   }

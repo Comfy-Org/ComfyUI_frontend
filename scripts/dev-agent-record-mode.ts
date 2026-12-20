@@ -14,7 +14,7 @@ import {
   spawnGroup,
   supervise,
   wait,
-  waitForStartup
+  waitForStartup,
 } from './dev-agent-supervisor'
 
 const execFileAsync = promisify(execFile)
@@ -32,8 +32,8 @@ function assertListening(portNumber: number, label: string): Promise<void> {
       socket.destroy()
       rejectCheck(
         new Error(
-          `${label} is not listening on ${portNumber}; ${CLOUD_QUICKSTART}`
-        )
+          `${label} is not listening on ${portNumber}; ${CLOUD_QUICKSTART}`,
+        ),
       )
     }
     socket.setTimeout(3000)
@@ -49,7 +49,7 @@ function assertListening(portNumber: number, label: string): Promise<void> {
 async function waitForPort(
   portNumber: number,
   label: string,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs
   for (;;) {
@@ -77,10 +77,10 @@ export interface ContainerService {
 
 function internalPortForHostMapping(
   mapping: string,
-  portNumber: number
+  portNumber: number,
 ): number | undefined {
   const match = mapping.match(
-    /^(?:\[[^\]]+\]|[^:]+):(\d+)(?:-(\d+))?->(\d+)(?:-(\d+))?\/tcp$/
+    /^(?:\[[^\]]+\]|[^:]+):(\d+)(?:-(\d+))?->(\d+)(?:-(\d+))?\/tcp$/,
   )
   if (!match) return
   const hostStart = Number(match.at(1))
@@ -98,7 +98,7 @@ export function containerServiceFromDockerPs(
   stdout: string,
   portNumber: number,
   service: string,
-  image: string
+  image: string,
 ): ContainerService {
   const byContainer = new Map<string, Set<number>>()
   const services = stdout
@@ -107,7 +107,7 @@ export function containerServiceFromDockerPs(
     .map((line) => line.trim().split(/\s+/))
     .filter(
       ([, imageName]) =>
-        imageName.replace(/@.+$/, '').replace(/:[^/]+$/, '') === image
+        imageName.replace(/@.+$/, '').replace(/:[^/]+$/, '') === image,
     )
   for (const [name, , ...ports] of services) {
     for (const mapping of ports.join(' ').split(/,\s*/)) {
@@ -121,7 +121,7 @@ export function containerServiceFromDockerPs(
   const containers = [...byContainer].map(([name, ports]) => {
     if (ports.size !== 1) {
       throw new Error(
-        `${name} maps ${service} ${portNumber} to multiple internal ports: ${[...ports].join(', ')}`
+        `${name} maps ${service} ${portNumber} to multiple internal ports: ${[...ports].join(', ')}`,
       )
     }
     return { name, port: [...ports][0] }
@@ -131,7 +131,7 @@ export function containerServiceFromDockerPs(
   }
   if (containers.length > 1) {
     throw new Error(
-      `${containers.map(({ name }) => name).join(', ')} all publish ${service} ${portNumber}; stop the ones this recording should not use`
+      `${containers.map(({ name }) => name).join(', ')} all publish ${service} ${portNumber}; stop the ones this recording should not use`,
     )
   }
   return containers[0]
@@ -140,12 +140,12 @@ export function containerServiceFromDockerPs(
 async function containerFor(
   portNumber: number,
   service: string,
-  image: string
+  image: string,
 ): Promise<ContainerService> {
   const { stdout } = await execFileAsync('docker', [
     'ps',
     '--format',
-    '{{.Names}} {{.Image}} {{.Ports}}'
+    '{{.Names}} {{.Image}} {{.Ports}}',
   ])
   return containerServiceFromDockerPs(stdout, portNumber, service, image)
 }
@@ -163,7 +163,7 @@ type ContainerLookup = typeof containerFor
 export async function pgExecCommand(
   override: string,
   portNumber: number,
-  lookup: ContainerLookup = containerFor
+  lookup: ContainerLookup = containerFor,
 ): Promise<string> {
   if (override) return override
   const container = await lookup(portNumber, 'Postgres', 'postgres')
@@ -173,7 +173,7 @@ export async function pgExecCommand(
 export async function redisExecCommand(
   override: string,
   portNumber: number,
-  lookup: ContainerLookup = containerFor
+  lookup: ContainerLookup = containerFor,
 ): Promise<string> {
   if (override) return override
   const container = await lookup(portNumber, 'Redis', 'redis')
@@ -182,15 +182,15 @@ export async function redisExecCommand(
 
 export async function recordServiceExecCommands(
   options: Pick<Options, 'pgExec' | 'pgPort' | 'redisExec' | 'redisPort'>,
-  lookup: ContainerLookup = containerFor
+  lookup: ContainerLookup = containerFor,
 ) {
   return {
     pgExec: await pgExecCommand(options.pgExec, options.pgPort, lookup),
     redisExec: await redisExecCommand(
       options.redisExec,
       options.redisPort,
-      lookup
-    )
+      lookup,
+    ),
   }
 }
 
@@ -200,7 +200,7 @@ async function seedIdentity(command: string): Promise<void> {
   const sql = [
     `insert into users (id, create_time, update_time, email, name) values ('${RECORD_USER_ID}', now(), now(), 'recorder@local', 'recorder') on conflict (id) do nothing;`,
     `insert into workspaces (id, create_time, update_time, name, created_by_user_id) values ('${RECORD_WORKSPACE_ID}', now(), now(), 'recorder', '${RECORD_USER_ID}') on conflict (id) do nothing;`,
-    `insert into workspace_memberships (id, create_time, update_time, role, user_id, workspace_id) values ('${RECORD_WORKSPACE_ID}:${RECORD_USER_ID}', now(), now(), 'owner', '${RECORD_USER_ID}', '${RECORD_WORKSPACE_ID}') on conflict (workspace_id, user_id) do nothing;`
+    `insert into workspace_memberships (id, create_time, update_time, role, user_id, workspace_id) values ('${RECORD_WORKSPACE_ID}:${RECORD_USER_ID}', now(), now(), 'owner', '${RECORD_USER_ID}', '${RECORD_WORKSPACE_ID}') on conflict (workspace_id, user_id) do nothing;`,
   ].join(' ')
   await execFileAsync(parts[0], [...parts.slice(1), sql])
 }
@@ -222,13 +222,13 @@ async function writeCatalog(fixture: string, dataDir: string): Promise<string> {
 export function recordEnv(
   options: Options,
   catalogPath: string,
-  secret: string
+  secret: string,
 ) {
   const env = { ...process.env }
   for (const key of [
     'AGENT_RUNNER_ENDPOINT',
     'AGENT_SESSION_TOKEN',
-    'AGENT_STANDALONE'
+    'AGENT_STANDALONE',
   ]) {
     delete env[key]
   }
@@ -249,16 +249,16 @@ export function recordEnv(
     ...(options.engine === 'temporal'
       ? {
           TEMPORAL_ADDRESS: `127.0.0.1:${options.temporalPort}`,
-          TEMPORAL_NAMESPACE: 'default'
+          TEMPORAL_NAMESPACE: 'default',
         }
-      : {})
+      : {}),
   }
 }
 
 export async function runRecord(options: Options): Promise<number> {
   const { agentDir, agentUrl } = await preflightAgent(options, [
     'start.sh',
-    'dochost/start.sh'
+    'dochost/start.sh',
   ])
   await assertListening(options.pgPort, 'Postgres')
   await assertListening(options.redisPort, 'Redis')
@@ -296,15 +296,15 @@ export async function runRecord(options: Options): Promise<number> {
             '--port',
             String(options.temporalPort),
             '--ui-port',
-            String(options.temporalUiPort)
+            String(options.temporalUiPort),
           ],
           agentDir,
-          process.env
-        )
+          process.env,
+        ),
       )
       const listening = await Promise.race([
         waitForPort(options.temporalPort, 'Temporal', 60_000).then(() => true),
-        supervisor.exitRequested.then(() => false)
+        supervisor.exitRequested.then(() => false),
       ])
       if (!listening) {
         throw new Error('Temporal exited before it started listening')
@@ -313,14 +313,14 @@ export async function runRecord(options: Options): Promise<number> {
     await assertFree(options.docHostPort, 'Doc host')
     const docHost = spawnGroup('bash', ['dochost/start.sh'], agentDir, {
       ...process.env,
-      DOC_HOST_PORT: String(options.docHostPort)
+      DOC_HOST_PORT: String(options.docHostPort),
     })
     supervisor.watch(docHost)
     const docHostStartupResult = await waitForStartup(
       docHost,
       `http://127.0.0.1:${options.docHostPort}/health`,
       'Doc host',
-      supervisor
+      supervisor,
     )
     if (docHostStartupResult !== null) {
       return await supervisor.stop(docHostStartupResult)
@@ -331,7 +331,7 @@ export async function runRecord(options: Options): Promise<number> {
       'bash',
       ['start.sh'],
       agentDir,
-      recordEnv(options, catalogPath, secret)
+      recordEnv(options, catalogPath, secret),
     )
     supervisor.watch(agent)
 
@@ -339,7 +339,7 @@ export async function runRecord(options: Options): Promise<number> {
       agent,
       `${agentUrl}/health`,
       'Standalone agent',
-      supervisor
+      supervisor,
     )
     if (startupResult !== null) return await supervisor.stop(startupResult)
     const cloudSha = (
@@ -361,7 +361,7 @@ pnpm exec tsx scripts/agentConversationRecord.ts \\
 
 Press Ctrl-C to stop the agent and doc host.
 
-`
+`,
     )
     return await supervisor.stop(await supervisor.exitRequested)
   } catch (error) {

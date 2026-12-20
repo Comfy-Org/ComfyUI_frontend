@@ -83,10 +83,10 @@ watch(isOpen, (open) => {
 })
 const menu = useTemplateRef('menu')
 const current = computed(() =>
-  projectsStore.available ? projectsStore.selectedProject : undefined
+  projectsStore.available ? projectsStore.selectedProject : undefined,
 )
 const canSwitch = computed(
-  () => workflowStore.tabsRestored && !projectSwitch.isSwitching
+  () => workflowStore.tabsRestored && !projectSwitch.isSwitching,
 )
 
 function focusSearch(event: Event) {
@@ -95,7 +95,7 @@ function focusSearch(event: Event) {
 }
 
 const choose = wrapWithErrorHandlingAsync((projectId: string) =>
-  projectSwitch.switchTo(projectId)
+  projectSwitch.switchTo(projectId),
 )
 
 function create() {

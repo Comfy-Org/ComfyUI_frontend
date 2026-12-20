@@ -12,7 +12,7 @@ async function startModelImport(page: Page) {
       bytes_total: 1000,
       bytes_downloaded: 400,
       progress: 40,
-      status: 'running'
+      status: 'running',
     })
   })
 }
@@ -23,7 +23,7 @@ test.describe('Platform frame over toasts', { tag: '@cloud' }, () => {
 
   test('keeps the Importing models toast off the frame until it closes', async ({
     page,
-    platformFrame
+    platformFrame,
   }) => {
     const toast = new ModelImportProgressToast(page)
     await startModelImport(page)

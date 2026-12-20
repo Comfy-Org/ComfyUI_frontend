@@ -2,7 +2,7 @@ import { isValidUuid } from '@/utils/formatUtil'
 
 export function areAgentWorkflowIdsEquivalent(
   existingId: string,
-  incomingId: string
+  incomingId: string,
 ): boolean {
   if (existingId === incomingId) return true
   return (

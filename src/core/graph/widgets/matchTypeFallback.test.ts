@@ -20,18 +20,18 @@ describe('malformed COMFY_MATCHTYPE_V3 spec', () => {
 
     const malformed: InputSpec = [
       'COMFY_MATCHTYPE_V3',
-      { template: { allowed_types: 'IMAGE' } }
+      { template: { allowed_types: 'IMAGE' } },
     ]
     addNodeInput(
       node,
-      transformInputSpecV1ToV2(malformed, { name: 'value', isOptional: false })
+      transformInputSpecV1ToV2(malformed, { name: 'value', isOptional: false }),
     )
 
     expect(node.inputs.map((i) => i.name)).toEqual(['value'])
     expect(node.inputs[0].type).toBe('*')
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining('COMFY_MATCHTYPE_V3 spec for input "value"'),
-      expect.anything()
+      expect.anything(),
     )
 
     const source = testNode()

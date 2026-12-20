@@ -6,13 +6,13 @@ export interface FirebaseAuthErrorLike {
 const POPUP_DISMISSED_CODES: readonly string[] = [
   'auth/popup-closed-by-user',
   'auth/cancelled-popup-request',
-  'auth/popup-blocked'
+  'auth/popup-blocked',
 ]
 
 const UNAUTHORIZED_DOMAIN_CODES: readonly string[] = [
   'auth/unauthorized-domain',
   'auth/invalid-dynamic-link-domain',
-  'auth/unauthorized-continue-uri'
+  'auth/unauthorized-continue-uri',
 ]
 
 export type AuthErrorClassification =
@@ -23,7 +23,7 @@ export type AuthErrorClassification =
   | { kind: 'unknown' }
 
 export function isFirebaseAuthErrorLike(
-  error: unknown
+  error: unknown,
 ): error is FirebaseAuthErrorLike {
   return (
     typeof error === 'object' &&
@@ -53,7 +53,7 @@ export function classifyAuthError(error: unknown): AuthErrorClassification {
 export type AuthToastSeverity = 'error' | 'warning'
 
 export function severityForAuthError(
-  classification: AuthErrorClassification
+  classification: AuthErrorClassification,
 ): AuthToastSeverity {
   return classification.kind === 'popup-dismissed' ? 'warning' : 'error'
 }
@@ -65,12 +65,12 @@ export type AuthErrorCopy = Readonly<Record<string, string>> & {
 
 const ENUMERATION_NEUTRAL_CODES: ReadonlySet<string> = new Set([
   'auth/user-not-found',
-  'auth/wrong-password'
+  'auth/wrong-password',
 ])
 
 export function authErrorMessage(
   classification: AuthErrorClassification,
-  copy: AuthErrorCopy
+  copy: AuthErrorCopy,
 ): string {
   switch (classification.kind) {
     case 'signup-blocked':

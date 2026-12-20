@@ -15,7 +15,7 @@ export function isUnansweredRead(error: unknown): boolean {
 }
 
 export function transientReadReporting(
-  error: unknown
+  error: unknown,
 ): Pick<ReportErrorOptions, 'sentryMode'> {
   return isUnansweredRead(error)
     ? { sentryMode: 'never' }

@@ -212,7 +212,7 @@ export const useExampleStore = defineStore('example', () => {
     itemCount,
     hasError,
     addItem,
-    fetchItems
+    fetchItems,
   }
 })
 ```
@@ -249,7 +249,7 @@ export const useDataStore = defineStore('data', () => {
     data,
     loading,
     error,
-    fetchData
+    fetchData,
   }
 })
 ```
@@ -282,7 +282,7 @@ export const useComposedStore = defineStore('composed', () => {
   return {
     localState,
     derivedValue,
-    complexAction
+    complexAction,
   }
 })
 ```
@@ -314,7 +314,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
   return {
     theme,
     fontSize,
-    setTheme
+    setTheme,
   }
 })
 ```
@@ -337,8 +337,8 @@ import { useExampleStore } from '@/stores/exampleStore'
 // Mock API dependencies
 vi.mock(import('@/scripts/api'), () => ({
   api: {
-    getData: vi.fn()
-  }
+    getData: vi.fn(),
+  },
 }))
 
 describe('useExampleStore', () => {

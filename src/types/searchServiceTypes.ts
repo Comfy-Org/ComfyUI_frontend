@@ -23,7 +23,7 @@ export type SearchPacksOutcome =
 export interface NodePackSearchProvider {
   searchPacks(
     query: string,
-    params: SearchNodePacksParams
+    params: SearchNodePacksParams,
   ): Promise<SearchPacksOutcome>
 
   clearSearchCache(): void

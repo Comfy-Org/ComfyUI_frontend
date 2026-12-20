@@ -18,18 +18,18 @@ function createAsset(overrides: Partial<AssetItem> = {}): AssetItem {
     updated_at: '2025-10-01T00:00:00Z',
     tags: ['models', 'checkpoints'],
     user_metadata: { filename: 'sd_xl_base_1.0.safetensors' },
-    ...overrides
+    ...overrides,
   }
 }
 
 describe('startModelNodeDragFromAsset', () => {
   it('starts a ghost drag for the resolved node carrying the widget value', () => {
     const nodeDef = fromPartial<ComfyNodeDefImpl>({
-      name: 'CheckpointLoaderSimple'
+      name: 'CheckpointLoaderSimple',
     })
     vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue({
       nodeDef,
-      key: 'ckpt_name'
+      key: 'ckpt_name',
     })
 
     const error = startModelNodeDragFromAsset(createAsset())
@@ -37,28 +37,28 @@ describe('startModelNodeDragFromAsset', () => {
     expect(error).toBeUndefined()
     expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(nodeDef, {
       widgetValues: [
-        { selector: 'ckpt_name', value: 'sd_xl_base_1.0.safetensors' }
+        { selector: 'ckpt_name', value: 'sd_xl_base_1.0.safetensors' },
       ],
-      source: 'sidebar_drag'
+      source: 'sidebar_drag',
     })
   })
 
   it('threads the node-add source through to the drag', () => {
     const nodeDef = fromPartial<ComfyNodeDefImpl>({
-      name: 'CheckpointLoaderSimple'
+      name: 'CheckpointLoaderSimple',
     })
     vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue({
       nodeDef,
-      key: 'ckpt_name'
+      key: 'ckpt_name',
     })
 
     startModelNodeDragFromAsset(createAsset(), 'asset_browser')
 
     expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(nodeDef, {
       widgetValues: [
-        { selector: 'ckpt_name', value: 'sd_xl_base_1.0.safetensors' }
+        { selector: 'ckpt_name', value: 'sd_xl_base_1.0.safetensors' },
       ],
-      source: 'asset_browser'
+      source: 'asset_browser',
     })
   })
 
@@ -66,19 +66,19 @@ describe('startModelNodeDragFromAsset', () => {
     const nodeDef = fromPartial<ComfyNodeDefImpl>({ name: 'FL_ChatterboxVC' })
     vi.mocked(useModelToNodeStore().getNodeProvider).mockReturnValue({
       nodeDef,
-      key: ''
+      key: '',
     })
 
     startModelNodeDragFromAsset(
       createAsset({
         tags: ['models', 'chatterbox/chatterbox_vc'],
-        user_metadata: { filename: 'chatterbox_vc_model.pt' }
-      })
+        user_metadata: { filename: 'chatterbox_vc_model.pt' },
+      }),
     )
 
     expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(nodeDef, {
       widgetValues: undefined,
-      source: 'sidebar_drag'
+      source: 'sidebar_drag',
     })
   })
 

@@ -16,7 +16,7 @@ import type { Ref } from 'vue'
 
 const cropHolder = vi.hoisted(() => ({
   state: null as Record<string, unknown> | null,
-  onEditEnd: undefined as (() => void) | undefined
+  onEditEnd: undefined as (() => void) | undefined,
 }))
 
 vi.mock(import('@/scripts/app'))
@@ -36,7 +36,7 @@ function createDefaultCropState() {
     handleDragEnd: () => {},
     handleResizeStart: () => {},
     handleResizeMove: () => {},
-    handleResizeEnd: () => {}
+    handleResizeEnd: () => {},
   }
 }
 
@@ -45,7 +45,7 @@ vi.mock<unknown>(import('@/composables/useImageCrop'), async () => {
     ASPECT_RATIOS: {
       '1:1': 1,
       '4:3': 4 / 3,
-      custom: null
+      custom: null,
     },
     useImageCrop: (_nodeId: unknown, options: { onEditEnd?: () => void }) => {
       cropHolder.onEditEnd = options.onEditEnd
@@ -53,12 +53,12 @@ vi.mock<unknown>(import('@/composables/useImageCrop'), async () => {
         cropHolder.state = createDefaultCropState()
       }
       return cropHolder.state
-    }
+    },
   }
 })
 
 const upstreamHolder = vi.hoisted(() => ({
-  ref: null as Ref<unknown> | null
+  ref: null as Ref<unknown> | null,
 }))
 
 vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
@@ -68,7 +68,7 @@ vi.mock<unknown>(import('@/composables/useUpstreamValue'), async () => {
       const upstream = (upstreamHolder.ref ??= ref<unknown>(undefined))
       return computed(() => (getLinkedUpstream() ? upstream.value : undefined))
     },
-    boundsExtractor: () => () => undefined
+    boundsExtractor: () => () => undefined,
   }
 })
 
@@ -86,19 +86,19 @@ const i18n = createI18n({
         ratio: 'Ratio',
         lockRatio: 'Lock aspect ratio',
         unlockRatio: 'Unlock aspect ratio',
-        custom: 'Custom'
+        custom: 'Custom',
       },
       boundingBox: { x: 'X', y: 'Y', width: 'Width', height: 'Height' },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 const WidgetBoundingBoxStub = defineComponent({
   name: 'WidgetBoundingBox',
   props: {
     modelValue: { type: Object, default: () => ({}) },
-    disabled: { type: Boolean, default: false }
+    disabled: { type: Boolean, default: false },
   },
 
   emits: ['update:modelValue', 'editEnd'],
@@ -111,13 +111,13 @@ const WidgetBoundingBoxStub = defineComponent({
     <div data-testid="bbox-nudge-x"
       @click="$emit('update:modelValue', { ...modelValue, x: modelValue.x + 10 }); $emit('editEnd', 'x')"
     />
-  </div>`
+  </div>`,
 })
 
 function primeCropState(overrides: Record<string, unknown> = {}) {
   cropHolder.state = {
     ...createDefaultCropState(),
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -126,7 +126,7 @@ function makeWidget({ disabled = false } = {}): WidgetId {
     name: 'crop',
     type: 'imagecrop',
     value: { x: 0, y: 0, width: 512, height: 512 },
-    options: { disabled }
+    options: { disabled },
   })
 }
 
@@ -143,7 +143,7 @@ function makeLinkedWidget() {
   useWidgetValueStore().registerWidget(id, {
     type: 'imagecrop',
     value: { x: 0, y: 0, width: 512, height: 512 },
-    options: {}
+    options: {},
   })
   source.connect(0, target, 0)
   return id
@@ -151,7 +151,7 @@ function makeLinkedWidget() {
 
 function renderWidget(
   widgetId: WidgetId = makeWidget(),
-  initialModel: Bounds = { x: 0, y: 0, width: 512, height: 512 }
+  initialModel: Bounds = { x: 0, y: 0, width: 512, height: 512 },
 ) {
   const value = ref<Bounds>(initialModel)
   const nodeId = toNodeId(1)
@@ -159,15 +159,15 @@ function renderWidget(
     components: { WidgetImageCrop },
     setup: () => ({ value, widgetId, nodeId }),
     template:
-      '<WidgetImageCrop v-model="value" :widget-id="widgetId" :node-id="nodeId" />'
+      '<WidgetImageCrop v-model="value" :widget-id="widgetId" :node-id="nodeId" />',
   })
   const utils = render(Harness, {
     global: {
       plugins: [i18n],
       stubs: {
-        WidgetBoundingBox: WidgetBoundingBoxStub
-      }
-    }
+        WidgetBoundingBox: WidgetBoundingBoxStub,
+      },
+    },
   })
   return { ...utils, value }
 }
@@ -197,7 +197,7 @@ describe('WidgetImageCrop', () => {
       primeCropState({ imageUrl: ref('/img.png'), isLoading: ref(false) })
       renderWidget()
       expect(
-        screen.getByRole('img', { name: 'Crop preview' })
+        screen.getByRole('img', { name: 'Crop preview' }),
       ).toBeInTheDocument()
       expect(screen.queryByText('Loading...')).toBeNull()
     })
@@ -277,13 +277,13 @@ describe('WidgetImageCrop', () => {
         x: 7,
         y: 8,
         width: 20,
-        height: 30
+        height: 30,
       })
       renderWidget(makeLinkedWidget(), {
         x: 0,
         y: 0,
         width: 512,
-        height: 512
+        height: 512,
       })
       const parsed = JSON.parse(screen.getByTestId('bbox-child').dataset.model!)
       expect(parsed).toEqual({ x: 7, y: 8, width: 20, height: 30 })

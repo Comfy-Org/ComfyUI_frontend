@@ -52,7 +52,7 @@ function escapeForTableCell(value: string | number): string {
 function asArray<T>(value: T[] | undefined): T[] {
   if (!Array.isArray(value)) return []
   return value.filter(
-    (entry): entry is T => typeof entry === 'object' && entry !== null
+    (entry): entry is T => typeof entry === 'object' && entry !== null,
   )
 }
 
@@ -68,11 +68,11 @@ export function renderCloneGroups(report: FallowReport): string[] {
     const sites = instances
       .map(
         (i) =>
-          `\`${escapeForTableCell(i.file)}:${escapeForTableCell(i.start_line)}-${escapeForTableCell(i.end_line)}\``
+          `\`${escapeForTableCell(i.file)}:${escapeForTableCell(i.start_line)}-${escapeForTableCell(i.end_line)}\``,
       )
       .join('<br>')
     return [
-      `| Duplication | ${instances.length}-way clone | ${sites} | Extract the shared fragment into one function the sites call. |`
+      `| Duplication | ${instances.length}-way clone | ${sites} | Extract the shared fragment into one function the sites call. |`,
     ]
   })
 }
@@ -81,7 +81,7 @@ export function renderComplexity(report: FallowReport): string[] {
   const findings = introducedOnly(report.complexity?.findings)
   return findings.map(
     (f) =>
-      `| Complexity | \`${escapeForTableCell(f.name)}()\` — cyclomatic ${escapeForTableCell(f.cyclomatic)}, CRAP ${escapeForTableCell(f.crap)} | \`${escapeForTableCell(f.path)}:${escapeForTableCell(f.line)}\` | Extract a branch, or raise branch coverage — CRAP is \`CC² × (1−cov)³ + CC\`, so either moves it. |`
+      `| Complexity | \`${escapeForTableCell(f.name)}()\` — cyclomatic ${escapeForTableCell(f.cyclomatic)}, CRAP ${escapeForTableCell(f.crap)} | \`${escapeForTableCell(f.path)}:${escapeForTableCell(f.line)}\` | Extract a branch, or raise branch coverage — CRAP is \`CC² × (1−cov)³ + CC\`, so either moves it. |`,
   )
 }
 
@@ -91,14 +91,14 @@ export function renderDeadCode(report: FallowReport): string[] {
   for (const file of introducedOnly(dc?.unused_files)) {
     if (file.path) {
       rows.push(
-        `| Dead code | unused file | \`${escapeForTableCell(file.path)}\` | Delete it, or declare it an entry point in \`.fallowrc.jsonc\`. |`
+        `| Dead code | unused file | \`${escapeForTableCell(file.path)}\` | Delete it, or declare it an entry point in \`.fallowrc.jsonc\`. |`,
       )
     }
   }
   for (const exp of introducedOnly(dc?.unused_exports)) {
     if (exp.path && exp.export_name) {
       rows.push(
-        `| Dead code | unused export \`${escapeForTableCell(exp.export_name)}\` | \`${escapeForTableCell(exp.path)}${exp.line ? `:${escapeForTableCell(exp.line)}` : ''}\` | Remove the export, or declare it in \`.fallowrc.jsonc\` if it is public API. |`
+        `| Dead code | unused export \`${escapeForTableCell(exp.export_name)}\` | \`${escapeForTableCell(exp.path)}${exp.line ? `:${escapeForTableCell(exp.line)}` : ''}\` | Remove the export, or declare it in \`.fallowrc.jsonc\` if it is public API. |`,
       )
     }
   }
@@ -114,14 +114,14 @@ export function renderReport(report: FallowReport): string {
       `> ${escapeForTableCell(report.message ?? 'no message reported')}`,
       '',
       'That is a CI problem rather than yours. Re-run the job; if it persists,',
-      'the audit step in `.github/workflows/ci-fallow.yaml` needs a look.'
+      'the audit step in `.github/workflows/ci-fallow.yaml` needs a look.',
     ].join('\n')
   }
 
   const rows = [
     ...renderCloneGroups(report),
     ...renderComplexity(report),
-    ...renderDeadCode(report)
+    ...renderDeadCode(report),
   ]
 
   if (rows.length === 0) {
@@ -130,7 +130,7 @@ export function renderReport(report: FallowReport): string {
           'Fallow reports a failing verdict, but this renderer found no findings it',
           'knows how to describe. Open the run log and the `Audit new findings`',
           'step — and please extend `tools/ci/src/cicd/fallow-findings.ts` so the next',
-          'person does not have to.'
+          'person does not have to.',
         ].join('\n')
       : 'No new findings.'
   }
@@ -147,7 +147,7 @@ export function renderReport(report: FallowReport): string {
     ...rows,
     '',
     'Pre-existing findings are baselined in `.fallow-baselines/` and are not your',
-    'responsibility — see [ADR-DEVEX-LINT-0015](../../docs/adr/DEVEX-LINT-0015-adopt-fallow-with-new-only-baselines.md).'
+    'responsibility — see [ADR-DEVEX-LINT-adopt-fallow-with-new-only-baselines](../../docs/adr/DEVEX-LINT-adopt-fallow-with-new-only-baselines.md).',
   ].join('\n')
 }
 
@@ -161,7 +161,7 @@ export function readReport(path: string): FallowReport {
   } catch (cause) {
     return {
       error: true,
-      message: `could not parse ${path}: ${(cause as Error).message}`
+      message: `could not parse ${path}: ${(cause as Error).message}`,
     }
   }
   if (parsed === null || typeof parsed !== 'object') {

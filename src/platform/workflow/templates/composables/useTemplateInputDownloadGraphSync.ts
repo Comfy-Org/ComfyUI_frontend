@@ -9,7 +9,7 @@ interface TemplateInputDownloadGraphSyncDependencies {
 function createTemplateInputDownloadGraphSync({
   getReferencedInputNames,
   refreshGraphBindings,
-  reportError
+  reportError,
 }: TemplateInputDownloadGraphSyncDependencies) {
   const completedInputNames = new Set<string>()
   let disposed = false
@@ -21,7 +21,7 @@ function createTemplateInputDownloadGraphSync({
   async function flushCurrentGraph() {
     const referenced = getReferencedInputNames()
     const matched = [...completedInputNames].filter((filename) =>
-      referenced.has(filename)
+      referenced.has(filename),
     )
     if (!matched.length) return
 
@@ -87,7 +87,7 @@ type TemplateInputDownloadGraphSync = ReturnType<
 let activeGraphSync: TemplateInputDownloadGraphSync | null = null
 
 export function startTemplateInputDownloadGraphSync(
-  dependencies: TemplateInputDownloadGraphSyncDependencies
+  dependencies: TemplateInputDownloadGraphSyncDependencies,
 ) {
   activeGraphSync?.dispose()
   const graphSync = createTemplateInputDownloadGraphSync(dependencies)
@@ -99,7 +99,7 @@ export function startTemplateInputDownloadGraphSync(
     dispose() {
       graphSync.dispose()
       if (activeGraphSync === graphSync) activeGraphSync = null
-    }
+    },
   }
 }
 

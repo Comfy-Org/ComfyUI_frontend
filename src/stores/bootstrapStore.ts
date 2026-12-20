@@ -22,12 +22,33 @@ function isAbortedRequest(error: unknown): boolean {
   )
 }
 
-async function fetchCustomNodesI18n() {
+const TRANSIENT_STATUSES = new Set([429, 502, 503, 504])
+const I18N_RETRY_DELAY_MS = 1_000
+const I18N_RETRY_TIMEOUT_MS = 10_000
+
+function isTransientFailure(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false
+  const status = error.response?.status
+  return status === undefined || TRANSIENT_STATUSES.has(status)
+}
+
+async function fetchCustomNodesI18n(
+  retriesLeft = 1,
+): Promise<Awaited<ReturnType<typeof api.getCustomNodesI18n>> | undefined> {
   try {
     return await api.getCustomNodesI18n()
   } catch (error) {
     if (axios.isAxiosError(error) && error.response?.status === 404) return
     if (isAbortedRequest(error)) return
+    if (retriesLeft > 0 && isTransientFailure(error)) {
+      await new Promise((resolve) => setTimeout(resolve, I18N_RETRY_DELAY_MS))
+      return Promise.race([
+        fetchCustomNodesI18n(retriesLeft - 1),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(error), I18N_RETRY_TIMEOUT_MS),
+        ),
+      ])
+    }
     throw error
   }
 }
@@ -40,7 +61,7 @@ async function waitForCloudAuth(): Promise<void> {
   const waitForResolution = () =>
     until(isInitialized).toBe(true, {
       timeout: AUTH_WAIT_TIMEOUT_MS,
-      throwOnTimeout: true
+      throwOnTimeout: true,
     })
 
   try {
@@ -48,17 +69,17 @@ async function waitForCloudAuth(): Promise<void> {
   } catch (error) {
     console.warn(
       '[bootstrapStore] Auth did not resolve in time, retrying once',
-      error
+      error,
     )
     await new Promise((resolve) =>
-      setTimeout(resolve, AUTH_WAIT_RETRY_DELAY_MS)
+      setTimeout(resolve, AUTH_WAIT_RETRY_DELAY_MS),
     )
     try {
       await waitForResolution()
     } catch (retryError) {
       reportError(retryError, {
         surface: 'platform',
-        errorType: 'bootstrap_auth_wait_timeout'
+        errorType: 'bootstrap_auth_wait_timeout',
       })
     }
   }
@@ -71,7 +92,7 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
   const {
     isReady: isI18nReady,
     error: i18nError,
-    execute: loadI18n
+    execute: loadI18n,
   } = useAsyncState(
     () =>
       bootstrapTracer.settle('bootstrap/i18n', async () => {
@@ -80,7 +101,7 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
         if (i18nData) mergeCustomNodesI18n(i18nData)
       }),
     undefined,
-    { immediate: false }
+    { immediate: false },
   )
 
   let storesLoaded = false
@@ -92,8 +113,8 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
     return [
       bootstrapTracer.settle('bootstrap/settings', () => settingStore.load()),
       bootstrapTracer.settle('bootstrap/workflows', () =>
-        workflowStore.loadWorkflows()
-      )
+        workflowStore.loadWorkflows(),
+      ),
     ]
   }
 
@@ -112,22 +133,24 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
             !needsWorkspaceAccountChoice() &&
             (authStore.isAuthenticated ||
               apiKeyAuthStore.isAuthenticated ||
-              isSignedOutPreview())
-        ).toBe(true)
+              isSignedOutPreview()),
+        ).toBe(true),
       )
     }
 
     const userStore = useUserStore()
     await bootstrapTracer.settle('auth-gate/user-store', () =>
-      userStore.initialize()
+      userStore.initialize(),
     )
 
     const { needsLogin } = storeToRefs(userStore)
     await bootstrapTracer.settle('auth-gate/needs-login', () =>
-      until(needsLogin).toBe(false)
+      until(needsLogin).toBe(false),
     )
 
-    if (!isCloud) api.prefetchNodeDefs()
+    if (!isCloud) {
+      api.prefetchNodeDefs()
+    }
     const storeLoads = loadAuthenticatedStores()
     void Promise.allSettled(storeLoads).then(() => {
       bootstrapTracer.milestone('stores-ready')
@@ -137,6 +160,6 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
   return {
     isI18nReady,
     i18nError,
-    startStoreBootstrap
+    startStoreBootstrap,
   }
 })

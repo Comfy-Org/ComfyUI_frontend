@@ -7,7 +7,7 @@ export interface OperationNotice {
 export interface OperationChannel {
   readonly publish: (notice: OperationNotice) => void
   readonly subscribe: (
-    listener: (notice: OperationNotice) => void
+    listener: (notice: OperationNotice) => void,
   ) => () => void
   readonly close: () => void
 }
@@ -18,7 +18,7 @@ export function operationChannelName(uid: string, workspaceId: string): string {
 
 const NOTICE_KIND: Readonly<Record<OperationNotice['kind'], true>> = {
   started: true,
-  settled: true
+  settled: true,
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,7 +36,7 @@ function isNotice(value: unknown): value is OperationNotice {
 
 function scopedListener(
   workspaceId: string,
-  listener: (notice: OperationNotice) => void
+  listener: (notice: OperationNotice) => void,
 ): (value: unknown) => void {
   return (value) => {
     if (isNotice(value) && value.workspaceId === workspaceId) listener(value)
@@ -55,7 +55,7 @@ function broadcastChannelAvailable(): boolean {
 
 function broadcastChannelOf(
   name: string,
-  workspaceId: string
+  workspaceId: string,
 ): OperationChannel {
   const channel = new BroadcastChannel(name)
   return {
@@ -66,7 +66,7 @@ function broadcastChannelOf(
       channel.addEventListener('message', handler)
       return () => channel.removeEventListener('message', handler)
     },
-    close: () => channel.close()
+    close: () => channel.close(),
   }
 }
 
@@ -82,14 +82,14 @@ function storageChannelOf(
   name: string,
   workspaceId: string,
   storage: Storage,
-  target: Window
+  target: Window,
 ): OperationChannel {
   const handlers = new Set<(event: StorageEvent) => void>()
   return {
     publish: (notice) => {
       storage.setItem(
         name,
-        JSON.stringify({ ...notice, at: Date.now(), nonce: Math.random() })
+        JSON.stringify({ ...notice, at: Date.now(), nonce: Math.random() }),
       )
     },
     subscribe: (listener) => {
@@ -109,7 +109,7 @@ function storageChannelOf(
       for (const handler of handlers)
         target.removeEventListener('storage', handler)
       handlers.clear()
-    }
+    },
   }
 }
 
@@ -123,7 +123,7 @@ function localStorageOf(): Storage | undefined {
 
 export function createOperationChannel(
   uid: string,
-  workspaceId: string
+  workspaceId: string,
 ): OperationChannel | undefined {
   const name = operationChannelName(uid, workspaceId)
   if (broadcastChannelAvailable()) return broadcastChannelOf(name, workspaceId)

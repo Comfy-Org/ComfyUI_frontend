@@ -8,7 +8,7 @@ import type {
   BillingIntent,
   BillingRequestSent,
   BillingStarted,
-  BillingSucceeded
+  BillingSucceeded,
 } from './stages'
 import type { PaymentIntentSource } from './vocabulary'
 
@@ -19,7 +19,7 @@ export type TopupAmountPreset =
   | 'custom'
 
 export function getTopupAmountPreset(
-  pickedPresetUsd: number | null
+  pickedPresetUsd: number | null,
 ): TopupAmountPreset {
   const preset = TOPUP_AMOUNT_PRESETS_USD.find((usd) => usd === pickedPresetUsd)
   return preset === undefined ? 'custom' : `${preset}`
@@ -29,6 +29,7 @@ type TopupStarted = BillingStarted & {
   amount_cents?: number
   amount_preset?: TopupAmountPreset
   plan_line?: AddCreditsPlanLine | 'none'
+  hosted_checkout_required?: boolean
 }
 
 export type TopupBillingEvent = {

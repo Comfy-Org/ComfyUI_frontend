@@ -9,7 +9,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import {
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 
@@ -19,7 +19,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 const NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKSPACE
 
 function readWorkspaceLinkFromQuery(
-  query: LocationQueryRaw
+  query: LocationQueryRaw,
 ): WorkspaceLinkRead | undefined {
   const raw = query.workspace
   if (raw === undefined) return undefined
@@ -37,7 +37,7 @@ export function useWorkspaceUrlLoader() {
   const toast = useToast()
   const { switchWorkspace } = useWorkspaceSwitch()
   const { activeWorkspace, workspaceName } = storeToRefs(
-    useTeamWorkspaceStore()
+    useTeamWorkspaceStore(),
   )
 
   function notifyStayed() {
@@ -45,14 +45,14 @@ export function useWorkspaceUrlLoader() {
       t(
         'workspace.deepLinkStayed',
         { workspaceName: workspaceName.value },
-        { escapeParameter: false }
-      )
+        { escapeParameter: false },
+      ),
     )
   }
 
   async function stripParam(
     query: LocationQueryRaw,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ) {
     if (isCurrent?.() === false) return
     const cleanQuery = { ...query }
@@ -66,7 +66,7 @@ export function useWorkspaceUrlLoader() {
   }
 
   async function loadWorkspaceFromUrl(
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     if (isCurrent?.() === false) return false
     hydratePreservedQuery(NAMESPACE)
@@ -97,7 +97,7 @@ export function useWorkspaceUrlLoader() {
   async function switchFromLink(
     query: LocationQueryRaw,
     workspaceId: string,
-    isCurrent?: () => boolean
+    isCurrent?: () => boolean,
   ): Promise<boolean> {
     await stripParam(query, isCurrent)
     if (await switchWorkspace(workspaceId, isCurrent)) return true
@@ -106,6 +106,6 @@ export function useWorkspaceUrlLoader() {
   }
 
   return {
-    loadWorkspaceFromUrl
+    loadWorkspaceFromUrl,
   }
 }

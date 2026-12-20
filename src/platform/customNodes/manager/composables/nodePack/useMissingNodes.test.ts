@@ -23,8 +23,8 @@ vi.mock(
   import('@/platform/customNodes/manager/composables/nodePack/useWorkflowPacks'),
 
   () => ({
-    useWorkflowPacks: vi.fn()
-  })
+    useWorkflowPacks: vi.fn(),
+  }),
 )
 
 const mockApp: { rootGraph?: Partial<LGraph> } = await vi.hoisted(async () => {
@@ -36,7 +36,7 @@ const mockApp: { rootGraph?: Partial<LGraph> } = await vi.hoisted(async () => {
     },
     set rootGraph(value: Partial<LGraph> | undefined) {
       graph.value = value
-    }
+    },
   }
 })
 
@@ -50,12 +50,12 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     },
     get isGraphReady() {
       return mockApp.rootGraph !== undefined
-    }
-  }
+    },
+  },
 }))
 
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
-  collectAllNodes: vi.fn()
+  collectAllNodes: vi.fn(),
 }))
 
 const mockUseWorkflowPacks = vi.mocked(useWorkflowPacks)
@@ -66,25 +66,25 @@ describe('useMissingNodes', () => {
     {
       id: 'pack-1',
       name: 'Test Pack 1',
-      latest_version: { version: '1.0.0' }
+      latest_version: { version: '1.0.0' },
     },
     {
       id: 'pack-2',
       name: 'Test Pack 2',
-      latest_version: { version: '2.0.0' }
+      latest_version: { version: '2.0.0' },
     },
     {
       id: 'pack-3',
       name: 'Installed Pack',
-      latest_version: { version: '1.5.0' }
-    }
+      latest_version: { version: '1.5.0' },
+    },
   ]
 
   const mockStartFetchWorkflowPacks = vi.fn()
 
   beforeEach(() => {
     vi.mocked(useComfyManagerStore().isPackInstalled).mockImplementation(
-      (id) => id === 'pack-3'
+      (id) => id === 'pack-3',
     )
 
     mockUseWorkflowPacks.mockReturnValue({
@@ -94,7 +94,7 @@ describe('useMissingNodes', () => {
       error: ref(null),
       startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
       isReady: ref(false),
-      filterWorkflowPack: vi.fn()
+      filterWorkflowPack: vi.fn(),
     })
 
     mockApp.rootGraph = { nodes: [] }
@@ -111,7 +111,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { missingNodePacks } = useMissingNodes()
@@ -120,7 +120,7 @@ describe('useMissingNodes', () => {
       expect(missingNodePacks.value[0].id).toBe('pack-1')
       expect(missingNodePacks.value[1].id).toBe('pack-2')
       expect(
-        missingNodePacks.value.find((pack) => pack.id === 'pack-3')
+        missingNodePacks.value.find((pack) => pack.id === 'pack-3'),
       ).toBeUndefined()
     })
 
@@ -132,7 +132,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(true)
@@ -150,7 +150,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       vi.mocked(useComfyManagerStore().isPackInstalled).mockReturnValue(false)
@@ -183,7 +183,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       useMissingNodes()
@@ -199,7 +199,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(false),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       useMissingNodes()
@@ -217,7 +217,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(false),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { isLoading } = useMissingNodes()
@@ -234,7 +234,7 @@ describe('useMissingNodes', () => {
         error: ref(testError),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(false),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { error } = useMissingNodes()
@@ -253,7 +253,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { missingNodePacks } = useMissingNodes()
@@ -276,7 +276,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { hasMissingNodes, missingNodePacks } = useMissingNodes()
@@ -301,7 +301,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { hasMissingNodes, unresolvedNodeNames } = useMissingNodes()
@@ -309,7 +309,7 @@ describe('useMissingNodes', () => {
       expect(hasMissingNodes.value).toBe(true)
       expect(unresolvedNodeNames.value).toEqual([
         'UnknownNode1',
-        'UnknownNode2'
+        'UnknownNode2',
       ])
     })
 
@@ -321,7 +321,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { hasMissingNodes } = useMissingNodes()
@@ -338,7 +338,7 @@ describe('useMissingNodes', () => {
         error: ref(null),
         startFetchWorkflowPacks: mockStartFetchWorkflowPacks,
         isReady: ref(true),
-        filterWorkflowPack: vi.fn()
+        filterWorkflowPack: vi.fn(),
       })
 
       const { hasMissingNodes, unresolvedNodeNames } = useMissingNodes()
@@ -367,7 +367,7 @@ describe('useMissingNodes', () => {
         graph: null,
         mode: 0,
         inputs: [],
-        outputs: []
+        outputs: [],
       })
 
     it('identifies missing core nodes not in nodeDefStore', () => {
@@ -377,10 +377,10 @@ describe('useMissingNodes', () => {
       mockCollectAllNodes.mockReturnValue([coreNode1, coreNode2])
 
       const namedNode = {
-        name: 'RegisteredNode'
+        name: 'RegisteredNode',
       } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl
       useNodeDefStore().nodeDefsByName = {
-        RegisteredNode: namedNode
+        RegisteredNode: namedNode,
       }
 
       const { missingCoreNodes } = useMissingNodes()
@@ -440,7 +440,7 @@ describe('useMissingNodes', () => {
       const mockGraph = {
         nodes: [],
         subgraphs: new Map(),
-        events: new CustomEventTarget<LGraphEventMap>()
+        events: new CustomEventTarget<LGraphEventMap>(),
       } as unknown as LGraph
       mockApp.rootGraph = mockGraph
       useNodeDefStore().nodeDefsByName = {}
@@ -469,7 +469,7 @@ describe('useMissingNodes', () => {
       const graph = {
         nodes: [],
         subgraphs: new Map(),
-        events: new CustomEventTarget<LGraphEventMap>()
+        events: new CustomEventTarget<LGraphEventMap>(),
       } as unknown as LGraph
       mockApp.rootGraph = graph
       await nextTick()
@@ -487,11 +487,11 @@ describe('useMissingNodes', () => {
 
       useNodeDefStore().nodeDefsByName = {
         RegisteredNode1: {
-          name: 'RegisteredNode1'
+          name: 'RegisteredNode1',
         } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl,
         RegisteredNode2: {
-          name: 'RegisteredNode2'
-        } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl
+          name: 'RegisteredNode2',
+        } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl,
       }
 
       const { missingCoreNodes } = useMissingNodes()
@@ -504,7 +504,7 @@ describe('useMissingNodes', () => {
     const createMockNode = (
       type: string,
       packId?: string,
-      version?: string
+      version?: string,
     ): LGraphNode =>
       createMockLGraphNode({
         type,
@@ -517,7 +517,7 @@ describe('useMissingNodes', () => {
         graph: null,
         mode: 0,
         inputs: [],
-        outputs: []
+        outputs: [],
       })
 
     it('detects missing core nodes from subgraphs via collectAllNodes', () => {
@@ -525,18 +525,18 @@ describe('useMissingNodes', () => {
       const subgraphNode1 = createMockNode(
         'SubgraphNode1',
         'comfy-core',
-        '1.0.0'
+        '1.0.0',
       )
       const subgraphNode2 = createMockNode(
         'SubgraphNode2',
         'comfy-core',
-        '1.1.0'
+        '1.1.0',
       )
 
       mockCollectAllNodes.mockReturnValue([
         mainNode,
         subgraphNode1,
-        subgraphNode2
+        subgraphNode2,
       ])
 
       useNodeDefStore().nodeDefsByName = {}
@@ -557,7 +557,7 @@ describe('useMissingNodes', () => {
 
       expect(mockCollectAllNodes).toHaveBeenCalledWith(
         mockGraph,
-        expect.any(Function)
+        expect.any(Function),
       )
     })
 
@@ -575,8 +575,8 @@ describe('useMissingNodes', () => {
 
       useNodeDefStore().nodeDefsByName = {
         RegisteredCore: {
-          name: 'RegisteredCore'
-        } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl
+          name: 'RegisteredCore',
+        } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl,
       }
 
       let capturedFilterFunction: ((node: LGraphNode) => boolean) | undefined
@@ -595,12 +595,12 @@ describe('useMissingNodes', () => {
         const missingCoreNode = createMockNode(
           'MissingCore',
           'comfy-core',
-          '1.0.0'
+          '1.0.0',
         )
         const registeredCoreNode = createMockNode(
           'RegisteredCore',
           'comfy-core',
-          '1.0.0'
+          '1.0.0',
         )
         const customNode = createMockNode('CustomNode', 'custom-pack', '1.0.0')
         const nodeWithoutPack = createMockNode('NodeWithoutPack')
@@ -639,40 +639,40 @@ describe('useMissingNodes', () => {
       const mainMissingNode = createMockNode(
         'MainMissing',
         'comfy-core',
-        '1.0.0'
+        '1.0.0',
       )
       const subgraphMissingNode = createMockNode(
         'SubgraphMissing',
         'comfy-core',
-        '1.1.0'
+        '1.1.0',
       )
       const subgraphRegisteredNode = createMockNode(
         'SubgraphRegistered',
         'comfy-core',
-        '1.0.0'
+        '1.0.0',
       )
 
       const mockSubgraph = {
-        nodes: [subgraphMissingNode, subgraphRegisteredNode]
+        nodes: [subgraphMissingNode, subgraphRegisteredNode],
       }
 
       const mockSubgraphNode = createMockLGraphNode({
         isSubgraphNode: () => true,
         subgraph: mockSubgraph,
         type: 'SubgraphContainer',
-        properties: { cnr_id: 'custom-pack' }
+        properties: { cnr_id: 'custom-pack' },
       })
 
       const mockMainGraph = {
-        nodes: [mainMissingNode, mockSubgraphNode]
+        nodes: [mainMissingNode, mockSubgraphNode],
       } as Partial<LGraph> as LGraph
 
       mockApp.rootGraph = mockMainGraph
 
       useNodeDefStore().nodeDefsByName = {
         SubgraphRegistered: {
-          name: 'SubgraphRegistered'
-        } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl
+          name: 'SubgraphRegistered',
+        } as Partial<ComfyNodeDefImpl> as ComfyNodeDefImpl,
       }
 
       const { missingCoreNodes } = useMissingNodes()

@@ -55,7 +55,7 @@ export const desktopModelDownloadFixture = desktopFixture.extend<{
       const state = {
         downloads: [] as RequestedModelDownload[],
         controls: [] as DownloadControl[],
-        listeners: [] as ((progress: ComfyDownloadProgress) => void)[]
+        listeners: [] as ((progress: ComfyDownloadProgress) => void)[],
       }
       window.__modelDownloadMock = state
 
@@ -64,7 +64,7 @@ export const desktopModelDownloadFixture = desktopFixture.extend<{
         downloadModel: async (
           url: string,
           filename: string,
-          directory: string
+          directory: string,
         ) => {
           state.downloads.push({ url, filename, directory })
           const pending: ComfyDownloadProgress = {
@@ -73,7 +73,7 @@ export const desktopModelDownloadFixture = desktopFixture.extend<{
             filename,
             directory,
             progress: 0,
-            status: 'pending'
+            status: 'pending',
           }
           for (const listener of state.listeners) listener(pending)
           return true
@@ -92,19 +92,19 @@ export const desktopModelDownloadFixture = desktopFixture.extend<{
         },
         listModelDownloads: async () => held,
         onDownloadProgress: (
-          listener: (progress: ComfyDownloadProgress) => void
+          listener: (progress: ComfyDownloadProgress) => void,
         ) => {
           state.listeners.push(listener)
           return () => {
             state.listeners = state.listeners.filter(
-              (registered) => registered !== listener
+              (registered) => registered !== listener,
             )
           }
-        }
+        },
       }
 
       Object.assign(window, {
-        __comfyDesktop2: { ...window.__comfyDesktop2, ...bridge }
+        __comfyDesktop2: { ...window.__comfyDesktop2, ...bridge },
       })
     }, heldModelDownloads)
     await use(page)
@@ -112,5 +112,5 @@ export const desktopModelDownloadFixture = desktopFixture.extend<{
 
   modelDownloadHost: async ({ page }, use) => {
     await use(new ModelDownloadHost(page))
-  }
+  },
 })

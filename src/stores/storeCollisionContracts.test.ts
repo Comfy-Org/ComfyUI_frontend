@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from 'vitest'
 
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
@@ -23,17 +23,17 @@ import { useWidgetValueStore } from './widgetValueStore'
 const rootA: UUID = 'root-a'
 const scopeA: GraphScope = {
   rootGraphId: toRootGraphId(rootA),
-  owningGraphId: toOwningGraphId(rootA)
+  owningGraphId: toOwningGraphId(rootA),
 }
 const scopeSibling: GraphScope = {
   rootGraphId: toRootGraphId(rootA),
-  owningGraphId: toOwningGraphId('sub-1')
+  owningGraphId: toOwningGraphId('sub-1'),
 }
 
 function nodeState(
   id: number,
   graphId: UUID = rootA,
-  title = `Node ${id}`
+  title = `Node ${id}`,
 ): NodeState {
   return createNodeState({ id: toNodeId(id), graphId, title })
 }
@@ -46,7 +46,7 @@ function linkTopology(id: number, graphId: UUID = rootA): LinkTopology {
     originSlot: 0,
     targetNodeId: toNodeId(9),
     targetSlot: id,
-    type: 'INT'
+    type: 'INT',
   }
 }
 
@@ -78,7 +78,7 @@ describe('store collision contracts (EX-002)', () => {
 
     expect(result).toBeUndefined()
     expect(store.getTopology(scopeA.rootGraphId, toLinkId(1))?.graphId).toBe(
-      scopeA.owningGraphId
+      scopeA.owningGraphId,
     )
   })
 
@@ -101,7 +101,7 @@ describe('store collision contracts (EX-002)', () => {
     const resolved = store.registerWidget(id, {
       type: 'number',
       value: 999,
-      options: {}
+      options: {},
     })
 
     expect(resolved?.value).toBe(100)
@@ -116,7 +116,7 @@ describe('store collision contracts (EX-002)', () => {
     const resolved = store.registerWidget(id, {
       type: 'string',
       value: 'recycled',
-      options: {}
+      options: {},
     })
 
     expect(resolved?.type).toBe('string')
@@ -137,7 +137,7 @@ describe('store collision contracts (EX-002)', () => {
     const store = useNodeDataStore()
     const incumbent = store.registerNode(
       scopeA,
-      nodeState(1, rootA, 'Incumbent')
+      nodeState(1, rootA, 'Incumbent'),
     )
     assert(incumbent)
 

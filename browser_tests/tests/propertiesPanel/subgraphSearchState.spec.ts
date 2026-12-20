@@ -40,7 +40,7 @@ test.describe(
     })
 
     test('search resets when selecting a different subgraph node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -55,7 +55,7 @@ test.describe(
     })
 
     test('search resets in subgraph editor when selecting different subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -74,7 +74,7 @@ test.describe(
     })
 
     test('search resets when going from subgraph to normal node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA } = await loadTwoSubgraphs(comfyPage)
 
@@ -103,7 +103,7 @@ test.describe(
     })
 
     test('search resets when going from no selection to node selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.nextFrame()
@@ -116,7 +116,7 @@ test.describe(
     })
 
     test('search resets after switching away and back to a tab', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.nextFrame()
@@ -133,7 +133,7 @@ test.describe(
     })
 
     test('search resets when toggling subgraph editor mode', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA } = await loadTwoSubgraphs(comfyPage)
 
@@ -150,7 +150,7 @@ test.describe(
     })
 
     test('search resets when switching between normal nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.nextFrame()
@@ -164,7 +164,7 @@ test.describe(
     })
 
     test('panel renders without stale search after subgraph switch', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -180,7 +180,7 @@ test.describe(
     })
 
     test('search remains functional in the new subgraph after switching', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -197,5 +197,5 @@ test.describe(
       await expect(panel.searchBox).toHaveValue('seed')
       await expect(panel.contentArea).toBeVisible()
     })
-  }
+  },
 )

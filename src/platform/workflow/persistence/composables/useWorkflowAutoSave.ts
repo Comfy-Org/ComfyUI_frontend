@@ -13,10 +13,10 @@ export function useWorkflowAutoSave() {
   const { canWriteWorkflow } = useProjectPermissions()
 
   const autoSaveSetting = computed(() =>
-    settingStore.get('Comfy.Workflow.AutoSave')
+    settingStore.get('Comfy.Workflow.AutoSave'),
   )
   const autoSaveDelay = computed(() =>
-    settingStore.get('Comfy.Workflow.AutoSaveDelay')
+    settingStore.get('Comfy.Workflow.AutoSaveDelay'),
   )
 
   let autoSaveTimeout: NodeJS.Timeout | null = null
@@ -78,7 +78,7 @@ export function useWorkflowAutoSave() {
         scheduleAutoSave()
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const onGraphChanged = () => {

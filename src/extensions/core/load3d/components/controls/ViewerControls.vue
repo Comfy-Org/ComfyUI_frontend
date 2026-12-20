@@ -43,8 +43,8 @@ const openIn3DViewer = () => {
       ...LOAD3D_VIEWER_DIALOG_PROPS,
       onClose: async () => {
         await useLoad3dService().handleViewerClose(props.node)
-      }
-    }
+      },
+    },
   })
 }
 </script>

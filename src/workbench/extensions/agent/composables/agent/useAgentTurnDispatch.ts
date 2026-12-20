@@ -5,7 +5,7 @@ import type {
   AgentCanvasEmptiedBy,
   AgentMessageSentMetadata,
   AgentRunApprovalDecision,
-  AgentStopMethod
+  AgentStopMethod,
 } from '@comfyorg/telemetry/types'
 import { useEventListener } from '@vueuse/core'
 import { onScopeDispose, toRaw } from 'vue'
@@ -36,7 +36,7 @@ import { pendingAssetOwnerKey } from './useAgentDraftSubmission'
 import type {
   DraftSendOutcome,
   SubmissionMeta,
-  useAgentDraftSubmission
+  useAgentDraftSubmission,
 } from './useAgentDraftSubmission'
 import type { useAgentNodeReferences } from './useAgentNodeReferences'
 import type { useAgentOnboardingPresentation } from './useAgentOnboardingPresentation'
@@ -88,7 +88,7 @@ function rootNodeCount(content: Record<string, unknown>): number | null {
 }
 
 function runApprovalDecision(
-  answer: AgentAnswerRequest
+  answer: AgentAnswerRequest,
 ): 'run' | 'cancel' | undefined {
   if (answer.selected.length !== 1 || answer.other_text) return undefined
   const [choice] = answer.selected
@@ -96,12 +96,12 @@ function runApprovalDecision(
 }
 
 function pendingSendTurnOrigin(
-  retried: Pick<RetriedSend, 'targetTabPath' | 'targetTabInstanceId'>
+  retried: Pick<RetriedSend, 'targetTabPath' | 'targetTabInstanceId'>,
 ): TurnOrigin {
   if (retried.targetTabPath)
     return {
       tabPath: retried.targetTabPath,
-      tabInstanceId: retried.targetTabInstanceId ?? undefined
+      tabInstanceId: retried.targetTabInstanceId ?? undefined,
     }
   if (retried.targetTabInstanceId)
     return { tabPath: '', tabInstanceId: retried.targetTabInstanceId }
@@ -120,7 +120,7 @@ export function useAgentTurnDispatch({
   commitCanvasPlacement,
   refreshHistory,
   heldOnCurrentChat,
-  withdrawSubmission
+  withdrawSubmission,
 }: AgentTurnDispatchOptions) {
   const { t } = useI18n()
   const composerStore = useAgentComposerStore()
@@ -149,7 +149,7 @@ export function useAgentTurnDispatch({
       lastRemovalByTabIds.delete(tabId)
       if ((rootNodeCount(event.detail) ?? 0) > 0) emptiedByTabIds.delete(tabId)
       else if (removal !== undefined) emptiedByTabIds.set(tabId, removal)
-    }
+    },
   )
   onScopeDispose(
     onGraphIntent((event) => {
@@ -170,13 +170,13 @@ export function useAgentTurnDispatch({
             ? 'agent'
             : active.changeTracker._restoringState
               ? 'undo_redo'
-              : 'load'
+              : 'load',
       )
-    })
+    }),
   )
 
   function liveCanvasNodeCount(
-    target: ComfyWorkflow | null | undefined
+    target: ComfyWorkflow | null | undefined,
   ): number | null {
     const active = workflowStore.activeWorkflow
     if (!target || target.path !== active?.path || !useApp().isGraphReady)
@@ -187,7 +187,7 @@ export function useAgentTurnDispatch({
   function reportDispatched(
     clientMessageId: string | undefined,
     workflowId: string | null,
-    draft: DraftSnapshot | undefined
+    draft: DraftSnapshot | undefined,
   ): void {
     if (clientMessageId === undefined) return
     const metadata = pendingTelemetry.get(clientMessageId)
@@ -207,7 +207,7 @@ export function useAgentTurnDispatch({
       canvas_node_count: draft ? rootNodeCount(draft.content) : null,
       canvas_live_node_count: liveCanvasNodeCount(target),
       canvas_cleared_since_last_send: emptiedBy === 'local',
-      ...(emptiedBy !== undefined && { canvas_emptied_by: emptiedBy })
+      ...(emptiedBy !== undefined && { canvas_emptied_by: emptiedBy }),
     }
     if (!trackHostProactiveGreetingMessage(dispatchedMetadata))
       useTelemetry()?.trackAgentMessageSent(dispatchedMetadata)
@@ -215,12 +215,12 @@ export function useAgentTurnDispatch({
 
   function recordSendChatVersion(
     clientMessageId: string,
-    workflow: ComfyWorkflow | undefined
+    workflow: ComfyWorkflow | undefined,
   ): void {
     const workflowId = workflow ? resolver.cloudIdFor(workflow) : undefined
     pendingSendChatVersions.set(clientMessageId, {
       workflowId,
-      version: workflowId === undefined ? 0 : openChats.versionFor(workflowId)
+      version: workflowId === undefined ? 0 : openChats.versionFor(workflowId),
     })
   }
 
@@ -228,7 +228,7 @@ export function useAgentTurnDispatch({
     ack: AgentTurnReceipt,
     text: string,
     workflowId: string | undefined,
-    sendId: string
+    sendId: string,
   ): void {
     if (history.isDeleted(ack.thread_id)) return
     if (workflowId !== undefined) {
@@ -244,11 +244,11 @@ export function useAgentTurnDispatch({
       id: ack.thread_id,
       title:
         deriveSessionTitle([
-          { id: toTurnId(ack.message_id), role: 'user', text }
+          { id: toTurnId(ack.message_id), role: 'user', text },
         ]) || t('agent.untitledChat'),
       updatedAt: Date.now(),
       titleSource: 'fallback',
-      workflowId: ack.workflow_id
+      workflowId: ack.workflow_id,
     })
     void refreshHistory('none')
   }
@@ -256,7 +256,7 @@ export function useAgentTurnDispatch({
   function proactiveAttribution() {
     return (
       proactive.attribution.value && {
-        proactive_greeting: { ...proactive.attribution.value }
+        proactive_greeting: { ...proactive.attribution.value },
       }
     )
   }
@@ -265,7 +265,7 @@ export function useAgentTurnDispatch({
     originThreadId: string | null,
     attachmentsCount: number,
     nodesCount: number,
-    meta: SubmissionMeta
+    meta: SubmissionMeta,
   ): void {
     pendingTelemetry.set(meta.clientMessageId, {
       attachment_count: attachmentsCount,
@@ -281,13 +281,13 @@ export function useAgentTurnDispatch({
       canvas_node_count: null,
       canvas_live_node_count: null,
       canvas_cleared_since_last_send: false,
-      ...proactiveAttribution()
+      ...proactiveAttribution(),
     })
   }
 
   function recordRetryTelemetry(
     retryClientMessageId: string,
-    retried: RetriedSend
+    retried: RetriedSend,
   ): void {
     const starter = retried.starterPrompt
     pendingTelemetry.set(retryClientMessageId, {
@@ -305,7 +305,7 @@ export function useAgentTurnDispatch({
       canvas_node_count: null,
       canvas_live_node_count: null,
       canvas_cleared_since_last_send: false,
-      ...proactiveAttribution()
+      ...proactiveAttribution(),
     })
   }
 
@@ -317,7 +317,7 @@ export function useAgentTurnDispatch({
   function acceptedHandler(
     clientMessageId: string,
     sentUsageScope: typeof proactive.scope.value,
-    onAccepted: () => void
+    onAccepted: () => void,
   ): () => void {
     return () => {
       composerStore.clearPendingSendDraft(clientMessageId)
@@ -334,7 +334,7 @@ export function useAgentTurnDispatch({
     meta: SubmissionMeta,
     releaseGate?: () => void,
     isCurrent: () => boolean = () => true,
-    stagedTarget?: ComfyWorkflow
+    stagedTarget?: ComfyWorkflow,
   ): Promise<DraftSendOutcome> {
     const submissionId = composerStore.gateHold?.id
     try {
@@ -342,7 +342,7 @@ export function useAgentTurnDispatch({
         !(await prerequisites.ensureSendAllowed(
           submissionId,
           meta.clientMessageId,
-          isCurrent
+          isCurrent,
         ))
       )
         return 'withdrawn'
@@ -356,25 +356,25 @@ export function useAgentTurnDispatch({
           ? null
           : {
               tabPath: targetTabPath,
-              tabInstanceId: targetTabInstanceId ?? undefined
+              tabInstanceId: targetTabInstanceId ?? undefined,
             }
       const selection = nodeReferences.resolveSendSelection(
         nodes,
         originWorkflow(turnOrigin),
-        stagedTarget
+        stagedTarget,
       )
       if (selection === null) return 'withdrawn'
       commitCanvasPlacement()
       const { selectionWorkflow, sentNodes } = selection
       recordSendChatVersion(
         meta.clientMessageId,
-        stagedTarget ?? selectionWorkflow ?? undefined
+        stagedTarget ?? selectionWorkflow ?? undefined,
       )
       recordSendTelemetry(
         originThreadId,
         attachments.length,
         sentNodes.length,
-        meta
+        meta,
       )
       releaseGate?.()
       const sentUsageScope = proactive.scope.value
@@ -392,8 +392,8 @@ export function useAgentTurnDispatch({
             meta.clientMessageId,
             acceptedHandler(meta.clientMessageId, sentUsageScope, onAccepted),
             targetTabPath,
-            targetTabInstanceId
-          )
+            targetTabInstanceId,
+          ),
         )
         return sent ? 'sent' : 'failed'
       } finally {
@@ -406,7 +406,7 @@ export function useAgentTurnDispatch({
 
   async function dispatchRetry(
     retryClientMessageId: string,
-    retried: RetriedSend
+    retried: RetriedSend,
   ): Promise<void> {
     recordRetryTelemetry(retryClientMessageId, retried)
     const selectionWorkflow = originWorkflow(pendingSendTurnOrigin(retried))
@@ -426,27 +426,27 @@ export function useAgentTurnDispatch({
           retryClientMessageId,
           acceptedHandler(retryClientMessageId, sentUsageScope, onAccepted),
           retried.targetTabPath ?? null,
-          retried.targetTabInstanceId ?? null
-        )
+          retried.targetTabInstanceId ?? null,
+        ),
       )
     } finally {
       forgetDispatch(retryClientMessageId)
       if (proactive.scope.value === sentUsageScope) void proactive.refresh()
       if (!conversationStore.getPendingSend(retryClientMessageId))
         composerStore.releaseRetainedAssets(
-          pendingAssetOwnerKey(retryClientMessageId)
+          pendingAssetOwnerKey(retryClientMessageId),
         )
     }
   }
 
   function stop(method: AgentStopMethod): void {
     if (heldOnCurrentChat()) {
-      const cancelled = composerStore.cancelGateHold()
-      if (cancelled !== null)
+      const canceled = composerStore.cancelGateHold()
+      if (canceled !== null)
         withdrawSubmission(
-          cancelled.clientMessageId,
-          cancelled.snapshot,
-          cancelled.revision
+          canceled.clientMessageId,
+          canceled.snapshot,
+          canceled.revision,
         )
       return
     }
@@ -458,7 +458,7 @@ export function useAgentTurnDispatch({
     decision: AgentRunApprovalDecision,
     decidedAt = Date.now(),
     shownAt = conversationStore.approvalShownAt(askId),
-    turnId = conversationStore.approvalTurnId(askId)
+    turnId = conversationStore.approvalTurnId(askId),
   ): void {
     if (shownAt === undefined || turnId === undefined) return
     if (decision !== 'open_workflow')
@@ -467,39 +467,39 @@ export function useAgentTurnDispatch({
       ask_id: askId,
       turn_id: turnId,
       decision,
-      time_to_decide_ms: Math.max(0, decidedAt - shownAt)
+      time_to_decide_ms: Math.max(0, decidedAt - shownAt),
     })
   }
 
   function trackRunApprovalAnswerFailure(
     askId: string,
     turnId: string | undefined,
-    isRunApproval = true
+    isRunApproval = true,
   ): void {
     if (!isRunApproval) return
     useTelemetry()?.trackAgentRunApprovalAnswerFailed({
       ask_id: askId,
-      turn_id: turnId ?? null
+      turn_id: turnId ?? null,
     })
   }
 
   function approvalShown(
     askId: string,
     turnId: string,
-    workflowId: string | null
+    workflowId: string | null,
   ): void {
     if (!conversationStore.recordApprovalShown(askId, turnId, Date.now()))
       return
     useTelemetry()?.trackAgentRunApprovalShown({
       ask_id: askId,
       turn_id: turnId,
-      workflow_id: workflowId
+      workflow_id: workflowId,
     })
   }
 
   async function answer(
     askId: string,
-    request: AgentAnswerRequest
+    request: AgentAnswerRequest,
   ): Promise<void> {
     const shownAt = conversationStore.approvalShownAt(askId)
     const turnId = conversationStore.approvalTurnId(askId)
@@ -508,7 +508,7 @@ export function useAgentTurnDispatch({
     const decision = runApprovalDecision(request)
     if (
       (await session.answerAsk(askId, request, () =>
-        trackRunApprovalAnswerFailure(askId, turnId, isRunApproval)
+        trackRunApprovalAnswerFailure(askId, turnId, isRunApproval),
       )) &&
       decision
     )
@@ -518,7 +518,7 @@ export function useAgentTurnDispatch({
   async function openApprovalWorkflow(
     askId: string,
     workflowId: string,
-    workflowName?: string
+    workflowName?: string,
   ): Promise<void> {
     const decidedAt = Date.now()
     if (await openWorkflow({ workflow_id: workflowId, name: workflowName }))
@@ -530,15 +530,15 @@ export function useAgentTurnDispatch({
     onUserSaved: runModeStore.onUserSaved,
     pendingRunApprovalAskIds: () =>
       conversationStore.pendingAskIds.filter(
-        (askId) => conversationStore.askKind(askId) === 'runApproval'
+        (askId) => conversationStore.askKind(askId) === 'runApproval',
       ),
     approve: (askId) => {
       const turnId = conversationStore.approvalTurnId(askId)
       conversationStore.forgetApprovalTiming(askId)
       void session.answerAsk(askId, { selected: ['run'] }, () =>
-        trackRunApprovalAnswerFailure(askId, turnId)
+        trackRunApprovalAnswerFailure(askId, turnId),
       )
-    }
+    },
   })
 
   return {
@@ -549,6 +549,6 @@ export function useAgentTurnDispatch({
     approvalShown,
     openApprovalWorkflow,
     reportDispatched,
-    acceptBackgroundTurn
+    acceptBackgroundTurn,
   }
 }

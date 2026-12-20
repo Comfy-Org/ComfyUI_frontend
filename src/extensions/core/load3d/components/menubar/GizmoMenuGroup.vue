@@ -92,18 +92,18 @@ import { cn } from '@comfyorg/tailwind-utils'
 
 import {
   actionClass,
-  menuPanelClass
+  menuPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
 import Button from '@comfyorg/design-system/button/Button'
 import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
 import {
   menuButtonClass,
-  selectedMenuButtonClass
+  selectedMenuButtonClass,
 } from '@comfyorg/design-system/lib/menu/menuStyles'
 import type {
   GizmoMode,
-  ModelConfig
+  ModelConfig,
 } from '@comfyorg/viewport3d/load3d/interfaces'
 
 const { compact = false } = defineProps<{
@@ -124,24 +124,24 @@ const modeDefs = [
   {
     mode: 'translate' as GizmoMode,
     icon: 'icon-[lucide--move]',
-    labelKey: 'load3d.gizmo.translate'
+    labelKey: 'load3d.gizmo.translate',
   },
   {
     mode: 'rotate' as GizmoMode,
     icon: 'icon-[lucide--rotate-3d]',
-    labelKey: 'load3d.gizmo.rotate'
+    labelKey: 'load3d.gizmo.rotate',
   },
   {
     mode: 'scale' as GizmoMode,
     icon: 'icon-[lucide--scale-3d]',
-    labelKey: 'load3d.gizmo.scale'
-  }
+    labelKey: 'load3d.gizmo.scale',
+  },
 ]
 
 const gizmoEnabled = computed(() => config.value?.gizmo?.enabled ?? false)
 const gizmoMode = computed(() => config.value?.gizmo?.mode ?? 'translate')
 const activeModeDef = computed(
-  () => modeDefs.find((m) => m.mode === gizmoMode.value) ?? modeDefs[0]
+  () => modeDefs.find((m) => m.mode === gizmoMode.value) ?? modeDefs[0],
 )
 const activeModeLabel = computed(() => t(activeModeDef.value.labelKey))
 

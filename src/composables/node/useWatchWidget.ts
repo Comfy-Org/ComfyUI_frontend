@@ -13,7 +13,7 @@ interface UseComputedWithWidgetWatchOptions {
 
 export const useComputedWithWidgetWatch = (
   node: LGraphNode,
-  options: UseComputedWithWidgetWatchOptions = {}
+  options: UseComputedWithWidgetWatchOptions = {},
 ) => {
   const { widgetNames, triggerCanvasRedraw = false } = options
 
@@ -34,7 +34,7 @@ export const useComputedWithWidgetWatch = (
       widget.callback = useChainCallback(widget.callback, () => {
         widgetValues.value = {
           ...widgetValues.value,
-          [widget.name]: widget.value
+          [widget.name]: widget.value,
         }
 
         if (triggerCanvasRedraw) {
@@ -47,7 +47,7 @@ export const useComputedWithWidgetWatch = (
         .map((name) =>
           widgetsToObserve.some((w) => w.name == name)
             ? -1
-            : node.inputs.findIndex((i) => i.name == name)
+            : node.inputs.findIndex((i) => i.name == name),
         )
         .filter((i) => i >= 0)
       node.onConnectionsChange = useChainCallback(
@@ -56,12 +56,12 @@ export const useComputedWithWidgetWatch = (
           if (!indexesToObserve.includes(index)) return
           widgetValues.value = {
             ...widgetValues.value,
-            [indexesToObserve[index]]: isConnected
+            [indexesToObserve[index]]: isConnected,
           }
           if (triggerCanvasRedraw) {
             node.graph?.setDirtyCanvas(true, true)
           }
-        }
+        },
       )
     }
   }

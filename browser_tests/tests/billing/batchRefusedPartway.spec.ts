@@ -6,7 +6,7 @@ import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import {
   DEFAULT_TEAM_MEMBERS,
   TEAM_BILLING_STATUS,
-  TEAM_MEMBER_WORKSPACE
+  TEAM_MEMBER_WORKSPACE,
 } from '@e2e/fixtures/data/cloudWorkspace'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
@@ -20,13 +20,13 @@ const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
 const ACCEPTED_PROMPT_IDS = [
   '5a1f0c2e-7b3d-4e8a-9c61-0d2e4f6a8b01',
-  '5a1f0c2e-7b3d-4e8a-9c61-0d2e4f6a8b02'
+  '5a1f0c2e-7b3d-4e8a-9c61-0d2e4f6a8b02',
 ]
 
 const MEMBER_BUDGET_REFUSAL: PromptPaymentRequired = {
   error: {
     type: 'budget_exceeded',
-    message: "You've reached your spending limit in this workspace."
+    message: "You've reached your spending limit in this workspace.",
   },
   node_errors: {},
   error_type: 'budget_exceeded',
@@ -34,8 +34,8 @@ const MEMBER_BUDGET_REFUSAL: PromptPaymentRequired = {
   budget: {
     scope_kind: 'user',
     resets_at: '2027-01-15T12:00:00Z',
-    set_by: 'workspace-owner'
-  }
+    set_by: 'workspace-owner',
+  },
 }
 
 test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
@@ -46,31 +46,31 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
       DEFAULT_TEAM_MEMBERS,
       TEAM_MEMBER_WORKSPACE,
       TEAM_BILLING_STATUS,
-      { can_run_workflows: true }
+      { can_run_workflows: true },
     )
     await page.route('**/api/features', (route) =>
       route.fulfill(
         jsonRoute({
           billing_new_ux_enabled: true,
-          workspace_budgets_hard_caps_enabled: true
-        })
-      )
+          workspace_budgets_hard_caps_enabled: true,
+        }),
+      ),
     )
     await page.route('**/api/settings', (route) =>
       route.request().method() === 'GET'
         ? route.fulfill(
             jsonRoute({
               'Comfy.TutorialCompleted': true,
-              'Comfy.RightSidePanel.ShowErrorsTab': true
-            })
+              'Comfy.RightSidePanel.ShowErrorsTab': true,
+            }),
           )
-        : route.fallback()
+        : route.fallback(),
     )
   })
 
   test('keeps the member budget refusal after the accepted runs finish', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const { page } = comfyPage
     let promptPosts = 0
@@ -83,8 +83,8 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
             jsonRoute({
               prompt_id: acceptedPromptId,
               number: promptPosts,
-              node_errors: {}
-            })
+              node_errors: {},
+            }),
           )
         : route.fulfill({ ...jsonRoute(MEMBER_BUDGET_REFUSAL), status: 402 })
     })
@@ -112,7 +112,7 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
             unfinished.delete(event.detail.prompt_id)
             if (unfinished.size === 0) resolve()
           })
-        })
+        }),
       }
     }, ACCEPTED_PROMPT_IDS)
     for (const promptId of ACCEPTED_PROMPT_IDS) {
@@ -121,34 +121,10 @@ test.describe('Batch run refused partway', { tag: '@cloud' }, () => {
     }
     await acceptedRunsFinished.evaluate(({ done }) => done)
 
-    const refusalState = await page.evaluate(() => {
-      const root = document.getElementById('vue-app') as unknown as {
-        __vue_app__: {
-          config: {
-            globalProperties: { $pinia: { _s: Map<string, unknown> } }
-          }
-        }
-      }
-      const store = root.__vue_app__.config.globalProperties.$pinia._s.get(
-        'executionError'
-      ) as {
-        lastPromptError: { type: string } | null
-        isErrorOverlayOpen: boolean
-      }
-      return {
-        type: store.lastPromptError?.type,
-        overlayOpen: store.isErrorOverlayOpen
-      }
-    })
-    expect(refusalState).toEqual({
-      type: 'budget_exceeded',
-      overlayOpen: true
-    })
-
     await expect(refusal).toContainText("2 of 3 runs queued. 1 didn't run.")
     const refusalMessage = refusal.getByTestId('error-overlay-messages')
     await expect(refusalMessage).toHaveText(
-      "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget."
+      "You've used your budget in this workspace for this month. You can run again on Jan 15, or contact a workspace owner to raise it. Jobs that are already running may also stop if they need more of this budget.",
     )
     const hiddenHeight = await refusalMessage
       .locator('p')

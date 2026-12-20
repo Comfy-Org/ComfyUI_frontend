@@ -17,14 +17,14 @@ vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
   firebaseIdentity: fromPartial<FirebaseIdentity>({
     onUserChanged: () => () => {},
     onTokenChanged: () => () => {},
-    currentUser: () => null
-  })
+    currentUser: () => null,
+  }),
 }))
 
 const requiresRecentLogin = () =>
   new FirebaseError(
     AuthErrorCodes.CREDENTIAL_TOO_OLD_LOGIN_AGAIN,
-    'requires recent login'
+    'requires recent login',
   )
 
 function successToasts() {
@@ -49,10 +49,10 @@ describe(useUpdatePassword, () => {
     await useUpdatePassword(requestSignIn)('n3w-Passw0rd!')
 
     expect(authStore.updatePassword).toHaveBeenCalledExactlyOnceWith(
-      'n3w-Passw0rd!'
+      'n3w-Passw0rd!',
     )
     expect(successToasts()).toEqual([
-      expect.objectContaining({ title: 'Password Updated' })
+      expect.objectContaining({ title: 'Password Updated' }),
     ])
     expect(useDialogService().confirm).not.toHaveBeenCalled()
     expect(requestSignIn).not.toHaveBeenCalled()
@@ -70,15 +70,15 @@ describe(useUpdatePassword, () => {
     await useUpdatePassword(requestSignIn)('n3w-Passw0rd!')
 
     expect(useDialogService().confirm).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ title: 'Re-authentication Required' })
+      expect.objectContaining({ title: 'Re-authentication Required' }),
     )
     expect(logoutsBeforeSignIn).toEqual([1])
     expect(vi.mocked(authStore.updatePassword).mock.calls).toEqual([
       ['n3w-Passw0rd!'],
-      ['n3w-Passw0rd!']
+      ['n3w-Passw0rd!'],
     ])
     expect(successToasts()).toEqual([
-      expect.objectContaining({ title: 'Password Updated' })
+      expect.objectContaining({ title: 'Password Updated' }),
     ])
     expect(useAuthActions().reportError).not.toHaveBeenCalled()
   })
@@ -89,15 +89,15 @@ describe(useUpdatePassword, () => {
       confirmed: false,
       signedIn: true,
       logouts: 0,
-      signInRequests: 0
+      signInRequests: 0,
     },
     {
       name: 'sign-in fails after signing out',
       confirmed: true,
       signedIn: false,
       logouts: 1,
-      signInRequests: 1
-    }
+      signInRequests: 1,
+    },
   ])(
     'stops without retrying or reporting when $name',
     async ({ confirmed, signedIn, logouts, signInRequests }) => {
@@ -112,7 +112,7 @@ describe(useUpdatePassword, () => {
       expect(authStore.updatePassword).toHaveBeenCalledOnce()
       expect(successToasts()).toEqual([])
       expect(useAuthActions().reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('reports any other update failure without offering to sign in again', async () => {
@@ -123,7 +123,7 @@ describe(useUpdatePassword, () => {
     await useUpdatePassword(requestSignIn)('n3w-Passw0rd!')
 
     expect(useAuthActions().reportError).toHaveBeenCalledExactlyOnceWith(
-      failure
+      failure,
     )
     expect(useDialogService().confirm).not.toHaveBeenCalled()
     expect(requestSignIn).not.toHaveBeenCalled()

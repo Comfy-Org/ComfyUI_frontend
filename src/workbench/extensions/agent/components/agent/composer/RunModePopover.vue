@@ -3,7 +3,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuRoot,
-  DropdownMenuTrigger
+  DropdownMenuTrigger,
 } from 'reka-ui'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -45,13 +45,13 @@ async function onSelectMode(value: string): Promise<void> {
     if (previousMode !== match.mode)
       useTelemetry()?.trackAgentRunModeChanged({
         from: previousMode,
-        to: match.mode
+        to: match.mode,
       })
     if (openedAs === openCount) open.value = false
   } catch (error) {
     reportError(error, {
       surface: 'agent',
-      errorType: 'agent_run_mode_save_failure'
+      errorType: 'agent_run_mode_save_failure',
     })
     toast.error(t('agent.runModeSaveFailed'))
   } finally {
@@ -62,7 +62,7 @@ async function onSelectMode(value: string): Promise<void> {
 const TRIGGER_LABEL_KEYS: Record<AgentRunModeValue, string> = {
   ask_approval: 'agent.runModeTriggerAsk',
   auto: 'agent.runModeTriggerAuto',
-  auto_limited: 'agent.runModeTriggerAutoLimit'
+  auto_limited: 'agent.runModeTriggerAutoLimit',
 }
 
 const triggerLabel = computed(() => t(TRIGGER_LABEL_KEYS[store.mode]))
@@ -70,7 +70,7 @@ const triggerLabel = computed(() => t(TRIGGER_LABEL_KEYS[store.mode]))
 const TRIGGER_TOOLTIP_KEYS: Record<AgentRunModeValue, string> = {
   ask_approval: 'agent.runModeTriggerAskTooltip',
   auto: 'agent.runModeTriggerAutoTooltip',
-  auto_limited: 'agent.runModeTriggerAutoLimitTooltip'
+  auto_limited: 'agent.runModeTriggerAutoLimitTooltip',
 }
 
 const triggerTooltip = computed(() => t(TRIGGER_TOOLTIP_KEYS[store.mode]))
@@ -85,14 +85,14 @@ const options: {
     mode: 'ask_approval',
     icon: 'icon-[lucide--hand]',
     title: 'agent.runModeAsk',
-    description: 'agent.runModeAskDescription'
+    description: 'agent.runModeAskDescription',
   },
   {
     mode: 'auto',
     icon: 'icon-[lucide--zap]',
     title: 'agent.runModeAuto',
-    description: 'agent.runModeAutoDescription'
-  }
+    description: 'agent.runModeAutoDescription',
+  },
 ]
 </script>
 
@@ -158,7 +158,7 @@ const options: {
                 'w-full items-start gap-3 px-2.5 py-2 text-left whitespace-normal data-disabled:pointer-events-none',
                 savingMode !== null &&
                   savingMode !== option.mode &&
-                  'opacity-50'
+                  'opacity-50',
               )
             "
           >
@@ -183,7 +183,7 @@ const options: {
                     ? 'icon-[lucide--loader-circle] text-muted-foreground motion-safe:animate-spin'
                     : store.mode === option.mode
                       ? 'icon-[lucide--check] text-foreground'
-                      : 'size-4 shrink-0'
+                      : 'size-4 shrink-0',
                 )
               "
             />

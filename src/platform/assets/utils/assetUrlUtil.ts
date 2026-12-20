@@ -11,7 +11,7 @@ import { getAssetSubfolder, getAssetType } from '@comfyorg/assets-core/metadata'
 
 export function getAssetUrl(
   asset: AssetItem,
-  defaultType: 'input' | 'output' = 'output'
+  defaultType: 'input' | 'output' = 'output',
 ): string {
   const assetType = getAssetType(asset, defaultType)
   const subfolder = getAssetSubfolder(asset)
@@ -30,21 +30,21 @@ export function getAssetViewUrl(asset: AssetItem): string {
   const slash = asset.loader_path.lastIndexOf('/')
   const params = new URLSearchParams({
     filename: asset.loader_path.slice(slash + 1),
-    type: root
+    type: root,
   })
   if (slash > 0) params.set('subfolder', asset.loader_path.slice(0, slash))
   return api.apiURL(`/view?${params}`)
 }
 
 export function getAssetContentId(
-  asset: Pick<AssetItem, 'id' | 'user_metadata'>
+  asset: Pick<AssetItem, 'id' | 'user_metadata'>,
 ): string {
   return getOutputAssetMetadata(asset.user_metadata)?.assetId || asset.id
 }
 
 export function getAssetFileUrl(
   asset: AssetItem,
-  options?: { disposition?: 'inline' | 'attachment' }
+  options?: { disposition?: 'inline' | 'attachment' },
 ): string {
   if (useFeatureFlags().flags.assetsEnabled) {
     const query = options?.disposition
@@ -59,7 +59,7 @@ export function getAssetInlineMediaUrl(asset: AssetItem): string {
   if (isCloud && asset.hash) {
     const params = new URLSearchParams({
       filename: asset.hash,
-      type: getAssetType(asset)
+      type: getAssetType(asset),
     })
     return api.apiURL(`/view?${params}`)
   }

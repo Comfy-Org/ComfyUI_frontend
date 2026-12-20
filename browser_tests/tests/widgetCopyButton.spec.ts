@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Widget copy button', { tag: ['@ui', '@vue-nodes'] }, () => {
@@ -18,7 +18,7 @@ test.describe('Widget copy button', { tag: ['@ui', '@vue-nodes'] }, () => {
   })
 
   test('Copy button exists within textarea widget group container', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const container = comfyPage.page
       .locator('[data-node-id] div.group:has(textarea[readonly])')
@@ -28,7 +28,7 @@ test.describe('Widget copy button', { tag: ['@ui', '@vue-nodes'] }, () => {
     await comfyPage.nextFrame()
 
     const copyButton = container.locator('button').filter({
-      has: comfyPage.page.locator('.icon-\\[lucide--copy\\]')
+      has: comfyPage.page.locator('.icon-\\[lucide--copy\\]'),
     })
     await expect(copyButton.first()).toBeAttached()
   })

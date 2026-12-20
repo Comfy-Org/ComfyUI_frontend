@@ -1,7 +1,7 @@
 import type {
   Bounds,
   Point2D,
-  RectSide as Direction
+  RectSide as Direction,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -60,7 +60,7 @@ export function spaceEvenly(
   ordered: VisualBox[],
   axis: Axis,
   gap: number,
-  fixed: RowEnd = 'start'
+  fixed: RowEnd = 'start',
 ): VisualBox[] {
   const first = ordered[0]
   const last = ordered[ordered.length - 1]
@@ -69,7 +69,7 @@ export function spaceEvenly(
     gap * (ordered.length - 1)
   const origin = {
     start: first[axis],
-    end: endAlong(last, axis) - total
+    end: endAlong(last, axis) - total,
   }[fixed]
 
   let cursor = origin
@@ -104,7 +104,7 @@ function laneIndices(boxes: VisualBox[], axis: Axis): number[][] {
   function startOf(lane: number[]) {
     return laneBox(
       lane.map((i) => boxes[i]),
-      axis
+      axis,
     )[axis]
   }
   return orderAlong(boxes, axis)
@@ -114,7 +114,7 @@ function laneIndices(boxes: VisualBox[], axis: Axis): number[][] {
       }
       return [
         ...lanes.filter((lane) => !joins(lane)),
-        [...lanes.filter(joins).flat(), index]
+        [...lanes.filter(joins).flat(), index],
       ]
     }, [])
     .sort((p, q) => startOf(p) - startOf(q))
@@ -133,8 +133,8 @@ function distribute(boxes: VisualBox[], axis: Axis): VisualBox[] {
   const before = lanes.map((lane) =>
     laneBox(
       lane.map((i) => boxes[i]),
-      axis
-    )
+      axis,
+    ),
   )
   const first = before[0]
   const last = before[before.length - 1]
@@ -156,7 +156,7 @@ function distribute(boxes: VisualBox[], axis: Axis): VisualBox[] {
 export function alignBoxes(
   boxes: VisualBox[],
   action: AlignAction,
-  reference?: VisualBox
+  reference?: VisualBox,
 ): VisualBox[] {
   if (boxes.length < (reference ? 1 : 2)) return boxes
   const frame = reference ? [reference] : boxes
@@ -196,11 +196,11 @@ export function alignBoxes(
 
 export function lanesAlong(
   boxes: ReadonlyMap<NodeId, VisualBox>,
-  axis: Axis
+  axis: Axis,
 ): NodeId[][] {
   const ids = [...boxes.keys()]
   return laneIndices([...boxes.values()], axis).map((lane) =>
-    lane.map((index) => ids[index])
+    lane.map((index) => ids[index]),
   )
 }
 
@@ -211,35 +211,35 @@ export interface Placement {
 
 export function placeBox(
   { position, box: from }: Placement,
-  box: VisualBox
+  box: VisualBox,
 ): Placement {
   return {
     position: {
       x: position.x + box.x - from.x,
-      y: position.y + box.y - from.y
+      y: position.y + box.y - from.y,
     },
-    box
+    box,
   }
 }
 
 export function arrangePlacements(
   placements: ReadonlyMap<NodeId, Placement>,
   action: AlignAction,
-  reference?: VisualBox
+  reference?: VisualBox,
 ): Map<NodeId, Placement> {
   const entries = [...placements]
   const after = alignBoxes(
     entries.map(([, { box }]) => box),
     action,
-    reference
+    reference,
   )
   return new Map(
-    entries.map(([id, placement], i) => [id, placeBox(placement, after[i])])
+    entries.map(([id, placement], i) => [id, placeBox(placement, after[i])]),
   )
 }
 
 export function boxesOf(
-  placements: ReadonlyMap<NodeId, Placement>
+  placements: ReadonlyMap<NodeId, Placement>,
 ): Map<NodeId, VisualBox> {
   return new Map([...placements].map(([id, { box }]) => [id, box]))
 }

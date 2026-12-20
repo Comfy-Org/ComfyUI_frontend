@@ -5,14 +5,14 @@ import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 
 import {
   AgentApiError,
-  AgentResponseUnreadableError
+  AgentResponseUnreadableError,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { ComposerAttachment } from '@/workbench/extensions/agent/types/composerAttachment'
 import {
   MAX_ATTACHMENT_BYTES,
   MAX_TURN_ATTACHMENTS,
-  useAttachment
+  useAttachment,
 } from './useAttachment'
 
 function fileOfSize(name: string, size: number, type = 'image/png'): File {
@@ -43,7 +43,7 @@ function chipRegistry() {
     remove: (id: string) => {
       const index = chips.findIndex((chip) => chip.id === id)
       if (index >= 0) chips.splice(index, 1)
-    }
+    },
   }
 }
 
@@ -58,13 +58,13 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     const file = new File(['image'], 'cat.png', { lastModified: 1 })
     const batch = addFiles([file, file, file])
     expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['cat.png', 'cat.png'])
     const repeated = addFiles([
-      new File(['image'], 'cat.png', { lastModified: 1 })
+      new File(['image'], 'cat.png', { lastModified: 1 }),
     ])
     expect(store.attachments).toHaveLength(1)
     await expect(repeated).resolves.toBe(false)
@@ -84,7 +84,7 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     const file = new File(['image'], 'cat.png', { lastModified: 1 })
     await addFiles([file])
@@ -106,7 +106,7 @@ describe('useAttachment', () => {
 
   it.for([
     { body: 'different size', lastModified: 1 },
-    { body: 'image', lastModified: 2 }
+    { body: 'image', lastModified: 2 },
   ])(
     'keeps same-named files with distinct source metadata: %j',
     async (source) => {
@@ -117,20 +117,20 @@ describe('useAttachment', () => {
         staged: () => store.attachments,
         stage: store.addAttachment,
         update: store.updateAttachment,
-        remove: store.removeAttachment
+        remove: store.removeAttachment,
       })
       await addFiles([
         new File(['image'], 'cat.png', { lastModified: 1 }),
         new File([source.body], 'cat.png', {
-          lastModified: source.lastModified
-        })
+          lastModified: source.lastModified,
+        }),
       ])
       expect(store.attachments.map(({ name }) => name)).toEqual([
         'cat.png',
-        'cat.png'
+        'cat.png',
       ])
       expect(upload).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('allows a failed file upload to be retried', async () => {
@@ -144,7 +144,7 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     const file = new File(['image'], 'cat.png', { lastModified: 1 })
     await expect(addFiles([file])).resolves.toBe(false)
@@ -167,7 +167,7 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     const file = new File(['image'], 'cat.png', { lastModified: 1 })
     const pending = addFiles([file])
@@ -191,11 +191,11 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     await Promise.all([
       addDeferredFile('cat.png', resolve, 'uri:/first'),
-      addDeferredFile('cat.png', resolve, 'uri:/second')
+      addDeferredFile('cat.png', resolve, 'uri:/second'),
     ])
     expect(store.attachments).toHaveLength(2)
     expect(upload).toHaveBeenCalledTimes(2)
@@ -210,7 +210,7 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     const pending = addDeferredFile('cat.png', resolve, 'uri:/source')
     const repeated = addDeferredFile('cat.png', resolve, 'uri:/source')
@@ -218,7 +218,7 @@ describe('useAttachment', () => {
     await expect(repeated).resolves.toBe('duplicate')
     await expect(pending).resolves.toBe('uploaded')
     await expect(
-      addDeferredFile('cat.png', resolve, 'uri:/source')
+      addDeferredFile('cat.png', resolve, 'uri:/source'),
     ).resolves.toBe('duplicate')
     expect(resolve).toHaveBeenCalledOnce()
     expect(upload).toHaveBeenCalledOnce()
@@ -231,11 +231,11 @@ describe('useAttachment', () => {
 
     await addFiles([
       new File(['x'], 'shot.png', { type: 'image/png' }),
-      new File(['x'], 'clip.mp4', { type: 'video/mp4' })
+      new File(['x'], 'clip.mp4', { type: 'video/mp4' }),
     ])
 
     const previews = Object.fromEntries(
-      registry.chips.map((chip) => [chip.name, chip.previewUrl !== undefined])
+      registry.chips.map((chip) => [chip.name, chip.previewUrl !== undefined]),
     )
     expect(previews).toEqual({ 'shot.png': true, 'clip.mp4': false })
     expect(upload).toHaveBeenCalledTimes(2)
@@ -249,7 +249,7 @@ describe('useAttachment', () => {
 
     const attached = await addFiles([
       new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
-      new File(['x'], 'clip.wmv', { type: 'video/x-ms-wmv' })
+      new File(['x'], 'clip.wmv', { type: 'video/x-ms-wmv' }),
     ])
 
     expect(attached).toBe(false)
@@ -259,13 +259,13 @@ describe('useAttachment', () => {
       expect.objectContaining({
         name: 'doc.pdf',
         ref: '',
-        validationError: 'unsupported-type'
+        validationError: 'unsupported-type',
       }),
       expect.objectContaining({
         name: 'clip.wmv',
         ref: '',
-        validationError: 'unsupported-type'
-      })
+        validationError: 'unsupported-type',
+      }),
     ])
     expect(registry.chips.some((chip) => chip.uploading)).toBe(false)
   })
@@ -279,20 +279,23 @@ describe('useAttachment', () => {
     const attached = await addFiles([
       new File(['x'], 'notes.md', { type: '' }),
       new File(['x'], 'doc.pdf', { type: 'application/pdf' }),
-      new File(['x'], 'mesh.glb', { type: '' })
+      new File(['x'], 'mesh.glb', { type: '' }),
     ])
 
     expect(attached).toBe(true)
     expect(
-      registry.chips.map(({ name, validationError }) => [name, validationError])
+      registry.chips.map(({ name, validationError }) => [
+        name,
+        validationError,
+      ]),
     ).toEqual([
       ['notes.md', undefined],
       ['doc.pdf', 'unsupported-type'],
-      ['mesh.glb', undefined]
+      ['mesh.glb', undefined],
     ])
     expect(upload.mock.calls.map(([file]) => file.name)).toEqual([
       'notes.md',
-      'mesh.glb'
+      'mesh.glb',
     ])
     expect(onError).not.toHaveBeenCalled()
   })
@@ -306,7 +309,7 @@ describe('useAttachment', () => {
     await addFiles([fileOfSize('huge.pdf', MAX_ATTACHMENT_BYTES + 1)])
 
     expect(registry.chips).toMatchObject([
-      { name: 'huge.pdf', validationError: 'unsupported-type' }
+      { name: 'huge.pdf', validationError: 'unsupported-type' },
     ])
     expect(onError).not.toHaveBeenCalled()
     expect(upload).not.toHaveBeenCalled()
@@ -324,18 +327,19 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     await addFiles(
       Array.from(
         { length: MAX_TURN_ATTACHMENTS - 1 },
-        (_unused, index) => new File(['x'], `${index}.png`, { lastModified: 1 })
-      )
+        (_unused, index) =>
+          new File(['x'], `${index}.png`, { lastModified: 1 }),
+      ),
     )
 
     await addFiles([
       new File(['x'], '0.png', { lastModified: 1 }),
-      new File(['x'], 'last.png', { lastModified: 1 })
+      new File(['x'], 'last.png', { lastModified: 1 }),
     ])
 
     expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
@@ -352,8 +356,8 @@ describe('useAttachment', () => {
 
     await addFiles(
       Array.from({ length: MAX_TURN_ATTACHMENTS - 1 }, (_unused, index) =>
-        fileOfSize(`${index}.pdf`, 1)
-      )
+        fileOfSize(`${index}.pdf`, 1),
+      ),
     )
     await addFiles([fileOfSize('last.png', 1), fileOfSize('over.pdf', 1)])
 
@@ -362,13 +366,13 @@ describe('useAttachment', () => {
     expect(registry.chips.some(({ name }) => name === 'over.pdf')).toBe(false)
     expect(upload).toHaveBeenCalledOnce()
     expect(onError).toHaveBeenCalledExactlyOnceWith(
-      `Only ${MAX_TURN_ATTACHMENTS} files can be attached to one message`
+      `Only ${MAX_TURN_ATTACHMENTS} files can be attached to one message`,
     )
   })
 
   it.for([
     { label: 'an accepted file', name: 'cap-01.png' },
-    { label: 'an unaccepted file', name: 'cap-01.pdf' }
+    { label: 'an unaccepted file', name: 'cap-01.pdf' },
   ])(
     'reports $label already in a full tray as a duplicate, not as over the cap',
     async ({ name }) => {
@@ -383,7 +387,7 @@ describe('useAttachment', () => {
         staged: () => store.attachments,
         stage: store.addAttachment,
         update: store.updateAttachment,
-        remove: store.removeAttachment
+        remove: store.removeAttachment,
       })
       const repeated = () => new File(['x'], name, { lastModified: 1 })
       await addFiles([
@@ -391,8 +395,8 @@ describe('useAttachment', () => {
         ...Array.from(
           { length: MAX_TURN_ATTACHMENTS - 1 },
           (_unused, index) =>
-            new File(['x'], `filler-${index}.png`, { lastModified: 1 })
-        )
+            new File(['x'], `filler-${index}.png`, { lastModified: 1 }),
+        ),
       ])
       expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
 
@@ -401,7 +405,7 @@ describe('useAttachment', () => {
       expect(onDuplicate).toHaveBeenCalledExactlyOnceWith([name])
       expect(onError).not.toHaveBeenCalled()
       expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
-    }
+    },
   )
 
   it('reports a deferred source already in a full tray as a duplicate', async () => {
@@ -416,24 +420,24 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
     await addDeferredFile(
       'card.png',
       async () => fileOfSize('card.png', 1),
-      'asset:card.png'
+      'asset:card.png',
     )
     await addFiles(
       Array.from(
         { length: MAX_TURN_ATTACHMENTS - 1 },
         (_unused, index) =>
-          new File(['x'], `filler-${index}.png`, { lastModified: 1 })
-      )
+          new File(['x'], `filler-${index}.png`, { lastModified: 1 }),
+      ),
     )
     const resolve = vi.fn(async () => fileOfSize('card.png', 1))
 
     await expect(
-      addDeferredFile('card.png', resolve, 'asset:card.png')
+      addDeferredFile('card.png', resolve, 'asset:card.png'),
     ).resolves.toBe('duplicate')
     expect(resolve).not.toHaveBeenCalled()
     expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['card.png'])
@@ -452,22 +456,22 @@ describe('useAttachment', () => {
       staged: () => store.attachments,
       stage: store.addAttachment,
       update: store.updateAttachment,
-      remove: store.removeAttachment
+      remove: store.removeAttachment,
     })
 
     expect(addUnsupportedAsset('scene.usdz', 'asset:scene.usdz')).toBe(
-      'unsupported'
+      'unsupported',
     )
     expect(store.attachments).toEqual([
       expect.objectContaining({
         name: 'scene.usdz',
         ref: '',
         sourceKey: 'asset:scene.usdz',
-        validationError: 'unsupported-type'
-      })
+        validationError: 'unsupported-type',
+      }),
     ])
     expect(addUnsupportedAsset('scene.usdz', 'asset:scene.usdz')).toBe(
-      'duplicate'
+      'duplicate',
     )
     expect(onDuplicate).toHaveBeenCalledExactlyOnceWith(['scene.usdz'])
 
@@ -475,13 +479,13 @@ describe('useAttachment', () => {
       Array.from(
         { length: MAX_TURN_ATTACHMENTS - 1 },
         (_unused, index) =>
-          new File(['x'], `filler-${index}.png`, { lastModified: 1 })
-      )
+          new File(['x'], `filler-${index}.png`, { lastModified: 1 }),
+      ),
     )
     expect(addUnsupportedAsset('doc.pdf', 'asset:doc.pdf')).toBe('too_many')
     expect(store.attachments).toHaveLength(MAX_TURN_ATTACHMENTS)
     expect(onError).toHaveBeenCalledExactlyOnceWith(
-      `Only ${MAX_TURN_ATTACHMENTS} files can be attached to one message`
+      `Only ${MAX_TURN_ATTACHMENTS} files can be attached to one message`,
     )
     expect(upload).toHaveBeenCalledTimes(MAX_TURN_ATTACHMENTS - 1)
   })
@@ -493,17 +497,17 @@ describe('useAttachment', () => {
     const { addFiles, addDeferredFile } = useAttachment({
       upload,
       onError,
-      ...registry
+      ...registry,
     })
 
     await addFiles(
       Array.from({ length: MAX_TURN_ATTACHMENTS }, (_unused, index) =>
-        fileOfSize(`${index}.png`, 1)
-      )
+        fileOfSize(`${index}.png`, 1),
+      ),
     )
 
     await expect(
-      addDeferredFile('card.png', async () => fileOfSize('card.png', 1))
+      addDeferredFile('card.png', async () => fileOfSize('card.png', 1)),
     ).resolves.toBe('too_many')
     expect(registry.chips).toHaveLength(MAX_TURN_ATTACHMENTS)
   })
@@ -512,7 +516,7 @@ describe('useAttachment', () => {
     const attachments = (count: number) =>
       zAgentPostMessageRequest.safeParse({
         content: 'hi',
-        attachments: Array.from({ length: count }, () => 'a.png')
+        attachments: Array.from({ length: count }, () => 'a.png'),
       }).success
 
     expect(attachments(MAX_TURN_ATTACHMENTS)).toBe(true)
@@ -520,7 +524,7 @@ describe('useAttachment', () => {
   })
   it.for([
     { name: 'clip.mp4', type: 'video/mp4', mediaKind: 'video' },
-    { name: 'recording.webm', type: 'audio/webm', mediaKind: 'audio' }
+    { name: 'recording.webm', type: 'audio/webm', mediaKind: 'audio' },
   ])(
     'previews picked $mediaKind while uploading and then uses its server file',
     async ({ name, type, mediaKind }) => {
@@ -534,27 +538,27 @@ describe('useAttachment', () => {
         upload: () =>
           new Promise((resolve) => {
             resolveUpload = resolve
-          })
+          }),
       })
       const pending = addFiles([new File(['media'], name, { type })])
       expect(registry.chips[0]).toMatchObject({
         mediaKind,
         mediaUrl: expect.stringMatching(/^blob:/),
-        uploading: true
+        uploading: true,
       })
       expect(registry.chips[0].previewUrl).toBeUndefined()
       resolveUpload({
         ref: 'stored-media',
-        url: '/api/view?filename=stored-media&type=input'
+        url: '/api/view?filename=stored-media&type=input',
       })
       await pending
       expect(registry.chips[0]).toMatchObject({
         mediaKind,
         mediaUrl: '/api/view?filename=stored-media&type=input',
-        uploading: false
+        uploading: false,
       })
       expect(registry.chips[0].previewUrl).toBeUndefined()
-    }
+    },
   )
 
   it('rejects files over 20MB before staging or uploading', async () => {
@@ -583,14 +587,14 @@ describe('useAttachment', () => {
     expect(upload).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledExactlyOnceWith(
-      'blank.png is empty and could not be attached'
+      'blank.png is empty and could not be attached',
     )
   })
 
   it('uses the resolved limit for each file', async () => {
     const upload = vi.fn(async (file: File) => ({ ref: file.name }))
     const maxBytes = vi.fn((file: File) =>
-      file.type.startsWith('video/') ? 30 * 1024 * 1024 : MAX_ATTACHMENT_BYTES
+      file.type.startsWith('video/') ? 30 * 1024 * 1024 : MAX_ATTACHMENT_BYTES,
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, maxBytes, ...registry })
@@ -610,7 +614,7 @@ describe('useAttachment', () => {
         () =>
           new Promise<boolean>((resolve) => {
             resolveValidation = resolve
-          })
+          }),
       )
       const upload = vi.fn(async (file: File) => ({ ref: file.name }))
       const onError = vi.fn()
@@ -619,7 +623,7 @@ describe('useAttachment', () => {
         upload,
         validate,
         onError,
-        ...registry
+        ...registry,
       })
 
       const pending = addFiles([fileOfSize('clip.mp4', 1024, 'video/mp4')])
@@ -629,7 +633,7 @@ describe('useAttachment', () => {
 
       expect(upload).not.toHaveBeenCalled()
       expect(onError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('settles a cancelled mixed batch without touching a fresh retry', async () => {
@@ -638,7 +642,7 @@ describe('useAttachment', () => {
       resolveValidation = resolve
     })
     const validate = vi.fn((file: File) =>
-      file.name.endsWith('.mp4') ? validation : true
+      file.name.endsWith('.mp4') ? validation : true,
     )
     const upload = vi.fn(async (file: File) => ({ ref: file.name }))
     const registry = chipRegistry()
@@ -647,11 +651,11 @@ describe('useAttachment', () => {
       ...registry,
       remove,
       upload,
-      validate
+      validate,
     })
     const files = [
       fileOfSize('cat.jpg', 1024, 'image/jpeg'),
-      fileOfSize('clip.mp4', 1024)
+      fileOfSize('clip.mp4', 1024),
     ]
     const pending = addFiles(files)
     cancelAllUploads()
@@ -667,7 +671,7 @@ describe('useAttachment', () => {
     expect(registry.chips).toEqual(replacements)
     expect(registry.chips.map(({ name, ref }) => ({ name, ref }))).toEqual([
       { name: 'cat.jpg', ref: 'cat.jpg' },
-      { name: 'clip.mp4', ref: 'clip.mp4' }
+      { name: 'clip.mp4', ref: 'clip.mp4' },
     ])
     expect(upload).toHaveBeenCalledTimes(2)
   })
@@ -681,11 +685,11 @@ describe('useAttachment', () => {
       upload,
       validate: async (file) => file !== invalid,
       onError,
-      ...registry
+      ...registry,
     })
 
     await expect(
-      addFiles([invalid, fileOfSize('cat.png', 1024)])
+      addFiles([invalid, fileOfSize('cat.png', 1024)]),
     ).resolves.toBe(true)
 
     expect(registry.chips).toMatchObject([
@@ -693,9 +697,9 @@ describe('useAttachment', () => {
         name: 'renamed.mp4',
         ref: '',
         uploading: false,
-        validationError: 'invalid-video'
+        validationError: 'invalid-video',
       },
-      { name: 'cat.png', ref: 'cat.png', uploading: false }
+      { name: 'cat.png', ref: 'cat.png', uploading: false },
     ])
     expect(onError).not.toHaveBeenCalled()
     expect(upload).toHaveBeenCalledOnce()
@@ -723,7 +727,7 @@ describe('useAttachment', () => {
         upload,
         validate,
         onError,
-        ...registry
+        ...registry,
       })
       const file = fileOfSize('clip.mp4', 1024, 'video/mp4')
       const pending = addDeferredFile(file.name, async () => file)
@@ -738,12 +742,12 @@ describe('useAttachment', () => {
       cancelAllUploads()
       validate.mockResolvedValue(true)
       await expect(addDeferredFile(file.name, async () => file)).resolves.toBe(
-        'uploaded'
+        'uploaded',
       )
       expect(registry.chips).toMatchObject([
-        { name: file.name, ref: file.name, uploading: false }
+        { name: file.name, ref: file.name, uploading: false },
       ])
-    }
+    },
   )
 
   it('stages a whole batch before uploading it concurrently', async () => {
@@ -752,7 +756,7 @@ describe('useAttachment', () => {
       () =>
         new Promise<{ ref: string }>((resolve) => {
           resolvers.push(resolve)
-        })
+        }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -760,13 +764,13 @@ describe('useAttachment', () => {
     const pending = addFiles([
       fileOfSize('a.png', 1),
       fileOfSize('b.png', 1),
-      fileOfSize('c.png', 1)
+      fileOfSize('c.png', 1),
     ])
 
     expect(registry.chips.map(({ name }) => name)).toEqual([
       'a.png',
       'b.png',
-      'c.png'
+      'c.png',
     ])
     expect(upload).toHaveBeenCalledTimes(3)
 
@@ -777,7 +781,7 @@ describe('useAttachment', () => {
     expect(registry.chips.map(({ ref }) => ref)).toEqual([
       'a.png',
       'b.png',
-      'c.png'
+      'c.png',
     ])
   })
 
@@ -795,7 +799,7 @@ describe('useAttachment', () => {
         upload,
         uploadTimeoutMs: 1000,
         onError,
-        ...registry
+        ...registry,
       })
 
       const pending = addFiles([fileOfSize('stuck.png', 1)])
@@ -818,7 +822,7 @@ describe('useAttachment', () => {
       upload,
       maxBytes: () => 30 * 1024 * 1024,
       onError,
-      ...registry
+      ...registry,
     })
 
     await addFiles([fileOfSize('huge.mp4', 30 * 1024 * 1024 + 1, 'video/mp4')])
@@ -837,7 +841,7 @@ describe('useAttachment', () => {
       () =>
         new Promise<{ ref: string; url?: string }>((resolve) => {
           resolveUpload = resolve
-        })
+        }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -848,19 +852,19 @@ describe('useAttachment', () => {
     expect(registry.chips[0]).toMatchObject({
       name: 'cat.png',
       ref: '',
-      uploading: true
+      uploading: true,
     })
     expect(registry.chips[0].previewUrl).toBeTruthy()
 
     resolveUpload({
       ref: 'uploaded_cat.png',
-      url: '/api/view?filename=uploaded_cat.png&type=input'
+      url: '/api/view?filename=uploaded_cat.png&type=input',
     })
     await batch
     expect(registry.chips[0]).toMatchObject({
       ref: 'uploaded_cat.png',
       previewUrl: '/api/view?filename=uploaded_cat.png&type=input',
-      uploading: false
+      uploading: false,
     })
   })
 
@@ -868,7 +872,7 @@ describe('useAttachment', () => {
     const registry = chipRegistry()
     const { addFiles } = useAttachment({
       upload: async () => ({ ref: 'plate.exr' }),
-      ...registry
+      ...registry,
     })
 
     const batch = addFiles([fileOfSize('plate.exr', 1024, '')])
@@ -878,7 +882,7 @@ describe('useAttachment', () => {
     expect(registry.chips[0]).toMatchObject({
       ref: 'plate.exr',
       mediaKind: 'image',
-      uploading: false
+      uploading: false,
     })
     expect(registry.chips[0].previewUrl).toBeUndefined()
     expect(registry.chips[0].mediaUrl).toBeUndefined()
@@ -893,24 +897,26 @@ describe('useAttachment', () => {
         new Promise<string>((resolve) => {
           resolvePreview = resolve
         }),
-      ...registry
+      ...registry,
     })
 
     await expect(addFiles([fileOfSize('plate.exr', 1024, '')])).resolves.toBe(
-      true
+      true,
     )
     expect(registry.chips[0]).toMatchObject({ uploading: false })
     expect(registry.chips[0].previewUrl).toBeUndefined()
 
     resolvePreview('/api/assets/preview-1/content')
     await vi.waitFor(() =>
-      expect(registry.chips[0].previewUrl).toBe('/api/assets/preview-1/content')
+      expect(registry.chips[0].previewUrl).toBe(
+        '/api/assets/preview-1/content',
+      ),
     )
   })
 
   it('reuses the prior upload when the same file is attached again', async () => {
     const upload = vi.fn(async (file: File) => ({
-      ref: `uploaded_${file.name}`
+      ref: `uploaded_${file.name}`,
     }))
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -921,13 +927,13 @@ describe('useAttachment', () => {
     expect(upload).toHaveBeenCalledOnce()
     expect(registry.chips.map(({ ref }) => ref)).toEqual([
       'uploaded_cat.png',
-      'uploaded_cat.png'
+      'uploaded_cat.png',
     ])
   })
 
   it('uploads again when the same name and size carry different content', async () => {
     const upload = vi.fn(async (file: File) => ({
-      ref: `uploaded_${file.name}`
+      ref: `uploaded_${file.name}`,
     }))
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -949,22 +955,48 @@ describe('useAttachment', () => {
     const { addFiles } = useAttachment({ upload, ...registry })
 
     await addFiles([
-      new File(['cat-a'], 'cat.png', { lastModified: 0, type: 'image/png' })
+      new File(['cat-a'], 'cat.png', { lastModified: 0, type: 'image/png' }),
     ])
     await addFiles([
-      new File(['cat-b'], 'cat.png', { lastModified: 0, type: 'image/png' })
+      new File(['cat-b'], 'cat.png', { lastModified: 0, type: 'image/png' }),
     ])
 
     expect(upload).toHaveBeenCalledTimes(2)
     expect(registry.chips.map(({ ref }) => ref)).toEqual([
       'first.png',
-      'second.png'
+      'second.png',
     ])
+  })
+
+  it('keeps a successful upload without caching it when the hash read fails', async () => {
+    const upload = vi.fn().mockResolvedValue({ ref: 'uploaded.png' })
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    const first = new File(['first'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0,
+    })
+    const other = new File(['other'], 'image.png', {
+      type: 'image/png',
+      lastModified: 0,
+    })
+    vi.spyOn(first, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError'),
+    )
+    vi.spyOn(other, 'arrayBuffer').mockRejectedValue(
+      new DOMException('unreadable', 'NotReadableError'),
+    )
+    await addFiles([first])
+    await addFiles([other])
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips[0]?.ref).toBe('uploaded.png')
   })
 
   it('uploads the same file again once completed uploads are forgotten', async () => {
     const upload = vi.fn(async (file: File) => ({
-      ref: `uploaded_${file.name}`
+      ref: `uploaded_${file.name}`,
     }))
     const registry = chipRegistry()
     const { addFiles, forgetUploads } = useAttachment({ upload, ...registry })
@@ -994,7 +1026,7 @@ describe('useAttachment', () => {
         () =>
           new Promise((resolve) => {
             finishHash = resolve
-          })
+          }),
       )
 
     const pending = addFiles([matchingFile])
@@ -1006,7 +1038,7 @@ describe('useAttachment', () => {
     expect(upload).toHaveBeenCalledTimes(2)
     expect(registry.chips.map(({ ref }) => ref)).toEqual([
       'uploaded_before.png',
-      'uploaded_after.png'
+      'uploaded_after.png',
     ])
   })
 
@@ -1018,7 +1050,7 @@ describe('useAttachment', () => {
         () =>
           new Promise((resolve) => {
             finishFirst = resolve
-          })
+          }),
       )
       .mockResolvedValue({ ref: 'uploaded_again.png' })
     const registry = chipRegistry()
@@ -1033,7 +1065,7 @@ describe('useAttachment', () => {
     expect(upload).toHaveBeenCalledTimes(2)
     expect(registry.chips.map(({ ref }) => ref)).toEqual([
       'uploaded_before.png',
-      'uploaded_again.png'
+      'uploaded_again.png',
     ])
   })
 
@@ -1043,7 +1075,7 @@ describe('useAttachment', () => {
       () =>
         new Promise<File | undefined>((done) => {
           resolveFile = done
-        })
+        }),
     )
     const upload = vi.fn(async (file: File) => ({ ref: file.name }))
     const registry = chipRegistry()
@@ -1052,7 +1084,7 @@ describe('useAttachment', () => {
     const pending = addDeferredFile('dropped.mp4', resolve)
 
     expect(registry.chips).toMatchObject([
-      { name: 'dropped.mp4', ref: '', uploading: true }
+      { name: 'dropped.mp4', ref: '', uploading: true },
     ])
     expect(upload).not.toHaveBeenCalled()
 
@@ -1061,7 +1093,7 @@ describe('useAttachment', () => {
     expect(upload).toHaveBeenCalledOnce()
     expect(registry.chips[0]).toMatchObject({
       ref: 'dropped.mp4',
-      uploading: false
+      uploading: false,
     })
   })
 
@@ -1071,7 +1103,7 @@ describe('useAttachment', () => {
     const { addDeferredFile } = useAttachment({ upload, ...registry })
 
     await expect(
-      addDeferredFile('missing.mp4', async () => undefined)
+      addDeferredFile('missing.mp4', async () => undefined),
     ).resolves.toBe('fetch_failed')
 
     expect(registry.chips).toEqual([])
@@ -1086,16 +1118,16 @@ describe('useAttachment', () => {
 
     await expect(
       addDeferredFile('My scan', async () =>
-        fileOfSize('scan.pdf', MAX_ATTACHMENT_BYTES + 1)
-      )
+        fileOfSize('scan.pdf', MAX_ATTACHMENT_BYTES + 1),
+      ),
     ).resolves.toBe('unsupported')
 
     expect(registry.chips).toMatchObject([
       {
         name: 'scan.pdf',
         uploading: false,
-        validationError: 'unsupported-type'
-      }
+        validationError: 'unsupported-type',
+      },
     ])
     expect(upload).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
@@ -1110,19 +1142,19 @@ describe('useAttachment', () => {
       upload,
       validate: async () => false,
       onError,
-      ...registry
+      ...registry,
     })
 
     await expect(
-      addDeferredFile(invalid.name, async () => invalid)
+      addDeferredFile(invalid.name, async () => invalid),
     ).resolves.toBe('failed')
     expect(onError).not.toHaveBeenCalled()
     expect(registry.chips).toMatchObject([
       {
         name: 'renamed.mp4',
         uploading: false,
-        validationError: 'invalid-video'
-      }
+        validationError: 'invalid-video',
+      },
     ])
     expect(upload).not.toHaveBeenCalled()
   })
@@ -1134,14 +1166,14 @@ describe('useAttachment', () => {
     const { addDeferredFile } = useAttachment({ upload, onError, ...registry })
 
     await expect(
-      addDeferredFile('blank.png', async () => fileOfSize('blank.png', 0))
+      addDeferredFile('blank.png', async () => fileOfSize('blank.png', 0)),
     ).resolves.toBe('failed')
 
     expect(registry.chips).toEqual([])
     expect(upload).not.toHaveBeenCalled()
     expect(reportError).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledExactlyOnceWith(
-      'blank.png is empty and could not be attached'
+      'blank.png is empty and could not be attached',
     )
   })
 
@@ -1154,11 +1186,11 @@ describe('useAttachment', () => {
       upload,
       maxBytes: () => 30 * 1024 * 1024,
       onError,
-      ...registry
+      ...registry,
     })
 
     await expect(
-      addDeferredFile('large.mp4', async () => oversized)
+      addDeferredFile('large.mp4', async () => oversized),
     ).resolves.toBe('failed')
 
     expect(registry.chips).toEqual([])
@@ -1193,18 +1225,19 @@ describe('useAttachment', () => {
         feature_flag_state: 'enabled',
         project_context: 'agent_composer',
         upload_failure_cause: 'unknown',
+        upload_error_name: 'Error',
         file_type: 'image/png',
-        file_size_bytes: 1024
-      }
+        file_size_bytes: 1024,
+      },
     })
     const reportedError = vi.mocked(reportError).mock.calls[0][0] as Error
     expect(reportedError).not.toBe(error)
     expect(reportedError.message).toBe('Agent attachment upload failed')
     expect(`${reportedError.message}\n${reportedError.stack}`).not.toContain(
-      privateFilename
+      privateFilename,
     )
     expect(`${reportedError.message}\n${reportedError.stack}`).not.toContain(
-      privatePath
+      privatePath,
     )
   })
 
@@ -1212,23 +1245,33 @@ describe('useAttachment', () => {
     {
       label: 'an API error',
       cause: new AgentApiError('nope', 503, undefined),
-      expectedCause: 'http_503'
+      expectedCause: 'http_503',
     },
     {
       label: 'an unreadable response',
       cause: new AgentResponseUnreadableError(new Error('bad json')),
-      expectedCause: 'unreadable_response'
+      expectedCause: 'unreadable_response',
     },
     {
       label: 'a network failure',
       cause: new TypeError('Failed to fetch'),
-      expectedCause: 'network'
+      expectedCause: 'network',
+    },
+    {
+      label: 'a picked file the browser can no longer read',
+      cause: new DOMException('unreadable', 'NotReadableError'),
+      expectedCause: 'file_unreadable',
+    },
+    {
+      label: 'a picked file that is gone or changed since it was picked',
+      cause: new DOMException('gone', 'NotFoundError'),
+      expectedCause: 'file_unreadable',
     },
     {
       label: 'an upload error with a timeout-like message',
       cause: new Error('Timed out after an upstream timeout'),
-      expectedCause: 'unknown'
-    }
+      expectedCause: 'unknown',
+    },
   ])(
     'tags the upload failure cause for $label',
     async ({ cause, expectedCause }) => {
@@ -1245,20 +1288,224 @@ describe('useAttachment', () => {
           tags: expect.objectContaining({
             upload_failure_cause: expectedCause,
             file_type: 'image/png',
-            file_size_bytes: 2048
-          })
-        })
+            file_size_bytes: 2048,
+          }),
+        }),
       )
-    }
+    },
   )
+
+  it.for([
+    {
+      label: 'a DOMException',
+      cause: new DOMException('denied', 'SecurityError'),
+      expectedName: 'SecurityError',
+    },
+    {
+      label: 'an Error subclass',
+      cause: new RangeError('Array buffer allocation failed'),
+      expectedName: 'RangeError',
+    },
+    {
+      label: 'a thrown string',
+      cause: 'boom /Users/alice/private.png',
+      expectedName: 'string',
+    },
+    {
+      label: 'a customer identifier used as an error name',
+      cause: Object.assign(new Error('x'), { name: 'Customer_123' }),
+      expectedName: 'unnamed',
+    },
+    {
+      label: 'an error with a missing name',
+      cause: Object.assign(new Error('x'), { name: undefined }),
+      expectedName: 'unnamed',
+    },
+    {
+      label: 'an error whose name is not a plain identifier',
+      cause: Object.assign(new Error('x'), { name: '/Users/alice/x.png' }),
+      expectedName: 'unnamed',
+    },
+  ])(
+    'tags the original error name of an unclassified failure for $label',
+    async ({ cause, expectedName }) => {
+      const upload = vi.fn().mockRejectedValue(cause)
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        expect.objectContaining({
+          fingerprint: ['agent_attachment_upload_failed', 'unknown'],
+          tags: expect.objectContaining({
+            upload_failure_cause: 'unknown',
+            upload_error_name: expectedName,
+          }),
+        }),
+      )
+    },
+  )
+
+  it('omits the error name tag for classified failures', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(vi.mocked(reportError).mock.calls[0][1].tags).not.toHaveProperty(
+      'upload_error_name',
+    )
+  })
+
+  it('tells the user to save an unreadable file locally and reports it as a warning', async () => {
+    const upload = vi
+      .fn()
+      .mockRejectedValue(new DOMException('unreadable', 'NotReadableError'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('photo.jpg', 36470, 'image/jpeg')])
+
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      'photo.jpg could not be read. Save it to your device, then attach it again.',
+    )
+    expect(reportError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+      expect.objectContaining({
+        level: 'warning',
+        fingerprint: ['agent_attachment_upload_failed', 'file_unreadable'],
+      }),
+    )
+  })
+
+  it('keeps other upload failures at error level', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(vi.mocked(reportError).mock.calls[0][1].level).toBeUndefined()
+  })
+
+  it.for([
+    { label: 'a dropped connection', cause: new TypeError('Failed to fetch') },
+    {
+      label: 'a gateway timeout',
+      cause: new AgentApiError('gateway', 524, undefined),
+    },
+    {
+      label: 'a request body cut off in transit',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message:
+          'failed to parse multipart form: failed to read multipart: multipart: NextPart: EOF',
+      }),
+    },
+  ])(
+    'retries once after $label and settles the chip without reporting',
+    async ({ cause }) => {
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(cause)
+        .mockResolvedValueOnce({ ref: 'shot-server.png' })
+      const onError = vi.fn()
+      const registry = chipRegistry()
+      const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+      await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+      expect(upload).toHaveBeenCalledTimes(2)
+      expect(registry.chips).toMatchObject([
+        { name: 'shot.png', ref: 'shot-server.png', uploading: false },
+      ])
+      expect(onError).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    },
+  )
+
+  it('reports a transient failure that repeats on the retry', async () => {
+    const upload = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const onError = vi.fn()
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, onError, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(registry.chips).toEqual([])
+    expect(onError).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    {
+      label: 'a file the server cannot decode',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for shot.png: unexpected EOF',
+      }),
+    },
+    {
+      label: 'a decode failure for a file named like the parser error',
+      cause: new AgentApiError('rejected', 400, {
+        code: '',
+        message: 'image decode failed for multipart.png: unexpected EOF',
+      }),
+    },
+    { label: 'a server error', cause: new AgentApiError('boom', 500, {}) },
+    { label: 'an unexpected error', cause: new Error('nope') },
+  ])('does not retry $label', async ({ cause }) => {
+    const upload = vi.fn().mockRejectedValue(cause)
+    const registry = chipRegistry()
+    const { addFiles } = useAttachment({ upload, ...registry })
+
+    await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+
+    expect(upload).toHaveBeenCalledOnce()
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it('does not retry an upload cancelled while waiting to retry', async () => {
+    vi.useFakeTimers()
+    try {
+      const upload = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce({ ref: 'late.png' })
+      const registry = chipRegistry()
+      const { addFiles, cancelUpload } = useAttachment({
+        upload,
+        ...registry,
+      })
+
+      const pending = addFiles([fileOfSize('shot.png', 2048, 'image/png')])
+      await vi.waitFor(() => expect(upload).toHaveBeenCalledOnce())
+      await vi.advanceTimersByTimeAsync(500)
+      cancelUpload(registry.chips[0].id)
+      await vi.runAllTimersAsync()
+      await pending
+
+      expect(upload).toHaveBeenCalledOnce()
+      expect(registry.chips).toEqual([])
+      expect(reportError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('tags the backend error code and a file-free error detail for an HTTP failure', async () => {
     const upload = vi.fn().mockRejectedValue(
       new AgentApiError('rejected', 400, {
         error:
           'Invalid image file holiday-shot.png at /data/inputs/u1/x.png: cannot identify image',
-        code: 'invalid_image'
-      })
+        code: 'invalid_image',
+      }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -1270,7 +1517,7 @@ describe('useAttachment', () => {
       upload_failure_cause: 'http_400',
       upload_error_code: 'invalid_image',
       upload_error_detail:
-        'Invalid image file <file> at <redacted> cannot identify image'
+        'Invalid image file <file> at <redacted> cannot identify image',
     })
     expect(JSON.stringify(options.tags)).not.toContain('holiday-shot')
     expect(JSON.stringify(options.tags)).not.toContain('/data/inputs')
@@ -1280,8 +1527,8 @@ describe('useAttachment', () => {
     const upload = vi.fn().mockRejectedValue(
       new AgentApiError('rejected', 400, {
         code: '',
-        message: 'image decode failed for holiday-shot.png: unexpected EOF'
-      })
+        message: 'image decode failed for holiday-shot.png: unexpected EOF',
+      }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -1291,7 +1538,7 @@ describe('useAttachment', () => {
     const tags = vi.mocked(reportError).mock.calls[0][1].tags
     expect(tags).toMatchObject({
       upload_failure_cause: 'http_400',
-      upload_error_detail: 'image decode failed for <file>: unexpected EOF'
+      upload_error_detail: 'image decode failed for <file>: unexpected EOF',
     })
     expect(tags).not.toHaveProperty('upload_error_code')
   })
@@ -1300,8 +1547,8 @@ describe('useAttachment', () => {
     const upload = vi.fn().mockRejectedValue(
       new AgentApiError('rejected', 400, {
         code: '',
-        message: `bad ${'!'.repeat(80_000)}x`
-      })
+        message: `bad ${'!'.repeat(80_000)}x`,
+      }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -1309,7 +1556,7 @@ describe('useAttachment', () => {
     await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
 
     const detail = String(
-      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail,
     )
     expect(detail).toBe('bad')
   })
@@ -1318,8 +1565,8 @@ describe('useAttachment', () => {
     const upload = vi.fn().mockRejectedValue(
       new AgentApiError('rejected', 400, {
         code: '',
-        message: `${' '.repeat(470)}decode failed ${'a'.repeat(460)} patient-confidential`
-      })
+        message: `${' '.repeat(470)}decode failed ${'a'.repeat(460)} patient-confidential`,
+      }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -1327,7 +1574,7 @@ describe('useAttachment', () => {
     await addFiles([fileOfSize('shot.png', 2048, 'image/png')])
 
     const detail = String(
-      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail,
     )
     expect(detail.startsWith('decode failed')).toBe(true)
     expect(detail).not.toContain('patient')
@@ -1337,8 +1584,8 @@ describe('useAttachment', () => {
     const upload = vi.fn().mockRejectedValue(
       new AgentApiError('rejected', 400, {
         code: '',
-        message: `${'a'.repeat(460)}.png patient confidential.png`
-      })
+        message: `${'a'.repeat(460)}.png patient confidential.png`,
+      }),
     )
     const registry = chipRegistry()
     const { addFiles } = useAttachment({ upload, ...registry })
@@ -1346,27 +1593,27 @@ describe('useAttachment', () => {
     await addFiles([fileOfSize('patient confidential.png', 2048, 'image/png')])
 
     expect(
-      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail
+      vi.mocked(reportError).mock.calls[0][1].tags?.upload_error_detail,
     ).toBe('<redacted> <file>')
   })
 
   it.for([
     {
       label: 'a network failure',
-      cause: new TypeError('Failed to fetch')
+      cause: new TypeError('Failed to fetch'),
     },
     {
       label: 'an HTTP failure without a JSON error body',
       cause: new AgentApiError(
         'Agent request failed (HTTP 524)',
         524,
-        undefined
-      )
+        undefined,
+      ),
     },
     {
       label: 'an HTTP failure with a non-token code',
-      cause: new AgentApiError('x', 500, { code: 'Bad Code with spaces' })
-    }
+      cause: new AgentApiError('x', 500, { code: 'Bad Code with spaces' }),
+    },
   ])(
     'omits the backend error code and detail for $label',
     async ({ cause }) => {
@@ -1379,12 +1626,12 @@ describe('useAttachment', () => {
       const tags = vi.mocked(reportError).mock.calls[0][1].tags
       expect(tags).not.toHaveProperty('upload_error_code')
       expect(tags).not.toHaveProperty('upload_error_detail')
-    }
+    },
   )
 
   it.for([
     { label: 'empty', fileType: '' },
-    { label: 'overlong', fileType: `application/${'x'.repeat(128)}` }
+    { label: 'overlong', fileType: `application/${'x'.repeat(128)}` },
   ])(
     'reports a $label browser-provided MIME type as unknown',
     async ({ fileType }) => {
@@ -1399,11 +1646,11 @@ describe('useAttachment', () => {
         expect.objectContaining({
           tags: expect.objectContaining({
             file_type: 'unknown',
-            file_size_bytes: 128
-          })
-        })
+            file_size_bytes: 128,
+          }),
+        }),
       )
-    }
+    },
   )
 
   it('does not report a path from a constructed MIME parameter', async () => {
@@ -1413,17 +1660,17 @@ describe('useAttachment', () => {
     const { addFiles } = useAttachment({ upload, ...registry })
 
     await addFiles([
-      fileOfSize('notes.txt', 128, `text/plain; name="${privatePath}"`)
+      fileOfSize('notes.txt', 128, `text/plain; name="${privatePath}"`),
     ])
 
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        tags: expect.objectContaining({ file_type: 'unknown' })
-      })
+        tags: expect.objectContaining({ file_type: 'unknown' }),
+      }),
     )
     expect(JSON.stringify(vi.mocked(reportError).mock.calls)).not.toContain(
-      privatePath
+      privatePath,
     )
   })
 
@@ -1435,7 +1682,7 @@ describe('useAttachment', () => {
       const { addFiles } = useAttachment({
         upload,
         uploadTimeoutMs: 1000,
-        ...registry
+        ...registry,
       })
 
       const pending = addFiles([fileOfSize('stuck.png', 512, 'image/png')])
@@ -1448,9 +1695,9 @@ describe('useAttachment', () => {
           tags: expect.objectContaining({
             upload_failure_cause: 'timeout',
             file_type: 'image/png',
-            file_size_bytes: 512
-          })
-        })
+            file_size_bytes: 512,
+          }),
+        }),
       )
     } finally {
       vi.useRealTimers()
@@ -1472,9 +1719,9 @@ describe('useAttachment', () => {
         tags: expect.objectContaining({
           upload_failure_cause: 'aborted',
           file_type: 'image/png',
-          file_size_bytes: 512
-        })
-      })
+          file_size_bytes: 512,
+        }),
+      }),
     )
   })
 
@@ -1491,7 +1738,7 @@ describe('useAttachment', () => {
     await addFiles([
       fileOfSize('a.png', 10),
       fileOfSize('b.png', 10),
-      fileOfSize('c.png', 10)
+      fileOfSize('c.png', 10),
     ])
 
     expect(registry.chips.map((chip) => chip.ref)).toEqual(['a.png', 'c.png'])
@@ -1511,8 +1758,8 @@ describe('useAttachment', () => {
 
     const pending = addFiles(
       Array.from({ length: 8 }, (_unused, index) =>
-        fileOfSize(`${index}.png`, 1)
-      )
+        fileOfSize(`${index}.png`, 1),
+      ),
     )
 
     expect(registry.chips).toHaveLength(8)
@@ -1545,17 +1792,17 @@ describe('useAttachment', () => {
     const registry = chipRegistry()
     const { addFiles, addDeferredFile } = useAttachment({
       upload,
-      ...registry
+      ...registry,
     })
 
     const first = addFiles(
-      ['a.png', 'b.png', 'c.png'].map((name) => fileOfSize(name, 1))
+      ['a.png', 'b.png', 'c.png'].map((name) => fileOfSize(name, 1)),
     )
     const second = addFiles(
-      ['d.png', 'e.png', 'f.png'].map((name) => fileOfSize(name, 1))
+      ['d.png', 'e.png', 'f.png'].map((name) => fileOfSize(name, 1)),
     )
     const deferred = addDeferredFile('g.png', async () =>
-      fileOfSize('g.png', 1)
+      fileOfSize('g.png', 1),
     )
     await Promise.resolve()
     const startedBeforeRelease = upload.mock.calls.length
@@ -1571,7 +1818,7 @@ describe('useAttachment', () => {
       'd.png',
       'e.png',
       'f.png',
-      'g.png'
+      'g.png',
     ])
   })
 
@@ -1587,7 +1834,7 @@ describe('useAttachment', () => {
       const { addFiles } = useAttachment({
         upload,
         maxBytes: () => 200 * 1024 * 1024,
-        ...registry
+        ...registry,
       })
 
       const pending = addFiles([fileOfSize('big.png', 100 * 1024 * 1024)])
@@ -1609,7 +1856,7 @@ describe('useAttachment', () => {
       signal = uploadSignal
       return new Promise<{ ref: string }>((_resolve, reject) => {
         uploadSignal.addEventListener('abort', () =>
-          reject(uploadSignal.reason)
+          reject(uploadSignal.reason),
         )
       })
     })
@@ -1618,7 +1865,7 @@ describe('useAttachment', () => {
     const { addFiles, cancelUpload } = useAttachment({
       upload,
       onError,
-      ...registry
+      ...registry,
     })
 
     const pending = addFiles([fileOfSize('cat.png', 1024)])
@@ -1643,20 +1890,20 @@ describe('useAttachment', () => {
     const { addFiles, cancelUpload } = useAttachment({
       upload,
       onError,
-      ...registry
+      ...registry,
     })
 
     const pending = addFiles(
       Array.from({ length: 4 }, (_unused, index) =>
-        fileOfSize(`${index}.png`, 1)
-      )
+        fileOfSize(`${index}.png`, 1),
+      ),
     )
     const queued = registry.chips[3]
     cancelUpload(queued.id)
     expect(registry.chips.map(({ name }) => name)).toEqual([
       '0.png',
       '1.png',
-      '2.png'
+      '2.png',
     ])
 
     await vi.waitFor(() => {
@@ -1675,20 +1922,20 @@ describe('useAttachment', () => {
       signals.push(uploadSignal)
       return new Promise<{ ref: string }>((_resolve, reject) => {
         uploadSignal.addEventListener('abort', () =>
-          reject(uploadSignal.reason)
+          reject(uploadSignal.reason),
         )
       })
     })
     const registry = chipRegistry()
     const { addFiles, cancelAllUploads } = useAttachment({
       upload,
-      ...registry
+      ...registry,
     })
 
     const pending = addFiles(
       ['a.png', 'b.png', 'c.png', 'queued.png'].map((name) =>
-        fileOfSize(name, 1)
-      )
+        fileOfSize(name, 1),
+      ),
     )
     cancelAllUploads()
     expect(registry.chips).toEqual([])
@@ -1707,7 +1954,7 @@ describe('useAttachment', () => {
       const { addDeferredFile } = useAttachment({
         upload,
         onError,
-        ...registry
+        ...registry,
       })
 
       let fetchSignal: AbortSignal | undefined
@@ -1732,8 +1979,8 @@ describe('useAttachment', () => {
           outcome: 'failed',
           upload_failure_cause: 'timeout',
           file_type: 'unknown',
-          file_size_bytes: -1
-        })
+          file_size_bytes: -1,
+        }),
       })
     } finally {
       vi.useRealTimers()
@@ -1755,7 +2002,7 @@ describe('useAttachment', () => {
       const { addDeferredFile, cancelAllUploads } = useAttachment({
         upload,
         onError,
-        ...registry
+        ...registry,
       })
       const pending = addDeferredFile('cancelled.png', () => source)
       cancelAllUploads()
@@ -1764,7 +2011,7 @@ describe('useAttachment', () => {
         oversized: () =>
           resolveSource(fileOfSize('cancelled.png', MAX_ATTACHMENT_BYTES + 1)),
         missing: () => resolveSource(undefined),
-        unsupported: () => resolveSource(fileOfSize('cancelled.pdf', 1))
+        unsupported: () => resolveSource(fileOfSize('cancelled.pdf', 1)),
       }
       finish[outcome]()
 
@@ -1773,7 +2020,7 @@ describe('useAttachment', () => {
       expect(upload).not.toHaveBeenCalled()
       expect(onError).not.toHaveBeenCalled()
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('signals a settled batch once, not once per file', async () => {
@@ -1785,7 +2032,7 @@ describe('useAttachment', () => {
     await addFiles([
       fileOfSize('a.png', 1),
       fileOfSize('b.png', 1),
-      fileOfSize('c.png', 1)
+      fileOfSize('c.png', 1),
     ])
 
     expect(onUploaded).toHaveBeenCalledOnce()
@@ -1799,7 +2046,7 @@ describe('useAttachment', () => {
       | undefined
 
     function createDeferredUploader(
-      refFor: (name: string) => string = (name) => name
+      refFor: (name: string) => string = (name) => name,
     ) {
       const started: string[] = []
       const pending = new Map<string, () => void>()
@@ -1812,7 +2059,7 @@ describe('useAttachment', () => {
               pending.delete(file.name)
               resolve({ ref: refFor(file.name) })
             })
-          })
+          }),
       )
       const uploader = {
         upload,
@@ -1828,7 +2075,7 @@ describe('useAttachment', () => {
         settleAll: async () => {
           for (const resolve of pending.values()) resolve()
           await Promise.allSettled(batches)
-        }
+        },
       }
       activeUploader = uploader
       return uploader
@@ -1846,18 +2093,18 @@ describe('useAttachment', () => {
       const { addFiles } = useAttachment({
         upload: uploader.upload,
         draftScope: () => currentDraft,
-        ...registry
+        ...registry,
       })
 
       void uploader.track(
         addFiles([
           fileOfSize('a1.png', 1),
           fileOfSize('a2.png', 1),
-          fileOfSize('a3.png', 1)
-        ])
+          fileOfSize('a3.png', 1),
+        ]),
       )
       await vi.waitFor(() =>
-        expect(uploader.started).toEqual(['a1.png', 'a2.png', 'a3.png'])
+        expect(uploader.started).toEqual(['a1.png', 'a2.png', 'a3.png']),
       )
 
       currentDraft = 'blank:tab-b'
@@ -1873,7 +2120,7 @@ describe('useAttachment', () => {
       const { addFiles } = useAttachment({
         upload: uploader.upload,
         draftScope: () => 'thread:a',
-        ...registry
+        ...registry,
       })
 
       void uploader.track(
@@ -1881,8 +2128,8 @@ describe('useAttachment', () => {
           fileOfSize('a1.png', 1),
           fileOfSize('a2.png', 1),
           fileOfSize('a3.png', 1),
-          fileOfSize('a4.png', 1)
-        ])
+          fileOfSize('a4.png', 1),
+        ]),
       )
       await vi.waitFor(() => expect(uploader.started).toHaveLength(3))
       await Promise.resolve()
@@ -1903,15 +2150,15 @@ describe('useAttachment', () => {
         staged: () => store.attachments,
         stage: store.addAttachment,
         update: store.updateAttachment,
-        remove: store.removeAttachment
+        remove: store.removeAttachment,
       })
       store.activateDraft('thread:a')
       const batchA = uploader.track(
         addFiles([
           fileOfSize('a1.png', 1),
           fileOfSize('a2.png', 1),
-          fileOfSize('a3.png', 1)
-        ])
+          fileOfSize('a3.png', 1),
+        ]),
       )
       await vi.waitFor(() => expect(uploader.pendingCount()).toBe(3))
 
@@ -1932,11 +2179,11 @@ describe('useAttachment', () => {
 
       store.activateDraft('thread:a')
       expect(
-        store.attachments.map(({ ref, uploading }) => ({ ref, uploading }))
+        store.attachments.map(({ ref, uploading }) => ({ ref, uploading })),
       ).toEqual([
         { ref: 'uploaded-a1.png', uploading: false },
         { ref: 'uploaded-a2.png', uploading: false },
-        { ref: 'uploaded-a3.png', uploading: false }
+        { ref: 'uploaded-a3.png', uploading: false },
       ])
     })
   })

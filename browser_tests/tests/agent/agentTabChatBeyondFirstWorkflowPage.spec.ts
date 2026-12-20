@@ -7,9 +7,9 @@ for (const library of [
   {
     title: 'listed beyond the first page',
     fillerCount: CLOUD_WORKFLOW_PAGE_SIZE,
-    listOffsets: [0, CLOUD_WORKFLOW_PAGE_SIZE - 1]
+    listOffsets: [0, CLOUD_WORKFLOW_PAGE_SIZE - 1],
   },
-  { title: 'in a single-page library', fillerCount: 0, listOffsets: [0] }
+  { title: 'in a single-page library', fillerCount: 0, listOffsets: [0] },
 ]) {
   test.describe(
     `Workflow tabs ${library.title}`,
@@ -18,7 +18,7 @@ for (const library of [
       test.use({ workflowLibraryFillerCount: library.fillerCount })
 
       test('switching tabs opens the chat of each workflow', async ({
-        workflowLibrary
+        workflowLibrary,
       }) => {
         const { chatted, neverChatted, panel } = workflowLibrary
 
@@ -26,10 +26,10 @@ for (const library of [
 
         await expect(workflowLibrary.activeTab(chatted.name)).toBeVisible()
         await expect(panel.userMessageBubbles).toHaveText([
-          workflowLibrary.chattedRequest
+          workflowLibrary.chattedRequest,
         ])
         await expect(workflowLibrary.chatOpenFailure(chatted.name)).toHaveCount(
-          0
+          0,
         )
         await expect(panel.composer).toBeEditable()
 
@@ -39,12 +39,12 @@ for (const library of [
         await expect(panel.suggestedPrompts.first()).toBeVisible()
         await expect(panel.userMessageBubbles).toHaveCount(0)
         await expect(
-          workflowLibrary.chatOpenFailure(neverChatted.name)
+          workflowLibrary.chatOpenFailure(neverChatted.name),
         ).toHaveCount(0)
         expect(new Set(workflowLibrary.chats.workflowListOffsets)).toEqual(
-          new Set(library.listOffsets)
+          new Set(library.listOffsets),
         )
       })
-    }
+    },
   )
 }

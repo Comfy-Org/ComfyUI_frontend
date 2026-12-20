@@ -37,8 +37,8 @@ test.describe('Properties panel - Widget actions menu', { tag: '@ui' }, () => {
       .poll(async () =>
         Math.abs(
           (await panel.widgetActionLabelLeft('Rename')) -
-            (await panel.widgetActionLabelLeft('Favorite'))
-        )
+            (await panel.widgetActionLabelLeft('Favorite')),
+        ),
       )
       .toBeLessThan(1)
   })

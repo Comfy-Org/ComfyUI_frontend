@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   docOpsResultFrame,
-  docUpdateFrame
+  docUpdateFrame,
 } from './__fixtures__/docFrameClient'
 import { parseServerDocFrame } from './docFrameClient'
 
@@ -18,21 +18,21 @@ const invalidResultFrames: [string, DocOpsResultWireData][] = [
   ['a non-array applied value', { ok: true, seq: 1, applied: 'op-1' }],
   [
     'an lww-dropped id absent from skipped',
-    { ok: true, skipped: ['op-1'], lww_dropped: ['op-2'] }
+    { ok: true, skipped: ['op-1'], lww_dropped: ['op-2'] },
   ],
   ['an empty operation identity', { ok: true, applied: [''] }],
   ['an operation identity with controls', { ok: true, applied: ['op\n1'] }],
   ['an oversized operation identity', { ok: true, applied: ['x'.repeat(129)] }],
   [
     'too many operation identities',
-    { ok: true, applied: Array.from({ length: 257 }, () => 'x') }
-  ]
+    { ok: true, applied: Array.from({ length: 257 }, () => 'x') },
+  ],
 ]
 
 describe('document frame result arrays and acknowledgements', () => {
   it('rejects a doc_update with a non-string op id', () => {
     expect(
-      parseServerDocFrame(docUpdateFrame({ op_ids: ['op-1', 2] }))
+      parseServerDocFrame(docUpdateFrame({ op_ids: ['op-1', 2] })),
     ).toBeNull()
   })
 
@@ -43,8 +43,8 @@ describe('document frame result arrays and acknowledgements', () => {
         workflowId: 'wf-1',
         seq: 1,
         lineageSeq: 1,
-        update: new Uint8Array([1])
-      }
+        update: new Uint8Array([1]),
+      },
     })
   })
 
@@ -63,17 +63,17 @@ describe('document frame result arrays and acknowledgements', () => {
         failed: {
           op_id: 'op-2',
           code: 'invalid_op',
-          message: 'invalid operation'
-        }
-      })
+          message: 'invalid operation',
+        },
+      }),
     ).toEqual({
       type: 'doc_ops_result',
       data: {
         workflowId: 'wf-1',
         ok: false,
         applied: ['op-1'],
-        skipped: []
-      }
+        skipped: [],
+      },
     })
   })
 
@@ -83,8 +83,8 @@ describe('document frame result arrays and acknowledgements', () => {
         ok: false,
         code: 'invalid_op',
         message: 'invalid operation',
-        failed: { index: 0, code: 'invalid_op', message: 'invalid operation' }
-      })
+        failed: { index: 0, code: 'invalid_op', message: 'invalid operation' },
+      }),
     ).toEqual({
       type: 'doc_ops_result',
       data: {
@@ -94,8 +94,8 @@ describe('document frame result arrays and acknowledgements', () => {
         skipped: [],
         code: 'invalid_op',
         message: 'invalid operation',
-        failed: { index: 0, code: 'invalid_op', message: 'invalid operation' }
-      }
+        failed: { index: 0, code: 'invalid_op', message: 'invalid operation' },
+      },
     })
   })
 
@@ -106,8 +106,8 @@ describe('document frame result arrays and acknowledgements', () => {
         workflowId: 'wf-1',
         ok: true,
         applied: [],
-        skipped: []
-      }
+        skipped: [],
+      },
     })
   })
 
@@ -119,14 +119,14 @@ describe('document frame result arrays and acknowledgements', () => {
         ok: false,
         applied: [],
         skipped: [],
-        message: 'batch rejected'
-      }
+        message: 'batch rejected',
+      },
     })
   })
 
   it('accepts a relay rejection that omits applied and skipped', () => {
     expect(
-      resultFrame({ ok: false, code: 'invalid_frame', message: 'bad frame' })
+      resultFrame({ ok: false, code: 'invalid_frame', message: 'bad frame' }),
     ).toEqual({
       type: 'doc_ops_result',
       data: {
@@ -135,8 +135,8 @@ describe('document frame result arrays and acknowledgements', () => {
         applied: [],
         skipped: [],
         code: 'invalid_frame',
-        message: 'bad frame'
-      }
+        message: 'bad frame',
+      },
     })
   })
 
@@ -148,8 +148,8 @@ describe('document frame result arrays and acknowledgements', () => {
         ok: true,
         seq: 7,
         applied: ['op-1'],
-        skipped: []
-      }
+        skipped: [],
+      },
     })
   })
 
@@ -161,8 +161,8 @@ describe('document frame result arrays and acknowledgements', () => {
         ok: true,
         seq: 7,
         applied: [],
-        skipped: ['op-1']
-      }
+        skipped: ['op-1'],
+      },
     })
   })
 
@@ -172,8 +172,8 @@ describe('document frame result arrays and acknowledgements', () => {
         ok: true,
         seq: 7,
         skipped: ['op-replay', 'op-overwritten'],
-        lww_dropped: ['op-overwritten']
-      })
+        lww_dropped: ['op-overwritten'],
+      }),
     ).toEqual({
       type: 'doc_ops_result',
       data: {
@@ -182,8 +182,8 @@ describe('document frame result arrays and acknowledgements', () => {
         seq: 7,
         applied: [],
         skipped: ['op-replay', 'op-overwritten'],
-        lwwDropped: ['op-overwritten']
-      }
+        lwwDropped: ['op-overwritten'],
+      },
     })
   })
 
@@ -195,8 +195,8 @@ describe('document frame result arrays and acknowledgements', () => {
         ok: true,
         seq: 1,
         applied: [],
-        skipped: []
-      }
+        skipped: [],
+      },
     })
   })
 
@@ -212,9 +212,9 @@ describe('document frame result arrays and acknowledgements', () => {
           index: 2,
           op_id: 'op-3',
           code: 'invalid_op',
-          message: 'invalid operation'
-        }
-      })
+          message: 'invalid operation',
+        },
+      }),
     ).toEqual({
       type: 'doc_ops_result',
       data: {
@@ -228,9 +228,9 @@ describe('document frame result arrays and acknowledgements', () => {
           index: 2,
           op_id: 'op-3',
           code: 'invalid_op',
-          message: 'invalid operation'
-        }
-      }
+          message: 'invalid operation',
+        },
+      },
     })
   })
 
@@ -243,18 +243,18 @@ describe('document frame result arrays and acknowledgements', () => {
           op_id: 'op-1',
           code: 'invalid_op',
           message: 'invalid operation',
-          private_context: 'must not escape the parser'
-        }
-      })
+          private_context: 'must not escape the parser',
+        },
+      }),
     ).toMatchObject({
       data: {
         failed: {
           index: 0,
           op_id: 'op-1',
           code: 'invalid_op',
-          message: 'invalid operation'
-        }
-      }
+          message: 'invalid operation',
+        },
+      },
     })
     expect(
       resultFrame({
@@ -264,9 +264,9 @@ describe('document frame result arrays and acknowledgements', () => {
           op_id: 'op-1',
           code: 'invalid_op',
           message: 'invalid operation',
-          private_context: 'must not escape the parser'
-        }
-      })?.data
+          private_context: 'must not escape the parser',
+        },
+      })?.data,
     ).not.toHaveProperty('failed.private_context')
   })
 })

@@ -4,7 +4,7 @@ import type { TranslationPipelineConfig } from './config'
 import type {
   LocaleLeafEntry,
   LocaleObject,
-  LocaleTrackedLeaf
+  LocaleTrackedLeaf,
 } from './locale-tree'
 import { getLeaf } from './locale-tree'
 import { countPluralForms, hasBlankPluralForm } from './protected-tokens'
@@ -12,7 +12,7 @@ import { countPluralForms, hasBlankPluralForm } from './protected-tokens'
 function usesEnglishFallback({
   current,
   source,
-  previous
+  previous,
 }: {
   current: LocaleTrackedLeaf | undefined
   source: LocaleTrackedLeaf
@@ -28,7 +28,7 @@ function usesEnglishFallback({
 function hasLocalePluralForms(
   source: string,
   current: string,
-  pluralFormCount: number
+  pluralFormCount: number,
 ): boolean {
   return (
     countPluralForms(source) > 1 &&
@@ -40,7 +40,7 @@ function hasLocalePluralForms(
 
 export type LeafCorrupted = (
   source: LocaleTrackedLeaf,
-  target: LocaleTrackedLeaf
+  target: LocaleTrackedLeaf,
 ) => boolean
 
 function retainLocalePluralForms(
@@ -48,7 +48,7 @@ function retainLocalePluralForms(
   existing: LocaleObject,
   modifiedKeys: ReadonlySet<string>,
   pluralFormCount: number | undefined,
-  leafCorrupted: LeafCorrupted
+  leafCorrupted: LeafCorrupted,
 ): Map<string, LocaleTrackedLeaf> {
   const retained = new Map<string, LocaleTrackedLeaf>()
   if (pluralFormCount === undefined) return retained
@@ -74,7 +74,7 @@ export function partitionLocale({
   policy,
   excludedKeys,
   pluralFormCount,
-  leafCorrupted = () => false
+  leafCorrupted = () => false,
 }: {
   sourceLeaves: ReadonlyMap<string, LocaleLeafEntry>
   previousEnglish: LocaleObject
@@ -98,8 +98,8 @@ export function partitionLocale({
         existing,
         modifiedKeys,
         pluralFormCount,
-        leafCorrupted
-      )
+        leafCorrupted,
+      ),
     }
   for (const [key, leaf] of sourceLeaves) {
     const excluded = excludedKeys.has(key)
@@ -109,7 +109,7 @@ export function partitionLocale({
       usesEnglishFallback({
         current,
         source: leaf.value,
-        previous: getLeaf(previousEnglish, leaf.path)
+        previous: getLeaf(previousEnglish, leaf.path),
       })
     ) {
       omitted.add(key)

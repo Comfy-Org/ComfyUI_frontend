@@ -1,8 +1,9 @@
+import assert from 'node:assert/strict'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 for (const renderer of [
@@ -12,21 +13,21 @@ for (const renderer of [
     enter: (comfyPage: ComfyPage, id: string) =>
       comfyPage.nodeOps
         .getNodeRefById(id)
-        .then((host) => host.navigateIntoSubgraph())
+        .then((host) => host.navigateIntoSubgraph()),
   },
   {
     name: 'Vue',
     tags: ['@subgraph', '@widget', '@vue-nodes'],
     enter: (comfyPage: ComfyPage, id: string) =>
-      comfyPage.vueNodes.enterSubgraph(id)
-  }
+      comfyPage.vueNodes.enterSubgraph(id),
+  },
 ]) {
   test.describe(
     `Subgraph input values in ${renderer.name}`,
     { tag: renderer.tags },
     () => {
       test('edits the identified host without changing its sibling or interior defaults', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const savedValues = () =>
           comfyPage.page.evaluate(() => {
@@ -36,19 +37,19 @@ for (const renderer of [
             return {
               hosts: workflow.nodes.map((node) => ({
                 id: String(node.id),
-                values: node.widgets_values
+                values: node.widgets_values,
               })),
               defaults: workflow.definitions?.subgraphs?.flatMap(
                 (definition) =>
                   definition.nodes?.map((node) => ({
                     id: String(node.id),
-                    values: node.widgets_values
-                  })) ?? []
-              )
+                    values: node.widgets_values,
+                  })) ?? [],
+              ),
             }
           })
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/shared-definition-two-hosts-promoted-text'
+          'subgraphs/shared-definition-two-hosts-promoted-text',
         )
         const initial = await savedValues()
         const { inputPanel: panel } = comfyPage.subgraph
@@ -67,8 +68,8 @@ for (const renderer of [
             ...initial,
             hosts: [
               { id: '11', values: ['boundary-host-a'] },
-              { id: '12', values: [''] }
-            ]
+              { id: '12', values: [''] },
+            ],
           })
         })
 
@@ -83,7 +84,7 @@ for (const renderer of [
             .poll(async () => (await savedValues()).hosts)
             .toEqual([
               { id: '11', values: ['boundary-host-a'] },
-              { id: '12', values: ['boundary-host-b'] }
+              { id: '12', values: ['boundary-host-b'] },
             ])
         })
 
@@ -93,7 +94,7 @@ for (const renderer of [
             .poll(async () => (await savedValues()).hosts)
             .toEqual([
               { id: '11', values: ['boundary-host-a'] },
-              { id: '12', values: [''] }
+              { id: '12', values: [''] },
             ])
           await expect(panel).toHaveAccessibleName('Host B · #12')
           await comfyPage.keyboard.redo()
@@ -101,7 +102,7 @@ for (const renderer of [
             .poll(async () => (await savedValues()).hosts)
             .toEqual([
               { id: '11', values: ['boundary-host-a'] },
-              { id: '12', values: ['boundary-host-b'] }
+              { id: '12', values: ['boundary-host-b'] },
             ])
         })
 
@@ -119,7 +120,7 @@ for (const renderer of [
             await using _pan = await comfyPage.keyboard.hold('Space')
             await comfyPage.canvasOps.pan(
               { x: 2100, y: 1500 },
-              { x: 1100, y: 350 }
+              { x: 1100, y: 350 },
             )
           }
           await expect(panel).not.toBeInViewport()
@@ -141,13 +142,13 @@ for (const renderer of [
               if (!actual) return Number.POSITIVE_INFINITY
               return Math.max(
                 Math.abs(actual.x - expected.x),
-                Math.abs(actual.y - expected.y)
+                Math.abs(actual.y - expected.y),
               )
             })
             .toBeLessThan(1)
         })
       })
-    }
+    },
   )
 }
 
@@ -157,10 +158,10 @@ test.describe(
   () => {
     test('moves the input node with its linked port when dragged by a label row', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-promoted-text'
+        'subgraphs/shared-definition-two-hosts-promoted-text',
       )
       await comfyPage.vueNodes.enterSubgraph('11')
       const target = await comfyPage.nodeOps.getNodeRefById('10')
@@ -169,11 +170,11 @@ test.describe(
 
       await test.step('Dragging the clip label row moves the node, its port and its link together', async () => {
         const before = await inputPanel.boundingBox()
-        if (!before) throw new Error('Expected the input node')
+        assert(before, 'Expected the input node')
         const slot = await comfyPage.subgraph.getInputSlot('clip').getPosition()
         await comfyMouse.dragElementBy(
           inputPanel.getByText('clip', { exact: true }),
-          { x: 20, y: 30 }
+          { x: 20, y: 30 },
         )
         await expect
           .poll(async () => (await inputPanel.boundingBox())?.x)
@@ -192,7 +193,7 @@ test.describe(
             origin_id: '-10',
             origin_slot: 0,
             target_id: target.id,
-            target_slot: 1
+            target_slot: 1,
           })
       })
     })
@@ -202,21 +203,21 @@ test.describe(
       { tag: '@widget' },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/shared-definition-two-hosts-promoted-text'
+          'subgraphs/shared-definition-two-hosts-promoted-text',
         )
         await comfyPage.vueNodes.enterSubgraph('11')
         const sampler = await comfyPage.nodeOps.getNodeRefByType(
           'KSampler',
-          true
+          true,
         )
         const samplerSteps = new VueNodeFixture(
-          comfyPage.vueNodes.getNodeLocator(String(sampler.id))
+          comfyPage.vueNodes.getNodeLocator(String(sampler.id)),
         ).getSlot('steps')
         const { inputPanel, inputPorts, addInputSocket } = comfyPage.subgraph
         const steps = comfyPage.subgraph.inputSocket('steps')
         const stepsWidget = inputPanel.getByRole('spinbutton', {
           name: 'steps',
-          exact: true
+          exact: true,
         })
 
         await test.step('Dragging the empty socket to a widget input creates its native promoted control', async () => {
@@ -238,7 +239,7 @@ test.describe(
           await expect(steps).toHaveCount(1)
           await expect(stepsWidget).toHaveCount(0)
         })
-      }
+      },
     )
 
     test(
@@ -246,14 +247,14 @@ test.describe(
       { tag: '@widget' },
       async ({ comfyMouse, comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-promoted-int-text-with-primitives'
+          'subgraphs/subgraph-promoted-int-text-with-primitives',
         )
         const source = await comfyPage.nodeOps.getNodeRefById('3')
         const host = await comfyPage.nodeOps.getNodeRefById('1')
         const otherConsumer = await comfyPage.nodeOps.getNodeRefById('5')
         const reroute = await comfyPage.nodeOps.addNode('Reroute', undefined, {
           x: 360,
-          y: 600
+          y: 600,
         })
         const panel = comfyPage.subgraph.inputPanel
 
@@ -263,21 +264,21 @@ test.describe(
             .dragTo(
               comfyPage.vueNodes.getInputSlotConnectionDot(
                 String(reroute.id),
-                0
-              )
+                0,
+              ),
             )
           await comfyPage.vueNodes
             .getOutputSlotConnectionDot(String(reroute.id), 0)
             .dragTo(
-              comfyPage.vueNodes.getInputSlotConnectionDot(String(host.id), 0)
+              comfyPage.vueNodes.getInputSlotConnectionDot(String(host.id), 0),
             )
           await comfyPage.vueNodes
             .getOutputSlotConnectionDot(String(reroute.id), 0)
             .dragTo(
               comfyPage.vueNodes.getInputSlotConnectionDot(
                 String(otherConsumer.id),
-                0
-              )
+                0,
+              ),
             )
         })
 
@@ -285,10 +286,10 @@ test.describe(
           await comfyPage.vueNodes.enterSubgraph('1')
           await expect(panel.getByText(/← .* #3$/)).toBeVisible()
           await expect(
-            panel.getByRole('img', { name: 'Shared source', exact: true })
+            panel.getByRole('img', { name: 'Shared source', exact: true }),
           ).toBeVisible()
           await expect(
-            panel.getByRole('textbox', { name: 'value', exact: true })
+            panel.getByRole('textbox', { name: 'value', exact: true }),
           ).toHaveValue('external prompt')
           await comfyPage.subgraph.fillInput('value', 'edited upstream source')
         })
@@ -296,7 +297,7 @@ test.describe(
         await test.step('Right-clicking a boundary widget opens its port menu, not the selected interior node menu', async () => {
           const interior = await comfyPage.nodeOps.getNodeRefByType(
             'CLIPTextEncode',
-            true
+            true,
           )
           await comfyPage.vueNodes
             .getNodeLocator(String(interior.id))
@@ -309,19 +310,22 @@ test.describe(
             await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
           await comfyMouse.clickCenter(
             panel.getByRole('spinbutton', { name: 'width', exact: true }),
-            { button: 'right' }
+            { button: 'right' },
           )
           const { ariaMenu, litegraphMenu, litegraphContextMenu } =
             comfyPage.contextMenu
           await expect(ariaMenu).toHaveCount(1)
           await expect(
-            ariaMenu.getByRole('menuitem', { name: 'Rename Slot', exact: true })
+            ariaMenu.getByRole('menuitem', {
+              name: 'Rename Slot',
+              exact: true,
+            }),
           ).toBeVisible()
           await expect(litegraphMenu.or(litegraphContextMenu)).toBeHidden()
           await comfyPage.page.keyboard.press('Escape')
           await expect(ariaMenu).toBeHidden()
           expect(
-            await comfyPage.nodeOps.getSerializedGraphWithoutViewport()
+            await comfyPage.nodeOps.getSerializedGraphWithoutViewport(),
           ).toEqual(before)
         })
 
@@ -334,14 +338,14 @@ test.describe(
           await expect(
             comfyPage.vueNodes
               .getNodeLocator('3')
-              .getByRole('textbox', { name: 'value', exact: true })
+              .getByRole('textbox', { name: 'value', exact: true }),
           ).toHaveValue('edited upstream source')
           await (await source.getOutput(0)).expectLinkCount(1)
           await (await reroute.getOutput(0)).expectLinkCount(2)
           await (await host.getInput(0)).expectLinkCount(1)
           await (await otherConsumer.getInput(0)).expectLinkCount(1)
         })
-      }
+      },
     )
 
     test(
@@ -349,7 +353,7 @@ test.describe(
       { tag: '@widget' },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/subgraph-promoted-int-text-with-primitives'
+          'subgraphs/subgraph-promoted-int-text-with-primitives',
         )
         const panel = comfyPage.subgraph.inputPanel
 
@@ -358,7 +362,7 @@ test.describe(
             await comfyPage.vueNodes
               .getOutputSlotConnectionDot('2', 0)
               .dragTo(
-                comfyPage.vueNodes.getInputSlotConnectionDot('1', inputIndex)
+                comfyPage.vueNodes.getInputSlotConnectionDot('1', inputIndex),
               )
           }
         })
@@ -367,13 +371,13 @@ test.describe(
           await comfyPage.vueNodes.enterSubgraph('1')
           await expect(panel.getByText(/← .* #2$/)).toHaveCount(2)
           await expect(
-            panel.getByRole('spinbutton', { name: 'value', exact: true })
+            panel.getByRole('spinbutton', { name: 'value', exact: true }),
           ).toHaveCount(1)
           await expect(
-            panel.getByText('Shared source', { exact: true })
+            panel.getByText('Shared source', { exact: true }),
           ).toBeVisible()
         })
-      }
+      },
     )
 
     test(
@@ -381,7 +385,7 @@ test.describe(
       { tag: '@widget' },
       async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'subgraphs/shared-definition-two-hosts-promoted-text'
+          'subgraphs/shared-definition-two-hosts-promoted-text',
         )
         await comfyPage.vueNodes.enterSubgraph('11')
         const panel = comfyPage.subgraph.inputPanel
@@ -390,15 +394,14 @@ test.describe(
           panel.or(input).evaluateAll((elements) =>
             elements.map((element) => ({
               width: element.clientWidth,
-              height: element.clientHeight
-            }))
+              height: element.clientHeight,
+            })),
           )
         await comfyPage.subgraph.fillInput('text', 'resized instance text')
         const before = await panel.boundingBox()
         const textBefore = await input.boundingBox()
-        if (!before || !textBefore) {
-          throw new Error('Expected the input node and native textarea')
-        }
+        assert(before, 'Expected the input node and native textarea')
+        assert(textBefore, 'Expected the input node and native textarea')
 
         await test.step('Drag the native southeast resize handle', async () => {
           await new VueNodeFixture(panel).resizeFromCorner('SE', 120, 100)
@@ -425,27 +428,27 @@ test.describe(
           await comfyPage.vueNodes.enterSubgraph('11')
           await expect.poll(sizes).toEqual(resized)
         })
-      }
+      },
     )
 
     test('creates outputs by dragging to and from the trailing empty port', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'subgraphs/shared-definition-two-hosts-promoted-text'
+        'subgraphs/shared-definition-two-hosts-promoted-text',
       )
       await comfyPage.vueNodes.enterSubgraph('11')
       const { outputPorts, addOutputSocket } = comfyPage.subgraph
       const sampler = await comfyPage.nodeOps.getNodeRefByType('KSampler', true)
       const encoder = await comfyPage.nodeOps.getNodeRefByType(
         'CLIPTextEncode',
-        true
+        true,
       )
 
       await test.step('Drag from the empty port to an interior output', async () => {
         await expect(outputPorts).toHaveCount(0)
         await addOutputSocket.dragTo(
-          comfyPage.vueNodes.getOutputSlotConnectionDot(String(sampler.id), 0)
+          comfyPage.vueNodes.getOutputSlotConnectionDot(String(sampler.id), 0),
         )
         await expect(outputPorts).toHaveCount(1)
         await expect(outputPorts.first()).toHaveAccessibleName('LATENT')
@@ -461,5 +464,5 @@ test.describe(
         await (await encoder.getOutput(0)).expectLinkCount(1)
       })
     })
-  }
+  },
 )

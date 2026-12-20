@@ -90,5 +90,5 @@ export const MODEL_NODE_MAPPINGS: ReadonlyArray<
 
   ['loras', 'WanVideoLoraSelect', 'lora'],
 
-  ['loras', 'LTXICLoRALoaderModelOnly', 'lora_name']
+  ['loras', 'LTXICLoRALoaderModelOnly', 'lora_name'],
 ] as const satisfies ReadonlyArray<readonly [string, string, string | RegExp]>

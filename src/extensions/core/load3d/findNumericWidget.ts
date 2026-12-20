@@ -2,9 +2,9 @@ import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
 
 export function findNumericWidget(
   widgets: IBaseWidget[] | undefined,
-  name: string
+  name: string,
 ): INumericWidget | undefined {
   return widgets?.find(
-    (w): w is INumericWidget => w.name === name && w.type === 'number'
+    (w): w is INumericWidget => w.name === name && w.type === 'number',
   )
 }

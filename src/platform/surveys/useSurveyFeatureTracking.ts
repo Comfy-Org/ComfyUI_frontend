@@ -9,7 +9,7 @@ export function useSurveyFeatureTracking(featureId: string) {
   if (config?.enabled === false || !config) {
     return {
       trackFeatureUsed: () => {},
-      useCount: computed(() => 0)
+      useCount: computed(() => 0),
     }
   }
 
@@ -17,6 +17,6 @@ export function useSurveyFeatureTracking(featureId: string) {
 
   return {
     trackFeatureUsed: trackUsage,
-    useCount
+    useCount,
   }
 }

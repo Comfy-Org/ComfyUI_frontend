@@ -8,7 +8,7 @@ export type NodePackId = string
 export type RegistryPack = components['schemas']['Node']
 export type MergedNodePack = RegistryPack & AlgoliaNodePack
 export const isMergedNodePack = (
-  nodePack: RegistryPack | AlgoliaNodePack
+  nodePack: RegistryPack | AlgoliaNodePack,
 ): nodePack is MergedNodePack => 'comfy_nodes' in nodePack
 
 export const IsInstallingKey: InjectionKey<Ref<boolean>> =
@@ -22,7 +22,7 @@ export enum ManagerTab {
   Conflicting = 'conflicting',
   Workflow = 'workflow',
   Missing = 'missing',
-  Unresolved = 'unresolved'
+  Unresolved = 'unresolved',
 }
 
 export type TaskLog = {
@@ -41,7 +41,7 @@ export enum SortableAlgoliaField {
   Created = 'create_time',
   Updated = 'update_time',
   Publisher = 'publisher_id',
-  Name = 'name'
+  Name = 'name',
 }
 
 export interface ManagerState {

@@ -8,7 +8,7 @@ const FEATURE_USAGE_KEY = 'Comfy.FeatureUsage'
 const mockDistribution = vi.hoisted(() => ({
   isNightly: true,
   isCloud: false,
-  isDesktop: false
+  isDesktop: false,
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -20,13 +20,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return mockDistribution.isDesktop
-  }
+  },
 }))
 
 describe('useSurveyEligibility', () => {
   const defaultConfig = {
     featureId: 'test-feature',
-    typeformId: 'abc123'
+    typeformId: 'abc123',
   }
 
   beforeEach(() => {
@@ -40,7 +40,7 @@ describe('useSurveyEligibility', () => {
     existing[featureId] = {
       useCount,
       firstUsed: Date.now() - 1000,
-      lastUsed: Date.now()
+      lastUsed: Date.now(),
     }
     localStorage.setItem(FEATURE_USAGE_KEY, JSON.stringify(existing))
   }
@@ -94,7 +94,7 @@ describe('useSurveyEligibility', () => {
 
       const { isEligible } = useSurveyEligibility({
         ...defaultConfig,
-        triggerThreshold: 10
+        triggerThreshold: 10,
       })
 
       expect(isEligible.value).toBe(false)
@@ -106,8 +106,8 @@ describe('useSurveyEligibility', () => {
         SURVEY_STATE_KEY,
         JSON.stringify({
           optedOut: false,
-          seenSurveys: { 'test-feature': Date.now() }
-        })
+          seenSurveys: { 'test-feature': Date.now() },
+        }),
       )
 
       const { isEligible } = useSurveyEligibility(defaultConfig)
@@ -122,8 +122,8 @@ describe('useSurveyEligibility', () => {
         SURVEY_STATE_KEY,
         JSON.stringify({
           optedOut: false,
-          seenSurveys: { 'other-feature': threeDaysAgo }
-        })
+          seenSurveys: { 'other-feature': threeDaysAgo },
+        }),
       )
 
       const { isEligible } = useSurveyEligibility(defaultConfig)
@@ -138,8 +138,8 @@ describe('useSurveyEligibility', () => {
         SURVEY_STATE_KEY,
         JSON.stringify({
           optedOut: false,
-          seenSurveys: { 'other-feature': fiveDaysAgo }
-        })
+          seenSurveys: { 'other-feature': fiveDaysAgo },
+        }),
       )
 
       const { isEligible } = useSurveyEligibility(defaultConfig)
@@ -153,8 +153,8 @@ describe('useSurveyEligibility', () => {
         SURVEY_STATE_KEY,
         JSON.stringify({
           optedOut: true,
-          seenSurveys: {}
-        })
+          seenSurveys: {},
+        }),
       )
 
       const { isEligible } = useSurveyEligibility(defaultConfig)
@@ -167,7 +167,7 @@ describe('useSurveyEligibility', () => {
 
       const { isEligible } = useSurveyEligibility({
         ...defaultConfig,
-        enabled: false
+        enabled: false,
       })
 
       expect(isEligible.value).toBe(false)
@@ -206,8 +206,8 @@ describe('useSurveyEligibility', () => {
         SURVEY_STATE_KEY,
         JSON.stringify({
           optedOut: true,
-          seenSurveys: { 'test-feature': Date.now() }
-        })
+          seenSurveys: { 'test-feature': Date.now() },
+        }),
       )
 
       const { isEligible, resetState } = useSurveyEligibility(defaultConfig)
@@ -224,7 +224,7 @@ describe('useSurveyEligibility', () => {
     it('exposes delayMs from config', () => {
       const { delayMs } = useSurveyEligibility({
         ...defaultConfig,
-        delayMs: 10000
+        delayMs: 10000,
       })
 
       expect(delayMs.value).toBe(10000)
@@ -238,8 +238,8 @@ describe('useSurveyEligibility', () => {
         SURVEY_STATE_KEY,
         JSON.stringify({
           optedOut: false,
-          seenSurveys: { 'test-feature': 1000 }
-        })
+          seenSurveys: { 'test-feature': 1000 },
+        }),
       )
 
       const { isEligible } = useSurveyEligibility(defaultConfig)

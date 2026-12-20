@@ -12,7 +12,7 @@ const { t } = useI18n()
 
 const { remaining } = useCountdown(CLOSE_AFTER_SECONDS, {
   immediate: closesItself,
-  onComplete: () => emit('close')
+  onComplete: () => emit('close'),
 })
 </script>
 

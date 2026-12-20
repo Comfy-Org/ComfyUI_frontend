@@ -15,5 +15,5 @@ export const dynamicPromptsExtension: ComfyExtension = {
         }
       }
     }
-  }
+  },
 }

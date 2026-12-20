@@ -17,10 +17,10 @@ const router = createRouter({
     {
       path: '/cloud/login',
       name: 'cloud-login',
-      component: { template: '<div />' }
+      component: { template: '<div />' },
     },
-    { path: '/:pathMatch(.*)*', component: { template: '<div />' } }
-  ]
+    { path: '/:pathMatch(.*)*', component: { template: '<div />' } },
+  ],
 })
 
 async function askForFreshSignIn() {
@@ -30,7 +30,7 @@ async function askForFreshSignIn() {
       setup() {
         ask = useFreshSignIn().askForFreshSignIn
         return () => null
-      }
+      },
     }),
     {
       global: {
@@ -38,11 +38,11 @@ async function askForFreshSignIn() {
           createI18n({
             legacy: false,
             locale: 'en',
-            messages: { en: enMessages }
-          })
-        ]
-      }
-    }
+            messages: { en: enMessages },
+          }),
+        ],
+      },
+    },
   )
   await ask()
 }
@@ -62,13 +62,13 @@ describe('useFreshSignIn', () => {
     expect(useDialogService().confirm).toHaveBeenCalledWith({
       title: 'Re-authentication Required',
       message:
-        'For security reasons, this action requires you to sign in again. Would you like to proceed?'
+        'For security reasons, this action requires you to sign in again. Would you like to proceed?',
     })
     const href = vi.mocked(location.assign).mock.calls[0][0] as string
     const query = new URL(href, 'http://app').searchParams
     expect(query.get('switchAccount')).toBe('true')
     expect(decodeURIComponent(query.get('previousFullPath') ?? '')).toBe(
-      '/workflows?tab=recent&settings=account'
+      '/workflows?tab=recent&settings=account',
     )
   })
 

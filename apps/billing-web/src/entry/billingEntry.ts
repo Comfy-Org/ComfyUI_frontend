@@ -4,7 +4,7 @@ import type { Ref } from 'vue'
 import type {
   BillingEntry,
   BillingEntryErrorCode,
-  BillingEntryResult
+  BillingEntryResult,
 } from '@comfyorg/billing-contract'
 
 const entry = ref<BillingEntry | undefined>()
@@ -20,7 +20,7 @@ export function useBillingEntry(): BillingEntryState {
 }
 
 export function recordBillingEntry(
-  result: BillingEntryResult | undefined
+  result: BillingEntryResult | undefined,
 ): void {
   entry.value = result?.status === 'ok' ? result.entry : undefined
   error.value = result?.status === 'error' ? result.code : undefined

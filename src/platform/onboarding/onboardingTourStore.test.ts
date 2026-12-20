@@ -9,7 +9,7 @@ import { useAppMode } from '@/composables/useAppMode'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   OnboardingTourStepStage,
-  OnboardingTourStepMetadata
+  OnboardingTourStepMetadata,
 } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
@@ -24,13 +24,13 @@ import type { AppMode } from '@comfyorg/graph-model/appMode'
 import {
   clearCoachmarks,
   registerCoachmark,
-  unregisterCoachmark
+  unregisterCoachmark,
 } from './coachmarkRegistry'
 import {
   FIRST_RUN_COACH_IDS,
   TOUR_SEEN_SETTING,
   registerTour,
-  tourDefinition
+  tourDefinition,
 } from './onboardingTours'
 import type { CoachId, CoachStep } from './onboardingTours'
 import { useOnboardingTourStore } from './onboardingTourStore'
@@ -47,7 +47,7 @@ const APP_MODE_TARGETS: CoachId[] = [
   'inputs-list',
   'app-run-button',
   'outputs',
-  'assets-panel'
+  'assets-panel',
 ]
 
 function seenTours(): string[] {
@@ -79,7 +79,7 @@ function shownCoachId(step: CoachStep | null | undefined) {
 function shownCount(coachId?: CoachId) {
   return trackOnboardingTour.mock.calls.filter(
     ([stage, meta]) =>
-      stage === 'step_shown' && (!coachId || meta.coach_id === coachId)
+      stage === 'step_shown' && (!coachId || meta.coach_id === coachId),
   ).length
 }
 
@@ -93,7 +93,7 @@ beforeEach(async () => {
     (key: string, value: unknown) => {
       Object.assign(useSettingStore().settingValues, { [key]: value })
       return Promise.resolve({ status: 'saved' })
-    }
+    },
   )
 })
 
@@ -124,7 +124,7 @@ describe('onboardingTourStore', () => {
   }
 
   function registerAppModeTargets(
-    ids: CoachId[] = APP_MODE_TARGETS
+    ids: CoachId[] = APP_MODE_TARGETS,
   ): Map<CoachId, HTMLElement> {
     return new Map(ids.map((id) => [id, mountTarget(id)]))
   }
@@ -202,7 +202,7 @@ describe('onboardingTourStore', () => {
 
     expect(store.step).toBeNull()
     const skipped = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped?.[1]).toMatchObject({ skip_reason: 'trigger_lost' })
   })
@@ -228,7 +228,7 @@ describe('onboardingTourStore', () => {
     expect(seenTours()).toContain('appMode')
 
     const skipped = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped?.[1]).toMatchObject({ skip_reason: 'user' })
   })
@@ -241,11 +241,11 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.activeTour,
-        'a reserved tour that reads as no tour is the gap this phase exists to close'
+        'a reserved tour that reads as no tour is the gap this phase exists to close',
       ).toBe('appMode')
       expect(
         store.tourStarted,
-        'nothing of it has run, so anything tearing a tour down has nothing to do'
+        'nothing of it has run, so anything tearing a tour down has nothing to do',
       ).toBe(false)
       expect(store.step).toBeNull()
       expect(startedCount()).toBe(0)
@@ -322,13 +322,13 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.activeTour,
-        'a reservation is not a tour the user can have skipped'
+        'a reservation is not a tour the user can have skipped',
       ).toBe('appMode')
       expect(trackOnboardingTour).not.toHaveBeenCalled()
       expect(store.lastEnding).toBeNull()
       expect(
         seenTours(),
-        'marking it seen would spend the tour the user never had'
+        'marking it seen would spend the tour the user never had',
       ).not.toContain('appMode')
     })
 
@@ -341,7 +341,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.activeTour,
-        'the engine cannot know whether the holder has more to undo, so it waits to be told'
+        'the engine cannot know whether the holder has more to undo, so it waits to be told',
       ).toBe('appMode')
       expect(store.releaseTour('appMode')).toBe(true)
       expect(store.activeTour).toBeNull()
@@ -356,7 +356,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.lastEnding,
-        'a running tour has not ended, so nothing may act on how it did'
+        'a running tour has not ended, so nothing may act on how it did',
       ).toBeNull()
     })
 
@@ -370,7 +370,7 @@ describe('onboardingTourStore', () => {
       expect(store.lastEnding).toEqual({
         tour: 'appMode',
         outcome: 'skipped',
-        skipReason: 'user'
+        skipReason: 'user',
       })
     })
 
@@ -383,11 +383,11 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.lastEnding,
-        'whatever follows the tour has to tell this apart from a finished one'
+        'whatever follows the tour has to tell this apart from a finished one',
       ).toEqual({
         tour: 'appMode',
         outcome: 'skipped',
-        skipReason: 'target_timeout'
+        skipReason: 'target_timeout',
       })
     })
 
@@ -405,7 +405,7 @@ describe('onboardingTourStore', () => {
       expect(store.lastEnding).toEqual({
         tour: 'appMode',
         outcome: 'skipped',
-        skipReason: 'trigger_lost'
+        skipReason: 'trigger_lost',
       })
     })
 
@@ -422,7 +422,7 @@ describe('onboardingTourStore', () => {
 
       expect(store.lastEnding).toEqual({
         tour: 'appMode',
-        outcome: 'completed'
+        outcome: 'completed',
       })
     })
 
@@ -438,7 +438,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.lastEnding,
-        'a run still going has no ending, and the last one does not speak for it'
+        'a run still going has no ending, and the last one does not speak for it',
       ).toBeNull()
     })
   })
@@ -455,7 +455,7 @@ describe('onboardingTourStore', () => {
     expect(store.waitingForTarget).toBe(true)
     expect(
       store.step?.name,
-      'blanking the card while a target is awaited reads as the tour dying'
+      'blanking the card while a target is awaited reads as the tour dying',
     ).toBe('landing')
   })
 
@@ -469,19 +469,19 @@ describe('onboardingTourStore', () => {
     expect(seenTours()).not.toContain('appMode')
 
     const skipped = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped?.[1]).toMatchObject({
       step_number: 1,
       coach_id: 'inputs-list',
-      skip_reason: 'target_timeout'
+      skip_reason: 'target_timeout',
     })
 
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'error',
-        description: 'Something went wrong showing this tour'
-      })
+        description: 'Something went wrong showing this tour',
+      }),
     )
   })
 
@@ -524,7 +524,7 @@ describe('onboardingTourStore', () => {
     await vi.advanceTimersByTimeAsync(8000)
 
     const skipped = trackOnboardingTour.mock.calls.filter(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped).toHaveLength(1)
     expect(skipped[0]?.[1]).toMatchObject({ skip_reason: 'user' })
@@ -544,7 +544,7 @@ describe('onboardingTourStore', () => {
     expect(store.step).toBeNull()
     expect(seenTours()).not.toContain('appMode')
     const skipped = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped?.[1]).toMatchObject({ skip_reason: 'trigger_lost' })
 
@@ -591,7 +591,7 @@ describe('onboardingTourStore', () => {
 
     expect(seenTours()).toContain('appMode')
     const completed = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'completed'
+      ([stage]) => stage === 'completed',
     )
     expect(completed).toBeTruthy()
     expect(completed?.[1]).not.toHaveProperty('skip_reason')
@@ -599,7 +599,7 @@ describe('onboardingTourStore', () => {
 
   it('opens the assets sidebar tab and resolves its deferred panel on the assets step', async () => {
     registerAppModeTargets(
-      APP_MODE_TARGETS.filter((id) => id !== 'assets-panel')
+      APP_MODE_TARGETS.filter((id) => id !== 'assets-panel'),
     )
     const store = mountStore()
     store.replayTour('appMode')
@@ -664,7 +664,7 @@ describe('onboardingTourStore', () => {
 
     expect(
       store.canGoBack,
-      'there is no step before this one, so Back would show step -1'
+      'there is no step before this one, so Back would show step -1',
     ).toBe(false)
   })
 
@@ -705,12 +705,12 @@ describe('onboardingTourStore', () => {
     await nextTick()
 
     const started = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'started'
+      ([stage]) => stage === 'started',
     )
     expect(started?.[1]).toEqual({ tour: 'appMode', step_count: 4 })
 
     const landingShown = trackOnboardingTour.mock.calls.find(
-      ([stage]) => stage === 'step_shown'
+      ([stage]) => stage === 'step_shown',
     )
     expect(landingShown?.[1]).toEqual({ tour: 'appMode', step_count: 4 })
 
@@ -723,7 +723,7 @@ describe('onboardingTourStore', () => {
       tour: 'appMode',
       step_count: 4,
       step_number: 1,
-      coach_id: 'inputs-list'
+      coach_id: 'inputs-list',
     })
   })
 
@@ -739,7 +739,7 @@ describe('onboardingTourStore', () => {
 
     expect(store.step?.kind).not.toBe('landing')
     const skipped = trackOnboardingTour.mock.calls.some(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped).toBe(false)
   })
@@ -754,17 +754,17 @@ describe('onboardingTourStore', () => {
     expect(shownCoachId(store.step)).toBe('inputs-list')
 
     const el = targets.get('inputs-list')
-    if (!el) throw new Error('no inputs target')
+    assert.exists(el, 'no inputs target')
     unregisterCoachmark('inputs-list', el)
     await nextTick()
 
     expect(
       store.step,
-      'a tour must not keep describing something that has gone'
+      'a tour must not keep describing something that has gone',
     ).toBeNull()
     expect(
       seenTours(),
-      'the user never got this tour, so it must be offered again'
+      'the user never got this tour, so it must be offered again',
     ).not.toContain('appMode')
   })
 
@@ -778,7 +778,7 @@ describe('onboardingTourStore', () => {
     expect(shownCoachId(store.step)).toBe('inputs-list')
 
     const el = targets.get('inputs-list')
-    if (!el) throw new Error('no inputs target')
+    assert.exists(el, 'no inputs target')
     enterApp('graph', false)
     unregisterCoachmark('inputs-list', el)
     await nextTick()
@@ -786,10 +786,10 @@ describe('onboardingTourStore', () => {
     expect(store.activeTour).toBeNull()
     expect(
       useToast().toasts,
-      'leaving app mode is an ordinary thing to do, so it must not read as an error'
+      'leaving app mode is an ordinary thing to do, so it must not read as an error',
     ).toEqual([])
     const skipped = trackOnboardingTour.mock.calls.findLast(
-      ([stage]) => stage === 'skipped'
+      ([stage]) => stage === 'skipped',
     )
     expect(skipped?.[1]).toMatchObject({ skip_reason: 'trigger_lost' })
   })
@@ -833,7 +833,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.step?.name,
-        'a card that waits out the camera flight jumps at the end of it'
+        'a card that waits out the camera flight jumps at the end of it',
       ).toBe('inputs')
 
       settle()
@@ -857,7 +857,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.step?.name,
-        'a second Next during the camera flight must not be swallowed'
+        'a second Next during the camera flight must not be swallowed',
       ).toBe('run')
     })
 
@@ -870,7 +870,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.step,
-        'a card placed before its step has framed itself reads as a glitch'
+        'a card placed before its step has framed itself reads as a glitch',
       ).toBeNull()
 
       settle()
@@ -882,9 +882,9 @@ describe('onboardingTourStore', () => {
     it('ends the tour when onEnter throws, rather than showing the step', async () => {
       registerAppModeTargets()
       const steps = tourDefinition('appMode')
-      if (!Array.isArray(steps)) throw new Error('appMode tour is not a list')
+      assert(Array.isArray(steps), 'appMode tour is not a list')
       const target = steps.find((s) => s.name === 'inputs')
-      if (!target) throw new Error('no inputs step')
+      assert.exists(target, 'no inputs step')
       const original = target.onEnter
       restoreOnEnter.push(() => {
         target.onEnter = original
@@ -900,12 +900,12 @@ describe('onboardingTourStore', () => {
 
       expect(
         shownCount('inputs-list'),
-        'a step whose setup failed was never presented'
+        'a step whose setup failed was never presented',
       ).toBe(0)
       expect(store.step).toBeNull()
       expect(
         seenTours(),
-        'a tour cut short by a failure must be offered again'
+        'a tour cut short by a failure must be offered again',
       ).not.toContain('appMode')
       expect(useToast().toasts).toHaveLength(1)
     })
@@ -921,7 +921,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         shownCount('inputs-list'),
-        'a step still framing itself has not been shown to anyone'
+        'a step still framing itself has not been shown to anyone',
       ).toBe(0)
 
       settle()
@@ -945,7 +945,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         signal.aborted,
-        'a superseded step keeps working on a card the user has already left'
+        'a superseded step keeps working on a card the user has already left',
       ).toBe(true)
       settle()
       await nextTick()
@@ -969,7 +969,7 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.step,
-        'a superseded attempt must not end the tour that replaced it'
+        'a superseded attempt must not end the tour that replaced it',
       ).not.toBeNull()
       expect(useToast().toasts).toHaveLength(0)
       attempts.forEach((attempt) => attempt.settle())
@@ -998,11 +998,11 @@ describe('onboardingTourStore', () => {
 
       expect(
         store.step,
-        'Back is a plain navigation, not a reason to end the tour'
+        'Back is a plain navigation, not a reason to end the tour',
       ).not.toBeNull()
       expect(useToast().toasts).toHaveLength(0)
       expect(
-        trackOnboardingTour.mock.calls.filter(([stage]) => stage === 'skipped')
+        trackOnboardingTour.mock.calls.filter(([stage]) => stage === 'skipped'),
       ).toHaveLength(0)
     })
   })
@@ -1011,7 +1011,7 @@ describe('onboardingTourStore', () => {
     it('skips the appMode run step for a viewer so the tour completes without an error toast and is marked seen', async () => {
       try {
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1033,7 +1033,7 @@ describe('onboardingTourStore', () => {
         expect(useToast().toasts).toHaveLength(0)
         expect(store.lastEnding).toEqual({
           tour: 'appMode',
-          outcome: 'completed'
+          outcome: 'completed',
         })
         expect(seenTours()).toContain('appMode')
       } finally {
@@ -1045,7 +1045,7 @@ describe('onboardingTourStore', () => {
       const previousFirstRun = tourDefinition('firstRun')
       try {
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1059,7 +1059,7 @@ describe('onboardingTourStore', () => {
             name: 'prompt.t2i',
             coachId: FIRST_RUN_COACH_IDS.prompt,
             placement: 'auto',
-            deferTarget: true
+            deferTarget: true,
           },
           {
             kind: 'spotlight',
@@ -1067,15 +1067,15 @@ describe('onboardingTourStore', () => {
             coachId: FIRST_RUN_COACH_IDS.runButton,
             placement: 'bottom',
             deferTarget: true,
-            selfAdvancing: true
+            selfAdvancing: true,
           },
           {
             kind: 'spotlight',
             name: 'result.image',
             coachId: FIRST_RUN_COACH_IDS.sink,
             placement: 'auto',
-            deferTarget: true
-          }
+            deferTarget: true,
+          },
         ])
 
         const store = mountStore()
@@ -1089,13 +1089,14 @@ describe('onboardingTourStore', () => {
         expect(
           trackOnboardingTour.mock.calls.filter(
             ([stage, meta]) =>
-              stage === 'not_started' && meta.tour === 'firstRun'
-          )
+              stage === 'not_started' && meta.tour === 'firstRun',
+          ),
         ).toHaveLength(1)
         expect(
           trackOnboardingTour.mock.calls.filter(
-            ([stage, meta]) => stage === 'completed' && meta.tour === 'firstRun'
-          )
+            ([stage, meta]) =>
+              stage === 'completed' && meta.tour === 'firstRun',
+          ),
         ).toHaveLength(0)
       } finally {
         if (previousFirstRun) registerTour('firstRun', previousFirstRun)
@@ -1118,7 +1119,7 @@ describe('onboardingTourStore', () => {
         expect(store.waitingForTarget).toBe(true)
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1138,7 +1139,7 @@ describe('onboardingTourStore', () => {
         await nextTick()
         expect(store.lastEnding).toEqual({
           tour: 'appMode',
-          outcome: 'completed'
+          outcome: 'completed',
         })
         expect(seenTours()).toContain('appMode')
       } finally {
@@ -1163,7 +1164,7 @@ describe('onboardingTourStore', () => {
         expect(store.countedStepIdx).toBe(2)
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1189,7 +1190,7 @@ describe('onboardingTourStore', () => {
         registerAppModeTargets([
           'inputs-list',
           'app-run-button',
-          'assets-panel'
+          'assets-panel',
         ])
         const store = mountStore()
         expect(await store.startTour('appMode')).toBe(true)
@@ -1205,7 +1206,7 @@ describe('onboardingTourStore', () => {
         expect(store.waitingForTarget).toBe(true)
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1249,7 +1250,7 @@ describe('onboardingTourStore', () => {
         expect(store.step?.name).toBe('outputs')
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1271,7 +1272,7 @@ describe('onboardingTourStore', () => {
         await nextTick()
         expect(store.lastEnding).toEqual({
           tour: 'appMode',
-          outcome: 'completed'
+          outcome: 'completed',
         })
         expect(seenTours()).toContain('appMode')
       } finally {
@@ -1291,7 +1292,7 @@ describe('onboardingTourStore', () => {
             name: 'prompt.t2i',
             coachId: FIRST_RUN_COACH_IDS.prompt,
             placement: 'auto',
-            deferTarget: true
+            deferTarget: true,
           },
           {
             kind: 'spotlight',
@@ -1299,15 +1300,15 @@ describe('onboardingTourStore', () => {
             coachId: FIRST_RUN_COACH_IDS.runButton,
             placement: 'bottom',
             deferTarget: true,
-            selfAdvancing: true
+            selfAdvancing: true,
           },
           {
             kind: 'spotlight',
             name: 'result.generating',
             coachId: FIRST_RUN_COACH_IDS.sink,
             placement: 'auto',
-            deferTarget: true
-          }
+            deferTarget: true,
+          },
         ])
 
         const store = mountStore()
@@ -1321,7 +1322,7 @@ describe('onboardingTourStore', () => {
         expect(store.countedStepsTotal).toBe(3)
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1349,15 +1350,15 @@ describe('onboardingTourStore', () => {
             name: 'run',
             coachId: 'app-run-button',
             placement: 'auto',
-            deferTarget: true
+            deferTarget: true,
           },
           {
             kind: 'spotlight',
             name: 'outputs',
             coachId: 'outputs',
             placement: 'auto',
-            deferTarget: true
-          }
+            deferTarget: true,
+          },
         ])
 
         const store = mountStore()
@@ -1373,7 +1374,7 @@ describe('onboardingTourStore', () => {
         expect(store.waitingForTarget).toBe(true)
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1411,7 +1412,7 @@ describe('onboardingTourStore', () => {
         expect(store.waitingForTarget).toBe(true)
 
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.viewer
+          listProjectsByRole.viewer,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1428,7 +1429,7 @@ describe('onboardingTourStore', () => {
     it('keeps the run step for a member who can queue', async () => {
       try {
         vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-          listProjectsByRole.editor
+          listProjectsByRole.editor,
         )
         const projectsStore = useProjectsStore()
         await projectsStore.load()
@@ -1451,7 +1452,7 @@ describe('onboardingTourStore', () => {
           'inputs',
           'run',
           'outputs',
-          'assets'
+          'assets',
         ])
         expect(useToast().toasts).toHaveLength(0)
         expect(seenTours()).toContain('appMode')

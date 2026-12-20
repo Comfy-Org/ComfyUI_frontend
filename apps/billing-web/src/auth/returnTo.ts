@@ -7,6 +7,6 @@ export function safeReturnTo(raw: unknown): string {
   return safeInternalPath(
     typeof candidate === 'string' ? candidate : undefined,
     window.location.origin,
-    HOME
+    HOME,
   )
 }

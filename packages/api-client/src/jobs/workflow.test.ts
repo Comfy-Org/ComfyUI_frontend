@@ -12,7 +12,7 @@ const mockWorkflow: ComfyWorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 const mockJobDetailResponse: JobDetail = {
@@ -23,38 +23,38 @@ const mockJobDetailResponse: JobDetail = {
   workflow: {
     extra_data: {
       extra_pnginfo: {
-        workflow: mockWorkflow
-      }
-    }
+        workflow: mockWorkflow,
+      },
+    },
   },
   outputs: {
     '20': {
       images: [
         { filename: 'test.png', subfolder: '', type: 'output' },
-        { filename: 'test2.png', subfolder: '', type: 'output' }
-      ]
-    }
-  }
+        { filename: 'test2.png', subfolder: '', type: 'output' },
+      ],
+    },
+  },
 }
 
 describe('fetchJobDetail', () => {
   it('should fetch job detail from /jobs/{job_id} endpoint', async () => {
     const mockFetchApi = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => mockJobDetailResponse
+      json: async () => mockJobDetailResponse,
     })
 
     await fetchJobDetail(mockFetchApi, 'test-job-id')
 
     expect(mockFetchApi).toHaveBeenCalledWith('/jobs/test-job-id', {
-      signal: undefined
+      signal: undefined,
     })
   })
 
   it('should return job detail with workflow and outputs', async () => {
     const mockFetchApi = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => mockJobDetailResponse
+      json: async () => mockJobDetailResponse,
     })
 
     const result = await fetchJobDetail(mockFetchApi, 'test-job-id')
@@ -68,7 +68,7 @@ describe('fetchJobDetail', () => {
   it('should return undefined when job not found (non-OK response)', async () => {
     const mockFetchApi = vi.fn().mockResolvedValue({
       ok: false,
-      status: 404
+      status: 404,
     })
 
     const result = await fetchJobDetail(mockFetchApi, 'nonexistent-id')
@@ -89,7 +89,7 @@ describe('fetchJobDetail', () => {
       ok: true,
       json: async () => {
         throw new Error('Invalid JSON')
-      }
+      },
     })
 
     const result = await fetchJobDetail(mockFetchApi, 'test-job-id')
@@ -114,7 +114,7 @@ describe('extractWorkflow', () => {
   it('should return undefined when workflow is missing', async () => {
     const jobWithoutWorkflow: JobDetail = {
       ...mockJobDetailResponse,
-      workflow: {}
+      workflow: {},
     }
 
     const result = await extractWorkflow(jobWithoutWorkflow)

@@ -114,7 +114,7 @@
               {{
                 $t('g.releaseTitle', {
                   package: 'Comfy',
-                  version: release.version
+                  version: release.version,
                 })
               }}
             </span>
@@ -163,7 +163,7 @@ import {
   onBeforeUnmount,
   onMounted,
   reactive,
-  ref
+  ref,
 } from 'vue'
 import type { CSSProperties, Component } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -207,12 +207,12 @@ const TIME_UNITS = {
   DAY: 24 * 60 * 60 * 1000,
   WEEK: 7 * 24 * 60 * 60 * 1000,
   MONTH: 30 * 24 * 60 * 60 * 1000,
-  YEAR: 365 * 24 * 60 * 60 * 1000
+  YEAR: 365 * 24 * 60 * 60 * 1000,
 } as const
 
 const SUBMENU_CONFIG = {
   DELAY_MS: 100,
-  OFFSET_PX: 8
+  OFFSET_PX: 8,
 } as const
 
 const config = reactive(injectConfigProviderContext(null) ?? {})
@@ -246,7 +246,7 @@ let hoverTimeout: number | null = null
 
 const hasReleases = computed(() => releaseStore.releases.length > 0)
 const showVersionUpdates = computed(() =>
-  settingStore.get('Comfy.Notification.ShowVersionUpdates')
+  settingStore.get('Comfy.Notification.ShowVersionUpdates'),
 )
 const isDevMode = computed(() => settingStore.get('Comfy.DevMode'))
 
@@ -267,11 +267,11 @@ const moreItems = computed<MenuItem[]>(() => {
           buildDocsUrl('/installation/desktop', {
             campaign: 'help_center',
             includeLocale: true,
-            platform: true
-          })
+            platform: true,
+          }),
         )
         emit('close')
-      }
+      },
     },
     {
       key: 'dev-tools',
@@ -281,12 +281,12 @@ const moreItems = computed<MenuItem[]>(() => {
       action: () => {
         openDevTools()
         emit('close')
-      }
+      },
     },
     {
       key: 'divider-1',
       type: 'divider',
-      visible: isDesktop
+      visible: isDesktop,
     },
     {
       key: 'reinstall',
@@ -296,7 +296,7 @@ const moreItems = computed<MenuItem[]>(() => {
       action: () => {
         onReinstall()
         emit('close')
-      }
+      },
     },
     {
       key: 'replay-onboarding',
@@ -306,8 +306,8 @@ const moreItems = computed<MenuItem[]>(() => {
       action: () => {
         void commandStore.execute('Comfy.Onboarding.Replay')
         emit('close')
-      }
-    }
+      },
+    },
   ]
 
   return allMoreItems.filter((item) => item.visible !== false)
@@ -320,7 +320,7 @@ const hasVisibleMoreItems = computed(() => {
 const showAskAgent = computed(() => !isCloud && agentPanelStore.enabled)
 
 const moreMenuItem = computed(() =>
-  menuItems.value.find((item) => item.key === 'more')
+  menuItems.value.find((item) => item.key === 'more'),
 )
 
 const menuItems = computed<MenuItem[]>(() => {
@@ -337,13 +337,13 @@ const menuItems = computed<MenuItem[]>(() => {
           window.open(
             buildFeedbackTypeformUrl('help-center'),
             '_blank',
-            'noopener,noreferrer'
+            'noopener,noreferrer',
           )
         } else {
           void commandStore.execute('Comfy.ContactSupport')
         }
         emit('close')
-      }
+      },
     },
     {
       key: 'ask-agent',
@@ -362,7 +362,7 @@ const menuItems = computed<MenuItem[]>(() => {
           .finally(() => {
             if (!isMenuMounted) agentPanelScope.stop()
           })
-      }
+      },
     },
     {
       key: 'help',
@@ -373,7 +373,7 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('help_feedback', false)
         void commandStore.execute('Comfy.ContactSupport')
         emit('close')
-      }
+      },
     },
     {
       key: 'docs',
@@ -385,10 +385,10 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('docs', true)
         const path = isCloud ? '/get_started/cloud' : '/'
         openExternalLink(
-          buildDocsUrl(path, { campaign: 'help_center', includeLocale: true })
+          buildDocsUrl(path, { campaign: 'help_center', includeLocale: true }),
         )
         emit('close')
-      }
+      },
     },
     {
       key: 'discord',
@@ -400,7 +400,7 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('discord', true)
         openExternalLink(staticUrls.discord)
         emit('close')
-      }
+      },
     },
     {
       key: 'github',
@@ -412,8 +412,8 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('github', true)
         openExternalLink(staticUrls.github)
         emit('close')
-      }
-    }
+      },
+    },
   ]
 
   if (isCloud) {
@@ -427,7 +427,7 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('status', true)
         openExternalLink(staticUrls.status)
         emit('close')
-      }
+      },
     })
   }
 
@@ -442,10 +442,10 @@ const menuItems = computed<MenuItem[]>(() => {
         trackResourceClick('manager', false)
         await useManagerDialog().openManager({
           initialTab: ManagerTab.All,
-          showToastOnLegacyError: false
+          showToastOnLegacyError: false,
         })
         emit('close')
-      }
+      },
     })
   }
   if (!isDesktop && !isCloud && isNewManagerUI.value) {
@@ -457,7 +457,7 @@ const menuItems = computed<MenuItem[]>(() => {
       action: () => {
         onUpdateComfyUI()
         emit('close')
-      }
+      },
     })
   }
 
@@ -468,7 +468,7 @@ const menuItems = computed<MenuItem[]>(() => {
     label: t('helpCenter.more'),
     visible: hasVisibleMoreItems.value,
     action: () => {},
-    items: moreItems.value
+    items: moreItems.value,
   })
 
   return items
@@ -491,12 +491,12 @@ const trackResourceClick = (
     | 'release_notes'
     | 'status'
     | 'agent',
-  isExternal: boolean
+  isExternal: boolean,
 ): void => {
   telemetry?.trackHelpResourceClicked({
     resource_type: resourceType,
     is_external: isExternal,
-    source: 'help_center'
+    source: 'help_center',
   })
 }
 
@@ -544,7 +544,7 @@ const calculateSubmenuPosition = (button: HTMLElement): CSSProperties => {
   return {
     position: 'fixed',
     top: `${top}px`,
-    left: `${left}px`
+    left: `${left}px`,
   }
 }
 
@@ -561,7 +561,7 @@ const formatReleaseDate = (dateString?: string): string => {
     { unit: TIME_UNITS.WEEK, key: 'weeksAgo' },
     { unit: TIME_UNITS.DAY, key: 'daysAgo' },
     { unit: TIME_UNITS.HOUR, key: 'hoursAgo' },
-    { unit: TIME_UNITS.MINUTE, key: 'minutesAgo' }
+    { unit: TIME_UNITS.MINUTE, key: 'minutesAgo' },
   ]
 
   for (const { unit, key } of timeUnits) {
@@ -576,12 +576,12 @@ const formatReleaseDate = (dateString?: string): string => {
 
 const onMenuItemHover = async (
   key: string,
-  event: MouseEvent
+  event: MouseEvent,
 ): Promise<void> => {
   if (key !== 'more' || !moreMenuItem.value?.items) return
 
   const hasVisibleItems = moreMenuItem.value.items.some(
-    (item) => item.visible !== false
+    (item) => item.visible !== false,
   )
   if (!hasVisibleItems) return
 
@@ -633,7 +633,7 @@ const onUpdateComfyUI = async (): Promise<void> => {
 
   toast.info(t('helpCenter.updateComfyUIStarted'), {
     description: t('helpCenter.updateComfyUIStartedDetail'),
-    duration: 3000
+    duration: 3000,
   })
 
   try {
@@ -642,20 +642,20 @@ const onUpdateComfyUI = async (): Promise<void> => {
 
     if (result === null || error.value) {
       toast.error(t('g.error'), {
-        description: error.value || t('helpCenter.updateComfyUIFailed')
+        description: error.value || t('helpCenter.updateComfyUIFailed'),
       })
       return
     }
 
     toast.success(t('helpCenter.updateComfyUISuccess'), {
       description: t('helpCenter.updateComfyUISuccessDetail'),
-      duration: 3000
+      duration: 3000,
     })
 
     await rebootComfyUI()
   } catch (err) {
     toast.error(t('g.error'), {
-      description: getErrorMessage(err) ?? t('g.unknownError')
+      description: getErrorMessage(err) ?? t('g.unknownError'),
     })
   }
 }

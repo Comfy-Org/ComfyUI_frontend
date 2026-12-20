@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   canvasCommandForWrittenKeys,
-  modifierLabel
+  modifierLabel,
 } from './canvasActionShortcuts'
 import { CORE_KEYBINDINGS } from './defaults'
 
@@ -22,13 +22,14 @@ describe('canvasCommandForWrittenKeys over the shipped defaults', () => {
 
   it('answers for a shortcut outside the canvas, such as paste and connect', () => {
     expect(canvasCommandForWrittenKeys(['Ctrl', 'Shift', 'v'])).toBe(
-      'Comfy.Canvas.PasteFromClipboardWithConnect'
+      'Comfy.Canvas.PasteFromClipboardWithConnect',
     )
   })
 
   it('has no command for a default that needs no modifier', () => {
     const pin = CORE_KEYBINDINGS.find(
-      (keybinding) => keybinding.commandId === 'Comfy.Canvas.ToggleSelected.Pin'
+      (keybinding) =>
+        keybinding.commandId === 'Comfy.Canvas.ToggleSelected.Pin',
     )
     const keys = new KeybindingImpl(pin!).combo.getKeySequences()
 
@@ -39,7 +40,7 @@ describe('canvasCommandForWrittenKeys over the shipped defaults', () => {
 describe('modifierLabel', () => {
   it('names a modifier however it was spelled', () => {
     expect(['Cmd', 'COMMAND', 'meta', '⌘'].map(modifierLabel)).toEqual(
-      Array.from({ length: 4 }, () => 'Ctrl')
+      Array.from({ length: 4 }, () => 'Ctrl'),
     )
   })
 
@@ -51,7 +52,7 @@ describe('modifierLabel', () => {
 describe('canvasCommandForWrittenKeys', () => {
   it('names the command a canvas action ships with', () => {
     expect(canvasCommandForWrittenKeys(['Ctrl', 'b'])).toBe(
-      'Comfy.Canvas.ToggleSelectedNodes.Bypass'
+      'Comfy.Canvas.ToggleSelectedNodes.Bypass',
     )
   })
 
@@ -60,35 +61,38 @@ describe('canvasCommandForWrittenKeys', () => {
       ['Cmd', 'B'],
       ['Command', 'b'],
       ['⌘', 'B'],
-      ['CTRL', 'B']
+      ['CTRL', 'B'],
     ].map(canvasCommandForWrittenKeys)
 
     expect(spellings).toEqual(
-      Array.from({ length: 4 }, () => 'Comfy.Canvas.ToggleSelectedNodes.Bypass')
+      Array.from(
+        { length: 4 },
+        () => 'Comfy.Canvas.ToggleSelectedNodes.Bypass',
+      ),
     )
   })
 
   it('folds Option onto Alt', () => {
     expect(canvasCommandForWrittenKeys(['Option', 'c'])).toBe(
-      'Comfy.Canvas.ToggleSelectedNodes.Collapse'
+      'Comfy.Canvas.ToggleSelectedNodes.Collapse',
     )
   })
 
   it('reads a modifier run written in another order', () => {
     expect(canvasCommandForWrittenKeys(['Shift', 'Ctrl', 'e'])).toBe(
-      'Comfy.Graph.ConvertToSubgraph'
+      'Comfy.Graph.ConvertToSubgraph',
     )
   })
 
   it('reads a named key, not only a letter', () => {
     expect(canvasCommandForWrittenKeys(['Ctrl', 'Enter'])).toBe(
-      'Comfy.QueuePrompt'
+      'Comfy.QueuePrompt',
     )
   })
 
   it('folds a named-key synonym onto the key the command ships', () => {
     expect(canvasCommandForWrittenKeys(['Cmd', 'Return'])).toBe(
-      'Comfy.QueuePrompt'
+      'Comfy.QueuePrompt',
     )
   })
 
@@ -96,11 +100,11 @@ describe('canvasCommandForWrittenKeys', () => {
     const zoomIn = [
       ['Alt', '='],
       ['Alt', 'Shift', '+'],
-      ['Alt', '+']
+      ['Alt', '+'],
     ].map(canvasCommandForWrittenKeys)
 
     expect(zoomIn).toEqual(
-      Array.from({ length: 3 }, () => 'Comfy.Canvas.ZoomIn')
+      Array.from({ length: 3 }, () => 'Comfy.Canvas.ZoomIn'),
     )
   })
 

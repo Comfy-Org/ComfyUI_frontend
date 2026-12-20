@@ -1,7 +1,7 @@
 import type {
   AgentBuiltinSkill,
   AgentSkill,
-  AgentSkillPublishRequest
+  AgentSkillPublishRequest,
 } from '@comfyorg/ingest-types'
 
 export type SkillPack = AgentSkill

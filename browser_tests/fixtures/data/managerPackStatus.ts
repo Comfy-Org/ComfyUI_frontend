@@ -2,7 +2,7 @@ import type { AlgoliaNodePack } from '@/types/algoliaTypes'
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
-  operations as RegistryOperations
+  operations as RegistryOperations,
 } from '@comfyorg/registry-types'
 
 export const FLAGGED_PACK_ID = 'flagged-pack'
@@ -17,7 +17,7 @@ export const FLAGGED_PACK: RegistryComponents['schemas']['Node'] = {
   status: 'NodeStatusActive',
   publisher: { id: 'flagged-publisher', name: 'Flagged Publisher' },
   latest_version: { version: '1.1.0', status: 'NodeVersionStatusFlagged' },
-  repository: 'https://github.com/test/flagged-pack'
+  repository: 'https://github.com/test/flagged-pack',
 }
 
 export const BANNED_PACK: RegistryComponents['schemas']['Node'] = {
@@ -28,7 +28,7 @@ export const BANNED_PACK: RegistryComponents['schemas']['Node'] = {
   status: 'NodeStatusBanned',
   publisher: { id: 'banned-publisher', name: 'Banned Publisher' },
   latest_version: { version: '0.9.0', status: 'NodeVersionStatusBanned' },
-  repository: 'https://github.com/test/banned-pack'
+  repository: 'https://github.com/test/banned-pack',
 }
 
 export const VERIFIED_PACK: RegistryComponents['schemas']['Node'] = {
@@ -39,7 +39,7 @@ export const VERIFIED_PACK: RegistryComponents['schemas']['Node'] = {
   status: 'NodeStatusActive',
   publisher: { id: 'verified-publisher', name: 'Verified Publisher' },
   latest_version: { version: '2.0.0', status: 'NodeVersionStatusFlagged' },
-  repository: 'https://github.com/test/verified-pack'
+  repository: 'https://github.com/test/verified-pack',
 }
 
 export const INSTALLED_VERSIONS: RegistryComponents['schemas']['NodeVersion'][] =
@@ -47,18 +47,18 @@ export const INSTALLED_VERSIONS: RegistryComponents['schemas']['NodeVersion'][] 
     {
       node_id: VERIFIED_PACK_ID,
       version: '1.0.0',
-      status: 'NodeVersionStatusActive'
+      status: 'NodeVersionStatusActive',
     },
     {
       node_id: FLAGGED_PACK_ID,
       version: '1.1.0',
-      status: 'NodeVersionStatusFlagged'
+      status: 'NodeVersionStatusFlagged',
     },
     {
       node_id: BANNED_PACK_ID,
       version: '0.9.0',
-      status: 'NodeVersionStatusBanned'
-    }
+      status: 'NodeVersionStatusBanned',
+    },
   ]
 
 export const MOCK_INSTALLED_PACKS: ManagerComponents['schemas']['InstalledPacksResponse'] =
@@ -68,12 +68,12 @@ export const MOCK_INSTALLED_PACKS: ManagerComponents['schemas']['InstalledPacksR
     [VERIFIED_PACK_ID]: {
       ver: '1.0.0',
       cnr_id: VERIFIED_PACK_ID,
-      enabled: true
-    }
+      enabled: true,
+    },
   }
 
 export function algoliaHit(
-  pack: RegistryComponents['schemas']['Node']
+  pack: RegistryComponents['schemas']['Node'],
 ): Partial<AlgoliaNodePack> {
   return {
     objectID: pack.id,
@@ -85,7 +85,7 @@ export function algoliaHit(
     latest_version: pack.latest_version?.version,
     latest_version_status: pack.latest_version?.status,
     status: pack.status,
-    comfy_nodes: []
+    comfy_nodes: [],
   }
 }
 
@@ -95,14 +95,14 @@ export const MOCK_ALGOLIA_RESPONSE = {
       hits: [
         algoliaHit(FLAGGED_PACK),
         algoliaHit(BANNED_PACK),
-        algoliaHit(VERIFIED_PACK)
+        algoliaHit(VERIFIED_PACK),
       ],
       nbHits: 3,
       page: 0,
       nbPages: 1,
-      hitsPerPage: 20
-    }
-  ]
+      hitsPerPage: 20,
+    },
+  ],
 }
 
 export const registryListResponse = {
@@ -110,11 +110,11 @@ export const registryListResponse = {
   nodes: [FLAGGED_PACK, BANNED_PACK, VERIFIED_PACK],
   page: 1,
   limit: 64,
-  totalPages: 1
+  totalPages: 1,
 } satisfies RegistryOperations['listAllNodes']['responses'][200]['content']['application/json'] &
   RegistryOperations['searchNodes']['responses'][200]['content']['application/json']
 
 export const emptyComfyNodes = {
   comfy_nodes: [],
-  totalNumberOfPages: 0
+  totalNumberOfPages: 0,
 } satisfies RegistryOperations['ListComfyNodes']['responses'][200]['content']['application/json']

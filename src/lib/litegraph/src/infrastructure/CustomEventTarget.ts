@@ -9,18 +9,18 @@ export type EventListeners<T> = {
 
 export interface ICustomEventTarget<
   EventMap extends Record<Keys, unknown>,
-  Keys extends keyof EventMap & string = keyof EventMap & string
+  Keys extends keyof EventMap & string = keyof EventMap & string,
 > {
   addEventListener<K extends Keys>(
     type: K,
     listener: EventListeners<EventMap>[K],
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void
 
   removeEventListener<K extends Keys>(
     type: K,
     listener: EventListeners<EventMap>[K],
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void
 
   /** @deprecated Use {@link dispatch}. */
@@ -29,11 +29,11 @@ export interface ICustomEventTarget<
 
 export interface CustomEventDispatcher<
   EventMap extends Record<Keys, unknown>,
-  Keys extends keyof EventMap & string = keyof EventMap & string
+  Keys extends keyof EventMap & string = keyof EventMap & string,
 > {
   dispatch<T extends keyof NeverNever<EventMap>>(
     type: T,
-    detail: EventMap[T]
+    detail: EventMap[T],
   ): boolean
   dispatch(type: keyof PickNevers<EventMap>): boolean
 }
@@ -58,14 +58,14 @@ export interface CustomEventDispatcher<
  */
 export class CustomEventTarget<
   EventMap extends Record<Keys, unknown>,
-  Keys extends keyof EventMap & string = keyof EventMap & string
+  Keys extends keyof EventMap & string = keyof EventMap & string,
 >
   extends EventTarget
   implements ICustomEventTarget<EventMap, Keys>
 {
   dispatch<T extends keyof NeverNever<EventMap>>(
     type: T,
-    detail: EventMap[T]
+    detail: EventMap[T],
   ): boolean
   dispatch(type: keyof PickNevers<EventMap>): boolean
   dispatch<T extends keyof EventMap>(type: T, detail?: EventMap[T]) {
@@ -76,7 +76,7 @@ export class CustomEventTarget<
   override addEventListener<K extends Keys>(
     type: K,
     listener: EventListeners<EventMap>[K],
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ): void {
     super.addEventListener(type, listener as EventListener, options)
   }
@@ -84,7 +84,7 @@ export class CustomEventTarget<
   override removeEventListener<K extends Keys>(
     type: K,
     listener: EventListeners<EventMap>[K],
-    options?: boolean | EventListenerOptions
+    options?: boolean | EventListenerOptions,
   ): void {
     super.removeEventListener(type, listener as EventListener, options)
   }

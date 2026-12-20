@@ -3,7 +3,7 @@ import { isEqual, sortBy } from 'es-toolkit'
 import { computed, ref, shallowRef, toValue } from 'vue'
 import {
   awaitWithAbort,
-  createTimeoutSignal
+  createTimeoutSignal,
 } from '@comfyorg/api-client/abortSignal'
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { JobsAuthSuppressedError } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
@@ -34,18 +34,18 @@ export const useQueueStore = defineStore('queue', () => {
       [
         ...pendingTasks.value,
         ...runningTasks.value,
-        ...historyTasks.value
-      ] as TaskItemImpl[]
+        ...historyTasks.value,
+      ] as TaskItemImpl[],
   )
   const flatTasks = computed<TaskItemImpl[]>(() =>
-    tasks.value.flatMap((task: TaskItemImpl) => task.flatten())
+    tasks.value.flatMap((task: TaskItemImpl) => task.flatten()),
   )
   const lastJobHistoryPriority = computed<number>(() =>
-    historyTasks.value.length ? historyTasks.value[0].job.priority : -1
+    historyTasks.value.length ? historyTasks.value[0].job.priority : -1,
   )
   const hasPendingTasks = computed<boolean>(() => pendingTasks.value.length > 0)
   const activeJobsCount = computed(
-    () => pendingTasks.value.length + runningTasks.value.length
+    () => pendingTasks.value.length + runningTasks.value.length,
   )
   let currentUpdate: Promise<void> = Promise.resolve()
   const update = async () => {
@@ -68,11 +68,11 @@ export const useQueueStore = defineStore('queue', () => {
   function applyHeldSnapshot() {
     const listedElsewhere = new Set(
       [...runningTasks.value, ...pendingTasks.value, ...historyTasks.value].map(
-        (task) => task.jobId
-      )
+        (task) => task.jobId,
+      ),
     )
     heldTasks.value = heldSnapshot.filter(
-      (task) => !listedElsewhere.has(task.jobId)
+      (task) => !listedElsewhere.has(task.jobId),
     )
   }
   function logFetchFailure(label: string, error: unknown) {
@@ -107,7 +107,7 @@ export const useQueueStore = defineStore('queue', () => {
       if (includeHeld) void refreshHeldTasks()
       const [queueResult, historyResult] = await Promise.allSettled([
         api.getQueue({ throwOnError: true }),
-        api.getHistory(maxHistoryItems.value, { throwOnError: true })
+        api.getHistory(maxHistoryItems.value, { throwOnError: true }),
       ])
       if (queueResult.status === 'fulfilled') {
         const queue = queueResult.value
@@ -124,11 +124,11 @@ export const useQueueStore = defineStore('queue', () => {
         })
         const activeJobIds = new Set([
           ...queue.Running.map((j) => j.id),
-          ...queue.Pending.map((j) => j.id)
+          ...queue.Pending.map((j) => j.id),
         ])
         executionStore.recordJobIdsAtLoad(activeJobIds)
         executionStore.reconcileInitializingJobs(
-          new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id))
+          new Set(sortBy(queue.Pending, ['create_time']).map((j) => j.id)),
         )
         useJobModelDownloadStore().reconcileActiveJobs(activeJobIds)
       } else {
@@ -141,11 +141,11 @@ export const useQueueStore = defineStore('queue', () => {
           .sort((a, b) => b.create_time - a.create_time)
           .slice(0, toValue(maxHistoryItems))
         const existingByJobId = new Map(
-          currentHistory.map((impl) => [impl.jobId, impl])
+          currentHistory.map((impl) => [impl.jobId, impl]),
         )
         const hasHistoryJobChanged = (
           existing: TaskItemImpl,
-          job: JobListItem
+          job: JobListItem,
         ): boolean => {
           if (existing.outputsCount !== (job.outputs_count ?? undefined)) {
             return true
@@ -169,7 +169,7 @@ export const useQueueStore = defineStore('queue', () => {
         const isHistoryUnchanged =
           nextHistoryTasks.length === currentHistory.length &&
           nextHistoryTasks.every(
-            (task, index) => task === currentHistory[index]
+            (task, index) => task === currentHistory[index],
           )
         if (!isHistoryUnchanged) {
           historyTasks.value = nextHistoryTasks
@@ -198,7 +198,7 @@ export const useQueueStore = defineStore('queue', () => {
       const signal = createTimeoutSignal(5_000)
       const status = await awaitWithAbort(
         api.getJobStatus(jobId, signal),
-        signal
+        signal,
       )
       if (status === 'cancelled') return status
       if (status === undefined || (!isCloud && status === 'not_found'))
@@ -207,7 +207,7 @@ export const useQueueStore = defineStore('queue', () => {
   }
 
   const clear = async (
-    targets: ('queue' | 'history')[] = ['queue', 'history']
+    targets: ('queue' | 'history')[] = ['queue', 'history'],
   ) => {
     const pendingJobIds = pendingTasks.value.map((task) => task.jobId)
     const results = await Promise.all(
@@ -215,7 +215,7 @@ export const useQueueStore = defineStore('queue', () => {
         const response = Promise.resolve().then(() => api.clearItems(type))
         if (type === 'queue') trackQueueClear(response)
         return { type, cleared: await response }
-      })
+      }),
     )
     if (results.some(({ type, cleared }) => type === 'queue' && cleared))
       useExecutionStore().clearInitializationByJobIds(pendingJobIds)
@@ -224,7 +224,7 @@ export const useQueueStore = defineStore('queue', () => {
       reportError('Failed to clear job lists', {
         errorType: 'error_clearing_job_lists',
         surface: 'platform',
-        context: { targets: failed.map(({ type }) => type) }
+        context: { targets: failed.map(({ type }) => type) },
       })
     }
     if (results.some(({ cleared }) => cleared)) await update()
@@ -265,29 +265,29 @@ export const useQueueStore = defineStore('queue', () => {
     clear,
     cancelJob,
     cancelJobs,
-    delete: deleteTask
+    delete: deleteTask,
   }
 })
 export const useQueuePendingTaskCountStore = defineStore(
   'queuePendingTaskCount',
   {
     state: () => ({
-      count: 0
+      count: 0,
     }),
     actions: {
       update(e: CustomEvent<StatusWsMessageStatus | null>) {
         const queueRemaining = e.detail?.exec_info?.queue_remaining
         if (queueRemaining != null) this.count = queueRemaining
-      }
-    }
-  }
+      },
+    },
+  },
 )
 export const useQueueUIStore = defineStore('queueUIStore', () => {
   const settingStore = useSettingStore()
   const isOverlayExpanded = computed({
     get: () => settingStore.get('Comfy.Queue.History.Expanded'),
     set: (value) =>
-      settingStore.setInBackground('Comfy.Queue.History.Expanded', value)
+      settingStore.setInBackground('Comfy.Queue.History.Expanded', value),
   })
   function toggleOverlay() {
     isOverlayExpanded.value = !isOverlayExpanded.value

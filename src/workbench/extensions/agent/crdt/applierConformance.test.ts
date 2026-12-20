@@ -5,7 +5,7 @@ import type {
   SetWidgetOp,
   WidgetCatalog,
   WireOp,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 
 import {
@@ -15,7 +15,7 @@ import {
   mint,
   project,
   readGraph,
-  stampKey
+  stampKey,
 } from '@comfyorg/comfy-multi-player'
 
 import type { GraphOperation } from './graphOperations'
@@ -25,8 +25,8 @@ const CATALOG: WidgetCatalog = {
   types: {
     TestNode: { widget_order: ['seed'] },
     OtherNode: { widget_order: ['text'] },
-    DupNode: { widget_order: ['dup', 'dup'] }
-  }
+    DupNode: { widget_order: ['dup', 'dup'] },
+  },
 }
 
 const SEED_WORKFLOW: WorkflowJSON = {
@@ -37,7 +37,7 @@ const SEED_WORKFLOW: WorkflowJSON = {
       pos: [0, 0],
       widgets_values: [3],
       inputs: [{ name: 'in', type: 'IMAGE', link: null }],
-      outputs: []
+      outputs: [],
     },
     {
       id: 2,
@@ -45,10 +45,10 @@ const SEED_WORKFLOW: WorkflowJSON = {
       pos: [9, 9],
       widgets_values: ['hi'],
       inputs: [],
-      outputs: [{ name: 'out', type: 'IMAGE', links: [] }]
-    }
+      outputs: [{ name: 'out', type: 'IMAGE', links: [] }],
+    },
   ],
-  links: []
+  links: [],
 }
 
 function seedDoc() {
@@ -60,13 +60,13 @@ function envelope(actor = 'human:u1:tab', baseVersion = 1) {
     op_id: mintOpId(),
     actor,
     base_version: baseVersion,
-    stamp: [baseVersion, actor] as [number, string]
+    stamp: [baseVersion, actor] as [number, string],
   }
 }
 
 function setWidget(
   value: unknown,
-  overrides: Partial<SetWidgetOp> = {}
+  overrides: Partial<SetWidgetOp> = {},
 ): SetWidgetOp {
   return {
     ...envelope(),
@@ -74,7 +74,7 @@ function setWidget(
     node_id: 1,
     widget: 'seed',
     value,
-    ...overrides
+    ...overrides,
   } as SetWidgetOp
 }
 
@@ -85,7 +85,7 @@ function addNode(id: number): Op {
     node_id: id,
     class_type: 'OtherNode',
     pos: [10, 10],
-    node: { id, type: 'OtherNode', pos: [10, 10], widgets_values: ['hi'] }
+    node: { id, type: 'OtherNode', pos: [10, 10], widgets_values: ['hi'] },
   }
 }
 
@@ -93,7 +93,7 @@ function deferredResetDoc(): WireOp {
   return {
     ...envelope(),
     op: 'reset_doc',
-    workflow: { nodes: [], links: [] }
+    workflow: { nodes: [], links: [] },
   }
 }
 
@@ -115,10 +115,10 @@ const DUP_WORKFLOW: WorkflowJSON = {
       pos: [0, 0],
       widgets_values: ['A', 'B'],
       inputs: [],
-      outputs: []
-    }
+      outputs: [],
+    },
   ],
-  links: []
+  links: [],
 }
 
 function dupValues(doc: ReturnType<typeof mint>): unknown {
@@ -133,7 +133,7 @@ function dupWrite(overrides: Partial<SetWidgetOp> = {}): SetWidgetOp {
     node_id: 1,
     widget: 'dup',
     value: 'W',
-    ...overrides
+    ...overrides,
   } as SetWidgetOp
 }
 
@@ -185,7 +185,7 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
     expect(result.outcomes[0].outcome).toBe('rejected')
     expect(
       result.outcomes[0].outcome === 'rejected' &&
-        result.outcomes[0].reason.code
+        result.outcomes[0].reason.code,
     ).toBe('op_deferred')
     expect(readGraph(doc)).toEqual(before)
   })
@@ -193,7 +193,7 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
   it.for([
     ['FIRST', 0],
     ['MIDDLE', 1],
-    ['LAST', 2]
+    ['LAST', 2],
   ] as const)(
     'aborts the remainder with the valid prefix kept - failure at %s',
     ([_position, failingIndex]) => {
@@ -214,7 +214,7 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
       for (let index = failingIndex + 1; index < batch.length; index++) {
         const outcome = result.outcomes[index]
         expect(outcome.outcome === 'rejected' && outcome.reason.code).toBe(
-          'batch_aborted'
+          'batch_aborted',
         )
         expect(hasAppliedOp(doc, batch[index].op_id)).toBe(false)
       }
@@ -223,18 +223,18 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
       const retried = applyOps(doc, resend, CATALOG)
       expect(retried.outcomes.map((outcome) => outcome.outcome)).toEqual([
         ...Array(failingIndex).fill('no-op'),
-        ...Array(resend.length - failingIndex).fill('applied')
+        ...Array(resend.length - failingIndex).fill('applied'),
       ])
-    }
+    },
   )
 
   it('drops the older stamp on a contested register and says so (lww-dropped)', () => {
     const doc = seedDoc()
     const newer = setWidget(20, {
-      stamp: [5, 'human:u1:tab']
+      stamp: [5, 'human:u1:tab'],
     })
     const older = setWidget(10, {
-      stamp: [2, 'human:u1:tab']
+      stamp: [2, 'human:u1:tab'],
     })
 
     applyOps(doc, [newer], CATALOG)
@@ -264,7 +264,7 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
       ...envelope('human:u1:tab', 5),
       op: 'delete_node',
       node_id: 2,
-      removed_links: []
+      removed_links: [],
     }
     applyOps(doc, [del], CATALOG)
 
@@ -273,7 +273,7 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
       op: 'set_widget',
       node_id: 2,
       widget: 'text',
-      value: 'late'
+      value: 'late',
     } as SetWidgetOp
     const result = applyOps(doc, [lateWrite], CATALOG)
 
@@ -287,26 +287,26 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
       vector: 'mint keeps one register per occurrence',
       write: null,
       outcome: null,
-      projection: ['A', 'B']
+      projection: ['A', 'B'],
     },
     {
       vector: 'set_widget{dup} addresses occurrence 0 only',
       write: () => dupWrite(),
       outcome: 'applied',
-      projection: ['W', 'B']
+      projection: ['W', 'B'],
     },
     {
       vector: 'set_widget{dup#1} is rejected, never misaddressed',
       write: () => dupWrite({ widget: 'dup#1' }),
       outcome: 'rejected:unknown_widget',
-      projection: ['A', 'B']
+      projection: ['A', 'B'],
     },
     {
       vector: 'set_widget{dup, occurrence 1} addresses occurrence 1',
       write: () => dupWrite({ widget_occurrence: 1 }),
       outcome: 'applied',
-      projection: ['A', 'W']
-    }
+      projection: ['A', 'W'],
+    },
   ])('repeated catalog name: $vector', ({ write, outcome, projection }) => {
     const doc = mint(DUP_WORKFLOW, CATALOG)
 
@@ -315,7 +315,7 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
       expect(
         observed.outcome === 'rejected'
           ? `rejected:${observed.reason.code}`
-          : observed.outcome
+          : observed.outcome,
       ).toBe(outcome)
     }
 
@@ -326,13 +326,13 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
     const doc = seedDoc()
     const [disconnect] = mintWireOps(
       [{ op: 'disconnect', link_id: 41, to_node: 1, to_slot: 0 }],
-      { actor: 'human:u1:tab', baseVersion: 1 }
+      { actor: 'human:u1:tab', baseVersion: 1 },
     )
 
     const result = applyOps(doc, [disconnect], CATALOG)
 
     expect(result.outcomes).toEqual([
-      { op_id: disconnect.op_id, outcome: 'no-op' }
+      { op_id: disconnect.op_id, outcome: 'no-op' },
     ])
   })
 
@@ -347,12 +347,12 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
         from_slot: 0,
         to_node: 1,
         to_slot: 0,
-        link_type: 'IMAGE'
+        link_type: 'IMAGE',
       },
-      { op: 'set_widget', node_id: 1, widget: 'seed', value: 42 }
+      { op: 'set_widget', node_id: 1, widget: 'seed', value: 42 },
     ]
     const disconnectOps: GraphOperation[] = [
-      { op: 'disconnect', link_id: 41, to_node: 1, to_slot: 0 }
+      { op: 'disconnect', link_id: 41, to_node: 1, to_slot: 0 },
     ]
     const nodeOps: GraphOperation[] = [
       { op: 'delete_node', node_id: 2, removed_links: [41] },
@@ -361,8 +361,8 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
         node_id: 7,
         class_type: 'OtherNode',
         pos: [5, 5],
-        node: { id: 7, type: 'OtherNode', pos: [5, 5], widgets_values: ['x'] }
-      }
+        node: { id: 7, type: 'OtherNode', pos: [5, 5], widgets_values: ['x'] },
+      },
     ]
     const clearOps: GraphOperation[] = [{ op: 'clear', removed_nodes: [1, 7] }]
 
@@ -370,32 +370,32 @@ describe('applier conformance (the pinned package the doc host runs)', () => {
     const disconnectResult = applyOps(
       doc,
       mintWireOps(disconnectOps, { ...context, baseVersion: 2 }),
-      CATALOG
+      CATALOG,
     )
     const nodeResult = applyOps(
       doc,
       mintWireOps(nodeOps, { ...context, baseVersion: 3 }),
-      CATALOG
+      CATALOG,
     )
     const clearResult = applyOps(
       doc,
       mintWireOps(clearOps, { ...context, baseVersion: 4 }),
-      CATALOG
+      CATALOG,
     )
 
     expect(result.outcomes.map((outcome) => outcome.outcome)).toEqual([
       'applied',
-      'applied'
+      'applied',
     ])
     expect(disconnectResult.outcomes.map((outcome) => outcome.outcome)).toEqual(
-      ['applied']
+      ['applied'],
     )
     expect(nodeResult.outcomes.map((outcome) => outcome.outcome)).toEqual([
       'applied',
-      'applied'
+      'applied',
     ])
     expect(clearResult.outcomes.map((outcome) => outcome.outcome)).toEqual([
-      'applied'
+      'applied',
     ])
     expect(nodesOf(doc)).toEqual({})
   })

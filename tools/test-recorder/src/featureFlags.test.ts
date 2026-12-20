@@ -5,7 +5,7 @@ import {
   discoverFlagKeys,
   extractEnumValues,
   formatInitialFeatureFlags,
-  parseFeatureFlagSpecs
+  parseFeatureFlagSpecs,
 } from './featureFlags'
 import { findProjectRoot } from './recorder/runner'
 
@@ -16,7 +16,7 @@ describe('buildFfQuery', () => {
       disabled: false,
       count: 12,
       label: '12',
-      mode: 'enforce'
+      mode: 'enforce',
     })
     const params = new URLSearchParams(query)
 
@@ -25,7 +25,7 @@ describe('buildFfQuery', () => {
       'disabled:false',
       'count:12',
       'label:"12"',
-      'mode:"enforce"'
+      'mode:"enforce"',
     ])
   })
 
@@ -42,14 +42,14 @@ describe('parseFeatureFlagSpecs', () => {
         'disabled:false',
         'count:12',
         'label:"12"',
-        'url:https://example.com:8188'
-      ])
+        'url:https://example.com:8188',
+      ]),
     ).toEqual({
       enabled: true,
       disabled: false,
       count: 12,
       label: '12',
-      url: 'https://example.com:8188'
+      url: 'https://example.com:8188',
     })
   })
 })
@@ -59,8 +59,8 @@ describe('formatInitialFeatureFlags', () => {
     expect(
       formatInitialFeatureFlags({
         onboarding_tour_enabled: true,
-        label: "it's ready"
-      })
+        label: "it's ready",
+      }),
     ).toBe(`test.use({
   initialFeatureFlags: {
     onboarding_tour_enabled: true,
@@ -81,7 +81,7 @@ export enum ServerFeatureFlag {
 `
     expect(extractEnumValues(source)).toEqual([
       'onboarding_tour_enabled',
-      'asset_rename_enabled'
+      'asset_rename_enabled',
     ])
   })
 })

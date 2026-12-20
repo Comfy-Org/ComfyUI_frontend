@@ -23,7 +23,7 @@ describe('imports', () => {
 
   it('handles a reversed import list', () => {
     expect(
-      run(CODEGEN.replace('{ expect, test }', '{ test, expect }'))
+      run(CODEGEN.replace('{ expect, test }', '{ test, expect }')),
     ).toContain("from '@e2e/fixtures/ComfyPage'")
   })
 
@@ -48,8 +48,8 @@ describe('fixture and locator rewrites', () => {
     const code = run(
       CODEGEN.replace(
         "await page.locator('canvas').click();",
-        "await page.getByPlaceholder('Search Nodes...').fill('KSampler');"
-      )
+        "await page.getByPlaceholder('Search Nodes...').fill('KSampler');",
+      ),
     )
     expect(code).toContain('comfyPage.searchBox.input.fill')
   })
@@ -58,8 +58,8 @@ describe('fixture and locator rewrites', () => {
     const code = run(
       CODEGEN.replace(
         "await expect(page.locator('canvas')).toBeVisible();",
-        'await expect(page).toHaveTitle(/ComfyUI/);'
-      )
+        'await expect(page).toHaveTitle(/ComfyUI/);',
+      ),
     )
     expect(code).toContain('expect(comfyPage.page).toHaveTitle')
     expect(code).not.toMatch(/(?<![\w.])page(?![\w.])/)
@@ -73,8 +73,8 @@ describe('fixture and locator rewrites', () => {
     const code = run(
       CODEGEN.replace(
         "await expect(page.locator('canvas')).toBeVisible();",
-        "await page.getByText('page').click();"
-      )
+        "await page.getByText('page').click();",
+      ),
     )
     expect(code).toContain("comfyPage.page.getByText('page')")
   })
@@ -90,8 +90,8 @@ describe('waits', () => {
     const code = run(
       CODEGEN.replace(
         "await page.locator('canvas').click();",
-        'await page.waitForTimeout(500);'
-      )
+        'await page.waitForTimeout(500);',
+      ),
     )
     expect(code).toContain('await comfyPage.nextFrame()')
     expect(code).not.toContain('waitForTimeout')
@@ -101,8 +101,8 @@ describe('waits', () => {
     const code = run(
       CODEGEN.replace(
         "await page.locator('canvas').click();",
-        'await page.waitForTimeout(500)'
-      )
+        'await page.waitForTimeout(500)',
+      ),
     )
     expect(code).toContain('await comfyPage.nextFrame()')
   })
@@ -111,8 +111,8 @@ describe('waits', () => {
     const code = run(
       CODEGEN.replace(
         "await page.locator('canvas').click();",
-        'await page.waitForTimeout(500)'
-      )
+        'await page.waitForTimeout(500)',
+      ),
     )
     expect(code).not.toMatch(/nextFrame\(\)[ \t]*await/)
   })
@@ -122,7 +122,7 @@ describe('structure', () => {
   it('wraps the test with tags', () => {
     const code = transform(CODEGEN, {
       testName: 'demo',
-      tags: ['@canvas', '@smoke']
+      tags: ['@canvas', '@smoke'],
     }).code
     expect(code).toContain(`test.describe("demo"`)
     expect(code).toContain(`tag: ["@canvas", "@smoke"]`)
@@ -141,7 +141,7 @@ describe('structure', () => {
 
   it('separates the imports from the describe block', () => {
     expect(run(CODEGEN)).toMatch(
-      /from '@e2e\/fixtures\/ComfyPage';?\n\ntest\.describe/
+      /from '@e2e\/fixtures\/ComfyPage';?\n\ntest\.describe/,
     )
   })
 })
@@ -150,7 +150,7 @@ describe('starting workflow', () => {
   it('loads the workflow the recording started from', () => {
     const code = transform(CODEGEN, {
       testName: 'demo',
-      workflow: 'default'
+      workflow: 'default',
     }).code
     expect(code).toContain('await comfyPage.workflow.loadWorkflow("default")')
   })
@@ -162,11 +162,11 @@ describe('starting workflow', () => {
   it('does not double-load a workflow the code already loads', () => {
     const already = CODEGEN.replace(
       "await page.locator('canvas').click();",
-      "await comfyPage.workflow.loadWorkflow('other');"
+      "await comfyPage.workflow.loadWorkflow('other');",
     )
     const code = transform(already, {
       testName: 'demo',
-      workflow: 'default'
+      workflow: 'default',
     }).code
     expect(code.match(/loadWorkflow/g)).toHaveLength(1)
   })
@@ -174,7 +174,7 @@ describe('starting workflow', () => {
   it.for([
     "it's/one",
     String.raw`evil'); process.exit(1); //`,
-    String.raw`back\slash`
+    String.raw`back\slash`,
   ])('emits %j as data, not code', (workflow) => {
     const code = transform(CODEGEN, { testName: 'demo', workflow }).code
     const emitted = code.match(/loadWorkflow\((.*)\)$/m)
@@ -188,9 +188,9 @@ describe('warnings', () => {
     const { warnings } = transform(
       CODEGEN.replace(
         "  await expect(page.locator('canvas')).toBeVisible();\n",
-        ''
+        '',
       ),
-      { testName: 'demo' }
+      { testName: 'demo' },
     )
     expect(warnings.some((w) => w.includes('No assertions'))).toBe(true)
   })
@@ -198,14 +198,14 @@ describe('warnings', () => {
   it('stays quiet when the recording does assert', () => {
     expect(
       transform(CODEGEN, { testName: 'demo' }).warnings.some((w) =>
-        w.includes('No assertions')
-      )
+        w.includes('No assertions'),
+      ),
     ).toBe(false)
   })
 
   it('warns when only the recorded statements were pasted', () => {
     const { warnings } = transform("await page.locator('canvas').click();", {
-      testName: 'demo'
+      testName: 'demo',
     })
     expect(warnings.some((w) => w.includes('No test() call'))).toBe(true)
   })

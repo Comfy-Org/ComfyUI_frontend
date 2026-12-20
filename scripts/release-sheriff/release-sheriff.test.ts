@@ -14,7 +14,7 @@ import {
   planActions,
   runAssignment,
   selectBackupReviewer,
-  singleLine
+  singleLine,
 } from './release-sheriff'
 
 function pr(overrides: Partial<PullRequestSummary> = {}): PullRequestSummary {
@@ -29,7 +29,7 @@ function pr(overrides: Partial<PullRequestSummary> = {}): PullRequestSummary {
     latestReviews: [],
     reviewDecision: null,
     author: { login: 'someone' },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -44,20 +44,20 @@ describe('selectBackupReviewer', () => {
 
   it('rejects a self-review when the rotation has no distinct next sheriff', () => {
     expect(() => selectBackupReviewer('alex', 'Alex', 'ALEX')).toThrow(
-      /different backupReviewer/
+      /different backupReviewer/,
     )
   })
 })
 
 describe('assigneeAccepted', () => {
   const issue = (...logins: string[]) => ({
-    assignees: logins.map((login) => ({ login }))
+    assignees: logins.map((login) => ({ login })),
   })
 
   it('confirms the login GitHub echoed back, ignoring case', () => {
     expect(assigneeAccepted(issue('TheDataLife'), 'thedatalife')).toBe(true)
     expect(
-      assigneeAccepted(issue('someone', 'thedatalife'), 'thedatalife')
+      assigneeAccepted(issue('someone', 'thedatalife'), 'thedatalife'),
     ).toBe(true)
   })
 
@@ -71,7 +71,7 @@ describe('assigneeAccepted', () => {
     ['null', null],
     ['an object with no assignees', {}],
     ['assignees that is not an array', { assignees: 'nope' }],
-    ['assignee entries without a login', { assignees: [{}, { login: 7 }] }]
+    ['assignee entries without a login', { assignees: [{}, { login: 7 }] }],
   ]
 
   it.for(unusable)('rejects %s', ([, response]) => {
@@ -82,7 +82,7 @@ describe('assigneeAccepted', () => {
 describe('runAssignment', () => {
   function run(
     issueAfterPost: { assignees: { login: string }[] },
-    reviewRequestFails = false
+    reviewRequestFails = false,
   ) {
     const dir = mkdtempSync(join(tmpdir(), 'release-sheriff-'))
     const file = join(dir, 'github-output')
@@ -113,7 +113,7 @@ describe('runAssignment', () => {
       runAssignment('owner/repo', 'thedatalife', 'christian-byrne')
       return {
         exitCode: process.exitCode,
-        degraded: existsSync(file) ? readFileSync(file, 'utf8') : ''
+        degraded: existsSync(file) ? readFileSync(file, 'utf8') : '',
       }
     } finally {
       if (priorFile === undefined) delete process.env.GITHUB_OUTPUT
@@ -133,26 +133,26 @@ describe('runAssignment', () => {
     expect(degraded).toMatch(/Cause not established/)
     expect(
       degraded.match(/^degraded<<__EOF__$/gm),
-      "a second heredoc record would misparse the first one's terminator"
+      "a second heredoc record would misparse the first one's terminator",
     ).toHaveLength(1)
   })
 
   it('fails the run when GitHub rejects the review request, since backport-auto-merge waits for an approval nobody was asked for', () => {
     const { exitCode, degraded } = run(
       { assignees: [{ login: 'thedatalife' }] },
-      true
+      true,
     )
 
     expect(exitCode).toBe(1)
     expect(degraded).toContain(
-      '#42 has no confirmed review request for `thedatalife`'
+      '#42 has no confirmed review request for `thedatalife`',
     )
     expect(degraded).not.toContain('is not confirmed assigned')
   })
 
   it('stays green when GitHub echoes the assignee back', () => {
     const { exitCode, degraded } = run({
-      assignees: [{ login: 'TheDataLife' }]
+      assignees: [{ login: 'TheDataLife' }],
     })
 
     expect(exitCode).toBe(0)
@@ -181,7 +181,7 @@ describe('isSheriffPr', () => {
     expect(isSheriffPr(pr({ labels: [{ name: 'Release' }] }))).toBe(true)
     expect(isSheriffPr(pr({ headRefName: 'version-bump-1.45.22' }))).toBe(true)
     expect(isSheriffPr(pr({ headRefName: 'version-bump-1.46.0-beta.1' }))).toBe(
-      true
+      true,
     )
   })
 
@@ -189,7 +189,7 @@ describe('isSheriffPr', () => {
     for (const login of [
       'app/dependabot',
       'app/cloud-code-bot',
-      'comfy-pr-bot'
+      'comfy-pr-bot',
     ])
       expect(isSheriffPr(pr({ author: { login } }))).toBe(true)
   })
@@ -203,16 +203,16 @@ describe('isSheriffPr', () => {
     expect(isSheriffPr(pr())).toBe(false)
     expect(isSheriffPr(pr({ headRefName: 'feat/version-bump-ui' }))).toBe(false)
     expect(
-      isSheriffPr(pr({ headRefName: 'version-bump-fix-subscription-i18n' }))
+      isSheriffPr(pr({ headRefName: 'version-bump-fix-subscription-i18n' })),
     ).toBe(false)
   })
 
   it('ignores PRs that merely mention backport in the title', () => {
     expect(
-      isSheriffPr(pr({ title: 'feat(ci): auto-assign backport PRs' }))
+      isSheriffPr(pr({ title: 'feat(ci): auto-assign backport PRs' })),
     ).toBe(false)
     expect(
-      isSheriffPr(pr({ title: 'docs: explain the backport process' }))
+      isSheriffPr(pr({ title: 'docs: explain the backport process' })),
     ).toBe(false)
   })
 })
@@ -222,10 +222,10 @@ describe('planActions', () => {
     expect(
       planActions(
         [pr({ number: 7, labels: [{ name: 'backport' }] })],
-        'sheriff'
-      )
+        'sheriff',
+      ),
     ).toEqual([
-      { number: 7, assign: true, requestReview: true, reviewer: 'sheriff' }
+      { number: 7, assign: true, requestReview: true, reviewer: 'sheriff' },
     ])
   })
 
@@ -234,18 +234,18 @@ describe('planActions', () => {
       pr({
         number: 1,
         labels: [{ name: 'backport' }],
-        assignees: [{ login: 'dev' }]
+        assignees: [{ login: 'dev' }],
       }),
       pr({
         number: 2,
         labels: [{ name: 'backport' }],
-        reviewRequests: [{ login: 'dev' }]
-      })
+        reviewRequests: [{ login: 'dev' }],
+      }),
     ]
 
     expect(planActions(prs, 'sheriff')).toEqual([
       { number: 1, assign: false, requestReview: true, reviewer: 'sheriff' },
-      { number: 2, assign: true, requestReview: false, reviewer: 'sheriff' }
+      { number: 2, assign: true, requestReview: false, reviewer: 'sheriff' },
     ])
   })
 
@@ -254,18 +254,18 @@ describe('planActions', () => {
       pr({
         number: 1,
         labels: [{ name: 'backport' }],
-        reviewDecision: 'APPROVED'
+        reviewDecision: 'APPROVED',
       }),
       pr({
         number: 2,
         labels: [{ name: 'backport' }],
-        author: { login: 'Sheriff' }
-      })
+        author: { login: 'Sheriff' },
+      }),
     ]
 
     expect(planActions(prs, 'sheriff')).toEqual([
       { number: 1, assign: true, requestReview: false, reviewer: 'sheriff' },
-      { number: 2, assign: true, requestReview: false, reviewer: null }
+      { number: 2, assign: true, requestReview: false, reviewer: null },
     ])
   })
 
@@ -273,11 +273,11 @@ describe('planActions', () => {
     const own = pr({
       number: 3,
       labels: [{ name: 'backport' }],
-      author: { login: 'Sheriff' }
+      author: { login: 'Sheriff' },
     })
 
     expect(planActions([own], 'sheriff', 'b')).toEqual([
-      { number: 3, assign: true, requestReview: true, reviewer: 'b' }
+      { number: 3, assign: true, requestReview: true, reviewer: 'b' },
     ])
   })
 
@@ -288,24 +288,24 @@ describe('planActions', () => {
         labels: [{ name: 'backport' }],
         assignees: [{ login: 'dev' }],
         latestReviews: [{ author: { login: 'Sheriff' } }],
-        reviewDecision: 'CHANGES_REQUESTED'
+        reviewDecision: 'CHANGES_REQUESTED',
       }),
       pr({
         number: 2,
         labels: [{ name: 'backport' }],
-        latestReviews: [{ author: { login: 'someone-else' } }]
-      })
+        latestReviews: [{ author: { login: 'someone-else' } }],
+      }),
     ]
 
     expect(planActions(prs, 'sheriff')).toEqual([
-      { number: 2, assign: true, requestReview: true, reviewer: 'sheriff' }
+      { number: 2, assign: true, requestReview: true, reviewer: 'sheriff' },
     ])
   })
 
   it('skips drafts and out-of-scope PRs', () => {
     const prs = [
       pr({ number: 1, labels: [{ name: 'backport' }], isDraft: true }),
-      pr({ number: 2 })
+      pr({ number: 2 }),
     ]
 
     expect(planActions(prs, 'sheriff')).toEqual([])

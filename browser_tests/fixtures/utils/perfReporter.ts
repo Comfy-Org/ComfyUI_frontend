@@ -26,13 +26,13 @@ const FIELD_FORMATTERS: Partial<
   durationMs: (m) => `${m.durationMs.toFixed(0)}ms total`,
   heapDeltaBytes: (m) => `heap Δ${(m.heapDeltaBytes / 1024).toFixed(0)}KB`,
   domNodes: (m) => `DOM Δ${m.domNodes}`,
-  heapUsedBytes: (m) => `heap ${(m.heapUsedBytes / 1024 / 1024).toFixed(1)}MB`
+  heapUsedBytes: (m) => `heap ${(m.heapUsedBytes / 1024 / 1024).toFixed(1)}MB`,
 }
 
 export function logMeasurement(
   label: string,
   m: PerfMeasurement,
-  fields: readonly MeasurementField[]
+  fields: readonly MeasurementField[],
 ) {
   const parts = fields.map((f) => {
     const formatter = FIELD_FORMATTERS[f]
@@ -52,7 +52,7 @@ export function recordMeasurement(m: PerfMeasurement) {
 
 export function writePerfReport(
   gitSha = process.env.GITHUB_SHA ?? 'local',
-  branch = process.env.GITHUB_HEAD_REF ?? 'local'
+  branch = process.env.GITHUB_HEAD_REF ?? 'local',
 ) {
   let entries
   try {
@@ -71,17 +71,17 @@ export function writePerfReport(
   if (tempFiles.length === 0) return
 
   const measurements: PerfMeasurement[] = tempFiles.map((f) =>
-    JSON.parse(readFileSync(join(TEMP_DIR, f), 'utf-8'))
+    JSON.parse(readFileSync(join(TEMP_DIR, f), 'utf-8')),
   )
 
   const report: PerfReport = {
     timestamp: new Date().toISOString(),
     gitSha,
     branch,
-    measurements
+    measurements,
   }
   writeFileSync(
     join('test-results', 'perf-metrics.json'),
-    JSON.stringify(report, null, 2)
+    JSON.stringify(report, null, 2),
   )
 }

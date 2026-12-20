@@ -10,11 +10,11 @@ const API_BASE_URL = 'https://api.comfy.org'
 const registryApiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
   },
   paramsSerializer: {
-    indexes: null
-  }
+    indexes: null,
+  },
 })
 
 export const useComfyRegistryService = () => {
@@ -24,7 +24,7 @@ export const useComfyRegistryService = () => {
   const handleApiError = (
     err: unknown,
     context: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ): string => {
     if (!axios.isAxiosError(err))
       return err instanceof Error
@@ -63,7 +63,7 @@ export const useComfyRegistryService = () => {
   const executeApiRequest = async <T>(
     apiCall: () => Promise<AxiosResponse<T>>,
     errorContext: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ): Promise<T | null> => {
     isLoading.value = true
     error.value = null
@@ -86,7 +86,7 @@ export const useComfyRegistryService = () => {
       packId: components['schemas']['Node']['id']
       version: components['schemas']['NodeVersion']['version']
     } & operations['ListComfyNodes']['parameters']['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const { packId, version: versionId, ...queryParams } = params
     if (!packId || !versionId) return null
@@ -95,7 +95,7 @@ export const useComfyRegistryService = () => {
     const errorContext = 'Failed to get node definitions'
     const routeSpecificErrors = {
       403: 'This pack has been banned and its definition is not available',
-      404: 'The requested node, version, or comfy node does not exist'
+      404: 'The requested node, version, or comfy node does not exist',
     }
 
     return executeApiRequest(
@@ -104,16 +104,16 @@ export const useComfyRegistryService = () => {
           operations['ListComfyNodes']['responses'][200]['content']['application/json']
         >(endpoint, {
           params: queryParams,
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const search = async (
     params?: operations['searchNodes']['parameters']['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = '/nodes/search'
     const errorContext = 'Failed to perform search'
@@ -123,81 +123,81 @@ export const useComfyRegistryService = () => {
         registryApiClient.get<
           operations['searchNodes']['responses'][200]['content']['application/json']
         >(endpoint, { params, signal }),
-      errorContext
+      errorContext,
     )
   }
 
   const getPublisherById = async (
     publisherId: components['schemas']['Publisher']['id'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = `/publishers/${publisherId}`
     const errorContext = 'Failed to get publisher'
     const routeSpecificErrors = {
-      404: `Publisher not found: The publisher with ID ${publisherId} does not exist`
+      404: `Publisher not found: The publisher with ID ${publisherId} does not exist`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.get<components['schemas']['Publisher']>(endpoint, {
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const listPacksForPublisher = async (
     publisherId: components['schemas']['Publisher']['id'],
     includeBanned?: boolean,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const params = includeBanned ? { include_banned: true } : undefined
     const endpoint = `/publishers/${publisherId}/nodes`
     const errorContext = 'Failed to list packs for publisher'
     const routeSpecificErrors = {
       400: 'Bad request: Invalid input data',
-      404: `Publisher not found: The publisher with ID ${publisherId} does not exist`
+      404: `Publisher not found: The publisher with ID ${publisherId} does not exist`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.get<components['schemas']['Node'][]>(endpoint, {
           params,
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const postPackReview = async (
     packId: components['schemas']['Node']['id'],
     star: number,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = `/nodes/${packId}/reviews`
     const params = { star }
     const errorContext = 'Failed to add review'
     const routeSpecificErrors = {
       400: 'Bad request: Invalid review',
-      404: `Pack not found: Pack with ID ${packId} does not exist`
+      404: `Pack not found: Pack with ID ${packId} does not exist`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.post<components['schemas']['Node']>(endpoint, null, {
           params,
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const listAllPacks = async (
     params?: operations['listAllNodes']['parameters']['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = '/nodes'
     const errorContext = 'Failed to list packs'
@@ -207,72 +207,72 @@ export const useComfyRegistryService = () => {
         registryApiClient.get<
           operations['listAllNodes']['responses'][200]['content']['application/json']
         >(endpoint, { params, signal }),
-      errorContext
+      errorContext,
     )
   }
 
   const getPackVersions = async (
     packId: components['schemas']['Node']['id'],
     params?: operations['listNodeVersions']['parameters']['query'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = `/nodes/${packId}/versions`
     const errorContext = 'Failed to get pack versions'
     const routeSpecificErrors = {
       403: 'This pack has been banned and its versions are not available',
-      404: `Pack not found: Pack with ID ${packId} does not exist`
+      404: `Pack not found: Pack with ID ${packId} does not exist`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.get<components['schemas']['NodeVersion'][]>(
           endpoint,
-          { params, signal }
+          { params, signal },
         ),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const getPackByVersion = async (
     packId: components['schemas']['Node']['id'],
     versionId: components['schemas']['NodeVersion']['id'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = `/nodes/${packId}/versions/${versionId}`
     const errorContext = 'Failed to get pack version'
     const routeSpecificErrors = {
       403: 'This pack has been banned and its versions are not available',
-      404: `Pack not found: Pack with ID ${packId} does not exist`
+      404: `Pack not found: Pack with ID ${packId} does not exist`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.get<components['schemas']['NodeVersion']>(endpoint, {
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const getPackById = async (
     packId: operations['getNode']['parameters']['path']['nodeId'],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = `/nodes/${packId}`
     const errorContext = 'Failed to get pack'
     const routeSpecificErrors = {
-      404: `Pack not found: The pack with ID ${packId} does not exist`
+      404: `Pack not found: The pack with ID ${packId} does not exist`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.get<components['schemas']['Node']>(endpoint, {
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
@@ -281,38 +281,38 @@ export const useComfyRegistryService = () => {
       | operations['getNodeByComfyNodeName']['parameters']['path']['comfyNodeName']
       | null
       | undefined,
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     if (!nodeName || nodeName === 'undefined') return null
 
     const endpoint = `/comfy-nodes/${nodeName}/node`
     const errorContext = 'Failed to infer pack from comfy node name'
     const routeSpecificErrors = {
-      404: `Comfy node not found: The node with name ${nodeName} does not exist in the registry`
+      404: `Comfy node not found: The node with name ${nodeName} does not exist in the registry`,
     }
 
     return executeApiRequest(
       () =>
         registryApiClient.get<components['schemas']['Node']>(endpoint, {
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
   const getBulkNodeVersions = async (
     nodeVersions: components['schemas']['NodeVersionIdentifier'][],
-    signal?: AbortSignal
+    signal?: AbortSignal,
   ) => {
     const endpoint = '/bulk/nodes/versions'
     const errorContext = 'Failed to get bulk node versions'
     const routeSpecificErrors = {
-      400: 'Bad request: Invalid node version identifiers provided'
+      400: 'Bad request: Invalid node version identifiers provided',
     }
 
     const requestBody: components['schemas']['BulkNodeVersionsRequest'] = {
-      node_versions: nodeVersions
+      node_versions: nodeVersions,
     }
 
     return executeApiRequest(
@@ -320,10 +320,10 @@ export const useComfyRegistryService = () => {
         registryApiClient.post<
           components['schemas']['BulkNodeVersionsResponse']
         >(endpoint, requestBody, {
-          signal
+          signal,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
   }
 
@@ -341,6 +341,6 @@ export const useComfyRegistryService = () => {
     getNodeDefs,
     postPackReview,
     inferPackFromNodeName,
-    getBulkNodeVersions
+    getBulkNodeVersions,
   }
 }

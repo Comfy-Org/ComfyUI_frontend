@@ -6,7 +6,7 @@ import { computed, shallowRef, watch } from 'vue'
 import {
   NavigationFailureType,
   isNavigationFailure,
-  useRouter
+  useRouter,
 } from 'vue-router'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -30,14 +30,14 @@ import { isNonNullish, isSubgraph } from '@/utils/typeGuardUtil'
 interface WorkflowServiceAccess {
   openWorkflow(
     workflow: ComfyWorkflow,
-    options: { navigationIntentId?: number; initiator?: 'user' }
+    options: { navigationIntentId?: number; initiator?: 'user' },
   ): Promise<boolean>
 }
 
 let useWorkflowService: () => WorkflowServiceAccess
 
 export function provideWorkflowService(
-  useService: () => WorkflowServiceAccess
+  useService: () => WorkflowServiceAccess,
 ): void {
   useWorkflowService = useService
 }
@@ -63,7 +63,7 @@ export const useSubgraphNavigationStore = defineStore(
     const entries = shallowRef<readonly NavigationEntry[]>([])
 
     const viewportCache = new QuickLRU<string, DragAndScaleState>({
-      maxSize: VIEWPORT_CACHE_MAX_SIZE
+      maxSize: VIEWPORT_CACHE_MAX_SIZE,
     })
 
     const getCurrentRootGraphId = () => {
@@ -74,7 +74,7 @@ export const useSubgraphNavigationStore = defineStore(
 
     function buildCacheKey(
       graphId: string,
-      workflowRef?: { path?: string } | null
+      workflowRef?: { path?: string } | null,
     ): string {
       const wf = workflowRef ?? workflowStore.activeWorkflow
       const prefix = wf?.path ?? ''
@@ -88,17 +88,17 @@ export const useSubgraphNavigationStore = defineStore(
     const navigationStack = computed(() =>
       entries.value
         .map(({ subgraphId }) => useApp().rootGraph.subgraphs.get(subgraphId))
-        .filter(isNonNullish)
+        .filter(isNonNullish),
     )
 
     function withSharedPrefixHosts(subgraphIds: readonly string[]) {
       const current = entries.value
       const firstChange = current.findIndex(
-        (entry, index) => entry.subgraphId !== subgraphIds[index]
+        (entry, index) => entry.subgraphId !== subgraphIds[index],
       )
       const shared = firstChange === -1 ? current.length : firstChange
       return subgraphIds.map((subgraphId, index) =>
-        index < shared ? current[index] : { subgraphId }
+        index < shared ? current[index] : { subgraphId },
       )
     }
 
@@ -119,7 +119,7 @@ export const useSubgraphNavigationStore = defineStore(
             ? ids.slice(0, ids.indexOf(parent.id) + 1)
             : undefined
       const isChild = parent.nodes.some(
-        (node) => node.isSubgraphNode() && node.subgraph === subgraph
+        (node) => node.isSubgraphNode() && node.subgraph === subgraph,
       )
       if (parentPath && isChild) return [...parentPath, subgraph.id]
       return (
@@ -134,7 +134,7 @@ export const useSubgraphNavigationStore = defineStore(
       const nodes = useNodeDataStore()
       const stack = entries.value
       const index = stack.findIndex(
-        ({ subgraphId }) => subgraphId === current.id
+        ({ subgraphId }) => subgraphId === current.id,
       )
       const hostId = stack[index]?.hostId
       if (hostId !== undefined) {
@@ -147,7 +147,7 @@ export const useSubgraphNavigationStore = defineStore(
       const instances = [root.id, ...root.subgraphs.keys()].flatMap((graphId) =>
         nodes
           .getGraphNodesFor(root.id, graphId)
-          .filter((node) => node.type === current.id)
+          .filter((node) => node.type === current.id),
       )
       return instances.length === 1 ? instances[0] : undefined
     })
@@ -157,13 +157,13 @@ export const useSubgraphNavigationStore = defineStore(
       if (!isSubgraph(current)) return []
       const stack = entries.value
       const index = stack.findIndex(
-        ({ subgraphId }) => subgraphId === current.id
+        ({ subgraphId }) => subgraphId === current.id,
       )
       const host = currentHost.value
       if (index === -1 || !host) return undefined
       const path = [
         ...stack.slice(0, index).map(({ hostId }) => hostId),
-        host.id
+        host.id,
       ]
       if (!path.every(isNonNullish)) return undefined
       const root = current.rootGraph
@@ -189,9 +189,9 @@ export const useSubgraphNavigationStore = defineStore(
         if (stack.at(-1)?.subgraphId !== subgraph.id) return
         entries.value = [
           ...stack.slice(0, -1),
-          { subgraphId: subgraph.id, hostId: fromNode.id }
+          { subgraphId: subgraph.id, hostId: fromNode.id },
         ]
-      }
+      },
     )
 
     const getCurrentViewport = (): DragAndScaleState | null => {
@@ -199,7 +199,7 @@ export const useSubgraphNavigationStore = defineStore(
       if (!canvas) return null
       return {
         scale: canvas.ds.state.scale,
-        offset: [...canvas.ds.state.offset]
+        offset: [...canvas.ds.state.offset],
       }
     }
 
@@ -241,13 +241,13 @@ export const useSubgraphNavigationStore = defineStore(
         run: () => {
           if (!canvas.graph?.nodes.length) return
           useLitegraphServiceAccess().fitView()
-        }
+        },
       })
     }
 
     function onNavigated(
       subgraph: Subgraph | undefined,
-      prevSubgraph: Subgraph | undefined
+      prevSubgraph: Subgraph | undefined,
     ): void {
       if (!isWorkflowSwitching) {
         if (prevSubgraph) {
@@ -264,7 +264,7 @@ export const useSubgraphNavigationStore = defineStore(
       }
 
       entries.value = withSharedPrefixHosts(
-        pathThrough(prevSubgraph ?? subgraph.rootGraph, subgraph)
+        pathThrough(prevSubgraph ?? subgraph.rootGraph, subgraph),
       )
       restoreViewport(subgraph.id)
     }
@@ -274,7 +274,7 @@ export const useSubgraphNavigationStore = defineStore(
       (newValue, oldValue) => {
         onNavigated(newValue, oldValue)
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     let blockNavDepth = 0
@@ -299,7 +299,7 @@ export const useSubgraphNavigationStore = defineStore(
 
     function createNavigationIntent(
       hash: string,
-      source: GraphNavigationIntent['source']
+      source: GraphNavigationIntent['source'],
     ): GraphNavigationIntent {
       const intent = { id: ++navigationIntentId, hash, source }
       latestNavigationIntent = intent
@@ -325,7 +325,7 @@ export const useSubgraphNavigationStore = defineStore(
 
     async function withNavBlocked<T>(
       op: () => Promise<T>,
-      blockedHash: string
+      blockedHash: string,
     ): Promise<T> {
       const previousBlockedRouteHash = blockedRouteHash
       blockedRouteHash = blockedHash
@@ -360,7 +360,7 @@ export const useSubgraphNavigationStore = defineStore(
     async function navigateToHash(
       newHash: string,
       navigationId: number,
-      initiator?: 'user'
+      initiator?: 'user',
     ) {
       const root = useApp().rootGraph
       const locatorId = newHash.slice(1) || root.id
@@ -390,9 +390,9 @@ export const useSubgraphNavigationStore = defineStore(
               () =>
                 useWorkflowService().openWorkflow(workflow, {
                   navigationIntentId: navigationId,
-                  initiator
+                  initiator,
                 }),
-              newHash
+              newHash,
             )
           } catch (err) {
             if (navigationId !== navigationIntentId) return
@@ -400,7 +400,7 @@ export const useSubgraphNavigationStore = defineStore(
               surface: 'graph',
               errorType: 'workflow_navigation_failure',
               level: 'warning',
-              context: { stage: 'recovery' }
+              context: { stage: 'recovery' },
             })
             return redirectToRoot('workflow load failed', navigationId)
           }
@@ -412,7 +412,7 @@ export const useSubgraphNavigationStore = defineStore(
           if (!loadedGraph) {
             return redirectToRoot(
               'subgraph not found after workflow load',
-              navigationId
+              navigationId,
             )
           }
           if (canvas.graph?.id === loadedGraph.id) return
@@ -444,12 +444,12 @@ export const useSubgraphNavigationStore = defineStore(
       pendingRouteWrites.set(writeId, hash)
       const target = {
         hash,
-        state: { [routeWriteStateKey]: writeId }
+        state: { [routeWriteStateKey]: writeId },
       }
       try {
         return await safeRouterCall(
           () => (replace ? router.replace(target) : router.push(target)),
-          replace ? 'router.replace' : 'router.push'
+          replace ? 'router.replace' : 'router.push',
         )
       } finally {
         pendingRouteWrites.delete(writeId)
@@ -473,7 +473,7 @@ export const useSubgraphNavigationStore = defineStore(
       const result = hashUpdateTail.then(() => syncGraphHash(intent))
       hashUpdateTail = result.then(
         () => undefined,
-        () => undefined
+        () => undefined,
       )
       return result
     }
@@ -482,7 +482,7 @@ export const useSubgraphNavigationStore = defineStore(
       await navigateToHash(
         intent.hash,
         intent.id,
-        intent.source === 'route' ? 'user' : undefined
+        intent.source === 'route' ? 'user' : undefined,
       )
       if (blockNavDepth > 0) return
 
@@ -512,7 +512,7 @@ export const useSubgraphNavigationStore = defineStore(
       const intent = createNavigationIntent('#' + targetId, 'graph')
       await withNavBlocked(
         async () => canvas.setGraph(targetGraph),
-        intent.hash
+        intent.hash,
       )
       if (intent.id !== navigationIntentId) return false
 
@@ -524,7 +524,7 @@ export const useSubgraphNavigationStore = defineStore(
       ) {
         await withNavBlocked(
           async () => canvas.setGraph(previousGraph),
-          '#' + previousGraph.id
+          '#' + previousGraph.id,
         )
       }
       return (
@@ -537,7 +537,7 @@ export const useSubgraphNavigationStore = defineStore(
     async function updateHash(
       source: 'graph' | 'workflow-load' = 'graph',
       workflowNavigationId?: number,
-      currentGraph?: LGraph | null
+      currentGraph?: LGraph | null,
     ): Promise<void> {
       const graph = currentGraph ?? canvasStore.getCanvas().graph
       if (source === 'workflow-load') {
@@ -551,7 +551,7 @@ export const useSubgraphNavigationStore = defineStore(
           deferredNavigationIntent = {
             id: workflowNavigationId,
             hash: '#' + graph.id,
-            source: 'graph'
+            source: 'graph',
           }
           return Promise.resolve()
         }
@@ -575,7 +575,7 @@ export const useSubgraphNavigationStore = defineStore(
         initialLoad = false
         if (!routeHash.value) return Promise.resolve()
         return applyNavigationIntent(
-          createNavigationIntent(routeHash.value, 'restore')
+          createNavigationIntent(routeHash.value, 'restore'),
         ).then(() => {
           const activeGraph = canvasStore.getCanvas().graph
           if (isSubgraph(activeGraph)) {
@@ -602,7 +602,7 @@ export const useSubgraphNavigationStore = defineStore(
     watch(
       () => canvasStore.currentGraph,
       (graph) => void updateHash('graph', undefined, graph),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     watch(
       routeHash,
@@ -624,7 +624,7 @@ export const useSubgraphNavigationStore = defineStore(
         }
         void applyNavigationIntent(intent)
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
 
     function saveCurrentViewport(suppressWorkflowReset = true): void {
@@ -659,7 +659,7 @@ export const useSubgraphNavigationStore = defineStore(
       endWorkflowNavigation,
       navigateToGraph,
       updateHash,
-      viewportCache
+      viewportCache,
     }
-  }
+  },
 )

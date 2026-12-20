@@ -1,13 +1,13 @@
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type {
   ComfyNodeDef as ComfyNodeDefV2,
-  InputSpec
+  InputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import type { components } from '@/types/comfyRegistryTypes'
 
 const registryToFrontendV2NodeOutputs = (
-  registryDef: components['schemas']['ComfyNode']
+  registryDef: components['schemas']['ComfyNode'],
 ): ComfyNodeDefV2['outputs'] => {
   const returnTypes = JSON.parse(registryDef.return_types ?? '{}')
   if (!returnTypes.length) return []
@@ -21,7 +21,7 @@ const registryToFrontendV2NodeOutputs = (
       type: returnTypes[i],
       name: returnNames[i] || returnTypes[i],
       is_list: outputsIsList[i] ?? false,
-      index: i
+      index: i,
     })
   }
 
@@ -29,10 +29,10 @@ const registryToFrontendV2NodeOutputs = (
 }
 
 const registryToFrontendV2NodeInputs = (
-  registryDef: components['schemas']['ComfyNode']
+  registryDef: components['schemas']['ComfyNode'],
 ): ComfyNodeDefV2['inputs'] => {
   const inputTypes = JSON.parse(
-    registryDef.input_types ?? '{}'
+    registryDef.input_types ?? '{}',
   ) as ComfyNodeDefV1['input']
   if (!inputTypes || !Object.keys(inputTypes).length) return {}
 
@@ -42,7 +42,7 @@ const registryToFrontendV2NodeInputs = (
     Object.entries(inputTypes.required).forEach(([name, inputSpecV1]) => {
       inputsV2[name] = transformInputSpecV1ToV2(inputSpecV1, {
         name,
-        isOptional: false
+        isOptional: false,
       })
     })
   }
@@ -51,7 +51,7 @@ const registryToFrontendV2NodeInputs = (
     Object.entries(inputTypes.optional).forEach(([name, inputSpecV1]) => {
       inputsV2[name] = transformInputSpecV1ToV2(inputSpecV1, {
         name,
-        isOptional: true
+        isOptional: true,
       })
     })
   }
@@ -61,7 +61,7 @@ const registryToFrontendV2NodeInputs = (
 
 export const registryToFrontendV2NodeDef = (
   nodeDef: components['schemas']['ComfyNode'],
-  nodePack: components['schemas']['Node']
+  nodePack: components['schemas']['Node'],
 ): ComfyNodeDefV2 => {
   const name = nodeDef.comfy_node_name ?? 'Node Name'
   return {
@@ -72,6 +72,6 @@ export const registryToFrontendV2NodeDef = (
     inputs: registryToFrontendV2NodeInputs(nodeDef),
     outputs: registryToFrontendV2NodeOutputs(nodeDef),
     output_node: false,
-    python_module: nodePack.name ?? nodePack.id ?? 'unknown'
+    python_module: nodePack.name ?? nodePack.id ?? 'unknown',
   }
 }

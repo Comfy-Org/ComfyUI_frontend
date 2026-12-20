@@ -5,7 +5,7 @@ import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { normalizeConfiguredTopology } from './linkDeduplication'
 import type {
   ExportedSubgraph,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 
 type Graph = SerialisableGraph & Partial<ExportedSubgraph>
@@ -31,7 +31,7 @@ function originNode(id: number, links: number[]) {
     mode: 0,
     inputs: [],
     outputs: [{ name: 'out', type: 'number', links }],
-    properties: {}
+    properties: {},
   }
 }
 
@@ -46,13 +46,13 @@ function targetNode() {
     mode: 0,
     inputs: [{ name: 'in', type: 'number', link: SURVIVOR_LINK_ID }],
     outputs: [],
-    properties: {}
+    properties: {},
   }
 }
 
 function buildGraph(
   mode: Mode,
-  attachExtraLocation: (graph: Graph, originId: number) => void
+  attachExtraLocation: (graph: Graph, originId: number) => void,
 ): Graph {
   const originId = duplicateOriginId(mode)
   const nodes =
@@ -61,7 +61,7 @@ function buildGraph(
       : [
           originNode(SURVIVOR_ORIGIN_ID, [SURVIVOR_LINK_ID]),
           originNode(originId, []),
-          targetNode()
+          targetNode(),
         ]
 
   const graph: Graph = {
@@ -77,7 +77,7 @@ function buildGraph(
         origin_slot: 0,
         target_id: TARGET_ID,
         target_slot: 0,
-        type: 'number'
+        type: 'number',
       },
       {
         id: DUPLICATE_LINK_ID,
@@ -85,11 +85,11 @@ function buildGraph(
         origin_slot: 0,
         target_id: TARGET_ID,
         target_slot: 0,
-        type: 'number'
-      }
+        type: 'number',
+      },
     ],
     groups: [],
-    extra: {}
+    extra: {},
   }
 
   attachExtraLocation(graph, originId)
@@ -114,7 +114,7 @@ const locations: LocationCase[] = [
     read: (graph) => {
       const link = graph.nodes!.find((n) => n.id === TARGET_ID)!.inputs![0].link
       return link == null ? [] : [link]
-    }
+    },
   },
   {
     name: 'node output.links',
@@ -122,11 +122,11 @@ const locations: LocationCase[] = [
       const origin = graph.nodes!.find((n) => n.id === originId)!
       origin.outputs![0].links = [
         ...(origin.outputs![0].links ?? []),
-        DUPLICATE_LINK_ID
+        DUPLICATE_LINK_ID,
       ]
     },
     read: (graph, originId) =>
-      graph.nodes!.find((n) => n.id === originId)!.outputs![0].links ?? []
+      graph.nodes!.find((n) => n.id === originId)!.outputs![0].links ?? [],
   },
   {
     name: 'subgraph boundary linkIds',
@@ -136,31 +136,31 @@ const locations: LocationCase[] = [
           id: 'aa000000-0000-4000-8000-000000000002',
           name: 'boundary_out',
           type: 'number',
-          linkIds: [DUPLICATE_LINK_ID]
-        }
+          linkIds: [DUPLICATE_LINK_ID],
+        },
       ]
     },
-    read: (graph) => graph.outputs![0].linkIds ?? []
+    read: (graph) => graph.outputs![0].linkIds ?? [],
   },
   {
     name: 'reroute linkIds',
     attach: (graph) => {
       graph.reroutes = [{ id: 1, pos: [0, 0], linkIds: [DUPLICATE_LINK_ID] }]
     },
-    read: (graph) => graph.reroutes![0].linkIds
+    read: (graph) => graph.reroutes![0].linkIds,
   },
   {
     name: 'linkExtensions',
     attach: (graph) => {
       graph.extra = {
         linkExtensions: [
-          { id: toLinkId(DUPLICATE_LINK_ID), parentId: undefined }
-        ]
+          { id: toLinkId(DUPLICATE_LINK_ID), parentId: undefined },
+        ],
       }
     },
     read: (graph) =>
-      (graph.extra!.linkExtensions ?? []).map((extension) => extension.id)
-  }
+      (graph.extra!.linkExtensions ?? []).map((extension) => extension.id),
+  },
 ]
 
 describe('normalizeConfiguredTopology reference-location coverage (#15973)', () => {
@@ -174,7 +174,7 @@ describe('normalizeConfiguredTopology reference-location coverage (#15973)', () 
       const ids = read(result, duplicateOriginId('replace'))
       expect(ids).not.toContain(DUPLICATE_LINK_ID)
       expect(ids.every((id) => id === SURVIVOR_LINK_ID)).toBe(true)
-    }
+    },
   )
 
   it.for(locations)(
@@ -186,6 +186,6 @@ describe('normalizeConfiguredTopology reference-location coverage (#15973)', () 
 
       const ids = read(result, duplicateOriginId('remove'))
       expect(ids).not.toContain(DUPLICATE_LINK_ID)
-    }
+    },
   )
 })

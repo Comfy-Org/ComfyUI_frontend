@@ -7,7 +7,7 @@ import { createI18n } from 'vue-i18n'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   TemplateDetailGroup,
-  TemplateAssetSetup
+  TemplateAssetSetup,
 } from '@/platform/workflow/templates/types/templateDetail'
 
 import WorkflowTemplateDetail from './WorkflowTemplateDetail.vue'
@@ -16,7 +16,7 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: { en: enMessages },
-  escapeParameter: true
+  escapeParameter: true,
 })
 
 const groups = [
@@ -28,15 +28,15 @@ const groups = [
       {
         id: 'model:checkpoint',
         name: 'wan2.2_i2v_high_noise_14B_fp16.safetensors',
-        description: 'Checkpoint · Used by Load Checkpoint'
+        description: 'Checkpoint · Used by Load Checkpoint',
       },
       {
         id: 'model:text-encoder',
         name: 'umt5_xxl_fp8_e4m3fn_scaled.safetensors',
-        description: 'Text encoder · Used by CLIP Text Encode'
-      }
-    ]
-  }
+        description: 'Text encoder · Used by CLIP Text Encode',
+      },
+    ],
+  },
 ] as const
 
 function renderDetail({
@@ -44,7 +44,7 @@ function renderDetail({
   cloudUrl,
   isPartnerNode = false,
   openPending = false,
-  assetSetup
+  assetSetup,
 }: {
   renderedGroups?: readonly TemplateDetailGroup[]
   cloudUrl?: string
@@ -62,12 +62,12 @@ function renderDetail({
       cloudUrl,
       isPartnerNode,
       openPending,
-      ...assetSetupProps
+      ...assetSetupProps,
     },
     slots: {
-      preview: '<img src="/thumbnail.webp" alt="Wan 2.2 workflow preview" />'
+      preview: '<img src="/thumbnail.webp" alt="Wan 2.2 workflow preview" />',
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -76,30 +76,30 @@ describe('WorkflowTemplateDetail', () => {
     renderDetail()
 
     const detail = screen.getByRole('article', {
-      name: 'Wan 2.2 Image to Video'
+      name: 'Wan 2.2 Image to Video',
     })
     expect(
-      within(detail).getByRole('img', { name: 'Wan 2.2 workflow preview' })
+      within(detail).getByRole('img', { name: 'Wan 2.2 workflow preview' }),
     ).toHaveAttribute('src', '/thumbnail.webp')
     expect(
       within(detail).getByRole('heading', {
         name: 'Wan 2.2 Image to Video',
-        level: 2
-      })
+        level: 2,
+      }),
     ).toBeInTheDocument()
     expect(
-      within(detail).getByText('Create a video from a starting image.')
+      within(detail).getByText('Create a video from a starting image.'),
     ).toBeInTheDocument()
 
     const requirements = within(detail).getByRole('region', {
-      name: 'Template requirements'
+      name: 'Template requirements',
     })
     const models = within(requirements).getByRole('region', { name: 'Models' })
     expect(within(models).getAllByRole('listitem')).toHaveLength(2)
     expect(within(models).getByText('2')).toBeInTheDocument()
     expect(within(models).getByText('30 GB')).toBeInTheDocument()
     expect(
-      within(models).getByText('Checkpoint · Used by Load Checkpoint')
+      within(models).getByText('Checkpoint · Used by Load Checkpoint'),
     ).toBeInTheDocument()
 
     expect(within(detail).queryByText('Installed')).not.toBeInTheDocument()
@@ -108,7 +108,7 @@ describe('WorkflowTemplateDetail', () => {
     expect(within(detail).queryByText(/left$/i)).not.toBeInTheDocument()
     expect(within(detail).getAllByRole('button')).toHaveLength(1)
     expect(
-      within(detail).getByRole('button', { name: 'Open' })
+      within(detail).getByRole('button', { name: 'Open' }),
     ).toBeInTheDocument()
   })
 
@@ -125,14 +125,14 @@ describe('WorkflowTemplateDetail', () => {
           description="Create a video from a starting image."
           :groups="groups"
         />
-      `
+      `,
     })
     render(FocusHarness, { global: { plugins: [i18n] } })
 
     await user.click(screen.getByRole('button', { name: 'Focus detail' }))
 
     expect(
-      screen.getByRole('article', { name: 'Wan 2.2 Image to Video' })
+      screen.getByRole('article', { name: 'Wan 2.2 Image to Video' }),
     ).toHaveFocus()
   })
 
@@ -164,13 +164,13 @@ describe('WorkflowTemplateDetail', () => {
 
     await user.click(screen.getByRole('button', { name: 'Just open' }))
     await user.click(
-      screen.getByRole('button', { name: 'Download assets & open' })
+      screen.getByRole('button', { name: 'Download assets & open' }),
     )
 
     expect(result.emitted('open-template')).toEqual([[]])
     expect(result.emitted('download-assets-and-open')).toEqual([[]])
     expect(
-      screen.queryByRole('button', { name: 'Open without downloading' })
+      screen.queryByRole('button', { name: 'Open without downloading' }),
     ).not.toBeInTheDocument()
   })
 
@@ -179,7 +179,7 @@ describe('WorkflowTemplateDetail', () => {
 
     expect(screen.getByRole('button', { name: 'Just open' })).toBeEnabled()
     expect(
-      screen.getByRole('button', { name: 'Download assets & open' })
+      screen.getByRole('button', { name: 'Download assets & open' }),
     ).toBeDisabled()
   })
 
@@ -187,7 +187,7 @@ describe('WorkflowTemplateDetail', () => {
     renderDetail({ renderedGroups: [] })
 
     expect(
-      screen.queryByRole('region', { name: 'Template requirements' })
+      screen.queryByRole('region', { name: 'Template requirements' }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
   })
@@ -195,21 +195,21 @@ describe('WorkflowTemplateDetail', () => {
   it('offers a generic Cloud alternative without free-run messaging or an icon', () => {
     renderDetail({
       renderedGroups: [],
-      cloudUrl: 'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
+      cloudUrl: 'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v',
     })
 
     const cloudAlternative = screen.getByRole('region', {
-      name: 'Run this template in Comfy Cloud'
+      name: 'Run this template in Comfy Cloud',
     })
     expect(cloudAlternative).toHaveTextContent(
-      'Run on Cloud GPUs without local setup or downloads.'
+      'Run on Cloud GPUs without local setup or downloads.',
     )
     const link = within(cloudAlternative).getByRole('link', {
-      name: 'Open in Cloud'
+      name: 'Open in Cloud',
     })
     expect(link).toHaveAttribute(
       'href',
-      'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v'
+      'https://cloud.comfy.org/?template=video_wan2_2_14B_i2v',
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -220,17 +220,17 @@ describe('WorkflowTemplateDetail', () => {
     renderDetail({
       renderedGroups: [],
       cloudUrl: 'https://cloud.comfy.org/?template=api_seedance2_5_t2v',
-      isPartnerNode: true
+      isPartnerNode: true,
     })
 
     const partnerAlternative = screen.getByRole('region', {
-      name: 'This workflow uses Partner Nodes'
+      name: 'This workflow uses Partner Nodes',
     })
     expect(partnerAlternative).toHaveTextContent(
-      'Choose whether to run this workflow locally or in Comfy Cloud.'
+      'Choose whether to run this workflow locally or in Comfy Cloud.',
     )
     expect(
-      within(partnerAlternative).getByRole('link', { name: 'Open in Cloud' })
+      within(partnerAlternative).getByRole('link', { name: 'Open in Cloud' }),
     ).toBeInTheDocument()
   })
 
@@ -244,7 +244,7 @@ describe('WorkflowTemplateDetail', () => {
             id: 'installed-model',
             name: 'installed.safetensors',
             description: 'Checkpoint · 1 GB',
-            status: { kind: 'installed', label: 'Installed' }
+            status: { kind: 'installed', label: 'Installed' },
           },
           {
             id: 'manual-model',
@@ -253,8 +253,8 @@ describe('WorkflowTemplateDetail', () => {
             status: {
               kind: 'manual',
               label: 'Get it manually',
-              href: 'https://huggingface.co/org/gated-model'
-            }
+              href: 'https://huggingface.co/org/gated-model',
+            },
           },
           {
             id: 'unavailable-model',
@@ -262,24 +262,24 @@ describe('WorkflowTemplateDetail', () => {
             description: 'Checkpoint',
             status: {
               kind: 'unavailable',
-              label: 'Unavailable'
-            }
+              label: 'Unavailable',
+            },
           },
           {
             id: 'unknown-model',
             name: 'unknown.safetensors',
             description: 'Checkpoint',
-            status: { kind: 'unknown', label: 'Unknown' }
-          }
-        ]
-      }
+            status: { kind: 'unknown', label: 'Unknown' },
+          },
+        ],
+      },
     ] as const
 
     renderDetail({ renderedGroups })
 
     expect(screen.getByRole('img', { name: 'Installed' })).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /Get it manually/ })
+      screen.getByRole('link', { name: /Get it manually/ }),
     ).toHaveAttribute('href', 'https://huggingface.co/org/gated-model')
     expect(screen.getByText('Unavailable')).toBeInTheDocument()
     expect(screen.getByText('Unknown')).toBeInTheDocument()
@@ -296,7 +296,7 @@ describe('WorkflowTemplateDetail', () => {
             id: 'download-this-model',
             name: 'downloadable.safetensors',
             description: 'Checkpoint',
-            status: { kind: 'downloadable', label: 'Download model' }
+            status: { kind: 'downloadable', label: 'Download model' },
           },
           {
             id: 'retry-this-model',
@@ -308,27 +308,27 @@ describe('WorkflowTemplateDetail', () => {
               downloadState: {
                 status: 'failed',
                 attempt: 1,
-                reason: 'error'
-              }
-            }
-          }
-        ]
-      }
+                reason: 'error',
+              },
+            },
+          },
+        ],
+      },
     ] as const
     const { emitted } = renderDetail({ renderedGroups })
 
     await user.click(
-      screen.getByRole('button', { name: 'Download downloadable.safetensors' })
+      screen.getByRole('button', { name: 'Download downloadable.safetensors' }),
     )
     await user.click(
       screen.getByRole('button', {
-        name: 'Retry download for failed.safetensors'
-      })
+        name: 'Retry download for failed.safetensors',
+      }),
     )
 
     expect(emitted()['download-model']).toEqual([
       ['download-this-model'],
-      ['retry-this-model']
+      ['retry-this-model'],
     ])
   })
 
@@ -345,8 +345,8 @@ describe('WorkflowTemplateDetail', () => {
             status: {
               kind: 'downloadable',
               label: 'Download queued model',
-              downloadState: { status: 'queued', attempt: 1 }
-            }
+              downloadState: { status: 'queued', attempt: 1 },
+            },
           },
           {
             id: 'starting-model',
@@ -355,19 +355,19 @@ describe('WorkflowTemplateDetail', () => {
             status: {
               kind: 'downloadable',
               label: 'Download starting model',
-              downloadState: { status: 'starting', attempt: 1 }
-            }
-          }
-        ]
-      }
+              downloadState: { status: 'starting', attempt: 1 },
+            },
+          },
+        ],
+      },
     ] as const
     renderDetail({ renderedGroups })
 
     expect(
-      screen.getAllByRole('status').map((region) => region.textContent.trim())
+      screen.getAllByRole('status').map((region) => region.textContent.trim()),
     ).toEqual(['Queued', 'Starting'])
     expect(
-      screen.queryByRole('button', { name: /^(Download|Retry)/ })
+      screen.queryByRole('button', { name: /^(Download|Retry)/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -390,9 +390,9 @@ describe('WorkflowTemplateDetail', () => {
                 activity: 'active',
                 receivedBytes: 1024,
                 totalBytes: 4096,
-                fraction: 0.25
-              }
-            }
+                fraction: 0.25,
+              },
+            },
           },
           {
             id: 'unknown-progress',
@@ -407,24 +407,24 @@ describe('WorkflowTemplateDetail', () => {
                 activity: 'active',
                 receivedBytes: null,
                 totalBytes: null,
-                fraction: null
-              }
-            }
-          }
-        ]
-      }
+                fraction: null,
+              },
+            },
+          },
+        ],
+      },
     ] as const
     renderDetail({ renderedGroups })
 
     const knownProgress = screen.getByRole('progressbar', {
-      name: 'Downloading known.safetensors'
+      name: 'Downloading known.safetensors',
     })
     expect(knownProgress).toHaveAttribute('aria-valuenow', '25')
     expect(knownProgress).toHaveAttribute('aria-valuetext', '1 KB / 4 KB')
     expect(screen.getByText('1 KB / 4 KB')).toBeInTheDocument()
 
     const unknownProgress = screen.getByRole('progressbar', {
-      name: 'Downloading unknown.safetensors'
+      name: 'Downloading unknown.safetensors',
     })
     expect(unknownProgress).not.toHaveAttribute('aria-valuenow')
     expect(unknownProgress).toHaveAttribute('aria-valuetext', 'Downloading')
@@ -449,9 +449,9 @@ describe('WorkflowTemplateDetail', () => {
                 activity: 'paused',
                 receivedBytes: 512,
                 totalBytes: 1024,
-                fraction: 0.5
-              }
-            }
+                fraction: 0.5,
+              },
+            },
           },
           {
             id: 'paused-unknown-model',
@@ -466,9 +466,9 @@ describe('WorkflowTemplateDetail', () => {
                 activity: 'paused',
                 receivedBytes: null,
                 totalBytes: null,
-                fraction: null
-              }
-            }
+                fraction: null,
+              },
+            },
           },
           {
             id: 'done-model',
@@ -477,36 +477,36 @@ describe('WorkflowTemplateDetail', () => {
             status: {
               kind: 'downloadable',
               label: 'Download done model',
-              downloadState: { status: 'done', attempt: 1 }
-            }
-          }
-        ]
-      }
+              downloadState: { status: 'done', attempt: 1 },
+            },
+          },
+        ],
+      },
     ] as const
     renderDetail({ renderedGroups })
 
     const paused = screen.getByRole('progressbar', {
-      name: 'Paused download for paused.safetensors'
+      name: 'Paused download for paused.safetensors',
     })
     expect(paused).toHaveAttribute('aria-valuenow', '50')
     expect(paused).toHaveAttribute('aria-valuetext', 'Paused · 512 B / 1 KB')
     expect(screen.getByText('Paused · 512 B / 1 KB')).toBeInTheDocument()
     const pausedUnknown = screen.getByRole('progressbar', {
-      name: 'Paused download for paused-unknown.safetensors'
+      name: 'Paused download for paused-unknown.safetensors',
     })
     expect(pausedUnknown).not.toHaveAttribute('aria-valuenow')
     expect(pausedUnknown).toHaveAttribute('aria-valuetext', 'Paused')
     expect(
-      screen.getByRole('status', { name: 'Downloaded' })
+      screen.getByRole('status', { name: 'Downloaded' }),
     ).toHaveTextContent('Downloaded')
   })
   it('states the cost on the bulk action when every startable row declares one', () => {
     renderDetail({
-      assetSetup: { state: 'startable', remainingSize: '6.46 GB' }
+      assetSetup: { state: 'startable', remainingSize: '6.46 GB' },
     })
 
     expect(
-      screen.getByRole('button', { name: 'Download assets & open (6.46 GB)' })
+      screen.getByRole('button', { name: 'Download assets & open (6.46 GB)' }),
     ).toBeInTheDocument()
   })
 
@@ -514,7 +514,7 @@ describe('WorkflowTemplateDetail', () => {
     renderDetail({ assetSetup: { state: 'startable' } })
 
     expect(
-      screen.getByRole('button', { name: 'Download assets & open' })
+      screen.getByRole('button', { name: 'Download assets & open' }),
     ).toBeInTheDocument()
   })
 
@@ -522,7 +522,7 @@ describe('WorkflowTemplateDetail', () => {
     renderDetail({ assetSetup: { state: 'resolving' } })
 
     expect(
-      screen.getByRole('button', { name: 'Download assets & open' })
+      screen.getByRole('button', { name: 'Download assets & open' }),
     ).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Just open' })).toBeEnabled()
   })
@@ -531,13 +531,13 @@ describe('WorkflowTemplateDetail', () => {
     renderDetail({ assetSetup: undefined })
 
     expect(
-      screen.queryByRole('button', { name: /Download assets & open/ })
+      screen.queryByRole('button', { name: /Download assets & open/ }),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open' })).toBeInTheDocument()
   })
   it.for([
     ['error', 'img', 'Download failed'],
-    ['cancelled', 'text', 'Cancelled']
+    ['cancelled', 'text', 'Canceled'],
   ] as const)(
     'marks a %s download and offers Retry on its row',
     ([reason, kind, label]) => {
@@ -554,39 +554,39 @@ describe('WorkflowTemplateDetail', () => {
                 status: {
                   kind: 'downloadable',
                   label: 'Download model',
-                  downloadState: { status: 'failed', attempt: 1, reason }
-                }
-              }
-            ]
-          }
-        ]
+                  downloadState: { status: 'failed', attempt: 1, reason },
+                },
+              },
+            ],
+          },
+        ],
       })
 
       expect(
         kind === 'img'
           ? screen.getByRole('img', { name: label })
-          : screen.getByText(label)
+          : screen.getByText(label),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('button', {
-          name: 'Retry download for failed.safetensors'
-        })
+          name: 'Retry download for failed.safetensors',
+        }),
       ).toBeInTheDocument()
-    }
+    },
   )
   it('keeps focus in the row when a download request replaces its button', async () => {
     const downloadable = {
       id: 'm1',
       name: 'model.safetensors',
       description: 'Checkpoint',
-      status: { kind: 'downloadable', label: 'Download model' }
+      status: { kind: 'downloadable', label: 'Download model' },
     } as const
     const { rerender } = renderDetail({
-      renderedGroups: [{ id: 'models', label: 'Models', rows: [downloadable] }]
+      renderedGroups: [{ id: 'models', label: 'Models', rows: [downloadable] }],
     })
 
     const trigger = screen.getByRole('button', {
-      name: 'Download model.safetensors'
+      name: 'Download model.safetensors',
     })
     trigger.focus()
     await userEvent.click(trigger)
@@ -602,12 +602,12 @@ describe('WorkflowTemplateDetail', () => {
               status: {
                 kind: 'downloadable',
                 label: 'Download model',
-                downloadState: { status: 'queued', attempt: 1 }
-              }
-            }
-          ]
-        }
-      ]
+                downloadState: { status: 'queued', attempt: 1 },
+              },
+            },
+          ],
+        },
+      ],
     })
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())
@@ -620,16 +620,16 @@ describe('WorkflowTemplateDetail', () => {
       status: {
         kind: 'downloadable',
         label: 'Download model',
-        downloadState: { status: 'failed', attempt: 1, reason: 'error' }
-      }
+        downloadState: { status: 'failed', attempt: 1, reason: 'error' },
+      },
     } as const
     const { rerender } = renderDetail({
-      renderedGroups: [{ id: 'models', label: 'Models', rows: [failed] }]
+      renderedGroups: [{ id: 'models', label: 'Models', rows: [failed] }],
     })
 
     const user = userEvent.setup()
     const retry = screen.getByRole('button', {
-      name: 'Retry download for model.safetensors'
+      name: 'Retry download for model.safetensors',
     })
     retry.focus()
     await user.click(retry)
@@ -645,12 +645,12 @@ describe('WorkflowTemplateDetail', () => {
               status: {
                 kind: 'downloadable',
                 label: 'Download model',
-                downloadState: { status: 'queued', attempt: 2 }
-              }
-            }
-          ]
-        }
-      ]
+                downloadState: { status: 'queued', attempt: 2 },
+              },
+            },
+          ],
+        },
+      ],
     })
 
     await waitFor(() => expect(screen.getByRole('status')).toHaveFocus())

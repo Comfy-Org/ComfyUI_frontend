@@ -15,7 +15,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 
 describe('ProjectSwitcher', () => {
@@ -30,7 +30,7 @@ describe('ProjectSwitcher', () => {
 
   it('stays hidden when projects are not available', async () => {
     listProjects.mockRejectedValue(
-      new WorkspaceApiError('Projects off', 403, 'projects_not_available')
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available'),
     )
 
     await useProjectsStore().load()
@@ -43,7 +43,7 @@ describe('ProjectSwitcher', () => {
     const defaultOnly = {
       ...listProjectsByRole.owner,
       projects: [listProjectsByRole.owner.projects[0]],
-      projects_in_use: false
+      projects_in_use: false,
     }
     listProjects.mockResolvedValue(defaultOnly)
 
@@ -72,7 +72,7 @@ describe('ProjectSwitcher', () => {
 
     await user.click(trigger)
     await user.click(
-      await screen.findByRole('menuitemradio', { name: /^Studio/ })
+      await screen.findByRole('menuitemradio', { name: /^Studio/ }),
     )
 
     expect(switchSpy).toHaveBeenCalledWith('proj-studio')
@@ -88,19 +88,19 @@ describe('ProjectSwitcher', () => {
 
     await useProjectsStore().load()
     vi.spyOn(useProjectSwitchStore(), 'switchTo').mockRejectedValueOnce(
-      new Error('Switch failed')
+      new Error('Switch failed'),
     )
     render(ProjectSwitcher, { global: { plugins: [i18n] } })
 
     const trigger = await screen.findByTestId('project-switcher-trigger')
     await user.click(trigger)
     await user.click(
-      await screen.findByRole('menuitemradio', { name: /^Studio/ })
+      await screen.findByRole('menuitemradio', { name: /^Studio/ }),
     )
 
     await waitFor(() => {
       expect(toastError).toHaveBeenCalledWith(expect.any(String), {
-        description: 'Switch failed'
+        description: 'Switch failed',
       })
     })
   })

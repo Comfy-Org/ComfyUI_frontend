@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { promotedInputWidgets } from '@/core/graph/subgraph/promotedInputWidget'
 import {
   isWidgetPromotedOnSubgraphNode,
-  reorderSubgraphInputsByWidgetOrder
+  reorderSubgraphInputsByWidgetOrder,
 } from '@/core/graph/subgraph/promotionUtils'
 import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
@@ -16,7 +16,7 @@ import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import {
   deriveWidgetVisibility,
-  isWidgetVisibleOnSurface
+  isWidgetVisibleOnSurface,
 } from '@/types/widgetVisibility'
 
 import { searchWidgets } from './widgetSearch'
@@ -47,7 +47,7 @@ const isAllCollapsed = computed({
   set(collapse: boolean) {
     firstSectionCollapsed.value = collapse
     advancedInputsCollapsed.value = collapse
-  }
+  },
 })
 const advancedInputsSectionRef = useTemplateRef('advancedInputsSectionRef')
 
@@ -69,7 +69,7 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function isPromotedWidgetVisibleInPanel(widget: IBaseWidget): boolean {
@@ -98,8 +98,8 @@ const advancedInputsWidgets = computed((): NodeWidgetsList => {
         isWidgetVisibleOnSurface(
           widget.visibility ?? deriveWidgetVisibility(widget),
           'panel',
-          { showAdvanced: true }
-        )
+          { showAdvanced: true },
+        ),
       )
       .map((widget) => ({ node: interiorNode, widget }))
   })
@@ -108,8 +108,8 @@ const advancedInputsWidgets = computed((): NodeWidgetsList => {
     ({ node: interiorNode, widget }) =>
       !isWidgetPromotedOnSubgraphNode(node, {
         sourceNodeId: interiorNode.id,
-        sourceWidgetName: widget.name
-      })
+        sourceWidgetName: widget.name,
+      }),
   )
 })
 
@@ -123,7 +123,7 @@ async function searcher(query: string) {
 
 function handleReorder({
   fromIndex,
-  toIndex
+  toIndex,
 }: {
   fromIndex: number
   toIndex: number

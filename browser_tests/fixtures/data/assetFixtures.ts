@@ -4,7 +4,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 type CoreModelAsset = Asset & Pick<AssetItem, 'loader_path'>
 function createModelAsset(
-  overrides: Partial<Asset> = {}
+  overrides: Partial<Asset> = {},
 ): Asset & { hash?: string } {
   return {
     id: 'test-model-001',
@@ -18,12 +18,12 @@ function createModelAsset(
     updated_at: '2025-01-15T10:00:00Z',
     last_access_time: '2025-01-15T10:00:00Z',
     user_metadata: { base_model: 'sd15' },
-    ...overrides
+    ...overrides,
   }
 }
 
 function createInputAsset(
-  overrides: Partial<Asset> = {}
+  overrides: Partial<Asset> = {},
 ): Asset & { hash?: string } {
   return {
     id: 'test-input-001',
@@ -36,12 +36,12 @@ function createInputAsset(
     created_at: '2025-03-01T09:00:00Z',
     updated_at: '2025-03-01T09:00:00Z',
     last_access_time: '2025-03-01T09:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 function createOutputAsset(
-  overrides: Partial<Asset> = {}
+  overrides: Partial<Asset> = {},
 ): Asset & { hash?: string } {
   return {
     id: 'test-output-001',
@@ -54,7 +54,7 @@ function createOutputAsset(
     created_at: '2025-03-10T12:00:00Z',
     updated_at: '2025-03-10T12:00:00Z',
     last_access_time: '2025-03-10T12:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 export const AGENT_VIDEO_ASSET: Asset = createOutputAsset({
@@ -65,7 +65,7 @@ export const AGENT_VIDEO_ASSET: Asset = createOutputAsset({
   size: 6_163,
   created_at: '2026-09-18T00:00:00.000Z',
   updated_at: '2026-09-18T00:00:00.000Z',
-  last_access_time: '2026-09-18T00:00:00.000Z'
+  last_access_time: '2026-09-18T00:00:00.000Z',
 })
 
 export const AGENT_AUDIO_ASSET: Asset = createOutputAsset({
@@ -76,7 +76,7 @@ export const AGENT_AUDIO_ASSET: Asset = createOutputAsset({
   size: 24_044,
   created_at: '2026-09-18T00:00:00.000Z',
   updated_at: '2026-09-18T00:00:00.000Z',
-  last_access_time: '2026-09-18T00:00:00.000Z'
+  last_access_time: '2026-09-18T00:00:00.000Z',
 })
 
 const STALE_TEMP_FILENAME = 'ComfyUI_temp_thsmm_00001_.png'
@@ -89,7 +89,7 @@ export const STALE_TEMP_ASSET: Asset = createOutputAsset({
   size: 12_345,
   created_at: '2026-09-19T00:00:00.000Z',
   updated_at: '2026-09-19T00:00:00.000Z',
-  last_access_time: '2026-09-19T00:00:00.000Z'
+  last_access_time: '2026-09-19T00:00:00.000Z',
 })
 
 export const STABLE_CHECKPOINT: Asset = createModelAsset({
@@ -99,17 +99,17 @@ export const STABLE_CHECKPOINT: Asset = createModelAsset({
   tags: ['models', 'checkpoints'],
   user_metadata: {
     base_model: 'sdxl',
-    description: 'Stable Diffusion XL Base 1.0'
+    description: 'Stable Diffusion XL Base 1.0',
   },
   created_at: '2025-01-15T10:30:00Z',
-  updated_at: '2025-01-15T10:30:00Z'
+  updated_at: '2025-01-15T10:30:00Z',
 })
 
 export const UNSUPPORTED_QWEN_TTS: Asset = {
   ...STABLE_CHECKPOINT,
   id: 'test-qwen-tts-001',
   name: 'Qwen3-TTS-12Hz-0.6B-CustomVoice.safetensors',
-  tags: ['models', 'qwen-tts/Qwen3-TTS-12Hz-0.6B-CustomVoice']
+  tags: ['models', 'qwen-tts/Qwen3-TTS-12Hz-0.6B-CustomVoice'],
 }
 
 export const STABLE_CHECKPOINT_2: Asset = createModelAsset({
@@ -119,10 +119,10 @@ export const STABLE_CHECKPOINT_2: Asset = createModelAsset({
   tags: ['models', 'checkpoints'],
   user_metadata: {
     base_model: 'sd15',
-    description: 'Stable Diffusion 1.5 Pruned EMA-Only'
+    description: 'Stable Diffusion 1.5 Pruned EMA-Only',
   },
   created_at: '2025-01-20T08:00:00Z',
-  updated_at: '2025-01-20T08:00:00Z'
+  updated_at: '2025-01-20T08:00:00Z',
 })
 
 export const STABLE_LORA: Asset = createModelAsset({
@@ -132,14 +132,14 @@ export const STABLE_LORA: Asset = createModelAsset({
   tags: ['models', 'loras'],
   user_metadata: {
     base_model: 'sdxl',
-    description: 'Detail Enhancement LoRA'
+    description: 'Detail Enhancement LoRA',
   },
   created_at: '2025-02-20T14:00:00Z',
-  updated_at: '2025-02-20T14:00:00Z'
+  updated_at: '2025-02-20T14:00:00Z',
 })
 
 function createCoreModelAsset(
-  overrides: Partial<CoreModelAsset> = {}
+  overrides: Partial<CoreModelAsset> = {},
 ): CoreModelAsset {
   return { ...createModelAsset(), ...overrides }
 }
@@ -151,7 +151,7 @@ export const MODEL_TYPE_CHECKPOINT_NESTED: CoreModelAsset =
     tags: ['models', 'model_type:checkpoints'],
     loader_path: 'SDXL/sd_xl_base_1.0.safetensors',
     created_at: '2025-01-15T10:30:00Z',
-    updated_at: '2025-01-15T10:30:00Z'
+    updated_at: '2025-01-15T10:30:00Z',
   })
 
 export const MODEL_TYPE_CHECKPOINT_ROOT: CoreModelAsset = createCoreModelAsset({
@@ -160,7 +160,7 @@ export const MODEL_TYPE_CHECKPOINT_ROOT: CoreModelAsset = createCoreModelAsset({
   tags: ['models', 'model_type:checkpoints'],
   loader_path: 'v1-5-pruned-emaonly.safetensors',
   created_at: '2025-01-20T08:00:00Z',
-  updated_at: '2025-01-20T08:00:00Z'
+  updated_at: '2025-01-20T08:00:00Z',
 })
 
 export const MODEL_TYPE_CHECKPOINT_GGUF: CoreModelAsset = createCoreModelAsset({
@@ -169,7 +169,7 @@ export const MODEL_TYPE_CHECKPOINT_GGUF: CoreModelAsset = createCoreModelAsset({
   tags: ['models', 'model_type:checkpoints'],
   loader_path: 'flux_quantized.gguf',
   created_at: '2025-02-01T09:00:00Z',
-  updated_at: '2025-02-01T09:00:00Z'
+  updated_at: '2025-02-01T09:00:00Z',
 })
 
 export const MODEL_TYPE_CHECKPOINT_SCANNED: CoreModelAsset =
@@ -179,7 +179,7 @@ export const MODEL_TYPE_CHECKPOINT_SCANNED: CoreModelAsset =
     tags: ['models', 'model_type:checkpoints'],
     loader_path: 'freshly_scanned.safetensors',
     created_at: '2025-02-10T09:00:00Z',
-    updated_at: '2025-02-10T09:00:00Z'
+    updated_at: '2025-02-10T09:00:00Z',
   })
 
 export const MODEL_TYPE_CHECKPOINT_ORPHAN: CoreModelAsset =
@@ -189,7 +189,7 @@ export const MODEL_TYPE_CHECKPOINT_ORPHAN: CoreModelAsset =
     tags: ['models', 'model_type:checkpoints'],
     loader_path: null,
     created_at: '2025-02-15T09:00:00Z',
-    updated_at: '2025-02-15T09:00:00Z'
+    updated_at: '2025-02-15T09:00:00Z',
   })
 
 export const MODEL_TYPE_CHECKPOINT_PRE_CUTOVER: CoreModelAsset =
@@ -198,7 +198,7 @@ export const MODEL_TYPE_CHECKPOINT_PRE_CUTOVER: CoreModelAsset =
     name: 'pre_cutover_checkpoint.safetensors',
     tags: ['models', 'model_type:checkpoints'],
     created_at: '2025-02-18T09:00:00Z',
-    updated_at: '2025-02-18T09:00:00Z'
+    updated_at: '2025-02-18T09:00:00Z',
   })
 
 export const MODEL_TYPE_CHECKPOINT_LEGACY_TAG: CoreModelAsset =
@@ -208,7 +208,7 @@ export const MODEL_TYPE_CHECKPOINT_LEGACY_TAG: CoreModelAsset =
     tags: ['models', 'checkpoints'],
     loader_path: 'legacy_tagged_checkpoint.safetensors',
     created_at: '2025-02-22T09:00:00Z',
-    updated_at: '2025-02-22T09:00:00Z'
+    updated_at: '2025-02-22T09:00:00Z',
   })
 
 export const MODEL_TYPE_CHECKPOINT_MID_RETAG: CoreModelAsset =
@@ -218,7 +218,7 @@ export const MODEL_TYPE_CHECKPOINT_MID_RETAG: CoreModelAsset =
     tags: ['models', 'model_type:checkpoints', 'checkpoints', 'loras'],
     loader_path: 'mid_retag_checkpoint.safetensors',
     created_at: '2025-02-23T09:00:00Z',
-    updated_at: '2025-02-23T09:00:00Z'
+    updated_at: '2025-02-23T09:00:00Z',
   })
 
 export const MODEL_TYPE_LORA: CoreModelAsset = createCoreModelAsset({
@@ -227,7 +227,7 @@ export const MODEL_TYPE_LORA: CoreModelAsset = createCoreModelAsset({
   tags: ['models', 'model_type:loras'],
   loader_path: 'detail_enhancer_v1.2.safetensors',
   created_at: '2025-02-20T14:00:00Z',
-  updated_at: '2025-02-20T14:00:00Z'
+  updated_at: '2025-02-20T14:00:00Z',
 })
 
 export const MODEL_TYPE_LORA_README: CoreModelAsset = createCoreModelAsset({
@@ -238,7 +238,7 @@ export const MODEL_TYPE_LORA_README: CoreModelAsset = createCoreModelAsset({
   tags: ['models', 'model_type:loras'],
   loader_path: 'README.txt',
   created_at: '2025-02-20T14:00:00Z',
-  updated_at: '2025-02-20T14:00:00Z'
+  updated_at: '2025-02-20T14:00:00Z',
 })
 
 export const STABLE_INPUT_IMAGE: Asset = createInputAsset({
@@ -248,7 +248,7 @@ export const STABLE_INPUT_IMAGE: Asset = createInputAsset({
   mime_type: 'image/png',
   tags: ['input'],
   created_at: '2025-03-01T09:00:00Z',
-  updated_at: '2025-03-01T09:00:00Z'
+  updated_at: '2025-03-01T09:00:00Z',
 })
 
 export const STABLE_OUTPUT: Asset = createOutputAsset({
@@ -258,7 +258,7 @@ export const STABLE_OUTPUT: Asset = createOutputAsset({
   mime_type: 'image/png',
   tags: ['output'],
   created_at: '2025-03-10T12:00:00Z',
-  updated_at: '2025-03-10T12:00:00Z'
+  updated_at: '2025-03-10T12:00:00Z',
 })
 
 const CHECKPOINT_NAMES = [
@@ -271,7 +271,7 @@ const CHECKPOINT_NAMES = [
   'anything_v5.safetensors',
   'counterfeit_v3.safetensors',
   'revAnimated_v122.safetensors',
-  'majicmixRealistic_v7.safetensors'
+  'majicmixRealistic_v7.safetensors',
 ]
 
 const LORA_NAMES = [
@@ -284,7 +284,7 @@ const LORA_NAMES = [
   'better_hands_v1.safetensors',
   'smooth_skin_v3.safetensors',
   'color_pop_v1.safetensors',
-  'bokeh_effect_v2.safetensors'
+  'bokeh_effect_v2.safetensors',
 ]
 
 const INPUT_NAMES = [
@@ -297,7 +297,7 @@ const INPUT_NAMES = [
   'inpainting_mask.png',
   'style_reference.png',
   'batch_001.png',
-  'batch_002.png'
+  'batch_002.png',
 ]
 
 const EXTENSION_MIME_MAP: Record<string, string> = {
@@ -310,7 +310,7 @@ const EXTENSION_MIME_MAP: Record<string, string> = {
   mp3: 'audio/mpeg',
   wav: 'audio/wav',
   ogg: 'audio/ogg',
-  flac: 'audio/flac'
+  flac: 'audio/flac',
 }
 
 function getMimeType(filename: string): string {
@@ -320,7 +320,7 @@ function getMimeType(filename: string): string {
 
 export function generateModels(
   count: number,
-  category: 'checkpoints' | 'loras' | 'vae' | 'embeddings' = 'checkpoints'
+  category: 'checkpoints' | 'loras' | 'vae' | 'embeddings' = 'checkpoints',
 ): Asset[] {
   const names = category === 'loras' ? LORA_NAMES : CHECKPOINT_NAMES
   return Array.from({ length: Math.min(count, names.length) }, (_, i) =>
@@ -331,8 +331,8 @@ export function generateModels(
       tags: ['models', category],
       user_metadata: { base_model: i % 2 === 0 ? 'sdxl' : 'sd15' },
       created_at: `2025-01-${String(15 + i).padStart(2, '0')}T10:00:00Z`,
-      updated_at: `2025-01-${String(15 + i).padStart(2, '0')}T10:00:00Z`
-    })
+      updated_at: `2025-01-${String(15 + i).padStart(2, '0')}T10:00:00Z`,
+    }),
   )
 }
 
@@ -346,7 +346,7 @@ export function generateInputFiles(count: number): Asset[] {
       mime_type: getMimeType(name),
       tags: ['input'],
       created_at: `2025-03-${String(1 + i).padStart(2, '0')}T09:00:00Z`,
-      updated_at: `2025-03-${String(1 + i).padStart(2, '0')}T09:00:00Z`
+      updated_at: `2025-03-${String(1 + i).padStart(2, '0')}T09:00:00Z`,
     })
   })
 }
@@ -360,8 +360,8 @@ export function generateOutputAssets(count: number): Asset[] {
       mime_type: 'image/png',
       tags: ['output'],
       created_at: `2025-03-10T${String((12 + Math.floor(i / 60)) % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00Z`,
-      updated_at: `2025-03-10T${String((12 + Math.floor(i / 60)) % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00Z`
-    })
+      updated_at: `2025-03-10T${String((12 + Math.floor(i / 60)) % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00Z`,
+    }),
   )
 }
 
@@ -374,7 +374,7 @@ export const MULTI_OUTPUT_FIRST: Asset = createOutputAsset({
   mime_type: 'image/png',
   created_at: '2026-09-18T00:00:00.000Z',
   updated_at: '2026-09-18T00:00:00.000Z',
-  last_access_time: '2026-09-18T00:00:00.000Z'
+  last_access_time: '2026-09-18T00:00:00.000Z',
 })
 
 export const MULTI_OUTPUT_SECOND: Asset = createOutputAsset({
@@ -384,7 +384,7 @@ export const MULTI_OUTPUT_SECOND: Asset = createOutputAsset({
   mime_type: 'image/png',
   created_at: '2026-09-18T00:00:01.000Z',
   updated_at: '2026-09-18T00:00:01.000Z',
-  last_access_time: '2026-09-18T00:00:01.000Z'
+  last_access_time: '2026-09-18T00:00:01.000Z',
 })
 
 export const TEMP_STACK_JOB_ID = 'abababab-abab-4bab-abab-abababababab'
@@ -396,7 +396,7 @@ export const TEMP_STACK_SAVED: Asset = createOutputAsset({
   job_id: TEMP_STACK_JOB_ID,
   created_at: '2026-10-20T00:00:00.000Z',
   updated_at: '2026-10-20T00:00:00.000Z',
-  last_access_time: '2026-10-20T00:00:00.000Z'
+  last_access_time: '2026-10-20T00:00:00.000Z',
 })
 
 export const TEMP_STACK_PREVIEW: Asset = createOutputAsset({
@@ -407,7 +407,7 @@ export const TEMP_STACK_PREVIEW: Asset = createOutputAsset({
   tags: ['output', 'temp'],
   created_at: '2026-10-20T00:00:01.000Z',
   updated_at: '2026-10-20T00:00:01.000Z',
-  last_access_time: '2026-10-20T00:00:01.000Z'
+  last_access_time: '2026-10-20T00:00:01.000Z',
 })
 
 export const FLAT_TEMP_ASSET: Asset = createOutputAsset({
@@ -417,7 +417,7 @@ export const FLAT_TEMP_ASSET: Asset = createOutputAsset({
   tags: ['output', 'temp'],
   created_at: '2026-10-21T00:00:00.000Z',
   updated_at: '2026-10-21T00:00:00.000Z',
-  last_access_time: '2026-10-21T00:00:00.000Z'
+  last_access_time: '2026-10-21T00:00:00.000Z',
 })
 
 export const TEMP_FOLDER_JOB_ID = 'afafafaf-afaf-4faf-afaf-afafafafafaf'
@@ -429,7 +429,7 @@ export const TEMP_FOLDER_SAVED: Asset = createOutputAsset({
   job_id: TEMP_FOLDER_JOB_ID,
   created_at: '2026-10-22T00:00:00.000Z',
   updated_at: '2026-10-22T00:00:00.000Z',
-  last_access_time: '2026-10-22T00:00:00.000Z'
+  last_access_time: '2026-10-22T00:00:00.000Z',
 })
 
 export const TEMP_FOLDER_PREVIEW: Asset = createOutputAsset({
@@ -441,7 +441,7 @@ export const TEMP_FOLDER_PREVIEW: Asset = createOutputAsset({
   user_metadata: { subfolder: 'previews' },
   created_at: '2026-10-22T00:00:01.000Z',
   updated_at: '2026-10-22T00:00:01.000Z',
-  last_access_time: '2026-10-22T00:00:01.000Z'
+  last_access_time: '2026-10-22T00:00:01.000Z',
 })
 
 export const TEMP_FOLDER_SINGLE: Asset = createOutputAsset({
@@ -453,7 +453,7 @@ export const TEMP_FOLDER_SINGLE: Asset = createOutputAsset({
   user_metadata: { subfolder: 'previews' },
   created_at: '2026-10-23T00:00:00.000Z',
   updated_at: '2026-10-23T00:00:00.000Z',
-  last_access_time: '2026-10-23T00:00:00.000Z'
+  last_access_time: '2026-10-23T00:00:00.000Z',
 })
 
 export const FLAT_FOLDER_TEMP_ASSET: Asset = createOutputAsset({
@@ -464,13 +464,13 @@ export const FLAT_FOLDER_TEMP_ASSET: Asset = createOutputAsset({
   user_metadata: { subfolder: 'previews' },
   created_at: '2026-10-24T00:00:00.000Z',
   updated_at: '2026-10-24T00:00:00.000Z',
-  last_access_time: '2026-10-24T00:00:00.000Z'
+  last_access_time: '2026-10-24T00:00:00.000Z',
 })
 
 export function createListedAsset(
   id: string,
   name: string,
-  tags: string[]
+  tags: string[],
 ): Asset {
   const createdAt = new Date().toISOString()
   return {
@@ -480,6 +480,6 @@ export function createListedAsset(
     can_modify: true,
     preview_url: `/api/view?filename=${name}&type=input`,
     created_at: createdAt,
-    updated_at: createdAt
+    updated_at: createdAt,
   }
 }

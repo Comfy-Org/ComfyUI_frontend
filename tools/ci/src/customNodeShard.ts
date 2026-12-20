@@ -3,7 +3,7 @@ import {
   loadApplicableAutogrowCases,
   loadManifest,
   sliceHasPromptCombinator,
-  sliceHasVideoHelperSuite
+  sliceHasVideoHelperSuite,
 } from '@e2e/fixtures/customNode/manifest'
 
 const SLICE_INDEPENDENT_TESTS = 14

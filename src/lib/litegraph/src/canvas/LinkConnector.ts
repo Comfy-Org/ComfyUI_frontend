@@ -3,12 +3,13 @@ import type {
   LGraphNode,
   Reroute,
   SubgraphInput,
-  SubgraphOutput
+  SubgraphOutput,
 } from '@comfyorg/graph-model/entityRegistry'
 import { remove } from 'es-toolkit'
 import { transferLinkPresentation } from '@/core/graph/transferLinkPresentation'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 
 import { getNodeOrSlotOwnerOnPos } from '@/lib/litegraph/src/canvas/hitTesting'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
@@ -16,7 +17,7 @@ import { inputLinkId, outputLinks } from '@/lib/litegraph/src/node/slotLinks'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import { CustomEventTarget } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
 import type { EventListeners } from '@/lib/litegraph/src/infrastructure/CustomEventTarget'
@@ -26,7 +27,7 @@ import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geomet
 import type {
   ConnectingLink,
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
 import type { LinkNetwork } from '@comfyorg/graph-model/linkNetwork'
 import { EmptySubgraphInput } from '@/lib/litegraph/src/subgraph/EmptySubgraphInput'
@@ -87,7 +88,7 @@ export class LinkConnector {
     connectingTo: undefined,
     multi: false,
     draggingExistingLinks: false,
-    snapLinksPos: undefined
+    snapLinksPos: undefined,
   }
 
   readonly events = new CustomEventTarget<LinkConnectorEventMap>()
@@ -130,7 +131,7 @@ export class LinkConnector {
     network: LinkNetwork,
     node: LGraphNode,
     input: INodeInputSlot,
-    opts?: { startPoint?: Point }
+    opts?: { startPoint?: Point },
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -147,7 +148,7 @@ export class LinkConnector {
         network,
         'input',
         node.id,
-        node.inputs.indexOf(input)
+        node.inputs.indexOf(input),
       ).at(0)
       if (floatingLink?.parentId == null) return
 
@@ -155,7 +156,7 @@ export class LinkConnector {
         const reroute = network.reroutes.get(floatingLink.parentId)
         if (!reroute) {
           console.error(
-            `Invalid reroute id: [${floatingLink.parentId}] for floating link id: [${floatingLink.id}].`
+            `Invalid reroute id: [${floatingLink.parentId}] for floating link id: [${floatingLink.id}].`,
           )
           return
         }
@@ -164,11 +165,11 @@ export class LinkConnector {
           network,
           floatingLink,
           'input',
-          reroute
+          reroute,
         )
         const mayContinue = this.events.dispatch(
           'before-move-input',
-          renderLink
+          renderLink,
         )
         if (!mayContinue) return
 
@@ -177,7 +178,7 @@ export class LinkConnector {
         console.warn(
           `Could not create render link for link id: [${floatingLink.id}].`,
           floatingLink,
-          error
+          error,
         )
       }
 
@@ -191,7 +192,7 @@ export class LinkConnector {
         const subgraphInput = network.inputNode?.slots[link.origin_slot]
         if (!subgraphInput) {
           console.warn(
-            `Could not find subgraph input for slot [${link.origin_slot}]`
+            `Could not find subgraph input for slot [${link.origin_slot}]`,
           )
           return
         }
@@ -204,7 +205,7 @@ export class LinkConnector {
             subgraphInput,
             reroute,
             LinkDirection.CENTER,
-            link
+            link,
           )
 
           renderLinks.push(renderLink)
@@ -216,7 +217,7 @@ export class LinkConnector {
           console.warn(
             `Could not create render link for subgraph input link id: [${link.id}].`,
             link,
-            error
+            error,
           )
           return
         }
@@ -231,12 +232,12 @@ export class LinkConnector {
             link,
             reroute,
             undefined,
-            opts?.startPoint
+            opts?.startPoint,
           )
 
           const mayContinue = this.events.dispatch(
             'before-move-input',
-            renderLink
+            renderLink,
           )
           if (!mayContinue) return
 
@@ -251,7 +252,7 @@ export class LinkConnector {
           console.warn(
             `Could not create render link for link id: [${link.id}].`,
             link,
-            error
+            error,
           )
           return
         }
@@ -267,11 +268,12 @@ export class LinkConnector {
     this._setLegacyLinks(false)
   }
 
-  /** Drag all links from an output to a new output. */
+  /** Drag all links from an output, or only `linkIds`, to a new output. */
   moveOutputLink(
     network: LinkNetwork,
     node: LGraphNode,
-    output: INodeOutputSlot
+    output: INodeOutputSlot,
+    linkIds?: readonly LinkId[],
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -280,16 +282,18 @@ export class LinkConnector {
 
     const { state, renderLinks } = this
 
-    for (const floatingLink of slotFloatingLinks(
-      network,
-      'output',
-      node.id,
-      node.outputs.indexOf(output)
-    )) {
+    for (const floatingLink of linkIds
+      ? []
+      : slotFloatingLinks(
+          network,
+          'output',
+          node.id,
+          node.outputs.indexOf(output),
+        )) {
       const reroute = LLink.getFirstReroute(network, floatingLink)
       if (!reroute) {
         console.error(
-          `Invalid reroute id: [${floatingLink.parentId}] for floating link id: [${floatingLink.id}].`
+          `Invalid reroute id: [${floatingLink.parentId}] for floating link id: [${floatingLink.id}].`,
         )
         continue
       }
@@ -299,11 +303,11 @@ export class LinkConnector {
           network,
           floatingLink,
           'output',
-          reroute
+          reroute,
         )
         const mayContinue = this.events.dispatch(
           'before-move-output',
-          renderLink
+          renderLink,
         )
         if (!mayContinue) continue
 
@@ -313,7 +317,7 @@ export class LinkConnector {
         console.warn(
           `Could not create render link for link id: [${floatingLink.id}].`,
           floatingLink,
-          error
+          error,
         )
       }
     }
@@ -322,8 +326,8 @@ export class LinkConnector {
       for (const link of outputLinks(
         node.graph,
         node.id,
-        node.outputs.indexOf(output)
-      )) {
+        node.outputs.indexOf(output),
+      ).filter(({ id }) => !linkIds || linkIds.includes(id))) {
         let subgraphTarget:
           | { node: SubgraphOutputNode; output: SubgraphOutput }
           | undefined
@@ -359,7 +363,7 @@ export class LinkConnector {
               subgraphTarget.output,
               undefined,
               undefined,
-              link
+              link,
             )
             renderLink.fromDirection = LinkDirection.NONE
             renderLinks.push(renderLink)
@@ -370,12 +374,12 @@ export class LinkConnector {
             network,
             link,
             firstReroute,
-            LinkDirection.RIGHT
+            LinkDirection.RIGHT,
           )
 
           const mayContinue = this.events.dispatch(
             'before-move-output',
-            renderLink
+            renderLink,
           )
           if (!mayContinue) continue
 
@@ -384,7 +388,7 @@ export class LinkConnector {
           console.warn(
             `Could not create render link for link id: [${link.id}].`,
             link,
-            error
+            error,
           )
           continue
         }
@@ -404,7 +408,7 @@ export class LinkConnector {
     network: LinkNetwork,
     node: LGraphNode,
     output: INodeOutputSlot,
-    fromReroute?: Reroute
+    fromReroute?: Reroute,
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -424,7 +428,7 @@ export class LinkConnector {
     network: LinkNetwork,
     node: LGraphNode,
     input: INodeInputSlot,
-    fromReroute?: Reroute
+    fromReroute?: Reroute,
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -444,7 +448,7 @@ export class LinkConnector {
     network: LinkNetwork,
     inputNode: SubgraphInputNode,
     input: SubgraphInput,
-    fromReroute?: Reroute
+    fromReroute?: Reroute,
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -455,7 +459,7 @@ export class LinkConnector {
       network,
       inputNode,
       input,
-      fromReroute
+      fromReroute,
     )
     this.renderLinks.push(renderLink)
 
@@ -468,7 +472,7 @@ export class LinkConnector {
     network: LinkNetwork,
     outputNode: SubgraphOutputNode,
     output: SubgraphOutput,
-    fromReroute?: Reroute
+    fromReroute?: Reroute,
   ): void {
     if (this.isConnecting) {
       console.error('Already dragging links.')
@@ -479,7 +483,7 @@ export class LinkConnector {
       network,
       outputNode,
       output,
-      fromReroute
+      fromReroute,
     )
     this.renderLinks.push(renderLink)
 
@@ -517,7 +521,7 @@ export class LinkConnector {
         network,
         network.inputNode,
         input,
-        reroute
+        reroute,
       )
       renderLink.fromDirection = LinkDirection.NONE
       this.renderLinks.push(renderLink)
@@ -544,7 +548,7 @@ export class LinkConnector {
       network,
       outputNode,
       outputSlot,
-      reroute
+      reroute,
     )
     renderLink.fromDirection = LinkDirection.NONE
     this.renderLinks.push(renderLink)
@@ -584,7 +588,7 @@ export class LinkConnector {
         output,
         reroute,
         undefined,
-        reroute.firstLink
+        reroute.firstLink,
       )
       renderLink.fromDirection = LinkDirection.NONE
       this.renderLinks.push(renderLink)
@@ -612,7 +616,7 @@ export class LinkConnector {
       inputNode,
       inputSlot,
       reroute,
-      this
+      this,
     )
     renderLink.fromDirection = LinkDirection.LEFT
     this.renderLinks.push(renderLink)
@@ -652,7 +656,7 @@ export class LinkConnector {
     if (!this.isConnecting) {
       const mayContinue = this.events.dispatch('before-drop-links', {
         renderLinks: this.renderLinks,
-        event
+        event,
       })
       if (!mayContinue) return
     }
@@ -681,14 +685,14 @@ export class LinkConnector {
     } finally {
       this.events.dispatch('after-drop-links', {
         renderLinks: this.renderLinks,
-        event
+        event,
       })
     }
   }
 
   dropOnIoNode(
     ioNode: SubgraphInputNode | SubgraphOutputNode,
-    event: CanvasPointerEvent
+    event: CanvasPointerEvent,
   ): void {
     const { renderLinks, state } = this
     const { connectingTo } = state
@@ -739,7 +743,7 @@ export class LinkConnector {
             'Invalid connection type',
             link.fromSlot.type,
             '->',
-            targetSlot.type
+            targetSlot.type,
           )
           continue
         }
@@ -762,7 +766,7 @@ export class LinkConnector {
       console.error(
         'Invalid connectingTo state &/ ioNode',
         connectingTo,
-        ioNode
+        ioNode,
       )
     }
   }
@@ -790,7 +794,7 @@ export class LinkConnector {
         inputOrSocket != null && this._dropOnInput(node, inputOrSocket)
       const hasFreeCompatibleInput = node.inputs.some(
         (candidate) =>
-          candidate.link == null && this.isInputValidDrop(node, candidate)
+          candidate.link == null && this.isInputValidDrop(node, candidate),
       )
       if (!droppedOnSlot && (inputOrSocket == null || hasFreeCompatibleInput)) {
         this.connectToNode(node, event)
@@ -801,14 +805,14 @@ export class LinkConnector {
   dropOnReroute(reroute: Reroute, event: CanvasPointerEvent): void {
     const mayContinue = this.events.dispatch('dropped-on-reroute', {
       reroute,
-      event
+      event,
     })
     if (!mayContinue) return
 
     if (this.state.connectingTo === 'input') {
       if (this.renderLinks.length !== 1) {
         console.error(
-          `Attempted to connect ${this.renderLinks.length} input links to a reroute.`
+          `Attempted to connect ${this.renderLinks.length} input links to a reroute.`,
         )
         return
       }
@@ -837,7 +841,7 @@ export class LinkConnector {
       (link) =>
         link.toType === 'output' &&
         link.canConnectToReroute(reroute) &&
-        link.canConnectToOutput(node, output)
+        link.canConnectToOutput(node, output),
     )
     return { node, output, links }
   }
@@ -868,8 +872,8 @@ export class LinkConnector {
           renderLink,
           result.node,
           result.input,
-          reroute
-        )
+          reroute,
+        ),
     )
 
     for (const result of filtered) {
@@ -877,7 +881,7 @@ export class LinkConnector {
         reroute,
         result,
         this.events,
-        originalReroutes
+        originalReroutes,
       )
     }
 
@@ -887,7 +891,7 @@ export class LinkConnector {
   dropOnNothing(event: CanvasPointerEvent): void {
     remove<RenderLinkUnion>(
       this.renderLinks,
-      (link: RenderLink) => !!link.disconnectOnDrop
+      (link: RenderLink) => !!link.disconnectOnDrop,
     ).forEach((link) => (link as { disconnect(): void }).disconnect())
     if (this.renderLinks.length === 0) return
     const mayContinue = this.events.dispatch('dropped-on-canvas', event)
@@ -917,7 +921,7 @@ export class LinkConnector {
    */
   connectToNode(node: LGraphNode, event: CanvasPointerEvent): void {
     const {
-      state: { connectingTo }
+      state: { connectingTo },
     } = this
 
     const mayContinue = this.events.dispatch('dropped-on-node', { node, event })
@@ -930,7 +934,7 @@ export class LinkConnector {
       const output = node.findOutputByType(firstLink.fromSlot.type)?.slot
       if (output === undefined) {
         console.warn(
-          `Could not find slot for link type: [${firstLink.fromSlot.type}].`
+          `Could not find slot for link type: [${firstLink.fromSlot.type}].`,
         )
         return
       }
@@ -940,7 +944,7 @@ export class LinkConnector {
       const input = node.findInputByType(firstLink.fromSlot.type)?.slot
       if (input === undefined) {
         console.warn(
-          `Could not find slot for link type: [${firstLink.fromSlot.type}].`
+          `Could not find slot for link type: [${firstLink.fromSlot.type}].`,
         )
         return
       }
@@ -972,13 +976,13 @@ export class LinkConnector {
           const scope = graphScopeOf(graph)
           const presentation = useLinkPresentationStore().getPresentation(
             scope,
-            link.link.id
+            link.link.id,
           )
           const reconnected = link.outputNode.connectSlots(
             link.outputSlot,
             link.inputNode,
             link.inputSlot,
-            undefined
+            undefined,
           )
           transferLinkPresentation(scope, presentation, reconnected?.id)
         }
@@ -996,12 +1000,12 @@ export class LinkConnector {
   isNodeValidDrop(node: LGraphNode): boolean {
     if (this.state.connectingTo === 'output') {
       return node.outputs.some((output) =>
-        this.renderLinks.some((link) => link.canConnectToOutput(node, output))
+        this.renderLinks.some((link) => link.canConnectToOutput(node, output)),
       )
     }
 
     return node.inputs.some((input) =>
-      this.renderLinks.some((link) => link.canConnectToInput(node, input))
+      this.renderLinks.some((link) => link.canConnectToInput(node, input)),
     )
   }
 
@@ -1009,7 +1013,7 @@ export class LinkConnector {
     return this.renderLinks.some(
       (link) =>
         'canConnectToSubgraphInput' in link &&
-        link.canConnectToSubgraphInput(input)
+        link.canConnectToSubgraphInput(input),
     )
   }
 
@@ -1051,7 +1055,7 @@ export class LinkConnector {
         input,
         output,
         pos: link.fromPos,
-        afterRerouteId
+        afterRerouteId,
       } satisfies ConnectingLink
     })
     this._setConnectingLinks(links)
@@ -1065,7 +1069,7 @@ export class LinkConnector {
       outputLinks: [...this.outputLinks],
       floatingLinks: [...this.floatingLinks],
       state: { ...this.state },
-      network
+      network,
     }
   }
 
@@ -1075,13 +1079,13 @@ export class LinkConnector {
   listenUntilReset<K extends keyof LinkConnectorEventMap>(
     eventName: K,
     listener: EventListeners<LinkConnectorEventMap>[K],
-    options?: boolean | AddEventListenerOptions
+    options?: boolean | AddEventListenerOptions,
   ) {
     this.events.addEventListener(eventName, listener, options)
     this.events.addEventListener(
       'reset',
       () => this.events.removeEventListener(eventName, listener),
-      { once: true }
+      { once: true },
     )
   }
 
@@ -1096,7 +1100,7 @@ export class LinkConnector {
       inputLinks,
       hiddenReroutes,
       renderLinks,
-      floatingLinks
+      floatingLinks,
     } = this
 
     if (!force && state.connectingTo === undefined) return
@@ -1126,7 +1130,7 @@ function canConnectInputLinkToReroute(
     | ToInputFromIoNodeLink,
   inputNode: LGraphNode,
   input: INodeInputSlot,
-  reroute: Reroute
+  reroute: Reroute,
 ): boolean {
   const { fromReroute } = link
 

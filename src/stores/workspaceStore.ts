@@ -11,13 +11,14 @@ import { useLegacyColorPaletteService } from '@/platform/theme/themeService'
 import type {
   SidebarTabExtension,
   ToastManager,
-  ToastMessageOptions
+  ToastMessageOptions,
 } from '@/types/extensionTypes'
 import { renderMarkdownToHtml } from '@/utils/markdownRendererUtil'
 
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionErrorStore } from './executionErrorStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useBottomPanelStore } from './workspace/bottomPanelStore'
@@ -33,7 +34,7 @@ const legacySeverityKinds = new Map<
   ['secondary', 'info'],
   ['success', 'success'],
   ['warn', 'warning'],
-  ['warning', 'warning']
+  ['warning', 'warning'],
 ])
 
 function workspaceStoreSetup() {
@@ -49,7 +50,7 @@ function workspaceStoreSetup() {
     reportError(new Error('toast.add received severity "warning"'), {
       surface: 'platform',
       errorType: 'deprecated_toast_warning_severity',
-      level: 'warning'
+      level: 'warning',
     })
   }
   const toast: ToastManager = {
@@ -64,7 +65,7 @@ function workspaceStoreSetup() {
       toastStore[kind](message.summary ?? message.detail ?? '', {
         closable: message.closable,
         description: message.summary === undefined ? undefined : message.detail,
-        duration: message.life || undefined
+        duration: message.life || undefined,
       })
     },
     addAlert: (message) => toastStore.warning(message),
@@ -74,12 +75,12 @@ function workspaceStoreSetup() {
     info: toastStore.info,
     loading: toastStore.loading,
     success: toastStore.success,
-    warning: toastStore.warning
+    warning: toastStore.warning,
   }
   const queueSettings = computed(() => useQueueSettingsStore())
   const command = computed(() => ({
     commands: useCommandStore().commands,
-    execute: useCommandStore().execute
+    execute: useCommandStore().execute,
   }))
   const sidebarTab = computed(() => useSidebarTabStore())
   const setting = computed(() => ({
@@ -90,8 +91,8 @@ function workspaceStoreSetup() {
     set: (key: string, value: unknown) =>
       useSettingStore().set(
         key as keyof Settings,
-        value as Settings[keyof Settings]
-      )
+        value as Settings[keyof Settings],
+      ),
   }))
   const workflow = computed(() => useWorkflowStore())
   const colorPalette = useLegacyColorPaletteService()
@@ -102,10 +103,10 @@ function workspaceStoreSetup() {
 
   const isApiKeyLogin = computed(() => apiKeyStore.isAuthenticated)
   const isLoggedIn = computed(
-    () => isApiKeyLogin.value || authStore.isAuthenticated
+    () => isApiKeyLogin.value || authStore.isAuthenticated,
   )
   const partialUserStore = {
-    isLoggedIn
+    isLoggedIn,
   }
 
   function registerSidebarTab(tab: SidebarTabExtension) {
@@ -114,7 +115,7 @@ function workspaceStoreSetup() {
 
   function registerSidebarTabForExtension(
     tab: SidebarTabExtension,
-    extensionName: string
+    extensionName: string,
   ) {
     sidebarTab.value.registerSidebarTab(tab, undefined, extensionName)
   }
@@ -128,6 +129,7 @@ function workspaceStoreSetup() {
   }
 
   const executionErrorStore = useExecutionErrorStore()
+  const canvasStore = useCanvasStore()
 
   return {
     spinner,
@@ -146,14 +148,22 @@ function workspaceStoreSetup() {
     bottomPanel,
     user: partialUserStore,
 
-    lastNodeErrors: computed(() => executionErrorStore.lastNodeErrors),
-    lastExecutionError: computed(() => executionErrorStore.lastExecutionError),
+    lastNodeErrors: computed(() =>
+      canvasStore.rootGraphId
+        ? executionErrorStore.nodeErrorsFor(canvasStore.rootGraphId)
+        : null,
+    ),
+    lastExecutionError: computed(() =>
+      canvasStore.rootGraphId
+        ? executionErrorStore.executionErrorFor(canvasStore.rootGraphId)
+        : null,
+    ),
 
     registerSidebarTab,
     registerSidebarTabForExtension,
     unregisterSidebarTab,
     getSidebarTabs,
-    renderMarkdownToHtml
+    renderMarkdownToHtml,
   }
 }
 

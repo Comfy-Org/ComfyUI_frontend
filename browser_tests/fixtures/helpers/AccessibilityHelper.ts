@@ -1,4 +1,4 @@
-import AxeBuilder from '@axe-core/playwright'
+import { AxeBuilder } from '@axe-core/playwright'
 import type { Page, TestInfo } from '@playwright/test'
 import { expect } from '@playwright/test'
 
@@ -17,7 +17,7 @@ const RULE_TAGS = [
   'wcag21a',
   'wcag21aa',
   'wcag22aa',
-  'best-practice'
+  'best-practice',
 ]
 
 function describeViolation({ id, impact, help, helpUrl, nodes }: AxeViolation) {
@@ -28,15 +28,15 @@ function describeViolation({ id, impact, help, helpUrl, nodes }: AxeViolation) {
     helpUrl,
     elements: nodes.map(({ target, failureSummary }) => ({
       target,
-      failureSummary
-    }))
+      failureSummary,
+    })),
   }
 }
 
 export class AccessibilityHelper {
   constructor(
     private readonly page: Page,
-    private readonly testInfo: TestInfo
+    private readonly testInfo: TestInfo,
   ) {}
 
   makeAxeBuilder(): AxeBuilder {
@@ -45,24 +45,24 @@ export class AccessibilityHelper {
 
   async expectOnlyKnownViolations(
     knownViolations: KnownElementCounts,
-    axeBuilder: AxeBuilder = this.makeAxeBuilder()
+    axeBuilder: AxeBuilder = this.makeAxeBuilder(),
   ): Promise<void> {
     const documentHandle = await this.page.evaluateHandle(() => document)
     await documentHandle.evaluate(finishFiniteAnimations)
     const results = await axeBuilder.analyze()
     await this.testInfo.attach('axe-violations', {
       body: JSON.stringify(results.violations, null, 2),
-      contentType: 'application/json'
+      contentType: 'application/json',
     })
 
     const { exceeded, reduced } = compareViolationCounts(
       knownViolations,
       Object.fromEntries(
-        results.violations.map(({ id, nodes }) => [id, nodes.length])
-      )
+        results.violations.map(({ id, nodes }) => [id, nodes.length]),
+      ),
     )
     const knownElementsByExceededRule = new Map(
-      exceeded.map(({ rule, knownElements }) => [rule, knownElements])
+      exceeded.map(({ rule, knownElements }) => [rule, knownElements]),
     )
     const newViolations = results.violations.flatMap((violation) => {
       const knownElements = knownElementsByExceededRule.get(violation.id)
@@ -73,13 +73,13 @@ export class AccessibilityHelper {
     expect
       .soft(
         newViolations,
-        'Accessibility violations on more elements than this scan knows. Fix the new elements; the axe-violations attachment has the details.'
+        'Accessibility violations on more elements than this scan knows. Fix the new elements; the axe-violations attachment has the details.',
       )
       .toEqual([])
 
     expect(
       reduced,
-      'Known accessibility violations that now fail on fewer elements. Lower their counts in this scan to the found counts, and remove a rule at zero.'
+      'Known accessibility violations that now fail on fewer elements. Lower their counts in this scan to the found counts, and remove a rule at zero.',
     ).toEqual([])
   }
 }

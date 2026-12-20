@@ -4,7 +4,7 @@ import {
   writeFileSync,
   mkdirSync,
   unlinkSync,
-  rmSync
+  rmSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -29,7 +29,7 @@ export function storageStateKey(distribution?: Distribution): string {
   if (!distribution.backendUrl) return 'custom-unparsed'
   try {
     const { protocol, hostname, port, pathname } = new URL(
-      distribution.backendUrl
+      distribution.backendUrl,
     )
     if ((protocol !== 'http:' && protocol !== 'https:') || !hostname) {
       return 'custom-unparsed'
@@ -49,7 +49,7 @@ export function storageStatePath(distributionId: string): string {
 export function removeLegacyCustomStorageState(storageStateFile: string): void {
   const legacyStorageStateFile = join(
     dirname(storageStateFile),
-    'storage-state.custom.json'
+    'storage-state.custom.json',
   )
   if (storageStateFile !== legacyStorageStateFile) {
     try {
@@ -116,7 +116,7 @@ function recorderBlock(pageExpr: string, safeOutputPath: string): string {
 function localTemplate(
   options: TemplateOptions,
   safeName: string,
-  safeOutputPath: string
+  safeOutputPath: string,
 ): string {
   const workflowNameLiteral = JSON.stringify(options.workflow)
   const workflowLine = options.workflow
@@ -143,7 +143,7 @@ ${recorderBlock('comfyPage.page', safeOutputPath)}})
 function cloudTemplate(
   options: TemplateOptions,
   safeName: string,
-  safeOutputPath: string
+  safeOutputPath: string,
 ): string {
   const stateFile = options.storageStateFile
   const safeStateFile = stateFile ? JSON.stringify(stateFile) : undefined
@@ -178,7 +178,7 @@ ${recorderBlock('page', safeOutputPath)}})
 
 export function generateRecordingTemplate(
   options: TemplateOptions,
-  browserTestsDir: string
+  browserTestsDir: string,
 ): string {
   const filePath = recordingSpecPath(browserTestsDir)
   const outputPath = recordedCodePath(browserTestsDir)

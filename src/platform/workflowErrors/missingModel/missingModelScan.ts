@@ -1,7 +1,7 @@
 import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
 import type {
   DeclaredModelFile,
-  ModelFile
+  ModelFile,
 } from '@comfyorg/graph-model/workflowSchema'
 import { getComboWidgetInventory } from '@/core/graph/widgets/comboWidgetInventory'
 import type { FlattenableWorkflowGraph } from '@/platform/workflow/core/utils/workflowFlattening'
@@ -9,7 +9,7 @@ import { flattenWorkflowNodes } from '@/platform/workflow/core/utils/workflowFla
 import {
   getSelectedModelsMetadata,
   isInactiveWorkflowNodeMode,
-  isNodeAndAncestorsActive
+  isNodeAndAncestorsActive,
 } from '@/platform/workflow/core/utils/modelRequirements'
 import type { MissingModelCandidate } from './types'
 import { resolveModelOption } from './modelReplacements'
@@ -18,12 +18,12 @@ import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import {
   inputForWidget,
-  promotedInputWidgets
+  promotedInputWidgets,
 } from '@/core/graph/subgraph/promotedInputWidget'
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import {
   buildPromotedWidgetExecutionSources,
-  resolveActivePromotedWidgetConsumers
+  resolveActivePromotedWidgetConsumers,
 } from '@/core/graph/subgraph/resolveConcretePromotedWidget'
 import type { PromotedWidgetExecutionSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
@@ -31,14 +31,14 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type {
   IAssetWidget,
   IBaseWidget,
-  IComboWidget
+  IComboWidget,
 } from '@comfyorg/graph-model/widgets'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   collectAllNodes,
   getExecutionIdByNode,
-  isExecutionPathActive
+  isExecutionPathActive,
 } from '@/utils/graphTraversalUtil'
 import { resolveComboValues } from '@/utils/litegraphUtil'
 
@@ -58,13 +58,13 @@ type CandidateVerification = Pick<
   >
 
 type DeferredVerification = (
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ) => Promise<CandidateVerification>
 
 export type ReleaseModelOptions = (
   nodeType: string,
   widgetName: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ) => Promise<readonly (string | number)[] | undefined>
 
 const pendingVerifications = new WeakMap<
@@ -73,14 +73,14 @@ const pendingVerifications = new WeakMap<
 >()
 
 export function hasPendingVerification(
-  candidate: MissingModelCandidate
+  candidate: MissingModelCandidate,
 ): boolean {
   return pendingVerifications.has(candidate)
 }
 
 function copyCandidate(
   candidate: MissingModelCandidate,
-  overrides: Partial<MissingModelCandidate> = {}
+  overrides: Partial<MissingModelCandidate> = {},
 ): MissingModelCandidate {
   const copy = { ...candidate, ...overrides }
   const verify = pendingVerifications.get(candidate)
@@ -94,20 +94,20 @@ function isComboWidget(widget: IBaseWidget): widget is IComboWidget {
 
 function enrichCandidateFromNodeProperties(
   candidate: MissingModelCandidate,
-  embeddedModels: readonly ModelFile[] | undefined
+  embeddedModels: readonly ModelFile[] | undefined,
 ): MissingModelCandidate {
   if (!embeddedModels?.length) return candidate
   const match = embeddedModels.find(
     (m) =>
       m.name === candidate.name &&
-      (!candidate.directory || candidate.directory === m.directory)
+      (!candidate.directory || candidate.directory === m.directory),
   )
   if (!match) return candidate
   return copyCandidate(candidate, {
     directory: candidate.directory ?? match.directory,
     url: candidate.url ?? match.url,
     hash: candidate.hash ?? match.hash,
-    hashType: candidate.hashType ?? match.hash_type
+    hashType: candidate.hashType ?? match.hash_type,
   })
 }
 
@@ -142,7 +142,7 @@ export const MODEL_FILE_EXTENSIONS = new Set([
   '.bin',
   '.sft',
   '.onnx',
-  '.gguf'
+  '.gguf',
 ])
 
 export function isModelFileName(name: string): boolean {
@@ -155,7 +155,7 @@ export function scanAllModelCandidates(
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory?: (nodeType: string) => string | undefined,
   releaseModelOptions?: ReleaseModelOptions,
-  replacementMode?: AutomaticModelReplacement
+  replacementMode?: AutomaticModelReplacement,
 ): MissingModelCandidate[] {
   const allNodes = collectAllNodes(rootGraph)
   const candidates: MissingModelCandidate[] = []
@@ -170,8 +170,8 @@ export function scanAllModelCandidates(
         isAssetSupported,
         getDirectory,
         releaseModelOptions,
-        replacementMode
-      )
+        replacementMode,
+      ),
     )
   }
 
@@ -185,8 +185,8 @@ export function scanNodeModelCandidates(
   getDirectory?: (nodeType: string) => string | undefined,
   releaseModelOptions?: ReleaseModelOptions,
   replacementMode: AutomaticModelReplacement = useSettingStore().get(
-    'Comfy.ErrorSystem.AutoReplaceMissingModels'
-  )
+    'Comfy.ErrorSystem.AutoReplaceMissingModels',
+  ),
 ): MissingModelCandidate[] {
   const isSubgraphNode =
     typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
@@ -205,7 +205,7 @@ export function scanNodeModelCandidates(
       rootGraph,
       node,
       widget,
-      executionId
+      executionId,
     )
     if (!target) continue
 
@@ -219,7 +219,7 @@ export function scanNodeModelCandidates(
         isAssetSupported,
         getDirectory,
         releaseModelOptions,
-        replacementMode
+        replacementMode,
       )
     }
 
@@ -228,7 +228,7 @@ export function scanNodeModelCandidates(
       candidate.promotedSources = target.promotedSources
     }
     candidates.push(
-      enrichCandidateFromNodeProperties(candidate, target.embeddedModels)
+      enrichCandidateFromNodeProperties(candidate, target.embeddedModels),
     )
   }
 
@@ -239,7 +239,7 @@ function getModelWidgetScanTarget(
   rootGraph: LGraph,
   node: LGraphNode,
   widget: IBaseWidget,
-  executionId: NodeExecutionId
+  executionId: NodeExecutionId,
 ): ModelWidgetScanTarget | null {
   const input = getInputForWidget(node, widget)
   if (input && node.isInputConnected(node.inputs.indexOf(input))) return null
@@ -255,7 +255,7 @@ function getModelWidgetScanTarget(
       valueNode: node,
       valueWidget: widget,
       definitionWidget: widget,
-      embeddedModels: getEmbeddedModels(node)
+      embeddedModels: getEmbeddedModels(node),
     }
   }
 
@@ -267,11 +267,11 @@ function getModelWidgetScanTarget(
   const consumers = resolveActivePromotedWidgetConsumers(node, widget.name)
   const promotedSources = buildPromotedWidgetExecutionSources(
     executionId,
-    consumers
+    consumers,
   )
   if (
     !promotedSources.some((source) =>
-      isExecutionPathActive(rootGraph, source.executionId)
+      isExecutionPathActive(rootGraph, source.executionId),
     )
   ) {
     return null
@@ -287,7 +287,7 @@ function getModelWidgetScanTarget(
     valueNode: node,
     valueWidget: widget,
     definitionWidget: source.sourceWidget,
-    embeddedModels: getEmbeddedModels(source.sourceNode)
+    embeddedModels: getEmbeddedModels(source.sourceNode),
   }
 }
 
@@ -301,13 +301,13 @@ function getEmbeddedModels(node: LGraphNode): ModelFile[] | undefined {
 }
 
 function isAssetScanTarget(
-  target: ModelWidgetScanTarget
+  target: ModelWidgetScanTarget,
 ): target is ModelWidgetScanTarget & { definitionWidget: IAssetWidget } {
   return isAssetWidget(target.definitionWidget)
 }
 
 function isComboScanTarget(
-  target: ModelWidgetScanTarget
+  target: ModelWidgetScanTarget,
 ): target is ModelWidgetScanTarget & { definitionWidget: IComboWidget } {
   return isComboWidget(target.definitionWidget)
 }
@@ -315,14 +315,14 @@ function isComboScanTarget(
 function deferToReleaseOptions(
   candidate: MissingModelCandidate,
   target: ModelWidgetScanTarget,
-  releaseModelOptions: ReleaseModelOptions | undefined
+  releaseModelOptions: ReleaseModelOptions | undefined,
 ): void {
   if (!releaseModelOptions) return
   pendingVerifications.set(candidate, async (signal) => {
     const options = await releaseModelOptions(
       target.nodeType,
       target.definitionWidgetName,
-      signal
+      signal,
     )
     return { isMissing: options?.includes(candidate.name) ? false : undefined }
   })
@@ -331,7 +331,7 @@ function deferToReleaseOptions(
 function scanAssetWidget(
   target: ModelWidgetScanTarget & { definitionWidget: IAssetWidget },
   getDirectory: ((nodeType: string) => string | undefined) | undefined,
-  releaseModelOptions: ReleaseModelOptions | undefined
+  releaseModelOptions: ReleaseModelOptions | undefined,
 ): MissingModelCandidate | null {
   const value = target.valueWidget.value
   if (typeof value !== 'string' || !value.trim()) return null
@@ -340,14 +340,14 @@ function scanAssetWidget(
   const candidate: MissingModelCandidate = {
     nodeId: target.executionId,
     ...(target.sourceExecutionId && {
-      sourceExecutionId: target.sourceExecutionId
+      sourceExecutionId: target.sourceExecutionId,
     }),
     nodeType: target.nodeType,
     widgetName: target.candidateWidgetName,
     isAssetSupported: true,
     name: value,
     directory: getDirectory?.(target.nodeType),
-    isMissing: undefined
+    isMissing: undefined,
   }
   deferToReleaseOptions(candidate, target, releaseModelOptions)
   return candidate
@@ -364,7 +364,7 @@ function scanComboWidget(
   isAssetSupported: (nodeType: string, widgetName: string) => boolean,
   getDirectory: ((nodeType: string) => string | undefined) | undefined,
   releaseModelOptions: ReleaseModelOptions | undefined,
-  replacementMode: AutomaticModelReplacement
+  replacementMode: AutomaticModelReplacement,
 ): MissingModelCandidate | null {
   const value = target.valueWidget.value
   if (typeof value !== 'string' || !value.trim()) return null
@@ -372,19 +372,19 @@ function scanComboWidget(
 
   const nodeIsAssetSupported = isAssetSupported(
     target.nodeType,
-    target.definitionWidgetName
+    target.definitionWidgetName,
   )
   const candidate: MissingModelCandidate = {
     nodeId: target.executionId,
     ...(target.sourceExecutionId && {
-      sourceExecutionId: target.sourceExecutionId
+      sourceExecutionId: target.sourceExecutionId,
     }),
     nodeType: target.nodeType,
     widgetName: target.candidateWidgetName,
     isAssetSupported: nodeIsAssetSupported,
     name: value,
     directory: getDirectory?.(target.nodeType),
-    isMissing: undefined
+    isMissing: undefined,
   }
   if (nodeIsAssetSupported) {
     deferToReleaseOptions(candidate, target, releaseModelOptions)
@@ -395,7 +395,7 @@ function scanComboWidget(
     const resolution = resolveModelOption(
       value,
       resolveComboValues(target.definitionWidget),
-      replacementMode
+      replacementMode,
     )
     switch (resolution.status) {
       case 'listed':
@@ -404,7 +404,7 @@ function scanComboWidget(
         return {
           isMissing: false,
           name: resolution.option,
-          rewrittenFrom: value
+          rewrittenFrom: value,
         }
       case 'replaced':
         rewriteModelValue(target, resolution.option)
@@ -412,7 +412,7 @@ function scanComboWidget(
           isMissing: false,
           name: resolution.option,
           rewrittenFrom: value,
-          replacedAutomatically: true
+          replacedAutomatically: true,
         }
       case 'missing':
         return resolution.replacements.length
@@ -438,7 +438,7 @@ function scanComboWidget(
 
 async function untilSettledOrAborted(
   settled: Promise<void>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<void> {
   if (!signal) return settled
   if (signal.aborted) return
@@ -456,7 +456,7 @@ async function untilSettledOrAborted(
 
 export function enrichWithEmbeddedMetadata(
   candidates: readonly MissingModelCandidate[],
-  graphData: MissingModelWorkflowData
+  graphData: MissingModelWorkflowData,
 ): MissingModelCandidate[] {
   const allNodes = flattenWorkflowNodes(graphData)
   const embeddedModels = collectEmbeddedModels(allNodes, graphData)
@@ -504,7 +504,7 @@ export function enrichWithEmbeddedMetadata(
 
 function collectEmbeddedModels(
   allNodes: ReturnType<typeof flattenWorkflowNodes>,
-  graphData: MissingModelWorkflowData
+  graphData: MissingModelWorkflowData,
 ): DeclaredModelFile[] {
   const result: DeclaredModelFile[] = []
   const nodesById = new Map(allNodes.map((node) => [String(node.id), node]))
@@ -527,7 +527,7 @@ const ASSET_LOAD_ATTEMPTS = 2
 
 async function loadAssetsOrFailure(
   store: ReturnType<typeof useAssetsStore>,
-  nodeType: string
+  nodeType: string,
 ): Promise<unknown> {
   try {
     await store.updateModelsForNodeType(nodeType)
@@ -540,7 +540,7 @@ async function loadAssetsOrFailure(
 export async function verifyAssetSupportedCandidates(
   candidates: MissingModelCandidate[],
   signal?: AbortSignal,
-  onCandidateVerified?: (candidate: MissingModelCandidate) => void
+  onCandidateVerified?: (candidate: MissingModelCandidate) => void,
 ): Promise<void> {
   if (signal?.aborted) return
 
@@ -553,18 +553,18 @@ export async function verifyAssetSupportedCandidates(
       if (signal?.aborted) return
       Object.assign(candidate, verification)
       onCandidateVerified?.(candidate)
-    })
+    }),
   )
 
   if (signal?.aborted) return
 
   const pendingCandidates = candidates.filter(
-    (c) => c.isAssetSupported && c.isMissing === undefined
+    (c) => c.isAssetSupported && c.isMissing === undefined,
   )
   if (pendingCandidates.length === 0) return
 
   const pendingNodeTypes = new Set(
-    pendingCandidates.map((candidate) => candidate.nodeType)
+    pendingCandidates.map((candidate) => candidate.nodeType),
   )
 
   const store = useAssetsStore()
@@ -579,11 +579,11 @@ export async function verifyAssetSupportedCandidates(
         failedNodeTypes.add(nodeType)
         console.warn(
           `[Missing Model Pipeline] Failed to load assets for ${nodeType}:`,
-          failure
+          failure,
         )
         return
       }
-    })
+    }),
   )
 
   if (signal?.aborted) return
@@ -603,7 +603,7 @@ function normalizePath(path: string): string {
 
 function isAssetInstalled(
   candidate: MissingModelCandidate,
-  assets: AssetItem[]
+  assets: AssetItem[],
 ): boolean {
   if (candidate.hash && candidate.hashType) {
     const candidateHash = `${candidate.hashType}:${candidate.hash}`

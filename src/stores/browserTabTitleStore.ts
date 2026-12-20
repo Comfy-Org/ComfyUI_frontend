@@ -5,7 +5,7 @@ export const useBrowserTabTitleStore = defineStore('browserTabTitle', () => {
   const prefixes = shallowRef<ReadonlyMap<string, string>>(new Map())
 
   const prefix = computed(() =>
-    [...prefixes.value.values()].map((text) => `[${text}] `).join('')
+    [...prefixes.value.values()].map((text) => `[${text}] `).join(''),
   )
 
   function setPrefix(source: string, text: string | null | undefined): void {

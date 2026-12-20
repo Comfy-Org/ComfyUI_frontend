@@ -18,9 +18,9 @@ export const cloudRemoteConfigExtension: ComfyExtension = {
         if (!isLoggedIn.value) return
         void refreshRemoteConfig()
       },
-      { debounce: 256, immediate: true }
+      { debounce: 256, immediate: true },
     )
 
     setInterval(() => void refreshRemoteConfig(), 600_000)
-  }
+  },
 }

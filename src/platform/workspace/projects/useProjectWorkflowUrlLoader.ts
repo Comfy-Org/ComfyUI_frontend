@@ -10,7 +10,7 @@ import { isCloud } from '@/platform/distribution/types'
 import {
   clearPreservedQuery,
   getPreservedQueryParam,
-  hydratePreservedQuery
+  hydratePreservedQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
@@ -52,7 +52,7 @@ function paramIdentity(value: unknown): unknown {
 
 function isSameLink(
   expected: ProjectLink,
-  current: ProjectLink | null
+  current: ProjectLink | null,
 ): boolean {
   return (
     current !== null &&
@@ -68,7 +68,7 @@ function buildLink(rawProject: unknown, rawWorkflowId: unknown): ProjectLink {
     rawWorkflowId,
     projectId: readParam(rawProject),
     hasWorkflowId: rawWorkflowId !== undefined,
-    workflowId: readParam(rawWorkflowId)
+    workflowId: readParam(rawWorkflowId),
   }
 }
 
@@ -78,7 +78,7 @@ function readStashedProjectLink(): ProjectLink | null {
   if (stashedProject === undefined) return null
   const stashedWorkflowId = getPreservedQueryParam(
     PROJECT_NAMESPACE,
-    'workflowId'
+    'workflowId',
   )
   return buildLink(stashedProject, stashedWorkflowId)
 }
@@ -86,7 +86,7 @@ function readStashedProjectLink(): ProjectLink | null {
 function ownsWorkflowIdStash(
   link: ProjectLink,
   initialWorkflowIdStash: string | undefined,
-  stashedWorkflowId: string
+  stashedWorkflowId: string,
 ): boolean {
   return link.hasWorkflowId
     ? paramIdentity(stashedWorkflowId) === paramIdentity(link.rawWorkflowId)
@@ -95,7 +95,7 @@ function ownsWorkflowIdStash(
 
 function hasMatchingStashes(
   link: ProjectLink,
-  initialStashes: InitialStashes
+  initialStashes: InitialStashes,
 ): boolean {
   const stashedProject = readStashedProjectLink()
   if (stashedProject === null) {
@@ -105,7 +105,7 @@ function hasMatchingStashes(
   }
   const stashedWorkflowId = getPreservedQueryParam(
     WORKFLOW_ID_NAMESPACE,
-    'workflowId'
+    'workflowId',
   )
   if (stashedWorkflowId === undefined) return true
   return ownsWorkflowIdStash(link, initialStashes.workflowId, stashedWorkflowId)
@@ -114,7 +114,7 @@ function hasMatchingStashes(
 function clearOwnedStashes(
   link: ProjectLink,
   initialStashes: InitialStashes,
-  clearWorkflowId: boolean
+  clearWorkflowId: boolean,
 ) {
   const stashedProject = readStashedProjectLink()
   if (stashedProject !== null && isSameLink(link, stashedProject)) {
@@ -123,7 +123,7 @@ function clearOwnedStashes(
   if (!clearWorkflowId) return
   const stashedWorkflowId = getPreservedQueryParam(
     WORKFLOW_ID_NAMESPACE,
-    'workflowId'
+    'workflowId',
   )
   if (
     stashedWorkflowId !== undefined &&
@@ -143,7 +143,7 @@ export function useProjectWorkflowUrlLoader() {
   async function clearOwnedLink(
     link: ProjectLink,
     initialStashes: InitialStashes,
-    clearWorkflowId: boolean
+    clearWorkflowId: boolean,
   ) {
     if (!hasMatchingStashes(link, initialStashes)) return
     const query = { ...router.currentRoute.value.query }
@@ -158,7 +158,7 @@ export function useProjectWorkflowUrlLoader() {
       } catch (cause) {
         reportError(cause, {
           surface: 'graph',
-          errorType: 'error_clearing_project_workflow_link'
+          errorType: 'error_clearing_project_workflow_link',
         })
       }
     }
@@ -195,15 +195,15 @@ export function useProjectWorkflowUrlLoader() {
       t(
         outcome === 'failed'
           ? 'toastMessages.linkedWorkflowLoadFailed'
-          : 'toastMessages.linkedWorkflowNotOpened'
-      )
+          : 'toastMessages.linkedWorkflowNotOpened',
+      ),
     )
   }
 
   async function openProjectWorkflow(
     projectId: string,
     workflowId: string,
-    isCurrent: () => boolean
+    isCurrent: () => boolean,
   ): Promise<void> {
     let workflow = findProjectWorkflow(projectId, workflowId)
     if (!workflow) {
@@ -218,7 +218,7 @@ export function useProjectWorkflowUrlLoader() {
     try {
       const opened = await useWorkflowService().openWorkflow(workflow, {
         initiator: 'user',
-        isCurrent
+        isCurrent,
       })
       if (!opened && isCurrent()) {
         toast.error(t('toastMessages.linkedWorkflowLoadFailed'))
@@ -227,7 +227,7 @@ export function useProjectWorkflowUrlLoader() {
       if (isCurrent() && !isAbortError(cause)) {
         reportError(cause, {
           surface: 'graph',
-          errorType: 'error_opening_project_workflow_link'
+          errorType: 'error_opening_project_workflow_link',
         })
         toast.error(t('toastMessages.linkedWorkflowLoadFailed'))
       }
@@ -247,7 +247,7 @@ export function useProjectWorkflowUrlLoader() {
 
   async function ensureProjectSelected(
     projectId: string,
-    isDestinationSelected: () => boolean
+    isDestinationSelected: () => boolean,
   ): Promise<ProjectSwitchOutcome> {
     if (isDestinationSelected()) return 'switched'
     if (projectSwitchStore.isSwitching) return 'failed'
@@ -259,7 +259,7 @@ export function useProjectWorkflowUrlLoader() {
       if (isAbortError(cause)) return 'stayed'
       reportError(cause, {
         surface: 'graph',
-        errorType: 'error_opening_project_workflow_link'
+        errorType: 'error_opening_project_workflow_link',
       })
       return 'failed'
     }
@@ -270,7 +270,7 @@ export function useProjectWorkflowUrlLoader() {
     link: ProjectLink,
     initialStashes: InitialStashes,
     isDestinationSelected: () => boolean,
-    isStillCurrent: () => boolean
+    isStillCurrent: () => boolean,
   ): Promise<'handled' | 'superseded'> {
     if (!link.hasWorkflowId) {
       await clearOwnedLink(link, initialStashes, true)
@@ -292,7 +292,7 @@ export function useProjectWorkflowUrlLoader() {
     destination: { id: string; is_default: boolean },
     link: ProjectLink,
     initialStashes: InitialStashes,
-    isStillCurrent: () => boolean
+    isStillCurrent: () => boolean,
   ): Promise<'handled' | 'not_handled' | 'superseded'> {
     const expectedProjectId = destination.is_default
       ? undefined
@@ -302,7 +302,7 @@ export function useProjectWorkflowUrlLoader() {
 
     const switchOutcome = await ensureProjectSelected(
       destination.id,
-      isDestinationSelected
+      isDestinationSelected,
     )
     if (!isStillCurrent()) return 'superseded'
     if (switchOutcome !== 'switched') {
@@ -321,7 +321,7 @@ export function useProjectWorkflowUrlLoader() {
       link,
       initialStashes,
       isDestinationSelected,
-      isStillCurrent
+      isStillCurrent,
     )
   }
 
@@ -333,7 +333,7 @@ export function useProjectWorkflowUrlLoader() {
     if (!link) return 'not_handled'
     const initialStashes: InitialStashes = {
       hadProjectStash: readStashedProjectLink() !== null,
-      workflowId: getPreservedQueryParam(WORKFLOW_ID_NAMESPACE, 'workflowId')
+      workflowId: getPreservedQueryParam(WORKFLOW_ID_NAMESPACE, 'workflowId'),
     }
     const isStillCurrent = () =>
       isSameLink(link, readLinkParams()) &&
@@ -364,7 +364,7 @@ export function useProjectWorkflowUrlLoader() {
       destination,
       link,
       initialStashes,
-      isStillCurrent
+      isStillCurrent,
     )
   }
 

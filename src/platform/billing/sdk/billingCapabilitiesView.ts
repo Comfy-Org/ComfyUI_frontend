@@ -3,7 +3,7 @@ import type { CapabilitiesSnapshot } from '@comfyorg/account-core/billing'
 import type { BillingCapabilitiesRead } from '@comfyorg/billing-core'
 
 export function projectBillingCapabilities(
-  snapshot: CapabilitiesSnapshot
+  snapshot: CapabilitiesSnapshot,
 ): BillingCapabilitiesRead {
   return {
     ...(snapshot.autoTopUpEnabled === undefined
@@ -26,7 +26,7 @@ export function projectBillingCapabilities(
     expires_at: new Date(snapshot.freshUntil).toISOString(),
     resolved_for: {
       user_id: snapshot.scope.userId,
-      workspace_id: snapshot.scope.workspaceId
+      workspace_id: snapshot.scope.workspaceId,
     },
     revision: snapshot.revision,
     rollout_defaults_applied: snapshot.rolloutDefaultsApplied,
@@ -38,6 +38,6 @@ export function projectBillingCapabilities(
       : { has_parked_billing_operation: snapshot.hasParkedBillingOperation }),
     ...(snapshot.paymentRecoveryAvailable === undefined
       ? {}
-      : { payment_recovery_available: snapshot.paymentRecoveryAvailable })
+      : { payment_recovery_available: snapshot.paymentRecoveryAvailable }),
   }
 }

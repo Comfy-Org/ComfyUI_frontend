@@ -1,11 +1,11 @@
 import type {
   OAuthConsentChallenge as GeneratedOAuthConsentChallenge,
   OAuthConsentChallengeWorkspace,
-  OAuthConsentVerifiedClient
+  OAuthConsentVerifiedClient,
 } from '@comfyorg/ingest-types'
 import {
   zErrorResponse,
-  zOAuthConsentVerifiedClient
+  zOAuthConsentVerifiedClient,
 } from '@comfyorg/ingest-types/zod'
 
 import { isLoopbackHost } from '@/utils/loopbackHost'
@@ -29,7 +29,7 @@ export type OAuthConsentChallenge = Omit<
   }
 
 export function isFirstPartyClient(
-  challenge: Pick<OAuthConsentChallenge, 'client_provenance'>
+  challenge: Pick<OAuthConsentChallenge, 'client_provenance'>,
 ): boolean {
   return challenge.client_provenance === 'first_party'
 }
@@ -39,11 +39,11 @@ const verifiedClientIcons: Partial<
 > = {
   chatgpt: 'icon-[comfy--openai]',
   claude: 'icon-[comfy--anthropic]',
-  cursor: 'icon-[comfy--cursor]'
+  cursor: 'icon-[comfy--cursor]',
 }
 
 export function verifiedClientIcon(
-  platform: OAuthConsentVerifiedClient['platform']
+  platform: OAuthConsentVerifiedClient['platform'],
 ): string | undefined {
   return verifiedClientIcons[platform]
 }
@@ -52,11 +52,11 @@ export function verifiedClient(
   challenge: Pick<
     OAuthConsentChallenge,
     'client_provenance' | 'verified_client'
-  >
+  >,
 ): OAuthConsentVerifiedClient | undefined {
   if (challenge.client_provenance !== 'dynamic') return undefined
   const parsed = zOAuthConsentVerifiedClient.safeParse(
-    challenge.verified_client
+    challenge.verified_client,
   )
   if (!parsed.success || !parsed.data.display_name.trim()) return undefined
   return parsed.data
@@ -88,14 +88,14 @@ const EXECUTABLE_SCHEMES: ReadonlySet<string> = new Set([
   'data:',
   'blob:',
   'vbscript:',
-  'about:'
+  'about:',
 ])
 
 export class OAuthApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
-    readonly code?: string
+    readonly code?: string,
   ) {
     super(message)
     this.name = 'OAuthApiError'
@@ -108,12 +108,12 @@ async function readApiError(response: Response): Promise<OAuthApiError> {
   return new OAuthApiError(
     parsed?.message ?? response.statusText,
     response.status,
-    parsed?.code
+    parsed?.code,
   )
 }
 
 function assertChallenge(
-  value: unknown
+  value: unknown,
 ): asserts value is OAuthConsentChallenge {
   if (typeof value !== 'object' || value === null) {
     throw new Error('OAuth consent challenge is invalid')
@@ -159,14 +159,14 @@ function isValidWorkspace(value: unknown): value is OAuthWorkspace {
 }
 
 export async function fetchOAuthConsentChallenge(
-  oauthRequestId: string
+  oauthRequestId: string,
 ): Promise<OAuthConsentChallenge> {
   const response = await fetch(
     `/oauth/authorize?oauth_request_id=${encodeURIComponent(oauthRequestId)}`,
     {
       method: 'GET',
-      credentials: 'include'
-    }
+      credentials: 'include',
+    },
   )
 
   if (!response.ok) {
@@ -183,20 +183,20 @@ export async function submitOAuthConsentDecision({
   csrfToken,
   decision,
   workspaceId,
-  expectedRedirectUri
+  expectedRedirectUri,
 }: OAuthConsentDecisionParams): Promise<void> {
   const response = await fetch('/oauth/authorize', {
     method: 'POST',
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json'
+      'Content-Type': 'application/json',
     },
     body: JSON.stringify({
       oauth_request_id: oauthRequestId,
       csrf_token: csrfToken,
       decision,
-      workspace_id: workspaceId
-    })
+      workspace_id: workspaceId,
+    }),
   })
 
   if (!response.ok) {
@@ -214,7 +214,7 @@ export async function submitOAuthConsentDecision({
       return new URL(redirectUrl, globalThis.location.origin)
     } catch (err) {
       throw new Error('OAuth consent redirect_url is not a valid URL', {
-        cause: err
+        cause: err,
       })
     }
   }
@@ -229,7 +229,7 @@ export async function submitOAuthConsentDecision({
       } catch (err) {
         throw new Error(
           'OAuth consent challenge redirect_uri is not a valid URL',
-          { cause: err }
+          { cause: err },
         )
       }
     }
@@ -240,7 +240,7 @@ export async function submitOAuthConsentDecision({
       target.pathname === expected.pathname
     if (!matchesRegistration) {
       throw new Error(
-        'OAuth consent redirect_url does not match the registered redirect_uri'
+        'OAuth consent redirect_url does not match the registered redirect_uri',
       )
     }
   } else if (target.protocol !== 'http:' && target.protocol !== 'https:') {
