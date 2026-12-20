@@ -29,7 +29,7 @@ const managerStore = useComfyManagerStore()
 const { t } = useI18n()
 
 const createPayload = (
-  uninstallItem: NodePack
+  uninstallItem: NodePack,
 ): ManagerComponents['schemas']['ManagerPackInfo'] | undefined => {
   if (!uninstallItem.id) {
     console.error('Node ID is required for uninstallation')
@@ -38,7 +38,7 @@ const createPayload = (
 
   return {
     id: uninstallItem.id,
-    version: uninstallItem.latest_version?.version || 'unknown'
+    version: uninstallItem.latest_version?.version || 'unknown',
   }
 }
 

@@ -6,5 +6,5 @@ export const previewAnyExtension: ComfyExtension = {
   nodeCreated(node) {
     if (node.constructor.comfyClass === 'PreviewAny')
       addTextPreviewWidgets(node)
-  }
+  },
 }

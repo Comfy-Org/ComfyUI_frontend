@@ -8,7 +8,7 @@
       :class="
         cn(
           'rounded-sm transition-shadow',
-          index === activeIndex && 'ring-2 ring-ring'
+          index === activeIndex && 'ring-2 ring-ring',
         )
       "
       @pointerdown="emit('select', index)"
@@ -59,7 +59,7 @@ import BoundingBoxesRegionForm from '@/components/boundingBoxes/BoundingBoxesReg
 import Button from '@comfyorg/design-system/button/Button'
 import {
   regionColor,
-  regionTag
+  regionTag,
 } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { Region } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import { textOnColor } from '@comfyorg/shared-frontend-utils/colorUtil'
@@ -88,6 +88,6 @@ function tagStyle(region: Region) {
 
 watch(
   () => activeIndex,
-  (index) => items.value?.[index]?.scrollIntoView?.({ block: 'nearest' })
+  (index) => items.value?.[index]?.scrollIntoView?.({ block: 'nearest' }),
 )
 </script>

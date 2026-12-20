@@ -15,7 +15,7 @@ export class WidgetSelectDefaultFixture {
 
   constructor(
     public readonly root: Locator,
-    widgetName?: string
+    widgetName?: string,
   ) {
     this.trigger = root.getByRole('combobox', { name: widgetName, exact: true })
     this.menu = root.page().getByTestId(TestIds.widgets.selectDefaultViewport)
@@ -29,11 +29,11 @@ export class WidgetSelectDefaultFixture {
     this.folderBack = root.page().getByRole('button', { name: /^Back: / })
     this.previous = root.getByRole('button', {
       name: `${widgetName}: Previous`,
-      exact: true
+      exact: true,
     })
     this.next = root.getByRole('button', {
       name: `${widgetName}: Next`,
-      exact: true
+      exact: true,
     })
   }
 

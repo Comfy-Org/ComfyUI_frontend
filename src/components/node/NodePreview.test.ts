@@ -19,10 +19,10 @@ describe('NodePreview', () => {
       messages: {
         en: {
           g: {
-            preview: 'Preview'
-          }
-        }
-      }
+            preview: 'Preview',
+          },
+        },
+      },
     })
   })
 
@@ -36,23 +36,23 @@ describe('NodePreview', () => {
       test_input: {
         name: 'test_input',
         type: 'STRING',
-        tooltip: 'Test input'
-      }
+        tooltip: 'Test input',
+      },
     },
     outputs: [],
     python_module: 'test_module',
-    description: 'Test node description'
+    description: 'Test node description',
   }
 
   function renderComponent(nodeDef: ComfyNodeDefV2 = mockNodeDef) {
     return render(NodePreview, {
       global: {
         plugins: [i18n],
-        stubs: {}
+        stubs: {},
       },
       props: {
-        nodeDef
-      }
+        nodeDef,
+      },
     })
   }
 
@@ -75,7 +75,7 @@ describe('NodePreview', () => {
     const longNameNodeDef: ComfyNodeDefV2 = {
       ...mockNodeDef,
       display_name:
-        'This Is An Extremely Long Node Name That Should Definitely Be Truncated With Ellipsis To Prevent Layout Issues'
+        'This Is An Extremely Long Node Name That Should Definitely Be Truncated With Ellipsis To Prevent Layout Issues',
     }
 
     renderComponent(longNameNodeDef)
@@ -88,7 +88,7 @@ describe('NodePreview', () => {
   it('handles short node names without issues', () => {
     const shortNameNodeDef: ComfyNodeDefV2 = {
       ...mockNodeDef,
-      display_name: 'Short'
+      display_name: 'Short',
     }
 
     renderComponent(shortNameNodeDef)
@@ -109,7 +109,7 @@ describe('NodePreview', () => {
     it('renders plain text description as HTML', () => {
       const plainTextNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: 'This is a plain text description'
+        description: 'This is a plain text description',
       }
 
       renderComponent(plainTextNodeDef)
@@ -117,14 +117,14 @@ describe('NodePreview', () => {
 
       expect(description).toBeInTheDocument()
       expect(description.innerHTML).toContain(
-        'This is a plain text description'
+        'This is a plain text description',
       )
     })
 
     it('renders markdown description with formatting', () => {
       const markdownNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: '**Bold text** and *italic text* with `code`'
+        description: '**Bold text** and *italic text* with `code`',
       }
 
       renderComponent(markdownNodeDef)
@@ -139,7 +139,7 @@ describe('NodePreview', () => {
     it('does not render description element when description is empty', () => {
       const noDescriptionNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: ''
+        description: '',
       }
 
       renderComponent(noDescriptionNodeDef)
@@ -160,7 +160,7 @@ describe('NodePreview', () => {
 
       const nodeDefWithDescription: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: testDescription
+        description: testDescription,
       }
 
       renderComponent(nodeDefWithDescription)
@@ -173,7 +173,7 @@ describe('NodePreview', () => {
       const unsafeNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
         description:
-          'Safe **markdown** content <script>alert("xss")</script> with `code` blocks'
+          'Safe **markdown** content <script>alert("xss")</script> with `code` blocks',
       }
 
       renderComponent(unsafeNodeDef)
@@ -188,7 +188,7 @@ describe('NodePreview', () => {
     it('handles markdown with line breaks', () => {
       const multilineNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: 'Line 1\n\nLine 3 after empty line'
+        description: 'Line 1\n\nLine 3 after empty line',
       }
 
       renderComponent(multilineNodeDef)
@@ -201,7 +201,7 @@ describe('NodePreview', () => {
     it('handles markdown lists', () => {
       const listNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: '- Item 1\n- Item 2\n- Item 3'
+        description: '- Item 1\n- Item 2\n- Item 3',
       }
 
       renderComponent(listNodeDef)
@@ -222,7 +222,7 @@ describe('NodePreview', () => {
     it('renders markdown as HTML', () => {
       const htmlNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
-        description: 'Content with **bold** text'
+        description: 'Content with **bold** text',
       }
 
       renderComponent(htmlNodeDef)
@@ -236,7 +236,7 @@ describe('NodePreview', () => {
       const maliciousNodeDef: ComfyNodeDefV2 = {
         ...mockNodeDef,
         description:
-          'Normal text <img src="x" onerror="alert(\'XSS\')" /> and **bold** text'
+          'Normal text <img src="x" onerror="alert(\'XSS\')" /> and **bold** text',
       }
 
       renderComponent(maliciousNodeDef)

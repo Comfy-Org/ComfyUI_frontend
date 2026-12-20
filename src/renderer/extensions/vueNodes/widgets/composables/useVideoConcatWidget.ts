@@ -2,7 +2,7 @@ import { syncConcatOrderWithLinks } from '@/composables/videoConcat/syncConcatOr
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IVideoConcatWidget,
-  IWidgetVideoConcatOptions
+  IWidgetVideoConcatOptions,
 } from '@comfyorg/graph-model/widgets'
 import { isVideoConcatInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
@@ -14,7 +14,7 @@ export const useVideoConcatWidget = (): ComfyWidgetConstructorV2 => {
     const options: IWidgetVideoConcatOptions = {
       source: spec?.source ?? '',
       serialize: true,
-      hideInPanel: true
+      hideInPanel: true,
     }
 
     const rawWidget = node.addWidget(
@@ -22,7 +22,7 @@ export const useVideoConcatWidget = (): ComfyWidgetConstructorV2 => {
       inputSpec.name,
       { order: [...(spec?.default?.order ?? [])] },
       () => {},
-      options
+      options,
     )
 
     const widget = rawWidget as IVideoConcatWidget

@@ -6,7 +6,7 @@ import { addWidget, DOMWidgetImpl } from '@/scripts/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 
 vi.mock(import('@/utils/formatUtil'), () => ({
-  generateUUID: vi.fn(() => 'test-uuid')
+  generateUUID: vi.fn(() => 'test-uuid'),
 }))
 
 describe('BaseDOMWidgetImpl.isVisible', () => {
@@ -17,7 +17,7 @@ describe('BaseDOMWidgetImpl.isVisible', () => {
       name: 'text',
       type: 'text',
       element: document.createElement('textarea'),
-      options: {}
+      options: {},
     })
 
     widget.computedDisabled = true
@@ -32,7 +32,7 @@ describe('addWidget on a node that refuses the widget', () => {
       value: name,
       writable: false,
       configurable: false,
-      enumerable: true
+      enumerable: true,
     })
   }
 
@@ -42,7 +42,7 @@ describe('addWidget on a node that refuses the widget', () => {
       name: 'seed',
       type: 'custom',
       element: document.createElement('div'),
-      options: {}
+      options: {},
     })
     pinName(widget, 'seed')
     return widget
@@ -82,7 +82,7 @@ describe('addWidget teardown', () => {
       name: 'preview',
       type: 'custom',
       element: document.createElement('div'),
-      options: {}
+      options: {},
     })
     addWidget(node, widget)
     return widget
@@ -135,7 +135,7 @@ describe('DOM widget value accessors with a non-function getValue/setValue', () 
       name: 'text',
       type: 'custom',
       element: document.createElement('div'),
-      options: {}
+      options: {},
     })
     Reflect.set(widget.options, 'getValue', 'stale')
     Reflect.set(widget.options, 'setValue', 'stale')
@@ -164,7 +164,7 @@ describe('DOM widget value accessors with a non-function getValue/setValue', () 
       'text',
       'custom',
       document.createElement('div'),
-      {}
+      {},
     )
     Reflect.set(widget.options, 'getValue', 42)
     Reflect.set(widget.options, 'setValue', {})
@@ -190,8 +190,8 @@ describe('DOM widget value accessors with a non-function getValue/setValue', () 
         setValue(v: string) {
           expect(this).toBe(widget.options)
           stored = v
-        }
-      }
+        },
+      },
     )
 
     expect(widget.value).toBe('initial')

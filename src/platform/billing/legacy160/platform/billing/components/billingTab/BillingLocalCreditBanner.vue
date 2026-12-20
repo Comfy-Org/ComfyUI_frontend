@@ -63,7 +63,7 @@
 <script setup lang="ts">
 import {
   centsToCredits,
-  formatCreditsFromCents
+  formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -81,7 +81,7 @@ import { isMemberTopUpDenial } from '@/platform/billing/legacy160/platform/billi
 import { deriveLocalCreditBanner } from '@/platform/billing/legacy160/platform/billing/composables/deriveLocalCreditBanner'
 import {
   isTopUpDeniedPastDue,
-  usePaymentRecoveryDialog
+  usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
@@ -110,7 +110,7 @@ const {
   topUpDenial,
   hasResolvedCapabilities,
   canManageBilling,
-  runDeniedPaymentPastDue
+  runDeniedPaymentPastDue,
 } = useBillingCapabilities()
 const { showTopUpCreditsDialog } = useBillingDialogs()
 const { updatePayment, reportShownWhile, isUpdatingPayment } =
@@ -128,7 +128,7 @@ const isTeamPlan = computed(() => billing.isTeamPlan?.value ?? false)
 const autoTopUp = useAutoTopUpBannerKind()
 const { button, open } = usePlatformBillingLink('/profile/billing', {
   target: 'auto_top_up',
-  action: 'update_payment'
+  action: 'update_payment',
 })
 
 const kind = computed(() => {
@@ -142,28 +142,28 @@ const kind = computed(() => {
     hasFunds: subscription.value?.hasFunds ?? null,
     lowBalance: balance.value?.lowBalance,
     outOfCreditsDismissed: outOfCreditsDismissed.value,
-    lowCreditsDismissed: lowCreditsDismissed.value
+    lowCreditsDismissed: lowCreditsDismissed.value,
   })
 })
 
 const autoTopUpKind = computed(() =>
   kind.value === 'autoTopUpFailed' || kind.value === 'autoTopUpOff'
     ? kind.value
-    : null
+    : null,
 )
 
 watch(
   () => subscription.value?.hasFunds === false,
   (exhausted) => {
     if (!exhausted) outOfCreditsDismissed.value = false
-  }
+  },
 )
 
 watch(
   () => balance.value?.lowBalance === true,
   (low) => {
     if (!low) lowCreditsDismissed.value = false
-  }
+  },
 )
 
 const availableCents = computed(() => {
@@ -179,7 +179,7 @@ watch(availableCents, (cents, previous) => {
 const audience = computed(() => (isTeamPlan.value ? 'team' : 'personal'))
 
 const refillDate = computed(() =>
-  longDate(billing.nextCreditRefillAt?.value ?? null)
+  longDate(billing.nextCreditRefillAt?.value ?? null),
 )
 
 function datedBody(key: string, noDateKey: string): string {
@@ -196,7 +196,8 @@ function pastDueBodyKey(): string {
 }
 
 const pastDue = computed(
-  () => runDeniedPaymentPastDue.value || isTopUpDeniedPastDue(topUpDenial.value)
+  () =>
+    runDeniedPaymentPastDue.value || isTopUpDeniedPastDue(topUpDenial.value),
 )
 
 function outOfCreditsView(): BannerView | null {
@@ -205,7 +206,7 @@ function outOfCreditsView(): BannerView | null {
       title: t(`${bs}.outOfCredits.title`),
       body: t(pastDueBodyKey()),
       action: canManageBilling.value ? 'updatePayment' : null,
-      dismissible: true
+      dismissible: true,
     }
   }
   if (canTopUp.value) {
@@ -221,7 +222,7 @@ function outOfCreditsView(): BannerView | null {
       title: t(`${bs}.outOfCredits.title`),
       body: datedBody(bodyKey, noDateKey),
       action: 'addCredits',
-      dismissible: true
+      dismissible: true,
     }
   }
   if (!hasResolvedCapabilities.value) return null
@@ -229,7 +230,7 @@ function outOfCreditsView(): BannerView | null {
     title: t(`${bs}.outOfCredits.title`),
     body: refusedOutOfCreditsBody(),
     action: null,
-    dismissible: true
+    dismissible: true,
   }
 }
 
@@ -238,24 +239,24 @@ function refusedOutOfCreditsBody(): string {
   if (isMemberTopUpDenial(denial)) {
     return datedBody(
       `${bs}.outOfCredits.memberBody`,
-      `${bs}.outOfCredits.memberBodyNoDate`
+      `${bs}.outOfCredits.memberBodyNoDate`,
     )
   }
   if (denial === 'topup_purchases_paused') {
     return audience.value === 'personal'
       ? datedBody(
           `${bs}.outOfCredits.pausedPersonalBody`,
-          `${bs}.outOfCredits.pausedPersonalBodyNoDate`
+          `${bs}.outOfCredits.pausedPersonalBodyNoDate`,
         )
       : datedBody(
           `${bs}.outOfCredits.pausedBody`,
-          `${bs}.outOfCredits.pausedBodyNoDate`
+          `${bs}.outOfCredits.pausedBodyNoDate`,
         )
   }
   return t(
     audience.value === 'personal'
       ? `${bs}.outOfCredits.refusedPersonalBody`
-      : `${bs}.outOfCredits.refusedBody`
+      : `${bs}.outOfCredits.refusedBody`,
   )
 }
 
@@ -265,7 +266,7 @@ function creditsLeft(): string {
   return formatCreditsFromCents({
     cents,
     locale: locale.value,
-    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    numberOptions: { minimumFractionDigits: 0, maximumFractionDigits: 0 },
   })
 }
 
@@ -285,10 +286,10 @@ function lowCreditsView(): BannerView {
     body: t(
       lowCreditsBodyKey(),
       { credits: creditsLeft() },
-      centsToCredits(availableCents.value ?? 0)
+      centsToCredits(availableCents.value ?? 0),
     ),
     action: canTopUp.value ? 'addCredits' : null,
-    dismissible: true
+    dismissible: true,
   }
 }
 
@@ -300,7 +301,7 @@ const banner = computed<BannerView | null>(() => {
 
 reportShownWhile(
   'credit_banner',
-  () => kind.value === 'outOfCredits' && pastDue.value
+  () => kind.value === 'outOfCredits' && pastDue.value,
 )
 
 function dismiss() {

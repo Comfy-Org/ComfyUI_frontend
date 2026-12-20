@@ -14,7 +14,7 @@ const { t } = useI18n()
 const { entry, error: unreadableLink } = useBillingEntry()
 const billedWorkspace = useBilledWorkspace()
 const fullPageKey = computed(() =>
-  JSON.stringify([entry.value, unreadableLink.value, billedWorkspace()])
+  JSON.stringify([entry.value, unreadableLink.value, billedWorkspace()]),
 )
 const state = shallowRef<CheckoutUiState>({ phase: 'resolving' })
 

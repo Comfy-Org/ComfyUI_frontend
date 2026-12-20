@@ -6,7 +6,7 @@ import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 function buildMockApiNode(
   name: string,
   displayName: string,
-  expr: string
+  expr: string,
 ): ComfyNodeDef {
   return {
     name,
@@ -25,8 +25,8 @@ function buildMockApiNode(
     price_badge: {
       engine: 'jsonata',
       expr,
-      depends_on: { widgets: [], inputs: [], input_groups: [] }
-    }
+      depends_on: { widgets: [], inputs: [], input_groups: [] },
+    },
   }
 }
 
@@ -34,18 +34,18 @@ const MOCK_API_NODES: Record<string, ComfyNodeDef> = {
   TestCreditApiNodeUsd: buildMockApiNode(
     'TestCreditApiNodeUsd',
     'Test Credit API Node USD',
-    '{"type":"usd","usd":0.05}'
+    '{"type":"usd","usd":0.05}',
   ),
   TestCreditApiNodeRange: buildMockApiNode(
     'TestCreditApiNodeRange',
     'Test Credit API Node Range',
-    '{"type":"range_usd","min_usd":0.01,"max_usd":0.10}'
+    '{"type":"range_usd","min_usd":0.01,"max_usd":0.10}',
   ),
   TestCreditApiNodeList: buildMockApiNode(
     'TestCreditApiNodeList',
     'Test Credit API Node List',
-    '{"type":"list_usd","usd":[0.02,0.05]}'
-  )
+    '{"type":"list_usd","usd":[0.02,0.05]}',
+  ),
 }
 
 const testWithMockedObjectInfo = test.extend<{ mockApiNodes: void }>({
@@ -57,15 +57,15 @@ const testWithMockedObjectInfo = test.extend<{ mockApiNodes: void }>({
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(MOCK_API_NODES)
-        })
+          body: JSON.stringify(MOCK_API_NODES),
+        }),
       )
 
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 testWithMockedObjectInfo.describe(
@@ -77,8 +77,8 @@ testWithMockedObjectInfo.describe(
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
         'Comfy.LinkRelease.Action': 'search box',
-        'Comfy.LinkRelease.ActionShift': 'search box'
-      }
+        'Comfy.LinkRelease.ActionShift': 'search box',
+      },
     })
 
     testWithMockedObjectInfo(
@@ -97,7 +97,7 @@ testWithMockedObjectInfo.describe(
         // (not the pricing badge). Verify the API node indicator is present.
         const apiIndicator = result.locator('i[class*="lucide--coins"]')
         await expect(apiIndicator).toBeVisible()
-      }
+      },
     )
 
     testWithMockedObjectInfo(
@@ -106,7 +106,7 @@ testWithMockedObjectInfo.describe(
       async ({ comfyPage }) => {
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
-          true
+          true,
         )
 
         await comfyPage.nodeOps.clearGraph()
@@ -127,7 +127,7 @@ testWithMockedObjectInfo.describe(
         await expect
           .poll(async () => (await badgeContainer.textContent())?.trim() ?? '')
           .toContain('10.6')
-      }
+      },
     )
 
     testWithMockedObjectInfo(
@@ -136,7 +136,7 @@ testWithMockedObjectInfo.describe(
       async ({ comfyPage }) => {
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
-          true
+          true,
         )
 
         await comfyPage.nodeOps.clearGraph()
@@ -156,7 +156,7 @@ testWithMockedObjectInfo.describe(
         await expect
           .poll(async () => (await badgeContainer.textContent())?.trim() ?? '')
           .toContain('2.1-21.1')
-      }
+      },
     )
 
     testWithMockedObjectInfo(
@@ -165,7 +165,7 @@ testWithMockedObjectInfo.describe(
       async ({ comfyPage }) => {
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
-          true
+          true,
         )
 
         await comfyPage.nodeOps.clearGraph()
@@ -185,7 +185,7 @@ testWithMockedObjectInfo.describe(
         await expect
           .poll(async () => (await badgeContainer.textContent())?.trim() ?? '')
           .toContain('4.2/10.6')
-      }
+      },
     )
 
     testWithMockedObjectInfo.describe('with API pricing badges shown', () => {
@@ -194,13 +194,13 @@ testWithMockedObjectInfo.describe(
           'Comfy.UseNewMenu': 'Disabled',
           'Comfy.LinkRelease.Action': 'search box',
           'Comfy.LinkRelease.ActionShift': 'search box',
-          'Comfy.NodeBadge.ShowApiPricing': true
-        }
+          'Comfy.NodeBadge.ShowApiPricing': true,
+        },
       })
 
       testWithMockedObjectInfo.beforeEach(async ({ comfyPage }) => {
         await comfyPage.workflow.loadWorkflow(
-          'nodes/single_credit_api_node_usd'
+          'nodes/single_credit_api_node_usd',
         )
       })
 
@@ -211,30 +211,30 @@ testWithMockedObjectInfo.describe(
           annotation: {
             type: 'source',
             description:
-              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17551'
-          }
+              'https://github.com/Comfy-Org/ComfyUI_frontend/pull/17551',
+          },
         },
         async ({ comfyPage }) => {
           const { header, priceBadge: badge } =
             await comfyPage.vueNodes.getFixtureByTitle(
-              'Test Credit API Node USD'
+              'Test Credit API Node USD',
             )
           await expect(header).toBeVisible()
           await expect(badge).toBeVisible()
 
           await comfyPage.settings.setSetting(
             'Comfy.NodeBadge.ShowApiPricing',
-            false
+            false,
           )
           await expect(badge).toBeHidden()
 
           await comfyPage.settings.setSetting(
             'Comfy.NodeBadge.ShowApiPricing',
-            true
+            true,
           )
           await expect(badge).toBeVisible()
-        }
+        },
       )
     })
-  }
+  },
 )

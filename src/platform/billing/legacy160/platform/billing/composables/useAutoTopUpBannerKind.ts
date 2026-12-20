@@ -22,7 +22,7 @@ export function useAutoTopUpBannerKind() {
     (enabled) => {
       if (enabled) ensureRead()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return computed(() => {
@@ -34,7 +34,7 @@ export function useAutoTopUpBannerKind() {
       isPaused: isPaused.value,
       hasActivePlan: !isCloud || billing.subscription.value?.isActive === true,
       status: loaded?.status ?? null,
-      disabledReason: loaded?.disabled_reason ?? null
+      disabledReason: loaded?.disabled_reason ?? null,
     })
   })
 }

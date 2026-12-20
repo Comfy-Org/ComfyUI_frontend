@@ -59,7 +59,7 @@
         {{ $t('g.cancel') }}
       </Button>
       <Button
-        v-if="type === 'default'"
+        v-if="type === 'default' || type === 'explicitCancel'"
         variant="primary"
         @click="handleConfirm"
       >
@@ -92,6 +92,14 @@
           {{ confirmLabel ?? $t('g.save') }}
         </Button>
       </template>
+      <Button
+        v-else-if="type === 'discardClose'"
+        variant="destructive"
+        @click="handleConfirm"
+      >
+        <i class="icon-[lucide--x]" />
+        {{ confirmLabel ?? $t('g.close') }}
+      </Button>
       <Button
         v-else-if="type === 'reinstall'"
         variant="destructive"
@@ -135,7 +143,10 @@ const props = defineProps<{
 
 const { t } = useI18n()
 
-const onCancel = () => useDialogStore().closeDialog()
+function onCancel() {
+  if (props.type === 'explicitCancel') props.onConfirm(false)
+  useDialogStore().closeDialog()
+}
 
 function openBlueprintOverwriteSetting() {
   useDialogStore().closeDialog()
@@ -153,7 +164,7 @@ const handleConfirm = () => {
   if (props.type === 'overwriteBlueprint' && doNotAskAgain.value)
     useSettingStore().setInBackground(
       'Comfy.Workflow.WarnBlueprintOverwrite',
-      false
+      false,
     )
   props.onConfirm(true)
   useDialogStore().closeDialog()

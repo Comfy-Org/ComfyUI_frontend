@@ -13,7 +13,7 @@ import { loadExtensions } from './extensionLoader'
 const coreLoad = vi.hoisted(() => ({
   onConfigure: undefined as unknown,
   processMouseDown: undefined as unknown,
-  processMouseMove: undefined as unknown
+  processMouseMove: undefined as unknown,
 }))
 
 vi.mock(import('@/extensions/core/index'), () => ({
@@ -26,13 +26,13 @@ vi.mock(import('@/extensions/core/index'), () => ({
     coreLoad.processMouseDown = LGraphCanvas.prototype.processMouseDown
     coreLoad.processMouseMove = LGraphCanvas.prototype.processMouseMove
     useExtensionStore().registerExtension({ name: 'core.test' })
-  }
+  },
 }))
 
 const beforeLoad = {
   onConfigure: LGraphNode.prototype.onConfigure,
   processMouseDown: LGraphCanvas.prototype.processMouseDown,
-  processMouseMove: LGraphCanvas.prototype.processMouseMove
+  processMouseMove: LGraphCanvas.prototype.processMouseMove,
 }
 
 describe('extension loading', () => {
@@ -49,15 +49,15 @@ describe('extension loading', () => {
       captureSafeExtensionBoot()
       useSettingStore().$patch({
         settingValues: {
-          'Comfy.Extension.DisabledPacks': ['/extensions/pack-a/']
-        }
+          'Comfy.Extension.DisabledPacks': ['/extensions/pack-a/'],
+        },
       })
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
         '/extensions/pack-a/main.js',
-        '/extensions/pack-b/main.js'
+        '/extensions/pack-b/main.js',
       ])
       vi.spyOn(api, 'fileURL').mockReturnValue(
-        'data:text/javascript,globalThis.customExtensionLoaded()'
+        'data:text/javascript,globalThis.customExtensionLoaded()',
       )
 
       await loadExtensions()
@@ -67,7 +67,7 @@ describe('extension loading', () => {
       expect(useExtensionStore().isCoreExtension('core.test')).toBe(true)
       expect(useExtensionStore().extensionPaths).toEqual([
         '/extensions/pack-a/',
-        '/extensions/pack-b/'
+        '/extensions/pack-b/',
       ])
     })
 
@@ -76,16 +76,16 @@ describe('extension loading', () => {
       captureSafeExtensionBoot()
       const settingStore = useSettingStore()
       vi.mocked(fetch).mockResolvedValueOnce(
-        Response.json({ 'Comfy.Extension.DisabledPacks': {} })
+        Response.json({ 'Comfy.Extension.DisabledPacks': {} }),
       )
       await settingStore.load()
       const disabledPathsSetting = CORE_SETTINGS.find(
-        ({ id }) => id === 'Comfy.Extension.DisabledPacks'
+        ({ id }) => id === 'Comfy.Extension.DisabledPacks',
       )
       assert(disabledPathsSetting)
       settingStore.addSetting(disabledPathsSetting)
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
-        '/extensions/pack-a/main.js'
+        '/extensions/pack-a/main.js',
       ])
 
       await loadExtensions()
@@ -95,14 +95,14 @@ describe('extension loading', () => {
       expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
         errorType: 'invalid_extension_path_setting',
         surface: 'platform',
-        level: 'warning'
+        level: 'warning',
       })
     })
 
     it('reports every failing custom import as one aggregate', async () => {
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
         '/extensions/pack-a/main.js',
-        '/extensions/pack-b/main.js'
+        '/extensions/pack-b/main.js',
       ])
 
       await loadExtensions()
@@ -126,7 +126,7 @@ describe('extension loading', () => {
     it('skips core extensions', async () => {
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
         '/extensions/core/foo.js',
-        '/extensions/pack-a/main.js'
+        '/extensions/pack-a/main.js',
       ])
 
       await loadExtensions()
@@ -145,7 +145,7 @@ describe('extension loading', () => {
       const installed = {
         onConfigure: LGraphNode.prototype.onConfigure,
         processMouseDown: LGraphCanvas.prototype.processMouseDown,
-        processMouseMove: LGraphCanvas.prototype.processMouseMove
+        processMouseMove: LGraphCanvas.prototype.processMouseMove,
       }
       expect(coreLoad).toEqual(installed)
       expect(installed.onConfigure).not.toBe(beforeLoad.onConfigure)
@@ -156,7 +156,7 @@ describe('extension loading', () => {
     it('times the core and custom imports as separate subphases', async () => {
       const mark = vi.spyOn(performance, 'mark')
       vi.spyOn(api, 'getExtensions').mockResolvedValue([
-        '/extensions/pack-a/main.js'
+        '/extensions/pack-a/main.js',
       ])
 
       await loadExtensions()
@@ -165,7 +165,7 @@ describe('extension loading', () => {
         'bootstrap/extensions-load-core:start',
         'bootstrap/extensions-load-core:end',
         'bootstrap/extensions-load-custom:start',
-        'bootstrap/extensions-load-custom:end'
+        'bootstrap/extensions-load-custom:end',
       ])
     })
   })

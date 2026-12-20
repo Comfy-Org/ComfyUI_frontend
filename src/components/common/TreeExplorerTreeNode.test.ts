@@ -12,7 +12,7 @@ import { InjectKeyHandleEditLabelFunction } from '@/types/treeExplorerTypes'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: {}
+  messages: {},
 })
 
 const mockNode = {
@@ -22,20 +22,20 @@ const mockNode = {
   totalLeaves: 3,
   icon: 'pi pi-folder',
   type: 'folder',
-  handleRename: () => {}
+  handleRename: () => {},
 } as RenderedTreeExplorerNode
 
 function renderNode(
   overrides: Partial<RenderedTreeExplorerNode> = {},
-  handleEditLabel = vi.fn()
+  handleEditLabel = vi.fn(),
 ) {
   render(TreeExplorerTreeNode, {
     props: { node: { ...mockNode, ...overrides } },
     global: {
       components: { EditableText, Badge },
       plugins: [getActivePinia()!, i18n],
-      provide: { [InjectKeyHandleEditLabelFunction]: handleEditLabel }
-    }
+      provide: { [InjectKeyHandleEditLabelFunction]: handleEditLabel },
+    },
   })
 }
 
@@ -45,14 +45,14 @@ describe('TreeExplorerTreeNode', () => {
     {
       kind: 'a leaf',
       overrides: { leaf: true, type: 'node' as const },
-      leafCount: undefined
-    }
+      leafCount: undefined,
+    },
   ])('renders $kind with its leaf count', ({ overrides, leafCount }) => {
     renderNode(overrides)
 
     expect(screen.getByText('Test Node')).toBeInTheDocument()
     expect(screen.queryByTestId('tree-leaf-count')?.textContent.trim()).toBe(
-      leafCount
+      leafCount,
     )
   })
 

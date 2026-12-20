@@ -57,34 +57,34 @@ export const noComfyPageSetupCall = {
         context.report({
           node,
           message:
-            'comfyPage.setup() already runs once per test via comfyPageFixture; calling it again re-navigates and re-clears storage, which has caused test timeouts. Configure startup with test.use({ initialSettings, initialFeatureFlags }) instead.'
+            'comfyPage.setup() already runs once per test via comfyPageFixture; calling it again re-navigates and re-clears storage, which has caused test timeouts. Configure startup with test.use({ initialSettings, initialFeatureFlags }) instead.',
         })
-      }
+      },
     }
-  }
+  },
 }
 
 export const preferInitialSettings: Rule.RuleModule = {
   create(context) {
     return {
       'CallExpression[callee.property.name="beforeEach"] CallExpression[callee.object.object.name="comfyPage"][callee.object.property.name="settings"][callee.property.name="setSetting"]'(
-        node: Rule.Node
+        node: Rule.Node,
       ) {
         context.report({
           node,
           message:
-            'Prefer test.use({ initialSettings }) for startup settings. Keep this setter only if it depends on runtime state or setup ordering; preserve inherited overrides and pre-navigation mocks when moving it.'
+            'Prefer test.use({ initialSettings }) for startup settings. Keep this setter only if it depends on runtime state or setup ordering; preserve inherited overrides and pre-navigation mocks when moving it.',
         })
       },
       'CallExpression[callee.property.name="afterEach"] CallExpression[callee.object.object.name="comfyPage"][callee.object.property.name="settings"][callee.property.name="setSetting"]'(
-        node: Rule.Node
+        node: Rule.Node,
       ) {
         context.report({
           node,
           message:
-            'comfyPageFixture replaces settings before each test. Remove settings-only teardown; keep cleanup of uploaded files and saved workflows.'
+            'comfyPageFixture replaces settings before each test. Remove settings-only teardown; keep cleanup of uploaded files and saved workflows.',
         })
-      }
+      },
     }
-  }
+  },
 }

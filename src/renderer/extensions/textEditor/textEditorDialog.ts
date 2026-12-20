@@ -7,7 +7,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorClosedMetadata,
   PromptEditorOpenedMetadata,
-  PromptEditorSurfaceVariant
+  PromptEditorSurfaceVariant,
 } from '@comfyorg/telemetry/types'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import TextEditorDialogContent from '@/renderer/extensions/textEditor/components/TextEditorDialogContent.vue'
@@ -17,7 +17,7 @@ import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEdi
 import { useDialogStore } from '@/stores/dialogStore'
 
 function experimentArmOf(
-  trigger: PromptEditorOpenedMetadata['trigger']
+  trigger: PromptEditorOpenedMetadata['trigger'],
 ): PromptEditorSurfaceVariant {
   return trigger === 'focus_view' ? 'panel' : 'control'
 }
@@ -45,7 +45,7 @@ export function showTextEditor({
   maximized = false,
   isInExperiment = true,
   onEdit,
-  textareaAttributes
+  textareaAttributes,
 }: TextEditorOptions): () => void {
   const dialogStore = useDialogStore()
   dialogStore.closeDialog({ key: TEXT_EDITOR_DIALOG_KEY })
@@ -59,8 +59,8 @@ export function showTextEditor({
     trigger,
     ...(isInExperiment &&
       usePromptEditorExperimentStore().experimentPropertiesFor(
-        experimentArmOf(trigger)
-      ))
+        experimentArmOf(trigger),
+      )),
   }
   useTelemetry()?.trackPromptEditorOpened(openedMetadata)
 
@@ -72,11 +72,11 @@ export function showTextEditor({
       end_reason: endReason,
       duration_ms: Math.round(performance.now() - openedAt),
       input_count: inputCount,
-      node_switch_count: 0
+      node_switch_count: 0,
     })
   }
   const stopPageHideReport = useEventListener(window, 'pagehide', () =>
-    reportEnd('pagehide')
+    reportEnd('pagehide'),
   )
 
   dialogStore.showDialog({
@@ -85,7 +85,7 @@ export function showTextEditor({
     headerProps: {
       title: nodeTitle
         ? t('textEditor.title', { widget: widgetLabel, node: nodeTitle })
-        : widgetLabel
+        : widgetLabel,
     },
     component: TextEditorDialogContent,
     props: {
@@ -98,7 +98,7 @@ export function showTextEditor({
         inputCount++
         onEdit(value)
         useWorkflowStore().activeWorkflow?.changeTracker.markModified()
-      }
+      },
     },
     dialogComponentProps: {
       size: 'lg',
@@ -114,8 +114,8 @@ export function showTextEditor({
           changeTracker?.captureCanvasState()
           changeTracker?.updateModified()
         }
-      }
-    }
+      },
+    },
   })
 
   return () => {

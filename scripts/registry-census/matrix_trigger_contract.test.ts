@@ -5,14 +5,14 @@ import { describe, expect, test } from 'vitest'
 const root = resolve(import.meta.dirname, '../..')
 const readme = readFileSync(
   resolve(root, 'scripts/registry-census/README.md'),
-  'utf8'
+  'utf8',
 )
 const workflow = readFileSync(
   resolve(root, '.github/workflows/ci-ecosystem-matrix.yaml'),
-  'utf8'
+  'utf8',
 )
 const shouldRun = workflow.match(
-  /outputs:\n\s+should-run: >-\n(?<body>.*?)\n\s+steps:/s
+  /outputs:\n\s+should-run: >-\n(?<body>.*?)\n\s+steps:/s,
 )?.groups?.body
 
 describe('ecosystem matrix trigger contract', () => {
@@ -25,7 +25,7 @@ describe('ecosystem matrix trigger contract', () => {
 
   test('documents ordinary pull requests as not applicable', () => {
     expect(readme).toMatch(
-      /The expensive matrix runs only on same-repository\s+`version-bump-\*` and\s+`chore\/corpus-pins` pull requests/
+      /The expensive matrix runs only on same-repository\s+`version-bump-\*` and\s+`chore\/corpus-pins` pull requests/,
     )
   })
 })

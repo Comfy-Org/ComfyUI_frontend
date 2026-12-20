@@ -17,7 +17,7 @@ export async function useDeploymentPickAtBoot(): Promise<void> {
     if (store.isNonDefaultProject) return
     useToast().warning(t('deploymentSwitcher.pickGone'), {
       description: t('deploymentSwitcher.pickGoneDetail'),
-      duration: 10000
+      duration: 10000,
     })
     void store.forgetGonePick()
     return
@@ -30,6 +30,6 @@ export async function useDeploymentPickAtBoot(): Promise<void> {
 function sayLanded(deployment: string) {
   useToast().success(
     t('deploymentSwitcher.landed', { deployment }, { escapeParameter: false }),
-    { duration: 5000 }
+    { duration: 5000 },
   )
 }

@@ -19,16 +19,16 @@ const nodeDef: ComfyNodeDef = {
   input: {
     required: {
       seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
-      steps: ['INT', { default: 20, min: 1, max: 10000 }]
-    }
+      steps: ['INT', { default: 20, min: 1, max: 10000 }],
+    },
   },
   output: ['LATENT'],
   output_is_list: [false],
-  output_name: ['LATENT']
+  output_name: ['LATENT'],
 }
 
 const catalog: WidgetCatalog = {
-  types: { [nodeType]: { widget_order: ['seed', 'steps'] } }
+  types: { [nodeType]: { widget_order: ['seed', 'steps'] } },
 }
 
 const seed: WorkflowJSON = {
@@ -44,14 +44,14 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
       properties: {},
-      widgets_values: [initialSeed, 20]
-    }
+      widgets_values: [initialSeed, 20],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 export const promptOnlyWidgetRigConfig = {
@@ -62,5 +62,5 @@ export const promptOnlyWidgetRigConfig = {
   seed,
   threadId: 'b8198e31-0000-4000-8000-000000000092',
   visibleNodeId: PROMPT_ONLY_NODE_ID,
-  workflowId: 'b8198e31-0000-4000-8000-000000000090'
+  workflowId: 'b8198e31-0000-4000-8000-000000000090',
 } satisfies NonValueWidgetRigConfig

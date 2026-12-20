@@ -10,7 +10,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { nextTick, ref } from 'vue'
 
@@ -35,14 +35,14 @@ const widgetAugmentations = {
       kind: 'text-completion',
       target: {
         nodeType: 'DevToolsNodeWithAugmentedTextarea',
-        widgetName: 'prompt'
+        widgetName: 'prompt',
       },
       suggest: (query: string) =>
         ['studio lighting', 'studio portrait'].filter((tag) =>
-          tag.includes(query)
-        )
-    }
-  ]
+          tag.includes(query),
+        ),
+    },
+  ],
 } satisfies ComfyExtension
 
 const captureCanvasState = vi.fn()
@@ -50,7 +50,7 @@ const markModified = vi.fn()
 const updateModified = vi.fn()
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -62,7 +62,7 @@ function renderDialogHost() {
 }
 
 function openEditor(
-  overrides: Partial<Parameters<typeof showTextEditor>[0]> = {}
+  overrides: Partial<Parameters<typeof showTextEditor>[0]> = {},
 ) {
   const onEdit = vi.fn()
   const close = showTextEditor({
@@ -71,14 +71,14 @@ function openEditor(
     nodeTitle: 'CLIP Text Encode',
     readOnly: () => false,
     onEdit,
-    ...overrides
+    ...overrides,
   })
   return { onEdit, close }
 }
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { captureCanvasState, markModified, updateModified }
+    changeTracker: { captureCanvasState, markModified, updateModified },
   })
 })
 
@@ -89,7 +89,7 @@ afterEach(() => {
 describe('showTextEditor', () => {
   it.for([
     { nodeTitle: 'CLIP Text Encode', title: 'text · CLIP Text Encode' },
-    { nodeTitle: undefined, title: 'text' }
+    { nodeTitle: undefined, title: 'text' },
   ])('titles the dialog "$title"', async ({ nodeTitle, title }) => {
     renderDialogHost()
     openEditor({ nodeTitle })
@@ -129,7 +129,7 @@ describe('showTextEditor', () => {
     expect(editor).toHaveAttribute('readonly')
     expect(editor).toHaveValue('a portrait')
     expect(editor.selectionEnd - editor.selectionStart).toBe(
-      'a portrait'.length
+      'a portrait'.length,
     )
     expect(onEdit).not.toHaveBeenCalled()
   })
@@ -191,8 +191,8 @@ describe('showTextEditor', () => {
       onEdit: (value) => (source.value = value),
       augmentationTarget: {
         nodeType: 'DevToolsNodeWithAugmentedTextarea',
-        widgetName: 'prompt'
-      }
+        widgetName: 'prompt',
+      },
     })
     const editor = await screen.findByRole('textbox')
 
@@ -201,19 +201,19 @@ describe('showTextEditor', () => {
     await user.type(editor, 'a portrait, studio')
 
     expect(
-      await screen.findByRole('listbox', { name: 'Prompt suggestions' })
+      await screen.findByRole('listbox', { name: 'Prompt suggestions' }),
     ).toBeVisible()
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(
-      'studio lighting'
+      'studio lighting',
     )
     await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('option', { selected: true })).toHaveTextContent(
-      'studio portrait'
+      'studio portrait',
     )
     expect(editor).toHaveFocus()
     expect(editor).toHaveAttribute(
       'aria-activedescendant',
-      screen.getByRole('option', { selected: true }).id
+      screen.getByRole('option', { selected: true }).id,
     )
 
     await user.keyboard('{Escape}')
@@ -229,14 +229,14 @@ describe('showTextEditor', () => {
     {
       nodeType: 'DevToolsNodeWithAugmentedTextarea',
       widgetName: 'prompt',
-      expected: ['studio lighting', 'studio portrait']
+      expected: ['studio lighting', 'studio portrait'],
     },
     {
       nodeType: 'DevToolsNodeWithAugmentedTextarea',
       widgetName: 'notes',
-      expected: []
+      expected: [],
     },
-    { nodeType: 'OtherNode', widgetName: 'prompt', expected: [] }
+    { nodeType: 'OtherNode', widgetName: 'prompt', expected: [] },
   ])(
     'scopes extension completion to $nodeType widget $widgetName',
     async ({ nodeType, widgetName, expected }) => {
@@ -247,17 +247,17 @@ describe('showTextEditor', () => {
       openEditor({
         readText: () => source.value,
         onEdit: (value) => (source.value = value),
-        augmentationTarget: { nodeType, widgetName }
+        augmentationTarget: { nodeType, widgetName },
       })
       const editor = await screen.findByRole('textbox')
       await user.type(editor, 'studio')
 
       expect(
-        screen.queryAllByRole('option').map((item) => item.textContent.trim())
+        screen.queryAllByRole('option').map((item) => item.textContent.trim()),
       ).toEqual(expected)
       expect(editor).toHaveValue('studio')
       expect(editor).toHaveFocus()
-    }
+    },
   )
 
   it('removes extension suggestions when the extension unregisters', async () => {
@@ -271,13 +271,13 @@ describe('showTextEditor', () => {
       onEdit: (value) => (source.value = value),
       augmentationTarget: {
         nodeType: 'DevToolsNodeWithAugmentedTextarea',
-        widgetName: 'prompt'
-      }
+        widgetName: 'prompt',
+      },
     })
     const editor = await screen.findByRole('textbox')
     await user.type(editor, 'studio')
     expect(
-      await screen.findByRole('option', { name: 'studio lighting' })
+      await screen.findByRole('option', { name: 'studio lighting' }),
     ).toBeVisible()
     extensions.unregisterExtension(widgetAugmentations.name)
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
@@ -300,13 +300,13 @@ describe('showTextEditor', () => {
           kind: 'text-completion',
           target: {
             nodeType: 'DevToolsNodeWithAugmentedTextarea',
-            widgetName: 'prompt'
+            widgetName: 'prompt',
           },
           suggest() {
             throw failure
-          }
-        }
-      ]
+          },
+        },
+      ],
     })
     renderDialogHost()
     openEditor({
@@ -314,14 +314,14 @@ describe('showTextEditor', () => {
       onEdit: (value) => (source.value = value),
       augmentationTarget: {
         nodeType: 'DevToolsNodeWithAugmentedTextarea',
-        widgetName: 'prompt'
-      }
+        widgetName: 'prompt',
+      },
     })
     const editor = await screen.findByRole('textbox')
     await user.type(editor, 'studio')
 
     expect(
-      await screen.findByRole('option', { name: 'studio lighting' })
+      await screen.findByRole('option', { name: 'studio lighting' }),
     ).toBeVisible()
     expect(editor).toHaveValue('studio')
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
@@ -329,8 +329,8 @@ describe('showTextEditor', () => {
       surface: 'platform',
       context: {
         extension: 'test.failingCompletion',
-        augmentation: 'failing-tags'
-      }
+        augmentation: 'failing-tags',
+      },
     })
   })
 
@@ -346,15 +346,15 @@ describe('showTextEditor', () => {
           id: 'length',
           kind: 'hint',
           target: { nodeType: 'TestNode', widgetName: 'prompt' },
-          text: (value) => `Length: ${value.length}`
-        }
-      ]
+          text: (value) => `Length: ${value.length}`,
+        },
+      ],
     })
     renderDialogHost()
     openEditor({
       readText: () => source.value,
       onEdit: (value) => (source.value = value),
-      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' }
+      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' },
     })
     const editor = await screen.findByRole('textbox')
     expect(await screen.findByText('Length: 4')).toBeVisible()
@@ -376,7 +376,7 @@ describe('showTextEditor', () => {
     }
     Object.defineProperty(document, 'execCommand', {
       configurable: true,
-      value: insertText
+      value: insertText,
     })
     onTestFinished(() => {
       Reflect.deleteProperty(document, 'execCommand')
@@ -392,16 +392,16 @@ describe('showTextEditor', () => {
           kind: 'text-action',
           target: { nodeType: 'TestNode', widgetName: 'prompt' },
           label: 'Normalize tags',
-          transform: (value) => value.replaceAll('_', ' ')
-        }
-      ]
+          transform: (value) => value.replaceAll('_', ' '),
+        },
+      ],
     })
     renderDialogHost()
     openEditor({
       readText: () => source.value,
       readOnly: () => readOnly.value,
       onEdit: (value) => (source.value = value),
-      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' }
+      augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' },
     })
     const editor = await screen.findByRole<HTMLTextAreaElement>('textbox')
     await user.click(screen.getByRole('button', { name: 'Normalize tags' }))
@@ -413,8 +413,8 @@ describe('showTextEditor', () => {
     readOnly.value = true
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Normalize tags' })
-      ).toBeDisabled()
+        screen.getByRole('button', { name: 'Normalize tags' }),
+      ).toBeDisabled(),
     )
   })
 
@@ -422,13 +422,13 @@ describe('showTextEditor', () => {
     {
       maxlength: 5,
       message:
-        'The new text is longer than this field allows. Your text is unchanged.'
+        'The new text is longer than this field allows. Your text is unchanged.',
     },
     {
       maxlength: 100,
       message:
-        'The text could not be updated. Your text is unchanged; edit it manually instead.'
-    }
+        'The text could not be updated. Your text is unchanged; edit it manually instead.',
+    },
   ])(
     'explains a refused text action with maxlength $maxlength',
     async ({ maxlength, message }) => {
@@ -441,15 +441,15 @@ describe('showTextEditor', () => {
             kind: 'text-action',
             target: { nodeType: 'TestNode', widgetName: 'prompt' },
             label: 'Expand tag',
-            transform: () => 'blue eyes'
-          }
-        ]
+            transform: () => 'blue eyes',
+          },
+        ],
       })
       renderDialogHost()
       const { onEdit } = openEditor({
         readText: () => 'blue',
         textareaAttributes: () => ({ maxlength }),
-        augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' }
+        augmentationTarget: { nodeType: 'TestNode', widgetName: 'prompt' },
       })
       const editor = await screen.findByRole('textbox')
 
@@ -460,10 +460,10 @@ describe('showTextEditor', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          title: message
-        })
+          title: message,
+        }),
       )
-    }
+    },
   )
 
   it('removes suggestions when the editor becomes read-only', async () => {
@@ -478,8 +478,8 @@ describe('showTextEditor', () => {
       readOnly: () => readOnly.value,
       augmentationTarget: {
         nodeType: 'DevToolsNodeWithAugmentedTextarea',
-        widgetName: 'prompt'
-      }
+        widgetName: 'prompt',
+      },
     })
     const editor = await screen.findByRole('textbox')
     await user.type(editor, 'studio')
@@ -501,8 +501,8 @@ describe('showTextEditor', () => {
       onEdit: (value) => (source.value = value),
       augmentationTarget: {
         nodeType: 'DevToolsNodeWithAugmentedTextarea',
-        widgetName: 'prompt'
-      }
+        widgetName: 'prompt',
+      },
     })
     const editor = await screen.findByRole('textbox')
     await user.type(editor, 'studio')
@@ -512,13 +512,13 @@ describe('showTextEditor', () => {
     await nextTick()
     expect(screen.queryByRole('listbox')).toBeNull()
     editor.dispatchEvent(
-      createEvent.keyDown(editor, { key: 'Enter', isComposing: true })
+      createEvent.keyDown(editor, { key: 'Enter', isComposing: true }),
     )
     expect(editor).toHaveValue('studio')
     editor.dispatchEvent(createEvent.compositionEnd(editor))
 
     expect(
-      await screen.findByRole('option', { name: 'studio lighting' })
+      await screen.findByRole('option', { name: 'studio lighting' }),
     ).toBeVisible()
   })
 
@@ -535,7 +535,7 @@ describe('showTextEditor', () => {
     expect([
       editor.selectionStart,
       editor.selectionEnd,
-      editor.selectionDirection
+      editor.selectionDirection,
     ]).toEqual([2, 10, 'backward'])
   })
 
@@ -554,7 +554,7 @@ describe('showTextEditor', () => {
 
   it.for([
     { browser: 'Chromium and Firefox', event: { isComposing: true } },
-    { browser: 'Safari', event: { keyCode: 229 } }
+    { browser: 'Safari', event: { keyCode: 229 } },
   ])(
     'stays open when Escape cancels an IME composition in $browser',
     async ({ event }) => {
@@ -563,12 +563,12 @@ describe('showTextEditor', () => {
       const editor = await screen.findByRole('textbox')
 
       editor.dispatchEvent(
-        createEvent.keyDown(editor, { key: 'Escape', ...event })
+        createEvent.keyDown(editor, { key: 'Escape', ...event }),
       )
       await nextTick()
 
       expect(screen.getByRole('dialog')).toBeVisible()
-    }
+    },
   )
 
   it('keeps the text and caret of an IME composition when the text changes elsewhere', async () => {
@@ -596,8 +596,8 @@ describe('showTextEditor', () => {
     openEditor({
       textareaAttributes: () => ({
         maxlength: maxlength.value,
-        placeholder: 'Describe the scene'
-      })
+        placeholder: 'Describe the scene',
+      }),
     })
     const editor = await screen.findByRole('textbox')
     expect(editor).toHaveAttribute('placeholder', 'Describe the scene')
@@ -609,7 +609,7 @@ describe('showTextEditor', () => {
 
   it.for([
     { trigger: undefined, reported: 'expand_button' },
-    { trigger: 'focus_view' as const, reported: 'focus_view' }
+    { trigger: 'focus_view' as const, reported: 'focus_view' },
   ])(
     'reports opening from $reported and closing with the edit count',
     async ({ trigger, reported }) => {
@@ -619,7 +619,7 @@ describe('showTextEditor', () => {
 
       expect(telemetry.trackPromptEditorOpened).toHaveBeenLastCalledWith({
         surface: 'dialog',
-        trigger: reported
+        trigger: reported,
       })
 
       await user.type(await screen.findByRole('textbox'), 'abc')
@@ -632,10 +632,10 @@ describe('showTextEditor', () => {
           end_reason: 'close',
           duration_ms: expect.any(Number),
           input_count: 3,
-          node_switch_count: 0
-        })
+          node_switch_count: 0,
+        }),
       )
-    }
+    },
   )
 
   it('ends the session once when the page hides with the editor open', async () => {
@@ -647,11 +647,11 @@ describe('showTextEditor', () => {
     editor.close()
 
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledOnce()
     expect(telemetry.trackPromptEditorClosed).toHaveBeenCalledWith(
-      expect.objectContaining({ end_reason: 'pagehide' })
+      expect.objectContaining({ end_reason: 'pagehide' }),
     )
   })
 
@@ -663,13 +663,13 @@ describe('showTextEditor', () => {
     it.for([
       { served: 'control', trigger: 'expand_button', attributed: true },
       { served: 'panel', trigger: 'expand_button', attributed: false },
-      { served: 'panel', trigger: 'focus_view', attributed: true }
+      { served: 'panel', trigger: 'focus_view', attributed: true },
     ] as const)(
       'attributes a $trigger session to the $served arm: $attributed',
       ({ served, trigger, attributed }) => {
         useRemoteConfigStore().acceptConfig(
           { 'prompt-editor-surface': served },
-          true
+          true,
         )
         renderDialogHost()
 
@@ -678,9 +678,9 @@ describe('showTextEditor', () => {
         expect(telemetry.trackPromptEditorOpened).toHaveBeenCalledWith({
           surface: 'dialog',
           trigger,
-          ...(attributed && { '$feature/prompt-editor-surface': served })
+          ...(attributed && { '$feature/prompt-editor-surface': served }),
         })
-      }
+      },
     )
   })
 

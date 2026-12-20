@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
@@ -16,22 +16,22 @@ import { EMPTY_MEMBERSHIP, useRerouteStore } from './rerouteStore'
 
 const graphA = {
   rootGraphId: toRootGraphId('graph-a'),
-  owningGraphId: toOwningGraphId('graph-a')
+  owningGraphId: toOwningGraphId('graph-a'),
 }
 const graphB = {
   rootGraphId: toRootGraphId('graph-b'),
-  owningGraphId: toOwningGraphId('graph-b')
+  owningGraphId: toOwningGraphId('graph-b'),
 }
 const graphASibling = {
   rootGraphId: graphA.rootGraphId,
-  owningGraphId: toOwningGraphId('graph-a-sibling')
+  owningGraphId: toOwningGraphId('graph-a-sibling'),
 }
 
 function chain(id: number, parentId?: number): RerouteChain {
   return {
     id: toRerouteId(id),
     graphId: graphA.owningGraphId,
-    parentId: parentId === undefined ? undefined : toRerouteId(parentId)
+    parentId: parentId === undefined ? undefined : toRerouteId(parentId),
   }
 }
 
@@ -44,7 +44,7 @@ function link(id: number, targetSlot: number, parentId?: number): LinkTopology {
     targetNodeId: toNodeId(9),
     targetSlot,
     type: 'INT',
-    parentId: parentId === undefined ? undefined : toRerouteId(parentId)
+    parentId: parentId === undefined ? undefined : toRerouteId(parentId),
   }
 }
 
@@ -110,7 +110,7 @@ describe('useRerouteStore', () => {
   it('tracks registration after reading membership from a missing scope', () => {
     const store = useRerouteStore()
     const membership = computed(() =>
-      store.getMembership(graphA, toRerouteId(1))
+      store.getMembership(graphA, toRerouteId(1)),
     )
     expect(membership.value).toBe(EMPTY_MEMBERSHIP)
 
@@ -157,7 +157,7 @@ describe('useRerouteStore', () => {
     linkStore.registerLink(graphA, {
       ...link(10, 0, 1),
       targetNodeId: UNASSIGNED_NODE_ID,
-      targetSlot: -1
+      targetSlot: -1,
     })
 
     const membership = store.getMembership(graphA, toRerouteId(1))
@@ -178,7 +178,7 @@ describe('useRerouteStore', () => {
     registered.parentId = toRerouteId(1)
 
     expect([...store.getMembership(graphA, toRerouteId(1)).linkIds]).toEqual([
-      10
+      10,
     ])
   })
 
@@ -195,7 +195,7 @@ describe('useRerouteStore', () => {
     terminal.parentId = toRerouteId(1)
 
     expect([...store.getMembership(graphA, toRerouteId(1)).linkIds]).toEqual([
-      10
+      10,
     ])
   })
 
@@ -207,10 +207,10 @@ describe('useRerouteStore', () => {
     linkStore.registerLink(graphA, link(10, 0, 2))
 
     expect([...store.getMembership(graphA, toRerouteId(1)).linkIds]).toEqual([
-      10
+      10,
     ])
     expect([...store.getMembership(graphA, toRerouteId(2)).linkIds]).toEqual([
-      10
+      10,
     ])
   })
 
@@ -263,10 +263,10 @@ describe('useRerouteStore', () => {
     linkStore.registerLink(graphASibling, link(20, 0, 2))
 
     expect([...store.getMembership(graphA, toRerouteId(1)).linkIds]).toEqual([
-      10
+      10,
     ])
     expect([
-      ...store.getMembership(graphASibling, toRerouteId(2)).linkIds
+      ...store.getMembership(graphASibling, toRerouteId(2)).linkIds,
     ]).toEqual([20])
 
     store.clearOwner(graphA)
@@ -286,7 +286,7 @@ describe('useRerouteStore', () => {
     store.registerReroute(graphA, chain(2, 1))
     linkStore.registerLink(graphA, link(10, 0, 2))
     const membership = computed(() =>
-      store.getMembership(graphA, toRerouteId(1))
+      store.getMembership(graphA, toRerouteId(1)),
     )
     expect([...membership.value.linkIds]).toEqual([10])
 

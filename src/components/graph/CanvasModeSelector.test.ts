@@ -24,18 +24,18 @@ const i18n = createI18n({
       graphCanvasMenu: {
         select: 'Select',
         hand: 'Hand',
-        canvasMode: 'Canvas Mode'
-      }
-    }
-  }
+        canvasMode: 'Canvas Mode',
+      },
+    },
+  },
 })
 
 function renderComponent() {
   const user = userEvent.setup()
   render(CanvasModeSelector, {
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { user }
 }
@@ -50,7 +50,7 @@ async function openMenu() {
 describe('CanvasModeSelector', () => {
   it.for([
     { event: 'resize', target: window },
-    { event: 'scroll', target: document }
+    { event: 'scroll', target: document },
   ])(
     'dismisses on viewport $event but not menu scrolling',
     async ({ event, target }) => {
@@ -60,7 +60,7 @@ describe('CanvasModeSelector', () => {
 
       await fireEvent(target, new Event(event))
       expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('focuses the selected mode and restores trigger focus after choosing another', async () => {

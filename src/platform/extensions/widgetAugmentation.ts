@@ -27,7 +27,7 @@ export type PathCompletion = {
       signal: AbortSignal
       showAllFiles: boolean
       widget: WidgetAugmentationTarget
-    }
+    },
   ) => Promise<PathSuggestions>
   parent: (value: string) => string
 }
@@ -53,7 +53,7 @@ export type WidgetAugmentation = {
 )
 
 function isWidgetAugmentationTarget(
-  target: unknown
+  target: unknown,
 ): target is WidgetAugmentationTarget {
   return (
     typeof target === 'object' &&
@@ -66,13 +66,13 @@ function isWidgetAugmentationTarget(
 }
 
 function isWidgetAugmentationSelector(
-  target: unknown
+  target: unknown,
 ): target is WidgetAugmentationSelector {
   return typeof target === 'function' || isWidgetAugmentationTarget(target)
 }
 
 export function isWidgetAugmentation(
-  value: unknown
+  value: unknown,
 ): value is WidgetAugmentation {
   if (
     typeof value !== 'object' ||

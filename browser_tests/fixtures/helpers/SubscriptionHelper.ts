@@ -7,7 +7,7 @@ import {
   createBalance,
   createSubscriptionStatus,
   UNSUBSCRIBED,
-  ZERO_BALANCE
+  ZERO_BALANCE,
 } from '@e2e/fixtures/data/subscriptionFixtures'
 import type { BalanceResponse } from '@e2e/fixtures/data/subscriptionFixtures'
 import { TestIds } from '@e2e/fixtures/selectors'
@@ -22,37 +22,37 @@ function emptyConfig(): SubscriptionConfig {
   return {
     status: createSubscriptionStatus(UNSUBSCRIBED),
     balance: createBalance(ZERO_BALANCE),
-    features: { subscription_required: true }
+    features: { subscription_required: true },
   }
 }
 
 export type SubscriptionOperator = (
-  config: SubscriptionConfig
+  config: SubscriptionConfig,
 ) => SubscriptionConfig
 
 function withSubscriptionStatus(
-  overrides: Partial<BillingStatusResponse>
+  overrides: Partial<BillingStatusResponse>,
 ): SubscriptionOperator {
   return (config) => ({
     ...config,
-    status: { ...config.status, ...overrides }
+    status: { ...config.status, ...overrides },
   })
 }
 
 export function withActiveSubscription(
-  tier: NonNullable<BillingStatusResponse['subscription_tier']> = 'CREATOR'
+  tier: NonNullable<BillingStatusResponse['subscription_tier']> = 'CREATOR',
 ): SubscriptionOperator {
   return withSubscriptionStatus({
     is_active: true,
     subscription_tier: tier,
-    renewal_date: '2099-12-31T00:00:00.000Z'
+    renewal_date: '2099-12-31T00:00:00.000Z',
   })
 }
 
 export function withFreeTier(): SubscriptionOperator {
   return withSubscriptionStatus({
     is_active: true,
-    subscription_tier: 'FREE'
+    subscription_tier: 'FREE',
   })
 }
 
@@ -64,16 +64,16 @@ export function withFreeTierEnabled(): SubscriptionOperator {
       free_tier_balance: {
         allowance: 100,
         used: 0,
-        remaining: 100
-      }
-    }
+        remaining: 100,
+      },
+    },
   })
 }
 
 export function withUnsubscribed(): SubscriptionOperator {
   return withSubscriptionStatus({
     is_active: false,
-    subscription_tier: 'FREE'
+    subscription_tier: 'FREE',
   })
 }
 
@@ -88,7 +88,7 @@ export class SubscriptionHelper {
 
   constructor(
     private readonly page: Page,
-    config: SubscriptionConfig = emptyConfig()
+    config: SubscriptionConfig = emptyConfig(),
   ) {
     this.statusResponse = { ...config.status }
     this.balanceResponse = { ...config.balance }
@@ -99,7 +99,7 @@ export class SubscriptionHelper {
     await this.page.addInitScript(() => {
       window.__CONFIG__ = {
         ...window.__CONFIG__,
-        subscription_required: true
+        subscription_required: true,
       }
     })
 
@@ -112,7 +112,7 @@ export class SubscriptionHelper {
     }
     this.routeHandlers.push({
       pattern: featuresPattern,
-      handler: featuresHandler
+      handler: featuresHandler,
     })
     await this.page.route(featuresPattern, featuresHandler)
 
@@ -128,7 +128,7 @@ export class SubscriptionHelper {
     const config = operators.reduce<SubscriptionConfig>((cfg, op) => op(cfg), {
       status: { ...this.statusResponse },
       balance: { ...this.balanceResponse },
-      features: { ...this.featuresResponse }
+      features: { ...this.featuresResponse },
     })
     this.statusResponse = { ...config.status }
     this.balanceResponse = { ...config.balance }
@@ -179,7 +179,7 @@ export class SubscriptionHelper {
    */
   async dismissSubscriptionDialogIfOpen(): Promise<void> {
     const dialog = this.page.locator(
-      '[data-dialog-key="subscription-required"]'
+      '[data-dialog-key="subscription-required"]',
     )
     // `expect().toBeVisible()` throws a Playwright AssertionError (not
     // errors.TimeoutError) when the element is absent — both cases mean
@@ -215,7 +215,7 @@ export function createSubscriptionHelper(
 ): SubscriptionHelper {
   const config = operators.reduce<SubscriptionConfig>(
     (cfg, op) => op(cfg),
-    emptyConfig()
+    emptyConfig(),
   )
   return new SubscriptionHelper(page, config)
 }

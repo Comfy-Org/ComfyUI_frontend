@@ -3,7 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import type { ServedNoticePlan } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import {
   servedBillingNoticeAudience,
-  servedEndingNoticeStartsAt
+  servedEndingNoticeStartsAt,
 } from '@/platform/billing/composables/__mocks__/servedBillingNotices'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
@@ -32,10 +32,10 @@ const defaultCapabilityState: BillingCapabilitiesMockState = {
   canLeaveWorkspace: true,
   canManageSubscription: true,
   canDowngradeToPersonal: true,
-  canOpenPlans: true
+  canOpenPlans: true,
 }
 const capabilityState = reactive<BillingCapabilitiesMockState>({
-  ...defaultCapabilityState
+  ...defaultCapabilityState,
 })
 
 export function setCanTopUpMock(canTopUp: boolean) {
@@ -43,7 +43,7 @@ export function setCanTopUpMock(canTopUp: boolean) {
 }
 
 export function setBillingCapabilitiesMock(
-  capabilities: Partial<BillingCapabilitiesMockState>
+  capabilities: Partial<BillingCapabilitiesMockState>,
 ) {
   Object.assign(capabilityState, defaultCapabilityState, capabilities)
 }
@@ -60,56 +60,56 @@ export function useBillingCapabilities() {
   return {
     canTopUp: computed(() => canTopUpState.value),
     canSubscribeSelfServe: computed(
-      () => capabilityState.canSubscribeSelfServe
+      () => capabilityState.canSubscribeSelfServe,
     ),
     canCancel: computed(() => capabilityState.canCancel),
     canReactivate: computed(() => capabilityState.canReactivate),
     canChangeSeats: computed(() => capabilityState.canChangeSeats),
     canManageMembers: computed(() =>
-      receiveServerFact('can_manage_members', capabilityState.canManageMembers)
+      receiveServerFact('can_manage_members', capabilityState.canManageMembers),
     ),
     canInviteMembers: computed(() =>
-      receiveServerFact('can_invite_members', capabilityState.canInviteMembers)
+      receiveServerFact('can_invite_members', capabilityState.canInviteMembers),
     ),
     canLeaveWorkspace: computed(() =>
       receiveServerFact(
         'can_leave_workspace',
-        capabilityState.canLeaveWorkspace
-      )
+        capabilityState.canLeaveWorkspace,
+      ),
     ),
     canManageSubscription: computed(() =>
       receiveServerFact(
         'can_manage_subscription',
-        capabilityState.canManageSubscription
-      )
+        capabilityState.canManageSubscription,
+      ),
     ),
     canDowngradeToPersonal: computed(
-      () => capabilityState.canDowngradeToPersonal
+      () => capabilityState.canDowngradeToPersonal,
     ),
     topUpDenial: computed<string | undefined>(() => undefined),
     canManageBilling: computed(() => capabilityState.canManageSubscription),
     canOpenPlans: computed(() =>
-      receiveServerFact('can_open_plans', capabilityState.canOpenPlans)
+      receiveServerFact('can_open_plans', capabilityState.canOpenPlans),
     ),
     runDeniedPaymentPastDue: computed(() => false),
     autoTopUpMemberView: computed(() =>
-      receiveServerFact('auto_top_up_member_view', null)
+      receiveServerFact('auto_top_up_member_view', null),
     ),
     billingNoticeAudience: computed(() =>
       receiveServerFact(
         'billing_notice_audience',
-        servedBillingNoticeAudience(noticePlan.value)
-      )
+        servedBillingNoticeAudience(noticePlan.value),
+      ),
     ),
     endingNoticeStartsAt: computed(() =>
       receiveServerFact(
         'ending_notice_starts_at',
-        servedEndingNoticeStartsAt(noticePlan.value)
-      )
+        servedEndingNoticeStartsAt(noticePlan.value),
+      ),
     ),
     isReady: computed(() => true),
     snapshotAuthoritative: computed(() => true),
     initialize: () => undefined,
-    refresh: () => undefined
+    refresh: () => undefined,
   }
 }

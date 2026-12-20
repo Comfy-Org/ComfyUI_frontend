@@ -11,7 +11,7 @@ function isAgentMessagePost(request: Request): boolean {
   return (
     request.method() === 'POST' &&
     /\/api\/agent\/threads\/[^/]+\/messages$/.test(
-      new URL(request.url()).pathname
+      new URL(request.url()).pathname,
     )
   )
 }
@@ -24,13 +24,13 @@ test.describe(
       desktopSignedIn: true,
       desktopPartnerNodeToken: 'desktop-partner-node-token',
       agentRemoteConfig: { partner_node_token: true },
-      initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' }
+      initialLocalStorage: { [AGENT_COACH_SEEN_KEY]: 'true' },
     })
 
     async function sendAndCaptureHeaders(
       page: Page,
       agentPanel: AgentPanel,
-      postedMessages: string[]
+      postedMessages: string[],
     ): Promise<Record<string, string>> {
       const sent = page.waitForRequest(isAgentMessagePost)
       await agentPanel.open()
@@ -45,17 +45,17 @@ test.describe(
     test('adds the partner-node token beside the sign-in credential', async ({
       comfyPage,
       agentPanel,
-      postedMessages
+      postedMessages,
     }) => {
       const headers = await sendAndCaptureHeaders(
         comfyPage.page,
         agentPanel,
-        postedMessages
+        postedMessages,
       )
 
       expect(headers['authorization']).toBe('Bearer mock-workspace-token')
       expect(headers[PARTNER_NODE_TOKEN_HEADER]).toBe(
-        'desktop-partner-node-token'
+        'desktop-partner-node-token',
       )
     })
 
@@ -65,12 +65,12 @@ test.describe(
       test('still sends the turn with only the sign-in credential', async ({
         comfyPage,
         agentPanel,
-        postedMessages
+        postedMessages,
       }) => {
         const headers = await sendAndCaptureHeaders(
           comfyPage.page,
           agentPanel,
-          postedMessages
+          postedMessages,
         )
 
         expect(headers['authorization']).toBe('Bearer mock-workspace-token')
@@ -84,17 +84,17 @@ test.describe(
       test('sends no partner-node token', async ({
         comfyPage,
         agentPanel,
-        postedMessages
+        postedMessages,
       }) => {
         const headers = await sendAndCaptureHeaders(
           comfyPage.page,
           agentPanel,
-          postedMessages
+          postedMessages,
         )
 
         expect(headers['authorization']).toBe('Bearer mock-workspace-token')
         expect(headers[PARTNER_NODE_TOKEN_HEADER]).toBeUndefined()
       })
     })
-  }
+  },
 )

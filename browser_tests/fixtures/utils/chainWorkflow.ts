@@ -43,12 +43,12 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
             name: 'CLIP',
             type: 'CLIP',
             links: [clipToPositive, clipToNegative],
-            slot_index: 1
+            slot_index: 1,
           },
-          { name: 'VAE', type: 'VAE', links: [], slot_index: 2 }
+          { name: 'VAE', type: 'VAE', links: [], slot_index: 2 },
         ],
         properties: { 'Node name for S&R': 'CheckpointLoaderSimple' },
-        widgets_values: ['v1-5-pruned-emaonly.safetensors']
+        widgets_values: ['v1-5-pruned-emaonly.safetensors'],
       },
       {
         ...base,
@@ -63,11 +63,11 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
             name: 'CONDITIONING',
             type: 'CONDITIONING',
             links: [positiveConditioning],
-            slot_index: 0
-          }
+            slot_index: 0,
+          },
         ],
         properties: { 'Node name for S&R': 'CLIPTextEncode' },
-        widgets_values: ['beautiful landscape']
+        widgets_values: ['beautiful landscape'],
       },
       {
         ...base,
@@ -82,11 +82,11 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
             name: 'CONDITIONING',
             type: 'CONDITIONING',
             links: [negativeConditioning],
-            slot_index: 0
-          }
+            slot_index: 0,
+          },
         ],
         properties: { 'Node name for S&R': 'CLIPTextEncode' },
-        widgets_values: ['ugly, blurry']
+        widgets_values: ['ugly, blurry'],
       },
       {
         ...base,
@@ -100,18 +100,18 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
           {
             name: 'positive',
             type: 'CONDITIONING',
-            link: positiveConditioning
+            link: positiveConditioning,
           },
           {
             name: 'negative',
             type: 'CONDITIONING',
-            link: negativeConditioning
+            link: negativeConditioning,
           },
-          { name: 'latent_image', type: 'LATENT', link: latentImage }
+          { name: 'latent_image', type: 'LATENT', link: latentImage },
         ],
         outputs: [{ name: 'LATENT', type: 'LATENT', links: [], slot_index: 0 }],
         properties: { 'Node name for S&R': 'KSampler' },
-        widgets_values: [0, 'randomize', 20, 8, 'euler', 'normal', 1]
+        widgets_values: [0, 'randomize', 20, 8, 'euler', 'normal', 1],
       },
       {
         ...base,
@@ -125,12 +125,12 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
             name: 'LATENT',
             type: 'LATENT',
             links: [latentImage],
-            slot_index: 0
-          }
+            slot_index: 0,
+          },
         ],
         properties: { 'Node name for S&R': 'EmptyLatentImage' },
-        widgets_values: [512, 512, 1]
-      }
+        widgets_values: [512, 512, 1],
+      },
     )
     links.push(
       [clipToPositive, checkpoint, 1, positive, 0, 'CLIP'],
@@ -138,7 +138,7 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
       [model, checkpoint, 0, sampler, 0, 'MODEL'],
       [positiveConditioning, positive, 0, sampler, 1, 'CONDITIONING'],
       [negativeConditioning, negative, 0, sampler, 2, 'CONDITIONING'],
-      [latentImage, latent, 0, sampler, 3, 'LATENT']
+      [latentImage, latent, 0, sampler, 3, 'LATENT'],
     )
   }
   return zComfyWorkflow.parse({
@@ -149,6 +149,6 @@ export function createChainWorkflow(nodeCount: number): ComfyWorkflowJSON {
     groups: [],
     config: {},
     extra: { ds: { scale: 0.5, offset: [0, 0] } },
-    version: 0.4
+    version: 0.4,
   })
 }

@@ -70,7 +70,7 @@ import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTra
 const {
   hideShowAssetsAction = false,
   showSearch = false,
-  searchPlaceholder
+  searchPlaceholder,
 } = defineProps<{
   hideShowAssetsAction?: boolean
   showSearch?: boolean
@@ -79,10 +79,10 @@ const {
 
 const selectedWorkflowFilter = defineModel<'all' | 'current'>(
   'selectedWorkflowFilter',
-  { required: true }
+  { required: true },
 )
 const selectedSortMode = defineModel<JobSortMode>('selectedSortMode', {
-  required: true
+  required: true,
 })
 const searchQuery = defineModel<string>('searchQuery', { default: '' })
 
@@ -95,27 +95,27 @@ const { trackFeatureUsed } = useSurveyFeatureTracking('queue-progress-overlay')
 
 const showAssetsAction = computed(() => !hideShowAssetsAction)
 const searchPlaceholderText = computed(
-  () => searchPlaceholder ?? t('sideToolbar.queueProgressOverlay.searchJobs')
+  () => searchPlaceholder ?? t('sideToolbar.queueProgressOverlay.searchJobs'),
 )
 
 const workflowFilterOptions = computed(() => [
   {
     value: 'all' as const,
     label: t('sideToolbar.queueProgressOverlay.filterAllWorkflows'),
-    command: trackFeatureUsed
+    command: trackFeatureUsed,
   },
   {
     value: 'current' as const,
     label: t('sideToolbar.queueProgressOverlay.filterCurrentWorkflow'),
-    command: trackFeatureUsed
-  }
+    command: trackFeatureUsed,
+  },
 ])
 const sortOptions = computed(() =>
   jobSortModes.map((value) => ({
     value,
     label: sortLabel(value),
-    command: trackFeatureUsed
-  }))
+    command: trackFeatureUsed,
+  })),
 )
 
 const onSearchQueryUpdate = (value: string | undefined) => {

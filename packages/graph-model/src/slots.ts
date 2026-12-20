@@ -20,7 +20,7 @@ interface IInputOrOutput {
 export interface IFoundSlot extends IInputOrOutput {
   // Slot index
   slot: SlotIndex
-  // Centre point of the rendered slot connection
+  // Center point of the rendered slot connection
   link_pos: Point
 }
 
@@ -37,7 +37,7 @@ export interface INodeInputSlot extends INodeSlot {
   alwaysVisible?: boolean
 
   /**
-   * Internal use only; API is not finalised and may change at any time.
+   * Internal use only; API is not finalized and may change at any time.
    */
   _widget?: IBaseWidget
 
@@ -74,7 +74,7 @@ export interface ISubgraphInput extends INodeInputSlot {
 export type INodeSlotContextItem = [
   string,
   ISlotType,
-  Partial<INodeInputSlot & INodeOutputSlot>
+  Partial<INodeInputSlot & INodeOutputSlot>,
 ]
 
 export interface ConnectingLink extends IInputOrOutput {

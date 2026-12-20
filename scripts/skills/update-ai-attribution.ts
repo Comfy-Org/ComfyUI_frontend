@@ -8,7 +8,7 @@ import {
   renameSync,
   rmSync,
   statSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -40,12 +40,12 @@ interface UpdateResult {
 const CLAUDE_SETTINGS: Setting[] = [
   { path: ['attribution', 'commit'], value: '' },
   { path: ['attribution', 'pr'], value: '' },
-  { path: ['attribution', 'sessionUrl'], value: false }
+  { path: ['attribution', 'sessionUrl'], value: false },
 ]
 
 const AMP_SETTINGS: Setting[] = [
   { path: ['amp.git.commit.ampThread.enabled'], value: false },
-  { path: ['amp.git.commit.coauthor.enabled'], value: false }
+  { path: ['amp.git.commit.coauthor.enabled'], value: false },
 ]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,7 +65,7 @@ function formattingOptions(content: string): FormattingOptions {
   return {
     insertSpaces: true,
     tabSize: 2,
-    eol: content.includes('\r\n') ? '\r\n' : '\n'
+    eol: content.includes('\r\n') ? '\r\n' : '\n',
   }
 }
 
@@ -73,7 +73,7 @@ function parseSettings(content: string): Record<string, unknown> {
   const errors: ParseError[] = []
   const parsed: unknown = parse(content, errors, {
     allowTrailingComma: true,
-    disallowComments: false
+    disallowComments: false,
   })
   if (errors.length > 0 || !isRecord(parsed)) {
     throw new Error('settings file is not a valid JSON object')
@@ -107,8 +107,8 @@ function updateSettingsFile(path: string, settings: Setting[]): Outcome {
     content = applyEdits(
       content,
       modify(content, setting.path, setting.value, {
-        formattingOptions: options
-      })
+        formattingOptions: options,
+      }),
     )
   }
   parseSettings(content)
@@ -133,7 +133,7 @@ function updateTool(tool: Tool, update: () => Outcome): UpdateResult {
     return {
       tool,
       outcome: 'error',
-      detail: error instanceof Error ? error.message : 'unknown error'
+      detail: error instanceof Error ? error.message : 'unknown error',
     }
   }
 }
@@ -143,27 +143,27 @@ export function updateAttributionSettings(home: string): UpdateResult[] {
     updateTool('claude', () =>
       updateSettingsFile(
         join(home, '.claude', 'settings.json'),
-        CLAUDE_SETTINGS
-      )
+        CLAUDE_SETTINGS,
+      ),
     ),
     updateTool('amp', () =>
-      updateSettingsFile(ampSettingsPath(home), AMP_SETTINGS)
+      updateSettingsFile(ampSettingsPath(home), AMP_SETTINGS),
     ),
-    { tool: 'codex', outcome: 'workspace setting required' }
+    { tool: 'codex', outcome: 'workspace setting required' },
   ]
 }
 
 export function formatResults(results: UpdateResult[]): string {
   return results
     .map(({ tool, outcome, detail }) =>
-      detail ? `${tool}: ${outcome} (${detail})` : `${tool}: ${outcome}`
+      detail ? `${tool}: ${outcome} (${detail})` : `${tool}: ${outcome}`,
     )
     .join('\n')
 }
 
 function main() {
   const { values } = parseArgs({
-    options: { home: { type: 'string', default: homedir() } }
+    options: { home: { type: 'string', default: homedir() } },
   })
   const results = updateAttributionSettings(values.home)
   process.stdout.write(`${formatResults(results)}\n`)

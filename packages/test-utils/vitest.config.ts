@@ -12,12 +12,12 @@ export default defineConfig({
     silent: 'passed-only',
     setupFiles: [
       '../../vitest.console.setup.ts',
-      '../../vitest.network.setup.ts'
+      '../../vitest.network.setup.ts',
     ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov'],
-      include: ['src/**']
-    }
-  }
+      include: ['src/**'],
+    },
+  },
 })

@@ -3,7 +3,7 @@ import type { ResolvedCatalogErrorMessage } from './types'
 import {
   normalizeNodeName,
   translateCatalogMessage,
-  translateOptionalCatalogMessage
+  translateOptionalCatalogMessage,
 } from './catalogI18n'
 import type { CatalogParams, ErrorResolveContext } from './catalogI18n'
 
@@ -18,7 +18,7 @@ export function resolveRuntimeCatalogCopy(
     includeToast?: boolean
     params?: CatalogParams
     detailsFallback?: string
-  } = {}
+  } = {},
 ): ResolvedCatalogErrorMessage {
   const keyPrefix = `errorCatalog.runtimeErrors.${catalogId}`
   const nodeName = normalizeNodeName(context.nodeDisplayName)
@@ -30,7 +30,7 @@ export function resolveRuntimeCatalogCopy(
   const result: ResolvedCatalogErrorMessage = {
     catalogId,
     displayTitle: resolveMessage('title'),
-    displayMessage
+    displayMessage,
   }
 
   if (options.includeToast !== false) {
@@ -41,7 +41,7 @@ export function resolveRuntimeCatalogCopy(
   const displayDetails = translateOptionalCatalogMessage(
     `${keyPrefix}.details`,
     options.detailsFallback,
-    params
+    params,
   )
   if (displayDetails) result.displayDetails = displayDetails
 

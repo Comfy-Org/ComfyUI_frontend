@@ -21,7 +21,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   getProviderBorderStyle,
   getProviderIcon,
-  getProviderName
+  getProviderName,
 } from '@/utils/categoryUtil'
 
 const { nodeDef } = defineProps<{
@@ -37,7 +37,7 @@ const borderStyle = computed(() => {
     borderColor: 'transparent',
     backgroundImage: `linear-gradient(var(--background), var(--background)), ${border}`,
     backgroundOrigin: 'border-box',
-    backgroundClip: 'padding-box, border-box'
+    backgroundClip: 'padding-box, border-box',
   }
 })
 </script>

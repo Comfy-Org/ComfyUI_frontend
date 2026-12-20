@@ -6,7 +6,7 @@ import {
   defaultWorkspaceTokenResponse,
   mockPersonalWorkspace,
   mockTeamWorkspace,
-  mockWorkspacesRemoteConfig
+  mockWorkspacesRemoteConfig,
 } from '@e2e/fixtures/data/workspaceAuthFixtures'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
 
@@ -18,30 +18,30 @@ export class WorkspaceAuthHelper {
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(mockWorkspacesRemoteConfig)
-      })
+        body: JSON.stringify(mockWorkspacesRemoteConfig),
+      }),
     )
 
     await mockWorkspaceList(this.page, [
       mockPersonalWorkspace,
-      mockTeamWorkspace
+      mockTeamWorkspace,
     ])
 
     await this.page.route('**/api/auth/token', (route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(defaultWorkspaceTokenResponse)
-      })
+        body: JSON.stringify(defaultWorkspaceTokenResponse),
+      }),
     )
 
     await this.page.route('**/api/auth/session', (route) =>
-      route.fulfill({ status: 401, json: NO_WEB_SESSION })
+      route.fulfill({ status: 401, json: NO_WEB_SESSION }),
     )
   }
 
   async mockTokenRoute(
-    handler: (route: Route) => void | Promise<void>
+    handler: (route: Route) => void | Promise<void>,
   ): Promise<void> {
     await this.page.route('**/api/auth/token', handler)
   }
@@ -54,7 +54,7 @@ export class WorkspaceAuthHelper {
     await this.page.getByRole('button', { name: 'Current user' }).click()
     await this.page.getByTestId('workspace-switcher-trigger').click()
     await expect(
-      this.page.getByTestId('workspace-switcher-panel')
+      this.page.getByTestId('workspace-switcher-panel'),
     ).toBeVisible()
   }
 }

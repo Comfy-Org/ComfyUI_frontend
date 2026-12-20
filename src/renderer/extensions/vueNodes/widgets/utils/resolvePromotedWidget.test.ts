@@ -16,7 +16,7 @@ function createWidget(name: string): IBaseWidget {
     name,
     type: 'text',
     y: 0,
-    options: {}
+    options: {},
   }
 }
 
@@ -27,7 +27,7 @@ describe('resolveWidgetFromHostNode', () => {
 
     expect(resolveWidgetFromHostNode(hostNode, widget.name)).toEqual({
       node: hostNode,
-      widget
+      widget,
     })
   })
 

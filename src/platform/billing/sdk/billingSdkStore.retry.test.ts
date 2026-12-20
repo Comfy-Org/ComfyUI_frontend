@@ -1,7 +1,7 @@
 import { CREDITS_ROUTE } from '@comfyorg/account-core/billing'
 import type {
   AccountCredential,
-  SessionSnapshot
+  SessionSnapshot,
 } from '@comfyorg/account-core/session'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { User } from 'firebase/auth'
@@ -10,7 +10,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
 import {
   stubAccountIdentityPort,
-  stubFirebaseAuthHarness
+  stubFirebaseAuthHarness,
 } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 import { useBillingSdkStore } from './billingSdkStore'
@@ -27,13 +27,13 @@ const CREDENTIAL: AccountCredential = {
   uid: 'uid-1',
   workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
   role: 'owner',
-  permissions: ['workspace:read']
+  permissions: ['workspace:read'],
 }
 
 const SNAPSHOT: SessionSnapshot<User> = {
   phase: 'authenticated',
   user: fromPartial<User>({ uid: 'uid-1' }),
-  session: CREDENTIAL
+  session: CREDENTIAL,
 }
 
 beforeEach(() => {
@@ -43,7 +43,7 @@ beforeEach(() => {
   vi.spyOn(session, 'getSnapshot').mockReturnValue(SNAPSHOT)
   vi.spyOn(session, 'ensureFresh').mockResolvedValue({
     status: 'ok',
-    session: CREDENTIAL
+    session: CREDENTIAL,
   })
 })
 
@@ -51,7 +51,7 @@ it('reads the balance again after a 503 through the store wiring', async () => {
   vi.useFakeTimers()
   const answers = [
     new Response(null, { status: 503 }),
-    Response.json({ amount_micros: 1_000_000, currency: 'USD' })
+    Response.json({ amount_micros: 1_000_000, currency: 'USD' }),
   ]
   vi.mocked(fetch).mockImplementation(async (input) => {
     expect(String(input)).toContain(CREDITS_ROUTE)
@@ -65,7 +65,7 @@ it('reads the balance again after a 503 through the store wiring', async () => {
 
   expect(await pending).toMatchObject({
     status: 'ok',
-    value: { amount_micros: 1_000_000 }
+    value: { amount_micros: 1_000_000 },
   })
   expect(fetch).toHaveBeenCalledTimes(2)
 })

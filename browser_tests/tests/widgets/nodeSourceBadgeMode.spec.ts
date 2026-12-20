@@ -10,8 +10,8 @@ const CUSTOM_BADGE_TEXT = 'devtools'
 
 test.use({
   initialSettings: {
-    'Comfy.NodeBadge.NodeSourceBadgeMode': NodeBadgeMode.ShowAll
-  }
+    'Comfy.NodeBadge.NodeSourceBadgeMode': NodeBadgeMode.ShowAll,
+  },
 })
 
 test.describe(
@@ -19,7 +19,7 @@ test.describe(
   { tag: ['@node', '@widget', '@vue-nodes'] },
   () => {
     test('updates core and custom-node badges immediately without reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/execution_error')
 
@@ -29,7 +29,7 @@ test.describe(
         await comfyPage.vueNodes.getFixtureByTitle(CUSTOM_NODE_TITLE)
       const coreBadge = coreNode.root.getByTestId('node-badge-group-source')
       const customBadge = customNode.root.getByText(CUSTOM_BADGE_TEXT, {
-        exact: true
+        exact: true,
       })
 
       await test.step('show all source badges initially', async () => {
@@ -43,7 +43,7 @@ test.describe(
       await test.step('hide built-in source badges', async () => {
         await comfyPage.settingDialog.selectSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          NodeBadgeMode.HideBuiltIn
+          NodeBadgeMode.HideBuiltIn,
         )
         await expect(coreBadge).toBeHidden()
         await expect(customBadge).toBeVisible()
@@ -52,7 +52,7 @@ test.describe(
       await test.step('hide all source badges', async () => {
         await comfyPage.settingDialog.selectSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          NodeBadgeMode.None
+          NodeBadgeMode.None,
         )
         await expect(coreBadge).toBeHidden()
         await expect(customBadge).toBeHidden()
@@ -61,13 +61,13 @@ test.describe(
       await test.step('restore all source badges', async () => {
         await comfyPage.settingDialog.selectSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          NodeBadgeMode.ShowAll
+          NodeBadgeMode.ShowAll,
         )
         await expect(coreBadge).toBeVisible()
         await expect(customBadge).toBeVisible()
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -76,18 +76,18 @@ test.describe(
   () => {
     test('updates core and custom-node badges immediately without reload', async ({
       comfyPage,
-      legacyNodeBadges
+      legacyNodeBadges,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/execution_error')
       await legacyNodeBadges.install([
         { key: 'core', type: 'PreviewImage' },
-        { key: 'custom', type: 'DevToolsErrorRaiseNode' }
+        { key: 'custom', type: 'DevToolsErrorRaiseNode' },
       ])
 
       await test.step('show all source badges initially', async () => {
         await legacyNodeBadges.expectState([
           { key: 'core', text: CORE_BADGE_TEXT, visible: true },
-          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: true }
+          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: true },
         ])
       })
 
@@ -97,35 +97,35 @@ test.describe(
       await test.step('hide built-in source badges', async () => {
         await comfyPage.settingDialog.selectSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          NodeBadgeMode.HideBuiltIn
+          NodeBadgeMode.HideBuiltIn,
         )
         await legacyNodeBadges.expectState([
           { key: 'core', text: CORE_BADGE_TEXT, visible: false },
-          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: true }
+          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: true },
         ])
       })
 
       await test.step('hide all source badges', async () => {
         await comfyPage.settingDialog.selectSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          NodeBadgeMode.None
+          NodeBadgeMode.None,
         )
         await legacyNodeBadges.expectState([
           { key: 'core', text: CORE_BADGE_TEXT, visible: false },
-          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: false }
+          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: false },
         ])
       })
 
       await test.step('restore all source badges', async () => {
         await comfyPage.settingDialog.selectSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          NodeBadgeMode.ShowAll
+          NodeBadgeMode.ShowAll,
         )
         await legacyNodeBadges.expectState([
           { key: 'core', text: CORE_BADGE_TEXT, visible: true },
-          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: true }
+          { key: 'custom', text: CUSTOM_BADGE_TEXT, visible: true },
         ])
       })
     })
-  }
+  },
 )

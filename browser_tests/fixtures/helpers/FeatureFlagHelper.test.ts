@@ -4,7 +4,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 
 import {
   drainPageFeatureMerges,
-  FeatureFlagHelper
+  FeatureFlagHelper,
 } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 
 async function startMerge() {
@@ -14,17 +14,17 @@ async function startMerge() {
     route: vi.fn(async (_url, handler) => {
       handlers.push(handler as (route: Route) => Promise<void>)
     }),
-    unroute
+    unroute,
   })
   await new FeatureFlagHelper(page).mergeServerFeatures({ assets: false })
 
   let resolveUpstream!: (response: Awaited<ReturnType<Route['fetch']>>) => void
   const upstream = new Promise<Awaited<ReturnType<Route['fetch']>>>(
-    (resolve) => (resolveUpstream = resolve)
+    (resolve) => (resolveUpstream = resolve),
   )
   const fulfill = vi.fn()
   const handled = handlers[0](
-    fromPartial<Route>({ fetch: () => upstream, fulfill })
+    fromPartial<Route>({ fetch: () => upstream, fulfill }),
   )
   const respond = () =>
     resolveUpstream(fromPartial({ json: async () => ({ other: true }) }))
@@ -38,7 +38,7 @@ function routedPage() {
     route: vi.fn(async (_url, handler) => {
       handlers.push(handler as (route: Route) => Promise<void>)
     }),
-    unroute
+    unroute,
   })
   return { page, handlers, unroute }
 }
@@ -46,8 +46,8 @@ function routedPage() {
 function failMerge(handler: (route: Route) => Promise<void>) {
   return expect(
     handler(
-      fromPartial<Route>({ fetch: () => Promise.reject(new Error('down')) })
-    )
+      fromPartial<Route>({ fetch: () => Promise.reject(new Error('down')) }),
+    ),
   ).rejects.toThrow('down')
 }
 
@@ -76,7 +76,7 @@ describe('drainPageFeatureMerges', () => {
     respond()
     await Promise.all([drain, handled])
     expect(fulfill).toHaveBeenCalledWith(
-      expect.objectContaining({ json: { other: true, assets: false } })
+      expect.objectContaining({ json: { other: true, assets: false } }),
     )
     expect(unroute).toHaveBeenCalledOnce()
   })

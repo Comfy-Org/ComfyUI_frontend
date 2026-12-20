@@ -31,7 +31,7 @@ const {
   promptText,
   preserveNewlines = false,
   itemList,
-  secondaryText
+  secondaryText,
 } = defineProps<{
   promptText?: MaybeRefOrGetter<string>
   preserveNewlines?: boolean

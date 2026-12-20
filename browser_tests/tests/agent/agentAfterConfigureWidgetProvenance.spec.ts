@@ -8,20 +8,20 @@ test.describe(
     tag: ['@cloud', '@agent', '@canvas', '@vue-nodes', '@widget'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfy/issue/PM-2438'
-    }
+      description: 'https://linear.app/comfy/issue/PM-2438',
+    },
   },
   () => {
     test.use({
       conversationCase: 'agent-rec-text-only-answer',
       humanOpsHost: 'apply',
-      crdtDebugEnabled: true
+      crdtDebugEnabled: true,
     })
 
     test('keeps a load-time extension widget write out of the bound Agent document', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }) => {
       await agentConversation.runTurns()
 
@@ -31,10 +31,10 @@ test.describe(
           afterConfigureGraph() {
             const sampler = window.app!.graph.findNodesByType('KSampler')[0]
             const steps = sampler.widgets?.find(
-              (widget) => widget.name === 'steps'
+              (widget) => widget.name === 'steps',
             )
             if (steps) steps.value = 47
-          }
+          },
         })
       })
 
@@ -43,7 +43,7 @@ test.describe(
       await expect(
         agentConversation.vueNodes
           .getNodeLocator('3')
-          .getByRole('spinbutton', { name: 'steps', exact: true })
+          .getByRole('spinbutton', { name: 'steps', exact: true }),
       ).toHaveValue('47')
 
       await page.getByTestId('crdt-dev-panel-tab-log').click()
@@ -52,5 +52,5 @@ test.describe(
         .selectOption('mint_divergence')
       await expect(page.getByTestId('crdt-dev-panel-log')).toBeEmpty()
     })
-  }
+  },
 )

@@ -78,7 +78,7 @@ import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import {
   CLOUD_AUTH_FIELD_CLASS,
   CLOUD_AUTH_LABEL_CLASS,
-  CLOUD_AUTH_LINK_BUTTON_CLASS
+  CLOUD_AUTH_LINK_BUTTON_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
 
 const { t } = useI18n()

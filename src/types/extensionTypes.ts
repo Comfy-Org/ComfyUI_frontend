@@ -121,6 +121,6 @@ export interface CommandManager {
     options?: {
       errorHandler?: (error: unknown) => void
       metadata?: Record<string, unknown>
-    }
+    },
   ): void
 }

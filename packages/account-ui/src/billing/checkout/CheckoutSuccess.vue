@@ -20,7 +20,7 @@
           :class="
             cn(
               'mt-4 flex w-full flex-col gap-1 rounded-xl border bg-background p-4',
-              darkSurface && 'border-none bg-secondary'
+              darkSurface && 'border-none bg-secondary',
             )
           "
         >
@@ -51,7 +51,7 @@
           {{
             copy.promoRenews(
               promoApplied.renewalAmount,
-              promoApplied.renewalDate
+              promoApplied.renewalDate,
             )
           }}
         </p>
@@ -102,7 +102,7 @@ const {
   darkSurface = false,
   promoApplied = null,
   closeDemoted = false,
-  planReplaced = false
+  planReplaced = false,
 } = defineProps<{
   plan: CheckoutPlan
   copy: CheckoutSuccessCopy
@@ -128,7 +128,7 @@ const emit = defineEmits<{
 }>()
 
 const isYearly = computed(() =>
-  isYearlyCheckout(previewData?.new_plan?.duration, billingCycle)
+  isYearlyCheckout(previewData?.new_plan?.duration, billingCycle),
 )
 
 const displayPrice = computed(() => {
@@ -142,14 +142,14 @@ const displayPrice = computed(() => {
   return String(
     isYearly.value
       ? (plan.yearlyChargeUsd ?? plan.monthlyPriceUsd.yearly * 12)
-      : plan.monthlyPriceUsd.monthly
+      : plan.monthlyPriceUsd.monthly,
   )
 })
 
 const displayCredits = computed(() =>
   formatNumber(
     isYearly.value ? plan.monthlyCredits * 12 : plan.monthlyCredits,
-    locale
-  )
+    locale,
+  ),
 )
 </script>

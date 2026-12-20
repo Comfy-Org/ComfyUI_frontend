@@ -2,7 +2,7 @@ import type { Point2D as PointerOffsets } from '@comfyorg/shared-frontend-utils/
 import { useSharedCanvasPositionConversion } from '@/composables/element/useCanvasPositionConversion'
 import type {
   CanvasPointerEvent,
-  CanvasPointerExtensions
+  CanvasPointerExtensions,
 } from '@comfyorg/graph-model/events'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
@@ -10,7 +10,7 @@ const pointerHistory = new Map<number, PointerOffsets>()
 
 const defineEnhancements = (
   event: PointerEvent,
-  enhancement: CanvasPointerExtensions
+  enhancement: CanvasPointerExtensions,
 ) => {
   Object.defineProperties(event, {
     canvasX: { value: enhancement.canvasX, configurable: true, writable: true },
@@ -20,13 +20,13 @@ const defineEnhancements = (
     safeOffsetX: {
       value: enhancement.safeOffsetX,
       configurable: true,
-      writable: true
+      writable: true,
     },
     safeOffsetY: {
       value: enhancement.safeOffsetY,
       configurable: true,
-      writable: true
-    }
+      writable: true,
+    },
   })
 }
 
@@ -36,7 +36,7 @@ const createEnhancement = (event: PointerEvent): CanvasPointerExtensions => {
 
   const [canvasX, canvasY] = conversion.clientPosToCanvasPos([
     event.clientX,
-    event.clientY
+    event.clientY,
   ])
 
   const canvas = useCanvasStore().getCanvas()
@@ -58,7 +58,7 @@ const createEnhancement = (event: PointerEvent): CanvasPointerExtensions => {
 }
 
 export const toCanvasPointerEvent = <T extends PointerEvent>(
-  event: T
+  event: T,
 ): T & CanvasPointerEvent => {
   const enhancement = createEnhancement(event)
   defineEnhancements(event, enhancement)

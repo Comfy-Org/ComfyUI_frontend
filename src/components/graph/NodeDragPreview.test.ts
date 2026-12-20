@@ -11,8 +11,8 @@ vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'),
 
   () => ({
-    default: { template: '<div data-testid="node-preview" />' }
-  })
+    default: { template: '<div data-testid="node-preview" />' },
+  }),
 )
 
 const nodeDef = fromPartial<ComfyNodeDefImpl>({ name: 'TestNode' })
@@ -62,7 +62,7 @@ describe('NodeDragPreview', () => {
     await nextTick()
 
     expect(screen.getByTestId('node-preview')).toHaveAttribute(
-      'data-translucent'
+      'data-translucent',
     )
     expect(ghostElement()?.style.transform).toBe('translate(112px, 212px)')
 

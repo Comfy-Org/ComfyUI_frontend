@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@datadog/browser-rum'))
 vi.mock(import('./manualRefreshTracker'), () => ({
-  trackUserManualRefresh: vi.fn()
+  trackUserManualRefresh: vi.fn(),
 }))
 
 async function loadTelemetry() {
@@ -18,7 +18,7 @@ async function loadTelemetry() {
     getDatadogRum,
     initDatadogRum,
     rumBeforeSend,
-    trackUserManualRefresh
+    trackUserManualRefresh,
   }
 }
 
@@ -26,7 +26,7 @@ describe('initDatadogRum', () => {
   beforeEach(() => {
     respondToFetch(
       { method: 'HEAD' },
-      () => new Response(null, { status: 503 })
+      () => new Response(null, { status: 503 }),
     )
   })
 
@@ -34,7 +34,7 @@ describe('initDatadogRum', () => {
     { hostname: 'cloud.comfy.org', env: 'prod-v2' },
     { hostname: 'stagingcloud.comfy.org', env: 'stg-v2' },
     { hostname: 'testcloud.comfy.org', env: 'test-v2' },
-    { hostname: 'fe-pr-13691.testenvs.comfy.org', env: 'test-v2' }
+    { hostname: 'fe-pr-13691.testenvs.comfy.org', env: 'test-v2' },
   ])(
     'initializes $hostname with the $env environment',
     async ({ hostname, env }) => {
@@ -42,7 +42,7 @@ describe('initDatadogRum', () => {
         datadogRum,
         initDatadogRum,
         rumBeforeSend,
-        trackUserManualRefresh
+        trackUserManualRefresh,
       } = await loadTelemetry()
 
       await initDatadogRum(hostname)
@@ -62,12 +62,12 @@ describe('initDatadogRum', () => {
           'action',
           'vital',
           'long_task',
-          'resource'
+          'resource',
         ],
-        allowedTracingUrls: [expect.any(RegExp)]
+        allowedTracingUrls: [expect.any(RegExp)],
       })
       expect(trackUserManualRefresh).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('hands the SDK to startup telemetry even on an untracked hostname', async () => {
@@ -85,12 +85,12 @@ describe('initDatadogRum', () => {
     vi.mocked(fetch).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveProbe = resolve
-      })
+      }),
     )
     vi.mocked(datadogRum.init).mockImplementation(() => {
       expect(datadogRum.getGlobalContext()).toEqual({
         comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-        version: __COMFYUI_FRONTEND_COMMIT__
+        version: __COMFYUI_FRONTEND_COMMIT__,
       })
     })
 
@@ -101,15 +101,15 @@ describe('initDatadogRum', () => {
       new Response(null, {
         headers: {
           'X-Frontend-Bucket': 'canary',
-          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__
-        }
-      })
+          'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__,
+        },
+      }),
     )
     await initialization
 
     expect(datadogRum.getGlobalContext()).toEqual({
       comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
+      version: __COMFYUI_FRONTEND_COMMIT__,
     })
     expect(datadogRum.init).toHaveBeenCalledOnce()
   })
@@ -120,7 +120,7 @@ describe('initDatadogRum', () => {
     vi.mocked(fetch).mockReturnValueOnce(
       new Promise((resolve) => {
         resolveProbe = resolve
-      })
+      }),
     )
 
     const firstInitialization = initDatadogRum('cloud.comfy.org')
@@ -128,8 +128,8 @@ describe('initDatadogRum', () => {
 
     resolveProbe!(
       new Response(null, {
-        headers: { 'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__ }
-      })
+        headers: { 'X-Frontend-Version': __COMFYUI_FRONTEND_COMMIT__ },
+      }),
     )
     await Promise.all([firstInitialization, secondInitialization])
     await initDatadogRum('cloud.comfy.org')
@@ -138,7 +138,7 @@ describe('initDatadogRum', () => {
     expect(datadogRum.init).toHaveBeenCalledOnce()
     expect(datadogRum.getGlobalContext()).toEqual({
       comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
-      version: __COMFYUI_FRONTEND_COMMIT__
+      version: __COMFYUI_FRONTEND_COMMIT__,
     })
   })
 
@@ -149,7 +149,7 @@ describe('initDatadogRum', () => {
     await initDatadogRum('cloud.comfy.org')
 
     expect(datadogRum.getGlobalContext()).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
   })
 
@@ -157,14 +157,14 @@ describe('initDatadogRum', () => {
     const { datadogRum, initDatadogRum } = await loadTelemetry()
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(null, {
-        headers: { 'X-Frontend-Version': 'another-frontend-commit' }
-      })
+        headers: { 'X-Frontend-Version': 'another-frontend-commit' },
+      }),
     )
 
     await initDatadogRum('cloud.comfy.org')
 
     expect(datadogRum.getGlobalContext()).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
   })
 
@@ -175,7 +175,7 @@ describe('initDatadogRum', () => {
     await initDatadogRum('cloud.comfy.org')
 
     expect(datadogRum.getGlobalContext()).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
     expect(datadogRum.init).toHaveBeenCalledOnce()
   })
@@ -187,7 +187,7 @@ describe('initDatadogRum', () => {
     await initDatadogRum('cloud.comfy.org')
 
     expect(datadogRum.getGlobalContext()).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
     expect(datadogRum.init).toHaveBeenCalledOnce()
   })
@@ -202,7 +202,7 @@ describe('initDatadogRum', () => {
           init?.signal?.addEventListener('abort', () => {
             reject(new DOMException('Timed out', 'AbortError'))
           })
-        })
+        }),
     )
 
     const initialization = initDatadogRum('cloud.comfy.org')
@@ -210,7 +210,7 @@ describe('initDatadogRum', () => {
     await initialization
 
     expect(datadogRum.getGlobalContext()).toEqual({
-      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__
+      comfyui_frontend_version: __COMFYUI_FRONTEND_VERSION__,
     })
     expect(datadogRum.init).toHaveBeenCalledOnce()
   })
@@ -219,7 +219,7 @@ describe('initDatadogRum', () => {
     'localhost',
     'testenvs.comfy.org',
     'eviltestenvs.comfy.org',
-    'preview.testenvs.comfy.org.example.com'
+    'preview.testenvs.comfy.org.example.com',
   ])('does not initialize on unknown hostname %s', async (hostname) => {
     const { datadogRum, initDatadogRum, trackUserManualRefresh } =
       await loadTelemetry()
@@ -234,7 +234,7 @@ describe('initDatadogRum', () => {
     const { datadogRum, initDatadogRum } = await loadTelemetry()
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       applicationId: 'initialized',
-      clientToken: 'initialized'
+      clientToken: 'initialized',
     })
 
     await initDatadogRum('cloud.comfy.org')

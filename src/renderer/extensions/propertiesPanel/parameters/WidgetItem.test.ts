@@ -44,18 +44,18 @@ const { StubWidgetComponent } = await vi.hoisted(async () => {
             type: 'button',
             'aria-label': widgetName(props.widgetId),
             'data-widget-options': JSON.stringify(
-              widgetOptions(props.widgetId)
+              widgetOptions(props.widgetId),
             ),
             'data-widget-type': widgetType(props.widgetId) ?? '',
             'data-widget-name': widgetName(props.widgetId),
-            'data-widget-value': String(widgetValue(props.widgetId))
+            'data-widget-value': String(widgetValue(props.widgetId)),
           })
       },
       {
         name: 'StubWidget',
-        props: ['widgetId', 'modelValue', 'nodeId', 'nodeType']
-      }
-    )
+        props: ['widgetId', 'modelValue', 'nodeId', 'nodeType'],
+      },
+    ),
   }
 })
 
@@ -64,16 +64,16 @@ vi.mock(
 
   () => ({
     getComponent: vi.fn(() => StubWidgetComponent),
-    shouldExpand: () => false
-  })
+    shouldExpand: () => false,
+  }),
 )
 
 vi.mock<unknown>(
   import('@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'),
 
   () => ({
-    default: StubWidgetComponent
-  })
+    default: StubWidgetComponent,
+  }),
 )
 
 const i18n = createI18n({
@@ -82,10 +82,10 @@ const i18n = createI18n({
   messages: {
     en: {
       rightSidePanel: {
-        fallbackNodeTitle: 'Untitled'
-      }
-    }
-  }
+        fallbackNodeTitle: 'Untitled',
+      },
+    },
+  },
 })
 
 function createMockNode(overrides: Partial<LGraphNode> = {}): LGraphNode {
@@ -94,7 +94,7 @@ function createMockNode(overrides: Partial<LGraphNode> = {}): LGraphNode {
     type: 'TestNode',
     isSubgraphNode: () => false,
     graph: { id: 'test-graph-id', rootGraph: { id: 'test-graph-id' } },
-    ...overrides
+    ...overrides,
   })
 }
 
@@ -105,15 +105,15 @@ function createMockWidget(overrides: Partial<IBaseWidget> = {}): IBaseWidget {
     value: 'option_a',
     y: 0,
     options: {
-      values: ['option_a', 'option_b', 'option_c']
+      values: ['option_a', 'option_b', 'option_c'],
     },
-    ...overrides
+    ...overrides,
   }
 }
 
 function renderWidgetItem(
   widget: IBaseWidget,
-  node: LGraphNode = createMockNode()
+  node: LGraphNode = createMockNode(),
 ) {
   return render(WidgetItem, {
     props: { widget, node },
@@ -121,9 +121,9 @@ function renderWidgetItem(
       plugins: [i18n],
       stubs: {
         EditableText: { template: '<span />' },
-        WidgetActions: { template: '<span />' }
-      }
-    }
+        WidgetActions: { template: '<span />' },
+      },
+    },
   })
 }
 
@@ -135,7 +135,7 @@ function getStubWidget(container: Element) {
     options: JSON.parse(el.getAttribute('data-widget-options') ?? 'null'),
     type: el.getAttribute('data-widget-type'),
     name: el.getAttribute('data-widget-name'),
-    value: el.getAttribute('data-widget-value')
+    value: el.getAttribute('data-widget-value'),
   }
 }
 
@@ -154,7 +154,7 @@ describe('WidgetItem', () => {
         'button',
         'Restore selected',
         undefined,
-        () => {}
+        () => {},
       )
       widget.callback = callback
       return { node, widget }
@@ -170,7 +170,7 @@ describe('WidgetItem', () => {
       const canvas = new LGraphCanvas(
         document.createElement('canvas'),
         new LGraph(),
-        { skip_render: true, skip_events: true }
+        { skip_render: true, skip_events: true },
       )
       canvas.ds.scale = 2
       canvas.ds.offset = [10, 20]
@@ -180,7 +180,7 @@ describe('WidgetItem', () => {
       await user.pointer({
         keys: '[MouseLeft]',
         target: screen.getByRole('button', { name: widget.name }),
-        coords: { clientX: 50, clientY: 30 }
+        coords: { clientX: 50, clientY: 30 },
       })
 
       expect(callback).toHaveBeenCalledExactlyOnceWith(
@@ -188,7 +188,7 @@ describe('WidgetItem', () => {
         canvas,
         node,
         [15, -5],
-        expect.objectContaining({ type: 'click', canvasX: 15, canvasY: -5 })
+        expect.objectContaining({ type: 'click', canvasX: 15, canvasY: -5 }),
       )
       expect(widget.label).toBe('Restored')
     })
@@ -215,13 +215,13 @@ describe('WidgetItem', () => {
       const node = new LGraphNode('TestNode')
       graph.add(node)
       const widget = node.addWidget('combo', 'choice', 'a', () => {}, {
-        values: ['a', 'b', 'c']
+        values: ['a', 'b', 'c'],
       })
 
       const { container } = renderWidgetItem(widget, node)
 
       expect(getStubWidget(container).options).toEqual({
-        values: ['a', 'b', 'c']
+        values: ['a', 'b', 'c'],
       })
     })
 
@@ -232,7 +232,7 @@ describe('WidgetItem', () => {
         name: 'test_widget',
         type: '',
         value: 'undefined',
-        options: {}
+        options: {},
       })
     })
 
@@ -242,7 +242,7 @@ describe('WidgetItem', () => {
       useWidgetValueStore().registerWidget(id, {
         type: 'combo',
         value: 'model_a.safetensors',
-        options: { values: ['model_a.safetensors'] }
+        options: { values: ['model_a.safetensors'] },
       })
 
       const { container } = renderWidgetItem(widget)

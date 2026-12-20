@@ -17,19 +17,19 @@ export async function checkGit(): Promise<CheckResult> {
         ? [
             'Git is included with Xcode CLI Tools. Install them first:',
             '',
-            '  xcode-select --install'
+            '  xcode-select --install',
           ]
         : platform === 'windows'
           ? [
               'Download Git from: https://git-scm.com/download/win',
-              'Run the installer with default settings.'
+              'Run the installer with default settings.',
             ]
           : [
               'Install git using your package manager:',
               '',
               '  sudo apt install git       # Debian/Ubuntu',
               '  sudo dnf install git       # Fedora',
-              '  sudo pacman -S git         # Arch'
+              '  sudo pacman -S git         # Arch',
             ]
     info(instructions)
     return { name: 'Git', ok: false, installInstructions: instructions }

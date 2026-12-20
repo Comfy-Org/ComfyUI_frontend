@@ -50,7 +50,7 @@ const {
   enabled,
   target,
   value,
-  teleported = false
+  teleported = false,
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
@@ -60,7 +60,7 @@ const {
 }>()
 
 const { registrations, contributions, evaluate } = useWidgetAugmentations(
-  () => target
+  () => target,
 )
 const edit = useTextareaEdit(element, () => enabled)
 const { t } = useI18n()
@@ -71,7 +71,7 @@ function requireText(result: unknown) {
     ? { ok: true as const, value: result }
     : {
         ok: false as const,
-        cause: new TypeError('Widget augmentation must return a string')
+        cause: new TypeError('Widget augmentation must return a string'),
       }
 }
 
@@ -81,35 +81,35 @@ const hints = computed(() =>
     if (augmentation.kind !== 'hint') return []
     const text = evaluate(item, () => requireText(augmentation.text(value)))
     return text ? [{ key: item.key, text }] : []
-  })
+  }),
 )
 const actions = computed(() =>
   contributions.value.flatMap((item) =>
     item.augmentation.kind === 'text-action'
       ? [{ ...item, augmentation: item.augmentation }]
-      : []
-  )
+      : [],
+  ),
 )
 
 function apply(action: (typeof actions.value)[number]) {
   const previous = edit.snapshot()
   if (!previous) return
   const text = evaluate(action, () =>
-    requireText(action.augmentation.transform(previous.value))
+    requireText(action.augmentation.transform(previous.value)),
   )
   if (text === undefined || text === previous.value) return
   const result = edit.replace(
     previous,
     { from: 0, to: previous.value.length },
-    text
+    text,
   )
   if (!result.ok)
     toast.warning(
       t(
         result.reason === 'maxlength'
           ? 'textEditor.actionTooLong'
-          : 'textEditor.actionUnavailable'
-      )
+          : 'textEditor.actionUnavailable',
+      ),
     )
 }
 
@@ -125,7 +125,7 @@ function suggest(query: string): string[] {
           ? { ok: true as const, value: result.slice(0, 8) }
           : {
               ok: false as const,
-              cause: new TypeError('Widget completion must return string[]')
+              cause: new TypeError('Widget completion must return string[]'),
             }
       }) ?? []
     )

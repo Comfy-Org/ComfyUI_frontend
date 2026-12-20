@@ -5,25 +5,28 @@ import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplace
 import { trackBuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customDeploymentTelemetry'
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workspace/platformFrame/customDeploymentTelemetry'))
+
+const ROOT = toRootGraphId('4d2c9e1a-7b3f-4a5e-8c6d-1f2e3a4b5c6d')
 
 const TOAST: BuildOfferShown = {
   surface: 'issues_toast',
   offer: 'create',
-  basis: 'check'
+  basis: 'check',
 }
 
 const DIALOG: BuildOfferShown = { ...TOAST, surface: 'dialog' }
 
 function dropWorkflowMissing(nodeType: string) {
   const store = useMissingNodesErrorStore()
-  store.setMissingNodeTypes([])
-  store.setMissingNodeTypes([nodeType])
+  store.setMissingNodeTypes(ROOT, [])
+  store.setMissingNodeTypes(ROOT, [nodeType])
 }
 
 function rescanStillMissing(...nodeTypes: string[]) {
-  useMissingNodesErrorStore().setMissingNodeTypes(nodeTypes)
+  useMissingNodesErrorStore().setMissingNodeTypes(ROOT, nodeTypes)
 }
 
 function showOn(shown: () => BuildOfferShown | null) {
@@ -61,7 +64,7 @@ describe(watchBuildOfferShown, () => {
 
     expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
       [{ ...DIALOG, basis: 'editor_missing_list' }],
-      [{ ...DIALOG, offer: 'switch' }]
+      [{ ...DIALOG, offer: 'switch' }],
     ])
   })
 
@@ -86,7 +89,7 @@ describe(watchBuildOfferShown, () => {
 
     expect(vi.mocked(trackBuildOfferShown).mock.calls).toEqual([
       [TOAST],
-      [TOAST]
+      [TOAST],
     ])
   })
 })

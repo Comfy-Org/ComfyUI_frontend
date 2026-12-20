@@ -22,7 +22,7 @@ describe('Button', () => {
   it('renders its label and disabled state', () => {
     render(Button, {
       props: { disabled: true },
-      slots: { default: 'Submit' }
+      slots: { default: 'Submit' },
     })
 
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
@@ -53,9 +53,9 @@ describe('Switch', () => {
     render(Switch, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const control = screen.getByRole('switch', { name: 'Notifications' })
@@ -96,13 +96,13 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      g: { clear: 'Clear' }
-    }
-  }
+      g: { clear: 'Clear' },
+    },
+  },
 })
 
 render(SearchInput, {
-  global: { plugins: [i18n] }
+  global: { plugins: [i18n] },
 })
 ```
 

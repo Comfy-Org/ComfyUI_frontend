@@ -7,12 +7,12 @@ import type { Placement } from '@comfyorg/graph-model/arrange/arrange'
 import { selectionResizer } from '@comfyorg/graph-model/arrange/selectionResize'
 import type {
   SelectionBox,
-  SelectionResizeEdges
+  SelectionResizeEdges,
 } from '@comfyorg/graph-model/arrange/selectionResize'
 import type {
   Bounds,
   Point2D,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -27,13 +27,13 @@ import { isLGraphNode, isSelectOnly } from '@/utils/litegraphUtil'
 import type { UUID } from '@/utils/uuid'
 
 function classicResizeContractOf(
-  node: LGraphNode
+  node: LGraphNode,
 ): NodeResizeContract | undefined {
   if (!isResizable(node)) return
   const box = nodeBox(node)
   const outside = {
     width: box.width - node.size[0],
-    height: box.height - node.size[1]
+    height: box.height - node.size[1],
   }
   return {
     minAt: () => {
@@ -42,8 +42,8 @@ function classicResizeContractOf(
     },
     requestedSize: ({ width, height }) => ({
       width: width - outside.width,
-      height: height - outside.height
-    })
+      height: height - outside.height,
+    }),
   }
 }
 
@@ -61,7 +61,7 @@ function acceptsResize(canvas: LGraphCanvas, nodes: LGraphNode[]): boolean {
 }
 
 export function resizableSelection(
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ): LGraphNode[] | undefined {
   const items = [...canvas.selectedItems]
   if (items.length < 2 || !items.every(isLGraphNode)) return
@@ -81,10 +81,10 @@ function memberOf(node: LGraphNode): ResizeMember {
     node,
     placement: {
       position: { x: node.pos[0], y: node.pos[1] },
-      box: nodeBox(node)
+      box: nodeBox(node),
     },
     size: { width: node.size[0], height: node.size[1] },
-    contract: resizeContractOf(node)
+    contract: resizeContractOf(node),
   }
 }
 
@@ -94,7 +94,7 @@ function isFiniteSize({ width, height }: Size2D): boolean {
 
 function selectionBoxOf({
   placement: { box },
-  contract
+  contract,
 }: ResizeMember): SelectionBox {
   const minimum = contract?.minAt(box.width)
   return minimum && isFiniteSize(minimum)
@@ -108,7 +108,7 @@ function isSameLength(a: number, b: number): boolean {
 
 function boundsAt(
   { placement, size, contract }: ResizeMember,
-  drawn: Bounds
+  drawn: Bounds,
 ): Bounds {
   const requested = contract?.requestedSize(drawn) ?? size
   return {
@@ -118,7 +118,7 @@ function boundsAt(
       : requested.width,
     height: isSameLength(drawn.height, placement.box.height)
       ? size.height
-      : requested.height
+      : requested.height,
   }
 }
 
@@ -136,16 +136,16 @@ interface ResizeDrag {
 
 function writeBounds(
   { rootGraphId, members }: ResizeDrag,
-  boundsOf: (member: ResizeMember, index: number) => Bounds
+  boundsOf: (member: ResizeMember, index: number) => Bounds,
 ) {
   layoutStore.batchUpdateNodeBounds(
     rootGraphId,
     members.flatMap((member, index) =>
       isStillInGraph(member.node)
         ? [{ nodeId: member.node.id, bounds: boundsOf(member, index) }]
-        : []
+        : [],
     ),
-    { source: LayoutSource.Vue }
+    { source: LayoutSource.Vue },
   )
 }
 
@@ -161,7 +161,7 @@ export function useSelectionResizeSession() {
     if (action === 'rollback')
       writeBounds(current, ({ placement, size }) => ({
         ...placement.position,
-        ...size
+        ...size,
       }))
     current.finish()
   }
@@ -185,7 +185,8 @@ export function useSelectionResizeSession() {
       members,
       resize: selectionResizer(members.map(selectionBoxOf), edges),
       finish:
-        workflowStore.activeWorkflow?.changeTracker.beginPreview(cancel) ?? noop
+        workflowStore.activeWorkflow?.changeTracker.beginPreview(cancel) ??
+        noop,
     }
     return true
   }
@@ -209,6 +210,6 @@ export function useSelectionResizeSession() {
     start,
     preview,
     commit,
-    cancel
+    cancel,
   }
 }

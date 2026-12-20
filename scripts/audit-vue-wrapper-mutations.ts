@@ -9,14 +9,14 @@ import { z } from 'zod'
 
 const execFile = promisify(execFileCallback)
 const playwrightCli = createRequire(import.meta.url).resolve(
-  '@playwright/test/cli'
+  '@playwright/test/cli',
 )
 const box = z
   .object({
     x: z.number(),
     y: z.number(),
     width: z.number(),
-    height: z.number()
+    height: z.number(),
   })
   .nullable()
 const captureSchema = z.object({
@@ -26,7 +26,7 @@ const captureSchema = z.object({
   accessibility: z.string(),
   screenshotDifference: z.number().min(0).max(1),
   editSlot: z.boolean(),
-  collapse: z.boolean()
+  collapse: z.boolean(),
 })
 const root = 'src/renderer/extensions/vueNodes'
 const fieldLabel = `${root}/widgets/components/layout/WidgetLayoutFieldLabel.vue`
@@ -41,7 +41,7 @@ const historicLabel = {
   to: `  >
     <span data-testid="widget-layout-field-label" class="block truncate">
       {{ label }}
-    </span>`
+    </span>`,
 }
 
 const arms = [
@@ -55,9 +55,9 @@ const arms = [
       {
         file: header,
         from: 'data-part="node-collapse-button"',
-        to: 'data-part="node-collapse-button" v-if="false"'
-      }
-    ]
+        to: 'data-part="node-collapse-button" v-if="false"',
+      },
+    ],
   },
   {
     name: 'candidate-input-slot',
@@ -75,11 +75,11 @@ const arms = [
         to: `    <EditableText
         v-if="!effectiveDotOnly"
         class="h-full min-w-0 content-center"
-        data-part="slot-label"`
+        data-part="slot-label"`,
       },
-      { file: inputSlot, from: '      />\n    </div>', to: '    />' }
-    ]
-  }
+      { file: inputSlot, from: '      />\n    </div>', to: '    />' },
+    ],
+  },
 ]
 
 const backend = process.env.PLAYWRIGHT_SETUP_API_URL ?? 'http://127.0.0.1:8188'
@@ -89,7 +89,7 @@ Object.assign(process.env, {
   DEV_SERVER_COMFYUI_URL: backend,
   DISTRIBUTION: 'localhost',
   DISABLE_VUE_PLUGINS: 'true',
-  VITE_USE_LEGACY_DEFAULT_GRAPH: 'true'
+  VITE_USE_LEGACY_DEFAULT_GRAPH: 'true',
 })
 
 const outputRoot = resolve('.amp/in/orb-backup')
@@ -124,9 +124,9 @@ async function capture({ name, edits }: (typeof arms)[number]) {
           if (source === undefined) return
           transformed.add(id)
           return source
-        }
-      }
-    ]
+        },
+      },
+    ],
   })
   try {
     await server.listen()
@@ -144,7 +144,7 @@ async function capture({ name, edits }: (typeof arms)[number]) {
         '--retries=0',
         '--reporter=line',
         `--output=${capturePath}-playwright`,
-        'vueWrapperPilot.spec.ts'
+        'vueWrapperPilot.spec.ts',
       ],
       {
         env: {
@@ -156,12 +156,12 @@ async function capture({ name, edits }: (typeof arms)[number]) {
           VUE_WRAPPER_PILOT_LAYOUT:
             measureLayout && name !== 'known-bad-collapse' ? '1' : '',
           VUE_WRAPPER_PILOT_BASELINE:
-            name === 'baseline' ? '' : `${output}/baseline.png`
-        }
-      }
+            name === 'baseline' ? '' : `${output}/baseline.png`,
+        },
+      },
     ).catch((error: unknown) => {
       throw new Error(`${name}: Chromium fixture failed before comparison`, {
-        cause: error
+        cause: error,
       })
     })
     for (const line of stdout.split('\n')) {
@@ -170,7 +170,7 @@ async function capture({ name, edits }: (typeof arms)[number]) {
     if (transformed.size !== sources.size)
       throw new Error(`${name}: not all mutated components were compiled`)
     return captureSchema.parse(
-      JSON.parse(await readFile(`${capturePath}.json`, 'utf8'))
+      JSON.parse(await readFile(`${capturePath}.json`, 'utf8')),
     )
   } finally {
     await server.close()
@@ -180,7 +180,7 @@ async function capture({ name, edits }: (typeof arms)[number]) {
 const [baseline, repeat, good, bad, candidate] = arms
 async function compare(
   arm: (typeof arms)[number],
-  reference: z.infer<typeof captureSchema>
+  reference: z.infer<typeof captureSchema>,
 ) {
   const actual = await capture(arm)
   const { elements, screenshotDifference, ...observed } = actual
@@ -205,7 +205,7 @@ async function compare(
         ? 'matched baseline'
         : 'added elements'
   console.log(
-    `${arm.name}: ${reference.elements} → ${elements}; ${verdict}; ${(screenshotDifference * 100).toFixed(3)}% pixels changed`
+    `${arm.name}: ${reference.elements} → ${elements}; ${verdict}; ${(screenshotDifference * 100).toFixed(3)}% pixels changed`,
   )
   return {
     name: arm.name,
@@ -217,7 +217,7 @@ async function compare(
     screenshotDifference,
     capture: `${arm.name}.json`,
     screenshot: `${arm.name}.png`,
-    layout: measureLayout && arm !== bad ? `${arm.name}-layout.json` : null
+    layout: measureLayout && arm !== bad ? `${arm.name}-layout.json` : null,
   }
 }
 
@@ -229,7 +229,7 @@ try {
   results.push(noise)
   if (noise.delta || noise.changes.length)
     throw new Error(
-      'Baseline repeat drifted; mutation results would be inconclusive'
+      'Baseline repeat drifted; mutation results would be inconclusive',
     )
   if (!reference.collapse || !reference.editSlot)
     throw new Error('Baseline did not exercise both interactions')
@@ -260,13 +260,13 @@ try {
         baseline: {
           capture: 'baseline.json',
           screenshot: 'baseline.png',
-          layout: measureLayout ? 'baseline-layout.json' : null
+          layout: measureLayout ? 'baseline-layout.json' : null,
         },
-        results
+        results,
       },
       null,
-      2
-    ) + '\n'
+      2,
+    ) + '\n',
   )
   console.log(`JSON report: ${report}`)
 }

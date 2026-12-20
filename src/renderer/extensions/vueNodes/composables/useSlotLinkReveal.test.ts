@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   clearRootLinkReveals,
-  isLinkRevealed
+  isLinkRevealed,
 } from '@/lib/litegraph/src/canvas/linkRevealState'
 import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { app } from '@/scripts/app'
@@ -14,14 +14,14 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { useLinkStore } from '@/stores/linkStore'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 
 import { useSlotLinkReveal } from './useSlotLinkReveal'
 
 const SCOPE = {
   rootGraphId: toRootGraphId('root-a'),
-  owningGraphId: toOwningGraphId('root-a')
+  owningGraphId: toOwningGraphId('root-a'),
 }
 
 vi.mock(import('@/scripts/app'))
@@ -32,7 +32,7 @@ function addLink(
   originSlot: number,
   targetNode: number,
   targetSlot: number,
-  hidden: boolean
+  hidden: boolean,
 ): void {
   const link = useLinkStore().registerLink(SCOPE, {
     id: toLinkId(id),
@@ -41,7 +41,7 @@ function addLink(
     originSlot,
     targetNodeId: toNodeId(targetNode),
     targetSlot,
-    type: 'MODEL'
+    type: 'MODEL',
   })
   if (!link) throw new Error('Failed to register slot link')
   if (hidden) {
@@ -74,7 +74,7 @@ describe('useSlotLinkReveal', () => {
     const unconnected = createReveal({
       nodeId: toNodeId(8),
       index: 0,
-      type: 'output'
+      type: 'output',
     })
     unconnected.reveal.revealLinks()
     expect(isLinkRevealed(SCOPE.rootGraphId, toLinkId(1))).toBe(false)
@@ -84,7 +84,7 @@ describe('useSlotLinkReveal', () => {
     const { reveal, scope } = createReveal({
       nodeId: toNodeId(0),
       index: 0,
-      type: 'output'
+      type: 'output',
     })
     reveal.revealLinks()
 
@@ -105,7 +105,7 @@ describe('useSlotLinkReveal', () => {
     const unconnected = createReveal({
       nodeId: toNodeId(8),
       index: 0,
-      type: 'input'
+      type: 'input',
     })
     unconnected.reveal.revealLinks()
     expect(isLinkRevealed(SCOPE.rootGraphId, toLinkId(7))).toBe(false)
@@ -115,7 +115,7 @@ describe('useSlotLinkReveal', () => {
     const { reveal, scope } = createReveal({
       nodeId: toNodeId(5),
       index: 2,
-      type: 'input'
+      type: 'input',
     })
     reveal.revealLinks()
 
@@ -130,7 +130,7 @@ describe('useSlotLinkReveal', () => {
     const { reveal, scope } = createReveal({
       nodeId: toNodeId(5),
       index: 2,
-      type: 'input'
+      type: 'input',
     })
     reveal.revealLinks()
     expect(isLinkRevealed(SCOPE.rootGraphId, toLinkId(10))).toBe(true)

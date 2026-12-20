@@ -10,7 +10,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
   addNodeWithMountedHiddenAriaDialog() {
     return this.page.evaluate(() => {
       const node = window.LiteGraph!.createNode(
-        'DevToolsNodeWithHiddenAriaDialog'
+        'DevToolsNodeWithHiddenAriaDialog',
       )
       if (!node) {
         throw new Error('DevToolsNodeWithHiddenAriaDialog is not registered')
@@ -30,7 +30,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         node.inputs[inputIndex].link = null
         return link != null && !graph.links.has(link)
       },
-      [nodeType, inputIndex] as const
+      [nodeType, inputIndex] as const,
     )
   }
 
@@ -51,10 +51,10 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         return {
           removed: hadRemovedLink && !graph.links.has(removedLink),
           retained: hadRetainedLink && graph.links.has(retainedLink),
-          viewSynchronized: links.length === 1 && links[0] === retainedLink
+          viewSynchronized: links.length === 1 && links[0] === retainedLink,
         }
       },
-      [nodeType, outputIndex] as const
+      [nodeType, outputIndex] as const,
     )
   }
 
@@ -71,14 +71,14 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         node.outputs[outputIndex].links = []
         return hadLink && !graph.links.has(link)
       },
-      [nodeType, outputIndex] as const
+      [nodeType, outputIndex] as const,
     )
   }
 
   addWidgetsForLegacyArrayReordering() {
     return this.page.evaluate(() => {
       const node = window.app!.graph.nodes.find(
-        (node) => (node.widgets?.length ?? 0) === 1
+        (node) => (node.widgets?.length ?? 0) === 1,
       )
       if (!node) throw new Error('Node with one widget not found')
 
@@ -88,7 +88,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
       const element = document.createElement('div')
       element.textContent = 'numbat-stage'
       node.addDOMWidget('numbat-stage', 'numbat-stage', element, {
-        serialize: false
+        serialize: false,
       })
 
       node.addWidget('button', 'quoll-upload', undefined, () => {})
@@ -99,7 +99,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
 
   reorderWidgetsWithSplice(
     nodeId: NodeId,
-    moves: readonly (readonly [widgetName: string, afterWidgetName: string])[]
+    moves: readonly (readonly [widgetName: string, afterWidgetName: string])[],
   ) {
     return this.page.evaluate(
       ([nodeId, moves]) => {
@@ -110,13 +110,13 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         for (const [widgetName, afterWidgetName] of moves) {
           const widget = widgets.find((widget) => widget.name === widgetName)!
           const afterWidget = widgets.find(
-            (widget) => widget.name === afterWidgetName
+            (widget) => widget.name === afterWidgetName,
           )!
           widgets.splice(widgets.indexOf(widget), 1)
           widgets.splice(widgets.indexOf(afterWidget) + 1, 0, widget)
         }
       },
-      [nodeId, moves] as const
+      [nodeId, moves] as const,
     )
   }
 
@@ -151,7 +151,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         if (!node) throw new Error(`Node ${nodeId} not found`)
         node.inputs[inputIndex].type = type
       },
-      [nodeId, inputIndex, type] as const
+      [nodeId, inputIndex, type] as const,
     )
   }
 
@@ -170,7 +170,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
       node.inputs.push({
         ...lastInput,
         name: `inputs.in_${node.inputs.length}`,
-        link: null
+        link: null,
       })
 
       for (const [index, input] of node.inputs.entries()) {
@@ -179,10 +179,10 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
       }
 
       const autogrowInputs = node.inputs.filter((input) =>
-        input.name.startsWith('inputs.in_')
+        input.name.startsWith('inputs.in_'),
       )
       const lastConnected = autogrowInputs.findLastIndex(
-        (input) => input.link != null
+        (input) => input.link != null,
       )
       const keepCount = Math.max(1, lastConnected + 2)
       for (const input of autogrowInputs.slice(keepCount)) {
@@ -196,8 +196,8 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
           (link, index) =>
             link != null &&
             node.inputs[index]?.link === link &&
-            graph.links.has(link)
-        ).length
+            graph.links.has(link),
+        ).length,
       }
     }, nodeType)
   }
@@ -212,7 +212,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
       const originalInputCount = node.inputs.length
       node.inputs = node.inputs.map((input, index) => ({
         ...input,
-        slot_index: index
+        slot_index: index,
       }))
 
       return {
@@ -221,8 +221,8 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
           (link, index) =>
             link != null &&
             node.inputs[index]?.link === link &&
-            graph.links.has(link)
-        ).length
+            graph.links.has(link),
+        ).length,
       }
     }, nodeType)
   }
@@ -235,7 +235,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         node.pos[0] += offset
         window.app!.graph.setDirtyCanvas(true, true)
       },
-      [nodeId, offset] as const
+      [nodeId, offset] as const,
     )
   }
 
@@ -244,14 +244,14 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
       ({ nodeId, bounds }) => {
         const node = window.app!.graph.getNodeById(nodeId)
         const widget = node?.widgets?.find(
-          (widget) => widget.type === 'imagecrop'
+          (widget) => widget.type === 'imagecrop',
         )
         if (!widget) throw new Error(`Image crop widget not found: ${nodeId}`)
 
         widget.value = bounds
         widget.callback?.(bounds)
       },
-      { nodeId, bounds }
+      { nodeId, bounds },
     )
   }
 
@@ -264,7 +264,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         'text',
         `runtime_widget_${node.widgets?.length ?? 0}`,
         '',
-        () => {}
+        () => {},
       )
       node.size[1] += 80
       node.setDirtyCanvas(true, true)
@@ -295,17 +295,17 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
           origin_slot: copy.origin_slot,
           target_id: copy.target_id,
           target_slot: copy.target_slot,
-          parentId: copy.parentId
+          parentId: copy.parentId,
         }
       },
-      [nodeType, outputIndex] as const
+      [nodeType, outputIndex] as const,
     )
   }
 
   getOwnEnumerableShellKeys(nodeType: string) {
     return this.page.evaluate((nodeType) => {
       const node = window.app!.graph.nodes.find(
-        (node) => node.type === nodeType
+        (node) => node.type === nodeType,
       )
       if (!node) throw new Error(`${nodeType} not found`)
 
@@ -315,7 +315,7 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         hasOwnOutputs: Object.hasOwn(node, 'outputs'),
         hasOwnWidgets: Object.hasOwn(node, 'widgets'),
         hasOwnProperties: Object.hasOwn(node, 'properties'),
-        hasOwnBoxcolor: Object.hasOwn(node, 'boxcolor')
+        hasOwnBoxcolor: Object.hasOwn(node, 'boxcolor'),
       }
     }, nodeType)
   }
@@ -340,8 +340,8 @@ export class BAD_DO_NOT_DO_THIS_LegacyApiHelper {
         }),
       [
         nodeId,
-        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
-      ] as const
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+      ] as const,
     )
   }
 }

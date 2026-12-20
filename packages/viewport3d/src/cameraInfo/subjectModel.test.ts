@@ -19,7 +19,7 @@ function hostAnswering(respond: () => Promise<Response>): Load3dHost {
   return {
     fetchApi: vi.fn(respond),
     getPLYEngine: () => 'threejs',
-    resolveImageURL: (path) => path
+    resolveImageURL: (path) => path,
   }
 }
 
@@ -31,14 +31,14 @@ function posedSkinnedBox(pose: THREE.Vector3Tuple): THREE.SkinnedMesh {
   const { count } = geometry.getAttribute('position')
   geometry.setAttribute(
     'skinIndex',
-    new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4)
+    new THREE.Uint16BufferAttribute(new Uint16Array(count * 4), 4),
   )
   geometry.setAttribute(
     'skinWeight',
     new THREE.Float32BufferAttribute(
       Array.from({ length: count }, () => [1, 0, 0, 0]).flat(),
-      4
-    )
+      4,
+    ),
   )
   const bone = new THREE.Bone()
   const mesh = new THREE.SkinnedMesh(geometry)
@@ -114,7 +114,7 @@ describe('placeInMeshFrame', () => {
     const subject = placeInMeshFrame(model)
 
     expect(
-      worldBounds(subject!.root).getSize(new THREE.Vector3()).x
+      worldBounds(subject!.root).getSize(new THREE.Vector3()).x,
     ).toBeCloseTo(10 / Math.hypot(10, 1, 1))
   })
 
@@ -122,7 +122,7 @@ describe('placeInMeshFrame', () => {
     const instanced = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 1, 1),
       new THREE.MeshBasicMaterial(),
-      2
+      2,
     )
     instanced.setMatrixAt(0, new THREE.Matrix4().makeTranslation(-4.5, 0, 0))
     instanced.setMatrixAt(1, new THREE.Matrix4().makeTranslation(4.5, 0, 0))
@@ -157,16 +157,16 @@ describe('loadSubjectModel', () => {
     const load = await loadSubjectModel(host, {
       rootFolder: 'output',
       subfolder: '3d/in progress',
-      filename: 'triangle.stl'
+      filename: 'triangle.stl',
     })
 
     expect(host.fetchApi).toHaveBeenCalledWith(
       '/view?type=output&subfolder=3d%2Fin%20progress&filename=triangle.stl',
-      expect.anything()
+      expect.anything(),
     )
     expect(load).toEqual({
       status: 'loaded',
-      object: expect.any(THREE.Object3D)
+      object: expect.any(THREE.Object3D),
     })
   })
 
@@ -179,7 +179,7 @@ describe('loadSubjectModel', () => {
 
       expect(load).toEqual({ status: 'unsupported' })
       expect(host.fetchApi).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('tells a missing file apart from a failure', async () => {
@@ -197,7 +197,7 @@ describe('loadSubjectModel', () => {
   it('returns the cause when the file cannot be parsed', async () => {
     const load = await loadSubjectModel(hostServing('not a model'), {
       ...source,
-      filename: 'broken.glb'
+      filename: 'broken.glb',
     })
 
     expect(load).toEqual({ status: 'failed', cause: expect.anything() })

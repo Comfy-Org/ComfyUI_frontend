@@ -5,25 +5,25 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   webSessionRequests,
-  webSessionSend
+  webSessionSend,
 } from '@comfyorg/api-client/webSessionFetch'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import {
   ingestApiClient,
   requestAuth,
-  setIngestApiAuth
+  setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 
 vi.mock(import('@comfyorg/api-client/webSessionFetch'), () => ({
   webSessionRequests: vi.fn(() => undefined),
-  webSessionSend: vi.fn(async () => vi.fn())
+  webSessionSend: vi.fn(async () => vi.fn()),
 }))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
   getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
-  attachRetryInterceptor: () => {}
+  attachRetryInterceptor: () => {},
 })
 
 afterEach(() => {
@@ -48,7 +48,7 @@ describe('ingest requestAuth project header', () => {
 
     expect((await requestAuth()).headers).toEqual({
       Authorization: 'Bearer token',
-      'X-Comfy-Project-ID': 'proj-studio'
+      'X-Comfy-Project-ID': 'proj-studio',
     })
   })
 
@@ -81,11 +81,11 @@ describe('ingest requestAuth project header', () => {
   it('cancels a web-session request whose project changes while it waits', async () => {
     const { dispatch, resume, signals } = pausedDispatch()
     vi.mocked(webSessionRequests).mockReturnValueOnce(
-      fromPartial<WebSessionRequests>({})
+      fromPartial<WebSessionRequests>({}),
     )
     vi.mocked(webSessionSend).mockResolvedValueOnce(async (_url, init) => {
       const aborted = await dispatch(
-        init.signal ?? new AbortController().signal
+        init.signal ?? new AbortController().signal,
       )
       return new Response(JSON.stringify({ aborted }))
     })
@@ -106,13 +106,13 @@ describe('ingest requestAuth project header', () => {
         aborted: await dispatch(
           config.signal instanceof AbortSignal
             ? config.signal
-            : new AbortController().signal
-        )
+            : new AbortController().signal,
+        ),
       },
       status: 200,
       statusText: 'OK',
       headers: {},
-      config
+      config,
     })
     vi.spyOn(axios, 'getAdapter').mockReturnValueOnce(adapter)
     setSelectedProjectId('proj-studio')

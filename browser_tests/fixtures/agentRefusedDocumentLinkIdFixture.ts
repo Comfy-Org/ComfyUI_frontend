@@ -9,7 +9,7 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -19,7 +19,7 @@ import {
   WORKFLOW_ID,
   catalog,
   nodeDefs,
-  seed
+  seed,
 } from '@e2e/fixtures/data/agent/refusedDocumentLinkId'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
@@ -43,7 +43,7 @@ export const refusedLinkTest = agentTest.extend<{
       WORKFLOW_ID,
       host,
       'apply',
-      (frame) => humanUpdates.push(frame)
+      (frame) => humanUpdates.push(frame),
     )
     await hostSocket.install()
     await page.setViewportSize({ width: 1920, height: 1280 })
@@ -54,10 +54,10 @@ export const refusedLinkTest = agentTest.extend<{
         await mockAgentTurnApi(page, {
           thread_id: THREAD_ID,
           message_id: MESSAGE_ID,
-          workflow_id: WORKFLOW_ID
+          workflow_id: WORKFLOW_ID,
         })
         await mockWorkflowPersistence(page, WORKFLOW_ID)
-      }
+      },
     })
     await loadIntoBootWorkflow(page, BLANK_WORKFLOW)
 
@@ -70,7 +70,7 @@ export const refusedLinkTest = agentTest.extend<{
     const expectNodesVisible = async (ids: number[]): Promise<void> => {
       for (const id of ids)
         await expect(vueNodes.getNodeLocator(String(id))).toBeVisible({
-          timeout: 30_000
+          timeout: 30_000,
         })
     }
     await expectNodesVisible(SEED_NODES)
@@ -89,7 +89,7 @@ export const refusedLinkTest = agentTest.extend<{
       },
       vueNodes,
       docOps,
-      expectNodesVisible
+      expectNodesVisible,
     })
-  }
+  },
 })

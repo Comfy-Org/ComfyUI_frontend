@@ -6,10 +6,10 @@ import type { WorkspaceStore } from '@e2e/types/globals'
 
 export async function mockPublishedWorkflow(
   page: Page,
-  published: GetPublishedWorkflowResponses[200]
+  published: GetPublishedWorkflowResponses[200],
 ): Promise<void> {
   await page.route(`**/workflows/published/${published.share_id}`, (route) =>
-    route.fulfill(jsonRoute(published))
+    route.fulfill(jsonRoute(published)),
   )
 }
 

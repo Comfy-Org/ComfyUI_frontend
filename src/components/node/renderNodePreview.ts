@@ -8,12 +8,12 @@ import type { ComfyNodeDef as ComfyNodeDefV2 } from '@comfyorg/object-info-parse
 export function renderNodePreview(
   container: HTMLElement,
   nodeDef: ComfyNodeDefV2,
-  appContext: AppContext
+  appContext: AppContext,
 ): () => void {
   const vnode = h(
     TooltipProvider,
     { disabled: true },
-    { default: () => h(NodePreview, { nodeDef }) }
+    { default: () => h(NodePreview, { nodeDef }) },
   )
   vnode.appContext = appContext
   render(vnode, container)

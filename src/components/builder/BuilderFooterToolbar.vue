@@ -139,28 +139,28 @@ const {
   isSelectStep,
   navigateToStep,
   goBack,
-  goNext
+  goNext,
 } = useBuilderSteps({
-  hasOutputs
+  hasOutputs,
 })
 const { save, saveAs } = useBuilderSave()
 const saveAsMenuItems = computed<MenuItem[]>(() => [
-  { label: t('builderToolbar.saveAs'), command: saveAs }
+  { label: t('builderToolbar.saveAs'), command: saveAs },
 ])
 
 const isSaved = computed(
-  () => workflowStore.activeWorkflow?.isTemporary === false
+  () => workflowStore.activeWorkflow?.isTemporary === false,
 )
 
 const activeSaveClasses = 'bg-ocean-600 text-white hover:bg-ocean-600/80'
 const disabledSaveClasses = 'text-muted-foreground/50 disabled:opacity-100'
 
 const isModified = computed(
-  () => workflowStore.activeWorkflow?.isModified === true
+  () => workflowStore.activeWorkflow?.isModified === true,
 )
 
 const isAppMode = computed(
-  () => workflowStore.activeWorkflow?.initialMode !== 'graph'
+  () => workflowStore.activeWorkflow?.initialMode !== 'graph',
 )
 
 useEventListener(window, 'keydown', (e: KeyboardEvent) => {

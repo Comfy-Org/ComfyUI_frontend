@@ -8,7 +8,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyExtension } from '@/types/comfy'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 describe('extensionStore', () => {
@@ -28,9 +28,9 @@ describe('extensionStore', () => {
             id: 'hint',
             kind: 'hint',
             target: { nodeType: 'TestNode', widgetName: 'prompt' },
-            text: () => 'Prompt hint'
-          }
-        ]
+            text: () => 'Prompt hint',
+          },
+        ],
       } satisfies ComfyExtension)
 
       store.registerExtension(extension)
@@ -44,13 +44,13 @@ describe('extensionStore', () => {
       const extension: ComfyExtension = {
         name: 'test.reregister',
         widgetAugmentations: [
-          { id: 'hint', kind: 'hint', target, text: () => 'Prompt hint' }
-        ]
+          { id: 'hint', kind: 'hint', target, text: () => 'Prompt hint' },
+        ],
       }
       const { contributions } = useWidgetAugmentations(() => target)
       store.registerExtension(extension)
       expect(contributions.value.map((item) => item.key)).toEqual([
-        'test.reregister:hint'
+        'test.reregister:hint',
       ])
 
       store.unregisterExtension(extension.name)
@@ -84,7 +84,7 @@ describe('extensionStore', () => {
     it('throws for extension without name', () => {
       const store = useExtensionStore()
       expect(() => store.registerExtension({ name: '' })).toThrow(
-        "Extensions must have a 'name' property."
+        "Extensions must have a 'name' property.",
       )
     })
 
@@ -92,14 +92,14 @@ describe('extensionStore', () => {
       const store = useExtensionStore()
       store.registerExtension({ name: 'dup' })
       expect(() => store.registerExtension({ name: 'dup' })).toThrow(
-        "Extension named 'dup' already registered."
+        "Extension named 'dup' already registered.",
       )
     })
 
     it.for([
       null,
       { id: 'missing-target', kind: 'hint', text: () => 'broken' },
-      { id: 'missing-callback', kind: 'hint', target: {} }
+      { id: 'missing-callback', kind: 'hint', target: {} },
     ])('isolates malformed JavaScript augmentations: %j', (invalid) => {
       const store = useExtensionStore()
       const setup = vi.fn()
@@ -108,7 +108,7 @@ describe('extensionStore', () => {
         id: 'valid',
         kind: 'hint',
         target: { nodeType: 'TestNode', widgetName: 'prompt' },
-        text: (value: string) => `Length: ${value.length}`
+        text: (value: string) => `Length: ${value.length}`,
       }
       Reflect.set(extension, 'widgetAugmentations', [invalid, valid])
       Object.freeze(extension)
@@ -117,7 +117,9 @@ describe('extensionStore', () => {
       store.registerExtension({ name: 'test.neighbor' })
 
       expect(
-        store.getWidgetAugmentations(store.extensions[0]).map((item) => item.id)
+        store
+          .getWidgetAugmentations(store.extensions[0])
+          .map((item) => item.id),
       ).toEqual(['valid'])
       expect(extension.widgetAugmentations).toEqual([invalid, valid])
       expect(store.extensions[0].setup).toBe(setup)
@@ -126,8 +128,8 @@ describe('extensionStore', () => {
         expect.any(Error),
         expect.objectContaining({
           errorType: 'error_registering_widget_augmentation',
-          context: { extension: 'test.invalid' }
-        })
+          context: { extension: 'test.invalid' },
+        }),
       )
     })
 
@@ -137,7 +139,7 @@ describe('extensionStore', () => {
         store.loadDisabledExtensionNames(['disabled.ext'])
         store.registerExtension({ name: 'disabled.ext' })
         expect(console.warn).toHaveBeenCalledWith(
-          'Extension disabled.ext is disabled.'
+          'Extension disabled.ext is disabled.',
         )
         expect(store.isExtensionInstalled('disabled.ext')).toBe(true)
         expect(store.isExtensionEnabled('disabled.ext')).toBe(false)
@@ -159,7 +161,7 @@ describe('extensionStore', () => {
       const store = useExtensionStore()
       store.registerExtension({
         name: 'custom.toolbar',
-        provenance: { createdBy: 'comfy-agent' }
+        provenance: { createdBy: 'comfy-agent' },
       })
       store.registerExtension({ name: 'agent.cushions.toolbar' })
       store.registerExtension({ name: 'agentic.toolbar' })
@@ -169,7 +171,7 @@ describe('extensionStore', () => {
 
       expect(store.agentExtensions.map((extension) => extension.name)).toEqual([
         'custom.toolbar',
-        'agent.cushions.toolbar'
+        'agent.cushions.toolbar',
       ])
     })
   })
@@ -179,7 +181,7 @@ describe('extensionStore', () => {
       const store = useExtensionStore()
       store.loadExtensionPaths(
         ['/extensions/a/', '/extensions/a/', '/extensions/b/'],
-        ['/extensions/b/', '/extensions/missing/']
+        ['/extensions/b/', '/extensions/missing/'],
       )
 
       expect(store.extensionPaths).toEqual(['/extensions/a/', '/extensions/b/'])
@@ -192,17 +194,17 @@ describe('extensionStore', () => {
       const store = useExtensionStore()
       store.loadExtensionPaths(
         ['/extensions/a/', '/extensions/b/', '/extensions/c/'],
-        ['/extensions/b/']
+        ['/extensions/b/'],
       )
       settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
         '/extensions/a/',
-        '/extensions/b/'
+        '/extensions/b/',
       ]
 
       expect(store.enabledByPath).toEqual({
         '/extensions/a/': false,
         '/extensions/b/': false,
-        '/extensions/c/': true
+        '/extensions/c/': true,
       })
       expect(store.changedExtensionPaths).toEqual(['/extensions/a/'])
 
@@ -216,30 +218,30 @@ describe('extensionStore', () => {
       const store = useExtensionStore()
       settingStore.settingValues['Comfy.Extension.DisabledPacks'] = [
         '/extensions/a/',
-        '/extensions/missing/'
+        '/extensions/missing/',
       ]
       vi.spyOn(api, 'storeSetting')
         .mockResolvedValueOnce(new Response(null, { status: 400 }))
         .mockResolvedValueOnce(new Response())
 
       expect(await store.setExtensionPathEnabled('/extensions/a/', true)).toBe(
-        'refused'
+        'refused',
       )
       expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
         '/extensions/a/',
-        '/extensions/missing/'
+        '/extensions/missing/',
       ])
 
       expect(await store.setExtensionPathEnabled('/extensions/a/', true)).toBe(
-        'saved'
+        'saved',
       )
       expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
-        '/extensions/missing/'
+        '/extensions/missing/',
       ])
       expect(api.storeSetting).toHaveBeenNthCalledWith(
         2,
         'Comfy.Extension.DisabledPacks',
-        ['/extensions/missing/']
+        ['/extensions/missing/'],
       )
     })
 
@@ -248,14 +250,14 @@ describe('extensionStore', () => {
       const store = useExtensionStore()
       settingStore.settingValues['Comfy.Extension.DisabledPacks'] = []
       vi.spyOn(api, 'storeSetting').mockResolvedValue(
-        new Response(null, { status: 500 })
+        new Response(null, { status: 500 }),
       )
 
       expect(await store.setExtensionPathEnabled('/extensions/a/', false)).toBe(
-        'indeterminate'
+        'indeterminate',
       )
       expect(settingStore.get('Comfy.Extension.DisabledPacks')).toEqual([
-        '/extensions/a/'
+        '/extensions/a/',
       ])
     })
   })
@@ -324,12 +326,12 @@ describe('extensionStore', () => {
       store.loadDisabledExtensionNames([
         'ghost.ext',
         'b.ext',
-        'pysssss.Locking'
+        'pysssss.Locking',
       ])
       settingStore.settingValues['Comfy.Extension.Disabled'] = [
         'ghost.ext',
         'b.ext',
-        'pysssss.Locking'
+        'pysssss.Locking',
       ]
 
       await store.setExtensionsEnabled(['a.ext', 'pysssss.Locking'], false)
@@ -338,16 +340,16 @@ describe('extensionStore', () => {
       expect(settingStore.get('Comfy.Extension.Disabled')).toEqual([
         'ghost.ext',
         'pysssss.Locking',
-        'a.ext'
+        'a.ext',
       ])
       expect(store.enabledByName).toEqual({
         'a.ext': false,
         'b.ext': true,
-        'pysssss.Locking': false
+        'pysssss.Locking': false,
       })
       expect(store.changedExtensions.map((ext) => ext.name)).toEqual([
         'a.ext',
-        'b.ext'
+        'b.ext',
       ])
     })
   })

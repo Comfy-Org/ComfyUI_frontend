@@ -6,7 +6,7 @@ import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { DEPLOYMENT_LISTING_CACHE_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
@@ -16,7 +16,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 
 import {
   handledNotRunningDeployment,
-  notRunningRefusal
+  notRunningRefusal,
 } from './notRunningDeploymentRun'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -28,7 +28,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 const PICKED = 'dep-8bdb0000-0000-4000-8000-000000000001'
@@ -39,28 +39,28 @@ function refusal(
   {
     status = 400,
     type = 'PLATFORM_REFUSED',
-    fields = {}
-  }: { status?: number; type?: string; fields?: Record<string, unknown> } = {}
+    fields = {},
+  }: { status?: number; type?: string; fields?: Record<string, unknown> } = {},
 ): PromptExecutionError {
   return new PromptExecutionError(
     { error: { type, message, details: '', ...fields }, node_errors: {} },
-    status
+    status,
   )
 }
 
 const stoppedRefusal = (
   deploymentId = PICKED,
   status = 'stopped',
-  fields: Record<string, unknown> = { can_start: true }
+  fields: Record<string, unknown> = { can_start: true },
 ) =>
   refusal(
     `deployment ${deploymentId} is not running (status ${status}) and takes no jobs until it is started again on platform.comfy.org`,
-    { fields }
+    { fields },
   )
 
 function row(
   deploymentId: string,
-  status: WorkspaceDeployment['status']
+  status: WorkspaceDeployment['status'],
 ): WorkspaceDeployment {
   return {
     deployment_id: deploymentId,
@@ -69,29 +69,30 @@ function row(
     release_id: 'r-1',
     status,
     can_start: status === 'stopped' || status === 'failed',
-    created_at: '2026-10-01T00:00:00Z'
+    created_at: '2026-10-01T00:00:00Z',
   }
 }
 
 function listingWith(
-  status: WorkspaceDeployment['status']
+  status: WorkspaceDeployment['status'],
 ): WorkspaceDeploymentList {
   return {
     builds_visible: true,
+    pick_required: false,
     picked_deployment_id: PICKED,
-    items: [row(PICKED, status), row(OTHER, 'ready')]
+    items: [row(PICKED, status), row(OTHER, 'ready')],
   }
 }
 
 function statusOf(deploymentId: string) {
   return useDeploymentPickStore().deployments.find(
-    (d) => d.deployment_id === deploymentId
+    (d) => d.deployment_id === deploymentId,
   )?.status
 }
 
 async function loadListing(status: WorkspaceDeployment['status']) {
   vi.spyOn(workspaceApi, 'listDeployments').mockResolvedValue(
-    listingWith(status)
+    listingWith(status),
   )
   await useDeploymentPickStore().load()
 }
@@ -101,43 +102,43 @@ describe('notRunningRefusal', () => {
     {
       name: 'a stopped deployment',
       error: stoppedRefusal(),
-      expected: { deploymentId: PICKED, status: 'stopped', canStart: true }
+      expected: { deploymentId: PICKED, status: 'stopped', canStart: true },
     },
     {
       name: 'a refusal that does not say whether Start brings it back',
       error: stoppedRefusal(PICKED, 'stopped', {}),
-      expected: { deploymentId: PICKED, status: 'stopped', canStart: false }
+      expected: { deploymentId: PICKED, status: 'stopped', canStart: false },
     },
     {
       name: 'a failed deployment',
       error: stoppedRefusal(PICKED, 'failed', { can_start: false }),
-      expected: { deploymentId: PICKED, status: 'failed', canStart: false }
+      expected: { deploymentId: PICKED, status: 'failed', canStart: false },
     },
     {
       name: 'a status the editor does not know',
       error: stoppedRefusal(PICKED, 'unknown'),
-      expected: null
+      expected: null,
     },
     {
       name: 'another platform refusal',
       error: refusal('deployment is outside this project'),
-      expected: null
+      expected: null,
     },
     {
       name: 'a refusal that is not the platform',
       error: refusal(`deployment ${PICKED} is not running (status stopped)`, {
-        type: 'QUEUE_LIMIT'
+        type: 'QUEUE_LIMIT',
       }),
-      expected: null
+      expected: null,
     },
     {
       name: 'a refusal with another status code',
       error: refusal(`deployment ${PICKED} is not running (status stopped)`, {
-        status: 429
+        status: 429,
       }),
-      expected: null
+      expected: null,
     },
-    { name: 'a network error', error: new Error('offline'), expected: null }
+    { name: 'a network error', error: new Error('offline'), expected: null },
   ])('reads $name', ({ error, expected }) => {
     expect(notRunningRefusal(error)).toEqual(expected)
   })
@@ -155,7 +156,7 @@ describe('handledNotRunningDeployment', () => {
     useDeploymentPickStore().switcherMounts = 1
     vi.spyOn(workspaceApi, 'getReleaseUnsupportedPacks').mockResolvedValue({
       release_id: 'r-1',
-      packs: []
+      packs: [],
     })
   })
 
@@ -168,7 +169,7 @@ describe('handledNotRunningDeployment', () => {
 
     expect(store.pickedDeployment).toMatchObject({
       status: 'stopped',
-      can_start: true
+      can_start: true,
     })
     expect(store.switcherOpenAsks).toBe(asksBefore + 1)
   })
@@ -180,7 +181,7 @@ describe('handledNotRunningDeployment', () => {
 
     expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
       status: 'stopped',
-      can_start: false
+      can_start: false,
     })
   })
 
@@ -222,7 +223,7 @@ describe('handledNotRunningDeployment', () => {
 
     expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
       status: 'stopped',
-      can_start: true
+      can_start: true,
     })
   })
 
@@ -231,7 +232,7 @@ describe('handledNotRunningDeployment', () => {
     await loadListing('ready')
     handle(stoppedRefusal())
     vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
-      new Error('offline')
+      new Error('offline'),
     )
 
     await vi.advanceTimersByTimeAsync(DEPLOYMENT_LISTING_CACHE_MS)
@@ -248,7 +249,7 @@ describe('handledNotRunningDeployment', () => {
 
     expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
       status: 'stopped',
-      can_start: true
+      can_start: true,
     })
   })
 
@@ -261,7 +262,7 @@ describe('handledNotRunningDeployment', () => {
 
     expect(workspaceApi.listDeployments).toHaveBeenLastCalledWith('ws-1', {
       startedDeploymentIds: [],
-      refusedDeploymentIds: [PICKED]
+      refusedDeploymentIds: [PICKED],
     })
   })
 
@@ -298,17 +299,17 @@ describe('handledNotRunningDeployment', () => {
     handle(stoppedRefusal())
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'queued'
+      status: 'queued',
     })
     vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
-      new Error('offline')
+      new Error('offline'),
     )
 
     await useDeploymentStartStore().start(PICKED)
 
     expect(useDeploymentPickStore().pickedDeployment).toMatchObject({
       status: 'queued',
-      can_start: false
+      can_start: false,
     })
   })
 
@@ -317,7 +318,7 @@ describe('handledNotRunningDeployment', () => {
     handle(stoppedRefusal())
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'starting'
+      status: 'starting',
     })
     await useDeploymentStartStore().start(PICKED)
     vi.advanceTimersByTime(1)
@@ -335,16 +336,16 @@ describe('handledNotRunningDeployment', () => {
       () =>
         new Promise((resolve) => {
           answerOldListing = resolve
-        })
+        }),
     )
     const oldListing = useDeploymentPickStore().load()
     vi.advanceTimersByTime(1)
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'queued'
+      status: 'queued',
     })
     vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
-      new Error('offline')
+      new Error('offline'),
     )
     await useDeploymentStartStore().start(PICKED)
     vi.advanceTimersByTime(1)
@@ -360,7 +361,7 @@ describe('handledNotRunningDeployment', () => {
     handle(stoppedRefusal())
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'ready'
+      status: 'ready',
     })
 
     await useDeploymentStartStore().start(PICKED)
@@ -374,10 +375,10 @@ describe('handledNotRunningDeployment', () => {
     const runSentAt = Date.now()
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'starting'
+      status: 'starting',
     })
     vi.spyOn(workspaceApi, 'listDeployments').mockRejectedValue(
-      new Error('offline')
+      new Error('offline'),
     )
     await useDeploymentStartStore().start(PICKED)
 
@@ -393,7 +394,7 @@ describe('handledNotRunningDeployment', () => {
     vi.advanceTimersByTime(1)
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'ready'
+      status: 'ready',
     })
     await useDeploymentStartStore().start(PICKED)
     vi.advanceTimersByTime(1)
@@ -409,7 +410,7 @@ describe('handledNotRunningDeployment', () => {
     const runSentAt = Date.now()
     vi.advanceTimersByTime(1)
     vi.spyOn(workspaceApi, 'startDeployment').mockRejectedValue(
-      new WorkspaceApiError('Bad request', 409)
+      new WorkspaceApiError('Bad request', 409),
     )
     await useDeploymentStartStore().start(PICKED)
 
@@ -422,7 +423,7 @@ describe('handledNotRunningDeployment', () => {
     await loadListing('ready')
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'ready'
+      status: 'ready',
     })
     await useDeploymentStartStore().start(PICKED)
     vi.advanceTimersByTime(1)
@@ -458,7 +459,7 @@ describe('handledNotRunningDeployment', () => {
     vi.spyOn(workspaceApi, 'listDeployments').mockReturnValueOnce(
       new Promise((resolve) => {
         answerEarlier = resolve
-      })
+      }),
     )
     const earlier = store.load()
     vi.advanceTimersByTime(1)
@@ -476,7 +477,7 @@ describe('handledNotRunningDeployment', () => {
     vi.advanceTimersByTime(DEPLOYMENT_LISTING_CACHE_MS / 2)
     vi.spyOn(workspaceApi, 'startDeployment').mockResolvedValue({
       deployment_id: PICKED,
-      status: 'queued'
+      status: 'queued',
     })
     await useDeploymentStartStore().start(PICKED)
 

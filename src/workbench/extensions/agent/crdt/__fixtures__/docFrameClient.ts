@@ -36,7 +36,7 @@ interface AwarenessWireData extends CommonWireData {
 function serverFrame<T extends ServerFrameType>(type: T, data: CommonWireData) {
   return {
     type,
-    data: { v: 1, workflow_id: 'wf-1', ...data }
+    data: { v: 1, workflow_id: 'wf-1', ...data },
   }
 }
 
@@ -45,7 +45,7 @@ export function docUpdateFrame(data: DocUpdateWireData = {}) {
     seq: 1,
     lineage_seq: 1,
     update_b64: 'AQ==',
-    ...data
+    ...data,
   })
 }
 
@@ -54,13 +54,13 @@ export function docSubscribedFrame(data: DocSubscribedWireData = {}) {
 }
 
 export function docOpsResultFrame(
-  data: Partial<Record<keyof DocOpsResultData, unknown>> = {}
+  data: Partial<Record<keyof DocOpsResultData, unknown>> = {},
 ) {
   return serverFrame('doc_ops_result', { ok: true, ...data })
 }
 
 export function docResetFrame(
-  data: Partial<Record<keyof DocResetData, unknown>> = {}
+  data: Partial<Record<keyof DocResetData, unknown>> = {},
 ) {
   return serverFrame('doc_reset', {
     ...({
@@ -68,9 +68,9 @@ export function docResetFrame(
       workflow_id: 'wf-1',
       seq: 1,
       lineage_seq: 1,
-      actor: 'system:mint'
+      actor: 'system:mint',
     } satisfies DocResetData),
-    ...data
+    ...data,
   })
 }
 
@@ -79,6 +79,6 @@ export function awarenessFrame(data: AwarenessWireData = {}) {
     actor: 'human:user:tab-a',
     state: {},
     expires_at: 123,
-    ...data
+    ...data,
   })
 }

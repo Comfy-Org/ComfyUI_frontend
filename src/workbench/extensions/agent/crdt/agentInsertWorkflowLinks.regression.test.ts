@@ -2,7 +2,7 @@ import { applyOps, linksMap, mint, project } from '@comfyorg/comfy-multi-player'
 import type {
   DisconnectOp,
   InsertWorkflowOp,
-  WidgetCatalog
+  WidgetCatalog,
 } from '@comfyorg/comfy-multi-player'
 import {
   assert,
@@ -10,7 +10,7 @@ import {
   describe,
   expect,
   it,
-  onTestFinished
+  onTestFinished,
 } from 'vitest'
 import * as Y from 'yjs'
 
@@ -53,13 +53,13 @@ const CATALOG: WidgetCatalog = {
   types: {
     TestLoadImage: { widget_order: [] },
     TestReferenceNode: { widget_order: [] },
-    TestSaveVideo: { widget_order: [] }
-  }
+    TestSaveVideo: { widget_order: [] },
+  },
 }
 
 function insertOp(
   workflow: InsertWorkflowOp['workflow'],
-  opId = 'insert-plain-chain-op'
+  opId = 'insert-plain-chain-op',
 ): InsertWorkflowOp {
   return {
     op_id: opId.padEnd(32, '0'),
@@ -67,7 +67,7 @@ function insertOp(
     base_version: 1,
     stamp: [1, 'agent:test'],
     op: 'insert_workflow',
-    workflow
+    workflow,
   }
 }
 
@@ -88,7 +88,7 @@ function bindProjection(workflowId: string, graph: LGraph) {
       seq: ++seq,
       update,
       actor: 'agent:test',
-      opIds
+      opIds,
     }).applied
     return committed
   }
@@ -98,13 +98,17 @@ function bindProjection(workflowId: string, graph: LGraph) {
 function readInputOrigins(node: LGraphNode) {
   return node.inputs.map((input, index) => ({
     name: input.name,
-    origin: node.getInputLink(index)?.origin_id ?? null
+    origin: node.getInputLink(index)?.origin_id ?? null,
   }))
 }
 
 function docLinkIds(doc: Y.Doc): unknown[] {
   return [...linksMap(doc).values()].map((link) =>
-    link instanceof Y.Array ? link.get(0) : Array.isArray(link) ? link[0] : null
+    link instanceof Y.Array
+      ? link.get(0)
+      : Array.isArray(link)
+        ? link[0]
+        : null,
   )
 }
 
@@ -117,8 +121,8 @@ function expectSafeNumericLinkIds(doc: Y.Doc, count: number): void {
   expect(ids).toHaveLength(count)
   expect(
     ids.every(
-      (id) => typeof id === 'number' && id >= 0 && Number.isSafeInteger(id)
-    )
+      (id) => typeof id === 'number' && id >= 0 && Number.isSafeInteger(id),
+    ),
   ).toBe(true)
 }
 
@@ -143,31 +147,31 @@ describe('a plain insert_workflow batch materializes its links', () => {
         {
           id: 101,
           type: 'TestLoadImage',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [201] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [201] }],
         },
         {
           id: 102,
           type: 'TestReferenceNode',
           inputs: [{ name: 'image', type: 'IMAGE', link: 201 }],
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [202] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [202] }],
         },
         {
           id: 103,
           type: 'TestSaveVideo',
-          inputs: [{ name: 'images', type: 'IMAGE', link: 202 }]
-        }
+          inputs: [{ name: 'images', type: 'IMAGE', link: 202 }],
+        },
       ],
       links: [
         [201, 101, 0, 102, 0, 'IMAGE'],
-        [202, 102, 0, 103, 0, 'IMAGE']
-      ]
+        [202, 102, 0, 103, 0, 'IMAGE'],
+      ],
     }
 
     const host = mint({ nodes: [], links: [] }, CATALOG)
     onTestFinished(() => host.destroy())
     const op = insertOp(workflow)
     expect(applyOps(host, [op], CATALOG).outcomes).toEqual([
-      { op_id: op.op_id, outcome: 'applied' }
+      { op_id: op.op_id, outcome: 'applied' },
     ])
     expectSafeNumericLinkIds(host, 2)
     const expectedLinkIds = docLinkIds(host)
@@ -180,10 +184,10 @@ describe('a plain insert_workflow batch materializes its links', () => {
     const saveVideo = findByType(graph, 'TestSaveVideo')
 
     expect(readInputOrigins(reference)).toEqual([
-      { name: 'image', origin: loadImage.id }
+      { name: 'image', origin: loadImage.id },
     ])
     expect(readInputOrigins(saveVideo)).toEqual([
-      { name: 'images', origin: reference.id }
+      { name: 'images', origin: reference.id },
     ])
     expect(liveLinkIds(graph)).toEqual(expectedLinkIds)
 
@@ -200,10 +204,10 @@ describe('a plain insert_workflow batch materializes its links', () => {
 
     const seedOp = insertOp(
       { nodes: [{ id: 999, type: 'TestSaveVideo' }] },
-      'insert-incremental-seed-op'
+      'insert-incremental-seed-op',
     )
     expect(applyOps(host, [seedOp], CATALOG).outcomes).toEqual([
-      { op_id: seedOp.op_id, outcome: 'applied' }
+      { op_id: seedOp.op_id, outcome: 'applied' },
     ])
 
     const deliver = bindProjection('wf-incremental', graph)
@@ -217,31 +221,31 @@ describe('a plain insert_workflow batch materializes its links', () => {
           {
             id: 111,
             type: 'TestLoadImage',
-            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [301] }]
+            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [301] }],
           },
           {
             id: 112,
             type: 'TestReferenceNode',
-            inputs: [{ name: 'image', type: 'IMAGE', link: 301 }]
-          }
+            inputs: [{ name: 'image', type: 'IMAGE', link: 301 }],
+          },
         ],
-        links: [[301, 111, 0, 112, 0, 'IMAGE']]
+        links: [[301, 111, 0, 112, 0, 'IMAGE']],
       },
-      'insert-incremental-second-op'
+      'insert-incremental-second-op',
     )
     expect(applyOps(host, [secondOp], CATALOG).outcomes).toEqual([
-      { op_id: secondOp.op_id, outcome: 'applied' }
+      { op_id: secondOp.op_id, outcome: 'applied' },
     ])
     expectSafeNumericLinkIds(host, 1)
     const expectedLinkIds = docLinkIds(host)
     expect(deliver(Y.encodeStateAsUpdate(host, before), [secondOp.op_id])).toBe(
-      true
+      true,
     )
 
     const loadImage = findByType(graph, 'TestLoadImage')
     const reference = findByType(graph, 'TestReferenceNode')
     expect(readInputOrigins(reference)).toEqual([
-      { name: 'image', origin: loadImage.id }
+      { name: 'image', origin: loadImage.id },
     ])
     expect(liveLinkIds(graph)).toEqual(expectedLinkIds)
   })
@@ -256,18 +260,18 @@ describe('a plain insert_workflow batch materializes its links', () => {
             id: 1,
             type: 'TestLoadImage',
             outputs: [
-              { name: 'IMAGE', type: 'IMAGE', links: [persistedLinkId] }
-            ]
+              { name: 'IMAGE', type: 'IMAGE', links: [persistedLinkId] },
+            ],
           },
           {
             id: 2,
             type: 'TestSaveVideo',
-            inputs: [{ name: 'images', type: 'IMAGE', link: persistedLinkId }]
-          }
+            inputs: [{ name: 'images', type: 'IMAGE', link: persistedLinkId }],
+          },
         ],
-        links: [[persistedLinkId, 1, 0, 2, 0, 'IMAGE']]
+        links: [[persistedLinkId, 1, 0, 2, 0, 'IMAGE']],
       },
-      CATALOG
+      CATALOG,
     )
     onTestFinished(() => host.destroy())
     const workflow = {
@@ -275,21 +279,21 @@ describe('a plain insert_workflow batch materializes its links', () => {
         {
           id: 101,
           type: 'TestLoadImage',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [201] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [201] }],
         },
         {
           id: 102,
           type: 'TestSaveVideo',
-          inputs: [{ name: 'images', type: 'IMAGE', link: 201 }]
-        }
+          inputs: [{ name: 'images', type: 'IMAGE', link: 201 }],
+        },
       ],
-      links: [[201, 101, 0, 102, 0, 'IMAGE']]
+      links: [[201, 101, 0, 102, 0, 'IMAGE']],
     }
     const firstOp = insertOp(workflow, 'd7b0c03fe2abc909a5c84a6e02d80cdd')
     const secondOp = insertOp(workflow, '589889ae708156b3e33fdf39e3cfb931')
     expect(applyOps(host, [firstOp, secondOp], CATALOG).outcomes).toEqual([
       { op_id: firstOp.op_id, outcome: 'applied' },
-      { op_id: secondOp.op_id, outcome: 'applied' }
+      { op_id: secondOp.op_id, outcome: 'applied' },
     ])
 
     expectSafeNumericLinkIds(host, 3)
@@ -298,11 +302,11 @@ describe('a plain insert_workflow batch materializes its links', () => {
     expect(expectedLinkIds).toContain(persistedLinkId)
     const deliver = bindProjection('wf-colliding-links', graph)
     expect(
-      deliver(Y.encodeStateAsUpdate(host), [firstOp.op_id, secondOp.op_id])
+      deliver(Y.encodeStateAsUpdate(host), [firstOp.op_id, secondOp.op_id]),
     ).toBe(true)
     expect(new Set(liveLinkIds(graph))).toEqual(new Set(expectedLinkIds))
     expect(
-      graph.serialize().links.find(([id]) => id === persistedLinkId)
+      graph.serialize().links.find(([id]) => id === persistedLinkId),
     ).toEqual([persistedLinkId, 1, 0, 2, 0, 'IMAGE'])
   })
 
@@ -313,18 +317,18 @@ describe('a plain insert_workflow batch materializes its links', () => {
     {
       name: 'unsafe integer string',
       mapKey: '9007199254740992',
-      linkId: '9007199254740992'
+      linkId: '9007199254740992',
     },
     { name: 'negative number', mapKey: '-1', linkId: -1 },
     { name: 'fractional number', mapKey: '1.5', linkId: 1.5 },
     {
       name: 'unsafe integer number',
       mapKey: '9007199254740992',
-      linkId: 9_007_199_254_740_992
+      linkId: 9_007_199_254_740_992,
     },
     { name: 'NaN', mapKey: 'NaN', linkId: Number.NaN },
     { name: 'infinity', mapKey: 'Infinity', linkId: Number.POSITIVE_INFINITY },
-    { name: 'missing tuple id', mapKey: '1', linkId: null }
+    { name: 'missing tuple id', mapKey: '1', linkId: null },
   ])('rejects a $name link id', ({ mapKey, linkId }) => {
     const graph = new LGraph()
     const host = mint(
@@ -333,17 +337,17 @@ describe('a plain insert_workflow batch materializes its links', () => {
           {
             id: 1,
             type: 'TestLoadImage',
-            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [linkId] }]
+            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [linkId] }],
           },
           {
             id: 2,
             type: 'TestSaveVideo',
-            inputs: [{ name: 'images', type: 'IMAGE', link: linkId }]
-          }
+            inputs: [{ name: 'images', type: 'IMAGE', link: linkId }],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     onTestFinished(() => host.destroy())
     linksMap(host).set(mapKey, [linkId, 1, 0, 2, 0, 'IMAGE'])
@@ -362,17 +366,17 @@ describe('a plain insert_workflow batch materializes its links', () => {
           {
             id: 1,
             type: 'TestLoadImage',
-            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [9] }]
+            outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [9] }],
           },
           {
             id: 2,
             type: 'TestSaveVideo',
-            inputs: [{ name: 'images', type: 'IMAGE', link: 9 }]
-          }
+            inputs: [{ name: 'images', type: 'IMAGE', link: 9 }],
+          },
         ],
-        links: [[9, 1, 0, 2, 0, 'IMAGE']]
+        links: [[9, 1, 0, 2, 0, 'IMAGE']],
       },
-      CATALOG
+      CATALOG,
     )
     onTestFinished(() => host.destroy())
     const deliver = bindProjection('wf-divergent-link-id', graph)
@@ -395,20 +399,20 @@ describe('a plain insert_workflow batch materializes its links', () => {
         {
           id: 121,
           type: 'TestLoadImage',
-          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [401] }]
+          outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [401] }],
         },
         {
           id: 122,
           type: 'TestReferenceNode',
-          inputs: [{ name: 'image', type: 'IMAGE', link: 401 }]
-        }
+          inputs: [{ name: 'image', type: 'IMAGE', link: 401 }],
+        },
       ],
-      links: [[401, 121, 0, 122, 0, 'IMAGE']]
+      links: [[401, 121, 0, 122, 0, 'IMAGE']],
     }
 
     const firstOp = insertOp(workflow, 'insert-reinsertion-first-op')
     expect(applyOps(host, [firstOp], CATALOG).outcomes).toEqual([
-      { op_id: firstOp.op_id, outcome: 'applied' }
+      { op_id: firstOp.op_id, outcome: 'applied' },
     ])
     const firstLinkId = docLinkIds(host)[0]
     expectSafeNumericLinkIds(host, 1)
@@ -420,7 +424,7 @@ describe('a plain insert_workflow batch materializes its links', () => {
     const loadImage = findByType(graph, 'TestLoadImage')
     const reference = findByType(graph, 'TestReferenceNode')
     expect(readInputOrigins(reference)).toEqual([
-      { name: 'image', origin: loadImage.id }
+      { name: 'image', origin: loadImage.id },
     ])
 
     const projected = project(host, CATALOG)
@@ -437,13 +441,15 @@ describe('a plain insert_workflow batch materializes its links', () => {
       op: 'disconnect',
       link_id: firstLinkId,
       to_node: refNode.id,
-      to_slot: 0
+      to_slot: 0,
     } satisfies DisconnectOp
     expect(applyOps(host, [disconnect], CATALOG).outcomes).toEqual([
-      { op_id: disconnect.op_id, outcome: 'applied' }
+      { op_id: disconnect.op_id, outcome: 'applied' },
     ])
     expect(
-      deliver(Y.encodeStateAsUpdate(host, beforeDisconnect), [disconnect.op_id])
+      deliver(Y.encodeStateAsUpdate(host, beforeDisconnect), [
+        disconnect.op_id,
+      ]),
     ).toBe(true)
     expect(graph._nodes).toHaveLength(2)
     expect(docLinkIds(host)).toEqual([])
@@ -452,15 +458,15 @@ describe('a plain insert_workflow batch materializes its links', () => {
     const beforeReinsertion = Y.encodeStateVector(host)
     const reinsertionOp = insertOp(workflow, 'insert-reinsertion-second-op')
     expect(applyOps(host, [reinsertionOp], CATALOG).outcomes).toEqual([
-      { op_id: reinsertionOp.op_id, outcome: 'applied' }
+      { op_id: reinsertionOp.op_id, outcome: 'applied' },
     ])
     const reinsertedLinkId = docLinkIds(host)[0]
     expectSafeNumericLinkIds(host, 1)
     expect(reinsertedLinkId).not.toBe(firstLinkId)
     expect(
       deliver(Y.encodeStateAsUpdate(host, beforeReinsertion), [
-        reinsertionOp.op_id
-      ])
+        reinsertionOp.op_id,
+      ]),
     ).toBe(true)
 
     expect(graph._nodes).toHaveLength(4)

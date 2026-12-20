@@ -29,10 +29,10 @@ type SerializationNode = Parameters<
 function resolveChoiceValue(
   interiorNode: LGraphNode,
   comboWidget: IBaseWidget,
-  resolverNode: SerializationNode = interiorNode
+  resolverNode: SerializationNode = interiorNode,
 ) {
   const choiceInputIndex = interiorNode.inputs.findIndex(
-    (input) => input.widget?.name === comboWidget.name
+    (input) => input.widget?.name === comboWidget.name,
   )
   if (choiceInputIndex < 0 || !('resolveInput' in resolverNode)) {
     return comboWidget.value
@@ -49,7 +49,7 @@ function onCustomComboCreated(this: LGraphNode) {
   const values = shallowReactive<string[]>([])
   Object.defineProperty(comboWidget.options, 'values', {
     get: () => values,
-    set: () => {}
+    set: () => {},
   })
 
   const updateCombo = () => {
@@ -57,8 +57,8 @@ function onCustomComboCreated(this: LGraphNode) {
       0,
       values.length,
       ...this.widgets!.filter(
-        (w) => w.name.startsWith('option') && w.value
-      ).map((w) => `${w.value}`)
+        (w) => w.name.startsWith('option') && w.value,
+      ).map((w) => `${w.value}`),
     )
     if (useApp().configuringGraph || !this.graph) return
     if (values.includes(`${comboWidget.value}`)) return
@@ -66,7 +66,7 @@ function onCustomComboCreated(this: LGraphNode) {
     comboWidget.callback?.(comboWidget.value)
   }
   comboWidget.callback = useChainCallback(comboWidget.callback, () =>
-    this.applyToGraph!()
+    this.applyToGraph!(),
   )
   this.onAdded = useChainCallback(this.onAdded, function () {
     updateCombo()
@@ -81,11 +81,11 @@ function onCustomComboCreated(this: LGraphNode) {
     const storedWidget = () => {
       const graphId = resolveNodeRootGraphId(
         node,
-        useApp().rootGraphOrUndefined?.id
+        useApp().rootGraphOrUndefined?.id,
       )
       return graphId
         ? useWidgetValueStore().getWidget(
-            widgetId(graphId, node.id, widgetName)
+            widgetId(graphId, node.id, widgetName),
           )
         : undefined
     }
@@ -109,7 +109,7 @@ function onCustomComboCreated(this: LGraphNode) {
         node.widgets.pop()
         node.computeSize(node.size)
         this.callback(v)
-      }
+      },
     })
   }
   const widgets = this.widgets!
@@ -128,8 +128,9 @@ function onCustomComboCreated(this: LGraphNode) {
       widgets
         .slice(2)
         .findIndex(
-          (w) => w.value === resolveChoiceValue(this, comboWidget, resolverNode)
-        )
+          (w) =>
+            w.value === resolveChoiceValue(this, comboWidget, resolverNode),
+        ),
   })
   addOption(this)
 }
@@ -139,7 +140,7 @@ class StubWidget<T extends WidgetValue> extends BaseWidget {
   constructor(
     node: LGraphNode,
     name: string,
-    protected valueGetter: () => T
+    protected valueGetter: () => T,
   ) {
     super({ name, node, options: { socketless: true }, type: 'hidden', y: 0 })
   }
@@ -154,7 +155,7 @@ function connectedInputsFor(node: LGraphNode) {
   return computed(() =>
     node.inputs
       .filter((input) => input.name.startsWith('autogrow.') && input.link)
-      .map((input) => input.label ?? input.localized_name ?? input.name)
+      .map((input) => input.label ?? input.localized_name ?? input.name),
   )
 }
 
@@ -167,21 +168,21 @@ function onCustomIntCreated(this: LGraphNode) {
     set: (v) => {
       this.properties.min = v
       valueWidget.callback?.(valueWidget.value)
-    }
+    },
   })
   Object.defineProperty(valueWidget.options, 'max', {
     get: () => this.properties.max ?? 2 ** 63,
     set: (v) => {
       this.properties.max = v
       valueWidget.callback?.(valueWidget.value)
-    }
+    },
   })
   Object.defineProperty(valueWidget.options, 'step2', {
     get: () => this.properties.step ?? 1,
     set: (v) => {
       this.properties.step = v
       valueWidget.callback?.(valueWidget.value) // for vue reactivity
-    }
+    },
   })
 }
 const DISPLAY_WIDGET_TYPES = new Set(['gradientslider', 'slider', 'knob'])
@@ -214,7 +215,7 @@ function onCustomFloatCreated(this: LGraphNode) {
     },
     set: (v: string) => {
       baseType = v
-    }
+    },
   })
 
   Object.defineProperty(valueWidget.options, 'gradient_stops', {
@@ -222,28 +223,28 @@ function onCustomFloatCreated(this: LGraphNode) {
     get: () => this.properties.gradient_stops,
     set: (v) => {
       this.properties.gradient_stops = v
-    }
+    },
   })
   Object.defineProperty(valueWidget.options, 'min', {
     get: () => this.properties.min ?? -Infinity,
     set: (v) => {
       this.properties.min = v
       valueWidget.callback?.(valueWidget.value)
-    }
+    },
   })
   Object.defineProperty(valueWidget.options, 'max', {
     get: () => this.properties.max ?? Infinity,
     set: (v) => {
       this.properties.max = v
       valueWidget.callback?.(valueWidget.value)
-    }
+    },
   })
   Object.defineProperty(valueWidget.options, 'precision', {
     get: () => nodePrecision() ?? declaredPrecision,
     set: (v) => {
       this.properties.precision = v
       valueWidget.callback?.(valueWidget.value)
-    }
+    },
   })
   Object.defineProperty(valueWidget.options, 'step2', {
     get: () => {
@@ -252,7 +253,7 @@ function onCustomFloatCreated(this: LGraphNode) {
       const places = nodePrecision()
       return places === undefined ? declaredStep : decimalUnit(places)
     },
-    set: (v) => (this.properties.step = v)
+    set: (v) => (this.properties.step = v),
   })
   Object.defineProperty(valueWidget.options, 'round', {
     get: () => {
@@ -266,7 +267,7 @@ function onCustomFloatCreated(this: LGraphNode) {
     set: (v) => {
       this.properties.round = v
       valueWidget.callback?.(valueWidget.value)
-    }
+    },
   })
 }
 
@@ -276,17 +277,17 @@ export const customWidgetsExtension: ComfyExtension = {
     if (nodeData.name === 'CustomCombo')
       nodeType.prototype.onNodeCreated = useChainCallback(
         nodeType.prototype.onNodeCreated,
-        onCustomComboCreated
+        onCustomComboCreated,
       )
     else if (nodeData.name === 'PrimitiveInt')
       nodeType.prototype.onNodeCreated = useChainCallback(
         nodeType.prototype.onNodeCreated,
-        onCustomIntCreated
+        onCustomIntCreated,
       )
     else if (nodeData.name === 'PrimitiveFloat')
       nodeType.prototype.onNodeCreated = useChainCallback(
         nodeType.prototype.onNodeCreated,
-        onCustomFloatCreated
+        onCustomFloatCreated,
       )
   },
   getCustomWidgets() {
@@ -305,7 +306,7 @@ export const customWidgetsExtension: ComfyExtension = {
           if (input.widget?.name !== inputName) return
           input.widget[GET_CONFIG] = () => ['COMBO', { options: values }]
         })
-      }
+      },
     }
-  }
+  },
 }
