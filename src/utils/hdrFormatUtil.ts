@@ -1,5 +1,6 @@
-import { api } from '@/scripts/api'
 import { isHdrImageFilename } from '@comfyorg/shared-frontend-utils/formatUtil'
+
+import { api } from '@/scripts/api'
 
 export function getImageFilenameFromUrl(url: string): string | undefined {
   if (!url) return undefined

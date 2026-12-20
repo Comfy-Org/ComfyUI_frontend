@@ -1,11 +1,10 @@
-import type { Page, Route } from '@playwright/test'
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
   JobsRouteMocker,
 } from '@e2e/fixtures/jobsRouteFixture'
+import type { Page, Route } from '@playwright/test'
 
 const ASSETS_ROUTE_PATTERN = /\/api\/assets(?:\?.*)?$/
 export const TARGET_JOB_ID = '00000000-0000-4000-8000-000000000003'

@@ -1,9 +1,10 @@
 import type { LGraph, LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+
 import type {
   SourceNode,
   TargetNode,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 
 /** The slot a slot menu opened on: an output of a node or a subgraph input, or an input of a node or a subgraph output. */
 export type SlotMenuTarget =

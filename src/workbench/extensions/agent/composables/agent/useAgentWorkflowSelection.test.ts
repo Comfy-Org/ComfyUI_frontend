@@ -1,24 +1,24 @@
-import { useTelemetry } from '@comfyorg/telemetry'
-import { render, waitFor } from '@testing-library/vue'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { render, waitFor } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 
 import { i18n } from '@/i18n'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { OpenWorkflowFailure } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
 import { blankGraph } from '@/scripts/defaultGraph'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { CloudWorkflowListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
+
 import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 import { useAgentWorkflowSelection } from './useAgentWorkflowSelection'
 
@@ -1422,6 +1422,186 @@ describe('historical workflow restoration', () => {
       expect(trackAgentTargetUnavailable).not.toHaveBeenCalled()
       expect(reportError).not.toHaveBeenCalled()
     })
+
+    it('rebuilds an agent draft whose node slots carry a null slot_index', async () => {
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        ...sparseDraft,
+        nodes: [
+          {
+            ...sparseNode,
+            inputs: [
+              { name: 'model', type: 'MODEL', link: null, slot_index: null },
+            ],
+            outputs: [
+              { name: 'LATENT', type: 'LATENT', links: [], slot_index: null },
+            ],
+          },
+        ],
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(panel.targetUnavailable).toBe(false)
+      expect(reportError).not.toHaveBeenCalled()
+      const node = panel.selectedWorkflow?.activeState?.nodes[0]
+      expect(node?.inputs?.[0]).not.toHaveProperty('slot_index')
+      expect(node?.outputs?.[0]).not.toHaveProperty('slot_index')
+    })
+
+    it.for(['inputs', 'outputs'] as const)(
+      'rebuilds an agent draft whose top-level subgraph instance %s carry a null slot_index',
+      async (side) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', {
+          version: 1,
+          state: {
+            lastGroupId: 0,
+            lastNodeId: 1,
+            lastLinkId: 0,
+            lastRerouteId: 0,
+          },
+          nodes: [sparseNode],
+          links: [],
+          subgraphs: [
+            {
+              id: 2,
+              type: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              pos: [0, 0],
+              size: [10, 10],
+              flags: {},
+              order: 0,
+              mode: 0,
+              [side]: [
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'image',
+                  type: 'IMAGE',
+                  slot_index: null,
+                },
+              ],
+            },
+          ],
+        })
+
+        expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+          ready: true,
+          committedWorkflowId: 'wf-draft',
+        })
+
+        expect(panel.targetUnavailable).toBe(false)
+        expect(reportError).not.toHaveBeenCalled()
+      },
+    )
+
+    it('rebuilds an agent draft whose subgraph node declares a model without a url, keeping the declaration', async () => {
+      const declared = [
+        {
+          name: 'remote.safetensors',
+          url: 'https://example.com/remote.safetensors',
+          directory: 'checkpoints',
+        },
+        { name: 'model.safetensors', directory: 'checkpoints', note: 'kept' },
+      ]
+      const { selection, panel, serverDrafts } = setup()
+      serverDrafts.set('wf-draft', {
+        version: 1,
+        state: {
+          lastGroupId: 0,
+          lastNodeId: 1,
+          lastLinkId: 0,
+          lastRerouteId: 0,
+        },
+        nodes: [{ ...sparseNode, properties: { models: declared } }],
+        links: [],
+        models: declared,
+        definitions: {
+          subgraphs: [
+            {
+              id: '4c6f2d1a-8b3e-4f5a-9c7d-1e2f3a4b5c6d',
+              revision: 0,
+              name: 'Blueprint',
+              version: 1,
+              state: {
+                lastGroupId: 0,
+                lastNodeId: 1,
+                lastLinkId: 0,
+                lastRerouteId: 0,
+              },
+              inputNode: { id: -10, bounding: [0, 0, 10, 10] },
+              outputNode: { id: -20, bounding: [0, 0, 10, 10] },
+              inputs: [
+                {
+                  id: '7d1e2f3a-4b5c-4d6e-8f70-8192a3b4c5d6',
+                  name: 'image',
+                  type: 'IMAGE',
+                  slot_index: null,
+                },
+              ],
+              nodes: [
+                {
+                  ...sparseNode,
+                  outputs: [
+                    {
+                      name: 'IMAGE',
+                      type: 'IMAGE',
+                      links: [],
+                      slot_index: null,
+                    },
+                  ],
+                  properties: { models: declared },
+                },
+              ],
+              links: [],
+            },
+          ],
+        },
+      })
+
+      expect(await selection.restoreTarget('wf-draft', () => true)).toEqual({
+        ready: true,
+        committedWorkflowId: 'wf-draft',
+      })
+
+      expect(reportError).not.toHaveBeenCalled()
+      expect(panel.selectedWorkflow?.activeState).toMatchObject({
+        models: declared,
+        nodes: [{ properties: { models: declared } }],
+        definitions: {
+          subgraphs: [{ nodes: [{ properties: { models: declared } }] }],
+        },
+      })
+    })
+
+    it.for([
+      ['has no name', [{ url: 'https://example.com/m.safetensors' }]],
+      ['has a url that is not a url', [{ name: 'm', url: 'not a url' }]],
+    ] as const)(
+      'still calls a draft invalid when a model entry %s',
+      async ([, models]) => {
+        const { selection, panel, serverDrafts } = setup()
+        serverDrafts.set('wf-draft', {
+          ...sparseDraft,
+          nodes: [{ ...sparseNode, properties: { models } }],
+        })
+
+        expect(
+          (await selection.restoreTarget('wf-draft', () => true))
+            .committedWorkflowId,
+        ).toBeNull()
+
+        expect(panel.targetUnavailable).toBe(true)
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_workflow_rebuild_invalid',
+          }),
+        )
+      },
+    )
 
     it('rebuilds an out-of-sync saved workflow from the server instead of calling it unavailable', async () => {
       const {

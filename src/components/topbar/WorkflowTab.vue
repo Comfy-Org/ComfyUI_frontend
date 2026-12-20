@@ -96,38 +96,38 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
+import MenuItems from '@comfyorg/design-system/menu/MenuItems'
+import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useEventListener } from '@vueuse/core'
 import { ContextMenuRoot, ContextMenuTrigger } from 'reka-ui'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import MenuItems from '@comfyorg/design-system/menu/MenuItems'
-import ContextMenuContent from '@comfyorg/design-system/menu/ContextMenuContent'
-import TabsTrigger from '@comfyorg/design-system/tabs/TabsTrigger'
 import {
   usePragmaticDraggable,
   usePragmaticDroppable,
 } from '@/composables/usePragmaticDragAndDrop'
 import { useWorkflowActionsMenu } from '@/composables/useWorkflowActionsMenu'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowThumbnail } from '@/renderer/core/thumbnail/useWorkflowThumbnail'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useWorkflowTabActivityStore } from '@/stores/workflowTabActivityStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { WorkflowMenuItem } from '@/types/workflowMenuItem'
-import { cn } from '@comfyorg/tailwind-utils'
 
+import WorkflowTabPopover from './WorkflowTabPopover.vue'
 import {
   TAB_POPOVER_STATUS_I18N_KEYS,
   resolvePrimaryTabStatus,
   resolveTabPopoverStatuses,
 } from './workflowTabStatus'
-import WorkflowTabPopover from './WorkflowTabPopover.vue'
 import WorkflowTabStatus from './WorkflowTabStatus.vue'
 
 defineOptions({ inheritAttrs: false })

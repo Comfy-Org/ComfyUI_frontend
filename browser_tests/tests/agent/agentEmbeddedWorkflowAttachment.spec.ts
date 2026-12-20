@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentEmbeddedWorkflowAttachmentTest as test } from '@e2e/tests/agent/agentEmbeddedWorkflowAttachmentFixture'
+import { expect } from '@playwright/test'
 
 test(
   'lifts the workflow out of an attached image and reaches the Agent without replacing the active canvas',

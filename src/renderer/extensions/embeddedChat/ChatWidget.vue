@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed } from 'vue'
 
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 
 import ChatConversation from './ChatConversation.vue'

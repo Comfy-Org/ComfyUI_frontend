@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import {
   combineAbortSignals,
   createTimeoutSignal,
@@ -11,6 +9,7 @@ import {
   zListCatalogTemplatesQuery,
 } from '@comfyorg/ingest-types/zod'
 import { until } from '@vueuse/core'
+import { z } from 'zod'
 
 import { isCloud, isDesktop } from '@/platform/distribution/types'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'

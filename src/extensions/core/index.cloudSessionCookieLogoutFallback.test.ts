@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { WatchHandle } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import type { WatchHandle } from 'vue'
 
 import type { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 

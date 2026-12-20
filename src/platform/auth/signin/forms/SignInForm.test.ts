@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import SignInForm from './SignInForm.vue'

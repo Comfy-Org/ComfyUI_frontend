@@ -1,12 +1,11 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-
 import en from '@/locales/en/main.json'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetInputNumberInput from './WidgetInputNumberInput.vue'
 import { registerTestWidget } from './widgetTestUtils'

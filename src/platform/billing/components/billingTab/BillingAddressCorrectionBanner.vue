@@ -16,8 +16,8 @@
 </template>
 
 <script setup lang="ts">
-import Button from '@comfyorg/design-system/button/Button'
 import { BillingBanner } from '@comfyorg/account-ui/billing'
+import Button from '@comfyorg/design-system/button/Button'
 
 import { httpBillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'

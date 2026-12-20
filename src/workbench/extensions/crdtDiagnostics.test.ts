@@ -1,6 +1,12 @@
-import { watch } from 'vue'
 import { mint } from '@comfyorg/comfy-multi-player'
-import { readCrdtSnapshot } from '@/workbench/extensions/agent/crdt/crdtSnapshot'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { watch } from 'vue'
+
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import {
   clearDevEvents,
@@ -8,12 +14,7 @@ import {
   recordDevEvent,
   stringifyDevEvents,
 } from '@/workbench/extensions/agent/crdt/crdtLog'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { readCrdtSnapshot } from '@/workbench/extensions/agent/crdt/crdtSnapshot'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AssistantMessage,
@@ -47,9 +48,9 @@ import type {
   ReportIdentifiers,
   ReportSources,
 } from '@/workbench/extensions/agent/crdt/crdtDebugReport'
-import type { CrdtDebugSnapshot } from '@/workbench/extensions/agent/crdt/crdtSnapshot'
-import type { DevEvent } from '@/workbench/extensions/agent/crdt/crdtLog'
 import { collectCrdtDebugReport } from '@/workbench/extensions/agent/crdt/crdtDebugReport'
+import type { DevEvent } from '@/workbench/extensions/agent/crdt/crdtLog'
+import type { CrdtDebugSnapshot } from '@/workbench/extensions/agent/crdt/crdtSnapshot'
 import { collectMediaUiDiagnostics } from '@/workbench/extensions/agent/crdt/mediaUiDiagnostics'
 const ALL_SOURCES: ReportSources = {
   serverLogs: true,

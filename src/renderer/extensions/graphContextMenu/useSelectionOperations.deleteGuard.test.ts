@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { app } from '@/scripts/app'
 
 /**

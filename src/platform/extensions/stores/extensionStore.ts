@@ -1,10 +1,10 @@
+import type { SettingWriteOutcome } from '@comfyorg/settings-core/settingStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { SettingWriteOutcome } from '@comfyorg/settings-core/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyExtension } from '@/types/comfy'
 
 /**

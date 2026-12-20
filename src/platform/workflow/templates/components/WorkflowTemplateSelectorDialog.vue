@@ -483,6 +483,33 @@
 </template>
 
 <script setup lang="ts">
+import type {
+  TemplateInfo,
+  TemplateTypeFilter,
+} from '@comfyorg/api-client/templateTypes'
+import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
+import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
+import Button from '@comfyorg/design-system/button/Button'
+import Tag from '@comfyorg/design-system/chip/Tag'
+import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
+import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
+import CardTop from '@comfyorg/design-system/content-card/CardTop'
+import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
+import type {
+  NavGroupData,
+  NavItemData,
+} from '@comfyorg/design-system/lib/navigation/types'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
+import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
+import { selectCountBadgeClass } from '@comfyorg/design-system/select.variants'
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useAsyncState, whenever } from '@vueuse/core'
 import {
   computed,
@@ -495,80 +522,55 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useToast } from '@/components/ui/toast/toastStore'
-import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
 
-import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
-import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
-import CardTop from '@comfyorg/design-system/content-card/CardTop'
-import Tag from '@comfyorg/design-system/chip/Tag'
-import PaidTemplateBadge from '@/platform/workflow/templates/components/PaidTemplateBadge.vue'
-import TemplateFilterControls from '@/platform/workflow/templates/components/TemplateFilterControls.vue'
-import WorkflowTemplateDetail from '@/platform/workflow/templates/components/WorkflowTemplateDetail.vue'
-import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
-import TemplatePreview from '@/platform/workflow/templates/components/thumbnails/TemplatePreview.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import TemplateCatalogNotice from '@/platform/workflow/templates/components/TemplateCatalogNotice.vue'
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { selectCountBadgeClass } from '@comfyorg/design-system/select.variants'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
 import AppSpinner from '@/components/common/AppSpinner.vue'
-import BaseModalLayout from '@comfyorg/design-system/layout/BaseModalLayout'
-import LeftSidePanel from '@comfyorg/design-system/navigation/LeftSidePanel'
+import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useIntersectionObserver } from '@/composables/useIntersectionObserver'
-import { useLazyPagination } from '@/platform/workflow/templates/composables/useLazyPagination'
-import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
-import type { LocalTelemetryMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
-import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
-import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { formatCategoryLabel } from '@/platform/assets/utils/categoryLabel'
 import { isCloud } from '@/platform/distribution/types'
-import { isSelfHostedBrowser } from '@/utils/envUtil'
-import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
-import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
+import PaidTemplateBadge from '@/platform/workflow/templates/components/PaidTemplateBadge.vue'
+import TemplateCatalogNotice from '@/platform/workflow/templates/components/TemplateCatalogNotice.vue'
+import TemplateFilterControls from '@/platform/workflow/templates/components/TemplateFilterControls.vue'
+import TemplatePreview from '@/platform/workflow/templates/components/thumbnails/TemplatePreview.vue'
+import WorkflowTemplateDetail from '@/platform/workflow/templates/components/WorkflowTemplateDetail.vue'
+import { useLazyPagination } from '@/platform/workflow/templates/composables/useLazyPagination'
+import { useServerTemplateBrowse } from '@/platform/workflow/templates/composables/useServerTemplateBrowse'
+import { useTemplateFiltering } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import type { LocalTelemetryMode } from '@/platform/workflow/templates/composables/useTemplateFiltering'
+import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
+import { useTemplateModelDownloads } from '@/platform/workflow/templates/composables/useTemplateModelDownloads'
+import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
+import type {
+  TemplateDetailGroup,
+  TemplateDetailRow,
+  TemplateAssetSetup,
+} from '@/platform/workflow/templates/types/templateDetail'
+import {
+  getPreparedSampleInputs,
+  needsTemplateAssetSetup,
+  offersTemplateAssetChoice,
+  resolvePreparedInputAssets,
+} from '@/platform/workflow/templates/utils/templateAssetSetup'
+import {
+  filterTemplatesByType,
+  getTemplateTags,
+  isAppTemplate,
+} from '@/platform/workflow/templates/utils/templateDisplay'
 import {
   TemplateDownloadAgentKey,
   templateDownloadAgentContext,
   withModelSources,
 } from '@/platform/workflow/templates/utils/templateDownloadAgent'
 import type { FailedTemplateDownload } from '@/platform/workflow/templates/utils/templateDownloadAgent'
-import {
-  downloadModel,
-  isModelDownloadable,
-  modelDownloadNeedsFolderPaths,
-} from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { getModelFileKey } from '@/platform/workflow/core/utils/modelRequirements'
-import { useTemplateModelAvailability } from '@/platform/workflow/templates/composables/useTemplateModelAvailability'
-import { useTemplateModelDownloads } from '@/platform/workflow/templates/composables/useTemplateModelDownloads'
-import { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
-import type {
-  TemplateInfo,
-  TemplateTypeFilter,
-} from '@comfyorg/api-client/templateTypes'
-import { TemplateIncludeOnDistributionEnum } from '@comfyorg/api-client/templateTypes'
-import type {
-  TemplateDetailGroup,
-  TemplateDetailRow,
-  TemplateAssetSetup,
-} from '@/platform/workflow/templates/types/templateDetail'
-import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
-import {
-  filterTemplatesByType,
-  getTemplateTags,
-  isAppTemplate,
-} from '@/platform/workflow/templates/utils/templateDisplay'
+import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/utils/templateModelMetadata'
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import type { TemplateModelRequirementDetail } from '@/platform/workflow/templates/utils/templateModelRequirements'
-import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import {
   deriveTemplateModelSetup,
   isModelDownloadCandidate,
@@ -579,19 +581,17 @@ import type {
   TemplateModelSetupResult,
   TemplateModelSetupRow,
 } from '@/platform/workflow/templates/utils/templateModelSetup'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { loadFolderPathsOnce } from '@/platform/workflowErrors/missingModel/folderPathCache'
 import {
-  getPreparedSampleInputs,
-  needsTemplateAssetSetup,
-  offersTemplateAssetChoice,
-  resolvePreparedInputAssets,
-} from '@/platform/workflow/templates/utils/templateAssetSetup'
-import type {
-  NavGroupData,
-  NavItemData,
-} from '@comfyorg/design-system/lib/navigation/types'
-import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
+  downloadModel,
+  isModelDownloadable,
+  modelDownloadNeedsFolderPaths,
+} from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import type { ModelWithUrl } from '@/platform/workflowErrors/missingModel/missingModelDownload'
+import { isSelfHostedBrowser } from '@/utils/envUtil'
 import { formatSize } from '@/utils/formatUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 const { t } = useI18n()
 

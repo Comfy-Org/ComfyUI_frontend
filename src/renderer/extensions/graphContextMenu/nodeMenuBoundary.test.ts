@@ -1,7 +1,8 @@
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   LGraph,
   LGraphCanvas,
@@ -9,9 +10,7 @@ import {
   LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
-import { toGroupId } from '@comfyorg/graph-model/groupId'
 
 import {
   projectLegacyMenu,

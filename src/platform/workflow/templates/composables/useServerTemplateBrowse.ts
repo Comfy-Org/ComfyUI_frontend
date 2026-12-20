@@ -1,14 +1,15 @@
-import { debounce } from 'es-toolkit/compat'
-import { isEqual } from 'es-toolkit'
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
-import type { Ref } from 'vue'
-
+import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
 import type {
   NavGroupData,
   NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
-import type { TemplateTypeFilter } from '@comfyorg/api-client/templateTypes'
+import { isExtensionCategoryKey } from '@comfyorg/shared-frontend-utils/templateCategories'
 import type { TemplateSortMode } from '@comfyorg/shared-frontend-utils/templateFilters'
+import { isEqual } from 'es-toolkit'
+import { debounce } from 'es-toolkit/compat'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import type { Ref } from 'vue'
+
 import { i18n } from '@/i18n'
 import { useTemplateQuery } from '@/platform/workflow/templates/composables/useTemplateQuery'
 import type { TemplateQuery } from '@/platform/workflow/templates/composables/useTemplateQuery'
@@ -18,7 +19,6 @@ import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/reposit
 import { toCatalogTemplateInfo } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
 import { getCategoryIcon } from '@/utils/categoryUtil'
-import { isExtensionCategoryKey } from '@comfyorg/shared-frontend-utils/templateCategories'
 
 type FacetCategory = NonNullable<
   CatalogTemplatesPage['facets']

@@ -48,6 +48,12 @@
 </template>
 
 <script setup lang="ts">
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import {
+  tagRemoveButtonVariants,
+  tagVariants,
+} from '@comfyorg/design-system/tag.variants'
+import { cn } from '@comfyorg/tailwind-utils'
 /**
  * The cloud app's always-editing email tags input, as the team invite uses
  * it: an address is a tag, an invalid one is marked, pasting a list splits it.
@@ -59,13 +65,6 @@ import {
   TagsInputItemText,
   TagsInputRoot,
 } from 'reka-ui'
-
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
-import {
-  tagRemoveButtonVariants,
-  tagVariants,
-} from '@comfyorg/design-system/tag.variants'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import { EMAIL_DELIMITER, isValidEmail, normalizeEmail } from './inviteEmails'
 

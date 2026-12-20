@@ -1,17 +1,18 @@
 vi.mock(import('firebase/auth'))
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
-import type { GlobalSetting } from '@comfyorg/ingest-types'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, ref } from 'vue'
-
-import { fromPartial } from '@total-typescript/shoehorn'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   WebSessionRequestScope,
   WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { GlobalSetting } from '@comfyorg/ingest-types'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, ref } from 'vue'
+
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
+
 import {
   agentConsentErrorTags,
   useAgentConsentStore,

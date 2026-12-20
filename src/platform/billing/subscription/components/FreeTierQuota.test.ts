@@ -1,11 +1,11 @@
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import FreeTierQuota from './FreeTierQuota.vue'
 

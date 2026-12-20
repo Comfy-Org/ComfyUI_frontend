@@ -1,7 +1,3 @@
-import type {
-  Point2D,
-  RectSide as Direction,
-} from '@comfyorg/shared-frontend-utils/geometry'
 import { arrangePlacements } from '@comfyorg/graph-model/arrange/arrange'
 import type {
   AlignAction,
@@ -9,9 +5,12 @@ import type {
   Placement,
   VisualBox,
 } from '@comfyorg/graph-model/arrange/arrange'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  Point2D,
+  RectSide as Direction,
+} from '@comfyorg/shared-frontend-utils/geometry'
 
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import { LGraphNode } from '@/lib/litegraph/src/LGraphNode'

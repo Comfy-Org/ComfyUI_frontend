@@ -1,32 +1,31 @@
-import { useDialogStore } from '@/stores/dialogStore'
-import { useToast } from '@/components/ui/toast/toastStore'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { computed, createApp, defineComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
-
-import { i18n } from '@/i18n'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
-import {
-  isSignedOutPreview,
-  opensAsAppForGuest,
-  rememberGuestShareFiles,
-  takeGuestReturn,
-} from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { i18n } from '@/i18n'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { installGuestViewOnly } from '@/platform/cloud/signedOutPreview/guestViewOnly'
 import {
   markSharedGraphLoaded,
   removeShareSnapshot,
   showSharedGraph,
 } from '@/platform/cloud/signedOutPreview/shareSnapshot'
+import {
+  isSignedOutPreview,
+  opensAsAppForGuest,
+  rememberGuestShareFiles,
+  takeGuestReturn,
+} from '@/platform/cloud/signedOutPreview/signedOutPreview'
 import { useSharedWorkflowUrlLoader as createSharedWorkflowUrlLoader } from '@/platform/workflow/sharing/composables/useSharedWorkflowUrlLoader'
+import { useWorkflowShareService } from '@/platform/workflow/sharing/services/workflowShareService'
 import type { SharedWorkflowPayload } from '@/platform/workflow/sharing/types/shareTypes'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const preservedQueryMocks = vi.hoisted(() => ({
   capturePreservedQuery: vi.fn(),

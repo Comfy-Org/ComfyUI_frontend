@@ -49,11 +49,6 @@
 </template>
 
 <script setup lang="ts">
-import { useEventListener } from '@vueuse/core'
-import type { Raw } from 'vue'
-import { computed, ref, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
@@ -62,6 +57,11 @@ import {
   nodeColorChoiceName,
   nodeColorChoices,
 } from '@comfyorg/graph-model/nodeColorChoices'
+import { useEventListener } from '@vueuse/core'
+import type { Raw } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import type {
   ColorOption as CanvasColorOption,
   LiteGraphCanvasEvent,
@@ -72,9 +72,9 @@ import {
   LiteGraph,
   isColorable,
 } from '@/lib/litegraph/src/litegraph'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
 import { getItemsColorOption } from '@/utils/litegraphUtil'
 
 const { t } = useI18n()
