@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { ChangeTracker } from '@/scripts/changeTracker'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type {
   ComfyNode,
@@ -49,6 +50,17 @@ function toPublishedDefinition<T extends { nodes?: HasProperties[] }>(
   definition: T
 ): T {
   return { ...definition, nodes: definition.nodes?.map(withoutHiddenInputs) }
+}
+
+function toPublishedState(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
+  return {
+    ...state,
+    nodes: state.nodes.map(withoutHiddenInputs),
+    definitions: state.definitions && {
+      ...state.definitions,
+      subgraphs: state.definitions.subgraphs.map(toPublishedDefinition)
+    }
+  } as ComfyWorkflowJSON
 }
 
 async function confirmOverwrite(name: string): Promise<boolean | null> {
@@ -114,20 +126,17 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       const tracker = this.changeTracker
       const state = tracker?.activeState
       if (!tracker || !state) return persist()
-      const sanitized = {
-        ...state,
-        nodes: state.nodes.map(withoutHiddenInputs),
-        definitions: state.definitions && {
-          ...state.definitions,
-          subgraphs: state.definitions.subgraphs.map(toPublishedDefinition)
-        }
-      }
-      tracker.activeState = sanitized as ComfyWorkflowJSON
-      try {
-        return persist()
-      } finally {
-        if (this.changeTracker === tracker) tracker.activeState = state
-      }
+      tracker.activeState = toPublishedState(state)
+      const persisted = persist()
+      tracker.activeState = state
+      return persisted.then((result) => {
+        if (this.changeTracker === tracker && tracker.activeState === state)
+          this.isModified = !ChangeTracker.graphEqual(
+            tracker.initialState,
+            JSON.parse(JSON.stringify(toPublishedState(state)))
+          )
+        return result
+      })
     }
 
     override async save(

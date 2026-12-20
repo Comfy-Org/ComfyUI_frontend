@@ -304,6 +304,61 @@ describe('useSubgraphStore', () => {
     reinserted.configure(saved.nodes[0] as never)
     expect(isInputHidden(reinserted, 'seed')).toBe(false)
     expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
+    expect(workflow.isModified).toBe(false)
+  })
+
+  it('keeps a blueprint modified when it is edited during the save', async () => {
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const source = new LGraphNode('Source')
+    subgraph.add(source)
+    const input = source.addInput('seed', 'INT')
+    const widget = source.addWidget('number', 'seed', 1, () => {})
+    input.widget = { name: widget.name }
+    subgraph.addInput('seed', 'INT')
+    subgraph.inputNode.slots[0].connect(input, source)
+    vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(mockGraph)
+    )
+    await store.publishSubgraph()
+
+    const workflow = useWorkflowStore().getWorkflowByPath(
+      'subgraphs/testname.json'
+    )
+    assert(workflow?.activeState)
+    hideInput(subgraphNode, 'seed')
+    const hiddenNode = subgraphNode.serialize()
+    expect(hiddenNode.properties).toHaveProperty('hiddenInputs', ['seed'])
+    workflow.activeState.nodes = [
+      {
+        ...workflow.activeState.nodes[0],
+        properties: hiddenNode.properties as ComfyNode['properties']
+      }
+    ]
+    for (const definition of (workflow.activeState.definitions?.subgraphs ??
+      []) as { nodes?: unknown[] }[])
+      definition.nodes = [
+        ...(definition.nodes ?? []),
+        { ...hiddenNode, id: 999 }
+      ]
+    vi.mocked(api.storeUserData).mockClear()
+    vi.mocked(api.storeUserData).mockImplementation(async () => {
+      const tracker = workflow.changeTracker
+      assert(tracker?.activeState)
+      tracker.activeState = {
+        ...tracker.activeState,
+        extra: { editedDuringSave: true }
+      }
+      return Response.json({
+        path: 'subgraphs/testname.json',
+        modified: Date.now(),
+        size: 2
+      })
+    })
+
+    await workflow.save({ overwrite: true })
+
+    expect(workflow.isModified).toBe(true)
   })
 
   it('does not publish when existing filenames cannot be checked', async () => {
