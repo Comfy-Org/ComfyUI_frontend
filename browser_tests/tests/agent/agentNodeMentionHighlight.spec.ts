@@ -4,7 +4,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 import {
   canvasNodeEmphasis,
-  vueNodeEmphasis
+  vueNodeEmphasis,
 } from '@e2e/fixtures/helpers/NodeEmphasisHelper'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
@@ -12,13 +12,13 @@ const renderModes = [
   {
     name: 'legacy nodes',
     vueNodesEnabled: false,
-    emphasisCheck: canvasNodeEmphasis
+    emphasisCheck: canvasNodeEmphasis,
   },
   {
     name: 'Vue nodes',
     vueNodesEnabled: true,
-    emphasisCheck: vueNodeEmphasis
-  }
+    emphasisCheck: vueNodeEmphasis,
+  },
 ] as const
 
 for (const mode of renderModes) {
@@ -30,8 +30,8 @@ for (const mode of renderModes) {
         '@canvas',
         '@node',
         '@ui',
-        ...(mode.vueNodesEnabled ? ['@vue-nodes'] : [])
-      ]
+        ...(mode.vueNodesEnabled ? ['@vue-nodes'] : []),
+      ],
     },
     () => {
       test.describe.configure({ timeout: 30_000 })
@@ -41,7 +41,7 @@ for (const mode of renderModes) {
         await comfyPage.nodeOps.clearGraph()
         await comfyPage.nodeOps.addNode('KSampler', undefined, {
           x: 400,
-          y: 300
+          y: 300,
         })
         await comfyPage.nextFrame()
         await agentPanel.open()
@@ -50,17 +50,17 @@ for (const mode of renderModes) {
 
       test('highlights the active mention without changing graph selection', async ({
         agentPanel,
-        comfyPage
+        comfyPage,
       }) => {
         const panel = agentPanel.root
         const nodeMention = panel.getByRole('menuitem', {
           name: 'KSampler',
-          exact: true
+          exact: true,
         })
         const isEmphasized = await mode.emphasisCheck(
           comfyPage,
           'KSampler',
-          panel
+          panel,
         )
 
         const expectEmphasized = async (emphasized: boolean) => {
@@ -75,7 +75,7 @@ for (const mode of renderModes) {
           await panel
             .getByRole('menuitem', {
               name: enMessages.agent.nodes,
-              exact: true
+              exact: true,
             })
             .click()
           await agentPanel.composer.hover()
@@ -101,6 +101,6 @@ for (const mode of renderModes) {
           await expectEmphasized(false)
         })
       })
-    }
+    },
   )
 }

@@ -74,7 +74,7 @@ const shareService = useWorkflowShareService()
 const {
   state: privateAssets,
   isLoading: isLoadingAssets,
-  error: privateAssetsError
+  error: privateAssetsError,
 } = useAsyncState(() => shareService.getShareableAssets(), [])
 
 const hasPrivateAssets = computed(() => privateAssets.value.length > 0)
@@ -82,7 +82,7 @@ const isReady = computed(
   () =>
     !isLoadingAssets.value &&
     !privateAssetsError.value &&
-    (!hasPrivateAssets.value || acknowledged.value)
+    (!hasPrivateAssets.value || acknowledged.value),
 )
 
 watch(
@@ -90,6 +90,6 @@ watch(
   (val) => {
     ready.value = val
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

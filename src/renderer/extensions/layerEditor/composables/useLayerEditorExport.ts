@@ -31,7 +31,7 @@ export function useLayerEditorExport(session: LayerEditorSession) {
     } catch (err) {
       console.warn('[LayerEditor] PSD export failed', err)
       toast.error(t('g.error'), {
-        description: t('layerEditor.exportPsdFailed')
+        description: t('layerEditor.exportPsdFailed'),
       })
     } finally {
       exporting.value = false

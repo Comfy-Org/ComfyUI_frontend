@@ -26,40 +26,40 @@ const allControlOptions: ControlOption[] = [
     mode: 'fixed',
     icon: 'icon-[lucide--pencil-off]',
     title: 'fixed',
-    description: 'fixedDesc'
+    description: 'fixedDesc',
   },
   {
     mode: 'increment',
     text: '+1',
     title: 'increment',
-    description: 'incrementDesc'
+    description: 'incrementDesc',
   },
   {
     mode: 'increment-wrap',
     icon: 'icon-[lucide--repeat]',
     title: 'incrementWrap',
-    description: 'incrementWrapDesc'
+    description: 'incrementWrapDesc',
   },
   {
     mode: 'decrement',
     text: '-1',
     title: 'decrement',
-    description: 'decrementDesc'
+    description: 'decrementDesc',
   },
   {
     mode: 'randomize',
     icon: 'icon-[lucide--shuffle]',
     title: 'randomize',
-    description: 'randomizeDesc'
-  }
+    description: 'randomizeDesc',
+  },
 ]
 
 const controlOptions = computed(() =>
-  allControlOptions.filter((option) => modes.includes(option.mode))
+  allControlOptions.filter((option) => modes.includes(option.mode)),
 )
 
 const widgetControlMode = computed(() =>
-  settingStore.get('Comfy.WidgetControlMode')
+  settingStore.get('Comfy.WidgetControlMode'),
 )
 
 const controlMode = defineModel<ValueControlMode>()

@@ -30,16 +30,16 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
 
       await expect(load3d.getUploadButton('upload 3d model')).toBeVisible()
       await expect(
-        load3d.getUploadButton('upload extra resources')
+        load3d.getUploadButton('upload extra resources'),
       ).toBeVisible()
       await expect(load3d.getUploadButton('clear')).toBeVisible()
 
       await expect(load3d.menuButton).toBeVisible()
 
       await expectElementScreenshot(load3d.node, 'load3d-empty-node.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
-    }
+    },
   )
 
   test(
@@ -59,9 +59,9 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-controls-menu-open.png',
-        { maxDiffPixelRatio: 0.05 }
+        { maxDiffPixelRatio: 0.05 },
       )
-    }
+    },
   )
 
   test(
@@ -79,14 +79,14 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
               | Record<string, string>
               | undefined
             return config?.backgroundColor
-          }, toNodeId(1))
+          }, toNodeId(1)),
         )
         .toBe('#cc3333')
 
       await expectElementScreenshot(load3d.node, 'load3d-red-background.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
-    }
+    },
   )
 
   test(
@@ -94,7 +94,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
     { tag: '@smoke' },
     async ({ load3d }) => {
       await expect(load3d.recordingButton).toBeVisible()
-    }
+    },
   )
 
   test(
@@ -103,7 +103,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
     async ({ comfyPage, load3d }) => {
       const uploadResponsePromise = comfyPage.page.waitForResponse(
         (resp) => resp.url().includes('/upload/') && resp.status() === 200,
-        { timeout: 15000 }
+        { timeout: 15000 },
       )
 
       const fileChooserPromise = comfyPage.page.waitForEvent('filechooser')
@@ -121,9 +121,9 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-uploaded-cube-obj.png',
-        { maxDiffPixelRatio: 0.1 }
+        { maxDiffPixelRatio: 0.1 },
       )
-    }
+    },
   )
 
   test(
@@ -134,13 +134,13 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       expect(canvasBox, 'Canvas bounding box should exist').not.toBeNull()
       const dropPosition = {
         x: canvasBox!.x + canvasBox!.width / 2,
-        y: canvasBox!.y + canvasBox!.height / 2
+        y: canvasBox!.y + canvasBox!.height / 2,
       }
 
       await comfyPage.dragDrop.dragAndDropFile('cube.obj', {
         dropPosition,
         preserveNativePropagation: true,
-        waitForUpload: true
+        waitForUpload: true,
       })
 
       await load3d.waitForModelLoaded()
@@ -151,14 +151,14 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-dropped-cube-obj.png',
-        { maxDiffPixelRatio: 0.1 }
+        { maxDiffPixelRatio: 0.1 },
       )
-    }
+    },
   )
 
   test('Shows model statistics over the viewport while a model is loaded', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     await expect(load3d.node.getByRole('term')).toHaveCount(0)
 
@@ -172,12 +172,12 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expect(load3d.node.getByRole('term')).toHaveText([
         'Vertices',
         'Edges',
-        'Triangles'
+        'Triangles',
       ])
       await expect(load3d.node.getByRole('definition')).toHaveText([
         '8',
         '18',
-        '12'
+        '12',
       ])
     })
 
@@ -190,12 +190,12 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
 
   test('Clicking the clear button keeps its saved value', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     const savedClearValue = async () => {
       const workflow = await comfyPage.workflow.getExportedWorkflow()
       const named = workflow.nodes.find(
-        (node) => node.id === 1
+        (node) => node.id === 1,
       )?.widgets_values_named
       return new Map(Object.entries(named ?? {})).get('clear')
     }
@@ -216,19 +216,19 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       const readBackgroundImage = async () => {
         const properties =
           await node.getProperty<Record<string, { backgroundImage?: string }>>(
-            'properties'
+            'properties',
           )
         return properties['Scene Config']?.backgroundImage ?? ''
       }
 
       expect(
         await readBackgroundImage(),
-        'Scene Config.backgroundImage should start empty'
+        'Scene Config.backgroundImage should start empty',
       ).toBe('')
 
       await test.step('Upload an image via file picker', async () => {
         const uploadResponse = comfyPage.page.waitForResponse(
-          (resp) => resp.url().includes('/upload/') && resp.status() === 200
+          (resp) => resp.url().includes('/upload/') && resp.status() === 200,
         )
         const fileChooser = comfyPage.page.waitForEvent('filechooser')
         await load3d.uploadBackgroundImageButton.click()
@@ -243,7 +243,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       await expectElementScreenshot(
         load3d.node,
         'load3d-background-image-tiled.png',
-        { maxDiffPixelRatio: 0.05 }
+        { maxDiffPixelRatio: 0.05 },
       )
 
       await test.step('Toggling panorama mode updates Scene Config.backgroundRenderMode', async () => {
@@ -260,7 +260,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
         await expectElementScreenshot(
           load3d.node,
           'load3d-background-image-panorama.png',
-          { maxDiffPixelRatio: 0.05 }
+          { maxDiffPixelRatio: 0.05 },
         )
       })
 
@@ -270,7 +270,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
         await expect(load3d.removeBackgroundImageButton).toHaveCount(0)
         await expect(load3d.panoramaModeButton).toHaveCount(0)
       })
-    }
+    },
   )
 
   test(
@@ -283,31 +283,31 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
       const readShowGrid = async () => {
         const properties =
           await node.getProperty<Record<string, { showGrid?: boolean }>>(
-            'properties'
+            'properties',
           )
         return properties['Scene Config']?.showGrid
       }
 
       expect(
         await readShowGrid(),
-        'Load3D workflow should start with grid visible (true or undefined)'
+        'Load3D workflow should start with grid visible (true or undefined)',
       ).not.toBe(false)
       await expectElementScreenshot(load3d.node, 'load3d-grid-visible.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
 
       await load3d.gridToggleButton.click()
       await expect.poll(readShowGrid).toBe(false)
       await expectElementScreenshot(load3d.node, 'load3d-grid-hidden.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
 
       await load3d.gridToggleButton.click()
       await expect.poll(readShowGrid).toBe(true)
       await expectElementScreenshot(load3d.node, 'load3d-grid-visible.png', {
-        maxDiffPixelRatio: 0.05
+        maxDiffPixelRatio: 0.05,
       })
-    }
+    },
   )
 
   test(
@@ -327,7 +327,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
           const now = await census()
           expect(now.workers).toBeGreaterThan(idle.workers)
           expect(now.documentKeydownListeners).toBeGreaterThan(
-            idle.documentKeydownListeners
+            idle.documentKeydownListeners,
           )
         }).toPass({ timeout: 5000 })
         const mounted = await census()
@@ -344,7 +344,7 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
             const now = await census()
             expect(now.workers).toBeLessThan(mounted.workers)
             expect(now.documentKeydownListeners).toBeLessThan(
-              mounted.documentKeydownListeners
+              mounted.documentKeydownListeners,
             )
           }).toPass({ timeout: 5000 })
           return census()
@@ -356,12 +356,12 @@ test.describe('Load3D', { tag: '@vue-nodes' }, () => {
           await expect.poll(census).toEqual(warmedUp)
         })
       }
-    }
+    },
   )
 
   test('Recording controls collapse into a duration chip with a menu after a recording', async ({
     comfyPage,
-    load3d
+    load3d,
   }) => {
     await expect(load3d.recordingButton).toBeVisible()
     await expect(load3d.stopRecordingButton).toHaveCount(0)
@@ -402,7 +402,7 @@ test.describe('Load3D silent 404 on missing output model', () => {
       // Intercept model fetch and return 404 to simulate a missing output file
       // (e.g. shared workflow opened on a machine that never ran it)
       await comfyPage.page.route('**/view?**', (route) =>
-        route.fulfill({ status: 404, body: 'Not Found' })
+        route.fulfill({ status: 404, body: 'Not Found' }),
       )
 
       // This workflow has a Preview3D node with Last Time Model File set,
@@ -415,9 +415,9 @@ test.describe('Load3D silent 404 on missing output model', () => {
       await responsePromise
 
       await expect(comfyPage.toast.withText('Error loading model')).toHaveCount(
-        0
+        0,
       )
-    }
+    },
   )
 
   test(
@@ -426,7 +426,7 @@ test.describe('Load3D silent 404 on missing output model', () => {
     async ({ comfyPage }) => {
       // Intercept with a 500 to simulate a real server error (not 404) — toast must appear
       await comfyPage.page.route('**/view?**', (route) =>
-        route.fulfill({ status: 500, body: 'Internal Server Error' })
+        route.fulfill({ status: 500, body: 'Internal Server Error' }),
       )
 
       const responsePromise = comfyPage.page.waitForResponse('**/view?**')
@@ -435,16 +435,16 @@ test.describe('Load3D silent 404 on missing output model', () => {
 
       await expect
         .poll(() => comfyPage.toast.withText('Error loading model').count(), {
-          timeout: 10000
+          timeout: 10000,
         })
         .toBeGreaterThan(0)
-    }
+    },
   )
 })
 
 test.describe('Load3D initialization failure', () => {
   test('Surfaces a toast when the THREE.WebGLRenderer cannot be created', async ({
-    comfyPage
+    comfyPage,
   }) => {
     // Force `new THREE.WebGLRenderer(...)` inside Load3d to throw by making
     // WebGL getContext() calls return null.
@@ -453,7 +453,7 @@ test.describe('Load3D initialization failure', () => {
         getContext: (
           this: HTMLCanvasElement,
           type: string,
-          options?: unknown
+          options?: unknown,
         ) => unknown
       }
       const original = proto.getContext
@@ -465,7 +465,7 @@ test.describe('Load3D initialization failure', () => {
     await comfyPage.workflow.loadWorkflow('3d/load3d_node')
 
     await expect(
-      comfyPage.toast.withText('Failed to initialize 3D Viewer')
+      comfyPage.toast.withText('Failed to initialize 3D Viewer'),
     ).not.toHaveCount(0)
   })
 })

@@ -6,12 +6,12 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   NODE_PICKING_BANNER_CLEARANCE,
-  useCanvasStore
+  useCanvasStore,
 } from '@/renderer/core/canvas/canvasStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function setup() {
@@ -37,7 +37,7 @@ function setup() {
 describe('canvas node picking', () => {
   it.for([
     { selectedCount: 1, bounds: [60, 160, 130, 140] },
-    { selectedCount: 0, bounds: [60, 160, 360, 300] }
+    { selectedCount: 0, bounds: [60, 160, 360, 300] },
   ])(
     'frames positional bounds with $selectedCount selected nodes',
     ({ selectedCount, bounds }) => {
@@ -51,10 +51,10 @@ describe('canvas node picking', () => {
           0,
           NODE_PICKING_BANNER_CLEARANCE,
           800,
-          600 - NODE_PICKING_BANNER_CLEARANCE
-        ]
+          600 - NODE_PICKING_BANNER_CLEARANCE,
+        ],
       })
-    }
+    },
   )
 
   it('frames below the selection-mode banner so it cannot cover the top node', () => {
@@ -109,7 +109,7 @@ describe('canvas node picking', () => {
     const stop = watch(
       () => store.selectedItems,
       () => pickingAtDeselection.push(store.isPickingNodes),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     onTestFinished(stop)
 

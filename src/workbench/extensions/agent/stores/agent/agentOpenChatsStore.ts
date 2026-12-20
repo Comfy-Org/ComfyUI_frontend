@@ -24,7 +24,7 @@ export const useAgentOpenChatsStore = defineStore('agentOpenChats', () => {
   function rememberIfCurrent(
     workflowId: string,
     threadId: string,
-    expectedVersion: number
+    expectedVersion: number,
   ): boolean {
     if (versionFor(workflowId) !== expectedVersion) return false
     remember(workflowId, threadId)

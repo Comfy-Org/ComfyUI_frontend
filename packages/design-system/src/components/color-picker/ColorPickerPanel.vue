@@ -115,7 +115,7 @@ const {
   greenLabel,
   blueLabel,
   saturationValueLabel,
-  formatLabel
+  formatLabel,
 } = defineProps<{
   alpha?: boolean
   hexLabel: string
@@ -131,13 +131,13 @@ const {
 
 const hsva = defineModel<HSVA>('hsva', { required: true })
 const displayMode = defineModel<'hex' | 'rgba'>('displayMode', {
-  required: true
+  required: true,
 })
 
 const channelLabels = computed(() => ({
   r: redLabel,
   g: greenLabel,
-  b: blueLabel
+  b: blueLabel,
 }))
 
 function updateSaturationValue(saturation: number, value: number) {

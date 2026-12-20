@@ -5,7 +5,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import {
   createRouteMockJob,
-  jobsRouteFixture
+  jobsRouteFixture,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -37,10 +37,10 @@ function dispatchPromptQueueing(page: Page, opts: DispatchOpts = {}) {
     ([batchCount, requestId]) => {
       window.app!.api.dispatchCustomEvent('promptQueueing', {
         batchCount,
-        requestId
+        requestId,
       })
     },
-    [opts.batchCount ?? 1, opts.requestId ?? newRequestId()]
+    [opts.batchCount ?? 1, opts.requestId ?? newRequestId()],
   )
 }
 
@@ -50,17 +50,17 @@ function dispatchPromptQueued(page: Page, opts: DispatchOpts = {}) {
       window.app!.api.dispatchCustomEvent('promptQueued', {
         number: 0,
         batchCount,
-        requestId
+        requestId,
       })
     },
-    [opts.batchCount ?? 1, opts.requestId ?? newRequestId()]
+    [opts.batchCount ?? 1, opts.requestId ?? newRequestId()],
   )
 }
 
 test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
   test.describe('Queuing lifecycle', () => {
     test('promptQueueing event shows a queueing banner', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await dispatchPromptQueueing(comfyPage.page)
 
@@ -70,11 +70,11 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
     })
 
     test('promptQueued upgrades a pending banner to queued', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await dispatchPromptQueueing(comfyPage.page, {
         batchCount: 1,
-        requestId: REQUEST_ID_PRIMARY
+        requestId: REQUEST_ID_PRIMARY,
       })
 
       const banner = bannerLocator(comfyPage.page)
@@ -82,14 +82,14 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
 
       await dispatchPromptQueued(comfyPage.page, {
         batchCount: 1,
-        requestId: REQUEST_ID_PRIMARY
+        requestId: REQUEST_ID_PRIMARY,
       })
 
       await expect(banner).toContainText('queued')
     })
 
     test('promptQueued with batch count > 1 shows plural text', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await dispatchPromptQueued(comfyPage.page, { batchCount: 3 })
 
@@ -100,11 +100,11 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
     })
 
     test('promptQueued with mismatched requestId enqueues a separate queued banner', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await dispatchPromptQueueing(comfyPage.page, {
         batchCount: 1,
-        requestId: REQUEST_ID_PRIMARY
+        requestId: REQUEST_ID_PRIMARY,
       })
 
       const banner = bannerLocator(comfyPage.page)
@@ -112,7 +112,7 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
 
       await dispatchPromptQueued(comfyPage.page, {
         batchCount: 1,
-        requestId: REQUEST_ID_MISMATCH
+        requestId: REQUEST_ID_MISMATCH,
       })
 
       // Pending banner is not upgraded — still shows "queuing".
@@ -120,7 +120,7 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
 
       // After the pending banner auto-dismisses, the queued banner appears.
       await expect(banner).toContainText('queued', {
-        timeout: BANNER_ASSERT_TIMEOUT_MS
+        timeout: BANNER_ASSERT_TIMEOUT_MS,
       })
     })
   })
@@ -137,21 +137,21 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
 
   test.describe('Notification queue (FIFO)', () => {
     test('Second notification shows after first auto-dismisses', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await dispatchPromptQueued(comfyPage.page, {
         batchCount: 1,
-        requestId: REQUEST_ID_PRIMARY
+        requestId: REQUEST_ID_PRIMARY,
       })
       await dispatchPromptQueued(comfyPage.page, {
         batchCount: 2,
-        requestId: REQUEST_ID_SECONDARY
+        requestId: REQUEST_ID_SECONDARY,
       })
 
       const banner = bannerLocator(comfyPage.page)
       await expect(banner).toContainText('Job queued')
       await expect(banner).toContainText('2 jobs added to queue', {
-        timeout: BANNER_ASSERT_TIMEOUT_MS
+        timeout: BANNER_ASSERT_TIMEOUT_MS,
       })
     })
   })
@@ -160,7 +160,7 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
     test('a new run is acknowledged over an outcome banner still on screen', async ({
       comfyPage,
       getWebSocket,
-      jobsRoutes
+      jobsRoutes,
     }) => {
       const failedJobId = 'failed-job-1'
       // mockJobsScenario matches queueStore's own maxHistoryItems (64); the bare
@@ -172,9 +172,9 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
           createRouteMockJob({
             id: failedJobId,
             status: 'failed',
-            execution_end_time: Date.now() + BANNER_MOCK_FINISH_SKEW_MS
-          })
-        ]
+            execution_end_time: Date.now() + BANNER_MOCK_FINISH_SKEW_MS,
+          }),
+        ],
       })
 
       const exec = new ExecutionHelper(comfyPage, await getWebSocket())
@@ -184,7 +184,7 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
 
       const banner = bannerLocator(comfyPage.page)
       await expect(banner).toContainText('failed', {
-        timeout: BANNER_ASSERT_TIMEOUT_MS
+        timeout: BANNER_ASSERT_TIMEOUT_MS,
       })
 
       await dispatchPromptQueueing(comfyPage.page)
@@ -195,11 +195,11 @@ test.describe('Queue notification banners', { tag: ['@ui'] }, () => {
 
   test.describe('Direct queued event (no pending predecessor)', () => {
     test('promptQueued without prior queueing shows queued banner directly', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await dispatchPromptQueued(comfyPage.page, {
         batchCount: 1,
-        requestId: REQUEST_ID_PRIMARY
+        requestId: REQUEST_ID_PRIMARY,
       })
 
       const banner = bannerLocator(comfyPage.page)

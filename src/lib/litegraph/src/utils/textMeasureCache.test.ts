@@ -6,7 +6,7 @@ import { cachedMeasureText, clearTextMeasureCache } from './textMeasureCache'
 function createMockCtx(font = '12px sans-serif'): CanvasRenderingContext2D {
   return fromPartial<CanvasRenderingContext2D>({
     font,
-    measureText: vi.fn((text: string) => ({ width: text.length * 7 }))
+    measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
   })
 }
 
@@ -68,8 +68,8 @@ describe('textMeasureCache', () => {
     vi.stubGlobal(
       'document',
       fromPartial<Document>({
-        fonts: fromPartial<FontFaceSet>(fonts)
-      })
+        fonts: fromPartial<FontFaceSet>(fonts),
+      }),
     )
     vi.resetModules()
     const { cachedMeasureText } = await import('./textMeasureCache')
@@ -81,14 +81,14 @@ describe('textMeasureCache', () => {
     expect(cachedMeasureText(ctx, 'hello')).toBe(35)
     expect(cachedMeasureText(ctx, 'ready')).toBe(35)
     vi.mocked(ctx.measureText).mockReturnValue(
-      fromPartial<TextMetrics>({ width: 51 })
+      fromPartial<TextMetrics>({ width: 51 }),
     )
 
     expect(cachedMeasureText(ctx, 'hello')).toBe(51)
     fonts.status = 'loaded'
     expect([
       cachedMeasureText(ctx, 'hello'),
-      cachedMeasureText(ctx, 'ready')
+      cachedMeasureText(ctx, 'ready'),
     ]).toEqual([51, 51])
   })
 
@@ -96,8 +96,8 @@ describe('textMeasureCache', () => {
     const ctx = createMockCtx('12px sans-serif')
     vi.mocked(ctx.measureText).mockImplementation(() =>
       fromPartial<TextMetrics>({
-        width: ctx.font === '24px monospace' ? 83 : 31
-      })
+        width: ctx.font === '24px monospace' ? 83 : 31,
+      }),
     )
 
     expect([
@@ -105,7 +105,7 @@ describe('textMeasureCache', () => {
       ctx.font,
       cachedMeasureText(ctx, 'hello'),
       cachedMeasureText(ctx, 'hello', '24px monospace'),
-      ctx.font
+      ctx.font,
     ]).toEqual([83, '12px sans-serif', 31, 83, '12px sans-serif'])
   })
 
@@ -116,7 +116,7 @@ describe('textMeasureCache', () => {
     })
 
     expect(() => cachedMeasureText(ctx, 'hello', '24px monospace')).toThrow(
-      'unavailable'
+      'unavailable',
     )
     expect(ctx.font).toBe('12px sans-serif')
     expect(cachedMeasureText(ctx, 'hello', '24px monospace')).toBe(35)

@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex items-start justify-between gap-3 rounded-lg p-4 text-sm',
-        pageLayout ? 'bg-background' : 'bg-secondary'
+        pageLayout ? 'bg-background' : 'bg-secondary',
       )
     "
   >

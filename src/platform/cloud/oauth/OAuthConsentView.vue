@@ -18,7 +18,7 @@
           <h1 class="m-0 text-2xl/tight font-semibold text-foreground">
             {{
               t('oauth.consent.title', {
-                client: challenge.client_display_name
+                client: challenge.client_display_name,
               })
             }}
           </h1>
@@ -35,7 +35,7 @@
             {{
               t('oauth.consent.verifiedNotice', {
                 platform: verified.display_name,
-                host: destinationHost
+                host: destinationHost,
               })
             }}
           </p>
@@ -54,7 +54,7 @@
               {{
                 destinationHost
                   ? t('oauth.consent.unverifiedNotice', {
-                      host: destinationHost
+                      host: destinationHost,
                     })
                   : t('oauth.consent.unverifiedNoticeNoHost')
               }}
@@ -99,7 +99,7 @@
                 'flex w-full cursor-pointer items-center gap-3 border-none bg-transparent p-3 text-left transition-colors',
                 'hover:bg-ink-300',
                 'focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
-                selectedWorkspaceId === workspace.id && 'bg-ink-200'
+                selectedWorkspaceId === workspace.id && 'bg-ink-200',
               )
             "
           >
@@ -242,16 +242,16 @@ import {
   redirectHost,
   submitOAuthConsentDecision,
   verifiedClient,
-  verifiedClientIcon
+  verifiedClientIcon,
 } from '@/platform/cloud/oauth/oauthApi'
 import type {
   OAuthConsentChallenge,
-  OAuthWorkspace
+  OAuthWorkspace,
 } from '@/platform/cloud/oauth/oauthApi'
 import {
   clearOAuthRequestId,
   getOAuthRequestId,
-  isOAuthRequestId
+  isOAuthRequestId,
 } from '@/platform/cloud/oauth/oauthState'
 import OAuthConsentAccountRow from '@/platform/cloud/oauth/OAuthConsentAccountRow.vue'
 import OAuthConsentAccountSignIn from '@/platform/cloud/oauth/OAuthConsentAccountSignIn.vue'
@@ -268,14 +268,14 @@ const { flags } = useFeatureFlags()
 const { userEmail, userPhotoUrl } = useCurrentUser()
 
 function getDefaultWorkspaceId(
-  source: OAuthConsentChallenge | undefined
+  source: OAuthConsentChallenge | undefined,
 ): string | undefined {
   return source?.workspaces.length === 1 ? source.workspaces[0].id : undefined
 }
 
 const challenge = ref<OAuthConsentChallenge | null>(initialChallenge ?? null)
 const selectedWorkspaceId = ref<string | undefined>(
-  getDefaultWorkspaceId(initialChallenge)
+  getDefaultWorkspaceId(initialChallenge),
 )
 const errorMessage = ref('')
 const submitting = ref<'allow' | 'deny' | null>(null)
@@ -300,24 +300,24 @@ const signedInAccount = computed(() => {
     photoUrl:
       sessionEmail.toLowerCase() === userEmail.value?.toLowerCase()
         ? userPhotoUrl.value
-        : null
+        : null,
   }
 })
 
 const resourceName = computed(
   () =>
     challenge.value?.resource_display_name ??
-    t('oauth.consent.resourceFallback')
+    t('oauth.consent.resourceFallback'),
 )
 
 const destinationHost = computed(() =>
-  redirectHost(challenge.value?.redirect_uri)
+  redirectHost(challenge.value?.redirect_uri),
 )
 
 const verified = computed(() =>
   challenge.value && destinationHost.value
     ? verifiedClient(challenge.value)
-    : undefined
+    : undefined,
 )
 
 const verifiedIconClass = computed(() => {
@@ -329,13 +329,13 @@ const selectedWorkspaceIsValid = computed(() =>
   Boolean(
     selectedWorkspaceId.value &&
     challenge.value?.workspaces.some(
-      (workspace) => workspace.id === selectedWorkspaceId.value
-    )
-  )
+      (workspace) => workspace.id === selectedWorkspaceId.value,
+    ),
+  ),
 )
 
 const canAllow = computed(
-  () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value
+  () => Boolean(accountSignIn.value) || selectedWorkspaceIsValid.value,
 )
 
 function scopeLabel(scope: string): string {
@@ -418,7 +418,7 @@ async function submit(decision: 'allow' | 'deny') {
       csrfToken: challenge.value.csrf_token,
       decision,
       workspaceId,
-      expectedRedirectUri: challenge.value.redirect_uri
+      expectedRedirectUri: challenge.value.redirect_uri,
     })
     clearOAuthRequestId()
   } catch (error) {
@@ -440,7 +440,7 @@ async function switchAccount() {
   if (!challenge.value) return
   switchingAccount.value = true
   const signedOut = await useAuthActions().logout({
-    signInPath: switchAccountSignInPath(challenge.value.oauth_request_id)
+    signInPath: switchAccountSignInPath(challenge.value.oauth_request_id),
   })
   if (signedOut === false) switchingAccount.value = false
   else if (signedOut === undefined) window.location.reload()

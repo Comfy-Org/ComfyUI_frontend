@@ -28,7 +28,7 @@ export const configuredSettings: AutoReloadSettings = {
   spent_this_cycle_cents: 5000,
   status: 'on',
   target_credits: 6275,
-  threshold_credits: 1000
+  threshold_credits: 1000,
 }
 
 export const notConfiguredSettings: AutoReloadSettings = {
@@ -41,11 +41,11 @@ export const notConfiguredSettings: AutoReloadSettings = {
   spent_this_cycle_cents: 0,
   status: 'off',
   target_credits: null,
-  threshold_credits: null
+  threshold_credits: null,
 }
 
 export function loaded(
-  overrides: Partial<AutoReloadSettings> = {}
+  overrides: Partial<AutoReloadSettings> = {},
 ): AutoTopUpCardState {
   return { kind: 'loaded', settings: { ...configuredSettings, ...overrides } }
 }

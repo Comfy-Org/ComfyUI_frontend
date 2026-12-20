@@ -1,7 +1,7 @@
 import type {
   LGraph,
   LGraphNode,
-  LLink
+  LLink,
 } from '@comfyorg/graph-model/entityRegistry'
 /**
  * Graph mutations announced as commands from the graph-API funnel they run
@@ -71,7 +71,7 @@ export function onGraphIntent(listener: GraphIntentListener): () => void {
 
 export function withGraphIntentSource<T>(
   source: GraphIntentSource,
-  fn: () => T
+  fn: () => T,
 ): T {
   const previousSource = activeSource
   const previousScope = rootScopedSource
@@ -89,7 +89,7 @@ export function withGraphIntentSource<T>(
 export function withGraphIntentSourceForRootGraph<T>(
   source: GraphIntentSource,
   rootGraph: LGraph,
-  fn: () => T
+  fn: () => T,
 ): T {
   const enclosing = rootScopedSource
   rootScopedSource = { source, rootGraph, enclosing }
@@ -134,14 +134,14 @@ export function collectingSeveredLinks<T>(severed: LinkId[], fn: () => T): T {
  */
 export function emitNodeFieldWrite(
   node: LGraphNode,
-  write: NodeFieldWrite
+  write: NodeFieldWrite,
 ): void {
   if (node.graph?.getNodeById(node.id) !== node) return
   emitGraphIntent({
     type: 'set_node_field',
     graph: node.graph,
     nodeId: node.id,
-    ...write
+    ...write,
   })
 }
 
@@ -159,7 +159,7 @@ export function emitGraphIntent(intent: GraphIntent): void {
       reportError(error, {
         surface: 'graph',
         errorType: 'graph_intent_listener_failed',
-        context: { intent: intent.type, source }
+        context: { intent: intent.type, source },
       })
     }
   }

@@ -275,6 +275,7 @@ jobs:
           ALGOLIA_API_KEY: ${{ secrets.ALGOLIA_API_KEY }}
           ENABLE_MINIFY: 'true'
           USE_PROD_CONFIG: 'true'
+          GENERATE_SOURCEMAP: 'false'
         run: |
           pnpm install --frozen-lockfile
           pnpm build
@@ -294,10 +295,13 @@ jobs:
           cp -r release/dist/* release/comfyui_frontend_package/comfyui_frontend_package/static/
 
       - name: Build pypi package
-        run: python -m build
+        run: python -m build --wheel
         working-directory: release/comfyui_frontend_package
         env:
           COMFYUI_FRONTEND_VERSION: ${{ needs.resolve-version.outputs.target_version }}
+
+      - name: Verify pypi package
+        run: python3 "$RUNNER_TEMP/cicd/verify-pypi-wheel.py" release/comfyui_frontend_package/dist
 
       - name: Publish pypi package
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -327,7 +331,7 @@ jobs:
         check-release-week,
         resolve-version,
         trigger-release-if-needed,
-        publish-pypi
+        publish-pypi,
       ]
     if: always() && needs.resolve-version.result == 'success' && needs.publish-pypi.result == 'success' && (needs.check-release-week.outputs.is_release_week == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest

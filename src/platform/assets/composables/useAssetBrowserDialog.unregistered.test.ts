@@ -13,8 +13,8 @@ describe('useAssetBrowserDialog without a registered modal', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_opening_asset_browser_modal'
-      })
+        errorType: 'failure_opening_asset_browser_modal',
+      }),
     )
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })

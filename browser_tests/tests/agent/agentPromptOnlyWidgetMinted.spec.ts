@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { AgentNonValueWidgetRig } from '@e2e/fixtures/agentNonValueWidgetRig'
 import {
   PROMPT_ONLY_EDITED_SEED,
-  promptOnlyWidgetRigConfig
+  promptOnlyWidgetRigConfig,
 } from '@e2e/fixtures/data/agent/promptOnlyWidget'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
 
@@ -12,12 +12,12 @@ test.describe(
   { tag: ['@cloud', '@agent', '@vue-nodes', '@widget'] },
   () => {
     test('a prompt input omitted from workflow persistence reaches the host and stays visible', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const rig = await AgentNonValueWidgetRig.boot(
         page,
-        promptOnlyWidgetRigConfig
+        promptOnlyWidgetRigConfig,
       )
 
       const nodeId =
@@ -37,20 +37,20 @@ test.describe(
           .toEqual(['applied', 'applied'])
         expect(
           rig.host.projection().nodes.find((node) => String(node.id) === nodeId)
-            ?.widgets_values
+            ?.widgets_values,
         ).toEqual(
           expect.objectContaining({
             seed: PROMPT_ONLY_EDITED_SEED,
-            steps: 20
-          })
+            steps: 20,
+          }),
         )
       })
 
       await test.step('the edited value remains visible on the canvas', async () => {
         await expect(rig.seedField(nodeId)).toHaveValue(
-          String(PROMPT_ONLY_EDITED_SEED)
+          String(PROMPT_ONLY_EDITED_SEED),
         )
       })
     })
-  }
+  },
 )

@@ -16,6 +16,6 @@ export function pressClipTile(tile: HTMLElement, clientX: number) {
   return userEvent.pointer({
     keys: '[MouseLeft>]',
     target: tile,
-    coords: { clientX }
+    coords: { clientX },
   })
 }

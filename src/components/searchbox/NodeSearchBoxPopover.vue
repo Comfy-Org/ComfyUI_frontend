@@ -9,14 +9,14 @@
               'border-0 bg-transparent p-0 shadow-none duration-100',
               useSearchBoxV2
                 ? 'w-full max-w-4xl min-w-lg overflow-visible max-md:min-w-0 sm:max-w-4xl'
-                : 'w-3/5 max-w-3xl min-w-96 sm:max-w-3xl'
+                : 'w-3/5 max-w-3xl min-w-96 sm:max-w-3xl',
             )
           "
           @pointer-down-outside="
             (e) =>
               onRekaPointerDownOutside(
                 { dismissOnPointerDownOutside: dismissable },
-                e
+                e,
               )
           "
           @escape-key-down="
@@ -79,7 +79,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   nodeSearchAgentContext,
-  useCanInstallNodePacks
+  useCanInstallNodePacks,
 } from './nodeSearchAgentContext'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
 import { withNodeAddSource } from '@/platform/telemetry/nodeAdded/nodeAddSource'
@@ -90,7 +90,7 @@ import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useSearchBoxStore } from '@/stores/workspace/searchBoxStore'
 import { LinkReleaseTriggerAction } from '@comfyorg/settings-core/searchBoxTypes'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 
 import NodePreviewCard from '@/components/node/NodePreviewCard.vue'
 
@@ -119,7 +119,7 @@ const enableNodePreview = computed(
   () =>
     useSearchBoxV2.value &&
     settingStore.get('Comfy.NodeSearchBoxImpl.NodePreview') &&
-    windowWidth.value >= MIN_WIDTH_FOR_PREVIEW
+    windowWidth.value >= MIN_WIDTH_FOR_PREVIEW,
 )
 function getNewNodeLocation(): Point {
   return triggerEvent
@@ -129,13 +129,13 @@ function getNewNodeLocation(): Point {
 const nodeFilters = ref<OptionFilterWithValue<ComfyNodeDefImpl, string>[]>([])
 function addFilter(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   const isDuplicate = nodeFilters.value.some(
-    (f) => f.filterDef.id === filter.filterDef.id && f.value === filter.value
+    (f) => f.filterDef.id === filter.filterDef.id && f.value === filter.value,
   )
   if (!isDuplicate) nodeFilters.value.push(filter)
 }
 function removeFilter(filter: OptionFilterWithValue<ComfyNodeDefImpl, string>) {
   nodeFilters.value = nodeFilters.value.filter(
-    (f) => toRaw(f) !== toRaw(filter)
+    (f) => toRaw(f) !== toRaw(filter),
   )
 }
 function clearFilters() {
@@ -154,8 +154,8 @@ function askAgentAboutSearch(query: string) {
   closeDialog()
   void askAgentPort.askAgentAboutIssues(
     nodeSearchAgentContext(query, 'node search', {
-      canInstallPacks: canInstallPacks.value
-    })
+      canInstallPacks: canInstallPacks.value,
+    }),
   )
 }
 const canvasStore = useCanvasStore()
@@ -165,16 +165,16 @@ function addNode(
   dragEvent = (pointerType.value === null ? triggerEvent : null) ??
     new MouseEvent('click', {
       clientX: pointerX.value,
-      clientY: pointerY.value
-    })
+      clientY: pointerY.value,
+    }),
 ) {
   const followCursor = settingStore.get('Comfy.NodeSearchBoxImpl.FollowCursor')
   const node = withNodeAddSource('search_modal', () =>
     litegraphService.addNodeOnGraph(
       nodeDef,
       { pos: getNewNodeLocation() },
-      { ghost: useSearchBoxV2.value && followCursor, dragEvent }
-    )
+      { ghost: useSearchBoxV2.value && followCursor, dragEvent },
+    ),
   )
   if (!node) return
 
@@ -236,7 +236,7 @@ function showNewSearchBox(e: CanvasPointerEvent | null) {
     const dataType = firstLink.fromSlot.type?.toString() ?? ''
     addFilter({
       filterDef: filter,
-      value: dataType
+      value: dataType,
     })
   }
 
@@ -261,7 +261,7 @@ function showContextMenu(e: CanvasPointerEvent) {
     showSearchBox: () => {
       cancelResetOnContextClose()
       showSearchBox(e)
-    }
+    },
   }
   const afterRerouteId = firstLink.fromReroute?.id
   const connectionOptions =
@@ -272,7 +272,7 @@ function showContextMenu(e: CanvasPointerEvent) {
   const canvas = canvasStore.getCanvas()
   const menu = canvas.showConnectionMenu({
     ...connectionOptions,
-    ...commonOptions
+    ...commonOptions,
   })
 
   if (!menu) {
@@ -306,7 +306,7 @@ function showContextMenu(e: CanvasPointerEvent) {
       revealSlotForDroppedLink(node)
       canvas.linkConnector.connectToNode(node, e)
     },
-    options
+    options,
   )
 
   // Reset when the context menu is closed
@@ -314,7 +314,7 @@ function showContextMenu(e: CanvasPointerEvent) {
     menu.controller.signal,
     'abort',
     reset,
-    options
+    options,
   )
 }
 
@@ -329,7 +329,7 @@ watchEffect(() => {
   useEventListener(
     canvas.linkConnector.events,
     'dropped-on-canvas',
-    handleDroppedOnCanvas
+    handleDroppedOnCanvas,
   )
 })
 
@@ -348,11 +348,11 @@ function canvasEventHandler(e: LiteGraphCanvasEvent) {
 }
 
 const linkReleaseAction = computed(() =>
-  settingStore.get('Comfy.LinkRelease.Action')
+  settingStore.get('Comfy.LinkRelease.Action'),
 )
 
 const linkReleaseActionShift = computed(() =>
-  settingStore.get('Comfy.LinkRelease.ActionShift')
+  settingStore.get('Comfy.LinkRelease.ActionShift'),
 )
 
 // Prevent normal LinkConnector reset (called by CanvasPointer.finally)
@@ -365,7 +365,7 @@ function cancelNextReset(e: CustomEvent<CanvasPointerEvent>) {
   const canvas = canvasStore.getCanvas()
   canvas.linkConnector.state.snapLinksPos = [e.detail.canvasX, e.detail.canvasY]
   useEventListener(canvas.linkConnector.events, 'reset', preventDefault, {
-    once: true
+    once: true,
   })
 }
 

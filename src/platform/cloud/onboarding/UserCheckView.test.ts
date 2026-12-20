@@ -8,12 +8,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getSurveyCompletedStatus,
-  getUserCloudStatus
+  getUserCloudStatus,
 } from '@/platform/cloud/onboarding/auth'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
 import {
   captureSafeExtensionBoot,
-  isSafeExtensionBoot
+  isSafeExtensionBoot,
 } from '@/platform/customNodes/safeExtensionBoot'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
 
@@ -26,19 +26,19 @@ vi.mock(import('@/composables/useErrorHandling'))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/cloud/onboarding/auth'), () => ({
   getUserCloudStatus: vi.fn(() => new Promise<never>(() => {})),
-  getSurveyCompletedStatus: vi.fn(() => new Promise<never>(() => {}))
+  getSurveyCompletedStatus: vi.fn(() => new Promise<never>(() => {})),
 }))
 vi.mock(import('@/platform/cloud/onboarding/desktopLoginRedemption'), () => ({
-  hasPendingDesktopLoginCode: vi.fn(() => false)
+  hasPendingDesktopLoginCode: vi.fn(() => false),
 }))
 
 function renderView() {
   return render(UserCheckView, {
     global: {
       plugins: [
-        createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
-      ]
-    }
+        createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
+      ],
+    },
   })
 }
 
@@ -50,13 +50,13 @@ describe('UserCheckView', () => {
 
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
     expect(vi.mocked(console.warn).mock.calls.flat().join(' ')).not.toContain(
-      'Failed to resolve component: CloudWaitlistViewSkeleton'
+      'Failed to resolve component: CloudWaitlistViewSkeleton',
     )
   })
 
   it.for([
     { startPath: '/cloud/user-check?safe=1', safeMode: true },
-    { startPath: '/cloud/user-check', safeMode: false }
+    { startPath: '/cloud/user-check', safeMode: false },
   ])(
     'returns to the requested workspace with the same safe mode (safe mode: $safeMode)',
     async ({ startPath, safeMode }) => {
@@ -71,7 +71,7 @@ describe('UserCheckView', () => {
       captureSafeExtensionBoot()
       const location = {
         href: new URL('/cloud/user-check', origin).href,
-        origin
+        origin,
       }
       vi.stubGlobal('location', location)
       vi.mocked(useFeatureFlags().flags).onboardingSurveyEnabled = true
@@ -81,23 +81,23 @@ describe('UserCheckView', () => {
         fromPartial({
           query: {
             previousFullPath: encodeURIComponent(
-              '/?workspace=workspace-a&workspace_open=1#graph'
-            )
-          }
-        })
+              '/?workspace=workspace-a&workspace_open=1#graph',
+            ),
+          },
+        }),
       )
 
       renderView()
 
       await vi.waitFor(() =>
-        expect(new URL(location.href, origin).pathname).toBe('/')
+        expect(new URL(location.href, origin).pathname).toBe('/'),
       )
       const nextUrl = new URL(location.href, origin)
       expect(nextUrl.searchParams.get('workspace')).toBe('workspace-a')
       expect(nextUrl.searchParams.get('workspace_open')).toBe('1')
       expect(nextUrl.hash).toBe('#graph')
       expect(isSafeExtensionBoot(nextUrl.search)).toBe(safeMode)
-    }
+    },
   )
 
   it.for([true, false])(
@@ -111,7 +111,7 @@ describe('UserCheckView', () => {
       const location = { href: '' }
       vi.stubGlobal('location', location)
       vi.mocked(useRoute).mockReturnValueOnce(
-        fromPartial({ query: { inviteToken: 'invite-1' }, hash: '#section' })
+        fromPartial({ query: { inviteToken: 'invite-1' }, hash: '#section' }),
       )
 
       renderView()
@@ -121,11 +121,11 @@ describe('UserCheckView', () => {
           expect.objectContaining({
             name: 'cloud-desktop-login',
             query: { inviteToken: 'invite-1' },
-            hash: '#section'
-          })
-        )
+            hash: '#section',
+          }),
+        ),
       )
       expect(location.href).toBe('')
-    }
+    },
   )
 })

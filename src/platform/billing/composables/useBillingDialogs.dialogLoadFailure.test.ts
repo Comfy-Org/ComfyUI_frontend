@@ -12,19 +12,19 @@ vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isDesktop: false,
-  isCloud: true
+  isCloud: true,
 }))
 vi.mock(
   import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'),
   () => {
     throw new TypeError('Failed to fetch dynamically imported module')
-  }
+  },
 )
 vi.mock(
   import('@/platform/billing/components/InsufficientCreditsMemberDialog.vue'),
   () => {
     throw new TypeError('Failed to fetch dynamically imported module')
-  }
+  },
 )
 
 const { useBillingDialogs } =
@@ -36,7 +36,7 @@ describe('showTopUpCreditsDialog when a dialog chunk fails to load', () => {
 
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
     expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
-      'credits.topUp.dialogLoadFailed'
+      'credits.topUp.dialogLoadFailed',
     )
   })
 
@@ -49,7 +49,7 @@ describe('showTopUpCreditsDialog when a dialog chunk fails to load', () => {
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
     expect(useToast().error).toHaveBeenCalledExactlyOnceWith(
       'credits.insufficient.memberTitle',
-      { description: 'credits.insufficient.memberDescription' }
+      { description: 'credits.insufficient.memberDescription' },
     )
   })
 })

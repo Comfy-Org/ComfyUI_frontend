@@ -18,7 +18,7 @@ const EMPTY_MARGIN = 80
 function wait(comfyPage: ComfyPage, ms: number) {
   return comfyPage.page.evaluate(
     (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
-    ms
+    ms,
   )
 }
 
@@ -35,7 +35,7 @@ function readView(comfyPage: ComfyPage) {
       scale: ds.scale,
       x: ds.offset[0],
       y: ds.offset[1],
-      zoomSpeed: zoom_speed
+      zoomSpeed: zoom_speed,
     }
   })
 }
@@ -47,34 +47,34 @@ function selectedCount(comfyPage: ComfyPage) {
 function expectSteps(values: number[], steps: number[], digits: number) {
   expect(values).toHaveLength(steps.length + 1)
   steps.forEach((step, index) =>
-    expect(values[index + 1] - values[index]).toBeCloseTo(step, digits)
+    expect(values[index + 1] - values[index]).toBeCloseTo(step, digits),
   )
 }
 
 function expectZoomSteps(
   scales: number[],
   zoomSpeed: number,
-  notches: number[]
+  notches: number[],
 ) {
   expect(zoomSpeed).toBeGreaterThan(1)
   expectSteps(
     scales.map(Math.log),
     notches.map((count) => count * Math.log(zoomSpeed)),
-    5
+    5,
   )
 }
 
 async function nudgeAxes(comfyPage: ComfyPage, scale: number) {
   const gridSpacing = await comfyPage.settings.getSetting<number>(
-    'Comfy.SnapToGrid.GridSize'
+    'Comfy.SnapToGrid.GridSize',
   )
   const slotSpacing = await comfyPage.page.evaluate(
-    () => window.LiteGraph!.NODE_SLOT_HEIGHT
+    () => window.LiteGraph!.NODE_SLOT_HEIGHT,
   )
   const travel = (NUDGE_STEPS * NUDGE_DISTANCE) / scale
   return [
     { name: 'x', index: 0, travel, snapAllowance: gridSpacing },
-    { name: 'y', index: 1, travel: travel / 2, snapAllowance: slotSpacing }
+    { name: 'y', index: 1, travel: travel / 2, snapAllowance: slotSpacing },
   ]
 }
 
@@ -88,10 +88,10 @@ async function findEmptyPoint(comfyPage: ComfyPage) {
         [-margin, 0, margin].every((dy) => {
           const [graphX, graphY] = canvas.ds.convertCanvasToOffset([
             x + dx - rect.left,
-            y + dy - rect.top
+            y + dy - rect.top,
           ])
           return !graph.getNodeOnPos(graphX, graphY)
-        })
+        }),
       )
     for (let y = rect.top + rect.height / 2; y < rect.bottom - 200; y += 20) {
       for (let x = rect.left + rect.width / 2; x < rect.right - 400; x += 20) {
@@ -222,7 +222,7 @@ export async function measureNodeNudges(comfyPage: ComfyPage, name: string) {
     directions.push(direction)
     await mouse.move(
       grip.x + from * NUDGE_DISTANCE,
-      grip.y + (from * NUDGE_DISTANCE) / 2
+      grip.y + (from * NUDGE_DISTANCE) / 2,
     )
     await mouse.down()
     for (let step = 1; step <= NUDGE_STEPS; step++) {
@@ -245,9 +245,9 @@ export async function measureNodeNudges(comfyPage: ComfyPage, name: string) {
       const traveled = direction * axis.travel
       expect(
         Math.abs(moved - traveled),
-        `nudge ${nudge} moved ${moved} on ${axis.name}, pointer travelled ${traveled}`
+        `nudge ${nudge} moved ${moved} on ${axis.name}, pointer travelled ${traveled}`,
       ).toBeLessThan(axis.snapAllowance)
-    })
+    }),
   )
   return measurement
 }

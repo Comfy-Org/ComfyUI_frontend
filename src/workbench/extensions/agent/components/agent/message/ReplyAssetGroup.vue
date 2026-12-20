@@ -9,7 +9,7 @@ import {
   ref,
   toValue,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -23,27 +23,27 @@ import ImageCompareDialog from '@comfyorg/design-system/media/ImageCompareDialog
 import {
   findOutputAsset,
   findServerPreviewUrl,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { useDialogStore } from '@/stores/dialogStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
 import {
   AGENT_TURN_COMPARE_PAIRS,
-  useBoundComparePairs
+  useBoundComparePairs,
 } from '@/workbench/extensions/agent/composables/agent/useBoundComparePairs'
 import {
   trackCompareInspection,
-  trackCompareTile
+  trackCompareTile,
 } from '@/workbench/extensions/agent/utils/compareTelemetry'
 import type {
   ReplyAsset,
-  ReplyVisualAsset as ReplyVisualAssetData
+  ReplyVisualAsset as ReplyVisualAssetData,
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
   isReplyAudioAsset,
   isReplyVisualAsset,
-  replyAssetResultItem
+  replyAssetResultItem,
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import ReplyAudioAssetGroup from './ReplyAudioAssetGroup.vue'
 import ReplyVisualAsset from './ReplyVisualAsset.vue'
@@ -63,7 +63,7 @@ const collapsible = computed(() => visual.value.length > COLLAPSED_COUNT)
 const visibleVisual = computed(() =>
   expanded.value || !collapsible.value
     ? visual.value
-    : visual.value.slice(0, COLLAPSED_COUNT)
+    : visual.value.slice(0, COLLAPSED_COUNT),
 )
 
 const multi = computed(() => visual.value.length > 1)
@@ -72,12 +72,12 @@ const AUDIO_COLLAPSED_COUNT = 5
 
 const audioExpanded = ref(false)
 const audioCollapsible = computed(
-  () => audio.value.length > AUDIO_COLLAPSED_COUNT
+  () => audio.value.length > AUDIO_COLLAPSED_COUNT,
 )
 const visibleAudio = computed(() =>
   audioExpanded.value || !audioCollapsible.value
     ? audio.value
-    : audio.value.slice(0, AUDIO_COLLAPSED_COUNT)
+    : audio.value.slice(0, AUDIO_COLLAPSED_COUNT),
 )
 
 const gridColsClass = computed(() => {
@@ -93,7 +93,7 @@ const unavailableUrls = ref(new Set<string>())
 const injectedComparePairs = inject(AGENT_TURN_COMPARE_PAIRS, () => [])
 const { boundCompareFor, dismissCompareFor } = useBoundComparePairs(
   () => assets,
-  () => toValue(injectedComparePairs)
+  () => toValue(injectedComparePairs),
 )
 const inspectedCompareUrl = ref<string | null>(null)
 
@@ -105,7 +105,7 @@ function markCompareFailed(asset: ReplyVisualAssetData): void {
 const compareGridClass = computed(() =>
   multi.value
     ? '@container-size aspect-square overflow-hidden rounded-lg bg-accent'
-    : undefined
+    : undefined,
 )
 const compareMaxHeight = computed(() => (multi.value ? '100cqh' : undefined))
 
@@ -113,14 +113,14 @@ const visibleTiles = computed(() =>
   visibleVisual.value.map((asset) => ({
     asset,
     name: asset.label ?? asset.filename,
-    compare: boundCompareFor(asset)
-  }))
+    compare: boundCompareFor(asset),
+  })),
 )
 
 const comparePositions = ref<Record<string, number>>({})
 const inspectedCompare = computed(() => {
   const asset = visual.value.find(
-    (candidate) => candidate.url === inspectedCompareUrl.value
+    (candidate) => candidate.url === inspectedCompareUrl.value,
   )
   const bound = asset ? boundCompareFor(asset) : null
   return asset && bound
@@ -144,17 +144,17 @@ function markUnavailable(asset: ReplyVisualAssetData): void {
 
 const galleryAssets = computed(() =>
   visual.value.filter(
-    (asset) => asset.kind !== '3D' && !unavailableUrls.value.has(asset.url)
-  )
+    (asset) => asset.kind !== '3D' && !unavailableUrls.value.has(asset.url),
+  ),
 )
 const galleryItems = computed(() =>
-  galleryAssets.value.map(replyAssetResultItem)
+  galleryAssets.value.map(replyAssetResultItem),
 )
 const galleryUrl = ref<string | null>(null)
 const galleryIndex = computed(() =>
   galleryUrl.value === null
     ? -1
-    : galleryAssets.value.findIndex((asset) => asset.url === galleryUrl.value)
+    : galleryAssets.value.findIndex((asset) => asset.url === galleryUrl.value),
 )
 
 function setGalleryIndex(index: number): void {
@@ -251,15 +251,15 @@ function loadModelThumbnail(
     attempts = 0,
     busyAttempts = 0,
     checkServerPreview = true,
-    generateOnPreviewMiss = true
-  }: ThumbnailLoadOptions = {}
+    generateOnPreviewMiss = true,
+  }: ThumbnailLoadOptions = {},
 ): void {
   const controller = markRaw(new AbortController())
   thumbnailState.value[url] = {
     phase: 'loading',
     controller,
     attempts,
-    busyAttempts
+    busyAttempts,
   }
 
   const previewLookup = checkServerPreview
@@ -274,10 +274,10 @@ function loadModelThumbnail(
           controller,
           attempts,
           busyAttempts,
-          generateOnPreviewMiss
+          generateOnPreviewMiss,
         },
-        preview
-      )
+        preview,
+      ),
     )
     .catch(() => {
       if (!mounted || !owns(url, controller)) return
@@ -287,7 +287,7 @@ function loadModelThumbnail(
 
 async function handlePreviewLookup(
   load: ActiveThumbnailLoad,
-  preview: string | null
+  preview: string | null,
 ): Promise<void> {
   const { url, filename, controller, attempts, busyAttempts } = load
   if (!mounted || !owns(url, controller)) return
@@ -299,7 +299,7 @@ async function handlePreviewLookup(
     scheduleThumbnailLoad(url, filename, {
       attempts,
       busyAttempts,
-      delay: THUMBNAIL_RETRY_DELAY_MS
+      delay: THUMBNAIL_RETRY_DELAY_MS,
     })
     return
   }
@@ -314,7 +314,7 @@ async function handlePreviewLookup(
 
 function publishThumbnailResult(
   load: ActiveThumbnailLoad,
-  result: ModelThumbnailResult
+  result: ModelThumbnailResult,
 ): void {
   const { url, filename, attempts, busyAttempts } = load
   if (result.status === 'rendered') {
@@ -333,27 +333,27 @@ function scheduleThumbnailLoad(
     attempts,
     busyAttempts,
     delay,
-    checkServerPreview = true
+    checkServerPreview = true,
   }: {
     attempts: number
     busyAttempts: number
     delay: number
     checkServerPreview?: boolean
-  }
+  },
 ): void {
   const timeout = setTimeout(() => {
     if (!mounted) return
     loadModelThumbnail(url, filename, {
       attempts,
       busyAttempts,
-      checkServerPreview
+      checkServerPreview,
     })
   }, delay)
   thumbnailState.value[url] = {
     phase: 'retryPending',
     timeout: markRaw(timeout),
     attempts,
-    busyAttempts
+    busyAttempts,
   }
 }
 
@@ -362,7 +362,7 @@ function scheduleThumbnailRetry(
   filename: string,
   attempts: number,
   busyAttempts = 0,
-  status: 'failed' | 'busy' = 'failed'
+  status: 'failed' | 'busy' = 'failed',
 ): void {
   if (
     (status === 'failed' && attempts >= MAX_THUMBNAIL_RETRIES) ||
@@ -377,14 +377,14 @@ function scheduleThumbnailRetry(
     status === 'busy'
       ? Math.min(
           THUMBNAIL_RETRY_DELAY_MS * 2 ** busyAttempts,
-          MAX_THUMBNAIL_BUSY_DELAY_MS
+          MAX_THUMBNAIL_BUSY_DELAY_MS,
         )
       : THUMBNAIL_RETRY_DELAY_MS
   scheduleThumbnailLoad(url, filename, {
     attempts: nextAttempts,
     busyAttempts: nextBusyAttempts,
     delay,
-    checkServerPreview: status !== 'busy'
+    checkServerPreview: status !== 'busy',
   })
 }
 
@@ -395,7 +395,7 @@ function hideThumbnail(url: string): void {
   thumbnailState.value[url] = {
     phase: 'paused',
     attempts: state && 'attempts' in state ? state.attempts : 0,
-    busyAttempts: state && 'busyAttempts' in state ? state.busyAttempts : 0
+    busyAttempts: state && 'busyAttempts' in state ? state.busyAttempts : 0,
   }
 }
 
@@ -405,7 +405,7 @@ function showThumbnail(url: string, filename: string): void {
   else if (state.phase === 'paused') {
     loadModelThumbnail(url, filename, {
       attempts: state.attempts,
-      busyAttempts: state.busyAttempts
+      busyAttempts: state.busyAttempts,
     })
   }
 }
@@ -413,7 +413,7 @@ function showThumbnail(url: string, filename: string): void {
 watch(
   () => [
     ...visibleVisual.value.filter((asset) => asset.kind === '3D'),
-    ...visibleAudio.value
+    ...visibleAudio.value,
   ],
   (lookups) => {
     if (!isAssetPreviewSupported()) return
@@ -436,11 +436,11 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue')
+  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
 )
 
 function refreshModelThumbnail(asset: ReplyAsset): void {
@@ -448,7 +448,7 @@ function refreshModelThumbnail(asset: ReplyAsset): void {
   if (!mounted || !isAssetPreviewSupported() || state?.phase === 'ready') return
   cancelThumbnailState(state)
   loadModelThumbnail(asset.url, asset.filename, {
-    generateOnPreviewMiss: false
+    generateOnPreviewMiss: false,
   })
 }
 
@@ -466,8 +466,8 @@ function inspect(asset: ReplyVisualAssetData): void {
       props: { modelUrl: asset.url },
       dialogComponentProps: {
         ...LOAD3D_VIEWER_DIALOG_PROPS,
-        onClose: () => refreshModelThumbnail(asset)
-      }
+        onClose: () => refreshModelThumbnail(asset),
+      },
     })
     return
   }
@@ -528,7 +528,7 @@ function inspect(asset: ReplyVisualAssetData): void {
                   t(
                     'agent.compare.openResult',
                     { name },
-                    { escapeParameter: false }
+                    { escapeParameter: false },
                   )
                 "
                 @click="inspect(asset)"
@@ -589,7 +589,7 @@ function inspect(asset: ReplyVisualAssetData): void {
         t(
           'agent.compare.lightboxTitle',
           { name: inspectedCompare.name },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       "
       :description="t('agent.compare.lightboxDescription')"
@@ -597,7 +597,7 @@ function inspect(asset: ReplyVisualAssetData): void {
         t(
           'agent.compare.divider',
           { name: inspectedCompare.name },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       "
       :before-label="t('agent.compare.before')"

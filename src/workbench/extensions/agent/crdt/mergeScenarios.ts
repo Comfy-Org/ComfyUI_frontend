@@ -18,14 +18,14 @@ import {
   mint,
   readGraph,
   readStamps,
-  stampTargetKey
+  stampTargetKey,
 } from '@comfyorg/comfy-multi-player'
 import type {
   ApplyOutcome,
   Op,
   StampKey,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import * as Y from 'yjs'
 
@@ -85,7 +85,7 @@ function verdictFor(
   outcome: ApplyOutcome,
   wasDuplicate: boolean,
   nodePresentAfter: boolean | null,
-  incumbentStamp: StampKey | null
+  incumbentStamp: StampKey | null,
 ): MergeVerdict {
   switch (outcome.outcome) {
     case 'applied':
@@ -98,7 +98,7 @@ function verdictFor(
         : {
             kind: 'rejected',
             code: outcome.reason.code,
-            message: outcome.reason.message
+            message: outcome.reason.message,
           }
     case 'no-op':
       if (wasDuplicate) return { kind: 'no-op', because: 'duplicate-op-id' }
@@ -128,7 +128,7 @@ function asPlainJson(workflow: WorkflowJSON): WorkflowJSON {
 function simulateOpStream(
   workflow: WorkflowJSON,
   catalog: WidgetCatalog,
-  batches: readonly Op[][]
+  batches: readonly Op[][],
 ): MergeSimulation {
   const doc = mint(asPlainJson(workflow), catalog)
   const entries: MergeTraceEntry[] = []
@@ -140,7 +140,7 @@ function simulateOpStream(
     // at the batch boundary: a resend and the op it repeats can share a batch,
     // and so can a delete and the write it defeats.
     const spentOpIds = new Set(
-      batch.filter((op) => hasAppliedOp(doc, op.op_id)).map((op) => op.op_id)
+      batch.filter((op) => hasAppliedOp(doc, op.op_id)).map((op) => op.op_id),
     )
     const present = new Map<string, boolean>()
     for (const id of nodeIds) {
@@ -164,7 +164,7 @@ function simulateOpStream(
             outcome,
             spentOpIds.has(op.op_id),
             nodeId === null ? null : (present.get(nodeId) ?? false),
-            stampKeyOf(stampsByPosition[position][stampTargetKey(op)])
+            stampKeyOf(stampsByPosition[position][stampTargetKey(op)]),
           )
         : { kind: 'no-op', because: 'unknown' }
 
@@ -192,7 +192,7 @@ function simulateOpStream(
   return {
     entries,
     survivingNodeIds: Object.keys(graph.nodes),
-    survivingWidgets
+    survivingWidgets,
   }
 }
 
@@ -210,8 +210,8 @@ function separately(...ops: Op[]): Op[][] {
 const CATALOG: WidgetCatalog = {
   types: {
     CLIPTextEncode: { widget_order: ['text'] },
-    KSampler: { widget_order: ['seed', 'steps'] }
-  }
+    KSampler: { widget_order: ['seed', 'steps'] },
+  },
 }
 
 const SEED_WORKFLOW: WorkflowJSON = {
@@ -222,7 +222,7 @@ const SEED_WORKFLOW: WorkflowJSON = {
       pos: [0, 0],
       widgets_values: ['a cat'],
       inputs: [],
-      outputs: []
+      outputs: [],
     },
     {
       id: 'B',
@@ -230,10 +230,10 @@ const SEED_WORKFLOW: WorkflowJSON = {
       pos: [200, 0],
       widgets_values: [1, 20],
       inputs: [],
-      outputs: []
-    }
+      outputs: [],
+    },
   ],
-  links: []
+  links: [],
 }
 
 /**
@@ -260,11 +260,11 @@ function addNodeA(actor: string, baseVersion: number): Op {
         id: 'A',
         type: 'CLIPTextEncode',
         pos: [0, 0],
-        widgets_values: ['a dog']
-      }
+        widgets_values: ['a dog'],
+      },
     },
     actor,
-    baseVersion
+    baseVersion,
   )
 }
 
@@ -289,10 +289,10 @@ export function getMergeScenarios(): readonly MergeScenario[] {
         op(
           { op: 'set_widget', node_id: 'A', widget: 'text', value: 'a bird' },
           BOB,
-          1
+          1,
         ),
-        addNodeA(BOB, 2)
-      )
+        addNodeA(BOB, 2),
+      ),
     },
     {
       id: 'write-then-delete-then-write',
@@ -305,15 +305,15 @@ export function getMergeScenarios(): readonly MergeScenario[] {
         op(
           { op: 'set_widget', node_id: 'A', widget: 'text', value: 'first' },
           ALICE,
-          1
+          1,
         ),
         op({ op: 'delete_node', node_id: 'A', removed_links: [] }, BOB, 2),
         op(
           { op: 'set_widget', node_id: 'A', widget: 'text', value: 'second' },
           ALICE,
-          3
-        )
-      )
+          3,
+        ),
+      ),
     },
     {
       id: 'concurrent-widget-writes',
@@ -326,14 +326,14 @@ export function getMergeScenarios(): readonly MergeScenario[] {
         op(
           { op: 'set_widget', node_id: 'B', widget: 'seed', value: 222 },
           BOB,
-          4
+          4,
         ),
         op(
           { op: 'set_widget', node_id: 'B', widget: 'seed', value: 111 },
           ALICE,
-          4
-        )
-      )
+          4,
+        ),
+      ),
     },
     {
       id: 'stale-write-loses',
@@ -346,14 +346,14 @@ export function getMergeScenarios(): readonly MergeScenario[] {
         op(
           { op: 'set_widget', node_id: 'B', widget: 'steps', value: 50 },
           ALICE,
-          9
+          9,
         ),
         op(
           { op: 'set_widget', node_id: 'B', widget: 'steps', value: 4 },
           BOB,
-          2
-        )
-      )
+          2,
+        ),
+      ),
     },
     {
       id: 'idempotent-resend',
@@ -366,10 +366,10 @@ export function getMergeScenarios(): readonly MergeScenario[] {
         const once = op(
           { op: 'set_widget', node_id: 'B', widget: 'seed', value: 7 },
           ALICE,
-          1
+          1,
         )
         return separately(once, once)
-      })()
+      })(),
     },
     {
       id: 'batch-abort',
@@ -383,25 +383,25 @@ export function getMergeScenarios(): readonly MergeScenario[] {
           op(
             { op: 'set_widget', node_id: 'B', widget: 'seed', value: 99 },
             ALICE,
-            1
+            1,
           ),
           op(
             {
               op: 'set_widget',
               node_id: 'B',
               widget: 'not_a_widget',
-              value: 1
+              value: 1,
             },
             ALICE,
-            2
+            2,
           ),
           op(
             { op: 'set_widget', node_id: 'B', widget: 'steps', value: 3 },
             ALICE,
-            3
-          )
-        ]
-      ]
-    }
+            3,
+          ),
+        ],
+      ],
+    },
   ])
 }

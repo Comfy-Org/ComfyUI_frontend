@@ -4,7 +4,7 @@ import type { MaybeRefOrGetter, Ref } from 'vue'
 
 import type {
   BillingOperationKind,
-  BillingOperationState
+  BillingOperationState,
 } from '@comfyorg/account-core/billing'
 
 import type { BillingClient } from './billingClient'
@@ -17,7 +17,7 @@ export type BillingOperationSelector =
 
 function matches(
   selector: BillingOperationSelector,
-  state: BillingOperationState
+  state: BillingOperationState,
 ): boolean {
   return 'id' in selector
     ? state.id === selector.id
@@ -26,7 +26,7 @@ function matches(
 
 function newer(
   candidate: BillingOperationState,
-  current: BillingOperationState | undefined
+  current: BillingOperationState | undefined,
 ): boolean {
   return (
     current === undefined ||
@@ -41,7 +41,7 @@ function newer(
  */
 export function useBillingOperation(
   selector: MaybeRefOrGetter<BillingOperationSelector | undefined>,
-  client?: Pick<BillingClient, 'lifecycle'>
+  client?: Pick<BillingClient, 'lifecycle'>,
 ): Readonly<Ref<BillingOperationState | undefined>> {
   const { lifecycle } = useBillingClient(client)
   const operation = ref<BillingOperationState | undefined>()
@@ -58,7 +58,7 @@ export function useBillingOperation(
       operation.value = undefined
       for (const state of lifecycle.getSnapshot()) offer(state)
     },
-    { immediate: true }
+    { immediate: true },
   )
   tryOnScopeDispose(lifecycle.subscribe(offer))
 

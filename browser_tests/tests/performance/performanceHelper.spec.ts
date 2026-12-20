@@ -5,7 +5,7 @@ import { PerformanceHelper } from '@e2e/fixtures/helpers/PerformanceHelper'
 
 test.describe('PerformanceHelper', { tag: '@perf' }, () => {
   test('captures an immediate blocking workload in frame timing', async ({
-    page
+    page,
   }) => {
     await page.goto('about:blank')
     const perf = new PerformanceHelper(page)

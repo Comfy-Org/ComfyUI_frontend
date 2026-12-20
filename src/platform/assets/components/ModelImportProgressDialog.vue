@@ -15,7 +15,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { TaskId } from '@/platform/tasks/services/taskService'
 import {
   isDownloadCanceled,
-  useAssetDownloadStore
+  useAssetDownloadStore,
 } from '@/platform/assets/stores/assetDownloadStore'
 import { cn } from '@comfyorg/tailwind-utils'
 
@@ -38,13 +38,13 @@ whenever(
   () => !isExpanded.value,
   () => {
     isFilterOpen.value = false
-  }
+  },
 )
 
 const filterOptions = [
   { value: 'all', label: 'all' },
   { value: 'completed', label: 'completed' },
-  { value: 'failed', label: 'failed' }
+  { value: 'failed', label: 'failed' },
 ] as const
 
 function setFilter(filter: typeof activeFilter.value) {
@@ -54,15 +54,15 @@ function setFilter(filter: typeof activeFilter.value) {
 
 const downloadJobs = computed(() => assetDownloadStore.downloadList)
 const completedJobs = computed(() =>
-  assetDownloadStore.finishedDownloads.filter((d) => d.status === 'completed')
+  assetDownloadStore.finishedDownloads.filter((d) => d.status === 'completed'),
 )
 const failedJobs = computed(() =>
-  assetDownloadStore.finishedDownloads.filter((d) => d.status === 'failed')
+  assetDownloadStore.finishedDownloads.filter((d) => d.status === 'failed'),
 )
 const canceledJobs = computed(() =>
   assetDownloadStore.downloadList.filter((download) =>
-    isDownloadCanceled(download.status)
-  )
+    isDownloadCanceled(download.status),
+  ),
 )
 
 const isInProgress = computed(() => assetDownloadStore.hasActiveDownloads)
@@ -74,7 +74,7 @@ const currentJobName = computed(() => {
 const outcomeLabel = computed(() => {
   if (failedJobs.value.length > 0)
     return t('progressToast.downloadsFailed', {
-      count: failedJobs.value.length
+      count: failedJobs.value.length,
     })
   if (canceledJobs.value.length > 0) return t('electronFileDownload.cancelled')
   if (downloadJobs.value.every((job) => job.source === 'build'))
@@ -82,31 +82,31 @@ const outcomeLabel = computed(() => {
       'progressToast.modelsInBuild',
       {
         name: downloadJobs.value[0]?.assetName,
-        count: downloadJobs.value.length
+        count: downloadJobs.value.length,
       },
-      downloadJobs.value.length
+      downloadJobs.value.length,
     )
   if (downloadJobs.value.every((job) => job.source === 'upload'))
     return t(
       'progressToast.uploadsInLibrary',
       {
         name: downloadJobs.value[0]?.assetName,
-        count: downloadJobs.value.length
+        count: downloadJobs.value.length,
       },
-      downloadJobs.value.length
+      downloadJobs.value.length,
     )
   return t('progressToast.allDownloadsCompleted')
 })
 
 const announcement = computed(() =>
-  isInProgress.value ? t('progressToast.importingModels') : outcomeLabel.value
+  isInProgress.value ? t('progressToast.importingModels') : outcomeLabel.value,
 )
 
 const completedCount = computed(
   () =>
     completedJobs.value.length +
     failedJobs.value.length +
-    canceledJobs.value.length
+    canceledJobs.value.length,
 )
 const totalCount = computed(() => downloadJobs.value.length)
 
@@ -146,7 +146,7 @@ async function cancelDownload(taskId: TaskId) {
     reportError(result.error, {
       surface: 'assets',
       errorType: 'asset_download_cancellation_failure',
-      logToConsole: false
+      logToConsole: false,
     })
     toastErrorHandler(result.error)
   }
@@ -190,7 +190,7 @@ async function cancelDownload(taskId: TaskId) {
                   :class="
                     cn(
                       'w-full justify-start',
-                      activeFilter === option.value && 'bg-muted'
+                      activeFilter === option.value && 'bg-muted',
                     )
                   "
                   @click="setFilter(option.value)"
@@ -226,7 +226,7 @@ async function cancelDownload(taskId: TaskId) {
           <span class="text-sm text-muted-foreground">
             {{
               t('progressToast.noImportsInQueue', {
-                filter: activeFilterLabel
+                filter: activeFilterLabel,
               })
             }}
           </span>
@@ -271,7 +271,7 @@ async function cancelDownload(taskId: TaskId) {
             {{
               t('progressToast.progressCount', {
                 completed: completedCount,
-                total: totalCount
+                total: totalCount,
               })
             }}
           </span>

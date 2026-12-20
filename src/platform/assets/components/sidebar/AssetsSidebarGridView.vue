@@ -35,7 +35,7 @@ import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
 import MediaAssetCard from '@/platform/assets/components/MediaAssetCard.vue'
 import {
   getMediaAssetGridColumns,
-  MEDIA_ASSET_GRID_MODE
+  MEDIA_ASSET_GRID_MODE,
 } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { MediaAssetGridMode } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -67,6 +67,6 @@ const gridStyle = computed(() => ({
   display: 'grid',
   gridTemplateColumns: getMediaAssetGridColumns(gridMode),
   padding: '0 0.5rem',
-  gap: '0.5rem'
+  gap: '0.5rem',
 }))
 </script>

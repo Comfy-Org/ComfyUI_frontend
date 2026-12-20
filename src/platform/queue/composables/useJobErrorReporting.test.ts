@@ -11,13 +11,13 @@ const createTaskWithError = (
   jobId: string,
   errorMessage?: string,
   executionError?: ExecutionError,
-  createTime?: number
+  createTime?: number,
 ): TaskItemImpl =>
   ({
     jobId,
     errorMessage,
     executionError,
-    createTime: createTime ?? Date.now()
+    createTime: createTime ?? Date.now(),
   }) as Partial<TaskItemImpl> as TaskItemImpl
 
 describe('useJobErrorReporting', () => {
@@ -37,14 +37,14 @@ describe('useJobErrorReporting', () => {
     showExecutionErrorDialog = vi.fn()
     dialog = {
       showErrorDialog,
-      showExecutionErrorDialog
+      showExecutionErrorDialog,
     } as Partial<JobErrorDialogService> as JobErrorDialogService
     composable = useJobErrorReporting({
       taskForJob,
       copyToClipboard: copyToClipboard as (
-        value: string
+        value: string,
       ) => void | Promise<void>,
-      dialog
+      dialog,
     })
   })
 
@@ -108,13 +108,13 @@ describe('useJobErrorReporting', () => {
       exception_type: 'RuntimeError',
       traceback: ['line 1', 'line 2'],
       current_inputs: {},
-      current_outputs: {}
+      current_outputs: {},
     }
     taskState.value = createTaskWithError(
       'job-1',
       'CUDA out of memory',
       executionError,
-      12345
+      12345,
     )
 
     composable.reportJobError()

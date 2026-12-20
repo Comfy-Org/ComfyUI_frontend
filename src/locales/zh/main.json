@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "其他模型类型",
     "missingModelImportWillReplace": "此导入将在以下位置替换{model}：",
     "modelAssociatedWithLink": "您提供的链接的模型：",
-    "modelAvailableInAllProjects": "此工作区中的所有项目均可使用",
     "modelInfo": {
       "addBaseModel": "添加基础模型...",
       "addTag": "添加标签...",

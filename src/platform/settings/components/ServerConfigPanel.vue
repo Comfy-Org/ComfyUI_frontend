@@ -46,7 +46,7 @@
           v-model:form-value="item.value"
           :item="translateItem(item)"
           :label-class="{
-            'text-primary': item.initialValue !== item.value
+            'text-primary': item.initialValue !== item.value,
           }"
         />
       </div>
@@ -67,7 +67,7 @@ import type { ServerConfig } from '@/constants/serverConfig'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type {
   FormItem as FormItemType,
-  ServerConfigValue
+  ServerConfigValue,
 } from '@comfyorg/settings-core/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useServerConfigStore } from '@/stores/serverConfigStore'
@@ -81,7 +81,7 @@ const {
   serverConfigValues,
   launchArgs,
   commandLineArgs,
-  modifiedConfigs
+  modifiedConfigs,
 } = storeToRefs(serverConfigStore)
 
 let restartTriggered = false
@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
 
   toast.warning(t('serverConfig.restartRequiredToastSummary'), {
     description: t('serverConfig.restartRequiredToastDetail'),
-    duration: 10_000
+    duration: 10_000,
   })
 })
 
@@ -131,7 +131,7 @@ const translateItem = (item: ServerConfig<ServerConfigValue>): FormItemType => {
     name: t(`serverConfigItems.${item.id}.name`, item.name),
     tooltip: item.tooltip
       ? t(`serverConfigItems.${item.id}.tooltip`, item.tooltip)
-      : undefined
+      : undefined,
   }
 }
 </script>

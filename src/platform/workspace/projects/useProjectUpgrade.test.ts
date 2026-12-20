@@ -4,13 +4,13 @@ import { defineComponent } from 'vue'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
 import {
   PROJECT_CREATE_BLOCKED_DIALOG_KEY,
-  PROJECT_FORM_DIALOG_KEY
+  PROJECT_FORM_DIALOG_KEY,
 } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectUpgrade } from '@/platform/workspace/projects/useProjectUpgrade'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 
 const Content = defineComponent({ template: '<div />' })
@@ -25,7 +25,7 @@ function pendingPlans() {
   vi.mocked(useSubscriptionDialog().showPricingTable).mockReturnValueOnce(
     new Promise<boolean>((done) => {
       resolve = done
-    })
+    }),
   )
   return resolve
 }
@@ -57,7 +57,7 @@ describe('useProjectUpgrade', () => {
   it('keeps the dialogs when the plans do not open', async () => {
     showProjectDialog(PROJECT_FORM_DIALOG_KEY)
     vi.mocked(useSubscriptionDialog().showPricingTable).mockResolvedValueOnce(
-      false
+      false,
     )
 
     await useProjectUpgrade().openPlans()

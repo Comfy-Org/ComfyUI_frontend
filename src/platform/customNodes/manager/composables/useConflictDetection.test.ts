@@ -14,7 +14,7 @@ import { useConflictDetectionStore } from '@/platform/customNodes/manager/stores
 import { consolidateConflictsByPackage } from '@/platform/customNodes/manager/utils/conflictUtils'
 import {
   checkAcceleratorCompatibility,
-  checkOSCompatibility
+  checkOSCompatibility,
 } from '@/platform/customNodes/manager/utils/systemCompatibility'
 import { checkVersionCompatibility } from '@/platform/customNodes/manager/utils/versionUtil'
 
@@ -23,12 +23,12 @@ vi.mock(
   import('@/platform/customNodes/manager/services/comfyManagerService'),
 
   () => ({
-    useComfyManagerService: vi.fn()
-  })
+    useComfyManagerService: vi.fn(),
+  }),
 )
 
 vi.mock(import('@/services/comfyRegistryService'), () => ({
-  useComfyRegistryService: vi.fn()
+  useComfyRegistryService: vi.fn(),
 }))
 
 vi.mock(
@@ -36,8 +36,8 @@ vi.mock(
 
   () => ({
     getFrontendVersion: vi.fn(() => '1.24.0'),
-    checkVersionCompatibility: vi.fn(() => null)
-  })
+    checkVersionCompatibility: vi.fn(() => null),
+  }),
 )
 
 vi.mock(
@@ -46,31 +46,31 @@ vi.mock(
   () => ({
     checkOSCompatibility: vi.fn(() => null),
     checkAcceleratorCompatibility: vi.fn(() => null),
-    normalizeOSList: vi.fn((list) => list)
-  })
+    normalizeOSList: vi.fn((list) => list),
+  }),
 )
 
 vi.mock(import('@/platform/customNodes/manager/utils/conflictUtils'), {
-  spy: true
+  spy: true,
 })
 vi.mocked(consolidateConflictsByPackage).mockImplementation(
-  (results) => results
+  (results) => results,
 )
 
 vi.mock(
   import('@/platform/customNodes/manager/composables/useConflictAcknowledgment'),
 
   () => ({
-    useConflictAcknowledgment: vi.fn()
-  })
+    useConflictAcknowledgment: vi.fn(),
+  }),
 )
 
 vi.mock(
   import('@/platform/customNodes/manager/composables/nodePack/useInstalledPacks'),
 
   () => ({
-    useInstalledPacks: vi.fn()
-  })
+    useInstalledPacks: vi.fn(),
+  }),
 )
 
 vi.mock(import('@/platform/customNodes/manager/composables/useManagerState'))
@@ -80,7 +80,7 @@ describe('useConflictDetection', () => {
     getImportFailInfoBulk: vi.fn(),
     listInstalledPacks: vi.fn(async () => ({})),
     isLoading: ref(false),
-    error: ref<string | null>(null)
+    error: ref<string | null>(null),
   } as Partial<ReturnType<typeof useComfyManagerService>> as ReturnType<
     typeof useComfyManagerService
   >
@@ -88,25 +88,25 @@ describe('useConflictDetection', () => {
   const mockRegistryService = {
     getBulkNodeVersions: vi.fn(),
     isLoading: ref(false),
-    error: ref<string | null>(null)
+    error: ref<string | null>(null),
   } as Partial<ReturnType<typeof useComfyRegistryService>> as ReturnType<
     typeof useComfyRegistryService
   >
 
   // Create a ref that can be modified in tests
   const mockInstalledPacksWithVersions = ref<{ id: string; version: string }[]>(
-    []
+    [],
   )
 
   const mockInstalledPacks = {
     startFetchInstalled: vi.fn(),
     installedPacks: ref<components['schemas']['Node'][]>([]),
     installedPacksWithVersions: computed(
-      () => mockInstalledPacksWithVersions.value
+      () => mockInstalledPacksWithVersions.value,
     ),
     isReady: ref(false),
     isLoading: ref(false),
-    error: ref<unknown>(null)
+    error: ref<unknown>(null),
   } as Partial<ReturnType<typeof useInstalledPacks>> as ReturnType<
     typeof useInstalledPacks
   >
@@ -126,7 +126,7 @@ describe('useConflictDetection', () => {
         '3.11.0 (main, Oct 13 2023, 09:34:16) [Clang 15.0.0 (clang-1500.0.40.1)]',
       pytorch_version: '2.1.0',
       embedded_python: false,
-      argv: ['--enable-manager']
+      argv: ['--enable-manager'],
     },
     devices: [
       {
@@ -136,23 +136,23 @@ describe('useConflictDetection', () => {
         vram_total: 17179869184,
         vram_free: 8589934592,
         torch_vram_total: 17179869184,
-        torch_vram_free: 8589934592
-      }
-    ]
+        torch_vram_free: 8589934592,
+      },
+    ],
   }
 
   const mockAcknowledgment: ReturnType<typeof useConflictAcknowledgment> = {
     acknowledgmentState: computed(() => ({
       modal_dismissed: false,
       red_dot_dismissed: false,
-      warning_banner_dismissed: false
+      warning_banner_dismissed: false,
     })),
     shouldShowConflictModal: computed(() => false),
     shouldShowRedDot: computed(() => false),
     shouldShowManagerBanner: computed(() => false),
     dismissRedDotNotification: vi.fn(),
     dismissWarningBanner: vi.fn(),
-    markConflictsAsSeen: vi.fn()
+    markConflictsAsSeen: vi.fn(),
   }
 
   beforeEach(() => {
@@ -166,14 +166,14 @@ describe('useConflictDetection', () => {
     mockSystemStatsStore.$patch({ systemStats, isInitialized: true })
 
     vi.mocked(mockInstalledPacks.startFetchInstalled).mockResolvedValue(
-      undefined
+      undefined,
     )
     vi.mocked(mockManagerStore.isPackEnabled).mockReturnValue(true)
     vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
-      node_versions: []
+      node_versions: [],
     })
     vi.mocked(mockComfyManagerService.getImportFailInfoBulk).mockResolvedValue(
-      {}
+      {},
     )
 
     mockInstalledPacks.installedPacks.value = []
@@ -190,7 +190,7 @@ describe('useConflictDetection', () => {
         comfyui_version: '0.3.41',
         frontend_version: '1.24.0',
         os: 'darwin',
-        accelerator: 'mps'
+        accelerator: 'mps',
       })
     })
 
@@ -205,7 +205,7 @@ describe('useConflictDetection', () => {
         comfyui_version: '',
         frontend_version: '1.24.0',
         os: '',
-        accelerator: ''
+        accelerator: '',
       })
     })
   })
@@ -218,15 +218,15 @@ describe('useConflictDetection', () => {
         {
           id: 'test-pack',
           name: 'Test Pack',
-          latest_version: { version: '1.0.0' }
-        }
+          latest_version: { version: '1.0.0' },
+        },
       ]
 
       mockInstalledPacksWithVersions.value = [
         {
           id: 'test-pack',
-          version: '1.0.0'
-        }
+          version: '1.0.0',
+        },
       ]
 
       // Mock registry response with version requirements
@@ -244,10 +244,10 @@ describe('useConflictDetection', () => {
               version: '1.0.0',
               publisher_id: 'test-publisher',
               node_id: 'test-pack',
-              created_at: '2024-01-01T00:00:00Z'
-            } as components['schemas']['NodeVersion']
-          }
-        ]
+              created_at: '2024-01-01T00:00:00Z',
+            } as components['schemas']['NodeVersion'],
+          },
+        ],
       })
 
       // Mock version checks to return conflicts
@@ -257,11 +257,11 @@ describe('useConflictDetection', () => {
             return {
               type: 'comfyui_version',
               current_value: current || '0.3.41',
-              required_value: '>=0.4.0'
+              required_value: '>=0.4.0',
             }
           }
           return null
-        }
+        },
       )
 
       const { runFullConflictAnalysis } = useConflictDetection()
@@ -273,7 +273,7 @@ describe('useConflictDetection', () => {
       expect(result.results[0].conflicts).toContainEqual({
         type: 'comfyui_version',
         current_value: '0.3.41',
-        required_value: '>=0.4.0'
+        required_value: '>=0.4.0',
       })
     })
 
@@ -282,15 +282,15 @@ describe('useConflictDetection', () => {
       mockInstalledPacks.installedPacks.value = [
         {
           id: 'banned-pack',
-          name: 'Banned Pack'
-        }
+          name: 'Banned Pack',
+        },
       ]
 
       mockInstalledPacksWithVersions.value = [
         {
           id: 'banned-pack',
-          version: '1.0.0'
-        }
+          version: '1.0.0',
+        },
       ]
 
       vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
@@ -307,10 +307,10 @@ describe('useConflictDetection', () => {
               supported_comfyui_version: undefined,
               supported_comfyui_frontend_version: undefined,
               supported_os: undefined,
-              supported_accelerators: undefined
-            } as components['schemas']['NodeVersion']
-          }
-        ]
+              supported_accelerators: undefined,
+            } as components['schemas']['NodeVersion'],
+          },
+        ],
       })
 
       const { runFullConflictAnalysis } = useConflictDetection()
@@ -319,17 +319,17 @@ describe('useConflictDetection', () => {
       expect(result.results[0].conflicts).toContainEqual({
         type: 'banned',
         current_value: 'installed',
-        required_value: 'not_banned'
+        required_value: 'not_banned',
       })
     })
 
     it('does not report an installed Flagged version as a conflict', async () => {
       mockInstalledPacks.isReady.value = true
       mockInstalledPacks.installedPacks.value = [
-        { id: 'flagged-pack', name: 'Flagged Pack' }
+        { id: 'flagged-pack', name: 'Flagged Pack' },
       ]
       mockInstalledPacksWithVersions.value = [
-        { id: 'flagged-pack', version: '1.1.0' }
+        { id: 'flagged-pack', version: '1.1.0' },
       ]
       vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
         node_versions: [
@@ -339,10 +339,10 @@ describe('useConflictDetection', () => {
             node_version: {
               node_id: 'flagged-pack',
               version: '1.1.0',
-              status: 'NodeVersionStatusFlagged'
-            }
-          }
-        ]
+              status: 'NodeVersionStatusFlagged',
+            },
+          },
+        ],
       })
 
       const { runFullConflictAnalysis, hasConflicts } = useConflictDetection()
@@ -352,8 +352,8 @@ describe('useConflictDetection', () => {
         expect.objectContaining({
           package_id: 'flagged-pack',
           has_conflict: false,
-          conflicts: []
-        })
+          conflicts: [],
+        }),
       ])
       expect(hasConflicts.value).toBe(false)
     })
@@ -361,23 +361,23 @@ describe('useConflictDetection', () => {
     it('should detect import failures', async () => {
       mockInstalledPacks.isReady.value = true
       mockInstalledPacks.installedPacks.value = [
-        { id: 'fail-pack', name: 'Fail Pack' }
+        { id: 'fail-pack', name: 'Fail Pack' },
       ]
       mockInstalledPacksWithVersions.value = [
         {
           id: 'fail-pack',
-          version: '1.0.0'
-        }
+          version: '1.0.0',
+        },
       ]
 
       vi.mocked(
-        mockComfyManagerService.getImportFailInfoBulk
+        mockComfyManagerService.getImportFailInfoBulk,
       ).mockResolvedValue({
-        'fail-pack': { error: 'Import error' }
+        'fail-pack': { error: 'Import error' },
       })
 
       vi.mocked(mockRegistryService.getBulkNodeVersions).mockResolvedValue({
-        node_versions: []
+        node_versions: [],
       })
 
       const { runFullConflictAnalysis } = useConflictDetection()
@@ -387,7 +387,7 @@ describe('useConflictDetection', () => {
       expect(result.results[0].conflicts).toContainEqual({
         type: 'import_failed',
         current_value: 'Import error',
-        required_value: 'Import error'
+        required_value: 'Import error',
       })
     })
   })
@@ -396,7 +396,7 @@ describe('useConflictDetection', () => {
     it('flags a banned conflict for a Node with NodeStatusBanned', () => {
       const { checkNodeCompatibility } = useConflictDetection()
       const { conflicts } = checkNodeCompatibility({
-        status: 'NodeStatusBanned'
+        status: 'NodeStatusBanned',
       })
 
       expect(conflicts.map((c) => c.type)).toContain('banned')
@@ -405,7 +405,7 @@ describe('useConflictDetection', () => {
     it('flags a banned conflict for a NodeVersion with NodeVersionStatusBanned', () => {
       const { checkNodeCompatibility } = useConflictDetection()
       const { conflicts } = checkNodeCompatibility({
-        status: 'NodeVersionStatusBanned'
+        status: 'NodeVersionStatusBanned',
       })
 
       expect(conflicts.map((c) => c.type)).toContain('banned')
@@ -414,7 +414,7 @@ describe('useConflictDetection', () => {
     it('flags a pending conflict for a NodeVersion with NodeVersionStatusPending', () => {
       const { checkNodeCompatibility } = useConflictDetection()
       const { conflicts } = checkNodeCompatibility({
-        status: 'NodeVersionStatusPending'
+        status: 'NodeVersionStatusPending',
       })
 
       const types = conflicts.map((c) => c.type)
@@ -426,7 +426,7 @@ describe('useConflictDetection', () => {
       const { checkNodeCompatibility } = useConflictDetection()
 
       expect(
-        checkNodeCompatibility({ status: 'NodeVersionStatusFlagged' })
+        checkNodeCompatibility({ status: 'NodeVersionStatusFlagged' }),
       ).toEqual({ hasConflict: false, conflicts: [] })
     })
 
@@ -435,13 +435,13 @@ describe('useConflictDetection', () => {
       checkNodeCompatibility({
         status: 'NodeVersionStatusActive',
         supported_os: ['Linux'],
-        supported_accelerators: ['CUDA']
+        supported_accelerators: ['CUDA'],
       })
 
       expect(checkOSCompatibility).toHaveBeenCalledWith(['Linux'], 'darwin')
       expect(checkAcceleratorCompatibility).toHaveBeenCalledWith(
         ['CUDA'],
-        'mps'
+        'mps',
       )
     })
   })
@@ -455,8 +455,8 @@ describe('useConflictDetection', () => {
           package_name: 'Test',
           has_conflict: true,
           is_compatible: false,
-          conflicts: []
-        }
+          conflicts: [],
+        },
       ]
 
       useConflictDetection()
@@ -475,7 +475,7 @@ describe('useConflictDetection', () => {
 
       // Ensure startFetchInstalled resolves
       vi.mocked(mockInstalledPacks.startFetchInstalled).mockResolvedValue(
-        undefined
+        undefined,
       )
 
       const { initializeConflictDetection } = useConflictDetection()
@@ -485,9 +485,9 @@ describe('useConflictDetection', () => {
         Promise.race([
           initializeConflictDetection(),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Timeout')), 1000)
-          )
-        ])
+            setTimeout(() => reject(new Error('Timeout')), 1000),
+          ),
+        ]),
       ).resolves.not.toThrow()
     })
   })

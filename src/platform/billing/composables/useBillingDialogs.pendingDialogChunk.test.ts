@@ -11,15 +11,15 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 vi.mock(import('@/platform/distribution/types'), () => ({
   isDesktop: false,
-  isCloud: true
+  isCloud: true,
 }))
 vi.mock(
   import('@/platform/billing/components/TopUpCreditsDialogContentWorkspace.vue'),
-  () => new Promise<never>(() => {})
+  () => new Promise<never>(() => {}),
 )
 
 const { useBillingDialogs } =
@@ -33,7 +33,7 @@ describe('showTopUpCreditsDialog while the workspace top-up chunk is still loadi
     await useBillingDialogs().showTopUpCreditsDialog()
 
     expect(useDialogStore().showDialog).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ key: 'insufficient-credits-member' })
+      expect.objectContaining({ key: 'insufficient-credits-member' }),
     )
   })
 

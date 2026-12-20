@@ -1,27 +1,27 @@
 import type {
   ExecutionTriggerSource,
-  WorkflowQueueIntent
+  WorkflowQueueIntent,
 } from '@comfyorg/telemetry/types'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   isInstantRunningMode,
-  useQueueSettingsStore
+  useQueueSettingsStore,
 } from '@/platform/queue/stores/queueSettingsStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
-  openWorkflowNeedsDeploymentDialog
+  openWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
 
 const USER_RUNS: ReadonlySet<ExecutionTriggerSource> = new Set([
   'button',
   'keybinding',
   'linear',
-  'legacy_ui'
+  'legacy_ui',
 ])
 
 let offerOpening = false
@@ -30,14 +30,12 @@ let offerOpening = false
 export type SendsNode = (nodeId: string | undefined) => boolean
 
 function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
-  return nodesNeedingDeployment(
-    useMissingNodesErrorStore().missingNodesError?.nodeTypes ?? []
-  ).some((nodeType) =>
+  return nodesNeedingDeployment(viewedMissingNodeTypes()).some((nodeType) =>
     sendsNode(
       typeof nodeType === 'string' || nodeType.nodeId == null
         ? undefined
-        : String(nodeType.nodeId)
-    )
+        : String(nodeType.nodeId),
+    ),
   )
 }
 
@@ -45,7 +43,7 @@ function sendsANodeCloudLacks(sendsNode: SendsNode): boolean {
 export function heldForCustomBuild(
   intent: WorkflowQueueIntent | undefined,
   queueNodeIds: readonly NodeExecutionId[] | undefined,
-  sendsNode: SendsNode
+  sendsNode: SendsNode,
 ): boolean {
   const triggerSource = intent?.trigger_source
   if (!triggerSource || !USER_RUNS.has(triggerSource)) return false
@@ -68,7 +66,7 @@ async function offerCustomBuild(): Promise<void> {
   } catch (error: unknown) {
     reportError(error, {
       errorType: 'error_offering_custom_deployment',
-      surface: 'platform'
+      surface: 'platform',
     })
   } finally {
     offerOpening = false

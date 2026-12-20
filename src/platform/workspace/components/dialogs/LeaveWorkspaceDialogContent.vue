@@ -50,7 +50,7 @@ async function onLeave() {
   } catch (error) {
     console.error('[LeaveWorkspaceDialog] Failed to leave workspace:', error)
     toast.error(t('workspacePanel.toast.failedToLeaveWorkspace'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     loading.value = false

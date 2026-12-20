@@ -5,7 +5,7 @@ import {
   refDebounced,
   unrefElement,
   useEventListener,
-  whenever
+  whenever,
 } from '@vueuse/core'
 import { PopoverAnchor, PopoverRoot } from 'reka-ui'
 import type { ComponentPublicInstance } from 'vue'
@@ -21,7 +21,7 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type {
   FilterOption,
   OwnershipFilterOption,
-  OwnershipOption
+  OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
 import { isPaged, pagedItems, WrappedList } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
@@ -34,7 +34,7 @@ import type { PanelSide, PanelSize, ResizeHandle } from './resizePanel'
 import {
   DROPDOWN_PANEL_CLASS,
   defaultSearcher,
-  getDefaultSortOptions
+  getDefaultSortOptions,
 } from './shared'
 import { AssetKindKey } from './types'
 import type { FormDropdownItem, LayoutMode, SortOption } from './types'
@@ -62,13 +62,13 @@ interface Props {
   isSelected?: (
     selected: Set<string>,
     item: FormDropdownItem,
-    index: number
+    index: number,
   ) => boolean
   isUploading?: boolean
   searcher?: (
     query: string,
     items: readonly FormDropdownItem[],
-    onCleanup: (cleanupFn: () => void) => void
+    onCleanup: (cleanupFn: () => void) => void,
   ) => Promise<readonly FormDropdownItem[]>
 }
 
@@ -88,30 +88,30 @@ const {
   baseModelOptions,
   isSelected = (selected, item, _index) => selected.has(item.id),
   searcher = defaultSearcher,
-  items
+  items,
 } = defineProps<Props>()
 
 const placeholderText = computed(
-  () => placeholder ?? t('widgets.uploadSelect.placeholder')
+  () => placeholder ?? t('widgets.uploadSelect.placeholder'),
 )
 
 const selected = defineModel<Set<string>>('selected', {
-  default: () => new Set()
+  default: () => new Set(),
 })
 const filterSelected = defineModel<string>('filterSelected', { default: '' })
 const sortSelected = defineModel<string>('sortSelected', {
-  default: 'default'
+  default: 'default',
 })
 const layoutMode = defineModel<LayoutMode>('layoutMode', {
-  default: 'grid'
+  default: 'grid',
 })
 const files = defineModel<File[]>('files', { default: () => [] })
 const searchQuery = defineModel<string>('searchQuery', { default: '' })
 const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected', {
-  default: 'all'
+  default: 'all',
 })
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected', {
-  default: () => new Set()
+  default: () => new Set(),
 })
 const isOpen = defineModel<boolean>('isOpen', { default: false })
 
@@ -121,33 +121,33 @@ const toast = useToast()
 const canvasStore = useCanvasStore()
 const assetKind = inject(AssetKindKey)
 const hasThumbnailSizes = computed(
-  () => assetKind?.value === 'image' || assetKind?.value === 'video'
+  () => assetKind?.value === 'image' || assetKind?.value === 'video',
 )
 const thumbnailSize = useSafeSessionStorage(
   'Comfy.FormDropdown.ThumbnailSize',
   THUMBNAIL_SIZE.default,
-  { serializer: thumbnailSizeSerializer }
+  { serializer: thumbnailSizeSerializer },
 )
 let canvasPointerId: number | undefined
 const menuRef = useTemplateRef<ComponentPublicInstance>('menuRef')
 const triggerRef =
   useTemplateRef<InstanceType<typeof FormDropdownInput>>('triggerRef')
 const triggerAnchorRef = computed<HTMLElement | undefined>(
-  () => triggerRef.value?.$el
+  () => triggerRef.value?.$el,
 )
 const panelSize = useSafeSessionStorage<PanelSize | undefined>(
   'Comfy.FormDropdown.PanelSize',
   undefined,
-  { serializer: StorageSerializers.object }
+  { serializer: StorageSerializers.object },
 )
 const shownPanelSize = computed(
-  () => panelSize.value && atLeastMinimumSize(panelSize.value)
+  () => panelSize.value && atLeastMinimumSize(panelSize.value),
 )
 const RESIZE_HANDLES: ResizeHandle[] = [
   'left-edge',
   'free-edge',
   'left-corner',
-  'right-corner'
+  'right-corner',
 ]
 const alignOffset = ref(0)
 const panelSide = ref<PanelSide>()
@@ -156,7 +156,7 @@ whenever(
   () => !isOpen.value,
   () => {
     panelSide.value = undefined
-  }
+  },
 )
 const displayedSearchQuery = ref('')
 const isFiltering = ref(false)
@@ -193,8 +193,8 @@ const filteredItems = computedAsync(
   },
   pagedItems(items).slice(),
   {
-    evaluating: isFiltering
-  }
+    evaluating: isFiltering,
+  },
 )
 
 const defaultSorter = computed<SortOption['sorter']>(() => {
@@ -204,7 +204,7 @@ const defaultSorter = computed<SortOption['sorter']>(() => {
 const selectedSorter = computed<SortOption['sorter']>(() => {
   if (sortSelected.value === 'default') return defaultSorter.value
   const sorter = sortOptions.find(
-    (option) => option.id === sortSelected.value
+    (option) => option.id === sortSelected.value,
   )?.sorter
   return sorter || defaultSorter.value
 })
@@ -222,11 +222,11 @@ const isShowingCurrentSearchResults = computed(
     !isFiltering.value &&
     searchQuery.value.trim() !== '' &&
     displayedSearchQuery.value === searchQuery.value &&
-    sortedItems.value.length > 0
+    sortedItems.value.length > 0,
 )
 
 const candidateIndex = computed(() =>
-  isShowingCurrentSearchResults.value ? 0 : -1
+  isShowingCurrentSearchResults.value ? 0 : -1,
 )
 const candidateLabel = computed(() => {
   const candidate = sortedItems.value[candidateIndex.value]
@@ -276,7 +276,7 @@ useEventListener(
     }
     closeDropdown()
   },
-  { capture: true }
+  { capture: true },
 )
 
 function isInsideDropdownPanel(target: EventTarget): boolean {
@@ -296,7 +296,7 @@ useEventListener(
     const wasPan = canvas?.dragging_canvas && canvas.pointer.dragStarted
     if (isOpen.value && !wasPan) closeDropdown()
   },
-  { capture: true }
+  { capture: true },
 )
 
 useEventListener(
@@ -305,7 +305,7 @@ useEventListener(
   (event) => {
     if (event.pointerId === canvasPointerId) canvasPointerId = undefined
   },
-  { capture: true }
+  { capture: true },
 )
 
 usePopoverViewportDismiss(isOpen, triggerAnchorRef)
@@ -392,7 +392,7 @@ function showPicker() {
 const dropdownItems = computed(() =>
   isPaged(items)
     ? new WrappedList(items, () => sortedItems.value)
-    : sortedItems.value
+    : sortedItems.value,
 )
 </script>
 
@@ -430,7 +430,7 @@ const dropdownItems = computed(() =>
       :style="
         shownPanelSize && {
           width: `${shownPanelSize.width}px`,
-          height: `${shownPanelSize.height}px`
+          height: `${shownPanelSize.height}px`,
         }
       "
       class="group/dropdown pointer-events-auto relative flex h-160 w-103 flex-col overflow-visible rounded-lg border-none bg-transparent p-0 shadow-lg data-[state=closed]:animate-none data-[state=open]:animate-none"

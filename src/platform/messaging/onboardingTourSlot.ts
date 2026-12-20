@@ -8,7 +8,7 @@ import type { AttemptTracker, LifecycleResult } from './messageLifecycle'
 import {
   claimPushedSlot,
   createStorageBudgetStore,
-  createTabLocalLocks
+  createTabLocalLocks,
 } from './pushedSlot'
 import type { BudgetStore, SlotLocks, SlotResult } from './pushedSlot'
 
@@ -53,7 +53,7 @@ export function tourMessageId(tour: string): string {
 /** Holds the pushed slot while a tour runs; never blocks it. Returns stop. */
 export function holdPushedSlotDuringTours(
   source: TourSlotSource,
-  deps: TourSlotDeps
+  deps: TourSlotDeps,
 ): () => void {
   let run: TourRun | null = null
 
@@ -62,7 +62,7 @@ export function holdPushedSlotDuringTours(
     reportError(result.cause, {
       surface: 'platform',
       errorType: 'error_recording_onboarding_tour_lifecycle',
-      level: 'warning'
+      level: 'warning',
     })
     return null
   }
@@ -72,7 +72,7 @@ export function holdPushedSlotDuringTours(
     run = current
     const messageId = tourMessageId(tour)
     current.attemptId = reportLifecycleFailure(
-      deps.tracker?.begin({ id: messageId, version: 1 }, deps.now())
+      deps.tracker?.begin({ id: messageId, version: 1 }, deps.now()),
     )?.attemptId
     claim(current, messageId)
   }
@@ -82,14 +82,14 @@ export function holdPushedSlotDuringTours(
       messageId,
       day: deps.today(),
       budget: 'none',
-      renderTimeoutMs: TOUR_RENDER_TIMEOUT_MS
+      renderTimeoutMs: TOUR_RENDER_TIMEOUT_MS,
     })
       .then((result) => {
         if (!result.claimed) {
           if (!current.ended)
             current.retry = setTimeout(
               () => claim(current, messageId),
-              SLOT_RETRY_MS
+              SLOT_RETRY_MS,
             )
           return
         }
@@ -104,7 +104,7 @@ export function holdPushedSlotDuringTours(
         reportError(error, {
           surface: 'platform',
           errorType: 'onboarding_tour_slot_claim_failed',
-          level: 'warning'
+          level: 'warning',
         })
       })
   }
@@ -112,11 +112,11 @@ export function holdPushedSlotDuringTours(
   function record(
     current: TourRun,
     kind: Parameters<AttemptTracker['record']>[1],
-    reason?: string
+    reason?: string,
   ) {
     if (current.attemptId)
       reportLifecycleFailure(
-        deps.tracker?.record(current.attemptId, kind, deps.now(), reason)
+        deps.tracker?.record(current.attemptId, kind, deps.now(), reason),
       )
   }
 
@@ -129,7 +129,7 @@ export function holdPushedSlotDuringTours(
       record(
         current,
         'suppressed',
-        own?.skipReason ?? (cause === 'stopped' ? 'stopped' : 'not_started')
+        own?.skipReason ?? (cause === 'stopped' ? 'stopped' : 'not_started'),
       )
     } else if (!own) {
       if (cause === 'stopped') record(current, 'expired', 'stopped')
@@ -148,7 +148,7 @@ export function holdPushedSlotDuringTours(
     (next) => {
       if (next && run && !run.ended && next.tour === run.tour) run.ending = next
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   const stopTour = watch(
@@ -160,7 +160,7 @@ export function holdPushedSlotDuringTours(
       }
       if (tour && !run) start(tour)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const stopShown = watch(
@@ -171,7 +171,7 @@ export function holdPushedSlotDuringTours(
       run.claim?.confirmRender()
       record(run, 'shown')
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return () => {
@@ -201,6 +201,6 @@ export function defaultTourSlotDeps(): TourSlotDeps {
     locks: defaultSlotLocks(),
     store: createStorageBudgetStore(safeLocalStorage),
     today: () => localDay(),
-    now: () => Date.now()
+    now: () => Date.now(),
   }
 }

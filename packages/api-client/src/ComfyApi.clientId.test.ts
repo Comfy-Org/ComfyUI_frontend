@@ -7,11 +7,11 @@ import type { ComfyApiPorts } from './ComfyApi'
 const ports: ComfyApiPorts = {
   isCloud: false,
   featureFlagOverride: () => undefined,
-  onFreeMemory: () => {}
+  onFreeMemory: () => {},
 }
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const storage = window.sessionStorage
@@ -40,8 +40,8 @@ describe('ComfyApi initial client id', () => {
     expect(reportError).toHaveBeenCalledWith(
       expect.any(DOMException),
       expect.objectContaining({
-        errorType: 'failure_accessing_client_id_storage'
-      })
+        errorType: 'failure_accessing_client_id_storage',
+      }),
     )
   })
 })

@@ -7,7 +7,7 @@ import QueueInlineProgress from '@/platform/queue/components/QueueInlineProgress
 
 const mockProgress = vi.hoisted(() => ({
   totalPercent: null! as Ref<number>,
-  currentNodePercent: null! as Ref<number>
+  currentNodePercent: null! as Ref<number>,
 }))
 
 vi.mock<unknown>(
@@ -15,9 +15,9 @@ vi.mock<unknown>(
   () => ({
     useQueueProgress: () => ({
       totalPercent: mockProgress.totalPercent,
-      currentNodePercent: mockProgress.currentNodePercent
-    })
-  })
+      currentNodePercent: mockProgress.currentNodePercent,
+    }),
+  }),
 )
 
 function renderComponent(props: { hidden?: boolean } = {}) {
@@ -52,7 +52,7 @@ describe('QueueInlineProgress', () => {
     renderComponent({ hidden: true })
 
     expect(
-      screen.queryByTestId('queue-inline-progress')
+      screen.queryByTestId('queue-inline-progress'),
     ).not.toBeInTheDocument()
   })
 
@@ -60,7 +60,7 @@ describe('QueueInlineProgress', () => {
     renderComponent()
 
     expect(
-      screen.queryByTestId('queue-inline-progress')
+      screen.queryByTestId('queue-inline-progress'),
     ).not.toBeInTheDocument()
 
     mockProgress.totalPercent.value = 10
@@ -79,7 +79,7 @@ describe('QueueInlineProgress', () => {
     mockProgress.currentNodePercent.value = 0
     await nextTick()
     expect(
-      screen.queryByTestId('queue-inline-progress')
+      screen.queryByTestId('queue-inline-progress'),
     ).not.toBeInTheDocument()
   })
 })

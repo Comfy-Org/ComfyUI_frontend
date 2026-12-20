@@ -11,8 +11,8 @@ function useMenu(mode: 'Top' | 'Disabled') {
   useSettingStore().$patch({
     settingValues: {
       'Comfy.UseNewMenu': mode,
-      'Comfy.RightSidePanel.IsOpen': false
-    }
+      'Comfy.RightSidePanel.IsOpen': false,
+    },
   })
 }
 

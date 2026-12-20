@@ -4,7 +4,7 @@
     :class="
       cn(
         'h-10 px-2 text-left align-middle font-normal whitespace-nowrap text-muted-foreground',
-        className
+        className,
       )
     "
   >

@@ -9,7 +9,7 @@ export interface CoverageMetadata {
 }
 
 export function parseCoverageMetadata(
-  content: string
+  content: string,
 ): CoverageMetadata | null {
   let parsed: unknown
   try {
@@ -30,12 +30,12 @@ export function parseCoverageMetadata(
       typeof parsed.sourceSha === 'string' &&
       parsed.sourceSha
         ? parsed.sourceSha
-        : undefined
+        : undefined,
   }
 }
 
 export function readCoverageMetadata(
-  filePath: string
+  filePath: string,
 ): CoverageMetadata | null {
   if (!existsSync(filePath)) return null
   return parseCoverageMetadata(readFileSync(filePath, 'utf-8'))

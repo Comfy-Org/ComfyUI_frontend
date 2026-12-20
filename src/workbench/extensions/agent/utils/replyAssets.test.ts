@@ -8,7 +8,7 @@ import { api } from '@/scripts/api'
 import {
   isAudioResult,
   isImageResult,
-  isVideoResult
+  isVideoResult,
 } from '@comfyorg/api-client/results/resultItem'
 
 import {
@@ -18,7 +18,7 @@ import {
   resolveAgentAssetUrl,
   rewriteAgentAssetHtml,
   splitReplyParagraph,
-  tokenReplyAssets
+  tokenReplyAssets,
 } from './replyAssets'
 
 const view = (filename: string) =>
@@ -47,7 +47,7 @@ function removeUrlParse() {
   const descriptor = Object.getOwnPropertyDescriptor(URL, 'parse')
   Object.defineProperty(URL, 'parse', {
     configurable: true,
-    value: undefined
+    value: undefined,
   })
   onTestFinished(() => {
     if (descriptor) Object.defineProperty(URL, 'parse', descriptor)
@@ -68,48 +68,48 @@ describe('resolveAgentAssetUrl', () => {
     expect(URL.parse).toBeUndefined()
 
     expect(resolveAgentAssetUrl(LOOPBACK_VIEW)).toBe(
-      `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`
+      `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`,
     )
   })
 
   it('keeps the whole query, including an empty subfolder', () => {
     expect(resolveAgentAssetUrl(LOOPBACK_VIEW)).toBe(
-      `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`
+      `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`,
     )
   })
 
   it('re-homes a scheme-relative loopback URL onto the page API', () => {
     expect(resolveAgentAssetUrl('//localhost:8188/view?filename=a.png')).toBe(
-      `${window.location.origin}/api/view?filename=a.png`
+      `${window.location.origin}/api/view?filename=a.png`,
     )
   })
 
   it('keeps the subpath a reverse-proxied install is served under', () => {
     servedUnder('/ComfyBackendDirect')
     expect(resolveAgentAssetUrl(LOOPBACK_VIEW)).toBe(
-      `${window.location.origin}/ComfyBackendDirect/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`
+      `${window.location.origin}/ComfyBackendDirect/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`,
     )
   })
 
   it('does not double the api prefix on a subpath install', () => {
     servedUnder('/ComfyBackendDirect')
     expect(
-      resolveAgentAssetUrl('http://127.0.0.1:8188/api/view?filename=a.png')
+      resolveAgentAssetUrl('http://127.0.0.1:8188/api/view?filename=a.png'),
     ).toBe(
-      `${window.location.origin}/ComfyBackendDirect/api/view?filename=a.png`
+      `${window.location.origin}/ComfyBackendDirect/api/view?filename=a.png`,
     )
   })
 
   it('names the workspace when the page is on a web session', () => {
     onTestFinished(
       provideWebSessionRequests(
-        fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' })
-      )
+        fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' }),
+      ),
     )
     expect(
-      resolveAgentAssetUrl('http://127.0.0.1:8188/view?filename=a.png')
+      resolveAgentAssetUrl('http://127.0.0.1:8188/view?filename=a.png'),
     ).toBe(
-      `${window.location.origin}/api/view?filename=a.png&workspace_id=ws-7`
+      `${window.location.origin}/api/view?filename=a.png&workspace_id=ws-7`,
     )
   })
 
@@ -121,13 +121,13 @@ describe('resolveAgentAssetUrl', () => {
   it('keeps a fragment out of the scoped query', () => {
     onTestFinished(
       provideWebSessionRequests(
-        fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' })
-      )
+        fromPartial<WebSessionRequests>({ workspaceId: () => 'ws-7' }),
+      ),
     )
     expect(
-      resolveAgentAssetUrl('http://127.0.0.1:8188/view?filename=a.png#frag')
+      resolveAgentAssetUrl('http://127.0.0.1:8188/view?filename=a.png#frag'),
     ).toBe(
-      `${window.location.origin}/api/view?filename=a.png&workspace_id=ws-7#frag`
+      `${window.location.origin}/api/view?filename=a.png&workspace_id=ws-7#frag`,
     )
   })
 
@@ -148,10 +148,10 @@ describe('resolveAgentAssetUrl', () => {
 
   it('leaves a relative URL alone', () => {
     expect(resolveAgentAssetUrl('/api/view?filename=a.png')).toBe(
-      '/api/view?filename=a.png'
+      '/api/view?filename=a.png',
     )
     expect(resolveAgentAssetUrl('view?filename=a.png')).toBe(
-      'view?filename=a.png'
+      'view?filename=a.png',
     )
   })
 
@@ -160,7 +160,7 @@ describe('resolveAgentAssetUrl', () => {
     'http://127.0.0.1:8086/docs',
     'http://127.0.0.1:8188/view/extra?filename=a.png',
     'http://127.0.0.1:8188/viewaudio?filename=a.mp3',
-    'ftp://127.0.0.1:8188/view?filename=a.png'
+    'ftp://127.0.0.1:8188/view?filename=a.png',
   ])('leaves the loopback URL %s alone', (href) => {
     expect(resolveAgentAssetUrl(href)).toBe(href)
   })
@@ -172,10 +172,10 @@ describe('resolveAgentAssetUrl', () => {
     ['/vhs/viewaudio?filename=a.wav', '/api/vhs/viewaudio?filename=a.wav'],
     ['/assets/abc123/content', '/api/assets/abc123/content'],
     ['/api/view?filename=a.png', '/api/view?filename=a.png'],
-    ['/api/vhs/viewaudio?filename=a.wav', '/api/vhs/viewaudio?filename=a.wav']
+    ['/api/vhs/viewaudio?filename=a.wav', '/api/vhs/viewaudio?filename=a.wav'],
   ])('re-homes the canonical media route %s', ([route, path]) => {
     expect(resolveAgentAssetUrl(`http://127.0.0.1:8188${route}`)).toBe(
-      `${window.location.origin}${path}`
+      `${window.location.origin}${path}`,
     )
   })
 
@@ -189,10 +189,10 @@ describe('resolveAgentAssetUrl', () => {
     '[0:0:0:0:0:0:0:1]',
     '[::ffff:127.0.0.1]',
     '0.0.0.0',
-    '[::]'
+    '[::]',
   ])('treats %s as this machine', (host) => {
     expect(
-      resolveAgentAssetUrl(`http://${host}:8188/view?filename=a.png`)
+      resolveAgentAssetUrl(`http://${host}:8188/view?filename=a.png`),
     ).toBe(`${window.location.origin}/api/view?filename=a.png`)
   })
 
@@ -202,16 +202,16 @@ describe('resolveAgentAssetUrl', () => {
       filename: 'ComfyUI_00005_.png',
       kind: 'image',
       subfolder: '',
-      type: 'output'
+      type: 'output',
     })
   })
 
   it('re-homes onto the page whatever base classifyAssetUrl is handed', () => {
     servedUnder('/ComfyBackendDirect')
     expect(
-      classifyAssetUrl(LOOPBACK_VIEW, 'http://100.74.161.87:8190/api')?.url
+      classifyAssetUrl(LOOPBACK_VIEW, 'http://100.74.161.87:8190/api')?.url,
     ).toBe(
-      `${window.location.origin}/ComfyBackendDirect/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`
+      `${window.location.origin}/ComfyBackendDirect/api/view?filename=ComfyUI_00005_.png&subfolder=&type=output`,
     )
   })
 })
@@ -219,15 +219,15 @@ describe('resolveAgentAssetUrl', () => {
 describe('rewriteAgentAssetHtml', () => {
   it('rewrites the img src the reader actually sees', () => {
     expect(
-      rewriteAgentAssetHtml(`<p><img src="${LOOPBACK_VIEW}" alt="a duck"></p>`)
+      rewriteAgentAssetHtml(`<p><img src="${LOOPBACK_VIEW}" alt="a duck"></p>`),
     ).toContain(
-      `src="${window.location.origin}/api/view?filename=ComfyUI_00005_.png&amp;subfolder=&amp;type=output"`
+      `src="${window.location.origin}/api/view?filename=ComfyUI_00005_.png&amp;subfolder=&amp;type=output"`,
     )
   })
 
   it('rewrites an anchor to a loopback asset', () => {
     expect(
-      rewriteAgentAssetHtml(`<a href="${LOOPBACK_VIEW}">duck.png</a>`)
+      rewriteAgentAssetHtml(`<a href="${LOOPBACK_VIEW}">duck.png</a>`),
     ).toContain(`href="${window.location.origin}/api/view?`)
   })
 
@@ -237,59 +237,59 @@ describe('rewriteAgentAssetHtml', () => {
       ' alt="a duck">'
     const out = rewriteAgentAssetHtml(html)
     expect(out).toContain(
-      `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&amp;subfolder=&amp;type=output 1x`
+      `${window.location.origin}/api/view?filename=ComfyUI_00005_.png&amp;subfolder=&amp;type=output 1x`,
     )
     expect(out).toContain(
-      `${window.location.origin}/api/view?filename=a%402x.png 2x`
+      `${window.location.origin}/api/view?filename=a%402x.png 2x`,
     )
     expect(out).not.toContain('127.0.0.1')
   })
 
   it('resolves a picture source srcset', () => {
     const out = rewriteAgentAssetHtml(
-      `<picture><source srcset="http://localhost:8188/api/view?filename=a.webp"><img src="${LOOPBACK_VIEW}"></picture>`
+      `<picture><source srcset="http://localhost:8188/api/view?filename=a.webp"><img src="${LOOPBACK_VIEW}"></picture>`,
     )
     expect(out).toContain(
-      `srcset="${window.location.origin}/api/view?filename=a.webp"`
+      `srcset="${window.location.origin}/api/view?filename=a.webp"`,
     )
   })
 
   it('keeps a comma inside a candidate URL as part of that URL', () => {
     const out = rewriteAgentAssetHtml(
-      '<img srcset="http://127.0.0.1:8188/view?filename=a,b.png 1x, http://127.0.0.1:8188/view?filename=c.png 2x">'
+      '<img srcset="http://127.0.0.1:8188/view?filename=a,b.png 1x, http://127.0.0.1:8188/view?filename=c.png 2x">',
     )
     expect(out).toContain(
-      `srcset="${window.location.origin}/api/view?filename=a,b.png 1x, ${window.location.origin}/api/view?filename=c.png 2x"`
+      `srcset="${window.location.origin}/api/view?filename=a,b.png 1x, ${window.location.origin}/api/view?filename=c.png 2x"`,
     )
   })
 
   it('resolves a candidate that follows leading whitespace', () => {
     const out = rewriteAgentAssetHtml(
-      '<img srcset="\n   http://127.0.0.1:8188/view?filename=a.png 1x">'
+      '<img srcset="\n   http://127.0.0.1:8188/view?filename=a.png 1x">',
     )
     expect(out).toContain(
-      `srcset="${window.location.origin}/api/view?filename=a.png 1x"`
+      `srcset="${window.location.origin}/api/view?filename=a.png 1x"`,
     )
   })
 
   it('ends a descriptor-less candidate at its trailing comma', () => {
     const out = rewriteAgentAssetHtml(
-      '<img srcset="http://127.0.0.1:8188/view?filename=a.png, http://localhost:8188/view?filename=b.png">'
+      '<img srcset="http://127.0.0.1:8188/view?filename=a.png, http://localhost:8188/view?filename=b.png">',
     )
     expect(out).toContain(
-      `srcset="${window.location.origin}/api/view?filename=a.png, ${window.location.origin}/api/view?filename=b.png"`
+      `srcset="${window.location.origin}/api/view?filename=a.png, ${window.location.origin}/api/view?filename=b.png"`,
     )
   })
 
   it.for([
     ['a.png 1x ((), http://127.0.0.1:8188/view?filename=b.png 2x', true],
-    ['a.png 1x (x, http://127.0.0.1:8188/view?filename=b.png 2x)', false]
+    ['a.png 1x (x, http://127.0.0.1:8188/view?filename=b.png 2x)', false],
   ] as const)(
     'ends a descriptor only at a comma outside parentheses in %s',
     ([srcset, rehomed]) => {
       const out = rewriteAgentAssetHtml(`<img srcset="${srcset}">`)
       expect(out.includes(`${window.location.origin}/api/view`)).toBe(rehomed)
-    }
+    },
   )
 
   it('leaves a srcset of remote candidates alone', () => {
@@ -307,7 +307,7 @@ describe('rewriteAgentAssetHtml', () => {
   it('leaves markup it is not rewriting exactly as it found it', () => {
     const orphan = '<tr><td>a</td></tr>'
     const out = rewriteAgentAssetHtml(
-      `${orphan}<p><img src="${LOOPBACK_VIEW}"></p>`
+      `${orphan}<p><img src="${LOOPBACK_VIEW}"></p>`,
     )
     expect(out).toContain(orphan)
     expect(out).toContain(`${window.location.origin}/api/view?`)
@@ -338,10 +338,10 @@ describe('rewriteAgentAssetHtml', () => {
     '[::]',
     '2130706433',
     '0x7f000001',
-    '0'
+    '0',
   ])('still parses html whose only loopback spelling is %s', (host) => {
     const out = rewriteAgentAssetHtml(
-      `<img src="http://${host}:8188/view?filename=a.png">`
+      `<img src="http://${host}:8188/view?filename=a.png">`,
     )
     expect(out).toContain(`${window.location.origin}/api/view?filename=a.png`)
   })
@@ -357,7 +357,7 @@ describe('htmlReplyAssets', () => {
 
     expect(htmlReplyAssets(html).map((asset) => asset.filename)).toEqual([
       'a.png',
-      'mesh.glb'
+      'mesh.glb',
     ])
   })
 
@@ -371,12 +371,12 @@ describe('classifyAssetUrl', () => {
     ['ComfyUI_0001.png', 'image'],
     ['clip.mp4', 'video'],
     ['song.mp3', 'audio'],
-    ['mesh.glb', '3D']
+    ['mesh.glb', '3D'],
   ])('classifies %s as %s', ([filename, kind]) => {
     expect(classifyAssetUrl(view(filename))).toEqual({
       url: view(filename),
       filename,
-      kind
+      kind,
     })
   })
 
@@ -384,14 +384,14 @@ describe('classifyAssetUrl', () => {
     ['/api/view?filename=a.png&subfolder=edits&type=input', 'edits', 'input'],
     ['/api/view?filename=a.png&type=temp', '', 'temp'],
     ['/api/view?filename=a.png&type=bogus', '', undefined],
-    ['/api/view?filename=a.png', '', undefined]
+    ['/api/view?filename=a.png', '', undefined],
   ] as const)(
     'keeps the subfolder and type of %s for compare binding',
     ([url, subfolder, type]) => {
       const asset = classifyAssetUrl(url)
       expect(asset?.subfolder).toBe(subfolder)
       expect(asset?.type).toBe(type)
-    }
+    },
   )
 
   it('keeps the compare location on a configured API origin', () => {
@@ -400,7 +400,7 @@ describe('classifyAssetUrl', () => {
     vi.spyOn(api, 'fileURL').mockImplementation(route)
 
     expect(
-      classifyAssetUrl(route('/view?filename=a.png&type=output'))
+      classifyAssetUrl(route('/view?filename=a.png&type=output')),
     ).toMatchObject({ subfolder: '', type: 'output' })
   })
 
@@ -416,7 +416,7 @@ describe('classifyAssetUrl', () => {
       const asset = classifyAssetUrl(`${path}?filename=a.png&type=output`)
       expect(asset).not.toHaveProperty('subfolder')
       expect(asset).not.toHaveProperty('type')
-    }
+    },
   )
 
   it('rejects non-media and extensionless references', () => {
@@ -428,7 +428,7 @@ describe('classifyAssetUrl', () => {
   it('falls back to the pathname when no filename param exists', () => {
     expect(classifyAssetUrl('https://x.com/media/output.webm')).toMatchObject({
       filename: 'output.webm',
-      kind: 'video'
+      kind: 'video',
     })
   })
 })
@@ -449,15 +449,15 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Generated asset'
-      }
+        label: 'Generated asset',
+      },
     ])
   })
 
   it('converts a lone non-image asset link', () => {
     const url = view('clip.mp4')
     expect(firstTokenAssets(`[${url}](${url})`)).toMatchObject([
-      { kind: 'video' }
+      { kind: 'video' },
     ])
   })
 
@@ -472,7 +472,7 @@ describe('tokenReplyAssets', () => {
     const b = view('b.mp3')
     expect(firstTokenAssets(`- [${a}](${a})\n- [${b}](${b})`)).toMatchObject([
       { kind: 'image' },
-      { kind: 'audio' }
+      { kind: 'audio' },
     ])
   })
 
@@ -489,8 +489,8 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Image'
-      }
+        label: 'Image',
+      },
     },
     {
       name: 'labeled image markdown link',
@@ -499,8 +499,8 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Image'
-      }
+        label: 'Image',
+      },
     },
     {
       name: 'labeled video bare URL',
@@ -509,8 +509,8 @@ describe('tokenReplyAssets', () => {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Video'
-      }
+        label: 'Video',
+      },
     },
     {
       name: 'bold label with colon inside',
@@ -519,8 +519,8 @@ describe('tokenReplyAssets', () => {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Output'
-      }
+        label: 'Output',
+      },
     },
     {
       name: 'bold label with colon outside',
@@ -529,8 +529,8 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Output'
-      }
+        label: 'Output',
+      },
     },
     {
       name: 'italic label',
@@ -539,8 +539,8 @@ describe('tokenReplyAssets', () => {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Final preview'
-      }
+        label: 'Final preview',
+      },
     },
     {
       name: 'labeled list item',
@@ -549,8 +549,8 @@ describe('tokenReplyAssets', () => {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Video'
-      }
+        label: 'Video',
+      },
     },
     {
       name: '4-word 40-char boundary label',
@@ -559,8 +559,8 @@ describe('tokenReplyAssets', () => {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Final generated video clip0123456789abcd'
-      }
+        label: 'Final generated video clip0123456789abcd',
+      },
     },
     {
       name: 'labeled image syntax with empty alt',
@@ -569,8 +569,8 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Image'
-      }
+        label: 'Image',
+      },
     },
     {
       name: 'labeled image syntax with explicit alt',
@@ -579,114 +579,114 @@ describe('tokenReplyAssets', () => {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Hero frame'
-      }
-    }
+        label: 'Hero frame',
+      },
+    },
   ])('converts $name to a labeled preview asset', ({ input, expected }) => {
     expect(firstTokenAssets(input)).toEqual([expected])
   })
 
   it('converts consecutive labeled lines in one paragraph', () => {
     expect(
-      firstTokenAssets(`Image: ${view('a.png')}\nVideo: ${view('clip.mp4')}`)
+      firstTokenAssets(`Image: ${view('a.png')}\nVideo: ${view('clip.mp4')}`),
     ).toEqual([
       {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Image'
+        label: 'Image',
       },
       {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Video'
-      }
+        label: 'Video',
+      },
     ])
   })
 
   it('converts a list of labeled assets', () => {
     expect(
       firstTokenAssets(
-        `- **Video:** ${view('clip.mp4')}\n- **Image:** ${view('a.png')}`
-      )
+        `- **Video:** ${view('clip.mp4')}\n- **Image:** ${view('a.png')}`,
+      ),
     ).toEqual([
       {
         url: view('clip.mp4'),
         filename: 'clip.mp4',
         kind: 'video',
-        label: 'Video'
+        label: 'Video',
       },
       {
         url: view('a.png'),
         filename: 'a.png',
         kind: 'image',
-        label: 'Image'
-      }
+        label: 'Image',
+      },
     ])
   })
 
   it.for([
     {
       name: 'prose with trailing text after the URL',
-      input: `See the result here: ${view('clip.mp4')} and tell me what you think`
+      input: `See the result here: ${view('clip.mp4')} and tell me what you think`,
     },
     {
       name: 'long sentence with a colon',
-      input: `Here is the generated video you asked for: ${view('clip.mp4')}`
+      input: `Here is the generated video you asked for: ${view('clip.mp4')}`,
     },
     {
       name: 'label with more than four words',
-      input: `One two three four five: ${view('clip.mp4')}`
+      input: `One two three four five: ${view('clip.mp4')}`,
     },
     {
       name: 'label longer than 40 characters',
-      input: `${'a'.repeat(41)}: ${view('clip.mp4')}`
+      input: `${'a'.repeat(41)}: ${view('clip.mp4')}`,
     },
     {
       name: 'sentence before a colon label',
-      input: `Done. Video: ${view('clip.mp4')}`
+      input: `Done. Video: ${view('clip.mp4')}`,
     },
     {
       name: 'two links on one labeled line',
-      input: `Video: ${view('a.mp4')} ${view('b.mp4')}`
+      input: `Video: ${view('a.mp4')} ${view('b.mp4')}`,
     },
     {
       name: 'non-asset view URL',
-      input: `Video: ${view('notes.txt')}`
+      input: `Video: ${view('notes.txt')}`,
     },
     {
       name: 'non-asset external URL',
-      input: 'Docs: https://docs.comfy.org/getting-started'
+      input: 'Docs: https://docs.comfy.org/getting-started',
     },
     {
       name: 'label without a trailing colon',
-      input: `Video ${view('clip.mp4')}`
+      input: `Video ${view('clip.mp4')}`,
     },
     {
       name: 'empty label before a colon',
-      input: `: ${view('clip.mp4')}`
+      input: `: ${view('clip.mp4')}`,
     },
     {
       name: 'trailing period after labeled URL',
-      input: `Video: ${view('clip.mp4')}.`
+      input: `Video: ${view('clip.mp4')}.`,
     },
     {
       name: 'code-span label',
-      input: `\`Video\`: ${view('clip.mp4')}`
+      input: `\`Video\`: ${view('clip.mp4')}`,
     },
     {
       name: 'abbreviation label with period',
-      input: `e.g.: ${view('clip.mp4')}`
+      input: `e.g.: ${view('clip.mp4')}`,
     },
     {
       name: 'list mixing a labeled asset item and a prose item',
-      input: `- Video: ${view('clip.mp4')}\n- plain words`
+      input: `- Video: ${view('clip.mp4')}\n- plain words`,
     },
     {
       name: 'prose line followed by a labeled asset line in the same paragraph',
-      input: `Here is your output:\nVideo: ${view('clip.mp4')}`
-    }
+      input: `Here is your output:\nVideo: ${view('clip.mp4')}`,
+    },
   ])('keeps $name as prose', ({ input }) => {
     expect(firstTokenAssets(input)).toBeNull()
   })
@@ -695,7 +695,7 @@ describe('tokenReplyAssets', () => {
 describe('splitReplyParagraph', () => {
   it('splits a single-newline intro above a labeled asset line', () => {
     expect(
-      firstTokenParts(`Here are your outputs:\nVideo: ${view('clip.mp4')}`)
+      firstTokenParts(`Here are your outputs:\nVideo: ${view('clip.mp4')}`),
     ).toEqual([
       { type: 'prose', raw: 'Here are your outputs:' },
       {
@@ -705,10 +705,10 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
-      }
+            label: 'Video',
+          },
+        ],
+      },
     ])
   })
 
@@ -722,17 +722,17 @@ describe('splitReplyParagraph', () => {
             {
               url: view('clip.mp4'),
               filename: 'clip.mp4',
-              kind: 'video'
-            }
-          ]
-        }
-      ]
+              kind: 'video',
+            },
+          ],
+        },
+      ],
     )
   })
 
   it('splits a single-newline intro above a labeled image line', () => {
     expect(
-      firstTokenParts(`Here are your outputs:\nImage: ${view('a.png')}`)
+      firstTokenParts(`Here are your outputs:\nImage: ${view('a.png')}`),
     ).toEqual([
       { type: 'prose', raw: 'Here are your outputs:' },
       {
@@ -742,33 +742,33 @@ describe('splitReplyParagraph', () => {
             url: view('a.png'),
             filename: 'a.png',
             kind: 'image',
-            label: 'Image'
-          }
-        ]
-      }
+            label: 'Image',
+          },
+        ],
+      },
     ])
   })
 
   it('splits a single-newline intro above multiple bare image links', () => {
     expect(
       firstTokenParts(
-        `Here are your images:\n${view('a.png')}\n${view('b.png')}`
-      )
+        `Here are your images:\n${view('a.png')}\n${view('b.png')}`,
+      ),
     ).toEqual([
       { type: 'prose', raw: 'Here are your images:' },
       {
         type: 'assets',
         assets: [
           { url: view('a.png'), filename: 'a.png', kind: 'image' },
-          { url: view('b.png'), filename: 'b.png', kind: 'image' }
-        ]
-      }
+          { url: view('b.png'), filename: 'b.png', kind: 'image' },
+        ],
+      },
     ])
   })
 
   it('drops a hard line break between split intro prose and asset line', () => {
     expect(
-      firstTokenParts(`Here are your outputs:  \nVideo: ${view('clip.mp4')}`)
+      firstTokenParts(`Here are your outputs:  \nVideo: ${view('clip.mp4')}`),
     ).toEqual([
       { type: 'prose', raw: 'Here are your outputs:' },
       {
@@ -778,16 +778,18 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
-      }
+            label: 'Video',
+          },
+        ],
+      },
     ])
   })
 
   it('splits an asset line followed by single-newline prose', () => {
     expect(
-      firstTokenParts(`Video: ${view('clip.mp4')}\nLet me know what you think.`)
+      firstTokenParts(
+        `Video: ${view('clip.mp4')}\nLet me know what you think.`,
+      ),
     ).toEqual([
       {
         type: 'assets',
@@ -796,19 +798,19 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
+            label: 'Video',
+          },
+        ],
       },
-      { type: 'prose', raw: 'Let me know what you think.' }
+      { type: 'prose', raw: 'Let me know what you think.' },
     ])
   })
 
   it('splits intro, assets, and trailing prose in one paragraph', () => {
     expect(
       firstTokenParts(
-        `Here are your outputs:\nVideo: ${view('clip.mp4')}\nLet me know what you think.`
-      )
+        `Here are your outputs:\nVideo: ${view('clip.mp4')}\nLet me know what you think.`,
+      ),
     ).toEqual([
       { type: 'prose', raw: 'Here are your outputs:' },
       {
@@ -818,17 +820,17 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
+            label: 'Video',
+          },
+        ],
       },
-      { type: 'prose', raw: 'Let me know what you think.' }
+      { type: 'prose', raw: 'Let me know what you think.' },
     ])
   })
 
   it('preserves trailing newlines on trailing prose before a following block', () => {
     expect(
-      firstTokenParts(`Video: ${view('clip.mp4')}\nSummary below\n# Details`)
+      firstTokenParts(`Video: ${view('clip.mp4')}\nSummary below\n# Details`),
     ).toEqual([
       {
         type: 'assets',
@@ -837,23 +839,23 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
+            label: 'Video',
+          },
+        ],
       },
-      { type: 'prose', raw: 'Summary below\n' }
+      { type: 'prose', raw: 'Summary below\n' },
     ])
   })
 
   it('reverts an isolated bare image link to prose while splitting a later video line', () => {
     expect(
       firstTokenParts(
-        `Here is your image:\n${view('a.png')}\nAnd the clip:\nVideo: ${view('clip.mp4')}`
-      )
+        `Here is your image:\n${view('a.png')}\nAnd the clip:\nVideo: ${view('clip.mp4')}`,
+      ),
     ).toEqual([
       {
         type: 'prose',
-        raw: `Here is your image:\n${view('a.png')}\nAnd the clip:`
+        raw: `Here is your image:\n${view('a.png')}\nAnd the clip:`,
       },
       {
         type: 'assets',
@@ -862,16 +864,16 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
-      }
+            label: 'Video',
+          },
+        ],
+      },
     ])
   })
 
   it('trims leading indentation from prose split after an asset line', () => {
     expect(
-      firstTokenParts(`Video: ${view('clip.mp4')}\n    Duration: 5s`)
+      firstTokenParts(`Video: ${view('clip.mp4')}\n    Duration: 5s`),
     ).toEqual([
       {
         type: 'assets',
@@ -880,11 +882,11 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
+            label: 'Video',
+          },
+        ],
       },
-      { type: 'prose', raw: 'Duration: 5s' }
+      { type: 'prose', raw: 'Duration: 5s' },
     ])
   })
 
@@ -898,46 +900,46 @@ describe('splitReplyParagraph', () => {
             url: view('clip.mp4'),
             filename: 'clip.mp4',
             kind: 'video',
-            label: 'Video'
-          }
-        ]
-      }
+            label: 'Video',
+          },
+        ],
+      },
     ])
   })
 
   it.for([
     {
       name: 'single-newline intro above a bare lone image link',
-      input: `Here is your image:\n${view('a.png')}`
+      input: `Here is your image:\n${view('a.png')}`,
     },
     {
       name: 'bare lone image link followed by prose',
-      input: `${view('a.png')}\nLet me know what you think.`
+      input: `${view('a.png')}\nLet me know what you think.`,
     },
     {
       name: 'prose containing a colon and link on the same line',
-      input: `See the result here: ${view('clip.mp4')} and tell me what you think`
+      input: `See the result here: ${view('clip.mp4')} and tell me what you think`,
     },
     {
       name: 'intro above two links on one labeled line',
-      input: `Here are your outputs:\nVideo: ${view('a.mp4')} ${view('b.mp4')}`
+      input: `Here are your outputs:\nVideo: ${view('a.mp4')} ${view('b.mp4')}`,
     },
     {
       name: 'intro above a labeled URL with a trailing period',
-      input: `Here is your output:\nVideo: ${view('clip.mp4')}.`
+      input: `Here is your output:\nVideo: ${view('clip.mp4')}.`,
     },
     {
       name: 'intro above a code-span label',
-      input: `Here is your output:\n\`Video\`: ${view('clip.mp4')}`
+      input: `Here is your output:\n\`Video\`: ${view('clip.mp4')}`,
     },
     {
       name: 'intro above an e.g. label',
-      input: `Here is your output:\ne.g.: ${view('clip.mp4')}`
+      input: `Here is your output:\ne.g.: ${view('clip.mp4')}`,
     },
     {
       name: 'list mixing a labeled item and a prose item',
-      input: `- Video: ${view('clip.mp4')}\n- plain words`
-    }
+      input: `- Video: ${view('clip.mp4')}\n- plain words`,
+    },
   ])('returns null for $name', ({ input }) => {
     expect(firstTokenParts(input)).toBeNull()
   })
@@ -946,7 +948,7 @@ describe('splitReplyParagraph', () => {
 describe('replyAssetResultItem', () => {
   it.for([
     { isCloud: true, expected: true },
-    { isCloud: false, expected: false }
+    { isCloud: false, expected: false },
   ])(
     'marks the filename as a display name only on Cloud ($isCloud)',
     ({ isCloud, expected }) => {
@@ -955,11 +957,11 @@ describe('replyAssetResultItem', () => {
       const item = replyAssetResultItem({
         url: `${window.location.origin}/api/view?filename=a.mp4&type=output`,
         filename: 'a.mp4',
-        kind: 'video'
+        kind: 'video',
       })
 
       expect(item.filenameIsDisplayName).toBe(expected)
-    }
+    },
   )
 
   it('keeps the subfolder and type of a local /view url so VHS finds the file', () => {
@@ -968,14 +970,14 @@ describe('replyAssetResultItem', () => {
     const item = replyAssetResultItem({
       url: '/api/view?filename=kling_seg1_00001_.mp4&subfolder=video&type=temp',
       filename: 'kling_seg1_00001_.mp4',
-      kind: 'video'
+      kind: 'video',
     })
 
     expect(item).toMatchObject({
       filename: 'kling_seg1_00001_.mp4',
       subfolder: 'video',
       type: 'temp',
-      filenameIsDisplayName: false
+      filenameIsDisplayName: false,
     })
   })
 
@@ -983,18 +985,18 @@ describe('replyAssetResultItem', () => {
     {
       case: 'an asset route',
       url: '/api/assets/abc/content',
-      filename: 'content'
+      filename: 'content',
     },
     {
       case: 'an external link',
       url: 'https://cdn.example.com/out/clip.mp4',
-      filename: 'clip.mp4'
+      filename: 'clip.mp4',
     },
     {
       case: 'a /view url on another origin',
       url: 'https://other.example.com/api/view?filename=clip.mp4&subfolder=video&type=output',
-      filename: 'clip.mp4'
-    }
+      filename: 'clip.mp4',
+    },
   ])(
     'off Cloud, plays the url itself when it is not a /view url ($case)',
     ({ url, filename }) => {
@@ -1003,7 +1005,7 @@ describe('replyAssetResultItem', () => {
       const item = replyAssetResultItem({ url, filename, kind: 'video' })
 
       expect(item.filenameIsDisplayName).toBe(true)
-    }
+    },
   )
 
   it('falls back to the output type when a /view url names an unknown one', () => {
@@ -1012,7 +1014,7 @@ describe('replyAssetResultItem', () => {
     const item = replyAssetResultItem({
       url: '/api/view?filename=clip.mp4&type=bogus',
       filename: 'clip.mp4',
-      kind: 'video'
+      kind: 'video',
     })
 
     expect(item.type).toBe('output')
@@ -1022,7 +1024,7 @@ describe('replyAssetResultItem', () => {
     const item = replyAssetResultItem({
       url: 'https://x/y?filename=a.png',
       filename: 'a.png',
-      kind: 'image'
+      kind: 'image',
     })
     expect(item.url).toBe('https://x/y?filename=a.png')
     expect(isImageResult(item)).toBe(true)
@@ -1032,32 +1034,32 @@ describe('replyAssetResultItem', () => {
     {
       kind: 'image' as const,
       filename: 'stored-video.mp4',
-      expected: [true, false, false]
+      expected: [true, false, false],
     },
     {
       kind: 'video' as const,
       filename: 'stored-image.png',
-      expected: [false, true, false]
+      expected: [false, true, false],
     },
     {
       kind: 'audio' as const,
       filename: 'stored-image.png',
-      expected: [false, false, true]
-    }
+      expected: [false, false, true],
+    },
   ])(
     'keeps resolved $kind authoritative over $filename',
     ({ kind, filename, expected }) => {
       const item = replyAssetResultItem({
         url: `https://x/y?filename=${filename}`,
         filename,
-        kind
+        kind,
       })
 
       expect([
         isImageResult(item),
         isVideoResult(item),
-        isAudioResult(item)
+        isAudioResult(item),
       ]).toEqual(expected)
-    }
+    },
   )
 })

@@ -31,7 +31,7 @@ function resolveAssignment(): {
   return {
     assignment: assignmentSchema.parse(candidate),
     hasQaOverride: override !== undefined,
-    hasServedAssignment: candidate === 'control' || candidate === 'treatment'
+    hasServedAssignment: candidate === 'control' || candidate === 'treatment',
   }
 }
 
@@ -60,13 +60,13 @@ export function useCreditUsageSummary() {
     panelStore.reportedCreditUsageExposure = true
     useTelemetry()?.trackAgentCreditUsageExposure({
       variant: assignment.value,
-      [`$feature/${CREDIT_USAGE_SUMMARY_FLAG}`]: assignment.value
+      [`$feature/${CREDIT_USAGE_SUMMARY_FLAG}`]: assignment.value,
     })
   }
 
   return {
     assignment,
     showSummary: computed(() => assignment.value === 'treatment'),
-    expose
+    expose,
   }
 }

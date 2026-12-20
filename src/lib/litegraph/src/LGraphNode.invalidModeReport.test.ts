@@ -11,7 +11,7 @@ it('reports a saved mode that matches a widget option as a warning, without the 
   const graph = new LGraph()
   const node = new LGraphNode('Test Node')
   node.addWidget('combo', 'mode', 'SRC_OVER', null, {
-    values: ['SRC_OVER', 'DST_PRIVATE_TOKEN']
+    values: ['SRC_OVER', 'DST_PRIVATE_TOKEN'],
   })
   graph.add(node)
   const info: Partial<ISerialisedNode> = { id: node.id, type: node.type }
@@ -31,11 +31,11 @@ it('reports a saved mode that matches a widget option as a warning, without the 
         valueType: 'string',
         valueShape: 'widget_option',
         matchesModeWidget: true,
-        valueLength: 17
-      })
-    })
+        valueLength: 17,
+      }),
+    }),
   )
   expect(JSON.stringify(reportError.mock.calls[0][1])).not.toContain(
-    'DST_PRIVATE_TOKEN'
+    'DST_PRIVATE_TOKEN',
   )
 })

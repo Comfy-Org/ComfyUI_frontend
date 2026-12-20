@@ -16,21 +16,21 @@ test.describe(
     })
 
     test('keeps both object values after closing, reopening, and re-saving the workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const defaults = [
         { source: 'first default' },
-        { source: 'second default' }
+        { source: 'second default' },
       ]
       const savedValues = [
         {
           trim: { start_time: 1, duration: 2 },
-          extension_only: { untouched: true }
+          extension_only: { untouched: true },
         },
         {
           crop: { x: 1, y: 2, width: 3, height: 4 },
-          unknown_key: ['kept', 2]
-        }
+          unknown_key: ['kept', 2],
+        },
       ]
 
       const nodeId =
@@ -51,17 +51,17 @@ test.describe(
             }
           }, defaults)
           const addedNodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
-            'Node With Output List'
+            'Node With Output List',
           )
           await comfyPage.page.evaluate(
             ({ id, values }) => {
               const node = window.app!.graph.nodes.find(
-                ({ id: nodeId }) => String(nodeId) === id
+                ({ id: nodeId }) => String(nodeId) === id,
               )!
               node.widgets![0].value = values[0]
               node.widgets![1].value = values[1]
             },
-            { id: addedNodeId, values: savedValues }
+            { id: addedNodeId, values: savedValues },
           )
           await comfyPage.menu.topbar.saveWorkflowAs(workflowName)
 
@@ -81,19 +81,19 @@ test.describe(
           (request) =>
             request.method() === 'POST' &&
             decodeURIComponent(new URL(request.url()).pathname).endsWith(
-              `/workflows/${workflowName}.json`
-            )
+              `/workflows/${workflowName}.json`,
+            ),
         )
         await comfyPage.menu.topbar.triggerTopbarCommand(['File', 'Save'])
         const saved = zComfyWorkflow.parse(
-          JSON.parse((await savedRequest).postData() ?? '{}')
+          JSON.parse((await savedRequest).postData() ?? '{}'),
         )
         const duplicateNode = saved.nodes.find(
-          (node) => node.type === 'DevToolsNodeWithOutputList'
+          (node) => node.type === 'DevToolsNodeWithOutputList',
         )
 
         expect(duplicateNode?.widgets_values).toEqual(savedValues)
       })
     })
-  }
+  },
 )

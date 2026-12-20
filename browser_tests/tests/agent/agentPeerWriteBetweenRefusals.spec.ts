@@ -2,18 +2,18 @@ import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import {
   NESTED_INNER_ID,
-  agentNestedSubgraphDefinition
+  agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 
 test.use({
   conversationCase: 'agent-rec-text-only-answer',
-  humanOpsHost: 'apply'
+  humanOpsHost: 'apply',
 })
 
 const cases = [
   { title: 'a different refused value', peer: true, second: 'four' },
   { title: 'the same refused value again', peer: true, second: 'three' },
-  { title: 'contiguous refusals', peer: false, second: 'four' }
+  { title: 'contiguous refusals', peer: false, second: 'four' },
 ]
 
 for (const { title, peer, second } of cases) {
@@ -36,8 +36,8 @@ for (const { title, peer, second } of cases) {
         .poll(() =>
           page.evaluate(
             (id) => window.app!.graph.subgraphs.has(id),
-            NESTED_INNER_ID
-          )
+            NESTED_INNER_ID,
+          ),
         )
         .toBe(true)
 
@@ -58,7 +58,7 @@ for (const { title, peer, second } of cases) {
         return text
       }
       const refusalNotice = comfyPage.toast.withText(
-        /Widget edit was rejected and was not saved/
+        /Widget edit was rejected and was not saved/,
       )
 
       const first = await agent.addNodeOfType(NESTED_INNER_ID, [300, 600])
@@ -108,7 +108,7 @@ for (const { title, peer, second } of cases) {
       const saved = JSON.stringify(await agent.savedWorkflowContent())
       expect(saved).toContain(`"${accepted}"`)
       for (const stale of ['twenty', 'three', 'four'].filter(
-        (value) => value !== accepted
+        (value) => value !== accepted,
       ))
         expect(saved).not.toContain(`"${stale}"`)
       await topbar.closeWorkflowTab(name)
@@ -118,6 +118,6 @@ for (const { title, peer, second } of cases) {
         await expect(await open(id)).toHaveValue(accepted)
         await comfyPage.subgraph.exitViaBreadcrumb()
       }
-    }
+    },
   )
 }

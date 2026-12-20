@@ -45,7 +45,7 @@ import StripePaymentForm from '#/billing/stripe/StripePaymentForm.vue'
 import type {
   BillingAddressChange,
   StripePaymentCopy,
-  StripePaymentPhase
+  StripePaymentPhase,
 } from '#/billing/stripe/stripePaymentPhase'
 import CheckoutButton from './CheckoutButton.vue'
 
@@ -64,7 +64,7 @@ const {
   isLoading = false,
   verificationPending = false,
   canSubmit = true,
-  themeKey
+  themeKey,
 } = defineProps<{
   publishableKey: string
   quoteId?: string

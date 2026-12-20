@@ -10,5 +10,5 @@ export const imageCropExtension: ComfyExtension = {
     node.hideOutputImages = true
     const [oldWidth, oldHeight] = node.size
     node.setSize([Math.max(oldWidth, 300), Math.max(oldHeight, 450)])
-  }
+  },
 }

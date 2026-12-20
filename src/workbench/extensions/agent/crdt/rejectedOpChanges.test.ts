@@ -1,0 +1,130 @@
+import { mint } from '@comfyorg/comfy-multi-player'
+import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import { describe, expect, it } from 'vitest'
+
+import type { DocInteriorId } from './rejectedOpChanges'
+import { changesForRejectedOps } from './rejectedOpChanges'
+
+const OUTER = '7f1e2d3c-4b5a-4968-8778-6a5b4c3d2e1f'
+const INNER = '2a3b4c5d-6e7f-4081-9293-a4b5c6d7e8f9'
+const ROOT_HOST = '5'
+
+const CATALOG: WidgetCatalog = {
+  types: { CLIPTextEncode: { widget_order: ['text'] } },
+}
+
+function definition(id: string, nodes: object[], nested: object[] = []) {
+  return {
+    id,
+    nodes,
+    links: [],
+    ...(nested.length > 0 ? { definitions: { subgraphs: nested } } : {}),
+  }
+}
+
+function nestedDoc() {
+  const workflow = {
+    nodes: [{ id: Number(ROOT_HOST), type: OUTER, widgets_values: [] }],
+    links: [],
+    definitions: {
+      subgraphs: [
+        definition(
+          OUTER,
+          [{ id: 1, type: INNER, widgets_values: [] }],
+          [
+            definition(INNER, [
+              { id: 1, type: 'CLIPTextEncode', widgets_values: ['saved'] },
+            ]),
+          ],
+        ),
+      ],
+    },
+  }
+  return mint(workflow, CATALOG)
+}
+
+function deepWrite(
+  opId: string,
+  path: [string, ...string[]],
+  widget = 'text',
+): Op {
+  return {
+    op_id: opId,
+    actor: 'human:test:tab',
+    base_version: 1,
+    stamp: [1, 'human:test:tab'],
+    op: 'set_widget',
+    node_id: Number(path.at(-1)),
+    widget,
+    value: 'typed',
+    path,
+    inner_widget: widget,
+  }
+}
+
+const innerRenumbered: DocInteriorId = (definitionId, liveId) => {
+  if (definitionId !== INNER) return liveId
+  return liveId === '2' ? '1' : undefined
+}
+
+describe('changesForRejectedOps on a refused write two subgraphs deep', () => {
+  it('restores the document widget a renumbered live id stands for', () => {
+    const doc = nestedDoc()
+
+    const changes = changesForRejectedOps(
+      doc,
+      [deepWrite('refused', [ROOT_HOST, '1', '2'])],
+      undefined,
+      { docInteriorId: innerRenumbered },
+    )
+
+    expect(changes.interiors).toEqual(
+      new Map([[INNER, new Map([['1', new Set(['text'])]])]]),
+    )
+  })
+
+  it('restores nothing for a live id the document has no node for', () => {
+    const doc = nestedDoc()
+
+    const changes = changesForRejectedOps(
+      doc,
+      [deepWrite('refused', [ROOT_HOST, '1', '1'])],
+      undefined,
+      { docInteriorId: innerRenumbered },
+    )
+
+    expect(changes.interiors).toBeUndefined()
+  })
+
+  it('leaves a widget a newer pending write owns', () => {
+    const doc = nestedDoc()
+
+    const changes = changesForRejectedOps(
+      doc,
+      [deepWrite('refused', [ROOT_HOST, '1', '2'])],
+      undefined,
+      {
+        docInteriorId: innerRenumbered,
+        newer: [deepWrite('newer', [ROOT_HOST, '1', '2'])],
+      },
+    )
+
+    expect(changes.interiors).toBeUndefined()
+  })
+
+  it('restores a widget when the newer pending write addresses another', () => {
+    const doc = nestedDoc()
+
+    const changes = changesForRejectedOps(
+      doc,
+      [deepWrite('refused', [ROOT_HOST, '1', '2'])],
+      undefined,
+      {
+        docInteriorId: innerRenumbered,
+        newer: [deepWrite('newer', [ROOT_HOST, '1', '2'], 'other')],
+      },
+    )
+
+    expect(changes.interiors?.get(INNER)?.get('1')).toEqual(new Set(['text']))
+  })
+})

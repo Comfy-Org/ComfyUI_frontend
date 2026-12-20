@@ -12,19 +12,19 @@ const SKIP_WARNING_FILES = new Set(['scripts/app', 'scripts/api'])
 const DEPRECATED_FILES = [
   'scripts/ui',
   'extensions/core/groupNode',
-  'extensions/core/nodeTemplates'
+  'extensions/core/nodeTemplates',
 ] as const
 
 function getWarningMessage(
   fileKey: string,
-  shimFileName: string
+  shimFileName: string,
 ): string | null {
   if (SKIP_WARNING_FILES.has(fileKey)) {
     return null
   }
 
   const isDeprecated = DEPRECATED_FILES.some((deprecatedPath) =>
-    fileKey.startsWith(deprecatedPath)
+    fileKey.startsWith(deprecatedPath),
   )
 
   if (isDeprecated) {
@@ -69,13 +69,13 @@ function transformExports(code: string, id: string): ShimResult {
     }
     newCode += `\nwindow.comfyAPI.${moduleName}.${name} = ${name};`
     exports.push(
-      `export const ${name} = window.comfyAPI.${moduleName}.${name};\n`
+      `export const ${name} = window.comfyAPI.${moduleName}.${name};\n`,
     )
   }
 
   return {
     code: newCode,
-    exports
+    exports,
   }
 }
 
@@ -115,15 +115,15 @@ export function comfyAPIPlugin(isDev: boolean) {
           this.emitFile({
             type: 'asset',
             fileName: shimFileName,
-            source: shimContent
+            source: shimContent,
           })
         }
 
         return {
           code: result.code,
-          map: null // If you're not modifying the source map, return null
+          map: null, // If you're not modifying the source map, return null
         }
       }
-    }
+    },
   } satisfies Plugin
 }

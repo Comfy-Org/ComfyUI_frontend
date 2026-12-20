@@ -9,7 +9,7 @@ export function addControlledWidget({
   name = 'controlled_widget',
   value = 0,
   options = {},
-  mode = 'randomize'
+  mode = 'randomize',
 }: {
   type?: 'number' | 'combo'
   name?: string

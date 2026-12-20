@@ -15,8 +15,8 @@ function renderToggle(collapsed: boolean, show = true) {
       modelValue: isAllCollapsed.value,
       'onUpdate:modelValue': (value: boolean) => {
         isAllCollapsed.value = value
-      }
-    }
+      },
+    },
   })
   return isAllCollapsed
 }

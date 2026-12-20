@@ -29,10 +29,10 @@ const emit = defineEmits<{ select: [id: string] }>()
 const { getTemplateThumbnailUrl, getTemplateTitle } = useTemplateWorkflows()
 
 const thumbnailSrc = computed(() =>
-  getTemplateThumbnailUrl(template, 'default')
+  getTemplateThumbnailUrl(template, 'default'),
 )
 const title = computed(() => getTemplateTitle(template, 'default'))
 const isVideo = computed(
-  () => template.mediaType === 'video' || template.mediaSubtype === 'webp'
+  () => template.mediaType === 'video' || template.mediaSubtype === 'webp',
 )
 </script>

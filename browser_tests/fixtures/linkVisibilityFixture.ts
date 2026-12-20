@@ -16,7 +16,7 @@ const linkVisibilityFixture = base.extend<{
   },
   namedOutputs: async ({ comfyPage, linkVisibility }, use) => {
     await use(new NamedOutputHelper(comfyPage, linkVisibility))
-  }
+  },
 })
 
 export const test = mergeTests(comfyPageFixture, linkVisibilityFixture)

@@ -18,7 +18,7 @@ function register(nodeData: Partial<ComfyNodeDef>) {
   return extension.beforeRegisterNodeDef?.(
     fromPartial<typeof LGraphNode>({}),
     fromPartial<ComfyNodeDef>(nodeData),
-    fromPartial<ComfyApp>({})
+    fromPartial<ComfyApp>({}),
   )
 }
 
@@ -44,8 +44,8 @@ it('warns once, only for the pre-MatchType VHS Unbatch definition', async () => 
     {
       kind: 'warning',
       title: 'Update ComfyUI-VideoHelperSuite',
-      description: expect.stringContaining('Update it from the Manager')
-    }
+      description: expect.stringContaining('Update it from the Manager'),
+    },
   ])
   expect(reportError).toHaveBeenCalledOnce()
   expect(reportError).toHaveBeenCalledWith(
@@ -54,7 +54,7 @@ it('warns once, only for the pre-MatchType VHS Unbatch definition', async () => 
       errorType: 'deprecated_extension_graph_patch',
       level: 'warning',
       sentryMode: 'never',
-      tags: { extension: 'VideoHelperSuite' }
-    })
+      tags: { extension: 'VideoHelperSuite' },
+    }),
   )
 })

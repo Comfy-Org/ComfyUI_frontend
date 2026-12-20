@@ -11,7 +11,7 @@ import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
 import { confirmedCloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import {
   needsWorkspaceAccountChoice,
-  resolveWorkspaceAccountChoice
+  resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
@@ -38,19 +38,19 @@ export function useCloudAuthPage(options: {
   const router = useRouter()
   const { flags } = useFeatureFlags()
   const { notice: ssoRequiredNotice } = useSsoRequiredInlineHost(
-    options.isNewUser ? 'cloud_signup' : 'cloud_login'
+    options.isNewUser ? 'cloud_signup' : 'cloud_login',
   )
   const authError = ref('')
   const authMode = ref<AuthMode>(
     flags.ssoEnabled && route.query.sso === SSO_ENTRY_OPEN_QUERY.sso
       ? 'sso'
-      : 'social'
+      : 'social',
   )
 
   const { onAuthSuccess: redirectAfterAuth } = usePostAuthRedirect({
     authError,
     successSummary: options.successSummary,
-    defaultRedirect: options.defaultRedirect
+    defaultRedirect: options.defaultRedirect,
   })
 
   /**
@@ -62,7 +62,7 @@ export function useCloudAuthPage(options: {
       const authStore = useAuthStore()
       presentSsoRequired('firebase_sign_in', {
         email: authStore.userEmail ?? undefined,
-        returnTo: resolveSsoReturnTo(route, router)
+        returnTo: resolveSsoReturnTo(route, router),
       })
       await authStore.logout()
       return
@@ -79,7 +79,7 @@ export function useCloudAuthPage(options: {
 
   const social = useSocialSignIn({
     isNewUser: () => options.isNewUser,
-    onSignedIn: onAuthSuccess
+    onSignedIn: onAuthSuccess,
   })
 
   return {
@@ -106,6 +106,6 @@ export function useCloudAuthPage(options: {
     signInWithGithub: () => {
       authError.value = ''
       return social.signInWithGithub()
-    }
+    },
   }
 }

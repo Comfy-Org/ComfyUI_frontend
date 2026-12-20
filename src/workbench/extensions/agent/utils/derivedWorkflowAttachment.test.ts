@@ -5,7 +5,7 @@ import { createWorkflowBearingPng } from '@e2e/fixtures/data/agent/workflowBeari
 import { getWorkflowDataFromFile } from '@/scripts/metadata/parser'
 import {
   deriveWorkflowFile,
-  derivedWorkflowName
+  derivedWorkflowName,
 } from './derivedWorkflowAttachment'
 
 vi.mock(import('@/scripts/metadata/parser'))
@@ -13,7 +13,7 @@ vi.mock(import('@/scripts/metadata/parser'))
 const mockParser = vi.mocked(getWorkflowDataFromFile)
 
 const WORKFLOW = {
-  nodes: [{ id: 1, type: 'KSampler', pos: [100, 100], size: [200, 200] }]
+  nodes: [{ id: 1, type: 'KSampler', pos: [100, 100], size: [200, 200] }],
 }
 
 function imageFile(name = 'photo.png') {
@@ -28,7 +28,7 @@ describe('derivedWorkflowName', () => {
   it('replaces the source extension', () => {
     expect(derivedWorkflowName('photo.png')).toBe('photo.workflow.json')
     expect(derivedWorkflowName('clip.final.webp')).toBe(
-      'clip.final.workflow.json'
+      'clip.final.workflow.json',
     )
   })
 
@@ -65,14 +65,14 @@ describe('deriveWorkflowFile', () => {
   it('tolerates bare NaN and Infinity tokens', async () => {
     mockParser.mockResolvedValue({
       workflow:
-        '{"nodes":[{"id":1,"type":"KSampler","widgets_values":[NaN,Infinity]}]}'
+        '{"nodes":[{"id":1,"type":"KSampler","widgets_values":[NaN,Infinity]}]}',
     })
 
     const derived = await deriveWorkflowFile(imageFile())
 
     assert.exists(derived)
     expect(await workflowIn(derived)).toEqual({
-      nodes: [{ id: 1, type: 'KSampler', widgets_values: [null, null] }]
+      nodes: [{ id: 1, type: 'KSampler', widgets_values: [null, null] }],
     })
   })
 
@@ -83,7 +83,7 @@ describe('deriveWorkflowFile', () => {
 
   it('returns nothing for an API-format prompt with no editor graph', async () => {
     mockParser.mockResolvedValue({
-      prompt: { '1': { class_type: 'KSampler', inputs: {} } }
+      prompt: { '1': { class_type: 'KSampler', inputs: {} } },
     })
 
     await expect(deriveWorkflowFile(imageFile())).resolves.toBeUndefined()
@@ -108,8 +108,8 @@ describe('deriveWorkflowFile', () => {
     mockParser.mockResolvedValue({
       workflow: JSON.stringify({
         ...WORKFLOW,
-        extra: { description: 'x'.repeat(10 * 1024 * 1024) }
-      })
+        extra: { description: 'x'.repeat(10 * 1024 * 1024) },
+      }),
     })
 
     await expect(deriveWorkflowFile(imageFile())).resolves.toBeUndefined()
@@ -125,7 +125,7 @@ describe('deriveWorkflowFile', () => {
     const data = Buffer.concat([
       Buffer.from('workflow\0'),
       Buffer.from([1, 0, 0, 0]),
-      deflateSync(JSON.stringify(WORKFLOW))
+      deflateSync(JSON.stringify(WORKFLOW)),
     ])
     const chunk = Buffer.alloc(12 + data.length)
     chunk.writeUInt32BE(data.length)
@@ -136,10 +136,10 @@ describe('deriveWorkflowFile', () => {
     const png = Buffer.concat([
       base.subarray(0, -12),
       chunk,
-      base.subarray(-12)
+      base.subarray(-12),
     ])
     const file = new File([new Uint8Array(png)], 'compressed.png', {
-      type: 'image/png'
+      type: 'image/png',
     })
 
     await expect(deriveWorkflowFile(file)).resolves.toBeUndefined()
@@ -151,12 +151,12 @@ describe('deriveWorkflowFile', () => {
     const png = createWorkflowBearingPng({
       workflow: {
         ...WORKFLOW,
-        extra: { description: 'x'.repeat(10 * 1024 * 1024) }
-      }
+        extra: { description: 'x'.repeat(10 * 1024 * 1024) },
+      },
     })
     png[7] = 0
     const file = new File([new Uint8Array(png)], 'odd-signature.png', {
-      type: 'image/png'
+      type: 'image/png',
     })
 
     await expect(deriveWorkflowFile(file)).resolves.toBeUndefined()
@@ -167,7 +167,7 @@ describe('deriveWorkflowFile', () => {
     { name: 'graph.json', type: 'application/json' },
     { name: 'clip.mp4', type: 'video/mp4' },
     { name: 'clip.png', type: 'video/mp4' },
-    { name: 'sound.png', type: 'audio/mpeg' }
+    { name: 'sound.png', type: 'audio/mpeg' },
   ])(
     'excludes $name with MIME $type despite valid metadata',
     async ({ name, type }) => {
@@ -175,6 +175,6 @@ describe('deriveWorkflowFile', () => {
       const file = new File(['{}'], name, { type })
 
       await expect(deriveWorkflowFile(file)).resolves.toBeUndefined()
-    }
+    },
   )
 })

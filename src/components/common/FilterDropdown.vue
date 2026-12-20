@@ -14,7 +14,7 @@ const { filterLabels } = defineProps<{
 const { t } = useI18n()
 const filters = defineModel<Record<string, boolean>>({ required: true })
 const allSelected = computed(() =>
-  Object.values(filters.value).every((enabled) => enabled)
+  Object.values(filters.value).every((enabled) => enabled),
 )
 const items = computed<MenuItem[]>(() => [
   {
@@ -22,13 +22,13 @@ const items = computed<MenuItem[]>(() => [
     checked: allSelected.value,
     command: () => {
       filters.value = mapValues(filters.value, () => true)
-    }
+    },
   },
   ...Object.entries(filters.value).map(([filter, enabled]) => ({
     label: filterLabels?.[filter] ? t(filterLabels[filter]) : filter,
     checked: enabled && !allSelected.value,
-    command: () => toggleCategory(filter)
-  }))
+    command: () => toggleCategory(filter),
+  })),
 ])
 
 function toggleCategory(category: string) {

@@ -18,7 +18,7 @@ describe('getDesktopInstallId', () => {
     stubBridge({
       getInstallId: vi.fn(() => {
         throw new Error('bridge boom')
-      })
+      }),
     })
     expect(getDesktopInstallId()).toBeNull()
   })

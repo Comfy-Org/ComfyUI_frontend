@@ -17,5 +17,5 @@ export const cloudSessionCookieExtension: ComfyExtension = {
 
   onAuthUserLogout: () => {
     clearOAuthRequestId()
-  }
+  },
 }

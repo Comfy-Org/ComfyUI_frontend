@@ -17,8 +17,8 @@ function useAssetBrowser(...args: Parameters<typeof createAssetBrowser>) {
       setup() {
         result = createAssetBrowser(...args)
         return () => null
-      }
-    })
+      },
+    }),
   )
   app.use(i18n)
   app.mount(document.createElement('div'))
@@ -44,7 +44,7 @@ describe('useAssetBrowser', () => {
     updated_at: '2024-01-01T00:00:00Z',
     last_access_time: '2024-01-01T00:00:00Z',
     is_immutable: false,
-    ...overrides
+    ...overrides,
   })
 
   describe('Category Filtering', () => {
@@ -52,16 +52,16 @@ describe('useAssetBrowser', () => {
       const checkpointAsset = createApiAsset({
         id: 'checkpoint-1',
         name: 'model.safetensors',
-        tags: ['models', 'checkpoints']
+        tags: ['models', 'checkpoints'],
       })
       const loraAsset = createApiAsset({
         id: 'lora-1',
         name: 'lora.pt',
-        tags: ['models', 'loras']
+        tags: ['models', 'loras'],
       })
 
       const { selectedNavItem, categoryFilteredAssets } = useAssetBrowser(
-        ref([checkpointAsset, loraAsset])
+        ref([checkpointAsset, loraAsset]),
       )
 
       // Initially should show all assets
@@ -81,14 +81,14 @@ describe('useAssetBrowser', () => {
   it('filters a shared model by its unshadowed browser categories', () => {
     const shared: ModelBrowserAsset = {
       ...createApiAsset({ tags: ['models', 'loras', 'vae'] }),
-      browserCategories: ['vae']
+      browserCategories: ['vae'],
     }
     const { filteredAssets, selectedNavItem } = useAssetBrowser(ref([shared]))
     selectedNavItem.value = 'loras'
     expect(filteredAssets.value).toEqual([])
     selectedNavItem.value = 'vae'
     expect(
-      filteredAssets.value.map(({ id, badges }) => ({ id, badges }))
+      filteredAssets.value.map(({ id, badges }) => ({ id, badges })),
     ).toEqual([{ id: 'test-id', badges: [{ label: 'vae', type: 'type' }] }])
   })
 
@@ -96,19 +96,19 @@ describe('useAssetBrowser', () => {
     const upload: ModelBrowserAsset = createApiAsset({
       id: 'upload',
       tags: ['models', 'loras'],
-      loader_path: 'artist/style.safetensors'
+      loader_path: 'artist/style.safetensors',
     })
     upload.isWorkspaceLibrary = true
     const release = createApiAsset({
       id: 'release',
       tags: ['models', 'checkpoints'],
-      is_immutable: true
+      is_immutable: true,
     })
     const { filteredAssets, selectedNavItem } = useAssetBrowser(
-      ref([release, upload])
+      ref([release, upload]),
     )
     expect(filteredAssets.value.map((row) => row.id)).toEqual(
-      expect.arrayContaining(['release', 'upload'])
+      expect.arrayContaining(['release', 'upload']),
     )
     selectedNavItem.value = 'imported'
     expect(filteredAssets.value).toHaveLength(1)
@@ -116,14 +116,14 @@ describe('useAssetBrowser', () => {
       id: 'upload',
       isWorkspaceLibrary: true,
       loader_path: 'artist/style.safetensors',
-      is_immutable: false
+      is_immutable: false,
     })
   })
 
   describe('Asset Transformation', () => {
     it('transforms API asset to include display properties', () => {
       const apiAsset = createApiAsset({
-        user_metadata: { description: 'Test model' }
+        user_metadata: { description: 'Test model' },
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
@@ -137,14 +137,14 @@ describe('useAssetBrowser', () => {
       expect(result.secondaryText).toBe('test-asset.safetensors')
       expect(result.badges).toContainEqual({
         label: 'checkpoints',
-        type: 'type'
+        type: 'type',
       })
     })
 
     it('creates secondaryText from filename when metadata missing', () => {
       const apiAsset = createApiAsset({
         tags: ['models', 'loras'],
-        user_metadata: undefined
+        user_metadata: undefined,
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
@@ -155,7 +155,7 @@ describe('useAssetBrowser', () => {
 
     it('removes category prefix from badge labels', () => {
       const apiAsset = createApiAsset({
-        tags: ['models', 'checkpoint/stable-diffusion-v1-5']
+        tags: ['models', 'checkpoint/stable-diffusion-v1-5'],
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
@@ -163,13 +163,13 @@ describe('useAssetBrowser', () => {
 
       expect(result.badges).toContainEqual({
         label: 'stable-diffusion-v1-5',
-        type: 'type'
+        type: 'type',
       })
     })
 
     it('handles tags without slash for badges', () => {
       const apiAsset = createApiAsset({
-        tags: ['models', 'checkpoints']
+        tags: ['models', 'checkpoints'],
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
@@ -177,14 +177,14 @@ describe('useAssetBrowser', () => {
 
       expect(result.badges).toContainEqual({
         label: 'checkpoints',
-        type: 'type'
+        type: 'type',
       })
     })
 
     it('strips the model_type: prefix from the badge when the flag is on', () => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
       const apiAsset = createApiAsset({
-        tags: ['models', 'model_type:checkpoints', 'sdxl']
+        tags: ['models', 'model_type:checkpoints', 'sdxl'],
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
@@ -192,17 +192,17 @@ describe('useAssetBrowser', () => {
 
       expect(result.badges).toContainEqual({
         label: 'checkpoints',
-        type: 'type'
+        type: 'type',
       })
       expect(result.badges).not.toContainEqual({
         label: 'model_type:checkpoints',
-        type: 'type'
+        type: 'type',
       })
     })
 
     it('handles tags with multiple slashes in badges', () => {
       const apiAsset = createApiAsset({
-        tags: ['models', 'checkpoint/subfolder/model-name']
+        tags: ['models', 'checkpoint/subfolder/model-name'],
       })
 
       const { filteredAssets } = useAssetBrowser(ref([apiAsset]))
@@ -210,7 +210,7 @@ describe('useAssetBrowser', () => {
 
       expect(result.badges).toContainEqual({
         label: 'subfolder/model-name',
-        type: 'type'
+        type: 'type',
       })
     })
   })
@@ -220,7 +220,7 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ id: '1', tags: ['models', 'checkpoints'] }),
         createApiAsset({ id: '2', tags: ['models', 'loras'] }),
-        createApiAsset({ id: '3', tags: ['models', 'checkpoints'] })
+        createApiAsset({ id: '3', tags: ['models', 'checkpoints'] }),
       ]
 
       const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
@@ -231,15 +231,15 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value).toHaveLength(2)
       expect(
         filteredAssets.value.every((asset) =>
-          asset.tags.includes('checkpoints')
-        )
+          asset.tags.includes('checkpoints'),
+        ),
       ).toBe(true)
     })
 
     it('returns all assets when category is "all"', async () => {
       const assets = [
         createApiAsset({ id: '1', tags: ['models', 'checkpoints'] }),
-        createApiAsset({ id: '2', tags: ['models', 'loras'] })
+        createApiAsset({ id: '2', tags: ['models', 'loras'] }),
       ]
 
       const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
@@ -256,7 +256,7 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ name: 'realistic_vision.safetensors' }),
         createApiAsset({ name: 'anime_style.ckpt' }),
-        createApiAsset({ name: 'photorealistic_v2.safetensors' })
+        createApiAsset({ name: 'photorealistic_v2.safetensors' }),
       ]
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
@@ -267,8 +267,8 @@ describe('useAssetBrowser', () => {
       expect(filteredAssets.value.length).toBeGreaterThanOrEqual(1)
       expect(
         filteredAssets.value.some((asset) =>
-          asset.name.toLowerCase().includes('realistic')
-        )
+          asset.name.toLowerCase().includes('realistic'),
+        ),
       ).toBe(true)
     })
 
@@ -276,12 +276,12 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({
           name: 'model1.safetensors',
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         createApiAsset({
           name: 'model2.safetensors',
-          tags: ['models', 'loras']
-        })
+          tags: ['models', 'loras'],
+        }),
       ]
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
@@ -298,18 +298,18 @@ describe('useAssetBrowser', () => {
         createApiAsset({
           id: 'both',
           name: 'portrait_v1.safetensors',
-          user_metadata: { additional_tags: ['realistic'] }
+          user_metadata: { additional_tags: ['realistic'] },
         }),
         createApiAsset({
           id: 'name-only',
           name: 'portrait_v2.safetensors',
-          user_metadata: { additional_tags: ['anime'] }
+          user_metadata: { additional_tags: ['anime'] },
         }),
         createApiAsset({
           id: 'tag-only',
           name: 'landscape_v1.safetensors',
-          user_metadata: { additional_tags: ['realistic'] }
-        })
+          user_metadata: { additional_tags: ['realistic'] },
+        }),
       ]
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
@@ -323,7 +323,7 @@ describe('useAssetBrowser', () => {
     it('supports fuzzy matching with typos', async () => {
       const assets = [
         createApiAsset({ name: 'checkpoint_model.safetensors' }),
-        createApiAsset({ name: 'lora_model.safetensors' })
+        createApiAsset({ name: 'lora_model.safetensors' }),
       ]
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
@@ -339,7 +339,7 @@ describe('useAssetBrowser', () => {
     it('handles empty search by returning all assets', async () => {
       const assets = [
         createApiAsset({ name: 'test1.safetensors' }),
-        createApiAsset({ name: 'test2.safetensors' })
+        createApiAsset({ name: 'test2.safetensors' }),
       ]
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
@@ -364,7 +364,7 @@ describe('useAssetBrowser', () => {
     it('performs case-insensitive search', async () => {
       const assets = [
         createApiAsset({ name: 'RealisticVision.safetensors' }),
-        createApiAsset({ name: 'anime_style.ckpt' })
+        createApiAsset({ name: 'anime_style.ckpt' }),
       ]
 
       const { searchQuery, filteredAssets } = useAssetBrowser(ref(assets))
@@ -380,11 +380,11 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ name: 'my_checkpoint_model.safetensors' }),
         createApiAsset({ name: 'my_checkpoint_model.ckpt' }),
-        createApiAsset({ name: 'different_lora.safetensors' })
+        createApiAsset({ name: 'different_lora.safetensors' }),
       ]
 
       const { searchQuery, updateFilters, filteredAssets } = useAssetBrowser(
-        ref(assets)
+        ref(assets),
       )
 
       searchQuery.value = 'checkpoint'
@@ -392,18 +392,18 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: ['safetensors'],
         baseModels: [],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
       expect(filteredAssets.value.length).toBeGreaterThanOrEqual(1)
       expect(
         filteredAssets.value.every((asset) =>
-          asset.name.endsWith('.safetensors')
-        )
+          asset.name.endsWith('.safetensors'),
+        ),
       ).toBe(true)
       expect(
-        filteredAssets.value.some((asset) => asset.name.includes('checkpoint'))
+        filteredAssets.value.some((asset) => asset.name.includes('checkpoint')),
       ).toBe(true)
     })
 
@@ -411,16 +411,16 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({
           name: 'realistic_sd15.safetensors',
-          user_metadata: { base_model: 'SD1.5' }
+          user_metadata: { base_model: 'SD1.5' },
         }),
         createApiAsset({
           name: 'realistic_sdxl.safetensors',
-          user_metadata: { base_model: 'SDXL' }
-        })
+          user_metadata: { base_model: 'SDXL' },
+        }),
       ]
 
       const { searchQuery, updateFilters, filteredAssets } = useAssetBrowser(
-        ref(assets)
+        ref(assets),
       )
 
       searchQuery.value = 'realistic'
@@ -428,7 +428,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: [],
         baseModels: ['SDXL'],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
@@ -442,20 +442,20 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({
           name: 'realistic_checkpoint.safetensors',
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         createApiAsset({
           name: 'realistic_lora.safetensors',
-          tags: ['models', 'loras']
+          tags: ['models', 'loras'],
         }),
         createApiAsset({
           name: 'anime_checkpoint.safetensors',
-          tags: ['models', 'checkpoints']
-        })
+          tags: ['models', 'checkpoints'],
+        }),
       ]
 
       const { searchQuery, selectedNavItem, filteredAssets } = useAssetBrowser(
-        ref(assets)
+        ref(assets),
       )
 
       searchQuery.value = 'realistic'
@@ -464,7 +464,7 @@ describe('useAssetBrowser', () => {
 
       expect(filteredAssets.value).toHaveLength(1)
       expect(filteredAssets.value[0].name).toBe(
-        'realistic_checkpoint.safetensors'
+        'realistic_checkpoint.safetensors',
       )
     })
   })
@@ -474,7 +474,7 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ name: 'zebra.safetensors' }),
         createApiAsset({ name: 'alpha.safetensors' }),
-        createApiAsset({ name: 'beta.safetensors' })
+        createApiAsset({ name: 'beta.safetensors' }),
       ]
 
       const { updateFilters, filteredAssets } = useAssetBrowser(ref(assets))
@@ -483,7 +483,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: [],
         baseModels: [],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
@@ -491,7 +491,7 @@ describe('useAssetBrowser', () => {
       expect(names).toEqual([
         'alpha.safetensors',
         'beta.safetensors',
-        'zebra.safetensors'
+        'zebra.safetensors',
       ])
     })
 
@@ -499,7 +499,7 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ created_at: '2024-03-01T00:00:00Z' }),
         createApiAsset({ created_at: '2024-01-01T00:00:00Z' }),
-        createApiAsset({ created_at: '2024-02-01T00:00:00Z' })
+        createApiAsset({ created_at: '2024-02-01T00:00:00Z' }),
       ]
 
       const { updateFilters, filteredAssets } = useAssetBrowser(ref(assets))
@@ -508,7 +508,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'recent',
         fileFormats: [],
         baseModels: [],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
@@ -516,7 +516,7 @@ describe('useAssetBrowser', () => {
       expect(dates).toEqual([
         '2024-03-01T00:00:00Z',
         '2024-02-01T00:00:00Z',
-        '2024-01-01T00:00:00Z'
+        '2024-01-01T00:00:00Z',
       ])
     })
   })
@@ -527,12 +527,12 @@ describe('useAssetBrowser', () => {
         createApiAsset({ name: 'my-model.safetensors', is_immutable: false }),
         createApiAsset({
           name: 'public-model.safetensors',
-          is_immutable: true
+          is_immutable: true,
         }),
         createApiAsset({
           name: 'another-my-model.safetensors',
-          is_immutable: false
-        })
+          is_immutable: false,
+        }),
       ]
 
       const { updateFilters, filteredAssets } = useAssetBrowser(ref(assets))
@@ -541,7 +541,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: [],
         baseModels: [],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
@@ -553,18 +553,18 @@ describe('useAssetBrowser', () => {
         createApiAsset({ name: 'my-model.safetensors', is_immutable: false }),
         createApiAsset({
           name: 'public-model.safetensors',
-          is_immutable: true
+          is_immutable: true,
         }),
         createApiAsset({
           name: 'another-my-model.safetensors',
-          is_immutable: false
+          is_immutable: false,
         }),
         // Need a second category so typeCategories.length > 1
         createApiAsset({
           name: 'lora.safetensors',
           is_immutable: true,
-          tags: ['models', 'loras']
-        })
+          tags: ['models', 'loras'],
+        }),
       ]
 
       const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
@@ -575,7 +575,7 @@ describe('useAssetBrowser', () => {
 
       expect(filteredAssets.value).toHaveLength(2)
       expect(filteredAssets.value.every((asset) => !asset.is_immutable)).toBe(
-        true
+        true,
       )
     })
 
@@ -584,12 +584,12 @@ describe('useAssetBrowser', () => {
         createApiAsset({ name: 'my-model.safetensors', is_immutable: false }),
         createApiAsset({
           name: 'public-model.safetensors',
-          is_immutable: true
+          is_immutable: true,
         }),
         createApiAsset({
           name: 'another-public-model.safetensors',
-          is_immutable: true
-        })
+          is_immutable: true,
+        }),
       ]
 
       const { selectedNavItem, filteredAssets } = useAssetBrowser(ref(assets))
@@ -606,18 +606,18 @@ describe('useAssetBrowser', () => {
         createApiAsset({
           name: 'my-model.safetensors',
           is_immutable: false,
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         createApiAsset({
           name: 'public-model.safetensors',
           is_immutable: true,
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         createApiAsset({
           name: 'another-my-model.safetensors',
           is_immutable: false,
-          tags: ['models', 'checkpoints']
-        })
+          tags: ['models', 'checkpoints'],
+        }),
       ]
 
       const { selectedNavItem, updateFilters, filteredAssets } =
@@ -629,13 +629,13 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: [],
         baseModels: [],
-        ownership: 'my-models'
+        ownership: 'my-models',
       })
       await nextTick()
 
       expect(filteredAssets.value).toHaveLength(2)
       expect(filteredAssets.value.every((asset) => !asset.is_immutable)).toBe(
-        true
+        true,
       )
     })
 
@@ -644,18 +644,18 @@ describe('useAssetBrowser', () => {
         createApiAsset({
           name: 'my-model.safetensors',
           is_immutable: false,
-          tags: ['models', 'loras']
+          tags: ['models', 'loras'],
         }),
         createApiAsset({
           name: 'public-model.safetensors',
           is_immutable: true,
-          tags: ['models', 'loras']
+          tags: ['models', 'loras'],
         }),
         createApiAsset({
           name: 'another-public-model.safetensors',
           is_immutable: true,
-          tags: ['models', 'loras']
-        })
+          tags: ['models', 'loras'],
+        }),
       ]
 
       const { selectedNavItem, updateFilters, filteredAssets } =
@@ -667,13 +667,13 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: [],
         baseModels: [],
-        ownership: 'public-models'
+        ownership: 'public-models',
       })
       await nextTick()
 
       expect(filteredAssets.value).toHaveLength(2)
       expect(filteredAssets.value.every((asset) => asset.is_immutable)).toBe(
-        true
+        true,
       )
     })
 
@@ -682,19 +682,19 @@ describe('useAssetBrowser', () => {
         createApiAsset({
           name: 'my-model.safetensors',
           is_immutable: false,
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         createApiAsset({
           name: 'public-model.safetensors',
           is_immutable: true,
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         // Need a second category so typeCategories.length > 1
         createApiAsset({
           name: 'lora.safetensors',
           is_immutable: true,
-          tags: ['models', 'loras']
-        })
+          tags: ['models', 'loras'],
+        }),
       ]
 
       const { selectedNavItem, updateFilters, filteredAssets } =
@@ -707,7 +707,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'name-asc',
         fileFormats: [],
         baseModels: [],
-        ownership: 'public-models'
+        ownership: 'public-models',
       })
       await nextTick()
 
@@ -728,7 +728,7 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ tags: ['models', 'checkpoints'] }),
         createApiAsset({ tags: ['models', 'loras'] }),
-        createApiAsset({ tags: ['models', 'checkpoints'] }) // duplicate
+        createApiAsset({ tags: ['models', 'checkpoints'] }), // duplicate
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
@@ -740,7 +740,7 @@ describe('useAssetBrowser', () => {
           id: 'imported',
           label: 'Imported',
           icon: 'icon-[lucide--folder-input]',
-          badge: undefined
+          badge: undefined,
         },
         {
           title: 'By type',
@@ -749,11 +749,11 @@ describe('useAssetBrowser', () => {
             {
               id: 'checkpoints',
               label: 'Checkpoints',
-              icon: 'icon-[lucide--folder]'
+              icon: 'icon-[lucide--folder]',
             },
-            { id: 'loras', label: 'Loras', icon: 'icon-[lucide--folder]' }
-          ]
-        }
+            { id: 'loras', label: 'Loras', icon: 'icon-[lucide--folder]' },
+          ],
+        },
       ])
     })
 
@@ -761,7 +761,7 @@ describe('useAssetBrowser', () => {
       vi.mocked(useFeatureFlags().flags).supportsModelTypeTags = true
       const assets = [
         createApiAsset({ tags: ['models', 'model_type:checkpoints', 'sdxl'] }),
-        createApiAsset({ tags: ['models', 'model_type:LLM'] })
+        createApiAsset({ tags: ['models', 'model_type:LLM'] }),
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
@@ -773,7 +773,7 @@ describe('useAssetBrowser', () => {
     it('ignores model_type: and groups by bare tags when the flag is off', () => {
       const assets = [
         createApiAsset({ tags: ['models', 'model_type:checkpoints'] }),
-        createApiAsset({ tags: ['models', 'model_type:LLM'] })
+        createApiAsset({ tags: ['models', 'model_type:LLM'] }),
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
@@ -781,14 +781,14 @@ describe('useAssetBrowser', () => {
       const typeGroup = navItems.value[2] as { items: { id: string }[] }
       expect(typeGroup.items.map((i) => i.id)).toEqual([
         'model_type:LLM',
-        'model_type:checkpoints'
+        'model_type:checkpoints',
       ])
     })
 
     it('handles assets with no category tag', () => {
       const assets = [
         createApiAsset({ tags: ['models'] }), // No second tag
-        createApiAsset({ tags: ['models', 'vae'] })
+        createApiAsset({ tags: ['models', 'vae'] }),
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
@@ -799,13 +799,13 @@ describe('useAssetBrowser', () => {
           id: 'imported',
           label: 'Imported',
           icon: 'icon-[lucide--folder-input]',
-          badge: undefined
+          badge: undefined,
         },
         {
           title: 'By type',
           collapsible: false,
-          items: [{ id: 'vae', label: 'Vae', icon: 'icon-[lucide--folder]' }]
-        }
+          items: [{ id: 'vae', label: 'Vae', icon: 'icon-[lucide--folder]' }],
+        },
       ])
     })
 
@@ -813,7 +813,7 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({ tags: ['checkpoints', 'models'] }),
         createApiAsset({ tags: ['loras', 'models'] }),
-        createApiAsset({ tags: ['models', 'vae'] })
+        createApiAsset({ tags: ['models', 'vae'] }),
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
@@ -824,14 +824,14 @@ describe('useAssetBrowser', () => {
       expect(typeGroup.items.map((i) => i.id)).toEqual([
         'checkpoints',
         'loras',
-        'vae'
+        'vae',
       ])
     })
 
     it('ignores non-models root tags', () => {
       const assets = [
         createApiAsset({ tags: ['input', 'images'] }),
-        createApiAsset({ tags: ['models', 'checkpoints'] })
+        createApiAsset({ tags: ['models', 'checkpoints'] }),
       ]
 
       const { navItems } = useAssetBrowser(ref(assets))
@@ -842,7 +842,7 @@ describe('useAssetBrowser', () => {
           id: 'imported',
           label: 'Imported',
           icon: 'icon-[lucide--folder-input]',
-          badge: undefined
+          badge: undefined,
         },
         {
           title: 'By type',
@@ -851,10 +851,10 @@ describe('useAssetBrowser', () => {
             {
               id: 'checkpoints',
               label: 'Checkpoints',
-              icon: 'icon-[lucide--folder]'
-            }
-          ]
-        }
+              icon: 'icon-[lucide--folder]',
+            },
+          ],
+        },
       ])
     })
 
@@ -883,18 +883,18 @@ describe('useAssetBrowser', () => {
         createApiAsset({
           id: 'ckpt-safetensors',
           name: 'model.safetensors',
-          tags: ['models', 'checkpoints']
+          tags: ['models', 'checkpoints'],
         }),
         createApiAsset({
           id: 'lora-pt',
           name: 'lora.pt',
-          tags: ['models', 'loras']
+          tags: ['models', 'loras'],
         }),
         createApiAsset({
           id: 'lora-pt-2',
           name: 'lora2.pt',
-          tags: ['models', 'loras']
-        })
+          tags: ['models', 'loras'],
+        }),
       ]
 
       const { selectedNavItem, updateFilters, filteredAssets } =
@@ -906,7 +906,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'recent',
         fileFormats: ['safetensors'],
         baseModels: [],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
@@ -927,14 +927,14 @@ describe('useAssetBrowser', () => {
           id: 'ckpt-sdxl',
           name: 'model.safetensors',
           tags: ['models', 'checkpoints'],
-          user_metadata: { base_model: 'SDXL' }
+          user_metadata: { base_model: 'SDXL' },
         }),
         createApiAsset({
           id: 'lora-sd15',
           name: 'lora.pt',
           tags: ['models', 'loras'],
-          user_metadata: { base_model: 'SD1.5' }
-        })
+          user_metadata: { base_model: 'SD1.5' },
+        }),
       ]
 
       const { selectedNavItem, updateFilters, filteredAssets } =
@@ -946,7 +946,7 @@ describe('useAssetBrowser', () => {
         sortBy: 'recent',
         fileFormats: [],
         baseModels: ['SDXL'],
-        ownership: 'all'
+        ownership: 'all',
       })
       await nextTick()
 
@@ -966,20 +966,20 @@ describe('useAssetBrowser', () => {
       const assets = [
         createApiAsset({
           id: 'asset-1',
-          tags: ['models', 'Chatterbox/subfolder1/model1']
+          tags: ['models', 'Chatterbox/subfolder1/model1'],
         }),
         createApiAsset({
           id: 'asset-2',
-          tags: ['models', 'Chatterbox/subfolder2/model2']
+          tags: ['models', 'Chatterbox/subfolder2/model2'],
         }),
         createApiAsset({
           id: 'asset-3',
-          tags: ['models', 'Chatterbox/subfolder3/model3']
+          tags: ['models', 'Chatterbox/subfolder3/model3'],
         }),
         createApiAsset({
           id: 'asset-4',
-          tags: ['models', 'OtherFolder/subfolder1/model4']
-        })
+          tags: ['models', 'OtherFolder/subfolder1/model4'],
+        }),
       ]
 
       const { navItems, selectedNavItem, categoryFilteredAssets } =
@@ -989,7 +989,7 @@ describe('useAssetBrowser', () => {
       const typeGroup = navItems.value[2] as { items: { id: string }[] }
       expect(typeGroup.items.map((i) => i.id)).toEqual([
         'Chatterbox',
-        'OtherFolder'
+        'OtherFolder',
       ])
 
       // When selecting Chatterbox category, should include all models from its subfolders
@@ -998,7 +998,7 @@ describe('useAssetBrowser', () => {
       expect(categoryFilteredAssets.value.map((a) => a.id)).toEqual([
         'asset-1',
         'asset-2',
-        'asset-3'
+        'asset-3',
       ])
 
       // When selecting OtherFolder category, should include only its models

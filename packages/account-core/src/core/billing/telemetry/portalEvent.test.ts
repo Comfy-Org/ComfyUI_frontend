@@ -5,7 +5,7 @@ import type { BillingTelemetryEvent } from './billingTelemetryEvent'
 import { BILLING_TELEMETRY_EVENTS } from './eventNames'
 import {
   getBillingWebTelemetryEventPayload,
-  getCloudAppBillingTelemetryEventPayload
+  getCloudAppBillingTelemetryEventPayload,
 } from './payload'
 
 describe('the portal events', () => {
@@ -22,7 +22,7 @@ describe('the portal events', () => {
         stage: 'opened',
         outcome: 'pending',
         target: 'payment_methods',
-        billing_client: 'sdk'
+        billing_client: 'sdk',
       },
       eventName: 'billing.portal.opened',
       payload: {
@@ -30,8 +30,8 @@ describe('the portal events', () => {
         stage: 'opened',
         outcome: 'pending',
         target: 'payment_methods',
-        billing_client: 'sdk'
-      }
+        billing_client: 'sdk',
+      },
     },
     {
       name: 'the portal failing to open on its invoices',
@@ -41,7 +41,7 @@ describe('the portal events', () => {
         outcome: 'failure',
         target: 'invoices',
         failure_category: 'redirect',
-        error_code: 'payment_popup_blocked'
+        error_code: 'payment_popup_blocked',
       },
       eventName: 'billing.portal.failed',
       payload: {
@@ -50,8 +50,8 @@ describe('the portal events', () => {
         outcome: 'failure',
         target: 'invoices',
         failure_category: 'redirect',
-        error_code: 'payment_popup_blocked'
-      }
+        error_code: 'payment_popup_blocked',
+      },
     },
     {
       name: 'the customer coming back from managing the subscription',
@@ -59,15 +59,15 @@ describe('the portal events', () => {
         operation: 'portal',
         stage: 'returned',
         outcome: 'pending',
-        target: 'manage_subscription'
+        target: 'manage_subscription',
       },
       eventName: 'billing.portal.returned',
       payload: {
         operation: 'portal',
         stage: 'returned',
         outcome: 'pending',
-        target: 'manage_subscription'
-      }
+        target: 'manage_subscription',
+      },
     },
     {
       name: 'the portal opening to recover a failed payment',
@@ -76,7 +76,7 @@ describe('the portal events', () => {
         stage: 'opened',
         outcome: 'pending',
         target: 'payment_recovery',
-        billing_client: 'legacy'
+        billing_client: 'legacy',
       },
       eventName: 'billing.portal.opened',
       payload: {
@@ -84,19 +84,19 @@ describe('the portal events', () => {
         stage: 'opened',
         outcome: 'pending',
         target: 'payment_recovery',
-        billing_client: 'legacy'
-      }
-    }
+        billing_client: 'legacy',
+      },
+    },
   ])('names and reports $name', ({ event, eventName, payload }) => {
     expect(getBillingTelemetryEventName(event)).toBe(eventName)
     expect(Object.values(BILLING_TELEMETRY_EVENTS)).toContain(eventName)
     expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
       ...payload,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
     expect(getBillingWebTelemetryEventPayload(event)).toStrictEqual({
       ...payload,
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
   })
 })

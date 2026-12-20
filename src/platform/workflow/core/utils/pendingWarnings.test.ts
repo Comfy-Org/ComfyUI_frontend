@@ -7,7 +7,7 @@ import {
   removePendingMissingNodeTypesByExecutionIdPrefix,
   removePendingMissingNodeTypesByNodeId,
   removePendingMissingNodeTypesByType,
-  updatePendingWarnings
+  updatePendingWarnings,
 } from '@/platform/workflow/core/utils/pendingWarnings'
 
 describe('pendingWarnings utils', () => {
@@ -18,8 +18,8 @@ describe('pendingWarnings utils', () => {
       normalizePendingWarnings({
         missingNodeTypes: [],
         missingModelCandidates: [],
-        missingMediaCandidates: []
-      })
+        missingMediaCandidates: [],
+      }),
     ).toBeNull()
   })
 
@@ -34,15 +34,15 @@ describe('pendingWarnings utils', () => {
           widgetName: 'image',
           mediaType: 'image' as const,
           name: 'missing.png',
-          isMissing: true
-        }
-      ]
+          isMissing: true,
+        },
+      ],
     } satisfies PendingWarnings
 
     expect(normalizePendingWarnings(warnings)).toStrictEqual({
       missingNodeTypes: ['CustomNode'],
       missingModelCandidates: undefined,
-      missingMediaCandidates: warnings.missingMediaCandidates
+      missingMediaCandidates: warnings.missingMediaCandidates,
     })
   })
 
@@ -57,24 +57,24 @@ describe('pendingWarnings utils', () => {
             widgetName: 'ckpt_name',
             name: 'missing.safetensors',
             isMissing: true,
-            isAssetSupported: true
-          }
-        ]
-      } satisfies PendingWarnings
+            isAssetSupported: true,
+          },
+        ],
+      } satisfies PendingWarnings,
     }
 
     updatePendingWarnings(workflow, {
-      missingModelCandidates: []
+      missingModelCandidates: [],
     })
 
     expect(workflow.pendingWarnings).toStrictEqual({
       missingNodeTypes: ['CustomNode'],
       missingModelCandidates: undefined,
-      missingMediaCandidates: undefined
+      missingMediaCandidates: undefined,
     })
 
     updatePendingWarnings(workflow, {
-      missingNodeTypes: []
+      missingNodeTypes: [],
     })
 
     expect(workflow.pendingWarnings).toBeNull()
@@ -83,8 +83,8 @@ describe('pendingWarnings utils', () => {
   it('does nothing when there is no workflow to update', () => {
     expect(() =>
       updatePendingWarnings(null, {
-        missingNodeTypes: ['CustomNode']
-      })
+        missingNodeTypes: ['CustomNode'],
+      }),
     ).not.toThrow()
   })
 
@@ -97,14 +97,14 @@ describe('pendingWarnings utils', () => {
         { type: 'NodeA', nodeId: '1', isReplaceable: true },
         { type: 'NodeA', nodeId: '2', isReplaceable: false },
         { type: 'NodeB', isReplaceable: false },
-        { type: 'NodeB', isReplaceable: true }
+        { type: 'NodeB', isReplaceable: true },
       ]
 
       expect(dedupeMissingNodeTypes(types)).toStrictEqual([
         'GroupNode',
         { type: 'NodeA', nodeId: '1', isReplaceable: false },
         { type: 'NodeA', nodeId: '2', isReplaceable: false },
-        { type: 'NodeB', isReplaceable: false }
+        { type: 'NodeB', isReplaceable: false },
       ])
     })
 
@@ -114,12 +114,12 @@ describe('pendingWarnings utils', () => {
           '1',
           { type: 'NodeA', nodeId: 1, isReplaceable: false },
           { type: 'NodeA', nodeId: '1', isReplaceable: true },
-          { type: '1', isReplaceable: false }
-        ])
+          { type: '1', isReplaceable: false },
+        ]),
       ).toStrictEqual([
         '1',
         { type: 'NodeA', nodeId: 1, isReplaceable: false },
-        { type: '1', isReplaceable: false }
+        { type: '1', isReplaceable: false },
       ])
     })
 
@@ -129,13 +129,13 @@ describe('pendingWarnings utils', () => {
           [
             { type: 'NodeA', nodeId: '1', isReplaceable: false },
             { type: 'NodeB', nodeId: '2', isReplaceable: false },
-            { type: 'NodeC', nodeId: '3', isReplaceable: false }
+            { type: 'NodeC', nodeId: '3', isReplaceable: false },
           ],
-          ['NodeA', 'NodeC']
+          ['NodeA', 'NodeC'],
         )
 
         expect(remaining).toStrictEqual([
-          { type: 'NodeB', nodeId: '2', isReplaceable: false }
+          { type: 'NodeB', nodeId: '2', isReplaceable: false },
         ])
       })
 
@@ -143,14 +143,14 @@ describe('pendingWarnings utils', () => {
         expect(
           removePendingMissingNodeTypesByType(
             [{ type: 'NodeA', nodeId: '1', isReplaceable: false }],
-            ['NodeA']
-          )
+            ['NodeA'],
+          ),
         ).toStrictEqual([])
       })
 
       it('returns an empty list when there are no node warnings', () => {
         expect(
-          removePendingMissingNodeTypesByType(undefined, ['NodeA'])
+          removePendingMissingNodeTypesByType(undefined, ['NodeA']),
         ).toStrictEqual([])
       })
 
@@ -158,7 +158,7 @@ describe('pendingWarnings utils', () => {
         const types = [{ type: 'NodeA', nodeId: '1', isReplaceable: false }]
 
         expect(
-          removePendingMissingNodeTypesByType(types, ['NonExistent'])
+          removePendingMissingNodeTypesByType(types, ['NonExistent']),
         ).toStrictEqual(types)
       })
 
@@ -166,8 +166,8 @@ describe('pendingWarnings utils', () => {
         expect(
           removePendingMissingNodeTypesByType(
             ['StringNodeA', 'StringNodeB'],
-            ['StringNodeA']
-          )
+            ['StringNodeA'],
+          ),
         ).toStrictEqual(['StringNodeB'])
       })
     })
@@ -178,10 +178,10 @@ describe('pendingWarnings utils', () => {
           removePendingMissingNodeTypesByNodeId(
             [
               { type: 'NodeA', nodeId: '1', isReplaceable: false },
-              { type: 'NodeB', nodeId: '2', isReplaceable: false }
+              { type: 'NodeB', nodeId: '2', isReplaceable: false },
             ],
-            '1'
-          )
+            '1',
+          ),
         ).toStrictEqual([{ type: 'NodeB', nodeId: '2', isReplaceable: false }])
       })
 
@@ -190,10 +190,10 @@ describe('pendingWarnings utils', () => {
           removePendingMissingNodeTypesByNodeId(
             [
               { type: 'NodeA', nodeId: 1, isReplaceable: false },
-              { type: 'NodeB', nodeId: 2, isReplaceable: false }
+              { type: 'NodeB', nodeId: 2, isReplaceable: false },
             ],
-            '1'
-          )
+            '1',
+          ),
         ).toStrictEqual([{ type: 'NodeB', nodeId: 2, isReplaceable: false }])
       })
 
@@ -202,10 +202,10 @@ describe('pendingWarnings utils', () => {
           removePendingMissingNodeTypesByNodeId(
             [
               'StringNode',
-              { type: 'NodeA', nodeId: '1', isReplaceable: false }
+              { type: 'NodeA', nodeId: '1', isReplaceable: false },
             ],
-            '1'
-          )
+            '1',
+          ),
         ).toStrictEqual(['StringNode'])
       })
 
@@ -213,11 +213,11 @@ describe('pendingWarnings utils', () => {
         const types = [
           { type: 'NodeA', nodeId: '1', isReplaceable: false },
           { type: 'NodeB', nodeId: '2', isReplaceable: false },
-          { type: 'NodeC', nodeId: '3', isReplaceable: false }
+          { type: 'NodeC', nodeId: '3', isReplaceable: false },
         ]
 
         expect(removePendingMissingNodeTypesByNodeId(types, '4')).toStrictEqual(
-          types
+          types,
         )
       })
 
@@ -225,7 +225,7 @@ describe('pendingWarnings utils', () => {
         const types = [{ type: 'NoId', isReplaceable: false }]
 
         expect(
-          removePendingMissingNodeTypesByNodeId(types, 'undefined')
+          removePendingMissingNodeTypesByNodeId(types, 'undefined'),
         ).toStrictEqual(types)
       })
 
@@ -233,14 +233,14 @@ describe('pendingWarnings utils', () => {
         expect(
           removePendingMissingNodeTypesByNodeId(
             [{ type: 'NodeA', nodeId: '1', isReplaceable: false }],
-            '1'
-          )
+            '1',
+          ),
         ).toStrictEqual([])
       })
 
       it('returns an empty list when there are no node warnings', () => {
         expect(
-          removePendingMissingNodeTypesByNodeId(undefined, '1')
+          removePendingMissingNodeTypesByNodeId(undefined, '1'),
         ).toStrictEqual([])
       })
     })
@@ -252,12 +252,12 @@ describe('pendingWarnings utils', () => {
             [
               { type: 'A', nodeId: '65:70:63', isReplaceable: false },
               { type: 'B', nodeId: '65:70:64', isReplaceable: false },
-              { type: 'C', nodeId: '65:80:5', isReplaceable: false }
+              { type: 'C', nodeId: '65:80:5', isReplaceable: false },
             ],
-            '65:70:'
-          )
+            '65:70:',
+          ),
         ).toStrictEqual([
-          { type: 'C', nodeId: '65:80:5', isReplaceable: false }
+          { type: 'C', nodeId: '65:80:5', isReplaceable: false },
         ])
       })
 
@@ -267,12 +267,12 @@ describe('pendingWarnings utils', () => {
             [
               { type: 'A', nodeId: '65:70:63', isReplaceable: false },
               { type: 'B', nodeId: '65:70:80:5', isReplaceable: false },
-              { type: 'C', nodeId: '65:71:63', isReplaceable: false }
+              { type: 'C', nodeId: '65:71:63', isReplaceable: false },
             ],
-            '65:70:'
-          )
+            '65:70:',
+          ),
         ).toStrictEqual([
-          { type: 'C', nodeId: '65:71:63', isReplaceable: false }
+          { type: 'C', nodeId: '65:71:63', isReplaceable: false },
         ])
       })
 
@@ -282,13 +282,13 @@ describe('pendingWarnings utils', () => {
             [
               { type: 'A', nodeId: '65:70:1', isReplaceable: false },
               { type: 'B', nodeId: '65:705:1', isReplaceable: false },
-              { type: 'C', nodeId: '65:70', isReplaceable: false }
+              { type: 'C', nodeId: '65:70', isReplaceable: false },
             ],
-            '65:70:'
-          )
+            '65:70:',
+          ),
         ).toStrictEqual([
           { type: 'B', nodeId: '65:705:1', isReplaceable: false },
-          { type: 'C', nodeId: '65:70', isReplaceable: false }
+          { type: 'C', nodeId: '65:70', isReplaceable: false },
         ])
       })
 
@@ -298,10 +298,10 @@ describe('pendingWarnings utils', () => {
             [
               'StringNode',
               { type: 'NoId', isReplaceable: false },
-              { type: 'A', nodeId: '65:70:1', isReplaceable: false }
+              { type: 'A', nodeId: '65:70:1', isReplaceable: false },
             ],
-            '65:70:'
-          )
+            '65:70:',
+          ),
         ).toStrictEqual(['StringNode', { type: 'NoId', isReplaceable: false }])
       })
 
@@ -310,16 +310,16 @@ describe('pendingWarnings utils', () => {
           removePendingMissingNodeTypesByExecutionIdPrefix(
             [
               { type: 'A', nodeId: '65:70:63', isReplaceable: false },
-              { type: 'B', nodeId: '65:70:64', isReplaceable: false }
+              { type: 'B', nodeId: '65:70:64', isReplaceable: false },
             ],
-            '65:70:'
-          )
+            '65:70:',
+          ),
         ).toStrictEqual([])
       })
 
       it('returns an empty list when there are no node warnings', () => {
         expect(
-          removePendingMissingNodeTypesByExecutionIdPrefix(undefined, '65:70:')
+          removePendingMissingNodeTypesByExecutionIdPrefix(undefined, '65:70:'),
         ).toStrictEqual([])
       })
     })

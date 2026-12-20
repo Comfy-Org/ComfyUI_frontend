@@ -49,7 +49,7 @@ import {
   onMounted,
   ref,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 
 import { runWhenGlobalIdle } from '@/base/common/async'
@@ -103,6 +103,7 @@ import { setMissingNodesNotice } from '@/platform/workflowErrors/nodeReplacement
 import { noticeMissingNodes } from '@/platform/workspace/noticeMissingNodes'
 import { loadTopUpDialogs } from '@/platform/billing/composables/useBillingDialogs'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useChromeZoomForwarding } from '@/renderer/core/canvas/useChromeZoomForwarding'
 import type { StatusWsMessageStatus } from '@comfyorg/api-client/executionTypes'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
@@ -121,7 +122,7 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import {
   useQueuePendingTaskCountStore,
-  useQueueStore
+  useQueueStore,
 } from '@/platform/queue/stores/queueStore'
 import { useServerConfigStore } from '@/stores/serverConfigStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
@@ -148,12 +149,13 @@ if (isCloud) {
   const check = {
     markFor,
     failedCheckNodeTypes: () => failedCheckNodeTypes.value,
-    retryPending: () => retryPending.value
+    retryPending: () => retryPending.value,
   }
   onBeforeUnmount(
     setMissingNodesNotice(
-      (nodeTypes, opening) => void noticeMissingNodes(nodeTypes, check, opening)
-    )
+      (rootGraphId, nodeTypes, opening) =>
+        void noticeMissingNodes(rootGraphId, nodeTypes, check, opening),
+    ),
   )
 }
 
@@ -179,11 +181,11 @@ const templateInputGraphSync = startTemplateInputDownloadGraphSync({
       refreshDownloadedTemplateInputBindings(
         useApp().rootGraph,
         scanAllMediaCandidates(useApp().rootGraph),
-        new Set(completedInputNames)
+        new Set(completedInputNames),
       )
       await runMissingMediaPipeline({
         rootGraph: useApp().rootGraph,
-        silent: true
+        silent: true,
       })
     } finally {
       // The transfers finished even if rebinding them did not. Releasing them
@@ -195,9 +197,9 @@ const templateInputGraphSync = startTemplateInputDownloadGraphSync({
   reportError: (error) => {
     reportError(error, {
       surface: 'graph',
-      errorType: 'workflow_template_input_refresh_failed'
+      errorType: 'workflow_template_input_refresh_failed',
     })
-  }
+  },
 })
 const stopTemplateInputDownloadTracking = startTemplateInputDownloadTracking()
 const stopModelDownloadTracking = startModelDownloadTracking()
@@ -209,7 +211,7 @@ function startModelDownloadTracking() {
     reportError(error, {
       surface: 'graph',
       errorType: 'workflow_model_download_tracking_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return () => undefined
   }
@@ -223,7 +225,7 @@ function startTemplateInputDownloadTracking() {
           (progress) => {
             templateInputDownloadStore.updateProgress(progress)
             templateInputGraphSync.handleProgress(progress)
-          }
+          },
         )) ||
       (() => undefined)
     )
@@ -231,7 +233,7 @@ function startTemplateInputDownloadTracking() {
     reportError(error, {
       surface: 'graph',
       errorType: 'workflow_template_input_tracking_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return () => undefined
   }
@@ -263,11 +265,11 @@ watch(
     if (isDesktop) {
       electronAPI().changeTheme({
         color: 'rgba(0, 0, 0, 0)',
-        symbolColor: newTheme.controls.inputTextColor
+        symbolColor: newTheme.controls.inputTextColor,
       })
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 /**
@@ -283,20 +285,20 @@ if (isDesktop) {
     () => queueStore.tasks,
     (newTasks, oldTasks) => {
       const oldRunningTaskIds = new Set(
-        oldTasks.filter((task) => task.isRunning).map((task) => task.jobId)
+        oldTasks.filter((task) => task.isRunning).map((task) => task.jobId),
       )
       newTasks
         .filter((task) => oldRunningTaskIds.has(task.jobId) && task.isHistory)
         .forEach((task) => {
           electronAPI().Events.incrementUserProperty(
             `execution:${task.displayStatus.toLowerCase()}`,
-            1
+            1,
           )
           electronAPI().Events.trackEvent('execution', {
-            status: task.displayStatus.toLowerCase()
+            status: task.displayStatus.toLowerCase(),
           })
         })
-    }
+    },
   )
 }
 
@@ -304,7 +306,7 @@ watchEffect(() => {
   const fontSize = settingStore.get('Comfy.TextareaWidget.FontSize')
   document.documentElement.style.setProperty(
     '--comfy-textarea-font-size',
-    `${fontSize}px`
+    `${fontSize}px`,
   )
 })
 
@@ -312,7 +314,7 @@ watchEffect(() => {
   const padding = settingStore.get('Comfy.TreeExplorer.ItemPadding')
   document.documentElement.style.setProperty(
     '--tree-item-padding',
-    `${padding}px`
+    `${padding}px`,
   )
 })
 
@@ -392,6 +394,7 @@ onBeforeUnmount(() => {
 })
 
 useEventListener(window, 'keydown', useKeybindingService().keybindHandler)
+useChromeZoomForwarding()
 
 const { wrapWithErrorHandling, wrapWithErrorHandlingAsync } = useErrorHandling()
 
@@ -421,8 +424,8 @@ const onGraphReady = () => {
       useEventListener(document, 'visibilitychange', () => {
         telemetry.trackPageVisibilityChanged(
           getPageVisibilityMetadata(
-            document.visibilityState as 'visible' | 'hidden'
-          )
+            document.visibilityState as 'visible' | 'hidden',
+          ),
         )
       })
     }
@@ -457,7 +460,7 @@ const onGraphReady = () => {
         // Broadcast our heartbeat
         tabCountChannel.postMessage({
           type: 'heartbeat',
-          tabId: currentTabId
+          tabId: currentTabId,
         })
 
         // Track tab count (include current tab)
@@ -475,8 +478,8 @@ const onGraphReady = () => {
         getShellLayoutSnapshot({
           view_mode: mode.value,
           is_app_mode: isAppMode.value,
-          right_side_panel_open: usePropertiesPanelStore().isOpen
-        })
+          right_side_panel_open: usePropertiesPanelStore().isOpen,
+        }),
       )
     }
 
@@ -487,7 +490,7 @@ const onGraphReady = () => {
     // Load server config
     wrapWithErrorHandling(useServerConfigStore().loadServerConfig)(
       SERVER_CONFIG_ITEMS as ServerConfig<ServerConfigValue>[],
-      settingStore.get('Comfy.Server.ServerConfigValues')
+      settingStore.get('Comfy.Server.ServerConfigValues'),
     )
 
     // Load model folders
@@ -495,7 +498,7 @@ const onGraphReady = () => {
 
     // Non-blocking load of node frequencies
     void wrapWithErrorHandlingAsync(
-      useNodeFrequencyStore().loadNodeFrequencies
+      useNodeFrequencyStore().loadNodeFrequencies,
     )()
 
     // Node defs now available after comfyApp.setup.

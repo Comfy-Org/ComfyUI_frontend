@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { desktopModelDownloadFixture as test } from '@e2e/fixtures/desktopModelDownloadFixture'
 import {
   cleanupFakeModel,
-  loadWorkflowAndOpenErrorsTab
+  loadWorkflowAndOpenErrorsTab,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -16,7 +16,7 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
 
   test('downloads every missing model from the overlay and opens the errors tab', async ({
     comfyPage,
-    modelDownloadHost
+    modelDownloadHost,
   }) => {
     await comfyPage.workflow.loadWorkflow('missing/missing_models')
     const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
@@ -30,25 +30,25 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
         {
           url: 'http://localhost:8188/api/devtools/fake_model.safetensors',
           filename: 'fake_model.safetensors',
-          directory: 'checkpoints'
-        }
+          directory: 'checkpoints',
+        },
       ])
     await expect(overlay).toBeHidden()
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
+      comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
     ).toBeVisible()
   })
 
   test('shows download progress on the missing model row until it completes', async ({
     comfyPage,
-    modelDownloadHost
+    modelDownloadHost,
   }) => {
     const fakeModel = {
       id: 'job-1',
       url: 'http://localhost:8188/api/devtools/fake_model.safetensors',
       filename: 'fake_model.safetensors',
       directory: 'checkpoints',
-      progress: 0
+      progress: 0,
     }
     await comfyPage.workflow.loadWorkflow('missing/missing_models')
     await comfyPage.page
@@ -64,16 +64,16 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
         status: 'downloading',
         progress: 0.5,
         receivedBytes: 512 * 1024 * 1024,
-        totalBytes: 1024 * 1024 * 1024
+        totalBytes: 1024 * 1024 * 1024,
       })
 
       await expect(
         group.getByRole('progressbar', {
-          name: 'Downloading fake_model.safetensors'
-        })
+          name: 'Downloading fake_model.safetensors',
+        }),
       ).toHaveAttribute('aria-valuetext', '512 MB / 1 GB')
       await expect(
-        group.getByTestId(TestIds.dialogs.missingModelDownload)
+        group.getByTestId(TestIds.dialogs.missingModelDownload),
       ).toBeHidden()
     })
 
@@ -81,11 +81,11 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
       await modelDownloadHost.emitProgress({
         ...fakeModel,
         status: 'completed',
-        progress: 1
+        progress: 1,
       })
 
       await expect(
-        group.getByTestId(TestIds.dialogs.missingModelDownload)
+        group.getByTestId(TestIds.dialogs.missingModelDownload),
       ).toBeVisible()
       await expect(group.getByRole('progressbar')).toBeHidden()
     })
@@ -93,12 +93,12 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
 
   test('shows a download started outside the errors tab', async ({
     comfyPage,
-    modelDownloadHost
+    modelDownloadHost,
   }) => {
     await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
     const group = comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
     await expect(
-      group.getByTestId(TestIds.dialogs.missingModelDownload)
+      group.getByTestId(TestIds.dialogs.missingModelDownload),
     ).toBeVisible()
 
     await modelDownloadHost.emitProgress({
@@ -109,20 +109,20 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
       status: 'downloading',
       progress: 0.25,
       receivedBytes: 256 * 1024 * 1024,
-      totalBytes: 1024 * 1024 * 1024
+      totalBytes: 1024 * 1024 * 1024,
     })
 
     await expect(
       group.getByRole('progressbar', {
-        name: 'Downloading fake_model.safetensors'
-      })
+        name: 'Downloading fake_model.safetensors',
+      }),
     ).toHaveAttribute('aria-valuenow', '25')
     expect(await modelDownloadHost.downloads()).toEqual([])
   })
 
   test('pauses and cancels a running download from the missing model row', async ({
     comfyPage,
-    modelDownloadHost
+    modelDownloadHost,
   }) => {
     const fakeModel = {
       id: 'job-1',
@@ -131,49 +131,49 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
       directory: 'checkpoints',
       progress: 0.5,
       receivedBytes: 512,
-      totalBytes: 1024
+      totalBytes: 1024,
     }
     await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
     const group = comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup)
     await modelDownloadHost.emitProgress({
       ...fakeModel,
-      status: 'downloading'
+      status: 'downloading',
     })
 
     await test.step('pause hands the job id to the host', async () => {
       await group
         .getByRole('button', {
-          name: 'Pause download for fake_model.safetensors'
+          name: 'Pause download for fake_model.safetensors',
         })
         .click()
       await modelDownloadHost.emitProgress({ ...fakeModel, status: 'paused' })
 
       await expect(
         group.getByRole('button', {
-          name: 'Resume download for fake_model.safetensors'
-        })
+          name: 'Resume download for fake_model.safetensors',
+        }),
       ).toBeVisible()
     })
 
     await test.step('cancel offers the download again', async () => {
       await group
         .getByRole('button', {
-          name: 'Cancel download for fake_model.safetensors'
+          name: 'Cancel download for fake_model.safetensors',
         })
         .click()
       await modelDownloadHost.emitProgress({
         ...fakeModel,
-        status: 'cancelled'
+        status: 'cancelled',
       })
 
       await expect(
-        group.getByTestId(TestIds.dialogs.missingModelDownload)
+        group.getByTestId(TestIds.dialogs.missingModelDownload),
       ).toBeVisible()
       await expect
         .poll(() => modelDownloadHost.controls())
         .toEqual([
           { action: 'pause', ref: 'job-1' },
-          { action: 'cancel', ref: 'job-1' }
+          { action: 'cancel', ref: 'job-1' },
         ])
     })
   })
@@ -189,23 +189,23 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
           status: 'paused',
           progress: 0.5,
           receivedBytes: 512,
-          totalBytes: 1024
-        }
-      ]
+          totalBytes: 1024,
+        },
+      ],
     })
 
     test('shows it as paused and resumes it from the missing model row', async ({
       comfyPage,
-      modelDownloadHost
+      modelDownloadHost,
     }) => {
       await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
       const group = comfyPage.page.getByTestId(
-        TestIds.dialogs.missingModelsGroup
+        TestIds.dialogs.missingModelsGroup,
       )
 
       await group
         .getByRole('button', {
-          name: 'Resume download for fake_model.safetensors'
+          name: 'Resume download for fake_model.safetensors',
         })
         .click()
 

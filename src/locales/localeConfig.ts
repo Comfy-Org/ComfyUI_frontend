@@ -17,7 +17,7 @@ type LocaleDefinition = {
 // Vite code-splits each matched module into its own async chunk; only the
 // resolved locale's bundle is fetched at runtime.
 const localeFiles = import.meta.glob<{ default: Record<string, unknown> }>(
-  './*/{main,nodeDefs,commands,settings}.json'
+  './*/{main,nodeDefs,commands,settings}.json',
 )
 
 function loadersFor(locale: string): LocaleLoaderBundle {
@@ -25,7 +25,7 @@ function loadersFor(locale: string): LocaleLoaderBundle {
     main: localeFiles[`./${locale}/main.json`],
     nodeDefs: localeFiles[`./${locale}/nodeDefs.json`],
     commands: localeFiles[`./${locale}/commands.json`],
-    settings: localeFiles[`./${locale}/settings.json`]
+    settings: localeFiles[`./${locale}/settings.json`],
   }
 }
 
@@ -43,7 +43,7 @@ export const localeDefinitions = {
   'pt-BR': { text: 'Português (BR)', loaders: loadersFor('pt-BR') },
   fa: { text: 'فارسی', loaders: loadersFor('fa') },
   he: { text: 'עברית', loaders: loadersFor('he') },
-  it: { text: 'Italiano', loaders: loadersFor('it') }
+  it: { text: 'Italiano', loaders: loadersFor('it') },
 } as const satisfies Record<string, LocaleDefinition>
 
 export type SupportedLocale = keyof typeof localeDefinitions
@@ -52,11 +52,11 @@ const SUPPORTED_LOCALES = Object.keys(localeDefinitions) as SupportedLocale[]
 
 export const SUPPORTED_LOCALE_OPTIONS = SUPPORTED_LOCALES.map((value) => ({
   value,
-  text: localeDefinitions[value].text
+  text: localeDefinitions[value].text,
 }))
 
 const supportedLocaleByLower = new Map<string, SupportedLocale>(
-  SUPPORTED_LOCALES.map((locale) => [locale.toLowerCase(), locale])
+  SUPPORTED_LOCALES.map((locale) => [locale.toLowerCase(), locale]),
 )
 
 function matchSingle(candidate: string): SupportedLocale | undefined {
@@ -68,7 +68,7 @@ function matchSingle(candidate: string): SupportedLocale | undefined {
 }
 
 export function resolveSupportedLocale(
-  input?: string | readonly string[] | null
+  input?: string | readonly string[] | null,
 ): SupportedLocale {
   const candidates = Array.isArray(input) ? input : input ? [input] : []
   for (const candidate of candidates) {

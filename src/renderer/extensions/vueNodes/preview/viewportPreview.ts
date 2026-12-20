@@ -4,7 +4,7 @@ import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
 import {
   intersectRects,
   rectArea,
-  subtractRect
+  subtractRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 const MIN_VIEWPORT_SHARE = 1 / 3
@@ -27,7 +27,7 @@ function exposedArea(clipped: RectEdges, covers: readonly RectEdges[]): number {
 export function findViewportPreviewNode(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges,
-  previous?: NodeId
+  previous?: NodeId,
 ): NodeId | undefined {
   const minArea = rectArea(viewport) * MIN_VIEWPORT_SHARE
   const covers: RectEdges[] = []
@@ -73,7 +73,7 @@ export function fitsImageBudget(pixels: number): boolean {
 function exposedImageNodeAreas(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges,
-  images: ReadonlyMap<NodeId, unknown>
+  images: ReadonlyMap<NodeId, unknown>,
 ): { id: NodeId; area: number }[] {
   const covers: RectEdges[] = []
   const areas: { id: NodeId; area: number }[] = []
@@ -94,13 +94,13 @@ export function selectFullResolutionGrants(
   frontToBack: readonly PreviewNode[],
   viewport: RectEdges,
   images: ReadonlyMap<NodeId, { source: string; pixels: number }>,
-  previous: ReadonlyMap<NodeId, true | string> = new Map()
+  previous: ReadonlyMap<NodeId, true | string> = new Map(),
 ): Map<NodeId, true | string> {
   const previousDominant = [...previous].find(([, grant]) => grant === true)
   const dominant = findViewportPreviewNode(
     frontToBack,
     viewport,
-    previousDominant?.[0]
+    previousDominant?.[0],
   )
   const selected = new Map<NodeId, true | string>()
   let total = 0
@@ -116,7 +116,7 @@ export function selectFullResolutionGrants(
   const largestFirst = exposedImageNodeAreas(
     frontToBack,
     viewport,
-    images
+    images,
   ).sort((a, b) => heldWeightedArea(b) - heldWeightedArea(a))
   for (const { id } of largestFirst) {
     const image = images.get(id)

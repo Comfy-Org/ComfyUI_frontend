@@ -9,7 +9,7 @@ export let useSubscriptionDialogAccess: () => SubscriptionDialogAccess
 
 /** Called by `useSubscriptionDialog` when it loads. */
 export function provideSubscriptionDialog(
-  useDialog: () => SubscriptionDialogAccess
+  useDialog: () => SubscriptionDialogAccess,
 ): void {
   useSubscriptionDialogAccess = useDialog
 }

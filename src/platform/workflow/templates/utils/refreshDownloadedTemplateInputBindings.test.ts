@@ -21,13 +21,13 @@ describe('refreshDownloadedTemplateInputBindings', () => {
     const candidate = fromPartial<MissingMediaCandidate>({
       nodeId: '7',
       widgetName: 'image',
-      name: 'subject.png'
+      name: 'subject.png',
     })
 
     refreshDownloadedTemplateInputBindings(
       graphWith(node, 7),
       [candidate, candidate],
-      new Set(['subject.png'])
+      new Set(['subject.png']),
     )
 
     expect(callback).toHaveBeenCalledOnce()
@@ -45,10 +45,10 @@ describe('refreshDownloadedTemplateInputBindings', () => {
         fromPartial<MissingMediaCandidate>({
           nodeId: '99',
           widgetName: 'image',
-          name: 'subject.png'
-        })
+          name: 'subject.png',
+        }),
       ],
-      new Set(['subject.png'])
+      new Set(['subject.png']),
     )
 
     expect(callback).not.toHaveBeenCalled()
@@ -65,10 +65,10 @@ describe('refreshDownloadedTemplateInputBindings', () => {
         fromPartial<MissingMediaCandidate>({
           nodeId: '1',
           widgetName: 'image',
-          name: 'subject.png'
-        })
+          name: 'subject.png',
+        }),
       ],
-      new Set(['subject.png'])
+      new Set(['subject.png']),
     )
 
     expect(callback).not.toHaveBeenCalled()

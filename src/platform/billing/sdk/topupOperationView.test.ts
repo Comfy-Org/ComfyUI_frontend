@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   addCreditsRefusalFor,
-  readBillingErrorCode
+  readBillingErrorCode,
 } from '@comfyorg/account-core/billing'
 
 import { topupCheckoutFailure } from '@/platform/billing/addCredits/addCreditsFacts'
@@ -12,35 +12,35 @@ import { failedTopup, pendingTopup, settledTopup } from './billingSdkTestUtils'
 import {
   projectHostedTopupCheckoutResult,
   projectTopupOperation,
-  projectTopupResult
+  projectTopupResult,
 } from './topupOperationView'
 
 describe('projectTopupOperation', () => {
   it('hands the dialog the hosted verification link', () => {
     const view = projectTopupOperation(
-      pendingTopup({ actionUrl: 'https://verify.example/op-1' })
+      pendingTopup({ actionUrl: 'https://verify.example/op-1' }),
     )
 
     expect(view).toMatchObject({
       opId: 'op-1',
       status: 'pending',
       actionUrl: 'https://verify.example/op-1',
-      errorMessage: null
+      errorMessage: null,
     })
   })
 
   it.for([
     ['required', { canRetryAuthentication: true, isAuthenticating: false }],
-    ['in_progress', { canRetryAuthentication: false, isAuthenticating: true }]
+    ['in_progress', { canRetryAuthentication: false, isAuthenticating: true }],
   ] as const)('reflects a %s in-page challenge', ([status, expected]) => {
     expect(
       projectTopupOperation(
         pendingTopup({
           presentation: 'embedded',
           authenticationState: 'requires_action',
-          challenge: { clientSecret: 'pi_secret', status }
-        })
-      )
+          challenge: { clientSecret: 'pi_secret', status },
+        }),
+      ),
     ).toMatchObject(expected)
   })
 
@@ -48,12 +48,12 @@ describe('projectTopupOperation', () => {
     const view = projectTopupOperation(
       pendingTopup({
         authenticationState: 'failed_retryable',
-        declineReason: 'insufficient_funds'
-      })
+        declineReason: 'insufficient_funds',
+      }),
     )
 
     expect(view?.errorMessage).toBe(
-      'This payment method has insufficient funds. Try another payment method or contact your bank.'
+      'This payment method has insufficient funds. Try another payment method or contact your bank.',
     )
   })
 
@@ -62,7 +62,7 @@ describe('projectTopupOperation', () => {
 
     expect(view).toMatchObject({
       opId: 'op-1',
-      status: 'reconciliation_needed'
+      status: 'reconciliation_needed',
     })
   })
 
@@ -70,7 +70,7 @@ describe('projectTopupOperation', () => {
     'drops a %s operation from the dialog',
     (phase) => {
       expect(projectTopupOperation(settledTopup(phase))).toBeUndefined()
-    }
+    },
   )
 })
 
@@ -81,21 +81,24 @@ describe('projectTopupResult', () => {
         {
           status: 'ok',
           operation: settledTopup('succeeded'),
-          creditsReconciled: true
+          creditsReconciled: true,
         },
-        1000
-      )
+        1000,
+      ),
     ).toEqual({
       billing_op_id: 'op-1',
       topup_id: '',
       status: 'completed',
-      amount_cents: 1000
+      amount_cents: 1000,
     })
   })
 
   it('reports a decline as the failed response', () => {
     expect(
-      projectTopupResult({ status: 'declined', operation: failedTopup() }, 1000)
+      projectTopupResult(
+        { status: 'declined', operation: failedTopup() },
+        1000,
+      ),
     ).toMatchObject({ billing_op_id: 'op-1', status: 'failed' })
   })
 
@@ -103,8 +106,8 @@ describe('projectTopupResult', () => {
     expect(
       projectTopupResult(
         { status: 'unsettled', operation: settledTopup('timed_out') },
-        1000
-      )
+        1000,
+      ),
     ).toMatchObject({ billing_op_id: 'op-1', status: 'pending' })
   })
 
@@ -114,15 +117,15 @@ describe('projectTopupResult', () => {
         {
           status: 'error',
           code: 'NO_PAYMENT_METHOD',
-          recoveryAction: 'replace_payment_method'
+          recoveryAction: 'replace_payment_method',
         },
-        1000
-      )
+        1000,
+      ),
     ).toThrow(
       expect.objectContaining({
         name: 'WorkspaceApiError',
-        code: 'NO_PAYMENT_METHOD'
-      })
+        code: 'NO_PAYMENT_METHOD',
+      }),
     )
   })
 
@@ -130,16 +133,16 @@ describe('projectTopupResult', () => {
     expect(() =>
       projectTopupResult(
         { status: 'error', code: 'OPERATION_ALREADY_PENDING' },
-        1000
-      )
+        1000,
+      ),
     ).toThrow(
       expect.objectContaining({
         name: 'WorkspaceApiError',
         code: 'OPERATION_ALREADY_PENDING',
         failureCategory: 'stale_operation',
         message:
-          'A top-up you started earlier is still going through. Finish verifying it or wait for it to complete before adding more credits.'
-      })
+          'A top-up you started earlier is still going through. Finish verifying it or wait for it to complete before adding more credits.',
+      }),
     )
   })
 
@@ -152,18 +155,18 @@ describe('projectTopupResult', () => {
           httpStatus: 429,
           serverCode: readBillingErrorCode({
             code: 'TOPUP_RATE_LIMITED',
-            message: 'Too many top-ups in a short time.'
+            message: 'Too many top-ups in a short time.',
           }),
-          serverMessage: 'Too many top-ups in a short time.'
+          serverMessage: 'Too many top-ups in a short time.',
         },
-        1000
-      )
+        1000,
+      ),
     ).toThrow(
       expect.objectContaining({
         name: 'WorkspaceApiError',
         code: 'TOPUP_RATE_LIMITED',
-        message: 'Too many top-ups in a short time.'
-      })
+        message: 'Too many top-ups in a short time.',
+      }),
     )
   })
 
@@ -172,7 +175,7 @@ describe('projectTopupResult', () => {
     try {
       projectTopupResult(
         { status: 'error', code: 'REQUEST_FAILED', httpStatus: 503 },
-        1000
+        1000,
       )
     } catch (error) {
       thrown = error
@@ -190,8 +193,8 @@ describe('projectHostedTopupCheckoutResult', () => {
       failure: {
         status: 'error',
         code: 'INVALID_AMOUNT',
-        details: { reason: 'above_max' }
-      }
+        details: { reason: 'above_max' },
+      },
     },
     {
       name: 'a server refusal',
@@ -201,11 +204,11 @@ describe('projectHostedTopupCheckoutResult', () => {
         httpStatus: 400,
         serverCode: readBillingErrorCode({
           code: 'INVALID_AMOUNT',
-          message: 'Amount is above the workspace limit.'
+          message: 'Amount is above the workspace limit.',
         }),
-        details: { reason: 'above_max' }
-      }
-    }
+        details: { reason: 'above_max' },
+      },
+    },
   ] as const)(
     'keeps $name above-max through the SDK-to-Cloud error conversion',
     ({ failure }) => {
@@ -217,22 +220,22 @@ describe('projectHostedTopupCheckoutResult', () => {
       }
 
       expect(addCreditsRefusalFor(topupCheckoutFailure(thrown))).toEqual({
-        kind: 'amount_above_max'
+        kind: 'amount_above_max',
       })
-    }
+    },
   )
 
   it.for([
     [{ status: 'error', code: 'INVALID_RETURN_URL' }, 'validation'],
     [{ status: 'error', code: 'NOT_AVAILABLE' }, 'api_rejected'],
-    [{ status: 'error', code: 'REQUEST_FAILED' }, 'network']
+    [{ status: 'error', code: 'REQUEST_FAILED' }, 'network'],
   ] as const)('throws %o as a %s API error', ([failure, failureCategory]) => {
     expect(() => projectHostedTopupCheckoutResult(failure)).toThrow(
       expect.objectContaining({
         name: 'WorkspaceApiError',
         code: failure.code,
-        failureCategory
-      })
+        failureCategory,
+      }),
     )
   })
 })

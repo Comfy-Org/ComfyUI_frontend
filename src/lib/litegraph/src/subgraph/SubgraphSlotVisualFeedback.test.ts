@@ -5,7 +5,7 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import {
   createTestSubgraph,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 interface MockColorContext {
@@ -44,7 +44,7 @@ describe('SubgraphSlot visual feedback', () => {
       fill: vi.fn(),
       stroke: vi.fn(),
       rect: vi.fn(),
-      fillText: vi.fn()
+      fillText: vi.fn(),
     }
     mockCtx =
       mockContext as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
@@ -54,7 +54,7 @@ describe('SubgraphSlot visual feedback', () => {
       defaultInputColor: '#FF0000',
       defaultOutputColor: '#00FF00',
       getConnectedColor: vi.fn().mockReturnValue('#0000FF'),
-      getDisconnectedColor: vi.fn().mockReturnValue('#AAAAAA')
+      getDisconnectedColor: vi.fn().mockReturnValue('#AAAAAA'),
     } as Partial<MockColorContext> as MockColorContext
   })
 
@@ -76,7 +76,7 @@ describe('SubgraphSlot visual feedback', () => {
       colorContext:
         mockColorContext as Partial<DefaultConnectionColors> as DefaultConnectionColors,
       fromSlot: nodeInput,
-      editorAlpha: 1
+      editorAlpha: 1,
     })
 
     // Should render with full opacity (not 0.4)
@@ -97,7 +97,7 @@ describe('SubgraphSlot visual feedback', () => {
       colorContext:
         mockColorContext as Partial<DefaultConnectionColors> as DefaultConnectionColors,
       fromSlot: subgraphInput1,
-      editorAlpha: 1
+      editorAlpha: 1,
     })
 
     // Should render with 40% opacity
@@ -123,7 +123,7 @@ describe('SubgraphSlot visual feedback', () => {
       colorContext:
         mockColorContext as Partial<DefaultConnectionColors> as DefaultConnectionColors,
       fromSlot: nodeOutput,
-      editorAlpha: 1
+      editorAlpha: 1,
     })
 
     // Should render with full opacity (not 0.4)
@@ -144,7 +144,7 @@ describe('SubgraphSlot visual feedback', () => {
       colorContext:
         mockColorContext as Partial<DefaultConnectionColors> as DefaultConnectionColors,
       fromSlot: subgraphOutput1,
-      editorAlpha: 1
+      editorAlpha: 1,
     })
 
     // Should render with 40% opacity
@@ -190,7 +190,7 @@ describe('SubgraphSlot visual feedback', () => {
       colorContext:
         mockColorContext as Partial<DefaultConnectionColors> as DefaultConnectionColors,
       fromSlot: nodeStringOutput,
-      editorAlpha: 1
+      editorAlpha: 1,
     })
 
     // Should render with 40% opacity due to type mismatch

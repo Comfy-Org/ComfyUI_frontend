@@ -16,7 +16,7 @@ function def(overrides: Partial<ComfyNodeDefV1>): ComfyNodeDefV1 {
     output: [],
     output_node: false,
     python_module: 'test.module',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -37,8 +37,8 @@ describe('ComfyNodeDefImpl node text', () => {
       def({
         name: 'KSampler',
         display_name: KSAMPLER_EN,
-        description: 'Backend description'
-      })
+        description: 'Backend description',
+      }),
     )
 
     expect(nodeDef.display_name).toBe(KSAMPLER_EN)
@@ -55,11 +55,11 @@ describe('ComfyNodeDefImpl node text', () => {
   // the side map does not undo, so this uses a name no other test resolves.
   it('keeps custom-node translations ahead of the backend value', () => {
     mergeCustomNodesI18n({
-      en: { nodeDefs: { CustomNode: { display_name: 'Translated Name' } } }
+      en: { nodeDefs: { CustomNode: { display_name: 'Translated Name' } } },
     })
 
     const nodeDef = new ComfyNodeDefImpl(
-      def({ name: 'CustomNode', display_name: 'Object Info Display Name' })
+      def({ name: 'CustomNode', display_name: 'Object Info Display Name' }),
     )
 
     expect(nodeDef.display_name).toBe('Translated Name')
@@ -67,11 +67,11 @@ describe('ComfyNodeDefImpl node text', () => {
 
   it('resolves dotted node names against the normalized key', () => {
     mergeCustomNodesI18n({
-      en: { nodeDefs: { my_node: { display_name: 'Dotted Translated' } } }
+      en: { nodeDefs: { my_node: { display_name: 'Dotted Translated' } } },
     })
 
     const nodeDef = new ComfyNodeDefImpl(
-      def({ name: 'my.node', display_name: 'My Node' })
+      def({ name: 'my.node', display_name: 'My Node' }),
     )
 
     expect(nodeDef.display_name).toBe('Dotted Translated')
@@ -79,7 +79,7 @@ describe('ComfyNodeDefImpl node text', () => {
 
   it('returns an English backend value verbatim rather than compiling it', () => {
     const nodeDef = new ComfyNodeDefImpl(
-      def({ display_name: 'Load Image {batch} | v2' })
+      def({ display_name: 'Load Image {batch} | v2' }),
     )
 
     expect(nodeDef.display_name).toBe('Load Image {batch} | v2')
@@ -87,14 +87,14 @@ describe('ComfyNodeDefImpl node text', () => {
 
   it('falls back to the node name when the backend sends no display_name', () => {
     expect(new ComfyNodeDefImpl(def({ display_name: '' })).display_name).toBe(
-      'TestNode'
+      'TestNode',
     )
     expect(new ComfyNodeDefImpl(def({ description: '' })).description).toBe('')
   })
 
   it('prefers the bundled snapshot when the backend omits the field', () => {
     const nodeDef = new ComfyNodeDefImpl(
-      def({ name: 'CLIPTextEncode', display_name: '', description: '' })
+      def({ name: 'CLIPTextEncode', display_name: '', description: '' }),
     )
 
     expect(nodeDef.display_name).toBe('CLIP Text Encode (Prompt)')
@@ -104,7 +104,7 @@ describe('ComfyNodeDefImpl node text', () => {
   it('constructs from a def carrying display_name without assigning the accessor', () => {
     const build = () =>
       new ComfyNodeDefImpl(
-        def({ display_name: 'Assignable?', search_aliases: ['alias'] })
+        def({ display_name: 'Assignable?', search_aliases: ['alias'] }),
       )
 
     expect(build).not.toThrow()
@@ -116,7 +116,7 @@ describe('ComfyNodeDefImpl node text', () => {
   // drops it (spread, structuredClone) would blank every bookmark label.
   it('still resolves text after a prototype-preserving clone', () => {
     const nodeDef = new ComfyNodeDefImpl(
-      def({ name: 'KSampler', display_name: KSAMPLER_EN })
+      def({ name: 'KSampler', display_name: KSAMPLER_EN }),
     )
 
     const copy = clone(nodeDef)

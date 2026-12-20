@@ -18,8 +18,8 @@ describe(NodeSearchFilterBar, () => {
       createMockNodeDef({
         name: 'ImageNode',
         input: { required: { image: ['IMAGE', {}] } },
-        output: ['IMAGE']
-      })
+        output: ['IMAGE'],
+      }),
     ])
   })
 
@@ -31,17 +31,17 @@ describe(NodeSearchFilterBar, () => {
       props: {
         onSelectCategory,
         'onUpdate:isSidebarOpen': onUpdateIsSidebarOpen,
-        ...props
+        ...props,
       },
       global: {
         plugins: [testI18n],
         stubs: {
           NodeSearchTypeFilterPopover: {
             template: '<div data-testid="popover"><slot /></div>',
-            props: ['chip', 'selectedValues']
-          }
-        }
-      }
+            props: ['chip', 'selectedValues'],
+          },
+        },
+      },
     })
     await nextTick()
     return { user, onSelectCategory, onUpdateIsSidebarOpen }
@@ -55,7 +55,7 @@ describe(NodeSearchFilterBar, () => {
     { prop: 'hasBlueprintNodes', label: 'Blueprints' },
     { prop: 'hasEssentialNodes', label: 'Essentials' },
     { prop: 'hasPartnerNodes', label: 'Partner' },
-    { prop: 'hasCustomNodes', label: 'Extensions' }
+    { prop: 'hasCustomNodes', label: 'Extensions' },
   ] as const)(
     'shows the $label button only when $prop is true',
     async ({ prop, label }) => {
@@ -65,7 +65,7 @@ describe(NodeSearchFilterBar, () => {
       cleanup()
       await createRender({ [prop]: true })
       expect(buttonTexts()).toContain(label)
-    }
+    },
   )
 
   it('always renders the Comfy button and Input/Output type filter triggers', async () => {
@@ -78,7 +78,7 @@ describe(NodeSearchFilterBar, () => {
 
   it('should emit selectCategory when category button is clicked', async () => {
     const { user, onSelectCategory } = await createRender({
-      hasCustomNodes: true
+      hasCustomNodes: true,
     })
 
     await user.click(screen.getByRole('button', { name: 'Extensions' }))
@@ -91,13 +91,13 @@ describe(NodeSearchFilterBar, () => {
 
     expect(screen.getByRole('button', { name: 'Extensions' })).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
   })
 
   it('should expose aria-expanded=false and emit update:isSidebarOpen=true when toggled from collapsed', async () => {
     const { user, onUpdateIsSidebarOpen } = await createRender({
-      isSidebarOpen: false
+      isSidebarOpen: false,
     })
     const toggle = screen.getByTestId('toggle-category-sidebar')
 
@@ -111,7 +111,7 @@ describe(NodeSearchFilterBar, () => {
     await createRender({ isSidebarOpen: true })
     expect(screen.getByTestId('toggle-category-sidebar')).toHaveAttribute(
       'aria-expanded',
-      'true'
+      'true',
     )
   })
 })

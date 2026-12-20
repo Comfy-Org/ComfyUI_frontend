@@ -8,7 +8,7 @@ import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest'
 import * as Y from 'yjs'
@@ -44,20 +44,20 @@ const paddingTypeSpec: InputSpec = [
             left: ['INT', { default: 0, min: 0 }],
             top: ['INT', { default: 0, min: 0 }],
             right: ['INT', { default: 0, min: 0 }],
-            bottom: ['INT', { default: 0, min: 0 }]
-          }
-        }
+            bottom: ['INT', { default: 0, min: 0 }],
+          },
+        },
       },
       {
         key: PAD_BY,
         inputs: {
           required: {
-            multiplier: ['FLOAT', { default: 1, min: 1, max: 8, step: 0.01 }]
-          }
-        }
-      }
-    ]
-  }
+            multiplier: ['FLOAT', { default: 1, min: 1, max: 8, step: 0.01 }],
+          },
+        },
+      },
+    ],
+  },
 ]
 
 const paddingStyleSpec: InputSpec = [
@@ -69,13 +69,13 @@ const paddingStyleSpec: InputSpec = [
         inputs: {
           required: {
             color: ['COLOR', { default: '#000000' }],
-            feathering: ['INT', { default: 0, min: 0 }]
-          }
-        }
+            feathering: ['INT', { default: 0, min: 0 }],
+          },
+        },
       },
-      { key: MIRROR, inputs: {} }
-    ]
-  }
+      { key: MIRROR, inputs: {} },
+    ],
+  },
 ]
 
 class TestPadImageNode extends LGraphNode {
@@ -84,13 +84,13 @@ class TestPadImageNode extends LGraphNode {
     inputs: {
       padding_type: transformInputSpecV1ToV2(paddingTypeSpec, {
         name: 'padding_type',
-        isOptional: false
+        isOptional: false,
       }),
       padding_style: transformInputSpecV1ToV2(paddingStyleSpec, {
         name: 'padding_style',
-        isOptional: false
-      })
-    }
+        isOptional: false,
+      }),
+    },
   } as unknown as LGraphNode['constructor']['nodeData']
 
   constructor() {
@@ -101,15 +101,15 @@ class TestPadImageNode extends LGraphNode {
       this,
       transformInputSpecV1ToV2(paddingTypeSpec, {
         name: 'padding_type',
-        isOptional: false
-      })
+        isOptional: false,
+      }),
     )
     addNodeInput(
       this,
       transformInputSpecV1ToV2(paddingStyleSpec, {
         name: 'padding_style',
-        isOptional: false
-      })
+        isOptional: false,
+      }),
     )
     this.addOutput('IMAGE', 'IMAGE')
     this.serialize_widgets = true
@@ -129,20 +129,20 @@ const CATALOG: WidgetCatalog = {
                 'padding_type.left',
                 'padding_type.top',
                 'padding_type.right',
-                'padding_type.bottom'
+                'padding_type.bottom',
               ],
               defaults: {
                 'padding_type.left': 0,
                 'padding_type.top': 0,
                 'padding_type.right': 0,
-                'padding_type.bottom': 0
-              }
+                'padding_type.bottom': 0,
+              },
             },
             [PAD_BY]: {
               widgets: ['padding_type.multiplier'],
-              defaults: { 'padding_type.multiplier': 1 }
-            }
-          }
+              defaults: { 'padding_type.multiplier': 1 },
+            },
+          },
         },
         padding_style: {
           default: COLOR,
@@ -151,15 +151,15 @@ const CATALOG: WidgetCatalog = {
               widgets: ['padding_style.color', 'padding_style.feathering'],
               defaults: {
                 'padding_style.color': '#000000',
-                'padding_style.feathering': 0
-              }
+                'padding_style.feathering': 0,
+              },
             },
-            [MIRROR]: { widgets: [], defaults: {} }
-          }
-        }
-      }
-    }
-  }
+            [MIRROR]: { widgets: [], defaults: {} },
+          },
+        },
+      },
+    },
+  },
 }
 
 /**
@@ -174,9 +174,9 @@ const modeSpec: InputSpec = [
   {
     options: [
       { key: 'first', inputs: { required: { a: ['INT', { default: 5 }] } } },
-      { key: 'second', inputs: { required: { b: ['INT', { default: 6 }] } } }
-    ]
-  }
+      { key: 'second', inputs: { required: { b: ['INT', { default: 6 }] } } },
+    ],
+  },
 ]
 
 class TestModeNode extends LGraphNode {
@@ -185,9 +185,9 @@ class TestModeNode extends LGraphNode {
     inputs: {
       mode: transformInputSpecV1ToV2(modeSpec, {
         name: 'mode',
-        isOptional: false
-      })
-    }
+        isOptional: false,
+      }),
+    },
   } as unknown as LGraphNode['constructor']['nodeData']
 
   constructor() {
@@ -195,20 +195,23 @@ class TestModeNode extends LGraphNode {
     this.widgets = []
     useLitegraphService().addNodeInput(
       this,
-      transformInputSpecV1ToV2(modeSpec, { name: 'mode', isOptional: false })
+      transformInputSpecV1ToV2(modeSpec, { name: 'mode', isOptional: false }),
     )
     this.serialize_widgets = true
   }
 }
 
 const MODE_CATALOG: WidgetCatalog = {
-  types: { [MODE_CLASS]: { widget_order: ['mode'] } }
+  types: { [MODE_CLASS]: { widget_order: ['mode'] } },
 }
 
 function toWorkflowJson({ nodes, ...rest }: ISerialisedGraph): WorkflowJSON {
   return {
     ...rest,
-    nodes: nodes.map(({ flags, ...node }) => ({ ...node, flags: { ...flags } }))
+    nodes: nodes.map(({ flags, ...node }) => ({
+      ...node,
+      flags: { ...flags },
+    })),
   }
 }
 
@@ -219,7 +222,7 @@ function envelope(label: string) {
     op_id: `${AGENT_ACTOR}-${label}-${stamp}`,
     actor: AGENT_ACTOR,
     base_version: 1,
-    stamp: [stamp, AGENT_ACTOR] as [number, string]
+    stamp: [stamp, AGENT_ACTOR] as [number, string],
   }
 }
 
@@ -229,7 +232,7 @@ function setWidget(nodeId: NodeId, widget: string, value: unknown) {
     op: 'set_widget',
     node_id: nodeId,
     widget,
-    value
+    value,
   } as Op
 }
 
@@ -241,7 +244,7 @@ function addNode(
   classType: string,
   nodeId: NodeId,
   widgetsValues: unknown[],
-  size: [number, number] = [300, 200]
+  size: [number, number] = [300, 200],
 ): Op {
   return {
     ...envelope('add'),
@@ -256,8 +259,8 @@ function addNode(
       size,
       inputs: [],
       outputs: [],
-      widgets_values: widgetsValues
-    }
+      widgets_values: widgetsValues,
+    },
   }
 }
 
@@ -271,7 +274,7 @@ function setup(initialStyle: string = MIRROR) {
 function setupFor(
   classType: string,
   catalog: WidgetCatalog,
-  prepare: (node: LGraphNode) => void = () => {}
+  prepare: (node: LGraphNode) => void = () => {},
 ) {
   const graph = new LGraph()
   const node = withGraphIntentSource('load', () => {
@@ -293,7 +296,7 @@ function setupFor(
       seq: ++seq,
       update,
       actor: HOST_ACTOR,
-      opIds: []
+      opIds: [],
     })
   }
   projection.bind(WORKFLOW_ID, follower)
@@ -303,7 +306,7 @@ function setupFor(
     const before = Y.encodeStateVector(host)
     const { outcomes } = applyOps(host, ops, catalog)
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(
-      ops.map(() => 'applied')
+      ops.map(() => 'applied'),
     )
     deliver(Y.encodeStateAsUpdate(host, before))
   }
@@ -338,29 +341,29 @@ describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
       'selector first',
       [
         ['padding_style', COLOR],
-        ['padding_style.color', FILL]
-      ]
+        ['padding_style.color', FILL],
+      ],
     ],
     [
       'child first',
       [
         ['padding_style.color', FILL],
-        ['padding_style', COLOR]
-      ]
-    ]
+        ['padding_style', COLOR],
+      ],
+    ],
   ] as const)(
     'grows the color option and lands the color (%s)',
     ([, writes]) => {
       const s = setup(MIRROR)
 
       s.hostApplies(
-        writes.map(([widget, value]) => setWidget(s.node.id, widget, value))
+        writes.map(([widget, value]) => setWidget(s.node.id, widget, value)),
       )
 
       expect(widgetOf(s.node, 'padding_style').value).toBe(COLOR)
       expect(widgetNames(s.node)).toContain('padding_style.color')
       expect(widgetOf(s.node, 'padding_style.color').value).toBe(FILL)
-    }
+    },
   )
 
   it('lands the color when the selector and the color arrive in separate frames', () => {
@@ -379,7 +382,7 @@ describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
     s.hostApplies([
       addPadImage(id, [PAD_BY, 1.5, MIRROR]),
       setWidget(id, 'padding_style', COLOR),
-      setWidget(id, 'padding_style.color', FILL)
+      setWidget(id, 'padding_style.color', FILL),
     ])
 
     const added = s.graph.getNodeById(id)
@@ -398,7 +401,7 @@ describe('an Agent turn that sets Pad Image fill color (FRONT-5195)', () => {
       'padding_type.multiplier',
       'padding_style',
       'padding_style.color',
-      'padding_style.feathering'
+      'padding_style.feathering',
     ])
     expect(widgetOf(added, 'padding_type.multiplier').value).toBe(1.5)
     expect(widgetOf(added, 'padding_style').value).toBe(COLOR)

@@ -8,7 +8,7 @@ import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 export function useSlotContextMenu({
   nodeId,
   index,
-  direction
+  direction,
 }: {
   nodeId?: NodeId
   index: number
@@ -25,7 +25,7 @@ export function useSlotContextMenu({
     handleNodeRightClick(event, nodeId)
     showNodeOptions(event, {
       nodeId,
-      slot: { graphId: graph.id, direction, index }
+      slot: { graphId: graph.id, direction, index },
     })
   }
 

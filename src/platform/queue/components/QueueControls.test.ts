@@ -10,7 +10,7 @@ import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   frozenProject,
   listProjectsAtLimit,
-  listProjectsByRole
+  listProjectsByRole,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -26,14 +26,14 @@ function pendingTask(id: string) {
     id,
     status: 'pending',
     create_time: 0,
-    priority: 0
+    priority: 0,
   })
 }
 
 function renderControls(queueOverlayExpanded = false) {
   return render(QueueControls, {
     props: { queueOverlayExpanded },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -50,13 +50,13 @@ describe('QueueControls', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel current run' }))
 
     expect(execute).toHaveBeenCalledWith('Comfy.Interrupt', {
-      metadata: { jobId: 'active-job' }
+      metadata: { jobId: 'active-job' },
     })
     executionStore.activeJobId = null
     await waitFor(() =>
       expect(
-        screen.getByRole('button', { name: 'Cancel current run' })
-      ).toBeDisabled()
+        screen.getByRole('button', { name: 'Cancel current run' }),
+      ).toBeDisabled(),
     )
   })
 
@@ -71,7 +71,7 @@ describe('QueueControls', () => {
     expect(sidebarStore.activeSidebarTabId).toBe('job-history')
     expect(screen.getByTestId('queue-overlay-toggle')).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
     await user.click(screen.getByTestId('queue-overlay-toggle'))
     expect(sidebarStore.activeSidebarTabId).toBeNull()
@@ -87,7 +87,7 @@ describe('QueueControls', () => {
 
     expect(screen.getByTestId('queue-overlay-toggle')).toHaveAttribute(
       'aria-pressed',
-      'true'
+      'true',
     )
     await user.click(screen.getByTestId('queue-overlay-toggle'))
     expect(execute).toHaveBeenCalledWith('Comfy.Queue.ToggleOverlay')
@@ -105,8 +105,8 @@ describe('QueueControls', () => {
     await fireEvent.contextMenu(screen.getByTestId('queue-overlay-toggle'))
     await user.click(
       await screen.findByText(
-        i18n.global.t('sideToolbar.queueProgressOverlay.clearQueueTooltip')
-      )
+        i18n.global.t('sideToolbar.queueProgressOverlay.clearQueueTooltip'),
+      ),
     )
 
     expect(execute).toHaveBeenCalledWith('Comfy.ClearPendingTasks')
@@ -119,23 +119,23 @@ describe('QueueControls', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
     ['frozen project', listProjectsAtLimit, frozenProject.id, true],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates interrupt button by project.queue permission for %s',
     async ([, response, projectId, expected]) => {
@@ -148,12 +148,12 @@ describe('QueueControls', () => {
         }
         renderControls()
         const interrupt = screen.queryByRole('button', {
-          name: i18n.global.t('menu.interrupt')
+          name: i18n.global.t('menu.interrupt'),
         })
         expect(interrupt !== null).toBe(expected)
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 })

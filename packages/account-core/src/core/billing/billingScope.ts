@@ -48,17 +48,17 @@ type BillingScopeSession = Pick<BillingSession, 'getSnapshot' | 'subscribe'>
 
 /** The scope a workspace session client is currently minted for. */
 export function sessionBillingScopeSource(
-  session: BillingScopeSession
+  session: BillingScopeSession,
 ): BillingScopeSource {
   return {
     getScope: () => readSessionScope(session),
-    subscribe: (listener) => session.subscribe(listener)
+    subscribe: (listener) => session.subscribe(listener),
   }
 }
 
 export function createBillingScopeTracker(
   source: BillingScopeSource,
-  onChange: () => void
+  onChange: () => void,
 ): BillingScopeTracker {
   let scope = source.getScope()
   let generation = 0
@@ -85,18 +85,18 @@ export function createBillingScopeTracker(
       context.generation === generation &&
       scope !== undefined &&
       sameBillingScope(context.scope, scope),
-    dispose: unsubscribe
+    dispose: unsubscribe,
   }
 }
 
 function readSessionScope(
-  session: BillingScopeSession
+  session: BillingScopeSession,
 ): BillingScope | undefined {
   const state = session.getSnapshot()
   if (state.user === null || state.session === undefined) return undefined
   return {
     userId: state.user.uid,
     workspaceId: state.session.workspace.id,
-    role: state.session.role
+    role: state.session.role,
   }
 }
