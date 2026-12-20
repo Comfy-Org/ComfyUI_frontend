@@ -1,7 +1,7 @@
 export type BillingRefreshScope = 'account' | 'subscription'
 
 type BillingRefreshListener = (
-  scope: BillingRefreshScope
+  scope: BillingRefreshScope,
 ) => Promise<unknown> | void
 
 type CheckoutOperationReader = () => Promise<boolean>
@@ -18,12 +18,12 @@ export function onBillingRefresh(listener: BillingRefreshListener): () => void {
 
 export function refreshBilling(scope: BillingRefreshScope): Promise<unknown> {
   return Promise.allSettled(
-    Array.from(listeners, (listener) => listener(scope))
+    Array.from(listeners, (listener) => listener(scope)),
   )
 }
 
 export function provideCheckoutOperationReader(
-  reader: CheckoutOperationReader
+  reader: CheckoutOperationReader,
 ): () => void {
   checkoutOperationReader = reader
   return () => {

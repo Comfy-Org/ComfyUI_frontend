@@ -87,7 +87,7 @@ export function isNodeExecutionId(value: unknown): value is NodeExecutionId {
 export function parseNodeLocatorId(id: string): ParsedNodeLocatorId | null {
   if (id.startsWith(ENCODED_ROOT_LOCATOR_PREFIX)) {
     const localNodeId = decodeNodeId(
-      id.slice(ENCODED_ROOT_LOCATOR_PREFIX.length)
+      id.slice(ENCODED_ROOT_LOCATOR_PREFIX.length),
     )
     return localNodeId !== null ? { subgraphUuid: null, localNodeId } : null
   }
@@ -123,11 +123,11 @@ export function parseNodeLocatorId(id: string): ParsedNodeLocatorId | null {
  */
 export function createNodeLocatorId(
   subgraphUuid: string | null,
-  localNodeId: SerializedNodeId
+  localNodeId: SerializedNodeId,
 ): NodeLocatorId
 export function createNodeLocatorId(
   subgraphUuid: string | null,
-  localNodeId: SerializedNodeId
+  localNodeId: SerializedNodeId,
 ): NodeLocatorId | null {
   const nodeId = requireNodeIdSegment(localNodeId)
   if (subgraphUuid && !UUID_PATTERN.test(subgraphUuid)) return null
@@ -159,13 +159,13 @@ export function parseNodeExecutionId(id: string): NodeId[] | null {
  * @returns A properly formatted NodeExecutionId, or null when any segment is invalid
  */
 export function createNodeExecutionId(
-  nodeIds: readonly [SerializedNodeId, ...SerializedNodeId[]]
+  nodeIds: readonly [SerializedNodeId, ...SerializedNodeId[]],
 ): NodeExecutionId
 export function createNodeExecutionId(
-  nodeIds: readonly SerializedNodeId[]
+  nodeIds: readonly SerializedNodeId[],
 ): NodeExecutionId | null
 export function createNodeExecutionId(
-  nodeIds: readonly SerializedNodeId[]
+  nodeIds: readonly SerializedNodeId[],
 ): NodeExecutionId | null {
   if (nodeIds.length === 0) return null
 
@@ -176,7 +176,7 @@ export function createNodeExecutionId(
 }
 
 export function createLeafNodeExecutionId(
-  nodeId: SerializedNodeId
+  nodeId: SerializedNodeId,
 ): NodeExecutionId | null {
   const strict = createNodeExecutionId([nodeId])
   if (strict) return strict
@@ -185,22 +185,22 @@ export function createLeafNodeExecutionId(
 }
 
 export function tryNormalizeNodeExecutionId(
-  value: string | number
+  value: string | number,
 ): NodeExecutionId | null {
   return nodeExecutionIdFromString(String(value))
 }
 
 export function appendNodeExecutionId(
   parentExecutionId: NodeExecutionId,
-  childNodeId: NodeId
+  childNodeId: NodeId,
 ): NodeExecutionId
 export function appendNodeExecutionId(
   parentExecutionId: string,
-  childNodeId: NodeId
+  childNodeId: NodeId,
 ): NodeExecutionId | null
 export function appendNodeExecutionId(
   parentExecutionId: string,
-  childNodeId: NodeId
+  childNodeId: NodeId,
 ): NodeExecutionId | null {
   const parentNodeIds = parseNodeExecutionId(parentExecutionId)
   if (!parentNodeIds) return null
@@ -209,7 +209,7 @@ export function appendNodeExecutionId(
 }
 
 export function getAncestorExecutionIds(
-  executionId: string
+  executionId: string,
 ): NodeExecutionId[] {
   const nodeIds = parseNodeExecutionId(executionId)
   if (!nodeIds) return []
@@ -225,7 +225,7 @@ export function getParentExecutionIds(executionId: string): NodeExecutionId[] {
 
 export function compareExecutionId(
   a: string | undefined,
-  b: string | undefined
+  b: string | undefined,
 ): number {
   const parse = (id: string | undefined) => (id ?? '').split(':').map(Number)
   const idA = parse(a)

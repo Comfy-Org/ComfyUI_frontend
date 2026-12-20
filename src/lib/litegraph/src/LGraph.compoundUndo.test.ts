@@ -71,7 +71,7 @@ function buildCompoundGraph(): CompoundGraph {
     sinkId: sink.id,
     inboundLinkId: inbound.id,
     outboundLinkId: outbound.id,
-    rerouteId: reroute.id
+    rerouteId: reroute.id,
   }
 }
 
@@ -81,7 +81,7 @@ function captureLikeChangeTracker(graph: LGraph): ISerialisedGraph {
 
 function restoreLikeChangeTrackerUndo(
   graph: LGraph,
-  state: ISerialisedGraph
+  state: ISerialisedGraph,
 ): void {
   graph.configure(JSON.parse(JSON.stringify(state)) as ISerialisedGraph)
 }
@@ -92,21 +92,21 @@ function endpoints(link: LLink | undefined) {
     origin_id: link.origin_id,
     origin_slot: link.origin_slot,
     target_id: link.target_id,
-    target_slot: link.target_slot
+    target_slot: link.target_slot,
   }
 }
 
 function linkInto(
   graph: LGraph,
   targetId: NodeId,
-  targetSlot: number
+  targetSlot: number,
 ): LLink | undefined {
   return [...graph.links.values()].find(
-    (link) => link.target_id === targetId && link.target_slot === targetSlot
+    (link) => link.target_id === targetId && link.target_slot === targetSlot,
   )
 }
 
-function serialisedReroutes(state: ISerialisedGraph) {
+function serializedReroutes(state: ISerialisedGraph) {
   return state.extra?.reroutes ?? []
 }
 
@@ -137,7 +137,7 @@ describe('compound undo', () => {
       expect([...orphan.floatingLinkIds].length).toBe(1)
       expect(
         graph.floatingLinks.has([...orphan.floatingLinkIds][0]),
-        'the kept reroute holds a registered floating link, not a dangling id'
+        'the kept reroute holds a registered floating link, not a dangling id',
       ).toBe(true)
       expect(graph.floatingLinks.size).toBe(1)
     })
@@ -168,13 +168,13 @@ describe('compound undo', () => {
         origin_id: sourceId,
         origin_slot: 0,
         target_id: middleId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(endpoints(linkInto(graph, sinkId, 0))).toEqual({
         origin_id: middleId,
         origin_slot: 0,
         target_id: sinkId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(graph.links.size).toBe(2)
       expect(graph.floatingLinks.size).toBe(0)
@@ -182,11 +182,11 @@ describe('compound undo', () => {
       const middle = graph.getNodeById(middleId)!
       expect(
         middle.inputs[0].link,
-        'node input bookkeeping agrees with the link table'
+        'node input bookkeeping agrees with the link table',
       ).toBe(linkInto(graph, middleId, 0)!.id)
       expect(
         middle.outputs[0].links,
-        'node output bookkeeping agrees with the link table'
+        'node output bookkeeping agrees with the link table',
       ).toEqual([linkInto(graph, sinkId, 0)!.id])
     })
 
@@ -219,7 +219,9 @@ describe('compound undo', () => {
 
       const widgets = graph.getNodeById(middleId)!.widgets!
       expect(
-        Object.fromEntries(widgets.map((widget) => [widget.name, widget.value]))
+        Object.fromEntries(
+          widgets.map((widget) => [widget.name, widget.value]),
+        ),
       ).toEqual({ steps: STEPS_VALUE, prompt: PROMPT_VALUE })
     })
 
@@ -232,7 +234,7 @@ describe('compound undo', () => {
 
       expect(
         captureLikeChangeTracker(graph),
-        'compared structurally because extra key order is not stable'
+        'compared structurally because extra key order is not stable',
       ).toEqual(undoState)
     })
   })
@@ -257,7 +259,7 @@ describe('compound undo', () => {
       expect(graph.links.size).toBe(0)
       expect(
         graph.floatingLinks.size,
-        'the reroute chain floating link round-trips through the redo snapshot'
+        'the reroute chain floating link round-trips through the redo snapshot',
       ).toBe(1)
       expect(graph.getNodeById(sinkId)!.inputs[0].link).toBeNull()
     })
@@ -269,16 +271,16 @@ describe('compound undo', () => {
       const redoState = captureLikeChangeTracker(graph)
 
       expect(
-        serialisedReroutes(redoState).map((reroute) => reroute.id)
+        serializedReroutes(redoState).map((reroute) => reroute.id),
       ).toEqual([rerouteId])
 
       restoreLikeChangeTrackerUndo(graph, redoState)
 
       expect(graph.reroutes.size).toBe(1)
       expect(
-        serialisedReroutes(captureLikeChangeTracker(graph)).map(
-          (reroute) => reroute.id
-        )
+        serializedReroutes(captureLikeChangeTracker(graph)).map(
+          (reroute) => reroute.id,
+        ),
       ).toEqual([rerouteId])
     })
 
@@ -350,11 +352,11 @@ describe('compound undo', () => {
       replaceMiddle(graph, middleId)
       expect(
         linkInto(graph, middleId, 0),
-        'a replacement reusing the id does not re-adopt the old inbound link'
+        'a replacement reusing the id does not re-adopt the old inbound link',
       ).toBeUndefined()
       expect(
         linkInto(graph, sinkId, 0),
-        'a replacement reusing the id does not re-adopt the old outbound link'
+        'a replacement reusing the id does not re-adopt the old outbound link',
       ).toBeUndefined()
 
       restoreLikeChangeTrackerUndo(graph, undoState)
@@ -364,13 +366,13 @@ describe('compound undo', () => {
         origin_id: sourceId,
         origin_slot: 0,
         target_id: middleId,
-        target_slot: 0
+        target_slot: 0,
       })
       expect(endpoints(linkInto(graph, sinkId, 0))).toEqual({
         origin_id: middleId,
         origin_slot: 0,
         target_id: sinkId,
-        target_slot: 0
+        target_slot: 0,
       })
 
       const reroute = graph.reroutes.get(rerouteId)!

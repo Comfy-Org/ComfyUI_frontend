@@ -11,10 +11,10 @@ export const useTopbarBadgeStore = defineStore('topbarBadge', () => {
   const badges = computed<TopbarBadge[]>(() =>
     extensionStore.extensions
       .filter((e) => extensionStore.contributes(e.name))
-      .flatMap((e) => e.topbarBadges ?? [])
+      .flatMap((e) => e.topbarBadges ?? []),
   )
 
   return {
-    badges
+    badges,
   }
 })

@@ -19,6 +19,6 @@ export function createBitmapCache(svg: HTMLImageElement, bitmapSize: number) {
       }
       bitmap = canvas
       return bitmap
-    }
+    },
   }
 }

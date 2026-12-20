@@ -8,14 +8,14 @@ import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 export function useAssetWidgetData(
-  nodeType: MaybeRefOrGetter<string | undefined>
+  nodeType: MaybeRefOrGetter<string | undefined>,
 ) {
   if (!isCloud)
     return {
       category: computed(() => undefined),
       assets: computed<AssetItem[]>(() => []),
       isLoading: computed(() => false),
-      error: computed(() => null)
+      error: computed(() => null),
     }
 
   const assetsStore = useAssetsStore()
@@ -55,7 +55,7 @@ export function useAssetWidgetData(
         await assetsStore.updateModelsForNodeType(currentNodeType)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { category, assets, isLoading, error }

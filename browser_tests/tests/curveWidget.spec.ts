@@ -22,17 +22,17 @@ test.describe('Curve Widget', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       const [cxs, cys] = await Promise.all([
         points.evaluateAll((els) =>
-          els.map((e) => Number(e.getAttribute('cx')))
+          els.map((e) => Number(e.getAttribute('cx'))),
         ),
         points.evaluateAll((els) =>
-          els.map((e) => Number(e.getAttribute('cy')))
-        )
+          els.map((e) => Number(e.getAttribute('cy'))),
+        ),
       ])
       expect(cxs[0]).toBeCloseTo(0.2, 5)
       expect(cxs[1]).toBeCloseTo(0.8, 5)
       expect(cys[0]).toBeCloseTo(0.3, 5)
       expect(cys[1]).toBeCloseTo(0.7, 5)
-    }
+    },
   )
 
   test(
@@ -44,7 +44,7 @@ test.describe('Curve Widget', { tag: ['@widget', '@vue-nodes'] }, () => {
 
       await expect(node.getByText('Linear', { exact: true })).toBeVisible()
       await expect(node.getByText('Smooth', { exact: true })).toHaveCount(0)
-    }
+    },
   )
 
   test(
@@ -71,6 +71,6 @@ test.describe('Curve Widget', { tag: ['@widget', '@vue-nodes'] }, () => {
       await svg.click({ position })
 
       await expect(svg.getByTestId('curve-point')).toHaveCount(3)
-    }
+    },
   )
 })

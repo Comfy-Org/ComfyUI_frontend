@@ -6,12 +6,12 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   emitGraphIntent,
-  withGraphIntentSource
+  withGraphIntentSource,
 } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
@@ -30,7 +30,7 @@ import type { AgentFollowerSession } from './crdt/useAgentCrdtFollower'
 import type { AgentPanelOpMinterInputs } from './agentPageOpMinter'
 import {
   destroyAgentPageOpMinters,
-  retainDocOpMinterForPage
+  retainDocOpMinterForPage,
 } from './agentPageOpMinter'
 
 const VISIBLE_WORKFLOW_ID = 'visible-workflow'
@@ -38,7 +38,7 @@ const VISIBLE_WORKFLOW_ID = 'visible-workflow'
 let held = shallowRef<AgentFollowerSession | null>(null)
 
 vi.mock(import('./crdt/useAgentCrdtFollower'), () => ({
-  retainedAgentFollowerSessionRef: () => held
+  retainedAgentFollowerSessionRef: () => held,
 }))
 
 class TestSource extends LGraphNode {
@@ -56,7 +56,7 @@ function afterFlush(): Promise<void> {
 
 function fakeSession(
   sink: GraphOperation[],
-  waitingEditWorkflowIds = shallowRef<ReadonlySet<string>>(new Set())
+  waitingEditWorkflowIds = shallowRef<ReadonlySet<string>>(new Set()),
 ): AgentFollowerSession {
   return fromPartial<AgentFollowerSession>({
     status: shallowRef({ connected: true }),
@@ -71,7 +71,7 @@ function fakeSession(
     mayWritePromotedHost: () => true,
     isPreMintBinding: () => false,
     docHasSubgraphDefinition: () => false,
-    notifyWidgetWriteRefused: () => {}
+    notifyWidgetWriteRefused: () => {},
   })
 }
 
@@ -84,7 +84,7 @@ describe('retainDocOpMinterForPage', () => {
   let unboundVisibleIntents: string[]
 
   function panelInputs(
-    overrides: Partial<AgentPanelOpMinterInputs> = {}
+    overrides: Partial<AgentPanelOpMinterInputs> = {},
   ): AgentPanelOpMinterInputs {
     return {
       isEnabled: () => true,
@@ -93,7 +93,7 @@ describe('retainDocOpMinterForPage', () => {
       isBoundWorkflow: (workflow) => workflow === boundWorkflow,
       boundRootGraphId: () => rootGraphId,
       visibleWorkflowIdFor: () => VISIBLE_WORKFLOW_ID,
-      ...overrides
+      ...overrides,
     }
   }
 
@@ -122,6 +122,42 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted.map((operation) => operation.op)).toEqual(['add_node'])
   })
 
+  it('keeps interior creates and links local until peers can project them', async () => {
+    const subgraph = createTestSubgraph({ rootGraph: graph })
+    graph.subgraphs.set(subgraph.id, subgraph)
+    const source = new TestSource()
+    const target = new TestSource()
+    target.addInput('image', 'IMAGE')
+    withGraphIntentSource('load', () => {
+      graph.add(createTestSubgraphNode(subgraph))
+      subgraph.add(source)
+      subgraph.add(target)
+    })
+    held.value = {
+      ...fakeSession(minted),
+      docAddsInteriorThroughHost: () => true,
+      docRoutesInteriorThroughHost: () => true,
+      docInteriorInputNames: () => ['image'],
+      unechoedInteriorAdd: () => false,
+    }
+    retainDocOpMinterForPage(transport, panelInputs())
+
+    subgraph.add(new TestSource())
+    source.connect(0, target, 0)
+    await afterFlush()
+    await afterFlush()
+
+    expect(minted).toEqual([])
+    expect(
+      vi.mocked(reportError).mock.calls.map(([, options]) => options.errorType),
+    ).toEqual(
+      expect.arrayContaining([
+        'agent_crdt_unrepresentable_subgraph_node_create',
+        'agent_crdt_unrepresentable_subgraph_connect',
+      ]),
+    )
+  })
+
   it('mints an interior widget write from the bound tab with its path while another tab is on the canvas', async () => {
     const boundGraph = new LGraph()
     rootGraphId = toRootGraphId(boundGraph.id)
@@ -135,7 +171,7 @@ describe('retainDocOpMinterForPage', () => {
     })
     retainDocOpMinterForPage(
       transport,
-      panelInputs({ boundGraph: () => boundGraph })
+      panelInputs({ boundGraph: () => boundGraph }),
     )
 
     emitGraphIntent({
@@ -144,7 +180,7 @@ describe('retainDocOpMinterForPage', () => {
       nodeId: interior.id,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
     await afterFlush()
 
@@ -155,8 +191,8 @@ describe('retainDocOpMinterForPage', () => {
         widget: 'steps',
         value: 21,
         path: [String(host.id), String(interior.id)],
-        inner_widget: 'steps'
-      }
+        inner_widget: 'steps',
+      },
     ])
   })
 
@@ -167,7 +203,7 @@ describe('retainDocOpMinterForPage', () => {
   function openTabs(...tabs: ComfyWorkflow[]) {
     return {
       openWorkflowsHoldingNode: (graphId: string, nodeId: NodeId) =>
-        workflowsHoldingNode(tabs, graphId, nodeId)
+        workflowsHoldingNode(tabs, graphId, nodeId),
     }
   }
 
@@ -188,7 +224,7 @@ describe('retainDocOpMinterForPage', () => {
       type: 'number',
       value: 20,
       options: {},
-      serialize: true
+      serialize: true,
     })
     return { graphId: id, node }
   }
@@ -200,7 +236,7 @@ describe('retainDocOpMinterForPage', () => {
       nodeId,
       name: 'steps',
       value: 21,
-      previous: 20
+      previous: 20,
     })
   }
 
@@ -216,9 +252,9 @@ describe('retainDocOpMinterForPage', () => {
       panelInputs(
         openTabs(
           tab('workflows/background.json', backgroundGraph),
-          tab('workflows/visible.json', graph)
-        )
-      )
+          tab('workflows/visible.json', graph),
+        ),
+      ),
     )
 
     hidden.widgets![0].value = 21
@@ -241,9 +277,9 @@ describe('retainDocOpMinterForPage', () => {
       panelInputs(
         openTabs(
           tab('workflows/background.json', backgroundGraph),
-          tab('workflows/visible.json', graph)
-        )
-      )
+          tab('workflows/visible.json', graph),
+        ),
+      ),
     )
 
     interior.widgets![0].value = 21
@@ -261,7 +297,9 @@ describe('retainDocOpMinterForPage', () => {
     const { graphId, node } = subgraphNode(boundGraph)
     retainDocOpMinterForPage(
       transport,
-      panelInputs(openTabs(boundWorkflow, tab('workflows/visible.json', graph)))
+      panelInputs(
+        openTabs(boundWorkflow, tab('workflows/visible.json', graph)),
+      ),
     )
 
     writeSteps(graphId, node.id)
@@ -288,9 +326,9 @@ describe('retainDocOpMinterForPage', () => {
         openTabs(
           tab('workflows/copy.json', copyGraph),
           boundWorkflow,
-          tab('workflows/visible.json', graph)
-        )
-      )
+          tab('workflows/visible.json', graph),
+        ),
+      ),
     )
 
     writeSteps(graphId, node.id)
@@ -309,9 +347,9 @@ describe('retainDocOpMinterForPage', () => {
       panelInputs(
         openTabs(
           tab('workflows/background.json', backgroundGraph),
-          tab('workflows/visible.json', graph)
-        )
-      )
+          tab('workflows/visible.json', graph),
+        ),
+      ),
     )
 
     writeSteps(graphId, node.id)
@@ -345,8 +383,8 @@ describe('retainDocOpMinterForPage', () => {
       transport,
       panelInputs({
         tabPathForWorkflow,
-        showWaitingEdits: (paths) => firstPanel.push([...paths])
-      })
+        showWaitingEdits: (paths) => firstPanel.push([...paths]),
+      }),
     )
     expect(firstPanel).toEqual([[]])
 
@@ -354,8 +392,8 @@ describe('retainDocOpMinterForPage', () => {
       transport,
       panelInputs({
         tabPathForWorkflow,
-        showWaitingEdits: (paths) => remountedPanel.push([...paths])
-      })
+        showWaitingEdits: (paths) => remountedPanel.push([...paths]),
+      }),
     )
     waiting.value = new Set([VISIBLE_WORKFLOW_ID])
     await afterFlush()
@@ -370,7 +408,7 @@ describe('retainDocOpMinterForPage', () => {
 
   it('moves the waiting mark when a waiting workflow is rebound to another tab', async () => {
     const waiting = shallowRef<ReadonlySet<string>>(
-      new Set([VISIBLE_WORKFLOW_ID])
+      new Set([VISIBLE_WORKFLOW_ID]),
     )
     held.value = fakeSession(minted, waiting)
     const boundPath = shallowRef<string | undefined>('workflows/old.json')
@@ -379,8 +417,8 @@ describe('retainDocOpMinterForPage', () => {
       transport,
       panelInputs({
         tabPathForWorkflow: () => boundPath.value,
-        showWaitingEdits: (paths) => shown.push([...paths])
-      })
+        showWaitingEdits: (paths) => shown.push([...paths]),
+      }),
     )
     expect(shown).toEqual([['workflows/old.json']])
 
@@ -432,7 +470,7 @@ describe('retainDocOpMinterForPage', () => {
       docPromotedWidgets: () => null,
       mayWritePromotedHost: () => true,
       isPreMintBinding: () => false,
-      docHasSubgraphDefinition: () => false
+      docHasSubgraphDefinition: () => false,
     })
     retainDocOpMinterForPage(transport, panelInputs())
 
@@ -460,7 +498,7 @@ describe('retainDocOpMinterForPage', () => {
       mayWritePromotedHost: () => true,
       isPreMintBinding: () => false,
       docHasSubgraphDefinition: () => false,
-      notifyWidgetWriteRefused: () => {}
+      notifyWidgetWriteRefused: () => {},
     })
     retainDocOpMinterForPage(transport, panelInputs())
     const removed = new TestSource()
@@ -474,7 +512,7 @@ describe('retainDocOpMinterForPage', () => {
       workflow: boundWorkflow,
       graph,
       previous,
-      next: structuredClone(graph.serialize()) as ComfyWorkflowJSON
+      next: structuredClone(graph.serialize()) as ComfyWorkflowJSON,
     })
     await afterFlush()
     expect(minted).toEqual([])
@@ -485,7 +523,7 @@ describe('retainDocOpMinterForPage', () => {
     await afterFlush()
 
     expect(minted).toEqual([
-      { op: 'delete_node', node_id: removed.id, removed_links: [] }
+      { op: 'delete_node', node_id: removed.id, removed_links: [] },
     ])
   })
 
@@ -512,15 +550,15 @@ describe('retainDocOpMinterForPage', () => {
       docPromotedWidgets: () => null,
       mayWritePromotedHost: () => true,
       isPreMintBinding: () => false,
-      docHasSubgraphDefinition: () => false
+      docHasSubgraphDefinition: () => false,
     })
     retainDocOpMinterForPage(
       transport,
       panelInputs({
         boundRootGraphId: () => toRootGraphId('some-other-root-graph'),
         visibleWorkflowIdFor: (rootGraph) =>
-          unboundVisibleIntents.push(rootGraph.id) ? VISIBLE_WORKFLOW_ID : null
-      })
+          unboundVisibleIntents.push(rootGraph.id) ? VISIBLE_WORKFLOW_ID : null,
+      }),
     )
 
     graph.add(new TestSource())
@@ -543,11 +581,11 @@ describe('retainDocOpMinterForPage', () => {
     expect(minted).toEqual([])
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'failure_syncing_agent_edit_undeliverable'
+        message: 'failure_syncing_agent_edit_undeliverable',
       }),
       expect.objectContaining({
-        tags: expect.objectContaining({ code: 'no_page_session' })
-      })
+        tags: expect.objectContaining({ code: 'no_page_session' }),
+      }),
     )
   })
 
@@ -590,8 +628,8 @@ describe('retainDocOpMinterForPage', () => {
       expect.objectContaining({ message: 'scope stop failed' }),
       expect.objectContaining({
         errorType: 'failure_detaching_agent_page_op_minter',
-        tags: { step: 'scope' }
-      })
+        tags: { step: 'scope' },
+      }),
     )
   })
 

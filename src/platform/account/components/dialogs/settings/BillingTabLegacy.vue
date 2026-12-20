@@ -79,7 +79,7 @@
           addCreditsAvailability({
             resolved: capabilities.hasResolvedCapabilities.value,
             canTopUp: capabilities.canTopUp.value,
-            denial: capabilities.topUpDenial.value
+            denial: capabilities.topUpDenial.value,
           })
         "
         :add-credits-variant="addCreditsVariant"
@@ -202,7 +202,7 @@ import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/bi
 import { addCreditsEmphasis } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
 import {
   deriveBillingTabLoad,
-  planRowAction
+  planRowAction,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import { useBillingCreditsCard } from '@/platform/billing/legacy160/platform/billing/components/billingTab/useBillingCreditsCard'
 import { useBillingPlanRow } from '@/platform/billing/legacy160/platform/billing/components/billingTab/useBillingPlanRow'
@@ -221,13 +221,13 @@ const capabilities = useBillingCapabilities()
 const { isPaused } = usePausedBanner()
 const planCheckout = usePlanCheckoutBanner()
 const topupCheckout = useTopupCheckoutBanner(
-  () => capabilities.canManageBilling.value
+  () => capabilities.canManageBilling.value,
 )
 const suppressCreditBanner = computed(
   () =>
     isPaused.value ||
     planCheckout.banner.value != null ||
-    topupCheckout.banner.value != null
+    topupCheckout.banner.value != null,
 )
 const { state: planRow } = useBillingPlanRow()
 const { state: creditsCard } = useBillingCreditsCard(planRow)
@@ -242,17 +242,17 @@ const { buildDocsUrl, docsPaths } = useExternalLink()
 const partnerNodesPricingHref = computed(() =>
   buildDocsUrl(docsPaths.partnerNodesPricing, {
     campaign: 'billing_settings',
-    includeLocale: true
-  })
+    includeLocale: true,
+  }),
 )
 
 const HANDOFF = {
   owner: { path: '/profile/billing', target: 'open_billing' },
-  member: { path: '/profile/usage', target: 'usage' }
+  member: { path: '/profile/usage', target: 'usage' },
 } as const
 
 const handoffAudience = computed(() =>
-  capabilities.canManageBilling.value ? 'owner' : 'member'
+  capabilities.canManageBilling.value ? 'owner' : 'member',
 )
 
 const load = computed(() =>
@@ -261,15 +261,15 @@ const load = computed(() =>
     billingError: billing.error.value,
     billingInitialized: billing.isInitialized.value,
     capabilitiesReady: capabilities.isReady.value,
-    capabilitiesResolved: capabilities.hasResolvedCapabilities.value
-  })
+    capabilitiesResolved: capabilities.hasResolvedCapabilities.value,
+  }),
 )
 
 const action = computed(() =>
   planRowAction(planRow.value, {
     canOpenPlans: capabilities.canOpenPlans.value,
-    planKind: capabilities.planKind.value
-  })
+    planKind: capabilities.planKind.value,
+  }),
 )
 
 const { state: autoTopUp } = useBillingAutoTopUpCard()
@@ -285,25 +285,26 @@ const addCreditsVariant = computed(() =>
         ? autoTopUp.value.settings.status
         : null,
     planActionIsPrimary:
-      action.value === 'subscribe' || (action.value === 'choosePlan' && isCloud)
-  })
+      action.value === 'subscribe' ||
+      (action.value === 'choosePlan' && isCloud),
+  }),
 )
 
 const creditBannerAddCreditsVariant = computed(() =>
-  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value
+  planRow.value.kind === 'ended' ? 'secondary' : addCreditsVariant.value,
 )
 
 const salesVariant = computed(() =>
-  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary'
+  billing.subscriptionStatus.value === 'ended' ? 'inverted' : 'secondary',
 )
 
 const {
   href: handoffHref,
   track: trackHandoff,
-  available: handoffAvailable
+  available: handoffAvailable,
 } = usePlatformHandoff(
   () => HANDOFF[handoffAudience.value].path,
-  () => ({ target: HANDOFF[handoffAudience.value].target })
+  () => ({ target: HANDOFF[handoffAudience.value].target }),
 )
 
 async function retryBalance() {
@@ -313,7 +314,7 @@ async function retryBalance() {
 function addCredits(source: 'credits_panel' | 'settings_billing_panel') {
   telemetry?.trackAddApiCreditButtonClicked({ source })
   void showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick(source)
+    source: paymentIntentSourceForAddCreditsClick(source),
   })
 }
 

@@ -14,16 +14,16 @@ export function useInterruptibleJob() {
     if (executionStore.activeJobId) {
       const activeTask =
         queueStore.runningTasks.find(
-          (task) => task.jobId === executionStore.activeJobId
+          (task) => task.jobId === executionStore.activeJobId,
         ) ??
         queueStore.pendingTasks.find(
-          (task) => task.jobId === executionStore.activeJobId
+          (task) => task.jobId === executionStore.activeJobId,
         )
       if (activeTask && !canCancelJob(activeTask.job)) return null
       return executionStore.activeJobId
     }
     const cancelableTasks = queueStore.runningTasks.filter((task) =>
-      canCancelJob(task.job)
+      canCancelJob(task.job),
     )
     if (cancelableTasks.length !== 1) return null
     const jobId = cancelableTasks[0].jobId

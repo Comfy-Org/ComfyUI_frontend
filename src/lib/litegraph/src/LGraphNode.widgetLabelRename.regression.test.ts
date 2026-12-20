@@ -4,7 +4,7 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { reloadSerializedGraph } from '@/utils/__tests__/litegraphTestUtils'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
@@ -25,13 +25,13 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
   beforeEach(() => {
     LiteGraph.registerNodeType(
       'test/CLIPTextEncodeLike',
-      ClipTextEncodeLikeNode
+      ClipTextEncodeLikeNode,
     )
     Object.assign(LiteGraph, {
       NODE_TITLE_HEIGHT: 20,
       NODE_SLOT_HEIGHT: 15,
       NODE_TEXT_SIZE: 14,
-      isValidConnection: vi.fn().mockReturnValue(true)
+      isValidConnection: vi.fn().mockReturnValue(true),
     })
   })
 
@@ -63,7 +63,7 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
     expect(widget.widgetId, 'every in-graph widget has a widgetId').toBeTruthy()
     expect(
       input.widgetId,
-      'a normal-node input never gets a widgetId; only subgraph promotion inputs do'
+      'a normal-node input never gets a widgetId; only subgraph promotion inputs do',
     ).toBeUndefined()
     expect(input.widget?.name).toBe('text')
 
@@ -79,7 +79,7 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
 
     const restored = reloadSerializedGraph(
       graph.serialize(),
-      () => new LGraph()
+      () => new LGraph(),
     )
 
     const restoredNode = restored.getNodeById(node.id)!
@@ -98,7 +98,7 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
     const restored = reloadSerializedGraph(undoSnapshot, () => new LGraph())
 
     expect(restored.getNodeById(node.id)!.widgets![0].label).toBe(
-      'Positive Prompt'
+      'Positive Prompt',
     )
   })
 
@@ -115,12 +115,12 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
 
     const restored = reloadSerializedGraph(
       graph.serialize(),
-      () => new LGraph()
+      () => new LGraph(),
     )
 
     expect(restored.getNodeById(cleared.id)!.widgets![0].label).toBeUndefined()
     expect(restored.getNodeById(kept.id)!.widgets![0].label).toBe(
-      'Negative Prompt'
+      'Negative Prompt',
     )
   })
 
@@ -131,7 +131,7 @@ describe('renameWidget label persistence via input lookup (regression #13861)', 
     renameWidget(node.widgets![0], node, 'Positive Prompt')
 
     const pasted = canvas._deserializeItems(canvas._serializeItems([node]), {
-      position: [50, 50]
+      position: [50, 50],
     })!
 
     const pastedNode = [...pasted.nodes.values()][0]

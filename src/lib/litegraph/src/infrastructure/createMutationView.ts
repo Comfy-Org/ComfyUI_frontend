@@ -15,7 +15,7 @@ const arrayMutationMethods = new Set<PropertyKey>([
   'shift',
   'sort',
   'splice',
-  'unshift'
+  'unshift',
 ])
 
 const callbackFreeTypedArrayReads = new Set<PropertyKey>([
@@ -30,7 +30,7 @@ const callbackFreeTypedArrayReads = new Set<PropertyKey>([
   'slice',
   'toLocaleString',
   'toString',
-  'values'
+  'values',
 ])
 
 export function isTypedArrayMutationMethod(property: PropertyKey): boolean {
@@ -40,7 +40,7 @@ export function isTypedArrayMutationMethod(property: PropertyKey): boolean {
 function snapshot(target: object): unknown[] {
   return Reflect.ownKeys(target).flatMap((property) => [
     property,
-    Reflect.get(target, property)
+    Reflect.get(target, property),
   ])
 }
 
@@ -51,8 +51,8 @@ export function createMutationView<TTarget extends object>(
     commit,
     observe = target,
     mapValue = (_property, value) => value,
-    shouldCommitMethod = () => true
-  }: MutationViewOptions
+    shouldCommitMethod = () => true,
+  }: MutationViewOptions,
 ): TTarget {
   function commitIfChanged(previous: unknown[]): void {
     const current = snapshot(observe)
@@ -112,18 +112,18 @@ export function createMutationView<TTarget extends object>(
       } finally {
         commitIfChanged(previous)
       }
-    }
+    },
   })
 }
 
 export function createArrayMutationView<TValue>(
   target: TValue[],
   commit: () => void,
-  synchronize?: () => void
+  synchronize?: () => void,
 ): TValue[] {
   return createMutationView(target, {
     commit,
     synchronize,
-    shouldCommitMethod: (property) => arrayMutationMethods.has(property)
+    shouldCommitMethod: (property) => arrayMutationMethods.has(property),
   })
 }

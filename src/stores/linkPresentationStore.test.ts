@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   toOwningGraphId,
-  toRootGraphId
+  toRootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 
@@ -11,15 +11,15 @@ import { useLinkPresentationStore } from './linkPresentationStore'
 
 const graphA = {
   rootGraphId: toRootGraphId('graph-a'),
-  owningGraphId: toOwningGraphId('graph-a')
+  owningGraphId: toOwningGraphId('graph-a'),
 }
 const graphASibling = {
   rootGraphId: graphA.rootGraphId,
-  owningGraphId: toOwningGraphId('graph-a-sibling')
+  owningGraphId: toOwningGraphId('graph-a-sibling'),
 }
 const graphB = {
   rootGraphId: toRootGraphId('graph-b'),
-  owningGraphId: toOwningGraphId('graph-b')
+  owningGraphId: toOwningGraphId('graph-b'),
 }
 
 const LINK = toLinkId(1)
@@ -32,7 +32,7 @@ describe('useLinkPresentationStore', () => {
 
     expect(store.getPresentation(graphA, LINK)).toEqual({
       hidden: true,
-      label: 'Checkpoint'
+      label: 'Checkpoint',
     })
 
     store.patch(graphA, LINK, { hidden: undefined })
@@ -58,7 +58,7 @@ describe('useLinkPresentationStore', () => {
     store.patch(graphASibling, LINK, { label: 'Stolen' })
 
     expect(store.getPresentation(graphA, LINK)).toEqual({
-      label: 'Owned'
+      label: 'Owned',
     })
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'platform',
@@ -66,8 +66,8 @@ describe('useLinkPresentationStore', () => {
       context: {
         linkId: LINK,
         incumbentGraphId: graphA.owningGraphId,
-        requestingGraphId: graphASibling.owningGraphId
-      }
+        requestingGraphId: graphASibling.owningGraphId,
+      },
     })
   })
 
@@ -77,7 +77,7 @@ describe('useLinkPresentationStore', () => {
 
     expect(store.take(graphASibling, LINK)).toBeUndefined()
     expect(store.getPresentation(graphA, LINK)).toEqual({
-      hidden: true
+      hidden: true,
     })
 
     expect(store.take(graphA, LINK)).toEqual({ hidden: true })
@@ -106,7 +106,7 @@ describe('useLinkPresentationStore', () => {
 
     expect(store.getPresentation(graphA, toLinkId(9))).toBeUndefined()
     expect(store.getPresentation(graphASibling, toLinkId(1))).toEqual({
-      hidden: true
+      hidden: true,
     })
   })
 
@@ -125,7 +125,7 @@ describe('useLinkPresentationStore', () => {
 
     expect(store.getPresentation(graphA, toLinkId(1))).toBeUndefined()
     expect(store.getPresentation(graphB, toLinkId(3))).toEqual({
-      hidden: true
+      hidden: true,
     })
   })
 })

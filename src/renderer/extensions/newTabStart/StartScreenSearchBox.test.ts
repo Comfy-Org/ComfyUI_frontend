@@ -15,16 +15,16 @@ function renderSearchBox(
     expanded?: boolean
     activeDescendant?: string
   } = {},
-  stubs?: Record<string, Component>
+  stubs?: Record<string, Component>,
 ) {
   return render(StartScreenSearchBox, {
     props: {
       modelValue: 'flux',
       uploadScope: 'new-tab-start:tab',
       draftKey: 'blank:tab',
-      ...props
+      ...props,
     },
-    global: { plugins: [i18n], stubs }
+    global: { plugins: [i18n], stubs },
   })
 }
 
@@ -32,7 +32,7 @@ describe('StartScreenSearchBox', () => {
   it('exposes combobox aria attributes and activeDescendant only when expanded', async () => {
     const { rerender } = renderSearchBox({
       expanded: true,
-      activeDescendant: 'new-tab-start-option-1'
+      activeDescendant: 'new-tab-start-option-1',
     })
     const field = screen.getByRole('combobox')
 
@@ -40,12 +40,12 @@ describe('StartScreenSearchBox', () => {
     expect(field).toHaveAttribute('aria-controls', 'new-tab-start-results')
     expect(field).toHaveAttribute(
       'aria-activedescendant',
-      'new-tab-start-option-1'
+      'new-tab-start-option-1',
     )
 
     await rerender({
       expanded: false,
-      activeDescendant: 'new-tab-start-option-1'
+      activeDescendant: 'new-tab-start-option-1',
     })
     expect(field).not.toHaveAttribute('aria-activedescendant')
   })
@@ -53,7 +53,7 @@ describe('StartScreenSearchBox', () => {
   it.for([
     { key: '{Enter}', event: 'enter' },
     { key: '{ArrowDown}', event: 'move' },
-    { key: '{ArrowUp}', event: 'move' }
+    { key: '{ArrowUp}', event: 'move' },
   ])('acts on $key', async ({ key, event }) => {
     const { emitted } = renderSearchBox()
     screen.getByRole('combobox').focus()
@@ -63,14 +63,14 @@ describe('StartScreenSearchBox', () => {
 
   it.for([
     { case: 'mid-composition', init: { isComposing: true } },
-    { case: 'with Safari composition key code', init: { keyCode: 229 } }
+    { case: 'with Safari composition key code', init: { keyCode: 229 } },
   ])('leaves Enter, arrows, and Esc to the input method $case', ({ init }) => {
     const { emitted } = renderSearchBox()
     const field = screen.getByRole('combobox')
 
     for (const key of ['Enter', 'ArrowDown', 'ArrowUp', 'Escape'])
       field.dispatchEvent(
-        new KeyboardEvent('keydown', { key, bubbles: true, ...init })
+        new KeyboardEvent('keydown', { key, bubbles: true, ...init }),
       )
 
     expect(emitted('enter')).toBeUndefined()
@@ -82,8 +82,8 @@ describe('StartScreenSearchBox', () => {
     { source: 'field', target: () => screen.getByRole('combobox') },
     {
       source: 'clear button',
-      target: () => screen.getByRole('button', { name: 'Clear search' })
-    }
+      target: () => screen.getByRole('button', { name: 'Clear search' }),
+    },
   ])('clears the query on bare Esc from the $source', async ({ target }) => {
     const { emitted } = renderSearchBox()
     target().focus()
@@ -98,8 +98,8 @@ describe('StartScreenSearchBox', () => {
       new KeyboardEvent('keydown', {
         key: 'Escape',
         bubbles: true,
-        shiftKey: true
-      })
+        shiftKey: true,
+      }),
     )
     expect(emitted('update:modelValue')).toBeUndefined()
   })
@@ -110,15 +110,15 @@ describe('StartScreenSearchBox', () => {
       setup(_, { expose }) {
         expose({ focus: () => {}, hasContent })
         return () => h('div')
-      }
+      },
     })
     renderSearchBox(
       { composing: true, modelValue: '' },
-      { StartScreenComposer: StartScreenComposerStub }
+      { StartScreenComposer: StartScreenComposerStub },
     )
 
     expect(
-      screen.getByTestId('new-tab-start-search-box-icon')
+      screen.getByTestId('new-tab-start-search-box-icon'),
     ).toBeInTheDocument()
     hasContent.value = true
     await nextTick()
@@ -126,7 +126,7 @@ describe('StartScreenSearchBox', () => {
     hasContent.value = false
     await nextTick()
     expect(
-      screen.getByTestId('new-tab-start-search-box-icon')
+      screen.getByTestId('new-tab-start-search-box-icon'),
     ).toBeInTheDocument()
   })
 })

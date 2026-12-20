@@ -8,7 +8,7 @@
       :class="
         cn(
           'flex h-12 shrink-0 items-center justify-between gap-2 px-3',
-          index > 0 && 'border-t border-border'
+          index > 0 && 'border-t border-border',
         )
       "
     >

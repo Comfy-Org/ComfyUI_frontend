@@ -13,6 +13,6 @@ export function useShareFlowContext() {
   return computed<ShareFlowContext>(() => ({
     source: isAppMode.value ? 'app_mode' : 'graph_mode',
     view_mode: mode.value,
-    is_app_mode: isAppMode.value
+    is_app_mode: isAppMode.value,
   }))
 }

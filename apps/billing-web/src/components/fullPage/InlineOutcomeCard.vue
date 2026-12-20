@@ -16,7 +16,7 @@ const body = computed(() => {
   if (outcome.kind === 'processing_error' && 'code' in outcome)
     return refusal(outcome)
   return t(`checkout.fullPage.outcome.${outcome.kind}.body`, {
-    code: outcome.kind === 'promo_expired' ? outcome.code : ''
+    code: outcome.kind === 'promo_expired' ? outcome.code : '',
   })
 })
 
@@ -45,7 +45,7 @@ onMounted(() => {
     <p v-if="outcome.kind === 'declined' && outcome.reason" class="m-0">
       {{
         t('checkout.fullPage.outcome.reportedIssue', {
-          reason: t(`checkout.fullPage.outcome.reasons.${outcome.reason}`)
+          reason: t(`checkout.fullPage.outcome.reasons.${outcome.reason}`),
         })
       }}
     </p>

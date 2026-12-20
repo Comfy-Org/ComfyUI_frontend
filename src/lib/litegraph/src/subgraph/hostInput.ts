@@ -1,11 +1,11 @@
 import type {
   SubgraphInput,
-  SubgraphNode
+  SubgraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
 
 export function hostInputOf(
   subgraphNode: SubgraphNode,
-  subgraphInput: SubgraphInput | undefined
+  subgraphInput: SubgraphInput | undefined,
 ) {
   return (
     subgraphInput &&

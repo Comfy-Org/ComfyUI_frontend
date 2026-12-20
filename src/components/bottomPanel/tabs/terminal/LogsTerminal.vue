@@ -35,7 +35,7 @@ const { errorMessage, loading } = useLogsTerminal(terminal)
 
 const terminalCreated = (
   { terminal: instance, useAutoSize }: ReturnType<typeof useTerminal>,
-  root: Ref<HTMLElement | undefined>
+  root: Ref<HTMLElement | undefined>,
 ) => {
   useAutoSize({ root, autoRows: true, autoCols: true, minCols: 80 })
   terminal.value = instance

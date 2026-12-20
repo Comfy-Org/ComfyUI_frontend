@@ -6,7 +6,7 @@ import { useLinkStore } from '@/stores/linkStore'
 import type {
   GraphScope,
   OwningGraphId,
-  RootGraphId
+  RootGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { isFloatingTopology } from '@comfyorg/graph-model/linkTopology'
@@ -20,7 +20,7 @@ export interface RerouteMembership {
 
 export const EMPTY_MEMBERSHIP: Readonly<RerouteMembership> = {
   linkIds: new Set(),
-  floatingLinkIds: new Set()
+  floatingLinkIds: new Set(),
 } as const
 
 export const useRerouteStore = defineStore('reroute', () => {
@@ -41,14 +41,14 @@ export const useRerouteStore = defineStore('reroute', () => {
     const created: RootRerouteBucket = {
       chains: reactive(new Map()),
       idsByOwner: reactive(new Map()),
-      membershipByOwner: new Map()
+      membershipByOwner: new Map(),
     }
     roots.set(rootGraphId, created)
     return created
   }
 
   function buildMembershipIndex(
-    scope: GraphScope
+    scope: GraphScope,
   ): Map<RerouteId, RerouteMembership> {
     const chains = roots.get(scope.rootGraphId)?.chains
     const index = new Map<
@@ -78,7 +78,7 @@ export const useRerouteStore = defineStore('reroute', () => {
 
   function graphMembership(
     scope: GraphScope,
-    bucket: RootRerouteBucket
+    bucket: RootRerouteBucket,
   ): ComputedRef<Map<RerouteId, RerouteMembership>> {
     const existing = bucket.membershipByOwner.get(scope.owningGraphId)
     if (existing) return existing
@@ -89,7 +89,7 @@ export const useRerouteStore = defineStore('reroute', () => {
 
   function getMembership(
     scope: GraphScope,
-    rerouteId: RerouteId
+    rerouteId: RerouteId,
   ): RerouteMembership {
     const bucket = roots.get(scope.rootGraphId)
     if (!bucket) return EMPTY_MEMBERSHIP
@@ -100,7 +100,7 @@ export const useRerouteStore = defineStore('reroute', () => {
 
   function registerReroute(
     scope: GraphScope,
-    chain: RerouteChain
+    chain: RerouteChain,
   ): RerouteChain | undefined {
     const existingBucket = roots.get(scope.rootGraphId)
     const existing = existingBucket?.chains.get(chain.id)
@@ -112,7 +112,7 @@ export const useRerouteStore = defineStore('reroute', () => {
       return existing
     if (existing) {
       console.error(
-        `[rerouteStore] Reroute ${chain.id} belongs to graph ${existing.graphId}; graph ${scope.owningGraphId} cannot overwrite it.`
+        `[rerouteStore] Reroute ${chain.id} belongs to graph ${existing.graphId}; graph ${scope.owningGraphId} cannot overwrite it.`,
       )
       return undefined
     }
@@ -128,7 +128,7 @@ export const useRerouteStore = defineStore('reroute', () => {
 
   function getReroute(
     scope: GraphScope,
-    rerouteId: RerouteId
+    rerouteId: RerouteId,
   ): RerouteChain | undefined {
     const chain = roots.get(scope.rootGraphId)?.chains.get(rerouteId)
     return chain?.graphId === scope.owningGraphId ? chain : undefined
@@ -181,6 +181,6 @@ export const useRerouteStore = defineStore('reroute', () => {
     deleteReroute,
     getMembership,
     clearOwner,
-    clearGraph
+    clearGraph,
   }
 })

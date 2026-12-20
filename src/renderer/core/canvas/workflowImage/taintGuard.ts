@@ -28,7 +28,7 @@ export function guardAgainstTaint(ctx: CanvasRenderingContext2D): TaintGuard {
 
   function isSafe(
     source: object,
-    paint: (probe: CanvasRenderingContext2D) => void
+    paint: (probe: CanvasRenderingContext2D) => void,
   ) {
     const known = verdicts.get(source)
     if (known !== undefined) return known
@@ -79,7 +79,7 @@ export function guardAgainstTaint(ctx: CanvasRenderingContext2D): TaintGuard {
             probe.fillRect(0, 0, 1, 1)
           })
         set.call(ctx, safe ? style : 'transparent')
-      }
+      },
     })
   }
 
@@ -87,6 +87,6 @@ export function guardAgainstTaint(ctx: CanvasRenderingContext2D): TaintGuard {
     get omitted() {
       return omitted
     },
-    omit
+    omit,
   }
 }

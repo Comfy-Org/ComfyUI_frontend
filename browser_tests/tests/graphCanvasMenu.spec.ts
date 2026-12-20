@@ -8,22 +8,25 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      'Comfy.Graph.CanvasMenu': true
-    }
+      'Comfy.Graph.CanvasMenu': true,
+    },
   })
 
   test(
-    'Can toggle link visibility',
+    'Can cycle link visibility to hiding all links and back',
     { tag: '@screenshot' },
     async ({ comfyPage }) => {
       const button = comfyPage.page.getByTestId(
-        TestIds.canvas.toggleLinkVisibilityButton
+        TestIds.canvas.toggleLinkVisibilityButton,
       )
       const region = await screenshotRegion(
         comfyPage.page,
-        await comfyPage.nodeOps.getAllNodeRefs()
+        await comfyPage.nodeOps.getAllNodeRefs(),
       )
       await button.click()
+      await expect(button).toHaveAccessibleName('Links: showing all')
+      await button.click()
+      await expect(button).toHaveAccessibleName('Links: hiding all')
       await comfyPage.nextFrame()
       await region.expectScreenshot('canvas-with-hidden-links.png')
       const hiddenLinkRenderMode = await comfyPage.page.evaluate(() => {
@@ -34,19 +37,20 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
         .toBe(hiddenLinkRenderMode)
 
       await button.click()
+      await expect(button).toHaveAccessibleName('Links: hiding hidden links')
       await comfyPage.nextFrame()
       await region.expectScreenshot('canvas-with-visible-links.png')
       await expect
         .poll(() => comfyPage.settings.getSetting('Comfy.LinkRenderMode'))
         .not.toBe(hiddenLinkRenderMode)
-    }
+    },
   )
 
   test('Toggle minimap button is clickable and has correct test id', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const minimapButton = comfyPage.page.getByTestId(
-      TestIds.canvas.toggleMinimapButton
+      TestIds.canvas.toggleMinimapButton,
     )
     await expect(minimapButton).toBeVisible()
     await expect(minimapButton).toBeEnabled()
@@ -66,7 +70,7 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
 
   test('Zoom controls popup opens and closes', async ({ comfyPage }) => {
     const zoomButton = comfyPage.page.locator('button').filter({
-      hasText: '%'
+      hasText: '%',
     })
     await expect(zoomButton).toBeVisible()
 
@@ -76,7 +80,7 @@ test.describe('Graph Canvas Menu', { tag: ['@screenshot', '@canvas'] }, () => {
     const zoomModal = comfyPage.page
       .locator('div')
       .filter({
-        hasText: 'Zoom To Fit'
+        hasText: 'Zoom To Fit',
       })
       .first()
     await expect(zoomModal).toBeVisible()

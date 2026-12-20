@@ -8,7 +8,7 @@ import {
   LGraphCanvas,
   LGraphGroup,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
@@ -25,13 +25,13 @@ function createHarness(interactionMode?: CanvasInteractionModeReader) {
     left: 0,
     top: 0,
     width: 800,
-    height: 600
+    height: 600,
   })
 
   const graph = new LGraph()
   const canvas = new LGraphCanvas(canvasElement, graph, {
     skip_render: true,
-    interactionMode
+    interactionMode,
   })
   const node = new LGraphNode('Node')
   node.pos = [100, 100]
@@ -58,13 +58,13 @@ describe('LGraphCanvas interaction mode', () => {
     {
       case: 'an editable injected mode',
       reader: { isSelectOnly: () => false },
-      selectOnly: false
+      selectOnly: false,
     },
     {
       case: 'a select-only injected mode',
       reader: { isSelectOnly: () => true },
-      selectOnly: true
-    }
+      selectOnly: true,
+    },
   ])('reads selectOnly=$selectOnly from $case', ({ reader, selectOnly }) => {
     const { canvas } = createHarness(reader)
 
@@ -108,7 +108,7 @@ describe('LGraphCanvas interaction mode', () => {
   describe('while select-only', () => {
     it.for([
       { renderer: 'classic', vueNodesMode: false },
-      { renderer: 'Vue nodes', vueNodesMode: true }
+      { renderer: 'Vue nodes', vueNodesMode: true },
     ])(
       'a $renderer node press selects the node and sets up no drag',
       ({ vueNodesMode }) => {
@@ -122,7 +122,7 @@ describe('LGraphCanvas interaction mode', () => {
         expect(canvas.pointer.onDragStart).toBeUndefined()
         expect(canvas.pointer.onDrag).toBeUndefined()
         expect(canvas.pointer.onDoubleClick).toBeUndefined()
-      }
+      },
     )
 
     it('a press on a group is an empty-canvas press', () => {
@@ -135,7 +135,7 @@ describe('LGraphCanvas interaction mode', () => {
       pointerDownOn(canvas, 399, 399)
       canvas.pointer.onDragStart?.(canvas.pointer)
       canvas.pointer.onDrag?.(
-        fromPartial<CanvasPointerEvent>({ canvasX: 450, canvasY: 450 })
+        fromPartial<CanvasPointerEvent>({ canvasX: 450, canvasY: 450 }),
       )
       canvas.pointer.onClick?.(fromPartial<CanvasPointerEvent>({}))
 

@@ -22,7 +22,7 @@ async function mockWorkflowsFolder(page: Page) {
     const listing: UserDataFullInfo[] = FOLDER_FILES.map((name) => ({
       path: `${FOLDER}/${name}`,
       modified: 1,
-      size: workflow.length
+      size: workflow.length,
     }))
     return route.fulfill(jsonRoute(listing))
   })
@@ -30,7 +30,7 @@ async function mockWorkflowsFolder(page: Page) {
   await page.route('**/api/userdata/*', (route) => {
     const request = route.request()
     const path = decodeURIComponent(
-      new URL(request.url()).pathname.split('/userdata/')[1]
+      new URL(request.url()).pathname.split('/userdata/')[1],
     )
     if (request.method() !== 'GET') return route.fallback()
     if (!path.startsWith(`workflows/${FOLDER}/`)) return route.fallback()
@@ -40,7 +40,7 @@ async function mockWorkflowsFolder(page: Page) {
 
 test.describe('Cloud workflows folder deep link', { tag: '@cloud' }, () => {
   test('opens the workflows of the folder the link names instead of the last workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const page = comfyPage.page
     const topbar = comfyPage.menu.topbar
@@ -55,7 +55,7 @@ test.describe('Cloud workflows folder deep link', { tag: '@cloud' }, () => {
       .poll(() => topbar.getTabNames())
       .toEqual(expect.arrayContaining(['a-first', 'b-second']))
     expect(await comfyPage.workflow.getActiveWorkflowPath()).toBe(
-      `workflows/${FOLDER}/a-first.json`
+      `workflows/${FOLDER}/a-first.json`,
     )
     expect(new URL(page.url()).searchParams.has('workflows')).toBe(false)
   })

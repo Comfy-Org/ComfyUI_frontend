@@ -18,7 +18,7 @@
           cn(
             buttonVariants({ variant: 'secondary', size: 'lg' }),
             'border border-solid border-transparent text-base data-[state=checked]:border-foreground',
-            ui.preset
+            ui.preset,
           )
         "
       >
@@ -32,7 +32,7 @@
         cn(
           'flex flex-col text-muted-foreground',
           balanceAfter?.runsPaused && 'text-warning',
-          ui.line
+          ui.line,
         )
       "
       data-testid="add-credits-negative-balance"
@@ -40,7 +40,7 @@
       <p class="m-0">
         {{
           translate('negativeBalance', {
-            credits: format.count(negativeBalanceCredits)
+            credits: format.count(negativeBalanceCredits),
           })
         }}
       </p>
@@ -48,10 +48,10 @@
         {{
           balanceAfter.credits < 0
             ? translate('stillNegativeAfter', {
-                credits: format.count(-balanceAfter.credits)
+                credits: format.count(-balanceAfter.credits),
               })
             : translate('balanceAfter', {
-                credits: format.count(balanceAfter.credits)
+                credits: format.count(balanceAfter.credits),
               })
         }}
       </p>
@@ -115,7 +115,7 @@ import type {
   AddCreditsAmountView,
   AddCreditsBounds,
   AddCreditsPlanLine,
-  AddCreditsTranslate
+  AddCreditsTranslate,
 } from '@comfyorg/account-core/billing'
 import { ADD_CREDITS_PRESETS_CENTS } from '@comfyorg/account-core/billing'
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
@@ -130,7 +130,7 @@ import {
   amountErrorFor,
   footerCopyFor,
   noticeCopyFor,
-  noticeKindOf
+  noticeKindOf,
 } from './addCreditsPresentation'
 import type { AddCreditsQuote } from './useAddCreditsDialog'
 
@@ -144,7 +144,7 @@ const {
   supportUrl,
   translate,
   format,
-  ui
+  ui,
 } = defineProps<{
   view: AddCreditsAmountView
   quote: AddCreditsQuote | undefined
@@ -175,20 +175,20 @@ const planNote = computed(() =>
         action:
           canChoosePlan && planLine !== 'ended_sales_managed'
             ? translate('choosePlan')
-            : undefined
-      }
+            : undefined,
+      },
 )
 const selectedPreset = computed(() =>
-  view.amount.kind === 'preset' ? String(view.amount.cents) : undefined
+  view.amount.kind === 'preset' ? String(view.amount.cents) : undefined,
 )
 const customInput = computed(() =>
-  view.amount.kind === 'custom' ? view.amount.input : ''
+  view.amount.kind === 'custom' ? view.amount.input : '',
 )
 const amountError = computed(() => amountErrorFor(view, bounds, context.value))
 const noticeCopy = computed(() => noticeCopyFor(view.notice, context.value))
 const footer = computed(() => footerCopyFor(view, quote, context.value))
 const balanceAfter = computed(() =>
-  quote?.status === 'ok' ? quote.balanceAfter : undefined
+  quote?.status === 'ok' ? quote.balanceAfter : undefined,
 )
 
 function pickPreset(value: unknown) {

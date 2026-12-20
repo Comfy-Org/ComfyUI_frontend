@@ -17,7 +17,7 @@ const builtinCatalogSettled = computed(
     builtinSkills.catalogConfirmed ||
     (!builtinSkills.catalogRequested &&
       !builtinSkills.loading &&
-      !builtinSkills.loadFailed)
+      !builtinSkills.loadFailed),
 )
 const unavailable = computed(
   () =>
@@ -26,7 +26,7 @@ const unavailable = computed(
     skills.catalogConfirmed &&
     builtinCatalogSettled.value &&
     !skills.packs.some((pack) => pack.name === skill.name) &&
-    !builtinSkills.skills.some((item) => item.name === skill.name)
+    !builtinSkills.skills.some((item) => item.name === skill.name),
 )
 </script>
 

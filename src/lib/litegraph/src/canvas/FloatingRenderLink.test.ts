@@ -17,7 +17,7 @@ function inputFloatingLink(targetId: number, targetSlot: number): LLink {
     UNASSIGNED_NODE_ID,
     -1,
     toNodeId(targetId),
-    targetSlot
+    targetSlot,
   )
 }
 
@@ -25,7 +25,7 @@ describe('FloatingRenderLink', () => {
   it('connectToSubgraphOutput re-targets the floating link to the output slot', () => {
     const subgraph = createTestSubgraph({
       nodeCount: 1,
-      outputs: [{ name: 'result', type: 'INT' }]
+      outputs: [{ name: 'result', type: 'INT' }],
     })
     const [node] = subgraph.nodes
     const floatingLink = inputFloatingLink(Number(node.id), 0)
@@ -38,7 +38,7 @@ describe('FloatingRenderLink', () => {
       subgraph,
       floatingLink,
       'input',
-      reroute
+      reroute,
     )
     renderLink.connectToSubgraphOutput(subgraph.outputs[0])
 
@@ -77,7 +77,7 @@ describe('slot removal renumbers floating link attachments', () => {
       node.id,
       1,
       UNASSIGNED_NODE_ID,
-      -1
+      -1,
     )
     graph.addFloatingLink(floatingLink)
 

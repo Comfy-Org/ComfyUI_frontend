@@ -10,11 +10,11 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function makeConfig(
-  overrides: Partial<Pick<CameraConfig, 'cameraType' | 'fov'>> = {}
+  overrides: Partial<Pick<CameraConfig, 'cameraType' | 'fov'>> = {},
 ): CameraConfig {
   return { cameraType: 'perspective', fov: 75, ...overrides }
 }
@@ -22,7 +22,7 @@ function makeConfig(
 function renderGroup(config = makeConfig(), compact = false) {
   const result = render(CameraMenuGroup, {
     props: { config, compact },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user: userEvent.setup(), config }
 }
@@ -40,10 +40,10 @@ describe('CameraMenuGroup', () => {
     renderGroup(makeConfig({ cameraType: 'orthographic' }))
 
     expect(
-      screen.queryByRole('button', { name: 'FOV' })
+      screen.queryByRole('button', { name: 'FOV' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Orthographic' })
+      screen.getByRole('button', { name: 'Orthographic' }),
     ).toBeInTheDocument()
   })
 
@@ -51,7 +51,7 @@ describe('CameraMenuGroup', () => {
     renderGroup()
 
     expect(
-      screen.queryByRole('button', { name: /custom up|natural up/i })
+      screen.queryByRole('button', { name: /custom up|natural up/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -59,7 +59,7 @@ describe('CameraMenuGroup', () => {
     const config: CameraConfig = {
       ...makeConfig(),
       hasCustomUp: true,
-      useCustomUp: true
+      useCustomUp: true,
     }
     const { user } = renderGroup(config)
 
@@ -75,38 +75,38 @@ describe('CameraMenuGroup', () => {
     {
       useCustomUp: false,
       label: 'Natural up',
-      tooltip: 'Restore camera up from input'
-    }
+      tooltip: 'Restore camera up from input',
+    },
   ])(
     'names the $label toggle action in its tooltip',
     async ({ useCustomUp, label, tooltip }) => {
       const { user } = renderGroup({
         ...makeConfig(),
         hasCustomUp: true,
-        useCustomUp
+        useCustomUp,
       })
 
       await user.hover(screen.getByRole('button', { name: label }))
 
       expect(await screen.findByRole('tooltip')).toHaveTextContent(tooltip)
-    }
+    },
   )
 
   it('announces the up toggle as an action in compact mode', async () => {
     const config: CameraConfig = {
       ...makeConfig(),
       hasCustomUp: true,
-      useCustomUp: true
+      useCustomUp: true,
     }
     const { user } = renderGroup(config, true)
 
     await user.click(
-      screen.getByRole('button', { name: 'Reset camera up to Y' })
+      screen.getByRole('button', { name: 'Reset camera up to Y' }),
     )
 
     expect(config.useCustomUp).toBe(false)
     expect(
-      screen.getByRole('button', { name: 'Restore camera up from input' })
+      screen.getByRole('button', { name: 'Restore camera up from input' }),
     ).toBeInTheDocument()
   })
 })

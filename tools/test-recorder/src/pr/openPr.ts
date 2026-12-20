@@ -16,12 +16,12 @@ interface OpenPrOptions {
 
 async function fallBackToManualSteps(options: OpenPrOptions): Promise<void> {
   const copied = await copyToClipboard(
-    readFileSync(options.testFilePath, 'utf-8')
+    readFileSync(options.testFilePath, 'utf-8'),
   )
   if (!copied.ok) {
     info([
       'Could not copy to clipboard. File contents are at:',
-      pc.cyan(options.testFilePath)
+      pc.cyan(options.testFilePath),
     ])
   }
   printManualInstructions({
@@ -30,7 +30,7 @@ async function fallBackToManualSteps(options: OpenPrOptions): Promise<void> {
     relativePath: relative(options.projectRoot, options.testFilePath)
       .split('\\')
       .join('/'),
-    copiedToClipboard: copied.ok
+    copiedToClipboard: copied.ok,
   })
 }
 
@@ -45,7 +45,7 @@ export async function openPr(options: OpenPrOptions): Promise<void> {
     testFilePath: options.testFilePath,
     testName: options.testName,
     description: options.description,
-    cwd: options.projectRoot
+    cwd: options.projectRoot,
   })
   if (!created.success) {
     if (created.needsManualSteps) {
@@ -59,35 +59,35 @@ export async function openPr(options: OpenPrOptions): Promise<void> {
     '',
     'You turned real user behavior into a permanent safety net —',
     'every future change gets checked against what you recorded.',
-    'The team takes it from here; nothing else is needed from you.'
+    'The team takes it from here; nothing else is needed from you.',
   ])
 
   if (created.originalBranch && created.currentBranch) {
     if (!process.stdin.isTTY) {
       info([
         `Staying on ${created.currentBranch} (no terminal attached to ask).`,
-        `Switch back with: git checkout ${created.originalBranch}`
+        `Switch back with: git checkout ${created.originalBranch}`,
       ])
       return
     }
 
     const goBack = await confirm({
       message: `Put your project back the way it was before recording? (switches back to ${created.originalBranch})`,
-      initialValue: true
+      initialValue: true,
     })
     if (!isCancel(goBack) && goBack) {
       const switched = switchBranch(created.originalBranch, {
-        cwd: options.projectRoot
+        cwd: options.projectRoot,
       })
       if (!switched.success) {
         warn(
           `Could not switch back to ${created.originalBranch}`,
-          switched.error
+          switched.error,
         )
         info([
           `You're still on ${created.currentBranch} — switch manually:`,
           '',
-          `  git checkout ${created.originalBranch}`
+          `  git checkout ${created.originalBranch}`,
         ])
       }
     }

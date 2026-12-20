@@ -11,16 +11,16 @@ const messages = {
       paidTemplate: {
         badgeLabel: 'Partner API',
         title: 'Premium template',
-        credits: 'Runs with credits'
-      }
-    }
-  }
+        credits: 'Runs with credits',
+      },
+    },
+  },
 }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages
+  messages,
 })
 
 describe('PaidTemplateBadge', () => {
@@ -45,18 +45,18 @@ describe('PaidTemplateBadge', () => {
       {
         components: { PaidTemplateBadge },
         setup: () => ({ onCardClick }),
-        template: '<div @click="onCardClick"><PaidTemplateBadge /></div>'
+        template: '<div @click="onCardClick"><PaidTemplateBadge /></div>',
       },
-      { global: { plugins: [i18n] } }
+      { global: { plugins: [i18n] } },
     )
 
     await user.pointer({
       keys: '[TouchA]',
-      target: screen.getByTestId('paid-template-badge')
+      target: screen.getByTestId('paid-template-badge'),
     })
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Premium template'
+      'Premium template',
     )
     expect(onCardClick).not.toHaveBeenCalled()
   })

@@ -7,7 +7,7 @@ interface SubscriptionDialogAccess {
 export let useSubscriptionDialogAccess: () => SubscriptionDialogAccess
 
 export function provideSubscriptionDialog(
-  useDialog: () => SubscriptionDialogAccess
+  useDialog: () => SubscriptionDialogAccess,
 ): void {
   useSubscriptionDialogAccess = useDialog
 }

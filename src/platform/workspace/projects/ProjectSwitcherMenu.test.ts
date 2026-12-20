@@ -18,7 +18,7 @@ const projects = listProjectsAtLimit.projects
 async function renderMenu(
   activeProjectId = 'proj-studio',
   canCreate = false,
-  disabled = false
+  disabled = false,
 ) {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   const onSelect = vi.fn()
@@ -38,12 +38,12 @@ async function renderMenu(
                 canCreate,
                 disabled,
                 onSelect,
-                onCreate
-              })
-          }
-        )
+                onCreate,
+              }),
+          },
+        ),
       ),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   await screen.findByRole('textbox')
   return { user, onSelect, onCreate }
@@ -54,10 +54,10 @@ describe('ProjectSwitcherMenu', () => {
     await renderMenu()
 
     expect(
-      screen.getByRole('menuitemradio', { name: /^Project/ })
+      screen.getByRole('menuitemradio', { name: /^Project/ }),
     ).toHaveTextContent('ProjectDefault')
     expect(
-      screen.getByRole('menuitemradio', { name: /^Studio/ })
+      screen.getByRole('menuitemradio', { name: /^Studio/ }),
     ).not.toHaveTextContent('Default')
   })
 
@@ -69,7 +69,7 @@ describe('ProjectSwitcherMenu', () => {
     const separators = screen.getAllByRole('separator')
     const firstProject = screen.getByRole('menuitemradio', { name: /^Project/ })
     const lastProject = screen.getByRole('menuitemradio', {
-      name: /^Archived campaign/
+      name: /^Archived campaign/,
     })
     const create = screen.getByTestId('project-switcher-create')
 
@@ -77,19 +77,19 @@ describe('ProjectSwitcherMenu', () => {
     expect(separators).toHaveLength(2)
     expect(
       search.compareDocumentPosition(separators[0]) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
       separators[0].compareDocumentPosition(firstProject) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
       lastProject.compareDocumentPosition(separators[1]) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
       separators[1].compareDocumentPosition(create) &
-        Node.DOCUMENT_POSITION_FOLLOWING
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
 
@@ -97,10 +97,10 @@ describe('ProjectSwitcherMenu', () => {
     await renderMenu()
 
     expect(
-      screen.getByRole('menuitemradio', { checked: true })
+      screen.getByRole('menuitemradio', { checked: true }),
     ).toHaveTextContent('Studio')
     expect(
-      screen.getAllByRole('menuitemradio', { checked: false })
+      screen.getAllByRole('menuitemradio', { checked: false }),
     ).toHaveLength(2)
   })
 
@@ -110,7 +110,7 @@ describe('ProjectSwitcherMenu', () => {
     await user.type(screen.getByRole('textbox'), 'arch')
 
     expect(
-      screen.getAllByRole('menuitemradio').map((row) => row.textContent.trim())
+      screen.getAllByRole('menuitemradio').map((row) => row.textContent.trim()),
     ).toEqual(['Archived campaign'])
   })
 
@@ -145,7 +145,7 @@ describe('ProjectSwitcherMenu', () => {
     await user.hover(screen.getByRole('menuitemradio', { name: /^Project/ }))
 
     expect(
-      await screen.findByRole('tooltip', { name: 'Switching project…' })
+      await screen.findByRole('tooltip', { name: 'Switching project…' }),
     ).toBeInTheDocument()
   })
 
@@ -171,7 +171,7 @@ describe('ProjectSwitcherMenu', () => {
     await user.keyboard('{ArrowDown}')
 
     expect(
-      screen.getByRole('menuitemradio', { name: /^Project/ })
+      screen.getByRole('menuitemradio', { name: /^Project/ }),
     ).toHaveFocus()
   })
 
@@ -185,13 +185,13 @@ describe('ProjectSwitcherMenu', () => {
     expect(rows).toHaveLength(projects.length)
     for (const row of rows) {
       expect(
-        within(row).getByRole('button', { name: 'Manage project' })
+        within(row).getByRole('button', { name: 'Manage project' }),
       ).toBeInTheDocument()
     }
 
     const defaultRow = screen.getByRole('menuitemradio', { name: /^Project/ })
     await user.click(
-      within(defaultRow).getByRole('button', { name: 'Manage project' })
+      within(defaultRow).getByRole('button', { name: 'Manage project' }),
     )
 
     expect(onSelect).not.toHaveBeenCalled()
@@ -209,7 +209,7 @@ describe('ProjectSwitcherMenu', () => {
     try {
       const user = userEvent.setup({
         pointerEventsCheck: 0,
-        advanceTimers: (ms) => vi.advanceTimersByTime(ms)
+        advanceTimers: (ms) => vi.advanceTimersByTime(ms),
       })
       render(
         () =>
@@ -225,24 +225,24 @@ describe('ProjectSwitcherMenu', () => {
                   default: () =>
                     h(ProjectSwitcherMenu, {
                       projects,
-                      activeProjectId: 'proj-studio'
-                    })
-                }
-              )
+                      activeProjectId: 'proj-studio',
+                    }),
+                },
+              ),
           ),
-        { global: { plugins: [i18n] } }
+        { global: { plugins: [i18n] } },
       )
       await screen.findByRole('textbox')
 
       const studioRow = screen.getByRole('menuitemradio', { name: /^Studio/ })
       const manageButton = within(studioRow).getByRole('button', {
-        name: 'Manage project'
+        name: 'Manage project',
       })
       await user.hover(manageButton)
       await vi.advanceTimersByTimeAsync(1)
 
       expect(screen.getByTestId('tooltip-content')).toHaveTextContent(
-        'Manage project'
+        'Manage project',
       )
     } finally {
       vi.useRealTimers()

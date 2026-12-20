@@ -33,6 +33,6 @@ export const useErrorsTabRequestStore = defineStore('errorsTabRequest', () => {
     clearFocusedNode,
     requestDetails,
     clearDetailsRequest,
-    clearRequests
+    clearRequests,
   }
 })

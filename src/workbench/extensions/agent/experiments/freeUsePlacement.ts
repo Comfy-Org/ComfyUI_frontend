@@ -23,7 +23,7 @@ export function useFreeUsePlacement(isCloudDistribution: boolean) {
     if (metadata.action === 'shown') panelStore.reportedFreeUseImpression = true
     telemetry.trackAgentFreeUseNotice({
       ...metadata,
-      deployment: isCloudDistribution ? 'cloud' : 'local'
+      deployment: isCloudDistribution ? 'cloud' : 'local',
     })
   }
 

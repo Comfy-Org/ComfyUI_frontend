@@ -7,7 +7,7 @@ import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import type {
   ComboWidgetValues,
   IComboWidget,
-  IStringComboWidget
+  IStringComboWidget,
 } from '@comfyorg/graph-model/widgets'
 import { warnDeprecated } from '@/lib/litegraph/src/utils/feedback'
 import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
@@ -43,7 +43,7 @@ function toDisplayText(value: unknown): string {
 
 function toContextMenuValue(
   value: string | number,
-  label: string
+  label: string,
 ): string | IContextMenuValue<number> {
   return typeof value === 'number' ? { content: label, value } : value
 }
@@ -70,7 +70,7 @@ export class ComboWidget
     const rawValues = extensionValue(this.options.values)
     if (rawValues) {
       const values = extensionValue(
-        typeof rawValues === 'function' ? rawValues() : rawValues
+        typeof rawValues === 'function' ? rawValues() : rawValues,
       )
 
       if (values && !Array.isArray(values)) {
@@ -150,7 +150,7 @@ export class ComboWidget
 
     if (typeof this.options.values === 'function') {
       warnDeprecated(
-        'Using a function for values is deprecated. Use an array of unique values instead.'
+        'Using a function for values is deprecated. Use an array of unique values instead.',
       )
     }
 
@@ -170,7 +170,7 @@ export class ComboWidget
           if (selectedValue !== undefined) {
             this.setValue(selectedValue, { e, node, canvas })
           }
-        }
+        },
       }
       const menu = new (litegraph().ContextMenu)<number>([], menuOptions)
 
@@ -197,9 +197,9 @@ export class ComboWidget
         if (value === undefined || typeof value === 'object') return
         this.setValue(
           values != values_list ? text_values.indexOf(value) : value,
-          { e, node, canvas }
+          { e, node, canvas },
         )
-      }
+      },
     })
   }
 }

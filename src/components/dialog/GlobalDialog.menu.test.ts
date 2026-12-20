@@ -14,10 +14,10 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { g: { cancel: 'Cancel', close: 'Close', maximizeDialog: 'Maximize' } }
+    en: { g: { cancel: 'Cancel', close: 'Close', maximizeDialog: 'Maximize' } },
   },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const onItemClick = vi.fn()
@@ -30,9 +30,9 @@ const DialogBodyWithMenu = defineComponent({
       Menu,
       { items, removeLabel: 'Remove' },
       {
-        trigger: () => h(Button, null, () => 'Open menu')
-      }
-    )
+        trigger: () => h(Button, null, () => 'Open menu'),
+      },
+    ),
 })
 
 describe('Menu inside a modal Reka dialog', () => {
@@ -46,8 +46,8 @@ describe('Menu inside a modal Reka dialog', () => {
     render(GlobalDialog, {
       global: {
         plugins: [i18n],
-        stubs: { transition: false, 'transition-group': false }
-      }
+        stubs: { transition: false, 'transition-group': false },
+      },
     })
     const dialogStore = useDialogStore()
 
@@ -57,8 +57,8 @@ describe('Menu inside a modal Reka dialog', () => {
       component: DialogBodyWithMenu,
       dialogComponentProps: {
         headless: true,
-        closable: true
-      }
+        closable: true,
+      },
     })
 
     await user.click(await screen.findByRole('button', { name: 'Open menu' }))

@@ -12,11 +12,24 @@ export interface DraftIndexV2 {
   entries: Record<string, DraftEntryMeta>
 }
 
+export function isDraftIndexV2(value: unknown): value is DraftIndexV2 {
+  if (typeof value !== 'object' || value === null) return false
+  const obj = value as Record<string, unknown>
+  return (
+    obj.v === 2 &&
+    typeof obj.updatedAt === 'number' &&
+    Array.isArray(obj.order) &&
+    typeof obj.entries === 'object' &&
+    obj.entries !== null
+  )
+}
+
 export interface DraftPayloadV2 {
   data: string
   updatedAt: number
   lineage?: DraftLineage
   protectedFromEviction?: true
+  persistenceEpoch?: string | null
 }
 
 export interface DraftLineage {

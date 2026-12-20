@@ -13,7 +13,7 @@ export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
     subscription,
     currentTeamCreditStop,
     nextCreditRefillAt,
-    periodCreditGrant
+    periodCreditGrant,
   } = useBillingContext()
 
   const planPoolCredits = computed(
@@ -21,8 +21,8 @@ export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
       getPlanCreditGrant({
         tier: subscription.value?.tier,
         duration: subscription.value?.duration,
-        teamMonthlyCredits: currentTeamCreditStop.value?.credits_monthly
-      })?.credits ?? null
+        teamMonthlyCredits: currentTeamCreditStop.value?.credits_monthly,
+      })?.credits ?? null,
   )
 
   const state = computed(() =>
@@ -33,8 +33,8 @@ export function useBillingCreditsCard(planRow: Ref<PlanRowState>) {
       periodCreditGrant: periodCreditGrant.value,
       planPoolCredits: planPoolCredits.value,
       nextCreditRefillAt: nextCreditRefillAt.value,
-      endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null
-    })
+      endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null,
+    }),
   )
 
   return { state }

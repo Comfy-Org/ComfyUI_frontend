@@ -7,7 +7,7 @@ import {
   agentRequestFailureFingerprint,
   agentRequestPath,
   describeAgentRequestFailure,
-  rememberAgentRequestFailure
+  rememberAgentRequestFailure,
 } from './agentRequestFailure'
 import { AgentApiError, AgentResponseUnreadableError } from './agentRestClient'
 
@@ -27,28 +27,28 @@ describe('agentRequestPath', () => {
     ['/agent/threads/th-0bc1f9/messages', '/agent/threads/{threadId}/messages'],
     [
       '/agent/threads/th-0bc1f9/messages/msg-77/cancel',
-      '/agent/threads/{threadId}/messages/{messageId}/cancel'
+      '/agent/threads/{threadId}/messages/{messageId}/cancel',
     ],
     [
       '/agent/threads/th-0bc1f9/asks/ask-2/answer',
-      '/agent/threads/{threadId}/asks/{askId}/answer'
+      '/agent/threads/{threadId}/asks/{askId}/answer',
     ],
     ['/agent/run-mode', '/agent/run-mode'],
     ['/workflows?limit=100&after=cursor-9', '/workflows'],
-    ['/upload/image', '/upload/image']
+    ['/upload/image', '/upload/image'],
   ] as const)('templates %s as %s', ([route, expected]) => {
     expect(agentRequestPath(route)).toBe(expected)
   })
 
   it('templates a thread id that needed encoding', () => {
     expect(agentRequestPath('/agent/threads/a%2Fb/messages')).toBe(
-      '/agent/threads/{threadId}/messages'
+      '/agent/threads/{threadId}/messages',
     )
   })
 
   it('falls back safely for malformed percent escapes', () => {
     expect(agentRequestPath('/agent/threads/%zz/messages')).toBe(
-      '/agent/threads/{threadId}/messages'
+      '/agent/threads/{threadId}/messages',
     )
   })
 
@@ -56,7 +56,7 @@ describe('agentRequestPath', () => {
     ['an endpoint not on the allowlist', '/agent/threads/th-1/unknown'],
     ['a route with the wrong arity', '/agent/threads/th-1'],
     ['a foreign route', '/prompt'],
-    ['an empty route', '']
+    ['an empty route', ''],
   ] as const)('falls back to /other for %s', ([, route]) => {
     expect(agentRequestPath(route)).toBe('/other')
   })
@@ -64,26 +64,26 @@ describe('agentRequestPath', () => {
   it.for([
     [
       'a thread forward with an email address',
-      '/agent/threads/user@example.com/messages/secret/forward'
+      '/agent/threads/user@example.com/messages/secret/forward',
     ],
     ['a billing route with a card number', '/agent/billing/card-4242'],
-    ['a thread list with a token query', '/agent/threads?token=abc']
+    ['a thread list with a token query', '/agent/threads?token=abc'],
   ] as const)(
     'never returns a value outside the allowlist for %s',
     ([, route]) => {
       expect(AGENT_REQUEST_PATHS).toContain(agentRequestPath(route))
-    }
+    },
   )
 })
 
 describe('describeAgentRequestFailure', () => {
   it('carries the status and the route of a server refusal', () => {
     expect(
-      describeFrom('/agent/threads', new AgentApiError('', 401, undefined))
+      describeFrom('/agent/threads', new AgentApiError('', 401, undefined)),
     ).toEqual({
       request_path: '/agent/threads',
       request_status: 401,
-      request_error: 'AgentApiError'
+      request_error: 'AgentApiError',
     })
   })
 
@@ -91,43 +91,43 @@ describe('describeAgentRequestFailure', () => {
     [
       'a 2xx body that is not JSON',
       new AgentResponseUnreadableError(new SyntaxError('Unexpected token <')),
-      'AgentResponseUnreadableError'
+      'AgentResponseUnreadableError',
     ],
     ['a 2xx body of the wrong shape', zodError(), 'ZodError'],
     [
       'the header deadline',
       new DOMException('Fetch timeout', 'TimeoutError'),
-      'TimeoutError'
+      'TimeoutError',
     ],
     [
       'caller cancellation',
       new DOMException('Aborted', 'AbortError'),
-      'AbortError'
+      'AbortError',
     ],
     [
       'a request that never arrived',
       new TypeError('Failed to fetch'),
-      'TypeError'
-    ]
+      'TypeError',
+    ],
   ] as const)(
     'names %s without inventing a status',
     ([, error, expectedName]) => {
       const diagnostics = describeFrom(
         '/agent/threads/th-0bc1f9/messages',
-        error
+        error,
       )
 
       expect(diagnostics).toEqual({
         request_path: '/agent/threads/{threadId}/messages',
-        request_error: expectedName
+        request_error: expectedName,
       })
       expect('request_status' in diagnostics).toBe(false)
-    }
+    },
   )
 
   it('omits the route when the failure did not come from a request', () => {
     const diagnostics = describeAgentRequestFailure(
-      new Error('hydrate threw after the response arrived')
+      new Error('hydrate threw after the response arrived'),
     )
 
     expect(diagnostics).toEqual({})
@@ -138,18 +138,18 @@ describe('describeAgentRequestFailure', () => {
   it('attributes each concurrent failure to its own route', () => {
     const list = rememberAgentRequestFailure(
       new AgentApiError('', 500, undefined),
-      '/agent/threads'
+      '/agent/threads',
     )
     const history = rememberAgentRequestFailure(
       new AgentApiError('', 500, undefined),
-      '/agent/threads/th-1/messages'
+      '/agent/threads/th-1/messages',
     )
 
     expect(describeAgentRequestFailure(list).request_path).toBe(
-      '/agent/threads'
+      '/agent/threads',
     )
     expect(describeAgentRequestFailure(history).request_path).toBe(
-      '/agent/threads/{threadId}/messages'
+      '/agent/threads/{threadId}/messages',
     )
   })
 
@@ -164,9 +164,9 @@ describe('describeAgentRequestFailure', () => {
   it.for([
     [
       'an unrecognised DOMException',
-      new DOMException('nope', 'DataCloneError')
+      new DOMException('nope', 'DataCloneError'),
     ],
-    ['a bare error', new Error('boom')]
+    ['a bare error', new Error('boom')],
   ] as const)('falls back to `other` for %s', ([, error]) => {
     expect(describeFrom('/agent/threads', error).request_error).toBe('other')
   })
@@ -178,7 +178,7 @@ describe('describeAgentRequestFailure', () => {
   it('reports nothing outside the closed vocabularies', () => {
     const hostile = Object.assign(new Error('user@example.com asked for X'), {
       name: 'th-0bc1f9/user@example.com',
-      status: 403
+      status: 403,
     })
 
     const diagnostics = describeFrom('/agent/threads', hostile)
@@ -186,7 +186,7 @@ describe('describeAgentRequestFailure', () => {
     expect(AGENT_REQUEST_ERROR_NAMES).toContain(diagnostics.request_error)
     expect(diagnostics).toEqual({
       request_path: '/agent/threads',
-      request_error: 'other'
+      request_error: 'other',
     })
   })
 
@@ -196,10 +196,10 @@ describe('describeAgentRequestFailure', () => {
         describeFrom(
           '/agent/threads/th-0bc1f9/messages',
           new AgentApiError('thread th-0bc1f9 not found', 404, {
-            error: 'thread th-0bc1f9 not found'
-          })
-        )
-      )
+            error: 'thread th-0bc1f9 not found',
+          }),
+        ),
+      ),
     ).not.toContain('th-0bc1f9')
   })
 
@@ -219,14 +219,14 @@ describe('agentRequestFailureFingerprint', () => {
   it('separates the two load failures from each other', () => {
     const threadList = agentRequestFailureFingerprint(
       'agent_thread_list_load_failed',
-      describeFrom('/agent/threads', new AgentApiError('', 500, undefined))
+      describeFrom('/agent/threads', new AgentApiError('', 500, undefined)),
     )
     const history = agentRequestFailureFingerprint(
       'agent_history_load_failed',
       describeFrom(
         '/agent/threads/th-1/messages',
-        new AgentApiError('', 500, undefined)
-      )
+        new AgentApiError('', 500, undefined),
+      ),
     )
 
     expect(threadList).not.toEqual(history)
@@ -236,14 +236,14 @@ describe('agentRequestFailureFingerprint', () => {
     const diagnose = (error: unknown) =>
       agentRequestFailureFingerprint(
         'agent_thread_list_load_failed',
-        describeFrom('/agent/threads', error)
+        describeFrom('/agent/threads', error),
       )
 
     expect(diagnose(new AgentApiError('', 401, undefined))).toEqual(
-      diagnose(new AgentApiError('', 503, undefined))
+      diagnose(new AgentApiError('', 503, undefined)),
     )
     expect(diagnose(new AgentApiError('', 503, undefined))).not.toEqual(
-      diagnose(new TypeError('Failed to fetch'))
+      diagnose(new TypeError('Failed to fetch')),
     )
   })
 
@@ -251,8 +251,8 @@ describe('agentRequestFailureFingerprint', () => {
     expect(
       agentRequestFailureFingerprint(
         'agent_history_load_failed',
-        describeAgentRequestFailure(new Error('boom'))
-      )
+        describeAgentRequestFailure(new Error('boom')),
+      ),
     ).toBeUndefined()
   })
 
@@ -263,15 +263,15 @@ describe('agentRequestFailureFingerprint', () => {
         describeFrom(
           '/agent/threads/th-0bc1f9/messages',
           new AgentApiError('thread th-0bc1f9 not found', 404, {
-            error: 'thread th-0bc1f9 not found'
-          })
-        )
-      )
+            error: 'thread th-0bc1f9 not found',
+          }),
+        ),
+      ),
     ).toEqual([
       'agent-request-failure',
       'agent_history_load_failed',
       '/agent/threads/{threadId}/messages',
-      'AgentApiError'
+      'AgentApiError',
     ])
   })
 })

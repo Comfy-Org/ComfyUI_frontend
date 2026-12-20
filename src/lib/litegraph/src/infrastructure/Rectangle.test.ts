@@ -4,13 +4,13 @@ import { test as baseTest, describe, expect, vi } from 'vitest'
 import { Rectangle } from '@/lib/litegraph/src/litegraph'
 import type {
   PointTuple as Point,
-  SizeTuple as Size
+  SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 const test = baseTest.extend<{ rect: Rectangle }>({
   rect: async ({}, use) => {
     await use(new Rectangle())
-  }
+  },
 })
 
 describe('Rectangle', () => {
@@ -94,7 +94,7 @@ describe('Rectangle', () => {
     })
 
     test('should update the rectangle when the returned pos object is modified', ({
-      rect
+      rect,
     }) => {
       rect.x = 1
       rect.y = 2
@@ -122,7 +122,7 @@ describe('Rectangle', () => {
     })
 
     test('should update the rectangle when the returned size object is modified', ({
-      rect
+      rect,
     }) => {
       rect.width = 3
       rect.height = 4
@@ -245,10 +245,10 @@ describe('Rectangle', () => {
   describe('geometric operations', () => {
     test('should return the centre point', () => {
       const rect = new Rectangle(10, 20, 30, 40)
-      const centre = rect.getCentre()
-      expect(centre[0]).toBe(25)
-      expect(centre[1]).toBe(40)
-      expect(centre).not.toBe(rect.pos)
+      const center = rect.getCentre()
+      expect(center[0]).toBe(25)
+      expect(center[1]).toBe(40)
+      expect(center).not.toBe(rect.pos)
     })
 
     test('should return the area', () => {
@@ -311,12 +311,12 @@ describe('Rectangle', () => {
       [15, 5, false],
       [15, 30, false],
       [10, 29, true],
-      [29, 10, true]
+      [29, 10, true],
     ] as const)(
       'when checking if (%s, %s) is inside, should return %s',
       ([x, y, expected]) => {
         expect(rect.containsXy(x, y)).toBe(expected)
-      }
+      },
     )
 
     test.for([
@@ -326,13 +326,13 @@ describe('Rectangle', () => {
       [[-1, 5] as Point, false],
       [[11, 5] as Point, false],
       [[5, -1] as Point, false],
-      [[5, 11] as Point, false]
+      [[5, 11] as Point, false],
     ] as const)(
       'should return %s for point %j',
       ([point, expected]: readonly [Point, boolean]) => {
         rect.updateTo([0, 0, 10, 10])
         expect(rect.containsPoint(point)).toBe(expected)
-      }
+      },
     )
 
     test.for([
@@ -345,13 +345,13 @@ describe('Rectangle', () => {
       [new Rectangle(10, 90, 20, 20), false],
       [new Rectangle(200, 200, 10, 10), false],
       [new Rectangle(0, 0, 5, 5), new Rectangle(0, 0, 10, 10), true],
-      [new Rectangle(0, 0, 99, 99), true]
+      [new Rectangle(0, 0, 99, 99), true],
     ] as const)(
       'should return %s when checking if %s is inside outer rect',
       ([inner, expectedOrOuter, expectedIfThreeArgs]: readonly [
         Rectangle,
         boolean | Rectangle,
-        boolean?
+        boolean?,
       ]) => {
         let testOuter = rect
         rect.updateTo([0, 0, 100, 100])
@@ -362,7 +362,7 @@ describe('Rectangle', () => {
           testExpected = expectedIfThreeArgs as boolean
         }
         expect(testOuter.containsRect(inner)).toBe(testExpected)
-      }
+      },
     )
 
     test.for([
@@ -373,7 +373,7 @@ describe('Rectangle', () => {
       [
         'rect2 over the bottom-right corner',
         true,
-        new Rectangle(20, 20, 15, 15)
+        new Rectangle(20, 20, 15, 15),
       ],
       ['rect2 crossing vertically', true, new Rectangle(15, 5, 10, 30)],
       ['rect2 crossing horizontally', true, new Rectangle(5, 15, 30, 10)],
@@ -383,7 +383,7 @@ describe('Rectangle', () => {
       ['rect2 touching the top edge', false, new Rectangle(10, 0, 10, 10)],
       ['rect2 far away', false, new Rectangle(100, 100, 5, 5)],
       ['rect2 outside the top-left', false, new Rectangle(0, 0, 5, 5)],
-      ['rect inside rect2', true, new Rectangle(0, 0, 100, 100)]
+      ['rect inside rect2', true, new Rectangle(0, 0, 100, 100)],
     ] as const)('%s: overlaps is %s', ([, expected, rect2]) => {
       const rect = new Rectangle(10, 10, 20, 20)
 
@@ -394,7 +394,7 @@ describe('Rectangle', () => {
 
   describe('resize operations', () => {
     test('should resize from top-left corner while maintaining bottom-right', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeTopLeft(5, 5)
@@ -405,7 +405,7 @@ describe('Rectangle', () => {
     })
 
     test('should handle negative coordinates for top-left resize', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeTopLeft(-5, -5)
@@ -416,7 +416,7 @@ describe('Rectangle', () => {
     })
 
     test('should resize from bottom-left corner while maintaining top-right', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeBottomLeft(5, 35)
@@ -427,7 +427,7 @@ describe('Rectangle', () => {
     })
 
     test('should handle negative coordinates for bottom-left resize', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeBottomLeft(-5, 35)
@@ -438,7 +438,7 @@ describe('Rectangle', () => {
     })
 
     test('should resize from top-right corner while maintaining bottom-left', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeTopRight(35, 5)
@@ -449,7 +449,7 @@ describe('Rectangle', () => {
     })
 
     test('should handle negative coordinates for top-right resize', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeTopRight(35, -5)
@@ -460,7 +460,7 @@ describe('Rectangle', () => {
     })
 
     test('should resize from bottom-right corner while maintaining top-left', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeBottomRight(35, 35)
@@ -471,7 +471,7 @@ describe('Rectangle', () => {
     })
 
     test('should handle negative coordinates for bottom-right resize', ({
-      rect
+      rect,
     }) => {
       rect.updateTo([10, 10, 20, 20])
       rect.resizeBottomRight(35, -5)
@@ -508,19 +508,19 @@ describe('Rectangle', () => {
         beginPath: vi.fn(),
         strokeRect: vi.fn(() => {
           strokeStylesWhileStroking.push(mockCtx.strokeStyle)
-        })
+        }),
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
 
       rect._drawDebug(mockCtx, 'blue')
 
       expect(strokeStylesWhileStroking, 'colour set while stroking').toEqual([
-        'blue'
+        'blue',
       ])
 
       expect(mockCtx.beginPath).toHaveBeenCalledOnce()
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(10, 20, 30, 40)
       expect(mockCtx.strokeStyle, 'strokeStyle restored after drawing').toBe(
-        'black'
+        'black',
       )
       expect(mockCtx.lineWidth, 'lineWidth restored after drawing').toBe(1)
     })
@@ -534,12 +534,12 @@ describe('Rectangle', () => {
         beginPath: vi.fn(),
         strokeRect: vi.fn(() => {
           strokeStylesWhileStroking.push(mockCtx.strokeStyle)
-        })
+        }),
       } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
       rect._drawDebug(mockCtx)
       expect(
         strokeStylesWhileStroking,
-        'default colour while stroking'
+        'default colour while stroking',
       ).toEqual(['red'])
       expect(mockCtx.strokeRect).toHaveBeenCalledWith(1, 2, 3, 4)
       expect(mockCtx.strokeStyle).toBe('black')

@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 
 const iconsDirectory = resolve(import.meta.dirname, '../icons')
 const icons = readdirSync(iconsDirectory).filter((name) =>
-  name.endsWith('.svg')
+  name.endsWith('.svg'),
 )
 
 it.for(icons)('%s sanitizes without warnings', (name) => {

@@ -7,11 +7,11 @@ import {
   deleteSecret as deleteSecretApi,
   listSecretProviders,
   listSecrets,
-  SecretsApiError
+  SecretsApiError,
 } from '@/platform/secrets/api/secretsApi'
 import type {
   SecretMetadata,
-  SecretProviderInfo
+  SecretProviderInfo,
 } from '@/platform/secrets/types'
 
 export function useSecrets() {
@@ -24,7 +24,7 @@ export function useSecrets() {
   const operatingSecretId = ref<string | null>(null)
 
   const existingProviders = computed<string[]>(() =>
-    secrets.value.map((s) => s.provider).filter((p): p is string => p != null)
+    secrets.value.map((s) => s.provider).filter((p): p is string => p != null),
   )
 
   async function fetchSecrets() {
@@ -76,6 +76,6 @@ export function useSecrets() {
     existingProviders,
     fetchSecrets,
     fetchProviders,
-    deleteSecret
+    deleteSecret,
   }
 }

@@ -8,7 +8,7 @@ import {
   sparkline,
   trendArrow,
   trendDirection,
-  zScore
+  zScore,
 } from './perf-stats'
 
 describe('computeStats', () => {

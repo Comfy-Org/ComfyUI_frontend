@@ -183,7 +183,7 @@ import {
   toValue,
   useTemplateRef,
   watch,
-  watchEffect
+  watchEffect,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -201,7 +201,7 @@ import { useComfyRegistryStore } from '@/stores/comfyRegistryStore'
 import type { components } from '@/types/comfyRegistryTypes'
 import type {
   NavGroupData,
-  NavItemData
+  NavItemData,
 } from '@comfyorg/design-system/lib/navigation/types'
 import type { QuerySuggestion, SearchMode } from '@/types/searchServiceTypes'
 import { useModalLayoutLabels } from '@/components/dialog/useModalLayoutLabels'
@@ -248,42 +248,42 @@ const GRID_STYLE = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fill, minmax(14rem, 1fr))',
   gap: '1rem',
-  padding: '0.5rem'
+  padding: '0.5rem',
 } as const
 
 const {
   shouldShowManagerBanner,
   dismissWarningBanner,
-  dismissRedDotNotification
+  dismissRedDotNotification,
 } = conflictAcknowledgment
 
 const {
   missingNodePacks,
   unresolvedNodeNames,
   isLoading: isMissingLoading,
-  error: missingError
+  error: missingError,
 } = useMissingNodes()
 
 const {
   hasUpdateAvailable,
   enabledUpdateAvailableNodePacks,
-  hasDisabledUpdatePacks
+  hasDisabledUpdatePacks,
 } = useUpdateAvailableNodes()
 
 const workflowName = computed(
-  () => workflowStore.activeWorkflow?.filename ?? t('manager.inWorkflow')
+  () => workflowStore.activeWorkflow?.filename ?? t('manager.inWorkflow'),
 )
 
 const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
   {
     id: ManagerTab.All,
     label: t('manager.nav.allExtensions'),
-    icon: 'icon-[lucide--list]'
+    icon: 'icon-[lucide--list]',
   },
   {
     id: ManagerTab.NotInstalled,
     label: t('manager.nav.notInstalled'),
-    icon: 'icon-[lucide--globe]'
+    icon: 'icon-[lucide--globe]',
   },
   {
     title: t('manager.nav.installedSection'),
@@ -291,20 +291,20 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
       {
         id: ManagerTab.AllInstalled,
         label: t('manager.nav.allInstalled'),
-        icon: 'icon-[lucide--download]'
+        icon: 'icon-[lucide--download]',
       },
       {
         id: ManagerTab.UpdateAvailable,
         label: t('manager.nav.updatesAvailable'),
-        icon: 'icon-[lucide--refresh-cw]'
+        icon: 'icon-[lucide--refresh-cw]',
       },
       {
         id: ManagerTab.Conflicting,
         label: t('manager.nav.conflicting'),
         icon: 'icon-[lucide--triangle-alert]',
-        badge: conflictDetectionStore.conflictedPackages.length || undefined
-      }
-    ]
+        badge: conflictDetectionStore.conflictedPackages.length || undefined,
+      },
+    ],
   },
   {
     title: t('manager.nav.inWorkflowSection'),
@@ -312,14 +312,14 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
       {
         id: ManagerTab.Workflow,
         label: t('manager.nav.allInWorkflow', {
-          workflowName: workflowName.value
+          workflowName: workflowName.value,
         }),
-        icon: 'icon-[lucide--share-2]'
+        icon: 'icon-[lucide--share-2]',
       },
       {
         id: ManagerTab.Missing,
         label: t('manager.nav.missingNodes'),
-        icon: 'icon-[lucide--triangle-alert]'
+        icon: 'icon-[lucide--triangle-alert]',
       },
       ...(unresolvedNodeNames.value.length > 0
         ? [
@@ -327,12 +327,12 @@ const navItems = computed<(NavItemData | NavGroupData)[]>(() => [
               id: ManagerTab.Unresolved,
               label: t('manager.nav.unresolvedNodes'),
               icon: 'icon-[lucide--help-circle]',
-              badge: unresolvedNodeNames.value.length
-            }
+              badge: unresolvedNodeNames.value.length,
+            },
           ]
-        : [])
-    ]
-  }
+        : []),
+    ],
+  },
 ])
 
 const initialTabId = initialTab ?? initialState.selectedTabId ?? ManagerTab.All
@@ -340,7 +340,7 @@ const selectedNavId = ref<string | null>(initialTabId)
 
 const findNavItemById = (
   items: (NavItemData | NavGroupData)[],
-  id: string | null
+  id: string | null,
 ): NavItemData | undefined => {
   for (const item of items) {
     if ('items' in item) {
@@ -354,7 +354,7 @@ const findNavItemById = (
 }
 
 const selectedTab = computed(() =>
-  findNavItemById(navItems.value, selectedNavId.value)
+  findNavItemById(navItems.value, selectedNavId.value),
 )
 
 watch(navItems, (items) => {
@@ -368,12 +368,12 @@ const SEARCH_DEBOUNCE_MS = 320
 const searchQuery = ref(
   initialTabId === ManagerTab.Missing
     ? ''
-    : (initialPackId ?? initialState.searchQuery)
+    : (initialPackId ?? initialState.searchQuery),
 )
 const searchMode = ref<SearchMode>(
   initialPackId && initialTabId !== ManagerTab.Missing
     ? 'packs'
-    : initialState.searchMode
+    : initialState.searchMode,
 )
 const sortField = ref<string>(initialState.sortField)
 const trimmedSearchQuery = computed(() => searchQuery.value.trim())
@@ -392,31 +392,31 @@ const packs = useRegistrySearch({
   query: debouncedSearchQuery,
   searchMode,
   isTypedQuery: () => debouncedSearchQuery.value.trim() !== openingSearchQuery,
-  isVisible: isSearchBacked
+  isVisible: isSearchBacked,
 })
 const searchResults = computed(() => [...toValue(packs.items)])
 const isSearchLoading = computed(
-  () => isSearchBacked.value && toValue(packs.isLoading)
+  () => isSearchBacked.value && toValue(packs.isLoading),
 )
 const hasMorePacks = computed(() => toValue(packs.hasMore))
 const suggestions = computed(() => toValue(packs.suggestions))
 const sortOptions = PACK_SORTABLE_FIELDS
 const filterOptions = computed(() => [
   { name: t('manager.filter.nodePack'), value: 'packs' },
-  { name: t('g.nodes'), value: 'nodes' }
+  { name: t('g.nodes'), value: 'nodes' },
 ])
 const availableSortOptions = computed(() =>
   sortOptions.map((field) => ({
     name: field.label,
-    value: field.id
-  }))
+    value: field.id,
+  })),
 )
 const onOptionSelect = (suggestion: QuerySuggestion) => {
   searchQuery.value = suggestion.query
 }
 const loadMorePacks = () => packs.loadMore()
 const canLoadMorePacks = computed(
-  () => hasMorePacks.value && !isSearchLoading.value && isSearchBacked.value
+  () => hasMorePacks.value && !isSearchLoading.value && isSearchBacked.value,
 )
 const isFirstPageForInput = computed(() => {
   const firstPage = packs.firstPage.value
@@ -429,13 +429,13 @@ const isSearchFailed = computed(
   () =>
     isSearchBacked.value &&
     isFirstPageForInput.value &&
-    packs.firstPage.value.status === 'failed'
+    packs.firstPage.value.status === 'failed',
 )
 const isNextPageFailed = computed(
   () =>
     isSearchBacked.value &&
     isFirstPageForInput.value &&
-    packs.isNextPageFailed.value
+    packs.isNextPageFailed.value,
 )
 const retryButton = useTemplateRef<InstanceType<typeof Button>>('retryButton')
 async function retryNextPage() {
@@ -448,34 +448,35 @@ async function retryNextPage() {
 }
 const hasPendingPages = computed(
   () =>
-    isSearchBacked.value && (hasMorePacks.value || packs.isNextPageFailed.value)
+    isSearchBacked.value &&
+    (hasMorePacks.value || packs.isNextPageFailed.value),
 )
 const isFirstPagePending = computed(
   () =>
     isSearchBacked.value &&
     searchResults.value.length === 0 &&
-    !isFirstPageForInput.value
+    !isFirstPageForInput.value,
 )
 const {
   displayPacks,
   isSortable,
   isLoading: isTabLoading,
-  workflowPacks
+  workflowPacks,
 } = useManagerDisplayPacks(
   selectedNavId,
   searchResults,
   trimmedSearchQuery,
-  sortField
+  sortField,
 )
 
 const isUpdateAvailableTab = computed(
-  () => selectedTab.value?.id === ManagerTab.UpdateAvailable
+  () => selectedTab.value?.id === ManagerTab.UpdateAvailable,
 )
 const isMissingTab = computed(
-  () => selectedTab.value?.id === ManagerTab.Missing
+  () => selectedTab.value?.id === ManagerTab.Missing,
 )
 const isUnresolvedTab = computed(
-  () => selectedTab.value?.id === ManagerTab.Unresolved
+  () => selectedTab.value?.id === ManagerTab.Unresolved,
 )
 
 const tabEmptyStateKeys: Record<string, string> = {
@@ -483,7 +484,7 @@ const tabEmptyStateKeys: Record<string, string> = {
   [ManagerTab.UpdateAvailable]: 'updateAvailable',
   [ManagerTab.Conflicting]: 'conflicting',
   [ManagerTab.Workflow]: 'workflow',
-  [ManagerTab.Missing]: 'missing'
+  [ManagerTab.Missing]: 'missing',
 }
 
 const managerApiDependentTabs = new Set<string>([
@@ -491,7 +492,7 @@ const managerApiDependentTabs = new Set<string>([
   ManagerTab.UpdateAvailable,
   ManagerTab.Conflicting,
   ManagerTab.NotInstalled,
-  ManagerTab.Missing
+  ManagerTab.Missing,
 ])
 
 const isManagerErrorRelevant = computed(() => {
@@ -528,7 +529,7 @@ const emptyStateMessage = computed(() => {
 })
 
 const retryLabel = computed(() =>
-  isSearchFailed.value ? t('g.retry') : undefined
+  isSearchFailed.value ? t('g.retry') : undefined,
 )
 
 const retrySearch = () => void packs.loadNew()
@@ -537,9 +538,9 @@ const onClickWarningLink = () => {
   window.open(
     buildDocsUrl('/troubleshooting/custom-node-issues', {
       campaign: 'node_manager',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
 }
 
@@ -554,7 +555,7 @@ const isSettledWithNoPacks = computed(
     displayPacks.value.length === 0 &&
     !isLoading.value &&
     !isManagerErrorRelevant.value &&
-    !hasPendingPages.value
+    !hasPendingPages.value,
 )
 
 const isUnmatchedLegacyManagerSearch = computed(() => {
@@ -574,13 +575,13 @@ const resultsWithKeys = computed(
   () =>
     displayPacks.value.map((item) => ({
       ...item,
-      key: item.id || item.name
-    })) as (components['schemas']['Node'] & { key: string })[]
+      key: item.id || item.name,
+    })) as (components['schemas']['Node'] & { key: string })[],
 )
 
 const selectedNodePacks = ref<components['schemas']['Node'][]>([])
 const selectedNodePack = computed<components['schemas']['Node'] | null>(() =>
-  selectedNodePacks.value.length === 1 ? selectedNodePacks.value[0] : null
+  selectedNodePacks.value.length === 1 ? selectedNodePacks.value[0] : null,
 )
 const isRightPanelOpen = ref(false)
 
@@ -590,7 +591,7 @@ watch(
     if (length > 0 && oldLength === 0) {
       isRightPanelOpen.value = true
     }
-  }
+  },
 )
 
 if (initialPackId) {
@@ -613,7 +614,7 @@ const getLoadingCount = () => {
       return workflowPacks.value?.length
     case ManagerTab.Missing:
       return workflowPacks.value?.filter?.(
-        (pack) => !comfyManagerStore.isPackInstalled(pack.id)
+        (pack) => !comfyManagerStore.isPackInstalled(pack.id),
       )?.length
     default:
       return searchResults.value.length
@@ -628,18 +629,18 @@ const skeletonCardCount = computed(() => {
 
 const selectNodePack = (
   nodePack: components['schemas']['Node'],
-  event: MouseEvent
+  event: MouseEvent,
 ) => {
   if (event.shiftKey || event.ctrlKey || event.metaKey) {
     const index = selectedNodePacks.value.findIndex(
-      (pack) => pack.id === nodePack.id
+      (pack) => pack.id === nodePack.id,
     )
 
     if (index === -1) {
       selectedNodePacks.value = [...selectedNodePacks.value, nodePack]
     } else {
       selectedNodePacks.value = selectedNodePacks.value.filter(
-        (pack) => pack.id !== nodePack.id
+        (pack) => pack.id !== nodePack.id,
       )
     }
   } else {
@@ -672,7 +673,7 @@ whenever(selectedNodePack, async () => {
     lastFetchedPackId.value = pack.id
     const mergedPack = merge({}, pack, data)
     const packIndex = selectedNodePacks.value.findIndex(
-      (p) => p.id === mergedPack.id
+      (p) => p.id === mergedPack.id,
     )
     if (packIndex !== -1) {
       selectedNodePacks.value.splice(packIndex, 1, mergedPack)
@@ -701,7 +702,7 @@ onBeforeUnmount(() => {
     selectedTabId: (selectedTab.value?.id as ManagerTab) ?? ManagerTab.All,
     searchQuery: searchQuery.value,
     searchMode: searchMode.value,
-    sortField: sortField.value
+    sortField: sortField.value,
   })
 })
 

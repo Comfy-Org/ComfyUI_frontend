@@ -36,7 +36,7 @@ describe('built-in text output presentation', () => {
       const { node, preview, outputs } = createPreview(type)
 
       outputs.setNodeOutputsByExecutionId(createNodeExecutionId([node.id]), {
-        text: ['first', 'second']
+        text: ['first', 'second'],
       })
       await nextTick()
       expect(preview.value).toBe('first\n\nsecond')
@@ -44,17 +44,17 @@ describe('built-in text output presentation', () => {
       outputs.nodeOutputs = {}
       await nextTick()
       expect(preview.value).toBe('')
-    }
+    },
   )
 
   it.for([
     { case: 'null', output: null },
-    { case: 'undefined', output: undefined }
+    { case: 'undefined', output: undefined },
   ])('clears a nullish execution output: $case', async ({ output }) => {
     const { node, preview, outputs } = createPreview()
     const executionId = createNodeExecutionId([node.id])
     outputs.setNodeOutputsByExecutionId(executionId, {
-      text: 'previous output'
+      text: 'previous output',
     })
     await nextTick()
 
@@ -77,8 +77,8 @@ describe('built-in text output presentation', () => {
     outputs.setNodeOutputsByExecutionId(
       createNodeExecutionId([changed.node.id]),
       {
-        text: 'new'
-      }
+        text: 'new',
+      },
     )
     outputs.setNodeOutputsByExecutionId(unchangedExecutionId, { text: 'same' })
     await nextTick()
@@ -138,7 +138,7 @@ describe('built-in text output presentation', () => {
     expect(preview.value).toBe('after removal')
     expect(node.widgets?.map((widget) => widget.name)).toEqual([
       'preview_text',
-      'preview_mode'
+      'preview_mode',
     ])
   })
 

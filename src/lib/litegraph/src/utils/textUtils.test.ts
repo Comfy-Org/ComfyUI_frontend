@@ -9,9 +9,9 @@ describe('truncateText', () => {
       measureText: vi.fn(
         (text: string) =>
           ({
-            width: text.length * charWidth
-          }) as TextMetrics
-      )
+            width: text.length * charWidth,
+          }) as TextMetrics,
+      ),
     } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D
   }
 
@@ -61,11 +61,11 @@ describe('truncateText', () => {
     const callCount = (ctx.measureText as Mock).mock.calls.length
     expect(
       callCount,
-      'binary search measures about log2(100) prefixes plus the full text and the ellipsis'
+      'binary search measures about log2(100) prefixes plus the full text and the ellipsis',
     ).toBeLessThan(20)
     expect(
       callCount,
-      'binary search still measures the full text, the ellipsis and several prefixes'
+      'binary search still measures the full text, the ellipsis and several prefixes',
     ).toBeGreaterThan(5)
   })
 

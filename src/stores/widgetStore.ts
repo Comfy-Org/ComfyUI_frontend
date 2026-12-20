@@ -7,7 +7,7 @@ import type { InputSpec as InputSpecV1 } from '@comfyorg/object-info-parser'
 import { ComfyWidgets } from '@/scripts/widgets'
 import type {
   ComfyWidgetConstructor,
-  CustomComfyWidgetConstructor
+  CustomComfyWidgetConstructor,
 } from '@/types/comfy'
 
 type WidgetConstructor = ComfyWidgetConstructor | CustomComfyWidgetConstructor
@@ -15,10 +15,10 @@ type WidgetConstructor = ComfyWidgetConstructor | CustomComfyWidgetConstructor
 export const useWidgetStore = defineStore('widget', () => {
   const coreWidgets = ComfyWidgets
   const customWidgets = ref<Map<string, CustomComfyWidgetConstructor>>(
-    new Map()
+    new Map(),
   )
   const widgets = computed<Map<string, WidgetConstructor>>(
-    () => new Map([...customWidgets.value, ...Object.entries(coreWidgets)])
+    () => new Map([...customWidgets.value, ...Object.entries(coreWidgets)]),
   )
 
   function inputIsWidget(spec: InputSpecV2 | InputSpecV1) {
@@ -27,7 +27,7 @@ export const useWidgetStore = defineStore('widget', () => {
   }
 
   function registerCustomWidgets(
-    newWidgets: Record<string, CustomComfyWidgetConstructor> | null | undefined
+    newWidgets: Record<string, CustomComfyWidgetConstructor> | null | undefined,
   ) {
     if (!newWidgets) return
     for (const [type, widget] of Object.entries(newWidgets)) {
@@ -39,6 +39,6 @@ export const useWidgetStore = defineStore('widget', () => {
     coreWidgets,
     widgets,
     inputIsWidget,
-    registerCustomWidgets
+    registerCustomWidgets,
   }
 })

@@ -1,6 +1,9 @@
 import { nextTick } from 'vue'
 
-import { useLoad3d } from '@/extensions/core/load3d/composables/useLoad3d'
+import {
+  onLoad3dReady,
+  waitForLoad3d,
+} from '@/extensions/core/load3d/composables/useLoad3d'
 import { createNodeExportMenuItems } from '@/extensions/core/load3d/exportMenuHelper'
 import Load3DConfiguration from '@/extensions/core/load3d/Load3DConfiguration'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
@@ -8,7 +11,7 @@ import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
 import type {
   NodeExecutionOutput,
   NodeOutputWith,
-  ResultItem
+  ResultItem,
 } from '@comfyorg/api-client/executionTypes'
 import type { ComfyExtension } from '@/types/comfy'
 
@@ -38,10 +41,10 @@ function applySaveGLBOutput(node: LGraphNode, fileInfo: ResultItem): void {
   node.properties['Last Time Model File'] = filePath
   node.properties['Last Time Model Folder'] = loadFolder
 
-  useLoad3d(node).waitForLoad3d((load3d) => {
+  waitForLoad3d(node, (load3d) => {
     const config = new Load3DConfiguration(load3d, node.properties)
     config.configureForSaveMesh(loadFolder, filePath, {
-      silentOnNotFound: true
+      silentOnNotFound: true,
     })
   })
 }
@@ -50,7 +53,7 @@ export const saveMeshExtension: ComfyExtension = {
   name: 'Comfy.SaveGLB',
 
   onNodeOutputsUpdated(
-    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>
+    nodeOutputs: Record<NodeLocatorId, NodeExecutionOutput>,
   ) {
     const rootGraph = useApp().rootGraphOrUndefined
     if (!rootGraph) return
@@ -80,7 +83,7 @@ export const saveMeshExtension: ComfyExtension = {
 
     await nextTick()
 
-    useLoad3d(node).onLoad3dReady((load3d) => {
+    onLoad3dReady(node, (load3d) => {
       const modelWidget = node.widgets?.find((w) => w.name === 'image')
       if (!modelWidget) return
 
@@ -99,7 +102,7 @@ export const saveMeshExtension: ComfyExtension = {
 
       const config = new Load3DConfiguration(load3d, node.properties)
       config.configureForSaveMesh(lastTimeModelFolder, lastTimeModelFile, {
-        silentOnNotFound: true
+        silentOnNotFound: true,
       })
     })
 
@@ -112,7 +115,7 @@ export const saveMeshExtension: ComfyExtension = {
 
       if (!fileInfo) return
 
-      useLoad3d(node).waitForLoad3d((load3d) => {
+      waitForLoad3d(node, (load3d) => {
         const modelWidget = node.widgets?.find((w) => w.name === 'image')
 
         if (modelWidget) {
@@ -129,10 +132,10 @@ export const saveMeshExtension: ComfyExtension = {
           node.properties['Last Time Model Folder'] = loadFolder
 
           config.configureForSaveMesh(loadFolder, filePath, {
-            silentOnNotFound: true
+            silentOnNotFound: true,
           })
         }
       })
     }
-  }
+  },
 }

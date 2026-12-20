@@ -10,7 +10,7 @@ export interface EmbeddedChallengePort {
 const UNMOVED_INTENT_STATUSES: ReadonlySet<string> = new Set([
   'requires_payment_method',
   'requires_action',
-  'canceled'
+  'canceled',
 ])
 
 export type EmbeddedChallengeOutcome = 'completed' | 'failed' | 'not_required'
@@ -23,7 +23,7 @@ type ChallengeLifecycle = Pick<
 export async function driveEmbeddedChallenge(
   lifecycle: ChallengeLifecycle,
   operationId: string,
-  port: EmbeddedChallengePort
+  port: EmbeddedChallengePort,
 ): Promise<EmbeddedChallengeOutcome> {
   const state = lifecycle.get(operationId)
   if (
@@ -42,7 +42,7 @@ export async function driveEmbeddedChallenge(
 
 async function settle(
   port: EmbeddedChallengePort,
-  clientSecret: string
+  clientSecret: string,
 ): Promise<'completed' | 'failed'> {
   try {
     const result = await port.handleNextAction(clientSecret)

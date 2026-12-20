@@ -148,7 +148,7 @@ describe('widgets view under direct array writes, as node packs rebuild node.wid
       type: 'legacy_test',
       value: 10,
       options: {},
-      y: 0
+      y: 0,
     }
 
     node.widgets ||= []
@@ -168,7 +168,7 @@ describe('widgets view under direct array writes, as node packs rebuild node.wid
             vueNodesMode,
             'addCustomWidget',
             (node: LGraphNode, widget: ForeignWidget) =>
-              node.addCustomWidget(widget)
+              node.addCustomWidget(widget),
           ],
           [
             vueNodesMode,
@@ -177,10 +177,10 @@ describe('widgets view under direct array writes, as node packs rebuild node.wid
               node.widgets ||= []
               node.widgets.push(widget)
               return node.widgets.at(-1)
-            }
-          ]
-        ] as const
-    )
+            },
+          ],
+        ] as const,
+    ),
   )(
     'preserves foreign widget behavior through $1 with VueNodes=$0',
     ([vueNodesMode, , addWidget]) => {
@@ -190,7 +190,7 @@ describe('widgets view under direct array writes, as node packs rebuild node.wid
       graph.add(node)
       const widget = new ForeignWidget()
       expect(Object.getOwnPropertyDescriptor(widget, 'height')?.writable).toBe(
-        true
+        true,
       )
       const result = addWidget(node, widget)
 
@@ -213,10 +213,10 @@ describe('widgets view under direct array writes, as node packs rebuild node.wid
       const graphId = node.graph!.rootGraph.id
       const store = useWidgetValueStore()
       expect(
-        store.getWidget(widgetId(graphId, node.id, 'foreign'))
+        store.getWidget(widgetId(graphId, node.id, 'foreign')),
       ).toBeUndefined()
       expect(store.getWidget(widgetId(graphId, node.id, 'renamed'))?.name).toBe(
-        'renamed'
+        'renamed',
       )
       expect(storedOrder(node)).toEqual(['renamed'])
       const valueReadsAfterNormalization = widget.valueReads
@@ -226,6 +226,6 @@ describe('widgets view under direct array writes, as node packs rebuild node.wid
       widget.value = 25
       expect(widget.valueWrites).toBe(1)
       expect(storedValue(widget)).toBe(25)
-    }
+    },
   )
 })

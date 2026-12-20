@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('@canvas Selection Rectangle', { tag: '@vue-nodes' }, () => {
@@ -43,7 +43,7 @@ test.describe('@canvas Selection Rectangle', { tag: '@vue-nodes' }, () => {
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(1)
 
     await comfyPage.page.getByText('Empty Latent Image').click({
-      modifiers: ['Control']
+      modifiers: ['Control'],
     })
     await comfyPage.nextFrame()
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(2)
@@ -59,7 +59,7 @@ test.describe('@canvas Selection Rectangle', { tag: '@vue-nodes' }, () => {
   })
 
   test('Drag-select rectangle selects multiple nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await expect(comfyPage.vueNodes.emphasizedNodes).toHaveCount(0)
 

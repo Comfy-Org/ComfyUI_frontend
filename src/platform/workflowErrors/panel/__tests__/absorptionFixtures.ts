@@ -15,7 +15,7 @@ export function createUnnormalisableModelErrorFixture() {
     'ckpt_name',
     'missing.safetensors',
     () => {},
-    { values: ['present.safetensors'] }
+    { values: ['present.safetensors'] },
   )
   input.widget = { name: widget.name }
   rootGraph.add(node)
@@ -25,8 +25,8 @@ export function createUnnormalisableModelErrorFixture() {
     nodeErrors: liftNodeErrorsToBoundary(rootGraph, {
       'not::a-node': nodeError(
         [validationError('value_not_in_list', 'ckpt_name')],
-        'CheckpointLoaderSimple'
-      )
-    })
+        'CheckpointLoaderSimple',
+      ),
+    }),
   }
 }

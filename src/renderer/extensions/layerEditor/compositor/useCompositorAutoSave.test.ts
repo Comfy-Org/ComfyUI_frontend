@@ -10,7 +10,7 @@ import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 import { useCompositorAutoSave } from './useCompositorAutoSave'
 import {
   clearCompositorLayers,
-  setCompositorLayers
+  setCompositorLayers,
 } from './useCompositorLayers'
 
 const GRAPH_ID = 'compositor-autosave-test'
@@ -24,8 +24,8 @@ function makeSession() {
         onChange(listener: (mask: number) => void) {
           listeners.add(listener)
           return () => listeners.delete(listener)
-        }
-      }
+        },
+      },
     },
     canvasSize: { value: { w: 8, h: 8 } },
     layers: { value: [] },
@@ -33,18 +33,18 @@ function makeSession() {
     inputLayerIds: () => [],
     emitHistoryChange(mask: number = Dirty.DRAWABLE) {
       for (const listener of listeners) listener(mask)
-    }
+    },
   }
 }
 
 function makeNode(): LGraphNode {
   useWidgetValueStore().registerWidget(
     widgetId(GRAPH_ID, NODE_ID, 'compositor'),
-    { type: 'compositor', value: {}, options: {} }
+    { type: 'compositor', value: {}, options: {} },
   )
   return createMockLGraphNode({
     id: NODE_ID,
-    graph: { rootGraph: { id: GRAPH_ID } }
+    graph: { rootGraph: { id: GRAPH_ID } },
   })
 }
 
@@ -58,7 +58,7 @@ beforeEach(() => {
   setCompositorLayers(
     cacheNode,
     [{ filename: 'a.png', subfolder: '', type: 'temp' }],
-    ['hash-a']
+    ['hash-a'],
   )
 })
 

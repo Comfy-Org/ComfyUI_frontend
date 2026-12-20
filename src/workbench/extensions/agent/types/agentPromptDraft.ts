@@ -8,7 +8,7 @@ export interface AgentPromptDraft {
 }
 
 export function hasAgentPromptDraftContent(
-  draft: AgentPromptDraft | undefined
+  draft: AgentPromptDraft | undefined,
 ): draft is AgentPromptDraft {
   return (
     !!draft &&

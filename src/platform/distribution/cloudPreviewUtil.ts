@@ -4,7 +4,7 @@ import { isCloud } from './types'
 
 export function appendCloudResParam(
   params: URLSearchParams,
-  filename?: string
+  filename?: string,
 ): void {
   if (!isCloud) return
   if (

@@ -7,7 +7,7 @@ interface PreventableEvent {
 }
 
 export function useRestoreFocusOnViewportPointer(
-  focusInput: MaybeRef<() => boolean>
+  focusInput: MaybeRef<() => boolean>,
 ) {
   const isViewportPointerDownInFlight = ref(false)
   let clearPointerDownTimer: number | undefined
@@ -43,6 +43,6 @@ export function useRestoreFocusOnViewportPointer(
 
   return {
     handleFocusOutside,
-    handleViewportPointerDown
+    handleViewportPointerDown,
   }
 }

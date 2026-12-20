@@ -6,7 +6,7 @@ export function normalizeTurnstileMode(raw: string | undefined): TurnstileMode {
 
 export function isTurnstileEnabled(
   mode: TurnstileMode,
-  siteKey: string
+  siteKey: string,
 ): boolean {
   return mode !== 'off' && siteKey !== ''
 }

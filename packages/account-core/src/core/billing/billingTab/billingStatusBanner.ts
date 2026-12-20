@@ -37,7 +37,7 @@ export interface BillingStatusBannerFacts {
 }
 
 function deriveEnterpriseBanner(
-  facts: BillingStatusBannerFacts
+  facts: BillingStatusBannerFacts,
 ): BillingStatusBannerKind | null {
   if (!facts.canAccessSubscriptionFeatures) return null
   if (!facts.billingControlEnabled) return null
@@ -45,7 +45,7 @@ function deriveEnterpriseBanner(
 }
 
 function deriveLifecycleNotice(
-  facts: BillingStatusBannerFacts
+  facts: BillingStatusBannerFacts,
 ): BillingStatusBannerKind | null {
   if (facts.isCancelled && facts.endDate) return 'ending'
   const showsPlanChange =
@@ -70,7 +70,7 @@ function cloudCreditBannersOpen(facts: BillingStatusBannerFacts): boolean {
 }
 
 function deriveNoticeBanner(
-  facts: BillingStatusBannerFacts
+  facts: BillingStatusBannerFacts,
 ): BillingStatusBannerKind | null {
   if (!facts.billingControlEnabled) return null
   const creditsOpen = cloudCreditBannersOpen(facts)
@@ -84,13 +84,13 @@ function deriveNoticeBanner(
 
 function hasPlanEnded(
   facts: BillingStatusBannerFacts,
-  audience: BillingStatusBannerAudience | null
+  audience: BillingStatusBannerAudience | null,
 ): boolean {
   return facts.isPlanEnded || (audience === 'personal' && facts.isPlanTerminal)
 }
 
 export function deriveBillingStatusBanner(
-  facts: BillingStatusBannerFacts
+  facts: BillingStatusBannerFacts,
 ): BillingStatusBannerKind | null {
   if (facts.billingStatus === 'paused') return 'paused'
   if (!facts.isLoaded) return null

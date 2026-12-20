@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import {
   getBuildTimeComfyCloudBaseUrl,
-  getComfyCloudBaseUrl
+  getComfyCloudBaseUrl,
 } from '@/config/comfyApi'
 
 export const LOCAL_HANDOFF_PARAM = 'from_local'
@@ -13,14 +13,14 @@ const WORKFLOW = 'comfy-local-handoff:workflow'
 
 export const zLocalHandoffReady = z.object({
   type: z.literal(READY),
-  nonce: z.string()
+  nonce: z.string(),
 })
 
 export const zLocalHandoffWorkflow = z.object({
   type: z.literal(WORKFLOW),
   nonce: z.string(),
   filename: z.string(),
-  workflow: z.unknown()
+  workflow: z.unknown(),
 })
 
 type LocalHandoffReady = z.infer<typeof zLocalHandoffReady>
@@ -33,7 +33,7 @@ export function localHandoffReady(nonce: string): LocalHandoffReady {
 export function localHandoffWorkflow(
   nonce: string,
   filename: string,
-  workflow: unknown
+  workflow: unknown,
 ): LocalHandoffWorkflow {
   return { type: WORKFLOW, nonce, filename, workflow }
 }

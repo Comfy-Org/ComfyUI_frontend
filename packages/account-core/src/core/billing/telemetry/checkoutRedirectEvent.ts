@@ -1,7 +1,7 @@
 import type {
   BillingOperationKind,
   BillingPresentation,
-  HostedBillingDestination
+  HostedBillingDestination,
 } from '#/core/billing/operationState'
 import type { CheckoutMethodKind } from './checkoutJourney'
 

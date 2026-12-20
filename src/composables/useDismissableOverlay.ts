@@ -22,7 +22,7 @@ export function useDismissableOverlay({
   getOverlayEl,
   onDismiss,
   getTriggerEl,
-  dismissOnScroll = false
+  dismissOnScroll = false,
 }: UseDismissableOverlayOptions) {
   const dismissIfOutside = (event: Event) => {
     if (!toValue(isOpen)) {
@@ -54,7 +54,7 @@ export function useDismissableOverlay({
   if (dismissOnScroll) {
     useEventListener(window, 'scroll', dismissIfOutside, {
       capture: true,
-      passive: true
+      passive: true,
     })
   }
 }

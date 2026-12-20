@@ -10,7 +10,7 @@ export function isDrawnEmphasized(node: LGraphNode): boolean {
 }
 
 export function registerNodeEmphasisQuery(
-  query: NodeEmphasisQuery
+  query: NodeEmphasisQuery,
 ): () => void {
   if (emphasisQuery && emphasisQuery !== query) {
     console.error('A node emphasis query is already registered')

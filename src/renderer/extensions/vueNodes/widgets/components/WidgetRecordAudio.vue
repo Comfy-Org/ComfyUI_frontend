@@ -110,13 +110,13 @@ const recorder = useAudioRecorder({
   },
   onError: () => {
     useToast().warning(t('g.micPermissionDenied'))
-  }
+  },
 })
 
 const waveform = useAudioWaveform({
   barCount: 18,
   minHeight: 4,
-  maxHeight: 32
+  maxHeight: 32,
 })
 
 const playback = useAudioPlayback(audioRef, {
@@ -125,7 +125,7 @@ const playback = useAudioPlayback(audioRef, {
     if (!isPlaying.value && !isRecording.value) {
       timer.value = Math.floor(duration)
     }
-  }
+  },
 })
 
 const timer = ref(0)
@@ -134,7 +134,7 @@ const { pause: pauseTimer, resume: resumeTimer } = useIntervalFn(
     timer.value += 1
   },
   1000,
-  { immediate: false }
+  { immediate: false },
 )
 
 const { isRecording, recordedURL } = recorder

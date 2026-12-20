@@ -4,7 +4,7 @@ import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 import { useVideoSourceResolver } from '@/composables/video/useVideoSourceUrl'
 import {
   parseSegmentPreviews,
-  segmentPreviewUrl
+  segmentPreviewUrl,
 } from '@/composables/videoConcat/concatSegmentPreviews'
 import { linkedConcatSlots } from '@/composables/videoConcat/linkedConcatSlots'
 import type { ConcatClipSlot } from '@/composables/videoConcat/videoConcatOrder'
@@ -24,7 +24,7 @@ export interface ClipMetadata {
 
 export function useVideoConcatClips(
   node: ComputedRef<LGraphNode | null | undefined>,
-  source: MaybeRefOrGetter<string>
+  source: MaybeRefOrGetter<string>,
 ) {
   const { resolveVideoUrl, resolveSourceOutput } = useVideoSourceResolver()
   const nodeOutputStore = useNodeOutputStore()
@@ -33,7 +33,7 @@ export function useVideoConcatClips(
     const current = node.value
     if (!current) return []
     const previews = parseSegmentPreviews(
-      nodeOutputStore.getNodeOutputs(current)?.segments
+      nodeOutputStore.getNodeOutputs(current)?.segments,
     )
     return linkedConcatSlots(current, toValue(source)).map(
       ({ name, linkId, inputName }) => ({
@@ -41,8 +41,8 @@ export function useVideoConcatClips(
         linkId,
         url:
           resolveVideoUrl(current, inputName) ??
-          segmentPreviewUrl(previews, resolveSourceOutput(current, inputName))
-      })
+          segmentPreviewUrl(previews, resolveSourceOutput(current, inputName)),
+      }),
     )
   })
 }

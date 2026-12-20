@@ -7,7 +7,7 @@ export function getEffectiveBrushSize(size: number, hardness: number): number {
 export function getEffectiveHardness(
   size: number,
   hardness: number,
-  effectiveSize: number
+  effectiveSize: number,
 ): number {
   if (effectiveSize <= 0) return 0
   return (size * hardness) / effectiveSize

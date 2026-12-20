@@ -13,13 +13,13 @@ test.describe('Assets deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?assets=1`)
 
     await expect(assetsTab.selectedTabButton).toBeVisible({
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(page).not.toHaveURL(/[?&]assets=/)
   })
 
   test('strips an unrecognised value without opening the panel', async ({
-    page
+    page,
   }) => {
     test.slow()
     await setupCloudApp(page, { workspace: workspace('personal', 'owner') })
@@ -28,13 +28,13 @@ test.describe('Assets deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?assets=garbage`)
 
     await page.waitForURL((url) => !url.searchParams.has('assets'), {
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(assetsTab.selectedTabButton).toBeHidden()
   })
 
   test('strips both params when two deep links arrive together', async ({
-    page
+    page,
   }) => {
     test.slow()
     await setupCloudApp(page, { workspace: workspace('personal', 'owner') })
@@ -43,7 +43,7 @@ test.describe('Assets deep link', { tag: '@cloud' }, () => {
     await page.goto(`${APP_URL}/?settings=plan-credits&assets=1`)
 
     await expect(assetsTab.selectedTabButton).toBeVisible({
-      timeout: 45_000
+      timeout: 45_000,
     })
     await expect(page).not.toHaveURL(/[?&]settings=/)
     await expect(page).not.toHaveURL(/[?&]assets=/)

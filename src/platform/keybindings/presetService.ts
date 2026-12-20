@@ -17,11 +17,11 @@ import { KeybindingImpl } from '@comfyorg/keybindings/keybinding'
 import { useKeybindingService } from './keybindingService'
 import {
   findSavedChoiceConflicts,
-  useKeybindingStore
+  useKeybindingStore,
 } from '@comfyorg/keybindings/keybindingStore'
 import type {
   KeybindingConflict,
-  KeymapChange
+  KeymapChange,
 } from '@comfyorg/keybindings/keybindingStore'
 import type { KeybindingPreset } from '@comfyorg/keybindings/types'
 import { zKeybindingPreset } from '@comfyorg/keybindings/types'
@@ -46,7 +46,7 @@ function presetFilePath(name: string): string {
 
 function buildPresetFromStore(
   name: string,
-  keybindingStore: ReturnType<typeof useKeybindingStore>
+  keybindingStore: ReturnType<typeof useKeybindingStore>,
 ): KeybindingPreset {
   const newBindings = toRaw(keybindingStore.getUserKeybindingValues())
   const unsetBindings = toRaw(keybindingStore.getUserUnsetKeybindingValues())
@@ -73,7 +73,7 @@ export function useKeybindingPresetService() {
   const UNSAVED_DIALOG_KEY = 'unsaved-keybinding-changes'
 
   function showUnsavedChangesDialog(
-    presetName: string
+    presetName: string,
   ): Promise<boolean | null> {
     return new Promise((resolve) => {
       dialogService.showSmallLayoutDialog({
@@ -85,11 +85,11 @@ export function useKeybindingPresetService() {
           onResult: (result: boolean | null) => {
             resolve(result)
             dialogStore.closeDialog({ key: UNSAVED_DIALOG_KEY })
-          }
+          },
         },
         dialogComponentProps: {
-          onClose: () => resolve(null)
-        }
+          onClose: () => resolve(null),
+        },
       })
     })
   }
@@ -112,7 +112,7 @@ export function useKeybindingPresetService() {
       throw new Error(
         t('g.keybindingPresets.invalidPresetFile') +
           ': ' +
-          fromZodError(result.error).message
+          fromZodError(result.error).message,
       )
     }
     return { ...result.data, name }
@@ -121,13 +121,13 @@ export function useKeybindingPresetService() {
   function applyPreset(preset: KeybindingPreset): KeymapChange {
     const applied = keybindingStore.applySavedChoices({
       newBindings: preset.newBindings.map((b) => new KeybindingImpl(b)),
-      unsetBindings: preset.unsetBindings.map((b) => new KeybindingImpl(b))
+      unsetBindings: preset.unsetBindings.map((b) => new KeybindingImpl(b)),
     })
     if (!applied.ok) return applied
 
     keybindingStore.savedPresetData = buildPresetFromStore(
       preset.name,
-      keybindingStore
+      keybindingStore,
     )
     keybindingStore.currentPresetName = preset.name
     return applied
@@ -137,8 +137,8 @@ export function useKeybindingPresetService() {
     toast.error(
       t('g.keybindingPresets.presetConflict', {
         name,
-        key: conflict.incoming.combo.toString()
-      })
+        key: conflict.incoming.combo.toString(),
+      }),
     )
   }
 
@@ -146,14 +146,14 @@ export function useKeybindingPresetService() {
     const preset = buildPresetFromStore(name, keybindingStore)
     await api.storeUserData(presetFilePath(name), JSON.stringify(preset), {
       overwrite: true,
-      stringify: false
+      stringify: false,
     })
     keybindingStore.savedPresetData = preset
     keybindingStore.currentPresetName = name
     await keybindingService.persistUserKeybindings()
     await settingStore.set('Comfy.Keybinding.CurrentPreset', name)
     toast.success(t('g.keybindingPresets.presetSaved', { name }), {
-      duration: 3000
+      duration: 3000,
     })
   }
 
@@ -161,7 +161,7 @@ export function useKeybindingPresetService() {
     const confirmed = await dialogService.confirm({
       title: t('g.keybindingPresets.deletePresetTitle'),
       message: t('g.keybindingPresets.deletePresetWarning'),
-      type: 'delete'
+      type: 'delete',
     })
     if (!confirmed) return
 
@@ -175,20 +175,20 @@ export function useKeybindingPresetService() {
     }
 
     toast.info(t('g.keybindingPresets.presetDeleted', { name }), {
-      duration: 3000
+      duration: 3000,
     })
   }
 
   function exportPreset() {
     const preset = buildPresetFromStore(
       keybindingStore.currentPresetName,
-      keybindingStore
+      keybindingStore,
     )
     downloadBlob(
       `${preset.name}.json`,
       new Blob([JSON.stringify(preset, null, 2)], {
-        type: 'application/json'
-      })
+        type: 'application/json',
+      }),
     )
   }
 
@@ -206,13 +206,13 @@ export function useKeybindingPresetService() {
       throw new Error(
         t('g.keybindingPresets.invalidPresetFile') +
           ': ' +
-          fromZodError(result.error).message
+          fromZodError(result.error).message,
       )
     }
     const preset = result.data
 
     const conflict = findSavedChoiceConflicts(
-      preset.newBindings.map((b) => new KeybindingImpl(b))
+      preset.newBindings.map((b) => new KeybindingImpl(b)),
     ).at(0)
     if (conflict) {
       notifyPresetConflict(preset.name, conflict)
@@ -222,7 +222,7 @@ export function useKeybindingPresetService() {
     await api.storeUserData(
       presetFilePath(preset.name),
       JSON.stringify(preset),
-      { overwrite: true, stringify: false }
+      { overwrite: true, stringify: false },
     )
 
     await switchPreset(preset.name)
@@ -234,7 +234,7 @@ export function useKeybindingPresetService() {
     const name = await dialogService.prompt({
       title: t('g.keybindingPresets.saveAsNewPreset'),
       message: t('g.keybindingPresets.presetNamePrompt'),
-      defaultValue: ''
+      defaultValue: '',
     })
     if (!name) return false
     const trimmedName = name.trim()
@@ -244,9 +244,9 @@ export function useKeybindingPresetService() {
       const overwrite = await dialogService.confirm({
         title: t('g.keybindingPresets.overwritePresetTitle'),
         message: t('g.keybindingPresets.overwritePresetMessage', {
-          name: trimmedName
+          name: trimmedName,
         }),
-        type: 'overwrite'
+        type: 'overwrite',
       })
       if (!overwrite) return false
     }
@@ -298,6 +298,6 @@ export function useKeybindingPresetService() {
     switchPreset: wrapWithErrorHandlingAsync(switchPreset),
     switchToDefaultPreset: wrapWithErrorHandlingAsync(switchToDefaultPreset),
     promptAndSaveNewPreset: wrapWithErrorHandlingAsync(promptAndSaveNewPreset),
-    applyPreset
+    applyPreset,
   }
 }

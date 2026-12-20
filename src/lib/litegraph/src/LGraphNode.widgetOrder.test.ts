@@ -31,7 +31,7 @@ describe('LGraphNode widget ordering', () => {
         flags: {},
         order: 0,
         mode: 0,
-        widgets_values: [30, 12345, 'test prompt']
+        widgets_values: [30, 12345, 'test prompt'],
       }
 
       node.configure(info)
@@ -54,20 +54,20 @@ describe('LGraphNode widget ordering', () => {
         flags: {},
         order: 0,
         mode: 0,
-        widgets_values: [30, 12345, 'test prompt']
+        widgets_values: [30, 12345, 'test prompt'],
       }
 
       node.configure(info)
 
       expect(node.widgets![0].value, 'seed widget takes the steps value').toBe(
-        30
+        30,
       )
       expect(node.widgets![1].value, 'prompt widget takes the seed value').toBe(
-        12345
+        12345,
       )
       expect(
         node.widgets![2].value,
-        'steps widget takes the prompt value'
+        'steps widget takes the prompt value',
       ).toBe('test prompt')
     })
 
@@ -85,7 +85,7 @@ describe('LGraphNode widget ordering', () => {
         flags: {},
         order: 0,
         mode: 0,
-        widgets_values: [30, 12345]
+        widgets_values: [30, 12345],
       }
 
       node.configure(info)
@@ -113,7 +113,7 @@ describe('LGraphNode widget ordering', () => {
       expect(restored.widgets!.map((widget) => widget.value)).toEqual([
         30,
         'Click',
-        12345
+        12345,
       ])
     })
 
@@ -126,7 +126,7 @@ describe('LGraphNode widget ordering', () => {
         flags: {},
         order: 0,
         mode: 0,
-        widgets_values: [30, 12345]
+        widgets_values: [30, 12345],
       })
 
       node.addWidget('number', 'steps', 0, null, {})
@@ -139,7 +139,7 @@ describe('LGraphNode widget ordering', () => {
   describe('configure with widgets_values_named', () => {
     function mockNode(
       values?: TWidgetValue[],
-      named_values?: Record<string, TWidgetValue>
+      named_values?: Record<string, TWidgetValue>,
     ): ISerialisedNode {
       return {
         id: 1,
@@ -150,7 +150,7 @@ describe('LGraphNode widget ordering', () => {
         order: 0,
         mode: 0,
         widgets_values: values,
-        widgets_values_named: named_values
+        widgets_values_named: named_values,
       }
     }
 
@@ -169,7 +169,7 @@ describe('LGraphNode widget ordering', () => {
       expect(node.widgets!.map((w) => w.value)).toStrictEqual([
         15,
         54321,
-        'prompt'
+        'prompt',
       ])
     })
 
@@ -188,7 +188,7 @@ describe('LGraphNode widget ordering', () => {
       addDynamicCombo(node, [['INT'], ['INT', 'STRING']])
 
       node.configure(
-        mockNode(undefined, { '0': 1, '0.0.0.0': 5, '0.0.0.1': 'test' })
+        mockNode(undefined, { '0': 1, '0.0.0.0': 5, '0.0.0.1': 'test' }),
       )
 
       expect(node.widgets!.map((w) => w.value)).toStrictEqual([1, 5, 'test'])
@@ -204,7 +204,7 @@ describe('LGraphNode widget ordering', () => {
       expect(node.widgets!.map((widget) => widget.value)).toStrictEqual([0, 0])
       expect(node.serialize()).toMatchObject({
         widgets_values: [0, 0],
-        widgets_values_named: { seed: 0, steps: 0 }
+        widgets_values_named: { seed: 0, steps: 0 },
       })
     })
 
@@ -214,7 +214,7 @@ describe('LGraphNode widget ordering', () => {
       }
 
       expect(() =>
-        node.configure(mockNode(undefined, { seed: 12345 }))
+        node.configure(mockNode(undefined, { seed: 12345 })),
       ).toThrow('configure failed')
       node.addWidget('number', 'seed', 0, null, {})
 
@@ -227,7 +227,7 @@ describe('LGraphNode widget ordering', () => {
         configurable: true,
         set() {
           throw new Error('restore failed')
-        }
+        },
       })
 
       expect(() => node.configure(mockNode([12345]))).toThrow('restore failed')
@@ -254,13 +254,13 @@ describe('LGraphNode widget ordering', () => {
     it('restores an object widget value, snapshotted by value rather than by reference', () => {
       const saved = {
         trim: { start_time: 1.5, duration: 4 },
-        crop: { x: 10, y: 20, width: 100, height: 50 }
+        crop: { x: 10, y: 20, width: 100, height: 50 },
       }
       node.addWidget('videoedit', 'video_edit', saved, null, {})
       node.serialize_widgets = true
 
-      const serialised = node.serialize()
-      expect(serialised.widgets_values_named!.video_edit).toStrictEqual(saved)
+      const serialized = node.serialize()
+      expect(serialized.widgets_values_named!.video_edit).toStrictEqual(saved)
 
       const live = node.widgets![0].value as typeof saved
       live.trim.start_time = 99
@@ -268,11 +268,11 @@ describe('LGraphNode widget ordering', () => {
 
       const restored = new LGraphNode('TestNode2')
       restored.addWidget('videoedit', 'video_edit', {}, null, {})
-      restored.configure(serialised)
+      restored.configure(serialized)
 
       expect(restored.widgets![0].value).toStrictEqual({
         trim: { start_time: 1.5, duration: 4 },
-        crop: { x: 10, y: 20, width: 100, height: 50 }
+        crop: { x: 10, y: 20, width: 100, height: 50 },
       })
     })
 
@@ -280,7 +280,7 @@ describe('LGraphNode widget ordering', () => {
       node.addWidget('number', 'steps', 0, null, {})
       node.addWidget('number', 'seed', 0, null, {})
       const nodeData = fromPartial({
-        fallbackWidgetsValuesNames: ['seed', 'steps']
+        fallbackWidgetsValuesNames: ['seed', 'steps'],
       })
       node.constructor = Object.assign({}, node.constructor, { nodeData })
       node.configure(mockNode([20, 5]))
@@ -292,7 +292,7 @@ describe('LGraphNode widget ordering', () => {
       node.addWidget('number', 'steps', 0, null, {})
       node.addWidget('number', 'seed', 0, null, {})
       const nodeData = fromPartial({
-        fallbackWidgetsValuesNames: ['seed', 'steps']
+        fallbackWidgetsValuesNames: ['seed', 'steps'],
       })
       node.constructor = Object.assign({}, node.constructor, { nodeData })
 
@@ -300,7 +300,7 @@ describe('LGraphNode widget ordering', () => {
       info.widgets_values = [20, 5]
       Object.defineProperties(info.widgets_values, {
         [Symbol.iterator]: { value: undefined },
-        flatMap: { value: undefined }
+        flatMap: { value: undefined },
       })
       node.configure(info)
 
@@ -318,7 +318,7 @@ describe('sortWidgetValuesByInputOrder', () => {
     const reordered = sortWidgetValuesByInputOrder(
       widgetValues,
       currentWidgetOrder,
-      inputOrder
+      inputOrder,
     )
 
     expect(reordered).toEqual([30, 12345, 'test prompt'])
@@ -332,7 +332,7 @@ describe('sortWidgetValuesByInputOrder', () => {
     const reordered = sortWidgetValuesByInputOrder(
       widgetValues,
       currentWidgetOrder,
-      inputOrder
+      inputOrder,
     )
 
     expect(reordered).toEqual([30, 12345, 'test prompt', 7.5])
@@ -346,7 +346,7 @@ describe('sortWidgetValuesByInputOrder', () => {
     const reordered = sortWidgetValuesByInputOrder(
       widgetValues,
       currentWidgetOrder,
-      inputOrder
+      inputOrder,
     )
 
     expect(reordered).toEqual([12345, 'test prompt', 30])
@@ -360,7 +360,7 @@ describe('sortWidgetValuesByInputOrder', () => {
     const reordered = sortWidgetValuesByInputOrder(
       widgetValues,
       currentWidgetOrder,
-      inputOrder
+      inputOrder,
     )
 
     expect(reordered).toEqual([12345, 'test prompt', 30])

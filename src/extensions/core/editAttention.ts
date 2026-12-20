@@ -15,7 +15,7 @@ export function incrementWeight(weight: string, delta: number): string {
 
 export function findNearestEnclosure(
   text: string,
-  cursorPos: number
+  cursorPos: number,
 ): Enclosure | null {
   let start = cursorPos
   let end = cursorPos
@@ -68,9 +68,9 @@ export const editAttentionExtension: ComfyExtension = {
       attrs: {
         min: 0.01,
         max: 0.5,
-        step: 0.01
+        step: 0.01,
       },
-      defaultValue: 0.05
+      defaultValue: 0.05,
     })
 
     function editAttention(event: KeyboardEvent) {
@@ -146,7 +146,7 @@ export const editAttentionExtension: ComfyExtension = {
           } else {
             return `(${text}:${weight})`
           }
-        }
+        },
       )
 
       inputField.setSelectionRange(start, end)
@@ -154,5 +154,5 @@ export const editAttentionExtension: ComfyExtension = {
       inputField.setSelectionRange(start, start + updatedText.length)
     }
     window.addEventListener('keydown', editAttention)
-  }
+  },
 }

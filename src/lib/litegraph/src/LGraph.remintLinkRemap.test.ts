@@ -1,17 +1,17 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import { registerNodeState } from '@/core/graph/nodeShell/nodeShellState'
 import {
   LGraph,
   LGraphNode,
   LiteGraph,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type {
   ISerialisedGraph,
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -26,11 +26,11 @@ class DummyNode extends LGraphNode {
   }
 }
 
-function serialisedNode(
+function serializedNode(
   id: number,
   title: string,
   order: number,
-  slots: { inputLink?: number; outputLinks?: number[] } = {}
+  slots: { inputLink?: number; outputLinks?: number[] } = {},
 ): ISerialisedNode {
   return {
     id,
@@ -43,12 +43,12 @@ function serialisedNode(
     mode: 0,
     inputs: [{ name: 'in', type: 'number', link: slots.inputLink ?? null }],
     outputs: [{ name: 'out', type: 'number', links: slots.outputLinks ?? [] }],
-    properties: {}
+    properties: {},
   }
 }
 
 function baseGraph(
-  overrides: Partial<SerialisableGraph> & Pick<SerialisableGraph, 'nodes'>
+  overrides: Partial<SerialisableGraph> & Pick<SerialisableGraph, 'nodes'>,
 ): SerialisableGraph {
   return {
     id: GRAPH_ID,
@@ -58,12 +58,12 @@ function baseGraph(
     links: [],
     groups: [],
     extra: {},
-    ...overrides
+    ...overrides,
   }
 }
 
 function legacyGraph(
-  overrides: Partial<ISerialisedGraph> & Pick<ISerialisedGraph, 'nodes'>
+  overrides: Partial<ISerialisedGraph> & Pick<ISerialisedGraph, 'nodes'>,
 ): ISerialisedGraph {
   return {
     id: GRAPH_ID,
@@ -74,7 +74,7 @@ function legacyGraph(
     links: [],
     groups: [],
     extra: {},
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -82,11 +82,11 @@ function mergePayloadCollidingOnNode1(): SerialisableGraph {
   return baseGraph({
     state: { lastNodeId: 3, lastLinkId: 201, lastGroupId: 0, lastRerouteId: 0 },
     nodes: [
-      serialisedNode(1, 'newcomer', 0, { outputLinks: [200], inputLink: 201 }),
-      serialisedNode(3, 'merge-sink', 1, {
+      serializedNode(1, 'newcomer', 0, { outputLinks: [200], inputLink: 201 }),
+      serializedNode(3, 'merge-sink', 1, {
         inputLink: 200,
-        outputLinks: [201]
-      })
+        outputLinks: [201],
+      }),
     ],
     links: [
       {
@@ -95,7 +95,7 @@ function mergePayloadCollidingOnNode1(): SerialisableGraph {
         origin_slot: 0,
         target_id: 3,
         target_slot: 0,
-        type: 'number'
+        type: 'number',
       },
       {
         id: 201,
@@ -103,9 +103,9 @@ function mergePayloadCollidingOnNode1(): SerialisableGraph {
         origin_slot: 0,
         target_id: 1,
         target_slot: 0,
-        type: 'number'
-      }
-    ]
+        type: 'number',
+      },
+    ],
   })
 }
 
@@ -139,7 +139,7 @@ describe('LGraph.configure remint link remap', () => {
     const newcomer = getNodeByTitle(graph, 'newcomer')
     expect(
       newcomer.id,
-      'the payload node 1 collides with the existing node 1 and is reminted'
+      'the payload node 1 collides with the existing node 1 and is reminted',
     ).not.toBe(toNodeId(1))
 
     const origin = graph.links.get(toLinkId(200))
@@ -159,21 +159,21 @@ describe('LGraph.configure remint link remap', () => {
         last_node_id: 4,
         last_link_id: 201,
         nodes: [
-          serialisedNode(1, 'legacy-newcomer', 0, {
+          serializedNode(1, 'legacy-newcomer', 0, {
             outputLinks: [200],
-            inputLink: 201
+            inputLink: 201,
           }),
-          serialisedNode(4, 'legacy-sink', 1, {
+          serializedNode(4, 'legacy-sink', 1, {
             inputLink: 200,
-            outputLinks: [201]
-          })
+            outputLinks: [201],
+          }),
         ],
         links: [
           [200, 1, 0, 4, 0, 'number'],
-          [201, 4, 0, 1, 0, 'number']
-        ]
+          [201, 4, 0, 1, 0, 'number'],
+        ],
       }),
-      true
+      true,
     )
 
     const newcomer = getNodeByTitle(graph, 'legacy-newcomer')
@@ -196,9 +196,9 @@ describe('LGraph.configure remint link remap', () => {
         lastNodeId: 1,
         lastLinkId: 400,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
-      nodes: [serialisedNode(1, 'newcomer', 0)],
+      nodes: [serializedNode(1, 'newcomer', 0)],
       floatingLinks: [
         {
           id: 400,
@@ -206,9 +206,9 @@ describe('LGraph.configure remint link remap', () => {
           origin_slot: 0,
           target_id: -1,
           target_slot: -1,
-          type: 'number'
-        }
-      ]
+          type: 'number',
+        },
+      ],
     })
     graph.configure(payload, true)
 
@@ -216,7 +216,7 @@ describe('LGraph.configure remint link remap', () => {
     expect(newcomer.id).not.toBe(toNodeId(1))
 
     const floating = [...graph.floatingLinks.values()].find(
-      (link) => link.id === toLinkId(400)
+      (link) => link.id === toLinkId(400),
     )
     expect(floating?.origin_id).toBe(newcomer.id)
   })
@@ -226,9 +226,10 @@ describe('LGraph.configure remint link remap', () => {
     const subgraph = new Subgraph(rootGraph, createTestSubgraphData())
     const incumbent = new DummyNode()
     incumbent.id = toNodeId(1)
-    if (!registerNodeState(subgraph, incumbent)) {
-      throw new Error('failed to register incumbent subgraph node 1')
-    }
+    assert(
+      registerNodeState(subgraph, incumbent),
+      'failed to register incumbent subgraph node 1',
+    )
     const payload = createTestSubgraphData({
       ...mergePayloadCollidingOnNode1(),
       id: subgraph.id,
@@ -236,7 +237,7 @@ describe('LGraph.configure remint link remap', () => {
         lastNodeId: 3,
         lastLinkId: 400,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       floatingLinks: [
         {
@@ -245,9 +246,9 @@ describe('LGraph.configure remint link remap', () => {
           origin_slot: 0,
           target_id: -1,
           target_slot: -1,
-          type: 'number'
-        }
-      ]
+          type: 'number',
+        },
+      ],
     })
 
     subgraph.configure(payload, true)
@@ -257,7 +258,7 @@ describe('LGraph.configure remint link remap', () => {
     expect(subgraph.links.get(toLinkId(200))?.origin_id).toBe(newcomer.id)
     expect(subgraph.links.get(toLinkId(201))?.target_id).toBe(newcomer.id)
     expect(subgraph.floatingLinks.get(toLinkId(400))?.origin_id).toBe(
-      newcomer.id
+      newcomer.id,
     )
   })
 
@@ -270,9 +271,9 @@ describe('LGraph.configure remint link remap', () => {
           lastNodeId: 2,
           lastLinkId: 400,
           lastGroupId: 0,
-          lastRerouteId: 0
+          lastRerouteId: 0,
         },
-        nodes: [serialisedNode(-1, 'unassigned-newcomer', 0)],
+        nodes: [serializedNode(-1, 'unassigned-newcomer', 0)],
         floatingLinks: [
           {
             id: 400,
@@ -280,10 +281,10 @@ describe('LGraph.configure remint link remap', () => {
             origin_slot: -1,
             target_id: 2,
             target_slot: 0,
-            type: 'number'
-          }
-        ]
-      })
+            type: 'number',
+          },
+        ],
+      }),
     )
 
     const floating = graph.floatingLinks.get(toLinkId(400))
@@ -299,12 +300,12 @@ describe('LGraph.configure remint link remap', () => {
         lastNodeId: 2,
         lastLinkId: 501,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       nodes: [
-        serialisedNode(1, 'first-remint', 0, { inputLink: 500 }),
-        serialisedNode(3, 'second-remint', 1, { inputLink: 501 }),
-        serialisedNode(9, 'origin', 2, { outputLinks: [500, 501] })
+        serializedNode(1, 'first-remint', 0, { inputLink: 500 }),
+        serializedNode(3, 'second-remint', 1, { inputLink: 501 }),
+        serializedNode(9, 'origin', 2, { outputLinks: [500, 501] }),
       ],
       links: [
         {
@@ -313,7 +314,7 @@ describe('LGraph.configure remint link remap', () => {
           origin_slot: 0,
           target_id: 1,
           target_slot: 0,
-          type: 'number'
+          type: 'number',
         },
         {
           id: 501,
@@ -321,9 +322,9 @@ describe('LGraph.configure remint link remap', () => {
           origin_slot: 0,
           target_id: 3,
           target_slot: 0,
-          type: 'number'
-        }
-      ]
+          type: 'number',
+        },
+      ],
     })
 
     graph.configure(payload, true)
@@ -349,12 +350,12 @@ describe('LGraph.configure remint link remap', () => {
         lastNodeId: 6,
         lastLinkId: 300,
         lastGroupId: 0,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       nodes: [
-        serialisedNode(5, 'first-claimant', 0, { outputLinks: [300] }),
-        serialisedNode(5, 'second-claimant', 1),
-        serialisedNode(6, 'sink', 2, { inputLink: 300 })
+        serializedNode(5, 'first-claimant', 0, { outputLinks: [300] }),
+        serializedNode(5, 'second-claimant', 1),
+        serializedNode(6, 'sink', 2, { inputLink: 300 }),
       ],
       links: [
         {
@@ -363,9 +364,9 @@ describe('LGraph.configure remint link remap', () => {
           origin_slot: 0,
           target_id: 6,
           target_slot: 0,
-          type: 'number'
-        }
-      ]
+          type: 'number',
+        },
+      ],
     })
 
     graph.configure(payload)
@@ -378,7 +379,7 @@ describe('LGraph.configure remint link remap', () => {
     const link = graph.links.get(toLinkId(300))
     expect(
       link?.origin_id,
-      'an ambiguous claim leaves the link on the first claimant instead of guessing the remint'
+      'an ambiguous claim leaves the link on the first claimant instead of guessing the remint',
     ).toBe(toNodeId(5))
     expect(link?.target_id).toBe(toNodeId(6))
   })

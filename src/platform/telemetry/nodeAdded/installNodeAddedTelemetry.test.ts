@@ -14,13 +14,13 @@ vi.mock(import('@comfyorg/telemetry'))
 function fakeGraph(): LGraph {
   return {
     onNodeAdded: undefined,
-    events: new CustomEventTarget<LGraphEventMap>()
+    events: new CustomEventTarget<LGraphEventMap>(),
   } as unknown as LGraph
 }
 
 function addNode(graph: LGraph, type: string) {
   graph.events.dispatch('node:added', {
-    node: { type } as unknown as LGraphNode
+    node: { type } as unknown as LGraphNode,
   })
 }
 
@@ -35,7 +35,7 @@ describe('installNodeAddedTelemetry', () => {
 
     expect(useTelemetry()?.trackNodeAdded).toHaveBeenCalledExactlyOnceWith({
       node_type: 'KSampler',
-      source: 'sidebar_drag'
+      source: 'sidebar_drag',
     })
   })
 
@@ -47,7 +47,7 @@ describe('installNodeAddedTelemetry', () => {
 
     expect(useTelemetry()?.trackNodeAdded).toHaveBeenCalledWith({
       node_type: 'CheckpointLoader',
-      source: 'unknown'
+      source: 'unknown',
     })
   })
 

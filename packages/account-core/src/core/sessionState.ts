@@ -1,7 +1,7 @@
 import type {
   AccountCredential,
   AccountUser,
-  SessionFailure
+  SessionFailure,
 } from './sessionContracts'
 import { isPermanentSessionError } from './sessionContracts'
 
@@ -20,7 +20,7 @@ export interface SessionState<TUser extends AccountUser = AccountUser> {
 }
 
 export function initialSessionState<
-  TUser extends AccountUser = AccountUser
+  TUser extends AccountUser = AccountUser,
 >(): SessionState<TUser> {
   return {
     user: null,
@@ -31,7 +31,7 @@ export function initialSessionState<
     committedMint: undefined,
     identityEpoch: 0,
     invalidationEpoch: 0,
-    mintSequence: 0
+    mintSequence: 0,
   }
 }
 
@@ -94,83 +94,83 @@ const publish: SessionEffect = { type: 'publish' }
 
 type EventOf<
   TUser extends AccountUser,
-  TType extends SessionEvent<TUser>['type']
+  TType extends SessionEvent<TUser>['type'],
 > = Extract<SessionEvent<TUser>, { type: TType }>
 
 function dropSession<TUser extends AccountUser>(
-  state: SessionState<TUser>
+  state: SessionState<TUser>,
 ): SessionState<TUser> {
   return {
     ...state,
     credential: undefined,
     credentialTarget: undefined,
-    failure: undefined
+    failure: undefined,
   }
 }
 
 function applyIdentityChanged<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: EventOf<TUser, 'identity-changed'>
+  event: EventOf<TUser, 'identity-changed'>,
 ): SessionTransition<TUser> {
   return {
     state: {
       ...dropSession(state),
       user: event.user,
       identitySettled: true,
-      identityEpoch: state.identityEpoch + 1
+      identityEpoch: state.identityEpoch + 1,
     },
     effects:
       event.user === null
         ? [stopScheduler, abandonInFlight, clearStorage, publish]
-        : [stopScheduler, abandonInFlight, publish]
+        : [stopScheduler, abandonInFlight, publish],
   }
 }
 
 function applyIdentityDetached<TUser extends AccountUser>(
-  state: SessionState<TUser>
+  state: SessionState<TUser>,
 ): SessionTransition<TUser> {
   return {
     state: {
       ...dropSession(state),
       user: null,
       identitySettled: false,
-      identityEpoch: state.identityEpoch + 1
+      identityEpoch: state.identityEpoch + 1,
     },
-    effects: [stopScheduler, publish]
+    effects: [stopScheduler, publish],
   }
 }
 
 function applyInvalidated<TUser extends AccountUser>(
-  state: SessionState<TUser>
+  state: SessionState<TUser>,
 ): SessionTransition<TUser> {
   return {
     state: {
       ...dropSession(state),
-      invalidationEpoch: state.invalidationEpoch + 1
+      invalidationEpoch: state.invalidationEpoch + 1,
     },
-    effects: [stopScheduler, abandonInFlight, clearStorage, publish]
+    effects: [stopScheduler, abandonInFlight, clearStorage, publish],
   }
 }
 
 function applyMintStarted<TUser extends AccountUser>(
-  state: SessionState<TUser>
+  state: SessionState<TUser>,
 ): SessionTransition<TUser> {
   return {
     state: { ...state, mintSequence: state.mintSequence + 1 },
-    effects: []
+    effects: [],
   }
 }
 
 function applyMintCommitted<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: EventOf<TUser, 'mint-committed'>
+  event: EventOf<TUser, 'mint-committed'>,
 ): SessionTransition<TUser> {
   const target =
     event.origin === 'caller' ? event.target : state.credentialTarget
   const persist: SessionEffect = {
     type: 'persist',
     session: event.session,
-    target
+    target,
   }
   return {
     state: {
@@ -178,28 +178,28 @@ function applyMintCommitted<TUser extends AccountUser>(
       credential: event.session,
       credentialTarget: target,
       committedMint: { mintId: event.mintId, session: event.session },
-      failure: undefined
+      failure: undefined,
     },
     effects:
       event.origin === 'caller'
         ? [persist, { type: 'armScheduler', session: event.session }, publish]
-        : [persist, publish]
+        : [persist, publish],
   }
 }
 
 function applySchedulerRejection<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  failure: SessionFailure
+  failure: SessionFailure,
 ): SessionTransition<TUser> {
   return {
     state: { ...dropSession(state), failure },
-    effects: [clearStorage, publish]
+    effects: [clearStorage, publish],
   }
 }
 
 function applyCallerRejection<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: EventOf<TUser, 'mint-rejected'> & { readonly origin: 'caller' }
+  event: EventOf<TUser, 'mint-rejected'> & { readonly origin: 'caller' },
 ): SessionTransition<TUser> {
   const permanent = isPermanentSessionError(event.failure.code)
   if (
@@ -212,18 +212,18 @@ function applyCallerRejection<TUser extends AccountUser>(
   if (!permanent) {
     return {
       state: { ...state, credential: undefined, failure: event.failure },
-      effects: [publish]
+      effects: [publish],
     }
   }
   return {
     state: { ...dropSession(state), failure: event.failure },
-    effects: [stopScheduler, clearStorage, publish]
+    effects: [stopScheduler, clearStorage, publish],
   }
 }
 
 function applyMintRejected<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: EventOf<TUser, 'mint-rejected'>
+  event: EventOf<TUser, 'mint-rejected'>,
 ): SessionTransition<TUser> {
   return event.origin === 'scheduler'
     ? applySchedulerRejection(state, event.failure)
@@ -232,43 +232,43 @@ function applyMintRejected<TUser extends AccountUser>(
 
 function applyCredentialAdopted<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: EventOf<TUser, 'credential-adopted'>
+  event: EventOf<TUser, 'credential-adopted'>,
 ): SessionTransition<TUser> {
   return {
     state: {
       ...state,
       mintSequence: state.mintSequence + 1,
       credential: event.session,
-      failure: undefined
+      failure: undefined,
     },
     effects: [
       {
         type: 'persist',
         session: event.session,
-        target: state.credentialTarget
+        target: state.credentialTarget,
       },
-      publish
-    ]
+      publish,
+    ],
   }
 }
 
 function applyCredentialExpired<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: EventOf<TUser, 'credential-expired'>
+  event: EventOf<TUser, 'credential-expired'>,
 ): SessionTransition<TUser> {
   if (state.credential !== event.expiring) return { state, effects: [] }
   return {
     state: {
       ...dropSession(state),
-      failure: { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' }
+      failure: { status: 'error', code: 'TOKEN_EXCHANGE_FAILED' },
     },
-    effects: [clearStorage, publish]
+    effects: [clearStorage, publish],
   }
 }
 
 export function transition<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  event: SessionEvent<TUser>
+  event: SessionEvent<TUser>,
 ): SessionTransition<TUser> {
   switch (event.type) {
     case 'identity-changed':
@@ -310,14 +310,14 @@ const SUPERSEDED: MintVerdict = { verdict: 'superseded' }
 
 function supersededByInvalidation<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): boolean {
   return state.invalidationEpoch !== attempt.startInvalidation
 }
 
 function lostRace<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): MintVerdict | undefined {
   if (attempt.mintId === state.mintSequence) return undefined
   const answered =
@@ -330,14 +330,14 @@ function lostRace<TUser extends AccountUser>(
 
 function crossedIdentityEvent<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): boolean {
   return state.identityEpoch !== attempt.startEpoch
 }
 
 function popupSettled<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): boolean {
   return (
     attempt.explicitUser &&
@@ -349,7 +349,7 @@ function popupSettled<TUser extends AccountUser>(
 
 function userMismatchBlocksCommit<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): boolean {
   return (
     state.user?.uid !== attempt.userUid &&
@@ -359,7 +359,7 @@ function userMismatchBlocksCommit<TUser extends AccountUser>(
 
 function joinerReuse<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): MintVerdict | undefined {
   return attempt.joined &&
     state.committedMint !== undefined &&
@@ -371,7 +371,7 @@ function joinerReuse<TUser extends AccountUser>(
 
 export function arbitrateMint<TUser extends AccountUser>(
   state: SessionState<TUser>,
-  attempt: MintAttempt
+  attempt: MintAttempt,
 ): MintVerdict {
   if (supersededByInvalidation(state, attempt)) return SUPERSEDED
   const raced = lostRace(state, attempt)
@@ -387,7 +387,7 @@ export function scheduledMintHolds<TUser extends AccountUser>(
   state: SessionState<TUser>,
   guards: { readonly epoch: number; readonly invalidation: number },
   userUid: string,
-  mintId: number
+  mintId: number,
 ): boolean {
   return (
     mintId === state.mintSequence &&

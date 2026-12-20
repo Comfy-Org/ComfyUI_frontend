@@ -10,7 +10,7 @@ const DEV_CONFIG: FirebaseOptions = {
   storageBucket: 'dreamboothy-dev.appspot.com',
   messagingSenderId: '313257147182',
   appId: '1:313257147182:web:be38f6ebf74345fc7618bf',
-  measurementId: 'G-YEVSMYXSPY'
+  measurementId: 'G-YEVSMYXSPY',
 }
 
 const PROD_CONFIG: FirebaseOptions = {
@@ -21,7 +21,7 @@ const PROD_CONFIG: FirebaseOptions = {
   storageBucket: 'dreamboothy.appspot.com',
   messagingSenderId: '357148958219',
   appId: '1:357148958219:web:f5917f72e5f36a2015310e',
-  measurementId: 'G-3ZBD3MBTG4'
+  measurementId: 'G-3ZBD3MBTG4',
 }
 
 const BUILD_TIME_CONFIG = __USE_PROD_CONFIG__ ? PROD_CONFIG : DEV_CONFIG

@@ -8,7 +8,7 @@ export function parseSlotTypes(type: ISlotType): string[] {
 
 export function nextUniqueName(
   name: string,
-  existingNames: string[] = []
+  existingNames: string[] = [],
 ): string {
   let i = 1
   const baseName = name

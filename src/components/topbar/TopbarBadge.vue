@@ -11,7 +11,7 @@
               ? 'justify-center px-2'
               : 'gap-2 whitespace-nowrap',
             displayMode === 'compact' && reverseOrder && 'flex-row-reverse',
-            displayMode === 'compact' && !noPadding && 'px-3'
+            displayMode === 'compact' && !noPadding && 'px-3',
           )
         "
         :style="menuBackgroundStyle"
@@ -61,7 +61,7 @@
           cn(
             'flex h-full shrink-0 items-center gap-1 whitespace-nowrap',
             reverseOrder && 'flex-row-reverse',
-            !noPadding && 'px-2'
+            !noPadding && 'px-2',
           )
         "
         :style="menuBackgroundStyle"
@@ -99,7 +99,7 @@ const {
   displayMode = 'full',
   reverseOrder,
   noPadding,
-  backgroundColor = 'var(--background)'
+  backgroundColor = 'var(--background)',
 } = defineProps<{
   badge: TopbarBadge
   displayMode?: 'full' | 'compact' | 'icon-only'
@@ -114,7 +114,7 @@ const badgeContent = useTemplateRef('badgeContent')
 const variant = computed(() => badge.variant ?? 'info')
 
 const menuBackgroundStyle = computed(() => ({
-  backgroundColor: backgroundColor
+  backgroundColor: backgroundColor,
 }))
 
 const showLabel = computed(() => {
@@ -124,7 +124,7 @@ const showLabel = computed(() => {
     .toLowerCase()
     .split(/\s+/)
     .some((word) =>
-      word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').startsWith(needle)
+      word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').startsWith(needle),
     )
 })
 
@@ -132,8 +132,8 @@ const triggerShowsLabel = computed(() =>
   Boolean(
     displayMode === 'compact'
       ? showLabel.value
-      : badge.label && !iconClass.value
-  )
+      : badge.label && !iconClass.value,
+  ),
 )
 
 const labelClasses =
@@ -167,7 +167,7 @@ const iconClass = computed(() => {
 })
 
 const badgeIconClass = computed(() =>
-  cn('size-4 shrink-0 text-base', iconClass.value, textClasses.value)
+  cn('size-4 shrink-0 text-base', iconClass.value, textClasses.value),
 )
 
 const dotClasses = computed(() => {

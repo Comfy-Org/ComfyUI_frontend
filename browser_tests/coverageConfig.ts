@@ -5,5 +5,5 @@ export const coverageSourceFilter: Readonly<Record<string, boolean>> = {
   '**/browser_tests/**': false,
   '**/src/scripts/ui.ts': false,
   '**/src/scripts/ui/**': false,
-  '**/*': true
+  '**/*': true,
 }

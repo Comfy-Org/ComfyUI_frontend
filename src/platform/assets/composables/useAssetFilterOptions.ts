@@ -14,7 +14,7 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
   const ownershipOptions = computed<OwnershipFilterOption[]>(() => [
     { name: t('assetBrowser.ownershipAll'), value: 'all' },
     { name: t('assetBrowser.ownershipMyModels'), value: 'my-models' },
-    { name: t('assetBrowser.ownershipPublicModels'), value: 'public-models' }
+    { name: t('assetBrowser.ownershipPublicModels'), value: 'public-models' },
   ])
   const availableFileFormats = computed<SelectOption[]>(() => {
     const assetList = toValue(assets)
@@ -29,7 +29,7 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
 
     return uniqueExtensions.sort().map((format) => ({
       name: `.${format}`,
-      value: format
+      value: format,
     }))
   })
 
@@ -41,13 +41,13 @@ export function useAssetFilterOptions(assets: MaybeRefOrGetter<AssetItem[]>) {
 
     return uniqueModels.sort().map((model) => ({
       name: model,
-      value: model
+      value: model,
     }))
   })
 
   return {
     availableFileFormats,
     availableBaseModels,
-    ownershipOptions
+    ownershipOptions,
   }
 }

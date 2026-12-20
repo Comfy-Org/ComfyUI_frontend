@@ -7,7 +7,7 @@ export async function checkPlaywright(): Promise<CheckResult> {
   try {
     const executablePath = execSync(
       'pnpm exec node -e "process.stdout.write(require(\'@playwright/test\').chromium.executablePath())"',
-      { encoding: 'utf-8', stdio: 'pipe' }
+      { encoding: 'utf-8', stdio: 'pipe' },
     ).trim()
     if (!executablePath || !existsSync(executablePath)) {
       console.error('chromium executable missing')
@@ -22,7 +22,7 @@ export async function checkPlaywright(): Promise<CheckResult> {
   try {
     const result = execSync('pnpm exec playwright --version', {
       encoding: 'utf-8',
-      stdio: 'pipe'
+      stdio: 'pipe',
     }).trim()
     warn('Playwright', `${result} (browsers may need installing)`)
     const instructions = [
@@ -30,13 +30,13 @@ export async function checkPlaywright(): Promise<CheckResult> {
       '',
       '  pnpm exec playwright install chromium --with-deps',
       '',
-      'This downloads ~200MB. Please wait...'
+      'This downloads ~200MB. Please wait...',
     ]
     info(instructions)
     return {
       name: 'Playwright browsers',
       ok: false,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   } catch {
     fail('Playwright', 'not installed')
@@ -44,13 +44,13 @@ export async function checkPlaywright(): Promise<CheckResult> {
       'Playwright is a project dependency. Run:',
       '',
       '  pnpm install',
-      '  pnpm exec playwright install chromium --with-deps'
+      '  pnpm exec playwright install chromium --with-deps',
     ]
     info(instructions)
     return {
       name: 'Playwright',
       ok: false,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 }

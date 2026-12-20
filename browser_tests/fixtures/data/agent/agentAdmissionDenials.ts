@@ -1,6 +1,6 @@
 import type {
   AgentAdmissionError,
-  AgentPostMessageErrors
+  AgentPostMessageErrors,
 } from '@comfyorg/ingest-types'
 
 type AdmissionStatus = {
@@ -32,8 +32,8 @@ export const MANUAL_BLOCK_ADMISSION_DENIAL = {
     error: {
       message: MANUAL_BLOCK_ADMISSION_MESSAGE,
       reason: 'manual_block',
-      type: 'PAYMENT_REQUIRED'
-    }
+      type: 'PAYMENT_REQUIRED',
+    },
   },
-  retryAfterSeconds: 45
+  retryAfterSeconds: 45,
 } satisfies AgentAdmissionDenialMock

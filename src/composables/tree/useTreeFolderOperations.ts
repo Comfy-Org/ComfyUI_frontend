@@ -5,12 +5,12 @@ import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 import type { RenderedTreeExplorerNode } from '@/types/treeExplorerTypes'
 
 export function useTreeFolderOperations<T>(
-  expandNode: (node: RenderedTreeExplorerNode<T>) => void
+  expandNode: (node: RenderedTreeExplorerNode<T>) => void,
 ) {
   const { t } = useI18n()
   const newFolderNode = shallowRef<RenderedTreeExplorerNode<T> | null>(null)
   const addFolderTargetNode = shallowRef<RenderedTreeExplorerNode<T> | null>(
-    null
+    null,
   )
 
   const generateTempKey = (parentKey: string) => {
@@ -39,13 +39,13 @@ export function useTreeFolderOperations<T>(
       type: 'folder',
       totalLeaves: 0,
       badgeText: '',
-      isEditingLabel: true
+      isEditingLabel: true,
     }
     addFolderTargetNode.value = targetNode
   }
 
   const getAddFolderMenuItem = (
-    targetNode: RenderedTreeExplorerNode<T> | null
+    targetNode: RenderedTreeExplorerNode<T> | null,
   ): MenuItem => {
     return {
       label: t('g.newFolder'),
@@ -53,7 +53,7 @@ export function useTreeFolderOperations<T>(
       command: () => {
         if (targetNode) addFolderCommand(targetNode)
       },
-      visible: !!targetNode && !targetNode.leaf && !!targetNode.handleAddFolder
+      visible: !!targetNode && !targetNode.leaf && !!targetNode.handleAddFolder,
     }
   }
 
@@ -61,6 +61,6 @@ export function useTreeFolderOperations<T>(
     newFolderNode,
     addFolderCommand,
     getAddFolderMenuItem,
-    handleFolderCreation
+    handleFolderCreation,
   }
 }

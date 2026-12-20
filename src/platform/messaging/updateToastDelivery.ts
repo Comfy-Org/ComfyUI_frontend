@@ -3,7 +3,7 @@ import type { WatchSource } from 'vue'
 import type { MessageEnvelope } from './messageArbiter'
 import {
   defaultPushedMessageDeps,
-  gatePushedMessage
+  gatePushedMessage,
 } from './pushedMessageGate'
 import type { PushedMessageDeps, PushedMessageGate } from './pushedMessageGate'
 
@@ -19,18 +19,18 @@ function updateToastMessage(version: string): MessageEnvelope {
     source: 'pushed',
     form: 'card',
     switchedOff: false,
-    forUser: true
+    forUser: true,
   }
 }
 
 export function gateUpdateToastDelivery(
   wanted: WatchSource<string | null>,
-  deps: PushedMessageDeps
+  deps: PushedMessageDeps,
 ): PushedMessageGate {
   return gatePushedMessage(
     wanted,
     { message: updateToastMessage, budget: 'daily' },
-    deps
+    deps,
   )
 }
 

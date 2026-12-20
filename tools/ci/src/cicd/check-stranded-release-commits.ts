@@ -47,7 +47,7 @@ export function classifyCommits(commits: Commit[]): {
 } {
   return {
     fixes: commits.filter((c) => FIX_SUBJECT.test(c.subject)),
-    others: commits.filter((c) => !FIX_SUBJECT.test(c.subject))
+    others: commits.filter((c) => !FIX_SUBJECT.test(c.subject)),
   }
 }
 
@@ -72,7 +72,7 @@ export function evaluateLine(input: LineInput): {
             fixes
               .map((c) => `    ${c.sha.slice(0, 10)} ${c.subject}`)
               .join('\n')
-          : `${commits.length} non-fix commit(s) sit past ${latestTag} on ${branch}.`
+          : `${commits.length} non-fix commit(s) sit past ${latestTag} on ${branch}.`,
     })
   }
 
@@ -87,7 +87,7 @@ export function evaluateLine(input: LineInput): {
       branch,
       severity: publishInFlight ? 'notice' : 'failure',
       strandedFixCount: 0,
-      message: `No published version found for ${branch}; cannot prove ${latestTag} reached users.${inFlightNote}`
+      message: `No published version found for ${branch}; cannot prove ${latestTag} reached users.${inFlightNote}`,
     })
   } else if (publishedVersion !== latestTag.replace(/^v/, '')) {
     findings.push({
@@ -95,19 +95,19 @@ export function evaluateLine(input: LineInput): {
       branch,
       severity: publishInFlight ? 'notice' : 'failure',
       strandedFixCount: 0,
-      message: `${branch} is tagged ${latestTag} but the published version is ${publishedVersion}.${inFlightNote}`
+      message: `${branch} is tagged ${latestTag} but the published version is ${publishedVersion}.${inFlightNote}`,
     })
   }
 
   return {
     findings,
-    failed: findings.some((f) => f.severity === 'failure')
+    failed: findings.some((f) => f.severity === 'failure'),
   }
 }
 
 export function evaluatePin({
   pinned,
-  newestOnPinnedLine
+  newestOnPinnedLine,
 }: {
   pinned: string
   newestOnPinnedLine: string
@@ -118,13 +118,13 @@ export function evaluatePin({
     branch: releaseBranchFor(minorLineOf(pinned) ?? pinned),
     severity: 'failure',
     strandedFixCount: 0,
-    message: `ComfyUI pins ${pinned} but ${newestOnPinnedLine} is published on that line — stable users do not have it yet.`
+    message: `ComfyUI pins ${pinned} but ${newestOnPinnedLine} is published on that line — stable users do not have it yet.`,
   }
 }
 
 export function hasPendingBump({
   branchVersion,
-  latestTag
+  latestTag,
 }: {
   branchVersion: string
   latestTag: string
@@ -134,7 +134,7 @@ export function hasPendingBump({
 
 export function shouldRequestDispatch({
   latestTag,
-  branchVersion
+  branchVersion,
 }: {
   latestTag: string | null
   branchVersion: string | null
@@ -155,7 +155,7 @@ async function fetchText(url: string): Promise<string> {
 
 export function parsePinnedVersion(requirements: string): string | null {
   const match = /^comfyui-frontend-package[=><]+(\d+\.\d+\.\d+)/m.exec(
-    requirements
+    requirements,
   )
   return match ? match[1] : null
 }
@@ -182,7 +182,7 @@ function latestTagOn(branch: string): string | null {
 function branchPackageVersion(branch: string): string | null {
   try {
     const pkg: unknown = JSON.parse(
-      git('show', `origin/${branch}:package.json`)
+      git('show', `origin/${branch}:package.json`),
     )
     if (typeof pkg === 'object' && pkg !== null && 'version' in pkg) {
       const { version } = pkg
@@ -206,11 +206,11 @@ function commitsPastTag(tag: string, branch: string): Commit[] {
 async function main(): Promise<void> {
   const [requirements, pypi] = await Promise.all([
     fetchText(
-      'https://raw.githubusercontent.com/comfyanonymous/ComfyUI/master/requirements.txt'
+      'https://raw.githubusercontent.com/comfyanonymous/ComfyUI/master/requirements.txt',
     ),
     fetchText('https://pypi.org/pypi/comfyui-frontend-package/json').then(
-      (t) => JSON.parse(t) as { releases: Record<string, unknown> }
-    )
+      (t) => JSON.parse(t) as { releases: Record<string, unknown> },
+    ),
   ])
 
   const pinned = parsePinnedVersion(requirements)
@@ -220,7 +220,7 @@ async function main(): Promise<void> {
   if (!published) throw new Error('Could not read any stable PyPI version')
 
   const linesToCheck = [
-    ...new Set([minorLineOf(pinned), minorLineOf(published)])
+    ...new Set([minorLineOf(pinned), minorLineOf(published)]),
   ]
     .filter((line): line is string => line !== null)
     .map(releaseBranchFor)
@@ -243,21 +243,21 @@ async function main(): Promise<void> {
 
     const minor = branch.replace('core/', '')
     const publishedOnLine = newestStableVersion(
-      Object.keys(pypi.releases).filter((v) => minorLineOf(v) === minor)
+      Object.keys(pypi.releases).filter((v) => minorLineOf(v) === minor),
     )
     const { findings } = evaluateLine({
       branch,
       latestTag,
       publishedVersion: publishedOnLine,
       commits: commitsPastTag(latestTag, branch),
-      justPublishedTag
+      justPublishedTag,
     })
     allFindings.push(...findings)
   }
 
   const pinnedLine = minorLineOf(pinned)
   const newestOnPinnedLine = newestStableVersion(
-    Object.keys(pypi.releases).filter((v) => minorLineOf(v) === pinnedLine)
+    Object.keys(pypi.releases).filter((v) => minorLineOf(v) === pinnedLine),
   )
   if (newestOnPinnedLine) {
     const pinFinding = evaluatePin({ pinned, newestOnPinnedLine })
@@ -275,7 +275,7 @@ async function main(): Promise<void> {
   }
 
   const strandedPinnedLine = allFindings.find(
-    (f) => f.kind === 'stranded-commits' && f.severity === 'failure'
+    (f) => f.kind === 'stranded-commits' && f.severity === 'failure',
   )
   if (process.env.GITHUB_OUTPUT && strandedPinnedLine) {
     const { branch } = strandedPinnedLine
@@ -285,19 +285,19 @@ async function main(): Promise<void> {
     if (shouldRequestDispatch({ latestTag, branchVersion })) {
       appendFileSync(
         process.env.GITHUB_OUTPUT,
-        `needs_patch_branch=${branch}\n`
+        `needs_patch_branch=${branch}\n`,
       )
     } else if (!latestTag || !branchVersion) {
       console.error(
         `Could not read ${!latestTag ? 'the newest tag' : 'package.json'} for ` +
           `${branch}; cannot prove a bump is not already pending, so not ` +
-          `requesting a dispatch.`
+          `requesting a dispatch.`,
       )
     } else {
       console.error(
         `${branch} is at ${branchVersion} but its newest tag is ${latestTag}: a ` +
           `bump already landed and was never released. Recover that release ` +
-          `rather than cutting another patch; not requesting a dispatch.`
+          `rather than cutting another patch; not requesting a dispatch.`,
       )
     }
   }

@@ -19,13 +19,13 @@ export interface StartScreenResults {
 export const NO_RESULTS: StartScreenResults = {
   recent: [],
   templates: [],
-  targets: []
+  targets: [],
 }
 
 export function groupStartScreenResults({
   recent,
   templates,
-  canAskAgent
+  canAskAgent,
 }: {
   recent: readonly RecentRow[]
   templates: readonly TemplateInfo[]
@@ -40,16 +40,16 @@ export function groupStartScreenResults({
       ...recentRows.map((row): StartScreenTarget => ({ kind: 'recent', row })),
       ...templateRows.map((template): StartScreenTarget => ({
         kind: 'template',
-        template
+        template,
       })),
-      ...(canAskAgent ? [{ kind: 'agent' } as const] : [])
-    ]
+      ...(canAskAgent ? [{ kind: 'agent' } as const] : []),
+    ],
   }
 }
 
 export function sameTarget(
   a: StartScreenTarget | null | undefined,
-  b: StartScreenTarget
+  b: StartScreenTarget,
 ): boolean {
   if (!a || a.kind !== b.kind) return false
   if (a.kind === 'template' && b.kind === 'template')
@@ -61,12 +61,12 @@ export function sameTarget(
 type Translate = (
   key: string,
   values?: Record<string, number>,
-  plural?: number
+  plural?: number,
 ) => string
 
 export function resultsAnnouncement(
   results: StartScreenResults,
-  t: Translate
+  t: Translate,
 ): string {
   const count = results.recent.length + results.templates.length
   const canAskAgent = results.targets.some(({ kind }) => kind === 'agent')

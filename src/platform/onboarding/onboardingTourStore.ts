@@ -7,7 +7,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   OnboardingTourNotStartedReason,
   OnboardingTourSkipReason,
-  OnboardingTourStepStage
+  OnboardingTourStepStage,
 } from '@comfyorg/telemetry/types'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -21,13 +21,13 @@ import {
   registerTourHolds,
   resolveSteps,
   tourDefinition,
-  tourHolds
+  tourHolds,
 } from './onboardingTours'
 import type {
   CoachId,
   CoachStep,
   EntryPath,
-  TourDefinition
+  TourDefinition,
 } from './onboardingTours'
 import { IDLE, isRunning, reduceTour, shownIdx } from './tourState'
 import type { RunId, TourEvent, TourState } from './tourState'
@@ -44,7 +44,7 @@ export type TourEnding =
     }
 
 async function resolveDefinition(
-  definition: TourDefinition
+  definition: TourDefinition,
 ): Promise<{ steps: CoachStep[]; reason?: OnboardingTourNotStartedReason }> {
   if (Array.isArray(definition)) return { steps: definition }
   try {
@@ -93,13 +93,13 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   }
 
   const steps = computed<CoachStep[]>(() =>
-    isRunning(state.value) ? state.value.steps : []
+    isRunning(state.value) ? state.value.steps : [],
   )
   const activeTour = computed<EntryPath | null>(() =>
-    state.value.phase === 'idle' ? null : state.value.tour
+    state.value.phase === 'idle' ? null : state.value.tour,
   )
   const tourStarted = computed(
-    () => state.value.phase !== 'idle' && state.value.phase !== 'committed'
+    () => state.value.phase !== 'idle' && state.value.phase !== 'committed',
   )
   const waitingForTarget = computed(() => state.value.phase === 'waiting')
   const stepSettled = computed(() => state.value.phase === 'showing')
@@ -107,12 +107,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const stepIdx = computed(() => shownIdx(state.value))
 
   const step = computed<CoachStep | null>(() =>
-    stepIdx.value === null ? null : (steps.value[stepIdx.value] ?? null)
+    stepIdx.value === null ? null : (steps.value[stepIdx.value] ?? null),
   )
   const isLast = computed(() => stepIdx.value === steps.value.length - 1)
 
   const countedSteps = computed<CoachStep[]>(() =>
-    steps.value.filter((s) => s.kind !== 'landing')
+    steps.value.filter((s) => s.kind !== 'landing'),
   )
   const countedStepsTotal = computed(() => countedSteps.value.length)
   const countedStepIdx = computed(() => {
@@ -120,7 +120,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     return s ? countedSteps.value.indexOf(s) : 0
   })
   const previousStep = computed<CoachStep | null>(() =>
-    stepIdx.value === null ? null : (steps.value[stepIdx.value - 1] ?? null)
+    stepIdx.value === null ? null : (steps.value[stepIdx.value - 1] ?? null),
   )
 
   const canGoBack = computed(() => {
@@ -137,7 +137,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     stage: OnboardingTourStepStage,
     skipReason?: OnboardingTourSkipReason,
     reported: CoachStep | null = step.value,
-    { tour, counted } = snapshot()
+    { tour, counted } = snapshot(),
   ) {
     if (!tour) return
     const reportedIdx = reported ? counted.indexOf(reported) : -1
@@ -148,9 +148,9 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         reportedIdx >= 0 && {
           step_number: reportedIdx + 1,
           coach_id:
-            reported?.kind === 'spotlight' ? reported.coachId : undefined
+            reported?.kind === 'spotlight' ? reported.coachId : undefined,
         }),
-      ...(skipReason && { skip_reason: skipReason })
+      ...(skipReason && { skip_reason: skipReason }),
     })
   }
 
@@ -171,7 +171,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const skipLabel = computed(() =>
     step.value && te(stepKey('skip'))
       ? t(stepKey('skip'))
-      : t('onboardingCoachmarks.skip')
+      : t('onboardingCoachmarks.skip'),
   )
 
   const backLabel = computed(() => t('onboardingCoachmarks.back'))
@@ -179,7 +179,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   function advanceInDirection(
     stepsList: CoachStep[],
     idx: number,
-    direction: 1 | -1
+    direction: 1 | -1,
   ) {
     if (direction === -1) {
       for (let i = idx - 1; i >= 0; i--) {
@@ -215,7 +215,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     stepsList: CoachStep[],
     idx: number,
     nextStep: CoachStep,
-    direction: 1 | -1
+    direction: 1 | -1,
   ): boolean {
     if (!isStepApplicable(nextStep)) {
       advanceInDirection(stepsList, idx, direction)
@@ -259,7 +259,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       const found = await waitForTarget(
         nextStep.coachId,
         signal,
-        DEFER_TIMEOUT_MS
+        DEFER_TIMEOUT_MS,
       )
       clearPendingWait(nextStep)
       if (superseded()) return
@@ -293,10 +293,10 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     finish('skipped', {
       markSeen: false,
       skipReason: 'target_timeout',
-      reported: step
+      reported: step,
     })
     useToast().error(t('g.error'), {
-      description: t('onboardingCoachmarks.loadError')
+      description: t('onboardingCoachmarks.loadError'),
     })
   }
   const lostTarget = computed(() => {
@@ -313,7 +313,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   function stepIntoPrunedList(
     filtered: CoachStep[],
     beforeCount: number,
-    direction: 1 | -1
+    direction: 1 | -1,
   ) {
     if (direction === -1 && beforeCount > 0) {
       void showStep(beforeCount - 1, -1)
@@ -330,7 +330,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     stepsList: CoachStep[],
     fromIdx: number | null,
     filteredLength: number,
-    direction: 1 | -1 = 1
+    direction: 1 | -1 = 1,
   ): number | null {
     if (fromIdx === null) return null
     const before = countApplicableBefore(stepsList, fromIdx)
@@ -341,7 +341,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   }
 
   function currentStepPosition(
-    current: Extract<TourState, { steps: CoachStep[] }>
+    current: Extract<TourState, { steps: CoachStep[] }>,
   ): number {
     if (current.phase === 'showing') return current.idx
     if (current.phase === 'entering') return current.toIdx
@@ -349,7 +349,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   }
 
   function shouldPostponeFirstRun(
-    current: Extract<TourState, { steps: CoachStep[] }>
+    current: Extract<TourState, { steps: CoachStep[] }>,
   ): boolean {
     return (
       current.tour === 'firstRun' &&
@@ -361,7 +361,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
 
   function pruneWaitingStep(
     current: Extract<TourState, { phase: 'waiting' }>,
-    filtered: CoachStep[]
+    filtered: CoachStep[],
   ) {
     const awaited = pendingWait
     dispatch({
@@ -372,22 +372,22 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         current.steps,
         current.fromIdx,
         filtered.length,
-        awaited?.direction ?? 1
-      )
+        awaited?.direction ?? 1,
+      ),
     })
     if (awaited && !isStepApplicable(awaited.step)) {
       pendingWait = null
       stepIntoPrunedList(
         filtered,
         countApplicableBefore(current.steps, awaited.idx),
-        awaited.direction
+        awaited.direction,
       )
     }
   }
 
   function pruneActiveStep(
     current: Extract<TourState, { phase: 'showing' | 'entering' }>,
-    filtered: CoachStep[]
+    filtered: CoachStep[],
   ) {
     const activeIdx = current.phase === 'showing' ? current.idx : current.toIdx
     const beforeCount = countApplicableBefore(current.steps, activeIdx)
@@ -400,8 +400,8 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         ? beforeCount
         : Math.min(beforeCount, filtered.length - 1),
       ...(current.phase === 'entering' && {
-        fromIdx: remapFromIdx(current.steps, current.fromIdx, filtered.length)
-      })
+        fromIdx: remapFromIdx(current.steps, current.fromIdx, filtered.length),
+      }),
     })
     if (!activeApplicable) stepIntoPrunedList(filtered, beforeCount, 1)
   }
@@ -427,7 +427,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     () => can('project.queue', 'write_own'),
     (allowed) => {
       if (!allowed) pruneInapplicableSteps()
-    }
+    },
   )
 
   watch(lostTarget, (lost) => {
@@ -471,12 +471,12 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     {
       markSeen = true,
       skipReason = 'user',
-      reported
+      reported,
     }: {
       markSeen?: boolean
       skipReason?: OnboardingTourSkipReason
       reported?: CoachStep
-    } = {}
+    } = {},
   ) {
     const run = currentRun()
     if (run === null) return
@@ -494,7 +494,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       outcome,
       outcome === 'skipped' ? skipReason : undefined,
       reportedStep,
-      ending
+      ending,
     )
     stepController?.abort()
     if (markSeen && ending.tour) markTourSeen(ending.tour)
@@ -508,7 +508,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
       (visible) => {
         if (visible) void startTour(entryPath)
       },
-      { immediate: true }
+      { immediate: true },
     )
   }
 
@@ -519,7 +519,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
         if (holding || activeTour.value !== entryPath) return
         finish('skipped', { markSeen: false, skipReason: 'trigger_lost' })
         startEligibleTours()
-      }
+      },
     )
   }
 
@@ -572,7 +572,7 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     }
     const resolved = resolveSteps(
       built.steps.filter(isStepApplicable),
-      targetMounted
+      targetMounted,
     )
     if (!resolved.length) {
       dispatch({ type: 'resolvedEmpty', run })
@@ -588,14 +588,14 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
   const reportedNotStarted = new Set<EntryPath>()
   function reportNotStarted(
     entryPath: EntryPath,
-    reason: OnboardingTourNotStartedReason
+    reason: OnboardingTourNotStartedReason,
   ) {
     if (reportedNotStarted.has(entryPath)) return
     reportedNotStarted.add(entryPath)
     telemetry?.trackOnboardingTour('not_started', {
       tour: entryPath,
       step_count: 0,
-      not_started_reason: reason
+      not_started_reason: reason,
     })
   }
 
@@ -634,6 +634,6 @@ export const useOnboardingTourStore = defineStore('onboardingTour', () => {
     next,
     back,
     skip,
-    postpone
+    postpone,
   }
 })

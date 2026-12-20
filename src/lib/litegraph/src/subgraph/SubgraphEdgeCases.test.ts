@@ -6,7 +6,7 @@ import {
   createNestedSubgraphs,
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
 
 beforeEach(() => {
@@ -61,7 +61,7 @@ describe('SubgraphEdgeCases - Invalid States', () => {
     const fakeInput = {
       name: 'fake',
       type: 'number',
-      disconnect: () => {}
+      disconnect: () => {},
     } as Partial<Parameters<typeof subgraph.removeInput>[0]> as Parameters<
       typeof subgraph.removeInput
     >[0]
@@ -77,7 +77,7 @@ describe('SubgraphEdgeCases - Invalid States', () => {
     const fakeOutput = {
       name: 'fake',
       type: 'number',
-      disconnect: () => {}
+      disconnect: () => {},
     } as Partial<Parameters<typeof subgraph.removeOutput>[0]> as Parameters<
       typeof subgraph.removeOutput
     >[0]
@@ -183,7 +183,7 @@ describe('SubgraphEdgeCases - Boundary Conditions', () => {
     const subgraph = createTestSubgraph({
       inputs: [{ name: 'single_in', type: 'number' }],
       outputs: [{ name: 'single_out', type: 'number' }],
-      nodeCount: 1
+      nodeCount: 1,
     })
 
     const subgraphNode = createTestSubgraphNode(subgraph)

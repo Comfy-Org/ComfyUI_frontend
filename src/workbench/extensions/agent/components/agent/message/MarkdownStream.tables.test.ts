@@ -14,7 +14,7 @@ const TABLE = [
   '| Krea | logo_krea | 1024×1024 |',
   '| MOSS | logo_moss | 1280×720 |',
   '',
-  'Run the keyframe stage first.'
+  'Run the keyframe stage first.',
 ].join('\n')
 
 function setTableOverflow(overflowing: boolean) {
@@ -24,17 +24,17 @@ function setTableOverflow(overflowing: boolean) {
         this.classList.contains('agent-markdown-table-scroll')
         ? 600
         : 0
-    }
+    },
   )
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
-    overflowing ? 300 : 0
+    overflowing ? 300 : 0,
   )
 }
 
 function renderReply(text = TABLE) {
   return render(MarkdownStream, {
     props: { text },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -51,11 +51,11 @@ describe('MarkdownStream wide tables', () => {
     setTableOverflow(true)
     renderReply()
     expect(
-      await screen.findByRole('button', { name: 'Expand table' })
+      await screen.findByRole('button', { name: 'Expand table' }),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Copy table' })).toBeVisible()
     expect(
-      screen.getByRole('region', { name: 'Scrollable table' })
+      screen.getByRole('region', { name: 'Scrollable table' }),
     ).toContainElement(screen.getByRole('table'))
     expect(screen.getByText('Run the keyframe stage first.')).toBeVisible()
   })
@@ -66,10 +66,10 @@ describe('MarkdownStream wide tables', () => {
     renderReply()
     await user.click(await screen.findByRole('button', { name: 'Copy table' }))
     expect(await navigator.clipboard.readText()).toBe(
-      'Model\tSaved file\tSize\nKrea\tlogo_krea\t1024×1024\nMOSS\tlogo_moss\t1280×720'
+      'Model\tSaved file\tSize\nKrea\tlogo_krea\t1024×1024\nMOSS\tlogo_moss\t1280×720',
     )
     expect(
-      screen.getByRole('button', { name: 'Copy table' })
+      screen.getByRole('button', { name: 'Copy table' }),
     ).toHaveTextContent('Copied!')
   })
 
@@ -78,14 +78,14 @@ describe('MarkdownStream wide tables', () => {
     const user = userEvent.setup()
     renderReply()
     await user.click(
-      await screen.findByRole('button', { name: 'Expand table' })
+      await screen.findByRole('button', { name: 'Expand table' }),
     )
     const dialog = await screen.findByRole('dialog', { name: 'Table' })
     expect(
-      within(dialog).getByRole('cell', { name: '1280×720' })
+      within(dialog).getByRole('cell', { name: '1280×720' }),
     ).toBeInTheDocument()
     expect(
-      within(dialog).getByRole('button', { name: 'Copy table' })
+      within(dialog).getByRole('button', { name: 'Copy table' }),
     ).toBeInTheDocument()
 
     await user.keyboard('{Escape}')
@@ -97,12 +97,12 @@ describe('MarkdownStream wide tables', () => {
     setTableOverflow(true)
     const user = userEvent.setup()
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
-      new Error('denied')
+      new Error('denied'),
     )
     const execCommand = vi.fn(() => false)
     Object.defineProperty(document, 'execCommand', {
       configurable: true,
-      value: execCommand
+      value: execCommand,
     })
     onTestFinished(() => {
       Reflect.deleteProperty(document, 'execCommand')
@@ -120,7 +120,7 @@ describe('MarkdownStream wide tables', () => {
     const user = userEvent.setup()
     renderReply()
     await user.click(
-      await screen.findByRole('button', { name: 'Expand table' })
+      await screen.findByRole('button', { name: 'Expand table' }),
     )
     const dialog = await screen.findByRole('dialog', { name: 'Table' })
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))

@@ -11,8 +11,8 @@ describe('normalizeEmail', () => {
     {
       name: 'a padded mixed-case email',
       input: '  Alice@Example.COM  ',
-      expected: 'alice@example.com'
-    }
+      expected: 'alice@example.com',
+    },
   ])('normalizes $name', ({ input, expected }) => {
     expect(normalizeEmail(input)).toBe(expected)
   })

@@ -5,7 +5,7 @@ import {
   CollapsibleTrigger,
   PopoverArrow,
   PopoverRoot,
-  PopoverTrigger
+  PopoverTrigger,
 } from 'reka-ui'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'

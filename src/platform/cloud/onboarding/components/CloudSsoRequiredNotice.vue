@@ -38,6 +38,6 @@ const { t } = useI18n()
 const { knownEmail, leaving, continueWithSso } = useContinueWithSso(() => ({
   email,
   returnTo,
-  organizationId
+  organizationId,
 }))
 </script>

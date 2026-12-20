@@ -8,7 +8,7 @@ import {
   capturePreservedQuery,
   clearPreservedQuery,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -29,7 +29,7 @@ type TopUpLinkAction = 'none' | 'strip' | 'refuse' | 'open'
 
 export function topUpLinkAction({
   param,
-  workspaceLinkRefused
+  workspaceLinkRefused,
 }: {
   param: unknown
   workspaceLinkRefused: boolean
@@ -65,7 +65,7 @@ export function useTopUpUrlLoader() {
 
     telemetry?.trackAddApiCreditButtonClicked({ source: 'deep_link' })
     void showTopUpCreditsDialog({
-      source: paymentIntentSourceForAddCreditsClick('deep_link')
+      source: paymentIntentSourceForAddCreditsClick('deep_link'),
     })
   }
 
@@ -75,7 +75,7 @@ export function useTopUpUrlLoader() {
       mergePreservedQueryIntoQuery(NAMESPACE, route.query) ?? route.query
     const action = topUpLinkAction({
       param: query.topup,
-      workspaceLinkRefused
+      workspaceLinkRefused,
     })
     if (action === 'none') return
     if (action === 'open') await initialize()
@@ -86,6 +86,6 @@ export function useTopUpUrlLoader() {
   }
 
   return {
-    loadTopUpFromUrl
+    loadTopUpFromUrl,
   }
 }

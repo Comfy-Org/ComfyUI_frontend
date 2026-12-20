@@ -21,7 +21,7 @@ export type LGraphTriggerEvent =
 
 export const LGraphTriggerActions = [
   'node:property:changed',
-  'node:slot-label:changed'
+  'node:slot-label:changed',
 ] as const satisfies readonly LGraphTriggerEvent['type'][]
 
 export type LGraphTriggerAction = (typeof LGraphTriggerActions)[number]

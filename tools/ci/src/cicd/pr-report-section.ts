@@ -13,7 +13,7 @@ export function renderPrReportSection({
   status,
   notice,
   body,
-  summary = 'Details'
+  summary = 'Details',
 }: PrReportSection): string {
   const blocks = [`## ${icon} ${title}: ${status}`]
 
@@ -24,9 +24,9 @@ export function renderPrReportSection({
   if (trimmedBody) {
     blocks.push(
       ['<details>', `<summary>${summary}</summary>`, '', trimmedBody].join(
-        '\n'
+        '\n',
       ),
-      '</details>'
+      '</details>',
     )
   }
 

@@ -12,7 +12,7 @@ const {
   severity,
   closeLabel,
   closable,
-  class: customClass = ''
+  class: customClass = '',
 } = defineProps<
   {
     severity?: MessageVariants['severity']

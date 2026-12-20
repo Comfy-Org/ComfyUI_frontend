@@ -27,7 +27,7 @@ export function useRangeEditor({
   showMidpoint,
   contentInsetX,
   handleCenterOffsetX,
-  onEditEnd
+  onEditEnd,
 }: UseRangeEditorOptions) {
   const activeHandle = ref<HandleType | null>(null)
   let cleanupDrag: (() => void) | null = null
@@ -42,7 +42,7 @@ export function useRangeEditor({
 
   function pointerToValue(
     e: PointerEvent,
-    handle: HandleType | null = null
+    handle: HandleType | null = null,
   ): number {
     const el = trackRef.value
     if (!el) return valueMin.value
@@ -55,7 +55,7 @@ export function useRangeEditor({
     const normalized = clamp(
       (e.clientX + grabShiftFor(handle) - rect.left - inset) / contentWidth,
       0,
-      1
+      1,
     )
     return denormalize(normalized, valueMin.value, valueMax.value)
   }
@@ -136,6 +136,6 @@ export function useRangeEditor({
   return {
     handleTrackPointerDown,
     startDrag,
-    activeHandle
+    activeHandle,
   }
 }

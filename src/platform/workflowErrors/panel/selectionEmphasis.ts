@@ -13,13 +13,13 @@ export function selectionEmphasisClass(highlighted: boolean | undefined) {
 
 export function someNodeTypeInSelection(
   nodeTypes: MissingNodeType[],
-  nodeIds: Set<string> | undefined
+  nodeIds: Set<string> | undefined,
 ): boolean {
   if (!nodeIds?.size) return false
   return nodeTypes.some(
     (nodeType) =>
       typeof nodeType !== 'string' &&
       nodeType.nodeId != null &&
-      nodeIds.has(String(nodeType.nodeId))
+      nodeIds.has(String(nodeType.nodeId)),
   )
 }

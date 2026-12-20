@@ -7,7 +7,7 @@ import type { EcosystemSimulacra, WorkspaceStore } from '@e2e/types/globals'
 type SimulacraRecord = Omit<EcosystemSimulacra, 'timersHeld' | 'releaseTimers'>
 
 export function readEcosystemSimulacra(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<SimulacraRecord> {
   return comfyPage.page.evaluate(() => {
     const {
@@ -18,7 +18,7 @@ export function readEcosystemSimulacra(
       added,
       removed,
       timerErrors,
-      navigation
+      navigation,
     } = window.__ecosystemSimulacra!
     return {
       lifecycle,
@@ -28,7 +28,7 @@ export function readEcosystemSimulacra(
       added,
       removed,
       timerErrors,
-      navigation: { groups: navigation.groups }
+      navigation: { groups: navigation.groups },
     }
   })
 }
@@ -39,7 +39,7 @@ export function activeRootId(comfyPage: ComfyPage): Promise<string> {
 
 export function undoWorkflowInBackground(
   comfyPage: ComfyPage,
-  index: number
+  index: number,
 ): Promise<void> {
   return comfyPage.page.evaluate(async (index) => {
     const store = (window.app!.extensionManager as WorkspaceStore).workflow
@@ -53,7 +53,7 @@ export function captureUndoCheckpoint(comfyPage: ComfyPage): Promise<void> {
   return comfyPage.page.evaluate(() =>
     (
       window.app!.extensionManager as WorkspaceStore
-    ).workflow.activeWorkflow?.changeTracker.captureCanvasState()
+    ).workflow.activeWorkflow?.changeTracker.captureCanvasState(),
   )
 }
 
@@ -61,19 +61,19 @@ export function undoQueueLength(comfyPage: ComfyPage): Promise<number> {
   return comfyPage.page.evaluate(
     () =>
       (window.app!.extensionManager as WorkspaceStore).workflow.activeWorkflow
-        ?.changeTracker.undoQueue.length ?? 0
+        ?.changeTracker.undoQueue.length ?? 0,
   )
 }
 
 export function releaseHeldTimers(comfyPage: ComfyPage): Promise<void> {
   return comfyPage.page.evaluate(() =>
-    window.__ecosystemSimulacra!.releaseTimers()
+    window.__ecosystemSimulacra!.releaseTimers(),
   )
 }
 
 export function heldTimerCount(comfyPage: ComfyPage): Promise<number> {
   return comfyPage.page.evaluate(() =>
-    window.__ecosystemSimulacra!.timersHeld()
+    window.__ecosystemSimulacra!.timersHeld(),
   )
 }
 
@@ -94,32 +94,32 @@ export function connectUnbatchToPreview(comfyPage: ComfyPage): Promise<void> {
 }
 
 export function linkCountsByOpenWorkflow(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<number[]> {
   return comfyPage.page.evaluate(() =>
     (window.app!.extensionManager as WorkspaceStore).workflow.openWorkflows.map(
-      (workflow) => workflow.graph?.links.size ?? -1
-    )
+      (workflow) => workflow.graph?.links.size ?? -1,
+    ),
   )
 }
 
 export function startLatentPreviewOnNode(
   comfyPage: ComfyPage,
-  nodeId: string
+  nodeId: string,
 ): Promise<void> {
   return comfyPage.page.evaluate((id) => {
     EventTarget.prototype.dispatchEvent.call(
       window.app!.api,
       new CustomEvent('VHS_latentpreview', {
-        detail: { id, length: 1, rate: 8 }
-      })
+        detail: { id, length: 1, rate: 8 },
+      }),
     )
   }, nodeId)
 }
 
 export function latentPreviewWidgetsByOpenWorkflow(
   comfyPage: ComfyPage,
-  nodeId: string
+  nodeId: string,
 ): Promise<boolean[]> {
   return comfyPage.page.evaluate(
     (id) =>
@@ -129,19 +129,19 @@ export function latentPreviewWidgetsByOpenWorkflow(
         (workflow) =>
           !!workflow.graph
             ?.getNodeById(id)
-            ?.widgets?.some((widget) => widget.name === 'vhslatentpreview')
+            ?.widgets?.some((widget) => widget.name === 'vhslatentpreview'),
       ),
-    toNodeId(nodeId)
+    toNodeId(nodeId),
   )
 }
 
 export function queueUnbatchTypeChange(
   comfyPage: ComfyPage,
-  type: string
+  type: string,
 ): Promise<void> {
   return comfyPage.page.evaluate((type) => {
     const unbatch = window.app!.rootGraph.nodes.find(
-      (node) => node.type === 'DevToolsSimulacraUnbatch'
+      (node) => node.type === 'DevToolsSimulacraUnbatch',
     )
     const changeOutputType: unknown = unbatch
       ? Reflect.get(unbatch, 'changeOutputType')
@@ -154,7 +154,7 @@ export function queueUnbatchTypeChange(
 
 export function seedNavigationGroups(
   comfyPage: ComfyPage,
-  groups: unknown[]
+  groups: unknown[],
 ): Promise<void> {
   return comfyPage.page.evaluate((groups) => {
     window.__ecosystemSimulacra!.navigation.groups = groups
@@ -172,6 +172,6 @@ export function addPreMatchTypeVhsUnbatch(objectInfo: ObjectInfoResponse) {
     input: { required: { batched: ['*'] } },
     output: ['*'],
     output_name: ['unbatched'],
-    output_is_list: [false]
+    output_is_list: [false],
   }
 }

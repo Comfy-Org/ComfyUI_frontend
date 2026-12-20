@@ -33,28 +33,28 @@ vi.mock(import('@/scripts/api'))
 beforeEach(() => {
   vi.mocked(api.getServerFeature).mockReturnValue(false)
   vi.mocked(api.internalURL).mockImplementation(
-    (path) => `mock-internal-url${path}`
+    (path) => `mock-internal-url${path}`,
   )
   vi.mocked(api.fileURL).mockImplementation((path) => `mock-file-url${path}`)
   vi.mocked(api.apiURL).mockImplementation((path) => `mock-api-url${path}`)
   vi.mocked(api.fetchApi).mockImplementation(async () =>
-    Response.json({ name: 'kitten_cop.mp4', type: 'input' })
+    Response.json({ name: 'kitten_cop.mp4', type: 'input' }),
   )
 })
 
 const { mockLoadedWorkflow } = vi.hoisted(
   (): { mockLoadedWorkflow: { value: { key: string } | undefined } } => ({
     mockLoadedWorkflow: {
-      value: { key: 'loaded-template' }
-    }
-  })
+      value: { key: 'loaded-template' },
+    },
+  }),
 )
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
   app: {
     loadGraphData: vi.fn(() => Promise.resolve(mockLoadedWorkflow.value)),
-    reloadNodeDefs: vi.fn(async () => {})
-  }
+    reloadNodeDefs: vi.fn(async () => {}),
+  },
 }))
 
 function mountTemplateWorkflows() {
@@ -64,9 +64,9 @@ function mountTemplateWorkflows() {
       setup() {
         loader = useTemplateWorkflows()
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   assert.exists(loader)
   return { loader, unmount }
@@ -74,19 +74,19 @@ function mountTemplateWorkflows() {
 
 const { mockIsCloud, mockTrackTemplate } = vi.hoisted(() => ({
   mockIsCloud: { value: true },
-  mockTrackTemplate: vi.fn()
+  mockTrackTemplate: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@comfyorg/telemetry'), () => ({
   useTelemetry: () =>
-    mockIsCloud.value ? { trackTemplate: mockTrackTemplate } : null
+    mockIsCloud.value ? { trackTemplate: mockTrackTemplate } : null,
 }))
 
 const { mockDistributionIsCloud, mockDistributionIsDesktop } = vi.hoisted(
   () => ({
     mockDistributionIsCloud: { value: false },
-    mockDistributionIsDesktop: { value: false }
-  })
+    mockDistributionIsDesktop: { value: false },
+  }),
 )
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -95,7 +95,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isCloud() {
     return mockDistributionIsCloud.value
-  }
+  },
 }))
 
 function createDesktopBridge() {
@@ -109,8 +109,8 @@ function createDesktopBridge() {
         filename: 'kitten_cop.mp4',
         mediaType: 'video',
         previewUrl: 'https://example.com/kitten_cop.mp4',
-        availability: 'missing'
-      }
+        availability: 'missing',
+      },
     ]),
     downloadTemplateInputAsset: vi.fn<
       NonNullable<ComfyDesktop2Bridge['downloadTemplateInputAsset']>
@@ -120,19 +120,19 @@ function createDesktopBridge() {
         downloadId: 'kitten-download',
         filename: 'kitten_cop.mp4',
         progress: 0,
-        status: 'pending'
-      }
-    }))
+        status: 'pending',
+      },
+    })),
   } satisfies ComfyDesktop2Bridge
 }
 
 const { mockGraphSync } = vi.hoisted(() => ({
-  mockGraphSync: { syncCompletedTemplateInputsWithCurrentGraph: vi.fn() }
+  mockGraphSync: { syncCompletedTemplateInputsWithCurrentGraph: vi.fn() },
 }))
 
 vi.mock(
   import('@/platform/workflow/templates/composables/useTemplateInputDownloadGraphSync'),
-  () => mockGraphSync
+  () => mockGraphSync,
 )
 
 const loadableWorkflow = {
@@ -140,7 +140,7 @@ const loadableWorkflow = {
   last_node_id: 0,
   last_link_id: 0,
   nodes: [],
-  links: []
+  links: [],
 }
 
 type MockWorkflowTemplatesStore = ReturnType<typeof useWorkflowTemplatesStore>
@@ -158,7 +158,7 @@ describe('useTemplateWorkflows', () => {
 
   beforeEach(() => {
     vi.mocked(fetch).mockImplementation(async () =>
-      Response.json(loadableWorkflow)
+      Response.json(loadableWorkflow),
     )
     mockIsCloud.value = true
     mockDistributionIsCloud.value = false
@@ -167,7 +167,7 @@ describe('useTemplateWorkflows', () => {
 
     mockWorkflowTemplatesStore = useWorkflowTemplatesStore()
     vi.mocked(
-      mockWorkflowTemplatesStore.loadWorkflowTemplates
+      mockWorkflowTemplatesStore.loadWorkflowTemplates,
     ).mockResolvedValue(undefined)
     Object.assign(mockWorkflowTemplatesStore, {
       isLoaded: false,
@@ -187,16 +187,16 @@ describe('useTemplateWorkflows', () => {
                   mediaSubtype: 'jpg',
                   sourceModule: 'default',
                   localizedTitle: 'Template 1',
-                  description: 'Template 1 description'
+                  description: 'Template 1 description',
                 },
                 {
                   name: 'template2',
                   mediaType: 'image',
                   mediaSubtype: 'jpg',
                   sourceModule: 'custom-module',
-                  description: 'A custom template'
-                }
-              ]
+                  description: 'A custom template',
+                },
+              ],
             },
             {
               moduleName: 'default',
@@ -209,13 +209,13 @@ describe('useTemplateWorkflows', () => {
                   mediaSubtype: 'jpg',
                   localizedTitle: 'Template 1',
                   localizedDescription: 'A default template',
-                  description: 'Template 1 description'
-                }
-              ]
-            }
-          ]
-        }
-      ]
+                  description: 'Template 1 description',
+                },
+              ],
+            },
+          ],
+        },
+      ],
     })
   })
 
@@ -234,15 +234,15 @@ describe('useTemplateWorkflows', () => {
 
     expect(await loader.loadTemplates()).toBe(false)
     expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-      'not-started'
+      'not-started',
     )
 
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
         title: i18n.global.t('g.error'),
-        description: i18n.global.t('templateWorkflows.error.loading')
-      })
+        description: i18n.global.t('templateWorkflows.error.loading'),
+      }),
     ])
     expect(fetch).not.toHaveBeenCalled()
     expect(app.loadGraphData).not.toHaveBeenCalled()
@@ -256,7 +256,7 @@ describe('useTemplateWorkflows', () => {
     selectFirstTemplateCategory()
 
     expect(selectedTemplate.value).toEqual(
-      mockWorkflowTemplatesStore.groupedTemplates[0].modules[0]
+      mockWorkflowTemplatesStore.groupedTemplates[0].modules[0],
     )
   })
 
@@ -265,7 +265,7 @@ describe('useTemplateWorkflows', () => {
     const { loader } = mountTemplateWorkflows()
 
     expect(await loader.loadWorkflowTemplate('missing', 'all')).toBe(
-      'not-started'
+      'not-started',
     )
 
     expect(useToast().toasts).toEqual([
@@ -273,9 +273,9 @@ describe('useTemplateWorkflows', () => {
         kind: 'error',
         title: i18n.global.t('g.error'),
         description: i18n.global.t('templateWorkflows.error.templateNotFound', {
-          templateName: 'missing'
-        })
-      })
+          templateName: 'missing',
+        }),
+      }),
     ])
     expect(fetch).not.toHaveBeenCalled()
     expect(app.loadGraphData).not.toHaveBeenCalled()
@@ -300,7 +300,7 @@ describe('useTemplateWorkflows', () => {
       name: 'test-template',
       mediaSubtype: 'jpg',
       mediaType: 'image',
-      description: 'Test template'
+      description: 'Test template',
     }
 
     const url = getTemplateThumbnailUrl(template, 'default', '1')
@@ -314,13 +314,13 @@ describe('useTemplateWorkflows', () => {
       name: 'test-template',
       mediaSubtype: 'jpg',
       mediaType: 'image',
-      description: 'Test template'
+      description: 'Test template',
     }
 
     const url = getTemplateThumbnailUrl(template, 'custom-module')
 
     expect(url).toBe(
-      'mock-api-url/workflow_templates/custom-module/test-template.jpg'
+      'mock-api-url/workflow_templates/custom-module/test-template.jpg',
     )
   })
 
@@ -333,9 +333,9 @@ describe('useTemplateWorkflows', () => {
         localizedTitle: 'Localized Title',
         mediaType: 'image',
         mediaSubtype: 'jpg',
-        description: 'Test'
+        description: 'Test',
       },
-      'default'
+      'default',
     )
     expect(titleWithLocalized).toBe('Localized Title')
 
@@ -345,9 +345,9 @@ describe('useTemplateWorkflows', () => {
         title: 'Title',
         mediaType: 'image',
         mediaSubtype: 'jpg',
-        description: 'Test'
+        description: 'Test',
       },
-      'default'
+      'default',
     )
     expect(titleWithFallback).toBe('Title')
 
@@ -357,9 +357,9 @@ describe('useTemplateWorkflows', () => {
         title: 'Custom Title',
         mediaType: 'image',
         mediaSubtype: 'jpg',
-        description: 'Test'
+        description: 'Test',
       },
-      'custom-module'
+      'custom-module',
     )
     expect(customTitle).toBe('Custom Title')
 
@@ -368,9 +368,9 @@ describe('useTemplateWorkflows', () => {
         name: 'name-only',
         mediaType: 'image',
         mediaSubtype: 'jpg',
-        description: 'Test'
+        description: 'Test',
       },
-      'custom-module'
+      'custom-module',
     )
     expect(nameOnly).toBe('name-only')
   })
@@ -383,7 +383,7 @@ describe('useTemplateWorkflows', () => {
       localizedDescription: 'Localized Description',
       mediaType: 'image',
       mediaSubtype: 'jpg',
-      description: 'Test'
+      description: 'Test',
     })
     expect(descWithLocalized).toBe('Localized Description')
 
@@ -391,7 +391,7 @@ describe('useTemplateWorkflows', () => {
       name: 'test',
       description: 'custom-template_description',
       mediaType: 'image',
-      mediaSubtype: 'jpg'
+      mediaSubtype: 'jpg',
     })
     expect(customDesc).toBe('custom template description')
   })
@@ -409,15 +409,15 @@ describe('useTemplateWorkflows', () => {
     expect(fetch).toHaveBeenCalledWith(
       'mock-file-url/templates/template1.json',
       {
-        signal: expect.any(AbortSignal)
-      }
+        signal: expect.any(AbortSignal),
+      },
     )
     expect(loadingTemplateId.value).toBe(null)
   })
 
   it.for([
     { sourceModule: 'default', expectedCalls: 1 },
-    { sourceModule: 'some-extension', expectedCalls: 0 }
+    { sourceModule: 'some-extension', expectedCalls: 0 },
   ])(
     'starts $expectedCalls native input downloads for $sourceModule',
     async ({ sourceModule, expectedCalls }) => {
@@ -427,19 +427,19 @@ describe('useTemplateWorkflows', () => {
       mockWorkflowTemplatesStore.isLoaded = true
       const prepared = await loader.prepareWorkflowTemplate(
         'template1',
-        sourceModule
+        sourceModule,
       )
       assert.exists(prepared)
 
       await loader.openPreparedWorkflowTemplate(prepared, {
-        downloadAssets: true
+        downloadAssets: true,
       })
       await flushPromises()
 
       expect(bridge.downloadTemplateInputAsset).toHaveBeenCalledTimes(
-        expectedCalls
+        expectedCalls,
       )
-    }
+    },
   )
 
   it('rebinds completed inputs against the graph it just loaded', async () => {
@@ -450,7 +450,7 @@ describe('useTemplateWorkflows', () => {
     await flushPromises()
 
     expect(
-      mockGraphSync.syncCompletedTemplateInputsWithCurrentGraph
+      mockGraphSync.syncCompletedTemplateInputsWithCurrentGraph,
     ).toHaveBeenCalledOnce()
   })
 
@@ -466,8 +466,8 @@ describe('useTemplateWorkflows', () => {
     expect(fetch).toHaveBeenCalledWith(
       'mock-file-url/templates/template1.json',
       {
-        signal: expect.any(AbortSignal)
-      }
+        signal: expect.any(AbortSignal),
+      },
     )
   })
 
@@ -480,7 +480,7 @@ describe('useTemplateWorkflows', () => {
 
     expect(mockTrackTemplate).toHaveBeenCalledWith({
       workflow_name: 'template1',
-      template_source: 'default'
+      template_source: 'default',
     })
   })
 
@@ -488,7 +488,7 @@ describe('useTemplateWorkflows', () => {
     const { loadWorkflowTemplate } = mountTemplateWorkflows().loader
     vi.mocked(mockWorkflowTemplatesStore.catalogTelemetry).mockReturnValue({
       template_catalog_source: 'cache',
-      template_catalog_version: 'snap-1'
+      template_catalog_version: 'snap-1',
     })
 
     mockWorkflowTemplatesStore.isLoaded = true
@@ -499,7 +499,7 @@ describe('useTemplateWorkflows', () => {
       workflow_name: 'template1',
       template_source: 'default',
       template_catalog_source: 'cache',
-      template_catalog_version: 'snap-1'
+      template_catalog_version: 'snap-1',
     })
   })
 
@@ -520,7 +520,7 @@ describe('useTemplateWorkflows', () => {
     return {
       name,
       sourceModule: 'default',
-      isPartnerNode
+      isPartnerNode,
     } as Partial<EnhancedTemplateLike> as EnhancedTemplateLike
   }
 
@@ -532,7 +532,7 @@ describe('useTemplateWorkflows', () => {
     await loadWorkflowTemplate('template1', 'default')
 
     expect(usePartnerNodesEducationStore().requestedForWorkflowKey).toBe(
-      'loaded-template'
+      'loaded-template',
     )
   })
 
@@ -547,7 +547,7 @@ describe('useTemplateWorkflows', () => {
     await loadWorkflowTemplate('template1', 'default')
 
     expect(usePartnerNodesEducationStore().requestedForWorkflowKey).toBe(
-      'previous-template'
+      'previous-template',
     )
   })
 
@@ -561,7 +561,7 @@ describe('useTemplateWorkflows', () => {
     await loadWorkflowTemplate('template1', 'default')
 
     expect(usePartnerNodesEducationStore().requestedForWorkflowKey).toBe(
-      'template-a'
+      'template-a',
     )
   })
 
@@ -580,12 +580,12 @@ describe('useTemplateWorkflows', () => {
     mockWorkflowTemplatesStore.isLoaded = true
     mockWorkflowTemplatesStore.enhancedTemplates.push(
       enhancedTemplate(true),
-      enhancedTemplate(false, 'template2')
+      enhancedTemplate(false, 'template2'),
     )
 
     await loadWorkflowTemplate('template1', 'default')
     expect(usePartnerNodesEducationStore().requestedForWorkflowKey).toBe(
-      'loaded-template'
+      'loaded-template',
     )
 
     await loadWorkflowTemplate('template2', 'default')
@@ -600,13 +600,13 @@ describe('useTemplateWorkflows', () => {
 
     const result = await loader.loadWorkflowTemplate(
       'error-template',
-      'default'
+      'default',
     )
 
     expect(result).toBe('not-started')
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'graph',
-      errorType: 'error_loading_template'
+      errorType: 'error_loading_template',
     })
     expect(loader.loadingTemplateId.value).toBeNull()
   })
@@ -615,11 +615,11 @@ describe('useTemplateWorkflows', () => {
     const { loader } = mountTemplateWorkflows()
     mockWorkflowTemplatesStore.isLoaded = true
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(JSON.stringify(loadableWorkflow), { status: 404 })
+      new Response(JSON.stringify(loadableWorkflow), { status: 404 }),
     )
 
     expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-      'not-started'
+      'not-started',
     )
 
     expect(app.loadGraphData).not.toHaveBeenCalled()
@@ -628,15 +628,15 @@ describe('useTemplateWorkflows', () => {
       {
         surface: 'graph',
         errorType: 'error_fetching_workflow_template',
-        tags: { template_id: 'template1', source_module: 'default' }
-      }
+        tags: { template_id: 'template1', source_module: 'default' },
+      },
     )
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'error',
         title: i18n.global.t('g.error'),
-        description: i18n.global.t('templateWorkflows.error.loading')
-      })
+        description: i18n.global.t('templateWorkflows.error.loading'),
+      }),
     )
   })
 
@@ -645,12 +645,12 @@ describe('useTemplateWorkflows', () => {
     mockWorkflowTemplatesStore.isLoaded = true
     const legacyWorkflow = {
       version: 0.4,
-      nodes: [{ id: 1, type: 'PreviewImage' }]
+      nodes: [{ id: 1, type: 'PreviewImage' }],
     }
     vi.mocked(fetch).mockResolvedValueOnce(Response.json(legacyWorkflow))
 
     expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-      'loaded'
+      'loaded',
     )
 
     expect(app.loadGraphData).toHaveBeenCalledWith(
@@ -658,13 +658,13 @@ describe('useTemplateWorkflows', () => {
       true,
       true,
       'template1',
-      { openSource: 'template', initiator: 'user' }
+      { openSource: 'template', initiator: 'user' },
     )
     expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
       surface: 'graph',
       errorType: 'error_validating_workflow_template_schema',
       level: 'warning',
-      tags: { template_id: 'template1', source_module: 'default' }
+      tags: { template_id: 'template1', source_module: 'default' },
     })
   })
 
@@ -681,8 +681,8 @@ describe('useTemplateWorkflows', () => {
         workflowUrl,
         thumbnailUrls: [
           '/api/v1/catalog/media/thumb-uid/1',
-          '/api/v1/catalog/media/thumb-uid/2'
-        ]
+          '/api/v1/catalog/media/thumb-uid/2',
+        ],
       }
     }
 
@@ -695,7 +695,7 @@ describe('useTemplateWorkflows', () => {
         name: 'the catalog answers',
         catalog: () => Response.json(loadableWorkflow),
         result: 'loaded',
-        urls: [`mock-file-url${catalogGraph}`]
+        urls: [`mock-file-url${catalogGraph}`],
       },
       {
         name: 'the catalog answers 503',
@@ -703,8 +703,8 @@ describe('useTemplateWorkflows', () => {
         result: 'loaded',
         urls: [
           `mock-file-url${catalogGraph}`,
-          'mock-file-url/templates/template1.json'
-        ]
+          'mock-file-url/templates/template1.json',
+        ],
       },
       {
         name: 'the catalog cannot be reached',
@@ -712,8 +712,8 @@ describe('useTemplateWorkflows', () => {
         result: 'loaded',
         urls: [
           `mock-file-url${catalogGraph}`,
-          'mock-file-url/templates/template1.json'
-        ]
+          'mock-file-url/templates/template1.json',
+        ],
       },
       {
         name: 'the catalog answers 404',
@@ -721,8 +721,8 @@ describe('useTemplateWorkflows', () => {
         result: 'loaded',
         urls: [
           `mock-file-url${catalogGraph}`,
-          'mock-file-url/templates/template1.json'
-        ]
+          'mock-file-url/templates/template1.json',
+        ],
       },
       {
         name: 'the catalog answers 403',
@@ -730,8 +730,8 @@ describe('useTemplateWorkflows', () => {
         result: 'loaded',
         urls: [
           `mock-file-url${catalogGraph}`,
-          'mock-file-url/templates/template1.json'
-        ]
+          'mock-file-url/templates/template1.json',
+        ],
       },
       {
         name: 'the catalog answers 429',
@@ -739,8 +739,8 @@ describe('useTemplateWorkflows', () => {
         result: 'loaded',
         urls: [
           `mock-file-url${catalogGraph}`,
-          'mock-file-url/templates/template1.json'
-        ]
+          'mock-file-url/templates/template1.json',
+        ],
       },
       {
         name: 'the catalog answers 410',
@@ -748,21 +748,21 @@ describe('useTemplateWorkflows', () => {
         result: 'loaded',
         urls: [
           `mock-file-url${catalogGraph}`,
-          'mock-file-url/templates/template1.json'
-        ]
-      }
+          'mock-file-url/templates/template1.json',
+        ],
+      },
     ])('opens $result when $name', async ({ catalog, result, urls }) => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(catalogGraph)]
+        enhancedTemplates: [catalogTemplate(catalogGraph)],
       })
       vi.mocked(fetch)
         .mockImplementationOnce(async () => catalog())
         .mockImplementation(async () => Response.json(loadableWorkflow))
 
       expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        result
+        result,
       )
       expect(fetchedUrls()).toEqual(urls)
     })
@@ -771,22 +771,22 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(catalogGraph)]
+        enhancedTemplates: [catalogTemplate(catalogGraph)],
       })
       const slowBody = Response.json(loadableWorkflow)
       vi.spyOn(slowBody, 'json').mockRejectedValue(
-        new DOMException('The operation timed out.', 'TimeoutError')
+        new DOMException('The operation timed out.', 'TimeoutError'),
       )
       vi.mocked(fetch)
         .mockResolvedValueOnce(slowBody)
         .mockImplementation(async () => Response.json(loadableWorkflow))
 
       expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
       expect(fetchedUrls()).toEqual([
         `mock-file-url${catalogGraph}`,
-        'mock-file-url/templates/template1.json'
+        'mock-file-url/templates/template1.json',
       ])
     })
 
@@ -794,16 +794,16 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(catalogGraph)]
+        enhancedTemplates: [catalogTemplate(catalogGraph)],
       })
       vi.mocked(fetch)
         .mockImplementationOnce(
           (_input, init) =>
             new Promise((_resolve, reject) => {
               init?.signal?.addEventListener('abort', () =>
-                reject(init.signal?.reason)
+                reject(init.signal?.reason),
               )
-            })
+            }),
         )
         .mockImplementation(async () => Response.json(loadableWorkflow))
 
@@ -815,7 +815,7 @@ describe('useTemplateWorkflows', () => {
       expect(await second).toBe('loaded')
       expect(fetchedUrls()).toEqual([
         `mock-file-url${catalogGraph}`,
-        `mock-file-url${catalogGraph}`
+        `mock-file-url${catalogGraph}`,
       ])
     })
 
@@ -823,18 +823,18 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(catalogGraph)]
+        enhancedTemplates: [catalogTemplate(catalogGraph)],
       })
       let englishIn: () => void = () => {}
       vi.mocked(
-        mockWorkflowTemplatesStore.resolveEnglishTemplates
+        mockWorkflowTemplatesStore.resolveEnglishTemplates,
       ).mockReturnValue(
         new Promise<void>((resolve) => {
           englishIn = resolve
-        })
+        }),
       )
       vi.mocked(fetch).mockImplementation(async () =>
-        Response.json(loadableWorkflow)
+        Response.json(loadableWorkflow),
       )
       const load = loader.loadWorkflowTemplate('template1', 'default')
       await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
@@ -845,7 +845,7 @@ describe('useTemplateWorkflows', () => {
       expect(await load).toBe('loaded')
       expect(app.loadGraphData).toHaveBeenCalledOnce()
       expect(
-        mockWorkflowTemplatesStore.resolveEnglishTemplates
+        mockWorkflowTemplatesStore.resolveEnglishTemplates,
       ).toHaveBeenCalledWith(['template1'])
     })
 
@@ -853,7 +853,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(catalogGraph)]
+        enhancedTemplates: [catalogTemplate(catalogGraph)],
       })
       const timeouts: { milliseconds: number; controller: AbortController }[] =
         []
@@ -868,9 +868,9 @@ describe('useTemplateWorkflows', () => {
           (_input, init) =>
             new Promise<Response>((_resolve, reject) => {
               init?.signal?.addEventListener('abort', () =>
-                reject(init.signal?.reason)
+                reject(init.signal?.reason),
               )
-            })
+            }),
         )
 
       let result: string | undefined
@@ -879,10 +879,10 @@ describe('useTemplateWorkflows', () => {
         .then((value) => (result = value))
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
       expect(timeouts.map(({ milliseconds }) => milliseconds)).toEqual([
-        10_000, 10_000
+        10_000, 10_000,
       ])
       timeouts[1].controller.abort(
-        new DOMException('The operation timed out.', 'TimeoutError')
+        new DOMException('The operation timed out.', 'TimeoutError'),
       )
       await settleMicrotasks()
 
@@ -890,8 +890,8 @@ describe('useTemplateWorkflows', () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          description: i18n.global.t('templateWorkflows.error.loading')
-        })
+          description: i18n.global.t('templateWorkflows.error.loading'),
+        }),
       )
     })
 
@@ -899,7 +899,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(catalogGraph)]
+        enhancedTemplates: [catalogTemplate(catalogGraph)],
       })
       const timeout = new AbortController()
       vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
@@ -908,9 +908,9 @@ describe('useTemplateWorkflows', () => {
           (_input, init) =>
             new Promise<Response>((_resolve, reject) => {
               init?.signal?.addEventListener('abort', () =>
-                reject(init.signal?.reason)
+                reject(init.signal?.reason),
               )
-            })
+            }),
         )
         .mockImplementation(async () => Response.json(loadableWorkflow))
 
@@ -921,35 +921,39 @@ describe('useTemplateWorkflows', () => {
       expect(await load).toBe('loaded')
       expect(fetchedUrls()).toEqual([
         `mock-file-url${catalogGraph}`,
-        'mock-file-url/templates/template1.json'
+        'mock-file-url/templates/template1.json',
       ])
     })
 
     it.for([
       'https://example.com/graph.json',
       '/api/v1/catalog/media/../../prompt',
-      '/templates/template1.json'
+      '/templates/template1.json',
     ])('uses the static graph for the link %s', async (workflowUrl) => {
       const { loader } = mountTemplateWorkflows()
       mockWorkflowTemplatesStore.isLoaded = true
       Object.assign(mockWorkflowTemplatesStore, {
-        enhancedTemplates: [catalogTemplate(workflowUrl)]
+        enhancedTemplates: [catalogTemplate(workflowUrl)],
       })
 
       expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
       expect(fetchedUrls()).toEqual(['mock-file-url/templates/template1.json'])
     })
 
     it.for([
       { index: '1', url: 'mock-file-url/api/v1/catalog/media/thumb-uid/1' },
-      { index: '2', url: 'mock-file-url/api/v1/catalog/media/thumb-uid/2' }
+      { index: '2', url: 'mock-file-url/api/v1/catalog/media/thumb-uid/2' },
     ])('shows catalog thumbnail $index', ({ index, url }) => {
       const { getTemplateThumbnailUrl } = mountTemplateWorkflows().loader
 
       expect(
-        getTemplateThumbnailUrl(catalogTemplate(catalogGraph), 'default', index)
+        getTemplateThumbnailUrl(
+          catalogTemplate(catalogGraph),
+          'default',
+          index,
+        ),
       ).toBe(url)
     })
 
@@ -958,7 +962,7 @@ describe('useTemplateWorkflows', () => {
       const template = { ...catalogTemplate(catalogGraph), thumbnailUrls: [] }
 
       expect(getTemplateThumbnailUrl(template, 'default', '1')).toBe(
-        'mock-file-url/templates/template1-1.webp'
+        'mock-file-url/templates/template1-1.webp',
       )
     })
   })
@@ -970,7 +974,7 @@ describe('useTemplateWorkflows', () => {
 
       const prepared = await loader.prepareWorkflowTemplate(
         'template1',
-        'default'
+        'default',
       )
 
       assert.exists(prepared)
@@ -989,7 +993,7 @@ describe('useTemplateWorkflows', () => {
 
       const prepared = await loader.prepareWorkflowTemplate(
         'template1',
-        'default'
+        'default',
       )
       assert.exists(prepared)
 
@@ -1005,12 +1009,12 @@ describe('useTemplateWorkflows', () => {
       mockWorkflowTemplatesStore.isLoaded = true
       const prepared = await loader.prepareWorkflowTemplate(
         'template1',
-        'default'
+        'default',
       )
       assert.exists(prepared)
 
       await expect(
-        loader.openPreparedWorkflowTemplate(prepared, { isReady: () => false })
+        loader.openPreparedWorkflowTemplate(prepared, { isReady: () => false }),
       ).resolves.toBe('not-started')
       expect(app.loadGraphData).not.toHaveBeenCalled()
     })
@@ -1021,13 +1025,13 @@ describe('useTemplateWorkflows', () => {
 
       const prepared = await loader.prepareWorkflowTemplate(
         'template1',
-        'default'
+        'default',
       )
       assert.exists(prepared)
       mockWorkflowTemplatesStore.startTemplateLoad('template2')
 
       expect(await loader.openPreparedWorkflowTemplate(prepared)).toBe(
-        'not-started'
+        'not-started',
       )
 
       expect(app.loadGraphData).not.toHaveBeenCalled()
@@ -1038,11 +1042,11 @@ describe('useTemplateWorkflows', () => {
     const { loader } = mountTemplateWorkflows()
     mockWorkflowTemplatesStore.isLoaded = true
     vi.mocked(fetch).mockResolvedValueOnce(
-      Response.json({ version: 0.4, nodes: [{}] })
+      Response.json({ version: 0.4, nodes: [{}] }),
     )
 
     expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-      'not-started'
+      'not-started',
     )
 
     expect(app.loadGraphData).not.toHaveBeenCalled()
@@ -1051,8 +1055,8 @@ describe('useTemplateWorkflows', () => {
       {
         surface: 'graph',
         errorType: 'error_validating_workflow_template',
-        tags: { template_id: 'template1', source_module: 'default' }
-      }
+        tags: { template_id: 'template1', source_module: 'default' },
+      },
     )
   })
 
@@ -1060,11 +1064,11 @@ describe('useTemplateWorkflows', () => {
     const { loader } = mountTemplateWorkflows()
     mockWorkflowTemplatesStore.isLoaded = true
     vi.mocked(fetch).mockResolvedValueOnce(
-      Response.json({ detail: 'template not found' })
+      Response.json({ detail: 'template not found' }),
     )
 
     expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-      'not-started'
+      'not-started',
     )
 
     expect(app.loadGraphData).not.toHaveBeenCalled()
@@ -1073,13 +1077,13 @@ describe('useTemplateWorkflows', () => {
       {
         surface: 'graph',
         errorType: 'error_validating_workflow_template',
-        tags: { template_id: 'template1', source_module: 'default' }
-      }
+        tags: { template_id: 'template1', source_module: 'default' },
+      },
     )
   })
 
   function addVideoTemplate(
-    sourceRevision: string | null = '0123456789abcdef0123456789abcdef01234567'
+    sourceRevision: string | null = '0123456789abcdef0123456789abcdef01234567',
   ) {
     mockWorkflowTemplatesStore.isLoaded = true
     mockWorkflowTemplatesStore.enhancedTemplates.push({
@@ -1095,10 +1099,10 @@ describe('useTemplateWorkflows', () => {
             nodeType: 'LoadVideo',
             file: 'kitten_cop.mp4',
             mediaType: 'video',
-            sourceRevision: sourceRevision ?? undefined
-          }
-        ]
-      }
+            sourceRevision: sourceRevision ?? undefined,
+          },
+        ],
+      },
     })
     const graph: ComfyWorkflowJSON = {
       version: 0.4,
@@ -1116,9 +1120,9 @@ describe('useTemplateWorkflows', () => {
           mode: 0,
           properties: {},
           widgets_values: ['kitten_cop.mp4', 'image'],
-          widgets_values_named: { file: 'kitten_cop.mp4', upload: 'image' }
-        }
-      ]
+          widgets_values_named: { file: 'kitten_cop.mp4', upload: 'image' },
+        },
+      ],
     }
     vi.mocked(fetch).mockImplementation(async () => Response.json(graph))
     return graph
@@ -1142,7 +1146,7 @@ describe('useTemplateWorkflows', () => {
 
   it.for([
     { name: 'native Desktop', legacyDesktop: false },
-    { name: 'legacy Desktop', legacyDesktop: true }
+    { name: 'legacy Desktop', legacyDesktop: true },
   ])(
     'opens direct URL and Getting Started templates without downloads on $name',
     async ({ legacyDesktop }) => {
@@ -1153,7 +1157,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
 
       expect(await loader.loadWorkflowTemplate('video', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
 
       expect(fetch).toHaveBeenCalledTimes(1)
@@ -1165,9 +1169,9 @@ describe('useTemplateWorkflows', () => {
         true,
         true,
         'video',
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user' },
       )
-    }
+    },
   )
 
   it.for([
@@ -1176,8 +1180,8 @@ describe('useTemplateWorkflows', () => {
       name: 'throwing',
       isRemote: () => {
         throw new Error('Host detection failed')
-      }
-    }
+      },
+    },
   ])(
     'releases a direct template load after $name host detection and allows retry',
     async ({ isRemote }) => {
@@ -1187,7 +1191,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
 
       await expect(
-        loader.loadWorkflowTemplate('video', 'default')
+        loader.loadWorkflowTemplate('video', 'default'),
       ).resolves.toBe('not-started')
 
       expect(loader.loadingTemplateId.value).toBeNull()
@@ -1198,12 +1202,12 @@ describe('useTemplateWorkflows', () => {
       expect(app.loadGraphData).not.toHaveBeenCalled()
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'graph',
-        errorType: 'error_loading_template'
+        errorType: 'error_loading_template',
       })
 
       vi.stubGlobal('__comfyDesktop2', bridge)
       await expect(
-        loader.loadWorkflowTemplate('video', 'default')
+        loader.loadWorkflowTemplate('video', 'default'),
       ).resolves.toBe('loaded')
 
       expect(loader.loadingTemplateId.value).toBeNull()
@@ -1211,7 +1215,7 @@ describe('useTemplateWorkflows', () => {
       expect(api.fetchApi).not.toHaveBeenCalled()
       expect(bridge.downloadTemplateInputAsset).not.toHaveBeenCalled()
       expect(app.loadGraphData).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it.for([
@@ -1219,20 +1223,20 @@ describe('useTemplateWorkflows', () => {
       name: 'local web',
       nativeHost: false,
       remote: undefined,
-      remoteFlag: undefined
+      remoteFlag: undefined,
     },
     {
       name: 'remote Desktop',
       nativeHost: true,
       remote: () => true,
-      remoteFlag: undefined
+      remoteFlag: undefined,
     },
     {
       name: 'older remote Desktop',
       nativeHost: true,
       remote: undefined,
-      remoteFlag: true
-    }
+      remoteFlag: true,
+    },
   ])(
     'preserves automatic sample preparation without native downloads on $name',
     async ({ nativeHost, remote, remoteFlag }) => {
@@ -1250,18 +1254,18 @@ describe('useTemplateWorkflows', () => {
       expect(
         await mountTemplateWorkflows().loader.loadWorkflowTemplate(
           'video',
-          'default'
-        )
+          'default',
+        ),
       ).toBe('loaded')
 
       expect(api.fetchApi).toHaveBeenCalledWith(
         '/upload/image',
-        expect.objectContaining({ method: 'POST' })
+        expect.objectContaining({ method: 'POST' }),
       )
       expect(bridge.getTemplateInputAssets).not.toHaveBeenCalled()
       expect(bridge.downloadTemplateInputAsset).not.toHaveBeenCalled()
       expect(app.loadGraphData).toHaveBeenCalledOnce()
-    }
+    },
   )
 
   it('prepares native Desktop samples and starts input downloads only after opting in', async () => {
@@ -1280,18 +1284,18 @@ describe('useTemplateWorkflows', () => {
 
     expect(
       await loader.openPreparedWorkflowTemplate(prepared, {
-        downloadAssets: true
-      })
+        downloadAssets: true,
+      }),
     ).toBe('loaded')
     expect(api.fetchApi).toHaveBeenCalledWith(
       '/upload/image',
-      expect.objectContaining({ method: 'POST' })
+      expect.objectContaining({ method: 'POST' }),
     )
     await vi.waitFor(() =>
       expect(bridge.downloadTemplateInputAsset).toHaveBeenCalledWith(
         'video',
-        'kitten-video'
-      )
+        'kitten-video',
+      ),
     )
     expect(app.loadGraphData).toHaveBeenCalledOnce()
   })
@@ -1306,15 +1310,15 @@ describe('useTemplateWorkflows', () => {
         filename: 'kitten_cop.mp4',
         mediaType: 'video',
         previewUrl: 'https://example.com/kitten_cop.mp4',
-        availability: 'present'
+        availability: 'present',
       },
       {
         assetId: 'other-video',
         filename: 'other.mp4',
         mediaType: 'video',
         previewUrl: 'https://example.com/other.mp4',
-        availability: 'missing'
-      }
+        availability: 'missing',
+      },
     ]
     bridge.getTemplateInputAssets.mockResolvedValue(inputAssets)
     vi.stubGlobal('__comfyDesktop2', bridge)
@@ -1326,27 +1330,27 @@ describe('useTemplateWorkflows', () => {
     expect(
       await loader.openPreparedWorkflowTemplate(prepared, {
         downloadAssets: true,
-        inputAssets
-      })
+        inputAssets,
+      }),
     ).toBe('loaded')
 
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(api.fetchApi).not.toHaveBeenCalled()
     expect(app.loadGraphData).toHaveBeenCalledWith(graph, true, true, 'video', {
       openSource: 'template',
-      initiator: 'user'
+      initiator: 'user',
     })
     await vi.waitFor(() =>
       expect(bridge.downloadTemplateInputAsset).toHaveBeenCalledExactlyOnceWith(
         'video',
-        'other-video'
-      )
+        'other-video',
+      ),
     )
   })
 
   it.for([
     { restoreNamed: false, positional: 'kitten_cop.mp4', named: 'stale.mp4' },
-    { restoreNamed: true, positional: 'stale.mp4', named: 'kitten_cop.mp4' }
+    { restoreNamed: true, positional: 'stale.mp4', named: 'kitten_cop.mp4' },
   ])(
     'prepares the filename selected by the widget restoration setting ($restoreNamed)',
     async ({ restoreNamed, positional, named }) => {
@@ -1363,30 +1367,30 @@ describe('useTemplateWorkflows', () => {
           : Response.json(graph)
       })
       vi.mocked(api.fetchApi).mockResolvedValue(
-        Response.json({ name: 'saved.mp4', type: 'input' })
+        Response.json({ name: 'saved.mp4', type: 'input' }),
       )
 
       expect(
         await mountTemplateWorkflows().loader.loadWorkflowTemplate(
           'video',
-          'default'
-        )
+          'default',
+        ),
       ).toBe('loaded')
       expect(app.loadGraphData).toHaveBeenCalledWith(
         expect.objectContaining({
           nodes: [
             expect.objectContaining({
               widgets_values: ['saved.mp4', 'image'],
-              widgets_values_named: { file: 'saved.mp4', upload: 'image' }
-            })
-          ]
+              widgets_values_named: { file: 'saved.mp4', upload: 'image' },
+            }),
+          ],
         }),
         true,
         true,
         expect.any(String),
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user' },
       )
-    }
+    },
   )
 
   it('keeps the graph closed until sample upload and file-list refresh complete', async () => {
@@ -1403,7 +1407,7 @@ describe('useTemplateWorkflows', () => {
       return Promise.resolve(Response.json(graph))
     })
     vi.mocked(api.fetchApi).mockResolvedValue(
-      Response.json({ name: 'kitten_cop (1).mp4', type: 'input' })
+      Response.json({ name: 'kitten_cop (1).mp4', type: 'input' }),
     )
     const refreshed = deferred<boolean>()
     vi.mocked(app.reloadNodeDefs).mockImplementation(() => refreshed.promise)
@@ -1421,14 +1425,14 @@ describe('useTemplateWorkflows', () => {
       expect.objectContaining({
         nodes: [
           expect.objectContaining({
-            widgets_values: ['kitten_cop (1).mp4', 'image']
-          })
-        ]
+            widgets_values: ['kitten_cop (1).mp4', 'image'],
+          }),
+        ],
       }),
       true,
       true,
       expect.any(String),
-      { openSource: 'template', initiator: 'user' }
+      { openSource: 'template', initiator: 'user' },
     )
   })
 
@@ -1436,13 +1440,13 @@ describe('useTemplateWorkflows', () => {
     {
       name: 'the upload succeeds',
       settle: (download: ReturnType<typeof deferred<Response>>) =>
-        download.resolve(new Response('video'))
+        download.resolve(new Response('video')),
     },
     {
       name: 'the download fails',
       settle: (download: ReturnType<typeof deferred<Response>>) =>
-        download.resolve(Promise.reject(new Error('offline')))
-    }
+        download.resolve(Promise.reject(new Error('offline'))),
+    },
   ])(
     'shows the media progress toast only while samples upload when $name',
     async ({ settle }) => {
@@ -1459,7 +1463,7 @@ describe('useTemplateWorkflows', () => {
         return Promise.resolve(Response.json(graph))
       })
       vi.mocked(api.fetchApi).mockResolvedValue(
-        Response.json({ name: 'kitten_cop (1).mp4', type: 'input' })
+        Response.json({ name: 'kitten_cop (1).mp4', type: 'input' }),
       )
       const { loader } = mountTemplateWorkflows()
       const result = loader.loadWorkflowTemplate('video', 'default')
@@ -1468,17 +1472,17 @@ describe('useTemplateWorkflows', () => {
       expect(useToast().toasts).toEqual([
         expect.objectContaining({
           kind: 'loading',
-          title: i18n.global.t('templateWorkflows.preparingMedia')
-        })
+          title: i18n.global.t('templateWorkflows.preparingMedia'),
+        }),
       ])
 
       settle(download)
 
       expect(await result).toBe('loaded')
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ kind: 'loading' })
+        expect.objectContaining({ kind: 'loading' }),
       )
-    }
+    },
   )
 
   it.for([null, 'main'])(
@@ -1487,7 +1491,7 @@ describe('useTemplateWorkflows', () => {
       const graph = addVideoTemplate(revision)
       const { loader } = mountTemplateWorkflows()
       expect(await loader.loadWorkflowTemplate('video', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
       expect(api.fetchApi).not.toHaveBeenCalled()
       expect(app.reloadNodeDefs).not.toHaveBeenCalled()
@@ -1496,11 +1500,11 @@ describe('useTemplateWorkflows', () => {
         true,
         true,
         expect.any(String),
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user' },
       )
       expect(fetch).toHaveBeenCalledTimes(1)
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it.for([null, '0123456789abcdef0123456789abcdef01234567'])(
@@ -1519,62 +1523,62 @@ describe('useTemplateWorkflows', () => {
                 lastGroupId: 0,
                 lastNodeId: 0,
                 lastLinkId: 0,
-                lastRerouteId: 0
+                lastRerouteId: 0,
               },
               nodes: [],
               inputNode: { id: -10, bounding: [0, 0, 100, 100] },
               outputNode: { id: -20, bounding: [200, 0, 100, 100] },
-              inputs: [{ id: 'image1', name: 'image1', type: 'IMAGE' }]
-            }
-          ]
-        }
+              inputs: [{ id: 'image1', name: 'image1', type: 'IMAGE' }],
+            },
+          ],
+        },
       }
       vi.mocked(fetch).mockImplementation(async () => Response.json(graph))
       const { loader } = mountTemplateWorkflows()
 
       expect(await loader.loadWorkflowTemplate('video', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
       expect(app.loadGraphData).toHaveBeenCalledWith(
         graph,
         true,
         true,
         expect.any(String),
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user' },
       )
       expect(fetch).toHaveBeenCalledTimes(1)
       expect(api.fetchApi).not.toHaveBeenCalled()
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
-    }
+    },
   )
 
   it.for([
     {
       failure: 'http',
       download: async () => new Response('Not found', { status: 404 }),
-      uploadStatus: 200
+      uploadStatus: 200,
     },
     {
       failure: 'network',
       download: async () => {
         throw new TypeError('Network unavailable')
       },
-      uploadStatus: 200
+      uploadStatus: 200,
     },
     {
       failure: 'timeout',
       download: async () => {
         throw new DOMException('Sample timed out', 'TimeoutError')
       },
-      uploadStatus: 200
+      uploadStatus: 200,
     },
     {
       failure: 'upload',
       download: async () => new Response('video'),
-      uploadStatus: 500
-    }
+      uploadStatus: 500,
+    },
   ])(
     'opens the workflow when optional sample preparation fails: $failure',
     async ({ download, uploadStatus }) => {
@@ -1583,34 +1587,34 @@ describe('useTemplateWorkflows', () => {
         .mockImplementation(download)
         .mockResolvedValueOnce(Response.json(graph))
       vi.mocked(api.fetchApi).mockResolvedValue(
-        Response.json({ name: 'kitten_cop.mp4' }, { status: uploadStatus })
+        Response.json({ name: 'kitten_cop.mp4' }, { status: uploadStatus }),
       )
       const { loader } = mountTemplateWorkflows()
       expect(await loader.loadWorkflowTemplate('video', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
       expect(app.loadGraphData).toHaveBeenCalledWith(
         expect.objectContaining({ nodes: graph.nodes }),
         true,
         true,
         expect.any(String),
-        { openSource: 'template', initiator: 'user' }
+        { openSource: 'template', initiator: 'user' },
       )
       expect(app.reloadNodeDefs).not.toHaveBeenCalled()
       expect(useDialogStore().closeDialog).toHaveBeenCalled()
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'warning',
-          description: expect.stringContaining('choose your own files')
-        })
+          description: expect.stringContaining('choose your own files'),
+        }),
       )
-    }
+    },
   )
 
   it('opens the workflow without downloading an unsafe sample filename', async () => {
     const graph = addVideoTemplate()
     const template = mockWorkflowTemplatesStore.enhancedTemplates.find(
-      (item) => item.name === 'video'
+      (item) => item.name === 'video',
     )
     const input = template?.io?.inputs?.[0]
     assert.exists(input)
@@ -1621,23 +1625,23 @@ describe('useTemplateWorkflows', () => {
     expect(
       await mountTemplateWorkflows().loader.loadWorkflowTemplate(
         'video',
-        'default'
-      )
+        'default',
+      ),
     ).toBe('loaded')
     expect(app.loadGraphData).toHaveBeenCalledWith(
       expect.objectContaining({ nodes: graph.nodes }),
       true,
       true,
       expect.any(String),
-      { openSource: 'template', initiator: 'user' }
+      { openSource: 'template', initiator: 'user' },
     )
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(api.fetchApi).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'warning',
-        description: expect.stringContaining('choose your own files')
-      })
+        description: expect.stringContaining('choose your own files'),
+      }),
     )
   })
 
@@ -1646,28 +1650,28 @@ describe('useTemplateWorkflows', () => {
     vi.mocked(fetch).mockImplementation(async (url) =>
       String(url).endsWith('.mp4')
         ? new Response('video')
-        : Response.json(graph)
+        : Response.json(graph),
     )
     vi.mocked(api.fetchApi).mockResolvedValue(
-      Response.json({ name: 'saved.mp4' })
+      Response.json({ name: 'saved.mp4' }),
     )
     vi.mocked(app.reloadNodeDefs).mockRejectedValue(new Error('Refresh failed'))
     expect(
       await mountTemplateWorkflows().loader.loadWorkflowTemplate(
         'video',
-        'default'
-      )
+        'default',
+      ),
     ).toBe('loaded')
     expect(app.loadGraphData).toHaveBeenCalledWith(
       expect.objectContaining({
         nodes: [
-          expect.objectContaining({ widgets_values: ['saved.mp4', 'image'] })
-        ]
+          expect.objectContaining({ widgets_values: ['saved.mp4', 'image'] }),
+        ],
       }),
       true,
       true,
       expect.any(String),
-      { openSource: 'template', initiator: 'user' }
+      { openSource: 'template', initiator: 'user' },
     )
   })
 
@@ -1680,7 +1684,7 @@ describe('useTemplateWorkflows', () => {
     await vi.waitFor(() => expect(app.loadGraphData).toHaveBeenCalledOnce())
     expect(loader.loadingTemplateId.value).toBe('template1')
     expect(await loader.loadWorkflowTemplate('template2', 'default')).toBe(
-      'not-started'
+      'not-started',
     )
     expect(app.loadGraphData).toHaveBeenCalledOnce()
     loaded.resolve(true)
@@ -1700,7 +1704,7 @@ describe('useTemplateWorkflows', () => {
     const { loader: reopenedLoader } = mountTemplateWorkflows()
     expect(reopenedLoader.loadingTemplateId.value).toBe('template1')
     expect(
-      await reopenedLoader.loadWorkflowTemplate('template2', 'default')
+      await reopenedLoader.loadWorkflowTemplate('template2', 'default'),
     ).toBe('not-started')
     expect(app.loadGraphData).toHaveBeenCalledOnce()
 
@@ -1708,7 +1712,7 @@ describe('useTemplateWorkflows', () => {
     expect(await first).toBe('loaded')
     expect(reopenedLoader.loadingTemplateId.value).toBeNull()
     expect(
-      await reopenedLoader.loadWorkflowTemplate('template2', 'default')
+      await reopenedLoader.loadWorkflowTemplate('template2', 'default'),
     ).toBe('loaded')
   })
 
@@ -1729,18 +1733,18 @@ describe('useTemplateWorkflows', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(error, {
       surface: 'graph',
-      errorType: 'error_loading_template'
+      errorType: 'error_loading_template',
     })
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'error',
-        description: i18n.global.t('templateWorkflows.error.loading')
-      })
+        description: i18n.global.t('templateWorkflows.error.loading'),
+      }),
     ])
     expect(second).toBe('not-started')
     expect(nextLoader.loadingTemplateId.value).toBeNull()
     expect(await nextLoader.loadWorkflowTemplate('template2', 'default')).toBe(
-      'loaded'
+      'loaded',
     )
   })
 
@@ -1778,8 +1782,8 @@ describe('useTemplateWorkflows', () => {
 
     await expect(
       startup.loadWorkflowTemplate('template1', 'default', {
-        isReady: () => false
-      })
+        isReady: () => false,
+      }),
     ).resolves.toBe('not-started')
 
     selectedJson.resolve(Response.json(loadableWorkflow))
@@ -1834,7 +1838,7 @@ describe('useTemplateWorkflows', () => {
           requestSignal?.addEventListener(
             'abort',
             () => reject(new DOMException('Aborted', 'AbortError')),
-            { once: true }
+            { once: true },
           )
         })
       })
@@ -1849,7 +1853,7 @@ describe('useTemplateWorkflows', () => {
       expect(loader.loadingTemplateId.value).toBeNull()
       expect(app.loadGraphData).not.toHaveBeenCalled()
       expect(useToast().toasts).toEqual([])
-    }
+    },
   )
 
   it('continues graph loading when closing the selector unmounts the loader', async () => {
@@ -1857,7 +1861,7 @@ describe('useTemplateWorkflows', () => {
     const { loader, unmount } = mountTemplateWorkflows()
     vi.mocked(useDialogStore().closeDialog).mockImplementation(() => unmount())
     expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-      'loaded'
+      'loaded',
     )
     expect(app.loadGraphData).toHaveBeenCalledOnce()
     expect(loader.loadingTemplateId.value).toBeNull()
@@ -1866,12 +1870,12 @@ describe('useTemplateWorkflows', () => {
   it.for([
     {
       instance: 'same',
-      getLoader: (loader: ReturnType<typeof useTemplateWorkflows>) => loader
+      getLoader: (loader: ReturnType<typeof useTemplateWorkflows>) => loader,
     },
     {
       instance: 'separate',
-      getLoader: () => mountTemplateWorkflows().loader
-    }
+      getLoader: () => mountTemplateWorkflows().loader,
+    },
   ])(
     'does not open an older template after a newer selection finishes in the $instance instance',
     async ({ getLoader }) => {
@@ -1880,23 +1884,23 @@ describe('useTemplateWorkflows', () => {
       vi.mocked(fetch).mockImplementation((url) =>
         String(url).includes('template1')
           ? templateJson.promise
-          : Promise.resolve(Response.json(loadableWorkflow))
+          : Promise.resolve(Response.json(loadableWorkflow)),
       )
       const { loader } = mountTemplateWorkflows()
       const first = loader.loadWorkflowTemplate('template1', 'default')
       await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce())
       const nextLoader = getLoader(loader)
       expect(
-        await nextLoader.loadWorkflowTemplate('template2', 'default')
+        await nextLoader.loadWorkflowTemplate('template2', 'default'),
       ).toBe('loaded')
       templateJson.resolve(Response.json(loadableWorkflow))
       expect(await first).toBe('not-started')
 
       expect(app.loadGraphData).toHaveBeenCalledTimes(1)
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
-    }
+    },
   )
 
   it('does not prepare samples on Cloud or for extension templates', async () => {
@@ -1906,7 +1910,7 @@ describe('useTemplateWorkflows', () => {
     expect(await loader.loadWorkflowTemplate('video', 'default')).toBe('loaded')
     mockDistributionIsCloud.value = false
     expect(await loader.loadWorkflowTemplate('video', 'extension')).toBe(
-      'loaded'
+      'loaded',
     )
     expect(api.fetchApi).not.toHaveBeenCalled()
     expect(app.reloadNodeDefs).not.toHaveBeenCalled()
@@ -1915,12 +1919,12 @@ describe('useTemplateWorkflows', () => {
   it.for([
     {
       instance: 'same',
-      getLoader: (loader: ReturnType<typeof useTemplateWorkflows>) => loader
+      getLoader: (loader: ReturnType<typeof useTemplateWorkflows>) => loader,
     },
     {
       instance: 'separate',
-      getLoader: () => mountTemplateWorkflows().loader
-    }
+      getLoader: () => mountTemplateWorkflows().loader,
+    },
   ])(
     'does not open an older template after a newer selection finishes during media preparation in the $instance instance',
     async ({ getLoader }) => {
@@ -1941,16 +1945,16 @@ describe('useTemplateWorkflows', () => {
       await started.promise
       const nextLoader = getLoader(loader)
       expect(
-        await nextLoader.loadWorkflowTemplate('template1', 'default')
+        await nextLoader.loadWorkflowTemplate('template1', 'default'),
       ).toBe('loaded')
       download.resolve(new Response('video'))
       expect(await first).toBe('not-started')
 
       expect(app.loadGraphData).toHaveBeenCalledTimes(1)
       expect(useToast().toasts).not.toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
-    }
+    },
   )
 
   describe('example workflows survey tracking', () => {
@@ -1965,7 +1969,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
 
       expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        'loaded'
+        'loaded',
       )
 
       expect(useFeatureUsageTracker(SURVEY_ID).useCount.value).toBe(1)
@@ -1976,7 +1980,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
 
       expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        'graph-failed'
+        'graph-failed',
       )
 
       expect(useFeatureUsageTracker(SURVEY_ID).useCount.value).toBe(0)
@@ -1987,7 +1991,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
 
       expect(await loader.loadWorkflowTemplate('template1', 'default')).toBe(
-        'not-started'
+        'not-started',
       )
 
       expect(useFeatureUsageTracker(SURVEY_ID).useCount.value).toBe(0)
@@ -1997,7 +2001,7 @@ describe('useTemplateWorkflows', () => {
       const { loader } = mountTemplateWorkflows()
 
       expect(await loader.loadWorkflowTemplate('video', 'extension')).toBe(
-        'loaded'
+        'loaded',
       )
 
       expect(useFeatureUsageTracker(SURVEY_ID).useCount.value).toBe(0)

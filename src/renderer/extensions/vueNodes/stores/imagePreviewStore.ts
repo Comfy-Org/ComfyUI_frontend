@@ -8,12 +8,12 @@ import type { RectEdges } from '@comfyorg/shared-frontend-utils/geometry'
 import type { PreviewNode } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 import {
   fitsImageBudget,
-  selectFullResolutionGrants
+  selectFullResolutionGrants,
 } from '@/renderer/extensions/vueNodes/preview/viewportPreview'
 
 import type {
   DownscaleRequest,
-  DownscaleResponse
+  DownscaleResponse,
 } from '@/renderer/extensions/vueNodes/utils/downscaleImageMessages'
 
 type DisplayImage = {
@@ -66,7 +66,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
       try {
         const worker = new Worker(
           new URL('../utils/downscaleImage.worker.ts', import.meta.url),
-          { type: 'module' }
+          { type: 'module' },
         )
         workers.push(worker)
         worker.onmessage = (event: MessageEvent<DownscaleResponse>) => {
@@ -91,7 +91,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
 
   async function requestDownscale(
     source: string,
-    maxEdge: number
+    maxEdge: number,
   ): Promise<DownscaleResponse['result']> {
     const id = nextId++
     const pool = workerPool()
@@ -99,7 +99,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     const request: DownscaleRequest = {
       id,
       source: new URL(source, location.href).href,
-      maxEdge
+      maxEdge,
     }
     return new Promise((resolve) => {
       pending.set(id, resolve)
@@ -109,7 +109,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
 
   async function getDisplayImage(
     source: string,
-    maxEdge: number
+    maxEdge: number,
   ): Promise<DisplayImage> {
     const original = { source }
     if (!canDownscaleImages() || source.startsWith('blob:')) return original
@@ -134,7 +134,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
 
   function peekDisplayImage(
     source: string,
-    maxEdge: number
+    maxEdge: number,
   ): Promise<DisplayImage> | undefined {
     return cache.get(`${maxEdge}:${source}`)
   }
@@ -160,13 +160,13 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
         [...nodeImages].flatMap(([id, source]) => {
           const pixels = downscalablePixels(source)
           return pixels === undefined ? [] : [[id, { source, pixels }] as const]
-        })
-      )
+        }),
+      ),
   )
 
   function evaluateBudget(
     frontToBack: readonly PreviewNode[],
-    viewport: RectEdges
+    viewport: RectEdges,
   ) {
     const images = budgetImages.value
     grants = selectFullResolutionGrants(frontToBack, viewport, images, grants)
@@ -187,7 +187,7 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
 
   function previewFor(
     nodeId: NodeId,
-    url: string
+    url: string,
   ): 'full' | 'copy' | 'pending' {
     const decision = decisions.get(nodeId)
     if (decision === true) return 'full'
@@ -229,6 +229,6 @@ export const useImagePreviewStore = defineStore('imagePreview', () => {
     budgetImages,
     evaluateBudget,
     clearBudget,
-    previewFor
+    previewFor,
   }
 })

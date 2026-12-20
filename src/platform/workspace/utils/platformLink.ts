@@ -1,6 +1,6 @@
 import {
   isWorkspaceId,
-  withWorkspaceLink
+  withWorkspaceLink,
 } from '@comfyorg/account-core/workspaceLink'
 import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
@@ -11,7 +11,7 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 const PLATFORM_LINK_SOURCE = {
   localhost: 'comfyui',
   desktop: 'comfy_desktop',
-  cloud: 'comfy_cloud'
+  cloud: 'comfy_cloud',
 } as const satisfies Record<Distribution, string>
 
 export type PlatformLinkSurface =
@@ -41,7 +41,7 @@ function runningBuild(): Distribution {
 function tagged(
   url: URL,
   surface?: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): URL {
   url.searchParams.set('utm_source', PLATFORM_LINK_SOURCE[runningBuild()])
   url.searchParams.set('utm_medium', 'app')
@@ -53,13 +53,13 @@ function tagged(
 export function tagPlatformUrl(
   href: string,
   surface?: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): string {
   const url = parseUrl(href)
   return url ? tagged(url, surface, correlationId).href : href
 }
 
-function inActiveWorkspace(url: URL): string {
+export function inActiveWorkspace(url: URL): string {
   const workspaceId = useTeamWorkspaceStore().activeWorkspaceId
   if (!workspaceId || !isWorkspaceId(workspaceId)) return url.href
   return withWorkspaceLink(url, workspaceId).href
@@ -67,27 +67,27 @@ function inActiveWorkspace(url: URL): string {
 
 export function platformLink(
   path: `/${string}`,
-  correlationId?: string
+  correlationId?: string,
 ): string {
   return inActiveWorkspace(
     tagged(
       new URL(`${getComfyPlatformBaseUrl()}${path}`),
       undefined,
-      correlationId
-    )
+      correlationId,
+    ),
   )
 }
 
 export function platformSurfaceLink(
   path: `/${string}`,
   surface: PlatformLinkSurface,
-  correlationId?: string
+  correlationId?: string,
 ): string {
   return inActiveWorkspace(
     tagged(
       new URL(`${getComfyPlatformBaseUrl()}${path}`),
       surface,
-      correlationId
-    )
+      correlationId,
+    ),
   )
 }

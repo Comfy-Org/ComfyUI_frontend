@@ -5,7 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -22,7 +22,7 @@ import { findingsReport, reviewSnapshot, runHook } from './server-fact-hook'
 const editSchema = z.object({
   old_string: z.string(),
   new_string: z.string(),
-  replace_all: z.boolean().optional()
+  replace_all: z.boolean().optional(),
 })
 const filePathSchema = z.object({ file_path: z.string() })
 const writeSchema = z.object({ content: z.string() })
@@ -49,7 +49,7 @@ function applyEdit(text: string | undefined, edit: Edit): string | undefined {
 export function proposedContent(
   toolName: string,
   input: unknown,
-  before: string | undefined
+  before: string | undefined,
 ): string | undefined {
   switch (toolName) {
     case 'Write':
@@ -63,7 +63,7 @@ export function proposedContent(
       return edits?.reduce<string | undefined>(
         (text, edit) =>
           text === undefined ? undefined : applyEdit(text, edit),
-        before
+        before,
       )
     }
     default:
@@ -81,7 +81,7 @@ function disablesServerFactRules(line: string): boolean {
 export function disableDirectiveFindings(
   file: string,
   text: string,
-  ranges: readonly ChangedRange[]
+  ranges: readonly ChangedRange[],
 ): Finding[] {
   const lines = text.split('\n')
   return ranges.flatMap((range) =>
@@ -94,11 +94,11 @@ export function disableDirectiveFindings(
                   filename: file,
                   line: range.start + index,
                   message:
-                    'An inline disable turns off the server-fact rules. Fix the gate instead of suppressing the check.'
-                }
+                    'An inline disable turns off the server-fact rules. Fix the gate instead of suppressing the check.',
+                },
               ]
-            : []
-        )
+            : [],
+        ),
   )
 }
 
@@ -109,7 +109,7 @@ function lineCount(text: string): number {
 function proposedRanges(
   file: string,
   before: string | undefined,
-  after: string
+  after: string,
 ): readonly ChangedRange[] | undefined {
   if (before === undefined) {
     const end = lineCount(after)
@@ -119,7 +119,7 @@ function proposedRanges(
   try {
     for (const [side, text] of [
       ['a', before],
-      ['b', after]
+      ['b', after],
     ] as const) {
       mkdirSync(path.dirname(path.join(dir, side, file)), { recursive: true })
       writeFileSync(path.join(dir, side, file), text)
@@ -136,9 +136,9 @@ function proposedRanges(
         '--no-color',
         '--no-ext-diff',
         `a/${file}`,
-        `b/${file}`
+        `b/${file}`,
       ],
-      { cwd: dir, encoding: 'utf8' }
+      { cwd: dir, encoding: 'utf8' },
     )
     if (diff.status !== 0 && diff.status !== 1) return undefined
     return changedRanges(diff.stdout).get(file) ?? []
@@ -158,7 +158,7 @@ function readIfExists(file: string): string | undefined {
 }
 
 function gatedTarget(
-  event: HookEvent
+  event: HookEvent,
 ): { absolute: string; file: string } | undefined {
   const filePath = filePathSchema.safeParse(event.tool_input).data?.file_path
   if (filePath === undefined) return undefined
@@ -183,7 +183,7 @@ function reviewEdit(
   file: string,
   before: string | undefined,
   after: string,
-  lint: SnapshotLint
+  lint: SnapshotLint,
 ): HookDecision {
   const ranges = proposedRanges(file, before, after)
   if (ranges === undefined) {
@@ -195,7 +195,7 @@ function reviewEdit(
 
   const findings = [
     ...review.findings,
-    ...disableDirectiveFindings(file, after, ranges)
+    ...disableDirectiveFindings(file, after, ranges),
   ].sort((a, b) => a.line - b.line)
   return findings.length === 0
     ? { kind: 'allow' }
@@ -205,6 +205,6 @@ function reviewEdit(
 if (isMainModule(import.meta.url)) {
   const config = process.env.SERVER_FACT_OXLINT_CONFIG ?? SERVER_FACT_CONFIG
   await runHook('write-guard', (event) =>
-    decideWrite(event, (contents) => lintSnapshot(contents, config))
+    decideWrite(event, (contents) => lintSnapshot(contents, config)),
   )
 }

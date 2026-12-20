@@ -6,7 +6,7 @@ import type {
   BillingStatusBannerAudience,
   BillingStatusBannerFacts,
   BillingStatusBannerKind,
-  EnterpriseEndingNotice
+  EnterpriseEndingNotice,
 } from '@comfyorg/account-core/billing'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
@@ -19,21 +19,21 @@ import { isTopUpDeniedPastDue } from '@/platform/billing/composables/usePaymentR
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 
 function toBannerAudience(
-  served: 'none' | BillingStatusBannerAudience | null
+  served: 'none' | BillingStatusBannerAudience | null,
 ): BillingStatusBannerAudience | null {
   return served === 'none' ? null : served
 }
 
 function toEnterpriseEndingNotice(
   startsAt: string | null,
-  now: number
+  now: number,
 ): EnterpriseEndingNotice | null {
   if (!startsAt) return null
   return hasEndingNoticeStarted(startsAt, now) ? 'started' : 'scheduled'
 }
 
 function readSubscriptionInputs(
-  subscription: SubscriptionInfo | null
+  subscription: SubscriptionInfo | null,
 ): Pick<
   BillingStatusBannerFacts,
   'isLoaded' | 'hasFunds' | 'isCancelled' | 'endDate' | 'hasScheduledChange'
@@ -43,7 +43,7 @@ function readSubscriptionInputs(
     hasFunds: subscription?.hasFunds ?? null,
     isCancelled: subscription?.isCancelled ?? false,
     endDate: subscription?.endDate ?? null,
-    hasScheduledChange: subscription?.scheduledChange != null
+    hasScheduledChange: subscription?.scheduledChange != null,
   }
 }
 
@@ -52,7 +52,7 @@ function useBillingBannerInternal() {
     canAccessSubscriptionFeatures,
     subscription,
     billingStatus,
-    subscriptionState
+    subscriptionState,
   } = useBillingContext()
   const { permissions } = useBillingUI()
   const { flags } = useFeatureFlags()
@@ -60,7 +60,7 @@ function useBillingBannerInternal() {
     topUpDenial,
     runDeniedPaymentPastDue,
     billingNoticeAudience,
-    endingNoticeStartsAt
+    endingNoticeStartsAt,
   } = useBillingCapabilities()
 
   const { isPlanEnded, isPlanTerminal } = usePlanEnded()
@@ -71,7 +71,7 @@ function useBillingBannerInternal() {
   const now = useTimestamp({ interval: 60_000 })
 
   const enterpriseEndingNotice = computed<EnterpriseEndingNotice | null>(() =>
-    toEnterpriseEndingNotice(endingNoticeStartsAt.value, now.value)
+    toEnterpriseEndingNotice(endingNoticeStartsAt.value, now.value),
   )
 
   const bannerInputs = computed<BillingStatusBannerFacts>(() => ({
@@ -91,11 +91,11 @@ function useBillingBannerInternal() {
     unifiedBillingSettingsEnabled: flags.unifiedBillingSettingsEnabled,
     isActive: subscription.value?.isActive === true,
     subscriptionState: subscriptionState.value,
-    ...readSubscriptionInputs(subscription.value)
+    ...readSubscriptionInputs(subscription.value),
   }))
 
   const kind = computed<BillingStatusBannerKind | null>(() =>
-    isCloud ? deriveBillingStatusBanner(bannerInputs.value) : null
+    isCloud ? deriveBillingStatusBanner(bannerInputs.value) : null,
   )
   const lifecycleKind = computed<BillingStatusBannerKind | null>(() =>
     isCloud
@@ -105,14 +105,14 @@ function useBillingBannerInternal() {
           topUpDeniedPastDue: false,
           runDeniedPastDue: false,
           planEndedDismissed: false,
-          planChangeDismissed: false
+          planChangeDismissed: false,
         })
-      : null
+      : null,
   )
   const audience = computed(() => bannerInputs.value.audience)
 
   const hasExhaustedFunds = computed(
-    () => subscription.value?.hasFunds === false
+    () => subscription.value?.hasFunds === false,
   )
   watch(hasExhaustedFunds, (exhausted) => {
     if (!exhausted) outOfCreditsDismissed.value = false

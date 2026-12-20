@@ -13,7 +13,7 @@ const { class: className } = defineProps<{
     :class="
       cn(
         'flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4',
-        className
+        className,
       )
     "
   >

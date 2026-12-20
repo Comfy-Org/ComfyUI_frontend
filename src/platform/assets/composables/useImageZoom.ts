@@ -40,7 +40,7 @@ function clamp(value: number, min: number, max: number): number {
 export function useImageZoom(
   viewport: Readonly<Ref<HTMLElement | null>>,
   natural: Readonly<Ref<ImageSize | null>>,
-  enabled: Readonly<Ref<boolean>>
+  enabled: Readonly<Ref<boolean>>,
 ) {
   const { width, height } = useElementSize(viewport)
   const chosen = ref<ImageView | null>(null)
@@ -52,7 +52,7 @@ export function useImageZoom(
       enabled.value &&
       natural.value !== null &&
       width.value > 0 &&
-      height.value > 0
+      height.value > 0,
   )
 
   const fitScale = computed(() => {
@@ -74,7 +74,7 @@ export function useImageZoom(
       y:
         shownHeight <= height.value
           ? (height.value - shownHeight) / 2
-          : clamp(y, height.value - shownHeight, 0)
+          : clamp(y, height.value - shownHeight, 0),
     }
   }
 
@@ -108,7 +108,7 @@ export function useImageZoom(
     const box = viewport.value?.getBoundingClientRect()
     return {
       x: event.clientX - (box?.left ?? 0),
-      y: event.clientY - (box?.top ?? 0)
+      y: event.clientY - (box?.top ?? 0),
     }
   }
 
@@ -141,7 +141,7 @@ export function useImageZoom(
     zoomTo(
       clamp(next, floor, Math.max(MAX_IMAGE_ZOOM, fitScale.value)),
       at,
-      smooth
+      smooth,
     )
   }
 
@@ -173,7 +173,7 @@ export function useImageZoom(
     drag.value = {
       pointerId: event.pointerId,
       from: { x: event.clientX, y: event.clientY },
-      start: current
+      start: current,
     }
   }
 
@@ -187,7 +187,7 @@ export function useImageZoom(
     chosen.value = placed(
       active.start.scale,
       active.start.x + event.clientX - active.from.x,
-      active.start.y + event.clientY - active.from.y
+      active.start.y + event.clientY - active.from.y,
     )
   }
 
@@ -231,6 +231,6 @@ export function useImageZoom(
     onPointerMove,
     onPointerUp,
     onDoubleClick,
-    onKey
+    onKey,
   }
 }

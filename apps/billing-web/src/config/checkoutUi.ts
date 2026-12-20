@@ -20,14 +20,14 @@ export interface WebSessionCloudRead {
   readonly uid: string
   readonly read: (
     url: string,
-    init: RequestInit
+    init: RequestInit,
   ) => Promise<Response | undefined>
 }
 
 let webSessionCloudRead: () => WebSessionCloudRead | undefined = () => undefined
 
 export function provideWebSessionCloudRead(
-  source: () => WebSessionCloudRead | undefined
+  source: () => WebSessionCloudRead | undefined,
 ): void {
   webSessionCloudRead = source
 }
@@ -36,7 +36,7 @@ let handoffCheckoutUiRead: () => Promise<CheckoutUiVariant | undefined> = () =>
   Promise.resolve(undefined)
 
 export function provideHandoffCheckoutUiRead(
-  read: () => Promise<CheckoutUiVariant | undefined>
+  read: () => Promise<CheckoutUiVariant | undefined>,
 ): void {
   handoffCheckoutUiRead = read
 }
@@ -45,7 +45,7 @@ let handoffTopupHostedMethodsRead: () => Promise<boolean | undefined> = () =>
   Promise.resolve(undefined)
 
 export function provideHandoffTopupHostedMethodsRead(
-  read: () => Promise<boolean | undefined>
+  read: () => Promise<boolean | undefined>,
 ): void {
   handoffTopupHostedMethodsRead = read
 }
@@ -58,14 +58,14 @@ let handoffVariant: Promise<CheckoutUiVariant> | undefined
 function awaitHandoffCheckoutUi(): Promise<CheckoutUiVariant> {
   handoffVariant ??= handoffCheckoutUiRead().then(
     (variant) => variant ?? FAIL_CLOSED,
-    () => FAIL_CLOSED
+    () => FAIL_CLOSED,
   )
   return handoffVariant
 }
 
 export function settleCheckoutUi(
   state: CheckoutUiState,
-  variant: CheckoutUiVariant
+  variant: CheckoutUiVariant,
 ): CheckoutUiState {
   return state.phase === 'settled' ? state : { phase: 'settled', variant }
 }
@@ -80,7 +80,7 @@ function parseBoolean(value: unknown): boolean | undefined {
 
 function readDevOverride<T>(
   key: string,
-  parse: (value: unknown) => T | undefined
+  parse: (value: unknown) => T | undefined,
 ): T | undefined {
   if (!import.meta.env.DEV || typeof localStorage === 'undefined')
     return undefined
@@ -104,7 +104,7 @@ const FEATURES_URL = `${CLOUD_BASE_URL}/api/features`
 type CloudFeatures = Readonly<Record<string, unknown>>
 
 async function featuresOf(
-  response: Response | undefined
+  response: Response | undefined,
 ): Promise<CloudFeatures | undefined> {
   if (!response?.ok) return undefined
   const body: unknown = await response.json()
@@ -117,19 +117,19 @@ function readWithToken(workspaceId: string) {
     const minted = await billingWebSessionClient().ensureFresh(undefined, {
       workspaceId,
       signal,
-      timeoutMs: FLAG_FETCH_TIMEOUT_MS
+      timeoutMs: FLAG_FETCH_TIMEOUT_MS,
     })
     if (minted?.status !== 'ok') return undefined
     return fetch(FEATURES_URL, {
       headers: { Authorization: `Bearer ${minted.session.token}` },
       cache: 'no-store',
-      signal
+      signal,
     })
   }
 }
 
 async function resolveFeatures(
-  read: (signal: AbortSignal) => Promise<Response | undefined>
+  read: (signal: AbortSignal) => Promise<Response | undefined>,
 ): Promise<CloudFeatures | undefined> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FLAG_FETCH_TIMEOUT_MS)
@@ -157,8 +157,8 @@ function awaitCloudFeatures(): Promise<CloudFeatures | undefined> {
       memo = {
         uid,
         resolution: resolveFeatures((signal) =>
-          read(FEATURES_URL, { cache: 'no-store', signal })
-        )
+          read(FEATURES_URL, { cache: 'no-store', signal }),
+        ),
       }
     return memo.resolution
   }
@@ -173,7 +173,7 @@ function awaitCloudFeatures(): Promise<CloudFeatures | undefined> {
 async function awaitFlag<T>(
   key: string,
   parse: (value: unknown) => T | undefined,
-  failClosed: T
+  failClosed: T,
 ): Promise<T> {
   if (handoffTab.value !== undefined) return failClosed
   const override = readDevOverride(key, parse)
@@ -208,8 +208,8 @@ export function awaitTopupHostedMethods(): Promise<boolean> {
             handoffTab.value?.kind === 'session' &&
             handoffTab.value.session === session &&
             allowed === true,
-          () => false
-        )
+          () => false,
+        ),
       }
     }
     return handoffTopupHostedMethods.decision

@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex w-full flex-wrap items-center justify-center gap-2 *:pointer-events-auto *:group-data-dragging/screen:pointer-events-none',
-        START_SCREEN_COLUMN
+        START_SCREEN_COLUMN,
       )
     "
     data-testid="new-tab-start-chips"

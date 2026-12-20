@@ -6,7 +6,7 @@ import type { AgentCliAdapter } from '../checks/agentCli'
 const adapter: AgentCliAdapter = {
   label: 'Claude Code',
   command: 'claude',
-  buildArgs: (prompt) => ['-p', prompt]
+  buildArgs: (prompt) => ['-p', prompt],
 }
 
 describe('parseChangeSummary', () => {
@@ -16,10 +16,10 @@ describe('parseChangeSummary', () => {
       '===CHANGES===',
       'Renamed the test and removed one duplicate click.',
       '===END CHANGES===',
-      'trailing noise'
+      'trailing noise',
     ].join('\n')
     expect(parseChangeSummary(stdout)).toBe(
-      'Renamed the test and removed one duplicate click.'
+      'Renamed the test and removed one duplicate click.',
     )
   })
 
@@ -30,7 +30,7 @@ describe('parseChangeSummary', () => {
 
   it('returns undefined when the summary is empty', () => {
     expect(
-      parseChangeSummary('===CHANGES===\n   \n===END CHANGES===')
+      parseChangeSummary('===CHANGES===\n   \n===END CHANGES==='),
     ).toBeUndefined()
   })
 })
@@ -41,7 +41,7 @@ describe('runAgentRefactor', () => {
       adapter,
       specPath: 'browser_tests/tests/foo.spec.ts',
       projectRoot: '/repo',
-      spawn: async () => ({ status: 0, signal: null })
+      spawn: async () => ({ status: 0, signal: null }),
     })
     expect(result).toEqual({ ran: true })
   })
@@ -54,15 +54,15 @@ describe('runAgentRefactor', () => {
       spawn: async () => ({
         status: 0,
         signal: null,
-        stdout: '===CHANGES===\nTidied naming only.\n===END CHANGES==='
-      })
+        stdout: '===CHANGES===\nTidied naming only.\n===END CHANGES===',
+      }),
     })
     expect(result).toEqual({ ran: true, summary: 'Tidied naming only.' })
   })
 
   it('classifies a timeout (SIGTERM + ETIMEDOUT) as timedOut', async () => {
     const timeoutError = Object.assign(new Error('ETIMEDOUT'), {
-      code: 'ETIMEDOUT'
+      code: 'ETIMEDOUT',
     })
     const result = await runAgentRefactor({
       adapter,
@@ -71,8 +71,8 @@ describe('runAgentRefactor', () => {
       spawn: async () => ({
         status: null,
         signal: 'SIGTERM',
-        error: timeoutError
-      })
+        error: timeoutError,
+      }),
     })
     expect(result).toEqual({ ran: false, timedOut: true })
   })
@@ -82,7 +82,7 @@ describe('runAgentRefactor', () => {
       adapter,
       specPath: 'browser_tests/tests/foo.spec.ts',
       projectRoot: '/repo',
-      spawn: async () => ({ status: null, signal: 'SIGTERM' })
+      spawn: async () => ({ status: null, signal: 'SIGTERM' }),
     })
     expect(result).toEqual({ ran: false, error: undefined })
   })
@@ -92,7 +92,7 @@ describe('runAgentRefactor', () => {
       adapter,
       specPath: 'browser_tests/tests/foo.spec.ts',
       projectRoot: '/repo',
-      spawn: async () => ({ status: 1, signal: null, stderr: 'boom' })
+      spawn: async () => ({ status: 1, signal: null, stderr: 'boom' }),
     })
     expect(result).toEqual({ ran: false, error: 'boom' })
   })
@@ -105,8 +105,8 @@ describe('runAgentRefactor', () => {
       spawn: async () => ({
         status: null,
         signal: null,
-        error: new Error('ENOENT')
-      })
+        error: new Error('ENOENT'),
+      }),
     })
     expect(result).toEqual({ ran: false, error: 'ENOENT' })
   })
@@ -128,7 +128,7 @@ describe('runAgentRefactor', () => {
         specPath: 'browser_tests/tests/foo.spec.ts',
         projectRoot: '/repo',
         spawn: () => pending,
-        onProgress: (ms) => elapsed.push(ms)
+        onProgress: (ms) => elapsed.push(ms),
       })
       await vi.advanceTimersByTimeAsync(11_000)
       finish()
@@ -149,7 +149,7 @@ describe('runAgentRefactor', () => {
         specPath: 'browser_tests/tests/foo.spec.ts',
         projectRoot: '/repo',
         spawn: async () => ({ status: 0, signal: null }),
-        onProgress: (ms) => elapsed.push(ms)
+        onProgress: (ms) => elapsed.push(ms),
       })
       await resultPromise
       await vi.advanceTimersByTimeAsync(30_000)
@@ -167,11 +167,11 @@ describe('runAgentRefactor', () => {
         buildArgs: (prompt) => {
           capturedArgs = [prompt]
           return ['-p', prompt]
-        }
+        },
       },
       specPath: 'browser_tests/tests/foo.spec.ts',
       projectRoot: '/repo',
-      spawn: async () => ({ status: 0, signal: null })
+      spawn: async () => ({ status: 0, signal: null }),
     })
     expect(capturedArgs[0]).toContain('browser_tests/tests/foo.spec.ts')
     expect(capturedArgs[0]).toContain('docs/guidance/playwright.md')

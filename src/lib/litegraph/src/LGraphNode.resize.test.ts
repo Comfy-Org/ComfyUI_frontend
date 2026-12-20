@@ -35,49 +35,49 @@ describe('LGraphNode resize functionality', () => {
       test('should detect NW (top-left) corner', () => {
         expect(node.findResizeDirection(NODE_LEFT, TITLE_BAR_TOP)).toBe('NW')
         expect(
-          node.findResizeDirection(NODE_LEFT + 10, TITLE_BAR_TOP + 10)
+          node.findResizeDirection(NODE_LEFT + 10, TITLE_BAR_TOP + 10),
         ).toBe('NW')
         expect(
           node.findResizeDirection(
             NODE_LEFT + CORNER - 1,
-            TITLE_BAR_TOP + CORNER - 1
-          )
+            TITLE_BAR_TOP + CORNER - 1,
+          ),
         ).toBe('NW')
       })
 
       test('should detect NE (top-right) corner', () => {
         expect(
-          node.findResizeDirection(NODE_RIGHT - CORNER, TITLE_BAR_TOP)
+          node.findResizeDirection(NODE_RIGHT - CORNER, TITLE_BAR_TOP),
         ).toBe('NE')
         expect(
-          node.findResizeDirection(NODE_RIGHT - 10, TITLE_BAR_TOP + 10)
+          node.findResizeDirection(NODE_RIGHT - 10, TITLE_BAR_TOP + 10),
         ).toBe('NE')
         expect(
-          node.findResizeDirection(NODE_RIGHT - 1, TITLE_BAR_TOP + CORNER - 1)
+          node.findResizeDirection(NODE_RIGHT - 1, TITLE_BAR_TOP + CORNER - 1),
         ).toBe('NE')
       })
 
       test('should detect SW (bottom-left) corner', () => {
         expect(node.findResizeDirection(NODE_LEFT, NODE_BOTTOM - CORNER)).toBe(
-          'SW'
+          'SW',
         )
         expect(node.findResizeDirection(NODE_LEFT + 10, NODE_BOTTOM - 10)).toBe(
-          'SW'
+          'SW',
         )
         expect(
-          node.findResizeDirection(NODE_LEFT + CORNER - 1, NODE_BOTTOM - 1)
+          node.findResizeDirection(NODE_LEFT + CORNER - 1, NODE_BOTTOM - 1),
         ).toBe('SW')
       })
 
       test('should detect SE (bottom-right) corner', () => {
         expect(
-          node.findResizeDirection(NODE_RIGHT - CORNER, NODE_BOTTOM - CORNER)
+          node.findResizeDirection(NODE_RIGHT - CORNER, NODE_BOTTOM - CORNER),
         ).toBe('SE')
         expect(
-          node.findResizeDirection(NODE_RIGHT - 10, NODE_BOTTOM - 10)
+          node.findResizeDirection(NODE_RIGHT - 10, NODE_BOTTOM - 10),
         ).toBe('SE')
         expect(node.findResizeDirection(NODE_RIGHT - 1, NODE_BOTTOM - 1)).toBe(
-          'SE'
+          'SE',
         )
       })
     })
@@ -86,11 +86,11 @@ describe('LGraphNode resize functionality', () => {
       test('corners should have priority over edges', () => {
         expect(
           node.findResizeDirection(NODE_LEFT, TITLE_BAR_TOP + 4),
-          'also on the W edge'
+          'also on the W edge',
         ).toBe('NW')
         expect(
           node.findResizeDirection(NODE_LEFT + 4, TITLE_BAR_TOP),
-          'also on the N edge'
+          'also on the N edge',
         ).toBe('NW')
       })
     })
@@ -107,21 +107,21 @@ describe('LGraphNode resize functionality', () => {
         expect(
           node.findResizeDirection(
             (NODE_LEFT + NODE_RIGHT) / 2,
-            (TITLE_BAR_TOP + NODE_BOTTOM) / 2
+            (TITLE_BAR_TOP + NODE_BOTTOM) / 2,
           ),
-          'centre of the node including its title bar'
+          'centre of the node including its title bar',
         ).toBeUndefined()
         expect(
-          node.findResizeDirection(NODE_LEFT + JUST_PAST_EDGE, 150)
+          node.findResizeDirection(NODE_LEFT + JUST_PAST_EDGE, 150),
         ).toBeUndefined()
         expect(
-          node.findResizeDirection(NODE_RIGHT - JUST_PAST_EDGE, 150)
+          node.findResizeDirection(NODE_RIGHT - JUST_PAST_EDGE, 150),
         ).toBeUndefined()
         expect(
-          node.findResizeDirection(150, TITLE_BAR_TOP + JUST_PAST_EDGE)
+          node.findResizeDirection(150, TITLE_BAR_TOP + JUST_PAST_EDGE),
         ).toBeUndefined()
         expect(
-          node.findResizeDirection(150, NODE_BOTTOM - JUST_PAST_EDGE)
+          node.findResizeDirection(150, NODE_BOTTOM - JUST_PAST_EDGE),
         ).toBeUndefined()
       })
 

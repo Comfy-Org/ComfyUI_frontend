@@ -23,13 +23,13 @@ function exec(command: string, cwd?: string): string {
     return execSync(command, {
       cwd,
       encoding: 'utf-8',
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
     }).trim()
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error)
     const cwdInfo = cwd ? ` in directory: ${cwd}` : ''
     console.error(
-      `Command failed: ${command}${cwdInfo}\nError: ${errorMessage}`
+      `Command failed: ${command}${cwdInfo}\nError: ${errorMessage}`,
     )
     return ''
   }
@@ -43,12 +43,12 @@ function parseRequirementsVersion(requirementsPath: string): string | null {
 
   const content = fs.readFileSync(requirementsPath, 'utf-8')
   const match = content.match(
-    /comfyui-frontend-package\s*(?:==|>=|<=|~=|>|<)\s*([0-9]+\.[0-9]+\.[0-9]+)/
+    /comfyui-frontend-package\s*(?:==|>=|<=|~=|>|<)\s*([0-9]+\.[0-9]+\.[0-9]+)/,
   )
 
   if (!match) {
     console.error(
-      'Could not find comfyui-frontend-package version in requirements.txt'
+      'Could not find comfyui-frontend-package version in requirements.txt',
     )
     return null
   }
@@ -73,7 +73,7 @@ function isValidSemver(version: unknown): boolean {
 }
 
 function parseTargetBranchOverride(
-  branch: string
+  branch: string,
 ): { major: number; minor: number; branch: string } | null {
   const match = branch.match(/^core\/(\d+)\.(\d+)$/)
   if (!match) {
@@ -82,7 +82,7 @@ function parseTargetBranchOverride(
   return {
     major: Number(match[1]),
     minor: Number(match[2]),
-    branch
+    branch,
   }
 }
 
@@ -90,7 +90,7 @@ function computeTargetVersion(
   targetMajor: number,
   targetMinor: number,
   latestPatchTag: string | null,
-  hasPendingCommits: boolean
+  hasPendingCommits: boolean,
 ): string | null {
   if (!latestPatchTag) {
     return `${targetMajor}.${targetMinor}.0`
@@ -118,7 +118,7 @@ function resolveTargetVersion({
   targetMinor,
   latestPatchTag,
   hasPendingCommits,
-  branchVersion
+  branchVersion,
 }: {
   targetMajor: number
   targetMinor: number
@@ -143,7 +143,7 @@ function resolveTargetVersion({
     return {
       targetVersion: branchVersion,
       pendingBump: true,
-      needsRelease: false
+      needsRelease: false,
     }
   }
 
@@ -151,7 +151,7 @@ function resolveTargetVersion({
     targetMajor,
     targetMinor,
     latestPatchTag,
-    hasPendingCommits
+    hasPendingCommits,
   )
   return targetVersion
     ? { targetVersion, pendingBump: false, needsRelease: hasPendingCommits }
@@ -187,13 +187,13 @@ function getBranchVersion(branch: string, repoPath: string): string | null {
 function getLatestPatchTag(
   repoPath: string,
   major: number,
-  minor: number
+  minor: number,
 ): string | null {
   exec('git fetch --tags', repoPath)
 
   const latestTag = exec(
     `git tag -l 'v${major}.${minor}.*' --sort=-version:refname | head -n 1`,
-    repoPath
+    repoPath,
   )
 
   if (!latestTag) {
@@ -203,7 +203,7 @@ function getLatestPatchTag(
   const validTagRegex = /^v\d+\.\d+\.\d+$/
   if (!validTagRegex.test(latestTag)) {
     console.error(
-      `Latest tag for version ${major}.${minor} is not valid semver: ${latestTag}`
+      `Latest tag for version ${major}.${minor} is not valid semver: ${latestTag}`,
     )
     return null
   }
@@ -213,7 +213,7 @@ function getLatestPatchTag(
 
 function resolveRelease(
   comfyuiRepoPath: string,
-  frontendRepoPath: string
+  frontendRepoPath: string,
 ): ReleaseInfo | null {
   const requirementsPath = path.join(comfyuiRepoPath, 'requirements.txt')
   const currentVersion = parseRequirementsVersion(requirementsPath)
@@ -224,7 +224,7 @@ function resolveRelease(
 
   if (!isValidSemver(currentVersion)) {
     console.error(
-      `Invalid semantic version format: ${currentVersion}. Expected format: X.Y.Z`
+      `Invalid semantic version format: ${currentVersion}. Expected format: X.Y.Z`,
     )
     return null
   }
@@ -243,7 +243,7 @@ function resolveRelease(
     const parsed = parseTargetBranchOverride(targetBranchOverride)
     if (!parsed) {
       console.error(
-        `Invalid TARGET_BRANCH: "${targetBranchOverride}". Expected format: core/<major>.<minor> (e.g. core/1.47 or core/2.0)`
+        `Invalid TARGET_BRANCH: "${targetBranchOverride}". Expected format: core/<major>.<minor> (e.g. core/1.47 or core/2.0)`,
       )
       return null
     }
@@ -254,20 +254,20 @@ function resolveRelease(
 
     if (!branchExists(targetBranch, frontendRepoPath)) {
       console.error(
-        `Manual override branch ${targetBranch} does not exist in frontend repo`
+        `Manual override branch ${targetBranch} does not exist in frontend repo`,
       )
       return null
     }
 
     console.error(
-      `Manual override: targeting ${targetBranch} (ignoring release_type)`
+      `Manual override: targeting ${targetBranch} (ignoring release_type)`,
     )
   } else {
     const releaseTypeInput =
       process.env.RELEASE_TYPE?.trim().toLowerCase() || 'minor'
     if (releaseTypeInput !== 'minor' && releaseTypeInput !== 'patch') {
       console.error(
-        `Invalid RELEASE_TYPE: "${releaseTypeInput}". Expected "minor" or "patch"`
+        `Invalid RELEASE_TYPE: "${releaseTypeInput}". Expected "minor" or "patch"`,
       )
       return null
     }
@@ -279,13 +279,13 @@ function resolveRelease(
 
       if (!branchExists(targetBranch, frontendRepoPath)) {
         console.error(
-          `Patch release requested but branch ${targetBranch} does not exist`
+          `Patch release requested but branch ${targetBranch} does not exist`,
         )
         return null
       }
 
       console.error(
-        `Patch release: targeting current production branch ${targetBranch}`
+        `Patch release: targeting current production branch ${targetBranch}`,
       )
     } else {
       targetMinor = currentMinor + 1
@@ -297,13 +297,13 @@ function resolveRelease(
 
         if (!branchExists(targetBranch, frontendRepoPath)) {
           console.error(
-            `Neither core/${targetMajor}.${currentMinor + 1} nor core/${targetMajor}.${currentMinor} branches exist in frontend repo`
+            `Neither core/${targetMajor}.${currentMinor + 1} nor core/${targetMajor}.${currentMinor} branches exist in frontend repo`,
           )
           return null
         }
 
         console.error(
-          `Next minor branch core/${targetMajor}.${currentMinor + 1} not found, falling back to core/${targetMajor}.${currentMinor} for minor release`
+          `Next minor branch core/${targetMajor}.${currentMinor + 1} not found, falling back to core/${targetMajor}.${currentMinor} for minor release`,
         )
       }
     }
@@ -312,13 +312,13 @@ function resolveRelease(
   const latestPatchTag = getLatestPatchTag(
     frontendRepoPath,
     targetMajor,
-    targetMinor
+    targetMinor,
   )
 
   const branchVersion = getBranchVersion(targetBranch, frontendRepoPath)
   const branchHeadSha = exec(
     `git rev-parse origin/${targetBranch}`,
-    frontendRepoPath
+    frontendRepoPath,
   )
 
   let hasPendingCommits = true
@@ -329,7 +329,7 @@ function resolveRelease(
 
     const commitsBetween = exec(
       `git rev-list ${latestPatchTag}..origin/${targetBranch} --count`,
-      frontendRepoPath
+      frontendRepoPath,
     )
     const commitCount = parseInt(commitsBetween, 10)
     hasPendingCommits = !isNaN(commitCount) && commitCount > 0
@@ -340,11 +340,11 @@ function resolveRelease(
     targetMinor,
     latestPatchTag,
     hasPendingCommits,
-    branchVersion
+    branchVersion,
   })
   if (!resolved) {
     console.error(
-      `Invalid tag version format: ${latestPatchTag}. Expected format: vX.Y.Z`
+      `Invalid tag version format: ${latestPatchTag}. Expected format: vX.Y.Z`,
     )
     return null
   }
@@ -353,7 +353,7 @@ function resolveRelease(
 
   if (pendingBump) {
     console.error(
-      `${targetBranch} is at ${branchVersion} but its newest tag is ${latestPatchTag ?? '(none)'}: the bump already landed and was never released.`
+      `${targetBranch} is at ${branchVersion} but its newest tag is ${latestPatchTag ?? '(none)'}: the bump already landed and was never released.`,
     )
   }
 
@@ -371,7 +371,7 @@ function resolveRelease(
     branch_head_sha: branchHeadSha,
     tag_commit_sha: tagCommitSha,
     diff_url: diffUrl,
-    release_pr_url: null
+    release_pr_url: null,
   }
 }
 
@@ -381,7 +381,7 @@ function main(): void {
 
   if (!comfyuiRepoPath) {
     console.error(
-      'Usage: resolve-comfyui-release.ts <comfyui-repo-path> [frontend-repo-path]'
+      'Usage: resolve-comfyui-release.ts <comfyui-repo-path> [frontend-repo-path]',
     )
     process.exit(1)
   }
@@ -407,5 +407,5 @@ export {
   parseRequirementsVersion,
   parseTargetBranchOverride,
   resolveRelease,
-  resolveTargetVersion
+  resolveTargetVersion,
 }

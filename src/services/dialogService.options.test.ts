@@ -11,7 +11,7 @@ describe('dialogService dialog options', () => {
   it("prompt() opens at size 'md'", async () => {
     const result = useDialogService().prompt({ title: 'T', message: 'M' })
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalled()
+      expect(useDialogStore().showDialog).toHaveBeenCalled(),
     )
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.dialogComponentProps?.size).toBe('md')
@@ -22,7 +22,7 @@ describe('dialogService dialog options', () => {
   it("confirm() opens at size 'md'", async () => {
     const result = useDialogService().confirm({ title: 'T', message: 'M' })
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalled()
+      expect(useDialogStore().showDialog).toHaveBeenCalled(),
     )
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.dialogComponentProps?.size).toBe('md')
@@ -36,16 +36,16 @@ describe('dialogService dialog options', () => {
     const ownKey = service.confirm({
       key: 'global-desktop-login-confirm',
       title: 'T2',
-      message: 'M2'
+      message: 'M2',
     })
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2)
+      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2),
     )
     const calls = vi.mocked(useDialogStore().showDialog).mock.calls
     const keys = calls.slice(-2).map(([args]) => args.key)
     expect(
       new Set(keys),
-      'a shared key would make showDialog reuse the open prompt and drop the second resolver, leaving its promise pending forever'
+      'a shared key would make showDialog reuse the open prompt and drop the second resolver, leaving its promise pending forever',
     ).toEqual(new Set(['global-prompt', 'global-desktop-login-confirm']))
 
     for (const [args] of calls.slice(-2)) {
@@ -58,22 +58,22 @@ describe('dialogService dialog options', () => {
     const service = useDialogService()
     const shared = service.prompt({ title: 'T', message: 'M' })
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(1)
+      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(1),
     )
 
     const ownKey = service.confirm({
       key: 'global-desktop-login-confirm',
       title: 'T2',
-      message: 'M2'
+      message: 'M2',
     })
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2)
+      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2),
     )
     const [ownKeyArgs] = vi.mocked(useDialogStore().showDialog).mock.calls[1]
     ownKeyArgs.dialogComponentProps?.onRemoved?.()
     await expect(
       ownKey,
-      'the own-key confirm must settle while the shared prompt is still open'
+      'the own-key confirm must settle while the shared prompt is still open',
     ).resolves.toBeNull()
 
     const [sharedArgs] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
@@ -89,26 +89,26 @@ describe('dialogService dialog options', () => {
     const second = service.confirm({ ...options, title: 'Second' })
 
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(1)
+      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(1),
     )
     expect(
       vi.mocked(useDialogStore().showDialog).mock.calls[0][0].title,
-      'showDialog reuses an open dialog by key, so the second confirm must wait rather than have its resolver dropped'
+      'showDialog reuses an open dialog by key, so the second confirm must wait rather than have its resolver dropped',
     ).toBe('First')
 
     vi.mocked(
-      useDialogStore().showDialog
+      useDialogStore().showDialog,
     ).mock.calls[0][0].dialogComponentProps?.onRemoved?.()
     await expect(first).resolves.toBeNull()
 
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2)
+      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2),
     )
     expect(vi.mocked(useDialogStore().showDialog).mock.calls[1][0].title).toBe(
-      'Second'
+      'Second',
     )
     vi.mocked(
-      useDialogStore().showDialog
+      useDialogStore().showDialog,
     ).mock.calls[1][0].dialogComponentProps?.onRemoved?.()
     await expect(second).resolves.toBeNull()
   })
@@ -120,12 +120,12 @@ describe('dialogService dialog options', () => {
     const service = useDialogService()
 
     await expect(service.prompt({ title: 'T', message: 'M' })).rejects.toThrow(
-      'boom'
+      'boom',
     )
 
     const result = service.confirm({ title: 'T2', message: 'M2' })
     await vi.waitFor(() =>
-      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2)
+      expect(useDialogStore().showDialog).toHaveBeenCalledTimes(2),
     )
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[1]
     args.dialogComponentProps?.onRemoved?.()
@@ -138,7 +138,7 @@ describe('dialogService dialog options', () => {
       exception_message: 'boom',
       node_id: 1,
       node_type: 'KSampler',
-      traceback: ['line 1', 'line 2']
+      traceback: ['line 1', 'line 2'],
     })
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.dialogComponentProps?.size).toBe('lg')
@@ -155,7 +155,7 @@ describe('dialogService dialog options', () => {
     useDialogService().showLayoutDialog({
       key: 'layout-test',
       component: Component,
-      props: {}
+      props: {},
     })
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.dialogComponentProps?.headless).toBe(true)
@@ -167,7 +167,7 @@ describe('dialogService dialog options', () => {
       key: 'layout-override-test',
       component: Component,
       props: {},
-      dialogComponentProps: { closable: false, headless: false }
+      dialogComponentProps: { closable: false, headless: false },
     })
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.dialogComponentProps?.closable).toBe(false)
@@ -178,7 +178,7 @@ describe('dialogService dialog options', () => {
     const Component = { template: '<div />' }
     useDialogService().showSmallLayoutDialog({
       key: 'small-layout-test',
-      component: Component
+      component: Component,
     })
     const [args] = vi.mocked(useDialogStore().showDialog).mock.calls[0]
     expect(args.dialogComponentProps?.flush).toBe(true)

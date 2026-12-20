@@ -101,7 +101,7 @@ const {
   providerName,
   providerIcon,
   handleSignOut,
-  handleSignIn
+  handleSignIn,
 } = useCurrentUser()
 async function onUpdatePassword() {
   if (!needsFirebaseSignIn.value) {

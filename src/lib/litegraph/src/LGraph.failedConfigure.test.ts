@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import type {
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
@@ -51,7 +51,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('test/throwing', ThrowingNode)
 })
 
-function serialisedNode(id: number, type: string): ISerialisedNode {
+function serializedNode(id: number, type: string): ISerialisedNode {
   return {
     id,
     type,
@@ -63,7 +63,7 @@ function serialisedNode(id: number, type: string): ISerialisedNode {
     inputs: [{ name: 'in', type: '*', link: null }],
     outputs: [{ name: 'out', type: '*', links: [] }],
     properties: {},
-    widgets_values: [id]
+    widgets_values: [id],
   }
 }
 
@@ -76,9 +76,9 @@ const workflowWithMiddleNode = (type: string) =>
     revision: 0,
     state: { lastNodeId: 3, lastLinkId: 1, lastGroupId: 1, lastRerouteId: 1 },
     nodes: [
-      serialisedNode(1, 'test/good'),
-      serialisedNode(2, type),
-      serialisedNode(3, 'test/good')
+      serializedNode(1, 'test/good'),
+      serializedNode(2, type),
+      serializedNode(3, 'test/good'),
     ],
     links: [
       {
@@ -87,19 +87,19 @@ const workflowWithMiddleNode = (type: string) =>
         origin_slot: 0,
         target_id: 3,
         target_slot: 0,
-        type: '*'
-      }
+        type: '*',
+      },
     ],
     reroutes: [
       {
         id: 1,
         pos: [50, 50],
-        linkIds: [LINK_ID_A_COMPLETED_LOAD_DISCARDS_THE_REROUTE_FOR]
-      }
+        linkIds: [LINK_ID_A_COMPLETED_LOAD_DISCARDS_THE_REROUTE_FOR],
+      },
     ],
     groups: [{ id: 1, title: 'bad group', bounding: [0, 0, 10, 10] }],
     extensionData: { source: 'workflow-that-failed' },
-    extra: {}
+    extra: {},
   }) satisfies SerialisableGraph & {
     extensionData: { source: string }
   }
@@ -111,7 +111,7 @@ function workflowThatFailsAfterGroups(): SerialisableGraph {
   return {
     ...workflow,
     links: workflow.links.map((link) => ({ ...link, parentId: 1 })),
-    reroutes: [{ id: 1, pos: [50, 50], linkIds: [1] }]
+    reroutes: [{ id: 1, pos: [50, 50], linkIds: [1] }],
   }
 }
 
@@ -131,11 +131,11 @@ const failingNestedWorkflow = (): SerialisableGraph => ({
           lastNodeId: 3,
           lastLinkId: 1,
           lastGroupId: 0,
-          lastRerouteId: 1
+          lastRerouteId: 1,
         },
         nodes: [
-          serialisedNode(2, 'test/good'),
-          serialisedNode(3, 'test/throwing')
+          serializedNode(2, 'test/good'),
+          serializedNode(3, 'test/throwing'),
         ],
         links: [
           {
@@ -144,14 +144,14 @@ const failingNestedWorkflow = (): SerialisableGraph => ({
             origin_slot: 0,
             target_id: 3,
             target_slot: 0,
-            type: '*'
-          }
+            type: '*',
+          },
         ],
-        reroutes: [{ id: 1, pos: [50, 50], linkIds: [1] }]
-      })
-    ]
+        reroutes: [{ id: 1, pos: [50, 50], linkIds: [1] }],
+      }),
+    ],
   },
-  extra: {}
+  extra: {},
 })
 
 const unrelatedWorkflow = (): SerialisableGraph => ({
@@ -159,7 +159,7 @@ const unrelatedWorkflow = (): SerialisableGraph => ({
   version: 1,
   revision: 0,
   state: { lastNodeId: 2, lastLinkId: 1, lastGroupId: 1, lastRerouteId: 1 },
-  nodes: [serialisedNode(1, 'test/good'), serialisedNode(2, 'test/good')],
+  nodes: [serializedNode(1, 'test/good'), serializedNode(2, 'test/good')],
   links: [
     {
       id: 1,
@@ -167,16 +167,16 @@ const unrelatedWorkflow = (): SerialisableGraph => ({
       origin_slot: 0,
       target_id: 2,
       target_slot: 0,
-      type: '*'
-    }
+      type: '*',
+    },
   ],
   reroutes: [],
   groups: [{ id: 1, title: 'good group', bounding: [0, 0, 10, 10] }],
-  extra: {}
+  extra: {},
 })
 
 function graphAfterFailedConfigure(
-  data: SerialisableGraph = failingWorkflow()
+  data: SerialisableGraph = failingWorkflow(),
 ) {
   const graph = new LGraph()
   expect(() => graph.configure(data)).toThrow('onConfigure exploded')
@@ -189,7 +189,7 @@ function graphAfterLateFailedConfigure() {
     throw new Error('graph configure exploded')
   }
   expect(() => graph.configure(workflowThatFailsAfterGroups())).toThrow(
-    'graph configure exploded'
+    'graph configure exploded',
   )
   graph.onConfigure = undefined
   return graph
@@ -199,7 +199,7 @@ function storeOwnership(
   scope: GraphScope,
   nodeIds: NodeId[],
   rerouteIds: RerouteId[],
-  groupIds: GroupId[]
+  groupIds: GroupId[],
 ) {
   return {
     nodes: useNodeDataStore()
@@ -207,20 +207,20 @@ function storeOwnership(
       .map((node) => node.id),
     links: [...useLinkStore().graphTopologies(scope)].map((link) => link.id),
     reroutes: rerouteIds.filter((id) =>
-      useRerouteStore().getReroute(scope, id)
+      useRerouteStore().getReroute(scope, id),
     ),
     nodeLayouts: nodeIds.filter((id) =>
-      layoutStore.getNodeLayout(scope.rootGraphId, id)
+      layoutStore.getNodeLayout(scope.rootGraphId, id),
     ),
     rerouteLayouts: rerouteIds.filter((id) =>
-      layoutStore.getRerouteLayout(scope.rootGraphId, id)
+      layoutStore.getRerouteLayout(scope.rootGraphId, id),
     ),
     groupLayouts: groupIds.filter((id) =>
-      layoutStore.getGroupLayout(scope.rootGraphId, id)
+      layoutStore.getGroupLayout(scope.rootGraphId, id),
     ),
     widgets: nodeIds.flatMap((id) =>
-      useWidgetValueStore().getNodeWidgetIds(scope.rootGraphId, id)
-    )
+      useWidgetValueStore().getNodeWidgetIds(scope.rootGraphId, id),
+    ),
   }
 }
 
@@ -231,7 +231,7 @@ describe('LGraph.configure that throws partway through', () => {
     expect(graph.nodes.map((node) => node.type)).toEqual([
       'test/good',
       'test/throwing',
-      'test/good'
+      'test/good',
     ])
     expect(graph.links.size).toBe(1)
   })
@@ -271,7 +271,7 @@ describe('LGraph.configure that throws partway through', () => {
 
     expect(
       configuredEvents,
-      '`configured` is dispatched from the `finally` block and LGraphEventMap has no failure event'
+      '`configured` is dispatched from the `finally` block and LGraphEventMap has no failure event',
     ).toBe(1)
   })
 
@@ -316,7 +316,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
     const previewStore = usePreviewExposureStore()
     previewStore.addExposure(BAD_ID, hostLocator, {
       sourceNodeId: 1,
-      sourcePreviewName: 'preview'
+      sourcePreviewName: 'preview',
     })
 
     expect(storeOwnership(scope, nodeIds, rerouteIds, groupIds)).toEqual({
@@ -326,7 +326,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
       nodeLayouts: nodeIds,
       rerouteLayouts: rerouteIds,
       groupLayouts: groupIds,
-      widgets: widgetIds
+      widgets: widgetIds,
     })
     expect(previewStore.getExposures(BAD_ID, hostLocator)).toHaveLength(1)
 
@@ -339,7 +339,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
       nodeLayouts: [],
       rerouteLayouts: [],
       groupLayouts: [],
-      widgets: []
+      widgets: [],
     })
     expect(previewStore.getExposures(BAD_ID, hostLocator)).toEqual([])
     expect(graph.id).toBe(GOOD_ID)
@@ -352,19 +352,18 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
       failedDefinition = event.detail.subgraph
     })
     expect(() => nested.configure(failingNestedWorkflow())).toThrow(
-      'onConfigure exploded'
+      'onConfigure exploded',
     )
-    if (!failedDefinition)
-      throw new Error('Expected failed subgraph definition')
+    assert.exists(failedDefinition, 'Expected failed subgraph definition')
 
     const scope = graphScopeOf(failedDefinition)
     const nodeIds = failedDefinition.nodes.map((node) => node.id)
     const linkIds = [...useLinkStore().graphTopologies(scope)].map(
-      (link) => link.id
+      (link) => link.id,
     )
     const rerouteIds = [...failedDefinition.reroutes.keys()]
     const widgetIds = nodeIds.flatMap((id) =>
-      useWidgetValueStore().getNodeWidgetIds(BAD_ID, id)
+      useWidgetValueStore().getNodeWidgetIds(BAD_ID, id),
     )
 
     expect(storeOwnership(scope, nodeIds, rerouteIds, [])).toEqual({
@@ -374,7 +373,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
       nodeLayouts: [],
       rerouteLayouts: [],
       groupLayouts: [],
-      widgets: []
+      widgets: [],
     })
     expect(linkIds).toEqual([])
     expect(widgetIds).toEqual([])
@@ -388,7 +387,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
       nodeLayouts: [],
       rerouteLayouts: [],
       groupLayouts: [],
-      widgets: []
+      widgets: [],
     })
     expect(nested.subgraphs.has(NESTED_DEFINITION_ID)).toBe(false)
   })

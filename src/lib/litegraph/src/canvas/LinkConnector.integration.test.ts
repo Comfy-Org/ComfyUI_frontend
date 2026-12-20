@@ -5,7 +5,7 @@ import type {
   LGraph,
   Reroute,
   CanvasPointerEvent,
-  RerouteId
+  RerouteId,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode, LLink, LinkConnector } from '@/lib/litegraph/src/litegraph'
 
@@ -19,7 +19,7 @@ import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 import {
   createMockCanvasPointerEvent,
-  createMockCanvasRenderingContext2D
+  createMockCanvasRenderingContext2D,
 } from '@/utils/__tests__/canvasTestUtils'
 
 interface TestContext {
@@ -48,7 +48,7 @@ const test = baseTest.extend<TestContext>({
   },
   setConnectingLinks: async (
     {},
-    use: (mock: (value: ConnectingLink[]) => void) => Promise<void>
+    use: (mock: (value: ConnectingLink[]) => void) => Promise<void>,
   ) => {
     const mock = vi.fn()
     await use(mock)
@@ -72,7 +72,7 @@ const test = baseTest.extend<TestContext>({
       expect([...graph.reroutes]).toEqual(reroutesBeforeTest)
 
       const reroutesExceptOne = [...graph.reroutes.values()].filter(
-        (reroute) => reroute.id !== 1
+        (reroute) => reroute.id !== 1,
       )
       for (const reroute of reroutesExceptOne) {
         expect(reroute.floating).toBeUndefined()
@@ -82,7 +82,7 @@ const test = baseTest.extend<TestContext>({
 
   validateIntegrityFloatingRemoved: async (
     { graph, reroutesBeforeTest },
-    use
+    use,
   ) => {
     await use(() => {
       expect(graph.floatingLinks.size).toBe(0)
@@ -145,11 +145,11 @@ const test = baseTest.extend<TestContext>({
 
       for (const link of graph.links.values()) {
         expect(
-          graph.getNodeById(link.origin_id)?.outputs[link.origin_slot].links
+          graph.getNodeById(link.origin_id)?.outputs[link.origin_slot].links,
         ).toContain(link.id)
         expect(
           linkStore.getInputSlotLink(graphId, link.target_id, link.target_slot)
-            ?.id
+            ?.id,
         ).toBe(link.id)
       }
 
@@ -162,7 +162,7 @@ const test = baseTest.extend<TestContext>({
             graph,
             'output',
             link.origin_id,
-            link.origin_slot
+            link.origin_slot,
           )
           expect(outputFloatingLinks).toContain(link)
         } else {
@@ -173,7 +173,7 @@ const test = baseTest.extend<TestContext>({
             graph,
             'input',
             link.target_id,
-            link.target_slot
+            link.target_slot,
           )
           expect(inputFloatingLinks).toContain(link)
         }
@@ -185,19 +185,19 @@ const test = baseTest.extend<TestContext>({
     const floatingReroute = graph.reroutes.get(toRerouteId(1))!
     expect(floatingReroute.floating).toEqual({ slotType: 'output' })
     await use(floatingReroute)
-  }
+  },
 })
 
 function mockedNodeTitleDropEvent(node: LGraphNode): CanvasPointerEvent {
   return createMockCanvasPointerEvent(
     node.pos[0] + node.size[0] / 2,
-    node.pos[1] + 16
+    node.pos[1] + 16,
   )
 }
 
 function mockedInputDropEvent(
   node: LGraphNode,
-  slot: number
+  slot: number,
 ): CanvasPointerEvent {
   const pos = node.getInputPos(slot)
   return createMockCanvasPointerEvent(pos[0], pos[1])
@@ -205,7 +205,7 @@ function mockedInputDropEvent(
 
 function mockedOutputDropEvent(
   node: LGraphNode,
-  slot: number
+  slot: number,
 ): CanvasPointerEvent {
   const pos = node.getOutputPos(slot)
   return createMockCanvasPointerEvent(pos[0], pos[1])
@@ -225,7 +225,7 @@ describe('LinkConnector Integration', () => {
 
       const reroutesBefore = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.inputs[0].link!)!
+        graph.links.get(hasInputNode.inputs[0].link!)!,
       )
 
       connector.moveInputLink(graph, hasInputNode, hasInputNode.inputs[0])
@@ -241,7 +241,7 @@ describe('LinkConnector Integration', () => {
       connector.dropLinks(graph, dropEvent)
       expect(
         connector.renderLinks.length,
-        'dropLinks leaves the connector unreset'
+        'dropLinks leaves the connector unreset',
       ).toBe(1)
 
       connector.reset()
@@ -253,7 +253,7 @@ describe('LinkConnector Integration', () => {
 
       const reroutesAfter = LLink.getReroutes(
         graph,
-        graph.links.get(disconnectedNode.inputs[0].link!)!
+        graph.links.get(disconnectedNode.inputs[0].link!)!,
       )
       expect(reroutesAfter).toEqual(reroutesBefore)
     })
@@ -261,7 +261,7 @@ describe('LinkConnector Integration', () => {
     test('Should connect from floating reroutes', ({
       graph,
       connector,
-      reroutesBeforeTest
+      reroutesBeforeTest,
     }) => {
       const nextLinkId = graph.last_link_id + 1
 
@@ -298,7 +298,7 @@ describe('LinkConnector Integration', () => {
 
     test('Should drop floating links when both sides are disconnected', ({
       graph,
-      reroutesBeforeTest
+      reroutesBeforeTest,
     }) => {
       expect(graph.floatingLinks.size).toBe(1)
 
@@ -310,7 +310,7 @@ describe('LinkConnector Integration', () => {
 
       expect(
         graph.floatingLinks.size,
-        'both normal links through the removed reroute become floating'
+        'both normal links through the removed reroute become floating',
       ).toBe(2)
 
       graph.getNodeById(toNodeId(2))!.disconnectInput(0, true)
@@ -323,32 +323,32 @@ describe('LinkConnector Integration', () => {
 
       for (const nodeId of [1, 2, 3, 9]) {
         const {
-          outputs: [output]
+          outputs: [output],
         } = graph.getNodeById(toNodeId(nodeId))!
 
         expect(
           useLinkStore().getInputSlotLink(
             graphScopeOf(graph),
             toNodeId(nodeId),
-            0
-          )
+            0,
+          ),
         ).toBeUndefined()
 
         expect([0, undefined]).toContain(output.links?.length)
 
         expect(
-          slotFloatingLinks(graph, 'input', toNodeId(nodeId), 0)
+          slotFloatingLinks(graph, 'input', toNodeId(nodeId), 0),
         ).toHaveLength(0)
 
         expect(
-          slotFloatingLinks(graph, 'output', toNodeId(nodeId), 0)
+          slotFloatingLinks(graph, 'output', toNodeId(nodeId), 0),
         ).toHaveLength(0)
       }
     })
 
     test('Should prevent node loopback when dropping on node', ({
       graph,
-      connector
+      connector,
     }) => {
       const hasOutputNode = graph.getNodeById(toNodeId(1))!
       const hasInputNode = graph.getNodeById(toNodeId(2))!
@@ -356,7 +356,7 @@ describe('LinkConnector Integration', () => {
 
       const reroutesBefore = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.inputs[0].link!)!
+        graph.links.get(hasInputNode.inputs[0].link!)!,
       )
 
       const atOutputNodeEvent = mockedNodeTitleDropEvent(hasOutputNode)
@@ -370,14 +370,14 @@ describe('LinkConnector Integration', () => {
 
       const reroutesAfter = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.inputs[0].link!)!
+        graph.links.get(hasInputNode.inputs[0].link!)!,
       )
       expect(reroutesAfter).toEqual(reroutesBefore)
     })
 
     test('Should prevent node loopback when dropping on input', ({
       graph,
-      connector
+      connector,
     }) => {
       const hasOutputNode = graph.getNodeById(toNodeId(1))!
       const hasInputNode = graph.getNodeById(toNodeId(2))!
@@ -385,7 +385,7 @@ describe('LinkConnector Integration', () => {
       const originalOutputNodes = hasOutputNode.getOutputNodes(0)
       const reroutesBefore = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.inputs[0].link!)!
+        graph.links.get(hasInputNode.inputs[0].link!)!,
       )
 
       const atHasOutputNode = mockedInputDropEvent(hasOutputNode, 0)
@@ -399,7 +399,7 @@ describe('LinkConnector Integration', () => {
 
       const reroutesAfter = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.inputs[0].link!)!
+        graph.links.get(hasInputNode.inputs[0].link!)!,
       )
       expect(reroutesAfter).toEqual(reroutesBefore)
     })
@@ -443,7 +443,7 @@ describe('LinkConnector Integration', () => {
     test('Should connect to floating reroutes from outputs', ({
       graph,
       connector,
-      reroutesBeforeTest
+      reroutesBeforeTest,
     }) => {
       const floatingOutNode = graph.getNodeById(toNodeId(1))!
       floatingOutNode.disconnectOutput(0)
@@ -453,14 +453,14 @@ describe('LinkConnector Integration', () => {
 
       expect(
         graph.floatingLinks.size,
-        'both normal links through the removed reroute become floating'
+        'both normal links through the removed reroute become floating',
       ).toBe(2)
 
       const disconnectedNode = graph.getNodeById(toNodeId(9))!
       connector.dragNewFromOutput(
         graph,
         disconnectedNode,
-        disconnectedNode.outputs[0]
+        disconnectedNode.outputs[0],
       )
 
       expect(connector.state.connectingTo).toBe('input')
@@ -475,7 +475,7 @@ describe('LinkConnector Integration', () => {
 
       const dropEvent = createMockCanvasPointerEvent(
         floatingReroute.pos[0],
-        floatingReroute.pos[1]
+        floatingReroute.pos[1],
       )
 
       connector.dropLinks(graph, dropEvent)
@@ -495,7 +495,7 @@ describe('LinkConnector Integration', () => {
 
     test('Should drop floating links when both sides are disconnected', ({
       graph,
-      reroutesBeforeTest
+      reroutesBeforeTest,
     }) => {
       expect(graph.floatingLinks.size).toBe(1)
 
@@ -503,12 +503,12 @@ describe('LinkConnector Integration', () => {
       expect(graph.floatingLinks.size).toBe(1)
 
       const reroutesExceptOne = [...graph.reroutes.values()].filter(
-        (reroute) => reroute.id !== 1
+        (reroute) => reroute.id !== 1,
       )
       for (const reroute of reroutesExceptOne) {
         expect(
           reroute.floating,
-          'only the original reroute stays floating'
+          'only the original reroute stays floating',
         ).toBeUndefined()
       }
 
@@ -517,10 +517,10 @@ describe('LinkConnector Integration', () => {
 
       expect(
         graph.floatingLinks.size,
-        'the disconnected normal link becomes floating too'
+        'the disconnected normal link becomes floating too',
       ).toBe(2)
       expect(graph.reroutes.get(toRerouteId(3))!.floating).toEqual({
-        slotType: 'output'
+        slotType: 'output',
       })
 
       const floatingOutNode = graph.getNodeById(toNodeId(1))!
@@ -533,25 +533,25 @@ describe('LinkConnector Integration', () => {
 
       for (const nodeId of [1, 2, 3, 9]) {
         const {
-          outputs: [output]
+          outputs: [output],
         } = graph.getNodeById(toNodeId(nodeId))!
 
         expect(
           useLinkStore().getInputSlotLink(
             graphScopeOf(graph),
             toNodeId(nodeId),
-            0
-          )
+            0,
+          ),
         ).toBeUndefined()
 
         expect([0, undefined]).toContain(output.links?.length)
 
         expect(
-          slotFloatingLinks(graph, 'input', toNodeId(nodeId), 0)
+          slotFloatingLinks(graph, 'input', toNodeId(nodeId), 0),
         ).toHaveLength(0)
 
         expect(
-          slotFloatingLinks(graph, 'output', toNodeId(nodeId), 0)
+          slotFloatingLinks(graph, 'output', toNodeId(nodeId), 0),
         ).toHaveLength(0)
       }
     })
@@ -560,27 +560,27 @@ describe('LinkConnector Integration', () => {
       graph,
       connector,
       floatingReroute,
-      validateIntegrityFloatingRemoved
+      validateIntegrityFloatingRemoved,
     }) => {
       const manyOutputsNode = graph.getNodeById(toNodeId(4))!
       const canvasX = floatingReroute.pos[0]
       const canvasY = floatingReroute.pos[1]
       const floatingRerouteEvent = createMockCanvasPointerEvent(
         canvasX,
-        canvasY
+        canvasY,
       )
 
       connector.moveOutputLink(
         graph,
         manyOutputsNode,
-        manyOutputsNode.outputs[0]
+        manyOutputsNode.outputs[0],
       )
       connector.dropLinks(graph, floatingRerouteEvent)
       connector.reset()
 
       expect(
         manyOutputsNode.outputs[0].links,
-        'the fixture declares explicit links, and legacy link writes only remove, so the emptied array stays'
+        'the fixture declares explicit links, and legacy link writes only remove, so the emptied array stays',
       ).toEqual([])
       expect(floatingReroute.linkIds.size).toBe(4)
 
@@ -590,7 +590,7 @@ describe('LinkConnector Integration', () => {
     test('Should prevent dragging from an output to a child reroute', ({
       graph,
       connector,
-      floatingReroute
+      floatingReroute,
     }) => {
       const manyOutputsNode = graph.getNodeById(toNodeId(4))!
 
@@ -609,13 +609,13 @@ describe('LinkConnector Integration', () => {
           .sort((a, b) => a.at(-1)!.id - b.at(-1)!.id)
 
       const reroutesBefore = toSortedRerouteChain(
-        manyOutputsNode.outputs[0].links!
+        manyOutputsNode.outputs[0].links!,
       )
 
       connector.moveOutputLink(
         graph,
         manyOutputsNode,
-        manyOutputsNode.outputs[0]
+        manyOutputsNode.outputs[0],
       )
       expect(connector.isRerouteValidDrop(reroute7)).toBe(false)
       expect(connector.isRerouteValidDrop(reroute10)).toBe(false)
@@ -624,13 +624,13 @@ describe('LinkConnector Integration', () => {
       connector.events.addEventListener(
         'dropped-on-canvas',
         (e) => e.preventDefault(),
-        { once: true }
+        { once: true },
       )
       connector.dropLinks(graph, reroute7Event)
       connector.reset()
 
       const reroutesAfter = toSortedRerouteChain(
-        manyOutputsNode.outputs[0].links!
+        manyOutputsNode.outputs[0].links!,
       )
       expect(reroutesAfter).toEqual(reroutesBefore)
 
@@ -640,14 +640,14 @@ describe('LinkConnector Integration', () => {
 
     test('Should prevent node loopback when dropping on node', ({
       graph,
-      connector
+      connector,
     }) => {
       const hasOutputNode = graph.getNodeById(toNodeId(1))!
       const hasInputNode = graph.getNodeById(toNodeId(2))!
 
       const reroutesBefore = LLink.getReroutes(
         graph,
-        graph.links.get(hasOutputNode.outputs[0].links![0])!
+        graph.links.get(hasOutputNode.outputs[0].links![0])!,
       )
 
       const atInputNodeEvent = mockedNodeTitleDropEvent(hasInputNode)
@@ -658,37 +658,37 @@ describe('LinkConnector Integration', () => {
 
       expect(hasOutputNode.getOutputNodes(0)).toEqual([hasInputNode])
       expect(hasInputNode.getOutputNodes(0)).toEqual([
-        graph.getNodeById(toNodeId(3))
+        graph.getNodeById(toNodeId(3)),
       ])
 
       const reroutesAfter = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.outputs[0].links![0])!
+        graph.links.get(hasInputNode.outputs[0].links![0])!,
       )
       expect(reroutesAfter, 'the moved link keeps its reroutes').toEqual(
-        reroutesBefore
+        reroutesBefore,
       )
 
       const reroutesAfter2 = LLink.getReroutes(
         graph,
-        graph.links.get(hasOutputNode.outputs[0].links![0])!
+        graph.links.get(hasOutputNode.outputs[0].links![0])!,
       )
       expect(
         reroutesAfter2,
-        'the link recreated to avoid a loopback has no reroutes'
+        'the link recreated to avoid a loopback has no reroutes',
       ).toEqual([])
     })
 
     test('Should prevent node loopback when dropping on output', ({
       graph,
-      connector
+      connector,
     }) => {
       const hasOutputNode = graph.getNodeById(toNodeId(1))!
       const hasInputNode = graph.getNodeById(toNodeId(2))!
 
       const reroutesBefore = LLink.getReroutes(
         graph,
-        graph.links.get(hasOutputNode.outputs[0].links![0])!
+        graph.links.get(hasOutputNode.outputs[0].links![0])!,
       )
 
       const atInputNodeOutSlot = mockedOutputDropEvent(hasInputNode, 0)
@@ -699,24 +699,24 @@ describe('LinkConnector Integration', () => {
 
       expect(hasOutputNode.getOutputNodes(0)).toEqual([hasInputNode])
       expect(hasInputNode.getOutputNodes(0)).toEqual([
-        graph.getNodeById(toNodeId(3))
+        graph.getNodeById(toNodeId(3)),
       ])
 
       const reroutesAfter = LLink.getReroutes(
         graph,
-        graph.links.get(hasInputNode.outputs[0].links![0])!
+        graph.links.get(hasInputNode.outputs[0].links![0])!,
       )
       expect(reroutesAfter, 'the moved link keeps its reroutes').toEqual(
-        reroutesBefore
+        reroutesBefore,
       )
 
       const reroutesAfter2 = LLink.getReroutes(
         graph,
-        graph.links.get(hasOutputNode.outputs[0].links![0])!
+        graph.links.get(hasOutputNode.outputs[0].links![0])!,
       )
       expect(
         reroutesAfter2,
-        'the link recreated to avoid a loopback has no reroutes'
+        'the link recreated to avoid a loopback has no reroutes',
       ).toEqual([])
     })
   })
@@ -725,7 +725,7 @@ describe('LinkConnector Integration', () => {
     test('Removed when connecting from reroute to input', ({
       graph,
       connector,
-      floatingReroute
+      floatingReroute,
     }) => {
       const disconnectedNode = graph.getNodeById(toNodeId(9))!
       const canvasX = disconnectedNode.pos[0]
@@ -743,7 +743,7 @@ describe('LinkConnector Integration', () => {
       graph,
       connector,
       floatingReroute,
-      validateIntegrityFloatingRemoved
+      validateIntegrityFloatingRemoved,
     }) => {
       const reroute8 = graph.reroutes.get(toRerouteId(8))!
       const canvasX = reroute8.pos[0]
@@ -762,7 +762,7 @@ describe('LinkConnector Integration', () => {
 
     test('Dropping a floating input link onto input slot disconnects the existing link', ({
       graph,
-      connector
+      connector,
     }) => {
       const manyOutputsNode = graph.getNodeById(toNodeId(4))!
       manyOutputsNode.disconnectOutput(0)
@@ -780,12 +780,12 @@ describe('LinkConnector Integration', () => {
 
       expect(fromFloatingInput.link).toBeNull()
       expect(
-        slotFloatingLinks(graph, 'input', floatingInputNode.id, 0)
+        slotFloatingLinks(graph, 'input', floatingInputNode.id, 0),
       ).toHaveLength(0)
 
       expect(toInput.link).toBeNull()
       expect(
-        slotFloatingLinks(graph, 'input', hasInputNode.id, 0)
+        slotFloatingLinks(graph, 'input', hasInputNode.id, 0),
       ).toHaveLength(1)
     })
 
@@ -793,7 +793,7 @@ describe('LinkConnector Integration', () => {
       graph,
       connector,
       floatingReroute,
-      validateIntegrityNoChanges
+      validateIntegrityNoChanges,
     }) => {
       const rerouteWithTwoLinks = graph.reroutes.get(toRerouteId(3))!
       const targetNode = graph.getNodeById(toNodeId(2))!
@@ -811,7 +811,7 @@ describe('LinkConnector Integration', () => {
       expect(rerouteWithTwoLinks.linkIds.size).toBe(1)
       expect(
         floatingReroute.linkIds.size,
-        'the link moved onto the floating reroute and no floating link remains'
+        'the link moved onto the floating reroute and no floating link remains',
       ).toBe(1)
 
       connector.dragFromReroute(graph, rerouteWithTwoLinks)
@@ -821,7 +821,7 @@ describe('LinkConnector Integration', () => {
       expect(rerouteWithTwoLinks.floating).toBeUndefined()
       expect(
         floatingReroute.floating,
-        'moving the link back restores the starting state'
+        'moving the link back restores the starting state',
       ).toEqual({ slotType: 'output' })
       expect(rerouteWithTwoLinks.floatingLinkIds.size).toBe(0)
       expect(floatingReroute.floatingLinkIds.size).toBe(1)
@@ -836,7 +836,7 @@ describe('LinkConnector Integration', () => {
     graph,
     connector,
     reroutesBeforeTest,
-    validateIntegrityNoChanges
+    validateIntegrityNoChanges,
   }) => {
     const floatingOutNode = graph.getNodeById(toNodeId(1))!
     connector.moveOutputLink(graph, floatingOutNode, floatingOutNode.outputs[0])
@@ -844,7 +844,7 @@ describe('LinkConnector Integration', () => {
     const manyOutputsNode = graph.getNodeById(toNodeId(4))!
     const dropEvent = createMockCanvasPointerEvent(
       manyOutputsNode.pos[0],
-      manyOutputsNode.pos[1]
+      manyOutputsNode.pos[1],
     )
     connector.dropLinks(graph, dropEvent)
     connector.reset()
@@ -852,7 +852,7 @@ describe('LinkConnector Integration', () => {
     const output = manyOutputsNode.outputs[0]
     expect(output.links!.length).toBe(6)
     expect(
-      slotFloatingLinks(graph, 'output', manyOutputsNode.id, 0)
+      slotFloatingLinks(graph, 'output', manyOutputsNode.id, 0),
     ).toHaveLength(1)
 
     validateIntegrityNoChanges()
@@ -862,7 +862,7 @@ describe('LinkConnector Integration', () => {
     const disconnectedNode = graph.getNodeById(toNodeId(9))!
     const dropEvent2 = createMockCanvasPointerEvent(
       disconnectedNode.pos[0],
-      disconnectedNode.pos[1]
+      disconnectedNode.pos[1],
     )
     connector.dropLinks(graph, dropEvent2)
     connector.reset()
@@ -870,7 +870,7 @@ describe('LinkConnector Integration', () => {
     const newOutput = disconnectedNode.outputs[0]
     expect(newOutput.links!.length).toBe(6)
     expect(
-      slotFloatingLinks(graph, 'output', disconnectedNode.id, 0)
+      slotFloatingLinks(graph, 'output', disconnectedNode.id, 0),
     ).toHaveLength(1)
 
     validateIntegrityNoChanges()
@@ -878,14 +878,14 @@ describe('LinkConnector Integration', () => {
     disconnectedNode.disconnectOutput(0)
 
     expect(
-      slotFloatingLinks(graph, 'output', disconnectedNode.id, 0)
+      slotFloatingLinks(graph, 'output', disconnectedNode.id, 0),
     ).toHaveLength(0)
     expect(graph.floatingLinks.size).toBe(6)
 
     for (const reroute of graph.reroutes.values()) {
       if ([3, 7, 15, 12].includes(reroute.id)) {
         expect(reroute.floating, 'every final reroute floats').toEqual({
-          slotType: 'input'
+          slotType: 'input',
         })
       } else {
         expect(reroute.floating).toBeUndefined()
@@ -896,25 +896,25 @@ describe('LinkConnector Integration', () => {
 
     for (const nodeId of [1, 4]) {
       const {
-        outputs: [output]
+        outputs: [output],
       } = graph.getNodeById(toNodeId(nodeId))!
 
       expect(
         useLinkStore().getInputSlotLink(
           graphScopeOf(graph),
           toNodeId(nodeId),
-          0
-        )
+          0,
+        ),
       ).toBeUndefined()
 
       expect([0, undefined]).toContain(output.links?.length)
 
       expect(
-        slotFloatingLinks(graph, 'input', toNodeId(nodeId), 0)
+        slotFloatingLinks(graph, 'input', toNodeId(nodeId), 0),
       ).toHaveLength(0)
 
       expect(
-        slotFloatingLinks(graph, 'output', toNodeId(nodeId), 0)
+        slotFloatingLinks(graph, 'output', toNodeId(nodeId), 0),
       ).toHaveLength(0)
     }
   })
@@ -933,50 +933,50 @@ describe('LinkConnector Integration', () => {
       parentIds: [13, 10],
       linksBefore: [3, 4],
       linksAfter: [1, 2],
-      runIntegrityCheck: true
+      runIntegrityCheck: true,
     },
     {
       targetRerouteId: 7,
       parentIds: [6, 8, 13, 10],
       linksBefore: [2, 2, 3, 4],
       linksAfter: [undefined, undefined, 1, 2],
-      runIntegrityCheck: false
+      runIntegrityCheck: false,
     },
     {
       targetRerouteId: 6,
       parentIds: [8, 13, 10],
       linksBefore: [2, 3, 4],
       linksAfter: [undefined, 1, 2],
-      runIntegrityCheck: false
+      runIntegrityCheck: false,
     },
     {
       targetRerouteId: 13,
       parentIds: [10],
       linksBefore: [4],
       linksAfter: [1],
-      runIntegrityCheck: true
+      runIntegrityCheck: true,
     },
     {
       targetRerouteId: 4,
       parentIds: [],
       linksBefore: [],
       linksAfter: [],
-      runIntegrityCheck: true
+      runIntegrityCheck: true,
     },
     {
       targetRerouteId: 2,
       parentIds: [4],
       linksBefore: [2],
       linksAfter: [undefined],
-      runIntegrityCheck: false
+      runIntegrityCheck: false,
     },
     {
       targetRerouteId: 3,
       parentIds: [2, 4],
       linksBefore: [2, 2],
       linksAfter: [0, 0],
-      runIntegrityCheck: true
-    }
+      runIntegrityCheck: true,
+    },
   ])(
     'Should allow reconnect from output to reroute $targetRerouteId',
     (
@@ -985,9 +985,9 @@ describe('LinkConnector Integration', () => {
         parentIds,
         linksBefore,
         linksAfter,
-        runIntegrityCheck
+        runIntegrityCheck,
       },
-      { graph, connector, validateIntegrityNoChanges }
+      { graph, connector, validateIntegrityNoChanges },
     ) => {
       const linkCreatedCallback = vi.fn()
       connector.listenUntilReset('link-created', linkCreatedCallback)
@@ -1003,13 +1003,13 @@ describe('LinkConnector Integration', () => {
       const expectedLinkCount = targetReroute.linkIds.size
       const dropEvent = createMockCanvasPointerEvent(
         targetReroute.pos[0],
-        targetReroute.pos[1]
+        targetReroute.pos[1],
       )
 
       connector.dragNewFromOutput(
         graph,
         disconnectedNode,
-        disconnectedNode.outputs[0]
+        disconnectedNode.outputs[0],
       )
       connector.dropLinks(graph, dropEvent)
       connector.reset()
@@ -1032,7 +1032,7 @@ describe('LinkConnector Integration', () => {
       if (runIntegrityCheck) {
         validateIntegrityNoChanges()
       }
-    }
+    },
   )
 
   type ReconnectTestData = {
@@ -1049,37 +1049,37 @@ describe('LinkConnector Integration', () => {
       fromRerouteId: 10,
       targetRerouteId: 15,
       shouldBeRemoved: [14],
-      reroutesWithoutTargetLinkIds: [13, 8, 6, 7]
+      reroutesWithoutTargetLinkIds: [13, 8, 6, 7],
     },
     {
       fromRerouteId: 8,
       targetRerouteId: 2,
       shouldBeRemoved: [4],
-      reroutesWithoutTargetLinkIds: []
+      reroutesWithoutTargetLinkIds: [],
     },
     {
       fromRerouteId: 3,
       targetRerouteId: 12,
       shouldBeRemoved: [11],
-      reroutesWithoutTargetLinkIds: [10, 13, 14, 15, 8, 6, 7]
+      reroutesWithoutTargetLinkIds: [10, 13, 14, 15, 8, 6, 7],
     },
     {
       fromRerouteId: 15,
       targetRerouteId: 7,
       shouldBeRemoved: [8, 6],
-      reroutesWithoutTargetLinkIds: []
+      reroutesWithoutTargetLinkIds: [],
     },
     {
       fromRerouteId: 1,
       targetRerouteId: 7,
       shouldBeRemoved: [8, 6],
-      reroutesWithoutTargetLinkIds: []
+      reroutesWithoutTargetLinkIds: [],
     },
     {
       fromRerouteId: 1,
       targetRerouteId: 10,
       shouldBeRemoved: [],
-      reroutesWithoutTargetLinkIds: []
+      reroutesWithoutTargetLinkIds: [],
     },
     {
       fromRerouteId: 4,
@@ -1087,7 +1087,7 @@ describe('LinkConnector Integration', () => {
       shouldBeRemoved: [],
       reroutesWithoutTargetLinkIds: [],
       testFloatingInputs: true,
-      expectedExtraLinks: 2
+      expectedExtraLinks: 2,
     },
     {
       fromRerouteId: 2,
@@ -1095,8 +1095,8 @@ describe('LinkConnector Integration', () => {
       shouldBeRemoved: [11],
       reroutesWithoutTargetLinkIds: [],
       testFloatingInputs: true,
-      expectedExtraLinks: 1
-    }
+      expectedExtraLinks: 1,
+    },
   ])(
     'Should allow connecting from reroute $fromRerouteId to reroute $targetRerouteId',
     (
@@ -1106,9 +1106,9 @@ describe('LinkConnector Integration', () => {
         shouldBeRemoved,
         reroutesWithoutTargetLinkIds,
         testFloatingInputs,
-        expectedExtraLinks
+        expectedExtraLinks,
       },
-      { graph, connector }
+      { graph, connector },
     ) => {
       if (testFloatingInputs) {
         graph.getNodeById(toNodeId(4))!.disconnectOutput(0)
@@ -1129,18 +1129,18 @@ describe('LinkConnector Integration', () => {
         sortAndJoin(a.floatingLinkIds) === sortAndJoin(b.floatingLinkIds)
 
       const reroutesWithIdenticalLinkIds = originalParentChain.filter(
-        (parent) => hasIdenticalLinks(parent, targetReroute)
+        (parent) => hasIdenticalLinks(parent, targetReroute),
       )
       expect(
         reroutesWithIdenticalLinkIds.map((reroute) => reroute.id),
-        'fixture sanity: shouldBeRemoved lists the parents sharing the target link ids'
+        'fixture sanity: shouldBeRemoved lists the parents sharing the target link ids',
       ).toEqual(shouldBeRemoved)
 
       connector.dragFromReroute(graph, fromReroute)
 
       const dropEvent = createMockCanvasPointerEvent(
         targetReroute.pos[0],
-        targetReroute.pos[1]
+        targetReroute.pos[1],
       )
       connector.dropLinks(graph, dropEvent)
       connector.reset()
@@ -1148,10 +1148,10 @@ describe('LinkConnector Integration', () => {
       const newParentChain = LLink.getReroutes(graph, targetReroute)
       for (const rerouteId of shouldBeRemoved) {
         expect(originalParentChain.map((reroute) => reroute.id)).toContain(
-          rerouteId
+          rerouteId,
         )
         expect(newParentChain.map((reroute) => reroute.id)).not.toContain(
-          rerouteId
+          rerouteId,
         )
       }
 
@@ -1162,12 +1162,12 @@ describe('LinkConnector Integration', () => {
         if (testFloatingInputs) {
           expect(
             reroute,
-            'already-floating reroutes are removed'
+            'already-floating reroutes are removed',
           ).toBeUndefined()
         } else {
           expect(
             reroute,
-            'non-floating reroutes still exist'
+            'non-floating reroutes still exist',
           ).not.toBeUndefined()
         }
       }
@@ -1193,7 +1193,7 @@ describe('LinkConnector Integration', () => {
           expect(link?.origin_slot).toEqual(reroute.origin_slot)
         }
       }
-    }
+    },
   )
 
   test.for([
@@ -1204,7 +1204,7 @@ describe('LinkConnector Integration', () => {
     { from: 14, to: 10 },
     { from: 15, to: 10 },
     { from: 14, to: 13 },
-    { from: 10, to: 10 }
+    { from: 10, to: 10 },
   ])(
     'Connecting reroute $from to invalid target reroute $to should do nothing',
     ({ from, to }, { graph, connector, validateIntegrityNoChanges }) => {
@@ -1216,7 +1216,7 @@ describe('LinkConnector Integration', () => {
 
       const dropEvent = createMockCanvasPointerEvent(
         toReroute.pos[0],
-        toReroute.pos[1]
+        toReroute.pos[1],
       )
 
       connector.dragFromReroute(graph, fromReroute)
@@ -1225,7 +1225,7 @@ describe('LinkConnector Integration', () => {
 
       expect(listener).not.toHaveBeenCalled()
       validateIntegrityNoChanges()
-    }
+    },
   )
 
   const nodeReroutePairs = [
@@ -1237,13 +1237,13 @@ describe('LinkConnector Integration', () => {
     { nodeId: toNodeId(4), rerouteId: toRerouteId(6) },
     { nodeId: toNodeId(4), rerouteId: toRerouteId(8) },
     { nodeId: toNodeId(4), rerouteId: toRerouteId(10) },
-    { nodeId: toNodeId(4), rerouteId: toRerouteId(12) }
+    { nodeId: toNodeId(4), rerouteId: toRerouteId(12) },
   ]
   test.for(nodeReroutePairs)(
     'Should ignore connections from input to same node $nodeId via reroute $rerouteId',
     (
       { nodeId, rerouteId },
-      { graph, connector, validateIntegrityNoChanges }
+      { graph, connector, validateIntegrityNoChanges },
     ) => {
       const listener = vi.fn()
       connector.listenUntilReset('link-created', listener)
@@ -1253,7 +1253,7 @@ describe('LinkConnector Integration', () => {
       const reroute = graph.getReroute(rerouteId)!
       const dropEvent = createMockCanvasPointerEvent(
         reroute.pos[0],
-        reroute.pos[1]
+        reroute.pos[1],
       )
 
       connector.dragNewFromInput(graph, node, input)
@@ -1266,14 +1266,14 @@ describe('LinkConnector Integration', () => {
       for (const link of graph.links.values()) {
         expect(link.origin_id).not.toEqual(link.target_id)
       }
-    }
+    },
   )
 
   test.for(nodeReroutePairs)(
     'Should ignore connections looping back to origin node $nodeId from reroute $rerouteId',
     (
       { nodeId, rerouteId },
-      { graph, connector, validateIntegrityNoChanges }
+      { graph, connector, validateIntegrityNoChanges },
     ) => {
       const listener = vi.fn()
       connector.listenUntilReset('link-created', listener)
@@ -1292,14 +1292,14 @@ describe('LinkConnector Integration', () => {
       for (const link of graph.links.values()) {
         expect(link.origin_id).not.toEqual(link.target_id)
       }
-    }
+    },
   )
 
   test.for(nodeReroutePairs)(
     'Should ignore connections looping back to origin node $nodeId input from reroute $rerouteId',
     (
       { nodeId, rerouteId },
-      { graph, connector, validateIntegrityNoChanges }
+      { graph, connector, validateIntegrityNoChanges },
     ) => {
       const listener = vi.fn()
       connector.listenUntilReset('link-created', listener)
@@ -1309,7 +1309,7 @@ describe('LinkConnector Integration', () => {
       const inputPos = node.getInputPos(0)
       const dropOnInputEvent = createMockCanvasPointerEvent(
         inputPos[0],
-        inputPos[1]
+        inputPos[1],
       )
 
       connector.dragFromReroute(graph, reroute)
@@ -1322,6 +1322,6 @@ describe('LinkConnector Integration', () => {
       for (const link of graph.links.values()) {
         expect(link.origin_id).not.toEqual(link.target_id)
       }
-    }
+    },
   )
 })

@@ -53,14 +53,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 9.5,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
         expect(pointer.detectedDevice).toBe('trackpad')
         expect(
           pointer.lastWheelEventTime,
-          'records performance.now() at the event'
+          'records performance.now() at the event',
         ).toBe(0)
       })
 
@@ -68,7 +68,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 9.999,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
@@ -79,7 +79,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 10,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
@@ -90,7 +90,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: false,
           deltaY: 5,
-          deltaX: -3
+          deltaX: -3,
         })
 
         pointer.isTrackpadGesture(event)
@@ -101,7 +101,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 7,
-          deltaX: 4
+          deltaX: 4,
         })
 
         pointer.isTrackpadGesture(event)
@@ -112,7 +112,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: -9.5,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
@@ -125,7 +125,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 10.1,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
@@ -136,7 +136,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: false,
           deltaY: 120,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
@@ -147,7 +147,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: false,
           deltaY: 30,
-          deltaX: 0
+          deltaX: 0,
         })
 
         pointer.isTrackpadGesture(event)
@@ -169,7 +169,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 15,
-        deltaX: 8
+        deltaX: 8,
       })
 
       pointer.isTrackpadGesture(event)
@@ -182,7 +182,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 15,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -195,7 +195,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 0,
-        deltaX: 15
+        deltaX: 15,
       })
 
       pointer.isTrackpadGesture(event)
@@ -208,7 +208,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 9.99,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -221,7 +221,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: -5.5,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -234,7 +234,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -247,7 +247,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: -10,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -268,7 +268,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 80.1,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -281,7 +281,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 120,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -294,7 +294,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: -90,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -307,7 +307,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 80,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -320,7 +320,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: -80,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -333,7 +333,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 79.999,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -349,7 +349,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event1 = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 60,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
       expect(pointer.lastWheelEventTime).toBe(0)
@@ -358,7 +358,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event2 = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 5,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('mouse')
@@ -371,7 +371,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event1 = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 60,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
@@ -379,7 +379,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event2 = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 5,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -392,7 +392,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event1 = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 5,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
@@ -400,7 +400,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event2 = new WheelEvent('wheel', {
         ctrlKey: false,
         deltaY: 120,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -412,12 +412,12 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const trackpadEvents = [
         { deltaY: 5, deltaX: 3 },
         { deltaY: -7, deltaX: 2 },
-        { deltaY: 8, deltaX: -4 }
+        { deltaY: 8, deltaX: -4 },
       ]
 
       vi.spyOn(performance, 'now').mockReturnValue(0)
       pointer.isTrackpadGesture(
-        new WheelEvent('wheel', { deltaY: 60, deltaX: 0 })
+        new WheelEvent('wheel', { deltaY: 60, deltaX: 0 }),
       )
 
       trackpadEvents.forEach((eventData, index) => {
@@ -448,7 +448,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -456,7 +456,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       expect(pointer.bufferedLinuxEventTime).toBe(500)
       expect(
         pointer.detectedDevice,
-        'a buffered Linux event does not switch the device before its follow-up'
+        'a buffered Linux event does not switch the device before its follow-up',
       ).toBe('trackpad')
 
       expect(setTimeoutSpy).toHaveBeenCalledTimes(1)
@@ -487,7 +487,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event = new WheelEvent('wheel', {
         deltaY: -10,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -502,7 +502,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event = new WheelEvent('wheel', {
         deltaY: 9,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -517,7 +517,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 1
+        deltaX: 1,
       })
 
       pointer.isTrackpadGesture(event)
@@ -532,7 +532,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       vi.spyOn(performance, 'now').mockReturnValue(500)
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
       expect(pointer.bufferedLinuxEvent).toBe(event1)
@@ -541,7 +541,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       vi.spyOn(performance, 'now').mockReturnValue(509)
       const event2 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -555,14 +555,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(505)
       const event2 = new WheelEvent('wheel', {
         deltaY: 30,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -575,14 +575,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 15,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(508)
       const event2 = new WheelEvent('wheel', {
         deltaY: 45,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -594,14 +594,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 30,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(507)
       const event2 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -613,14 +613,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(505)
       const event2 = new WheelEvent('wheel', {
         deltaY: 13,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -632,14 +632,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(511)
       const event2 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -651,7 +651,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event)
       expect(pointer.bufferedLinuxEvent).toBe(event)
@@ -666,14 +666,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: -15,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(505)
       const event2 = new WheelEvent('wheel', {
         deltaY: -15,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -685,14 +685,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(505)
       const event2 = new WheelEvent('wheel', {
         deltaY: -30,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
 
@@ -705,14 +705,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       vi.spyOn(performance, 'now').mockReturnValue(0)
       const event1 = new WheelEvent('wheel', {
         deltaY: 5,
-        deltaX: 2
+        deltaX: 2,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(100)
       const event2 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.bufferedLinuxEvent).toBe(event2)
@@ -720,7 +720,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       vi.spyOn(performance, 'now').mockReturnValue(105)
       const event3 = new WheelEvent('wheel', {
         deltaY: 20,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event3)
 
@@ -738,7 +738,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         vi.spyOn(performance, 'now').mockReturnValue(i * frameIntervalAt60FpsMs)
         const event = new WheelEvent('wheel', {
           deltaY: 120,
-          deltaX: 0
+          deltaX: 0,
         })
         pointer.isTrackpadGesture(event)
       }
@@ -780,18 +780,18 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         if (simulatedInput === 'mouseWheel') {
           event = new WheelEvent('wheel', {
             deltaY: 120,
-            deltaX: 0
+            deltaX: 0,
           })
         } else if (simulatedInput === 'trackpadTwoFingerScroll') {
           event = new WheelEvent('wheel', {
             deltaY: Math.floor(Math.random() * 20),
-            deltaX: Math.floor(Math.random() * 20)
+            deltaX: Math.floor(Math.random() * 20),
           })
         } else {
           event = new WheelEvent('wheel', {
             ctrlKey: true,
             deltaY: Math.random() * 10,
-            deltaX: 0
+            deltaX: 0,
           })
         }
 
@@ -799,7 +799,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
         maxTimersCreated = Math.max(
           maxTimersCreated,
-          setTimeoutSpy.mock.calls.length
+          setTimeoutSpy.mock.calls.length,
         )
       }
 
@@ -813,7 +813,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         vi.spyOn(performance, 'now').mockReturnValue(i * 10)
         const event = new WheelEvent('wheel', {
           deltaY: 60 + Math.random() * 100,
-          deltaX: Math.random() * 50
+          deltaX: Math.random() * 50,
         })
         pointer.isTrackpadGesture(event)
       }
@@ -821,7 +821,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const finalProps = Object.keys(pointer).length
       expect(
         finalProps - initialProps,
-        'wheel tracking adds only a few timestamp fields'
+        'wheel tracking adds only a few timestamp fields',
       ).toBeLessThanOrEqual(5)
 
       expect(typeof pointer.lastWheelEventTime).toBe('number')
@@ -837,12 +837,12 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
         vi.spyOn(performance, 'now').mockReturnValue(baseTime)
         pointer.isTrackpadGesture(
-          new WheelEvent('wheel', { deltaY: 120, deltaX: 0 })
+          new WheelEvent('wheel', { deltaY: 120, deltaX: 0 }),
         )
 
         vi.spyOn(performance, 'now').mockReturnValue(baseTime + 500)
         pointer.isTrackpadGesture(
-          new WheelEvent('wheel', { deltaY: 5, deltaX: 3 })
+          new WheelEvent('wheel', { deltaY: 5, deltaX: 3 }),
         )
       }
 
@@ -859,7 +859,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 60.5,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -867,7 +867,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       vi.spyOn(performance, 'now').mockReturnValue(1000)
       const event2 = new WheelEvent('wheel', {
         deltaY: 80.1,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('mouse')
@@ -881,7 +881,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event = new WheelEvent('wheel', {
         deltaY: 5,
-        deltaX: 3
+        deltaX: 3,
       })
       pointer.isTrackpadGesture(event)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -891,7 +891,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 250.5,
-        deltaX: 0
+        deltaX: 0,
       })
 
       pointer.isTrackpadGesture(event)
@@ -906,7 +906,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         vi.spyOn(performance, 'now').mockReturnValue(i * 30)
         const event = new WheelEvent('wheel', {
           deltaY: 60,
-          deltaX: 0
+          deltaX: 0,
         })
         pointer.isTrackpadGesture(event)
         expect(pointer.detectedDevice).toBe('mouse')
@@ -917,7 +917,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event1 = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
       expect(pointer.detectedDevice).toBe('mouse')
@@ -926,7 +926,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       const event2 = new WheelEvent('wheel', {
         ctrlKey: true,
         deltaY: 9.999999,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -940,7 +940,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 80,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
       expect(pointer.detectedDevice).toBe('trackpad')
@@ -948,7 +948,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
       vi.spyOn(performance, 'now').mockReturnValue(1000)
       const event2 = new WheelEvent('wheel', {
         deltaY: 80.000001,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('mouse')
@@ -962,14 +962,14 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event1)
 
       vi.spyOn(performance, 'now').mockReturnValue(505)
       const event2 = new WheelEvent('wheel', {
         deltaY: 50,
-        deltaX: 0
+        deltaX: 0,
       })
       pointer.isTrackpadGesture(event2)
       expect(pointer.detectedDevice).toBe('mouse')
@@ -983,7 +983,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
 
       const event1 = new WheelEvent('wheel', {
         deltaY: 10,
-        deltaX: 5
+        deltaX: 5,
       })
       pointer.isTrackpadGesture(event1)
 
@@ -1000,7 +1000,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
           const event = new WheelEvent('wheel', {
             ctrlKey: false,
             deltaY,
-            deltaX: 5
+            deltaX: 5,
           })
           expect(Number.isInteger(event.deltaY)).toBe(true)
         })
@@ -1012,7 +1012,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
           const event = new WheelEvent('wheel', {
             ctrlKey: false,
             deltaY: 5,
-            deltaX
+            deltaX,
           })
           expect(Number.isInteger(event.deltaX)).toBe(true)
         })
@@ -1023,7 +1023,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
           const event = new WheelEvent('wheel', {
             ctrlKey,
             deltaY: 5,
-            deltaX: 3
+            deltaX: 3,
           })
           expect(typeof event.ctrlKey).toBe('boolean')
         })
@@ -1035,7 +1035,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 5.5,
-          deltaX: 0
+          deltaX: 0,
         })
         expect(event.ctrlKey).toBe(true)
       })
@@ -1046,7 +1046,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
           const event = new WheelEvent('wheel', {
             ctrlKey: true,
             deltaY,
-            deltaX: 0
+            deltaX: 0,
           })
           expect(event.deltaY).toBeGreaterThanOrEqual(-1000)
           expect(event.deltaY).toBeLessThanOrEqual(1000)
@@ -1057,7 +1057,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         const event = new WheelEvent('wheel', {
           ctrlKey: true,
           deltaY: 5.5,
-          deltaX: 0
+          deltaX: 0,
         })
         expect(event.deltaX).toBe(0)
       })
@@ -1069,7 +1069,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         values.forEach((deltaX) => {
           const event = new WheelEvent('wheel', {
             deltaY: 120,
-            deltaX
+            deltaX,
           })
           expect(event.deltaX).toBeGreaterThanOrEqual(-1000)
           expect(event.deltaX).toBeLessThanOrEqual(1000)
@@ -1081,7 +1081,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
         values.forEach((deltaY) => {
           const event = new WheelEvent('wheel', {
             deltaY,
-            deltaX: 0
+            deltaX: 0,
           })
           expect(event.deltaY).toBeGreaterThanOrEqual(60)
         })
@@ -1125,7 +1125,7 @@ describe('CanvasPointer Device Detection - Efficient Timestamp-Based TDD Tests',
           const event = new WheelEvent('wheel', {
             ctrlKey: true,
             deltaY: value,
-            deltaX: 0
+            deltaX: 0,
           })
           expect(typeof event.deltaY === 'number').toBe(true)
           expect(event.deltaY >= -1000 && event.deltaY <= 1000).toBe(true)

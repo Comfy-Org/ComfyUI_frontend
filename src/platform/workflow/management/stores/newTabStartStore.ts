@@ -11,7 +11,7 @@ export const useNewTabStartStore = defineStore('newTabStart', () => {
     () => new Set<object>(workflowStore.openWorkflows.map((tab) => toRaw(tab))),
     (open) => {
       for (const tab of offered) if (!open.has(tab)) offered.delete(tab)
-    }
+    },
   )
 
   function offer(tab: object | null | undefined): void {
@@ -30,6 +30,6 @@ export const useNewTabStartStore = defineStore('newTabStart', () => {
     offer,
     dismiss,
     isOffered,
-    offeredCount: computed(() => offered.size)
+    offeredCount: computed(() => offered.size),
   }
 })

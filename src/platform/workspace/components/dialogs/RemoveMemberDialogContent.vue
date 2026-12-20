@@ -53,7 +53,7 @@ async function onRemove() {
     await workspaceStore.removeMember(memberId)
     emit('removed')
     toast.success(t('workspacePanel.removeMemberDialog.success'), {
-      duration: 2000
+      duration: 2000,
     })
     dialogStore.closeDialog({ key: 'remove-member' })
   } catch {

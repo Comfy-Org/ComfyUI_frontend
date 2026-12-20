@@ -1,7 +1,7 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   FetchStatusRetryMetadata,
-  FetchStatusRetryOutcome
+  FetchStatusRetryOutcome,
 } from '@comfyorg/telemetry/types'
 
 import { getFetchRouteTemplate } from './fetchRouteTemplate'
@@ -29,7 +29,7 @@ export function classifyStatusRetry({
   end,
   attempts,
   finalStatus,
-  retryScheduled
+  retryScheduled,
 }: StatusRetrySettlement): FetchStatusRetryOutcome | undefined {
   switch (end) {
     case 'cancelled':
@@ -81,12 +81,12 @@ function telemetryHost(host: string): string {
 }
 
 function describeUrl(
-  url: string
+  url: string,
 ): Pick<FetchStatusRetryMetadata, 'host' | 'route'> {
   const parsed = new URL(url, location.href)
   return {
     host: telemetryHost(parsed.host),
-    route: getFetchRouteTemplate(parsed.pathname)
+    route: getFetchRouteTemplate(parsed.pathname),
   }
 }
 
@@ -110,9 +110,9 @@ function recordStatusRetry(report: StatusRetryReport): void {
     route,
     attempts: report.attempts,
     ...(report.finalStatus !== undefined && {
-      final_status: report.finalStatus
+      final_status: report.finalStatus,
     }),
-    outcome
+    outcome,
   })
 }
 

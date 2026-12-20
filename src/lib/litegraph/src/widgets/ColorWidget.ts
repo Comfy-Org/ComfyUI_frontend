@@ -19,7 +19,7 @@ function getColorInput(): HTMLInputElement {
 }
 
 function clickOnNextFrameSoChromeOpensPickerAtPointer(
-  input: HTMLInputElement
+  input: HTMLInputElement,
 ): void {
   requestAnimationFrame(() => input.click())
 }
@@ -81,7 +81,7 @@ export class ColorWidget
         this.setValue(value, { e, node, canvas })
         canvas.setDirty(true)
       },
-      { once: true }
+      { once: true },
     )
 
     clickOnNextFrameSoChromeOpensPickerAtPointer(input)

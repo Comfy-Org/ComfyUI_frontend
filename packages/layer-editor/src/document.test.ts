@@ -7,7 +7,7 @@ import {
   findNode,
   flattenTree,
   parentOf,
-  walk
+  walk,
 } from './document'
 import { groupKind } from './kinds/group'
 import { rasterKind } from './kinds/raster'
@@ -39,7 +39,7 @@ describe('walk', () => {
       ['a', 'root', 0],
       ['inner', 'root', 0],
       ['b', 'inner', 1],
-      ['c', 'inner', 1]
+      ['c', 'inner', 1],
     ])
   })
 
@@ -104,11 +104,11 @@ describe('allContentRefs', () => {
       height: 10,
       root,
       channels: [
-        { id: 'ch', role: 'saved', contentId: 'saved-pix', enabled: true }
-      ]
+        { id: 'ch', role: 'saved', contentId: 'saved-pix', enabled: true },
+      ],
     }
     const refs = allContentRefs(doc, (n) =>
-      n.kind === 'raster' ? [(n as RasterData).contentId] : []
+      n.kind === 'raster' ? [(n as RasterData).contentId] : [],
     )
     expect(refs).toEqual(new Set(['ca', 'cb', 'cc', 'saved-pix']))
   })

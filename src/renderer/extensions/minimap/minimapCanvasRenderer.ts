@@ -6,7 +6,7 @@ import type { MinimapDataSource } from './data/MinimapDataSource'
 import type {
   MinimapNodeData,
   MinimapNodeExecutionState,
-  MinimapRenderContext
+  MinimapRenderContext,
 } from './types'
 
 export const MINIMAP_DECORATION_POP_MS = 260
@@ -47,7 +47,7 @@ function readMinimapColors(lightensNodes: boolean, activityOutline: string) {
     runningColor: '#00FF00',
     successColor: '#239B23',
     activityOutlineColor: activityOutline,
-    lightensNodes
+    lightensNodes,
   }
 }
 
@@ -64,8 +64,8 @@ function getMinimapColors(): MinimapColors {
       colorScheme,
       colors: readMinimapColors(
         Boolean(palette.canvas.nodeLightness),
-        palette.canvas.nodeSelectedTitleColor
-      )
+        palette.canvas.nodeSelectedTitleColor,
+      ),
     }
   }
   return cachedColors.colors
@@ -74,7 +74,7 @@ function getMinimapColors(): MinimapColors {
 function getNodeColor(
   node: MinimapNodeData,
   settings: MinimapRenderContext['settings'],
-  colors: MinimapColors
+  colors: MinimapColors,
 ): string {
   if (settings.renderBypass && node.mode === LGraphEventMode.BYPASS) {
     return colors.bypassColor
@@ -96,7 +96,7 @@ function renderGroups(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const groups = dataSource.getGroups()
   if (groups.length === 0) return
@@ -128,13 +128,13 @@ function renderNodeDecorations(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const decorations = new Map(
     (context.decorations ?? []).map((decoration) => [
       decoration.target.nodeId,
-      decoration
-    ])
+      decoration,
+    ]),
   )
   if (decorations.size === 0) return
 
@@ -168,7 +168,7 @@ function renderNodes(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const nodes = dataSource.getNodes()
   if (nodes.length === 0) return
@@ -203,7 +203,7 @@ function renderNodes(
       w,
       h,
       hasErrors: node.hasErrors,
-      executionState: node.executionState
+      executionState: node.executionState,
     })
   }
 
@@ -247,7 +247,7 @@ function renderConnections(
   offsetX: number,
   offsetY: number,
   context: MinimapRenderContext,
-  colors: MinimapColors
+  colors: MinimapColors,
 ) {
   const links = dataSource.getLinks()
   if (links.length === 0) return
@@ -301,7 +301,7 @@ function renderConnections(
 export function renderMinimapToCanvas(
   canvas: HTMLCanvasElement,
   dataSource: MinimapDataSource,
-  context: MinimapRenderContext
+  context: MinimapRenderContext,
 ) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return

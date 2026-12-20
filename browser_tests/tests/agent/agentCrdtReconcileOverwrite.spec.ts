@@ -28,7 +28,7 @@ async function appliedFrameCount(page: Page): Promise<number> {
     .nth(1)
   const applied = Number.parseInt(
     (await outcomesCell.innerText()).split('/')[1] ?? '',
-    10
+    10,
   )
   return Number.isNaN(applied) ? -1 : applied
 }
@@ -38,7 +38,7 @@ async function reconcileByReturningToTab(
   topbar: Topbar,
   agentConversation: AgentConversationHarness,
   throughTurn: number,
-  skipTitleCheckForNodeIds?: ReadonlySet<string>
+  skipTitleCheckForNodeIds?: ReadonlySet<string>,
 ): Promise<void> {
   const beforeSubscribes = agentConversation.subscribeCount()
   const beforeApplied = await appliedFrameCount(page)
@@ -51,7 +51,7 @@ async function reconcileByReturningToTab(
     .toBeGreaterThanOrEqual(beforeApplied + 1)
   await agentConversation.expectCanvasReplayed(
     throughTurn,
-    skipTitleCheckForNodeIds
+    skipTitleCheckForNodeIds,
   )
 }
 
@@ -65,7 +65,7 @@ test.describe(
 
     test('keeps a manually applied node color after an unrelated agent reconcile', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(90_000)
       const topbar = new Topbar(page)
@@ -79,7 +79,7 @@ test.describe(
       await agentConversation.runTurns()
 
       const beforeClick = await wrapper.evaluate(
-        (el) => getComputedStyle(el).backgroundColor
+        (el) => getComputedStyle(el).backgroundColor,
       )
 
       const coloredBackground =
@@ -95,9 +95,9 @@ test.describe(
 
       await testInfo.attach('node-colored-before-reconcile', {
         body: await wrapper.screenshot({
-          path: testInfo.outputPath('node-colored-before-reconcile.png')
+          path: testInfo.outputPath('node-colored-before-reconcile.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await test.step('an unrelated agent-driven reconcile runs (returning to the tab)', async () => {
@@ -105,20 +105,20 @@ test.describe(
           page,
           topbar,
           agentConversation,
-          lastTurn
+          lastTurn,
         )
       })
 
       await testInfo.attach('node-color-after-reconcile', {
         body: await wrapper.screenshot({
-          path: testInfo.outputPath('node-color-after-reconcile.png')
+          path: testInfo.outputPath('node-color-after-reconcile.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await expect(wrapper).toHaveCSS('background-color', coloredBackground)
     })
-  }
+  },
 )
 
 test.describe(
@@ -131,7 +131,7 @@ test.describe(
 
     test('keeps a manual canvas rename after leaving and reloading the workflow tab', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(90_000)
       const topbar = new Topbar(page)
@@ -154,9 +154,9 @@ test.describe(
 
       await testInfo.attach('node-title-before-reconcile', {
         body: await titleLocator.screenshot({
-          path: testInfo.outputPath('node-title-before-reconcile.png')
+          path: testInfo.outputPath('node-title-before-reconcile.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await test.step('leaving and returning fully reloads the workflow tab', async () => {
@@ -165,20 +165,20 @@ test.describe(
           topbar,
           agentConversation,
           lastTurn,
-          new Set([UNTOUCHED_NODE_ID])
+          new Set([UNTOUCHED_NODE_ID]),
         )
       })
 
       await testInfo.attach('node-title-after-reconcile', {
         body: await titleLocator.screenshot({
-          path: testInfo.outputPath('node-title-after-reconcile.png')
+          path: testInfo.outputPath('node-title-after-reconcile.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await expect(titleLocator).toHaveText(CUSTOM_TITLE)
     })
-  }
+  },
 )
 
 test.describe(
@@ -191,7 +191,7 @@ test.describe(
 
     test('preserves a user’s in-progress edit when an agent turn sets the same widget', async ({
       agentConversation,
-      page
+      page,
     }, testInfo) => {
       test.setTimeout(90_000)
       const textField = agentConversation.vueNodes
@@ -217,9 +217,9 @@ test.describe(
 
       await testInfo.attach('widget-mid-edit-before-reconcile', {
         body: await textField.screenshot({
-          path: testInfo.outputPath('widget-mid-edit-before-reconcile.png')
+          path: testInfo.outputPath('widget-mid-edit-before-reconcile.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       const appliedBeforeTurn = await appliedFrameCount(page)
@@ -235,9 +235,9 @@ test.describe(
 
       await testInfo.attach('widget-mid-edit-after-reconcile', {
         body: await textField.screenshot({
-          path: testInfo.outputPath('widget-mid-edit-after-reconcile.png')
+          path: testInfo.outputPath('widget-mid-edit-after-reconcile.png'),
         }),
-        contentType: 'image/png'
+        contentType: 'image/png',
       })
 
       await expect
@@ -247,7 +247,7 @@ test.describe(
       await expect(textField).not.toHaveValue(/blurry, low quality/)
       await expect(textField).toHaveValue('hello world')
     })
-  }
+  },
 )
 
 test.describe(
@@ -257,7 +257,7 @@ test.describe(
     test.use({ conversationCase: UNTOUCHED_CASE })
 
     test('keeps a completed widget edit after an unrelated agent turn', async ({
-      agentConversation
+      agentConversation,
     }) => {
       test.setTimeout(90_000)
       const textField = agentConversation.vueNodes
@@ -278,12 +278,12 @@ test.describe(
             await expect(textField).not.toBeFocused()
             await expect(textField).toHaveValue(localValue)
           })
-        }
+        },
       })
       await agentConversation.waitForTurnComplete()
 
       await expect(agentEditedField).toHaveValue('30')
       await expect(textField).toHaveValue(localValue)
     })
-  }
+  },
 )

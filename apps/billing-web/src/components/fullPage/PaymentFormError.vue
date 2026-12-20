@@ -35,7 +35,7 @@ const { t } = useI18n()
       :class="
         cn(
           buttonVariants({ variant: 'inverted', size: 'lg' }),
-          'w-full font-semibold'
+          'w-full font-semibold',
         )
       "
       @click="emit('retry')"

@@ -4,7 +4,7 @@ import { createTestIdentity } from '#/testing'
 import type {
   AccountCredential,
   AccountUser,
-  CredentialStorage
+  CredentialStorage,
 } from '#/core/session'
 
 export const EXCHANGE_URL = 'https://cloud.test/api/auth/token'
@@ -22,7 +22,7 @@ export function memoryStorage(): CredentialStorage & {
     clear: () => {
       value = null
     },
-    raw: () => value
+    raw: () => value,
   }
 }
 
@@ -32,7 +32,7 @@ export function testUser(uid = 'uid-1', idToken = 'id-token-1'): AccountUser {
 
 export function credential(
   token: string,
-  overrides: Partial<AccountCredential> = {}
+  overrides: Partial<AccountCredential> = {},
 ): AccountCredential {
   return {
     token,
@@ -41,7 +41,7 @@ export function credential(
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: ['workspace:read'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -59,14 +59,14 @@ export function mintBody(overrides: Record<string, unknown> = {}) {
     user_id: 'uid-1',
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
-    ...overrides
+    ...overrides,
   }
 }
 
 export function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -85,7 +85,7 @@ export function manualIdentity() {
     onUserChanged: (callback) => {
       deliver = callback
       return unsubscribe
-    }
+    },
   })
   return {
     port,
@@ -94,6 +94,6 @@ export function manualIdentity() {
         throw new Error('fire() before a client subscribed the port')
       deliver(user)
     },
-    unsubscribe
+    unsubscribe,
   }
 }

@@ -16,7 +16,7 @@ function ensureStarted(): void {
   started = true
   resolution = resolveStripePublishableKey({
     cloudBaseUrl: CLOUD_BASE_URL,
-    timeoutMs: CONFIG_FETCH_TIMEOUT_MS
+    timeoutMs: CONFIG_FETCH_TIMEOUT_MS,
   }).then((serverKey) => {
     if (serverKey) stripeKeyRef.value = serverKey
     else started = false

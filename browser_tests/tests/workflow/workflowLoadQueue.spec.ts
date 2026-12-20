@@ -19,14 +19,14 @@ function noteWorkflow(title: string): ComfyWorkflowJSON {
         order: 0,
         mode: 0,
         properties: {},
-        widgets_values: ['']
-      }
+        widgets_values: [''],
+      },
     ],
     links: [],
     groups: [],
     config: {},
     extra: {},
-    version: 0.4
+    version: 0.4,
   }
 }
 
@@ -56,7 +56,7 @@ test.describe('Workflow load queue', { tag: '@vue-nodes' }, () => {
                 holdNext = false
                 entered()
                 await held
-              }
+              },
             })
 
             const order: string[] = []
@@ -74,26 +74,26 @@ test.describe('Workflow load queue', { tag: '@vue-nodes' }, () => {
           },
           [
             noteWorkflow('older workflow'),
-            noteWorkflow('newer workflow')
-          ] as const
+            noteWorkflow('newer workflow'),
+          ] as const,
         ))
 
     expect(result).toEqual({
       order: ['older', 'newer'],
-      loadsStartedWhileOlderWasHeld: 1
+      loadsStartedWhileOlderWasHeld: 1,
     })
 
     await test.step('the canvas shows the last queued workflow', async () => {
       await expect(vueNodes.nodes).toHaveCount(1)
       await expect(
-        vueNodes.getNodeByTitle('newer workflow').first()
+        vueNodes.getNodeByTitle('newer workflow').first(),
       ).toBeVisible()
       await expect(vueNodes.getNodeByTitle('older workflow')).toHaveCount(0)
     })
   })
 
   test('a nested load from a lifecycle hook is refused instead of hanging the queue', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page, vueNodes } = comfyPage
 
@@ -108,7 +108,7 @@ test.describe('Workflow load queue', { tag: '@vue-nodes' }, () => {
           await Promise.resolve()
           const outcome = await app.loadGraphData(nested)
           nestedOutcome = outcome === false ? 'refused' : 'resolved'
-        }
+        },
       })
 
       await window.app!.loadGraphData(nested)

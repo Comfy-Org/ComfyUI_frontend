@@ -4,7 +4,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
   jobsRouteFixture,
-  routeMockJobTimestamp
+  routeMockJobTimestamp,
 } from '@e2e/fixtures/jobsRouteFixture'
 import { HdrViewerDialog } from '@e2e/fixtures/components/HdrViewerDialog'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
@@ -19,8 +19,8 @@ const hdrJob = createRouteMockJob({
     subfolder: 'renders',
     type: 'output',
     nodeId: '1',
-    mediaType: 'images'
-  }
+    mediaType: 'images',
+  },
 })
 
 const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
@@ -33,8 +33,8 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
       await mockViewFiles(page, {
         'sky.exr': {
           path: 'browser_tests/assets/test_upload_image.exr',
-          contentType: 'image/x-exr'
-        }
+          contentType: 'image/x-exr',
+        },
       })
       await page.route('**/api/view**', async (route) => {
         const url = new URL(route.request().url())
@@ -48,8 +48,8 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
       })
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('HDR outputs open in the HDR viewer', { tag: '@ui' }, () => {
@@ -57,7 +57,7 @@ test.describe('HDR outputs open in the HDR viewer', { tag: '@ui' }, () => {
     test.use({ initialSettings: { 'Comfy.Queue.QPOV2': true } })
 
     test('opens the job output instead of the image lightbox', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.menu.jobHistoryTab.open()
       await comfyPage.queuePanel.jobRow('hdr-job').dblclick()
@@ -68,7 +68,7 @@ test.describe('HDR outputs open in the HDR viewer', { tag: '@ui' }, () => {
 
   test.describe('from the assets sidebar', () => {
     test('opens a generated HDR card on double click', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const tab = comfyPage.menu.assetsTab
       await tab.open()

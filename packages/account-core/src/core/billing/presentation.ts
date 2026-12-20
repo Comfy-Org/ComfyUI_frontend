@@ -9,7 +9,7 @@ export interface PresentationRoutingInput {
 }
 
 export function selectBillingPresentation(
-  input: PresentationRoutingInput
+  input: PresentationRoutingInput,
 ): BillingPresentation {
   if (input.hostedUrl !== undefined && input.clientSecret === undefined) {
     return 'hosted'

@@ -89,7 +89,7 @@ import { useI18n } from 'vue-i18n'
 
 import {
   chipClass,
-  menuPanelClass
+  menuPanelClass,
 } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import { usePopoverExclusivity } from '@/extensions/core/load3d/components/menubar/usePopoverExclusivity'
 import Button from '@comfyorg/design-system/button/Button'

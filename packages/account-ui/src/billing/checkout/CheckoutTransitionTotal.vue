@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex flex-col gap-2 border-t border-border/50 pt-6',
-        scheduled && 'mt-10'
+        scheduled && 'mt-10',
       )
     "
   >
@@ -46,7 +46,7 @@ const {
   totalDueToday,
   amountDueToday,
   renewalTerms,
-  scheduled = false
+  scheduled = false,
 } = defineProps<{
   discounts: readonly {
     readonly key: string

@@ -3,7 +3,7 @@ import { toValue } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 export function useCompositedTransform(
-  target: MaybeRefOrGetter<HTMLElement | null | undefined>
+  target: MaybeRefOrGetter<HTMLElement | null | undefined>,
 ) {
   let animation: Animation | undefined
   let animatedElement: HTMLElement | undefined

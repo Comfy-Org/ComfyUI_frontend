@@ -5,12 +5,12 @@ import {
   MovingOutputLink,
   ToOutputRenderLink,
   LGraphNode,
-  LLink
+  LLink,
 } from '@/lib/litegraph/src/litegraph'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
 import type {
   CanvasPointerEvent,
-  NodeInputSlot
+  NodeInputSlot,
 } from '@/lib/litegraph/src/litegraph'
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
@@ -34,7 +34,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
   describe('Link disconnection validation', () => {
     it('should properly cleanup a moved input link', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const fromTargetNode = new LGraphNode('TargetNode')
@@ -47,7 +47,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       const startLink = subgraph.inputNode.slots[0].connect(
         fromTargetNode.inputs[0],
-        fromTargetNode
+        fromTargetNode,
       )
 
       fromTargetNode.onConnectionsChange = vi.fn()
@@ -59,12 +59,12 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         subgraph.inputNode.slots[0],
         undefined,
         LinkDirection.CENTER,
-        startLink
+        startLink,
       )
       renderLink.connectToInput(
         toTargetNode,
         toTargetNode.inputs[0],
-        connector.events
+        connector.events,
       )
 
       expect(fromTargetNode.inputs[0].link).toBeNull()
@@ -74,7 +74,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
     })
     it('should allow reconnection to same target', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const node = new LGraphNode('TargetNode')
@@ -89,7 +89,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         subgraph.inputNode.slots[0],
         undefined,
         LinkDirection.CENTER,
-        link
+        link,
       )
       renderLink.connectToInput(node, node.inputs[0], connector.events)
       expect(node.inputs[0].link).not.toBeNull()
@@ -99,7 +99,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
   describe('MovingOutputLink validation', () => {
     it('should implement canConnectToSubgraphInput method', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const sourceNode = new LGraphNode('SourceNode')
@@ -116,7 +116,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         0,
         targetNode.id,
-        0
+        0,
       )
       subgraph.links.set(link.id, link)
 
@@ -127,7 +127,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
     it('should validate type compatibility correctly', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const sourceNode = new LGraphNode('SourceNode')
@@ -146,7 +146,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         0,
         targetNode.id,
-        0
+        0,
       )
       subgraph.links.set(validLink.id, validLink)
       const validMovingLink = new MovingOutputLink(subgraph, validLink)
@@ -157,7 +157,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         1,
         targetNode.id,
-        1
+        1,
       )
       subgraph.links.set(invalidLink.id, invalidLink)
       const invalidMovingLink = new MovingOutputLink(subgraph, invalidLink)
@@ -166,13 +166,13 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       expect(validMovingLink.canConnectToSubgraphInput(numberInput)).toBe(true)
       expect(invalidMovingLink.canConnectToSubgraphInput(numberInput)).toBe(
-        false
+        false,
       )
     })
 
     it('should handle wildcard types', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'wildcard_input', type: '*' }]
+        inputs: [{ name: 'wildcard_input', type: '*' }],
       })
 
       const sourceNode = new LGraphNode('SourceNode')
@@ -189,7 +189,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         0,
         targetNode.id,
-        0
+        0,
       )
       subgraph.links.set(link.id, link)
       const movingLink = new MovingOutputLink(subgraph, link)
@@ -218,7 +218,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
   describe('dropOnIoNode validation', () => {
     it('should prevent invalid connections when dropping on SubgraphInputNode', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const sourceNode = new LGraphNode('SourceNode')
@@ -235,7 +235,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         0,
         targetNode.id,
-        0
+        0,
       )
       subgraph.links.set(link.id, link)
       const movingLink = new MovingOutputLink(subgraph, link)
@@ -256,14 +256,14 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         'Invalid connection type',
         'string',
         '->',
-        'number'
+        'number',
       )
       expect(connectSpy).not.toHaveBeenCalled()
     })
 
     it('should allow valid connections when dropping on SubgraphInputNode', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const sourceNode = new LGraphNode('SourceNode')
@@ -280,7 +280,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         0,
         targetNode.id,
-        0
+        0,
       )
       subgraph.links.set(link.id, link)
       const movingLink = new MovingOutputLink(subgraph, link)
@@ -299,7 +299,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       expect(connectSpy).toHaveBeenCalledWith(
         subgraph.inputs[0],
-        connector.events
+        connector.events,
       )
     })
   })
@@ -307,12 +307,12 @@ describe('LinkConnector SubgraphInput connection validation', () => {
   describe('dropping moved output links on the empty subgraph input', () => {
     it('connects every same-type link to the one widgetless input it creates', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'seed', type: 'STRING' }]
+        inputs: [{ name: 'seed', type: 'STRING' }],
       })
       const widgetNode = new LGraphNode('WidgetNode')
       const widgetSlot = widgetNode.addInput('text', 'STRING')
       widgetSlot.widget = {
-        name: widgetNode.addWidget('text', 'text', '', () => {}).name
+        name: widgetNode.addWidget('text', 'text', '', () => {}).name,
       }
       subgraph.add(widgetNode)
       subgraph.inputs[0].connect(widgetSlot, widgetNode)
@@ -330,28 +330,28 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
       connector.moveOutputLink(subgraph, source, source.outputs[0])
       vi.spyOn(subgraph.inputNode, 'getSlotInPosition').mockReturnValue(
-        subgraph.inputNode.emptySlot
+        subgraph.inputNode.emptySlot,
       )
       connector.dropOnIoNode(
         subgraph.inputNode,
-        createMockCanvasPointerEvent(0, 0)
+        createMockCanvasPointerEvent(0, 0),
       )
 
       const imageIndex = subgraph.inputs.findIndex(
-        (input) => input.name === 'image'
+        (input) => input.name === 'image',
       )
       expect(subgraph.inputs.map((input) => input.name)).toEqual([
         'image',
-        'seed'
+        'seed',
       ])
       expect(
         targets.map((node) => {
           const link = subgraph.getLink(node.inputs[0].link)
           return [link?.origin_id, link?.origin_slot]
-        })
+        }),
       ).toEqual([
         [SUBGRAPH_INPUT_ID, imageIndex],
-        [SUBGRAPH_INPUT_ID, imageIndex]
+        [SUBGRAPH_INPUT_ID, imageIndex],
       ])
     })
   })
@@ -359,7 +359,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
   describe('isSubgraphInputValidDrop', () => {
     it('should check if render links can connect to SubgraphInput', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const sourceNode = new LGraphNode('SourceNode')
@@ -378,7 +378,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         0,
         targetNode.id,
-        0
+        0,
       )
       const invalidLink = new LLink(
         toLinkId(2),
@@ -386,7 +386,7 @@ describe('LinkConnector SubgraphInput connection validation', () => {
         sourceNode.id,
         1,
         targetNode.id,
-        1
+        1,
       )
       subgraph.links.set(validLink.id, validLink)
       subgraph.links.set(invalidLink.id, invalidLink)
@@ -411,11 +411,11 @@ describe('LinkConnector SubgraphInput connection validation', () => {
 
     it('should handle render links without canConnectToSubgraphInput method', () => {
       const subgraph = createTestSubgraph({
-        inputs: [{ name: 'number_input', type: 'number' }]
+        inputs: [{ name: 'number_input', type: 'number' }],
       })
 
       const mockLink: Partial<MockRenderLink> = {
-        fromSlot: createMockNodeInputSlot({ type: 'number' })
+        fromSlot: createMockNodeInputSlot({ type: 'number' }),
       }
 
       connector.renderLinks.push(mockLink as MockRenderLink)

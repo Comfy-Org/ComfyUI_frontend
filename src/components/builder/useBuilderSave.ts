@@ -57,8 +57,8 @@ export function useBuilderSave() {
         defaultFilename: workflow.filename,
         defaultOpenAsApp: workflow.initialMode !== 'graph',
         onSave: handleSaveAs,
-        onClose: () => closeDialog(SAVE_DIALOG_KEY)
-      }
+        onClose: () => closeDialog(SAVE_DIALOG_KEY),
+      },
     })
   }
 
@@ -71,12 +71,12 @@ export function useBuilderSave() {
 
       const saved = await workflowService.saveWorkflowAs(workflow, {
         filename,
-        isApp: openAsApp
+        isApp: openAsApp,
       })
 
       if (!saved) return
       useTelemetry()?.trackDefaultViewSet({
-        default_view: openAsApp ? 'app' : 'graph'
+        default_view: openAsApp ? 'app' : 'graph',
       })
       closeDialog(SAVE_DIALOG_KEY)
       showSuccessDialog(openAsApp ? 'app' : 'graph')
@@ -98,7 +98,7 @@ export function useBuilderSave() {
       key: SUCCESS_DIALOG_KEY,
       headerProps: {
         title: t('builderSave.successTitle'),
-        icon: 'icon-[lucide--circle-check-big] text-green-500'
+        icon: 'icon-[lucide--circle-check-big] text-green-500',
       },
       props: { promptText, preserveNewlines: true },
       footerProps:
@@ -115,7 +115,7 @@ export function useBuilderSave() {
               onConfirm: () => {
                 closeDialog(SUCCESS_DIALOG_KEY)
                 appModeStore.exitBuilder()
-              }
+              },
             }
           : {
               cancelText: t('g.close'),
@@ -126,8 +126,8 @@ export function useBuilderSave() {
                 closeDialog(SUCCESS_DIALOG_KEY)
                 useTelemetry()?.trackEnterLinear({ source: 'app_builder' })
                 setMode('app')
-              }
-            }
+              },
+            },
     })
   }
 

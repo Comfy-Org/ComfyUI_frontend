@@ -42,17 +42,17 @@ const inputSpec = widget.inputSpec as ComboInputSpec
 const options = computed<SelectOption[]>(() =>
   (inputSpec.options ?? []).map((value) => ({
     name: String(value),
-    value: String(value)
-  }))
+    value: String(value),
+  })),
 )
 const selectedOptions = computed({
   get: () =>
     options.value.filter(({ value }) =>
-      selectedItems.value.includes(String(value))
+      selectedItems.value.includes(String(value)),
     ),
   set: (value: SelectOption[]) => {
     selectedItems.value = value.map(({ value }) => String(value))
-  }
+  },
 })
 const placeholder = inputSpec.multi_select?.placeholder ?? 'Select items'
 </script>
