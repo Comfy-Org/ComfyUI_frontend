@@ -414,7 +414,7 @@ export default defineConfig([
         files: ['**/*.vue'],
         plugins: {
           'template-classes': templateClasses,
-          'template-comments': templateComments
+          'template-comments': templateComments,
         },
         rules: {
           'template-classes/icon-element': 'error',

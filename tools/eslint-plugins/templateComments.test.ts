@@ -10,8 +10,8 @@ RuleTester.it = it
 const ruleTester = new RuleTester({
   languageOptions: {
     parser: vueParser,
-    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' }
-  }
+    parserOptions: { ecmaVersion: 'latest', sourceType: 'module' },
+  },
 })
 
 const filename = 'Fixture.vue'
@@ -39,8 +39,8 @@ ruleTester.run(
 <script setup lang="ts">
 // script comments belong to comfy/no-comments
 </script>
-`
-      }
+`,
+      },
     ],
     invalid: [
       {
@@ -55,8 +55,8 @@ ruleTester.run(
   <div v-html="html" />
 </template>
 `,
-        errors: Array.from({ length: 5 }, () => ({ messageId: 'template' }))
-      }
-    ]
-  }
+        errors: Array.from({ length: 5 }, () => ({ messageId: 'template' })),
+      },
+    ],
+  },
 )
