@@ -36,8 +36,11 @@ import {
   hideInput,
   isInputHidden,
 } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { resetReportedWorkflowStateAnomaliesForTests } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
@@ -254,6 +257,7 @@ describe('useSubgraphStore', () => {
   })
 
   it('saves an edited blueprint without Hide while the live host keeps it', async () => {
+    await useSettingStore().set('Comfy.Workflow.Persist', true)
     const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
     const source = new LGraphNode('Source')
     subgraph.add(source)
@@ -326,12 +330,12 @@ describe('useSubgraphStore', () => {
         ),
       ].filter((node) => 'hiddenInputs' in node.properties)
     expect(hiddenOn(tracker.initialState)).not.toHaveLength(0)
-    expect(hiddenOn(tracker.activeState)).toHaveLength(
-      hiddenOn(tracker.initialState).length,
-    )
     expect(
       ChangeTracker.graphEqual(tracker.initialState, tracker.activeState),
     ).toBe(true)
+    expect(
+      useWorkflowDraftStoreV2().getDraft(projectWorkflowDraftKey(workflow)),
+    ).toBeNull()
   })
 
   it('keeps a blueprint modified when it is edited during the save', async () => {

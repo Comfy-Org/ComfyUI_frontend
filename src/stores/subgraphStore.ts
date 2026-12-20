@@ -27,6 +27,8 @@ import { useWorkflowService } from '@/platform/workflow/core/services/workflowSe
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
+import { projectWorkflowDraftKey } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { api } from '@/scripts/api'
 import { ChangeTracker } from '@/scripts/changeTracker'
@@ -180,11 +182,14 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       const persisted = persist()
       tracker.activeState = state
       return persisted.then((result) => {
-        if (this.changeTracker === tracker && tracker.activeState === state)
+        if (this.changeTracker === tracker && tracker.activeState === state) {
           this.isModified = !ChangeTracker.graphEqual(
             tracker.initialState,
             JSON.parse(JSON.stringify(toPublishedState(state))),
           )
+          if (!this.isModified)
+            useWorkflowDraftStoreV2().removeDraft(projectWorkflowDraftKey(this))
+        }
         return result
       })
     }
