@@ -1313,6 +1313,30 @@ describe('LGraphCanvas pointer gestures', () => {
     )
   })
 
+  it.for([
+    { end: 'blur', readOnly: false },
+    { end: 'keyup', readOnly: false },
+    { end: 'blur', readOnly: true },
+  ] as const)(
+    'restores read_only=$readOnly when Space ends by $end during drag zoom',
+    ({ end, readOnly }) => {
+      canvas.dragZoomEnabled = true
+      canvas.read_only = readOnly
+      canvas.processKey(keyEvent('keydown', ' '))
+      gesture.press(EMPTY, { ctrlKey: true, shiftKey: true })
+      const release = {
+        blur: () => window.dispatchEvent(new Event('blur')),
+        keyup: () => canvas.processKey(keyEvent('keyup', ' ')),
+      }
+      release[end]()
+      const duringZoom = canvas.read_only
+
+      gesture.move(EMPTY, { buttons: 0 })
+      expect(canvas.read_only).toBe(readOnly)
+      expect(duringZoom).toBe(true)
+    },
+  )
+
   describe('drag zoom', () => {
     beforeEach(() => {
       canvas.dragZoomEnabled = true
@@ -1321,6 +1345,16 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it('a drag-zoom press makes the canvas read-only', () => {
       expect(canvas.read_only).toBe(true)
+    })
+
+    it('restores editing when Space outlasts drag zoom', () => {
+      canvas.processKey(keyEvent('keydown', ' '))
+      gesture.release(EMPTY)
+      const duringSpace = canvas.read_only
+
+      canvas.processKey(keyEvent('keyup', ' '))
+      expect(canvas.read_only).toBe(false)
+      expect(duringSpace).toBe(true)
     })
 
     it('unbinding events finishes an active drag zoom', () => {

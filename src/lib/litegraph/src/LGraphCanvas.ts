@@ -2342,7 +2342,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        readOnly: this.read_only,
+        readOnly: this._spaceKeyHeld?.readOnly ?? this.read_only,
       }
       this.read_only = true
       return
@@ -3197,7 +3197,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const start = this._dragZoomStart
     if (!start) return
     this._dragZoomStart = null
-    this.read_only = start.readOnly
+    if (!this._spaceKeyHeld) this.read_only = start.readOnly
   }
 
   /**
@@ -3969,7 +3969,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (!held) return
     this._spaceKeyHeld = null
     this.getCanvasWindow().removeEventListener('blur', this._interruptSpacePan)
-    this.read_only = held.readOnly
+    if (!this._dragZoomStart) this.read_only = held.readOnly
   }
 
   processKey(e: KeyboardEvent): void {
@@ -4002,7 +4002,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       if (e.key === ' ') {
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          readOnly: this.read_only,
+          readOnly: this._dragZoomStart?.readOnly ?? this.read_only,
         }
         this.getCanvasWindow().addEventListener('blur', this._interruptSpacePan)
         this.read_only = true
