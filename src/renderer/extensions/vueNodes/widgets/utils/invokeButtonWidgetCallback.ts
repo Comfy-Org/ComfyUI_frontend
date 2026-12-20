@@ -5,7 +5,7 @@ import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 
 function toCanvasPointerEvent(
   click: MouseEvent | undefined,
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ): CanvasPointerEvent | undefined {
   if (!(click instanceof PointerEvent)) return undefined
   canvas.adjustMouseEvent(click)
@@ -17,7 +17,7 @@ export function invokeButtonWidgetCallback(
   widget: IBaseWidget,
   node: LGraphNode,
   canvas: LGraphCanvas | undefined,
-  click?: MouseEvent
+  click?: MouseEvent,
 ) {
   const e = canvas && toCanvasPointerEvent(click, canvas)
   const pos: [number, number] | undefined = e && [e.canvasX, e.canvasY]

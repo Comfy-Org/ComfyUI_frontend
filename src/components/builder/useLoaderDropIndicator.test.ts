@@ -22,14 +22,14 @@ vi.mock(import('@/platform/cloud/signedOutPreview/signedOutPreview'))
 
 beforeEach(() => {
   vi.mocked(api.apiURL).mockImplementation(
-    (route) => `http://localhost:8188/api${route}`
+    (route) => `http://localhost:8188/api${route}`,
   )
   vi.mocked(app.getPreviewFormatParam).mockReturnValue('&preview=webp')
 })
 
 function makeWidget(
   name: string,
-  callback?: IBaseWidget['callback']
+  callback?: IBaseWidget['callback'],
 ): IBaseWidget {
   return fromAny<IBaseWidget, unknown>({ name, callback })
 }
@@ -51,7 +51,7 @@ const options = {
   mobile: false,
   label: (key: string) => key,
   onMaskEdit: vi.fn(),
-  widgetValueStore: makeWidgetValueStore(undefined)
+  widgetValueStore: makeWidgetValueStore(undefined),
 }
 
 describe('getLoaderDropIndicator', () => {
@@ -65,12 +65,12 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, imageId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('photo.png')
+      widgetValueStore: makeWidgetValueStore('photo.png'),
     })
 
     expect(indicator?.mediaType).toBe('image')
     expect(indicator?.mediaUrl).toBe(
-      'http://localhost:8188/api/view?filename=photo.png&subfolder=&type=input&preview=webp'
+      'http://localhost:8188/api/view?filename=photo.png&subfolder=&type=input&preview=webp',
     )
     expect(indicator?.label).toBe('linearMode.dragAndDropImage')
     expect(indicator?.onMaskEdit).toBeTypeOf('function')
@@ -84,7 +84,7 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, imageId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('abc.png')
+      widgetValueStore: makeWidgetValueStore('abc.png'),
     })
 
     expect(guestShareFileUrl).toHaveBeenCalledWith('abc.png')
@@ -96,12 +96,12 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, videoId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('clip.mp4')
+      widgetValueStore: makeWidgetValueStore('clip.mp4'),
     })
 
     expect(indicator?.mediaType).toBe('video')
     expect(indicator?.mediaUrl).toBe(
-      'http://localhost:8188/api/view?filename=clip.mp4&subfolder=&type=input'
+      'http://localhost:8188/api/view?filename=clip.mp4&subfolder=&type=input',
     )
     expect(indicator?.label).toBe('linearMode.dragAndDropVideo')
     expect(indicator?.onMaskEdit).toBeUndefined()
@@ -112,12 +112,12 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, audioId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('voice.mp3')
+      widgetValueStore: makeWidgetValueStore('voice.mp3'),
     })
 
     expect(indicator?.mediaType).toBe('audio')
     expect(indicator?.mediaUrl).toBe(
-      'http://localhost:8188/api/view?filename=voice.mp3&subfolder=&type=input'
+      'http://localhost:8188/api/view?filename=voice.mp3&subfolder=&type=input',
     )
     expect(indicator?.label).toBe('linearMode.dragAndDropAudio')
     expect(indicator?.onMaskEdit).toBeUndefined()
@@ -126,14 +126,14 @@ describe('getLoaderDropIndicator', () => {
   it('returns undefined for LoadAudio when the selected widget is audioUI, not audio', () => {
     const node = makeNode('LoadAudio', [
       makeWidget('audio'),
-      makeWidget('audioUI')
+      makeWidget('audioUI'),
     ])
 
     const indicator = getLoaderDropIndicator(node, audioUIId, {
       ...options,
       widgetValueStore: makeWidgetValueStore(
-        'http://localhost:8188/api/view?filename=voice.mp3&subfolder=&type=input'
-      )
+        'http://localhost:8188/api/view?filename=voice.mp3&subfolder=&type=input',
+      ),
     })
 
     expect(indicator).toBeUndefined()
@@ -144,11 +144,11 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, videoId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('sub/dir/clip.mp4 [output]')
+      widgetValueStore: makeWidgetValueStore('sub/dir/clip.mp4 [output]'),
     })
 
     expect(indicator?.mediaUrl).toBe(
-      'http://localhost:8188/api/view?filename=clip.mp4&subfolder=sub%2Fdir&type=output'
+      'http://localhost:8188/api/view?filename=clip.mp4&subfolder=sub%2Fdir&type=output',
     )
   })
 
@@ -157,7 +157,7 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, videoId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('')
+      widgetValueStore: makeWidgetValueStore(''),
     })
 
     expect(indicator?.mediaUrl).toBeUndefined()
@@ -170,7 +170,7 @@ describe('getLoaderDropIndicator', () => {
     const indicator = getLoaderDropIndicator(node, videoId, {
       ...options,
       mobile: true,
-      widgetValueStore: makeWidgetValueStore('clip.mp4')
+      widgetValueStore: makeWidgetValueStore('clip.mp4'),
     })
 
     expect(indicator?.label).toBeUndefined()
@@ -180,12 +180,12 @@ describe('getLoaderDropIndicator', () => {
     const uploadCallback = vi.fn()
     const node = makeNode('LoadVideo', [
       makeWidget('file'),
-      makeWidget('upload', uploadCallback)
+      makeWidget('upload', uploadCallback),
     ])
 
     const indicator = getLoaderDropIndicator(node, videoId, {
       ...options,
-      widgetValueStore: makeWidgetValueStore('clip.mp4')
+      widgetValueStore: makeWidgetValueStore('clip.mp4'),
     })
     indicator?.onClick()
 
@@ -198,7 +198,7 @@ describe('getLoaderDropIndicator', () => {
 
     const indicator = getLoaderDropIndicator(node, imageId, {
       ...options,
-      widgetValueStore
+      widgetValueStore,
     })
 
     expect(widgetValueStore.getWidget).toHaveBeenCalledWith(imageId)

@@ -4,7 +4,7 @@ import type {
   BillingBalanceResponse,
   BillingOpStatusResponse,
   BillingStatusResponse,
-  CreateTopupCheckoutResponse
+  CreateTopupCheckoutResponse,
 } from '@comfyorg/ingest-types'
 
 import type { RemoteConfig } from '@/platform/remoteConfig/types'
@@ -19,7 +19,7 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
 import {
   mockWorkspaceList,
-  workspace
+  workspace,
 } from '@e2e/fixtures/utils/workspaceMocks'
 
 const OPERATION_ID = 'op-e2e-topup-outcome'
@@ -27,18 +27,18 @@ const HOSTED_URL = 'https://pay.stripe.example/invoice/op-e2e-topup-outcome'
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_outcome'
 
 const RAIL_FEATURES = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 
 const BALANCE = {
   amount_micros: 10_000_000,
-  currency: 'usd'
+  currency: 'usd',
 } satisfies BillingBalanceResponse
 
 const STARTED_AT = '2026-09-20T00:00:00Z'
 
 function operation(
-  fields: Omit<BillingOpStatusResponse, 'id' | 'started_at'>
+  fields: Omit<BillingOpStatusResponse, 'id' | 'started_at'>,
 ): BillingOpStatusResponse {
   return { id: OPERATION_ID, started_at: STARTED_AT, ...fields }
 }
@@ -61,8 +61,8 @@ function billingStatus(pendingTopupId?: string): BillingStatusResponse {
       ? {}
       : {
           pending_billing_op_id: pendingTopupId,
-          pending_billing_op_type: 'topup'
-        })
+          pending_billing_op_type: 'topup',
+        }),
   }
 }
 
@@ -80,7 +80,7 @@ interface TopupRoutes {
 
 async function setupTopUp(
   page: Page,
-  scenario: TopupScenario
+  scenario: TopupScenario,
 ): Promise<TopupRoutes> {
   const ws = workspace('personal', 'owner')
   const checkoutRequests: Request[] = []
@@ -92,28 +92,28 @@ async function setupTopUp(
   await setupCloudApp(page, {
     workspace: ws,
     features: RAIL_FEATURES,
-    billingCapabilities: createBillingCapabilities(ws.id)
+    billingCapabilities: createBillingCapabilities(ws.id),
   })
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
 
   await page.route('**/api/billing/balance', (route) =>
-    route.fulfill(jsonRoute(BALANCE))
+    route.fulfill(jsonRoute(BALANCE)),
   )
   await page.route('**/api/billing/status', (route) =>
     route.fulfill(
       jsonRoute(
-        billingStatus(scenario.pendingAtBoot ? OPERATION_ID : undefined)
-      )
-    )
+        billingStatus(scenario.pendingAtBoot ? OPERATION_ID : undefined),
+      ),
+    ),
   )
   await page.route('**/api/billing/topup/checkout', (route) => {
     checkoutRequests.push(route.request())
     return route.fulfill(
       jsonRoute({
-        checkout_url: CHECKOUT_URL
-      } satisfies CreateTopupCheckoutResponse)
+        checkout_url: CHECKOUT_URL,
+      } satisfies CreateTopupCheckoutResponse),
     )
   })
   await page.route('**/api/billing/topup', (route) => {
@@ -131,7 +131,7 @@ async function setupTopUp(
     pollRequests,
     setOperation: (next) => {
       current = next
-    }
+    },
   }
 }
 
@@ -140,7 +140,7 @@ async function switchWorkspace(page: Page, name: string) {
   await page.getByTestId('workspace-switcher-trigger').click()
   await Promise.all([
     page.waitForEvent('load'),
-    page.getByTestId('workspace-switcher-list').getByText(name).click()
+    page.getByTestId('workspace-switcher-list').getByText(name).click(),
   ])
 }
 
@@ -160,7 +160,7 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
     test.setTimeout(60_000)
     const routes = await setupTopUp(page, {
       operation: operation({ status: 'pending', phase: 'in_progress' }),
-      pendingAtBoot: false
+      pendingAtBoot: false,
     })
 
     const dialog = await openTopUp(page)
@@ -169,7 +169,7 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
     await expect(dialog.openedHeading).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute(
       'data-opened-url',
-      CHECKOUT_URL
+      CHECKOUT_URL,
     )
     expect(routes.checkoutRequests).toHaveLength(1)
     expect(billingClient(routes.checkoutRequests[0])).toBe('sdk')
@@ -177,7 +177,7 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
   })
 
   test('sends an open top-up the bank is waiting on to its verification page instead of checkout', async ({
-    page
+    page,
   }) => {
     test.setTimeout(90_000)
     const routes = await setupTopUp(page, {
@@ -185,16 +185,16 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
         status: 'pending',
         phase: 'awaiting_invoice_payment',
         authentication_state: 'requires_action',
-        action_url: HOSTED_URL
+        action_url: HOSTED_URL,
       }),
-      pendingAtBoot: true
+      pendingAtBoot: true,
     })
 
     const dialog = await openTopUp(page)
 
     await expect(dialog.notice).toHaveAttribute(
       'data-notice',
-      'needs_verification'
+      'needs_verification',
     )
     await expect(dialog.verifyPaymentLink).toHaveAttribute('href', HOSTED_URL)
     await expect(dialog.continueButton).toHaveCount(0)
@@ -205,7 +205,7 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
 
   test('points a failed bank verification at support and does not offer checkout', async ({
     page,
-    toast
+    toast,
   }) => {
     test.setTimeout(90_000)
     const routes = await setupTopUp(page, {
@@ -214,9 +214,9 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
         phase: 'awaiting_invoice_payment',
         authentication_state: 'failed_retryable',
         decline_reason: 'authentication_failed',
-        action_url: HOSTED_URL
+        action_url: HOSTED_URL,
       }),
-      pendingAtBoot: true
+      pendingAtBoot: true,
     })
 
     const dialog = await openTopUp(page)
@@ -232,14 +232,14 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
 
   test('keeps a top-up open in one workspace out of another', async ({
     page,
-    toast
+    toast,
   }) => {
     test.setTimeout(150_000)
     const personal = workspace('personal', 'owner')
     const team = workspace('team', 'owner')
     const routes = await setupTopUp(page, {
       operation: operation({ status: 'pending', phase: 'in_progress' }),
-      pendingAtBoot: false
+      pendingAtBoot: false,
     })
     let active = personal
     await mockWorkspaceList(page, [personal, team])
@@ -252,9 +252,9 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
         jsonRoute(
           makeWorkspaceTokenResponse(
             active,
-            `mock-workspace-token-${active.id}`
-          )
-        )
+            `mock-workspace-token-${active.id}`,
+          ),
+        ),
       )
     })
     await page.route('**/api/billing/capabilities', (route) => {
@@ -264,9 +264,9 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
     await page.route('**/api/billing/status', (route) =>
       route.fulfill(
         jsonRoute(
-          billingStatus(active.id === personal.id ? OPERATION_ID : undefined)
-        )
-      )
+          billingStatus(active.id === personal.id ? OPERATION_ID : undefined),
+        ),
+      ),
     )
 
     const dialog = await openTopUp(page)
@@ -277,7 +277,7 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
     await expect.poll(() => active.id).toBe(team.id)
     const pollsBeforeTeam = routes.pollRequests.length
     routes.setOperation(
-      operation({ status: 'succeeded', completed_at: '2026-09-20T00:01:00Z' })
+      operation({ status: 'succeeded', completed_at: '2026-09-20T00:01:00Z' }),
     )
     const topUp = await openTopUp(page)
     await expect(topUp.continueButton).toBeEnabled()
@@ -289,7 +289,7 @@ test.describe('Top-up rail outcomes', { tag: '@cloud' }, () => {
     await topUp.closeButton.click()
     await switchWorkspace(page, personal.name)
     await expect(
-      toast.toastSuccesses.filter({ hasText: 'Credits added successfully' })
+      toast.toastSuccesses.filter({ hasText: 'Credits added successfully' }),
     ).toBeVisible({ timeout: 45_000 })
     expect(routes.pollRequests.length).toBeGreaterThan(pollsBeforeTeam)
     expect(routes.checkoutRequests).toHaveLength(0)

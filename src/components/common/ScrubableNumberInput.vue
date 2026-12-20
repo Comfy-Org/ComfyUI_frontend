@@ -9,7 +9,7 @@
           cn(
             'relative isolate flex min-w-0 items-center overflow-visible rounded-(--node-widget-radius) border-(length:--node-widget-border-width) border-node-border bg-input text-xs text-foreground focus-within:ring focus-within:ring-ring',
             useWidgetHeight(),
-            className
+            className,
           )
         "
       >
@@ -105,7 +105,7 @@ const {
   hideButtons = false,
   displayValue,
   parseValue,
-  snapStep = (value: number) => value
+  snapStep = (value: number) => value,
 } = defineProps<{
   class?: HTMLAttributes['class']
   min?: number
@@ -139,15 +139,15 @@ function stepTo(value: number) {
 }
 
 const canDecrement = computed(
-  () => modelValue.value > min && !disabled && canStep.value
+  () => modelValue.value > min && !disabled && canStep.value,
 )
 const canIncrement = computed(
-  () => modelValue.value < max && !disabled && canStep.value
+  () => modelValue.value < max && !disabled && canStep.value,
 )
 const canStep = computed(
   () =>
     Number.isFinite(modelValue.value) &&
-    Math.abs(modelValue.value) <= Number.MAX_SAFE_INTEGER
+    Math.abs(modelValue.value) <= Number.MAX_SAFE_INTEGER,
 )
 
 function handleInput(event: Event) {
@@ -189,7 +189,7 @@ useNumberScrub(scrubElement, {
   step: () => step,
   disabled: () => disabled || focused.value,
   onScrub: stepTo,
-  onClick: startTextEdit
+  onClick: startTextEdit,
 })
 
 function updateValueBy(delta: number) {

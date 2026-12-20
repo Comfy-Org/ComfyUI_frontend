@@ -177,7 +177,7 @@
           :class="
             cn(
               'w-full resize-y scrollbar-gutter-stable rounded-lg border border-transparent bg-transparent px-3 py-2 transition-colors outline-none focus:bg-input',
-              !isEditable && 'cursor-not-allowed'
+              !isEditable && 'cursor-not-allowed',
             )
           "
           @keydown.escape.stop="descriptionTextarea?.blur()"
@@ -218,7 +218,7 @@ import {
   getAssetUserDescription,
   getEditableModelType,
   getSourceName,
-  resolveModelTypeTagUpdate
+  resolveModelTypeTagUpdate,
 } from '@comfyorg/assets-core/metadata'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -230,7 +230,7 @@ const { t } = useI18n()
 const { copyToClipboard } = useCopyToClipboard()
 
 const descriptionTextarea = useTemplateRef<HTMLTextAreaElement>(
-  'descriptionTextarea'
+  'descriptionTextarea',
 )
 
 const { asset, cacheKey } = defineProps<{
@@ -256,15 +256,15 @@ const isModelTypeEditable = computed(() => {
 const modelTypeReadonlyReason = computed(() =>
   !isEditable.value
     ? t('assetBrowser.modelInfo.modelTypeImmutableReadonly')
-    : t('assetBrowser.modelInfo.modelTypeCoreReadonly')
+    : t('assetBrowser.modelInfo.modelTypeCoreReadonly'),
 )
 const modelTypeReadonlyReasonId = useId()
 const displayName = computed(
-  () => pendingUpdates.value.name ?? getAssetDisplayName(asset)
+  () => pendingUpdates.value.name ?? getAssetDisplayName(asset),
 )
 const sourceUrl = computed(() => getAssetSourceUrl(asset))
 const sourceName = computed(() =>
-  sourceUrl.value ? getSourceName(sourceUrl.value) : ''
+  sourceUrl.value ? getSourceName(sourceUrl.value) : '',
 )
 const description = computed(() => getAssetDescription(asset))
 const triggerPhrases = computed(() => getAssetTriggerPhrases(asset))
@@ -273,7 +273,7 @@ watch(
   () => asset.tags,
   () => {
     pendingModelType.value = undefined
-  }
+  },
 )
 
 watch(
@@ -281,7 +281,7 @@ watch(
   (currentAsset) => {
     metadataStore.syncAsset(currentAsset)
   },
-  { flush: 'sync', immediate: true }
+  { flush: 'sync', immediate: true },
 )
 
 watch(isEditable, (editable) => {
@@ -304,7 +304,7 @@ const debouncedSaveModelType = useDebounceFn((newModelType: string) => {
     asset,
     newModelType,
     isModelTypeEditable.value,
-    flags.supportsModelTypeTags
+    flags.supportsModelTypeTags,
   )
   if (newTags) assetsStore.updateAssetTags(asset, newTags, cacheKey)
 }, 500)
@@ -312,21 +312,21 @@ const debouncedSaveModelType = useDebounceFn((newModelType: string) => {
 const baseModels = computed({
   get: () => pendingUpdates.value.base_model ?? getAssetBaseModels(asset),
   set: (value: string[]) =>
-    metadataStore.queueUpdate(asset, { base_model: value }, cacheKey)
+    metadataStore.queueUpdate(asset, { base_model: value }, cacheKey),
 })
 
 const additionalTags = computed({
   get: () =>
     pendingUpdates.value.additional_tags ?? getAssetAdditionalTags(asset),
   set: (value: string[]) =>
-    metadataStore.queueUpdate(asset, { additional_tags: value }, cacheKey)
+    metadataStore.queueUpdate(asset, { additional_tags: value }, cacheKey),
 })
 
 const userDescription = computed({
   get: () =>
     pendingUpdates.value.user_description ?? getAssetUserDescription(asset),
   set: (value: string) =>
-    metadataStore.queueUpdate(asset, { user_description: value }, cacheKey)
+    metadataStore.queueUpdate(asset, { user_description: value }, cacheKey),
 })
 
 const selectedModelType = computed({
@@ -338,6 +338,6 @@ const selectedModelType = computed({
     if (!value) return
     pendingModelType.value = value
     debouncedSaveModelType(value)
-  }
+  },
 })
 </script>

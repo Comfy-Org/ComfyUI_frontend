@@ -18,7 +18,7 @@ const meta: Meta<typeof DeploymentSwitcherRow> = {
     tooltip: 'Studio Build · production · v2',
     tone: 'ready',
     note: null,
-    muted: false
+    muted: false,
   },
   decorators: [
     (story, { args, parameters }) => ({
@@ -28,9 +28,9 @@ const meta: Meta<typeof DeploymentSwitcherRow> = {
         <Menu :open="true" :modal="false" class="w-84">
           <template #trigger><button type="button">Run on</button></template>
           <DropdownMenuRadioGroup :model-value="checked"><story /></DropdownMenuRadioGroup>
-        </Menu>`
-    })
-  ]
+        </Menu>`,
+    }),
+  ],
 }
 
 export default meta
@@ -40,7 +40,7 @@ export const Default: Story = {}
 
 /** The row this browser runs on. */
 export const Checked: Story = {
-  parameters: { checked: true }
+  parameters: { checked: true },
 }
 
 /** A Build name too long for its column; hovering spells it out. */
@@ -48,15 +48,15 @@ export const LongBuildName: Story = {
   args: {
     title: 'Wan 2.2 image-to-video with ControlNet depth and face restore',
     tooltip:
-      'Wan 2.2 image-to-video with ControlNet depth and face restore · production · v12'
-  }
+      'Wan 2.2 image-to-video with ControlNet depth and face restore · production · v12',
+  },
 }
 
 /** A deployment that cannot run the open workflow; hovering names the nodes. */
 export const MissingNodes: Story = {
   args: {
-    note: 'Studio Build · production cannot run this workflow. It is missing Power Lora Loader (rgthree) and Image Saver.'
-  }
+    note: 'Studio Build · production cannot run this workflow. It is missing Power Lora Loader (rgthree) and Image Saver.',
+  },
 }
 
 /** Every status side by side, in the same columns. */
@@ -69,10 +69,10 @@ export const Statuses: Story = {
         { tone: 'ready', deployment: 'production', detail: 'v2' },
         { tone: 'pending', deployment: 'gpu-a100', detail: 'Starting' },
         { tone: 'stopped', deployment: 'staging', detail: 'Stopped' },
-        { tone: 'failed', deployment: 'nightly', detail: 'Failed' }
-      ]
+        { tone: 'failed', deployment: 'nightly', detail: 'Failed' },
+      ],
     }),
     template:
-      '<DeploymentSwitcherRow v-for="row in rows" :key="row.tone" v-bind="{ ...args, ...row }" :value="row.tone" />'
-  })
+      '<DeploymentSwitcherRow v-for="row in rows" :key="row.tone" v-bind="{ ...args, ...row }" :value="row.tone" />',
+  }),
 }

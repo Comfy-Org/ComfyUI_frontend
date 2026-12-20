@@ -6,7 +6,7 @@ import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
   agentMessageDeltaEvent,
-  agentTest
+  agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture)
@@ -15,13 +15,13 @@ const containers = [
   {
     container: 'top-level',
     linePrefix: '',
-    proseScope: (reply: Locator) => reply
+    proseScope: (reply: Locator) => reply,
   },
   {
     container: 'blockquote',
     linePrefix: '> ',
-    proseScope: (reply: Locator) => reply.locator('blockquote')
-  }
+    proseScope: (reply: Locator) => reply.locator('blockquote'),
+  },
 ]
 
 for (const { container, linePrefix, proseScope } of containers) {
@@ -36,8 +36,8 @@ for (const { container, linePrefix, proseScope } of containers) {
         {
           annotation: {
             type: 'regression',
-            description: 'https://linear.app/comfyorg/issue/FRONT-4501'
-          }
+            description: 'https://linear.app/comfyorg/issue/FRONT-4501',
+          },
         },
         async ({ agentPanel, getAgentSocket, page, postedMessages }) => {
           const socket =
@@ -51,7 +51,7 @@ for (const { container, linePrefix, proseScope } of containers) {
               const table = [
                 '| Input | Model | Steps | Sampler | Scheduler | Output |',
                 '| --- | --- | --- | --- | --- | --- |',
-                '| Portrait | Base | 24 | Euler | Normal | Preview |'
+                '| Portrait | Base | 24 | Euler | Normal | Preview |',
               ].join('\n')
               const content = `${table}\n\nReady to continue.`
               const body = content
@@ -61,15 +61,15 @@ for (const { container, linePrefix, proseScope } of containers) {
               socket.send(
                 JSON.stringify(
                   agentMessageDeltaEvent(
-                    `[Workflow settings](https://example.com)\n\n${body}`
-                  )
-                )
+                    `[Workflow settings](https://example.com)\n\n${body}`,
+                  ),
+                ),
               )
               return socket
             })
 
           const conversation = agentPanel.root.getByTestId(
-            TestIds.agent.conversationScroll
+            TestIds.agent.conversationScroll,
           )
           const reply = conversation.getByTestId('markdown-stream').last()
           await expect(reply.getByRole('table')).toBeVisible()
@@ -78,18 +78,18 @@ for (const { container, linePrefix, proseScope } of containers) {
           await expect
             .poll(() =>
               conversation.evaluate(
-                (element) => element.scrollWidth - element.clientWidth
-              )
+                (element) => element.scrollWidth - element.clientWidth,
+              ),
             )
             .toBe(0)
 
           const tableScroll = reply.getByRole('region', {
-            name: 'Scrollable table'
+            name: 'Scrollable table',
           })
 
           const copyButton = reply.getByRole('button', { name: 'Copy table' })
           const expandButton = reply.getByRole('button', {
-            name: 'Expand table'
+            name: 'Expand table',
           })
 
           await test.step('Reach and scroll the table with the keyboard', async () => {
@@ -109,7 +109,7 @@ for (const { container, linePrefix, proseScope } of containers) {
               .toBeGreaterThan(0)
             expect(await prose.boundingBox()).toEqual(proseBefore)
             expect(await agentPanel.composer.boundingBox()).toEqual(
-              composerBefore
+              composerBefore,
             )
           })
 
@@ -117,17 +117,17 @@ for (const { container, linePrefix, proseScope } of containers) {
             const scrollLeft = await tableScroll.evaluate((element) => {
               element.scrollTo({
                 left: element.scrollWidth,
-                behavior: 'instant'
+                behavior: 'instant',
               })
               return element.scrollLeft
             })
             socket.send(
-              JSON.stringify(agentMessageDeltaEvent(' More settings follow.'))
+              JSON.stringify(agentMessageDeltaEvent(' More settings follow.')),
             )
             await expect(
               proseScope(reply).getByText(
-                'Ready to continue. More settings follow.'
-              )
+                'Ready to continue. More settings follow.',
+              ),
             ).toBeVisible()
             await expect(tableScroll).toBeFocused()
             await expect
@@ -142,15 +142,15 @@ for (const { container, linePrefix, proseScope } of containers) {
             await expect(dialog).toBeVisible()
             const expandedTable = dialog.getByRole('table')
             await expect(
-              expandedTable.getByRole('cell', { name: 'Preview' })
+              expandedTable.getByRole('cell', { name: 'Preview' }),
             ).toBeInViewport()
             await expect
               .poll(() =>
                 dialog
                   .getByRole('region', { name: 'Scrollable table' })
                   .evaluate(
-                    (element) => element.scrollWidth - element.clientWidth
-                  )
+                    (element) => element.scrollWidth - element.clientWidth,
+                  ),
               )
               .toBe(0)
             await page.keyboard.press('Escape')
@@ -162,17 +162,17 @@ for (const { container, linePrefix, proseScope } of containers) {
             await expect
               .poll(() =>
                 tableScroll.evaluate(
-                  (element) => element.scrollWidth - element.clientWidth
-                )
+                  (element) => element.scrollWidth - element.clientWidth,
+                ),
               )
               .toBe(0)
             await expect(
-              reply.getByRole('cell', { name: 'Preview' })
+              reply.getByRole('cell', { name: 'Preview' }),
             ).toBeInViewport()
             await expect(expandButton).toBeHidden()
           })
-        }
+        },
       )
-    }
+    },
   )
 }

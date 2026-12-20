@@ -11,5 +11,5 @@ export const titleBarOverlapTest = test.extend<{
 }>({
   overlapTab: async ({ page, getAgentSocket }, use) => {
     await use(await bindTitleBarOverlapTab(page, getAgentSocket))
-  }
+  },
 })

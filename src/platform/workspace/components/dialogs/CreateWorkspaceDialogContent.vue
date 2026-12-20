@@ -84,7 +84,7 @@ async function onCreate() {
   } catch (error) {
     console.error('[CreateWorkspaceDialog] Failed to create workspace:', error)
     toast.error(t('workspacePanel.toast.failedToCreateWorkspace'), {
-      description: getErrorMessage(error) ?? t('g.unknownError')
+      description: getErrorMessage(error) ?? t('g.unknownError'),
     })
   } finally {
     loading.value = false

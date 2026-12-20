@@ -9,7 +9,7 @@ import type {
   ISerialisedGraph,
   ISerialisedNode,
   SerialisableGraph,
-  SerialisableReroute
+  SerialisableReroute,
 } from '@comfyorg/graph-model/serialisation'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
@@ -26,7 +26,7 @@ import {
   observeGroupId,
   observeLinkId,
   observeNodeId,
-  observeRerouteId
+  observeRerouteId,
 } from './idAllocation'
 import type { LGraphState } from './idAllocation'
 import type { LGraph } from '@comfyorg/graph-model/entityRegistry'
@@ -39,14 +39,14 @@ import { ownPayload } from './ownedPayload'
 import {
   countRequestedNodeIds,
   getRemintedEndpointPatch,
-  recordUnambiguousRemint
+  recordUnambiguousRemint,
 } from './remintLinkRemap'
 import { runtimeOptional } from './utils/type'
 
 export type ConfiguredGraphData = ISerialisedGraph | SerialisableGraph
 
 export function cloneConfiguredGraphData<T extends ConfiguredGraphData>(
-  data: T
+  data: T,
 ): T {
   return JSON.parse(JSON.stringify(data))
 }
@@ -83,7 +83,7 @@ export function clearConfiguredGraphStores(graph: LGraph): void {
 
 export function restoreLinks(
   graph: LGraph,
-  data: ConfiguredGraphData
+  data: ConfiguredGraphData,
 ): RestoredLinks {
   return data.version === 0.4
     ? restoreLegacyLinks(graph, data)
@@ -92,7 +92,7 @@ export function restoreLinks(
 
 function restoreLegacyLinks(
   graph: LGraph,
-  data: ISerialisedGraph
+  data: ISerialisedGraph,
 ): RestoredLinks {
   const { extra } = data
   const addedLinkIds: LinkId[] = []
@@ -108,7 +108,7 @@ function restoreLegacyLinks(
 
 function restoreLegacyLinkExtras(
   graph: LGraph,
-  extra: ISerialisedGraph['extra']
+  extra: ISerialisedGraph['extra'],
 ): void {
   if (Array.isArray(extra?.linkExtensions)) {
     for (const linkEx of extra.linkExtensions) {
@@ -118,7 +118,7 @@ function restoreLegacyLinkExtras(
   }
 
   for (const [linkId, presentation] of Object.entries(
-    extra?.linkPresentation ?? {}
+    extra?.linkPresentation ?? {},
   )) {
     const id = parseLinkId(linkId)
     if (id === undefined || !graph.links.has(id)) continue
@@ -128,7 +128,7 @@ function restoreLegacyLinkExtras(
 
 function restoreLinksWithState(
   graph: LGraph,
-  data: SerialisableGraph
+  data: SerialisableGraph,
 ): RestoredLinks {
   observeSavedIdState(graph.state, runtimeOptional(data.state))
 
@@ -140,7 +140,7 @@ function restoreLinksWithState(
       addedLinkIds.push(link.id)
       useLinkPresentationStore().patch(graphScopeOf(graph), link.id, {
         hidden: linkData.hidden,
-        label: linkData.label
+        label: linkData.label,
       })
     }
   }
@@ -150,7 +150,7 @@ function restoreLinksWithState(
 
 function observeSavedIdState(
   state: LGraphState,
-  saved: SerialisableGraph['state'] | undefined
+  saved: SerialisableGraph['state'] | undefined,
 ): void {
   if (!saved) return
   const lastGroupId = runtimeOptional(saved.lastGroupId)
@@ -165,7 +165,7 @@ function observeSavedIdState(
 
 export function restoreReroutes(
   graph: LGraph,
-  reroutes: SerialisableReroute[] | undefined
+  reroutes: SerialisableReroute[] | undefined,
 ): void {
   if (!Array.isArray(reroutes)) return
   for (const rerouteData of reroutes) graph.setReroute(rerouteData)
@@ -173,7 +173,7 @@ export function restoreReroutes(
 
 export function observeSavedLastNodeId(
   graph: LGraph,
-  data: ConfiguredGraphData
+  data: ConfiguredGraphData,
 ): void {
   const savedLastNodeId =
     'last_node_id' in data ? runtimeOptional(data.last_node_id) : undefined
@@ -183,13 +183,13 @@ export function observeSavedLastNodeId(
 
 export function createConfiguredNodes(
   graph: LGraph,
-  nodesData: ConfiguredGraphData['nodes']
+  nodesData: ConfiguredGraphData['nodes'],
 ): CreatedNodes {
   const created: CreatedNodes = {
     nodeDataMap: new Map(),
     realignmentDataMap: new Map(),
     remintedIds: new Map(),
-    missingNodeTypes: false
+    missingNodeTypes: false,
   }
   graph._nodes = []
   if (!nodesData) return created
@@ -198,7 +198,7 @@ export function createConfiguredNodes(
   for (const nodeInfo of nodesData) {
     ownPayload(nodeInfo)
     const createdNode = LiteGraph.createNode(nodeInfo.type, nodeInfo.title, {
-      targetGraph: graph
+      targetGraph: graph,
     })
     if (!createdNode) created.missingNodeTypes = true
     const node = createdNode ?? createPlaceholderNode(nodeInfo)
@@ -212,13 +212,13 @@ export function createConfiguredNodes(
         created.remintedIds,
         requestedIdCounts,
         requestedId,
-        node.id
+        node.id,
       )
     }
     created.nodeDataMap.set(node.id, nodeInfo)
     created.realignmentDataMap.set(node.id, {
       id: nodeInfo.id,
-      inputs: nodeInfo.inputs?.map((input) => ({ ...input }))
+      inputs: nodeInfo.inputs?.map((input) => ({ ...input })),
     })
   }
   return created
@@ -236,7 +236,7 @@ function createPlaceholderNode(nodeInfo: ISerialisedNode): LGraphNode {
 export function followRemintedLinkEndpoints(
   graph: LGraph,
   addedLinkIds: readonly LinkId[],
-  remintedIds: ReadonlyMap<NodeId, NodeId>
+  remintedIds: ReadonlyMap<NodeId, NodeId>,
 ): boolean {
   if (remintedIds.size === 0) return true
 
@@ -251,7 +251,7 @@ export function followRemintedLinkEndpoints(
 
   const result = useLinkStore().updateEndpoints(
     graphScopeOf(graph),
-    endpointUpdates
+    endpointUpdates,
   )
   if (result.ok) return true
   console.error('Failed to remap node-id link endpoints', result.error)
@@ -260,7 +260,7 @@ export function followRemintedLinkEndpoints(
 
 export function configureCreatedNodes(
   graph: LGraph,
-  nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>
+  nodeDataMap: ReadonlyMap<NodeId, ISerialisedNode>,
 ): void {
   for (const [id, nodeData] of nodeDataMap) {
     const node = graph.getNodeById(id)
@@ -282,7 +282,7 @@ function snapConfiguredNode(graph: LGraph, node: LGraphNode): void {
 export function restoreFloatingLinks(
   graph: LGraph,
   floatingLinks: ConfiguredGraphData['floatingLinks'],
-  remintedIds: ReadonlyMap<NodeId, NodeId>
+  remintedIds: ReadonlyMap<NodeId, NodeId>,
 ): void {
   if (!Array.isArray(floatingLinks)) return
   for (const linkData of floatingLinks) {
@@ -298,7 +298,7 @@ export function restoreFloatingLinks(
     if (!graph.addFloatingLink(floatingLink)) continue
     useLinkPresentationStore().patch(graphScopeOf(graph), floatingLink.id, {
       hidden: linkData.hidden,
-      label: linkData.label
+      label: linkData.label,
     })
   }
 }
@@ -311,7 +311,7 @@ export function dropUnusedReroutes(graph: LGraph): void {
 
 export function restoreGroups(
   graph: LGraph,
-  groups: ConfiguredGraphData['groups']
+  groups: ConfiguredGraphData['groups'],
 ): void {
   graph._groups.length = 0
   if (!groups) return

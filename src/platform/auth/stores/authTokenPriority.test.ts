@@ -13,8 +13,8 @@ import { stubFirebaseAuthHarness } from '@/platform/auth/__tests__/stubAccountId
 const { mockDistributionTypes } = vi.hoisted(() => ({
   mockDistributionTypes: {
     isCloud: true,
-    isDesktop: true
-  }
+    isDesktop: true,
+  },
 }))
 
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -35,7 +35,7 @@ describe('auth token priority chain', () => {
   const mockUser: MockUser = {
     uid: 'test-user-id',
     email: 'test@example.com',
-    getIdToken: vi.fn().mockResolvedValue('firebase-token')
+    getIdToken: vi.fn().mockResolvedValue('firebase-token'),
   } as Partial<User> as MockUser
 
   beforeEach(() => {
@@ -50,7 +50,7 @@ describe('auth token priority chain', () => {
         authStateObservers.push(observer)
         observer(mockUser)
         return vi.fn()
-      }
+      },
     )
     vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockResolvedValue(false)
     store = useAuthStore()
@@ -58,25 +58,25 @@ describe('auth token priority chain', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     useTeamWorkspaceStore().initState = 'ready'
     vi.mocked(useWorkspaceAuthStore().getWorkspaceAuthHeader).mockReturnValue(
-      null
+      null,
     )
     vi.mocked(useWorkspaceAuthStore().getWorkspaceToken).mockReturnValue(
-      undefined
+      undefined,
     )
     vi.mocked(
-      useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+      useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
     ).mockResolvedValue(null)
     vi.mocked(useWorkspaceAuthStore().ensureWorkspaceToken).mockResolvedValue(
-      null
+      null,
     )
     vi.mocked(useWorkspaceAuthStore().clearWorkspaceContext).mockImplementation(
-      () => {}
+      () => {},
     )
     vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockImplementation(
-      () => useWorkspaceAuthStore().unifiedToken ?? undefined
+      () => useWorkspaceAuthStore().unifiedToken ?? undefined,
     )
     vi.mocked(
-      useTeamWorkspaceStore().resetForIdentityChange
+      useTeamWorkspaceStore().resetForIdentityChange,
     ).mockImplementation(() => {})
     vi.mocked(useTeamWorkspaceStore().initialize).mockResolvedValue(undefined)
     vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue(null)
@@ -87,13 +87,13 @@ describe('auth token priority chain', () => {
   describe('getAuthHeader priority', () => {
     it('returns Firebase token when workspace is not active but user is authenticated', async () => {
       vi.mocked(useWorkspaceAuthStore().getWorkspaceAuthHeader).mockReturnValue(
-        null
+        null,
       )
 
       const header = await store.getAuthHeader()
 
       expect(header).toEqual({
-        Authorization: 'Bearer firebase-token'
+        Authorization: 'Bearer firebase-token',
       })
     })
 
@@ -101,32 +101,32 @@ describe('auth token priority chain', () => {
       mockDistributionTypes.isCloud = false
       vi.mocked(useWorkspaceAuthStore().getWorkspaceAuthHeader).mockReturnValue(
         {
-          Authorization: 'Bearer workspace-token'
-        }
+          Authorization: 'Bearer workspace-token',
+        },
       )
 
       const header = await store.getAuthHeader()
 
       expect(header).toEqual({
-        Authorization: 'Bearer firebase-token'
+        Authorization: 'Bearer firebase-token',
       })
     })
 
     it('keeps generic authentication user-scoped outside Cloud', async () => {
       mockDistributionTypes.isCloud = false
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       vi.mocked(
-        useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+        useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
       ).mockResolvedValue({
-        Authorization: 'Bearer workspace-token'
+        Authorization: 'Bearer workspace-token',
       })
 
       const header = await store.getAuthHeader()
 
       expect(
-        useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+        useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
       ).not.toHaveBeenCalled()
       expect(header).toEqual({ Authorization: 'Bearer firebase-token' })
     })
@@ -135,7 +135,7 @@ describe('auth token priority chain', () => {
       mockDistributionTypes.isCloud = false
       authStateCallback(null)
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       const header = await store.getAuthHeader()
@@ -164,16 +164,16 @@ describe('auth token priority chain', () => {
     it('keeps generic tokens user-scoped outside Cloud', async () => {
       mockDistributionTypes.isCloud = false
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       vi.mocked(useWorkspaceAuthStore().ensureWorkspaceToken).mockResolvedValue(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
 
       const token = await store.getAuthToken()
 
       expect(
-        useWorkspaceAuthStore().ensureWorkspaceToken
+        useWorkspaceAuthStore().ensureWorkspaceToken,
       ).not.toHaveBeenCalled()
       expect(token).toBe('firebase-token')
     })
@@ -185,22 +185,22 @@ describe('auth token priority chain', () => {
       authStateCallback(null)
       Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'comfyui-test'
+        'X-API-KEY': 'comfyui-test',
       })
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
 
       await expect(store.getWorkspaceAuthHeader()).resolves.toEqual({
-        'X-API-KEY': 'comfyui-test'
+        'X-API-KEY': 'comfyui-test',
       })
       expect(
-        useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+        useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
       ).not.toHaveBeenCalled()
 
       await expect(store.getWorkspaceAuthToken()).resolves.toBeUndefined()
       expect(
-        useWorkspaceAuthStore().ensureWorkspaceToken
+        useWorkspaceAuthStore().ensureWorkspaceToken,
       ).not.toHaveBeenCalled()
     })
 
@@ -208,47 +208,47 @@ describe('auth token priority chain', () => {
       mockDistributionTypes.isCloud = false
       Object.assign(useApiKeyAuthStore(), { isAuthenticated: true })
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'comfyui-test'
+        'X-API-KEY': 'comfyui-test',
       })
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       vi.mocked(
-        useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+        useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
       ).mockResolvedValue({
-        Authorization: 'Bearer workspace-token'
+        Authorization: 'Bearer workspace-token',
       })
 
       await expect(store.getWorkspaceAuthHeader()).resolves.toEqual({
-        Authorization: 'Bearer workspace-token'
+        Authorization: 'Bearer workspace-token',
       })
     })
 
     it('uses selected workspace authentication outside Cloud', async () => {
       mockDistributionTypes.isCloud = false
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-123'
+        activeWorkspaceId: 'workspace-123',
       })
       vi.mocked(
-        useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+        useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
       ).mockResolvedValue({
-        Authorization: 'Bearer workspace-token'
+        Authorization: 'Bearer workspace-token',
       })
       vi.mocked(useWorkspaceAuthStore().ensureWorkspaceToken).mockResolvedValue(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
 
       await expect(store.getWorkspaceAuthHeader()).resolves.toEqual({
-        Authorization: 'Bearer workspace-token'
+        Authorization: 'Bearer workspace-token',
       })
       await expect(store.getWorkspaceAuthToken()).resolves.toBe(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
       expect(
-        useWorkspaceAuthStore().ensureWorkspaceAuthHeader
+        useWorkspaceAuthStore().ensureWorkspaceAuthHeader,
       ).toHaveBeenCalledWith('workspace-123')
       expect(useWorkspaceAuthStore().ensureWorkspaceToken).toHaveBeenCalledWith(
-        'workspace-123'
+        'workspace-123',
       )
     })
 
@@ -258,24 +258,24 @@ describe('auth token priority chain', () => {
       vi.mocked(useTeamWorkspaceStore().initialize).mockImplementation(
         async () => {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: 'workspace-123'
+            activeWorkspaceId: 'workspace-123',
           })
           useTeamWorkspaceStore().initState = 'ready'
-        }
+        },
       )
       vi.mocked(useWorkspaceAuthStore().ensureWorkspaceToken).mockResolvedValue(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
 
       await expect(store.getWorkspaceAuthHeader()).resolves.toEqual({
-        Authorization: 'Bearer firebase-token'
+        Authorization: 'Bearer firebase-token',
       })
       await expect(store.getWorkspaceAuthToken()).resolves.toBe(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
       expect(useTeamWorkspaceStore().initialize).toHaveBeenCalledOnce()
       expect(useWorkspaceAuthStore().ensureWorkspaceToken).toHaveBeenCalledWith(
-        'workspace-123'
+        'workspace-123',
       )
     })
 
@@ -285,17 +285,17 @@ describe('auth token priority chain', () => {
       vi.mocked(useTeamWorkspaceStore().initialize).mockImplementation(
         async () => {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: 'workspace-123'
+            activeWorkspaceId: 'workspace-123',
           })
           useTeamWorkspaceStore().initState = 'ready'
-        }
+        },
       )
       vi.mocked(useWorkspaceAuthStore().ensureWorkspaceToken).mockResolvedValue(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
 
       await expect(store.getWorkspaceAuthToken()).resolves.toBe(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
       expect(mockUser.getIdToken).not.toHaveBeenCalled()
     })
@@ -304,13 +304,13 @@ describe('auth token priority chain', () => {
       mockDistributionTypes.isCloud = false
       useTeamWorkspaceStore().initState = 'uninitialized'
       vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
-        new Error('Network error')
+        new Error('Network error'),
       )
 
       await expect(store.getWorkspaceAuthToken()).resolves.toBeUndefined()
       expect(mockUser.getIdToken).not.toHaveBeenCalled()
       expect(
-        useWorkspaceAuthStore().ensureWorkspaceToken
+        useWorkspaceAuthStore().ensureWorkspaceToken,
       ).not.toHaveBeenCalled()
     })
 
@@ -320,21 +320,21 @@ describe('auth token priority chain', () => {
       vi.mocked(useTeamWorkspaceStore().initialize).mockImplementation(
         async () => {
           Object.assign(useTeamWorkspaceStore(), {
-            activeWorkspaceId: 'workspace-123'
+            activeWorkspaceId: 'workspace-123',
           })
           useTeamWorkspaceStore().initState = 'ready'
-        }
+        },
       )
       vi.mocked(useWorkspaceAuthStore().ensureWorkspaceToken).mockResolvedValue(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
 
       await expect(store.getWorkspaceAuthToken()).resolves.toBe(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
       expect(useTeamWorkspaceStore().initialize).toHaveBeenCalledOnce()
       expect(useWorkspaceAuthStore().ensureWorkspaceToken).toHaveBeenCalledWith(
-        'workspace-123'
+        'workspace-123',
       )
     })
   })
@@ -351,16 +351,16 @@ describe('auth token priority chain', () => {
       const nextUser = {
         ...mockUser,
         uid: 'different-user-id',
-        email: 'different@example.com'
+        email: 'different@example.com',
       } as MockUser
 
       authStateCallback(nextUser)
 
       expect(
-        useWorkspaceAuthStore().clearWorkspaceContext
+        useWorkspaceAuthStore().clearWorkspaceContext,
       ).toHaveBeenCalledOnce()
       expect(
-        useTeamWorkspaceStore().resetForIdentityChange
+        useTeamWorkspaceStore().resetForIdentityChange,
       ).toHaveBeenCalledOnce()
     })
 
@@ -371,10 +371,10 @@ describe('auth token priority chain', () => {
       authStateCallback({ ...mockUser })
 
       expect(
-        useWorkspaceAuthStore().clearWorkspaceContext
+        useWorkspaceAuthStore().clearWorkspaceContext,
       ).not.toHaveBeenCalled()
       expect(
-        useTeamWorkspaceStore().resetForIdentityChange
+        useTeamWorkspaceStore().resetForIdentityChange,
       ).not.toHaveBeenCalled()
     })
   })
@@ -384,18 +384,18 @@ describe('auth token priority chain', () => {
       useWorkspaceAuthStore().unifiedToken = 'unified-jwt'
       vi.mocked(useWorkspaceAuthStore().getWorkspaceAuthHeader).mockReturnValue(
         {
-          Authorization: 'Bearer workspace-token'
-        }
+          Authorization: 'Bearer workspace-token',
+        },
       )
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       const header = await store.getAuthHeader()
 
       expect(header).toEqual({ Authorization: 'Bearer unified-jwt' })
       expect(
-        useWorkspaceAuthStore().getWorkspaceAuthHeader
+        useWorkspaceAuthStore().getWorkspaceAuthHeader,
       ).not.toHaveBeenCalled()
       expect(mockUser.getIdToken).not.toHaveBeenCalled()
       expect(useApiKeyAuthStore().getAuthHeader).not.toHaveBeenCalled()
@@ -414,7 +414,7 @@ describe('auth token priority chain', () => {
       authStateCallback(null)
       useWorkspaceAuthStore().unifiedToken = null
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       const header = await store.getAuthHeader()
@@ -426,22 +426,22 @@ describe('auth token priority chain', () => {
       authStateCallback(null)
       useWorkspaceAuthStore().unifiedToken = null
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       await expect(store.getWorkspaceAuthHeaderOrThrow()).resolves.toEqual({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
     })
 
     it('getWorkspaceAuthHeader keeps the unified Cloud JWT for a signed-in user', async () => {
       useWorkspaceAuthStore().unifiedToken = 'unified-jwt'
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       await expect(store.getWorkspaceAuthHeader()).resolves.toEqual({
-        Authorization: 'Bearer unified-jwt'
+        Authorization: 'Bearer unified-jwt',
       })
       expect(useApiKeyAuthStore().getAuthHeader).not.toHaveBeenCalled()
     })
@@ -449,7 +449,7 @@ describe('auth token priority chain', () => {
     it('getWorkspaceAuthHeader never sends a stored API key for a signed-in user whose mint failed', async () => {
       useWorkspaceAuthStore().unifiedToken = null
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       await expect(store.getWorkspaceAuthHeader()).resolves.toBeNull()
@@ -459,17 +459,17 @@ describe('auth token priority chain', () => {
     it('leaves no login behind when a signed-in user with an earlier stored API key signs out', async () => {
       const apiKeyStore = useApiKeyAuthStore()
       let storedKeyHeader: ApiKeyAuthHeader | null = {
-        'X-API-KEY': 'earlier-key'
+        'X-API-KEY': 'earlier-key',
       }
       vi.mocked(apiKeyStore.getApiKey).mockReturnValue('earlier-key')
       vi.mocked(apiKeyStore.getAuthHeader).mockImplementation(
-        () => storedKeyHeader
+        () => storedKeyHeader,
       )
       vi.mocked(apiKeyStore.clearStoredApiKey).mockImplementation(async () => {
         storedKeyHeader = null
       })
       vi.mocked(firebaseAuth.signOut).mockImplementation(async () =>
-        authStateCallback(null)
+        authStateCallback(null),
       )
       useWorkspaceAuthStore().unifiedToken = null
 
@@ -482,11 +482,11 @@ describe('auth token priority chain', () => {
     it('offers no stored API key to a request made while the sign-out is still in progress', async () => {
       const apiKeyStore = useApiKeyAuthStore()
       let storedKeyHeader: ApiKeyAuthHeader | null = {
-        'X-API-KEY': 'earlier-key'
+        'X-API-KEY': 'earlier-key',
       }
       vi.mocked(apiKeyStore.getApiKey).mockReturnValue('earlier-key')
       vi.mocked(apiKeyStore.getAuthHeader).mockImplementation(
-        () => storedKeyHeader
+        () => storedKeyHeader,
       )
       vi.mocked(apiKeyStore.clearStoredApiKey).mockImplementation(async () => {
         storedKeyHeader = null
@@ -506,7 +506,7 @@ describe('auth token priority chain', () => {
     it('getAuthHeader sends no stored API key when Firebase signs the user out during the token read', async () => {
       useWorkspaceAuthStore().unifiedToken = null
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'earlier-account-key'
+        'X-API-KEY': 'earlier-account-key',
       })
       mockUser.getIdToken.mockImplementationOnce(async () => {
         authStateCallback(null)
@@ -519,11 +519,11 @@ describe('auth token priority chain', () => {
     const holdEarlierStoredKey = () => {
       const apiKeyStore = useApiKeyAuthStore()
       let storedKeyHeader: ApiKeyAuthHeader | null = {
-        'X-API-KEY': 'earlier-key'
+        'X-API-KEY': 'earlier-key',
       }
       vi.mocked(apiKeyStore.getApiKey).mockReturnValue('earlier-key')
       vi.mocked(apiKeyStore.getAuthHeader).mockImplementation(
-        () => storedKeyHeader
+        () => storedKeyHeader,
       )
       vi.mocked(apiKeyStore.clearStoredApiKey).mockImplementation(async () => {
         storedKeyHeader = null
@@ -553,7 +553,7 @@ describe('auth token priority chain', () => {
     it('getAuthHeader falls back to the Firebase token when the unified mint fails', async () => {
       useWorkspaceAuthStore().unifiedToken = null
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       const header = await store.getAuthHeader()
@@ -564,12 +564,12 @@ describe('auth token priority chain', () => {
 
     it('getAuthHeader falls back to the Firebase token when the unified mint rejects outright', async () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockRejectedValueOnce(
-        new Error('mint request failed')
+        new Error('mint request failed'),
       )
       authStateCallback({ ...mockUser, uid: 'header-reject-user' })
       useWorkspaceAuthStore().unifiedToken = null
       vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-        'X-API-KEY': 'test-key'
+        'X-API-KEY': 'test-key',
       })
 
       const header = await store.getAuthHeader()
@@ -581,7 +581,7 @@ describe('auth token priority chain', () => {
     it('getAuthToken returns the unified Cloud JWT, never the Firebase token', async () => {
       useWorkspaceAuthStore().unifiedToken = 'unified-jwt'
       vi.mocked(useWorkspaceAuthStore().getWorkspaceToken).mockReturnValue(
-        'workspace-raw-token'
+        'workspace-raw-token',
       )
 
       const token = await store.getAuthToken()
@@ -601,7 +601,7 @@ describe('auth token priority chain', () => {
 
     it('getAuthToken resolves instead of throwing when the unified mint rejects outright', async () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockRejectedValueOnce(
-        new Error('mint request failed')
+        new Error('mint request failed'),
       )
       authStateCallback({ ...mockUser, uid: 'token-reject-user' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -614,7 +614,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveMint = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'header-race-user' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -639,7 +639,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveMint = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'workspace-header-race-user' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -658,7 +658,7 @@ describe('auth token priority chain', () => {
 
       expect(settled).toBe(true)
       expect(header).toEqual({
-        Authorization: 'Bearer minted-workspace-jwt'
+        Authorization: 'Bearer minted-workspace-jwt',
       })
     })
 
@@ -667,7 +667,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveMint = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'token-race-user' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -693,7 +693,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveMint = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'concurrent-user' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -705,7 +705,7 @@ describe('auth token priority chain', () => {
       resolveMint(false)
       const [header1, header2] = await Promise.all([
         header1Promise,
-        header2Promise
+        header2Promise,
       ])
 
       expect(header1).toEqual({ Authorization: 'Bearer firebase-token' })
@@ -715,7 +715,7 @@ describe('auth token priority chain', () => {
     it('retries the unified mint after a failed attempt but dedupes once it succeeds', async () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockClear()
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockResolvedValueOnce(
-        false
+        false,
       )
       authStateCallback({ ...mockUser, uid: 'retry-user' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -743,7 +743,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveA = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'user-a' })
 
@@ -751,12 +751,12 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveB = resolve
-        })
+        }),
       )
       authStateCallback({
         ...mockUser,
         uid: 'user-b',
-        email: 'b@example.com'
+        email: 'b@example.com',
       })
       useWorkspaceAuthStore().unifiedToken = null
 
@@ -771,7 +771,7 @@ describe('auth token priority chain', () => {
 
       expect(header).toEqual({ Authorization: 'Bearer b-token' })
       expect(
-        useWorkspaceAuthStore().clearWorkspaceContext
+        useWorkspaceAuthStore().clearWorkspaceContext,
       ).toHaveBeenCalledTimes(2)
     })
 
@@ -780,7 +780,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveA = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'user-a' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -791,12 +791,12 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveB = resolve
-        })
+        }),
       )
       authStateCallback({
         ...mockUser,
         uid: 'user-b',
-        email: 'b@example.com'
+        email: 'b@example.com',
       })
 
       useWorkspaceAuthStore().unifiedToken = 'b-token'
@@ -815,7 +815,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveA = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'user-a' })
       useWorkspaceAuthStore().unifiedToken = null
@@ -826,12 +826,12 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveB = resolve
-        })
+        }),
       )
       authStateCallback({
         ...mockUser,
         uid: 'user-b',
-        email: 'b@example.com'
+        email: 'b@example.com',
       })
 
       useWorkspaceAuthStore().unifiedToken = 'b-token'
@@ -850,7 +850,7 @@ describe('auth token priority chain', () => {
       vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockReturnValueOnce(
         new Promise<boolean>((resolve) => {
           resolveMint = resolve
-        })
+        }),
       )
       authStateCallback({ ...mockUser, uid: 'signing-out-user' })
       useWorkspaceAuthStore().unifiedToken = null

@@ -22,7 +22,7 @@ const probes = new Set<DocBoundRootGraphProbe>()
 
 /** Registers `probe` until the returned disposer is called. */
 export function registerDocBoundRootGraphProbe(
-  probe: DocBoundRootGraphProbe
+  probe: DocBoundRootGraphProbe,
 ): () => void {
   probes.add(probe)
   return () => probes.delete(probe)

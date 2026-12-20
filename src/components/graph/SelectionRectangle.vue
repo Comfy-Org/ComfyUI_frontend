@@ -41,10 +41,10 @@ watch(
         } else {
           selectionRect.value = null
         }
-      })
+      }),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const isVisible = computed(() => selectionRect.value !== null)
@@ -62,7 +62,7 @@ const rectangleStyle = computed(() => {
     left: `${left}px`,
     top: `${top}px`,
     width: `${width}px`,
-    height: `${height}px`
+    height: `${height}px`,
   }
 })
 </script>

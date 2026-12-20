@@ -10,18 +10,18 @@ import { createSharedComposable, until, useDebounceFn } from '@vueuse/core'
 
 import {
   KEY_TO_TIER,
-  getTierFeatures
+  getTierFeatures,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
 import type {
   PreviewSubscribeOptions,
-  SubscribeOptions
+  SubscribeOptions,
 } from '@comfyorg/billing-core'
 import {
   onBillingRefresh,
-  provideCheckoutOperationReader
+  provideCheckoutOperationReader,
 } from '@/platform/billing/billingRefresh'
 import type { BillingRefreshScope } from '@/platform/billing/billingRefresh'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
@@ -33,7 +33,7 @@ import type {
   BillingContext,
   BillingPortalOutcome,
   BillingStatusReadOptions,
-  SubscriptionInfo
+  SubscriptionInfo,
 } from './types'
 import { useBillingRouting } from './useBillingRouting'
 import type { WorkspaceBilling } from '@/platform/billing/composables/useWorkspaceBilling'
@@ -122,48 +122,48 @@ function useBillingContextInternal(): BillingContext {
 
   // Proxy state from active context
   const subscription = computed<SubscriptionInfo | null>(() =>
-    toValue(activeContext.value.subscription)
+    toValue(activeContext.value.subscription),
   )
 
   const balance = computed<BalanceInfo | null>(() =>
-    toValue(activeContext.value.balance)
+    toValue(activeContext.value.balance),
   )
 
   const plans = computed(() => toValue(activeContext.value.plans))
 
   const balanceReadFailed = computed(() =>
-    toValue(activeContext.value.balanceReadFailed)
+    toValue(activeContext.value.balanceReadFailed),
   )
 
   const currentPlanSlug = computed(() =>
-    toValue(activeContext.value.currentPlanSlug)
+    toValue(activeContext.value.currentPlanSlug),
   )
 
   const teamCreditStops = computed(() =>
-    toValue(activeContext.value.teamCreditStops)
+    toValue(activeContext.value.teamCreditStops),
   )
 
   const subscriptionPaymentRecovery = computed(() =>
-    toValue(activeContext.value.subscriptionPaymentRecovery)
+    toValue(activeContext.value.subscriptionPaymentRecovery),
   )
 
   const statusPaymentRecovery = computed(() =>
-    toValue(activeContext.value.statusPaymentRecovery)
+    toValue(activeContext.value.statusPaymentRecovery),
   )
 
   const currentTeamCreditStop = computed(() =>
-    toValue(activeContext.value.currentTeamCreditStop)
+    toValue(activeContext.value.currentTeamCreditStop),
   )
 
   const maxSeats = computed(() => toValue(activeContext.value.maxSeats))
   const occupiedSeats = computed(() =>
-    toValue(activeContext.value.occupiedSeats)
+    toValue(activeContext.value.occupiedSeats),
   )
 
   const canAccessSubscriptionFeatures = computed(() =>
     type.value === 'unknown'
       ? !isCloud
-      : toValue(activeContext.value.canAccessSubscriptionFeatures)
+      : toValue(activeContext.value.canAccessSubscriptionFeatures),
   )
 
   const isFreeTier = computed(() => subscription.value?.tier === 'FREE')
@@ -177,11 +177,11 @@ function useBillingContextInternal(): BillingContext {
       (!isFreeTier.value ||
         !isCloud ||
         !remoteConfigStore.isAuthenticatedConfigLoaded ||
-        freeTierQuota.freeTierExecutionPermitted.value)
+        freeTierQuota.freeTierExecutionPermitted.value),
   )
 
   const showsSubscribeToRunPrompt = computed(
-    () => isInitialized.value && !canRunWorkflows.value
+    () => isInitialized.value && !canRunWorkflows.value,
   )
 
   const isLegacyTeamPlan = computed(
@@ -193,7 +193,7 @@ function useBillingContextInternal(): BillingContext {
       (currentPlanSlug.value
         ?.toLowerCase()
         .startsWith(LEGACY_TEAM_PLAN_SLUG_PREFIX) ??
-        false)
+        false),
   )
 
   // Plan identity, independent of subscription health: the per-credit Team plan
@@ -205,28 +205,28 @@ function useBillingContextInternal(): BillingContext {
     () =>
       type.value === 'workspace' &&
       (currentTeamCreditStop.value !== null ||
-        isTeamPlanSlug(currentPlanSlug.value))
+        isTeamPlanSlug(currentPlanSlug.value)),
   )
 
   const billingStatus = computed(() =>
-    toValue(activeContext.value.billingStatus)
+    toValue(activeContext.value.billingStatus),
   )
   const subscriptionStatus = computed(() =>
-    toValue(activeContext.value.subscriptionStatus)
+    toValue(activeContext.value.subscriptionStatus),
   )
   const subscriptionState = computed(() =>
-    toValue(activeContext.value.subscriptionState)
+    toValue(activeContext.value.subscriptionState),
   )
   const tier = computed(() => toValue(activeContext.value.tier))
   const renewalDate = computed(() => toValue(activeContext.value.renewalDate))
   const renewalInvoice = computed(() =>
-    toValue(activeContext.value.renewalInvoice)
+    toValue(activeContext.value.renewalInvoice),
   )
   const periodCreditGrant = computed(() =>
-    toValue(activeContext.value.periodCreditGrant)
+    toValue(activeContext.value.periodCreditGrant),
   )
   const nextCreditRefillAt = computed(() =>
-    toValue(activeContext.value.nextCreditRefillAt)
+    toValue(activeContext.value.nextCreditRefillAt),
   )
 
   function getMaxSeats(tierKey: TierKey): number {
@@ -234,7 +234,7 @@ function useBillingContextInternal(): BillingContext {
 
     const apiTier = KEY_TO_TIER[tierKey]
     const plan = plans.value.find(
-      (p) => p.tier === apiTier && p.duration === 'MONTHLY'
+      (p) => p.tier === apiTier && p.duration === 'MONTHLY',
     )
     return plan?.max_seats ?? getTierFeatures(tierKey).maxMembers
   }
@@ -253,10 +253,10 @@ function useBillingContextInternal(): BillingContext {
       if (!store.activeWorkspaceId) return
       useWorkspaceBillingStateStore().updateSummary(store.activeWorkspaceId, {
         isSubscribed: sub.isActive && !sub.isCancelled,
-        subscriptionPlan: sub.planSlug
+        subscriptionPlan: sub.planSlug,
       })
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   // Discarding the adapter instances forces a fresh fetch and lets an in-flight
@@ -283,12 +283,12 @@ function useBillingContextInternal(): BillingContext {
         reportError(err, {
           surface: 'billing',
           errorType: 'error_initializing_billing_context',
-          ...transientReadReporting(err)
+          ...transientReadReporting(err),
         })
       }
       await runOwedFreshStatusRead()
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   async function runOwedFreshStatusRead(): Promise<void> {
@@ -300,7 +300,7 @@ function useBillingContextInternal(): BillingContext {
       reportError(err, {
         surface: 'agent',
         errorType: 'error_refreshing_agent_billing_status',
-        ...transientReadReporting(err)
+        ...transientReadReporting(err),
       })
     }
   }
@@ -313,11 +313,11 @@ function useBillingContextInternal(): BillingContext {
     try {
       await until(type).not.toBe('unknown', {
         timeout: ROUTING_WAIT_TIMEOUT_MS,
-        throwOnTimeout: true
+        throwOnTimeout: true,
       })
     } catch {
       throw new BillingRoutingUnavailableError(
-        t('auth.webSession.token.unavailable')
+        t('auth.webSession.token.unavailable'),
       )
     }
     const currentId = store.activeWorkspace?.id
@@ -329,7 +329,7 @@ function useBillingContextInternal(): BillingContext {
   async function waitForRoutingInSameWorkspace(): Promise<void> {
     if (await waitForRouting()) return
     throw new BillingWorkspaceChangedError(
-      t('subscription.cancelDialog.workspaceChanged')
+      t('subscription.cancelDialog.workspaceChanged'),
     )
   }
 
@@ -382,13 +382,13 @@ function useBillingContextInternal(): BillingContext {
   }
 
   function deferFreshReadUntilRoutingKnown(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): void {
     freshStatusReadOwed ||= options?.fresh === true
   }
 
   async function fetchStatus(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<void> {
     if (type.value === 'unknown') {
       deferFreshReadUntilRoutingKnown(options)
@@ -398,14 +398,14 @@ function useBillingContextInternal(): BillingContext {
   }
 
   async function fetchStatusFresh(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<boolean> {
     if (type.value === 'unknown') return false
     return (await activeContext.value.fetchStatusFresh?.(options)) ?? false
   }
 
   async function fetchBalance(
-    options?: BillingStatusReadOptions
+    options?: BillingStatusReadOptions,
   ): Promise<void> {
     if (type.value === 'unknown') return
     return activeContext.value.fetchBalance(options)
@@ -453,16 +453,16 @@ function useBillingContextInternal(): BillingContext {
         await Promise.all([
           reportPushedReadFailure(
             account.fetchStatus({ fresh: true }),
-            'error_refreshing_billing_status_after_push'
+            'error_refreshing_billing_status_after_push',
           ),
           reportPushedReadFailure(
             account.fetchBalance({ fresh: true }),
-            'error_refreshing_billing_balance_after_push'
-          )
+            'error_refreshing_billing_balance_after_push',
+          ),
         ])
       },
       BILLING_PUSH_DEBOUNCE_MS,
-      { maxWait: BILLING_PUSH_MAX_WAIT_MS }
+      { maxWait: BILLING_PUSH_MAX_WAIT_MS },
     )
     watch(isInitialized, (ready) => {
       if (!ready || pushReadOwedFor === undefined) return
@@ -481,7 +481,7 @@ function useBillingContextInternal(): BillingContext {
 
   async function reportPushedReadFailure(
     read: Promise<void>,
-    errorType: string
+    errorType: string,
   ): Promise<void> {
     try {
       await read
@@ -489,7 +489,7 @@ function useBillingContextInternal(): BillingContext {
       reportError(err, {
         surface: 'billing',
         errorType,
-        ...transientReadReporting(err)
+        ...transientReadReporting(err),
       })
     }
   }
@@ -501,7 +501,7 @@ function useBillingContextInternal(): BillingContext {
 
   async function previewSubscribe(
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ) {
     if (!(await whenRoutingKnown())) return null
     return activeContext.value.previewSubscribe(planSlug, options)
@@ -520,7 +520,7 @@ function useBillingContextInternal(): BillingContext {
   }
 
   async function resubscribe(
-    options?: Parameters<BillingActions['resubscribe']>[0]
+    options?: Parameters<BillingActions['resubscribe']>[0],
   ) {
     await waitForRoutingInSameWorkspace()
     return activeContext.value.resubscribe(options)
@@ -533,7 +533,7 @@ function useBillingContextInternal(): BillingContext {
       amountCents % 100 !== 0
     ) {
       throw new Error(
-        'Top-up amount must be a positive whole-dollar cent value'
+        'Top-up amount must be a positive whole-dollar cent value',
       )
     }
     if (!(await whenRoutingKnown())) return
@@ -589,10 +589,10 @@ function useBillingContextInternal(): BillingContext {
     resubscribe,
     topup,
     fetchPlans,
-    whenRoutingKnown
+    whenRoutingKnown,
   }
 }
 
 export const useBillingContext = createSharedComposable(
-  useBillingContextInternal
+  useBillingContextInternal,
 )

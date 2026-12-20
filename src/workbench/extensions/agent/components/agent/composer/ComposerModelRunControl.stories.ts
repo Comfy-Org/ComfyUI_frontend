@@ -7,7 +7,7 @@ import { api } from '@/scripts/api'
 import '@/workbench/extensions/agent/agentPanel.css'
 import type {
   AgentModelFeatureSelection,
-  AgentModelFeatures
+  AgentModelFeatures,
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
 import { useAgentModelSelectionStore } from '@/workbench/extensions/agent/stores/agent/agentModelSelectionStore'
 import type { AgentRunModeValue } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
@@ -28,7 +28,7 @@ type StoryMode =
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -37,90 +37,90 @@ const DIAL_SELECTIONS: [
   AgentModelFeatureSelection,
   AgentModelFeatureSelection,
   AgentModelFeatureSelection,
-  AgentModelFeatureSelection
+  AgentModelFeatureSelection,
 ] = [
   {
     id: 'default',
     kind: 'option',
     label: 'Default',
     description: 'Recommended, high intelligence',
-    send: { model_id: 'opus-5-5-v1', option_id: 'default' }
+    send: { model_id: 'opus-5-5-v1', option_id: 'default' },
   },
   {
     id: 'fast',
     kind: 'option',
     label: 'Fast',
     description: '90% cheaper',
-    send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' }
+    send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'fast' },
   },
   {
     id: 'opus-5-5',
     kind: 'model',
     label: 'Claude Opus 5.5',
-    send: { model_id: 'opus-5-5-v1', option_id: 'opus-5-5' }
+    send: { model_id: 'opus-5-5-v1', option_id: 'opus-5-5' },
   },
   {
     id: 'sonnet-5-5',
     kind: 'model',
     label: 'Claude Sonnet 5.5',
-    send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' }
+    send: { model_id: 'sonnet-5-5-v1', option_id: 'sonnet-5-5' },
   },
   {
     id: 'deepseek-flash',
     kind: 'model',
     label: 'DeepSeek v4.1 Flash',
-    send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'deepseek-flash' }
-  }
+    send: { model_id: 'deepseek-v4.1-flash-v1', option_id: 'deepseek-flash' },
+  },
 ]
 
 const DIAL_FEATURES: AgentModelFeatures = {
   max_age_s: 300,
   enabled: true,
   default_selection: 'default',
-  selections: DIAL_SELECTIONS
+  selections: DIAL_SELECTIONS,
 }
 
 const GROUPED_FEATURES: AgentModelFeatures = {
   ...DIAL_FEATURES,
   groups: [
     { id: 'recommended', label: 'Recommended' },
-    { id: 'models', label: 'Models' }
+    { id: 'models', label: 'Models' },
   ],
   selections: [
     {
       ...DIAL_SELECTIONS[0],
-      group: 'recommended'
+      group: 'recommended',
     },
     {
       ...DIAL_SELECTIONS[1],
-      group: 'recommended'
+      group: 'recommended',
     },
     {
       ...DIAL_SELECTIONS[2],
-      group: 'models'
+      group: 'models',
     },
     {
       ...DIAL_SELECTIONS[3],
-      group: 'models'
+      group: 'models',
     },
     {
       ...DIAL_SELECTIONS[4],
-      group: 'models'
-    }
-  ]
+      group: 'models',
+    },
+  ],
 }
 
 function setStoredRunMode(mode: AgentRunModeValue): void {
   const value = JSON.stringify({ mode, credit_limit: null })
   localStorage.setItem(RUN_MODE_STORAGE_KEY, value)
   window.dispatchEvent(
-    new StorageEvent('storage', { key: RUN_MODE_STORAGE_KEY, newValue: value })
+    new StorageEvent('storage', { key: RUN_MODE_STORAGE_KEY, newValue: value }),
   )
 }
 
 function featuresResponseForMode(
   mode: StoryMode,
-  nextErrorAttempt: () => number
+  nextErrorAttempt: () => number,
 ): Response | Promise<Response> {
   const responses: Record<StoryMode, () => Response | Promise<Response>> = {
     enabled: () => jsonResponse(200, DIAL_FEATURES),
@@ -128,21 +128,21 @@ function featuresResponseForMode(
     'long-auto': () =>
       jsonResponse(200, {
         ...DIAL_FEATURES,
-        selected: { selection: 'deepseek-flash', source: 'saved_default' }
+        selected: { selection: 'deepseek-flash', source: 'saved_default' },
       }),
     loading: () => new Promise<Response>(() => {}),
     'switching-thread': () =>
       nextErrorAttempt() === 1
         ? jsonResponse(200, {
             ...DIAL_FEATURES,
-            selected: { selection: 'fast', source: 'thread' }
+            selected: { selection: 'fast', source: 'thread' },
           })
         : new Promise<Response>(() => {}),
     error: () =>
       nextErrorAttempt() === 1
         ? jsonResponse(503, { error: 'temporarily unavailable' })
         : jsonResponse(200, DIAL_FEATURES),
-    unavailable: () => jsonResponse(404, { error: 'not found' })
+    unavailable: () => jsonResponse(404, { error: 'not found' }),
   }
   return responses[mode]()
 }
@@ -156,7 +156,7 @@ function isModelSelectionPutRoute(route: string): boolean {
 function handleStoryPut(
   route: string,
   method: string | undefined,
-  body: unknown
+  body: unknown,
 ): Response | undefined {
   if (method !== 'PUT') return undefined
   const bodyText = String(body)
@@ -174,7 +174,7 @@ function resolveStoryResponse(
   route: string,
   options: Parameters<typeof api.fetchApi>[1],
   mode: StoryMode,
-  nextErrorAttempt: () => number
+  nextErrorAttempt: () => number,
 ): Promise<Response> | Response | undefined {
   if (route.startsWith('/agent/features')) {
     return featuresResponseForMode(mode, nextErrorAttempt)
@@ -211,7 +211,7 @@ const meta: Meta<StoryArgs> = {
   tags: ['autodocs'],
   parameters: { layout: 'centered' },
   args: {
-    storyMode: 'enabled'
+    storyMode: 'enabled',
   },
   argTypes: {
     storyMode: {
@@ -223,9 +223,9 @@ const meta: Meta<StoryArgs> = {
         'loading',
         'switching-thread',
         'error',
-        'unavailable'
-      ]
-    }
+        'unavailable',
+      ],
+    },
   },
   render: (args) => ({
     components: { Button, ComposerModelRunControl },
@@ -266,8 +266,8 @@ const meta: Meta<StoryArgs> = {
           </div>
         </div>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -277,7 +277,7 @@ export const Default: Story = {
   args: { storyMode: 'enabled' },
   beforeEach() {
     setStoredRunMode('ask_approval')
-  }
+  },
 }
 
 export const MenuOpen: Story = {
@@ -289,7 +289,7 @@ export const MenuOpen: Story = {
     const trigger = await canvas.findByRole('button', { name: 'Default | Ask' })
     await userEvent.click(trigger)
     await waitFor(() => expect(screen.getByRole('menu')).toBeVisible())
-  }
+  },
 }
 
 export const GroupedModels: Story = {
@@ -301,14 +301,14 @@ export const GroupedModels: Story = {
     const trigger = await canvas.findByRole('button', { name: 'Default | Ask' })
     await userEvent.click(trigger)
     await waitFor(() => expect(screen.getByRole('menu')).toBeVisible())
-  }
+  },
 }
 
 export const LongModelAndAutoMode: Story = {
   args: { storyMode: 'long-auto' },
   beforeEach() {
     setStoredRunMode('auto')
-  }
+  },
 }
 
 export const LoadingModels: Story = {
@@ -321,12 +321,12 @@ export const LoadingModels: Story = {
     const menu = await waitFor(() => screen.getByRole('menu'))
     await expect(menu).toBeVisible()
     await expect(
-      screen.getByText('Choose when the agent needs your consent')
+      screen.getByText('Choose when the agent needs your consent'),
     ).toBeVisible()
     await expect(
-      screen.queryByRole('group', { name: 'Model' })
+      screen.queryByRole('group', { name: 'Model' }),
     ).not.toBeInTheDocument()
-  }
+  },
 }
 
 export const SwitchingThreadModels: Story = {
@@ -338,7 +338,7 @@ export const SwitchingThreadModels: Story = {
     const trigger = await canvas.findByRole('button', { name: 'Fast | Ask' })
     await expect(trigger).toBeVisible()
     await expect(trigger).toBeDisabled()
-  }
+  },
 }
 
 export const LoadFailureQuietRetry: Story = {
@@ -352,17 +352,17 @@ export const LoadFailureQuietRetry: Story = {
     const trigger = await canvas.findByRole('button', { name: 'Ask' })
     await userEvent.click(trigger)
     await waitFor(() =>
-      expect(screen.getByRole('group', { name: 'Model' })).toBeVisible()
+      expect(screen.getByRole('group', { name: 'Model' })).toBeVisible(),
     )
     await expect(
-      canvas.getByRole('button', { name: 'Default | Ask' })
+      canvas.getByRole('button', { name: 'Default | Ask' }),
     ).toBeVisible()
-  }
+  },
 }
 
 export const RunPermissionsOnly: Story = {
   args: { storyMode: 'unavailable' },
   beforeEach() {
     setStoredRunMode('ask_approval')
-  }
+  },
 }

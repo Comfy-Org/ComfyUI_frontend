@@ -53,12 +53,12 @@ const resolvedInputs = useResolvedSelectedInputs()
 const outputsWithState = computed<[NodeId, string][]>(() =>
   appModeStore.selectedOutputs.map((nodeId) => [
     nodeId,
-    useApp().rootGraph.getNodeById(nodeId)?.title ?? String(nodeId)
-  ])
+    useApp().rootGraph.getNodeById(nodeId)?.title ?? String(nodeId),
+  ]),
 )
 
 function getHovered(
-  e: MouseEvent
+  e: MouseEvent,
 ): undefined | [LGraphNode, undefined] | [LGraphNode, IBaseWidget] {
   const { graph } = canvas
   if (!canvas || !graph) return
@@ -87,7 +87,7 @@ function getNodeBounding(nodeId: NodeId) {
     width: `${node.size[0]}px`,
     height: `${node.size[1] + titleOffset}px`,
     left: `${node.pos[0]}px`,
-    top: `${node.pos[1] - titleOffset}px`
+    top: `${node.pos[1] - titleOffset}px`,
   }
 }
 
@@ -106,7 +106,7 @@ function getWidgetBounding(entry: ResolvedSelection): BoundStyle | undefined {
     width: `${node.size[0] - marginX * 2}px`,
     height: `${height}px`,
     left: `${node.pos[0] + marginX}px`,
-    top: `${node.pos[1] + widget.y + (margin ?? 0)}px`
+    top: `${node.pos[1] + widget.y + (margin ?? 0)}px`,
   }
 }
 
@@ -149,12 +149,12 @@ function handleClick(e: MouseEvent) {
 }
 
 function nodeToDisplayTuple(
-  n: LGraphNode
+  n: LGraphNode,
 ): [NodeId, MaybeRef<BoundStyle> | undefined, boolean] {
   return [
     n.id,
     getNodeBounding(n.id),
-    appModeStore.selectedOutputs.some((id) => n.id === id)
+    appModeStore.selectedOutputs.some((id) => n.id === id),
   ]
 }
 
@@ -165,7 +165,7 @@ const renderedOutputs = computed(() => {
       (n) =>
         nodeDefinition(n)?.output_node &&
         n.mode === LGraphEventMode.ALWAYS &&
-        !n.has_errors
+        !n.has_errors,
     )
     .map(nodeToDisplayTuple)
 })
@@ -175,9 +175,9 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
       (entry) =>
         [entry.widgetId, getWidgetBounding(entry)] as [
           string,
-          MaybeRef<BoundStyle> | undefined
-        ]
-    )
+          MaybeRef<BoundStyle> | undefined,
+        ],
+    ),
 )
 </script>
 <template>
@@ -276,7 +276,7 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
               cn(
                 dragClass,
                 'my-2 rounded-lg bg-warning/40 p-2',
-                index === 0 && 'ring-2 ring-warning'
+                index === 0 && 'ring-2 ring-warning',
               )
             "
             :title
@@ -309,7 +309,7 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
       :class="
         cn(
           'pointer-events-auto absolute size-full',
-          hoveringSelectable ? 'cursor-pointer' : 'cursor-grab'
+          hoveringSelectable ? 'cursor-pointer' : 'cursor-grab',
         )
       "
       @pointerdown="handleDown"
@@ -334,7 +334,7 @@ const renderedInputs = computed<[string, MaybeRef<BoundStyle> | undefined][]>(
             :class="
               cn(
                 'fixed rounded-2xl ring-5 ring-warning',
-                !isSelected && 'ring-warning/50'
+                !isSelected && 'ring-warning/50',
               )
             "
           >

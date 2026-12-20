@@ -32,7 +32,7 @@
         {{
           waitSeconds > 0
             ? t('subscription.plansLink.budgetRefused.unavailable.tryAgainIn', {
-                seconds: waitSeconds
+                seconds: waitSeconds,
               })
             : t('subscription.plansLink.budgetRefused.unavailable.tryAgain')
         }}
@@ -59,7 +59,7 @@ const { t } = useI18n()
 
 const now = useNow({ interval: 1000 })
 const waitSeconds = computed(() =>
-  Math.max(0, Math.ceil((availableAt - now.value.getTime()) / 1000))
+  Math.max(0, Math.ceil((availableAt - now.value.getTime()) / 1000)),
 )
 
 function tryAgain() {

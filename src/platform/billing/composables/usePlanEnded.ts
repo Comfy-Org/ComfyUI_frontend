@@ -27,7 +27,7 @@ export function usePlanEnded() {
     () =>
       subscriptionStatus.value === 'ended' ||
       (subscriptionStatus.value === 'canceled' &&
-        !canAccessSubscriptionFeatures.value)
+        !canAccessSubscriptionFeatures.value),
   )
   // Qualifying for the treatment needs a KNOWN signal — the team classifier
   // or a real tier that is sales-managed. A terminal payload with no tier
@@ -54,7 +54,7 @@ export function usePlanEnded() {
   // Strict: drives the contactSales copy only — an unrecognized tier keeps
   // the sales route but gets plan-neutral wording.
   const isEnterprisePlan = computed(
-    () => subscription.value?.tier === 'ENTERPRISE'
+    () => subscription.value?.tier === 'ENTERPRISE',
   )
 
   return { isPlanEnded, isPlanTerminal, isSalesManagedPlan, isEnterprisePlan }

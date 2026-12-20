@@ -17,13 +17,13 @@ export function useManagerSurveyDialog() {
       key: DIALOG_KEY,
       component: ManagerSurveyDialog,
       props: {
-        onClose: hide
-      }
+        onClose: hide,
+      },
     })
   }
 
   return {
     show,
-    hide
+    hide,
   }
 }

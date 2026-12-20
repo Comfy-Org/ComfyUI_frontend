@@ -19,6 +19,6 @@ const show = computed(
   () =>
     visible &&
     projectsStore.available &&
-    projectsStore.selectedProject !== undefined
+    projectsStore.selectedProject !== undefined,
 )
 </script>

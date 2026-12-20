@@ -11,7 +11,7 @@ import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingM
 export function createMissingNode(
   type: string,
   title = '',
-  serialization?: ISerialisedNode
+  serialization?: ISerialisedNode,
 ) {
   const node = new LGraphNode(title, type)
   node.has_errors = true
@@ -24,8 +24,8 @@ export function loadSerializedNode(
   info: ISerialisedNode | { configuredNode: LGraphNode },
   {
     resetInvalidValues = false,
-    snapTo = LiteGraph.alwaysSnapToGrid ? graph.getSnapToGridSize() : 0
-  } = {}
+    snapTo = LiteGraph.alwaysSnapToGrid ? graph.getSnapToGridSize() : 0,
+  } = {},
 ): LGraphNode {
   const node =
     'configuredNode' in info
@@ -77,7 +77,7 @@ function migrateLegacyWidgetValue(node: LGraphNode, widget: IBaseWidget) {
 
 function resetInvalidComboValue(
   widget: IBaseWidget,
-  resetInvalidValues: boolean
+  resetInvalidValues: boolean,
 ) {
   if (widget.type !== 'combo') return
   const values = widget.options.values

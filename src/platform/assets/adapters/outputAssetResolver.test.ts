@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -15,19 +15,19 @@ const mocks = vi.hoisted(() => ({
   getJobDetail: vi.fn(),
   getPreviewableOutputsFromJobDetail: vi.fn(),
   getJobAssets: vi.fn(),
-  isCloud: false
+  isCloud: false,
 }))
 
 vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
   getJobDetail: mocks.getJobDetail,
   getPreviewableOutputsFromJobDetail: mocks.getPreviewableOutputsFromJobDetail,
-  getJobAssets: mocks.getJobAssets
+  getJobAssets: mocks.getJobAssets,
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mocks.isCloud
-  }
+  },
 }))
 
 type OutputOverrides = Partial<{
@@ -47,17 +47,17 @@ function createOutput(overrides: OutputOverrides = {}): AugmentedResultItem {
     nodeId: '1',
     mediaType: 'images',
     url: 'https://example.com/file.png',
-    ...overrides
+    ...overrides,
   }
   return {
     ...merged,
     previewUrl: merged.url,
-    display_name: merged.display_name
+    display_name: merged.display_name,
   }
 }
 
 function createAsset(
-  overrides: Pick<AssetItem, 'id' | 'name'> & Partial<AssetItem>
+  overrides: Pick<AssetItem, 'id' | 'name'> & Partial<AssetItem>,
 ): AssetItem {
   return fromPartial({ tags: ['output'], ...overrides })
 }
@@ -71,8 +71,8 @@ describe('getTotalAssetOutputCount', () => {
         jobId: 'job-1',
         nodeId: '1',
         subfolder: 'outputs',
-        outputCount: 4
-      }
+        outputCount: 4,
+      },
     })
     const children = ['2', '3', '4'].map((nodeId) =>
       createAsset({
@@ -81,9 +81,9 @@ describe('getTotalAssetOutputCount', () => {
         user_metadata: {
           jobId: 'job-1',
           nodeId,
-          subfolder: 'outputs'
-        }
-      })
+          subfolder: 'outputs',
+        },
+      }),
     )
 
     expect(getTotalAssetOutputCount([parent, ...children])).toBe(4)
@@ -94,18 +94,18 @@ describe('getTotalAssetOutputCount', () => {
       createAsset({
         id: 'job-1-a',
         name: 'a.png',
-        user_metadata: { jobId: 'job-1', nodeId: '1', subfolder: '' }
+        user_metadata: { jobId: 'job-1', nodeId: '1', subfolder: '' },
       }),
       createAsset({
         id: 'job-1-b',
         name: 'b.png',
-        user_metadata: { jobId: 'job-1', nodeId: '2', subfolder: '' }
+        user_metadata: { jobId: 'job-1', nodeId: '2', subfolder: '' },
       }),
       createAsset({
         id: 'job-2-a',
         name: 'a.png',
-        user_metadata: { jobId: 'job-2', nodeId: '1', subfolder: '' }
-      })
+        user_metadata: { jobId: 'job-2', nodeId: '1', subfolder: '' },
+      }),
     ]
 
     expect(getTotalAssetOutputCount(assets)).toBe(3)
@@ -119,13 +119,13 @@ describe('getTotalAssetOutputCount', () => {
         jobId: 'job-1',
         nodeId: '1',
         subfolder: 'outputs',
-        outputCount: 4
-      }
+        outputCount: 4,
+      },
     })
     const child = createAsset({
       id: 'job-1-child',
       name: 'child.png',
-      user_metadata: { jobId: 'job-1', nodeId: '2', subfolder: 'outputs' }
+      user_metadata: { jobId: 'job-1', nodeId: '2', subfolder: 'outputs' },
     })
 
     expect(getTotalAssetOutputCount([parent, child])).toBe(4)
@@ -136,13 +136,13 @@ describe('getTotalAssetOutputCount', () => {
       createAsset({
         id: 'job-1-a',
         name: 'c.png',
-        user_metadata: { jobId: 'job-1', nodeId: '1', subfolder: 'a-b' }
+        user_metadata: { jobId: 'job-1', nodeId: '1', subfolder: 'a-b' },
       }),
       createAsset({
         id: 'job-1-b',
         name: 'b-c.png',
-        user_metadata: { jobId: 'job-1', nodeId: '1', subfolder: 'a' }
-      })
+        user_metadata: { jobId: 'job-1', nodeId: '1', subfolder: 'a' },
+      }),
     ]
 
     expect(getTotalAssetOutputCount(assets)).toBe(2)
@@ -157,8 +157,8 @@ describe('getTotalAssetOutputCount', () => {
         jobId: 'unrelated-job',
         nodeId: '1',
         subfolder: '',
-        outputCount: 4
-      }
+        outputCount: 4,
+      },
     })
 
     expect(getTotalAssetOutputCount([asset])).toBe(1)
@@ -174,14 +174,14 @@ describe('resolveOutputAssetItems', () => {
     const output = createOutput({
       filename: 'a.png',
       nodeId: '1',
-      assetId: 'asset-a'
+      assetId: 'asset-a',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-1',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 1,
-      allOutputs: [output]
+      allOutputs: [output],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -194,14 +194,14 @@ describe('resolveOutputAssetItems', () => {
     const output = createOutput({
       filename: 'a.png',
       nodeId: '1',
-      assetId: ''
+      assetId: '',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-1',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 1,
-      allOutputs: [output]
+      allOutputs: [output],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -213,12 +213,12 @@ describe('resolveOutputAssetItems', () => {
     const outputA = createOutput({
       filename: 'a.png',
       nodeId: '1',
-      url: 'https://example.com/a.png'
+      url: 'https://example.com/a.png',
     })
     const outputB = createOutput({
       filename: 'b.png',
       nodeId: '2',
-      url: 'https://example.com/b.png'
+      url: 'https://example.com/b.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-1',
@@ -226,12 +226,12 @@ describe('resolveOutputAssetItems', () => {
       subfolder: 'sub',
       executionTimeInSeconds: 12.5,
       outputCount: 2,
-      allOutputs: [outputA, outputB]
+      allOutputs: [outputA, outputB],
     }
 
     const results = await resolveOutputAssetItems(metadata, {
       createdAt: '2025-01-01T00:00:00.000Z',
-      excludeOutputKey: getOutputKey(outputB) ?? undefined
+      excludeOutputKey: getOutputKey(outputB) ?? undefined,
     })
 
     expect(mocks.getJobDetail).not.toHaveBeenCalled()
@@ -242,16 +242,16 @@ describe('resolveOutputAssetItems', () => {
         name: 'a.png',
         created_at: '2025-01-01T00:00:00.000Z',
         tags: ['output'],
-        preview_url: 'https://example.com/a.png'
-      })
+        preview_url: 'https://example.com/a.png',
+      }),
     )
     expect(results[0].user_metadata).toEqual(
       expect.objectContaining({
         jobId: 'job-1',
         nodeId: '1',
         subfolder: 'sub',
-        executionTimeInSeconds: 12.5
-      })
+        executionTimeInSeconds: 12.5,
+      }),
     )
   })
 
@@ -259,38 +259,38 @@ describe('resolveOutputAssetItems', () => {
     const previewOutput = createOutput({
       filename: 'preview.png',
       nodeId: '1',
-      url: 'https://example.com/preview.png'
+      url: 'https://example.com/preview.png',
     })
     const fullOutput = createOutput({
       filename: 'full.png',
       nodeId: '2',
-      url: 'https://example.com/full.png'
+      url: 'https://example.com/full.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-2',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 3,
-      allOutputs: [previewOutput]
+      allOutputs: [previewOutput],
     }
     const jobDetail = { id: 'job-1' }
 
     mocks.getJobDetail.mockResolvedValue(jobDetail)
     mocks.getPreviewableOutputsFromJobDetail.mockReturnValue([
       fullOutput,
-      previewOutput
+      previewOutput,
     ])
 
     const results = await resolveOutputAssetItems(metadata)
 
     expect(mocks.getJobDetail).toHaveBeenCalledWith('job-2')
     expect(mocks.getPreviewableOutputsFromJobDetail).toHaveBeenCalledWith(
-      jobDetail
+      jobDetail,
     )
     // Outputs are reversed so the most recent appears first
     expect(results.map((asset) => asset.name)).toEqual([
       'preview.png',
-      'full.png'
+      'full.png',
     ])
   })
 
@@ -298,28 +298,28 @@ describe('resolveOutputAssetItems', () => {
     const outputA = createOutput({
       filename: 'a.png',
       nodeId: '1',
-      url: 'https://example.com/a.png'
+      url: 'https://example.com/a.png',
     })
     const outputB = createOutput({
       filename: 'b.png',
       nodeId: '2',
-      url: 'https://example.com/b.png'
+      url: 'https://example.com/b.png',
     })
     const outputC = createOutput({
       filename: 'c.png',
       nodeId: '3',
-      url: 'https://example.com/c.png'
+      url: 'https://example.com/c.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-combo',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 3,
-      allOutputs: [outputA, outputB, outputC]
+      allOutputs: [outputA, outputB, outputC],
     }
 
     const results = await resolveOutputAssetItems(metadata, {
-      excludeOutputKey: getOutputKey(outputB) ?? undefined
+      excludeOutputKey: getOutputKey(outputB) ?? undefined,
     })
 
     expect(results.map((asset) => asset.name)).toEqual(['c.png', 'a.png'])
@@ -330,18 +330,18 @@ describe('resolveOutputAssetItems', () => {
     const output = createOutput({
       filename: 'only.png',
       nodeId: '1',
-      url: 'https://example.com/only.png'
+      url: 'https://example.com/only.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-empty',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 1,
-      allOutputs: [output]
+      allOutputs: [output],
     }
 
     const results = await resolveOutputAssetItems(metadata, {
-      excludeOutputKey: getOutputKey(output) ?? undefined
+      excludeOutputKey: getOutputKey(output) ?? undefined,
     })
 
     expect(results).toHaveLength(0)
@@ -352,14 +352,14 @@ describe('resolveOutputAssetItems', () => {
       filename: 'abc123hash.png',
       nodeId: '1',
       url: 'https://example.com/abc123hash.png',
-      display_name: 'ComfyUI_00001_.png'
+      display_name: 'ComfyUI_00001_.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-dn',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 1,
-      allOutputs: [output]
+      allOutputs: [output],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -373,14 +373,14 @@ describe('resolveOutputAssetItems', () => {
     const output = createOutput({
       filename: 'file.png',
       nodeId: '1',
-      url: 'https://example.com/file.png'
+      url: 'https://example.com/file.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-nodn',
       nodeId: '1',
       subfolder: 'sub',
       outputCount: 1,
-      allOutputs: [output]
+      allOutputs: [output],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -401,26 +401,26 @@ describe('resolveOutputAssetItems', () => {
       filename: 'ComfyUI_00001_.png',
       nodeId: '9',
       subfolder: '',
-      url: 'https://example.com/first.png'
+      url: 'https://example.com/first.png',
     })
     const duplicate = createOutput({
       filename: 'ComfyUI_00001_.png',
       nodeId: '9',
       subfolder: '',
-      url: 'https://example.com/duplicate.png'
+      url: 'https://example.com/duplicate.png',
     })
     const distinct = createOutput({
       filename: 'ComfyUI_00002_.png',
       nodeId: '9',
       subfolder: '',
-      url: 'https://example.com/distinct.png'
+      url: 'https://example.com/distinct.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-dedupe',
       nodeId: '9',
       subfolder: '',
       outputCount: 3,
-      allOutputs: [first, duplicate, distinct]
+      allOutputs: [first, duplicate, distinct],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -434,7 +434,7 @@ describe('resolveOutputAssetItems', () => {
     const shared = {
       filename: 'ComfyUI_00001_.png',
       nodeId: '9',
-      subfolder: ''
+      subfolder: '',
     }
     const metadata: OutputAssetMetadata = {
       jobId: 'job-all-dup',
@@ -444,8 +444,8 @@ describe('resolveOutputAssetItems', () => {
       allOutputs: [
         createOutput({ ...shared, url: 'https://example.com/a.png' }),
         createOutput({ ...shared, url: 'https://example.com/b.png' }),
-        createOutput({ ...shared, url: 'https://example.com/c.png' })
-      ]
+        createOutput({ ...shared, url: 'https://example.com/c.png' }),
+      ],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -458,14 +458,14 @@ describe('resolveOutputAssetItems', () => {
       filename: 'root.png',
       nodeId: '1',
       subfolder: '',
-      url: 'https://example.com/root.png'
+      url: 'https://example.com/root.png',
     })
     const metadata: OutputAssetMetadata = {
       jobId: 'job-root',
       nodeId: '1',
       subfolder: '',
       outputCount: 1,
-      allOutputs: [output]
+      allOutputs: [output],
     }
 
     const results = await resolveOutputAssetItems(metadata)
@@ -475,9 +475,7 @@ describe('resolveOutputAssetItems', () => {
     const [asset] = results
 
     expect(asset.id).toBe(`job-root-${getOutputKey(output)}`)
-    if (!asset.user_metadata) {
-      throw new Error('Expected output metadata')
-    }
+    assert.exists(asset.user_metadata, 'Expected output metadata')
     expect(asset.user_metadata.subfolder).toBe('')
   })
 
@@ -496,14 +494,14 @@ describe('resolveOutputAssetItems', () => {
           filename: 'a.png',
           nodeId: '1',
           subfolder: 'sub',
-          url: 'https://example.com/a.png'
-        })
-      ]
+          url: 'https://example.com/a.png',
+        }),
+      ],
     }
     const singleOutputId = `job-cloud-${getOutputKey({
       nodeId: '1',
       subfolder: 'sub',
-      filename: 'a.png'
+      filename: 'a.png',
     })}`
 
     it('overlays real asset id and preview matched by filename', async () => {
@@ -518,8 +516,8 @@ describe('resolveOutputAssetItems', () => {
           node_id: '7',
           output_key: 'images',
           output_index: 2,
-          created_at: '2025-01-01T00:00:00.000Z'
-        }
+          created_at: '2025-01-01T00:00:00.000Z',
+        },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -539,8 +537,8 @@ describe('resolveOutputAssetItems', () => {
           id: 'asset-real',
           name: 'a.png',
           node_id: '7',
-          created_at: '2025-01-01T00:00:00.000Z'
-        }
+          created_at: '2025-01-01T00:00:00.000Z',
+        },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -552,8 +550,8 @@ describe('resolveOutputAssetItems', () => {
         expect.objectContaining({
           jobId: 'job-cloud',
           nodeId: '1',
-          subfolder: 'sub'
-        })
+          subfolder: 'sub',
+        }),
       )
     })
 
@@ -566,8 +564,8 @@ describe('resolveOutputAssetItems', () => {
           preview_url: null,
           mime_type: null,
           size: null,
-          created_at: null
-        }
+          created_at: null,
+        },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -577,7 +575,7 @@ describe('resolveOutputAssetItems', () => {
       expect(asset.mime_type).toBeUndefined()
       expect(asset.preview_url).toBe('https://example.com/a.png')
       expect(asset.user_metadata).toEqual(
-        expect.objectContaining({ nodeId: '1', subfolder: 'sub' })
+        expect.objectContaining({ nodeId: '1', subfolder: 'sub' }),
       )
     })
 
@@ -587,8 +585,8 @@ describe('resolveOutputAssetItems', () => {
           id: 'asset-real',
           name: 'a.png',
           hash: 'blake3:abc',
-          created_at: '2025-01-01T00:00:00.000Z'
-        }
+          created_at: '2025-01-01T00:00:00.000Z',
+        },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -603,8 +601,8 @@ describe('resolveOutputAssetItems', () => {
           id: 'asset-real',
           name: 'a.png',
           preview_url: '/view/full-size.png',
-          created_at: '2025-01-01T00:00:00.000Z'
-        }
+          created_at: '2025-01-01T00:00:00.000Z',
+        },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -621,12 +619,12 @@ describe('resolveOutputAssetItems', () => {
         outputCount: 2,
         allOutputs: [
           createOutput({ filename: 'img.png', nodeId: '1', subfolder: 'a' }),
-          createOutput({ filename: 'img.png', nodeId: '1', subfolder: 'b' })
-        ]
+          createOutput({ filename: 'img.png', nodeId: '1', subfolder: 'b' }),
+        ],
       }
       mocks.getJobAssets.mockResolvedValue([
         { id: 'asset-a', name: 'img.png', node_id: '1', created_at: 't' },
-        { id: 'asset-b', name: 'img.png', node_id: '1', created_at: 't' }
+        { id: 'asset-b', name: 'img.png', node_id: '1', created_at: 't' },
       ])
 
       const results = await resolveOutputAssetItems(metadata)
@@ -637,13 +635,13 @@ describe('resolveOutputAssetItems', () => {
         `job-dup-${getOutputKey({
           nodeId: '1',
           subfolder: 'b',
-          filename: 'img.png'
+          filename: 'img.png',
         })}`,
         `job-dup-${getOutputKey({
           nodeId: '1',
           subfolder: 'a',
-          filename: 'img.png'
-        })}`
+          filename: 'img.png',
+        })}`,
       ])
     })
 
@@ -655,19 +653,19 @@ describe('resolveOutputAssetItems', () => {
         outputCount: 2,
         allOutputs: [
           createOutput({ filename: 'img.png', nodeId: '1', subfolder: 'a' }),
-          createOutput({ filename: 'img.png', nodeId: '2', subfolder: 'b' })
-        ]
+          createOutput({ filename: 'img.png', nodeId: '2', subfolder: 'b' }),
+        ],
       }
       mocks.getJobAssets.mockResolvedValue([
         { id: 'asset-node-1', name: 'img.png', node_id: '1', created_at: 't' },
-        { id: 'asset-node-2', name: 'img.png', node_id: '2', created_at: 't' }
+        { id: 'asset-node-2', name: 'img.png', node_id: '2', created_at: 't' },
       ])
 
       const results = await resolveOutputAssetItems(metadata)
 
       expect(results.map((asset) => asset.id)).toEqual([
         'asset-node-2',
-        'asset-node-1'
+        'asset-node-1',
       ])
     })
 
@@ -679,26 +677,26 @@ describe('resolveOutputAssetItems', () => {
         outputCount: 2,
         allOutputs: [
           createOutput({ filename: 'img.png', nodeId: 1, subfolder: 'a' }),
-          createOutput({ filename: 'img.png', nodeId: 2, subfolder: 'b' })
-        ]
+          createOutput({ filename: 'img.png', nodeId: 2, subfolder: 'b' }),
+        ],
       }
       mocks.getJobAssets.mockResolvedValue([
         { id: 'asset-node-1', name: 'img.png', node_id: '1', created_at: 't' },
-        { id: 'asset-node-2', name: 'img.png', node_id: '2', created_at: 't' }
+        { id: 'asset-node-2', name: 'img.png', node_id: '2', created_at: 't' },
       ])
 
       const results = await resolveOutputAssetItems(metadata)
 
       expect(results.map((asset) => asset.id)).toEqual([
         'asset-node-2',
-        'asset-node-1'
+        'asset-node-1',
       ])
     })
 
     it('leaves an output unresolved when multiple assets share its filename', async () => {
       mocks.getJobAssets.mockResolvedValue([
         { id: 'asset-a', name: 'a.png', created_at: 't' },
-        { id: 'asset-b', name: 'a.png', created_at: 't' }
+        { id: 'asset-b', name: 'a.png', created_at: 't' },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -715,13 +713,13 @@ describe('resolveOutputAssetItems', () => {
         allOutputs: [
           createOutput({ filename: 'img.png', nodeId: '1', subfolder: 'a' }),
           createOutput({ filename: 'img.png', nodeId: '1', subfolder: 'b' }),
-          createOutput({ filename: 'unique.png', nodeId: '2', subfolder: 'a' })
-        ]
+          createOutput({ filename: 'unique.png', nodeId: '2', subfolder: 'a' }),
+        ],
       }
       mocks.getJobAssets.mockResolvedValue([
         { id: 'asset-a', name: 'img.png', created_at: 't' },
         { id: 'asset-b', name: 'img.png', created_at: 't' },
-        { id: 'asset-unique', name: 'unique.png', created_at: 't' }
+        { id: 'asset-unique', name: 'unique.png', created_at: 't' },
       ])
 
       const results = await resolveOutputAssetItems(metadata)
@@ -731,19 +729,19 @@ describe('resolveOutputAssetItems', () => {
         `job-mixed-${getOutputKey({
           nodeId: '1',
           subfolder: 'b',
-          filename: 'img.png'
+          filename: 'img.png',
         })}`,
         `job-mixed-${getOutputKey({
           nodeId: '1',
           subfolder: 'a',
-          filename: 'img.png'
-        })}`
+          filename: 'img.png',
+        })}`,
       ])
     })
 
     it('leaves unmatched outputs unresolved', async () => {
       mocks.getJobAssets.mockResolvedValue([
-        { id: 'asset-real', name: 'other.png', created_at: 't' }
+        { id: 'asset-real', name: 'other.png', created_at: 't' },
       ])
 
       const [asset] = await resolveOutputAssetItems(singleOutputMetadata)
@@ -781,7 +779,7 @@ describe('resolveOutputAssetItems', () => {
         nodeId: '1',
         subfolder: 'sub',
         outputCount: 1,
-        allOutputs: []
+        allOutputs: [],
       }
 
       const results = await resolveOutputAssetItems(metadata)
@@ -795,30 +793,30 @@ describe('resolveOutputAssetItems', () => {
         filename: 'preview.png',
         nodeId: '1',
         subfolder: 'sub',
-        url: 'https://example.com/preview.png'
+        url: 'https://example.com/preview.png',
       })
       const fullOutput = createOutput({
         filename: 'full.png',
         nodeId: '2',
         subfolder: 'sub',
-        url: 'https://example.com/full.png'
+        url: 'https://example.com/full.png',
       })
       const metadata: OutputAssetMetadata = {
         jobId: 'job-cloud-full',
         nodeId: '1',
         subfolder: 'sub',
         outputCount: 2,
-        allOutputs: [previewOutput]
+        allOutputs: [previewOutput],
       }
 
       mocks.getJobDetail.mockResolvedValue({ id: 'job-cloud-full' })
       mocks.getPreviewableOutputsFromJobDetail.mockReturnValue([
         fullOutput,
-        previewOutput
+        previewOutput,
       ])
       mocks.getJobAssets.mockResolvedValue([
         { id: 'asset-full', name: 'full.png', created_at: 't' },
-        { id: 'asset-preview', name: 'preview.png', created_at: 't' }
+        { id: 'asset-preview', name: 'preview.png', created_at: 't' },
       ])
 
       const results = await resolveOutputAssetItems(metadata)
@@ -826,7 +824,7 @@ describe('resolveOutputAssetItems', () => {
       expect(mocks.getJobAssets).toHaveBeenCalledWith('job-cloud-full')
       expect(results.map((asset) => asset.id)).toEqual([
         'asset-preview',
-        'asset-full'
+        'asset-full',
       ])
     })
   })

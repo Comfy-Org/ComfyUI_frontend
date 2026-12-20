@@ -67,7 +67,7 @@ import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type {
   AssetFilterState,
   AssetSortOption,
-  OwnershipOption
+  OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
 
 const { t } = useI18n()
@@ -75,7 +75,7 @@ const { t } = useI18n()
 const sortOptions = computed(() => [
   { name: t('assetBrowser.sortRecent'), value: 'recent' as const },
   { name: t('assetBrowser.sortAZ'), value: 'name-asc' as const },
-  { name: t('assetBrowser.sortZA'), value: 'name-desc' as const }
+  { name: t('assetBrowser.sortZA'), value: 'name-desc' as const },
 ])
 
 const { assets = [], showOwnershipFilter = false } = defineProps<{
@@ -95,23 +95,23 @@ const { availableFileFormats, availableBaseModels, ownershipOptions } =
 const activeFileFormatObjects = computed({
   get() {
     return selectedFileFormats.value.filter((opt) =>
-      availableFileFormats.value.some((a) => a.value === opt.value)
+      availableFileFormats.value.some((a) => a.value === opt.value),
     )
   },
   set(value: SelectOption[]) {
     selectedFileFormats.value = value
-  }
+  },
 })
 
 const activeBaseModelObjects = computed({
   get() {
     return selectedBaseModels.value.filter((opt) =>
-      availableBaseModels.value.some((a) => a.value === opt.value)
+      availableBaseModels.value.some((a) => a.value === opt.value),
     )
   },
   set(value: SelectOption[]) {
     selectedBaseModels.value = value
-  }
+  },
 })
 
 const emit = defineEmits<{
@@ -123,7 +123,7 @@ function handleFilterChange() {
     fileFormats: activeFileFormatObjects.value.map((opt) => opt.value),
     baseModels: activeBaseModelObjects.value.map((opt) => opt.value),
     sortBy: sortBy.value,
-    ownership: ownership.value
+    ownership: ownership.value,
   })
 }
 </script>

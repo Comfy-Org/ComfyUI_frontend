@@ -2,7 +2,7 @@ import type {
   HasBoundingRect,
   PointTuple as Point,
   SizeTuple as Size,
-  ReadOnlyRect
+  ReadOnlyRect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { GroupId } from './groupId'
 import type { LinkId } from './linkId'
@@ -178,7 +178,7 @@ export type MethodNames<T> = KeysOfType<
 
 export type {
   RectSide as Direction,
-  CompassCorners
+  CompassCorners,
 } from '@comfyorg/shared-frontend-utils/geometry'
 
 /**

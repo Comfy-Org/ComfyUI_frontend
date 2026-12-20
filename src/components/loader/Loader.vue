@@ -33,7 +33,7 @@ const { t } = useI18n()
 const sizeMap = {
   sm: 'size-4',
   md: 'size-8',
-  lg: 'size-12'
+  lg: 'size-12',
 } as const
 
 const sizeClass = size ? sizeMap[size] : ''

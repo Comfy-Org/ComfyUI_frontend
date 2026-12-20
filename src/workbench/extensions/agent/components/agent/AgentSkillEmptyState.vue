@@ -28,33 +28,35 @@ const hoveredSkillName = ref<string | null>(null)
 const availableBuiltins = computed(() =>
   builtinSkills.catalogConfirmed && !builtinSkills.loadFailed
     ? builtinSkills.visibleSkills
-    : []
+    : [],
 )
 
 const selectedIndex = computed(() =>
   selectedSkillName.value === null
     ? -1
     : availableBuiltins.value.findIndex(
-        (skill) => skill.name === selectedSkillName.value
-      )
+        (skill) => skill.name === selectedSkillName.value,
+      ),
 )
 
 const selectedSkill = computed(() =>
-  selectedIndex.value >= 0 ? availableBuiltins.value[selectedIndex.value] : null
+  selectedIndex.value >= 0
+    ? availableBuiltins.value[selectedIndex.value]
+    : null,
 )
 
 const hoveredSkill = computed(() =>
   hoveredSkillName.value === null
     ? null
     : (availableBuiltins.value.find(
-        (skill) => skill.name === hoveredSkillName.value
-      ) ?? null)
+        (skill) => skill.name === hoveredSkillName.value,
+      ) ?? null),
 )
 
 const displayedSkill = computed(() => hoveredSkill.value ?? selectedSkill.value)
 
 const tabbableIndex = computed(() =>
-  selectedIndex.value >= 0 ? selectedIndex.value : 0
+  selectedIndex.value >= 0 ? selectedIndex.value : 0,
 )
 
 function tabId(index: number): string {
@@ -69,7 +71,7 @@ function selectSkill(name: string): void {
 function resolveNextTabIndex(
   key: string,
   currentIndex: number,
-  count: number
+  count: number,
 ): number | null {
   switch (key) {
     case 'ArrowRight':
@@ -109,7 +111,7 @@ watch(
       selectedSkillName.value = null
       hoveredSkillName.value = null
     }
-  }
+  },
 )
 </script>
 
@@ -181,7 +183,7 @@ watch(
             cn(
               'cursor-default rounded-md border border-solid border-transparent px-2 py-1 font-mono text-xs font-medium text-foreground/85 hover:border-border/50 hover:text-foreground',
               displayedSkill?.name === skill.name &&
-                'border-border/50 bg-accent text-foreground'
+                'border-border/50 bg-accent text-foreground',
             )
           "
           @mouseenter="hoveredSkillName = skill.name"

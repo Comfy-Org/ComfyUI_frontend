@@ -56,7 +56,7 @@
         :class="
           cn(
             'flex min-h-0 flex-col gap-8 overflow-y-auto px-8 pt-4 pb-6',
-            hasAssets && 'md:flex-row'
+            hasAssets && 'md:flex-row',
           )
         "
       >
@@ -109,7 +109,7 @@
                   :class="
                     cn(
                       'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                      isWarningExpanded && 'rotate-90'
+                      isWarningExpanded && 'rotate-90',
                     )
                   "
                 />
@@ -172,7 +172,7 @@ import { useAsyncState } from '@vueuse/core'
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 import { computed, ref } from 'vue'
 
@@ -191,7 +191,7 @@ const {
   openingAction = null,
   onConfirm,
   onOpenWithoutImporting,
-  onCancel
+  onCancel,
 } = defineProps<{
   shareId: string
   openingAction?: OpeningAction | null
@@ -206,11 +206,11 @@ const isWarningExpanded = ref(true)
 const {
   state: sharedWorkflow,
   isLoading,
-  error
+  error,
 } = useAsyncState(() => workflowShareService.getSharedWorkflow(shareId), null)
 
 const nonOwnedAssets = computed(
-  () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? []
+  () => sharedWorkflow.value?.assets.filter((a) => !a.in_library) ?? [],
 )
 
 const hasAssets = computed(() => nonOwnedAssets.value.length > 0)

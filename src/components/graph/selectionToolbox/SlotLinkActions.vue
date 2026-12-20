@@ -43,19 +43,8 @@ import { cn } from '@comfyorg/tailwind-utils'
 import ToolboxButton from '@/components/graph/selectionToolbox/ToolboxButton.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import type {
-  MenuOption,
-  SubMenuOption
-} from '@/renderer/extensions/graphContextMenu/menuOption'
+import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
+import type { MenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
 
 const { options } = defineProps<{ options: MenuOption[] }>()
-
-function toMenuItems(entries: readonly SubMenuOption[]): MenuItem[] {
-  return entries.map(({ label, detail, action, submenu }) =>
-    submenu
-      ? { label, detail, items: toMenuItems(submenu) }
-      : { label, detail, command: action }
-  )
-}
 </script>

@@ -6,7 +6,7 @@ import { api } from '@/scripts/api'
 import type { DraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   moveEntry,
-  upsertEntry
+  upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import {
@@ -14,7 +14,7 @@ import {
   readPayload,
   resetStorageAvailable,
   writeIndex,
-  writePayload
+  writePayload,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
@@ -43,7 +43,7 @@ function indexAfterOtherTabRenames(): DraftIndexV2 {
 function indexAfterOtherTabRenameChain(): DraftIndexV2 {
   const resaved = upsertEntry(indexAfterOtherTabRenames(), PATH_A, {
     ...META_A,
-    updatedAt: Date.now()
+    updatedAt: Date.now(),
   }).index
   return moveEntry(resaved, PATH_A, PATH_C, 'gamma')!.index
 }
@@ -57,7 +57,7 @@ let setItemSpy: MockInstance | null = null
 function countPayloadWrites(): number {
   return (
     setItemSpy?.mock.calls.filter(([key]) =>
-      String(key).startsWith(PAYLOAD_PREFIX)
+      String(key).startsWith(PAYLOAD_PREFIX),
     ).length ?? 0
   )
 }
@@ -90,7 +90,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     store.reset()
     expect(store.getDraft(PATH_B)).toMatchObject({
       data: GRAPH_A,
-      name: 'beta'
+      name: 'beta',
     })
     expect(store.getDraft(PATH_A)).toMatchObject({ data: GRAPH_A_EDITED })
   })
@@ -102,7 +102,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     writeIndex(WORKSPACE, indexAfterOtherTabRenameChain())
     writePayload(WORKSPACE, SLOT_A_FALLBACK, {
       data: GRAPH_C,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
     })
 
     expect(store.saveDraft(PATH_A, GRAPH_A_EDITED, META_A)).toBe(true)
@@ -112,11 +112,11 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     store.reset()
     expect(store.getDraft(PATH_B)).toMatchObject({
       data: GRAPH_A,
-      name: 'beta'
+      name: 'beta',
     })
     expect(store.getDraft(PATH_C)).toMatchObject({
       data: GRAPH_C,
-      name: 'gamma'
+      name: 'gamma',
     })
     expect(store.getDraft(PATH_A)).toMatchObject({ data: GRAPH_A_EDITED })
   })
@@ -135,7 +135,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     expect(store.getDraft(PATH_B)?.lineage).toBeUndefined()
     expect(store.getDraft(PATH_A)?.lineage).toEqual({
       workflowId: 'wf-a',
-      lineageSeq: 9
+      lineageSeq: 9,
     })
   })
 
@@ -159,7 +159,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
 
     writePayload(WORKSPACE, SLOT_A, {
       data: GRAPH_A_EDITED,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
     })
     writeIndex(WORKSPACE, indexAfterOtherTabSaves(beforeRename))
 
@@ -168,7 +168,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     const { app } = await import('@/scripts/app')
     vi.mocked(app.loadGraphData).mockClear()
     expect(await store.loadPersistedWorkflow({ preferredPath: PATH_B })).toBe(
-      false
+      false,
     )
     expect(app.loadGraphData).not.toHaveBeenCalled()
   })
@@ -200,7 +200,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     expect(store.getDraft(PATH_A)?.lineage).toBeUndefined()
     expect(store.getDraft(PATH_C)?.lineage).toEqual({
       workflowId: 'wf-a',
-      lineageSeq: 9
+      lineageSeq: 9,
     })
   })
 
@@ -212,7 +212,7 @@ describe('workflowDraftStoreV2 across two live tabs', () => {
     setItemSpy = vi
       .spyOn(localStorage, 'setItem')
       .mockImplementation((key: string, value: string) =>
-        realSetItem(key, value)
+        realSetItem(key, value),
       )
 
     store.moveDraft(PATH_A, PATH_B, 'beta')

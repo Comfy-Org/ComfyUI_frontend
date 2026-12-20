@@ -21,11 +21,11 @@ describe('app and api construction', () => {
     expect({
       base: api.api_base,
       host: api.api_host,
-      initialClientId: api.initialClientId
+      initialClientId: api.initialClientId,
     }).toEqual({
       base: '/mounted/comfy',
       host: 'localhost:3000',
-      initialClientId: 'stored-client'
+      initialClientId: 'stored-client',
     })
   })
 
@@ -63,7 +63,7 @@ describe('app and api construction', () => {
     expect({
       fileInputs: document.querySelectorAll('#comfy-file-input').length,
       modals: document.querySelectorAll('.comfy-modal').length,
-      menuAttached: app.ui.menuContainer.isConnected
+      menuAttached: app.ui.menuContainer.isConnected,
     }).toEqual({ fileInputs: 1, modals: 2, menuAttached: true })
   })
 })

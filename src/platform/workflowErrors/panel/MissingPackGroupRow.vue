@@ -5,7 +5,7 @@
       :class="
         cn(
           'flex min-h-8 items-center gap-1',
-          selectionEmphasisClass(highlighted)
+          selectionEmphasisClass(highlighted),
         )
       "
     >
@@ -28,7 +28,7 @@
           :class="
             cn(
               'icon-[lucide--chevron-right] text-muted-foreground transition-transform duration-200',
-              expanded && 'rotate-90'
+              expanded && 'rotate-90',
             )
           "
         />
@@ -45,7 +45,7 @@
             :class="
               cn(
                 packTextButtonClass,
-                isUnknownPack ? 'text-warning' : 'text-foreground'
+                isUnknownPack ? 'text-warning' : 'text-foreground',
               )
             "
             :aria-expanded="expanded"
@@ -59,7 +59,7 @@
             :class="
               cn(
                 packTextButtonClass,
-                isUnknownPack ? 'text-warning' : 'text-foreground'
+                isUnknownPack ? 'text-warning' : 'text-foreground',
               )
             "
             @click="handleLocateNode(primaryLocatableNodeType)"
@@ -140,7 +140,7 @@
           @click="
             openManager({
               initialTab: 'all',
-              initialPackId: group.packId!
+              initialPackId: group.packId!,
             })
           "
         >
@@ -169,9 +169,9 @@
           t(
             'rightSidePanel.locateNodeFor',
             {
-              item: getLabel(primaryLocatableNodeType)
+              item: getLabel(primaryLocatableNodeType),
             },
-            { escapeParameter: false }
+            { escapeParameter: false },
           )
         "
         @locate="handleLocateNode(primaryLocatableNodeType)"
@@ -183,7 +183,7 @@
       :class="
         cn(
           'm-0 text-xs/relaxed wrap-break-word text-muted-foreground',
-          hasMultipleNodeTypes && 'pl-5'
+          hasMultipleNodeTypes && 'pl-5',
         )
       "
     >
@@ -192,7 +192,7 @@
           ? t(
               'rightSidePanel.missingNodePacks.unsupportedOnBuild',
               { cause: unsupportedPack.cause },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           : t('rightSidePanel.missingNodePacks.unsupportedOnBuildNoCause')
       }}
@@ -204,7 +204,7 @@
         :class="
           cn(
             'm-0 list-none p-0',
-            (hasMultipleNodeTypes || isUnknownPack) && 'pl-5'
+            (hasMultipleNodeTypes || isUnknownPack) && 'pl-5',
           )
         "
       >
@@ -221,7 +221,7 @@
                 :class="
                   cn(
                     packTextButtonClass,
-                    'text-muted-foreground hover:text-foreground'
+                    'text-muted-foreground hover:text-foreground',
                   )
                 "
                 @click="handleLocateNode(nodeType)"
@@ -241,7 +241,7 @@
                 t(
                   'rightSidePanel.locateNodeFor',
                   { item: getLabel(nodeType) },
-                  { escapeParameter: false }
+                  { escapeParameter: false },
                 )
               "
               @locate="handleLocateNode(nodeType)"
@@ -302,11 +302,11 @@ const nodePack = computed(() => {
 })
 
 const { isInstalling, installAllPacks } = manager.usePackInstall(() =>
-  nodePack.value ? [nodePack.value] : []
+  nodePack.value ? [nodePack.value] : [],
 )
 
 const isUnknownPack = computed(
-  () => group.packId === null && !group.isResolving
+  () => group.packId === null && !group.isResolving,
 )
 
 const packDisplayName = computed(() => {
@@ -317,14 +317,14 @@ const packDisplayName = computed(() => {
 })
 
 const isPackInstalled = computed(
-  () => group.packId !== null && manager.isPackInstalled(group.packId)
+  () => group.packId !== null && manager.isPackInstalled(group.packId),
 )
 
 const showInstallAction = computed(
   () =>
     shouldShowManagerButtons.value &&
     group.packId !== null &&
-    (nodePack.value !== null || isPackInstalled.value)
+    (nodePack.value !== null || isPackInstalled.value),
 )
 
 const showLoadingAction = computed(
@@ -332,7 +332,7 @@ const showLoadingAction = computed(
     shouldShowManagerButtons.value &&
     group.packId !== null &&
     !showInstallAction.value &&
-    isLoading.value
+    isLoading.value,
 )
 
 const showSearchAction = computed(
@@ -340,7 +340,7 @@ const showSearchAction = computed(
     shouldShowManagerButtons.value &&
     group.packId !== null &&
     !showInstallAction.value &&
-    !showLoadingAction.value
+    !showLoadingAction.value,
 )
 
 const showAskAgentAction = computed(
@@ -348,15 +348,15 @@ const showAskAgentAction = computed(
     canAskAgent.value &&
     !showInstallAction.value &&
     !showLoadingAction.value &&
-    !showSearchAction.value
+    !showSearchAction.value,
 )
 
 const packLabel = computed(
-  () => group.packId ?? t('rightSidePanel.missingNodePacks.unknownPack')
+  () => group.packId ?? t('rightSidePanel.missingNodePacks.unknownPack'),
 )
 
 const askAgentLabel = computed(() =>
-  t('rightSidePanel.askAgentAbout', { title: packLabel.value })
+  t('rightSidePanel.askAgentAbout', { title: packLabel.value }),
 )
 
 function handleAskAgent() {
@@ -377,12 +377,12 @@ const showNodeCount = computed(() => group.nodeTypes.length !== 1)
 const expanded = computed(
   () =>
     expandedOverride.value ??
-    (isUnknownPack.value && hasMultipleNodeTypes.value)
+    (isUnknownPack.value && hasMultipleNodeTypes.value),
 )
 const showNodeTypeList = computed(
   () =>
     (isUnknownPack.value && group.nodeTypes.length === 1) ||
-    (hasMultipleNodeTypes.value && expanded.value)
+    (hasMultipleNodeTypes.value && expanded.value),
 )
 const primaryLocatableNodeType = computed(() => {
   if (group.isResolving) return null
@@ -413,7 +413,7 @@ function getLabel(nodeType: MissingNodeType): string {
 }
 
 function isLocatableNodeType(
-  nodeType: MissingNodeType
+  nodeType: MissingNodeType,
 ): nodeType is Exclude<MissingNodeType, string> & { nodeId: string | number } {
   return typeof nodeType !== 'string' && nodeType.nodeId != null
 }

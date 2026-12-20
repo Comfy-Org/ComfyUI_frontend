@@ -67,7 +67,7 @@
         :class="
           cn(
             'rounded-full',
-            backgroundRenderMode === 'panorama' && 'ring-2 ring-white/50'
+            backgroundRenderMode === 'panorama' && 'ring-2 ring-white/50',
           )
         "
         :aria-label="$t('load3d.panoramaMode')"
@@ -125,11 +125,11 @@ const backgroundColor = defineModel<string>('backgroundColor')
 const backgroundImage = defineModel<string>('backgroundImage')
 const backgroundRenderMode = defineModel<BackgroundRenderModeType>(
   'backgroundRenderMode',
-  { default: 'tiled' }
+  { default: 'tiled' },
 )
 const fov = defineModel<number>('fov')
 const hasBackgroundImage = computed(
-  () => backgroundImage.value && backgroundImage.value !== ''
+  () => backgroundImage.value && backgroundImage.value !== '',
 )
 
 const colorPickerRef = ref<HTMLInputElement | null>(null)

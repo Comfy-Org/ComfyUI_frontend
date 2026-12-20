@@ -12,14 +12,14 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import type { ToastHelper } from '@e2e/fixtures/helpers/ToastHelper'
 import {
   AGENT_SUBGRAPH_HOST_ID,
   AGENT_SUBGRAPH_INITIAL_SEED,
-  agentSubgraphNodeDefs
+  agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 
@@ -39,10 +39,10 @@ const catalog: WidgetCatalog = {
         'cfg',
         'sampler_name',
         'scheduler',
-        'denoise'
-      ]
-    }
-  }
+        'denoise',
+      ],
+    },
+  },
 }
 
 async function acceptPrompts(page: Page): Promise<unknown[]> {
@@ -53,12 +53,12 @@ async function acceptPrompts(page: Page): Promise<unknown[]> {
     const response: PromptResponse = {
       prompt_id: `pm-2003-run-${submitted.length}`,
       number: submitted.length,
-      node_errors: {}
+      node_errors: {},
     }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(response)
+      body: JSON.stringify(response),
     })
   })
   return submitted
@@ -70,7 +70,7 @@ function promotedSeed(page: Page): Promise<unknown> {
       window
         .app!.graph.nodes.find(({ id }) => String(id) === String(hostId))
         ?.widgets?.find(({ name }) => name === 'seed')?.value,
-    AGENT_SUBGRAPH_HOST_ID
+    AGENT_SUBGRAPH_HOST_ID,
   )
 }
 
@@ -82,14 +82,14 @@ interface AttachedAgent {
 
 async function attachAgent(
   page: Page,
-  agentFlagEnabled: boolean
+  agentFlagEnabled: boolean,
 ): Promise<AttachedAgent> {
   const host = new HostDoc(WORKFLOW_ID, subgraphWorkflow, catalog)
   const hostSocket = new AgentFollowerHostSocket(
     page,
     WORKFLOW_ID,
     host,
-    'apply'
+    'apply',
   )
   await hostSocket.install()
 
@@ -101,10 +101,10 @@ async function attachAgent(
       await mockAgentTurnApi(page, {
         message_id: MESSAGE_ID,
         thread_id: THREAD_ID,
-        workflow_id: WORKFLOW_ID
+        workflow_id: WORKFLOW_ID,
       })
       await mockWorkflowPersistence(page, WORKFLOW_ID)
-    }
+    },
   })
   const submitted = await acceptPrompts(page)
   await loadSeedIntoActiveTab(page, subgraphWorkflow)
@@ -134,8 +134,8 @@ async function expectNoRejectionToast(toast: ToastHelper): Promise<void> {
     .filter({ hasText: enMessages.agent.editRejected.widgetWrite })
     .or(
       toast.toastErrors.filter({
-        hasText: enMessages.agent.editRejected.widgetWritePartial
-      })
+        hasText: enMessages.agent.editRejected.widgetWritePartial,
+      }),
     )
   const quietWindowStartedAt = Date.now()
   let sightings = 0
@@ -145,7 +145,7 @@ async function expectNoRejectionToast(toast: ToastHelper): Promise<void> {
         sightings += await rejectionToast.count()
         return Date.now() - quietWindowStartedAt >= 2_000
       },
-      { timeout: 4_000, intervals: [100] }
+      { timeout: 4_000, intervals: [100] },
     )
     .toBe(true)
   expect.soft(sightings).toBe(0)
@@ -153,7 +153,7 @@ async function expectNoRejectionToast(toast: ToastHelper): Promise<void> {
 
 async function pressRunAndRandomizeSeed(
   page: Page,
-  { submitted }: AttachedAgent
+  { submitted }: AttachedAgent,
 ): Promise<number> {
   return test.step('the person presses Run and the promoted seed randomizes', async () => {
     await page
@@ -175,7 +175,7 @@ async function expectRandomizedSeedSaved(
   { host }: AttachedAgent,
   randomizedSeed: number,
   toast: ToastHelper,
-  catchUp: () => void = () => {}
+  catchUp: () => void = () => {},
 ): Promise<void> {
   await test.step('no rejected-edit notice is shown', () =>
     expectNoRejectionToast(toast))
@@ -201,7 +201,7 @@ test.describe(
     test('saves the new seed while the shared document is caught up', async ({
       page,
       agentFlagEnabled,
-      toast
+      toast,
     }) => {
       const rig = await attachAgent(page, agentFlagEnabled)
       const randomizedSeed = await pressRunAndRandomizeSeed(page, rig)
@@ -211,7 +211,7 @@ test.describe(
     test('saves the new seed while the agent connection is re-subscribing', async ({
       page,
       agentFlagEnabled,
-      toast
+      toast,
     }) => {
       const rig = await attachAgent(page, agentFlagEnabled)
 
@@ -237,5 +237,5 @@ test.describe(
         rig.hostSocket.send(rig.host.catchUp(withheldStateVector))
       })
     })
-  }
+  },
 )

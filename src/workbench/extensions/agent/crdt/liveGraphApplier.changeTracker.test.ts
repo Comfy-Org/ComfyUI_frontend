@@ -1,7 +1,7 @@
 import {
   applyOps,
   nodesMap,
-  OPAQUE_WIDGETS_KEY
+  OPAQUE_WIDGETS_KEY,
 } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import { fromPartial } from '@total-typescript/shoehorn'
@@ -12,7 +12,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { markRaw, ref } from 'vue'
 import * as Y from 'yjs'
@@ -21,12 +21,12 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import { MAX_DYNAMIC_GROUP_ROWS } from '@/core/graph/widgets/dynamicGroupDiagnostics'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { LGraphCanvasEventMap } from '@/lib/litegraph/src/infrastructure/LGraphCanvasEventMap'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
@@ -48,7 +48,7 @@ import { attachDocOpMinter, wireNodeSnapshot } from './docOpMinter'
 import { mintWireOps } from './opEnvelope'
 
 const appState = vi.hoisted(() => ({
-  rootGraph: undefined as LGraph | undefined
+  rootGraph: undefined as LGraph | undefined,
 }))
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
@@ -61,8 +61,8 @@ vi.mock(import('@/scripts/app'), () => ({
       return appState.rootGraph
     },
     canvas: { ds: { scale: 1, offset: [0, 0] } },
-    ui: { autoQueueEnabled: false, autoQueueMode: 'instant' }
-  })
+    ui: { autoQueueEnabled: false, autoQueueMode: 'instant' },
+  }),
 }))
 vi.mock(import('@/scripts/api'))
 
@@ -94,7 +94,7 @@ class DynamicGroupTest extends LGraphNode {
       isOptional: false,
       min: 0,
       max: 3,
-      template: { required: { strength: ['FLOAT', { default: 1 }] } }
+      template: { required: { strength: ['FLOAT', { default: 1 }] } },
     })
     this.addWidget('text', 'after', 'tail', () => {})
   }
@@ -112,7 +112,7 @@ class DynamicGroupOverflowTest extends LGraphNode {
       isOptional: false,
       min: 0,
       max: 3,
-      template: { required: { strength: ['FLOAT', { default: 1 }] } }
+      template: { required: { strength: ['FLOAT', { default: 1 }] } },
     })
   }
 }
@@ -135,10 +135,10 @@ const CATALOG: WidgetCatalog = {
         'rows',
         'rows.0.strength',
         'rows.1.strength',
-        'after'
-      ]
-    }
-  }
+        'after',
+      ],
+    },
+  },
 }
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
 
@@ -153,7 +153,7 @@ function op(body: OpBody): Op {
     op_id: `op-${body.op}`.padEnd(32, '0'),
     actor: 'agent:test',
     base_version: 1,
-    stamp: [1, 'agent:test']
+    stamp: [1, 'agent:test'],
   }
   return { ...envelope, ...body }
 }
@@ -165,7 +165,7 @@ function restoredAboveMaxDoc() {
   local.add(node)
   node.configure({
     ...node.serialize(),
-    widgets_values: ['head', 4, 0.1, 0.2, 0.3, 0.4, 'tail']
+    widgets_values: ['head', 4, 0.1, 0.2, 0.3, 0.4, 'tail'],
   })
   const snapshot = wireNodeSnapshot(node)
   assert.exists(snapshot)
@@ -179,10 +179,10 @@ function restoredAboveMaxDoc() {
           'rows.1.strength',
           'rows.2.strength',
           'rows.3.strength',
-          'after'
-        ]
-      }
-    }
+          'after',
+        ],
+      },
+    },
   }
   const { doc, collector } = followedDoc({ nodes: [], links: [] }, catalog)
   collector.take()
@@ -193,13 +193,13 @@ function restoredAboveMaxDoc() {
         node_id: node.id,
         class_type: snapshot.type,
         pos: [0, 0],
-        node: snapshot
-      }
+        node: snapshot,
+      },
     ],
-    { actor: 'human:user:tab', baseVersion: 1 }
+    { actor: 'human:user:tab', baseVersion: 1 },
   )
   expect(
-    applyOps(doc, add, catalog).outcomes.map(({ outcome }) => outcome)
+    applyOps(doc, add, catalog).outcomes.map(({ outcome }) => outcome),
   ).toEqual(['applied'])
   return { doc, collector, node }
 }
@@ -211,12 +211,12 @@ function twoRowFollower() {
   graph.add(node)
   node.configure({
     ...node.serialize(),
-    widgets_values: ['head', 2, 0.5, 0.7, 'tail']
+    widgets_values: ['head', 2, 0.5, 0.7, 'tail'],
   })
   const { flags, ...serialized } = node.serialize()
   const { doc, collector } = followedDoc(
     { nodes: [{ ...serialized, flags: { ...flags } }], links: [] },
-    CATALOG
+    CATALOG,
   )
   return { graph, node, doc, collector }
 }
@@ -226,7 +226,7 @@ function applyRowCount(doc: Y.Doc, value: number, seq: number) {
     ...op({ op: 'set_widget', node_id: 1, widget: 'rows', value }),
     op_id: `op-rows-${seq}`.padEnd(32, '0'),
     base_version: seq,
-    stamp: [seq, 'agent:test']
+    stamp: [seq, 'agent:test'],
   }
   expect(applyOps(doc, [write], CATALOG).outcomes[0].outcome).toBe('applied')
 }
@@ -245,11 +245,11 @@ beforeEach(() => {
   LiteGraph.registerNodeType('DynamicGroupTest', DynamicGroupTest)
   LiteGraph.registerNodeType(
     'DynamicGroupOverflowTest',
-    DynamicGroupOverflowTest
+    DynamicGroupOverflowTest,
   )
   LiteGraph.registerNodeType(
     'DynamicGroupOverflowTrailingTest',
-    DynamicGroupOverflowTrailingTest
+    DynamicGroupOverflowTrailingTest,
   )
   DynamicGroupOverflowTest.nodeData = fromPartial<
     NonNullable<LGraphNode['constructor']['nodeData']>
@@ -259,9 +259,9 @@ beforeEach(() => {
         type: 'COMFY_DYNAMICCOMBO_V3',
         name: 'mode',
         isOptional: false,
-        options: []
-      }
-    }
+        options: [],
+      },
+    },
   })
 })
 
@@ -273,7 +273,7 @@ async function trackedCanvas(graph: LGraph, open: 'root' | 'subgraph') {
     .mockReturnValue(createMockCanvasRenderingContext2D())
   const canvas = new LGraphCanvas(element, graph, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   onTestFinished(() => {
     canvas.graph?.detachCanvas(canvas)
@@ -287,13 +287,13 @@ async function trackedCanvas(graph: LGraph, open: 'root' | 'subgraph') {
   }
   const beforeFrame = await workflowJson(graph)
   const tracker = markRaw(
-    new ChangeTracker(fromPartial({ path: '/agent.json', graph }), beforeFrame)
+    new ChangeTracker(fromPartial({ path: '/agent.json', graph }), beforeFrame),
   )
   const store = useWorkflowStore()
   const workflow = fromPartial<LoadedComfyWorkflow>({
     path: '/agent.json',
     changeTracker: tracker,
-    isModified: false
+    isModified: false,
   })
   store.attachWorkflow(workflow)
   store.activeWorkflow = workflow
@@ -310,7 +310,7 @@ async function trackedCanvas(graph: LGraph, open: 'root' | 'subgraph') {
   })
   const applier = new LiveGraphApplier({
     getGraph: () => graph,
-    getCanvas: () => canvas
+    getCanvas: () => canvas,
   })
   return { canvas, applier, tracker, workflow, beforeFrame }
 }
@@ -322,7 +322,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       const graph = new LGraph()
       const { applier, tracker, workflow, beforeFrame } = await trackedCanvas(
         graph,
-        open
+        open,
       )
       const { doc, collector } = followedDoc({ nodes: [], links: [] }, CATALOG)
       collector.take()
@@ -331,7 +331,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
         node_id: 42,
         class_type: 'TestSource',
         pos: [80, 120],
-        node: { id: 42, type: 'TestSource', pos: [80, 120], size: [200, 100] }
+        node: { id: 42, type: 'TestSource', pos: [80, 120], size: [200, 100] },
       })
 
       expect(applyOps(doc, [add], CATALOG).outcomes[0].outcome).toBe('applied')
@@ -340,7 +340,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       expect(graph.getNodeById(toNodeId(42))).not.toBeNull()
       expect.soft(tracker.undoQueue).toEqual([beforeFrame])
       expect(workflow.isModified).toBe(true)
-    }
+    },
   )
 
   it('records one undo entry holding the pre-frame graph for a frame of several operations', async () => {
@@ -355,21 +355,21 @@ describe('LiveGraphApplier with the real change tracker', () => {
             pos: [0, 0],
             size: [200, 100],
             outputs: [{ name: 'image', type: 'IMAGE', links: [] }],
-            widgets_values: [20]
-          }
+            widgets_values: [20],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
       doc,
       collector.take(),
-      CONTEXT
+      CONTEXT,
     )
     const { applier, tracker, beforeFrame } = await trackedCanvas(
       graph,
-      'subgraph'
+      'subgraph',
     )
 
     const ops = [
@@ -383,8 +383,8 @@ describe('LiveGraphApplier with the real change tracker', () => {
           type: 'TestSink',
           pos: [400, 0],
           size: [200, 100],
-          inputs: [{ name: 'image', type: 'IMAGE', link: null }]
-        }
+          inputs: [{ name: 'image', type: 'IMAGE', link: null }],
+        },
       }),
       op({
         op: 'connect',
@@ -393,12 +393,12 @@ describe('LiveGraphApplier with the real change tracker', () => {
         from_slot: 0,
         to_node: 2,
         to_slot: 0,
-        link_type: 'IMAGE'
+        link_type: 'IMAGE',
       }),
-      op({ op: 'set_widget', node_id: 1, widget: 'steps', value: 35 })
+      op({ op: 'set_widget', node_id: 1, widget: 'steps', value: 35 }),
     ]
     expect(
-      applyOps(doc, ops, CATALOG).outcomes.map(({ outcome }) => outcome)
+      applyOps(doc, ops, CATALOG).outcomes.map(({ outcome }) => outcome),
     ).toEqual(['applied', 'applied', 'applied'])
     applier.applyChanges(doc, collector.take(), CONTEXT)
 
@@ -420,10 +420,10 @@ describe('LiveGraphApplier with the real change tracker', () => {
       assert.exists(count)
       count.value = 2
       const first = node.widgets?.find(
-        (widget) => widget.name === 'rows.0.strength'
+        (widget) => widget.name === 'rows.0.strength',
       )
       const second = node.widgets?.find(
-        (widget) => widget.name === 'rows.1.strength'
+        (widget) => widget.name === 'rows.1.strength',
       )
       assert.exists(first)
       assert.exists(second)
@@ -434,16 +434,16 @@ describe('LiveGraphApplier with the real change tracker', () => {
         2,
         0.5,
         0.7,
-        'tail'
+        'tail',
       ])
       const { canvas, applier, tracker, beforeFrame } = await trackedCanvas(
         graph,
-        open
+        open,
       )
       const { flags, ...serialized } = node.serialize()
       const { doc, collector } = followedDoc(
         { nodes: [{ ...serialized, flags: { ...flags } }], links: [] },
-        CATALOG
+        CATALOG,
       )
       collector.take()
       const enqueue = vi.fn()
@@ -459,29 +459,29 @@ describe('LiveGraphApplier with the real change tracker', () => {
         mayWritePromotedHost: () => true,
         docHasSubgraphDefinition: () => true,
         onWidgetWriteRefused: () => {},
-        enqueue
+        enqueue,
       })
       onTestFinished(() => minter.detach())
       const resize = op({
         op: 'set_widget',
         node_id: 1,
         widget: 'rows',
-        value: 0
+        value: 0,
       })
       const after = {
         ...op({
           op: 'set_widget',
           node_id: 1,
           widget: 'after',
-          value: 'remote tail'
+          value: 'remote tail',
         }),
-        op_id: 'op-after'.padEnd(32, '0')
+        op_id: 'op-after'.padEnd(32, '0'),
       }
 
       expect(
         applyOps(doc, [resize, after], CATALOG).outcomes.map(
-          ({ outcome }) => outcome
-        )
+          ({ outcome }) => outcome,
+        ),
       ).toEqual(['applied', 'applied'])
       canvas.dirty_canvas = false
       canvas.dirty_bgcanvas = false
@@ -491,12 +491,12 @@ describe('LiveGraphApplier with the real change tracker', () => {
       expect(node.serialize().widgets_values).toEqual([
         'head',
         0,
-        'remote tail'
+        'remote tail',
       ])
       expect(tracker.undoQueue).toEqual([beforeFrame])
       expect(tracker.activeState).toEqual(await workflowJson(graph))
       const afterWidget = node.widgets?.find(
-        (widget) => widget.name === 'after'
+        (widget) => widget.name === 'after',
       )
       assert.exists(afterWidget)
       afterWidget.value = 'human tail'
@@ -506,11 +506,11 @@ describe('LiveGraphApplier with the real change tracker', () => {
             op: 'set_widget',
             node_id: '1',
             widget: 'after',
-            value: 'human tail'
-          }
-        ])
+            value: 'human tail',
+          },
+        ]),
       )
-    }
+    },
   )
 
   it('regrows a remotely hidden DynamicGroup row with the value the document kept', () => {
@@ -530,7 +530,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       2,
       0.5,
       0.7,
-      'tail'
+      'tail',
     ])
   })
 
@@ -555,7 +555,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       2,
       0.5,
       0.7,
-      'tail'
+      'tail',
     ])
   })
 
@@ -570,7 +570,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
     }
     applyRowCount(doc, 2, 3)
     expect(
-      applier.applyChanges(doc, collector.take(), CONTEXT).failureCount
+      applier.applyChanges(doc, collector.take(), CONTEXT).failureCount,
     ).toBe(1)
     node.onWidgetChanged = undefined
 
@@ -583,7 +583,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
     Y.applyUpdate(catchUp, Y.encodeStateAsUpdate(doc))
     applier.applyChanges(catchUp, catchUpCollector.take(), CONTEXT)
     const second = node.widgets?.find(
-      (widget) => widget.name === 'rows.1.strength'
+      (widget) => widget.name === 'rows.1.strength',
     )
     assert.exists(second)
     second.value = 0.3
@@ -592,11 +592,11 @@ describe('LiveGraphApplier with the real change tracker', () => {
         op: 'set_widget',
         node_id: 1,
         widget: 'before',
-        value: 'remote head'
+        value: 'remote head',
       }),
       op_id: 'op-before-4'.padEnd(32, '0'),
       base_version: 4,
-      stamp: [4, 'agent:test']
+      stamp: [4, 'agent:test'],
     }
     expect(applyOps(doc, [write], CATALOG).outcomes[0].outcome).toBe('applied')
     applier.applyChanges(doc, collector.take(), CONTEXT)
@@ -606,7 +606,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       2,
       0.5,
       0.3,
-      'tail'
+      'tail',
     ])
   })
 
@@ -615,7 +615,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
     const applier = new LiveGraphApplier({ getGraph: () => graph })
     applier.applyChanges(doc, collector.take(), CONTEXT)
     const first = node.widgets?.find(
-      (widget) => widget.name === 'rows.0.strength'
+      (widget) => widget.name === 'rows.0.strength',
     )
     assert.exists(first)
     first.value = 0.9
@@ -643,7 +643,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
     const result = applier.applyChanges(
       catchUp,
       catchUpCollector.take(),
-      CONTEXT
+      CONTEXT,
     )
 
     expect(result.failureCount).toBe(0)
@@ -666,7 +666,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       0.2,
       0.3,
       0.4,
-      'tail'
+      'tail',
     ])
   })
 
@@ -690,7 +690,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       0.2,
       0.3,
       0.4,
-      'tail'
+      'tail',
     ])
   })
 
@@ -703,12 +703,12 @@ describe('LiveGraphApplier with the real change tracker', () => {
             type: 'DynamicGroupOverflowTest',
             pos: [0, 0],
             size: [210, 100],
-            widgets_values: ['head', 2, 0.1, 0.2]
-          }
+            widgets_values: ['head', 2, 0.1, 0.2],
+          },
         ],
-        links: []
+        links: [],
       },
-      { types: { DynamicGroupOverflowTest: { widget_order: ['before'] } } }
+      { types: { DynamicGroupOverflowTest: { widget_order: ['before'] } } },
     )
     const follower = new LGraph()
     const applier = new LiveGraphApplier({ getGraph: () => follower })
@@ -717,14 +717,14 @@ describe('LiveGraphApplier with the real change tracker', () => {
 
     expect(result.failureCount).toBe(0)
     expect(
-      follower.getNodeById(toNodeId(1))?.serialize().widgets_values
+      follower.getNodeById(toNodeId(1))?.serialize().widgets_values,
     ).toEqual(['head', 2, 0.1, 0.2])
   })
 
   it.for([
     { label: 'only the leading widget', widgetOrder: ['before'] },
     { label: 'the controller', widgetOrder: ['before', 'rows'] },
-    { label: 'the trailing widget', widgetOrder: ['before', 'rows', 'after'] }
+    { label: 'the trailing widget', widgetOrder: ['before', 'rows', 'after'] },
   ])(
     'restores aliased row values and the trailing widget on create when the catalog names $label',
     ({ widgetOrder }) => {
@@ -736,16 +736,16 @@ describe('LiveGraphApplier with the real change tracker', () => {
               type: 'DynamicGroupOverflowTrailingTest',
               pos: [0, 0],
               size: [210, 100],
-              widgets_values: ['head', 2, 0.1, 0.2, 'tail']
-            }
+              widgets_values: ['head', 2, 0.1, 0.2, 'tail'],
+            },
           ],
-          links: []
+          links: [],
         },
         {
           types: {
-            DynamicGroupOverflowTrailingTest: { widget_order: widgetOrder }
-          }
-        }
+            DynamicGroupOverflowTrailingTest: { widget_order: widgetOrder },
+          },
+        },
       )
       const follower = new LGraph()
       const applier = new LiveGraphApplier({ getGraph: () => follower })
@@ -754,9 +754,9 @@ describe('LiveGraphApplier with the real change tracker', () => {
 
       expect(result.failureCount).toBe(0)
       expect(
-        follower.getNodeById(toNodeId(1))?.serialize().widgets_values
+        follower.getNodeById(toNodeId(1))?.serialize().widgets_values,
       ).toEqual(['head', 2, 0.1, 0.2, 'tail'])
-    }
+    },
   )
 
   it('creates a restored above-max DynamicGroup on a node with a DynamicCombo (#21297)', () => {
@@ -768,10 +768,10 @@ describe('LiveGraphApplier with the real change tracker', () => {
             type: 'DynamicGroupOverflowTest',
             pos: [0, 0],
             size: [210, 100],
-            widgets_values: ['head', 4, 0.1, 0.2, 0.3, 0.4]
-          }
+            widgets_values: ['head', 4, 0.1, 0.2, 0.3, 0.4],
+          },
         ],
-        links: []
+        links: [],
       },
       {
         types: {
@@ -782,11 +782,11 @@ describe('LiveGraphApplier with the real change tracker', () => {
               'rows.0.strength',
               'rows.1.strength',
               'rows.2.strength',
-              'rows.3.strength'
-            ]
-          }
-        }
-      }
+              'rows.3.strength',
+            ],
+          },
+        },
+      },
     )
     const follower = new LGraph()
     const applier = new LiveGraphApplier({ getGraph: () => follower })
@@ -795,7 +795,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
 
     expect(result.failureCount).toBe(0)
     expect(
-      follower.getNodeById(toNodeId(1))?.serialize().widgets_values
+      follower.getNodeById(toNodeId(1))?.serialize().widgets_values,
     ).toEqual(['head', 4, 0.1, 0.2, 0.3, 0.4])
   })
 
@@ -808,12 +808,12 @@ describe('LiveGraphApplier with the real change tracker', () => {
             type: 'DynamicGroupTest',
             pos: [0, 0],
             size: [210, 100],
-            widgets_values: ['head', 1e9, 'tail']
-          }
+            widgets_values: ['head', 1e9, 'tail'],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     const follower = new LGraph()
     const applier = new LiveGraphApplier({ getGraph: () => follower })
@@ -822,7 +822,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
 
     expect(result.failureCount).toBe(1)
     expect(
-      follower.getNodeById(toNodeId(1))?.serialize().widgets_values
+      follower.getNodeById(toNodeId(1))?.serialize().widgets_values,
     ).toEqual(['head', 0, 'tail'])
   })
 
@@ -836,12 +836,12 @@ describe('LiveGraphApplier with the real change tracker', () => {
               type: 'DynamicGroupTest',
               pos: [0, 0],
               size: [210, 100],
-              widgets_values: ['head', 2, 0.1, 0.2, 'tail']
-            }
+              widgets_values: ['head', 2, 0.1, 0.2, 'tail'],
+            },
           ],
-          links: []
+          links: [],
         },
-        { types: {} }
+        { types: {} },
       )
       const follower = new LGraph()
       const applier = new LiveGraphApplier({ getGraph: () => follower })
@@ -854,14 +854,14 @@ describe('LiveGraphApplier with the real change tracker', () => {
       const result = applier.applyChanges(doc, collector.take(), CONTEXT)
       return {
         failureCount: result.failureCount,
-        values: follower.getNodeById(toNodeId(1))?.serialize().widgets_values
+        values: follower.getNodeById(toNodeId(1))?.serialize().widgets_values,
       }
     }
 
     it.for<[string, unknown[]]>([
       ['grows', ['head', 3, 0.1, 0.2, 0.3, 'new tail']],
       ['grows above max', ['head', 4, 0.1, 0.2, 0.3, 0.4, 'new tail']],
-      ['shrinks', ['head', 1, 0.1, 'new tail']]
+      ['shrinks', ['head', 1, 0.1, 'new tail']],
     ])('lands later values on the rows it %s', ([, next]) => {
       expect(updatedFrom(next)).toEqual({ failureCount: 0, values: next })
     })
@@ -869,7 +869,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
     it('leaves later values unapplied when the count is refused', () => {
       expect(updatedFrom(['head', 1e9, 'new tail'])).toEqual({
         failureCount: 1,
-        values: ['head', 2, 0.1, 0.2, 'tail']
+        values: ['head', 2, 0.1, 0.2, 'tail'],
       })
     })
   })
@@ -886,13 +886,13 @@ describe('LiveGraphApplier with the real change tracker', () => {
             widgets_values: [
               'remote head',
               MAX_DYNAMIC_GROUP_ROWS + 1,
-              'attacker tail'
-            ]
-          }
+              'attacker tail',
+            ],
+          },
         ],
-        links: []
+        links: [],
       },
-      { types: {} }
+      { types: {} },
     )
     const follower = new LGraph()
     const applier = new LiveGraphApplier({ getGraph: () => follower })
@@ -901,7 +901,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
 
     expect(result.failureCount).toBe(1)
     expect(
-      follower.getNodeById(toNodeId(1))?.serialize().widgets_values
+      follower.getNodeById(toNodeId(1))?.serialize().widgets_values,
     ).toEqual(['remote head', 0, 'tail'])
   })
 
@@ -919,12 +919,12 @@ describe('LiveGraphApplier with the real change tracker', () => {
             type: 'DynamicGroupTest',
             pos: [0, 0],
             size: [200, 100],
-            widgets_values: ['head', 2, 0.5, 0.7, 'tail']
-          }
+            widgets_values: ['head', 2, 0.5, 0.7, 'tail'],
+          },
         ],
-        links: []
+        links: [],
       },
-      CATALOG
+      CATALOG,
     )
     const enqueue = vi.fn()
     const minter = attachDocOpMinter({
@@ -939,7 +939,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
       onWidgetWriteRefused: () => {},
-      enqueue
+      enqueue,
     })
     onTestFinished(() => minter.detach())
     const applier = new LiveGraphApplier({ getGraph: () => graph })
@@ -953,7 +953,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
       2,
       0.5,
       0.7,
-      'tail'
+      'tail',
     ])
     await new Promise<void>((resolve) => queueMicrotask(resolve))
     expect(enqueue).not.toHaveBeenCalled()
@@ -963,7 +963,7 @@ describe('LiveGraphApplier with the real change tracker', () => {
     reloaded.configure(structuredClone(graph.serialize()))
     expect(await workflowJson(reloaded)).toEqual({
       ...saved,
-      id: expect.any(String)
+      id: expect.any(String),
     })
   })
 })

@@ -12,7 +12,7 @@
         $t(
           'deploymentSwitcher.projectSwitchDialog.body',
           { project: projectName },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       }}
     </p>
@@ -119,7 +119,7 @@ import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
 import {
   COMFY_CLOUD_ROW,
-  useDeploymentLabels
+  useDeploymentLabels,
 } from '@/platform/workspace/composables/useDeploymentLabels'
 
 const { projectName, sharedCloudAllowed, deployments, onResult } = defineProps<{
@@ -135,11 +135,11 @@ const { deploymentRowLabels } = useDeploymentLabels()
 
 const options = computed(() => [
   ...(sharedCloudAllowed ? [deploymentRowLabels(null)] : []),
-  ...deployments.map((deployment) => deploymentRowLabels(deployment))
+  ...deployments.map((deployment) => deploymentRowLabels(deployment)),
 ])
 
 const selectedOption = computed(() =>
-  options.value.find((option) => option.value === selected.value)
+  options.value.find((option) => option.value === selected.value),
 )
 
 function confirm() {

@@ -19,21 +19,21 @@ export class SubgraphBreadcrumbPanel {
     this.renameInput = page.getByTestId(TestIds.breadcrumb.renameInput)
     this.items = this.root.locator('[data-testid^="subgraph-breadcrumb-item-"]')
     this.activeItem = this.root.locator(
-      '[data-testid^="subgraph-breadcrumb-item-"][data-active]'
+      '[data-testid^="subgraph-breadcrumb-item-"][data-active]',
     )
     this.missingNodesIcon = this.root.getByTestId(
-      TestIds.breadcrumb.missingNodesIcon
+      TestIds.breadcrumb.missingNodesIcon,
     )
     this.blueprintTag = this.root.getByTestId(TestIds.breadcrumb.blueprintTag)
     this.rootItem = page.getByTestId(TestIds.breadcrumb.item('root'))
     this.rootBlueprintTag = this.rootItem.getByTestId(
-      TestIds.breadcrumb.blueprintTag
+      TestIds.breadcrumb.blueprintTag,
     )
   }
 
   subgraphItem(subgraphId: string): Locator {
     return this.page.getByTestId(
-      TestIds.breadcrumb.item(`subgraph-${subgraphId}`)
+      TestIds.breadcrumb.item(`subgraph-${subgraphId}`),
     )
   }
 

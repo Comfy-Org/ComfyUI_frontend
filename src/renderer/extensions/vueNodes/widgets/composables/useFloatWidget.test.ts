@@ -5,7 +5,7 @@ import { _for_testing } from '@/renderer/extensions/vueNodes/widgets/composables
 
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/core/graph/widgets/valueControlWidgets'), () => ({
-  addValueControlWidgets: vi.fn()
+  addValueControlWidgets: vi.fn(),
 }))
 
 const { onFloatValueChange } = _for_testing
@@ -20,7 +20,7 @@ describe('useFloatWidget', () => {
         name: 'test_widget',
         y: 0,
         options: {},
-        value: 0
+        value: 0,
       } as Partial<INumericWidget> as INumericWidget
     })
 
@@ -30,7 +30,7 @@ describe('useFloatWidget', () => {
         min: undefined,
         max: undefined,
         round: undefined,
-        expected: 0
+        expected: 0,
       },
       { input: 7.5, min: 1, max: 5, round: undefined, expected: 5 },
       { input: 0.5, min: 1, max: 5, round: undefined, expected: 1 },
@@ -40,8 +40,8 @@ describe('useFloatWidget', () => {
         min: undefined,
         max: undefined,
         round: 0.5,
-        expected: 5.74
-      }
+        expected: 5.74,
+      },
     ])(
       'stores $input as $expected with round $round',
       ({ input, min, max, round, expected }) => {
@@ -50,7 +50,7 @@ describe('useFloatWidget', () => {
         widget.options.round = round
         onFloatValueChange.call(widget, input)
         expect(widget.value).toBe(expected)
-      }
+      },
     )
   })
 })

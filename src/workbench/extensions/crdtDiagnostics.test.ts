@@ -6,7 +6,7 @@ import {
   clearDevEvents,
   devEvents,
   recordDevEvent,
-  stringifyDevEvents
+  stringifyDevEvents,
 } from '@/workbench/extensions/agent/crdt/crdtLog'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,34 +18,34 @@ import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AssistantMessage,
   MessagePart,
-  ToolPart
+  ToolPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { createAssistantMessage } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 const { getSystemStats, getLogs, getSettings } = vi.hoisted(() => ({
   getSystemStats: vi.fn(),
   getLogs: vi.fn(),
-  getSettings: vi.fn()
+  getSettings: vi.fn(),
 }))
 const { reportError } = vi.hoisted(() => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 vi.mock<unknown>(import('@/scripts/api'), () => ({
   api: {
     getSystemStats: () => getSystemStats(),
     getLogs: () => getLogs(),
     getSettings: () => getSettings(),
-    apiURL: (path: string) => `http://backend${path}`
-  }
+    apiURL: (path: string) => `http://backend${path}`,
+  },
 }))
 beforeEach(() => {
   useExtensionStore().registerExtension({ name: 'Comfy.TestExtension' })
 })
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError
+  reportError,
 }))
 import type {
   ReportIdentifiers,
-  ReportSources
+  ReportSources,
 } from '@/workbench/extensions/agent/crdt/crdtDebugReport'
 import type { CrdtDebugSnapshot } from '@/workbench/extensions/agent/crdt/crdtSnapshot'
 import type { DevEvent } from '@/workbench/extensions/agent/crdt/crdtLog'
@@ -54,7 +54,7 @@ import { collectMediaUiDiagnostics } from '@/workbench/extensions/agent/crdt/med
 const ALL_SOURCES: ReportSources = {
   serverLogs: true,
   settings: true,
-  workflow: true
+  workflow: true,
 }
 const SNAPSHOT: CrdtDebugSnapshot = {
   status: {
@@ -74,8 +74,8 @@ const SNAPSHOT: CrdtDebugSnapshot = {
       errored: 0,
       gap: 0,
       reset: 0,
-      dropped: 0
-    }
+      dropped: 0,
+    },
   },
   tabId: 'tab-1',
   lastSeq: 7,
@@ -84,7 +84,7 @@ const SNAPSHOT: CrdtDebugSnapshot = {
   nodeIds: ['A', 'B'],
   linkIds: ['1'],
   appliedOpIds: ['op1'],
-  stamps: { '["widget","A","text"]': [1, 'human:u:t', 'op1'] }
+  stamps: { '["widget","A","text"]': [1, 'human:u:t', 'op1'] },
 }
 const IDENTIFIERS: ReportIdentifiers = {
   userId: 'user-42',
@@ -104,7 +104,7 @@ const IDENTIFIERS: ReportIdentifiers = {
   crdtLamport: 11,
   clientId: 'client-abc',
   deployEnv: 'test-v2',
-  backendUrl: 'https://testcloud.comfy.org'
+  backendUrl: 'https://testcloud.comfy.org',
 }
 describe('collectCrdtDebugReport', () => {
   beforeEach(() => {
@@ -118,9 +118,9 @@ describe('collectCrdtDebugReport', () => {
         pytorch_version: '2.4',
         argv: ['main.py'],
         ram_total: 2,
-        ram_free: 1
+        ram_free: 1,
       },
-      devices: []
+      devices: [],
     })
     getLogs.mockResolvedValue('backend log line')
     getSettings.mockResolvedValue({ 'Comfy.Setting': true })
@@ -131,7 +131,7 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       sources: ALL_SOURCES,
-      events: []
+      events: [],
     })
 
     expect(report).toContain('**Deploy environment:** unknown')
@@ -148,9 +148,9 @@ describe('collectCrdtDebugReport', () => {
           kind: 'doc_update',
           scope: 'doc',
           level: 'info',
-          detail: null
-        }
-      ]
+          detail: null,
+        },
+      ],
     })
     expect(report).toContain('backend log line')
     expect(report).toContain('Comfy.TestExtension')
@@ -170,11 +170,11 @@ describe('collectCrdtDebugReport', () => {
         status: {
           ...SNAPSHOT.status,
           canvasMayBeStale: true,
-          canvasStaleCause: 'doc_gap'
-        }
+          canvasStaleCause: 'doc_gap',
+        },
       },
       sources: ALL_SOURCES,
-      events: []
+      events: [],
     })
 
     expect(report).toContain('Canvas may be stale:** true')
@@ -188,10 +188,10 @@ describe('collectCrdtDebugReport', () => {
       status: SNAPSHOT.status,
       tabId: 'tab-1',
       lastSeq: 7,
-      schemaError: 'apiKey=error-secret'
+      schemaError: 'apiKey=error-secret',
     })
     expect(snapshot.meta).toMatchObject({
-      apiKey: '[redacted by the debug report]'
+      apiKey: '[redacted by the debug report]',
     })
     expect(snapshot.schemaError).toBe('apiKey=[redacted by the debug report]')
     expect(doc.getMap('meta').get('apiKey')).toBe('snapshot-secret')
@@ -202,7 +202,10 @@ describe('collectCrdtDebugReport', () => {
     node.id = toNodeId(7)
     node.comfyClass = 'LoadImage'
     node.widgets = [
-      fromPartial<IBaseWidget>({ name: 'image', value: 'selected-private.png' })
+      fromPartial<IBaseWidget>({
+        name: 'image',
+        value: 'selected-private.png',
+      }),
     ]
     const privateUrl = 'https://private.example/image.png'
     const report = await collectCrdtDebugReport({
@@ -212,8 +215,8 @@ describe('collectCrdtDebugReport', () => {
         nodes: [node],
         getNodeOutputs: () => undefined,
         getNodeImageUrls: () => [privateUrl],
-        root: document
-      })
+        root: document,
+      }),
     })
     expect(report).toContain('- Media UI diagnostics: collected (1 nodes)')
     expect(report).toContain('## Media UI diagnostics')
@@ -240,15 +243,15 @@ describe('collectCrdtDebugReport', () => {
       audioElementConnected: false,
       audioSourcePresent: false,
       audioHiddenAsEmpty: false,
-      hideOutputImages: false
+      hideOutputImages: false,
     }))
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      mediaUiDiagnostics
+      mediaUiDiagnostics,
     })
     expect(report).toMatch(
-      /Media UI diagnostics: collected \(\d+ of 1000 nodes; section limit\)/
+      /Media UI diagnostics: collected \(\d+ of 1000 nodes; section limit\)/,
     )
     expect(report).toContain('## Agent tool calls')
   })
@@ -256,7 +259,7 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      identifiers: IDENTIFIERS
+      identifiers: IDENTIFIERS,
     })
     const identifiersIndex = report.indexOf('## Identifiers')
     expect(identifiersIndex).toBeGreaterThanOrEqual(0)
@@ -279,7 +282,7 @@ describe('collectCrdtDebugReport', () => {
       IDENTIFIERS.crdtLamport,
       IDENTIFIERS.clientId,
       IDENTIFIERS.deployEnv,
-      IDENTIFIERS.backendUrl
+      IDENTIFIERS.backendUrl,
     ]) {
       expect(report).toContain(String(value))
     }
@@ -289,7 +292,7 @@ describe('collectCrdtDebugReport', () => {
   it('writes explicit "none" rows instead of omitting an unset identifier', async () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
-      events: []
+      events: [],
     })
     const identifiersIndex = report.indexOf('## Identifiers')
     const nextSectionIndex = report.indexOf('##', identifiersIndex + 1)
@@ -301,14 +304,14 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      testerNote: 're-adding a node should restore my widget edit'
+      testerNote: 're-adding a node should restore my widget edit',
     })
     expect(report).toContain('re-adding a node should restore my widget edit')
     expect(report.indexOf('What the tester expected')).toBeLessThan(
-      report.indexOf('## System')
+      report.indexOf('## System'),
     )
     expect(report).toContain(
-      'System details can identify your hardware, software versions and launch configuration.'
+      'System details can identify your hardware, software versions and launch configuration.',
     )
   })
   it('still produces a report when the backend is the thing that is broken', async () => {
@@ -321,7 +324,7 @@ describe('collectCrdtDebugReport', () => {
       surface: 'agent',
       errorType: 'agent_crdt_debug_report_source_failed',
       tags: { source: 'System stats' },
-      level: 'warning'
+      level: 'warning',
     })
   })
   it('times out a stalled backend source', async () => {
@@ -336,12 +339,12 @@ describe('collectCrdtDebugReport', () => {
     getSettings.mockResolvedValue({
       'Comfy.Theme': 'dark',
       'MyNodePack.apiKey': 'sk-live-do-not-leak',
-      'Other.auth_token': 'do-not-leak-either'
+      'Other.auth_token': 'do-not-leak-either',
     })
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      sources: ALL_SOURCES
+      sources: ALL_SOURCES,
     })
     expect(report).not.toContain('sk-live-do-not-leak')
     expect(report).not.toContain('do-not-leak-either')
@@ -355,7 +358,7 @@ describe('collectCrdtDebugReport', () => {
       crdt: SNAPSHOT,
       events: [],
       sources: { serverLogs: false, settings: false, workflow: false },
-      workflow: { nodes: [{ id: 'do-not-leak-workflow' }] }
+      workflow: { nodes: [{ id: 'do-not-leak-workflow' }] },
     })
     expect(report).not.toContain('do-not-leak-settings')
     expect(report).not.toContain('do-not-leak-logs')
@@ -368,7 +371,7 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      workflow: { nodes: [{ id: 'workflow-node' }] }
+      workflow: { nodes: [{ id: 'workflow-node' }] },
     })
     expect(report).toContain('backend log line')
     expect(report).toContain('Comfy.Setting')
@@ -384,7 +387,7 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      sources: { serverLogs: true, settings: false, workflow: true }
+      sources: { serverLogs: true, settings: false, workflow: true },
     })
     expect(report).toContain('- Server logs: failed (see source section)')
     expect(report).toContain('- Settings: turned off')
@@ -394,7 +397,7 @@ describe('collectCrdtDebugReport', () => {
   it('reports unavailable tool metadata explicitly', async () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
-      events: []
+      events: [],
     })
     expect(report).toContain('- Agent tool calls: unavailable')
     expect(report).toContain('Restored history may omit tool calls')
@@ -403,7 +406,7 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      agentMessages: []
+      agentMessages: [],
     })
     expect(report).toContain('- Agent tool calls: no retained calls')
     const serialized = report
@@ -424,9 +427,9 @@ describe('collectCrdtDebugReport', () => {
             name: 'inspect_workflow',
             state: 'done',
             ok: true,
-            durationMs: 137
-          }
-        ]
+            durationMs: 137,
+          },
+        ],
       },
       {
         ...createAssistantMessage(toTurnId('turn-43')),
@@ -438,24 +441,24 @@ describe('collectCrdtDebugReport', () => {
             name: 'edit_workflow',
             state: 'done',
             ok: false,
-            durationMs: 294
+            durationMs: 294,
           },
           {
             type: 'tool',
             callId: 'call-unsettled',
             name: 'run_workflow',
-            state: 'streaming'
-          }
-        ]
-      }
+            state: 'streaming',
+          },
+        ],
+      },
     ]
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      agentMessages
+      agentMessages,
     })
     expect(report).toContain(
-      '- Agent tool calls: collected (3/3 retained calls)'
+      '- Agent tool calls: collected (3/3 retained calls)',
     )
     const serialized = report
       .split('## Agent tool calls\n\n')[1]
@@ -470,7 +473,7 @@ describe('collectCrdtDebugReport', () => {
         state: 'done',
         ok: true,
         durationMs: 137,
-        startedAtMs: null
+        startedAtMs: null,
       },
       {
         turnId: 'turn-43',
@@ -479,24 +482,24 @@ describe('collectCrdtDebugReport', () => {
         state: 'done',
         ok: false,
         durationMs: 294,
-        startedAtMs: null
+        startedAtMs: null,
       },
       {
         turnId: 'turn-43',
         callId: 'call-unsettled',
         name: 'run_workflow',
         state: 'streaming',
-        startedAtMs: null
-      }
+        startedAtMs: null,
+      },
     ])
     expect(report).not.toContain('private assistant response')
     expect(report).not.toContain('private reasoning')
     expect(agentMessages.map(({ id }) => id)).toEqual(['turn-21', 'turn-43'])
     expect(
-      agentMessages.map(({ parts }) => parts.map(({ type }) => type))
+      agentMessages.map(({ parts }) => parts.map(({ type }) => type)),
     ).toEqual([
       ['text', 'tool'],
-      ['thinking', 'tool', 'tool']
+      ['thinking', 'tool', 'tool'],
     ])
   })
 
@@ -510,18 +513,18 @@ describe('collectCrdtDebugReport', () => {
           parts: [
             ...toolCalls('turn-started-at', 2).map((part, index) => ({
               ...part,
-              startedAtMs: (index + 1) * 1000
+              startedAtMs: (index + 1) * 1000,
             })),
-            ...toolCalls('turn-started-at', 1, 2)
-          ]
-        }
-      ]
+            ...toolCalls('turn-started-at', 1, 2),
+          ],
+        },
+      ],
     })
 
     expect(toolSectionJson(report)[0]).toEqual([
       expect.objectContaining({ startedAtMs: 1000 }),
       expect.objectContaining({ startedAtMs: 2000 }),
-      expect.objectContaining({ startedAtMs: null })
+      expect.objectContaining({ startedAtMs: null }),
     ])
     expect(report).toContain("startedAtMs is this tab's clock")
   })
@@ -532,7 +535,7 @@ describe('collectCrdtDebugReport', () => {
       callId: `${turn}-call-${index + offset}`,
       name: 'inspect_workflow',
       state: 'done',
-      ok: true
+      ok: true,
     }))
   }
 
@@ -542,7 +545,7 @@ describe('collectCrdtDebugReport', () => {
       ?.split('\n\n## ')[0]
     assert.exists(section)
     return [...section.matchAll(/```json\n([\s\S]*?)\n```/g)].map(([, body]) =>
-      JSON.parse(body)
+      JSON.parse(body),
     )
   }
 
@@ -550,18 +553,18 @@ describe('collectCrdtDebugReport', () => {
     {
       olderCount: 50,
       trailingNotice: false,
-      status: 'collected (120/120 retained calls)'
+      status: 'collected (120/120 retained calls)',
     },
     {
       olderCount: 51,
       trailingNotice: false,
-      status: 'truncated (120/121 retained calls)'
+      status: 'truncated (120/121 retained calls)',
     },
     {
       olderCount: 51,
       trailingNotice: true,
-      status: 'truncated (120/121 retained calls)'
-    }
+      status: 'truncated (120/121 retained calls)',
+    },
   ])(
     'keeps all 70 latest-turn calls and the most recent 50 of $olderCount older calls (trailing notice: $trailingNotice)',
     async ({ olderCount, trailingNotice, status }) => {
@@ -571,11 +574,11 @@ describe('collectCrdtDebugReport', () => {
         agentMessages: [
           {
             ...createAssistantMessage(toTurnId('turn-old-1')),
-            parts: toolCalls('old', 30)
+            parts: toolCalls('old', 30),
           },
           {
             ...createAssistantMessage(toTurnId('turn-old-2')),
-            parts: toolCalls('old', olderCount - 30, 30)
+            parts: toolCalls('old', olderCount - 30, 30),
           },
           {
             ...createAssistantMessage(toTurnId('turn-latest')),
@@ -584,29 +587,29 @@ describe('collectCrdtDebugReport', () => {
               {
                 type: 'text',
                 text: 'private text after the newest tool call',
-                state: 'done'
-              }
-            ] satisfies MessagePart[]
+                state: 'done',
+              },
+            ] satisfies MessagePart[],
           },
           ...(trailingNotice
             ? [createAssistantMessage(toTurnId('turn-notice'))]
-            : [])
-        ]
+            : []),
+        ],
       })
       expect(report).toContain(`- Agent tool calls: ${status}`)
       expect(
         [...report.matchAll(/"callId": "([a-z]+-call-\d+)"/g)].map(
-          ([, callId]) => callId
-        )
+          ([, callId]) => callId,
+        ),
       ).toEqual([
         ...Array.from(
           { length: 50 },
-          (_, index) => `old-call-${index + olderCount - 50}`
+          (_, index) => `old-call-${index + olderCount - 50}`,
         ),
-        ...Array.from({ length: 70 }, (_, index) => `latest-call-${index}`)
+        ...Array.from({ length: 70 }, (_, index) => `latest-call-${index}`),
       ])
       expect(report).not.toContain('private text after the newest tool call')
-    }
+    },
   )
 
   it('reports thinking durations for every retained turn and the latest turn', async () => {
@@ -621,9 +624,9 @@ describe('collectCrdtDebugReport', () => {
               type: 'thinking',
               text: 'dropped reasoning',
               state: 'done',
-              durationMs: 900
-            }
-          ]
+              durationMs: 900,
+            },
+          ],
         },
         {
           ...createAssistantMessage(toTurnId('turn-with-tools')),
@@ -632,12 +635,12 @@ describe('collectCrdtDebugReport', () => {
               type: 'thinking',
               text: 'private reasoning',
               state: 'done',
-              durationMs: 300
+              durationMs: 300,
             },
             ...toolCalls('older', 1),
             { type: 'thinking', text: 'untimed reasoning', state: 'done' },
-            ...toolCalls('older', 1, 1)
-          ]
+            ...toolCalls('older', 1, 1),
+          ],
         },
         {
           ...createAssistantMessage(toTurnId('turn-latest')),
@@ -646,30 +649,30 @@ describe('collectCrdtDebugReport', () => {
               type: 'thinking',
               text: 'latest reasoning',
               state: 'done',
-              durationMs: 1200
+              durationMs: 1200,
             },
             {
               type: 'thinking',
               text: 'more latest reasoning',
               state: 'done',
-              durationMs: 4800
-            }
-          ]
-        }
-      ]
+              durationMs: 4800,
+            },
+          ],
+        },
+      ],
     })
 
     expect(toolSectionJson(report)[1]).toEqual([
       {
         turnId: 'turn-with-tools',
         thinkingDurationsMs: [300, null],
-        thinkingTotalMs: 300
+        thinkingTotalMs: 300,
       },
       {
         turnId: 'turn-latest',
         thinkingDurationsMs: [1200, 4800],
-        thinkingTotalMs: 6000
-      }
+        thinkingTotalMs: 6000,
+      },
     ])
     expect(report).not.toMatch(/(dropped|private|untimed|latest) reasoning/)
   })
@@ -687,29 +690,29 @@ describe('collectCrdtDebugReport', () => {
               type: 'tool',
               callId: 'call-oversized',
               name: 'x'.repeat(70_000),
-              state: 'done'
-            }
-          ]
+              state: 'done',
+            },
+          ],
         },
         {
           ...createAssistantMessage(toTurnId('turn-latest')),
           parts: [
             { type: 'thinking', text: '', state: 'done', durationMs: 200 },
-            ...toolCalls('latest', 1)
-          ]
-        }
-      ]
+            ...toolCalls('latest', 1),
+          ],
+        },
+      ],
     })
 
     expect(report).toContain(
-      '- Agent tool calls: truncated (1/2 retained calls)'
+      '- Agent tool calls: truncated (1/2 retained calls)',
     )
     expect(toolSectionJson(report)[1]).toEqual([
       {
         turnId: 'turn-latest',
         thinkingDurationsMs: [200],
-        thinkingTotalMs: 200
-      }
+        thinkingTotalMs: 200,
+      },
     ])
   })
 
@@ -725,28 +728,28 @@ describe('collectCrdtDebugReport', () => {
               type: 'thinking',
               text: '',
               state: 'done',
-              durationMs: 1
+              durationMs: 1,
             })),
-            ...toolCalls('older', 1)
-          ]
+            ...toolCalls('older', 1),
+          ],
         },
         {
           ...createAssistantMessage(toTurnId('turn-latest')),
           parts: toolCalls('latest', 2).map((call) => ({
             ...call,
-            name: 'x'.repeat(28_500)
-          }))
-        }
-      ]
+            name: 'x'.repeat(28_500),
+          })),
+        },
+      ],
     })
 
     expect(report).toContain(
-      '- Agent tool calls: truncated (2/3 retained calls)'
+      '- Agent tool calls: truncated (2/3 retained calls)',
     )
     const [calls] = toolSectionJson(report)
     expect(calls).toEqual([
       expect.objectContaining({ callId: 'latest-call-0' }),
-      expect.objectContaining({ callId: 'latest-call-1' })
+      expect.objectContaining({ callId: 'latest-call-1' }),
     ])
   })
 
@@ -762,16 +765,16 @@ describe('collectCrdtDebugReport', () => {
               type: 'thinking',
               text: '',
               state: 'done',
-              durationMs: index + 1
+              durationMs: index + 1,
             })),
-            ...toolCalls('latest', 1)
-          ]
-        }
-      ]
+            ...toolCalls('latest', 1),
+          ],
+        },
+      ],
     })
 
     expect(report).toContain(
-      '- Agent tool calls: collected (1/1 retained calls)'
+      '- Agent tool calls: collected (1/1 retained calls)',
     )
     const section = report
       .split('## Agent tool calls\n\n')[1]
@@ -779,7 +782,7 @@ describe('collectCrdtDebugReport', () => {
     assert.exists(section)
     expect(section.length).toBeLessThanOrEqual(60_000)
     const kept = Number(
-      section.match(/keeps only its last (\d+) durations/)?.[1]
+      section.match(/keeps only its last (\d+) durations/)?.[1],
     )
     expect(kept).toBeGreaterThan(0)
     expect(kept).toBeLessThan(20_000)
@@ -792,10 +795,10 @@ describe('collectCrdtDebugReport', () => {
         turnId: 'turn-latest',
         thinkingDurationsMs: Array.from(
           { length: kept },
-          (_, index) => 20_000 - kept + index + 1
+          (_, index) => 20_000 - kept + index + 1,
         ),
-        thinkingTotalMs: (20_000 * 20_001) / 2
-      }
+        thinkingTotalMs: (20_000 * 20_001) / 2,
+      },
     ])
   })
 
@@ -805,7 +808,7 @@ describe('collectCrdtDebugReport', () => {
         type: 'thinking',
         text: '',
         state: 'done',
-        durationMs: 1
+        durationMs: 1,
       }))
     }
     const report = await collectCrdtDebugReport({
@@ -814,13 +817,13 @@ describe('collectCrdtDebugReport', () => {
       agentMessages: [
         {
           ...createAssistantMessage(toTurnId('turn-older')),
-          parts: [...thinkingParts(2_000), ...toolCalls('older', 1)]
+          parts: [...thinkingParts(2_000), ...toolCalls('older', 1)],
         },
         {
           ...createAssistantMessage(toTurnId('turn-latest')),
-          parts: [...thinkingParts(2), ...toolCalls('latest', 1)]
-        }
-      ]
+          parts: [...thinkingParts(2), ...toolCalls('latest', 1)],
+        },
+      ],
     })
 
     expect(report).toContain('Turns omitted to fit the size limit: 1.')
@@ -828,8 +831,8 @@ describe('collectCrdtDebugReport', () => {
       {
         turnId: 'turn-latest',
         thinkingDurationsMs: [1, 1],
-        thinkingTotalMs: 2
-      }
+        thinkingTotalMs: 2,
+      },
     ])
   })
 
@@ -840,9 +843,9 @@ describe('collectCrdtDebugReport', () => {
       agentMessages: [
         {
           ...createAssistantMessage(toTurnId('x'.repeat(70_000))),
-          parts: toolCalls('latest', 1)
-        }
-      ]
+          parts: toolCalls('latest', 1),
+        },
+      ],
     })
 
     const section = report
@@ -867,11 +870,11 @@ describe('collectCrdtDebugReport', () => {
               callId: 'Bearer private-call',
               name: '/home/private-tool',
               state: 'done',
-              ok: false
-            }
-          ]
-        }
-      ]
+              ok: false,
+            },
+          ],
+        },
+      ],
     })
     expect(report).not.toContain('private-turn')
     expect(report).not.toContain('private-call')
@@ -891,7 +894,7 @@ describe('collectCrdtDebugReport', () => {
               type: 'tool',
               callId: 'call-oldest',
               name: 'x'.repeat(70000),
-              state: 'done'
+              state: 'done',
             },
             {
               type: 'tool',
@@ -899,14 +902,14 @@ describe('collectCrdtDebugReport', () => {
               name: 'inspect_workflow',
               state: 'done',
               ok: true,
-              durationMs: 41
-            }
-          ]
-        }
-      ]
+              durationMs: 41,
+            },
+          ],
+        },
+      ],
     })
     expect(report).toContain(
-      '- Agent tool calls: truncated (1/2 retained calls)'
+      '- Agent tool calls: truncated (1/2 retained calls)',
     )
     const serialized = report
       .split('## Agent tool calls\n\n')[1]
@@ -920,8 +923,8 @@ describe('collectCrdtDebugReport', () => {
         state: 'done',
         ok: true,
         durationMs: 41,
-        startedAtMs: null
-      }
+        startedAtMs: null,
+      },
     ])
     expect(report.length).toBeLessThan(70000)
   })
@@ -937,14 +940,14 @@ describe('collectCrdtDebugReport', () => {
               type: 'tool',
               callId: 'call-boundary',
               name: 'x'.repeat(59800),
-              state: 'done'
-            }
-          ]
-        }
-      ]
+              state: 'done',
+            },
+          ],
+        },
+      ],
     })
     expect(report).toContain(
-      '- Agent tool calls: truncated (0/1 retained calls)'
+      '- Agent tool calls: truncated (0/1 retained calls)',
     )
     const section = report
       .split('## Agent tool calls\n\n')[1]
@@ -954,7 +957,7 @@ describe('collectCrdtDebugReport', () => {
   })
   it.for([
     { enabled: true, status: 'failed (see source section)' },
-    { enabled: false, status: 'turned off' }
+    { enabled: false, status: 'turned off' },
   ])(
     'reports workflow serialization failure when enabled=$enabled',
     async ({ enabled, status }) => {
@@ -962,18 +965,18 @@ describe('collectCrdtDebugReport', () => {
         crdt: SNAPSHOT,
         events: [],
         sources: { serverLogs: false, settings: false, workflow: enabled },
-        workflowError: 'serialize failed'
+        workflowError: 'serialize failed',
       })
       expect(report).toContain(`- Workflow: ${status}`)
       expect(report.includes('serialize failed')).toBe(enabled)
-    }
+    },
   )
   it('redacts and bounds a workflow serialization failure', async () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
       sources: ALL_SOURCES,
-      workflowError: `${'x'.repeat(80000)} apiKey=do-not-leak "apiKey":"json-do-not-leak" auth: Bearer bearer-do-not-leak`
+      workflowError: `${'x'.repeat(80000)} apiKey=do-not-leak "apiKey":"json-do-not-leak" auth: Bearer bearer-do-not-leak`,
     })
     expect(report).not.toContain('do-not-leak')
     expect(report).toContain('apiKey=[redacted by the debug report]')
@@ -985,29 +988,29 @@ describe('collectCrdtDebugReport', () => {
     {
       case: 'escaped double-quote',
       workflowError: String.raw`"apiKey":"escaped\"double-do-not-leak"`,
-      redacted: '"apiKey":"[redacted by the debug report]"'
+      redacted: '"apiKey":"[redacted by the debug report]"',
     },
     {
       case: 'escaped single-quote',
       workflowError: String.raw`'secret':'escaped\'single-do-not-leak'`,
-      redacted: "'secret':'[redacted by the debug report]'"
+      redacted: "'secret':'[redacted by the debug report]'",
     },
     {
       case: 'multiline double-quote',
       workflowError: '"apiKey":"first-line\ndouble-do-not-leak"',
-      redacted: '"apiKey":"[redacted by the debug report]"'
+      redacted: '"apiKey":"[redacted by the debug report]"',
     },
     {
       case: 'multiline single-quote',
       workflowError: "'secret':'first-line\nsingle-do-not-leak'",
-      redacted: "'secret':'[redacted by the debug report]'"
-    }
+      redacted: "'secret':'[redacted by the debug report]'",
+    },
   ])('redacts $case secrets', async ({ workflowError, redacted }) => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
       sources: ALL_SOURCES,
-      workflowError
+      workflowError,
     })
     expect(report).not.toContain('do-not-leak')
     expect(report).toContain(redacted)
@@ -1017,13 +1020,13 @@ describe('collectCrdtDebugReport', () => {
       enumerable: true,
       get: () => {
         throw new Error('serialize failed')
-      }
+      },
     })
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
       sources: ALL_SOURCES,
-      workflow
+      workflow,
     })
     expect(report).toContain('- Workflow: failed (see source section)')
     expect(report).toContain('## Workflow')
@@ -1048,14 +1051,14 @@ describe('collectCrdtDebugReport', () => {
                     op_id: 'op-safe',
                     node_id: 'A',
                     widget: 'text',
-                    value: 'private prompt'
-                  }
-                ]
-              }
-            }
-          }
-        }
-      ]
+                    value: 'private prompt',
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
     })
     expect(report).toContain('op-safe')
     expect(report).not.toContain('private prompt')
@@ -1063,12 +1066,12 @@ describe('collectCrdtDebugReport', () => {
   it('redacts a credential nested under an innocuous key', async () => {
     getSettings.mockResolvedValue({
       'Comfy.Server.LaunchArgs': { '--api-token': 'nested-do-not-leak' },
-      'Some.List': [{ password: 'listed-do-not-leak' }]
+      'Some.List': [{ password: 'listed-do-not-leak' }],
     })
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      sources: ALL_SOURCES
+      sources: ALL_SOURCES,
     })
     expect(report).not.toContain('nested-do-not-leak')
     expect(report).not.toContain('listed-do-not-leak')
@@ -1083,9 +1086,9 @@ describe('collectCrdtDebugReport', () => {
         pytorch_version: '2.4',
         argv: ['main.py', '--api-token', 'argv-do-not-leak', '--cpu'],
         ram_total: 2,
-        ram_free: 1
+        ram_free: 1,
       },
-      devices: []
+      devices: [],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('argv-do-not-leak')
@@ -1098,10 +1101,10 @@ describe('collectCrdtDebugReport', () => {
           'main.py',
           '--api-token',
           '-argv-leading-dash-do-not-leak',
-          '--cpu'
-        ]
+          '--cpu',
+        ],
       },
-      devices: []
+      devices: [],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('argv-leading-dash-do-not-leak')
@@ -1110,9 +1113,9 @@ describe('collectCrdtDebugReport', () => {
   it('redacts a credential value that looks like another long flag', async () => {
     getSystemStats.mockResolvedValue({
       system: {
-        argv: ['main.py', '--api-token', '--argv-token-do-not-leak', '--cpu']
+        argv: ['main.py', '--api-token', '--argv-token-do-not-leak', '--cpu'],
       },
-      devices: []
+      devices: [],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('argv-token-do-not-leak')
@@ -1123,10 +1126,10 @@ describe('collectCrdtDebugReport', () => {
       system: {
         argv: [
           'main.py',
-          '--extra-model-paths-config=a=/home/alice/private.yaml'
-        ]
+          '--extra-model-paths-config=a=/home/alice/private.yaml',
+        ],
       },
-      devices: []
+      devices: [],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('private.yaml')
@@ -1141,7 +1144,7 @@ describe('collectCrdtDebugReport', () => {
   it('keeps redacting argv when the rest of the payload is malformed', async () => {
     getSystemStats.mockResolvedValue({
       system: { argv: ['main.py', '--api-token', 'argv-do-not-leak'] },
-      devices: undefined
+      devices: undefined,
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('argv-do-not-leak')
@@ -1150,7 +1153,7 @@ describe('collectCrdtDebugReport', () => {
   it('renders the report when device entries are malformed', async () => {
     getSystemStats.mockResolvedValue({
       system: {},
-      devices: [null, { index: 1, name: 'GPU', type: 'cuda' }]
+      devices: [null, { index: 1, name: 'GPU', type: 'cuda' }],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).toContain('Device ?:')
@@ -1158,7 +1161,7 @@ describe('collectCrdtDebugReport', () => {
   })
   it('does not return a deeply nested settings object past the redaction cutoff', async () => {
     let nested: Record<string, unknown> = {
-      innocuous: { apiKey: 'deep-do-not-leak' }
+      innocuous: { apiKey: 'deep-do-not-leak' },
     }
     for (let depth = 0; depth < 13; depth++) {
       nested = { innocuous: nested }
@@ -1167,19 +1170,19 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      sources: ALL_SOURCES
+      sources: ALL_SOURCES,
     })
     expect(report).not.toContain('deep-do-not-leak')
     expect(report).toContain('redacted at depth limit')
   })
   it('redacts private path strings inside shared settings values', async () => {
     getSettings.mockResolvedValue({
-      'Comfy.ModelDirectory': '/home/alice/private-models'
+      'Comfy.ModelDirectory': '/home/alice/private-models',
     })
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      sources: ALL_SOURCES
+      sources: ALL_SOURCES,
     })
     expect(report).not.toContain('/home/alice/private-models')
   })
@@ -1192,10 +1195,10 @@ describe('collectCrdtDebugReport', () => {
           '/home/jsmith/private-do-not-leak.yaml',
           '--port',
           '8188',
-          '--cpu'
-        ]
+          '--cpu',
+        ],
       },
-      devices: []
+      devices: [],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('private-do-not-leak')
@@ -1210,10 +1213,10 @@ describe('collectCrdtDebugReport', () => {
           '--extra-model-paths-config',
           '../private/paths.yaml',
           '--output',
-          '\\\\NAS\\comfy\\out'
-        ]
+          '\\\\NAS\\comfy\\out',
+        ],
       },
-      devices: []
+      devices: [],
     })
     const report = await collectCrdtDebugReport({ crdt: SNAPSHOT, events: [] })
     expect(report).not.toContain('../private/paths.yaml')
@@ -1224,7 +1227,7 @@ describe('collectCrdtDebugReport', () => {
     const report = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: [],
-      sources: ALL_SOURCES
+      sources: ALL_SOURCES,
     })
     const afterHeading = report.slice(report.indexOf('## Server logs'))
     const opener = afterHeading.slice(afterHeading.indexOf('`'))
@@ -1236,8 +1239,8 @@ describe('collectCrdtDebugReport', () => {
       collectCrdtDebugReport({
         crdt: SNAPSHOT,
         events: [],
-        sources: ALL_SOURCES
-      })
+        sources: ALL_SOURCES,
+      }),
     ).resolves.toContain('## Server logs')
   })
   it('omits an oversized workflow rather than producing an unpasteable report', async () => {
@@ -1245,7 +1248,7 @@ describe('collectCrdtDebugReport', () => {
       crdt: SNAPSHOT,
       events: [],
       sources: ALL_SOURCES,
-      workflow: { nodes: Array.from({ length: 40000 }, (_, i) => ({ id: i })) }
+      workflow: { nodes: Array.from({ length: 40000 }, (_, i) => ({ id: i })) },
     })
     expect(report).toContain('workflow omitted')
     expect(report).toContain('- Workflow: omitted (over 200000 characters)')
@@ -1259,29 +1262,29 @@ describe('collectCrdtDebugReport', () => {
       kind: 'doc_update',
       scope: 'doc',
       level: 'info',
-      detail: { trace: '🧪'.repeat(80000) }
+      detail: { trace: '🧪'.repeat(80000) },
     }))
     const first = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: oversizedEvents,
-      testerNote: 'n'.repeat(300000)
+      testerNote: 'n'.repeat(300000),
     })
     const second = await collectCrdtDebugReport({
       crdt: SNAPSHOT,
       events: oversizedEvents,
-      testerNote: 'n'.repeat(300000)
+      testerNote: 'n'.repeat(300000),
     })
     try {
       expect(first.length).toBeLessThanOrEqual(256000)
       expect(second).toBe(first)
       expect(first).toContain('report truncated')
       expect(first).toContain(
-        'Report format version: 2 · Document schema version: 1'
+        'Report format version: 2 · Document schema version: 1',
       )
       expect(first).toContain('Schema version:** 1')
       expect(first).toContain('[redacted by the debug report]')
       expect(first).not.toMatch(
-        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u
+        /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u,
       )
     } finally {
       vi.useRealTimers()
@@ -1292,7 +1295,7 @@ describe('devPanelLog', () => {
   beforeEach(() => {
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': true },
-      false
+      false,
     )
     clearDevEvents()
     reportError.mockClear()
@@ -1322,7 +1325,7 @@ describe('devPanelLog', () => {
     expect(lastVisibleEvent).toBeDefined()
     const lastVisibleSeq = lastVisibleEvent!.seq
     expect(devEvents.value.map((event) => event.seq)).toEqual(
-      Array.from({ length: 500 }, (_, index) => firstVisibleSeq + index)
+      Array.from({ length: 500 }, (_, index) => firstVisibleSeq + index),
     )
     expect(lastVisibleSeq).toBe(firstVisibleSeq + 499)
     clearDevEvents()
@@ -1337,7 +1340,7 @@ describe('devPanelLog', () => {
       (events) => {
         snapshots.push(events.length)
       },
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     try {
       recordDevEvent('ws_out', { frame: 'a' })
@@ -1353,7 +1356,7 @@ describe('devPanelLog', () => {
     recordDevEvent('doc_update', {
       buffer: new ArrayBuffer(4),
       clamped: new Uint8ClampedArray([1, 2, 3]),
-      view: new DataView(new ArrayBuffer(2))
+      view: new DataView(new ArrayBuffer(2)),
     })
     const serialized = stringifyDevEvents(devEvents.value)
     const parsed = JSON.parse(serialized) as Array<{
@@ -1366,7 +1369,7 @@ describe('devPanelLog', () => {
     expect(parsed[0].detail).toEqual({
       buffer: 'ArrayBuffer(4)',
       clamped: 'Uint8ClampedArray(3)',
-      view: 'DataView(2)'
+      view: 'DataView(2)',
     })
   })
   it('removes sensitive fields before storing an event', () => {
@@ -1388,18 +1391,18 @@ describe('devPanelLog', () => {
               name: 'seed',
               value: 'secret-op-value',
               old: 'secret-old-value',
-              outcome: 'applied'
+              outcome: 'applied',
             },
             {
               op: 'add_node',
               op_id: 'op-456',
               class_type: 'CLIPTextEncode',
-              node: { id: 43, widgets_values: ['secret-widget', 12] }
-            }
-          ]
-        }
+              node: { id: 43, widgets_values: ['secret-widget', 12] },
+            },
+          ],
+        },
       },
-      binary: new Uint8Array([1, 2, 3])
+      binary: new Uint8Array([1, 2, 3]),
     })
     expect(devEvents.value[0]).toMatchObject({
       kind: 'ws_out',
@@ -1421,22 +1424,22 @@ describe('devPanelLog', () => {
                 name: 'seed',
                 value: '[REDACTED]',
                 old: '[REDACTED]',
-                outcome: 'applied'
+                outcome: 'applied',
               },
               {
                 op: 'add_node',
                 op_id: 'op-456',
                 class_type: 'CLIPTextEncode',
-                node: '[REDACTED]'
-              }
-            ]
-          }
+                node: '[REDACTED]',
+              },
+            ],
+          },
         },
-        binary: 'Uint8Array(3)'
-      }
+        binary: 'Uint8Array(3)',
+      },
     })
     expect(JSON.stringify(devEvents.value)).not.toMatch(
-      /secret-(auth|token|op-value|old-value|widget)/
+      /secret-(auth|token|op-value|old-value|widget)/,
     )
   })
   it('redacts common key formats without hiding structural metadata', () => {
@@ -1448,7 +1451,7 @@ describe('devPanelLog', () => {
       token_count: 3,
       context: 'kept-context',
       prompt_id: 'kept-prompt-id',
-      class_type: 'kept-class'
+      class_type: 'kept-class',
     })
     expect(devEvents.value[0]?.detail).toEqual({
       accessToken: '[REDACTED]',
@@ -1458,7 +1461,7 @@ describe('devPanelLog', () => {
       token_count: 3,
       context: 'kept-context',
       prompt_id: 'kept-prompt-id',
-      class_type: 'kept-class'
+      class_type: 'kept-class',
     })
   })
   it('keeps the structural diagnosis on failed frames', () => {
@@ -1471,7 +1474,11 @@ describe('devPanelLog', () => {
       code: 'op_failed',
       operations: ['set_widget', 'delete_node', 'private user prose'],
       message: 'unknown node 7',
-      failed: { op_id: 'op-1', code: 'unknown_node', message: 'unknown node 7' }
+      failed: {
+        op_id: 'op-1',
+        code: 'unknown_node',
+        message: 'unknown node 7',
+      },
     })
     expect(devEvents.value[0]?.detail).toEqual({
       workflowId: 'wf-1',
@@ -1482,7 +1489,7 @@ describe('devPanelLog', () => {
       code: 'op_failed',
       operations: ['set_widget', 'delete_node', 'String(18)'],
       message: 'String(14)',
-      failed: { op_id: 'op-1', code: 'unknown_node', message: 'String(14)' }
+      failed: { op_id: 'op-1', code: 'unknown_node', message: 'String(14)' },
     })
   })
   it('redacts credentials carried by strings under unrecognized keys', () => {
@@ -1494,7 +1501,7 @@ describe('devPanelLog', () => {
         'PUT https://svc:hunter2@assets.example.com/a.png?X-Amz-Signature=abcdef0123456789&access_token=abcdef0123456789 failed',
       url: 'https://svc:hunter2@assets.example.com/a.png?X-Amz-Signature=abcdef0123456789',
       description: 'retry with Bearer sk-live-0123456789abcdef',
-      failed: { op_id: 'op-1', code: 'unknown_node' }
+      failed: { op_id: 'op-1', code: 'unknown_node' },
     })
     const copied = stringifyDevEvents(devEvents.value)
     expect(copied).not.toContain('hunter2')
@@ -1508,17 +1515,17 @@ describe('devPanelLog', () => {
       message: 'String(118)',
       url: 'String(77)',
       description: 'String(42)',
-      failed: { op_id: 'op-1', code: 'unknown_node' }
+      failed: { op_id: 'op-1', code: 'unknown_node' },
     })
   })
   it('sanitizes a credential that reaches a structural key', () => {
     recordDevEvent('doc_subscribed', {
       workflowId: 'wf-1',
-      target: 'sk-live-0123456789abcdef'
+      target: 'sk-live-0123456789abcdef',
     })
     expect(devEvents.value[0]?.detail).toEqual({
       workflowId: 'wf-1',
-      target: '[REDACTED]'
+      target: '[REDACTED]',
     })
   })
   it('summarizes free-form producer prose instead of retaining it', () => {
@@ -1528,7 +1535,7 @@ describe('devPanelLog', () => {
       code: 'op_failed',
       description: 'customer requested analysis of a private medical scan',
       message: 'unknown node 7',
-      failed: { op_id: 'op-1', code: 'unknown_node' }
+      failed: { op_id: 'op-1', code: 'unknown_node' },
     })
     const copied = stringifyDevEvents(devEvents.value)
     expect(copied).not.toContain('private medical scan')
@@ -1538,16 +1545,16 @@ describe('devPanelLog', () => {
       code: 'op_failed',
       description: 'String(53)',
       message: 'String(14)',
-      failed: { op_id: 'op-1', code: 'unknown_node' }
+      failed: { op_id: 'op-1', code: 'unknown_node' },
     })
   })
   it('summarizes an unlisted credential format under an unlisted key', () => {
     recordDevEvent('doc_subscribed', {
       workflowId: 'wf-1',
-      note: 'authenticate with corp-cred-9d41f0b27ac3e5'
+      note: 'authenticate with corp-cred-9d41f0b27ac3e5',
     })
     expect(stringifyDevEvents(devEvents.value)).not.toContain(
-      'corp-cred-9d41f0b27ac3e5'
+      'corp-cred-9d41f0b27ac3e5',
     )
   })
   it('preserves bounded descriptions of non-plain objects', () => {
@@ -1555,13 +1562,13 @@ describe('devPanelLog', () => {
       error: new TypeError('invalid update'),
       map: new Map([['token', 'secret']]),
       set: new Set(['secret']),
-      date: new Date('2026-09-04T06:00:00.000Z')
+      date: new Date('2026-09-04T06:00:00.000Z'),
     })
     expect(devEvents.value[0]?.detail).toEqual({
       error: { name: 'TypeError', message: 'String(14)' },
       map: 'Map(1)',
       set: 'Set(1)',
-      date: '2026-09-04T06:00:00.000Z'
+      date: '2026-09-04T06:00:00.000Z',
     })
   })
   it('collapses values nested beyond the depth cap', () => {
@@ -1579,19 +1586,19 @@ describe('devPanelLog', () => {
       {
         ownKeys() {
           throw new Error('secret payload')
-        }
-      }
+        },
+      },
     )
     expect(() => recordDevEvent('doc_update', detail)).not.toThrow()
     expect(devEvents.value[0]?.detail).toBe('[REDACTED]')
     expect(reportError).toHaveBeenCalledWith(
       expect.objectContaining({
-        message: 'Failed to sanitize CRDT dev event detail'
+        message: 'Failed to sanitize CRDT dev event detail',
       }),
       {
         surface: 'agent',
-        errorType: 'crdt_dev_event_sanitization_failed'
-      }
+        errorType: 'crdt_dev_event_sanitization_failed',
+      },
     )
   })
   it('keeps a value referenced twice from sibling positions', () => {
@@ -1617,7 +1624,7 @@ describe('devPanelLog', () => {
   it('does not retain events while the debug instrument is disabled', () => {
     useRemoteConfigStore().acceptConfig(
       { 'Comfy.Agent.CrdtDebug': false },
-      false
+      false,
     )
     recordDevEvent('doc_update', { seq: 1 })
     expect(devEvents.value).toHaveLength(0)

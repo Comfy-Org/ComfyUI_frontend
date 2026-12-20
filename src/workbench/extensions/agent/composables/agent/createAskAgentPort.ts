@@ -8,6 +8,6 @@ export function createAskAgentPort(): AskAgentPort {
   return {
     canAskAgent: computed(() => useAgentPanelStore().enabled),
     askAgentAboutIssues: (context, options) =>
-      useAskAgentAboutIssues().askAgentAboutIssues(context, options)
+      useAskAgentAboutIssues().askAgentAboutIssues(context, options),
   }
 }

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { expectDialogBoundsWithDockedPanel } from '@e2e/fixtures/utils/workspaceInset'
 
@@ -9,19 +9,19 @@ test.describe('Dialog layout with a docked Agent panel', () => {
     {
       viewportWidth: 1440,
       x: 72,
-      outcome: 'centres on the viewport when it cannot fit beside the panel'
+      outcome: 'centres on the viewport when it cannot fit beside the panel',
     },
     {
       viewportWidth: 1920,
       x: 260,
-      outcome: 'centres on the viewport even when it fits beside the panel'
-    }
+      outcome: 'centres on the viewport even when it fits beside the panel',
+    },
   ]) {
     test.describe(`at a ${viewportWidth}px viewport`, () => {
       test.use({ viewport: { width: viewportWidth, height: 800 } })
 
       test(`Templates browser keeps its size and ${outcome}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.command.executeCommand('Comfy.BrowseTemplates')
         await expect(comfyPage.templates.content).toBeVisible()
@@ -29,7 +29,7 @@ test.describe('Dialog layout with a docked Agent panel', () => {
         await expectDialogBoundsWithDockedPanel(
           comfyPage.page,
           comfyPage.templatesDialog.root,
-          { panelWidth: 420, x }
+          { panelWidth: 420, x },
         )
       })
     })
@@ -39,14 +39,14 @@ test.describe('Dialog layout with a docked Agent panel', () => {
     test.use({ viewport: { width: 640, height: 800 } })
 
     test('a size-variant dialog keeps its width and centres on the viewport', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.evaluate(() => {
         window
           .app!.extensionManager.dialog.confirm({
             title: 'Confirm',
             type: 'default',
-            message: 'Does this dialog keep its width?'
+            message: 'Does this dialog keep its width?',
           })
           .catch(() => {})
       })
@@ -55,7 +55,7 @@ test.describe('Dialog layout with a docked Agent panel', () => {
       await expectDialogBoundsWithDockedPanel(
         comfyPage.page,
         comfyPage.confirmDialog.root,
-        { panelWidth: 420, x: 32 }
+        { panelWidth: 420, x: 32 },
       )
     })
   })

@@ -14,7 +14,7 @@ const PLAN: PlanCreditsState = {
   topUpCents: 300,
   topUpInUse: false,
   showUsage: true,
-  planDate: { kind: 'refills', date: '2026-10-01T00:00:00Z' }
+  planDate: { kind: 'refills', date: '2026-10-01T00:00:00Z' },
 }
 
 const meta: Meta<typeof BillingCreditsCard> = {
@@ -30,17 +30,20 @@ const meta: Meta<typeof BillingCreditsCard> = {
     addCreditsVariant: 'secondary',
     onRetry: fn(),
     onAddCredits: fn(),
-    onChoosePlan: fn()
+    onChoosePlan: fn(),
   },
   argTypes: {
-    addCreditsVariant: { control: 'select', options: ['secondary', 'inverted'] }
+    addCreditsVariant: {
+      control: 'select',
+      options: ['secondary', 'inverted'],
+    },
   },
   decorators: [
     (story) => ({
       components: { story },
-      template: '<div class="w-[720px] bg-background p-6"><story /></div>'
-    })
-  ]
+      template: '<div class="w-[720px] bg-background p-6"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -55,9 +58,9 @@ export const TopUpInUse: Story = {
       availableCents: 1000,
       planCents: 0,
       topUpCents: 1000,
-      topUpInUse: true
-    }
-  }
+      topUpInUse: true,
+    },
+  },
 }
 
 export const PausedAfterPayment: Story = {
@@ -66,18 +69,18 @@ export const PausedAfterPayment: Story = {
       ...PLAN,
       planCents: 0,
       showUsage: false,
-      planDate: { kind: 'afterPayment' }
-    }
-  }
+      planDate: { kind: 'afterPayment' },
+    },
+  },
 }
 
 export const AvailableUntil: Story = {
   args: {
     state: {
       ...PLAN,
-      planDate: { kind: 'availableUntil', date: '2026-12-31T12:00:00Z' }
-    }
-  }
+      planDate: { kind: 'availableUntil', date: '2026-12-31T12:00:00Z' },
+    },
+  },
 }
 
 export const NoPlan: Story = {
@@ -86,33 +89,33 @@ export const NoPlan: Story = {
     planCreditNote: {
       title: 'You need a Cloud plan to run workflows on Cloud',
       body: "Buying credits doesn't start a plan.",
-      action: 'Choose a plan'
-    }
-  }
+      action: 'Choose a plan',
+    },
+  },
 }
 
 export const Unavailable: Story = {
-  args: { state: { kind: 'unavailable' } }
+  args: { state: { kind: 'unavailable' } },
 }
 
 export const AddCreditsDisabled: Story = {
   args: {
     addCredits: {
       kind: 'disabled',
-      reasonKey: 'credits.addCreditsRefusal.paymentPastDue'
-    }
-  }
+      reasonKey: 'credits.addCreditsRefusal.paymentPastDue',
+    },
+  },
 }
 
 export const AddCreditsHidden: Story = {
-  args: { addCredits: { kind: 'hidden' } }
+  args: { addCredits: { kind: 'hidden' } },
 }
 
 export const AddCreditsInverted: Story = {
   args: {
     addCreditsVariant: 'inverted',
-    state: { kind: 'noPlan', availableCents: 0 }
-  }
+    state: { kind: 'noPlan', availableCents: 0 },
+  },
 }
 
 export const PlatformRestyled: Story = {
@@ -120,7 +123,7 @@ export const PlatformRestyled: Story = {
     classes: {
       surface: 'rounded-md border-dashed',
       planMeter: 'h-2',
-      addCredits: 'max-w-none'
-    }
-  }
+      addCredits: 'max-w-none',
+    },
+  },
 }

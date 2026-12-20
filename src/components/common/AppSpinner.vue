@@ -11,7 +11,7 @@ defineOptions({ inheritAttrs: false })
 const {
   label = false,
   variant = 'ring',
-  class: customClass = ''
+  class: customClass = '',
 } = defineProps<{
   label?: boolean
   variant?: 'ring' | 'dots'

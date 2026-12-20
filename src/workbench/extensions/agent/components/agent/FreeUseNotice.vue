@@ -16,7 +16,7 @@ const { isAuthInitialized, resolvedUserInfo } = useCurrentUser()
 const dismissed = useSafeLocalStorage(
   () => freeUseNoticeDismissedKey(resolvedUserInfo.value?.id),
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)
@@ -26,7 +26,7 @@ watch(
   (onScreen) => {
     if (onScreen) emit('notice', { action: 'shown', placement })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onDismiss(): void {

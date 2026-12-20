@@ -18,7 +18,7 @@ import {
   VERIFIED_PACK,
   VERIFIED_PACK_ID,
   emptyComfyNodes,
-  registryListResponse
+  registryListResponse,
 } from '@e2e/fixtures/data/managerPackStatus'
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
@@ -31,13 +31,13 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
           ...mockSystemStats,
           system: {
             ...mockSystemStats.system,
-            argv: ['main.py', '--enable-manager']
-          }
-        }
-      })
+            argv: ['main.py', '--enable-manager'],
+          },
+        },
+      }),
     )
     await page.route('**/v2/customnode/installed**', (route) =>
-      route.fulfill({ json: MOCK_INSTALLED_PACKS })
+      route.fulfill({ json: MOCK_INSTALLED_PACKS }),
     )
     await page.route('**/v2/manager/queue/status**', (route) =>
       route.fulfill({
@@ -46,49 +46,49 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
           done_count: 0,
           in_progress_count: 0,
           pending_count: 0,
-          is_processing: false
-        } satisfies ManagerComponents['schemas']['QueueStatus']
-      })
+          is_processing: false,
+        } satisfies ManagerComponents['schemas']['QueueStatus'],
+      }),
     )
     await page.route('**/v2/manager/queue/history**', (route) =>
-      route.fulfill({ json: {} })
+      route.fulfill({ json: {} }),
     )
     await page.route('**/v2/customnode/getmappings**', (route) =>
-      route.fulfill({ json: {} })
+      route.fulfill({ json: {} }),
     )
     await page.route('**/v2/customnode/import_fail_info**', (route) =>
-      route.fulfill({ json: {} })
+      route.fulfill({ json: {} }),
     )
     await page.route('**/*.algolia.net/**', (route) =>
-      route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
+      route.fulfill({ json: MOCK_ALGOLIA_RESPONSE }),
     )
     await page.route('**/*.algolianet.com/**', (route) =>
-      route.fulfill({ json: MOCK_ALGOLIA_RESPONSE })
+      route.fulfill({ json: MOCK_ALGOLIA_RESPONSE }),
     )
 
     await page.route('**/api.comfy.org/nodes/search**', (route) =>
-      route.fulfill({ json: registryListResponse })
+      route.fulfill({ json: registryListResponse }),
     )
     await page.route(
       (url) => url.hostname === 'api.comfy.org' && url.pathname === '/nodes',
-      (route) => route.fulfill({ json: registryListResponse })
+      (route) => route.fulfill({ json: registryListResponse }),
     )
     await page.route(`**/api.comfy.org/nodes/${FLAGGED_PACK_ID}`, (route) =>
-      route.fulfill({ json: FLAGGED_PACK })
+      route.fulfill({ json: FLAGGED_PACK }),
     )
     await page.route(`**/api.comfy.org/nodes/${BANNED_PACK_ID}`, (route) =>
-      route.fulfill({ json: BANNED_PACK })
+      route.fulfill({ json: BANNED_PACK }),
     )
     await page.route(`**/api.comfy.org/nodes/${VERIFIED_PACK_ID}`, (route) =>
-      route.fulfill({ json: VERIFIED_PACK })
+      route.fulfill({ json: VERIFIED_PACK }),
     )
     await page.route('**/api.comfy.org/nodes/*/versions/*', (route) => {
       const [, , nodeId, , version] = new URL(
-        route.request().url()
+        route.request().url(),
       ).pathname.split('/')
       const nodeVersion = INSTALLED_VERSIONS.find(
         (candidate) =>
-          candidate.node_id === nodeId && candidate.version === version
+          candidate.node_id === nodeId && candidate.version === version,
       )
       return nodeVersion
         ? route.fulfill({ json: nodeVersion })
@@ -101,27 +101,27 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
             status: 'success',
             identifier: {
               node_id: nodeVersion.node_id ?? '',
-              version: nodeVersion.version ?? ''
+              version: nodeVersion.version ?? '',
             },
-            node_version: nodeVersion
-          }))
-        } satisfies RegistryComponents['schemas']['BulkNodeVersionsResponse']
-      })
+            node_version: nodeVersion,
+          })),
+        } satisfies RegistryComponents['schemas']['BulkNodeVersionsResponse'],
+      }),
     )
     await page.route(
       '**/api.comfy.org/nodes/*/versions/*/comfy-nodes**',
-      (route) => route.fulfill({ json: emptyComfyNodes })
+      (route) => route.fulfill({ json: emptyComfyNodes }),
     )
 
     await new FeatureFlagHelper(page).seedServerFlags({
       extension: {
-        manager: { supports_v4: true, supports_csrf_post: true }
-      }
+        manager: { supports_v4: true, supports_csrf_post: true },
+      },
     })
   })
 
   test('an installed Flagged version reads Active and raises no conflict', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const manager = new ManagerDialog(comfyPage)
     const conflictWarning =
@@ -134,7 +134,7 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
       await expect(badge).toHaveText(/Banned/)
       await expect(badge).not.toHaveText(/Conflicting/)
       await expect(
-        bannedPanel.getByRole('button', { name: conflictWarning })
+        bannedPanel.getByRole('button', { name: conflictWarning }),
       ).toBeVisible()
     })
 
@@ -142,18 +142,18 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
 
     await expect(panel.getByRole('alert')).toHaveText('Active')
     await expect(
-      panel.getByRole('button', { name: conflictWarning })
+      panel.getByRole('button', { name: conflictWarning }),
     ).toHaveCount(0)
     await expect(
-      panel.getByRole('switch', { name: 'Enable or disable pack' })
+      panel.getByRole('switch', { name: 'Enable or disable pack' }),
     ).toBeEnabled()
     await expect(
-      panel.getByRole('img', { name: enMessages.manager.status.verified })
+      panel.getByRole('img', { name: enMessages.manager.status.verified }),
     ).toHaveCount(0)
   })
 
   test('marks the installed Active version verified while the latest is Flagged', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const manager = new ManagerDialog(comfyPage)
 
@@ -164,7 +164,7 @@ test.describe('Manager pack status', { tag: '@ui' }, () => {
 
     await test.step('Read why this release is Verified', async () => {
       const verified = manager.infoPanel.getByRole('img', {
-        name: enMessages.manager.status.verified
+        name: enMessages.manager.status.verified,
       })
       await verified.hover()
       const tooltips = new Tooltip(comfyPage.page)

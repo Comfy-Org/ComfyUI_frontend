@@ -9,18 +9,18 @@ function diagnosticText(error: unknown): string {
 
 export function provesRefIsMissing(error: unknown): boolean {
   return /(?:not our ref|couldn't find remote ref|unadvertised object)/i.test(
-    diagnosticText(error)
+    diagnosticText(error),
   )
 }
 
 export function provesRequirementIsUnsatisfiable(
   error: unknown,
-  expectedRequirement: string
+  expectedRequirement: string,
 ): boolean {
   const diagnostic = diagnosticText(error)
   const escaped = expectedRequirement.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return new RegExp(
     `(?:Could not find a version that satisfies the requirement|No matching distribution found for)\\s+${escaped}(?:\\s|\\(|$)`,
-    'i'
+    'i',
   ).test(diagnostic)
 }

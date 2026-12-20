@@ -15,24 +15,24 @@ const {
   mockAdapter,
   mockGetNodeById,
   scheduledFrame,
-  dragCandidate
+  dragCandidate,
 } = vi.hoisted(() => {
   const capturedHandlers: Record<string, (...args: unknown[]) => void> = {}
   const mockLinkConnector = {
     isConnecting: false,
     state: { snapLinksPos: null as [number, number] | null },
-    events: {}
+    events: {},
   }
   return {
     capturedOnPan: {
-      current: null as ((dx: number, dy: number) => void) | null
+      current: null as ((dx: number, dy: number) => void) | null,
     },
     capturedAutoPan: {
       current: null as {
         updatePointer: ReturnType<typeof vi.fn>
         start: ReturnType<typeof vi.fn>
         stop: ReturnType<typeof vi.fn>
-      } | null
+      } | null,
     },
     capturedHandlers,
     scheduledFrame: { current: null as (() => void) | null },
@@ -49,8 +49,8 @@ const {
       linkConnector: mockLinkConnector,
       isInputValidDrop: vi.fn(() => false),
       isOutputValidDrop: vi.fn(() => false),
-      dropOnCanvas: vi.fn()
-    }
+      dropOnCanvas: vi.fn(),
+    },
   }
 })
 
@@ -63,7 +63,7 @@ vi.mock<unknown>(import('@/renderer/core/canvas/useAutoPan'), () => ({
       capturedOnPan.current = opts.onPan
       capturedAutoPan.current = this
     }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -77,7 +77,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
         events: new EventTarget(),
         getNodeById: mockGetNodeById,
         getLink: () => null,
-        getReroute: () => null
+        getReroute: () => null,
       },
       linkConnector: mockLinkConnector,
       canvas: {
@@ -87,19 +87,19 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
           right: 800,
           bottom: 600,
           width: 800,
-          height: 600
-        })
+          height: 600,
+        }),
       },
-      setDirty: mockSetDirty
-    }
-  }
+      setDirty: mockSetDirty,
+    },
+  },
 }))
 
 vi.mock<unknown>(
   import('@/renderer/core/canvas/links/linkConnectorAdapter'),
   () => ({
-    createLinkConnectorAdapter: () => mockAdapter
-  })
+    createLinkConnectorAdapter: () => mockAdapter,
+  }),
 )
 
 vi.mock<unknown>(
@@ -116,7 +116,7 @@ vi.mock<unknown>(
           get candidate() {
             return dragCandidate.current
           },
-          compatible: new Map()
+          compatible: new Map(),
         },
         beginDrag: vi.fn(),
         endDrag: vi.fn(),
@@ -124,7 +124,7 @@ vi.mock<unknown>(
           cx: number,
           cy: number,
           canX: number,
-          canY: number
+          canY: number,
         ) => {
           pointer.client.x = cx
           pointer.client.y = cy
@@ -135,10 +135,10 @@ vi.mock<unknown>(
           dragCandidate.current = candidate
         }),
         setCompatibleForKey: vi.fn(),
-        clearCompatible: vi.fn()
-      })
+        clearCompatible: vi.fn(),
+      }),
     }
-  }
+  },
 )
 
 vi.mock<unknown>(
@@ -147,10 +147,10 @@ vi.mock<unknown>(
     useSharedCanvasPositionConversion: () => ({
       clientPosToCanvasPos: (pos: [number, number]): [number, number] => [
         pos[0] / (mockDs.scale || 1) - mockDs.offset[0],
-        pos[1] / (mockDs.scale || 1) - mockDs.offset[1]
-      ]
-    })
-  })
+        pos[1] / (mockDs.scale || 1) - mockDs.offset[1],
+      ],
+    }),
+  }),
 )
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
@@ -162,21 +162,21 @@ vi.mock<unknown>(
       nodeId: 'node1',
       index: 0,
       type: 'output',
-      position: { x: 100, y: 200 }
-    })
-  })
+      position: { x: 100, y: 200 },
+    }),
+  }),
 )
 
 vi.mock<unknown>(import('@/renderer/core/layout/slots/slotIdentifier'), () => ({
-  getSlotKey: (...args: unknown[]) => args.join('-')
+  getSlotKey: (...args: unknown[]) => args.join('-'),
 }))
 
 vi.mock<unknown>(
   import('@/renderer/core/canvas/interaction/canvasPointerEvent'),
   () => ({
     toCanvasPointerEvent: (e: PointerEvent) => e,
-    clearCanvasPointerHistory: vi.fn()
-  })
+    clearCanvasPointerHistory: vi.fn(),
+  }),
 )
 
 vi.mock<unknown>(
@@ -191,18 +191,18 @@ vi.mock<unknown>(
       lastHoverNodeId: null,
       lastCandidateKey: null,
       reset: vi.fn(),
-      dispose: vi.fn()
-    })
-  })
+      dispose: vi.fn(),
+    }),
+  }),
 )
 
 vi.mock(import('@/renderer/extensions/vueNodes/utils/eventUtils'), () => ({
-  augmentToCanvasPointerEvent: vi.fn()
+  augmentToCanvasPointerEvent: vi.fn(),
 }))
 
 vi.mock(import('@/renderer/core/canvas/links/linkDropOrchestrator'), () => ({
   resolveSlotTargetCandidate: () => null,
-  resolveNodeSurfaceSlotCandidate: vi.fn(() => null)
+  resolveNodeSurfaceSlotCandidate: vi.fn(() => null),
 }))
 
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -216,7 +216,7 @@ vi.mocked(tryOnScopeDispose).mockImplementation(() => true)
 
 vi.mock<unknown>(import('@/lib/litegraph/src/LLink'), () => ({
   LLink: { getReroutes: () => [] },
-  slotFloatingLinks: () => []
+  slotFloatingLinks: () => [],
 }))
 
 vi.mock(import('@/lib/litegraph/src/canvas/linkSelection'), { spy: true })
@@ -229,8 +229,8 @@ vi.mock<unknown>(import('@/utils/rafBatch'), () => ({
     cancel: () => {
       scheduledFrame.current = null
     },
-    flush: fn
-  })
+    flush: fn,
+  }),
 }))
 
 import { selectSlotLinks } from '@/lib/litegraph/src/canvas/linkSelection'
@@ -242,7 +242,7 @@ function pointerEvent(
   clientX: number,
   clientY: number,
   pointerId = 1,
-  shiftKey = false
+  shiftKey = false,
 ): PointerEvent {
   return fromPartial<PointerEvent>({
     clientX,
@@ -255,7 +255,7 @@ function pointerEvent(
     shiftKey,
     target: document.createElement('div'),
     preventDefault: vi.fn(),
-    stopPropagation: vi.fn()
+    stopPropagation: vi.fn(),
   })
 }
 
@@ -263,7 +263,7 @@ function startDrag(type: 'input' | 'output' = 'output') {
   const { onPointerDown } = useSlotLinkInteraction({
     nodeId: toNodeId('node1'),
     index: 0,
-    type
+    type,
   })
   onPointerDown(pointerEvent(400, 300))
 }
@@ -292,7 +292,7 @@ describe('useSlotLinkInteraction', () => {
     mockGetNodeById.mockImplementation((id: string) => ({
       id,
       inputs: [],
-      outputs: [{ name: 'out', type: '*', links: [] }]
+      outputs: [{ name: 'out', type: '*', links: [] }],
     }))
   })
 
@@ -300,7 +300,7 @@ describe('useSlotLinkInteraction', () => {
     { type: 'output', release: [400, 300], calls: 1 },
     { type: 'input', release: [403, 302], calls: 1 },
     { type: 'output', release: [440, 300], calls: 0 },
-    { type: 'input', release: [400, 340], calls: 0 }
+    { type: 'input', release: [400, 340], calls: 0 },
   ] as const)(
     'a release at $release on an $type selects its links $calls time(s)',
     ({ type, release, calls }) => {
@@ -310,7 +310,7 @@ describe('useSlotLinkInteraction', () => {
       capturedHandlers['pointerup'](pointerEvent(release[0], release[1]))
 
       expect(selectSlotLinks).toHaveBeenCalledTimes(calls)
-    }
+    },
   )
 
   it('a shift click keeps the existing selection', () => {
@@ -318,7 +318,7 @@ describe('useSlotLinkInteraction', () => {
     const { onPointerDown } = useSlotLinkInteraction({
       nodeId: toNodeId('node1'),
       index: 0,
-      type: 'output'
+      type: 'output',
     })
     onPointerDown(pointerEvent(400, 300, 1, true))
 
@@ -358,7 +358,7 @@ describe('useSlotLinkInteraction', () => {
       expect.objectContaining({ id: toNodeId('node1') }),
       'input',
       0,
-      { x: 100, y: 200 }
+      { x: 100, y: 200 },
     )
   })
 
@@ -421,11 +421,11 @@ describe('useSlotLinkInteraction', () => {
               index: 1,
               type: 'input',
               position: { x: 50, y: 60 },
-              bounds: { x: 40, y: 50, width: 20, height: 20 }
+              bounds: { x: 40, y: 50, width: 20, height: 20 },
             },
-            compatible: true
+            compatible: true,
           }
-        : null
+        : null,
     )
     const elementFromPoint = vi
       .spyOn(document, 'elementFromPoint')
@@ -465,7 +465,7 @@ describe('useSlotLinkInteraction', () => {
 
     expect(capturedAutoPan.current!.updatePointer).toHaveBeenCalledWith(
       790,
-      300
+      300,
     )
   })
 

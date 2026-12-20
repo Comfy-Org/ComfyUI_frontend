@@ -51,7 +51,7 @@ const {
   label,
   baseMuted = true,
   overlayMuted = true,
-  startPosition = 50
+  startPosition = 50,
 } = defineProps<{
   baseSrc: string
   overlaySrc: string

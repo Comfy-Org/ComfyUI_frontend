@@ -1,11 +1,11 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promotionUtils'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { app } from '@/scripts/app'
@@ -16,7 +16,7 @@ import { customWidgetsExtension } from './customWidgets'
 
 // Regression coverage for https://github.com/Comfy-Org/ComfyUI/issues/15060
 // (FE-1456): once a Custom Combo node's `choice` widget is promoted through
-// a subgraph boundary (ADR-SUBGRAPH-PROMOTION-0009 link-only promotion), the hidden `index`
+// a subgraph boundary (ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs link-only promotion), the hidden `index`
 // widget must resolve the current *host* value, not the frozen interior
 // widget value.
 const TEST_CUSTOM_COMBO_TYPE = 'test/CustomComboSubgraphPromotion'
@@ -35,7 +35,7 @@ class TestCustomComboNode extends LGraphNode {
 
     const input = this.addInput('choice', 'COMBO')
     this.addWidget('combo', 'choice', '', () => {}, {
-      values: [] as string[]
+      values: [] as string[],
     })
     input.widget = { name: 'choice' }
   }
@@ -55,7 +55,7 @@ class TestCustomComboNodeWithoutInput extends LGraphNode {
     this.addOutput('INDEX', 'INT')
 
     this.addWidget('combo', 'choice', '', () => {}, {
-      values: [] as string[]
+      values: [] as string[],
     })
   }
 }
@@ -69,12 +69,12 @@ describe('CustomCombo index widget after subgraph promotion', () => {
     await customWidgetsExtension.beforeRegisterNodeDef?.(
       TestCustomComboNode,
       { name: 'CustomCombo' } as ComfyNodeDef,
-      app
+      app,
     )
     await customWidgetsExtension.beforeRegisterNodeDef?.(
       TestCustomComboNodeWithoutInput,
       { name: 'CustomCombo' } as ComfyNodeDef,
-      app
+      app,
     )
   })
 
@@ -82,7 +82,7 @@ describe('CustomCombo index widget after subgraph promotion', () => {
     LiteGraph.registerNodeType(TEST_CUSTOM_COMBO_TYPE, TestCustomComboNode)
     LiteGraph.registerNodeType(
       TEST_CUSTOM_COMBO_UNCONVERTED_TYPE,
-      TestCustomComboNodeWithoutInput
+      TestCustomComboNodeWithoutInput,
     )
     resetSubgraphFixtureState()
   })
@@ -113,14 +113,14 @@ describe('CustomCombo index widget after subgraph promotion', () => {
       const result = promoteValueWidgetViaSubgraphInput(
         host,
         comboNode,
-        choiceWidget
+        choiceWidget,
       )
       expect(result.ok).toBe(true)
 
       const hostInput = host.inputs.find(
-        (input) => input._subgraphSlot?.name === 'choice'
+        (input) => input._subgraphSlot?.name === 'choice',
       )
-      if (!hostInput?.widgetId) throw new Error('Missing promoted host input')
+      assert.exists(hostInput?.widgetId, 'Missing promoted host input')
 
       // Change the value via the promoted host widget only -- the
       // interior `choice` widget's own value is intentionally left
@@ -147,7 +147,7 @@ describe('CustomCombo index widget after subgraph promotion', () => {
 
     try {
       const comboNode = LiteGraph.createNode(
-        TEST_CUSTOM_COMBO_UNCONVERTED_TYPE
+        TEST_CUSTOM_COMBO_UNCONVERTED_TYPE,
       )!
       rootGraph.add(comboNode)
 

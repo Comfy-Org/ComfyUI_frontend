@@ -15,7 +15,7 @@ const TRACK_RECT: DOMRect = {
   bottom: 10,
   x: 0,
   y: 0,
-  toJSON: () => ({})
+  toJSON: () => ({}),
 }
 
 const createTrackElement = (): HTMLElement => {
@@ -34,14 +34,14 @@ const createPointerEvent = (
     clientY?: number
     button?: number
     pointerId?: number
-  } = {}
+  } = {},
 ): PointerEvent =>
   new PointerEvent(type, {
     clientX: init.clientX ?? 0,
     clientY: init.clientY ?? 0,
     button: init.button ?? 0,
     pointerId: init.pointerId ?? 1,
-    bubbles: true
+    bubbles: true,
   })
 
 interface HarnessOptions {
@@ -70,7 +70,7 @@ const mountRangeEditor = (opts: HarnessOptions = {}): Harness => {
     opts.track === null ? null : (opts.track ?? createTrackElement())
   const trackRef = ref<HTMLElement | null>(track)
   const modelValue = ref<RangeValue>(
-    opts.initial ?? { min: 20, max: 80, midpoint: 0.5 }
+    opts.initial ?? { min: 20, max: 80, midpoint: 0.5 },
   )
   const valueMin = ref(opts.valueMin ?? 0)
   const valueMax = ref(opts.valueMax ?? 100)
@@ -89,10 +89,10 @@ const mountRangeEditor = (opts: HarnessOptions = {}): Harness => {
         showMidpoint,
         contentInsetX,
         handleCenterOffsetX,
-        onEditEnd: opts.onEditEnd
+        onEditEnd: opts.onEditEnd,
       })
       return () => null
-    }
+    },
   })
   const { unmount } = render(TestComponent)
   if (!api) throw new Error('useRangeEditor did not run')
@@ -104,7 +104,7 @@ const mountRangeEditor = (opts: HarnessOptions = {}): Harness => {
     valueMax,
     showMidpoint,
     api,
-    unmount
+    unmount,
   }
 }
 
@@ -124,7 +124,7 @@ describe('useRangeEditor', () => {
     const original = { ...harness.modelValue.value }
 
     harness.api.handleTrackPointerDown(
-      createPointerEvent('pointerdown', { clientX: 100 })
+      createPointerEvent('pointerdown', { clientX: 100 }),
     )
 
     expect(harness.modelValue.value).toEqual(original)
@@ -135,7 +135,7 @@ describe('useRangeEditor', () => {
     const before = { ...harness.modelValue.value }
 
     harness.api.handleTrackPointerDown(
-      createPointerEvent('pointerdown', { clientX: 100, button: 2 })
+      createPointerEvent('pointerdown', { clientX: 100, button: 2 }),
     )
 
     expect(harness.modelValue.value).toEqual(before)
@@ -145,15 +145,15 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 20 })
+      createPointerEvent('pointerdown', { clientX: 20 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: -500 })
+      createPointerEvent('pointermove', { clientX: -500 }),
     )
 
     expect(harness.modelValue.value.min).toBe(0)
@@ -165,15 +165,15 @@ describe('useRangeEditor', () => {
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
       valueMax: 100,
-      handleCenterOffsetX: 8
+      handleCenterOffsetX: 8,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 32 })
+      createPointerEvent('pointerdown', { clientX: 32 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 92 })
+      createPointerEvent('pointermove', { clientX: 92 }),
     )
 
     expect(harness.modelValue.value.min).toBe(50)
@@ -184,15 +184,15 @@ describe('useRangeEditor', () => {
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
       valueMax: 100,
-      handleCenterOffsetX: 8
+      handleCenterOffsetX: 8,
     })
 
     harness.api.startDrag(
       'max',
-      createPointerEvent('pointerdown', { clientX: 168 })
+      createPointerEvent('pointerdown', { clientX: 168 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 108 })
+      createPointerEvent('pointermove', { clientX: 108 }),
     )
 
     expect(harness.modelValue.value.max).toBe(50)
@@ -204,15 +204,15 @@ describe('useRangeEditor', () => {
       valueMin: 0,
       valueMax: 100,
       contentInsetX: 16,
-      handleCenterOffsetX: 8
+      handleCenterOffsetX: 8,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 40 })
+      createPointerEvent('pointerdown', { clientX: 40 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 92 })
+      createPointerEvent('pointermove', { clientX: 92 }),
     )
 
     expect(harness.modelValue.value.min).toBe(50)
@@ -222,15 +222,15 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
 
     harness.api.startDrag(
       'max',
-      createPointerEvent('pointerdown', { clientX: 160 })
+      createPointerEvent('pointerdown', { clientX: 160 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 9999 })
+      createPointerEvent('pointermove', { clientX: 9999 }),
     )
 
     expect(harness.modelValue.value.max).toBe(100)
@@ -241,15 +241,15 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 50, midpoint: 0.5 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 20 })
+      createPointerEvent('pointerdown', { clientX: 20 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 180 })
+      createPointerEvent('pointermove', { clientX: 180 }),
     )
 
     expect(harness.modelValue.value.min).toBe(50)
@@ -260,15 +260,15 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.25 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
 
     harness.api.startDrag(
       'midpoint',
-      createPointerEvent('pointerdown', { clientX: 100 })
+      createPointerEvent('pointerdown', { clientX: 100 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 100 })
+      createPointerEvent('pointermove', { clientX: 100 }),
     )
 
     const { min, max, midpoint } = harness.modelValue.value
@@ -282,14 +282,14 @@ describe('useRangeEditor', () => {
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
       valueMax: 100,
-      showMidpoint: false
+      showMidpoint: false,
     })
 
     harness.api.handleTrackPointerDown(
-      createPointerEvent('pointerdown', { clientX: 10 })
+      createPointerEvent('pointerdown', { clientX: 10 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 30 })
+      createPointerEvent('pointermove', { clientX: 30 }),
     )
 
     expect(harness.modelValue.value.min).toBe(15)
@@ -301,16 +301,16 @@ describe('useRangeEditor', () => {
       initial: { min: 10, max: 20, midpoint: 0.5 },
       valueMin: 0,
       valueMax: 100,
-      showMidpoint: false
+      showMidpoint: false,
     })
 
     // clientX 100 maps to value 50; midpoint would normally win since it sits
     // mid-range, but showMidpoint=false forces min/max only — max (20) is nearest.
     harness.api.handleTrackPointerDown(
-      createPointerEvent('pointerdown', { clientX: 100 })
+      createPointerEvent('pointerdown', { clientX: 100 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 100 })
+      createPointerEvent('pointermove', { clientX: 100 }),
     )
 
     expect(harness.modelValue.value.midpoint).toBe(0.5)
@@ -321,21 +321,21 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 20 })
+      createPointerEvent('pointerdown', { clientX: 20 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 40 })
+      createPointerEvent('pointermove', { clientX: 40 }),
     )
     harness.trackRef.value!.dispatchEvent(createPointerEvent('pointerup'))
 
     const afterUp = { ...harness.modelValue.value }
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 200 })
+      createPointerEvent('pointermove', { clientX: 200 }),
     )
 
     expect(harness.modelValue.value).toEqual(afterUp)
@@ -347,10 +347,10 @@ describe('useRangeEditor', () => {
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 20 })
+      createPointerEvent('pointerdown', { clientX: 20 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 40 })
+      createPointerEvent('pointermove', { clientX: 40 }),
     )
     expect(onEditEnd).not.toHaveBeenCalled()
 
@@ -362,20 +362,20 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 20 })
+      createPointerEvent('pointerdown', { clientX: 20 }),
     )
     harness.api.startDrag(
       'max',
-      createPointerEvent('pointerdown', { clientX: 160 })
+      createPointerEvent('pointerdown', { clientX: 160 }),
     )
 
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 120 })
+      createPointerEvent('pointermove', { clientX: 120 }),
     )
 
     expect(harness.modelValue.value.max).toBe(60)
@@ -386,13 +386,13 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       valueMin: 0,
-      valueMax: 100
+      valueMax: 100,
     })
     const track = harness.trackRef.value!
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 20 })
+      createPointerEvent('pointerdown', { clientX: 20 }),
     )
 
     const removeSpy = vi.spyOn(track, 'removeEventListener')
@@ -401,7 +401,11 @@ describe('useRangeEditor', () => {
 
     const removedTypes = removeSpy.mock.calls.map(([type]) => type)
     expect(removedTypes).toEqual(
-      expect.arrayContaining(['pointermove', 'pointerup', 'lostpointercapture'])
+      expect.arrayContaining([
+        'pointermove',
+        'pointerup',
+        'lostpointercapture',
+      ]),
     )
   })
 
@@ -411,15 +415,15 @@ describe('useRangeEditor', () => {
       valueMin: 0,
       valueMax: 100,
       showMidpoint: false,
-      contentInsetX: 16
+      contentInsetX: 16,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 16 })
+      createPointerEvent('pointerdown', { clientX: 16 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 16 })
+      createPointerEvent('pointermove', { clientX: 16 }),
     )
 
     expect(harness.modelValue.value.min).toBe(0)
@@ -431,15 +435,15 @@ describe('useRangeEditor', () => {
       valueMin: 0,
       valueMax: 100,
       showMidpoint: false,
-      contentInsetX: 16
+      contentInsetX: 16,
     })
 
     harness.api.startDrag(
       'max',
-      createPointerEvent('pointerdown', { clientX: 184 })
+      createPointerEvent('pointerdown', { clientX: 184 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 184 })
+      createPointerEvent('pointermove', { clientX: 184 }),
     )
 
     expect(harness.modelValue.value.max).toBe(100)
@@ -451,15 +455,15 @@ describe('useRangeEditor', () => {
       valueMin: 0,
       valueMax: 100,
       showMidpoint: false,
-      contentInsetX: 16
+      contentInsetX: 16,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 2 })
+      createPointerEvent('pointerdown', { clientX: 2 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 2 })
+      createPointerEvent('pointermove', { clientX: 2 }),
     )
     expect(harness.modelValue.value.min).toBe(0)
 
@@ -467,10 +471,10 @@ describe('useRangeEditor', () => {
 
     harness.api.startDrag(
       'max',
-      createPointerEvent('pointerdown', { clientX: 198 })
+      createPointerEvent('pointerdown', { clientX: 198 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 198 })
+      createPointerEvent('pointermove', { clientX: 198 }),
     )
     expect(harness.modelValue.value.max).toBe(100)
   })
@@ -479,15 +483,15 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       showMidpoint: false,
-      contentInsetX: NaN
+      contentInsetX: NaN,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 100 })
+      createPointerEvent('pointerdown', { clientX: 100 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 100 })
+      createPointerEvent('pointermove', { clientX: 100 }),
     )
 
     expect(harness.modelValue.value.min).toBe(50)
@@ -497,15 +501,15 @@ describe('useRangeEditor', () => {
     harness = mountRangeEditor({
       initial: { min: 20, max: 80, midpoint: 0.5 },
       showMidpoint: false,
-      contentInsetX: 1000
+      contentInsetX: 1000,
     })
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 50 })
+      createPointerEvent('pointerdown', { clientX: 50 }),
     )
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('pointermove', { clientX: 50 })
+      createPointerEvent('pointermove', { clientX: 50 }),
     )
 
     expect(Number.isFinite(harness.modelValue.value.min)).toBe(true)
@@ -520,7 +524,7 @@ describe('useRangeEditor', () => {
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 40 })
+      createPointerEvent('pointerdown', { clientX: 40 }),
     )
     expect(harness.api.activeHandle.value).toBe('min')
 
@@ -533,12 +537,12 @@ describe('useRangeEditor', () => {
 
     harness.api.startDrag(
       'max',
-      createPointerEvent('pointerdown', { clientX: 160 })
+      createPointerEvent('pointerdown', { clientX: 160 }),
     )
     expect(harness.api.activeHandle.value).toBe('max')
 
     harness.trackRef.value!.dispatchEvent(
-      createPointerEvent('lostpointercapture')
+      createPointerEvent('lostpointercapture'),
     )
     expect(harness.api.activeHandle.value).toBeNull()
   })
@@ -548,7 +552,7 @@ describe('useRangeEditor', () => {
 
     harness.api.startDrag(
       'min',
-      createPointerEvent('pointerdown', { clientX: 40 })
+      createPointerEvent('pointerdown', { clientX: 40 }),
     )
 
     expect(harness.api.activeHandle.value).toBeNull()

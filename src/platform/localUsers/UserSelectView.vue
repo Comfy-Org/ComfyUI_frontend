@@ -58,13 +58,13 @@ const router = useRouter()
 
 const selectedUserId = ref<string>()
 const selectedUser = computed<User | undefined>(() =>
-  userStore.users.find((user) => user.userId === selectedUserId.value)
+  userStore.users.find((user) => user.userId === selectedUserId.value),
 )
 const userOptions = computed(() =>
   userStore.users.map(({ userId, username }) => ({
     name: username,
-    value: userId
-  }))
+    value: userId,
+  })),
 )
 const newUsername = ref('')
 const loginError = ref('')

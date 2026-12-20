@@ -4,46 +4,54 @@ import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { computed, ref } from 'vue'
+import { computed, markRaw, ref } from 'vue'
+
+import { LGraph } from '@/lib/litegraph/src/litegraph'
 
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import {
   isWorkflowNeedsDeploymentDialogOpen,
-  openWorkflowNeedsDeploymentDialog
+  openWorkflowNeedsDeploymentDialog,
 } from '@/platform/workspace/openCustomDeploymentDialog'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
 vi.mock(import('@/platform/workspace/openCustomDeploymentDialog'))
 
+const ROOT = toRootGraphId('9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d')
 const MISSING_NODE_ID = '7'
 const needsDeployment = ref(true)
 
 function hold(
   intent: WorkflowQueueIntent | undefined = { trigger_source: 'button' },
   queueNodeIds?: NodeExecutionId[],
-  submittedNodeIds: string[] = ['1', MISSING_NODE_ID]
+  submittedNodeIds: string[] = ['1', MISSING_NODE_ID],
 ) {
   return heldForCustomBuild(intent, queueNodeIds, (nodeId) =>
-    nodeId === undefined ? true : submittedNodeIds.includes(nodeId)
+    nodeId === undefined ? true : submittedNodeIds.includes(nodeId),
   )
 }
 
 beforeEach(() => {
   needsDeployment.value = true
   vi.mocked(useWorkflowNeedsDeployment).mockReturnValue(
-    computed(() => needsDeployment.value)
+    computed(() => needsDeployment.value),
   )
-  useMissingNodesErrorStore().setMissingNodeTypes([
+  const graph = markRaw(new LGraph())
+  graph.id = ROOT
+  showGraphOnCanvas(graph)
+  useMissingNodesErrorStore().setMissingNodeTypes(ROOT, [
     {
       type: 'rgthree.Seed',
       nodeId: MISSING_NODE_ID,
       cnrId: 'rgthree-comfy',
-      isReplaceable: false
-    }
+      isReplaceable: false,
+    },
   ])
   vi.mocked(isWorkflowNeedsDeploymentDialogOpen).mockReturnValue(false)
   vi.mocked(openWorkflowNeedsDeploymentDialog).mockResolvedValue(true)
@@ -62,9 +70,9 @@ describe('heldForCustomBuild', () => {
     (triggerSource) => {
       expect(hold({ trigger_source: triggerSource })).toBe(true)
       expect(openWorkflowNeedsDeploymentDialog).toHaveBeenCalledExactlyOnceWith(
-        'run_button'
+        'run_button',
       )
-    }
+    },
   )
 
   it.for(['auto_queue', 'unknown', undefined] as const)(
@@ -74,24 +82,24 @@ describe('heldForCustomBuild', () => {
         heldForCustomBuild(
           triggerSource ? { trigger_source: triggerSource } : undefined,
           undefined,
-          () => true
-        )
+          () => true,
+        ),
       ).toBe(false)
       expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('lets a run of selected outputs through', () => {
     expect(
       hold({ trigger_source: 'keybinding' }, [
-        createNodeExecutionId([toNodeId(4)])
-      ])
+        createNodeExecutionId([toNodeId(4)]),
+      ]),
     ).toBe(false)
   })
 
   it('lets the run through when the missing node is not among the nodes sent', () => {
     expect(hold({ trigger_source: 'button' }, undefined, ['1', '5'])).toBe(
-      false
+      false,
     )
     expect(openWorkflowNeedsDeploymentDialog).not.toHaveBeenCalled()
   })
@@ -137,8 +145,8 @@ describe('heldForCustomBuild', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'error_offering_custom_deployment'
-      })
+        errorType: 'error_offering_custom_deployment',
+      }),
     )
   })
 })

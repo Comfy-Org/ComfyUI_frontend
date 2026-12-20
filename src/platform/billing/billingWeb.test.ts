@@ -2,7 +2,7 @@ import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 
 import {
   getBillingWebUrl,
-  normalizeHostedBillingDestination
+  normalizeHostedBillingDestination,
 } from './billingWeb'
 
 describe('normalizeHostedBillingDestination', () => {
@@ -19,7 +19,7 @@ describe('normalizeHostedBillingDestination', () => {
     { case: 'boolean false', value: false },
     { case: 'the string true', value: 'true' },
     { case: 'BILLING_WEB', value: 'BILLING_WEB' },
-    { case: 'billing-web', value: 'billing-web' }
+    { case: 'billing-web', value: 'billing-web' },
   ])('stays on the provider page for $case', ({ value }) => {
     expect(normalizeHostedBillingDestination(value)).toBe('stripe')
   })
@@ -41,7 +41,7 @@ describe('getBillingWebUrl', () => {
   it.for([
     'http://billing.example.com',
     'https://user:password@billing.example.com',
-    'not a URL'
+    'not a URL',
   ])('rejects an unsafe env fallback URL: %s', (url) => {
     vi.stubEnv('VITE_BILLING_WEB_URL', url)
 
@@ -51,7 +51,7 @@ describe('getBillingWebUrl', () => {
   it('prefers the server value over the env fallback', () => {
     useRemoteConfigStore().acceptConfig(
       { billing_web_url: 'https://stagingbilling.comfy.org' },
-      false
+      false,
     )
     vi.stubEnv('VITE_BILLING_WEB_URL', 'http://localhost:5174')
 
@@ -68,7 +68,7 @@ describe('getBillingWebUrl', () => {
   it('fails closed to null when the server value is invalid, ignoring the env fallback', () => {
     useRemoteConfigStore().acceptConfig(
       { billing_web_url: 'http://billing.example.com' },
-      false
+      false,
     )
     vi.stubEnv('VITE_BILLING_WEB_URL', 'https://billing.comfy.org')
 

@@ -7,7 +7,7 @@ function model(name: string, directory: string): ModelFile {
   return {
     name,
     directory,
-    url: `https://example.com/${name.replaceAll('\\', '/')}`
+    url: `https://example.com/${name.replaceAll('\\', '/')}`,
   }
 }
 
@@ -22,11 +22,11 @@ describe('resolveTemplateModelAvailability', () => {
           isComplete: false,
           models: [
             { directory: 'checkpoints', name: 'nested/model.safetensors' },
-            { directory: 'loras', name: 'nested/model.safetensors' }
-          ]
+            { directory: 'loras', name: 'nested/model.safetensors' },
+          ],
         },
-        'Never'
-      )
+        'Never',
+      ),
     ).toEqual([{ model: required, status: 'installed' }])
   })
 
@@ -38,10 +38,10 @@ describe('resolveTemplateModelAvailability', () => {
         [required],
         {
           isComplete: true,
-          models: [{ directory: 'loras', name: required.name }]
+          models: [{ directory: 'loras', name: required.name }],
         },
-        'Never'
-      )
+        'Never',
+      ),
     ).toEqual([{ model: required, status: 'missing' }])
   })
 
@@ -54,13 +54,13 @@ describe('resolveTemplateModelAvailability', () => {
         [installed, unresolved],
         {
           isComplete: false,
-          models: [{ directory: installed.directory, name: installed.name }]
+          models: [{ directory: installed.directory, name: installed.name }],
         },
-        'Never'
-      )
+        'Never',
+      ),
     ).toEqual([
       { model: installed, status: 'installed' },
-      { model: unresolved, status: 'unknown' }
+      { model: unresolved, status: 'unknown' },
     ])
   })
 
@@ -70,32 +70,32 @@ describe('resolveTemplateModelAvailability', () => {
       installed: ['FLUX/flux1-dev.safetensors'],
       expected: {
         status: 'replaced',
-        replacement: 'FLUX/flux1-dev.safetensors'
-      }
+        replacement: 'FLUX/flux1-dev.safetensors',
+      },
     },
     {
       mode: 'Never',
       installed: ['FLUX/flux1-dev.safetensors'],
-      expected: { status: 'missing' }
+      expected: { status: 'missing' },
     },
     {
       mode: 'Exact name',
       installed: ['flux1-dev-bf16.safetensors'],
-      expected: { status: 'missing' }
+      expected: { status: 'missing' },
     },
     {
       mode: 'Alternative quantization',
       installed: ['flux1-dev-bf16.safetensors'],
       expected: {
         status: 'replaced',
-        replacement: 'flux1-dev-bf16.safetensors'
-      }
+        replacement: 'flux1-dev-bf16.safetensors',
+      },
     },
     {
       mode: 'Exact name',
       installed: ['a/flux1-dev.safetensors', 'b/flux1-dev.safetensors'],
-      expected: { status: 'missing' }
-    }
+      expected: { status: 'missing' },
+    },
   ] as const)(
     'resolves $installed under $mode as $expected.status',
     ({ mode, installed, expected }) => {
@@ -109,15 +109,15 @@ describe('resolveTemplateModelAvailability', () => {
             models: [
               ...installed.map((name) => ({
                 directory: 'diffusion_models',
-                name
+                name,
               })),
-              { directory: 'loras', name: 'other/flux1-dev.safetensors' }
-            ]
+              { directory: 'loras', name: 'other/flux1-dev.safetensors' },
+            ],
           },
-          mode
-        )
+          mode,
+        ),
       ).toEqual([{ model: required, ...expected }])
-    }
+    },
   )
 
   it('prefers the installed model over a replacement', () => {
@@ -132,12 +132,12 @@ describe('resolveTemplateModelAvailability', () => {
             { directory: 'diffusion_models', name: required.name },
             {
               directory: 'diffusion_models',
-              name: 'FLUX/flux1-dev.safetensors'
-            }
-          ]
+              name: 'FLUX/flux1-dev.safetensors',
+            },
+          ],
         },
-        'Exact name'
-      )
+        'Exact name',
+      ),
     ).toEqual([{ model: required, status: 'installed' }])
   })
 })

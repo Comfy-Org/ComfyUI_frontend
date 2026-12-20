@@ -19,8 +19,8 @@ describe('getShellLayoutSnapshot', () => {
       getShellLayoutSnapshot({
         view_mode: 'graph',
         is_app_mode: false,
-        right_side_panel_open: false
-      })
+        right_side_panel_open: false,
+      }),
     ).toEqual({
       view_mode: 'graph',
       is_app_mode: false,
@@ -29,7 +29,7 @@ describe('getShellLayoutSnapshot', () => {
       active_sidebar_tab: null,
       right_side_panel_open: false,
       bottom_panel_open: false,
-      open_workflow_tabs: 0
+      open_workflow_tabs: 0,
     })
   })
 
@@ -43,8 +43,8 @@ describe('getShellLayoutSnapshot', () => {
       getShellLayoutSnapshot({
         view_mode: 'app',
         is_app_mode: true,
-        right_side_panel_open: true
-      })
+        right_side_panel_open: true,
+      }),
     ).toEqual({
       view_mode: 'app',
       is_app_mode: true,
@@ -53,7 +53,7 @@ describe('getShellLayoutSnapshot', () => {
       active_sidebar_tab: 'node-library',
       right_side_panel_open: true,
       bottom_panel_open: true,
-      open_workflow_tabs: 3
+      open_workflow_tabs: 3,
     })
   })
 })

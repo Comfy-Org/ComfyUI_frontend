@@ -61,7 +61,7 @@ const generationDefaults = {
   maxTruncationSplitDepth: 3,
   localeFileConcurrency: 3,
   requestConcurrency: 2,
-  maxTranslationRounds: 3
+  maxTranslationRounds: 3,
 } as const
 
 const appTranslationConfig: TranslationPipelineConfig = {
@@ -75,17 +75,17 @@ const appTranslationConfig: TranslationPipelineConfig = {
     {
       code: 'zh',
       name: 'Simplified Chinese',
-      guidance: chineseSimplifiedGuidance
+      guidance: chineseSimplifiedGuidance,
     },
     {
       code: 'zh-TW',
       name: 'Traditional Chinese (Taiwan)',
-      guidance: chineseTraditionalGuidance
+      guidance: chineseTraditionalGuidance,
     },
     {
       code: 'ru',
       name: 'Russian',
-      pluralFormCount: RUSSIAN_PLURAL_FORM_COUNT
+      pluralFormCount: RUSSIAN_PLURAL_FORM_COUNT,
     },
     { code: 'ja', name: 'Japanese' },
     { code: 'ko', name: 'Korean' },
@@ -97,10 +97,10 @@ const appTranslationConfig: TranslationPipelineConfig = {
     { code: 'fa', name: 'Persian', guidance: persianGuidance },
     { code: 'he', name: 'Hebrew', guidance: hebrewGuidance },
     { code: 'it', name: 'Italian' },
-    { code: 'de', name: 'German', guidance: germanGuidance }
-  ]
+    { code: 'de', name: 'German', guidance: germanGuidance },
+  ],
 }
 
 export const translationTargets = {
-  app: appTranslationConfig
+  app: appTranslationConfig,
 } as const satisfies Record<string, TranslationPipelineConfig>

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,15 +8,15 @@ test.describe(
   { tag: ['@vue-nodes', '@widget'] },
   () => {
     test('saving and reloading preserves values and unused-slot visibility', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const mod = comfyPage.vueNodes.getWidgetByName(
         'RefMod Loader Compatibility',
-        'mod_1'
+        'mod_1',
       )
       const unused = comfyPage.vueNodes.getWidgetByName(
         'RefMod Loader Compatibility',
-        'mod_8'
+        'mod_8',
       )
 
       await test.step('Load the workflow and verify its initial state', async () => {
@@ -32,7 +32,7 @@ test.describe(
 
       await test.step('Verify values and unused-slot visibility survive reload', async () => {
         const node = await comfyPage.nodeOps.getNodeRefByType(
-          'DevToolsRefModLoader'
+          'DevToolsRefModLoader',
         )
         const selected = await node.getWidgetByName('mod_1')
         const strength = await node.getWidgetByName('strength_1')
@@ -43,5 +43,5 @@ test.describe(
         await softExpect(unused).toBeHidden()
       })
     })
-  }
+  },
 )

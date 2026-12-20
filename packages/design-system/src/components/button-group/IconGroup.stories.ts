@@ -7,8 +7,8 @@ const meta: Meta<typeof IconGroup> = {
   title: 'Components/Button/IconGroup',
   component: IconGroup,
   parameters: {
-    layout: 'centered'
-  }
+    layout: 'centered',
+  },
 }
 export default meta
 
@@ -29,6 +29,6 @@ export const Basic: Story = {
           <i class="icon-[lucide--external-link]" />
         </Button>
       </IconGroup>
-    `
-  })
+    `,
+  }),
 }

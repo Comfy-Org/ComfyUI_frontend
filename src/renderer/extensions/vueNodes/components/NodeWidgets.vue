@@ -74,14 +74,14 @@ onErrorCaptured((error) => {
 
 const fallbackWidgetModel = useProcessedWidgets(
   () => nodeData,
-  () => widgetIds
+  () => widgetIds,
 )
 const widgetModel = computed(
   () =>
     processedWidgetModel ?? {
       processedWidgets: fallbackWidgetModel.processedWidgets.value,
       nodeType: fallbackWidgetModel.nodeType.value,
-      canSelectInputs: fallbackWidgetModel.canSelectInputs.value
-    }
+      canSelectInputs: fallbackWidgetModel.canSelectInputs.value,
+    },
 )
 </script>

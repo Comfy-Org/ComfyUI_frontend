@@ -15,7 +15,7 @@ test.describe(
   () => {
     test('keeps the title typed before the first send once the chat has a thread', async ({
       agentPanel,
-      postedMessages
+      postedMessages,
     }) => {
       await agentPanel.open()
       const titleButton = (name: string) =>
@@ -24,7 +24,7 @@ test.describe(
       await test.step('rename the blank chat before sending', async () => {
         await titleButton(enMessages.agent.newChatTitle).click()
         const editor = agentPanel.chatControls.getByRole('textbox', {
-          name: enMessages.g.rename
+          name: enMessages.g.rename,
         })
         await editor.fill(TYPED_TITLE)
         await editor.press('Enter')
@@ -41,12 +41,12 @@ test.describe(
       await test.step('the accepted chat keeps the typed title', async () => {
         await expect(
           agentPanel.chatControls.getByRole('button', {
-            name: enMessages.agent.chatOptions
-          })
+            name: enMessages.agent.chatOptions,
+          }),
         ).toBeVisible()
         await expect(titleButton(TYPED_TITLE)).toBeVisible()
         await expect(titleButton(PROMPT)).toHaveCount(0)
       })
     })
-  }
+  },
 )

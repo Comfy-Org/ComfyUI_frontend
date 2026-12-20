@@ -17,14 +17,14 @@ import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import type { BillingScopeContext } from './billingScope'
 import { sameBillingScope } from './billingScope'
 import {
   readBillingErrorCode,
   readBillingErrorDetails,
-  readBillingErrorMessage
+  readBillingErrorMessage,
 } from './billingErrorBody'
 import { codeForHttpStatus } from './httpStatus'
 
@@ -35,7 +35,7 @@ import { codeForHttpStatus } from './httpStatus'
  */
 const ABANDONED = {
   status: 'error',
-  code: 'REQUEST_FAILED'
+  code: 'REQUEST_FAILED',
 } as const satisfies BillingResult<never>
 
 export type ParsedBillingBody<T> =
@@ -49,7 +49,7 @@ export interface ValidatedBillingResponse<T> {
 }
 
 export function matchesScopedRead<
-  T extends { readonly context: BillingScopeContext }
+  T extends { readonly context: BillingScopeContext },
 >(read: T | undefined, context: BillingScopeContext): read is T {
   return (
     read !== undefined &&
@@ -59,7 +59,7 @@ export function matchesScopedRead<
 }
 
 function readRetryAfterSeconds(
-  response: Pick<BillingHttpResponse, 'header'>
+  response: Pick<BillingHttpResponse, 'header'>,
 ): number | undefined {
   const value = response.header('Retry-After')?.trim()
   return value && /^\d+$/.test(value) ? Number(value) : undefined
@@ -68,7 +68,7 @@ function readRetryAfterSeconds(
 export async function readValidatedBillingResponse<T>(
   transport: BillingTransport,
   request: BillingRequest,
-  parse: (body: unknown) => ParsedBillingBody<T>
+  parse: (body: unknown) => ParsedBillingBody<T>,
 ): Promise<BillingResult<ValidatedBillingResponse<T>>> {
   const response = await transport(request)
   if (response.status === 'error') return response
@@ -86,7 +86,7 @@ export async function readValidatedBillingResponse<T>(
       ...(serverCode === undefined ? {} : { serverCode }),
       ...(serverMessage === undefined ? {} : { serverMessage }),
       ...(details === undefined ? {} : { details }),
-      ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds })
+      ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     }
   }
 
@@ -100,7 +100,7 @@ export async function readValidatedBillingResponse<T>(
 
 export function releaseOnAbort<T>(
   shared: Promise<BillingResult<T>>,
-  signal: AbortSignal | undefined
+  signal: AbortSignal | undefined,
 ): Promise<BillingResult<T>> {
   if (signal === undefined) return shared.catch(() => ABANDONED)
   // An 'abort' listener never fires for a signal that is already aborted, so
@@ -122,7 +122,7 @@ export function releaseOnAbort<T>(
       () => {
         signal.removeEventListener('abort', onAbort)
         resolve(ABANDONED)
-      }
+      },
     )
   })
 }

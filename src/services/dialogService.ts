@@ -12,7 +12,7 @@ import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
 import {
   servedRunRefusal,
-  withRefusalReason
+  withRefusalReason,
 } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { RunErrorMessageSource } from '@/platform/workflowErrors/errorCatalog/types'
 import type { PromptError } from '@comfyorg/api-client/types'
@@ -22,11 +22,11 @@ import { useDialogStore } from '@/stores/dialogStore'
 import type {
   ConfirmOptions,
   CoreDialogService,
-  ExecutionErrorDialogInput
+  ExecutionErrorDialogInput,
 } from '@/services/dialogServiceTypes'
 import type {
   DialogComponentProps,
-  ShowDialogOptions
+  ShowDialogOptions,
 } from '@/stores/dialogStore'
 import { cloudValidationErrorOf } from '@/utils/executionErrorUtil'
 
@@ -40,7 +40,7 @@ function getCatalogPromptError(value: unknown): PromptError | null {
   const {
     type = 'error',
     message = '',
-    details = ''
+    details = '',
   }: Record<string, unknown> = value
   return typeof type === 'string' &&
     typeof message === 'string' &&
@@ -56,7 +56,7 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
   const promptError = getCatalogPromptError(parsed.data.error)
   const { flags } = useFeatureFlags()
   const nodeErrors: Record<string, unknown> = isPlainObject(
-    parsed.data.node_errors
+    parsed.data.node_errors,
   )
     ? parsed.data.node_errors
     : {}
@@ -71,12 +71,12 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
                 ? withRefusalReason(
                     promptError,
                     servedRunRefusal(response, {
-                      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled
-                    })
+                      readsBudgetCaps: flags.workspaceBudgetsHardCapsEnabled,
+                    }),
                   )
                 : promptError,
-            isCloud
-          }
+            isCloud,
+          },
         ]
       : []),
     ...Object.entries(nodeErrors).flatMap(([nodeId, value]) => {
@@ -89,7 +89,7 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
         if (!error) return []
 
         const extraInfo: Record<string, unknown> = isPlainObject(
-          value.extra_info
+          value.extra_info,
         )
           ? value.extra_info
           : {}
@@ -103,17 +103,17 @@ function getPromptErrorSources(response: unknown): RunErrorMessageSource[] {
                 input_name:
                   typeof extraInfo.input_name === 'string'
                     ? extraInfo.input_name
-                    : undefined
-              }
+                    : undefined,
+              },
             },
             nodeDisplayName:
               typeof node.class_type === 'string'
                 ? `${node.class_type} (#${nodeId})`
-                : `#${nodeId}`
-          }
+                : `#${nodeId}`,
+          },
         ]
       })
-    })
+    }),
   ]
 }
 
@@ -133,13 +133,13 @@ const promptTails = new Map<string, Promise<unknown>>()
 
 export function enqueuePrompt<T>(
   key: string,
-  show: (resolve: (value: T) => void) => void
+  show: (resolve: (value: T) => void) => void,
 ): Promise<T> {
   const tail = promptTails.get(key) ?? Promise.resolve()
   const result = tail.then(() => new Promise<T>(show))
   const settled = result.then(
     () => undefined,
-    () => undefined
+    () => undefined,
   )
   promptTails.set(key, settled)
   void settled.then(() => {
@@ -161,8 +161,8 @@ export const useDialogService = (): CoreDialogService => {
             {
               kind: 'execution',
               error: executionError,
-              nodeDisplayName: executionError.node_type ?? ''
-            }
+              nodeDisplayName: executionError.node_type ?? '',
+            },
           ],
       error: {
         exceptionType: executionError.exception_type,
@@ -170,8 +170,8 @@ export const useDialogService = (): CoreDialogService => {
         nodeId: executionError.node_id?.toString(),
         nodeType: executionError.node_type ?? undefined,
         traceback: executionError.traceback?.join('\n') ?? '',
-        reportType: 'graphExecutionError'
-      }
+        reportType: 'graphExecutionError',
+      },
     }
 
     dialogStore.showDialog({
@@ -183,10 +183,10 @@ export const useDialogService = (): CoreDialogService => {
         onClose: () => {
           useTelemetry()?.trackUiButtonClicked({
             button_id: 'error_dialog_closed',
-            element_group: 'error_dialog'
+            element_group: 'error_dialog',
           })
-        }
-      }
+        },
+      },
     })
   }
 
@@ -203,7 +203,7 @@ export const useDialogService = (): CoreDialogService => {
     return {
       errorMessage: formatDialogError(error),
       stackTrace: error.stack,
-      extensionFile
+      extensionFile,
     }
   }
 
@@ -217,7 +217,7 @@ export const useDialogService = (): CoreDialogService => {
     options: {
       title?: string
       reportType?: string
-    } = {}
+    } = {},
   ) {
     const errorProps: {
       errorMessage: string
@@ -227,7 +227,7 @@ export const useDialogService = (): CoreDialogService => {
       error instanceof Error
         ? parseError(error)
         : {
-            errorMessage: String(error)
+            errorMessage: String(error),
           }
 
     const props: ComponentAttrs<typeof ErrorDialogContent> = {
@@ -240,8 +240,8 @@ export const useDialogService = (): CoreDialogService => {
         exceptionMessage: errorProps.errorMessage,
         extensionFile: errorProps.extensionFile,
         traceback: errorProps.stackTrace ?? t('errorDialog.noStackTrace'),
-        reportType: options.reportType
-      }
+        reportType: options.reportType,
+      },
     }
 
     dialogStore.showDialog({
@@ -253,10 +253,10 @@ export const useDialogService = (): CoreDialogService => {
         onClose: () => {
           useTelemetry()?.trackUiButtonClicked({
             button_id: 'error_dialog_closed',
-            element_group: 'error_dialog'
+            element_group: 'error_dialog',
           })
-        }
-      }
+        },
+      },
     })
   }
 
@@ -264,7 +264,7 @@ export const useDialogService = (): CoreDialogService => {
     title,
     message,
     defaultValue = '',
-    placeholder
+    placeholder,
   }: {
     title: string
     message: string
@@ -282,14 +282,14 @@ export const useDialogService = (): CoreDialogService => {
           onConfirm: (value: string) => {
             resolve(value)
           },
-          placeholder
+          placeholder,
         },
         dialogComponentProps: {
           size: 'md',
           onRemoved: () => {
             resolve(null)
-          }
-        }
+          },
+        },
       })
     })
   }
@@ -307,7 +307,7 @@ export const useDialogService = (): CoreDialogService => {
     hint,
     denyLabel,
     confirmLabel,
-    key = GLOBAL_PROMPT_KEY
+    key = GLOBAL_PROMPT_KEY,
   }: ConfirmOptions): Promise<boolean | null> {
     const show = (resolve: (value: boolean | null) => void) => {
       const options: ShowDialogOptions = {
@@ -321,12 +321,12 @@ export const useDialogService = (): CoreDialogService => {
           onConfirm: resolve,
           hint,
           denyLabel,
-          confirmLabel
+          confirmLabel,
         },
         dialogComponentProps: {
           size: 'md',
-          onRemoved: () => resolve(null)
-        }
+          onRemoved: () => resolve(null),
+        },
       }
 
       dialogStore.showDialog(options)
@@ -349,7 +349,7 @@ export const useDialogService = (): CoreDialogService => {
   function showExtensionDialog(options: ShowDialogOptions & { key: string }) {
     return {
       dialog: dialogStore.showExtensionDialog(options),
-      closeDialog: () => dialogStore.closeDialog({ key: options.key })
+      closeDialog: () => dialogStore.closeDialog({ key: options.key }),
     }
   }
 
@@ -361,22 +361,22 @@ export const useDialogService = (): CoreDialogService => {
   }) {
     const layoutDefaultProps: DialogComponentProps = {
       headless: true,
-      closable: true
+      closable: true,
     }
 
     return dialogStore.showDialog({
       ...options,
       dialogComponentProps: merge(
         layoutDefaultProps,
-        options.dialogComponentProps || {}
-      )
+        options.dialogComponentProps || {},
+      ),
     })
   }
 
   function showSmallLayoutDialog(
     options: Omit<ShowDialogOptions, 'dialogComponentProps'> & {
       dialogComponentProps?: DialogComponentProps
-    }
+    },
   ) {
     const { dialogComponentProps: callerProps, ...rest } = options
 
@@ -386,8 +386,8 @@ export const useDialogService = (): CoreDialogService => {
         closable: true,
         flush: true,
         size: 'fit',
-        ...callerProps
-      }
+        ...callerProps,
+      },
     })
   }
 
@@ -398,11 +398,11 @@ export const useDialogService = (): CoreDialogService => {
     confirm,
     showExtensionDialog,
     showLayoutDialog,
-    showSmallLayoutDialog
+    showSmallLayoutDialog,
   }
 }
 
 export type {
   ExecutionErrorDialogInput,
-  ExtensionDialogService
+  ExtensionDialogService,
 } from '@/services/dialogServiceTypes'

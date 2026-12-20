@@ -7,13 +7,13 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import {
   ingestApiClient,
-  requestAuth
+  requestAuth,
 } from '@/platform/remote/ingest/ingestApi'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import {
   getHostProactiveGreetingAdmission,
   requiresHostProactiveGreetingAdmission,
-  subscribeToHostProactiveGreetingAdmission
+  subscribeToHostProactiveGreetingAdmission,
 } from '@/platform/telemetry/hostProactiveGreeting'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 import { isCloud } from '@/platform/distribution/types'
@@ -23,12 +23,12 @@ import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { AgentGreetingAssignment } from '@/workbench/extensions/agent/types/proactiveGreeting'
 
 const assignmentConfig = zGetFeaturesResponse.pick({
-  agent_proactive_greeting_assignment: true
+  agent_proactive_greeting_assignment: true,
 })
 
 export function resolveProactiveGreetingAssignment(
   config: unknown,
-  identity: { userId: string | null; workspaceId: string | null }
+  identity: { userId: string | null; workspaceId: string | null },
 ): AgentGreetingAssignment | undefined {
   if (!identity.userId || !identity.workspaceId) return
   const parsed = assignmentConfig.safeParse(config)
@@ -47,13 +47,13 @@ export function resolveProactiveGreetingAssignment(
     control: 'A',
     generic: 'B',
     'canvas-prefill': 'C',
-    'canvas-only': 'D'
+    'canvas-only': 'D',
   } as const
   return {
     userId: assignment.user_id,
     workspaceId: assignment.workspace_id,
     variant: variants[assignment.variant],
-    telemetry: { ...assignment }
+    telemetry: { ...assignment },
   }
 }
 
@@ -67,7 +67,7 @@ type AssignmentLoadFailure = 'failed'
 async function verifyHostFirebaseUser(
   userId: string,
   firebaseUser: () => User | null,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<true | AssignmentLoadFailure | undefined> {
   const user = firebaseUser()
   if (signal.aborted || user?.uid !== userId) return
@@ -82,7 +82,7 @@ async function verifyHostFirebaseUser(
   const admission = await getHostProactiveGreetingAdmission(
     userId,
     token,
-    signal
+    signal,
   )
   if (admission === 'allowed' && !isStale()) return true
 }
@@ -90,7 +90,7 @@ async function verifyHostFirebaseUser(
 async function readLocalAssignment(
   userId: string,
   workspaceId: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<AgentGreetingAssignment | AssignmentLoadFailure | undefined> {
   let auth: Awaited<ReturnType<typeof requestAuth>>
   try {
@@ -105,14 +105,14 @@ async function readLocalAssignment(
     response = await ingestApiClient.get<unknown>(url, {
       ...auth,
       signal,
-      timeout: 10_000
+      timeout: 10_000,
     })
   } catch {
     return 'failed'
   }
   return resolveProactiveGreetingAssignment(response.data, {
     userId,
-    workspaceId
+    workspaceId,
   })
 }
 
@@ -120,13 +120,13 @@ async function loadHostAssignment(
   userId: string,
   workspaceId: string,
   firebaseUser: () => User | null,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<HostAssignment | AssignmentLoadFailure | undefined> {
   const isAborted = (): boolean => signal.aborted
   const admission = await getHostProactiveGreetingAdmission(
     userId,
     undefined,
-    signal
+    signal,
   )
   if (isAborted() || admission === 'denied') return
   if (isCloud) {
@@ -146,7 +146,7 @@ async function loadHostAssignment(
 
 function sameAssignment(
   current: AgentGreetingAssignment | undefined,
-  previous: AgentGreetingAssignment | undefined
+  previous: AgentGreetingAssignment | undefined,
 ): boolean {
   if (!current || !previous) return false
   return (
@@ -169,13 +169,13 @@ export function useProactiveGreetingAssignment() {
     reportError(new Error('Failed to load proactive greeting assignment'), {
       surface: 'agent',
       errorType: 'failure_loading_agent_proactive_assignment',
-      level: 'warning'
-    })
+      level: 'warning',
+    }),
   )
   const hostAssignment = shallowRef<HostAssignment>()
   const identity = computed(() => ({
     userId: resolvedUserInfo.value?.id ?? null,
-    workspaceId: workspace.activeWorkspaceId ?? null
+    workspaceId: workspace.activeWorkspaceId ?? null,
   }))
   const admissionRevision = ref(0)
   const unsubscribe = requiresHostAdmission
@@ -191,7 +191,7 @@ export function useProactiveGreetingAssignment() {
         () => identity.value.workspaceId,
         () => panel.isOpen,
         firebaseUser,
-        admissionRevision
+        admissionRevision,
       ],
       async ([userId, workspaceId, open], _, onCleanup) => {
         hostAssignment.value = undefined
@@ -202,13 +202,13 @@ export function useProactiveGreetingAssignment() {
           userId,
           workspaceId,
           firebaseUser,
-          controller.signal
+          controller.signal,
         )
         if (controller.signal.aborted) return
         if (admitted === 'failed') return reportAssignmentFailure()
         hostAssignment.value = admitted
       },
-      { immediate: true, flush: 'sync' }
+      { immediate: true, flush: 'sync' },
     )
   }
   function currentAssignment(): AgentGreetingAssignment | undefined {
@@ -224,7 +224,7 @@ export function useProactiveGreetingAssignment() {
     if (!remoteConfigStore.isAuthenticatedConfigLoaded) return
     return resolveProactiveGreetingAssignment(
       remoteConfigStore.config,
-      identity.value
+      identity.value,
     )
   }
 

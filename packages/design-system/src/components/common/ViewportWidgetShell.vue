@@ -31,7 +31,7 @@
         :class="
           cn(
             'pointer-events-auto flex h-10 items-center gap-1 bg-popover px-2',
-            bottomClass
+            bottomClass,
           )
         "
         @wheel.stop

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { readFileSync } from 'fs'
 
 import { expect } from '@playwright/test'
@@ -51,7 +52,7 @@ type NodeRef = NonNullable<
 
 const getRequiredFirstNodeRef = async (
   comfyPage: ComfyPage,
-  message: string
+  message: string,
 ): Promise<NodeRef> => {
   const node = await comfyPage.nodeOps.getFirstNodeRef()
   expect(node, message).toBeDefined()
@@ -62,7 +63,7 @@ const getRequiredFirstNodeRef = async (
 const makeActivePathStale = async (
   comfyPage: ComfyPage,
   staleWorkflowName: string,
-  activeWorkflowName: string
+  activeWorkflowName: string,
 ) => {
   // Intentionally desync ActivePath from OpenPaths to exercise stale pointer recovery.
   await comfyPage.page.evaluate(
@@ -78,14 +79,14 @@ const makeActivePathStale = async (
       const activePathKey = findStorageKey('Comfy.Workflow.ActivePath:')
       const openPathsKey = findStorageKey('Comfy.Workflow.OpenPaths:')
       const activePointer = JSON.parse(
-        window.sessionStorage.getItem(activePathKey)!
+        window.sessionStorage.getItem(activePathKey)!,
       ) as { path: string }
       const openPointer = JSON.parse(
-        window.sessionStorage.getItem(openPathsKey)!
+        window.sessionStorage.getItem(openPathsKey)!,
       ) as { paths: string[]; activeIndex: number }
       const pathForName = (name: string) => {
         const path = openPointer.paths.find((candidate) =>
-          candidate.endsWith(`${name}.json`)
+          candidate.endsWith(`${name}.json`),
         )
         if (!path) throw new Error(`Missing stored path for ${name}`)
         return path
@@ -99,26 +100,26 @@ const makeActivePathStale = async (
 
       window.sessionStorage.setItem(
         activePathKey,
-        JSON.stringify(activePointer)
+        JSON.stringify(activePointer),
       )
       window.sessionStorage.setItem(openPathsKey, JSON.stringify(openPointer))
     },
-    [staleWorkflowName, activeWorkflowName]
+    [staleWorkflowName, activeWorkflowName],
   )
 }
 
 async function getNodeOutputImageCount(
   comfyPage: ComfyPage,
-  nodeId: string
+  nodeId: string,
 ): Promise<number> {
   return await comfyPage.page.evaluate(
     (id) => window.app!.nodeOutputs[id]?.images?.length ?? 0,
-    nodeId
+    nodeId,
   )
 }
 
 async function getWidgetValueSnapshot(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<Record<string, Array<{ name: string; value: unknown }>>> {
   return await comfyPage.page.evaluate(() => {
     const nodes = window.app!.graph.nodes
@@ -127,7 +128,7 @@ async function getWidgetValueSnapshot(
       if (node.widgets && node.widgets.length > 0) {
         results[node.id] = node.widgets.map((w) => ({
           name: w.name,
-          value: w.value
+          value: w.value,
         }))
       }
     }
@@ -149,9 +150,9 @@ async function getLinkEndpoints(comfyPage: ComfyPage) {
           String(link.origin_id),
           link.origin_slot,
           String(link.target_id),
-          link.target_slot
-        ] as const
-    )
+          link.target_slot,
+        ] as const,
+    ),
   )
 }
 
@@ -173,11 +174,11 @@ async function getPersistenceSnapshot(comfyPage: ComfyPage) {
       pos: node.pos,
       size: node.size,
       flags: node.flags,
-      widgets_values: node.widgets_values
+      widgets_values: node.widgets_values,
     })),
     links: workflow.links,
     groups: workflow.groups,
-    reroutes: workflow.extra?.reroutes
+    reroutes: workflow.extra?.reroutes,
   }
 }
 
@@ -190,7 +191,7 @@ async function enrichPersistenceWorkflow(comfyPage: ComfyPage) {
     pos: [node.pos[0], node.pos[1] + 700] as [number, number],
     flags: index === 0 ? { ...node.flags, collapsed: true } : node.flags,
     inputs: node.inputs?.map((input) => ({ ...input, link: null })),
-    outputs: node.outputs?.map((output) => ({ ...output, links: [] }))
+    outputs: node.outputs?.map((output) => ({ ...output, links: [] })),
   }))
   workflow.nodes.push(...extraNodes)
   workflow.groups = [
@@ -200,7 +201,7 @@ async function enrichPersistenceWorkflow(comfyPage: ComfyPage) {
       bounding: [380, 150, 500, 450],
       color: '#3f789e',
       font_size: 24,
-      flags: {}
+      flags: {},
     },
     {
       id: 2,
@@ -208,15 +209,15 @@ async function enrichPersistenceWorkflow(comfyPage: ComfyPage) {
       bounding: [380, 850, 500, 450],
       color: '#3f789e',
       font_size: 24,
-      flags: {}
-    }
+      flags: {},
+    },
   ]
   await comfyPage.workflow.loadGraphData(workflow)
 }
 
 test.describe('Workflow Persistence', () => {
   test.use({
-    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' }
+    initialSettings: { 'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar' },
   })
 
   test.afterEach(async ({ comfyPage }) => {
@@ -225,13 +226,13 @@ test.describe('Workflow Persistence', () => {
 
   for (const vueNodesEnabled of [false, true]) {
     test(`pinned node stays fixed across save and reload, then unpins durably with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(30_000)
 
       await comfyPage.settings.setSetting(
         'Comfy.VueNodes.Enabled',
-        vueNodesEnabled
+        vueNodesEnabled,
       )
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
       await fitToViewInstant(comfyPage)
@@ -278,7 +279,7 @@ test.describe('Workflow Persistence', () => {
 
     if (!vueNodesEnabled)
       test('unsaved current workflow restores its autosaved graph value after refresh', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.settings.setSetting('Comfy.VueNodes.Enabled', false)
         await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
@@ -295,46 +296,46 @@ test.describe('Workflow Persistence', () => {
         await comfyPage.page.keyboard.press('Enter')
         await expect.poll(() => seed.getValue()).toBe(restoredSeed)
         await comfyPage.workflow.waitForDraftIndexUpdatedSince(
-          draftSaveStartedAt
+          draftSaveStartedAt,
         )
 
         await comfyPage.workflow.reloadAndWaitForApp()
         const restoredNode = await comfyPage.nodeOps.getNodeRefById(3)
         await expect
           .poll(async () =>
-            (await restoredNode.getWidgetByName('seed')).getValue()
+            (await restoredNode.getWidgetByName('seed')).getValue(),
           )
           .toBe(restoredSeed)
       })
 
     test(`missing custom node keeps its placeholder and endpoint tuples with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.VueNodes.Enabled',
-        vueNodesEnabled
+        vueNodesEnabled,
       )
       await comfyPage.settings.setSetting(
         'Comfy.RightSidePanel.ShowErrorsTab',
-        true
+        true,
       )
       await comfyPage.workflow.loadWorkflow('missing/named_unknown_connected')
       await dismissErrorOverlay(comfyPage)
 
       const expectedLinks = [
         [1, 10, 0, 1, 0, 'IMAGE'],
-        [2, 1, 0, 11, 0, 'IMAGE']
+        [2, 1, 0, 11, 0, 'IMAGE'],
       ]
       const assertMissingGraph = async () => {
         const snapshot = await getPersistenceSnapshot(comfyPage)
         expect(snapshot.links).toEqual(expectedLinks)
         expect(snapshot.nodes.find((node) => node.id === 1)).toMatchObject({
           type: 'UNKNOWN NODE',
-          widgets_values: ['preserve this missing-pack value']
+          widgets_values: ['preserve this missing-pack value'],
         })
         if (vueNodesEnabled) {
           await expect(comfyPage.vueNodes.getNodeInnerWrapper('1')).toHaveClass(
-            /ring-warning/
+            /ring-warning/,
           )
         }
       }
@@ -352,12 +353,12 @@ test.describe('Workflow Persistence', () => {
         initialSettings: {
           'Comfy.Workflow.WorkflowTabsPosition': 'Sidebar',
           'Comfy.VueNodes.Enabled': vueNodesEnabled,
-          'Comfy.Node.DoubleClickTitleToEdit': true
-        }
+          'Comfy.Node.DoubleClickTitleToEdit': true,
+        },
       })
 
       test(`widget value and node title edited in the UI survive saved reload with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
         await fitToViewInstant(comfyPage)
@@ -373,7 +374,7 @@ test.describe('Workflow Persistence', () => {
           ).setTitle('Renamed node')
         } else {
           await comfyPage.canvasOps.mouseDblclickAt(
-            await node.getTitlePosition()
+            await node.getTitlePosition(),
           )
           await comfyPage.titleEditor.expectVisible()
           await comfyPage.titleEditor.setTitle('Renamed node')
@@ -404,28 +405,28 @@ test.describe('Workflow Persistence', () => {
         const reloadedNode = await comfyPage.nodeOps.getNodeRefById(3)
         await expect
           .poll(async () =>
-            (await reloadedNode.getWidgetByName('seed')).getValue()
+            (await reloadedNode.getWidgetByName('seed')).getValue(),
           )
           .toBe(savedSeed)
         expect(await getNodeTitle(comfyPage, 3)).not.toBe(originalTitle)
         expect(
-          await (await reloadedNode.getWidgetByName('seed')).getValue()
+          await (await reloadedNode.getWidgetByName('seed')).getValue(),
         ).not.toBe(originalSeed)
         if (vueNodesEnabled) {
           await expect(
             comfyPage.page
               .locator('[data-node-id="3"]')
-              .getByText('Renamed node')
+              .getByText('Renamed node'),
           ).toBeVisible()
           await expect(
             comfyPage.page
               .locator('[data-node-id="3"]')
               .getByRole('spinbutton')
-              .first()
+              .first(),
           ).toHaveValue(String(savedSeed))
         } else {
           await comfyPage.canvasOps.mouseDblclickAt(
-            await reloadedNode.getTitlePosition()
+            await reloadedNode.getTitlePosition(),
           )
           await comfyPage.titleEditor.expectVisible()
           await expect(comfyPage.titleEditor.input).toHaveValue('Renamed node')
@@ -433,14 +434,14 @@ test.describe('Workflow Persistence', () => {
           const reloadedSeed = await reloadedNode.getWidgetByName('seed')
           await reloadedSeed.click()
           await expect(
-            comfyPage.page.locator('.graphdialog input[type="text"]')
+            comfyPage.page.locator('.graphdialog input[type="text"]'),
           ).toHaveValue(String(savedSeed))
           await comfyPage.page.keyboard.press('Escape')
         }
       })
 
       test(`copied links keep copied endpoints after saved reload with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         test.setTimeout(30_000)
 
@@ -462,12 +463,12 @@ test.describe('Workflow Persistence', () => {
         const copiedIds = new Set(
           copied.nodes
             .map(({ id }) => String(id))
-            .filter((id) => !originalIds.has(id))
+            .filter((id) => !originalIds.has(id)),
         )
         expect(copiedIds.size).toBe(originalIds.size)
         const copiedEndpoints = (await getLinkEndpoints(comfyPage)).filter(
           ([originId, , targetId]) =>
-            copiedIds.has(originId) || copiedIds.has(targetId)
+            copiedIds.has(originId) || copiedIds.has(targetId),
         )
         expect(copiedEndpoints).toHaveLength(originalEndpoints.length)
         for (const [originId, , targetId] of copiedEndpoints) {
@@ -479,10 +480,10 @@ test.describe('Workflow Persistence', () => {
 
         const expectedEndpointTuples = await getLinkEndpoints(comfyPage)
         expect(expectedEndpointTuples).toHaveLength(
-          originalEndpoints.length * 2
+          originalEndpoints.length * 2,
         )
         expect(expectedEndpointTuples).toEqual(
-          expect.arrayContaining(originalEndpoints)
+          expect.arrayContaining(originalEndpoints),
         )
         const name = `copied-links-${generateUniqueFilename()}`
         await comfyPage.menu.topbar.saveWorkflowAs(name)
@@ -493,7 +494,8 @@ test.describe('Workflow Persistence', () => {
         expect(reloadedEndpointTuples).toEqual(expectedEndpointTuples)
         for (const [originId, , targetId] of reloadedEndpointTuples.filter(
           ([candidateOriginId, , candidateTargetId]) =>
-            copiedIds.has(candidateOriginId) || copiedIds.has(candidateTargetId)
+            copiedIds.has(candidateOriginId) ||
+            copiedIds.has(candidateTargetId),
         )) {
           expect(copiedIds.has(originId)).toBe(true)
           expect(copiedIds.has(targetId)).toBe(true)
@@ -502,14 +504,14 @@ test.describe('Workflow Persistence', () => {
     })
 
     test(`Save As and export/import preserve the exact graph with Vue Nodes ${vueNodesEnabled ? 'enabled' : 'disabled'}`, async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.VueNodes.Enabled',
-        vueNodesEnabled
+        vueNodesEnabled,
       )
       await comfyPage.workflow.loadWorkflow(
-        'reroute/single-native-reroute-default-workflow'
+        'reroute/single-native-reroute-default-workflow',
       )
       await enrichPersistenceWorkflow(comfyPage)
 
@@ -569,15 +571,14 @@ test.describe('Workflow Persistence', () => {
       await expect.poll(() => scheduler.getValue()).toBe(positiveScheduler)
 
       const expected = await getPersistenceSnapshot(comfyPage)
-      if (!expected.links || !expected.groups) {
-        throw new Error('Persistence workflow is missing links or groups')
-      }
+      assert(expected.links, 'Persistence workflow is missing links or groups')
+      assert(expected.groups, 'Persistence workflow is missing links or groups')
       expect(expected.nodes.length).toBeGreaterThanOrEqual(10)
       expect(expected.links.length).toBeGreaterThan(0)
       expect(expected.groups.length).toBeGreaterThanOrEqual(2)
       expect(expected.reroutes?.length).toBeGreaterThan(0)
       expect(expected.nodes.some((node) => node.flags.collapsed === true)).toBe(
-        true
+        true,
       )
 
       const suffix = generateUniqueFilename()
@@ -595,7 +596,7 @@ test.describe('Workflow Persistence', () => {
         const reloadedSampler = await comfyPage.nodeOps.getNodeRefById(3)
         await expect
           .poll(async () =>
-            (await reloadedSampler.getWidgetByName('scheduler')).getValue()
+            (await reloadedSampler.getWidgetByName('scheduler')).getValue(),
           )
           .toBe(positiveScheduler)
         if (vueNodesEnabled) {
@@ -603,7 +604,7 @@ test.describe('Workflow Persistence', () => {
             comfyPage.page
               .locator('[data-node-id="3"]')
               .getByRole('combobox')
-              .filter({ hasText: positiveScheduler })
+              .filter({ hasText: positiveScheduler }),
           ).toBeVisible()
         }
       }
@@ -613,14 +614,14 @@ test.describe('Workflow Persistence', () => {
       const download = await downloadPromise
       const downloadPath = await download.path()
       expect(downloadPath).not.toBeNull()
-      if (!downloadPath) throw new Error('Exported workflow has no local path')
+      assert(downloadPath, 'Exported workflow has no local path')
 
       await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
       await comfyPage.workflow.waitForWorkflowIdle()
       await comfyPage.workflowUploadInput.setInputFiles({
         name: `persistence-${suffix}.json`,
         mimeType: 'application/json',
-        buffer: readFileSync(downloadPath)
+        buffer: readFileSync(downloadPath),
       })
       await comfyPage.workflow.waitForWorkflowIdle()
       expect(await getPersistenceSnapshot(comfyPage)).toEqual(expected)
@@ -628,11 +629,11 @@ test.describe('Workflow Persistence', () => {
   }
 
   test('Rapid tab switching does not desync workflow and graph state', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
-      description: 'PR #9533 — desynced workflow/graph state during loading'
+      description: 'PR #9533 — desynced workflow/graph state during loading',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -664,12 +665,12 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Node outputs are preserved when switching workflow tabs', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #9380 — ChangeTracker.store() did not save nodeOutputs, losing preview images on tab switch'
+        'PR #9380 — ChangeTracker.store() did not save nodeOutputs, losing preview images on tab switch',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -679,7 +680,7 @@ test.describe('Workflow Persistence', () => {
 
     const firstNode = await getRequiredFirstNodeRef(
       comfyPage,
-      'First node should be available after loading the default workflow'
+      'First node should be available after loading the default workflow',
     )
     const nodeId = String(firstNode.id)
 
@@ -687,7 +688,7 @@ test.describe('Workflow Persistence', () => {
     await comfyPage.page.evaluate((id) => {
       const outputStore = window.app!.nodeOutputs
       outputStore[id] = {
-        images: [{ filename: 'test.png', subfolder: '', type: 'output' }]
+        images: [{ filename: 'test.png', subfolder: '', type: 'output' }],
       }
     }, nodeId)
 
@@ -712,12 +713,12 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Loading a new workflow cleanly replaces the previous graph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'Commit 44bb6f13 — canvas graph not reset before workflow load'
+        'Commit 44bb6f13 — canvas graph not reset before workflow load',
     })
 
     await expect.poll(() => comfyPage.nodeOps.getNodeCount()).toBeGreaterThan(1)
@@ -728,17 +729,17 @@ test.describe('Workflow Persistence', () => {
 
     await expect
       .poll(() =>
-        comfyPage.page.evaluate(() => window.app!.graph.nodes[0]?.type)
+        comfyPage.page.evaluate(() => window.app!.graph.nodes[0]?.type),
       )
       .toBe('KSampler')
   })
 
   test('Widget values on nodes are preserved across workflow tab switches', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
-      description: 'PR #7648 — component widget state lost on graph change'
+      description: 'PR #7648 — component widget state lost on graph change',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -764,15 +765,16 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('API format workflow with missing node types partially loads', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
-      description: 'PR #9694 — loadApiJson early-returned on missing node types'
+      description:
+        'PR #9694 — loadApiJson early-returned on missing node types',
     })
 
     const fixturePath = comfyPage.assetPath(
-      'nodes/api_workflow_with_missing_nodes.json'
+      'nodes/api_workflow_with_missing_nodes.json',
     )
     const apiWorkflow = JSON.parse(readFileSync(fixturePath, 'utf-8'))
 
@@ -788,8 +790,8 @@ test.describe('Workflow Persistence', () => {
       comfyPage.page.evaluate(() =>
         window.app!.graph.nodes.map((node) => ({
           type: node.type,
-          hasErrors: node.has_errors
-        }))
+          hasErrors: node.has_errors,
+        })),
       )
     await expect
       .poll(getNodes)
@@ -799,24 +801,24 @@ test.describe('Workflow Persistence', () => {
       .toContainEqual(expect.objectContaining({ type: 'EmptyLatentImage' }))
     await expect.poll(getNodes).toContainEqual({
       type: 'NonExistentCustomNode_XYZ_12345',
-      hasErrors: true
+      hasErrors: true,
     })
   })
 
   test('Canvas has auxclick handler to prevent middle-click paste', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #8259 — middle-click paste duplicates entire workflow on Linux'
+        'PR #8259 — middle-click paste duplicates entire workflow on Linux',
     })
 
     const initialNodeCount = await comfyPage.nodeOps.getNodeCount()
 
     await comfyPage.canvas.click({
       button: 'middle',
-      position: { x: 100, y: 100 }
+      position: { x: 100, y: 100 },
     })
 
     await expect
@@ -825,12 +827,12 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Exported workflow does not contain transient blob: URLs', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #8715 — transient image URLs leaked into workflow serialization'
+        'PR #8715 — transient image URLs leaked into workflow serialization',
     })
 
     await expect
@@ -853,11 +855,12 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Changing locale does not break workflow operations', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
-      description: 'PR #8963 — template workflows not reloaded on locale change'
+      description:
+        'PR #8963 — template workflows not reloaded on locale change',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -880,7 +883,8 @@ test.describe('Workflow Persistence', () => {
   test('Node links survive save/load/switch cycles', async ({ comfyPage }) => {
     test.info().annotations.push({
       type: 'regression',
-      description: 'PR #9533 — node links must survive serialization roundtrips'
+      description:
+        'PR #9533 — node links must survive serialization roundtrips',
     })
 
     const tab = comfyPage.menu.workflowsTab
@@ -905,17 +909,17 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Closing an unmodified inactive tab preserves both workflows', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #10745 — closing inactive tab could corrupt the persisted file'
+        'PR #10745 — closing inactive tab could corrupt the persisted file',
     })
 
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
 
     const suffix = Date.now().toString(36)
@@ -947,7 +951,7 @@ test.describe('Workflow Persistence', () => {
 
     // Close inactive B via middle-click — no save dialog expected
     await comfyPage.menu.topbar.getWorkflowTab(nameB).click({
-      button: 'middle'
+      button: 'middle',
     })
     await comfyPage.nextFrame()
 
@@ -965,7 +969,7 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Restores saved workflow drafts from inactive restored tabs', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(30_000)
 
@@ -973,7 +977,7 @@ test.describe('Workflow Persistence', () => {
     await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
 
     const workflowA = generateUniqueFilename()
@@ -985,7 +989,7 @@ test.describe('Workflow Persistence', () => {
 
     const firstNode = await getRequiredFirstNodeRef(
       comfyPage,
-      'First node should be available after loading single_ksampler'
+      'First node should be available after loading single_ksampler',
     )
     await firstNode.centerOnNode()
     const draftSaveStartedAt = Date.now()
@@ -1013,32 +1017,32 @@ test.describe('Workflow Persistence', () => {
 
     const restoredNode = await getRequiredFirstNodeRef(
       comfyPage,
-      'Restored node should be available after switching back to workflow A'
+      'Restored node should be available after switching back to workflow A',
     )
     expect(await restoredNode.isCollapsed()).toBe(true)
     await expect(comfyPage.toast.toastErrors).toHaveCount(0)
   })
 
   test('Keeps unsaved edits separate for two workflows whose draft keys collide', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        "Two workflow names can share a 32-bit draft key, and the second draft took over the first one's storage slot — so reopening the first workflow restored the second one's graph and lost its unsaved edits"
+        "Two workflow names can share a 32-bit draft key, and the second draft took over the first one's storage slot — so reopening the first workflow restored the second one's graph and lost its unsaved edits",
     })
     test.setTimeout(45_000)
 
     const [workflowA, workflowB] = generateSameHashWorkflowNames()
     expect(hashPath(`workflows/${workflowA}.json`)).toBe(
-      hashPath(`workflows/${workflowB}.json`)
+      hashPath(`workflows/${workflowB}.json`),
     )
 
     await comfyPage.settings.setSetting('Comfy.UseNewMenu', 'Top')
     await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
 
     await test.step('Save A with a one-node graph and collapse its node', async () => {
@@ -1048,14 +1052,14 @@ test.describe('Workflow Persistence', () => {
 
       const nodeA = await getRequiredFirstNodeRef(
         comfyPage,
-        'First node should be available after loading single_ksampler'
+        'First node should be available after loading single_ksampler',
       )
       await nodeA.centerOnNode()
       const draftASaveStartedAt = Date.now()
       await nodeA.toggleCollapse()
       await expect.poll(() => nodeA.isCollapsed()).toBe(true)
       await comfyPage.workflow.waitForDraftIndexUpdatedSince(
-        draftASaveStartedAt
+        draftASaveStartedAt,
       )
     })
 
@@ -1068,14 +1072,14 @@ test.describe('Workflow Persistence', () => {
 
         const nodeB = await getRequiredFirstNodeRef(
           comfyPage,
-          'First node should be available after loading load_image_with_ksampler'
+          'First node should be available after loading load_image_with_ksampler',
         )
         await nodeB.centerOnNode()
         const draftBSaveStartedAt = Date.now()
         await nodeB.toggleCollapse()
         await expect.poll(() => nodeB.isCollapsed()).toBe(true)
         await comfyPage.workflow.waitForDraftIndexUpdatedSince(
-          draftBSaveStartedAt
+          draftBSaveStartedAt,
         )
         return count
       })
@@ -1092,7 +1096,7 @@ test.describe('Workflow Persistence', () => {
 
       const restoredNodeB = await getRequiredFirstNodeRef(
         comfyPage,
-        'Restored node should be available in workflow B'
+        'Restored node should be available in workflow B',
       )
       await expect.poll(() => restoredNodeB.isCollapsed()).toBe(true)
 
@@ -1108,7 +1112,7 @@ test.describe('Workflow Persistence', () => {
 
       const restoredNodeA = await getRequiredFirstNodeRef(
         comfyPage,
-        'Restored node should be available after switching back to workflow A'
+        'Restored node should be available after switching back to workflow A',
       )
       expect(await restoredNodeA.isCollapsed()).toBe(true)
       await expect(comfyPage.toast.toastErrors).toHaveCount(0)
@@ -1116,12 +1120,12 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Unedited saved workflows reopen as saved after a reload', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'Switching tabs leaves a draft equal to the saved file; after a reload that draft marked the workflow unsaved'
+        'Switching tabs leaves a draft equal to the saved file; after a reload that draft marked the workflow unsaved',
     })
     test.setTimeout(45_000)
 
@@ -1129,13 +1133,13 @@ test.describe('Workflow Persistence', () => {
     await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
 
     const [first, second, third] = [
       generateUniqueFilename(),
       generateUniqueFilename(),
-      generateUniqueFilename()
+      generateUniqueFilename(),
     ]
     await comfyPage.menu.topbar.saveWorkflow(first)
     await comfyPage.menu.topbar.triggerTopbarCommand(['New'])
@@ -1176,8 +1180,8 @@ test.describe('Workflow Persistence', () => {
       initialSettings: {
         'Comfy.UseNewMenu': 'Top',
         'Comfy.Workflow.Persist': true,
-        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
-      }
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
+      },
     })
 
     let workflowA = ''
@@ -1193,7 +1197,7 @@ test.describe('Workflow Persistence', () => {
 
       const node = await getRequiredFirstNodeRef(
         comfyPage,
-        'First node should be available after loading single_ksampler'
+        'First node should be available after loading single_ksampler',
       )
       await node.centerOnNode()
       const draftSaveStartedAt = Date.now()
@@ -1209,12 +1213,12 @@ test.describe('Workflow Persistence', () => {
     })
 
     test('A restored draft stays unsaved after an edit is undone', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.info().annotations.push({
         type: 'regression',
         description:
-          'Opening a restored draft made the draft the saved baseline, so undoing a later edit marked unsaved changes as saved'
+          'Opening a restored draft made the draft the saved baseline, so undoing a later edit marked unsaved changes as saved',
       })
 
       await test.step('the restored draft opens as unsaved', async () => {
@@ -1230,7 +1234,7 @@ test.describe('Workflow Persistence', () => {
 
       const restoredNode = await getRequiredFirstNodeRef(
         comfyPage,
-        'Restored node should be available after switching back to workflow A'
+        'Restored node should be available after switching back to workflow A',
       )
       expect(await restoredNode.isCollapsed()).toBe(true)
 
@@ -1252,25 +1256,25 @@ test.describe('Workflow Persistence', () => {
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Top',
-        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar'
-      }
+        'Comfy.Workflow.WorkflowTabsPosition': 'Topbar',
+      },
     })
 
     const legacy = generateUniqueFilename()
 
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.setupWorkflowsDirectory({
-        [`${legacy}.json`]: 'nodes/single_ksampler.json'
+        [`${legacy}.json`]: 'nodes/single_ksampler.json',
       })
     })
 
     test('An unedited workflow saved by an older version reopens as saved after a reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.info().annotations.push({
         type: 'regression',
         description:
-          'A file that the current version serializes differently left a tab-switch draft that differed from the file, so it reopened as unsaved'
+          'A file that the current version serializes differently left a tab-switch draft that differed from the file, so it reopened as unsaved',
       })
       test.setTimeout(45_000)
 
@@ -1294,12 +1298,12 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Restores a pending edit after reload without an unload warning', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'FE-1484 — refreshing inside the persistence debounce window lost the latest workflow edit'
+        'FE-1484 — refreshing inside the persistence debounce window lost the latest workflow edit',
     })
 
     await comfyPage.settings.setSetting('Comfy.Workflow.Persist', true)
@@ -1309,7 +1313,7 @@ test.describe('Workflow Persistence', () => {
 
     const firstNode = await getRequiredFirstNodeRef(
       comfyPage,
-      'First node should be available after loading single_ksampler'
+      'First node should be available after loading single_ksampler',
     )
     await firstNode.centerOnNode()
 
@@ -1317,7 +1321,7 @@ test.describe('Workflow Persistence', () => {
     await firstNode.toggleCollapse()
     await expect.poll(() => firstNode.isCollapsed()).toBe(true)
     await comfyPage.workflow.waitForDraftIndexUpdatedSince(
-      baselineSaveStartedAt
+      baselineSaveStartedAt,
     )
 
     const dialogs: string[] = []
@@ -1331,23 +1335,23 @@ test.describe('Workflow Persistence', () => {
     expect(dialogs).toEqual([])
     const restoredNode = await getRequiredFirstNodeRef(
       comfyPage,
-      'First node should be restored after the immediate reload'
+      'First node should be restored after the immediate reload',
     )
     await expect.poll(() => restoredNode.isCollapsed()).toBe(false)
   })
 
   test('Closing an inactive tab with save preserves its own content', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #10745 — saveWorkflow called captureCanvasState on inactive tab, serializing the active graph instead'
+        'PR #10745 — saveWorkflow called captureCanvasState on inactive tab, serializing the active graph instead',
     })
 
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
 
     const suffix = Date.now().toString(36)
@@ -1389,7 +1393,7 @@ test.describe('Workflow Persistence', () => {
 
     // Close inactive B tab via middle-click — triggers "Save before closing?"
     await comfyPage.menu.topbar.getWorkflowTab(nameB).click({
-      button: 'middle'
+      button: 'middle',
     })
 
     // Click "Save" in the dirty close dialog
@@ -1413,17 +1417,17 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Closing an inactive unsaved tab with save preserves its own content', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'PR #10745 — saveWorkflowAs called captureCanvasState on inactive temp tab, serializing the active graph'
+        'PR #10745 — saveWorkflowAs called captureCanvasState on inactive temp tab, serializing the active graph',
     })
 
     await comfyPage.settings.setSetting(
       'Comfy.Workflow.WorkflowTabsPosition',
-      'Topbar'
+      'Topbar',
     )
 
     const suffix = Date.now().toString(36)
@@ -1488,18 +1492,18 @@ test.describe('Workflow Persistence', () => {
   })
 
   test('Splitter panel sizes persist correctly in localStorage', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.info().annotations.push({
       type: 'regression',
       description:
-        'Commits 91f197d9d + a1b7e57bc — splitter panel size drift on reload'
+        'Commits 91f197d9d + a1b7e57bc — splitter panel size drift on reload',
     })
 
     await comfyPage.page.evaluate(() => {
       localStorage.setItem(
         'Comfy.Splitter.MainSplitter',
-        JSON.stringify([30, 70])
+        JSON.stringify([30, 70]),
       )
     })
 
@@ -1549,15 +1553,15 @@ const workflowListing404Test = test.extend({
     'Comfy.Workflow.LastOpenPaths:personal': JSON.stringify({
       workspaceId: 'personal',
       paths: ['workflows/missing.json'],
-      activeIndex: 0
-    })
+      activeIndex: 0,
+    }),
   },
   page: async ({ page }, use) => {
     await page.route('**/api/userdata?dir=workflows&*', (route) =>
-      route.fulfill({ status: 404 })
+      route.fulfill({ status: 404 }),
     )
     await use(page)
-  }
+  },
 })
 
 workflowListing404Test(
@@ -1569,5 +1573,5 @@ workflowListing404Test(
     await expect
       .poll(() => comfyPage.nodeOps.getGraphNodesCount())
       .toBeGreaterThan(0)
-  }
+  },
 )

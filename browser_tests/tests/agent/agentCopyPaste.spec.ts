@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import type { AgentCopyPasteDriver } from '@e2e/fixtures/AgentCopyPasteDriver'
 import {
   AGENT_COPY_PASTE_SCENARIO,
-  agentCopyPasteTest as test
+  agentCopyPasteTest as test,
 } from '@e2e/fixtures/AgentCopyPasteDriver'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
@@ -33,7 +33,7 @@ function byId(nodes: LiveGraphNodes): LiveGraphNodes {
 async function expectGraphUnchanged(
   page: Page,
   agentCopyPaste: AgentCopyPasteDriver,
-  before: LiveGraphNodes
+  before: LiveGraphNodes,
 ): Promise<void> {
   const expected = byId(before)
   for (let sample = 0; sample < SETTLE_FRAMES; sample++) {
@@ -48,7 +48,7 @@ test.describe(
   () => {
     test.use({
       conversationCase: AGENT_COPY_PASTE_SCENARIO.conversation,
-      permissions: ['clipboard-read', 'clipboard-write']
+      permissions: ['clipboard-read', 'clipboard-write'],
     })
     test.setTimeout(120_000)
 
@@ -57,11 +57,11 @@ test.describe(
     })
 
     test('pastes a node clicked after transcript text was selected', async ({
-      agentCopyPaste
+      agentCopyPaste,
     }) => {
       const before = await agentCopyPaste.graphNodes()
       const source = await agentCopyPaste.nodeOfType(
-        AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType
+        AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType,
       )
 
       await test.step('select transcript text', () =>
@@ -83,16 +83,16 @@ test.describe(
 
     test('Ctrl+C in the empty composer preserves the node clipboard', async ({
       agentCopyPaste,
-      page
+      page,
     }) => {
       const before = await agentCopyPaste.graphNodes()
       const source = await agentCopyPaste.nodeOfType(
-        AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType
+        AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType,
       )
 
       await test.step('copy the earlier node', async () => {
         await agentCopyPaste.revealAndSelectNode(
-          AGENT_COPY_PASTE_SCENARIO.earlierNode.id
+          AGENT_COPY_PASTE_SCENARIO.earlierNode.id,
         )
         await agentCopyPaste.clipboard.copy()
       })
@@ -112,15 +112,15 @@ test.describe(
           .toHaveLength(before.length + 1)
         expect(await agentCopyPaste.nodesAddedSince(before)).toEqual([
           expect.objectContaining({
-            type: AGENT_COPY_PASTE_SCENARIO.earlierNode.type
-          })
+            type: AGENT_COPY_PASTE_SCENARIO.earlierNode.type,
+          }),
         ])
       })
     })
 
     test('copying transcript text clears the keyboard node clipboard', async ({
       agentCopyPaste,
-      page
+      page,
     }) => {
       const before = await agentCopyPaste.graphNodes()
       const reply = agentCopyPaste.transcript.first()
@@ -128,7 +128,7 @@ test.describe(
 
       await test.step('copy the earlier node', async () => {
         await agentCopyPaste.revealAndSelectNode(
-          AGENT_COPY_PASTE_SCENARIO.earlierNode.id
+          AGENT_COPY_PASTE_SCENARIO.earlierNode.id,
         )
         await agentCopyPaste.clipboard.copy()
       })
@@ -153,20 +153,20 @@ test.describe(
 
     test('pasting text into the composer leaves the graph untouched', async ({
       agentCopyPaste,
-      page
+      page,
     }) => {
       const before = await agentCopyPaste.graphNodes()
 
       await test.step('copy a node on the canvas', async () => {
         await agentCopyPaste.revealAndSelectNode(
-          AGENT_COPY_PASTE_SCENARIO.earlierNode.id
+          AGENT_COPY_PASTE_SCENARIO.earlierNode.id,
         )
         await agentCopyPaste.clipboard.copy()
       })
 
       await test.step('the node clipboard holds that node', async () => {
         expect(await nodeClipboardTypes(page)).toEqual([
-          AGENT_COPY_PASTE_SCENARIO.earlierNode.type
+          AGENT_COPY_PASTE_SCENARIO.earlierNode.type,
         ])
       })
 
@@ -185,20 +185,20 @@ test.describe(
 
     test('a composer paste keeps the node clipboard usable on the canvas', async ({
       agentCopyPaste,
-      page
+      page,
     }) => {
       const before = await agentCopyPaste.graphNodes()
 
       await test.step('copy a node on the canvas', async () => {
         await agentCopyPaste.revealAndSelectNode(
-          AGENT_COPY_PASTE_SCENARIO.earlierNode.id
+          AGENT_COPY_PASTE_SCENARIO.earlierNode.id,
         )
         await agentCopyPaste.clipboard.copy()
       })
 
       await test.step('the node clipboard holds that node', async () => {
         expect(await nodeClipboardTypes(page)).toEqual([
-          AGENT_COPY_PASTE_SCENARIO.earlierNode.type
+          AGENT_COPY_PASTE_SCENARIO.earlierNode.type,
         ])
       })
 
@@ -222,22 +222,22 @@ test.describe(
           .poll(() => agentCopyPaste.graphNodes())
           .toHaveLength(afterComposerPaste.length + 1)
         expect(
-          await agentCopyPaste.nodesAddedSince(afterComposerPaste)
+          await agentCopyPaste.nodesAddedSince(afterComposerPaste),
         ).toEqual([
           expect.objectContaining({
-            type: AGENT_COPY_PASTE_SCENARIO.earlierNode.type
-          })
+            type: AGENT_COPY_PASTE_SCENARIO.earlierNode.type,
+          }),
         ])
       })
     })
 
     test('text copy preserves a newer equal command copy', async ({
       agentCopyPaste,
-      page
+      page,
     }) => {
       const before = await agentCopyPaste.graphNodes()
       const source = await agentCopyPaste.nodeOfType(
-        AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType
+        AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType,
       )
       const reply = agentCopyPaste.transcript.first()
 
@@ -263,10 +263,10 @@ test.describe(
           .toHaveLength(before.length + 1)
         expect(await agentCopyPaste.nodesAddedSince(before)).toEqual([
           expect.objectContaining({
-            type: AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType
-          })
+            type: AGENT_COPY_PASTE_SCENARIO.agentAddedStandInType,
+          }),
         ])
       })
     })
-  }
+  },
 )

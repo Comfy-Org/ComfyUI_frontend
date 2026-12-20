@@ -9,7 +9,7 @@ import { i18n } from '@/i18n'
 
 import type {
   AgentRestClient,
-  ThreadListing
+  ThreadListing,
 } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import { useAgentChatHistoryStore } from '@/workbench/extensions/agent/stores/agent/agentChatHistoryStore'
@@ -28,22 +28,22 @@ function loopbackRefusal(): ThreadListing {
     status: 'failed',
     cause: new AgentApiError(LOOPBACK_MESSAGE, 403, {
       error: LOOPBACK_MESSAGE,
-      code: 'agent_loopback_only'
-    })
+      code: 'agent_loopback_only',
+    }),
   }
 }
 
 function setup({ threadId = null }: { threadId?: string | null } = {}) {
   const history = useAgentChatHistoryStore()
   history.replaceAll([
-    { id: 'chat-1', title: 'Chat one', titleSource: 'server', updatedAt: 1 }
+    { id: 'chat-1', title: 'Chat one', titleSource: 'server', updatedAt: 1 },
   ])
   const listThreads = vi.fn<AgentRestClient['listThreads']>(async () => ({
     status: 'complete',
-    threads: []
+    threads: [],
   }))
   const deleteThread = vi.fn<AgentRestClient['deleteThread']>(
-    async () => undefined
+    async () => undefined,
   )
   const state = { threadId }
   const session = {
@@ -51,7 +51,7 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
     boundWorkflowId: () => null,
     forgetChat: vi.fn(),
     discardThread: vi.fn((_id: string): string[] => []),
-    discardChatDraft: vi.fn()
+    discardChatDraft: vi.fn(),
   }
   const provisionalTitles = ref(new Map<string, string>())
   const surfaceError = vi.fn()
@@ -67,16 +67,16 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
           session,
           workflowIds: {
             persistedCloudIdFor: () => undefined,
-            forgetCloudWorkflowId: vi.fn()
+            forgetCloudWorkflowId: vi.fn(),
           },
           provisionalTitles,
           surfaceError,
-          leaveDeletedChat
+          leaveDeletedChat,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   assert.exists(commands)
   return {
@@ -89,7 +89,7 @@ function setup({ threadId = null }: { threadId?: string | null } = {}) {
     provisionalTitles,
     surfaceError,
     leaveDeletedChat,
-    unmount
+    unmount,
   }
 }
 
@@ -133,7 +133,7 @@ describe('useAgentChatHistoryCommands', () => {
       const { commands, listThreads, surfaceError } = setup()
       listThreads.mockResolvedValue({
         status: 'failed',
-        cause: new Error('boom')
+        cause: new Error('boom'),
       })
 
       await commands.refreshHistory('none')
@@ -146,7 +146,7 @@ describe('useAgentChatHistoryCommands', () => {
 
     it.for([
       { status: 429, sentryMode: 'never' },
-      { status: 500, sentryMode: undefined }
+      { status: 500, sentryMode: undefined },
     ])(
       'reports a $status thread-list failure with Sentry mode $sentryMode',
       async ({ status, sentryMode }) => {
@@ -156,7 +156,7 @@ describe('useAgentChatHistoryCommands', () => {
           status,
           {},
           undefined,
-          'list_threads'
+          'list_threads',
         )
         listThreads.mockResolvedValueOnce({ status: 'failed', cause })
         vi.mocked(reportError).mockClear()
@@ -168,7 +168,7 @@ describe('useAgentChatHistoryCommands', () => {
         expect(reported).toBe(cause)
         expect(options.errorType).toBe('agent_thread_list_load_failed')
         expect(options.sentryMode).toBe(sentryMode)
-      }
+      },
     )
 
     it('warns once per incomplete-history reason', async () => {
@@ -176,7 +176,7 @@ describe('useAgentChatHistoryCommands', () => {
       listThreads.mockResolvedValue({
         status: 'incomplete',
         reason: 'missing_cursor',
-        threads: []
+        threads: [],
       })
 
       await commands.refreshHistory()
@@ -199,7 +199,7 @@ describe('useAgentChatHistoryCommands', () => {
 
     it('renames the open chat and any history row in the history store', () => {
       const { commands, provisionalTitles, history } = setup({
-        threadId: 'chat-1'
+        threadId: 'chat-1',
       })
 
       commands.renameCurrentChat('Renamed')
@@ -214,7 +214,7 @@ describe('useAgentChatHistoryCommands', () => {
   describe('delete', () => {
     it('leaves the deleted open chat and forgets it locally once the delete commits', async () => {
       const { commands, history, session, leaveDeletedChat } = setup({
-        threadId: 'chat-1'
+        threadId: 'chat-1',
       })
       history.setActive('chat-1')
       useAgentOpenChatsStore().remember('wf-1', 'chat-1')
@@ -226,13 +226,13 @@ describe('useAgentChatHistoryCommands', () => {
       expect(session.discardChatDraft).toHaveBeenCalledWith('chat-1')
       expect(useAgentOpenChatsStore().recall('wf-1')).toBeUndefined()
       expect(history.sessions.map((session) => session.id)).not.toContain(
-        'chat-1'
+        'chat-1',
       )
     })
 
     it('does not leave the open chat when another chat is deleted', async () => {
       const { commands, history, leaveDeletedChat } = setup({
-        threadId: 'other'
+        threadId: 'other',
       })
       history.setActive('other')
 
@@ -249,7 +249,7 @@ describe('useAgentChatHistoryCommands', () => {
 
       expect(history.sessions.map((session) => session.id)).toContain('chat-1')
       expect(toastTitles('error')).toEqual([
-        i18n.global.t('agent.deleteFailed')
+        i18n.global.t('agent.deleteFailed'),
       ])
 
       unmount()
