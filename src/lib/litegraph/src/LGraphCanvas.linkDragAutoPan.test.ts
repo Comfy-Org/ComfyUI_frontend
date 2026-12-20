@@ -206,6 +206,44 @@ describe('LGraphCanvas link drag auto-pan', () => {
     )
   }
 
+  it.for(['keyup', 'blur'] as const)(
+    'keeps an explicit unlock after repeated Space keydown and %s',
+    (end) => {
+      dragLinkTo(300, 300)
+      space('keydown')
+      canvas.read_only = false
+      space('keydown')
+
+      const finish = {
+        keyup: () => space('keyup'),
+        blur: () => window.dispatchEvent(new Event('blur')),
+      }
+      finish[end]()
+      expect(canvas.read_only).toBe(false)
+    },
+  )
+
+  it.for(['Space', 'zoom'] as const)(
+    'restores editing when %s ends first during a Space-panned link drag',
+    (first) => {
+      dragLinkTo(300, 300)
+      space('keydown')
+      startZoom()
+
+      const endZoom = () =>
+        canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
+      const endSpace = () => space('keyup')
+      const [endFirst, endLast] = {
+        Space: [endSpace, endZoom],
+        zoom: [endZoom, endSpace],
+      }[first]
+      endFirst()
+      expect(canvas.read_only).toBe(true)
+      endLast()
+      expect(canvas.read_only).toBe(false)
+    },
+  )
+
   it('still ends Space panning on window blur after a vetoed Escape', () => {
     dragLinkTo(300, 300)
     space('keydown')
