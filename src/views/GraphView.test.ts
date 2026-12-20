@@ -102,6 +102,7 @@ const templateInputMock = vi.hoisted(() => ({
 }))
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/platform/workspace/api/workspaceApi'))
 vi.mock(import('@/platform/workspace/noticeMissingNodes'), () => ({
   noticeMissingNodes: vi.fn(),
 }))
