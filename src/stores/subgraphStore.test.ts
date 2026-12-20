@@ -348,7 +348,6 @@ describe('useSubgraphStore', () => {
       ...hiddenNode,
       id: 999,
     })
-    vi.mocked(api.storeUserData).mockClear()
     vi.mocked(api.storeUserData).mockImplementation(async () => {
       const tracker = workflow.changeTracker
       assert(tracker?.activeState)
