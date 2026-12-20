@@ -346,8 +346,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
     discardedDrafts: ReadonlyMap<string, string>,
   ): Promise<boolean> {
     const canvas = currentCanvas()
-    const previousReadOnly = canvas?.read_only
-    if (canvas) canvas.read_only = true
+    if (canvas) canvas.editingSuspended = true
     setProjectSwitching(true)
     try {
       const holding = await holdBlankTab()
@@ -377,9 +376,7 @@ export const useProjectSwitchStore = defineStore('projectSwitch', () => {
       return true
     } finally {
       setProjectSwitching(false)
-      if (canvas && previousReadOnly !== undefined) {
-        canvas.read_only = previousReadOnly
-      }
+      if (canvas) canvas.editingSuspended = false
     }
   }
 

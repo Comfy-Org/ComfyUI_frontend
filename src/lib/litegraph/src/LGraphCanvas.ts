@@ -765,7 +765,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this._setReadOnly(value)
   }
 
+  private _suspendedReadOnly?: boolean
+
+  get editingSuspended(): boolean {
+    return this._suspendedReadOnly !== undefined
+  }
+
+  set editingSuspended(suspended: boolean) {
+    if (suspended === this.editingSuspended) return
+    const readOnly = this._suspendedReadOnly ?? this.read_only
+    this._suspendedReadOnly = suspended ? readOnly : undefined
+    this._setReadOnly(readOnly)
+  }
+
   private _setReadOnly(value: boolean): void {
+    if (this.editingSuspended) {
+      this._suspendedReadOnly = value
+      value = true
+    }
     const changed = this.state.readOnly !== value
     this.state.readOnly = value
     this._updateCursorStyle()
@@ -2355,7 +2372,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._dragZoomStart = {
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        readOnly: this._spaceKeyHeld?.readOnly ?? this.read_only,
+        readOnly:
+          this._spaceKeyHeld?.readOnly ??
+          this._suspendedReadOnly ??
+          this.read_only,
       }
       this._setReadOnly(true)
       return
@@ -4014,7 +4034,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         const press = getLinkPress(this.linkConnector)
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          readOnly: this._dragZoomStart?.readOnly ?? this.read_only,
+          readOnly:
+            this._dragZoomStart?.readOnly ??
+            this._suspendedReadOnly ??
+            this.read_only,
         }
         this._setReadOnly(true)
         if (press) {
