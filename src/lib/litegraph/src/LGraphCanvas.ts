@@ -117,7 +117,6 @@ import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { LinkConnector } from './canvas/LinkConnector'
-import { deferCanvasReadOnly, holdCanvasReadOnly } from './canvas/readOnly'
 import {
   bindLinkDrag,
   canDisconnectSlot,
@@ -751,10 +750,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this._setCursor(cursor)
   }
 
-  private _spaceKeyHeld: {
-    draggingCanvas: boolean
-    release: () => void
-  } | null = null
+  private _spaceKeyHeld: { draggingCanvas: boolean; readOnly: boolean } | null =
+    null
 
   // #region Legacy accessors
   /** @deprecated @inheritdoc {@link LGraphCanvasState.readOnly} */
@@ -763,11 +760,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   set read_only(value: boolean) {
-    if (deferCanvasReadOnly(this, { requested: value })) {
-      if (!value && !getLinkPress(this.linkConnector)?.onBlur)
-        this._interruptSpacePan()
-      return
-    }
+    if (this._spaceKeyHeld && getLinkPress(this.linkConnector)?.onBlur)
+      this._spaceKeyHeld.readOnly = value
     const changed = this.state.readOnly !== value
     this.state.readOnly = value
     this._updateCursorStyle()
@@ -1263,11 +1257,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
   /** If true, enable drag zoom. Ctrl+Shift+Drag Up/Down: zoom canvas. */
   dragZoomEnabled: boolean = false
+  /** The start position of the drag zoom and original read-only state. */
   private _dragZoomStart: {
-    pointerId: number | null
     pos: Point
     scale: number
-    release: () => void
+    readOnly: boolean
   } | null = null
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
@@ -2051,7 +2045,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    * unbinds mouse events from the canvas
    */
   unbindEvents(): void {
-    this._releaseSpacePan()
     this.ds.stopAnimation()
     const wasBlocked = this._ghostPlacementBlocked
     this._ghostPlacementBlocked = true
@@ -2355,18 +2348,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       !e.altKey &&
       e.buttons
     ) {
-      const canvasWindow = this.getCanvasWindow()
-      canvasWindow.addEventListener('blur', this._onZoomBlur)
-      canvasWindow.addEventListener('pointerup', this._onZoomPointerEnd, true)
       this._dragZoomStart = {
-        pointerId:
-          'pointerId' in e && typeof e.pointerId === 'number'
-            ? e.pointerId
-            : null,
         pos: [e.x, e.y],
         scale: this.ds.scale,
-        release: holdCanvasReadOnly(this),
+        readOnly: this.read_only,
       }
+      if (!this.read_only) this.read_only = true
       return
     }
 
@@ -3221,32 +3208,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     this.graph.change()
   }
 
-  private readonly _onZoomPointerEnd = (event: PointerEvent) => {
-    const start = this._dragZoomStart
-    if (
-      start &&
-      (start.pointerId === null
-        ? event.isPrimary
-        : event.pointerId === start.pointerId)
-    )
-      this._finishDragZoom()
-  }
-
-  private readonly _onZoomBlur = () => {
-    this._interruptSpacePan()
-    this._finishDragZoom()
-  }
-
   private _finishDragZoom(): void {
     const start = this._dragZoomStart
     if (!start) return
-    const canvasWindow = this.getCanvasWindow()
-    canvasWindow.removeEventListener('blur', this._onZoomBlur)
-    canvasWindow.removeEventListener('pointerup', this._onZoomPointerEnd, true)
     this._dragZoomStart = null
-    if (this._spaceKeyHeld)
-      canvasWindow.addEventListener('blur', this._interruptSpacePan)
-    start.release()
+    this.read_only = start.readOnly
   }
 
   /**
@@ -3864,7 +3830,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const { graph, pointer } = this
     if (!graph) return
 
-    this._onZoomPointerEnd(e)
+    this._finishDragZoom()
 
     this.adjustMouseEvent(e)
 
@@ -3949,9 +3915,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
   }
 
-  processMouseCancel(event?: PointerEvent): void {
-    if (event) this._onZoomPointerEnd(event)
-    else this._finishDragZoom()
+  processMouseCancel(): void {
     console.warn('Pointer cancel!')
     this.pointer.reset()
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
@@ -4009,29 +3973,19 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     return
   }
 
-  private readonly _interruptSpacePan = () => {
-    if (!this._spaceKeyHeld) return
-    this.dragging_canvas = false
-    this._releaseSpacePan()
-  }
-
-  private _releaseSpacePan(): void {
-    const held = this._spaceKeyHeld
-    if (!held) return
-    const press = getLinkPress(this.linkConnector)
-    if (press) delete press.onBlur
-    this.getCanvasWindow().removeEventListener('blur', this._interruptSpacePan)
-    this._spaceKeyHeld = null
-    held.release()
-  }
-
+  /**
+   * process a key event
+   */
   processKey(e: KeyboardEvent): void {
     this._shiftDown = e.shiftKey
 
     if (e.type == 'keyup' && e.key === ' ') {
       const held = this._spaceKeyHeld
+      const press = getLinkPress(this.linkConnector)
+      if (press) delete press.onBlur
+      this._spaceKeyHeld = null
       if (held) {
-        this._releaseSpacePan()
+        this.read_only = held.readOnly
         this.dragging_canvas = held.draggingCanvas && this.pointer.isDown
         if (
           this.pointer.isDown &&
@@ -4053,12 +4007,24 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     if (e.type == 'keydown') {
       if (e.key === ' ') {
+        const press = getLinkPress(this.linkConnector)
         this._spaceKeyHeld ??= {
           draggingCanvas: this.dragging_canvas,
-          release: holdCanvasReadOnly(this),
+          readOnly: press
+            ? (this._dragZoomStart?.readOnly ?? this.read_only)
+            : this.read_only,
         }
-        const press = getLinkPress(this.linkConnector)
-        if (press) press.onBlur = this._interruptSpacePan
+        if (!this.read_only) this.read_only = true
+        if (press) {
+          press.onBlur = () => {
+            const held = this._spaceKeyHeld
+            if (!held) return
+            this._spaceKeyHeld = null
+            this._dragZoomStart = null
+            this.dragging_canvas = false
+            this.read_only = held.readOnly
+          }
+        }
         this._autoPan?.stop()
         this.dragging_canvas =
           this.pointer.isDown || !!this.linkConnector.renderLinks.length

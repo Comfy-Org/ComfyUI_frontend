@@ -157,21 +157,6 @@ describe('hidden link visibility during slot drags', () => {
     },
   )
 
-  it('honors Unlock Canvas during a later slot press after a missed Space keyup', () => {
-    const f = createFixture()
-    f.slot(f.source).drag()
-    const event = new KeyboardEvent('keydown', { key: ' ' })
-    Object.defineProperty(event, 'target', { value: f.canvas.canvas })
-    f.canvas.processKey(event)
-    finish('pointercancel')
-    window.dispatchEvent(new Event('blur'))
-    expect(f.canvas.read_only).toBe(true)
-
-    f.slot(f.otherSource).down(2)
-    f.canvas.read_only = false
-    expect(f.canvas.read_only).toBe(false)
-  })
-
   it('cancels the slot drag and hides revealed links on window blur', async () => {
     const f = createFixture()
     f.slot(f.source).drag()

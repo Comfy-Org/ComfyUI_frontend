@@ -1,23 +1,9 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { union } from 'es-toolkit'
-import {
-  assert,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  onTestFinished,
-  vi,
-} from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LGraph } from '@/lib/litegraph/src/litegraph'
-import {
-  addNode,
-  pointerEvent,
-  createCanvas,
-  keyEvent,
-} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
@@ -796,67 +782,39 @@ describe('useProjectSwitchStore', () => {
     )
   })
 
-  function installCanvas() {
-    const canvas = createCanvas(new LGraph())
-    const app = useApp()
-    const previousCanvas = app.canvas
-    app.canvas = canvas
-    onTestFinished(() => {
-      app.canvas = previousCanvas
-      canvas.unbindEvents()
-      canvas.canvas.remove()
-    })
-    return canvas
-  }
-
   it.for([{ initialReadOnly: false }, { initialReadOnly: true }])(
     'locks canvas editing during a delayed switch and restores read_only=$initialReadOnly',
     async ({ initialReadOnly }) => {
-      const canvas = installCanvas()
-      canvas.read_only = initialReadOnly
-      const projectSwitch = await loadedSwitch()
+      const canvas = fromPartial<LGraphCanvas>({ read_only: initialReadOnly })
+      const app = useApp()
+      const previousCanvas = app.canvas
+      app.canvas = canvas
+      try {
+        const projectSwitch = await loadedSwitch()
 
-      let finishSync!: () => void
-      vi.mocked(useWorkflowStore().syncWorkflows).mockImplementationOnce(
-        () =>
-          new Promise<void>((resolve) => {
-            finishSync = resolve
-          }),
-      )
+        let finishSync!: () => void
+        vi.mocked(useWorkflowStore().syncWorkflows).mockImplementationOnce(
+          () =>
+            new Promise<void>((resolve) => {
+              finishSync = resolve
+            }),
+        )
 
-      const switching = projectSwitch.switchTo('proj-studio')
-      await vi.waitFor(() => expect(finishSync).toBeTypeOf('function'))
+        const switching = projectSwitch.switchTo('proj-studio')
+        await vi.waitFor(() => expect(finishSync).toBeTypeOf('function'))
 
-      expect(projectSwitch.isSwitching).toBe(true)
-      expect(canvas.read_only).toBe(true)
+        expect(projectSwitch.isSwitching).toBe(true)
+        expect(canvas.read_only).toBe(true)
 
-      finishSync()
-      expect(await switching).toBe(true)
-      expect(projectSwitch.isSwitching).toBe(false)
-      expect(canvas.read_only).toBe(initialReadOnly)
+        finishSync()
+        expect(await switching).toBe(true)
+        expect(projectSwitch.isSwitching).toBe(false)
+        expect(canvas.read_only).toBe(initialReadOnly)
+      } finally {
+        app.canvas = previousCanvas
+      }
     },
   )
-
-  it('restores editing when a Space-panned link drag blurs after a project switch', async () => {
-    const canvas = installCanvas()
-    const projectSwitch = await loadedSwitch()
-    const graph = canvas.graph
-    assert.exists(graph)
-    const node = addNode(graph, 'Source', 20, 40)
-    node.addOutput('value', 'number')
-    node.updateArea()
-    canvas.visible_nodes = [node]
-    const [x, y] = node.getOutputPos(0)
-    canvas.processMouseDown(pointerEvent('pointerdown', x, y))
-    canvas.processMouseMove(pointerEvent('pointermove', 400, 300))
-    expect(canvas.linkConnector.isConnecting).toBe(true)
-    canvas.processKey(keyEvent('keydown', ' '))
-    expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
-    expect(canvas.read_only).toBe(true)
-    window.dispatchEvent(new Event('blur'))
-    expect(canvas.linkConnector.isConnecting).toBe(false)
-    expect(canvas.read_only).toBe(false)
-  })
 
   it('does nothing and writes no per-project keys when Projects is unavailable', async () => {
     vi.mocked(projectsApi.list).mockRejectedValueOnce(

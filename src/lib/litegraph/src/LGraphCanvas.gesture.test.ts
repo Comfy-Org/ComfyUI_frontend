@@ -1332,59 +1332,6 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(canvas.read_only).toBe(true)
     })
 
-    it('uses the zoom pointer ID without relying on the local PointerEvent constructor', () => {
-      const down = new MouseEvent('pointerdown', {
-        buttons: 1,
-        ctrlKey: true,
-        shiftKey: true,
-      })
-      Object.defineProperty(down, 'pointerId', { value: 7 })
-      canvas.processMouseDown(down)
-      canvas.processMouseCancel(
-        pointerEvent('pointercancel', 0, 0, { pointerId: 2 }),
-      )
-      expect(canvas.read_only).toBe(true)
-      canvas.processMouseCancel(
-        pointerEvent('pointercancel', 0, 0, { pointerId: 7 }),
-      )
-      expect(canvas.read_only).toBe(false)
-    })
-
-    it('keeps zoom locked when a different pointer is canceled', () => {
-      canvas.canvas.dispatchEvent(
-        pointerEvent('pointercancel', 0, 0, { pointerId: 2 }),
-      )
-      expect(canvas.read_only).toBe(true)
-      canvas.canvas.dispatchEvent(pointerEvent('pointercancel', 0, 0))
-      expect(canvas.read_only).toBe(false)
-    })
-
-    it('releases the zoom lock on pointer cancellation without another move', () => {
-      gesture.cancel()
-      expect(canvas.read_only).toBe(false)
-    })
-
-    it('allows keyboard unlock after the zoom pointer is released outside the canvas', () => {
-      document.body.dispatchEvent(
-        pointerEvent('pointerup', 0, 0, { pointerId: 2 }),
-      )
-      expect(canvas.read_only).toBe(true)
-
-      canvas.read_only = true
-      document.body.dispatchEvent(pointerEvent('pointerup', 0, 0))
-      expect(canvas.read_only).toBe(true)
-      canvas.read_only = false
-      expect(canvas.read_only).toBe(false)
-    })
-
-    it('allows keyboard unlock after losing focus during drag zoom', () => {
-      canvas.read_only = true
-      window.dispatchEvent(new Event('blur'))
-      expect(canvas.read_only).toBe(true)
-      canvas.read_only = false
-      expect(canvas.read_only).toBe(false)
-    })
-
     it('unbinding events finishes an active drag zoom', () => {
       canvas.unbindEvents()
 

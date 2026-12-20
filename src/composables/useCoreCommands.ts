@@ -33,7 +33,6 @@ import {
   showSelectedLinks,
   toggleNodeLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
-import { toggleCanvasReadOnly } from '@/lib/litegraph/src/canvas/readOnly'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { openModelLibraryBrowser } from '@/platform/assets/integration/openModelLibraryBrowser'
 import { isCloud } from '@/platform/distribution/types'
@@ -422,7 +421,7 @@ export function useCoreCommands(): ComfyCommand[] {
       label: 'Canvas Toggle Lock',
       category: 'view-controls' as const,
       function: () => {
-        toggleCanvasReadOnly(useApp().canvas)
+        useApp().canvas.read_only = !useApp().canvas.read_only
       },
     },
     {

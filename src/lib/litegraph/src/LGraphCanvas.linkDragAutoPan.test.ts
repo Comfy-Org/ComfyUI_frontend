@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { toggleCanvasReadOnly } from '@/lib/litegraph/src/canvas/readOnly'
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
@@ -207,59 +206,6 @@ describe('LGraphCanvas link drag auto-pan', () => {
     )
   }
 
-  it.for([false, true])(
-    'restores read_only=%s after losing focus with Space during zoom and no link drag',
-    (locked) => {
-      canvas.read_only = locked
-      startZoom()
-      space('keydown')
-      expect(canvas.read_only).toBe(true)
-
-      window.dispatchEvent(new Event('blur'))
-
-      expect(canvas.read_only).toBe(locked)
-      expect(canvas.dragging_canvas).toBe(false)
-    },
-  )
-
-  it('releases Space on blur after an off-canvas zoom release', () => {
-    startZoom()
-    space('keydown')
-    document.body.dispatchEvent(
-      new PointerEvent('pointerup', { bubbles: true }),
-    )
-    expect(canvas.read_only).toBe(true)
-
-    window.dispatchEvent(new Event('blur'))
-    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
-    expect(canvas.read_only).toBe(false)
-    expect(canvas.dragging_canvas).toBe(false)
-  })
-
-  it('stops listening on Space keyup after an off-canvas zoom release', () => {
-    startZoom()
-    space('keydown')
-    document.body.dispatchEvent(
-      new PointerEvent('pointerup', { bubbles: true }),
-    )
-    space('keyup')
-    expect(canvas.read_only).toBe(false)
-
-    space('keydown')
-    window.dispatchEvent(new Event('blur'))
-    expect(canvas.read_only).toBe(true)
-    space('keyup')
-  })
-
-  it('restores editing when zoom starts before Space during a link drag', () => {
-    dragLinkTo(300, 300)
-    startZoom()
-    space('keydown')
-    space('keyup')
-    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
-    expect(canvas.read_only).toBe(false)
-  })
-
   it('still ends Space panning on window blur after a vetoed Escape', () => {
     dragLinkTo(300, 300)
     space('keydown')
@@ -286,52 +232,6 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.read_only).toBe(false)
   })
 
-  it('honors Unlock Canvas after the link ends without a Space keyup', () => {
-    dragLinkTo(300, 300)
-    space('keydown')
-    canvas.pointer.reset()
-    window.dispatchEvent(new Event('blur'))
-    canvas.read_only = false
-    expect(canvas.read_only).toBe(false)
-  })
-
-  it('keeps a lock requested by a second toggle during an active link pan', () => {
-    dragLinkTo(300, 300)
-    space('keydown')
-    toggleCanvasReadOnly(canvas)
-    expect(canvas.read_only).toBe(true)
-    toggleCanvasReadOnly(canvas)
-    window.dispatchEvent(new Event('blur'))
-    expect(canvas.dragging_canvas).toBe(false)
-    expect(canvas.read_only).toBe(true)
-  })
-
-  it('restores an editable canvas with one toggle after a missed Space keyup', () => {
-    dragLinkTo(300, 300)
-    space('keydown')
-    canvas.pointer.reset()
-    window.dispatchEvent(new Event('blur'))
-    expect(canvas.read_only).toBe(true)
-
-    toggleCanvasReadOnly(canvas)
-    expect(canvas.read_only).toBe(false)
-    space('keyup')
-    expect(canvas.read_only).toBe(false)
-  })
-
-  it('honors Toggle Lock after the link ends without a Space keyup', () => {
-    dragLinkTo(300, 300)
-    space('keydown')
-    canvas.read_only = true
-    canvas.pointer.reset()
-    window.dispatchEvent(new Event('blur'))
-    expect(canvas.read_only).toBe(true)
-
-    toggleCanvasReadOnly(canvas)
-    expect(canvas.read_only).toBe(false)
-    expect(canvas.dragging_canvas).toBe(false)
-  })
-
   it('leaves an ordinary Space pan alone after the link press finishes', () => {
     dragLinkTo(300, 300)
     space('keydown')
@@ -350,37 +250,6 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.dragging_canvas).toBe(true)
     expect(canvas.read_only).toBe(true)
     space('keyup')
-  })
-
-  it('preserves a lock applied during zoom before Space starts', () => {
-    dragLinkTo(300, 300)
-    startZoom()
-    canvas.read_only = true
-    space('keydown')
-    window.dispatchEvent(new Event('blur'))
-    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
-    expect(canvas.read_only).toBe(true)
-  })
-
-  it('restores editing when Space is pressed again after zoom loses focus', () => {
-    dragLinkTo(300, 300)
-    space('keydown')
-    startZoom()
-    window.dispatchEvent(new Event('blur'))
-    space('keydown')
-    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
-    space('keyup')
-    expect(canvas.read_only).toBe(false)
-  })
-
-  it('preserves a lock applied after link blur ends zoom', () => {
-    dragLinkTo(300, 300)
-    space('keydown')
-    startZoom()
-    window.dispatchEvent(new Event('blur'))
-    canvas.read_only = true
-    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
-    expect(canvas.read_only).toBe(true)
   })
 
   it('restores editing after a Space-panned link drag loses focus during zoom', () => {

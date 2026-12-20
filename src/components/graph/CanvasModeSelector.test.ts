@@ -1,17 +1,10 @@
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
 import CanvasModeSelector from '@/components/graph/CanvasModeSelector.vue'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import {
-  holdCanvasReadOnly,
-  toggleCanvasReadOnly,
-} from '@/lib/litegraph/src/canvas/readOnly'
-import { LGraph } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
 
@@ -79,47 +72,6 @@ describe('CanvasModeSelector', () => {
     expect(useCommandStore().execute).toHaveBeenCalledWith('Comfy.Canvas.Lock')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Canvas Mode' })).toHaveFocus()
-  })
-
-  it('shows the queued mode while a temporary lock prevents editing', async () => {
-    const canvas = createCanvas(new LGraph())
-    useCanvasStore().canvas = canvas
-    const release = holdCanvasReadOnly(canvas)
-    onTestFinished(() => {
-      release()
-      canvas.unbindEvents()
-      canvas.canvas.remove()
-    })
-    await openMenu()
-    const hand = screen.getByRole('menuitemradio', { name: 'Hand' })
-    const select = screen.getByRole('menuitemradio', { name: 'Select' })
-    expect(hand).toHaveAttribute('aria-checked', 'true')
-
-    toggleCanvasReadOnly(canvas)
-    await nextTick()
-    expect(select).toHaveAttribute('aria-checked', 'true')
-    expect(canvas.read_only).toBe(true)
-
-    toggleCanvasReadOnly(canvas)
-    await nextTick()
-    expect(hand).toHaveAttribute('aria-checked', 'true')
-    release()
-    expect(canvas.read_only).toBe(true)
-  })
-
-  it('forwards a later Hand choice while a temporary lock keeps the canvas read-only', async () => {
-    useCanvasStore().canvas = fromPartial({ read_only: true })
-    const { user } = await openMenu()
-    await user.click(screen.getByRole('menuitemradio', { name: 'Select' }))
-    expect(useCommandStore().execute).toHaveBeenCalledWith(
-      'Comfy.Canvas.Unlock',
-    )
-
-    await user.click(screen.getByRole('button', { name: 'Canvas Mode' }))
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Hand' }))
-    expect(useCommandStore().execute).toHaveBeenLastCalledWith(
-      'Comfy.Canvas.Lock',
-    )
   })
 
   it('should render menu with menuitemradio roles and aria-checked', async () => {
