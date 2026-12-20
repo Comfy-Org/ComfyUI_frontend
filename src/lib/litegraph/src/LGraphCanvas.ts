@@ -766,7 +766,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   set read_only(value: boolean) {
     this._requestedReadOnly = value
     if (!this._readOnlyHolds.size) this._setReadOnly(value)
-    else if (!value && !getLinkPress(this.linkConnector))
+    else if (!value && !getLinkPress(this.linkConnector)?.onBlur)
       this._interruptSpacePan()
   }
 
