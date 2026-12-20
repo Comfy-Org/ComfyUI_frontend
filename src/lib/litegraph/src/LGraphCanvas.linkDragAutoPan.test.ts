@@ -195,6 +195,40 @@ describe('LGraphCanvas link drag auto-pan', () => {
     },
   )
 
+  it.for(['pointerup', 'pointercancel'] as const)(
+    'keeps blur cleanup on the original link press after a second primary pointer sends %s',
+    (end) => {
+      dragLinkTo(300, 300)
+      space('keydown')
+      const pen = {
+        pointerType: 'pen',
+        pointerId: 2,
+        isPrimary: true,
+        clientX: 350,
+        clientY: 320,
+      }
+      canvas.processMouseDown(
+        new PointerEvent('pointerdown', { ...pen, buttons: 1 }),
+      )
+      canvas.processMouseMove(
+        new PointerEvent('pointermove', { ...pen, buttons: 1 }),
+      )
+      expect([...canvas.mouse]).toEqual([300, 300])
+      const finish = {
+        pointerup: () =>
+          canvas.processMouseUp(new PointerEvent('pointerup', pen)),
+        pointercancel: () =>
+          canvas.processMouseCancel(new PointerEvent('pointercancel', pen)),
+      }
+      finish[end]()
+      expect(canvas.linkConnector.isConnecting).toBe(true)
+      window.dispatchEvent(new Event('blur'))
+      expect(canvas.read_only).toBe(false)
+      expect(canvas.dragging_canvas).toBe(false)
+      expect(canvas.linkConnector.isConnecting).toBe(false)
+    },
+  )
+
   function startZoom() {
     canvas.dragZoomEnabled = true
     canvas.processMouseDown(

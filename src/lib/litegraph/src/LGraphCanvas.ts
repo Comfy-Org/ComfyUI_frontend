@@ -126,6 +126,7 @@ import {
   canDisconnectSlot,
   canStartLinkDrag,
   getLinkPress,
+  isOtherLinkPointer,
 } from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
 import { provideCanvasClass } from './canvas/canvasClassAccess'
@@ -2319,6 +2320,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
   }
 
   processMouseDown(e: MouseEvent): void {
+    if (isOtherLinkPointer(this.linkConnector, e)) return
     this._finishDragZoom()
     if (this.state.ghostNodeId != null) {
       if (e.button === 0) this.finalizeGhostPlacement(false)
@@ -3205,6 +3207,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    * Called when a mouse move event has to be processed
    */
   processMouseMove(e: PointerEvent): void {
+    if (isOtherLinkPointer(this.linkConnector, e)) return
     if (this._dragZoomStart && !e.buttons) {
       this._finishDragZoom()
       return
@@ -3811,6 +3814,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
    * Called when a mouse up event has to be processed
    */
   processMouseUp(e: PointerEvent): void {
+    if (isOtherLinkPointer(this.linkConnector, e)) return
     if (!e.isPrimary) return
 
     const { graph, pointer } = this
@@ -3901,7 +3905,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
   }
 
-  processMouseCancel(): void {
+  processMouseCancel(e?: PointerEvent): void {
+    if (e && isOtherLinkPointer(this.linkConnector, e)) return
     console.warn('Pointer cancel!')
     this.pointer.reset()
     if (clearRevealedLinks(this)) this.dirty_bgcanvas = true
