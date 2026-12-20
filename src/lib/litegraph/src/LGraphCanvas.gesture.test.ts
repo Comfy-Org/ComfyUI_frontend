@@ -676,6 +676,22 @@ describe('LGraphCanvas pointer gestures', () => {
       },
     )
 
+    it('keeps a pending output when an earlier slot is removed during a press', () => {
+      a.addOutput('earlier', 'number')
+      const original = a.addOutput('original', 'number')
+      b.addOutput('other', 'number')
+      a.updateArea()
+      b.updateArea()
+      const connector = canvas.linkConnector
+      connector.dragNewFromOutput(graph, a, original)
+      gesture.press(b.getOutputPos(0))
+      a.removeOutput(0)
+      window.dispatchEvent(new Event('blur'))
+
+      expect(a.outputs[0]).toBe(original)
+      expect(connector.renderLinks.at(0)?.fromSlot).toBe(original)
+    })
+
     it('starts a fresh drag if the pending source was removed before the press', () => {
       const original = a.addOutput('original', 'number')
       b.addOutput('other', 'number')

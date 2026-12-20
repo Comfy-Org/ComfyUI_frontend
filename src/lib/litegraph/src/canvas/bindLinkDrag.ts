@@ -28,20 +28,21 @@ export function getLinkPress(connector: LinkConnector) {
 }
 
 function hasLiveSource(link: RenderLink): boolean {
-  const { network, node, fromSlot, fromSlotIndex, fromReroute, toType } = link
+  const { network, node, fromSlot, fromReroute, toType } = link
   if (fromReroute && network.getReroute(fromReroute.id) !== fromReroute)
     return false
   if (link.isIoNodeLink) {
     const port = toType === 'input' ? network.inputNode : network.outputNode
     return (
       port === node &&
-      (port.emptySlot === fromSlot || port.slots[fromSlotIndex] === fromSlot)
+      (port.emptySlot === fromSlot ||
+        port.slots.some((slot) => slot === fromSlot))
     )
   }
   const source = network.getNodeById(node.id)
   if (source !== node) return false
   const slots = toType === 'input' ? source.outputs : source.inputs
-  return slots[fromSlotIndex] === fromSlot
+  return slots.some((slot) => slot === fromSlot)
 }
 
 export function canStartLinkDrag(connector: LinkConnector): boolean {

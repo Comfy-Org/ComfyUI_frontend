@@ -632,6 +632,24 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     },
   )
 
+  it('preserves a pending subgraph input when an earlier port is removed', () => {
+    const subgraph = createTestSubgraph({
+      inputs: [
+        { name: 'earlier', type: 'INT' },
+        { name: 'original', type: 'INT' },
+      ],
+      outputs: [],
+    })
+    const connector = new LinkConnector(() => {})
+    const original = subgraph.inputs[1]
+    connector.dragNewFromSubgraphInput(subgraph, subgraph.inputNode, original)
+    subgraph.removeInput(subgraph.inputs[0])
+
+    expect(canStartLinkDrag(connector)).toBe(true)
+    expect(subgraph.inputNode.slots[0]).toBe(original)
+    expect(connector.renderLinks.at(0)?.fromSlot).toBe(original)
+  })
+
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()
     subgraph.addOutput('a', 'STRING')
