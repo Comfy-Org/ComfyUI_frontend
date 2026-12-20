@@ -10,7 +10,7 @@ function isUserHiddenWidgetSlot(input: INodeInputSlot): boolean {
 /** Whether the legacy canvas draws and hit-tests no slot for this input. */
 export function isHiddenInputSlot(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): boolean {
   return (
     isUserHiddenWidgetSlot(input) || isHiddenAutogrowGroupInput(node, input)

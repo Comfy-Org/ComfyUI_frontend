@@ -14,7 +14,7 @@ import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
 export const HIDDEN_INPUTS_PROPERTY = 'hiddenInputs'
 
 function hostWidgetVisibility(
-  input: INodeInputSlot | undefined
+  input: INodeInputSlot | undefined,
 ): WidgetVisibilityComponent | undefined {
   if (!input?.widgetId) return undefined
   return useWidgetValueStore().getWidgetVisibility(input.widgetId)
@@ -41,7 +41,7 @@ interface SetInputHiddenOptions {
 function setInputHidden({
   node,
   input,
-  hidden
+  hidden,
 }: SetInputHiddenOptions): boolean {
   const visibility = hostWidgetVisibility(input)
   if (!visibility || visibility.suppression.byUser === hidden) return false
@@ -79,7 +79,7 @@ export function showInputIfCabled(node: LGraphNode, slot: number): void {
 
 export function clearInputHidden(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): void {
   setInputHidden({ node, input, hidden: false })
 }
@@ -91,13 +91,13 @@ export function parseHiddenInputNames(value: unknown): ReadonlySet<string> {
 
 export function applyHiddenInputNames(
   node: LGraphNode,
-  names: ReadonlySet<string>
+  names: ReadonlySet<string>,
 ): void {
   for (const [index, input] of node.inputs.entries())
     setInputHidden({
       node,
       input,
-      hidden: names.has(input.name) && !hasCable(node, index)
+      hidden: names.has(input.name) && !hasCable(node, index),
     })
 }
 

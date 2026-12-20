@@ -15,7 +15,7 @@ const TRACKPAD_DETECTION_THRESHOLD = 50
 /** Creates the `<textarea>` element backing a `customtext` multiline widget. */
 export function createMultilineInputElement(
   value: string,
-  placeholder: string
+  placeholder: string,
 ): HTMLTextAreaElement {
   const element = document.createElement('textarea')
   element.className = 'comfy-multiline-input'
@@ -28,11 +28,11 @@ export function createMultilineInputElement(
 
 function mirrorElementValueWrites(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ) {
   const native = Object.getOwnPropertyDescriptor(
     HTMLTextAreaElement.prototype,
-    'value'
+    'value',
   )
   const nativeGet = native?.get
   const nativeSet = native?.set
@@ -50,7 +50,7 @@ function mirrorElementValueWrites(
       } finally {
         mirroring = false
       }
-    }
+    },
   })
 }
 
@@ -60,7 +60,7 @@ function mirrorElementValueWrites(
  */
 export function bindMultilineTextareaWidget(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ): void {
   const controller = new AbortController()
   const { signal } = controller
@@ -73,7 +73,7 @@ export function bindMultilineTextareaWidget(
       widget.value = element.value
       widget.callback?.(widget.value)
     },
-    { signal }
+    { signal },
   )
 
   forwardMiddleButtonToCanvas(element, signal)
@@ -82,7 +82,7 @@ export function bindMultilineTextareaWidget(
     'wheel',
     (event: WheelEvent) => {
       const gesturesEnabled = useSettingStore().get(
-        'LiteGraph.Pointer.TrackpadGestures'
+        'LiteGraph.Pointer.TrackpadGestures',
       )
       const deltaX = event.deltaX
       const deltaY = event.deltaY
@@ -130,7 +130,7 @@ export function bindMultilineTextareaWidget(
       event.preventDefault()
       useApp().canvas.processMouseWheel(event)
     },
-    { signal }
+    { signal },
   )
 
   widget.onRemove = useChainCallback(widget.onRemove, () => {
@@ -145,7 +145,7 @@ function keepConnectionLocal(widget: IBaseWidget): void {
     set: (value: boolean | undefined) => {
       connected = value === true
     },
-    configurable: true
+    configurable: true,
   })
 }
 
@@ -162,7 +162,7 @@ interface PromotedMultilineWidgetContext {
  * Returns undefined to fall back to the store-backed projection.
  */
 export function createPromotedMultilineWidget(
-  context: PromotedMultilineWidgetContext
+  context: PromotedMultilineWidgetContext,
 ): IBaseWidget | undefined {
   const { subgraphNode, input, widgetId, sourceWidget } = context
 
@@ -181,7 +181,7 @@ export function createPromotedMultilineWidget(
 
   const element = createMultilineInputElement(
     readValue(),
-    input.label ?? input.name
+    input.label ?? input.name,
   )
 
   const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
@@ -197,8 +197,8 @@ export function createPromotedMultilineWidget(
       setValue: (value: string) => {
         element.value = value
         widgetStore.setValue(widgetId, value)
-      }
-    }
+      },
+    },
   })
 
   const visibility = widgetStore.getWidgetVisibility(widgetId)

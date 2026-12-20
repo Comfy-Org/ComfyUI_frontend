@@ -17,7 +17,7 @@ import { useWidgetFolderLockStore } from './widgetFolderLockStore'
 function state<T>(
   type: string,
   value: T,
-  extra: Partial<Omit<WidgetState<T>, 'type' | 'value'>> = {}
+  extra: Partial<Omit<WidgetState<T>, 'type' | 'value'>> = {},
 ): Omit<WidgetState<T>, 'nodeId' | 'name' | 'y'> & { y?: number } {
   return { type, value, options: {}, ...extra }
 }
@@ -27,8 +27,8 @@ function visibility(
   suppression: WidgetVisibilityComponent['suppression'] = {
     byExtension: false,
     byConnection: false,
-    byUser: false
-  }
+    byUser: false,
+  },
 ): WidgetVisibilityComponent {
   return { surfaces, suppression }
 }
@@ -52,16 +52,16 @@ describe('useWidgetValueStore', () => {
       store.renameWidget(seedA, renamed)
       expect(useWidgetFolderLockStore().get(seedA)).toBeUndefined()
       expect(useWidgetFolderLockStore().get(renamed)).toEqual({
-        directory: ['MOSS', 'image']
+        directory: ['MOSS', 'image'],
       })
       useWidgetFolderLockStore().set(renamed, undefined)
 
       expect(useWidgetFolderLockStore().get(renamed)).toBeUndefined()
       expect(useWidgetFolderLockStore().get(interior)).toEqual({
-        directory: ['SDXL']
+        directory: ['SDXL'],
       })
       expect(useWidgetFolderLockStore().get(seedB)).toEqual({
-        directory: ['Flux']
+        directory: ['Flux'],
       })
       expect(store.getWidget(renamed)?.value).toBe('MOSS/image/a.safetensors')
     })
@@ -70,30 +70,30 @@ describe('useWidgetValueStore', () => {
       {
         name: 'widget deletion',
         remove: (store: ReturnType<typeof useWidgetValueStore>, id: WidgetId) =>
-          store.deleteWidget(id)
+          store.deleteWidget(id),
       },
       {
         name: 'node deletion',
         remove: (store: ReturnType<typeof useWidgetValueStore>) =>
-          store.clearNode(graphA, toNodeId('node-1'))
+          store.clearNode(graphA, toNodeId('node-1')),
       },
       {
         name: 'graph clearing',
         remove: (store: ReturnType<typeof useWidgetValueStore>) =>
-          store.clearGraph(graphA)
+          store.clearGraph(graphA),
       },
       {
         name: 'discarding a detached node',
         remove: (store: ReturnType<typeof useWidgetValueStore>) =>
           store.releaseNodeWidgets(graphA, toNodeId('node-1'), {
-            discardValues: true
-          })
+            discardValues: true,
+          }),
       },
       {
         name: 'widget type replacement',
         remove: (store: ReturnType<typeof useWidgetValueStore>, id: WidgetId) =>
-          store.registerWidget(id, state('string', 'text'))
-      }
+          store.registerWidget(id, state('string', 'text')),
+      },
     ])(
       'removes folder scope on $name without affecting another graph',
       ({ remove }) => {
@@ -106,9 +106,9 @@ describe('useWidgetValueStore', () => {
 
         expect(useWidgetFolderLockStore().get(seedA)).toBeUndefined()
         expect(useWidgetFolderLockStore().get(seedB)).toEqual({
-          directory: ['Flux']
+          directory: ['Flux'],
         })
-      }
+      },
     )
 
     it('preserves scope while a deleted node is retained for undo', () => {
@@ -117,12 +117,12 @@ describe('useWidgetValueStore', () => {
       useWidgetFolderLockStore().set(seedA, { directory: ['MOSS'] })
 
       store.releaseNodeWidgets(graphA, toNodeId('node-1'), {
-        discardValues: false
+        discardValues: false,
       })
       store.registerWidget(seedA, state('combo', 'ignored'))
 
       expect(useWidgetFolderLockStore().get(seedA)).toEqual({
-        directory: ['MOSS']
+        directory: ['MOSS'],
       })
     })
   })
@@ -158,32 +158,32 @@ describe('useWidgetValueStore', () => {
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId(graphA, toNodeId('node-1'), 'text'),
-        state('string', 'hello')
+        state('string', 'hello'),
       )
       store.registerWidget(
         widgetId(graphA, toNodeId('node-1'), 'number'),
-        state('number', 42)
+        state('number', 42),
       )
       store.registerWidget(
         widgetId(graphA, toNodeId('node-1'), 'boolean'),
-        state('toggle', true)
+        state('toggle', true),
       )
       store.registerWidget(
         widgetId(graphA, toNodeId('node-1'), 'array'),
-        state('combo', [1, 2, 3])
+        state('combo', [1, 2, 3]),
       )
 
       expect(
-        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'text'))?.value
+        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'text'))?.value,
       ).toBe('hello')
       expect(
-        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'number'))?.value
+        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'number'))?.value,
       ).toBe(42)
       expect(
-        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'boolean'))?.value
+        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'boolean'))?.value,
       ).toBe(true)
       expect(
-        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'array'))?.value
+        store.getWidget(widgetId(graphA, toNodeId('node-1'), 'array'))?.value,
       ).toEqual([1, 2, 3])
     })
   })
@@ -207,7 +207,7 @@ describe('useWidgetValueStore', () => {
       const store = useWidgetValueStore()
       const registered = store.registerWidget(
         seedA,
-        state('number', 12345, { y: 42 })
+        state('number', 12345, { y: 42 }),
       )!
 
       expect(registered.y).toBe(42)
@@ -223,8 +223,8 @@ describe('useWidgetValueStore', () => {
         state('number', 11, {
           label: 'Updated seed',
           options: { min: 4 },
-          disabled: true
-        })
+          disabled: true,
+        }),
       )!
       expect(second).toBe(first)
       expect(second.value).toBe(99)
@@ -276,7 +276,7 @@ describe('useWidgetValueStore', () => {
     it('clears omitted render state when a widget id is recycled', () => {
       const store = useWidgetValueStore()
       store.registerWidget(seedA, state('number', 5), {
-        tooltip: 'old'
+        tooltip: 'old',
       })
 
       store.registerWidget(seedA, state('string', 'new'))
@@ -292,20 +292,20 @@ describe('useWidgetValueStore', () => {
         {},
         visibility(
           { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-          { byExtension: true, byConnection: true, byUser: false }
-        )
+          { byExtension: true, byConnection: true, byUser: false },
+        ),
       )
 
       store.registerWidget(
         seedA,
         state('number', 10),
         {},
-        visibility({ canvas: 'never', vueNode: 'never', panel: 'never' })
+        visibility({ canvas: 'never', vueNode: 'never', panel: 'never' }),
       )
 
       expect(store.getWidgetVisibility(seedA)).toEqual({
         surfaces: { canvas: 'never', vueNode: 'never', panel: 'never' },
-        suppression: { byExtension: false, byConnection: true, byUser: false }
+        suppression: { byExtension: false, byConnection: true, byUser: false },
       })
     })
 
@@ -317,26 +317,26 @@ describe('useWidgetValueStore', () => {
         {},
         visibility(
           { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-          { byExtension: true, byConnection: true, byUser: false }
-        )
+          { byExtension: true, byConnection: true, byUser: false },
+        ),
       )
 
       store.registerWidget(
         seedA,
         state('string', 'new'),
         {},
-        visibility({ canvas: 'never', vueNode: 'never', panel: 'never' })
+        visibility({ canvas: 'never', vueNode: 'never', panel: 'never' }),
       )
 
       expect(store.getWidgetVisibility(seedA)).toEqual({
         surfaces: { canvas: 'never', vueNode: 'never', panel: 'never' },
-        suppression: { byExtension: false, byConnection: false, byUser: false }
+        suppression: { byExtension: false, byConnection: false, byUser: false },
       })
     })
 
     it.for([
       { nextType: 'number', nextValue: 10 },
-      { nextType: 'string', nextValue: 'new' }
+      { nextType: 'string', nextValue: 'new' },
     ] as const)(
       "keeps a user's Hide when the widget re-registers as $nextType",
       ({ nextType, nextValue }) => {
@@ -347,19 +347,19 @@ describe('useWidgetValueStore', () => {
           {},
           visibility(
             { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-            { byExtension: false, byConnection: false, byUser: true }
-          )
+            { byExtension: false, byConnection: false, byUser: true },
+          ),
         )
 
         store.registerWidget(
           seedA,
           state(nextType, nextValue),
           {},
-          visibility({ canvas: 'shown', vueNode: 'shown', panel: 'shown' })
+          visibility({ canvas: 'shown', vueNode: 'shown', panel: 'shown' }),
         )
 
         expect(store.getWidgetVisibility(seedA)?.suppression.byUser).toBe(true)
-      }
+      },
     )
 
     it('registers a widget with all properties', () => {
@@ -370,8 +370,8 @@ describe('useWidgetValueStore', () => {
           label: 'Prompt Text',
           disabled: true,
           serialize: false,
-          options: { multiline: true }
-        })
+          options: { multiline: true },
+        }),
       )!
 
       expect(registered.label).toBe('Prompt Text')
@@ -396,15 +396,15 @@ describe('useWidgetValueStore', () => {
       const store = useWidgetValueStore()
       store.registerWidget(
         widgetId(graphA, toNodeId('node-1'), 'seed'),
-        state('number', 1)
+        state('number', 1),
       )
       store.registerWidget(
         widgetId(graphA, toNodeId('node-1'), 'steps'),
-        state('number', 20)
+        state('number', 20),
       )
       store.registerWidget(
         widgetId(graphA, toNodeId('node-2'), 'cfg'),
-        state('number', 7)
+        state('number', 7),
       )
 
       const widgets = store.getNodeWidgets(graphA, toNodeId('node-1'))
@@ -425,10 +425,10 @@ describe('useWidgetValueStore', () => {
       expect(store.getNodeWidgetIds(graphA, toNodeId('node-1'))).toEqual([
         cfg,
         seed,
-        steps
+        steps,
       ])
       expect(
-        store.getNodeWidgets(graphA, toNodeId('node-1')).map((w) => w.name)
+        store.getNodeWidgets(graphA, toNodeId('node-1')).map((w) => w.name),
       ).toEqual(['cfg', 'seed', 'steps'])
     })
 
@@ -469,8 +469,8 @@ describe('useWidgetValueStore', () => {
         { tooltip: 'seed' },
         visibility(
           { canvas: 'shown', vueNode: 'shown', panel: 'never' },
-          { byExtension: true, byConnection: false, byUser: false }
-        )
+          { byExtension: true, byConnection: false, byUser: false },
+        ),
       )
       const render = store.getWidgetRenderState(seedA)
       const component = store.getWidgetVisibility(seedA)
@@ -503,8 +503,8 @@ describe('useWidgetValueStore', () => {
           nodeId: toNodeId('node-1'),
           name: 'renamed',
           value: 2,
-          previous: 1
-        }
+          previous: 1,
+        },
       ])
     })
 
@@ -513,10 +513,10 @@ describe('useWidgetValueStore', () => {
       const nodeId = toNodeId('node-1')
       const steps = widgetId(graphA, nodeId, 'steps')
       const seedState = store.registerWidget(seedA, state('number', 1), {
-        tooltip: 'seed'
+        tooltip: 'seed',
       })
       const stepsState = store.registerWidget(steps, state('number', 20), {
-        tooltip: 'steps'
+        tooltip: 'steps',
       })
       const seedRenderState = store.getWidgetRenderState(seedA)
       const stepsRenderState = store.getWidgetRenderState(steps)
@@ -533,28 +533,28 @@ describe('useWidgetValueStore', () => {
       {
         name: 'an invalid destination',
         oldId: seedA,
-        newId: widgetId('', toNodeId('node-1'), 'renamed')
+        newId: widgetId('', toNodeId('node-1'), 'renamed'),
       },
       {
         name: 'a destination in another graph',
         oldId: seedA,
-        newId: widgetId(graphB, toNodeId('node-1'), 'renamed')
+        newId: widgetId(graphB, toNodeId('node-1'), 'renamed'),
       },
       {
         name: 'a destination on another node',
         oldId: seedA,
-        newId: widgetId(graphA, toNodeId('node-2'), 'renamed')
+        newId: widgetId(graphA, toNodeId('node-2'), 'renamed'),
       },
       {
         name: 'a missing source',
         oldId: widgetId(graphA, toNodeId('node-1'), 'missing'),
-        newId: widgetId(graphA, toNodeId('node-1'), 'renamed')
-      }
+        newId: widgetId(graphA, toNodeId('node-1'), 'renamed'),
+      },
     ])('leaves sibling state unchanged for $name', ({ oldId, newId }) => {
       const store = useWidgetValueStore()
       const nodeId = toNodeId('node-1')
       const seedState = store.registerWidget(seedA, state('number', 1), {
-        tooltip: 'seed'
+        tooltip: 'seed',
       })
       const seedRenderState = store.getWidgetRenderState(seedA)
 
@@ -574,7 +574,7 @@ describe('useWidgetValueStore', () => {
       const store = useWidgetValueStore()
       store.setNodeWidgetRestoration(graphA, node, {
         positional,
-        restoreNamed: false
+        restoreNamed: false,
       })
       return store
     }
@@ -583,7 +583,7 @@ describe('useWidgetValueStore', () => {
       const store = restore(['1536', 'false'])
 
       expect(store.getRestoredWidgetValue(graphA, node, width, 0)).toEqual({
-        value: 1536
+        value: 1536,
       })
       store.getRestoredWidgetValue(graphA, node, width, 0)
       store.getRestoredWidgetValue(graphA, node, enabled, 1)
@@ -592,7 +592,7 @@ describe('useWidgetValueStore', () => {
       expect(console.warn).toHaveBeenCalledTimes(1)
       expect(vi.mocked(console.warn).mock.calls[0][1]).toEqual([
         { nodeId: node, input: 'width', stored: '1536' },
-        { nodeId: node, input: 'enabled', stored: 'false' }
+        { nodeId: node, input: 'enabled', stored: 'false' },
       ])
     })
 
@@ -601,21 +601,21 @@ describe('useWidgetValueStore', () => {
       store.setNodeWidgetRestoration(graphA, node, {
         positional: [],
         restoreNamed: true,
-        named: { width: '1536', enabled: 'false' }
+        named: { width: '1536', enabled: 'false' },
       })
 
       expect(store.getRestoredWidgetValue(graphA, node, width, 0)).toEqual({
-        value: 1536
+        value: 1536,
       })
       expect(store.getRestoredWidgetValue(graphA, node, enabled, 1)).toEqual({
-        value: false
+        value: false,
       })
       await Promise.resolve()
 
       expect(console.warn).toHaveBeenCalledTimes(1)
       expect(vi.mocked(console.warn).mock.calls[0][1]).toEqual([
         { nodeId: node, input: 'width', stored: '1536' },
-        { nodeId: node, input: 'enabled', stored: 'false' }
+        { nodeId: node, input: 'enabled', stored: 'false' },
       ])
     })
 
@@ -638,7 +638,7 @@ describe('useWidgetValueStore', () => {
       await Promise.resolve()
 
       expect(vi.mocked(console.warn).mock.calls[0][1]).toEqual([
-        { nodeId: node, input: 'seed', stored: '42' }
+        { nodeId: node, input: 'seed', stored: '42' },
       ])
     })
 
@@ -670,7 +670,7 @@ describe('useWidgetValueStore', () => {
 
       expect(values).toEqual([
         [100, 200],
-        [200, 300]
+        [200, 300],
       ])
     })
 
@@ -716,7 +716,7 @@ describe('useWidgetValueStore', () => {
       expect(store.setValue(seedA, 200)).toBe(true)
       expect(store.getWidget(seedA)?.value).toBe(200)
       expect(
-        store.setValue(widgetId(graphA, toNodeId('missing'), 'seed'), 1)
+        store.setValue(widgetId(graphA, toNodeId('missing'), 'seed'), 1),
       ).toBe(false)
     })
 
@@ -724,17 +724,17 @@ describe('useWidgetValueStore', () => {
       const store = useWidgetValueStore()
       store.registerWidget(
         seedA,
-        state('number', 100, { options: { min: 0, max: 10 } })
+        state('number', 100, { options: { min: 0, max: 10 } }),
       )
 
       expect(store.updateOptions(seedA, { advanced: true })).toBe(true)
       expect(store.getWidget(seedA)?.options).toEqual({
         min: 0,
         max: 10,
-        advanced: true
+        advanced: true,
       })
       expect(
-        store.updateOptions(widgetId(graphA, toNodeId('missing'), 'seed'), {})
+        store.updateOptions(widgetId(graphA, toNodeId('missing'), 'seed'), {}),
       ).toBe(false)
     })
 
@@ -743,8 +743,8 @@ describe('useWidgetValueStore', () => {
       store.registerWidget(
         seedA,
         state('number', 100, {
-          options: { min: 0, hideInPanel: true, advanced: true }
-        })
+          options: { min: 0, hideInPanel: true, advanced: true },
+        }),
       )
 
       expect(store.setOptions(seedA, { max: 10 })).toBe(true)
@@ -752,10 +752,10 @@ describe('useWidgetValueStore', () => {
       expect(store.getWidgetVisibility(seedA)?.surfaces).toEqual({
         canvas: 'shown',
         vueNode: 'shown',
-        panel: 'shown'
+        panel: 'shown',
       })
       expect(
-        store.setOptions(widgetId(graphA, toNodeId('missing'), 'seed'), {})
+        store.setOptions(widgetId(graphA, toNodeId('missing'), 'seed'), {}),
       ).toBe(false)
     })
 
@@ -767,12 +767,12 @@ describe('useWidgetValueStore', () => {
         store.updateOptions(seedA, {
           hidden: true,
           hideInPanel: true,
-          advanced: true
-        })
+          advanced: true,
+        }),
       ).toBe(true)
       expect(store.getWidgetVisibility(seedA)).toEqual({
         surfaces: { canvas: 'shown', vueNode: 'advanced', panel: 'never' },
-        suppression: { byExtension: true, byConnection: false, byUser: false }
+        suppression: { byExtension: true, byConnection: false, byUser: false },
       })
     })
 
@@ -787,7 +787,7 @@ describe('useWidgetValueStore', () => {
       expect(store.getWidgetRenderState(seedA)).toBeUndefined()
       expect(store.getWidgetVisibility(seedA)).toBeUndefined()
       expect(store.getNodeWidgetIds(graphA, toNodeId('node-1'))).toEqual([
-        steps
+        steps,
       ])
       expect(store.deleteWidget(seedA)).toBe(false)
     })
@@ -801,7 +801,7 @@ describe('useWidgetValueStore', () => {
       store.removeNodeWidgetOrder(seedA)
 
       expect(store.getNodeWidgetIds(graphA, toNodeId('node-1'))).toEqual([
-        steps
+        steps,
       ])
       expect(store.getWidget(seedA)?.value).toBe(100)
     })
@@ -855,7 +855,7 @@ describe('useWidgetValueStore', () => {
       const store = useWidgetValueStore()
       const sibling = widgetId(graphA, toNodeId('node-2'), 'seed')
       store.registerWidget(seedA, state('number', 1), {
-        tooltip: 'seed'
+        tooltip: 'seed',
       })
       store.registerWidget(sibling, state('number', 2))
 
@@ -879,14 +879,14 @@ describe('useWidgetValueStore', () => {
       `${graphA}:node-1` as WidgetId, // missing name segment
       `${graphA}:node-1:seed:extra` as WidgetId, // extra segment
       `:node-1:seed` as WidgetId, // empty graphId
-      `${graphA}::seed` as WidgetId // empty nodeId
+      `${graphA}::seed` as WidgetId, // empty nodeId
     ]
 
     it('registerWidget declines every un-keyable id instead of throwing', () => {
       const store = useWidgetValueStore()
       for (const id of malformedIds) {
         expect(() =>
-          store.registerWidget(id, state('button', null))
+          store.registerWidget(id, state('button', null)),
         ).not.toThrow()
         expect(store.registerWidget(id, state('button', null))).toBeUndefined()
       }

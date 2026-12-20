@@ -34,7 +34,7 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
     input: { required: {} },
     output: ['CLIP'],
     output_is_list: [false],
-    output_name: ['CLIP']
+    output_name: ['CLIP'],
   },
   CLIPTextEncode: {
     name: 'CLIPTextEncode',
@@ -46,12 +46,12 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
     input: {
       required: {
         clip: ['CLIP', { forceInput: true }],
-        text: ['STRING', { default: '', multiline: true }]
-      }
+        text: ['STRING', { default: '', multiline: true }],
+      },
     },
     output: ['CONDITIONING'],
     output_is_list: [false],
-    output_name: ['CONDITIONING']
+    output_name: ['CONDITIONING'],
   },
   KSampler: {
     name: 'KSampler',
@@ -69,19 +69,19 @@ export const agentSubgraphNodeDefs: Record<string, ComfyNodeDef> = {
         seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
         control_after_generate: [
           ['fixed', 'increment', 'decrement', 'randomize'],
-          { default: 'randomize' }
+          { default: 'randomize' },
         ],
         steps: ['INT', { default: 20, min: 1, max: 10000 }],
         cfg: ['FLOAT', { default: 8, min: 0, max: 100 }],
         sampler_name: [['euler'], { default: 'euler' }],
         scheduler: [['simple'], { default: 'simple' }],
-        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }]
-      }
+        denoise: ['FLOAT', { default: 1, min: 0, max: 1 }],
+      },
     },
     output: ['LATENT'],
     output_is_list: [false],
-    output_name: ['LATENT']
-  }
+    output_name: ['LATENT'],
+  },
 }
 
 const catalog: WidgetCatalog = {
@@ -96,10 +96,10 @@ const catalog: WidgetCatalog = {
         'cfg',
         'sampler_name',
         'scheduler',
-        'denoise'
-      ]
-    }
-  }
+        'denoise',
+      ],
+    },
+  },
 }
 
 const initialOps = [
@@ -118,8 +118,8 @@ const initialOps = [
       pos: [40, 300],
       size: [180, 80],
       inputs: [],
-      outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }]
-    }
+      outputs: [{ name: 'CLIP', type: 'CLIP', links: [] }],
+    },
   },
   {
     op_id: '22222222222222222222222222222222',
@@ -132,8 +132,8 @@ const initialOps = [
     from_slot: 0,
     to_node: AGENT_SUBGRAPH_HOST_ID,
     to_slot: 0,
-    link_type: 'CLIP'
-  }
+    link_type: 'CLIP',
+  },
 ] satisfies Op[]
 
 const followUpOp = {
@@ -151,9 +151,9 @@ const followUpOp = {
     value_index: 1,
     host_widgets_values: [
       AGENT_SUBGRAPH_INITIAL_TEXT,
-      AGENT_SUBGRAPH_INITIAL_SEED
-    ]
-  }
+      AGENT_SUBGRAPH_INITIAL_SEED,
+    ],
+  },
 } satisfies Op
 
 export function agentSubgraphFrames(): {
@@ -168,12 +168,12 @@ export function agentSubgraphFrames(): {
         subgraphs: subgraphWorkflow.definitions.subgraphs.map((definition) => ({
           ...definition,
           definitions: {
-            subgraphs: [{ ...definition, id: AGENT_NESTED_SUBGRAPH_ID }]
-          }
-        }))
-      }
+            subgraphs: [{ ...definition, id: AGENT_NESTED_SUBGRAPH_ID }],
+          },
+        })),
+      },
     },
-    catalog
+    catalog,
   )
   host.apply(initialOps)
   const initial = host.initialSync()
@@ -187,11 +187,11 @@ export function agentSubgraphReuseFrames(): {
 } {
   const workflow = structuredClone(subgraphWorkflow)
   const original = workflow.nodes.find(
-    ({ id }) => id === AGENT_SUBGRAPH_HOST_ID
+    ({ id }) => id === AGENT_SUBGRAPH_HOST_ID,
   )
   if (!original) throw new Error('Agent subgraph host fixture is missing')
   Object.assign(original, {
-    widgets_values_form: { order: ['text', 'seed'] }
+    widgets_values_form: { order: ['text', 'seed'] },
   })
   const host = new HostDoc(AGENT_SUBGRAPH_WORKFLOW_ID, workflow, catalog)
   const initial = host.initialSync()
@@ -205,8 +205,8 @@ export function agentSubgraphReuseFrames(): {
       node_id: AGENT_SUBGRAPH_REUSED_HOST_ID,
       class_type: reused.type,
       pos: reused.pos,
-      node: reused
-    }
+      node: reused,
+    },
   ])
   return { initial, reuse }
 }
@@ -219,11 +219,11 @@ export function agentSubgraphHideFrames(): {
   const host = new HostDoc(
     AGENT_SUBGRAPH_WORKFLOW_ID,
     subgraphWorkflow,
-    catalog
+    catalog,
   )
   const initial = host.initialSync()
   const hide = host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {
-    hiddenInputs: ['seed']
+    hiddenInputs: ['seed'],
   })
   const show = host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {})
   return { initial, hide, show }
@@ -244,23 +244,23 @@ export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
     outputs: [],
     widgets: [],
     nodes: [innerHost],
-    links: []
+    links: [],
   }
   const outerHost = {
     ...structuredClone(innerHost),
     id: AGENT_SUBGRAPH_HOST_ID,
     type: outer.id,
     pos: [400, 300],
-    widgets_values: []
+    widgets_values: [],
   }
   const host = new HostDoc(
     AGENT_SUBGRAPH_WORKFLOW_ID,
     {
       nodes: [outerHost],
       links: [],
-      definitions: { subgraphs: [outer, inner] }
+      definitions: { subgraphs: [outer, inner] },
     },
-    catalog
+    catalog,
   )
   return host.initialSync()
 }
@@ -289,7 +289,7 @@ export function agentSubgraphInteriorFrames(): {
   const host = new HostDoc(
     AGENT_SUBGRAPH_WORKFLOW_ID,
     subgraphWorkflow,
-    catalog
+    catalog,
   )
   host.apply(initialOps)
   const initial = host.initialSync()
@@ -300,8 +300,8 @@ export function agentSubgraphInteriorFrames(): {
       widget: 'steps',
       value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
       path: ['11', '11'],
-      inner_widget: 'steps'
-    }
+      inner_widget: 'steps',
+    },
   ])
   const textEdit = host.apply([
     {
@@ -311,10 +311,10 @@ export function agentSubgraphInteriorFrames(): {
       value: AGENT_SUBGRAPH_INTERIOR_EDITED_TEXT,
       path: [
         String(AGENT_SUBGRAPH_HOST_ID),
-        String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
+        String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID),
       ],
-      inner_widget: 'text'
-    }
+      inner_widget: 'text',
+    },
   ])
   return { initial, stepsEdit, textEdit }
 }
@@ -336,8 +336,8 @@ export function agentSubgraphReorderedInteriorFrames(): {
       widget: 'steps',
       value: AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS,
       path: [String(AGENT_SUBGRAPH_HOST_ID), '11'],
-      inner_widget: 'steps'
-    }
+      inner_widget: 'steps',
+    },
   ])
   return { initial, stepsEdit }
 }
@@ -354,12 +354,12 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
   host.widgets_values = [
     AGENT_SUBGRAPH_DRIFT_TEXT,
     AGENT_SUBGRAPH_DRIFT_SEED,
-    'extra opaque value'
+    'extra opaque value',
   ]
   return new HostDoc(
     AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
     workflow,
-    catalog
+    catalog,
   ).initialSync()
 }
 
@@ -373,12 +373,12 @@ export const AGENT_STALE_ROOT_SOURCE_ID = 40
 export function agentStaleRootFrames(): HostFrame[] {
   const definition = subgraphWorkflow.definitions.subgraphs[0]
   const interior = definition.nodes.find(
-    ({ id }) => id === AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID
+    ({ id }) => id === AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID,
   )
   if (!interior) throw new Error('Agent subgraph prompt fixture is missing')
   const prompt = {
     ...structuredClone(interior),
-    inputs: interior.inputs.map((input) => ({ ...input, link: null }))
+    inputs: interior.inputs.map((input) => ({ ...input, link: null })),
   }
   const source = {
     id: AGENT_STALE_ROOT_SOURCE_ID,
@@ -390,7 +390,7 @@ export function agentStaleRootFrames(): HostFrame[] {
     mode: 0,
     inputs: [],
     outputs: [{ name: 'CLIP', type: 'CLIP', links: null }],
-    properties: {}
+    properties: {},
   }
   const host = new HostDoc(
     AGENT_SUBGRAPH_WORKFLOW_ID,
@@ -398,9 +398,9 @@ export function agentStaleRootFrames(): HostFrame[] {
       ...subgraphWorkflow,
       nodes: [prompt, source],
       links: [],
-      definitions: { subgraphs: [] }
+      definitions: { subgraphs: [] },
     },
-    catalog
+    catalog,
   )
   return host.initialSync()
 }
@@ -438,7 +438,7 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
     ...structuredClone(interiorText),
     id: movedId,
     pos: [640, 420],
-    inputs: interiorText.inputs.map((input) => ({ ...input, link: null }))
+    inputs: interiorText.inputs.map((input) => ({ ...input, link: null })),
   }
   const movable = kind === 'subgraph' ? innerHost : plain
 
@@ -450,14 +450,14 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
     outputs: [],
     widgets: [],
     nodes: [movable],
-    links: []
+    links: [],
   }
   const outerHost = {
     ...structuredClone(innerHost),
     id: AGENT_SUBGRAPH_HOST_ID,
     type: outer.id,
     pos: [400, 300],
-    widgets_values: []
+    widgets_values: [],
   }
   const source = {
     id: AGENT_SUBGRAPH_CLIP_SOURCE_ID,
@@ -469,15 +469,15 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
     mode: 0,
     inputs: [],
     outputs: [{ name: 'CLIP', type: 'CLIP', links: [AGENT_TRANSFER_LINK_ID] }],
-    properties: {}
+    properties: {},
   }
   const clipSlot = movable.inputs.findIndex(({ name }) => name === 'clip')
   const linked = {
     ...structuredClone(movable),
     inputs: movable.inputs.map((input, index) => ({
       ...input,
-      link: index === clipSlot ? AGENT_TRANSFER_LINK_ID : null
-    }))
+      link: index === clipSlot ? AGENT_TRANSFER_LINK_ID : null,
+    })),
   }
   const link: [number, number, number, number, number, string] = [
     AGENT_TRANSFER_LINK_ID,
@@ -485,7 +485,7 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
     0,
     movedId,
     clipSlot,
-    'CLIP'
+    'CLIP',
   ]
   const definitions = kind === 'subgraph' ? [outer, inner] : [outer]
   const host = new HostDoc(
@@ -493,9 +493,9 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
     {
       nodes: [outerHost, source],
       links: [],
-      definitions: { subgraphs: definitions }
+      definitions: { subgraphs: definitions },
     },
-    catalog
+    catalog,
   )
   const initial = host.initialSync()
   const transfer = host.transferInteriorNodeToRoot(
@@ -504,9 +504,9 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
     {
       nodes: [linked, { ...source }],
       links: [link],
-      definitions: { subgraphs: kind === 'subgraph' ? [inner] : [] }
+      definitions: { subgraphs: kind === 'subgraph' ? [inner] : [] },
     },
-    link
+    link,
   )
   const edit = host.apply([
     {
@@ -519,12 +519,12 @@ export function agentNestedTransferFrames(kind: 'subgraph' | 'plain'): {
         ? {
             path: [
               String(movedId),
-              String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
+              String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID),
             ],
-            inner_widget: 'text'
+            inner_widget: 'text',
           }
-        : {})
-    }
+        : {}),
+    },
   ])
   return { initial, transfer, edit, movedId, definitionId: inner.id }
 }

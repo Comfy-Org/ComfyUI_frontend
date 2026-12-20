@@ -12,14 +12,14 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { searchPlaceholder: 'Search', clear: 'Clear' },
-      rightSidePanel: { advanced: 'Advanced', inputsNone: 'None' }
-    }
-  }
+      rightSidePanel: { advanced: 'Advanced', inputsNone: 'None' },
+    },
+  },
 })
 
 const CollapseToggleButtonStub = {
   props: ['modelValue', 'show'],
-  template: '<button data-testid="collapse-toggle" />'
+  template: '<button data-testid="collapse-toggle" />',
 }
 
 function renderTab() {
@@ -29,9 +29,9 @@ function renderTab() {
       plugins: [i18n],
       stubs: {
         SectionWidgets: true,
-        CollapseToggleButton: CollapseToggleButtonStub
-      }
-    }
+        CollapseToggleButton: CollapseToggleButtonStub,
+      },
+    },
   })
 }
 
@@ -47,12 +47,12 @@ describe('TabNormalInputs', () => {
     const SectionWidgetsStub = {
       props: ['widgets'],
       template:
-        '<ul><li v-for="{ widget } in widgets" :key="widget.name">{{ widget.name }}</li></ul>'
+        '<ul><li v-for="{ widget } in widgets" :key="widget.name">{{ widget.name }}</li></ul>',
     }
     const nodes = ['First', 'Second'].map((title) => {
       const node = new LGraphNode(title)
       node.addWidget('number', `${title} seed`, 1, () => {}, {
-        advanced: true
+        advanced: true,
       })
       return node
     })
@@ -64,9 +64,9 @@ describe('TabNormalInputs', () => {
         plugins: [i18n],
         stubs: {
           SectionWidgets: SectionWidgetsStub,
-          CollapseToggleButton: CollapseToggleButtonStub
-        }
-      }
+          CollapseToggleButton: CollapseToggleButtonStub,
+        },
+      },
     })
 
     expect(screen.getByText('Second seed')).toBeInTheDocument()
