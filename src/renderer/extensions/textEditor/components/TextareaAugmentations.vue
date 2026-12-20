@@ -45,7 +45,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { useWidgetAugmentations } from '@/platform/extensions/useWidgetAugmentations'
 import type {
   TextCompletionProvider,
-  WidgetAugmentationTarget
+  WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 import TextareaAutocomplete from '@/renderer/extensions/textEditor/components/TextareaAutocomplete.vue'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
@@ -55,7 +55,7 @@ const {
   enabled,
   target,
   value,
-  teleported = false
+  teleported = false,
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
@@ -78,7 +78,7 @@ function requireText(result: unknown) {
     ? { ok: true as const, value: result }
     : {
         ok: false as const,
-        cause: new TypeError('Widget augmentation must return a string')
+        cause: new TypeError('Widget augmentation must return a string'),
       }
 }
 
@@ -88,39 +88,39 @@ const hints = computed(() =>
     if (augmentation.kind !== 'hint') return []
     const text = evaluate(item, () =>
       requireText(
-        augmentation.text(value, { value, caret: caret.value, widget: target })
-      )
+        augmentation.text(value, { value, caret: caret.value, widget: target }),
+      ),
     )
     return text ? [{ key: item.key, text }] : []
-  })
+  }),
 )
 const actions = computed(() =>
   contributions.value.flatMap((item) =>
     item.augmentation.kind === 'text-action'
       ? [{ ...item, augmentation: item.augmentation }]
-      : []
-  )
+      : [],
+  ),
 )
 
 function apply(action: (typeof actions.value)[number]) {
   const previous = edit.snapshot()
   if (!previous) return
   const text = evaluate(action, () =>
-    requireText(action.augmentation.transform(previous.value))
+    requireText(action.augmentation.transform(previous.value)),
   )
   if (text === undefined || text === previous.value) return
   const result = edit.replace(
     previous,
     { from: 0, to: previous.value.length },
-    text
+    text,
   )
   if (!result.ok)
     toast.warning(
       t(
         result.reason === 'maxlength'
           ? 'textEditor.actionTooLong'
-          : 'textEditor.actionUnavailable'
-      )
+          : 'textEditor.actionUnavailable',
+      ),
     )
 }
 
@@ -132,9 +132,9 @@ const suggestionsSchema = z.array(
       insert: z.string(),
       detail: z.string().optional(),
       caret: z.number().int().nonnegative().optional(),
-      selectionEnd: z.number().int().nonnegative().optional()
-    })
-  ])
+      selectionEnd: z.number().int().nonnegative().optional(),
+    }),
+  ]),
 )
 
 const providers = computed(() =>
@@ -149,14 +149,14 @@ const providers = computed(() =>
         suggest: (query, context) =>
           evaluate(item, () => {
             const result = suggestionsSchema.safeParse(
-              augmentation.suggest(query, context)
+              augmentation.suggest(query, context),
             )
             return result.success
               ? { ok: true as const, value: result.data.slice(0, 8) }
               : { ok: false as const, cause: result.error }
-          }) ?? []
-      } satisfies TextCompletionProvider & { key: string }
+          }) ?? [],
+      } satisfies TextCompletionProvider & { key: string },
     ]
-  })
+  }),
 )
 </script>

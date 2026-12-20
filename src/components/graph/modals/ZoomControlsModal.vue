@@ -96,13 +96,13 @@ const stopRepeat = () => {
   }
 }
 const zoomInCommandText = computed(() =>
-  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomIn'))
+  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomIn')),
 )
 const zoomOutCommandText = computed(() =>
-  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomOut'))
+  formatKeySequence(commandStore.getCommand('Comfy.Canvas.ZoomOut')),
 )
 const zoomToFitCommandText = computed(() =>
-  formatKeySequence(commandStore.getCommand('Comfy.Canvas.FitView'))
+  formatKeySequence(commandStore.getCommand('Comfy.Canvas.FitView')),
 )
 const modalRoot = useTemplateRef<HTMLDivElement>('modalRoot')
 
@@ -112,6 +112,6 @@ watch(
     if (!visible) return
     await nextTick()
     modalRoot.value?.querySelector('input')?.focus()
-  }
+  },
 )
 </script>

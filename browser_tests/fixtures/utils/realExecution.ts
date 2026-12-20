@@ -11,10 +11,10 @@ const zLegacyHistoryResponse = z.record(
   z.object({
     status: z.object({
       completed: z.boolean(),
-      status_str: z.string()
+      status_str: z.string(),
     }),
-    outputs: zTaskOutput.optional()
-  })
+    outputs: zTaskOutput.optional(),
+  }),
 )
 
 type OutputEvidence = {
@@ -56,7 +56,7 @@ type SanitySnapshot = {
 }
 
 export async function getSanitySnapshot(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<SanitySnapshot> {
   return comfyPage.page.evaluate(() => ({
     nodes: window
@@ -65,7 +65,7 @@ export async function getSanitySnapshot(
         type: node.type,
         position: [node.pos[0], node.pos[1]] satisfies [number, number],
         collapsed: node.flags.collapsed ?? false,
-        widgets: (node.widgets ?? []).map((widget) => widget.value)
+        widgets: (node.widgets ?? []).map((widget) => widget.value),
       }))
       .sort((left, right) => left.id.localeCompare(right.id)),
     links: [...window.app!.graph.links.values()]
@@ -73,21 +73,21 @@ export async function getSanitySnapshot(
         originId: String(link.origin_id),
         originSlot: link.origin_slot,
         targetId: String(link.target_id),
-        targetSlot: link.target_slot
+        targetSlot: link.target_slot,
       }))
       .sort((left, right) =>
         `${left.originId}:${left.originSlot}:${left.targetId}:${left.targetSlot}`.localeCompare(
-          `${right.originId}:${right.originSlot}:${right.targetId}:${right.targetSlot}`
-        )
+          `${right.originId}:${right.originSlot}:${right.targetId}:${right.targetSlot}`,
+        ),
       ),
     groups: window
       .app!.graph.groups.map((group) => ({
         title: group.title,
         color: group.color,
         position: [group.pos[0], group.pos[1]] satisfies [number, number],
-        size: [group.size[0], group.size[1]] satisfies [number, number]
+        size: [group.size[0], group.size[1]] satisfies [number, number],
       }))
-      .sort((left, right) => left.title.localeCompare(right.title))
+      .sort((left, right) => left.title.localeCompare(right.title)),
   }))
 }
 
@@ -109,7 +109,7 @@ async function readOutputImage(comfyPage: ComfyPage, outputImage: OutputImage) {
       filename: outputImage.filename,
       width: view.getUint32(16),
       height: view.getUint32(20),
-      rgb: [pixel[0], pixel[1], pixel[2]] satisfies [number, number, number]
+      rgb: [pixel[0], pixel[1], pixel[2]] satisfies [number, number, number],
     }
   }, outputImage)
 }
@@ -131,7 +131,7 @@ function findCompletedImage(body: unknown, promptId: string) {
   return {
     filename: image.filename,
     subfolder: image.subfolder,
-    type: image.type
+    type: image.type,
   }
 }
 
@@ -143,7 +143,7 @@ export function isPromptPostResponse(response: Response): boolean {
 }
 
 export async function queueAndReadPng(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<OutputEvidence> {
   const responsePromise = comfyPage.page.waitForResponse(isPromptPostResponse)
   await comfyPage.command.executeCommand('Comfy.QueuePrompt')
@@ -161,7 +161,7 @@ export async function queueAndReadPng(
           return {
             ok: response.ok,
             status: response.status,
-            body: await response.json()
+            body: await response.json(),
           }
         }, promptId)
         if (!historyResponse.ok) return null
@@ -170,13 +170,13 @@ export async function queueAndReadPng(
         completed = await readOutputImage(comfyPage, outputImage)
         return completed
       },
-      { timeout: 30_000 }
+      { timeout: 30_000 },
     )
     .not.toBeNull()
   expect(completed!.rgb).toEqual([0x33, 0x66, 0x99])
   return {
     promptId,
-    ...completed!
+    ...completed!,
   }
 }
 
@@ -191,7 +191,7 @@ export async function setMiddleNodeMode(comfyPage: ComfyPage, mode: 0 | 2) {
 export async function expectEndpoint({
   comfyPage,
   targetId,
-  originId
+  originId,
 }: EndpointOptions) {
   await expect
     .poll(() =>
@@ -203,10 +203,10 @@ export async function expectEndpoint({
           link && {
             linkCount: graph.links.size,
             originId: String(link.origin_id),
-            targetId: String(link.target_id)
+            targetId: String(link.target_id),
           }
         )
-      }, targetId)
+      }, targetId),
     )
     .toEqual({ linkCount: 2, originId, targetId })
 }
@@ -214,7 +214,7 @@ export async function expectEndpoint({
 export async function expectRenderedEndpoint({
   comfyPage,
   targetId,
-  originId
+  originId,
 }: EndpointOptions) {
   await comfyPage.nextFrame()
   await expect
@@ -227,12 +227,12 @@ export async function expectRenderedEndpoint({
                 (segment) =>
                   'origin_id' in segment &&
                   'target_id' in segment &&
-                  String(segment.target_id) === targetId
+                  String(segment.target_id) === targetId,
               )
-              .map((segment) => String(segment.origin_id))
-          )
+              .map((segment) => String(segment.origin_id)),
+          ),
         ].sort()
-      }, targetId)
+      }, targetId),
     )
     .toEqual([originId])
 }

@@ -12,7 +12,7 @@ import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 function mediaNode(
   id: number,
   comfyClass: string,
-  widgets: readonly IBaseWidget[]
+  widgets: readonly IBaseWidget[],
 ): LGraphNode {
   const node = new LGraphNode(comfyClass)
   node.id = toNodeId(id)
@@ -24,12 +24,12 @@ function mediaNode(
 describe('collectMediaUiDiagnostics', () => {
   it('records privacy-safe state across output, legacy, Vue and DOM-widget layers', () => {
     const image = mediaNode(7, 'LoadImage', [
-      fromPartial<IBaseWidget>({ name: 'image', value: 'private-name.png' })
+      fromPartial<IBaseWidget>({ name: 'image', value: 'private-name.png' }),
     ])
     const loadedImage = new Image()
     Object.defineProperties(loadedImage, {
       complete: { value: true },
-      naturalWidth: { value: 512 }
+      naturalWidth: { value: 512 },
     })
     image.imgs = [loadedImage]
 
@@ -39,8 +39,8 @@ describe('collectMediaUiDiagnostics', () => {
       fromPartial<IBaseWidget>({ name: 'audio', value: 'private-audio.wav' }),
       fromPartial<DOMWidget<HTMLAudioElement, string>>({
         name: 'audioUI',
-        element: audioElement
-      })
+        element: audioElement,
+      }),
     ])
 
     const imageRoot = document.createElement('div')
@@ -56,14 +56,14 @@ describe('collectMediaUiDiagnostics', () => {
 
     const outputs = new Map<LGraphNode, NodeExecutionOutput>([
       [image, { images: [{ filename: 'private-output.png' }] }],
-      [audio, { audio: [{ filename: 'private-output.wav' }] }]
+      [audio, { audio: [{ filename: 'private-output.wav' }] }],
     ])
     const diagnostics = collectMediaUiDiagnostics({
       nodes: [image, audio],
       getNodeOutputs: (node) => outputs.get(node),
       getNodeImageUrls: (node) =>
         node === image ? ['https://private.example/image.png'] : undefined,
-      root: document
+      root: document,
     })
 
     expect(diagnostics).toEqual([
@@ -76,7 +76,7 @@ describe('collectMediaUiDiagnostics', () => {
         legacyImageCount: 1,
         loadedLegacyImageCount: 1,
         vueNodeCount: 1,
-        vueImageCount: 1
+        vueImageCount: 1,
       }),
       expect.objectContaining({
         nodeId: '9',
@@ -86,11 +86,11 @@ describe('collectMediaUiDiagnostics', () => {
         vueAudioCount: 1,
         audioUiRegistered: true,
         audioElementConnected: true,
-        audioSourcePresent: true
-      })
+        audioSourcePresent: true,
+      }),
     ])
     expect(JSON.stringify(diagnostics)).not.toMatch(
-      /private-name|private-audio|private-output|private\.example/
+      /private-name|private-audio|private-output|private\.example/,
     )
   })
 
@@ -102,8 +102,8 @@ describe('collectMediaUiDiagnostics', () => {
         nodes: [node],
         getNodeOutputs: () => undefined,
         getNodeImageUrls: () => undefined,
-        root: document
-      })
+        root: document,
+      }),
     ).toEqual([])
   })
 
@@ -120,14 +120,14 @@ describe('collectMediaUiDiagnostics', () => {
         nodes: [node],
         getNodeOutputs: () => undefined,
         getNodeImageUrls: () => undefined,
-        root: host
-      })
+        root: host,
+      }),
     ).toEqual([
       expect.objectContaining({
         nodeId: '5',
         mediaKinds: ['image'],
-        vueImageCount: 1
-      })
+        vueImageCount: 1,
+      }),
     ])
   })
 })

@@ -5,7 +5,7 @@ describe('parseFlags', () => {
   it('separates positional arguments from flags', () => {
     const { positional, flags } = parseFlags(
       ['a.ts', '--name', 'thing'],
-      ['name']
+      ['name'],
     )
     expect(positional).toEqual(['a.ts'])
     expect(flags.name).toBe('thing')
@@ -33,11 +33,11 @@ describe('parseFlags', () => {
       const { positional, flags } = parseFlags(
         ['a.ts', '--force', value],
         [],
-        ['force']
+        ['force'],
       )
       expect(flags.force).toBe(value)
       expect(positional).toEqual(['a.ts'])
-    }
+    },
   )
 
   it('leaves separated booleans positional for flags not declared boolean-valued', () => {
@@ -60,7 +60,7 @@ describe('parseTags', () => {
     expect(parseTags('@canvas, @widget ,@smoke')).toEqual([
       '@canvas',
       '@widget',
-      '@smoke'
+      '@smoke',
     ])
   })
 
@@ -81,7 +81,7 @@ describe('isFlagOn', () => {
   it.for([
     { value: undefined, expected: false },
     { value: 'false', expected: false },
-    { value: 'true', expected: true }
+    { value: 'true', expected: true },
   ])('reads $value as $expected', ({ value, expected }) => {
     expect(isFlagOn(value, 'force')).toBe(expected)
   })
@@ -90,6 +90,6 @@ describe('isFlagOn', () => {
     'rejects the malformed value %s',
     (value) => {
       expect(() => isFlagOn(value, 'force')).toThrow(/Invalid --force value/)
-    }
+    },
   )
 })

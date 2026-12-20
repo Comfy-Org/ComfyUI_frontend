@@ -29,7 +29,7 @@ import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getSurveyCompletedStatus,
-  getUserCloudStatus
+  getUserCloudStatus,
 } from '@/platform/cloud/onboarding/auth'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
@@ -45,7 +45,7 @@ const destination = () => getSafePreviousFullPath(route.query) ?? '/'
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 const { flags } = useFeatureFlags()
 const onboardingSurveyEnabled = computed(
-  () => flags.onboardingSurveyEnabled ?? true
+  () => flags.onboardingSurveyEnabled ?? true,
 )
 
 const skeletonType = ref<'login' | 'survey' | 'loading'>('loading')
@@ -56,13 +56,13 @@ const hasDesktopSignInToApprove = () =>
 const desktopLoginApprovalRoute = () => ({
   name: 'cloud-desktop-login',
   query: route.query,
-  hash: route.hash
+  hash: route.hash,
 })
 
 const {
   isLoading,
   error,
-  execute: checkUserStatus
+  execute: checkUserStatus,
 } = useAsyncState(
   wrapWithErrorHandlingAsync(async () => {
     await nextTick()
@@ -71,14 +71,14 @@ const {
       await router.replace(
         hasDesktopSignInToApprove()
           ? desktopLoginApprovalRoute()
-          : destination()
+          : destination(),
       )
       return
     }
 
     const [cloudUserStats, surveyStatus] = await Promise.all([
       getUserCloudStatus(),
-      getSurveyCompletedStatus(useAuthStore().userId)
+      getSurveyCompletedStatus(useAuthStore().userId),
     ])
 
     // Navigate based on user status
@@ -104,7 +104,7 @@ const {
     globalThis.location.href = withSafeExtensionBoot(destination())
   }),
   null,
-  { resetOnExecute: false }
+  { resetOnExecute: false },
 )
 
 const errorMessage = computed(() => {

@@ -5,14 +5,14 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 import type {
   TextCompletionContext,
-  TextCompletionProvider
+  TextCompletionProvider,
 } from '@/platform/extensions/widgetAugmentation'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
 function completionRange(
   value: string,
   caret: number,
-  trigger: TextCompletionProvider['trigger']
+  trigger: TextCompletionProvider['trigger'],
 ) {
   if (trigger) return referenceCompletionRange(value, caret, trigger)
   const search = (
@@ -37,7 +37,7 @@ function wordCompletionRange(value: string, caret: number, open: string) {
 function referenceCompletionRange(
   value: string,
   caret: number,
-  trigger: Trigger
+  trigger: Trigger,
 ) {
   if (trigger.close === undefined)
     return wordCompletionRange(value, caret, trigger.open)
@@ -83,13 +83,13 @@ function delimitedTokens(value: string, trigger: ClosedTrigger): TextRange[] {
 function expandToTokens(
   tokens: readonly TextRange[],
   start: number,
-  end: number
+  end: number,
 ) {
   const inside = (position: number) =>
     tokens.find(({ from, to }) => position > from && position < to)
   return {
     start: inside(start)?.from ?? start,
-    end: inside(end)?.to ?? end
+    end: inside(end)?.to ?? end,
   }
 }
 
@@ -97,12 +97,12 @@ function selectionRange(
   value: string,
   start: number,
   end: number,
-  provider: TextCompletionProvider
+  provider: TextCompletionProvider,
 ) {
   if (start === end) return completionRange(value, start, provider.trigger)
   if (!provider.atomic || !isClosed(provider.trigger)) return undefined
   const token = delimitedTokens(value, provider.trigger).find(
-    (candidate) => candidate.from === start && candidate.to === end
+    (candidate) => candidate.from === start && candidate.to === end,
   )
   return token && { search: '', ...token }
 }
@@ -126,7 +126,7 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
     'tab-size',
     'word-break',
     'overflow-wrap',
-    'scrollbar-gutter'
+    'scrollbar-gutter',
   ]) {
     mirror.style.setProperty(property, style.getPropertyValue(property))
   }
@@ -136,7 +136,7 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
     whiteSpace: 'pre-wrap',
     overflow: 'hidden',
     top: '0',
-    left: '0'
+    left: '0',
   })
   mirror.textContent = element.value.slice(0, element.selectionStart)
   const marker = document.createElement('span')
@@ -155,7 +155,7 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
       origin.left + (caret.left - element.scrollLeft) * scaleX,
       origin.top + (caret.top - element.scrollTop) * scaleY,
       0,
-      (caret.height || parseFloat(style.lineHeight)) * scaleY
+      (caret.height || parseFloat(style.lineHeight)) * scaleY,
     )
   } finally {
     mirror.remove()
@@ -167,7 +167,7 @@ export function useTextareaAutocomplete({
   floating,
   enabled,
   providers,
-  widget
+  widget,
 }: {
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
@@ -211,9 +211,9 @@ export function useTextareaAutocomplete({
         padding: 12,
         apply({ availableHeight, elements }) {
           elements.floating.style.maxHeight = `${Math.max(0, availableHeight)}px`
-        }
-      })
-    ]
+        },
+      }),
+    ],
   })
 
   function close() {
@@ -244,8 +244,8 @@ export function useTextareaAutocomplete({
               ...item,
               from: range.from,
               to: range.to,
-              key: `${provider.key}:${item.insert}`
-            }
+              key: `${provider.key}:${item.insert}`,
+            },
           ]
         })
       })
@@ -257,13 +257,13 @@ export function useTextareaAutocomplete({
     const rectangle = caretRectangle(input)
     anchor.value = {
       getBoundingClientRect: () => rectangle,
-      contextElement: input
+      contextElement: input,
     }
     query.value = { value, start, end, matches: found }
     const selected = value.slice(start, end)
     active.value = Math.max(
       0,
-      found.findIndex(({ insert }) => start !== end && insert === selected)
+      found.findIndex(({ insert }) => start !== end && insert === selected),
     )
     update()
   }
@@ -275,12 +275,12 @@ export function useTextareaAutocomplete({
     const result = edit.replace(
       { value: current.value, start: current.start, end: current.end },
       { from: match.from, to: match.to },
-      match.insert
+      match.insert,
     )
     if (result.ok && match.caret !== undefined) {
       element()?.setSelectionRange(
         match.from + match.caret,
-        match.from + Math.max(match.caret, match.selectionEnd ?? match.caret)
+        match.from + Math.max(match.caret, match.selectionEnd ?? match.caret),
       )
     }
     if (result.ok) match.onAccept?.()
@@ -289,7 +289,7 @@ export function useTextareaAutocomplete({
 
   function atomicTokens(value: string) {
     return providers().flatMap(({ atomic, trigger }) =>
-      atomic && isClosed(trigger) ? delimitedTokens(value, trigger) : []
+      atomic && isClosed(trigger) ? delimitedTokens(value, trigger) : [],
     )
   }
 
@@ -300,7 +300,7 @@ export function useTextareaAutocomplete({
     const { start, end } = expandToTokens(
       atomicTokens(current.value),
       current.start,
-      current.end
+      current.end,
     )
     if (start !== current.start || end !== current.end)
       input.setSelectionRange(start, end)
@@ -311,7 +311,7 @@ export function useTextareaAutocomplete({
     const current = edit.snapshot()
     if (!current || current.start !== current.end) return
     const token = atomicTokens(current.value).find(({ from, to }) =>
-      event.key === 'Backspace' ? to === current.start : from === current.start
+      event.key === 'Backspace' ? to === current.start : from === current.start,
     )
     if (!token) return
     event.preventDefault()
@@ -356,7 +356,7 @@ export function useTextareaAutocomplete({
     if (vertical.includes(event.key) && query.value) return
     if (
       [...vertical, 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(
-        event.key
+        event.key,
       )
     ) {
       snapSelection()
@@ -373,7 +373,7 @@ export function useTextareaAutocomplete({
         return
       close()
     },
-    { capture: true, passive: true }
+    { capture: true, passive: true },
   )
   useResizeObserver(element, close)
   useEventListener(window, 'resize', close)
@@ -400,7 +400,7 @@ export function useTextareaAutocomplete({
         return
       navigate(event)
     },
-    { capture: true }
+    { capture: true },
   )
   useEventListener(element, 'keydown', deleteAdjacentToken)
   watch(enabled, close)

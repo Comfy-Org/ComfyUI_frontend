@@ -6,10 +6,10 @@ const textCompletionSchema = z.object({
   trigger: z
     .object({
       open: z.string().min(1),
-      close: z.string().min(1).optional()
+      close: z.string().min(1).optional(),
     })
     .optional(),
-  atomic: z.boolean().optional()
+  atomic: z.boolean().optional(),
 })
 
 export interface WidgetAugmentationTarget {
@@ -43,7 +43,7 @@ export interface TextCompletionProvider {
   atomic?: boolean
   suggest: (
     query: string,
-    context: TextCompletionContext
+    context: TextCompletionContext,
   ) => readonly TextSuggestion[]
 }
 
@@ -71,7 +71,7 @@ export type PathCompletion = {
       signal: AbortSignal
       showAllFiles: boolean
       widget: WidgetAugmentationTarget
-    }
+    },
   ) => Promise<PathSuggestions>
   parent: (value: string) => string
 }
@@ -96,7 +96,7 @@ export type WidgetAugmentation = {
 )
 
 function isWidgetAugmentationTarget(
-  target: unknown
+  target: unknown,
 ): target is WidgetAugmentationTarget {
   return (
     typeof target === 'object' &&
@@ -109,13 +109,13 @@ function isWidgetAugmentationTarget(
 }
 
 function isWidgetAugmentationSelector(
-  target: unknown
+  target: unknown,
 ): target is WidgetAugmentationSelector {
   return typeof target === 'function' || isWidgetAugmentationTarget(target)
 }
 
 export function isWidgetAugmentation(
-  value: unknown
+  value: unknown,
 ): value is WidgetAugmentation {
   if (
     typeof value !== 'object' ||

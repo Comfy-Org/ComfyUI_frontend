@@ -28,7 +28,7 @@ watch(
   (top) => {
     if (layer.value) layer.value.scrollTop = top
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 function tokenStyle(token: PromptToken) {
@@ -38,7 +38,7 @@ function tokenStyle(token: PromptToken) {
     backgroundColor: `color-mix(in srgb, ${color} 18%, transparent)`,
     textDecoration: token.issue
       ? `underline wavy ${promptTokenIssueColor(token)}`
-      : undefined
+      : undefined,
   }
 }
 
@@ -47,7 +47,7 @@ function tokenAt(x: number, y: number) {
   for (const [index, element] of [...elements].entries()) {
     const rect = [...element.getClientRects()].find(
       (box) =>
-        x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+        x >= box.left && x <= box.right && y >= box.top && y <= box.bottom,
     )
     if (rect) return { token: tokens[index], rect }
   }

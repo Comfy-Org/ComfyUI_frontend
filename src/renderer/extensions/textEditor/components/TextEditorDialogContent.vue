@@ -37,7 +37,7 @@ const {
   readOnly,
   onEdit,
   augmentationTarget,
-  attributes = (): TextareaHTMLAttributes => ({})
+  attributes = (): TextareaHTMLAttributes => ({}),
 } = defineProps<{
   readText: () => string
   label: string

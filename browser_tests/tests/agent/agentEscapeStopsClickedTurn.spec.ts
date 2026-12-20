@@ -10,7 +10,7 @@ import {
   MESSAGE_DONE_EVENT,
   agentTest,
   pushAgentEvent,
-  thinkingEvent
+  thinkingEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 // Story 39 of qa/user-story-test-matrix.md (in-app-agent-program):
@@ -32,7 +32,7 @@ test.describe(
     test('Escape stops the turn after focus leaves the composer', async ({
       agentPanel,
       postedMessages,
-      page
+      page,
     }) => {
       test.setTimeout(30_000)
 
@@ -41,9 +41,9 @@ test.describe(
       // agentPanel.spec.ts, "edits and resubmits the last prompt after
       // stopping its turn"), so the cancel the panel issues is the observable
       // that separates "Escape stopped it" from "Escape did nothing".
-      const cancelled: string[] = []
+      const canceled: string[] = []
       await page.route('**/api/agent/threads/*/messages/*/cancel', (route) => {
-        cancelled.push(route.request().url())
+        canceled.push(route.request().url())
         return route.fallback()
       })
 
@@ -51,7 +51,7 @@ test.describe(
 
       const panel = agentPanel.root
       const stopButton = panel.getByRole('button', {
-        name: enMessages.agent.stop
+        name: enMessages.agent.stop,
       })
 
       await test.step('user types a prompt and clicks Send', async () => {
@@ -74,9 +74,9 @@ test.describe(
 
       await test.step('the turn is cancelled', async () => {
         await expect
-          .poll(() => cancelled.length, {
+          .poll(() => canceled.length, {
             message:
-              'Escape after a clicked Send did not cancel the running turn'
+              'Escape after a clicked Send did not cancel the running turn',
           })
           .toBe(1)
       })
@@ -86,7 +86,7 @@ test.describe(
       agentPanel,
       getAgentSocket,
       page,
-      postedMessages
+      postedMessages,
     }) => {
       const draft = 'Use a wider shot'
       await agentPanel.open()
@@ -107,7 +107,7 @@ test.describe(
       const cancelResponse = page.waitForResponse(
         (response) =>
           response.request().method() === 'POST' &&
-          response.url().endsWith('/cancel')
+          response.url().endsWith('/cancel'),
       )
       await agentPanel.stopButton.click()
       expect((await cancelResponse).ok()).toBe(true)
@@ -120,27 +120,27 @@ test.describe(
     })
 
     test.describe('with an attachment preview', () => {
-      let cancelled: string[]
+      let canceled: string[]
 
       test.beforeEach(async ({ page }) => {
         const uploaded: UploadImageResponse = {
           name: ATTACHMENT,
           subfolder: '',
-          type: 'input'
+          type: 'input',
         }
         await page.route('**/api/upload/image', (route) =>
-          route.fulfill(jsonRoute(uploaded))
+          route.fulfill(jsonRoute(uploaded)),
         )
         await page.route(`**/view?filename=${ATTACHMENT}&type=input`, (route) =>
-          route.fulfill({ path: assetPath(ATTACHMENT) })
+          route.fulfill({ path: assetPath(ATTACHMENT) }),
         )
-        cancelled = []
+        canceled = []
         await page.route(
           '**/api/agent/threads/*/messages/*/cancel',
           (route) => {
-            cancelled.push(route.request().url())
+            canceled.push(route.request().url())
             return route.fallback()
-          }
+          },
         )
       })
 
@@ -166,15 +166,15 @@ test.describe(
           const stillRunning = 'The active turn continued after preview closed.'
           pushAgentEvent(await getAgentSocket(), thinkingEvent(stillRunning))
           await expect(
-            agentPanel.root.getByText(stillRunning, { exact: true })
+            agentPanel.root.getByText(stillRunning, { exact: true }),
           ).toBeVisible()
           await expect(agentPanel.sendButton).toBeVisible()
-          expect(cancelled).toHaveLength(0)
+          expect(canceled).toHaveLength(0)
 
           await page.keyboard.press('Escape')
-          await expect.poll(() => cancelled.length).toBe(1)
-        }
+          await expect.poll(() => canceled.length).toBe(1)
+        },
       )
     })
-  }
+  },
 )

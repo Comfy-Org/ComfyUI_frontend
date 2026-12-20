@@ -6,7 +6,7 @@ import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
   test('keeps all reference suggestions reachable in a compact dialog', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
       nodes: {
@@ -15,11 +15,11 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
             JSON.stringify({
               text: '',
               referenceFormat: 'minimax-h3',
-              variables: []
-            })
-          ]
-        }
-      }
+              variables: [],
+            }),
+          ],
+        },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     await node.getByRole('button', { name: 'Expand', exact: true }).click()
@@ -34,7 +34,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         const bounds = await dialog.boundingBox()
         expect(popup!.y).toBeGreaterThanOrEqual(bounds!.y)
         expect(popup!.y + popup!.height).toBeLessThanOrEqual(
-          bounds!.y + bounds!.height
+          bounds!.y + bounds!.height,
         )
       }).toPass({ timeout: 5000 })
     })
@@ -43,7 +43,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await prompt.press('ArrowUp')
       const last = dialog.getByRole('option', {
         name: '<Picture 8> Image reference',
-        exact: true
+        exact: true,
       })
       await expect(last).toHaveAttribute('aria-selected', 'true')
       await last.click()
@@ -52,7 +52,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('completes local references by label and replaces a whole reference in Expand', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
       nodes: {
@@ -61,12 +61,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
             JSON.stringify({
               text: 'A ',
               variables: [
-                { id: 'subject_id', label: 'Subject', value: 'cobalt teapot' }
-              ]
-            })
-          ]
-        }
-      }
+                { id: 'subject_id', label: 'Subject', value: 'cobalt teapot' },
+              ],
+            }),
+          ],
+        },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
@@ -78,8 +78,8 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         comfyPage.page.getByRole('option', {
           name: 'Subject [[subject_id]]',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await prompt.press('Enter')
       await expect(prompt).toHaveValue('A [[subject_id]]')
@@ -93,7 +93,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await node.getByRole('button', { name: 'Expand', exact: true }).click()
       const editor = dialog.getByRole('textbox', {
         name: 'Prompt',
-        exact: true
+        exact: true,
       })
       await editor.fill('A [[Submarine]] beside a cup')
       await editor.press('Home')
@@ -114,7 +114,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('region', { name: 'Resolved text' })
         .getByText('A cobalt teapot beside a cup', { exact: true })
       await resolvedText.evaluate((element) =>
-        element.scrollIntoView({ block: 'center' })
+        element.scrollIntoView({ block: 'center' }),
       )
       await expect(resolvedText).toBeInViewport()
       await resolvedText.hover()
@@ -124,12 +124,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('repairs a missing reference and removes its unused variable without losing edits', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
       nodes: {
-        1: { widgets_values: ['{"text":"[[Brand]] cup","variables":[]}'] }
-      }
+        1: { widgets_values: ['{"text":"[[Brand]] cup","variables":[]}'] },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const dialog = comfyPage.page.getByRole('dialog')
@@ -140,12 +140,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('button', { name: 'Create variable Brand' })
         .click()
       await expect(
-        dialog.getByRole('textbox', { name: 'Brand value' })
+        dialog.getByRole('textbox', { name: 'Brand value' }),
       ).toBeFocused()
       await dialog.getByRole('textbox', { name: 'Brand value' }).fill('cobalt')
       await dialog.getByRole('button', { name: 'Brand actions' }).click()
       await expect(
-        comfyPage.page.getByRole('menuitem', { name: 'Remove variable' })
+        comfyPage.page.getByRole('menuitem', { name: 'Remove variable' }),
       ).toHaveAttribute('aria-disabled', 'true')
       await comfyPage.page.keyboard.press('Escape')
     })
@@ -159,10 +159,10 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('menuitem', { name: 'Remove variable' })
         .click()
       await expect(
-        dialog.getByRole('region', { name: 'Local variables' })
+        dialog.getByRole('region', { name: 'Local variables' }),
       ).toHaveCount(0)
       await expect(
-        dialog.getByRole('textbox', { name: 'Prompt', exact: true })
+        dialog.getByRole('textbox', { name: 'Prompt', exact: true }),
       ).toHaveValue('A plain vase')
     })
 
@@ -171,21 +171,21 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('textbox', { name: 'Prompt', exact: true })
         .press('ControlOrMeta+z')
       await expect(
-        dialog.getByRole('textbox', { name: 'Brand value' })
+        dialog.getByRole('textbox', { name: 'Brand value' }),
       ).toHaveValue('cobalt')
       await expect(
-        dialog.getByRole('textbox', { name: 'Prompt', exact: true })
+        dialog.getByRole('textbox', { name: 'Prompt', exact: true }),
       ).toHaveValue('A plain vase')
       await dialog.getByRole('button', { name: 'Close editor' }).click()
       await node.getByRole('button', { name: 'Brand', exact: true }).click()
       await expect(
-        node.getByRole('textbox', { name: 'Brand value' })
+        node.getByRole('textbox', { name: 'Brand value' }),
       ).toHaveValue('cobalt')
     })
   })
 
   test('keeps local references whole while editing around them', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
       nodes: {
@@ -195,19 +195,19 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
               text: 'A [[color]] cup',
               variables: [
                 { id: 'color', label: 'Color', value: 'red' },
-                { id: 'shade', label: 'Shade', value: 'blue' }
-              ]
-            })
-          ]
-        }
-      }
+                { id: 'shade', label: 'Shade', value: 'blue' },
+              ],
+            }),
+          ],
+        },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
     const selection = () =>
       prompt.evaluate((element: HTMLTextAreaElement) => [
         element.selectionStart,
-        element.selectionEnd
+        element.selectionEnd,
       ])
 
     await test.step('Move the caret into a reference to select it whole', async () => {
@@ -218,7 +218,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await prompt.press('ArrowRight')
       await expect.poll(selection).toEqual([2, 11])
       await expect(
-        comfyPage.page.getByRole('option', { name: /^Color/ })
+        comfyPage.page.getByRole('option', { name: /^Color/ }),
       ).toHaveAttribute('aria-selected', 'true')
     })
 
@@ -241,10 +241,10 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
   })
 
   test('recovers an invalid document in Expand and dismisses with Escape', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
-      nodes: { 1: { widgets_values: ['broken'] } }
+      nodes: { 1: { widgets_values: ['broken'] } },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const dialog = comfyPage.page.getByRole('dialog')
@@ -262,13 +262,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('textbox', { name: 'Prompt', exact: true })
         .press('ControlOrMeta+z')
       await expect(
-        dialog.getByRole('textbox', { name: 'Prompt document JSON' })
+        dialog.getByRole('textbox', { name: 'Prompt document JSON' }),
       ).toHaveValue('broken')
       await dialog
         .getByRole('textbox', { name: 'Prompt document JSON' })
         .press('ControlOrMeta+Shift+z')
       await expect(
-        dialog.getByRole('textbox', { name: 'Prompt', exact: true })
+        dialog.getByRole('textbox', { name: 'Prompt', exact: true }),
       ).toHaveValue('[[absent]]')
     })
 
@@ -278,13 +278,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .press('Escape')
       await expect(dialog).toBeHidden()
       await expect(
-        node.getByRole('textbox', { name: 'Prompt', exact: true })
+        node.getByRole('textbox', { name: 'Prompt', exact: true }),
       ).toHaveValue('[[absent]]')
     })
   })
 
   test('edits local variables across the node and expanded editor', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition')
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -296,12 +296,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await prompt.press('ControlOrMeta+a')
       await node.getByRole('button', { name: 'Add variable' }).click()
       await expect(
-        node.getByRole('textbox', { name: 'Variable 1 value' })
+        node.getByRole('textbox', { name: 'Variable 1 value' }),
       ).toHaveValue('A ceramic cup')
       await prompt.press('ControlOrMeta+z')
       await expect(prompt).toHaveValue('A ceramic cup')
       await expect(
-        node.getByRole('region', { name: 'Local variables' })
+        node.getByRole('region', { name: 'Local variables' }),
       ).toHaveCount(0)
       await prompt.press('ControlOrMeta+Shift+z')
       await expect(prompt).toHaveValue('[[variable_1]]')
@@ -320,19 +320,19 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('region', { name: 'Resolved text' })
         .getByText('A cobalt teapot', { exact: true })
       await resolvedText.evaluate((element) =>
-        element.scrollIntoView({ block: 'center' })
+        element.scrollIntoView({ block: 'center' }),
       )
       await expect(resolvedText).toBeInViewport()
       await resolvedText.hover()
       await dialog.getByRole('button', { name: 'Close editor' }).click()
       await expect(
-        node.getByRole('textbox', { name: 'Variable 1 value' })
+        node.getByRole('textbox', { name: 'Variable 1 value' }),
       ).toHaveValue('A cobalt teapot')
     })
 
     await test.step('Reload the workflow with its local values intact', async () => {
       const workflow = await comfyPage.page.evaluate(() =>
-        window.app!.graph.serialize()
+        window.app!.graph.serialize(),
       )
       await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
       await expect(prompt).toHaveValue('[[variable_1]]')
@@ -340,13 +340,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .getByRole('button', { name: 'Variable 1', exact: true })
         .click()
       await expect(
-        node.getByRole('textbox', { name: 'Variable 1 value' })
+        node.getByRole('textbox', { name: 'Variable 1 value' }),
       ).toHaveValue('A cobalt teapot')
     })
   })
 
   test('expands a batch variable into one prompt per line', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
       nodes: {
@@ -356,12 +356,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
               text: '[[who]] in the [[where]]',
               variables: [
                 { id: 'who', label: 'Who', value: 'a knight' },
-                { id: 'where', label: 'Where', value: 'forest' }
-              ]
-            })
-          ]
-        }
-      }
+                { id: 'where', label: 'Where', value: 'forest' },
+              ],
+            }),
+          ],
+        },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const dialog = comfyPage.page.getByRole('dialog')
@@ -369,7 +369,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
 
     await test.step('Turn both variables into lists', async () => {
       await expect(dialog.getByRole('textbox', { name: 'Label' })).toHaveCount(
-        0
+        0,
       )
       await dialog.getByRole('button', { name: 'Who', exact: true }).click()
       await dialog.getByRole('combobox', { name: 'Batch for Who' }).click()
@@ -381,7 +381,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
         .fill('a knight\na witch\na bard')
       await dialog.getByRole('button', { name: 'Where', exact: true }).click()
       await expect(
-        dialog.getByRole('textbox', { name: 'Who values, one per line' })
+        dialog.getByRole('textbox', { name: 'Who values, one per line' }),
       ).toHaveCount(0)
       await dialog.getByRole('combobox', { name: 'Batch for Where' }).click()
       await comfyPage.page
@@ -401,7 +401,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(prompts).toHaveText([
         'a knight in the forest',
         'a witch in the city',
-        'a bard in the forest'
+        'a bard in the forest',
       ])
       await prompts.last().hover()
     })
@@ -409,25 +409,25 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
     await test.step('Reload the workflow with its batch policies intact', async () => {
       await dialog.getByRole('button', { name: 'Close editor' }).click()
       const workflow = await comfyPage.page.evaluate(() =>
-        window.app!.graph.serialize()
+        window.app!.graph.serialize(),
       )
       await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
       await node.getByRole('button', { name: 'Where', exact: true }).click()
       await expect(
-        node.getByRole('combobox', { name: 'Batch for Where' })
+        node.getByRole('combobox', { name: 'Batch for Where' }),
       ).toHaveText('Each line, cycle')
     })
   })
 
   test('saves a variable to the library and reuses it in another prompt', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const libraryFile = 'prompt-composition/library.json'
     await comfyPage.page.evaluate(async (path) => {
       await window.app!.api.storeUserData(
         path,
         { entries: [] },
-        { overwrite: true, stringify: true, throwOnError: true }
+        { overwrite: true, stringify: true, throwOnError: true },
       )
     }, libraryFile)
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
@@ -437,12 +437,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
             JSON.stringify({
               text: '[[hero]] at dawn',
               variables: [
-                { id: 'hero', label: 'Hero', value: 'a cobalt knight' }
-              ]
-            })
-          ]
-        }
-      }
+                { id: 'hero', label: 'Hero', value: 'a cobalt knight' },
+              ],
+            }),
+          ],
+        },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
@@ -458,7 +458,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
           comfyPage.page.evaluate(async (path) => {
             const response = await window.app!.api.getUserData(path)
             return response.json()
-          }, libraryFile)
+          }, libraryFile),
         )
         .toEqual({ entries: [{ name: 'Hero', value: 'a cobalt knight' }] })
     })
@@ -469,9 +469,9 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
         nodes: {
           1: {
-            widgets_values: [JSON.stringify({ text: 'A ', variables: [] })]
-          }
-        }
+            widgets_values: [JSON.stringify({ text: 'A ', variables: [] })],
+          },
+        },
       })
       await prompt.press('End')
       await prompt.pressSequentially('@he')
@@ -481,7 +481,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(prompt).toHaveValue('A [[Hero]]')
       await node.getByRole('button', { name: 'Hero', exact: true }).click()
       await expect(
-        node.getByRole('textbox', { name: 'Hero value' })
+        node.getByRole('textbox', { name: 'Hero value' }),
       ).toHaveValue('a cobalt knight')
     })
 
@@ -510,13 +510,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await comfyPage.confirmDialog.click('delete')
       await expect.poll(readLibrary).toEqual({ entries: [] })
       await expect(
-        node.getByRole('textbox', { name: 'Hero value' })
+        node.getByRole('textbox', { name: 'Hero value' }),
       ).toHaveValue('a cobalt knight')
     })
   })
 
   test('fills references from a connected text input', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition_wired')
     const node = comfyPage.vueNodes.getNodeLocator('1')
@@ -526,10 +526,10 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         node
           .getByLabel('References in this prompt')
-          .getByText('Character', { exact: true })
+          .getByText('Character', { exact: true }),
       ).toBeVisible()
       await expect(
-        node.locator('[data-token-issue="missingVariable"]')
+        node.locator('[data-token-issue="missingVariable"]'),
       ).toHaveCount(0)
     })
 
@@ -537,7 +537,7 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       const box = await prompt.boundingBox()
       await comfyPage.page.mouse.move(box!.x + 30, box!.y + 14)
       await expect(
-        comfyPage.page.getByRole('tooltip', { name: 'Connected to Character' })
+        comfyPage.page.getByRole('tooltip', { name: 'Connected to Character' }),
       ).toBeVisible()
     })
 
@@ -547,17 +547,17 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await comfyPage.page
         .getByRole('option', {
           name: 'Character Connected input',
-          exact: true
+          exact: true,
         })
         .click()
       await expect(prompt).toHaveValue(
-        '[[text_0]] holding a cup and [[text_0]]'
+        '[[text_0]] holding a cup and [[text_0]]',
       )
     })
   })
 
   test('completes and checks references in the saved model format', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('widgets/prompt_composition', {
       nodes: {
@@ -566,11 +566,11 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
             JSON.stringify({
               text: 'Restyle ',
               referenceFormat: 'minimax-h3',
-              variables: []
-            })
-          ]
-        }
-      }
+              variables: [],
+            }),
+          ],
+        },
+      },
     })
     const node = comfyPage.vueNodes.getNodeLocator('1')
     const prompt = node.getByRole('textbox', { name: 'Prompt', exact: true })
@@ -581,15 +581,15 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         comfyPage.page.getByRole('option', {
           name: '<Picture 2> Image reference',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await prompt.press('Enter')
       await expect(prompt).toHaveValue('Restyle <Picture 2>')
       await expect(
         node
           .getByLabel('References in this prompt')
-          .getByText('<Picture 2>', { exact: true })
+          .getByText('<Picture 2>', { exact: true }),
       ).toBeVisible()
     })
 
@@ -600,23 +600,23 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       const box = await outOfRange.boundingBox()
       await comfyPage.page.mouse.move(
         box!.x + box!.width / 2,
-        box!.y + box!.height / 2
+        box!.y + box!.height / 2,
       )
       await expect(
         comfyPage.page.getByRole('tooltip', {
-          name: 'MiniMax H3 takes up to 3 videos'
-        })
+          name: 'MiniMax H3 takes up to 3 videos',
+        }),
       ).toBeVisible()
     })
 
     await test.step('Reload the workflow with its format intact', async () => {
       const workflow = await comfyPage.page.evaluate(() =>
-        window.app!.graph.serialize()
+        window.app!.graph.serialize(),
       )
       await comfyPage.workflow.loadGraphData(zComfyWorkflow.parse(workflow))
       await expect(prompt).toHaveValue('Restyle <Picture 2> like <Video 4>')
       await expect(
-        node.getByRole('combobox', { name: 'Model reference format' })
+        node.getByRole('combobox', { name: 'Model reference format' }),
       ).toHaveText('MiniMax H3')
     })
 
@@ -626,13 +626,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         comfyPage.page.getByRole('option', {
           name: '<whisper>…</whisper> Dialogue tag',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await prompt.press('Enter')
       await prompt.pressSequentially('hi')
       await expect(prompt).toHaveValue(
-        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper>'
+        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper>',
       )
     })
 
@@ -640,11 +640,11 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await prompt.press('End')
       await prompt.pressSequentially(' <')
       await expect(
-        comfyPage.page.getByRole('option').first()
+        comfyPage.page.getByRole('option').first(),
       ).toHaveAccessibleName('</d> Dialogue tag')
       await prompt.press('Enter')
       await expect(prompt).toHaveValue(
-        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>'
+        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>',
       )
     })
 
@@ -654,13 +654,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         comfyPage.page.getByRole('option', {
           name: 'summary: Prompt section',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await prompt.press('Enter')
       await prompt.pressSequentially('A vase')
       await expect(prompt).toHaveValue(
-        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>\nsummary: A vase'
+        'Restyle <Picture 2> like <Video 4> <d>[English] <whisper>hi</whisper> </d>\nsummary: A vase',
       )
     })
 
@@ -670,12 +670,12 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         comfyPage.page.getByRole('option', {
           name: '<d>[English] </d> Dialogue tag',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await prompt.press('Enter')
       await expect(prompt).toHaveValue(
-        /\nsummary: A vase\n<d>\[English\] <\/d>$/
+        /\nsummary: A vase\n<d>\[English\] <\/d>$/,
       )
     })
 
@@ -684,13 +684,13 @@ test.describe('Prompt composition', { tag: ['@widget', '@vue-nodes'] }, () => {
       await expect(
         comfyPage.page.getByRole('option', {
           name: '[French] Dialogue tag',
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await prompt.press('Enter')
       await prompt.pressSequentially('Bonjour')
       await expect(prompt).toHaveValue(
-        /\nsummary: A vase\n<d>\[French\] Bonjour<\/d>$/
+        /\nsummary: A vase\n<d>\[French\] Bonjour<\/d>$/,
       )
     })
   })

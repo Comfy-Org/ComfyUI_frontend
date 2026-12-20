@@ -2,7 +2,7 @@ import type {
   AgentEntryPoint,
   AgentErrorCategory,
   AgentErrorContext,
-  AgentErrorProblem
+  AgentErrorProblem,
 } from './agentErrorContext'
 
 export const AGENT_ENTRY_POINTS: readonly AgentEntryPoint[] = [
@@ -11,7 +11,7 @@ export const AGENT_ENTRY_POINTS: readonly AgentEntryPoint[] = [
   'template_search',
   'model_search',
   'download_failure',
-  'workflow_issues'
+  'workflow_issues',
 ]
 
 const ENTRY_POINT_CATEGORIES: Record<AgentEntryPoint, AgentErrorCategory> = {
@@ -20,7 +20,7 @@ const ENTRY_POINT_CATEGORIES: Record<AgentEntryPoint, AgentErrorCategory> = {
   template_search: 'search_no_results',
   model_search: 'search_no_results',
   download_failure: 'download_failure',
-  workflow_issues: 'validation'
+  workflow_issues: 'validation',
 }
 
 interface EntryPointInput {
@@ -30,13 +30,13 @@ interface EntryPointInput {
 
 export function buildEntryPointContext(
   entryPoint: AgentEntryPoint,
-  { label, problems }: EntryPointInput
+  { label, problems }: EntryPointInput,
 ): AgentErrorContext {
   const category = ENTRY_POINT_CATEGORIES[entryPoint]
   return {
     entryPoint,
     label,
     count: problems.length,
-    problems: problems.map((problem) => ({ category, ...problem }))
+    problems: problems.map((problem) => ({ category, ...problem })),
   }
 }

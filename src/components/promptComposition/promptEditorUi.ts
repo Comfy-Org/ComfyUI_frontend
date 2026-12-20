@@ -8,7 +8,7 @@ export const promptTextareaClass =
 
 export function promptHistoryAction(
   event: KeyboardEvent,
-  { readOnly }: { readOnly: boolean }
+  { readOnly }: { readOnly: boolean },
 ) {
   if (
     readOnly ||
@@ -30,7 +30,7 @@ const promptTokenColors: Record<PromptTokenKind, string> = {
   subject: 'var(--color-magenta-300)',
   object: getSlotColor('MASK', 'var(--color-ocean-300)'),
   control: 'var(--muted-foreground)',
-  section: 'var(--foreground)'
+  section: 'var(--foreground)',
 }
 
 export const savedVariableColor =
@@ -39,7 +39,7 @@ export const savedVariableColor =
 /** The highlight color of a token; saved library copies stand apart from other local text. */
 export function promptTokenColor(
   token: Pick<PromptToken, 'kind' | 'variableId'>,
-  savedIds: ReadonlySet<string>
+  savedIds: ReadonlySet<string>,
 ) {
   return token.variableId && savedIds.has(token.variableId)
     ? savedVariableColor
@@ -61,12 +61,12 @@ export function promptTokenNote(token: PromptToken, format?: string) {
     return token.max === undefined
       ? t('promptComposition.countsFromOne', {
           format,
-          noun: t(`promptComposition.referenceNoun.${token.kind}`, 2)
+          noun: t(`promptComposition.referenceNoun.${token.kind}`, 2),
         })
       : t('promptComposition.outOfRange', {
           format,
           count: token.max,
-          noun: t(`promptComposition.referenceNoun.${token.kind}`, token.max)
+          noun: t(`promptComposition.referenceNoun.${token.kind}`, token.max),
         })
   if (token.kind === 'variable') return undefined
   return t(`promptComposition.tokenKind.${token.kind}`)

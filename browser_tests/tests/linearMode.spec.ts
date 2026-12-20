@@ -1,13 +1,13 @@
 import {
   ComfyPage,
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
 test.describe('Linear Mode', { tag: '@ui' }, () => {
   test('Displays linear controls when app mode active', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.appMode.enterAppModeWithInputs([])
 
@@ -18,7 +18,7 @@ test.describe('Linear Mode', { tag: '@ui' }, () => {
     await comfyPage.appMode.enterAppModeWithInputs([])
 
     await expect(
-      comfyPage.page.getByTestId(TestIds.linear.runButton)
+      comfyPage.page.getByTestId(TestIds.linear.runButton),
     ).toBeVisible()
   })
 
@@ -26,7 +26,7 @@ test.describe('Linear Mode', { tag: '@ui' }, () => {
     await comfyPage.appMode.enterAppModeWithInputs([])
 
     await expect(
-      comfyPage.page.getByTestId('linear-workflow-info')
+      comfyPage.page.getByTestId('linear-workflow-info'),
     ).toBeVisible()
   })
 
@@ -50,7 +50,7 @@ test.describe('Linear Mode', { tag: '@ui' }, () => {
 
   test('Spinner persists until workflow loaded', async ({
     page,
-    request
+    request,
   }, testInfo) => {
     const comfyPage = new ComfyPage(page, request)
     const { parallelIndex } = testInfo
@@ -60,7 +60,7 @@ test.describe('Linear Mode', { tag: '@ui' }, () => {
     await comfyPage.setupSettings({ userId })
 
     await page.route('https://{api,stagingapi}.comfy.org/releases**', (route) =>
-      route.fulfill({ json: [] })
+      route.fulfill({ json: [] }),
     )
     await page.goto(`${comfyPage.url}/api/users`)
     await page.evaluate((id) => {
@@ -73,7 +73,7 @@ test.describe('Linear Mode', { tag: '@ui' }, () => {
 
     let notifyWorkflowRequested!: () => void
     const workflowRequested = new Promise<void>(
-      (r) => (notifyWorkflowRequested = r)
+      (r) => (notifyWorkflowRequested = r),
     )
     let unblockRequest!: () => void
     const requestUnblocked = new Promise<void>((r) => (unblockRequest = r))

@@ -7,7 +7,7 @@ import { normalizeEmail } from '@/platform/telemetry/utils/normalizeEmail'
 import type {
   AuthMetadata,
   AuthMethod,
-  TelemetryProvider
+  TelemetryProvider,
 } from '@comfyorg/telemetry/types'
 
 const SYFT_SRC = 'https://cdn.sy-d.io/syftnext/syft.umd.js'
@@ -19,12 +19,12 @@ let hasReplayedIdentify = false
 
 const loadSyftSdk = createScriptLoader<SyftDataClient | SyftDisabledClient>(
   SYFT_SRC,
-  () => (window.syft && window.syft !== currentStub ? window.syft : null)
+  () => (window.syft && window.syft !== currentStub ? window.syft : null),
 )
 
 function createTraits(
   source: 'signup' | 'login',
-  method?: AuthMethod
+  method?: AuthMethod,
 ): SyftDataTraits {
   return method ? { source, method } : { source }
 }
@@ -52,7 +52,7 @@ function createSyftStub(): SyftDataClient {
     identify: enqueue('identify'),
     signup: enqueue('signup'),
     track: enqueue('track'),
-    page: enqueue('page')
+    page: enqueue('page'),
   }
 }
 
@@ -83,7 +83,7 @@ function ensureSyftClient(): SyftDataClient | SyftDisabledClient | null {
       }
       console.warn('[Syft] SDK failed to load', error)
       if (stubOwnsGlobal) replayPendingIdentify()
-    }
+    },
   )
 
   return window.syft
@@ -116,7 +116,7 @@ export class SyftTelemetryProvider implements TelemetryProvider {
 
     identifyUser(
       normalizedEmail,
-      createTraits(is_new_user ? 'signup' : 'login', method)
+      createTraits(is_new_user ? 'signup' : 'login', method),
     )
   }
 

@@ -16,13 +16,13 @@ const documentSchema = z.object({
         label: z.string(),
         value: z.string(),
         batch: z.enum(['hold', 'cycle', 'random']).optional(),
-        library: z.string().min(1).optional()
-      })
+        library: z.string().min(1).optional(),
+      }),
     )
     .refine(
       (variables) =>
-        new Set(variables.map(({ id }) => id)).size === variables.length
-    )
+        new Set(variables.map(({ id }) => id)).size === variables.length,
+    ),
 })
 
 export type PromptCompositionDocument = z.infer<typeof documentSchema>
@@ -30,7 +30,7 @@ export type PromptVariableSample =
   PromptCompositionDocument['variables'][number]
 
 export function parsePromptComposition(
-  value: string
+  value: string,
 ): PromptCompositionDocument | undefined {
   let parsed: unknown
   try {
@@ -44,7 +44,7 @@ export function parsePromptComposition(
 
 export function localVariableIds(text: string) {
   return uniq(
-    [...text.matchAll(localReferencePattern)].map((match) => match[1])
+    [...text.matchAll(localReferencePattern)].map((match) => match[1]),
   )
 }
 
@@ -62,15 +62,15 @@ export function libraryName(label: string) {
 /** Copies a saved variable into the document, reusing an earlier copy of the same entry. */
 export function adoptLibraryEntry(
   document: PromptCompositionDocument,
-  entry: PromptLibraryEntry
+  entry: PromptLibraryEntry,
 ) {
   const existing = document.variables.find(
-    ({ library }) => library === entry.name
+    ({ library }) => library === entry.name,
   )
   if (existing) return { document, variableId: existing.id }
   const taken = new Set([
     ...document.variables.map(({ id }) => id),
-    ...localVariableIds(document.text)
+    ...localVariableIds(document.text),
   ])
   let variableId = entry.name
   for (let number = 2; taken.has(variableId); number++)
@@ -85,10 +85,10 @@ export function adoptLibraryEntry(
           id: variableId,
           label: entry.name,
           value: entry.value,
-          library: entry.name
-        }
-      ]
-    }
+          library: entry.name,
+        },
+      ],
+    },
   }
 }
 
@@ -111,17 +111,17 @@ function pickItem(items: string[], policy: BatchPolicy, index: number) {
 export function previewPromptSamples(
   text: string,
   variables: readonly PromptVariableSample[],
-  wiredInputs: readonly WiredInput[] = []
+  wiredInputs: readonly WiredInput[] = [],
 ) {
   const byId = new Map<string, PromptVariableSample>([
     ...wiredInputs.map(({ id }): [string, PromptVariableSample] => [
       id,
-      { id, label: id, value: `[[${id}]]` }
+      { id, label: id, value: `[[${id}]]` },
     ]),
     ...variables.map((variable): [string, PromptVariableSample] => [
       variable.id,
-      variable
-    ])
+      variable,
+    ]),
   ])
   const ids = localVariableIds(text)
   const missing = ids.filter((id) => !byId.has(id))
@@ -130,15 +130,15 @@ export function previewPromptSamples(
   const sources = new Map(
     [...byId.values()].map((variable) => [
       variable.id,
-      { items: batchItems(variable), policy: variable.batch ?? 'hold' }
-    ])
+      { items: batchItems(variable), policy: variable.batch ?? 'hold' },
+    ]),
   )
   const referenced = ids.flatMap((id) => sources.get(id) ?? [])
   const count = Math.max(
     1,
     ...referenced
       .filter(({ policy }) => policy !== 'random')
-      .map(({ items }) => items.length)
+      .map(({ items }) => items.length),
   )
   if (count > maxBatchPrompts) return { status: 'tooMany' as const, count }
   return {
@@ -150,8 +150,8 @@ export function previewPromptSamples(
         return source.policy === 'random'
           ? token
           : pickItem(source.items, source.policy, index)
-      })
-    )
+      }),
+    ),
   }
 }
 
@@ -160,11 +160,11 @@ export type WiredInput = { id: string; label: string }
 
 /** Connected `wired.text_N` inputs with their slot index, in slot order. */
 export function connectedWiredInputs(
-  inputs: readonly { name: string; link?: unknown }[]
+  inputs: readonly { name: string; link?: unknown }[],
 ) {
   return inputs.flatMap(({ name, link }, slot) =>
     link != null && name.startsWith('wired.')
       ? [{ id: name.slice('wired.'.length), slot }]
-      : []
+      : [],
   )
 }

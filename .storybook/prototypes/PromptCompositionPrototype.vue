@@ -10,18 +10,18 @@ import PromptCompositionDialog from '../../src/components/promptComposition/Prom
 import PromptCompositionEditor from '../../src/components/promptComposition/PromptCompositionEditor.vue'
 import type {
   PromptCompositionDocument,
-  PromptVariableSample
+  PromptVariableSample,
 } from '../../src/components/promptComposition/promptComposition'
 import {
   localVariableIds,
-  previewPromptSamples
+  previewPromptSamples,
 } from '../../src/components/promptComposition/promptComposition'
 
 const {
   initialText,
   initialVariables,
   initialReferenceFormat,
-  readOnly = false
+  readOnly = false,
 } = defineProps<{
   initialText: string
   initialVariables: PromptVariableSample[]
@@ -34,14 +34,14 @@ const open = ref(false)
 const draft = ref<PromptCompositionDocument>({
   text: initialText,
   variables: initialVariables.map((variable) => ({ ...variable })),
-  ...(initialReferenceFormat && { referenceFormat: initialReferenceFormat })
+  ...(initialReferenceFormat && { referenceFormat: initialReferenceFormat }),
 })
 const { undo, redo, canUndo, canRedo } = useRefHistory(draft, {
   deep: true,
-  capacity: 50
+  capacity: 50,
 })
 const preview = computed(() =>
-  previewPromptSamples(draft.value.text, draft.value.variables)
+  previewPromptSamples(draft.value.text, draft.value.variables),
 )
 </script>
 

@@ -2,7 +2,7 @@ import type { WebSocketRoute } from '@playwright/test'
 
 import {
   comfyPageFixture as base,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 const test = base.extend<{
@@ -17,8 +17,8 @@ const test = base.extend<{
       socket.send(
         JSON.stringify({
           type: 'status',
-          data: { status: { exec_info: { queue_remaining: 0 } }, sid }
-        })
+          data: { status: { exec_info: { queue_remaining: 0 } }, sid },
+        }),
       )
     })
     await use(async (sid: string) => {
@@ -27,11 +27,11 @@ const test = base.extend<{
       await expect
         .poll(
           () => page.evaluate(() => window.app!.api.clientId),
-          'Cloud hands every page load a new client id'
+          'Cloud hands every page load a new client id',
         )
         .toBe(sid)
     })
-  }
+  },
 })
 
 test.describe('Workflow tab order', { tag: ['@ui'] }, () => {
@@ -45,12 +45,12 @@ test.describe('Workflow tab order', { tag: ['@ui'] }, () => {
 
   test('restores the latest tab order and active tab across two reloads', async ({
     comfyPage,
-    reloadWithNewClientIdLikeCloud
+    reloadWithNewClientIdLikeCloud,
   }) => {
     test.info().annotations.push({
       type: 'qa-case',
       description:
-        'QA Desk 1.60 C-03 (retest of 1.59 C-09): tabs restore the latest order'
+        'QA Desk 1.60 C-03 (retest of 1.59 C-09): tabs restore the latest order',
     })
     const { topbar } = comfyPage.menu
     const activeTab = (name: string) =>

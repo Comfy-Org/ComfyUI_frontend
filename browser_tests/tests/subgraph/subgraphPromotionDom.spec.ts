@@ -10,7 +10,7 @@ const TEST_WIDGET_CONTENT = 'Test content that should persist'
 async function openSubgraphById(comfyPage: ComfyPage, nodeId: string) {
   await comfyPage.page.evaluate((targetNodeId) => {
     const node = window.app!.rootGraph.nodes.find(
-      (candidate) => String(candidate.id) === targetNodeId
+      (candidate) => String(candidate.id) === targetNodeId,
     )
     if (!node?.isSubgraphNode()) {
       throw new Error(`Subgraph node ${targetNodeId} not found`)
@@ -24,7 +24,7 @@ async function openSubgraphById(comfyPage: ComfyPage, nodeId: string) {
       comfyPage.page.evaluate(() => {
         const graph = window.app!.canvas.graph
         return !!graph && 'inputNode' in graph
-      })
+      }),
     )
     .toBe(true)
 }
@@ -34,7 +34,7 @@ test.describe(
   { tag: ['@subgraph', '@vue-nodes'] },
   () => {
     test('Promoted seed widget renders in node body, not header', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const subgraphNode =
         await comfyPage.subgraph.convertDefaultKSamplerToSubgraph()
@@ -54,7 +54,7 @@ test.describe(
     })
 
     test('Promoted textarea materializes once when a node is converted to a subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
 
@@ -74,15 +74,15 @@ test.describe(
       { tag: ['@vue-nodes'] },
       () => {
         test('Promoted text widget preserves content through subgraph enter/exit', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-with-promoted-text-widget'
+            'subgraphs/subgraph-with-promoted-text-widget',
           )
 
           const subgraphNode = comfyPage.vueNodes.getNodeLocator('11')
           const promotedTextarea = subgraphNode.getByRole('textbox', {
-            name: 'text'
+            name: 'text',
           })
           await expect(promotedTextarea).toBeVisible()
           await promotedTextarea.fill(TEST_WIDGET_CONTENT)
@@ -99,15 +99,15 @@ test.describe(
         })
 
         test('Promoted text widget is removed when subgraph node is deleted', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-with-promoted-text-widget'
+            'subgraphs/subgraph-with-promoted-text-widget',
           )
 
           const subgraphNode = comfyPage.vueNodes.getNodeLocator('11')
           await expect(
-            subgraphNode.getByRole('textbox', { name: 'text' })
+            subgraphNode.getByRole('textbox', { name: 'text' }),
           ).toBeVisible()
 
           const subgraphNodeRef = await comfyPage.nodeOps.getNodeRefById('11')
@@ -117,15 +117,15 @@ test.describe(
         })
 
         test('Promoted text widget disappears when widget is disconnected from I/O', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-with-promoted-text-widget'
+            'subgraphs/subgraph-with-promoted-text-widget',
           )
 
           const subgraphNode = comfyPage.vueNodes.getNodeLocator('11')
           await expect(
-            subgraphNode.getByRole('textbox', { name: 'text' })
+            subgraphNode.getByRole('textbox', { name: 'text' }),
           ).toBeVisible()
 
           await openSubgraphById(comfyPage, '11')
@@ -135,15 +135,15 @@ test.describe(
           await expect(
             comfyPage.vueNodes
               .getNodeLocator('11')
-              .getByRole('textbox', { name: 'text' })
+              .getByRole('textbox', { name: 'text' }),
           ).toHaveCount(0)
         })
 
         test('Multiple promoted widgets are handled correctly', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'subgraphs/subgraph-three-promoted-widgets'
+            'subgraphs/subgraph-three-promoted-widgets',
           )
 
           const subgraphNode = comfyPage.vueNodes.getNodeLocator('11')
@@ -159,10 +159,10 @@ test.describe(
           await comfyPage.subgraph.exitViaBreadcrumb()
 
           await expect(
-            comfyPage.vueNodes.getNodeLocator('11').getByRole('textbox')
+            comfyPage.vueNodes.getNodeLocator('11').getByRole('textbox'),
           ).toHaveCount(3)
         })
-      }
+      },
     )
 
     test('Can add DOMWidget directly onto node', async ({ comfyPage }) => {
@@ -173,7 +173,7 @@ test.describe(
       expect(
         await comfyPage.page.evaluate(() => {
           const subgraphNode = graph?.nodes.find(
-            (n) => n.title === 'New Subgraph'
+            (n) => n.title === 'New Subgraph',
           )
           if (!subgraphNode) throw new Error('Failed to find subgraph node')
 
@@ -182,11 +182,11 @@ test.describe(
           subgraphNode.addDOMWidget('testwidget', 'testwidget', el)
           return !!subgraphNode.widgets?.find((w) => w.type === 'testwidget')
         }),
-        'widget exists on node'
+        'widget exists on node',
       ).toBeTruthy()
       await expect(
-        comfyPage.page.getByTestId('custom-node-widget')
+        comfyPage.page.getByTestId('custom-node-widget'),
       ).toBeAttached()
     })
-  }
+  },
 )

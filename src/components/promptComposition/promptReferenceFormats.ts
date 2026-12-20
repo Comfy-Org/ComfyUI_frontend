@@ -45,29 +45,29 @@ export const promptReferenceFormats: readonly ReferenceFormat[] = [
     id: 'qwen-edit-plus',
     label: 'Qwen Image Edit Plus',
     references: [
-      { prefix: 'Picture ', suffix: '', kind: 'image', base: 1, max: 3 }
-    ]
+      { prefix: 'Picture ', suffix: '', kind: 'image', base: 1, max: 3 },
+    ],
   },
   {
     id: 'qwen-image-2.1',
     label: 'Qwen Image 2.1',
     references: [
-      { prefix: '<image', suffix: '>', kind: 'image', base: 1, max: 16 }
-    ]
+      { prefix: '<image', suffix: '>', kind: 'image', base: 1, max: 16 },
+    ],
   },
   {
     id: 'flux-2',
     label: 'FLUX.2 / Klein',
     ignoreCase: true,
-    references: [{ prefix: 'image ', suffix: '', kind: 'image', base: 1 }]
+    references: [{ prefix: 'image ', suffix: '', kind: 'image', base: 1 }],
   },
   {
     id: 'flux-3',
     label: 'FLUX 3 layout',
     references: [
       { prefix: '<ref_image_', suffix: '>', kind: 'image', base: 0 },
-      { prefix: '<obj_', suffix: '>', kind: 'object', base: 1 }
-    ]
+      { prefix: '<obj_', suffix: '>', kind: 'object', base: 1 },
+    ],
   },
   {
     id: 'minimax-h3',
@@ -79,14 +79,14 @@ export const promptReferenceFormats: readonly ReferenceFormat[] = [
       'retention_analysis',
       'detailed_description',
       'overall_soundscape',
-      'non_diegetic_music'
+      'non_diegetic_music',
     ],
     references: [
       { prefix: '<Picture ', suffix: '>', kind: 'image', base: 1 },
       { prefix: '<Video ', suffix: '>', kind: 'video', base: 1, max: 3 },
       { prefix: '<Audio ', suffix: '>', kind: 'audio', base: 1, max: 6 },
-      { prefix: '<Subject ', suffix: '>', kind: 'subject', base: 1 }
-    ]
+      { prefix: '<Subject ', suffix: '>', kind: 'subject', base: 1 },
+    ],
   },
   {
     id: 'partner-at',
@@ -95,14 +95,14 @@ export const promptReferenceFormats: readonly ReferenceFormat[] = [
     references: [
       { prefix: '@Image', suffix: '', kind: 'image', base: 1 },
       { prefix: '@Video', suffix: '', kind: 'video', base: 1 },
-      { prefix: '@Audio', suffix: '', kind: 'audio', base: 1 }
-    ]
+      { prefix: '@Audio', suffix: '', kind: 'audio', base: 1 },
+    ],
   },
   {
     id: 'kling-omni',
     label: 'Kling Omni (@image1)',
-    references: [{ prefix: '@image', suffix: '', kind: 'image', base: 1 }]
-  }
+    references: [{ prefix: '@image', suffix: '', kind: 'image', base: 1 }],
+  },
 ]
 
 const dialogueControls = ['<scenetrans>', '<cutoff>', '<|cutoff|>']
@@ -128,7 +128,7 @@ const dialogueTags = new Set([
   'softer',
   'mhm',
   'phew',
-  'smacks lips'
+  'smacks lips',
 ])
 const pairedDialogueTags = new Set(['i', 'whisper', 'humming'])
 
@@ -145,7 +145,7 @@ function referenceRegExp(reference: ReferencePattern, ignoreCase: boolean) {
   const after = reference.suffix ? '' : '(?!\\w)'
   return new RegExp(
     `${before}${escapeRegExp(reference.prefix)}(\\d+)${escapeRegExp(reference.suffix)}${after}`,
-    ignoreCase ? 'gi' : 'g'
+    ignoreCase ? 'gi' : 'g',
   )
 }
 
@@ -169,11 +169,11 @@ function formatTokens(text: string, format: ReferenceFormat): PromptToken[] {
           index,
           max: reference.max,
           ...(isOutOfRange(reference, index) && {
-            issue: 'outOfRange' as const
-          })
+            issue: 'outOfRange' as const,
+          }),
         }
-      }
-    )
+      },
+    ),
   )
 }
 
@@ -192,7 +192,7 @@ function endDialogue(scan: DialogueScan) {
 function toggleDialogue(
   scan: DialogueScan,
   token: PromptToken,
-  closing: boolean
+  closing: boolean,
 ) {
   const unclosed = closing ? !scan.dialogue && token : scan.dialogue
   if (unclosed) unclosed.issue = 'unclosed'
@@ -205,7 +205,7 @@ function addDialogueTag(
   scan: DialogueScan,
   token: PromptToken,
   name: string,
-  closing: boolean
+  closing: boolean,
 ) {
   if (!pairedDialogueTags.has(name)) {
     if (!closing && dialogueTags.has(name)) scan.tokens.push(token)
@@ -213,7 +213,7 @@ function addDialogueTag(
   }
   const opened = findLastIndex(
     scan.openTags,
-    ({ text }) => text === `<${name}>`
+    ({ text }) => text === `<${name}>`,
   )
   if (!closing) scan.openTags.push(token)
   else if (opened >= 0) scan.openTags.splice(opened, 1)
@@ -223,14 +223,14 @@ function addDialogueTag(
 function dialogueTokens(text: string): PromptToken[] {
   const scan: DialogueScan = { tokens: [], openTags: [] }
   for (const match of text.matchAll(
-    /<(\/?)(\|cutoff\||[a-z]+(?: [a-z]+)?)>/g
+    /<(\/?)(\|cutoff\||[a-z]+(?: [a-z]+)?)>/g,
   )) {
     const [tag, slash, name] = match
     const token: PromptToken = {
       from: match.index,
       to: match.index + tag.length,
       text: tag,
-      kind: 'control'
+      kind: 'control',
     }
     if (name === 'd') toggleDialogue(scan, token, !!slash)
     else if (dialogueControls.includes(tag)) scan.tokens.push(token)
@@ -252,7 +252,7 @@ function sectionTokens(text: string, sections: readonly string[]) {
 
 function localTokens(
   text: string,
-  variableIds: ReadonlySet<string>
+  variableIds: ReadonlySet<string>,
 ): PromptToken[] {
   return [...text.matchAll(localReferencePattern)].map((match) => ({
     from: match.index,
@@ -260,7 +260,7 @@ function localTokens(
     text: match[0],
     kind: 'variable',
     variableId: match[1],
-    ...(!variableIds.has(match[1]) && { issue: 'missingVariable' as const })
+    ...(!variableIds.has(match[1]) && { issue: 'missingVariable' as const }),
   }))
 }
 
@@ -268,14 +268,14 @@ function localTokens(
 export function promptTokens(
   text: string,
   variableIds: ReadonlySet<string>,
-  formatId: string | undefined
+  formatId: string | undefined,
 ): PromptToken[] {
   const format = referenceFormat(formatId)
   const candidates = [
     ...localTokens(text, variableIds),
     ...(format ? formatTokens(text, format) : []),
     ...(format?.dialogue ? dialogueTokens(text) : []),
-    ...(format?.sections ? sectionTokens(text, format.sections) : [])
+    ...(format?.sections ? sectionTokens(text, format.sections) : []),
   ]
   const kept: PromptToken[] = []
   for (const token of candidates) {
@@ -313,7 +313,7 @@ function closingTagSuggestions(openTags: readonly string[]) {
     .map((name) => ({
       kind: 'control' as const,
       label: `</${name}>`,
-      insert: `</${name}>`
+      insert: `</${name}>`,
     }))
 }
 
@@ -328,15 +328,15 @@ function dialogueTagSuggestions(query: string, openTags: readonly string[]) {
       kind: 'control' as const,
       label: `<${name}>…</${name}>`,
       insert: `<${name}></${name}>`,
-      caret: name.length + 2
+      caret: name.length + 2,
     }))
   const single = [...dialogueTags, 'scenetrans', 'cutoff'].map((name) => ({
     kind: 'control' as const,
     label: `<${name}>`,
-    insert: `<${name}>`
+    insert: `<${name}>`,
   }))
   return [...(word ? [] : closing), ...paired, ...single].filter(({ insert }) =>
-    letters(insert).startsWith(word)
+    letters(insert).startsWith(word),
   )
 }
 
@@ -351,7 +351,7 @@ function languagePlaceholder(insert: string) {
 export function referenceSuggestions(
   formatId: string,
   query: string,
-  { openTags }: { openTags?: readonly string[] } = {}
+  { openTags }: { openTags?: readonly string[] } = {},
 ): {
   kind: PromptTokenKind
   label: string
@@ -388,7 +388,7 @@ export function referenceSuggestions(
             kind: 'control' as const,
             label: insert,
             insert,
-            ...languagePlaceholder(insert)
+            ...languagePlaceholder(insert),
           }))
       : []
   return [...references, ...controls]
@@ -406,14 +406,14 @@ const dialogueLanguages = [
   'Italian',
   'Russian',
   'Arabic',
-  'Hindi'
+  'Hindi',
 ]
 
 /** Languages for the `[…]` typed right after a MiniMax dialogue's `<d>`; accepting one moves the caret onto the spoken line. */
 export function dialogueLanguageSuggestions(
   formatId: string,
   query: string,
-  { value, caret }: { value: string; caret: number }
+  { value, caret }: { value: string; caret: number },
 ) {
   if (
     !referenceFormat(formatId)?.dialogue ||
@@ -424,7 +424,7 @@ export function dialogueLanguageSuggestions(
   const closing = /^[^\]\n[]*\]( ?)/.exec(value.slice(caret))
   return dialogueLanguages
     .filter((language) =>
-      language.toLowerCase().startsWith(query.toLowerCase())
+      language.toLowerCase().startsWith(query.toLowerCase()),
     )
     .map((language) => {
       const label = `[${language}]`
@@ -433,7 +433,7 @@ export function dialogueLanguageSuggestions(
             kind: 'control' as const,
             label,
             insert: label,
-            caret: label.length + closing[1].length
+            caret: label.length + closing[1].length,
           }
         : { kind: 'control' as const, label, insert: `${label} ` }
     })
@@ -443,7 +443,7 @@ export function dialogueLanguageSuggestions(
 export function sectionSuggestions(
   formatId: string,
   text: string,
-  caret: number
+  caret: number,
 ) {
   const sections = referenceFormat(formatId)?.sections ?? []
   const line = text.slice(text.lastIndexOf('\n', caret - 1) + 1, caret)
@@ -454,6 +454,6 @@ export function sectionSuggestions(
     .map((section) => ({
       kind: 'section' as const,
       label: `${section}:`,
-      insert: `${section}: `
+      insert: `${section}: `,
     }))
 }

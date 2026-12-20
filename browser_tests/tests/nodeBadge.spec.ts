@@ -17,10 +17,10 @@ async function expectAllNodesScreenshot(comfyPage: ComfyPage, name: string) {
     comfyPage.page,
     [
       ...(await comfyPage.nodeOps.getAllNodeRefs()),
-      ...(await comfyPage.vueNodes.nodes.all())
+      ...(await comfyPage.vueNodes.nodes.all()),
     ],
     name,
-    { padding: BADGE_OVERHANG_PADDING }
+    { padding: BADGE_OVERHANG_PADDING },
   )
 }
 
@@ -52,7 +52,7 @@ test.describe('Node Badge', { tag: ['@screenshot', '@smoke', '@node'] }, () => {
       for (const node of nodes) {
         node.badges = [
           new LGraphBadge({ text: 'Test Badge 1' }),
-          new LGraphBadge({ text: 'Test Badge 2' })
+          new LGraphBadge({ text: 'Test Badge 2' }),
         ]
       }
 
@@ -72,7 +72,7 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.nodeOps.addNode(DEPRECATED_NODE_TYPE, undefined, {
         x: 400,
-        y: 320
+        y: 320,
       })
       await comfyPage.page.evaluate(() => {
         const LGraphBadge = window.LGraphBadge!
@@ -85,20 +85,20 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
                 text: 'Click badge',
                 onClick: () => {
                   node.title = 'Badge clicked'
-                }
-              })
+                },
+              }),
             ]
-          }
+          },
         })
       })
       await comfyPage.nodeOps.addNode(DEPRECATED_NODE_TYPE, undefined, {
         x: 400,
-        y: 400
+        y: 400,
       })
     })
 
     test('lets passive badges pass clicks through while callback badges remain clickable', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const [underneath, owner] =
         await comfyPage.nodeOps.getNodeRefsByType(DEPRECATED_NODE_TYPE)
@@ -129,7 +129,7 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.nodeOps.addNode(DEPRECATED_NODE_TYPE, undefined, {
         x: 400,
-        y: 300
+        y: 300,
       })
       await comfyPage.page.evaluate(() => {
         const LGraphBadge = window.LGraphBadge!
@@ -138,20 +138,20 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
           nodeCreated(node) {
             node.badges = [
               new LGraphBadge({
-                text: 'A wide extension badge that extends beyond the node width'
-              })
+                text: 'A wide extension badge that extends beyond the node width',
+              }),
             ]
-          }
+          },
         })
       })
       await comfyPage.nodeOps.addNode(DEPRECATED_NODE_TYPE, undefined, {
         x: 400,
-        y: 500
+        y: 500,
       })
     })
 
     test('keeps wide badges outside expanded and collapsed node bounds', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const [baselineRef, ref] =
         await comfyPage.nodeOps.getNodeRefsByType(DEPRECATED_NODE_TYPE)
@@ -175,7 +175,7 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
         expect(badgeBox.width).toBeGreaterThan(nodeBox.width)
         expect(badgeBox.x + badgeBox.width).toBeCloseTo(
           nodeBox.x + nodeBox.width,
-          0
+          0,
         )
         expect(outlineBox.y - (badgeBox.y + badgeBox.height)).toBeCloseTo(4, 0)
       }).toPass({ timeout: 5000 })
@@ -195,10 +195,10 @@ test.describe('Floating node badges', { tag: ['@vue-nodes', '@node'] }, () => {
         expect(collapsedBox.width).toBeCloseTo(baselineBox.width, 0)
         expect(collapsedBadgeBox.x + collapsedBadgeBox.width).toBeCloseTo(
           collapsedBox.x + collapsedBox.width,
-          0
+          0,
         )
         expect(
-          outlineBox.y - (collapsedBadgeBox.y + collapsedBadgeBox.height)
+          outlineBox.y - (collapsedBadgeBox.y + collapsedBadgeBox.height),
         ).toBeCloseTo(4, 0)
       }).toPass({ timeout: 5000 })
     })
@@ -214,23 +214,23 @@ test.describe(
         await comfyPage.workflow.loadWorkflow('nodes/execution_error')
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.NodeSourceBadgeMode',
-          mode
+          mode,
         )
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.NodeIdBadgeMode',
-          mode
+          mode,
         )
         await expect
           .poll(
             () =>
               comfyPage.settings.getSetting('Comfy.NodeBadge.NodeIdBadgeMode'),
-            { message: 'NodeIdBadgeMode setting should be applied' }
+            { message: 'NodeIdBadgeMode setting should be applied' },
           )
           .toBe(mode)
         await expectAllNodesScreenshot(comfyPage, `node-badge-${mode}.png`)
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -238,25 +238,25 @@ test.describe(
   { tag: ['@screenshot', '@smoke', '@node'] },
   () => {
     test('Can show node badge with light color palette', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.NodeBadge.NodeIdBadgeMode',
-        NodeBadgeMode.ShowAll
+        NodeBadgeMode.ShowAll,
       )
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light')
       await expect
         .poll(() => comfyPage.settings.getSetting('Comfy.ColorPalette'), {
-          message: 'ColorPalette setting should be applied'
+          message: 'ColorPalette setting should be applied',
         })
         .toBe('light')
       await comfyPage.canvasOps.clickEmptySpace()
       await expectAllNodesScreenshot(
         comfyPage,
-        'node-badge-light-color-palette.png'
+        'node-badge-light-color-palette.png',
       )
     })
-  }
+  },
 )
 
 for (const vueEnabled of [false, true] as const) {
@@ -268,20 +268,20 @@ for (const vueEnabled of [false, true] as const) {
   test.describe(`Node lifecycle badge (${renderer})`, { tag }, () => {
     for (const mode of [NodeBadgeMode.ShowAll, NodeBadgeMode.None] as const) {
       test(`renders deprecated node with mode=${mode}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.NodeLifeCycleBadgeMode',
-          mode
+          mode,
         )
         await comfyPage.nodeOps.clearGraph()
         await comfyPage.nodeOps.addNode(DEPRECATED_NODE_TYPE, undefined, {
           x: 100,
-          y: 100
+          y: 100,
         })
         await expectAllNodesScreenshot(
           comfyPage,
-          `node-lifecycle-${mode}-${renderer}.png`
+          `node-lifecycle-${mode}-${renderer}.png`,
         )
       })
     }
@@ -297,27 +297,27 @@ for (const vueEnabled of [false, true] as const) {
         registered.nodeData.price_badge = {
           engine: 'jsonata',
           expr: "{'type': 'text', 'text': '99.9 credits/Run'}",
-          depends_on: { widgets: [], inputs: [], input_groups: [] }
+          depends_on: { widgets: [], inputs: [], input_groups: [] },
         }
       }, API_NODE_TYPE)
     })
 
     for (const enabled of [true, false] as const) {
       test(`renders api node with showApiPricing=${enabled}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.settings.setSetting(
           'Comfy.NodeBadge.ShowApiPricing',
-          enabled
+          enabled,
         )
         await comfyPage.nodeOps.clearGraph()
         await comfyPage.nodeOps.addNode(API_NODE_TYPE, undefined, {
           x: 100,
-          y: 100
+          y: 100,
         })
         await expectAllNodesScreenshot(
           comfyPage,
-          `api-pricing-${enabled ? 'on' : 'off'}-${renderer}.png`
+          `api-pricing-${enabled ? 'on' : 'off'}-${renderer}.png`,
         )
       })
     }

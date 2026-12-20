@@ -14,7 +14,7 @@ import {
   createFakeBillingClient,
   failedOperation,
   pendingOperation,
-  succeededOperation
+  succeededOperation,
 } from '@/test/fakeBillingClient'
 import ResultView from '@/views/ResultView.vue'
 
@@ -26,8 +26,8 @@ const RESULT_PATH = `/v1/result?${RESULT_QUERY}&plan=creator_monthly`
 vi.mock(import('@/session/stripeChallengePort'), () => ({
   createDeferredStripeChallengePort: () => ({
     handleNextAction: () => Promise.resolve({}),
-    leavesPage: () => Promise.resolve(true)
-  })
+    leavesPage: () => Promise.resolve(true),
+  }),
 }))
 
 async function renderResult(options: FakeBillingClientOptions = {}) {
@@ -37,16 +37,16 @@ async function renderResult(options: FakeBillingClientOptions = {}) {
     history: createMemoryHistory(),
     routes: [
       { path: '/v1/result', component: ResultView },
-      { path: '/v1/checkout', component: { template: '<div />' } }
-    ]
+      { path: '/v1/checkout', component: { template: '<div />' } },
+    ],
   })
   await router.push(RESULT_PATH)
   await router.isReady()
   render(ResultView, {
     global: {
       plugins: [createBillingI18n(), router],
-      provide: { [BILLING_CLIENT_KEY]: fake.client }
-    }
+      provide: { [BILLING_CLIENT_KEY]: fake.client },
+    },
   })
   return { ...fake, router }
 }
@@ -56,17 +56,17 @@ describe('ResultView', () => {
     const fake = await renderResult({
       recover: {
         status: 'ok',
-        value: pendingOperation()
-      }
+        value: pendingOperation(),
+      },
     })
 
     await vi.waitFor(() =>
       expect(
-        screen.getByRole('link', { name: 'Return to ComfyUI' })
+        screen.getByRole('link', { name: 'Return to ComfyUI' }),
       ).toHaveAttribute(
         'href',
-        'https://testcloud.comfy.org/?billing_result=pending&billing_ref=op_1'
-      )
+        'https://testcloud.comfy.org/?billing_result=pending&billing_ref=op_1',
+      ),
     )
     expect(fake.recover).toHaveBeenCalledOnce()
     expect(screen.getByText('Checking on your payment…')).toBeInTheDocument()
@@ -78,18 +78,18 @@ describe('ResultView', () => {
 
     expect(
       await screen.findByText(
-        "We couldn't reach the billing service. Please try again."
-      )
+        "We couldn't reach the billing service. Please try again.",
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('There is no payment in progress for this workspace.')
+      screen.queryByText('There is no payment in progress for this workspace.'),
     ).toBeNull()
   })
 
   it('sends a retry to the payment form, which is where a new attempt starts', async () => {
     const user = userEvent.setup()
     const { router } = await renderResult({
-      recover: { status: 'ok', value: failedOperation('card_declined') }
+      recover: { status: 'ok', value: failedOperation('card_declined') },
     })
 
     await user.click(await screen.findByRole('button', { name: 'Try again' }))
@@ -97,24 +97,24 @@ describe('ResultView', () => {
     // The product, the return target and the plan have to survive the hop, or
     // the customer lands on a checkout that cannot quote anything.
     expect(router.currentRoute.value.fullPath).toBe(
-      `/v1/checkout?${RESULT_QUERY}&plan=creator_monthly`
+      `/v1/checkout?${RESULT_QUERY}&plan=creator_monthly`,
     )
   })
 
   it('reports success on the way back once the operation settled', async () => {
     await renderResult({
-      recover: { status: 'ok', value: succeededOperation() }
+      recover: { status: 'ok', value: succeededOperation() },
     })
 
     const step = await screen.findByRole('region', {
-      name: 'Payment complete'
+      name: 'Payment complete',
     })
     expect(step).toHaveAttribute('data-billing-step', 'success')
     expect(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     ).toHaveAttribute(
       'href',
-      'https://testcloud.comfy.org/?billing_result=success&billing_ref=op_1'
+      'https://testcloud.comfy.org/?billing_result=success&billing_ref=op_1',
     )
   })
 
@@ -123,14 +123,14 @@ describe('ResultView', () => {
 
     expect(
       await screen.findByText(
-        'There is no payment in progress for this workspace.'
-      )
+        'There is no payment in progress for this workspace.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Return to ComfyUI' })
+      screen.getByRole('link', { name: 'Return to ComfyUI' }),
     ).toHaveAttribute(
       'href',
-      'https://testcloud.comfy.org/?billing_result=pending'
+      'https://testcloud.comfy.org/?billing_result=pending',
     )
   })
 })
@@ -142,7 +142,7 @@ describe('ResultView subscription checkout telemetry', () => {
     return vi
       .mocked(datadogRum.addAction)
       .mock.calls.filter(([name]) =>
-        name.startsWith('billing.subscription_checkout.')
+        name.startsWith('billing.subscription_checkout.'),
       )
       .map(([name, context]) => ({ name, context }))
   }
@@ -152,7 +152,7 @@ describe('ResultView subscription checkout telemetry', () => {
     vi.mocked(datadogRum.addAction).mockClear()
     vi.mocked(datadogRum.getInitConfiguration).mockReturnValue({
       clientToken: 'pub',
-      applicationId: 'app'
+      applicationId: 'app',
     })
   })
 
@@ -165,10 +165,10 @@ describe('ResultView subscription checkout telemetry', () => {
           ...AWAITED,
           phase: 'succeeded',
           receipt: {
-            plan: { slug: 'pro_annual', tier: 'PRO', duration: 'ANNUAL' }
-          }
-        } satisfies SucceededBillingOperation
-      }
+            plan: { slug: 'pro_annual', tier: 'PRO', duration: 'ANNUAL' },
+          },
+        } satisfies SucceededBillingOperation,
+      },
     })
 
     await vi.waitFor(() =>
@@ -180,10 +180,10 @@ describe('ResultView subscription checkout telemetry', () => {
             checkout_ui: 'embedded',
             outcome: 'success',
             tier: 'pro',
-            cycle: 'yearly'
-          })
-        }
-      ])
+            cycle: 'yearly',
+          }),
+        },
+      ]),
     )
   })
 
@@ -193,9 +193,9 @@ describe('ResultView subscription checkout telemetry', () => {
         status: 'ok',
         value: {
           ...failedOperation('card_declined', 'op_declined'),
-          ...AWAITED
-        }
-      }
+          ...AWAITED,
+        },
+      },
     })
 
     await vi.waitFor(() =>
@@ -205,25 +205,25 @@ describe('ResultView subscription checkout telemetry', () => {
           context: expect.objectContaining({
             billing_op_id: 'op_declined',
             failure_category: 'provider_decline',
-            decline_reason: 'card_declined'
-          })
-        }
-      ])
+            decline_reason: 'card_declined',
+          }),
+        },
+      ]),
     )
   })
 
   it('reports nothing for an operation this tab did not start', async () => {
     await renderResult({
-      recover: { status: 'ok', value: succeededOperation('op_elsewhere') }
+      recover: { status: 'ok', value: succeededOperation('op_elsewhere') },
     })
 
     await vi.waitFor(() =>
       expect(
-        screen.getByRole('link', { name: 'Return to ComfyUI' })
+        screen.getByRole('link', { name: 'Return to ComfyUI' }),
       ).toHaveAttribute(
         'href',
-        'https://testcloud.comfy.org/?billing_result=success&billing_ref=op_elsewhere'
-      )
+        'https://testcloud.comfy.org/?billing_result=success&billing_ref=op_elsewhere',
+      ),
     )
     expect(reportedSubscriptionCheckout()).toEqual([])
   })
@@ -231,19 +231,19 @@ describe('ResultView subscription checkout telemetry', () => {
   it('counts one operation once when the page is opened again', async () => {
     const returned = {
       status: 'ok',
-      value: { ...succeededOperation('op_reloaded'), ...AWAITED }
+      value: { ...succeededOperation('op_reloaded'), ...AWAITED },
     } as const
     await renderResult({ recover: returned })
     await vi.waitFor(() =>
-      expect(reportedSubscriptionCheckout()).toHaveLength(1)
+      expect(reportedSubscriptionCheckout()).toHaveLength(1),
     )
 
     await renderResult({ recover: returned })
 
     await vi.waitFor(() =>
       expect(
-        screen.getAllByRole('link', { name: 'Return to ComfyUI' })
-      ).toHaveLength(2)
+        screen.getAllByRole('link', { name: 'Return to ComfyUI' }),
+      ).toHaveLength(2),
     )
     expect(reportedSubscriptionCheckout()).toHaveLength(1)
   })

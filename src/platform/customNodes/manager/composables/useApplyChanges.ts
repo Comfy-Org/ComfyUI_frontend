@@ -37,7 +37,7 @@ export const useApplyChanges = createSharedComposable(() => {
     isRestartCompleted.value = false
 
     const originalToastSetting = settingStore.get(
-      'Comfy.Toast.DisableReconnectingToast'
+      'Comfy.Toast.DisableReconnectingToast',
     )
     const onReconnect = async () => {
       try {
@@ -55,12 +55,12 @@ export const useApplyChanges = createSharedComposable(() => {
         try {
           await settingStore.set(
             'Comfy.Toast.DisableReconnectingToast',
-            originalToastSetting
+            originalToastSetting,
           )
         } catch (err) {
           console.error(
             '[useApplyChanges] Failed to restore reconnect toast setting:',
-            err
+            err,
           )
         }
         isRestarting.value = false
@@ -82,7 +82,7 @@ export const useApplyChanges = createSharedComposable(() => {
         hasReconnected = true
         void onReconnect()
       },
-      { once: true }
+      { once: true },
     )
 
     const RECONNECT_TIMEOUT_MS = 120_000 // 2 minutes
@@ -97,12 +97,12 @@ export const useApplyChanges = createSharedComposable(() => {
         try {
           await settingStore.set(
             'Comfy.Toast.DisableReconnectingToast',
-            originalToastSetting
+            originalToastSetting,
           )
         } catch (err) {
           console.error(
             '[useApplyChanges] Failed to restore reconnect toast setting:',
-            err
+            err,
           )
         }
         isRestarting.value = false
@@ -114,12 +114,12 @@ export const useApplyChanges = createSharedComposable(() => {
       try {
         await settingStore.set(
           'Comfy.Toast.DisableReconnectingToast',
-          originalToastSetting
+          originalToastSetting,
         )
       } catch (restoreErr) {
         console.error(
           '[useApplyChanges] Failed to restore reconnect toast setting:',
-          restoreErr
+          restoreErr,
         )
       } finally {
         isRestarting.value = false

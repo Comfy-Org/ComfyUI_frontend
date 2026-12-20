@@ -13,10 +13,10 @@ export const CANVAS_NAVIGATION_PRESETS: Record<
 > = {
   standard: {
     'Comfy.Canvas.LeftMouseClickBehavior': 'select',
-    'Comfy.Canvas.MouseWheelScroll': 'panning'
+    'Comfy.Canvas.MouseWheelScroll': 'panning',
   },
   legacy: {
     'Comfy.Canvas.LeftMouseClickBehavior': 'panning',
-    'Comfy.Canvas.MouseWheelScroll': 'zoom'
-  }
+    'Comfy.Canvas.MouseWheelScroll': 'zoom',
+  },
 }

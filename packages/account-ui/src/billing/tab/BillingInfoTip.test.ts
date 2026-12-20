@@ -13,8 +13,8 @@ function renderTip(props: { text: string; label?: string }) {
     defineComponent({
       components: { BillingInfoTip, TooltipProvider },
       setup: () => ({ props }),
-      template: `<TooltipProvider :delay-duration="0"><BillingInfoTip v-bind="props" /></TooltipProvider>`
-    })
+      template: `<TooltipProvider :delay-duration="0"><BillingInfoTip v-bind="props" /></TooltipProvider>`,
+    }),
   )
 }
 
@@ -23,7 +23,7 @@ describe('BillingInfoTip', () => {
     renderTip({ text: 'Plan credits are spent first.' })
 
     expect(
-      screen.getByRole('button', { name: 'Plan credits are spent first.' })
+      screen.getByRole('button', { name: 'Plan credits are spent first.' }),
     ).toBeInTheDocument()
   })
 
@@ -31,7 +31,7 @@ describe('BillingInfoTip', () => {
     renderTip({ text: 'Credits pay for runs.', label: 'About credits' })
 
     expect(
-      screen.getByRole('button', { name: 'About credits' })
+      screen.getByRole('button', { name: 'About credits' }),
     ).toBeInTheDocument()
   })
 
@@ -42,7 +42,7 @@ describe('BillingInfoTip', () => {
     await user.tab()
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Credits pay for runs.'
+      'Credits pay for runs.',
     )
   })
 
@@ -51,19 +51,19 @@ describe('BillingInfoTip', () => {
     renderTip({ text: 'Used after plan credits run out.' })
 
     await user.click(
-      screen.getByRole('button', { name: 'Used after plan credits run out.' })
+      screen.getByRole('button', { name: 'Used after plan credits run out.' }),
     )
 
     expect(
-      await screen.findByText('Used after plan credits run out.')
+      await screen.findByText('Used after plan credits run out.'),
     ).toBeVisible()
 
     await user.keyboard('{Escape}')
 
     await vi.waitFor(() =>
       expect(
-        screen.queryByText('Used after plan credits run out.')
-      ).not.toBeInTheDocument()
+        screen.queryByText('Used after plan credits run out.'),
+      ).not.toBeInTheDocument(),
     )
   })
 })

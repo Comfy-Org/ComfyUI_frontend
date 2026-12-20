@@ -12,13 +12,13 @@ import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import type {
   PromptLibraryEntry,
   PromptVariableSample,
-  WiredInput
+  WiredInput,
 } from './promptComposition'
 import {
   promptTokenColor,
   promptTokenIssueColor,
   promptTokenNote,
-  savedVariableColor
+  savedVariableColor,
 } from './promptEditorUi'
 import type { PromptToken, PromptTokenKind } from './promptReferenceFormats'
 
@@ -30,7 +30,7 @@ const {
   readOnly = false,
   library = [],
   selectedId,
-  savedIds = new Set()
+  savedIds = new Set(),
 } = defineProps<{
   tokens: readonly PromptToken[]
   variables: PromptVariableSample[]
@@ -57,7 +57,7 @@ const kindOrder: PromptTokenKind[] = [
   'audio',
   'subject',
   'object',
-  'control'
+  'control',
 ]
 
 function activate(reference: { activatable: boolean; variableId?: string }) {
@@ -83,7 +83,7 @@ function toReference(token: PromptToken) {
     activatable,
     selected,
     pressed: activatable ? selected : undefined,
-    creatable: token.issue === 'missingVariable'
+    creatable: token.issue === 'missingVariable',
   }
 }
 
@@ -98,22 +98,22 @@ const libraryItems = computed<MenuItem[]>(() =>
           {
             label: t('promptComposition.library.insert'),
             icon: 'icon-[lucide--text-cursor-input]',
-            command: () => emit('adopt', entry)
+            command: () => emit('adopt', entry),
           },
           {
             label: t('promptComposition.library.rename'),
             icon: 'icon-[lucide--pencil]',
-            command: () => emit('rename', entry.name)
+            command: () => emit('rename', entry.name),
           },
           {
             label: t('g.delete'),
             icon: 'icon-[lucide--trash-2]',
             variant: 'destructive' as const,
-            command: () => emit('remove', entry.name)
-          }
-        ]
+            command: () => emit('remove', entry.name),
+          },
+        ],
       }))
-    : [{ label: t('promptComposition.library.empty'), disabled: true }]
+    : [{ label: t('promptComposition.library.empty'), disabled: true }],
 )
 
 const references = computed(() =>
@@ -126,13 +126,13 @@ const references = computed(() =>
           to: 0,
           text: `[[${id}]]`,
           kind: 'variable',
-          variableId: id
-        }))
+          variableId: id,
+        })),
       ],
-      (token) => token.text
+      (token) => token.text,
     ).map(toReference),
-    [(reference) => kindOrder.indexOf(reference.kind)]
-  )
+    [(reference) => kindOrder.indexOf(reference.kind)],
+  ),
 )
 </script>
 
@@ -176,7 +176,7 @@ const references = computed(() =>
           :disabled="readOnly"
           :aria-label="
             t('promptComposition.createVariable', {
-              name: reference.variableId
+              name: reference.variableId,
             })
           "
           @click="create(reference)"

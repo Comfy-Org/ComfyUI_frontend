@@ -4,7 +4,7 @@ import type { DrawWidgetOptions, WidgetEventOptions } from './BaseWidget'
 import { BaseWidget } from './BaseWidget'
 
 // Have one color input to prevent leaking instances
-// Browsers don't seem to fire any events when the color picker is cancelled
+// Browsers don't seem to fire any events when the color picker is canceled
 let colorInput: HTMLInputElement | null = null
 
 function getColorInput(): HTMLInputElement {
@@ -84,7 +84,7 @@ export class ColorWidget
         this.setValue(value, { e, node, canvas })
         canvas.setDirty(true)
       },
-      { once: true }
+      { once: true },
     )
 
     // Wait for next frame else Chrome doesn't render the color picker at the mouse

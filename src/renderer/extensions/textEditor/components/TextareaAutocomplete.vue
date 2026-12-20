@@ -23,7 +23,7 @@
         :class="
           cn(
             'cursor-pointer rounded-sm px-3 py-2 text-sm',
-            index === active && 'bg-accent'
+            index === active && 'bg-accent',
           )
         "
         @pointermove="active = index"
@@ -55,7 +55,7 @@ import { useId, useTemplateRef, watch, watchEffect } from 'vue'
 import { cn } from '@comfyorg/tailwind-utils'
 import type {
   TextCompletionProvider,
-  WidgetAugmentationTarget
+  WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 import { useTextareaAutocomplete } from '@/renderer/extensions/textEditor/useTextareaAutocomplete'
 
@@ -64,7 +64,7 @@ const {
   enabled,
   providers,
   widget,
-  teleported = false
+  teleported = false,
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
@@ -81,7 +81,7 @@ const { matches, active, floatingStyles, accept, close, sync } =
     floating,
     enabled: () => enabled,
     providers: () => providers,
-    widget: () => widget
+    widget: () => widget,
   })
 
 watch(
@@ -91,13 +91,13 @@ watch(
       ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView({ block: 'nearest' })
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(() => providers, sync)
 watch(
   [() => widget?.nodeType, () => widget?.widgetName, () => widget?.widgetId],
-  close
+  close,
 )
 
 watchEffect((onCleanup) => {
@@ -109,10 +109,10 @@ watchEffect((onCleanup) => {
     'aria-controls': matches.value.length ? listId : null,
     'aria-activedescendant': matches.value.length
       ? `${listId}-${active.value}`
-      : null
+      : null,
   }
   const previous = Object.keys(attributes).map(
-    (name) => [name, input.getAttribute(name)] as const
+    (name) => [name, input.getAttribute(name)] as const,
   )
   for (const [name, value] of Object.entries(attributes)) {
     if (value === null) input.removeAttribute(name)

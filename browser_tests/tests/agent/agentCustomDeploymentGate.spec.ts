@@ -15,8 +15,9 @@ import type { ComfyAgentFeature } from '@/platform/remoteConfig/comfyAgentFeatur
 
 const NO_BUILDS = {
   builds_visible: true,
+  pick_required: false,
   pick_source: 'browser' as const,
-  items: []
+  items: [],
 }
 const COMPATIBLE = { cloud: { missing_node_types: [] }, deployments: [] }
 const AGENT_ON = { 'agent-in-app-experience': true }
@@ -24,7 +25,7 @@ const AGENT_ON = { 'agent-in-app-experience': true }
 async function publishAgent(page: Page, agent: ComfyAgentFeature) {
   await new FeatureFlagHelper(page).setServerFlagsPersistent({ agent })
   await page.evaluate(
-    () => new Promise((resolve) => requestAnimationFrame(resolve))
+    () => new Promise((resolve) => requestAnimationFrame(resolve)),
   )
 }
 
@@ -42,27 +43,27 @@ test.describe(
     test('is shown on Comfy Cloud', async ({ page }) => {
       test.slow()
       await bootCloudWithBuilds(page, NO_BUILDS, COMPATIBLE, {
-        features: AGENT_ON
+        features: AGENT_ON,
       })
 
       await expect(
-        page.getByRole('button', { name: 'Agent', exact: true })
+        page.getByRole('button', { name: 'Agent', exact: true }),
       ).toBeVisible()
     })
 
     test('is hidden when the editor booted on a custom deployment', async ({
-      page
+      page,
     }) => {
       test.slow()
       await bootCloudWithBuilds(page, DEPLOYMENT_LISTING, COMPATIBLE, {
-        features: AGENT_ON
+        features: AGENT_ON,
       })
 
       await expect(
-        page.getByTestId('deployment-switcher-trigger')
+        page.getByTestId('deployment-switcher-trigger'),
       ).toContainText('Legacy Browser Studio')
       await expect(
-        page.getByRole('button', { name: 'Agent', exact: true })
+        page.getByRole('button', { name: 'Agent', exact: true }),
       ).toBeHidden()
       await expect(page.getByTestId('agent-entry-separator')).toBeHidden()
     })
@@ -70,7 +71,7 @@ test.describe(
     test('shows a starting agent on Comfy Cloud', async ({ page }) => {
       test.slow()
       await bootCloudWithBuilds(page, NO_BUILDS, COMPATIBLE, {
-        features: AGENT_ON
+        features: AGENT_ON,
       })
 
       await publishAgent(page, { state: 'starting' })
@@ -78,35 +79,35 @@ test.describe(
       await expect(
         page.getByRole('button', {
           name: enMessages.agent.entryStarting,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await expect(page.getByTestId('agent-entry-separator')).toBeVisible()
     })
 
     test('hides a starting or failed agent on a custom deployment', async ({
-      page
+      page,
     }) => {
       test.slow()
       await bootCloudWithBuilds(page, DEPLOYMENT_LISTING, COMPATIBLE, {
-        features: AGENT_ON
+        features: AGENT_ON,
       })
       await expect(
-        page.getByTestId('deployment-switcher-trigger')
+        page.getByTestId('deployment-switcher-trigger'),
       ).toContainText('Legacy Browser Studio')
       const actions = page.getByTestId('integrated-tab-bar-actions')
 
       await publishAgent(page, { state: 'starting' })
       await expect(
-        actions.getByRole('button', { name: enMessages.agent.entryStarting })
+        actions.getByRole('button', { name: enMessages.agent.entryStarting }),
       ).toHaveCount(0)
       await expect(page.getByTestId('agent-entry-separator')).toHaveCount(0)
 
       await publishAgent(page, { state: 'failed', reason: 'not_found' })
       await expect(
-        actions.getByRole('button', { name: enMessages.agent.entryFailed })
+        actions.getByRole('button', { name: enMessages.agent.entryFailed }),
       ).toHaveCount(0)
       await expect(page.getByTestId('agent-entry-separator')).toHaveCount(0)
     })
-  }
+  },
 )

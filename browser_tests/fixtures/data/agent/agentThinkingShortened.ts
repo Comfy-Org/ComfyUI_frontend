@@ -2,9 +2,9 @@ import type { PersistedThinkingEntry } from '@/workbench/extensions/agent/schema
 
 export const cutRound: PersistedThinkingEntry = {
   text: 'Picking an upscaler, then',
-  truncated: true
+  truncated: true,
 }
 
 export const wholeRound: PersistedThinkingEntry = {
-  text: 'Reading the workflow.'
+  text: 'Reading the workflow.',
 }

@@ -5,13 +5,13 @@ import {
   openDialogueTags,
   promptTokens,
   referenceSuggestions,
-  sectionSuggestions
+  sectionSuggestions,
 } from './promptReferenceFormats'
 
 function summarize(text: string, format: string | undefined) {
   return promptTokens(text, new Set(['subject']), format).map(
     ({ text, kind, issue }) =>
-      issue ? `${text}:${kind}:${issue}` : `${text}:${kind}`
+      issue ? `${text}:${kind}:${issue}` : `${text}:${kind}`,
   )
 }
 
@@ -21,7 +21,7 @@ describe('model reference formats', () => {
       name: 'no format highlights only local variables',
       format: undefined,
       text: '[[subject]] <Picture 1> @Image1 [[gone]]',
-      expected: ['[[subject]]:variable', '[[gone]]:variable:missingVariable']
+      expected: ['[[subject]]:variable', '[[gone]]:variable:missingVariable'],
     },
     {
       name: 'Qwen Edit Plus has three bare picture slots',
@@ -31,14 +31,14 @@ describe('model reference formats', () => {
         'Picture 1:image',
         'Picture 3:image',
         'Picture 4:image:outOfRange',
-        'Picture 0:image:outOfRange'
-      ]
+        'Picture 0:image:outOfRange',
+      ],
     },
     {
       name: 'FLUX.2 prose ignores case but not longer words',
       format: 'flux-2',
       text: 'Image 2 and image 12, not image 1x or @image1',
-      expected: ['Image 2:image', 'image 12:image']
+      expected: ['Image 2:image', 'image 12:image'],
     },
     {
       name: 'FLUX 3 counts reference images from zero and boxes from one',
@@ -47,8 +47,8 @@ describe('model reference formats', () => {
       expected: [
         '<ref_image_0>:image',
         '<obj_1>:object',
-        '<obj_0>:object:outOfRange'
-      ]
+        '<obj_0>:object:outOfRange',
+      ],
     },
     {
       name: 'MiniMax H3 separates media counters and checks dialogue tags',
@@ -62,8 +62,8 @@ describe('model reference formats', () => {
         '<d>:control',
         '<scenetrans>:control',
         '</d>:control',
-        '<d>:control:unclosed'
-      ]
+        '<d>:control:unclosed',
+      ],
     },
     {
       name: 'MiniMax H3 marks dialogue tags, warns on open pairs and finds headings',
@@ -78,27 +78,27 @@ describe('model reference formats', () => {
         '<pause>:control',
         '<i>:control:openTag',
         '<smacks lips>:control',
-        '</d>:control'
-      ]
+        '</d>:control',
+      ],
     },
     {
       name: 'partner nodes accept any case',
       format: 'partner-at',
       text: '@image2 @Video1 @AUDIO3 email@Image1',
-      expected: ['@image2:image', '@Video1:video', '@AUDIO3:audio']
+      expected: ['@image2:image', '@Video1:video', '@AUDIO3:audio'],
     },
     {
       name: 'Kling Omni only resolves lowercase references',
       format: 'kling-omni',
       text: '@Image1 @image2',
-      expected: ['@image2:image']
+      expected: ['@image2:image'],
     },
     {
       name: 'local variables keep text that also looks like a model reference',
       format: 'flux-2',
       text: '[[image 1]] image 2',
-      expected: ['[[image 1]]:variable:missingVariable', 'image 2:image']
-    }
+      expected: ['[[image 1]]:variable:missingVariable', 'image 2:image'],
+    },
   ])('$name', ({ format, text, expected }) => {
     expect(summarize(text, format)).toEqual(expected)
   })
@@ -107,45 +107,45 @@ describe('model reference formats', () => {
     {
       format: 'minimax-h3',
       query: 'pic2',
-      expected: ['<Picture 2>']
+      expected: ['<Picture 2>'],
     },
     {
       format: 'minimax-h3',
       query: 'vid',
-      expected: ['<Video 1>', '<Video 2>', '<Video 3>']
+      expected: ['<Video 1>', '<Video 2>', '<Video 3>'],
     },
     {
       format: 'minimax-h3',
       query: 'Video 4',
-      expected: []
+      expected: [],
     },
     {
       format: 'minimax-h3',
       query: 'd',
-      expected: ['<d>[English] </d>']
+      expected: ['<d>[English] </d>'],
     },
     {
       format: 'qwen-edit-plus',
       query: '',
-      expected: ['Picture 1', 'Picture 2', 'Picture 3']
+      expected: ['Picture 1', 'Picture 2', 'Picture 3'],
     },
     {
       format: 'flux-3',
       query: 'ref 0',
-      expected: ['<ref_image_0>']
+      expected: ['<ref_image_0>'],
     },
     {
       format: 'kling-omni',
       query: 'im3',
-      expected: ['@image3']
-    }
+      expected: ['@image3'],
+    },
   ])(
     '$format completes "$query" in the model spelling',
     ({ format, query, expected }) => {
       expect(
-        referenceSuggestions(format, query).map(({ insert }) => insert)
+        referenceSuggestions(format, query).map(({ insert }) => insert),
       ).toEqual(expected)
-    }
+    },
   )
 
   it.for([
@@ -153,25 +153,25 @@ describe('model reference formats', () => {
       name: 'filters delivery tags by letters across spaces',
       query: 'cl',
       openTags: [],
-      expected: [{ insert: '<clears throat>' }]
+      expected: [{ insert: '<clears throat>' }],
     },
     {
       name: 'inserts paired tags with the caret between them',
       query: 'wh',
       openTags: [],
-      expected: [{ insert: '<whisper></whisper>', caret: 9 }]
+      expected: [{ insert: '<whisper></whisper>', caret: 9 }],
     },
     {
       name: 'offers no media references inside a dialogue',
       query: 'pic1',
       openTags: [],
-      expected: []
+      expected: [],
     },
     {
       name: 'does not reopen a tag that is already open',
       query: 'wh',
       openTags: ['whisper'],
-      expected: []
+      expected: [],
     },
     {
       name: 'leads with closing tags, innermost first',
@@ -181,37 +181,37 @@ describe('model reference formats', () => {
         { insert: '</whisper>' },
         { insert: '</i>' },
         { insert: '</d>' },
-        { insert: '<humming></humming>', caret: 9 }
-      ]
+        { insert: '<humming></humming>', caret: 9 },
+      ],
     },
     {
       name: 'offers only closing tags after a slash',
       query: '/',
       openTags: ['humming'],
-      expected: [{ insert: '</humming>' }, { insert: '</d>' }]
+      expected: [{ insert: '</humming>' }, { insert: '</d>' }],
     },
     {
       name: 'filters closing tags by letters',
       query: '/d',
       openTags: ['whisper'],
-      expected: [{ insert: '</d>' }]
-    }
+      expected: [{ insert: '</d>' }],
+    },
   ])(
     'inside a MiniMax dialogue, "$query" $name',
     ({ query, openTags, expected }) => {
       expect(
         referenceSuggestions('minimax-h3', query, { openTags })
           .slice(0, expected.length || undefined)
-          .map(({ insert, caret }) => ({ insert, caret }))
+          .map(({ insert, caret }) => ({ insert, caret })),
       ).toEqual(expected)
-    }
+    },
   )
 
   it('selects the language placeholder of an inserted dialogue', () => {
     expect(
       referenceSuggestions('minimax-h3', 'd').find(
-        ({ insert }) => insert === '<d>[English] </d>'
-      )
+        ({ insert }) => insert === '<d>[English] </d>',
+      ),
     ).toMatchObject({ caret: 4, selectionEnd: 11 })
   })
 
@@ -222,8 +222,8 @@ describe('model reference formats', () => {
   it('completes references in a format without dialogues even after <d>', () => {
     expect(
       referenceSuggestions('qwen-image-2.1', 'image2', { openTags: [] }).map(
-        ({ insert }) => insert
-      )
+        ({ insert }) => insert,
+      ),
     ).toEqual(['<image2>'])
   })
 
@@ -235,14 +235,14 @@ describe('model reference formats', () => {
     {
       text: '<d>[English] <i><whisper>a</whisper> <whisper>b <',
       caret: 49,
-      expected: ['i', 'whisper']
+      expected: ['i', 'whisper'],
     },
-    { text: '<d>[English] <pause> <i>a</i> <', caret: 31, expected: [] }
+    { text: '<d>[English] <pause> <i>a</i> <', caret: 31, expected: [] },
   ])(
     'finds open dialogue tags $expected at caret $caret in "$text"',
     ({ text, caret, expected }) => {
       expect(openDialogueTags(text, caret)).toEqual(expected)
-    }
+    },
   )
 
   it.for([
@@ -251,16 +251,16 @@ describe('model reference formats', () => {
     { text: 'A cat, sum', caret: 10, expected: [] },
     { text: 'a summ', caret: 6, expected: [] },
     { text: '<d>[English]\nsum', caret: 16, expected: [] },
-    { text: 'sum\nlater', caret: 3, expected: ['summary: '] }
+    { text: 'sum\nlater', caret: 3, expected: ['summary: '] },
   ])(
     'completes headings for "$text" at caret $caret',
     ({ text, caret, expected }) => {
       expect(
         sectionSuggestions('minimax-h3', text, caret).map(
-          ({ insert }) => insert
-        )
+          ({ insert }) => insert,
+        ),
       ).toEqual(expected)
-    }
+    },
   )
 
   it('completes no headings in a format without sections', () => {
@@ -271,17 +271,17 @@ describe('model reference formats', () => {
     {
       text: '<d>[sp] hi</d>',
       caret: 6,
-      expected: [{ insert: '[Spanish]', caret: 10 }]
+      expected: [{ insert: '[Spanish]', caret: 10 }],
     },
     {
       text: '<d>[Ja]</d>',
       caret: 6,
-      expected: [{ insert: '[Japanese]', caret: 10 }]
+      expected: [{ insert: '[Japanese]', caret: 10 }],
     },
     { text: 'x <d>[ko', caret: 8, expected: [{ insert: '[Korean] ' }] },
     { text: 'see [sp', caret: 7, expected: [] },
     { text: '<d>[[sp', caret: 7, expected: [] },
-    { text: '<d>[sp1', caret: 7, expected: [] }
+    { text: '<d>[sp1', caret: 7, expected: [] },
   ])(
     'completes dialogue languages for "$text" at caret $caret',
     ({ text, caret, expected }) => {
@@ -289,18 +289,18 @@ describe('model reference formats', () => {
       expect(
         dialogueLanguageSuggestions('minimax-h3', query, {
           value: text,
-          caret
-        }).map(({ insert, caret }) => ({ insert, caret }))
+          caret,
+        }).map(({ insert, caret }) => ({ insert, caret })),
       ).toEqual(expected.map((item) => ({ caret: undefined, ...item })))
-    }
+    },
   )
 
   it('completes no dialogue languages outside MiniMax H3', () => {
     expect(
       dialogueLanguageSuggestions('qwen-image-2.1', '', {
         value: '<d>[',
-        caret: 4
-      })
+        caret: 4,
+      }),
     ).toEqual([])
   })
 })

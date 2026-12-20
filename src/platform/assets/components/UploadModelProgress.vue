@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex flex-1 flex-col gap-6 text-sm text-muted-foreground',
-        isTypeMismatchError && 'min-h-full justify-center'
+        isTypeMismatchError && 'min-h-full justify-center',
       )
     "
   >
@@ -147,6 +147,6 @@ const isTypeMismatchError = computed(() => typeMismatch != null)
 const actualModelTypeLabel = computed(
   () =>
     typeMismatch?.importedModelTypeLabel ??
-    t('assetBrowser.missingModelImportUnknownType')
+    t('assetBrowser.missingModelImportUnknownType'),
 )
 </script>

@@ -17,7 +17,7 @@
               :disabled="disabled"
               :aria-label="
                 $t('g.extensionPathToggle', {
-                  name: extensionNameFromPath(path)
+                  name: extensionNameFromPath(path),
                 })
               "
               @update:model-value="
@@ -44,7 +44,7 @@ import { extensionNameFromPath } from '@/platform/settings/utils/extensionPath'
 const {
   paths,
   enabledByPath,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   paths: string[]
   enabledByPath: Record<string, boolean>

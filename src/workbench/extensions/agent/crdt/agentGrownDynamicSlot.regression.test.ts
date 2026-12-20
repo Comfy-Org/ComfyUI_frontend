@@ -2,7 +2,7 @@ import { applyOps } from '@comfyorg/comfy-multi-player'
 import type {
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -37,12 +37,12 @@ class TestImageList extends LGraphNode {
             template: {
               input: { required: { image: ['IMAGE', {}] } },
               prefix: 'image',
-              min: 1
-            }
-          }
+              min: 1,
+            },
+          },
         ],
-        { name: AUTOGROW_GROUP, isOptional: false }
-      )
+        { name: AUTOGROW_GROUP, isOptional: false },
+      ),
     )
   }
 }
@@ -57,8 +57,8 @@ class TestImageSource extends LGraphNode {
 const CATALOG: WidgetCatalog = {
   types: {
     TestImageList: { widget_order: [] },
-    TestImageSource: { widget_order: [] }
-  }
+    TestImageSource: { widget_order: [] },
+  },
 }
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
 
@@ -68,7 +68,7 @@ function sourceNode(id: number) {
     type: 'TestImageSource',
     pos: [0, 0],
     size: [200, 100],
-    outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }]
+    outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
   }
 }
 
@@ -83,8 +83,8 @@ function listNode(id: number) {
     inputs: live.inputs.map((input) => ({
       name: input.name,
       type: String(input.type),
-      link: null
-    }))
+      link: null,
+    })),
   }
 }
 
@@ -101,7 +101,7 @@ function growConnect(name: string, fromNode: number, linkId: number): Op {
     to_slot: null,
     link_id: linkId,
     link_type: 'IMAGE',
-    grow: { name, type: 'IMAGE' }
+    grow: { name, type: 'IMAGE' },
   } as unknown as Op
 }
 
@@ -127,7 +127,7 @@ describe('projecting a link onto a dynamic input slot the host grew', () => {
   it('grows the live group so the connection appears on the graph', () => {
     const { graph, apply, applyOperations } = setup({
       nodes: [sourceNode(SOURCE_NODE), listNode(LIST_NODE)],
-      links: []
+      links: [],
     })
     apply('replace')
     const list = graph.getNodeById(toNodeId(LIST_NODE))
@@ -136,20 +136,20 @@ describe('projecting a link onto a dynamic input slot the host grew', () => {
     applyOperations([growConnect(grownName, SOURCE_NODE, LINK)])
 
     const grownSlot = list?.inputs.findIndex(
-      (input) => input.name === grownName
+      (input) => input.name === grownName,
     )
     expect(grownSlot).toBeGreaterThanOrEqual(0)
     expect(graph.links.get(toLinkId(LINK))).toMatchObject({
       origin_id: toNodeId(SOURCE_NODE),
       target_id: toNodeId(LIST_NODE),
-      target_slot: grownSlot
+      target_slot: grownSlot,
     })
   })
 
   it('leaves the group alone for an input name it does not own, and still projects the rest of the frame', () => {
     const { graph, apply, applyOperations } = setup({
       nodes: [sourceNode(SOURCE_NODE), sourceNode(137), listNode(LIST_NODE)],
-      links: []
+      links: [],
     })
     apply('replace')
     const list = graph.getNodeById(toNodeId(LIST_NODE))
@@ -157,16 +157,16 @@ describe('projecting a link onto a dynamic input slot the host grew', () => {
 
     applyOperations([
       growConnect('not_a_group.image9', SOURCE_NODE, LINK),
-      growConnect(`${AUTOGROW_GROUP}.image${slotsBefore}`, 137, LINK + 1)
+      growConnect(`${AUTOGROW_GROUP}.image${slotsBefore}`, 137, LINK + 1),
     ])
 
     expect(graph.links.has(toLinkId(LINK))).toBe(false)
     expect(
-      list?.inputs.some((input) => input.name === 'not_a_group.image9')
+      list?.inputs.some((input) => input.name === 'not_a_group.image9'),
     ).toBe(false)
     expect(graph.links.get(toLinkId(LINK + 1))).toMatchObject({
       origin_id: toNodeId(137),
-      target_id: toNodeId(LIST_NODE)
+      target_id: toNodeId(LIST_NODE),
     })
   })
 })

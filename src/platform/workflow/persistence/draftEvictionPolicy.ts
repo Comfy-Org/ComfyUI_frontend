@@ -11,8 +11,8 @@ export function createDraftEvictionPolicy(
   workflowStore: Pick<WorkflowStore, 'getWorkflowByPath' | 'isOpen'>,
   getStoredOpenPaths: () => readonly string[] = () => [
     ...(useWorkflowTabState().getOpenPaths()?.paths ?? []),
-    ...(readOpenPaths(null, getWorkflowPersistenceScope())?.paths ?? [])
-  ]
+    ...(readOpenPaths(null, getWorkflowPersistenceScope())?.paths ?? []),
+  ],
 ): DraftEvictionPolicy {
   return {
     matchesSaved: (path, data) => {
@@ -36,6 +36,6 @@ export function createDraftEvictionPolicy(
       const workflow = workflowStore.getWorkflowByPath(path)
       if (workflow && workflowStore.isOpen(workflow)) return true
       return getStoredOpenPaths().includes(path)
-    }
+    },
   }
 }

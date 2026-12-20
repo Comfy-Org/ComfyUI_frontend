@@ -8,7 +8,7 @@ import { useWorkflowStore } from '@/platform/workflow/management/stores/workflow
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   getProjectWorkflowMeta,
-  projectWorkflowPath
+  projectWorkflowPath,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackCopyOpened } from '@/platform/workspace/projects/projectsTelemetry'
@@ -17,14 +17,14 @@ import { isAbortError } from '@/utils/typeGuardUtil'
 
 function findCopiedWorkflow(
   copied: WorkflowResponse,
-  isDefaultProject: boolean
+  isDefaultProject: boolean,
 ) {
   const workflowStore = useWorkflowStore()
   if (isDefaultProject) {
     return workflowStore.getWorkflowByPath(projectWorkflowPath(copied))
   }
   return workflowStore.workflows.find(
-    (workflow) => getProjectWorkflowMeta(workflow.instanceId)?.id === copied.id
+    (workflow) => getProjectWorkflowMeta(workflow.instanceId)?.id === copied.id,
   )
 }
 
@@ -34,7 +34,7 @@ type DestinationSelection =
 
 async function ensureDestinationSelected(
   projectId: string,
-  isDestinationSelected: () => boolean
+  isDestinationSelected: () => boolean,
 ): Promise<DestinationSelection> {
   if (!isDestinationSelected()) {
     try {
@@ -66,7 +66,7 @@ async function locateCopiedWorkflow(
   copied: WorkflowResponse,
   isDefaultProject: boolean,
   isDestinationSelected: () => boolean,
-  alreadySynced?: boolean
+  alreadySynced?: boolean,
 ): Promise<
   | {
       kind: 'found'
@@ -96,7 +96,7 @@ async function locateCopiedWorkflow(
 export async function openCopiedWorkflow(
   projectId: string,
   copied: WorkflowResponse,
-  toastId?: ToastId
+  toastId?: ToastId,
 ): Promise<boolean> {
   const projectsStore = useProjectsStore()
   if (!projectsStore.available) return false
@@ -115,7 +115,7 @@ export async function openCopiedWorkflow(
   try {
     const selection = await ensureDestinationSelected(
       projectId,
-      isDestinationSelected
+      isDestinationSelected,
     )
     if (selection.outcome !== 'ready') {
       trackCopyOpened(selection.outcome)
@@ -126,7 +126,7 @@ export async function openCopiedWorkflow(
       copied,
       destination.is_default,
       isDestinationSelected,
-      selection.synced
+      selection.synced,
     )
     if (located.kind === 'missing') {
       trackCopyOpened(located.outcome)
@@ -135,7 +135,7 @@ export async function openCopiedWorkflow(
 
     const opened = await useWorkflowService().openWorkflow(located.workflow, {
       initiator: 'user',
-      isCurrent: isDestinationSelected
+      isCurrent: isDestinationSelected,
     })
     if (!isDestinationSelected()) {
       trackCopyOpened('stayed')

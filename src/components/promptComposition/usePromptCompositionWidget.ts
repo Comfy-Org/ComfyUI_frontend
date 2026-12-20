@@ -11,5 +11,5 @@ export const usePromptCompositionWidget =
           : '{"text":"","variables":[]}',
       options: { minNodeSize: [400, 480], socketless: true },
       y: 0,
-      computeLayoutSize: () => ({ minHeight: 360, minWidth: 360 })
+      computeLayoutSize: () => ({ minHeight: 360, minWidth: 360 }),
     })

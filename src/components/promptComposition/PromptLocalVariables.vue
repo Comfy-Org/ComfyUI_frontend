@@ -16,7 +16,7 @@ import AppSingleSelect from '@/components/common/AppSingleSelect.vue'
 import type {
   BatchPolicy,
   PromptLibraryEntry,
-  PromptVariableSample
+  PromptVariableSample,
 } from './promptComposition'
 import { promptTextareaClass } from './promptEditorUi'
 
@@ -26,7 +26,7 @@ const {
   referencedIds,
   selectedId,
   color,
-  library = []
+  library = [],
 } = defineProps<{
   readOnly?: boolean
   referencedIds: string[]
@@ -42,13 +42,13 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const id = useId()
 const selectedVariables = computed(() =>
-  variables.value.filter(({ id }) => id === selectedId)
+  variables.value.filter(({ id }) => id === selectedId),
 )
 const batchOptions = computed(() =>
   (['single', 'hold', 'cycle', 'random'] as const).map((value) => ({
     name: t(`promptComposition.batch.${value}`),
-    value
-  }))
+    value,
+  })),
 )
 
 function setBatch(variableId: string, value: string | number | undefined) {
@@ -73,13 +73,13 @@ function savedValue({ library: name, value }: PromptVariableSample) {
 function updateVariable(
   variableId: string,
   field: 'label' | 'value',
-  value: string | number | undefined
+  value: string | number | undefined,
 ) {
   if (readOnly) return
   variables.value = variables.value.map((variable) =>
     variable.id === variableId
       ? { ...variable, [field]: String(value ?? '') }
-      : variable
+      : variable,
   )
 }
 
@@ -90,12 +90,12 @@ function variableActions(variable: PromptVariableSample): MenuItem[] {
       label: t('promptComposition.insertAgain'),
       description: `[[${variable.id}]]`,
       icon: 'icon-[lucide--text-cursor-input]',
-      command: () => emit('insert', variable.id)
+      command: () => emit('insert', variable.id),
     },
     {
       label: t('promptComposition.library.save'),
       icon: 'icon-[lucide--bookmark-plus]',
-      command: () => emit('save', variable.id)
+      command: () => emit('save', variable.id),
     },
     ...(saved === undefined
       ? []
@@ -103,16 +103,16 @@ function variableActions(variable: PromptVariableSample): MenuItem[] {
           {
             label: t('promptComposition.library.useSaved'),
             icon: 'icon-[lucide--history]',
-            command: () => updateVariable(variable.id, 'value', saved)
-          }
+            command: () => updateVariable(variable.id, 'value', saved),
+          },
         ]),
     {
       label: t('promptComposition.removeVariable'),
       icon: 'icon-[lucide--trash-2]',
       variant: 'destructive' as const,
       disabled: referencedIds.includes(variable.id),
-      command: () => emit('remove', variable.id)
-    }
+      command: () => emit('remove', variable.id),
+    },
   ]
 }
 
@@ -158,7 +158,7 @@ defineExpose({ focusVariable })
             t(
               'promptComposition.batchFor',
               { name: variable.label },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           "
           class="w-40 shrink-0"
@@ -171,7 +171,7 @@ defineExpose({ focusVariable })
             t(
               'promptComposition.variableActions',
               { name: variable.label },
-              { escapeParameter: false }
+              { escapeParameter: false },
             )
           "
         >
@@ -184,7 +184,7 @@ defineExpose({ focusVariable })
                 t(
                   'promptComposition.variableActions',
                   { name: variable.label },
-                  { escapeParameter: false }
+                  { escapeParameter: false },
                 )
               "
             >
@@ -203,7 +203,7 @@ defineExpose({ focusVariable })
               ? 'promptComposition.batchValues'
               : 'promptComposition.values',
             { name: variable.label },
-            { escapeParameter: false }
+            { escapeParameter: false },
           )
         "
         :class="cn(promptTextareaClass, 'min-h-16')"

@@ -4,14 +4,14 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type {
   WidgetAugmentation,
-  WidgetAugmentationTarget
+  WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 
 const reportedSelectors = new WeakSet<WidgetAugmentation>()
 
 function matches(
   augmentation: WidgetAugmentation,
-  widget: WidgetAugmentationTarget
+  widget: WidgetAugmentationTarget,
 ): boolean {
   const { target } = augmentation
   if (typeof target !== 'function')
@@ -27,7 +27,7 @@ function matches(
       reportError(error, {
         errorType: 'error_evaluating_widget_augmentation',
         surface: 'platform',
-        context: { augmentation: augmentation.id }
+        context: { augmentation: augmentation.id },
       })
     }
     return false
@@ -41,7 +41,7 @@ interface Contribution {
 }
 
 export function useWidgetAugmentations(
-  target: () => WidgetAugmentationTarget | undefined
+  target: () => WidgetAugmentationTarget | undefined,
 ) {
   const extensions = useExtensionStore()
   const failed = shallowRef(new Set<WidgetAugmentation>())
@@ -54,8 +54,8 @@ export function useWidgetAugmentations(
       : {
           nodeType: nodeType.value,
           widgetName: widgetName.value,
-          widgetId: widgetId.value
-        }
+          widgetId: widgetId.value,
+        },
   )
   const registrations = computed(() => {
     const current = widget.value
@@ -69,12 +69,12 @@ export function useWidgetAugmentations(
           .map((augmentation) => ({
             key: `${extension.name}:${augmentation.id}`,
             extension: extension.name,
-            augmentation
-          }))
+            augmentation,
+          })),
       )
   })
   const contributions = computed(() =>
-    registrations.value.filter((item) => !failed.value.has(item.augmentation))
+    registrations.value.filter((item) => !failed.value.has(item.augmentation)),
   )
 
   function disable(contribution: Contribution, error: unknown) {
@@ -84,20 +84,20 @@ export function useWidgetAugmentations(
       surface: 'platform',
       context: {
         extension: contribution.extension,
-        augmentation: contribution.augmentation.id
-      }
+        augmentation: contribution.augmentation.id,
+      },
     })
   }
 
   function evaluate<T>(
     contribution: Contribution,
-    read: () => { ok: true; value: T } | { ok: false; cause: Error }
+    read: () => { ok: true; value: T } | { ok: false; cause: Error },
   ): T | undefined {
     if (
       !contributions.value.some(
         (item) =>
           item.extension === contribution.extension &&
-          item.augmentation === contribution.augmentation
+          item.augmentation === contribution.augmentation,
       )
     )
       return undefined

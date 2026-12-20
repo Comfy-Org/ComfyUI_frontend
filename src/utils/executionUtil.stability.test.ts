@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   LGraph,
   LGraphEventMode,
-  LGraphNode
+  LGraphNode,
 } from '@/lib/litegraph/src/litegraph'
 
 import { graphToPrompt } from './executionUtil'
@@ -41,7 +41,7 @@ function buildGraph() {
   loader.addOutput('MODEL', 'MODEL')
   loader.addOutput('CLIP', 'CLIP')
   loader.addWidget('combo', 'ckpt_name', 'v1-5.safetensors', () => undefined, {
-    values: ['v1-5.safetensors', 'v2-1.safetensors']
+    values: ['v1-5.safetensors', 'v2-1.safetensors'],
   })
 
   const encode = addNode(graph, 'CLIPTextEncode')
@@ -86,23 +86,23 @@ describe('graphToPrompt API prompt stability', () => {
       [String(loader.id)]: {
         inputs: { ckpt_name: 'v1-5.safetensors' },
         class_type: 'CheckpointLoaderSimple',
-        _meta: { title: 'CheckpointLoaderSimple' }
+        _meta: { title: 'CheckpointLoaderSimple' },
       },
       [String(encode.id)]: {
         inputs: { text: 'a photo of a cat', clip: [String(loader.id), 1] },
         class_type: 'CLIPTextEncode',
-        _meta: { title: 'CLIPTextEncode' }
+        _meta: { title: 'CLIPTextEncode' },
       },
       [String(sampler.id)]: {
         inputs: {
           seed: 42,
           steps: 20,
           model: [String(loader.id), 0],
-          positive: [String(encode.id), 0]
+          positive: [String(encode.id), 0],
         },
         class_type: 'KSampler',
-        _meta: { title: 'KSampler' }
-      }
+        _meta: { title: 'KSampler' },
+      },
     })
   })
 
@@ -112,7 +112,7 @@ describe('graphToPrompt API prompt stability', () => {
     const { output } = await graphToPrompt(graph)
 
     expect(Object.keys(output).sort()).toEqual(
-      [loader.id, encode.id, sampler.id].map(String).sort()
+      [loader.id, encode.id, sampler.id].map(String).sort(),
     )
   })
 

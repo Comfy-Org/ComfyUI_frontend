@@ -8,8 +8,8 @@ import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 test.describe.configure({ timeout: 120_000 })
 test.use({
   workflowSelectionFeatures: {
-    'agent-credit-usage-summary': 'treatment'
-  }
+    'agent-credit-usage-summary': 'treatment',
+  },
 })
 
 test(
@@ -17,14 +17,14 @@ test(
   { tag: ['@cloud', '@ui'] },
   async ({ page, promptHistory }) => {
     await expect(
-      page.getByTestId('integrated-tab-bar-actions')
+      page.getByTestId('integrated-tab-bar-actions'),
     ).toHaveAttribute('data-agent-gate-settled', 'true', { timeout: 8_000 })
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
     await page
       .getByRole('button', {
         name: enMessages.sideToolbar.newBlankWorkflow,
-        exact: true
+        exact: true,
       })
       .click()
 
@@ -35,5 +35,5 @@ test(
 
     const liveUsage = agentPanel.root.getByTestId('agent-credit-usage')
     await expect(liveUsage).toHaveText('Agent used 1.27 credits')
-  }
+  },
 )

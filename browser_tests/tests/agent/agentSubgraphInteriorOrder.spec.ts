@@ -7,7 +7,7 @@ import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -17,7 +17,7 @@ import {
   AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS,
   AGENT_SUBGRAPH_WORKFLOW_ID,
   agentSubgraphNodeDefs,
-  agentSubgraphReorderedInteriorFrames
+  agentSubgraphReorderedInteriorFrames,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subscribeAgentWorkflow } from '@e2e/fixtures/utils/subscribeAgentWorkflow'
@@ -29,14 +29,14 @@ const test = mergeTests(agentTest, webSocketFixture)
 test.describe(
   'Agent subgraph interior order',
   {
-    tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes']
+    tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
   },
   () => {
     test.use({ connectWebSocketToServer: false })
 
     test('lands an interior edit on the matching node when canvas order differs', async ({
       page,
-      getAgentSocket
+      getAgentSocket,
     }) => {
       const nodes = new VueNodeHelpers(page)
       const samplerSteps = nodes
@@ -52,10 +52,10 @@ test.describe(
             await mockAgentTurnApi(page, {
               message_id: '9d3c2b1a-8f7e-4d6c-b5a4-3e2f1d0c9b8a',
               thread_id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
-              workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID
+              workflow_id: AGENT_SUBGRAPH_WORKFLOW_ID,
             })
             await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
-          }
+          },
         })
         await loadSeedIntoActiveTab(page, subgraphWorkflow)
       })
@@ -68,7 +68,7 @@ test.describe(
           agentPanel,
           socket: opened,
           workflowId: AGENT_SUBGRAPH_WORKFLOW_ID,
-          prompt: 'Raise the sampler steps'
+          prompt: 'Raise the sampler steps',
         })
         return opened
       })
@@ -78,7 +78,7 @@ test.describe(
       await test.step('the Agent document arrives with interiors reordered', async () => {
         for (const frame of frames.initial) socket.send(JSON.stringify(frame))
         await expect(
-          nodes.getNodeLocator(String(AGENT_SUBGRAPH_CLIP_SOURCE_ID))
+          nodes.getNodeLocator(String(AGENT_SUBGRAPH_CLIP_SOURCE_ID)),
         ).toBeVisible()
       })
 
@@ -86,16 +86,16 @@ test.describe(
         await nodes.enterSubgraph(String(AGENT_SUBGRAPH_HOST_ID))
         await nextFrame(page)
         await expect(samplerSteps).toHaveValue(
-          String(AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS)
+          String(AGENT_SUBGRAPH_INTERIOR_INITIAL_STEPS),
         )
       })
 
       await test.step('the Agent steps edit lands on the KSampler', async () => {
         socket.send(JSON.stringify(frames.stepsEdit))
         await expect(samplerSteps).toHaveValue(
-          String(AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS)
+          String(AGENT_SUBGRAPH_INTERIOR_EDITED_STEPS),
         )
       })
     })
-  }
+  },
 )

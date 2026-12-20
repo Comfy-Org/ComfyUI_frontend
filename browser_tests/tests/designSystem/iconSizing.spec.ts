@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test(
@@ -16,14 +16,14 @@ test(
         const dimensions = [style.width, style.height, style.flexShrink]
         icon.remove()
         return dimensions
-      })
+      }),
     )
 
     expect(sizes).toEqual([
       ['16px', '16px', '0'],
       ['12px', '12px', '0'],
       ['24px', '24px', '1'],
-      ['32px', '20px', '0']
+      ['32px', '20px', '0'],
     ])
-  }
+  },
 )

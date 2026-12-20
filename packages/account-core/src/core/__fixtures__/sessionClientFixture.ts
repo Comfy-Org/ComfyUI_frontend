@@ -10,12 +10,12 @@ import { EXCHANGE_URL, memoryStorage } from './sessionFakes'
 
 export function makeClient(
   overrides: Partial<SessionClientOptions> = {},
-  identity?: AccountIdentity
+  identity?: AccountIdentity,
 ) {
   const storage = memoryStorage()
   const client = createSessionClient(
     { exchangeUrl: EXCHANGE_URL, storage, ...overrides },
-    identity
+    identity,
   )
   return { client, storage }
 }

@@ -31,7 +31,7 @@ export interface PendingSubscriptionCheckout {
 const CHECKOUT_TIERS: readonly CheckoutTierKey[] = [
   'standard',
   'creator',
-  'pro'
+  'pro',
 ]
 
 function isNonEmptyString(value: unknown): value is string {
@@ -63,7 +63,7 @@ function isSelection(value: unknown): value is PendingSubscriptionSelection {
 
 function isPendingCheckout(
   value: unknown,
-  now: number
+  now: number,
 ): value is PendingSubscriptionCheckout {
   if (!value || typeof value !== 'object') return false
   if (
@@ -86,13 +86,13 @@ function isPendingCheckout(
 }
 
 export function savePendingSubscriptionCheckout(
-  checkout: PendingSubscriptionCheckout
+  checkout: PendingSubscriptionCheckout,
 ): void {
   safeSessionStorage.setItem(STORAGE_KEY, JSON.stringify(checkout))
 }
 
 export function getPendingSubscriptionCheckout(
-  now = Date.now()
+  now = Date.now(),
 ): PendingSubscriptionCheckout | null {
   try {
     const stored = safeSessionStorage.getItem(STORAGE_KEY)
@@ -128,12 +128,12 @@ const CLEARS_PENDING_POINTER: Record<PollableOperationStatus, boolean> = {
   timeout: false,
   succeeded: true,
   failed: true,
-  reconciliation_needed: true
+  reconciliation_needed: true,
 }
 
 export function clearPendingSubscriptionCheckoutIfTerminal(
   operationId: string,
-  status: PollableOperationStatus
+  status: PollableOperationStatus,
 ): void {
   if (!CLEARS_PENDING_POINTER[status]) return
   clearPendingSubscriptionCheckout(operationId)

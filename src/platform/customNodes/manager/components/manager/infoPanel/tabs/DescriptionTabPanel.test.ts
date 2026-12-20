@@ -12,8 +12,8 @@ const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: enMessages
-  }
+    en: enMessages,
+  },
 })
 
 describe('DescriptionTabPanel', () => {
@@ -23,16 +23,16 @@ describe('DescriptionTabPanel', () => {
     return render(DescriptionTabPanel, {
       props,
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
   }
 
   const createNodePack = (
-    overrides: Partial<components['schemas']['Node']> = {}
+    overrides: Partial<components['schemas']['Node']> = {},
   ) => ({
     description: 'Test description',
-    ...overrides
+    ...overrides,
   })
 
   const licenseTests = [
@@ -40,78 +40,78 @@ describe('DescriptionTabPanel', () => {
       name: 'handles plain text license',
       nodePack: createNodePack({
         license: 'MIT License',
-        repository: 'https://github.com/user/repo'
+        repository: 'https://github.com/user/repo',
       }),
       expected: {
         text: 'MIT License',
-        isUrl: false
-      }
+        isUrl: false,
+      },
     },
     {
       name: 'handles license file names',
       nodePack: createNodePack({
         license: 'LICENSE',
-        repository: 'https://github.com/user/repo'
+        repository: 'https://github.com/user/repo',
       }),
       expected: {
         text: 'https://github.com/user/repo/blob/main/LICENSE',
-        isUrl: true
-      }
+        isUrl: true,
+      },
     },
     {
       name: 'handles license.md file names',
       nodePack: createNodePack({
         license: 'license.md',
-        repository: 'https://github.com/user/repo'
+        repository: 'https://github.com/user/repo',
       }),
       expected: {
         text: 'https://github.com/user/repo/blob/main/license.md',
-        isUrl: true
-      }
+        isUrl: true,
+      },
     },
     {
       name: 'handles JSON license objects with text property',
       nodePack: createNodePack({
         license: JSON.stringify({ text: 'GPL-3.0' }),
-        repository: 'https://github.com/user/repo'
+        repository: 'https://github.com/user/repo',
       }),
       expected: {
         text: 'GPL-3.0',
-        isUrl: false
-      }
+        isUrl: false,
+      },
     },
     {
       name: 'handles JSON license objects with file property',
       nodePack: createNodePack({
         license: JSON.stringify({ file: 'LICENSE.md' }),
-        repository: 'https://github.com/user/repo'
+        repository: 'https://github.com/user/repo',
       }),
       expected: {
         text: 'https://github.com/user/repo/blob/main/LICENSE.md',
-        isUrl: true
-      }
+        isUrl: true,
+      },
     },
     {
       name: 'handles missing repository URL',
       nodePack: createNodePack({
-        license: 'LICENSE'
+        license: 'LICENSE',
       }),
       expected: {
         text: 'LICENSE',
-        isUrl: false
-      }
+        isUrl: false,
+      },
     },
     {
       name: 'handles non-GitHub repository URLs',
       nodePack: createNodePack({
         license: 'LICENSE',
-        repository: 'https://gitlab.com/user/repo'
+        repository: 'https://gitlab.com/user/repo',
       }),
       expected: {
         text: 'https://gitlab.com/user/repo/blob/main/LICENSE',
-        isUrl: true
-      }
-    }
+        isUrl: true,
+      },
+    },
   ]
 
   describe('license formatting', () => {
@@ -121,7 +121,7 @@ describe('DescriptionTabPanel', () => {
         if (test.expected.isUrl) {
           const links = screen.getAllByRole('link')
           const link = links.find((a) =>
-            a.textContent.includes(test.expected.text)
+            a.textContent.includes(test.expected.text),
           )
           expect(link).toBeDefined()
           expect(link!).toHaveAttribute('href', test.expected.text)
@@ -141,12 +141,12 @@ describe('DescriptionTabPanel', () => {
     it('shows repository link when available', () => {
       renderComponent({
         nodePack: createNodePack({
-          repository: 'https://github.com/user/repo'
-        })
+          repository: 'https://github.com/user/repo',
+        }),
       })
       const links = screen.getAllByRole('link')
       const repoLink = links.find(
-        (l) => l.getAttribute('href') === 'https://github.com/user/repo'
+        (l) => l.getAttribute('href') === 'https://github.com/user/repo',
       )
       expect(repoLink).toBeDefined()
       expect(repoLink).toHaveAttribute('target', '_blank')
@@ -155,8 +155,8 @@ describe('DescriptionTabPanel', () => {
     it('shows fallback text when description is missing', () => {
       renderComponent({
         nodePack: {
-          description: undefined
-        }
+          description: undefined,
+        },
       })
       expect(screen.getByText('No description available')).toBeInTheDocument()
     })
@@ -166,8 +166,8 @@ describe('DescriptionTabPanel', () => {
     it('does not bind a javascript: repository URL as a clickable href', () => {
       renderComponent({
         nodePack: createNodePack({
-          repository: 'javascript:alert(1)'
-        })
+          repository: 'javascript:alert(1)',
+        }),
       })
 
       expect(screen.queryByRole('link')).toBeNull()
@@ -177,8 +177,8 @@ describe('DescriptionTabPanel', () => {
     it('does not bind a javascript: license URL as a clickable href', () => {
       renderComponent({
         nodePack: createNodePack({
-          license: JSON.stringify({ text: 'javascript:alert(1)' })
-        })
+          license: JSON.stringify({ text: 'javascript:alert(1)' }),
+        }),
       })
 
       // A license `text` field is always rendered as plain text (never a
@@ -192,8 +192,8 @@ describe('DescriptionTabPanel', () => {
       renderComponent({
         nodePack: createNodePack({
           license: 'LICENSE',
-          repository: 'javascript:alert(1)'
-        })
+          repository: 'javascript:alert(1)',
+        }),
       })
 
       expect(screen.queryByRole('link')).toBeNull()

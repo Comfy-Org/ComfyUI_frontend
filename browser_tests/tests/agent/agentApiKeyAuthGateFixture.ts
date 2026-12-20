@@ -1,6 +1,6 @@
 import type {
   CurrentWorkspaceResponse,
-  ListMembersResponse
+  ListMembersResponse,
 } from '@comfyorg/ingest-types'
 import type { Page, Route } from '@playwright/test'
 
@@ -37,13 +37,13 @@ const WORKSPACE: CurrentWorkspaceResponse = {
   name: 'API Key Agent Workspace',
   type: 'personal',
   role: 'owner',
-  auth_method: 'cloud_api_key'
+  auth_method: 'cloud_api_key',
 }
 
 const ACCEPTED_TURN: AgentTurnAccepted = {
   message_id: '64bd4cae-6cdd-42d1-b35f-4c287e10d62b',
   thread_id: 'd4c016c4-3b8c-44cf-97de-1ae27e43e718',
-  workflow_id: 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
+  workflow_id: 'a81718a4-02ae-41e6-ae85-c33b7bb880f6',
 }
 
 function deferred<T>(): Deferred<T> {
@@ -65,13 +65,13 @@ class AgentApiKeyAuthGateFixture {
   async install(page: Page): Promise<void> {
     await page.route('**/customers', (route) => this.validateKey(route))
     await page.route('**/api/workspaces/current', (route) =>
-      this.fulfillWorkspace(route)
+      this.fulfillWorkspace(route),
     )
     await page.route('**/api/workspace/members{,?*}', (route) =>
-      this.fulfillMembers(route)
+      this.fulfillMembers(route),
     )
     await page.route('**/api/agent/threads/*/messages', (route) =>
-      this.fulfillMessage(route)
+      this.fulfillMessage(route),
     )
   }
 
@@ -84,7 +84,7 @@ class AgentApiKeyAuthGateFixture {
     const heldValidation: HeldValidation = {
       decision: deferred<ValidationDecision>(),
       entered: deferred<void>(),
-      key
+      key,
     }
     this.heldValidation = heldValidation
     await page.evaluate((replacementKey) => {
@@ -96,8 +96,8 @@ class AgentApiKeyAuthGateFixture {
           oldValue,
           newValue: replacementKey,
           storageArea: localStorage,
-          url: window.location.href
-        })
+          url: window.location.href,
+        }),
       )
     }, key)
     await heldValidation.entered.promise
@@ -140,7 +140,7 @@ class AgentApiKeyAuthGateFixture {
     heldValidation.entered.resolve()
     const decision = await heldValidation.decision.promise
     await route.fulfill(
-      decision === 'accept' ? { status: 201, json: CUSTOMER } : { status: 401 }
+      decision === 'accept' ? { status: 201, json: CUSTOMER } : { status: 401 },
     )
   }
 
@@ -160,8 +160,8 @@ class AgentApiKeyAuthGateFixture {
     await route.fulfill(
       jsonRoute({
         members: [],
-        pagination: { offset: 0, limit: 50, total: 0, has_more: false }
-      } satisfies ListMembersResponse)
+        pagination: { offset: 0, limit: 50, total: 0, has_more: false },
+      } satisfies ListMembersResponse),
     )
   }
 
@@ -185,7 +185,7 @@ export const agentApiKeyAuthTest = agentTest.extend<{
   page: async ({ apiKeyGate, page }, use) => {
     await apiKeyGate.install(page)
     await use(page)
-  }
+  },
 })
 
 export { REVOKED_REPLACEMENT_API_KEY, VALID_REPLACEMENT_API_KEY }

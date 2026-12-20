@@ -12,7 +12,7 @@ import type { PromptLibraryEntry } from './promptComposition'
 const LIBRARY_FILE = 'prompt-composition/library.json'
 
 const librarySchema = z.object({
-  entries: z.array(z.object({ name: z.string().min(1), value: z.string() }))
+  entries: z.array(z.object({ name: z.string().min(1), value: z.string() })),
 })
 
 type LibraryRead = { ok: true; entries: PromptLibraryEntry[] } | { ok: false }
@@ -29,7 +29,7 @@ async function readLibrary(): Promise<LibraryRead> {
     if (resp.status !== 200)
       return libraryFailed(
         new Error(`Prompt library read failed: ${resp.status}`),
-        'failure_loading_prompt_library'
+        'failure_loading_prompt_library',
       )
     const parsed = librarySchema.safeParse(await resp.json())
     return parsed.success
@@ -45,7 +45,7 @@ async function writeLibrary(entries: PromptLibraryEntry[]) {
     const resp = await api.storeUserData(
       LIBRARY_FILE,
       { entries },
-      { overwrite: true, stringify: true, throwOnError: false }
+      { overwrite: true, stringify: true, throwOnError: false },
     )
     return resp.status === 200
   } catch (cause) {
@@ -55,7 +55,7 @@ async function writeLibrary(entries: PromptLibraryEntry[]) {
 }
 
 type LibraryEdit = (
-  entries: PromptLibraryEntry[]
+  entries: PromptLibraryEntry[],
 ) => PromptLibraryEntry[] | undefined
 
 /** The saved variables every workflow can adopt, stored per user. */
@@ -97,7 +97,7 @@ export const usePromptLibraryStore = defineStore('promptLibrary', () => {
         description:
           outcome === 'refused'
             ? refusal
-            : t('promptComposition.library.saveFailed')
+            : t('promptComposition.library.saveFailed'),
       })
     return outcome === 'saved'
   }
@@ -106,9 +106,9 @@ export const usePromptLibraryStore = defineStore('promptLibrary', () => {
     change(
       (current) => [
         ...current.filter(({ name }) => name !== entry.name),
-        entry
+        entry,
       ],
-      t('promptComposition.library.saveFailed')
+      t('promptComposition.library.saveFailed'),
     )
 
   const rename = (from: string, to: string) =>
@@ -117,15 +117,15 @@ export const usePromptLibraryStore = defineStore('promptLibrary', () => {
         current.some(({ name }) => name === to)
           ? undefined
           : current.map((entry) =>
-              entry.name === from ? { ...entry, name: to } : entry
+              entry.name === from ? { ...entry, name: to } : entry,
             ),
-      t('promptComposition.library.nameTaken', { name: to })
+      t('promptComposition.library.nameTaken', { name: to }),
     )
 
   const remove = (name: string) =>
     change(
       (current) => current.filter((entry) => entry.name !== name),
-      t('promptComposition.library.saveFailed')
+      t('promptComposition.library.saveFailed'),
     )
 
   return { entries, load, save, rename, remove }

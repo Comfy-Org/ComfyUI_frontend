@@ -1,6 +1,7 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expectRenderedTextUnclipped } from '@e2e/fixtures/utils/renderedText'
@@ -11,7 +12,7 @@ test.describe(
   () => {
     test.describe.configure({ timeout: 60_000 })
     test.use({
-      initialSettings: { 'Comfy.VueNodes.Enabled': false }
+      initialSettings: { 'Comfy.VueNodes.Enabled': false },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -30,11 +31,11 @@ test.describe(
 
       for (const { startInVue, label } of [
         { startInVue: false, label: 'legacy to Vue to legacy' },
-        { startInVue: true, label: 'Vue to legacy to Vue' }
+        { startInVue: true, label: 'Vue to legacy to Vue' },
       ]) {
         test(`preserves the complete workflow through ${label}`, async ({
           comfyPage,
-          comfyMouse
+          comfyMouse,
         }) => {
           await test.step('Capture the initial workflow state', async () => {
             const nodeCount = await comfyPage.nodeOps.getGraphNodesCount()
@@ -45,14 +46,14 @@ test.describe(
             if (startInVue) {
               await comfyPage.settings.setSetting(
                 'Comfy.VueNodes.Enabled',
-                true
+                true,
               )
               await comfyPage.vueNodes.waitForNodes()
             }
 
             await comfyPage.settings.setSetting(
               'Comfy.VueNodes.Enabled',
-              !startInVue
+              !startInVue,
             )
             if (startInVue) {
               await comfyPage.nextFrame()
@@ -95,7 +96,7 @@ test.describe(
             await test.step('Switch back and verify the complete workflow', async () => {
               await comfyPage.settings.setSetting(
                 'Comfy.VueNodes.Enabled',
-                startInVue
+                startInVue,
               )
               if (startInVue) {
                 await comfyPage.vueNodes.waitForNodes()
@@ -109,26 +110,26 @@ test.describe(
                 return {
                   widgetValues: graph.nodes.map((node) => ({
                     id: node.id,
-                    values: node.widgets?.map((widget) => widget.value) ?? []
+                    values: node.widgets?.map((widget) => widget.value) ?? [],
                   })),
                   linkEndpoints: [...graph.links.values()].map((link) => ({
                     id: link.id,
                     originId: link.origin_id,
                     originSlot: link.origin_slot,
                     targetId: link.target_id,
-                    targetSlot: link.target_slot
-                  }))
+                    targetSlot: link.target_slot,
+                  })),
                 }
               })
               expect(await comfyPage.nodeOps.getSerializedGraph()).toEqual(
-                expectedSerialized
+                expectedSerialized,
               )
               return expectedRuntime
             })
 
           await test.step('Save, reload, and verify persistence', async () => {
             await comfyPage.menu.topbar.saveWorkflow(
-              `Renderer Round Trip ${label}`
+              `Renderer Round Trip ${label}`,
             )
             await comfyPage.workflow.reloadAndWaitForApp()
             if (startInVue) {
@@ -144,21 +145,21 @@ test.describe(
                   return {
                     widgetValues: graph.nodes.map((node) => ({
                       id: node.id,
-                      values: node.widgets?.map((widget) => widget.value) ?? []
+                      values: node.widgets?.map((widget) => widget.value) ?? [],
                     })),
                     linkEndpoints: [...graph.links.values()].map((link) => ({
                       id: link.id,
                       originId: link.origin_id,
                       originSlot: link.origin_slot,
                       targetId: link.target_id,
-                      targetSlot: link.target_slot
-                    }))
+                      targetSlot: link.target_slot,
+                    })),
                   }
-                })
+                }),
               )
               .toEqual(expectedRuntime)
             expect(await comfyPage.nodeOps.getSerializedGraph()).toEqual(
-              expectedSerialized
+              expectedSerialized,
             )
             await expect(comfyPage.toast.toastErrors).toHaveCount(0)
           })
@@ -167,11 +168,11 @@ test.describe(
     })
 
     test('keeps node and link counts stable across three serialized renderer round trips', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const initialCounts = await comfyPage.page.evaluate(() => ({
         nodes: window.app!.graph.nodes.length,
-        links: window.app!.graph.links.size
+        links: window.app!.graph.links.size,
       }))
 
       for (let toggle = 0; toggle < 3; toggle++) {
@@ -185,8 +186,8 @@ test.describe(
             .poll(() =>
               comfyPage.page.evaluate(() => ({
                 nodes: window.app!.graph.nodes.length,
-                links: window.app!.graph.links.size
-              }))
+                links: window.app!.graph.links.size,
+              })),
             )
             .toEqual(initialCounts)
         })
@@ -197,10 +198,10 @@ test.describe(
 
     for (const { label, scale } of [
       { label: '50%', scale: 0.5 },
-      { label: '200%', scale: 2 }
+      { label: '200%', scale: 2 },
     ]) {
       test(`renders Vue widget labels and titles at ${label} zoom`, async ({
-        comfyPage
+        comfyPage,
       }, testInfo) => {
         const longTitle = 'KSampler Advanced Controls'
         const longWidgetLabel = 'guidance scale'
@@ -209,22 +210,22 @@ test.describe(
           await comfyPage.page.evaluate(
             ({ longTitle, longWidgetLabel }) => {
               const node = window.app!.graph.nodes.find(
-                (node) => node.id === '3'
+                (node) => node.id === '3',
               )
               if (!node) throw new Error('Expected default workflow node id 3')
               node.title = longTitle
               const cfgWidget = node.widgets?.find(
-                (widget) => widget.name === 'cfg'
+                (widget) => widget.name === 'cfg',
               )
               if (!cfgWidget) {
                 throw new Error(
-                  'Expected cfg widget on default workflow node id 3'
+                  'Expected cfg widget on default workflow node id 3',
                 )
               }
               cfgWidget.label = longWidgetLabel
               window.app!.graph.setDirtyCanvas(true, true)
             },
-            { longTitle, longWidgetLabel }
+            { longTitle, longWidgetLabel },
           )
           await comfyPage.nextFrame()
 
@@ -251,50 +252,47 @@ test.describe(
             await expect(title).toBeVisible()
             await expect(title).toHaveText(longTitle)
             const titleBox = await title.boundingBox()
-            if (!titleBox) {
-              throw new Error('Long title must have a rendered bounding box')
-            }
+            assert(titleBox, 'Long title must have a rendered bounding box')
             expect(titleBox.width).toBeGreaterThan(0)
             expect(titleBox.height).toBeGreaterThan(0)
             const titleContainer = vueNode.getByTestId('node-header-3')
             await expectRenderedTextUnclipped(
               title.getByText(longTitle, { exact: true }),
-              titleContainer
+              titleContainer,
             )
 
             const cfgRow = comfyPage.vueNodes.getWidgetRowByLabel(
               longTitle,
-              longWidgetLabel
+              longWidgetLabel,
             )
             await expect(cfgRow).toBeVisible()
             const cfgLabel = cfgRow.getByTestId(
-              TestIds.widgets.layoutFieldLabel
+              TestIds.widgets.layoutFieldLabel,
             )
             await expect(cfgLabel).toHaveText(longWidgetLabel)
             const labelBox = await cfgLabel.boundingBox()
-            if (!labelBox) {
-              throw new Error(
-                'Long widget label must have a rendered bounding box'
-              )
-            }
+            assert(
+              labelBox,
+              'Long widget label must have a rendered bounding box',
+            )
             expect(labelBox.width).toBeGreaterThan(0)
             expect(labelBox.height).toBeGreaterThan(0)
             await expectRenderedTextUnclipped(cfgLabel, cfgRow)
             const screenshotPath = testInfo.outputPath(`vue-text-${label}.png`)
             await vueNode.screenshot({
               animations: 'disabled',
-              path: screenshotPath
+              path: screenshotPath,
             })
             await testInfo.attach(`vue-text-${label}.png`, {
               contentType: 'image/png',
-              path: screenshotPath
+              path: screenshotPath,
             })
 
             if (scale === 2) {
               await test.step('Reject deliberately clipped text', async () => {
                 for (const { container, text } of [
                   { container: titleContainer, text: title },
-                  { container: cfgRow, text: cfgLabel }
+                  { container: cfgRow, text: cfgLabel },
                 ]) {
                   const originalStyle = await text.getAttribute('style')
                   await text.evaluate((element) => {
@@ -320,9 +318,9 @@ test.describe(
                   })
                   await expect(text).toBeVisible()
                   await expect(
-                    expectRenderedTextUnclipped(text, container)
+                    expectRenderedTextUnclipped(text, container),
                   ).rejects.toThrow(
-                    'complete text layout must fit within clipping bounds'
+                    'complete text layout must fit within clipping bounds',
                   )
                   await text.evaluate((element, style) => {
                     if (style === null) element.removeAttribute('style')
@@ -340,5 +338,5 @@ test.describe(
         })
       })
     }
-  }
+  },
 )

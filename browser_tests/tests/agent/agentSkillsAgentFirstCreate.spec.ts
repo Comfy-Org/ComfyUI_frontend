@@ -5,7 +5,7 @@ import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import {
   agentSkillsScreenTest as test,
   BUDGET_409_MESSAGE,
-  EXISTING_SKILL
+  EXISTING_SKILL,
 } from '@e2e/fixtures/agentSkillsScreenFixture'
 
 test.describe(
@@ -17,31 +17,31 @@ test.describe(
       agentPanel,
       workflowTabs,
       postedMessages,
-      openSkillsScreen
+      openSkillsScreen,
     }) => {
       const initialTabCount = await workflowTabs.count()
       await openSkillsScreen()
 
       await expect(
         agentPanel.root.getByText(enMessages.agent.skillsEmptyTitle, {
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await expect(
         agentPanel.root.getByText(enMessages.agent.skillsEmptyBody, {
-          exact: true
-        })
+          exact: true,
+        }),
       ).toBeVisible()
       await expect(
         agentPanel.root.getByRole('heading', {
           name: enMessages.agent.yourSkills,
-          exact: true
-        })
+          exact: true,
+        }),
       ).toHaveCount(0)
 
       const createButton = agentPanel.root.getByRole('button', {
         name: enMessages.agent.createSkillWithAgent,
-        exact: true
+        exact: true,
       })
       await expect(createButton).toHaveCount(1)
       await createButton.click()
@@ -69,14 +69,14 @@ test.describe(
     test.describe('with existing skills and an active thread', () => {
       test.use({
         initialSkillList: { skills: [EXISTING_SKILL] },
-        restoredThread: true
+        restoredThread: true,
       })
 
       test('opens a new blank chat in the same tab with the prefilled composer from the header button', async ({
         agentPanel,
         workflowTabs,
         postedMessages,
-        openSkillsScreen
+        openSkillsScreen,
       }) => {
         const initialTabCount = await workflowTabs.count()
         await openSkillsScreen()
@@ -84,20 +84,20 @@ test.describe(
         await expect(
           agentPanel.root.getByRole('heading', {
             name: enMessages.agent.yourSkills,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
         await expect(
           agentPanel.root.getByRole('button', {
             name: EXISTING_SKILL.name,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
         await expect(agentPanel.root.getByText(/\bbytes\b/i)).toHaveCount(0)
 
         const createButton = agentPanel.root.getByRole('button', {
           name: enMessages.agent.createWithAgent,
-          exact: true
+          exact: true,
         })
         await expect(createButton).toHaveCount(1)
         await createButton.click()
@@ -116,12 +116,12 @@ test.describe(
     test.describe('when saving an edited skill hits a 409 refusal', () => {
       test.use({
         initialSkillList: { skills: [EXISTING_SKILL] },
-        publishConflictMessage: BUDGET_409_MESSAGE
+        publishConflictMessage: BUDGET_409_MESSAGE,
       })
 
       test('renders the neutral title, verbatim server message, and hint', async ({
         agentPanel,
-        openSkillsScreen
+        openSkillsScreen,
       }) => {
         await openSkillsScreen()
 
@@ -131,19 +131,19 @@ test.describe(
         await expect(
           agentPanel.root.getByRole('heading', {
             name: enMessages.agent.editSkill,
-            exact: true
-          })
+            exact: true,
+          }),
         ).toBeVisible()
 
         const nameInput = agentPanel.root.getByRole('textbox', {
           name: enMessages.agent.skillName,
-          exact: true
+          exact: true,
         })
         await expect(nameInput).toBeDisabled()
 
         const instructions = agentPanel.root.getByRole('textbox', {
           name: enMessages.agent.skillInstructions,
-          exact: true
+          exact: true,
         })
         await instructions.fill('Keep the horizon level and use warm light.')
         await agentPanel.root
@@ -156,12 +156,12 @@ test.describe(
         await expect(alert).toContainText(BUDGET_409_MESSAGE)
         await expect(alert).toContainText(enMessages.agent.skillLimitHint)
         await expect(
-          agentPanel.root.getByText('42 bytes', { exact: true })
+          agentPanel.root.getByText('42 bytes', { exact: true }),
         ).toBeInViewport()
         await expect(instructions).toHaveValue(
-          'Keep the horizon level and use warm light.'
+          'Keep the horizon level and use warm light.',
         )
       })
     })
-  }
+  },
 )

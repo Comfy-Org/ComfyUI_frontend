@@ -38,7 +38,7 @@ const uploadButtonStyle =
             'cursor-pointer transition-all duration-150 hover:text-foreground active:scale-95',
           !singleFilterOption && filterSelected === option.value
             ? 'bg-muted'
-            : 'bg-transparent hover:bg-accent'
+            : 'bg-transparent hover:bg-accent',
         )
       "
       @click="filterSelected = option.value"

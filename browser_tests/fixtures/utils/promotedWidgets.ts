@@ -14,7 +14,7 @@ export async function setPromotedHostWidgetValue(
   hostNodeId: number | NodeId,
   widgetName: string,
   value: string,
-  { useSetValue = false }: { useSetValue?: boolean } = {}
+  { useSetValue = false }: { useSetValue?: boolean } = {},
 ) {
   const nodeId =
     typeof hostNodeId === 'number' ? toNodeId(hostNodeId) : hostNodeId
@@ -26,7 +26,7 @@ export async function setPromotedHostWidgetValue(
       }
 
       const widget = hostNode.widgets?.find(
-        (entry) => entry.name === widgetName
+        (entry) => entry.name === widgetName,
       )
       if (!widget) {
         throw new Error(`Expected host ${widgetName} widget`)
@@ -41,7 +41,7 @@ export async function setPromotedHostWidgetValue(
         widget.setValue(value, {
           e: new PointerEvent('pointerup'),
           node: hostNode,
-          canvas: window.app!.canvas
+          canvas: window.app!.canvas,
         })
         return widget.value
       }
@@ -51,7 +51,7 @@ export async function setPromotedHostWidgetValue(
       hostNode.onWidgetChanged?.(widget.name, value, oldValue, widget)
       return widget.value
     },
-    { nodeId, widgetName, value, useSetValue }
+    { nodeId, widgetName, value, useSetValue },
   )
 }
 
@@ -61,13 +61,13 @@ interface ResolvedWidgetSource {
 }
 
 function widgetSourceToEntry(
-  source: ResolvedWidgetSource
+  source: ResolvedWidgetSource,
 ): PromotedWidgetEntry {
   return [source.sourceNodeId, source.sourceWidgetName]
 }
 
 function previewExposureToEntry(
-  exposure: PreviewExposure
+  exposure: PreviewExposure,
 ): PromotedWidgetEntry {
   return [exposure.sourceNodeId, exposure.sourcePreviewName]
 }
@@ -90,7 +90,7 @@ function isNodeProperty(value: unknown): value is NodeProperty {
  */
 export async function getPromotedWidgets(
   comfyPage: ComfyPageCore,
-  nodeId: string
+  nodeId: string,
 ): Promise<PromotedWidgetEntry[]> {
   const localNodeId = toNodeId(nodeId)
   const { widgetSources, previewExposures } = await comfyPage.page.evaluate(
@@ -102,10 +102,10 @@ export async function getPromotedWidgets(
 
       const { subgraph } = node
       const resolveSource = (
-        inputName: string
+        inputName: string,
       ): ResolvedWidgetSource | undefined => {
         const inputSlot = subgraph.inputNode.slots.find(
-          (slot) => slot.name === inputName
+          (slot) => slot.name === inputName,
         )
         if (!inputSlot) return undefined
         for (const linkId of inputSlot.linkIds) {
@@ -114,20 +114,20 @@ export async function getPromotedWidgets(
           const { inputNode } = link.resolve(subgraph)
           if (!inputNode || !Array.isArray(inputNode.inputs)) continue
           const targetInput = inputNode.inputs.find(
-            (entry) => entry.link === linkId
+            (entry) => entry.link === linkId,
           )
           if (!targetInput) continue
           if (inputNode.isSubgraphNode()) {
             return {
               sourceNodeId: String(inputNode.id),
-              sourceWidgetName: targetInput.name
+              sourceWidgetName: targetInput.name,
             }
           }
           const widget = inputNode.getWidgetFromSlot(targetInput)
           if (!widget) continue
           return {
             sourceNodeId: String(inputNode.id),
-            sourceWidgetName: widget.name
+            sourceWidgetName: widget.name,
           }
         }
         return undefined
@@ -140,7 +140,7 @@ export async function getPromotedWidgets(
       })
       return { widgetSources, previewExposures }
     },
-    localNodeId
+    localNodeId,
   )
 
   const exposures = isNodeProperty(previewExposures)
@@ -148,13 +148,13 @@ export async function getPromotedWidgets(
     : []
   return [
     ...widgetSources.map(widgetSourceToEntry),
-    ...exposures.map(previewExposureToEntry)
+    ...exposures.map(previewExposureToEntry),
   ]
 }
 
 export async function getPromotedWidgetNames(
   comfyPage: ComfyPageCore,
-  nodeId: string
+  nodeId: string,
 ): Promise<string[]> {
   const promotedWidgets = await getPromotedWidgets(comfyPage, nodeId)
   return promotedWidgets.map(([, widgetName]) => widgetName)
@@ -162,7 +162,7 @@ export async function getPromotedWidgetNames(
 
 export async function getPromotedWidgetCount(
   comfyPage: ComfyPageCore,
-  nodeId: string
+  nodeId: string,
 ): Promise<number> {
   const promotedWidgets = await getPromotedWidgets(comfyPage, nodeId)
   return promotedWidgets.length
@@ -174,7 +174,7 @@ function isPseudoPreviewEntry(entry: PromotedWidgetEntry): boolean {
 
 export async function getPseudoPreviewWidgets(
   comfyPage: ComfyPageCore,
-  nodeId: string
+  nodeId: string,
 ): Promise<PromotedWidgetEntry[]> {
   const widgets = await getPromotedWidgets(comfyPage, nodeId)
   return widgets.filter(isPseudoPreviewEntry)
@@ -183,21 +183,21 @@ export async function getPseudoPreviewWidgets(
 export async function getPromotedWidgetCountByName(
   comfyPage: ComfyPageCore,
   nodeId: string,
-  widgetName: string
+  widgetName: string,
 ): Promise<number> {
   const promotedWidgets = await getPromotedWidgets(comfyPage, nodeId)
   return promotedWidgets.filter(([, name]) => name === widgetName).length
 }
 
 export async function getAllHostPromotedWidgets(
-  comfyPage: ComfyPageCore
+  comfyPage: ComfyPageCore,
 ): Promise<{ hostNodeId: string; promotedWidgets: PromotedWidgetEntry[] }[]> {
   const hostNodeIds = await comfyPage.page.evaluate(() => {
     const graph = window.app!.canvas.graph!
     return graph._nodes
       .filter(
         (node) =>
-          typeof node.isSubgraphNode === 'function' && node.isSubgraphNode()
+          typeof node.isSubgraphNode === 'function' && node.isSubgraphNode(),
       )
       .map((node) => String(node.id))
   })
@@ -205,8 +205,8 @@ export async function getAllHostPromotedWidgets(
   const entries = await Promise.all(
     hostNodeIds.map(async (hostNodeId) => ({
       hostNodeId,
-      promotedWidgets: await getPromotedWidgets(comfyPage, hostNodeId)
-    }))
+      promotedWidgets: await getPromotedWidgets(comfyPage, hostNodeId),
+    })),
   )
 
   return entries.sort((a, b) => Number(a.hostNodeId) - Number(b.hostNodeId))

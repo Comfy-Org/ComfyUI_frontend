@@ -12,8 +12,8 @@ const meta: Meta<typeof PromptCompositionPrototype> = {
     readOnly: false,
     initialText:
       'A studio photograph of a ceramic cup.\nSoft window light, with room for a headline.',
-    initialVariables: []
-  }
+    initialVariables: [],
+  },
 }
 
 export default meta
@@ -30,9 +30,9 @@ export const WithReferences: Story = {
       {
         id: 'subject',
         label: 'Subject',
-        value: 'a person wearing a blue jacket'
-      }
-    ]
+        value: 'a person wearing a blue jacket',
+      },
+    ],
   },
   play: async ({ canvas, userEvent, canvasElement }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Expand' }))
@@ -40,13 +40,13 @@ export const WithReferences: Story = {
     const dialog = within(page.getByRole('dialog'))
     await userEvent.hover(
       within(dialog.getByLabelText('References in this prompt')).getByText(
-        '<Video 4>'
-      )
+        '<Video 4>',
+      ),
     )
     await expect(
       await page.findByRole('tooltip', {
-        name: 'MiniMax H3 takes up to 3 videos'
-      })
+        name: 'MiniMax H3 takes up to 3 videos',
+      }),
     ).toBeInTheDocument()
-  }
+  },
 }

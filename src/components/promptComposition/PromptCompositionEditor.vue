@@ -7,7 +7,7 @@ import {
   ref,
   useId,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -31,13 +31,13 @@ import PromptTokenHighlights from './PromptTokenHighlights.vue'
 import type {
   PromptCompositionDocument,
   PromptLibraryEntry,
-  WiredInput
+  WiredInput,
 } from './promptComposition'
 import {
   adoptLibraryEntry,
   libraryName,
   localVariableIds,
-  previewPromptSamples
+  previewPromptSamples,
 } from './promptComposition'
 import { usePromptLibraryStore } from './promptLibraryStore'
 import type { PromptTokenKind } from './promptReferenceFormats'
@@ -46,7 +46,7 @@ import {
   promptTextareaClass,
   promptTokenColor,
   promptTokenNote,
-  savedVariableColor
+  savedVariableColor,
 } from './promptEditorUi'
 import {
   promptReferenceFormats,
@@ -55,16 +55,16 @@ import {
   openDialogueTags,
   referenceFormat,
   referenceSuggestions,
-  sectionSuggestions
+  sectionSuggestions,
 } from './promptReferenceFormats'
 
 const draft = defineModel<PromptCompositionDocument>({
-  required: true
+  required: true,
 })
 const {
   readOnly = false,
   teleported = false,
-  wiredInputs = []
+  wiredInputs = [],
 } = defineProps<{
   readOnly?: boolean
   teleported?: boolean
@@ -87,15 +87,15 @@ const previewOpen = ref(false)
 const selectedId = ref<string>()
 const selection = ref({ start: 0, end: 0 })
 const preview = computed(() =>
-  previewPromptSamples(draft.value.text, draft.value.variables, wiredInputs)
+  previewPromptSamples(draft.value.text, draft.value.variables, wiredInputs),
 )
 const referencedIds = computed(() => localVariableIds(draft.value.text))
 const libraryStore = usePromptLibraryStore()
 const savedIds = computed(
   () =>
     new Set(
-      draft.value.variables.flatMap(({ id, library }) => (library ? [id] : []))
-    )
+      draft.value.variables.flatMap(({ id, library }) => (library ? [id] : [])),
+    ),
 )
 onMounted(() => {
   if (!readOnly) void libraryStore.load()
@@ -106,14 +106,17 @@ const tokens = computed(() =>
     draft.value.text,
     new Set([
       ...wiredInputs.map(({ id }) => id),
-      ...draft.value.variables.map(({ id }) => id)
+      ...draft.value.variables.map(({ id }) => id),
     ]),
-    format.value?.id
-  )
+    format.value?.id,
+  ),
 )
 const formatOptions = computed(() => [
   { name: t('promptComposition.noFormat'), value: 'none' },
-  ...promptReferenceFormats.map(({ id, label }) => ({ name: label, value: id }))
+  ...promptReferenceFormats.map(({ id, label }) => ({
+    name: label,
+    value: id,
+  })),
 ])
 function withKindDetail<T extends { kind: PromptTokenKind }>({
   kind,
@@ -122,7 +125,7 @@ function withKindDetail<T extends { kind: PromptTokenKind }>({
   return {
     ...suggestion,
     detail: t(`promptComposition.tokenKind.${kind}`),
-    color: promptTokenColor({ kind }, savedIds.value)
+    color: promptTokenColor({ kind }, savedIds.value),
   }
 }
 
@@ -136,24 +139,24 @@ const completions = computed(() => {
           trigger: { open: '<', close: '>' },
           suggest: (query: string, context: TextCompletionContext) =>
             referenceSuggestions(formatId, query, {
-              openTags: openDialogueTags(context.value, context.caret)
-            }).map(withKindDetail)
+              openTags: openDialogueTags(context.value, context.caret),
+            }).map(withKindDetail),
         },
         {
           key: 'dialogue-languages',
           trigger: { open: '[', close: ']' },
           suggest: (query: string, context: TextCompletionContext) =>
             dialogueLanguageSuggestions(formatId, query, context).map(
-              withKindDetail
-            )
+              withKindDetail,
+            ),
         },
         {
           key: 'section-headings',
           suggest: (_query: string, context: TextCompletionContext) =>
             sectionSuggestions(formatId, context.value, context.caret).map(
-              withKindDetail
-            )
-        }
+              withKindDetail,
+            ),
+        },
       ]
     : []
   return [
@@ -164,15 +167,15 @@ const completions = computed(() => {
       suggest: (query: string) =>
         libraryStore.entries
           .filter(({ name }) =>
-            name.toLocaleLowerCase().includes(query.toLocaleLowerCase())
+            name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
           )
           .map((entry) => ({
             label: entry.name,
             insert: `[[${adoptLibraryEntry(draft.value, entry).variableId}]]`,
             detail: t('promptComposition.library.kind'),
             color: savedVariableColor,
-            onAccept: () => adoptAfterInsert(entry)
-          }))
+            onAccept: () => adoptAfterInsert(entry),
+          })),
     },
     {
       key: 'local-variables',
@@ -183,18 +186,18 @@ const completions = computed(() => {
           ...wiredInputs.map(({ id, label }) => ({
             id,
             label,
-            detail: t('promptComposition.connectedInput')
+            detail: t('promptComposition.connectedInput'),
           })),
           ...variables.map(({ id, label }) => ({
             id,
             label,
-            detail: `[[${id}]]`
-          }))
+            detail: `[[${id}]]`,
+          })),
         ]
           .filter(({ label, id }) =>
             `${label}\n${id}`
               .toLocaleLowerCase()
-              .includes(query.toLocaleLowerCase())
+              .includes(query.toLocaleLowerCase()),
           )
           .map(({ id, label, detail }) => ({
             label: label || id,
@@ -202,10 +205,10 @@ const completions = computed(() => {
             detail,
             color: promptTokenColor(
               { kind: 'variable', variableId: id },
-              savedIds.value
-            )
-          }))
-    }
+              savedIds.value,
+            ),
+          })),
+    },
   ]
 })
 
@@ -217,7 +220,7 @@ watch(
     await nextTick()
     rememberSelection()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 function textareaElement(): HTMLTextAreaElement | undefined {
@@ -230,7 +233,7 @@ function rememberSelection() {
   if (element)
     selection.value = {
       start: element.selectionStart,
-      end: element.selectionEnd
+      end: element.selectionEnd,
     }
 }
 
@@ -261,7 +264,7 @@ async function addVariable() {
   if (readOnly) return
   const usedIds = new Set([
     ...draft.value.variables.map((variable) => variable.id),
-    ...referencedIds.value
+    ...referencedIds.value,
   ])
   let number = 1
   while (usedIds.has(`variable_${number}`)) number++
@@ -278,9 +281,9 @@ async function addVariable() {
       {
         id: variableId,
         label: t('promptComposition.newVariable', { number }),
-        value
-      }
-    ]
+        value,
+      },
+    ],
   }
   await selectVariable(variableId)
 }
@@ -315,8 +318,8 @@ async function saveToLibrary(variableId: string) {
   draft.value = {
     ...draft.value,
     variables: draft.value.variables.map((current) =>
-      current.id === variableId ? { ...current, library: name } : current
-    )
+      current.id === variableId ? { ...current, library: name } : current,
+    ),
   }
 }
 
@@ -326,7 +329,7 @@ function relinkCopies(from: string, to?: string) {
     variables: draft.value.variables.map((variable) => {
       if (variable.library !== from) return variable
       return to ? { ...variable, library: to } : omit(variable, ['library'])
-    })
+    }),
   }
 }
 
@@ -334,7 +337,7 @@ async function renameSaved(from: string) {
   const answer = await useDialogService().prompt({
     title: t('promptComposition.library.renameTitle'),
     message: t('promptComposition.library.renameMessage'),
-    defaultValue: from
+    defaultValue: from,
   })
   const to = libraryName(answer ?? '')
   if (readOnly || !to || to === from) return
@@ -346,7 +349,7 @@ async function deleteSaved(name: string) {
     title: t('promptComposition.library.deleteTitle'),
     message: t('promptComposition.library.deleteMessage'),
     type: 'delete',
-    itemList: [name]
+    itemList: [name],
   })
   if (readOnly || !confirmed) return
   if (await libraryStore.remove(name)) relinkCopies(name)
@@ -356,7 +359,7 @@ function removeVariable(variableId: string) {
   if (readOnly || referencedIds.value.includes(variableId)) return
   draft.value = {
     ...draft.value,
-    variables: draft.value.variables.filter(({ id }) => id !== variableId)
+    variables: draft.value.variables.filter(({ id }) => id !== variableId),
   }
 }
 
@@ -367,8 +370,8 @@ async function createVariable(variableId: string) {
     ...draft.value,
     variables: [
       ...draft.value.variables,
-      { id: variableId, label: variableId, value: '' }
-    ]
+      { id: variableId, label: variableId, value: '' },
+    ],
   }
   await selectVariable(variableId)
 }
@@ -402,8 +405,8 @@ function hoverToken(event: MouseEvent) {
             left: `${hit.rect.left - origin.left}px`,
             top: `${hit.rect.top - origin.top}px`,
             width: `${hit.rect.width}px`,
-            height: `${hit.rect.height}px`
-          }
+            height: `${hit.rect.height}px`,
+          },
         }
       : undefined
 }
@@ -440,7 +443,7 @@ function onHistoryKey(event: KeyboardEvent) {
           cn(
             promptTextareaClass,
             'absolute inset-0 resize-none scrollbar-gutter-stable border-transparent px-3 py-2',
-            isComposing ? 'text-transparent' : 'text-foreground'
+            isComposing ? 'text-transparent' : 'text-foreground',
           )
         "
       />
@@ -455,7 +458,7 @@ function onHistoryKey(event: KeyboardEvent) {
           cn(
             promptTextareaClass,
             'relative min-h-24 bg-transparent',
-            !isComposing && 'text-transparent caret-foreground'
+            !isComposing && 'text-transparent caret-foreground',
           )
         "
         @compositionstart="isComposing = true"
@@ -532,7 +535,7 @@ function onHistoryKey(event: KeyboardEvent) {
             :class="
               cn(
                 'icon-[lucide--chevron-down] transition-transform',
-                previewOpen && 'rotate-180'
+                previewOpen && 'rotate-180',
               )
             "
             aria-hidden="true"

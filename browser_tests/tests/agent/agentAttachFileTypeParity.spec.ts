@@ -26,7 +26,7 @@ test.describe(
         const response: UploadImageResponse = {
           name: 'uploaded',
           subfolder: '',
-          type: 'input'
+          type: 'input',
         }
         return route.fulfill(jsonRoute(response))
       })
@@ -36,29 +36,29 @@ test.describe(
 
     test('accepts a video and an audio file by both the file browser and a drop', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await agentPanel.open()
 
       await expect(agentPanel.fileInput).toHaveAttribute(
         'accept',
-        /(^|,)\.mp4(,|$)/
+        /(^|,)\.mp4(,|$)/,
       )
       await expect(agentPanel.fileInput).toHaveAttribute(
         'accept',
-        /(^|,)\.wav(,|$)/
+        /(^|,)\.wav(,|$)/,
       )
 
       await agentPanel.fileInput.setInputFiles([
         assetPath(VIDEO),
-        assetPath(AUDIO)
+        assetPath(AUDIO),
       ])
       await expect(agentPanel.attachmentChip(VIDEO)).toBeVisible()
       await expect(agentPanel.attachmentChip(AUDIO)).toBeVisible()
       await expect(
         agentPanel.composerAssetSection.getByRole('status', {
-          name: enMessages.agent.uploading
-        })
+          name: enMessages.agent.uploading,
+        }),
       ).toHaveCount(0)
 
       await agentPanel.removeAllAttachments()
@@ -73,22 +73,22 @@ test.describe(
 
     test('refuses an oversized file the same way whichever route it arrives by', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }, testInfo) => {
       await agentPanel.open()
 
       await comfyPage.featureFlags.setServerFlagsPersistent({
-        max_upload_size: PINNED_UPLOAD_LIMIT_BYTES
+        max_upload_size: PINNED_UPLOAD_LIMIT_BYTES,
       })
 
       const oversized = {
         name: 'oversized.mp4',
-        byteLength: PINNED_UPLOAD_LIMIT_BYTES + 1
+        byteLength: PINNED_UPLOAD_LIMIT_BYTES + 1,
       }
       const warning = comfyPage.toast.withText(
         enMessages.agent.attachmentTooLarge
           .replace('{name}', oversized.name)
-          .replace('{limit}', formatSize(PINNED_UPLOAD_LIMIT_BYTES))
+          .replace('{limit}', formatSize(PINNED_UPLOAD_LIMIT_BYTES)),
       )
 
       const path = testInfo.outputPath(oversized.name)
@@ -102,7 +102,7 @@ test.describe(
 
       await agentPanel.dropGeneratedFile(comfyPage.dragDrop, {
         ...oversized,
-        type: 'video/mp4'
+        type: 'video/mp4',
       })
       await expect(warning).toBeVisible()
       await expect(agentPanel.attachmentChip(oversized.name)).toHaveCount(0)
@@ -110,23 +110,23 @@ test.describe(
 
     test('gives the same answer for a .csv whether it is picked or dropped', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await agentPanel.open()
 
       const picked = await agentPanel.handOverAttachment(CSV, () =>
-        agentPanel.fileInput.setInputFiles(assetPath(CSV))
+        agentPanel.fileInput.setInputFiles(assetPath(CSV)),
       )
       await agentPanel.removeAllAttachments()
       const dropped = await agentPanel.handOverAttachment(CSV, () =>
-        agentPanel.dropFile(comfyPage.dragDrop, CSV)
+        agentPanel.dropFile(comfyPage.dragDrop, CSV),
       )
 
       expect(dropped).not.toBe('ignored')
       expect(
         dropped,
-        `the file browser answered "${picked}"; a drop of the same file must answer the same`
+        `the file browser answered "${picked}"; a drop of the same file must answer the same`,
       ).toBe(picked)
     })
-  }
+  },
 )

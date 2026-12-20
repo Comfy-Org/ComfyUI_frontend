@@ -14,27 +14,27 @@ const Toggle = defineComponent({
         h(
           'span',
           { 'data-testid': `${props.popoverId}-state` },
-          open.value ? 'open' : 'closed'
+          open.value ? 'open' : 'closed',
         ),
         h(
           'button',
           { onClick: () => (open.value = true) },
-          `open ${props.popoverId}`
+          `open ${props.popoverId}`,
         ),
         h(
           'button',
           { onClick: () => (open.value = false) },
-          `close ${props.popoverId}`
-        )
+          `close ${props.popoverId}`,
+        ),
       ])
-  }
+  },
 })
 
 const Menubar = defineComponent({
   setup() {
     usePopoverExclusivity()
     return () => [h(Toggle, { popoverId: 'a' }), h(Toggle, { popoverId: 'b' })]
-  }
+  },
 })
 
 function renderMenubar() {

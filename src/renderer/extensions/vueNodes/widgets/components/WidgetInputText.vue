@@ -10,7 +10,7 @@
       cn(
         !isReadOnly && 'hover:bg-muted',
         size === 'large' && 'py-3 text-sm',
-        invalid && 'border border-destructive'
+        invalid && 'border border-destructive',
       )
     "
   >
@@ -44,7 +44,7 @@
           'h-auto min-w-[4ch] truncate',
           size === 'large' ? 'py-3' : 'text-xs',
           'absolute inset-0 h-full px-2 text-right not-disabled:bg-transparent focus-visible:ring-0 aria-invalid:ring-0',
-          loading && 'pl-9'
+          loading && 'pl-9',
         )
       "
       :size="1"
@@ -79,13 +79,13 @@ import PathCompletionDialog from '@/renderer/extensions/PathCompletionDialog.vue
 import {
   widgetLabel,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   INPUT_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
 import { WidgetInputBaseClass } from './layout'
@@ -97,7 +97,7 @@ const {
   size = 'medium',
   invalid = false,
   loading = false,
-  nodeType
+  nodeType,
 } = defineProps<{
   widgetId: WidgetId
   displayLabel?: string
@@ -113,11 +113,11 @@ const modelValue = defineModel<string>({ default: '' })
 const inputId = useId()
 
 const filteredProps = computed(() =>
-  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS),
 )
 
 const isReadOnly = computed(() =>
-  Boolean(options.value.read_only || options.value.disabled)
+  Boolean(options.value.read_only || options.value.disabled),
 )
 
 const { widget: pathTarget, contributions } = useWidgetAugmentations(() => {
@@ -125,19 +125,19 @@ const { widget: pathTarget, contributions } = useWidgetAugmentations(() => {
 })
 const pathProvider = computed(() => {
   const providers = contributions.value.flatMap(({ augmentation }) =>
-    augmentation.kind === 'path-completion' ? [augmentation] : []
+    augmentation.kind === 'path-completion' ? [augmentation] : [],
   )
   return providers.length === 1 ? providers[0] : undefined
 })
 const session = shallowRef<{ value: string }>()
 const pathLabel = computed(
-  () => displayLabel || widgetLabel(widgetId) || widgetName(widgetId)
+  () => displayLabel || widgetLabel(widgetId) || widgetName(widgetId),
 )
 const maxlength = computed(() =>
   'maxlength' in filteredProps.value &&
   typeof filteredProps.value.maxlength === 'number'
     ? filteredProps.value.maxlength
-    : undefined
+    : undefined,
 )
 
 watch(
@@ -145,7 +145,7 @@ watch(
   (items) => {
     if (
       items.filter(
-        ({ augmentation }) => augmentation.kind === 'path-completion'
+        ({ augmentation }) => augmentation.kind === 'path-completion',
       ).length > 1
     ) {
       reportError(new Error('Conflicting path-completion providers'), {
@@ -153,12 +153,12 @@ watch(
         surface: 'platform',
         context: {
           nodeType,
-          widgetName: widgetName(widgetId)
-        }
+          widgetName: widgetName(widgetId),
+        },
       })
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function openPathEditor() {
@@ -184,6 +184,6 @@ watch(
   () => {
     session.value = undefined
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 </script>

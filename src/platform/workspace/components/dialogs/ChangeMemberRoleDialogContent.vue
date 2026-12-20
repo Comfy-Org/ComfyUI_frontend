@@ -8,10 +8,10 @@
       {{
         isPromotion
           ? $t('workspacePanel.changeRoleDialog.promoteTitle', {
-              name: memberName
+              name: memberName,
             })
           : $t('workspacePanel.changeRoleDialog.demoteTitle', {
-              name: memberName
+              name: memberName,
             })
       }}
     </template>
@@ -73,7 +73,7 @@ const isPromotion = computed(() => targetRole === 'owner')
 const promotePermissions = computed(() => [
   t('workspacePanel.changeRoleDialog.promotePermissionCredits'),
   t('workspacePanel.changeRoleDialog.promotePermissionManage'),
-  t('workspacePanel.changeRoleDialog.promotePermissionRoles')
+  t('workspacePanel.changeRoleDialog.promotePermissionRoles'),
 ])
 
 function onCancel() {
@@ -85,7 +85,7 @@ async function onConfirm() {
   try {
     await workspaceStore.changeMemberRole(memberId, targetRole)
     toast.success(t('workspacePanel.changeRoleDialog.success'), {
-      duration: 2000
+      duration: 2000,
     })
     dialogStore.closeDialog({ key: 'change-member-role' })
   } catch {

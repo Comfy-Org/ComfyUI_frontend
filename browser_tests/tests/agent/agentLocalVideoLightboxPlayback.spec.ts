@@ -12,7 +12,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 
 import {
   agentMessageDeltaEvent,
-  agentTest
+  agentTest,
 } from '@e2e/tests/agent/agentPanelMocks'
 
 const test = mergeTests(agentTest, webSocketFixture).extend({
@@ -21,12 +21,12 @@ const test = mergeTests(agentTest, webSocketFixture).extend({
       route.fulfill(
         jsonRoute({
           members: [],
-          pagination: { offset: 0, limit: 50, total: 0, has_more: false }
-        } satisfies ListMembersResponse)
-      )
+          pagination: { offset: 0, limit: 50, total: 0, has_more: false },
+        } satisfies ListMembersResponse),
+      ),
     )
     await use(page)
-  }
+  },
 })
 
 const CLIP = 'agent_clip.mp4'
@@ -44,20 +44,20 @@ async function serveClipFromView(page: Page): Promise<void> {
     if (params.get('filename') !== CLIP) return route.fallback()
     return route.fulfill({
       path: assetPath('plain_video.mp4'),
-      contentType: 'video/mp4'
+      contentType: 'video/mp4',
     })
   })
 }
 
 async function serveVhsPreview(
   page: Page,
-  behaviour: 'resolves-files' | 'ffmpeg-missing'
+  behavior: 'resolves-files' | 'ffmpeg-missing',
 ): Promise<URLSearchParams[]> {
   const requests: URLSearchParams[] = []
   await page.route('**/api/viewvideo?**', (route) => {
     const params = new URL(route.request().url()).searchParams
     requests.push(params)
-    if (behaviour === 'ffmpeg-missing') return route.fulfill({ status: 500 })
+    if (behavior === 'ffmpeg-missing') return route.fulfill({ status: 500 })
     const names =
       params.get('filename') === CLIP &&
       params.get('subfolder') === SUBFOLDER &&
@@ -65,7 +65,7 @@ async function serveVhsPreview(
     return names
       ? route.fulfill({
           path: assetPath('plain_video.mp4'),
-          contentType: 'video/mp4'
+          contentType: 'video/mp4',
         })
       : route.fulfill({ status: 404 })
   })
@@ -78,36 +78,36 @@ test.describe(
     tag: ['@agent', '@ui', '@auth'],
     annotation: {
       type: 'pr',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24719'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24719',
+    },
   },
   () => {
-    for (const behaviour of ['resolves-files', 'ffmpeg-missing'] as const) {
-      test(`plays a clip saved in a subfolder when /viewvideo ${behaviour === 'resolves-files' ? 'resolves the file' : 'cannot transcode'}`, async ({
+    for (const behavior of ['resolves-files', 'ffmpeg-missing'] as const) {
+      test(`plays a clip saved in a subfolder when /viewvideo ${behavior === 'resolves-files' ? 'resolves the file' : 'cannot transcode'}`, async ({
         agentPanel,
         comfyPage,
         getAgentSocket,
-        postedMessages
+        postedMessages,
       }) => {
         const page = comfyPage.page
         await serveClipFromView(page)
-        const vhsRequests = await serveVhsPreview(page, behaviour)
+        const vhsRequests = await serveVhsPreview(page, behavior)
 
         await test.step('Video Helper Suite advanced previews are on', async () => {
           await page.evaluate(() =>
-            window.app!.registerExtension({ name: 'VideoHelperSuite.Core' })
+            window.app!.registerExtension({ name: 'VideoHelperSuite.Core' }),
           )
           await comfyPage.settings.setSetting('VHS.AdvancedPreviews', 'Always')
         })
 
         await test.step('The Agent replies with a clip from a temp subfolder', async () => {
-          await page.mouse.move(0, 0)
+          await page.mouse.move(-1, -1)
           await agentPanel.open()
           await agentPanel.sendMessage('Make a short clip')
           await expect.poll(() => postedMessages.length).toBe(1)
           pushEvent(
             await getAgentSocket(),
-            agentMessageDeltaEvent(`[${CLIP}](${CLIP_VIEW_URL})`)
+            agentMessageDeltaEvent(`[${CLIP}](${CLIP_VIEW_URL})`),
           )
         })
 
@@ -117,7 +117,7 @@ test.describe(
           await agentPanel.root
             .getByRole('button', {
               name: enMessages.agent.openVideo.replace('{name}', CLIP),
-              exact: true
+              exact: true,
             })
             .click()
           await expect(lightboxVideo).toBeVisible()
@@ -126,22 +126,22 @@ test.describe(
               () =>
                 lightboxVideo.evaluate(
                   (video: HTMLVideoElement) =>
-                    video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+                    video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA,
                 ),
-              { message: 'the lightbox video loads its source' }
+              { message: 'the lightbox video loads its source' },
             )
             .toBe(true)
         })
 
         await test.step('Playback advances past 0:00', async () => {
           await lightboxVideo.evaluate((video: HTMLVideoElement) =>
-            video.play()
+            video.play(),
           )
           await expect
             .poll(() =>
               lightboxVideo.evaluate(
-                (video: HTMLVideoElement) => video.currentTime
-              )
+                (video: HTMLVideoElement) => video.currentTime,
+              ),
             )
             .toBeGreaterThan(0)
         })
@@ -155,5 +155,5 @@ test.describe(
         })
       })
     }
-  }
+  },
 )

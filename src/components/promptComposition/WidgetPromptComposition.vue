@@ -18,7 +18,7 @@ import PromptCompositionDialog from './PromptCompositionDialog.vue'
 import PromptCompositionEditor from './PromptCompositionEditor.vue'
 import {
   connectedWiredInputs,
-  parsePromptComposition
+  parsePromptComposition,
 } from './promptComposition'
 import type { PromptCompositionDocument } from './promptComposition'
 import { promptHistoryAction } from './promptEditorUi'
@@ -51,14 +51,14 @@ const wiredInputs = computed(() => {
 })
 const readOnly = computed(
   () =>
-    !!(widgetOptions(widgetId).disabled || widgetOptions(widgetId).read_only)
+    !!(widgetOptions(widgetId).disabled || widgetOptions(widgetId).read_only),
 )
 const { canUndo, canRedo, undo, redo, commit } = useWidgetValueHistory({
   scope: () => (readOnly.value ? null : widgetHistoryScope(widgetId, nodeId)),
   read: () => modelValue.value,
   apply: (value) => {
     if (typeof value === 'string') modelValue.value = value
-  }
+  },
 })
 
 function updateRaw(value: string | number | undefined) {

@@ -2,7 +2,7 @@ import { nextTick, ref, watch } from 'vue'
 
 export function useTextareaView(
   readElement: () => HTMLTextAreaElement | undefined,
-  readText: () => string
+  readText: () => string,
 ) {
   const isComposing = ref(false)
 
@@ -14,7 +14,7 @@ export function useTextareaView(
       end: element.selectionEnd,
       direction: element.selectionDirection,
       scrollTop: element.scrollTop,
-      selectedThrough: element.value.slice(0, element.selectionEnd)
+      selectedThrough: element.value.slice(0, element.selectionEnd),
     }
     await nextTick()
     const start = Math.min(view.start, text.length)
@@ -22,7 +22,7 @@ export function useTextareaView(
     element.setSelectionRange(
       start,
       isSelectionIntact ? view.end : start,
-      view.direction
+      view.direction,
     )
     element.scrollTop = view.scrollTop
   })

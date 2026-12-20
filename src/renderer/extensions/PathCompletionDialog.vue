@@ -5,7 +5,7 @@ import {
   onScopeDispose,
   ref,
   shallowRef,
-  useId
+  useId,
 } from 'vue'
 
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -21,7 +21,7 @@ import type {
   PathCompletion,
   PathSuggestion,
   PathSuggestions,
-  WidgetAugmentationTarget
+  WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 import { useTextareaEdit } from '@/renderer/extensions/textEditor/useTextareaEdit'
 
@@ -41,14 +41,14 @@ const showAllFiles = ref(false)
 const active = ref(0)
 const editError = ref('')
 const lookup = shallowRef<PathSuggestions | { status: 'loading' | 'failed' }>({
-  status: 'loading'
+  status: 'loading',
 })
 const items = computed(() =>
-  lookup.value.status === 'ready' ? lookup.value.items : []
+  lookup.value.status === 'ready' ? lookup.value.items : [],
 )
 const lookupFailed = computed(() => lookup.value.status === 'failed')
 const activeOptionId = computed(() =>
-  items.value.length ? `${listId}-${active.value}` : undefined
+  items.value.length ? `${listId}-${active.value}` : undefined,
 )
 const statusMessage = computed(() => {
   switch (lookup.value.status) {
@@ -62,13 +62,13 @@ const statusMessage = computed(() => {
 })
 const kindIcon = {
   directory: 'icon-[lucide--folder]',
-  file: 'icon-[lucide--file]'
+  file: 'icon-[lucide--file]',
 } as const satisfies Record<PathSuggestion['kind'], string>
 let request: AbortController | undefined
 let composing = false
 const edit = useTextareaEdit(
   () => input.value,
-  () => !composing
+  () => !composing,
 )
 
 function invalidate() {
@@ -83,7 +83,7 @@ function fail(error: unknown) {
   reportError(error, {
     errorType: 'error_evaluating_widget_augmentation',
     surface: 'platform',
-    context: { augmentation: provider.id }
+    context: { augmentation: provider.id },
   })
 }
 
@@ -104,7 +104,7 @@ function validResult(value: unknown): value is PathSuggestions {
         'value' in item &&
         typeof item.value === 'string' &&
         'kind' in item &&
-        (item.kind === 'file' || item.kind === 'directory')
+        (item.kind === 'file' || item.kind === 'directory'),
     )
   )
 }
@@ -120,7 +120,7 @@ async function refresh() {
     const result: unknown = await provider.suggest(draft.value, {
       signal: current.signal,
       showAllFiles: showAllFiles.value,
-      widget
+      widget,
     })
     if (request !== current) return
     if (!validResult(result)) {
@@ -158,7 +158,7 @@ function replace(value: string): boolean {
   const result = edit.replace(
     snapshot,
     { from: 0, to: snapshot.value.length },
-    value
+    value,
   )
   if (!result.ok) {
     editError.value =
@@ -226,12 +226,12 @@ const keyCommands = new Map<string, () => boolean>([
   ['Enter', () => (confirm(), true)],
   ['Tab', completeActive],
   ['ArrowDown', () => moveActive(1)],
-  ['ArrowUp', () => moveActive(-1)]
+  ['ArrowUp', () => moveActive(-1)],
 ])
 
 const ctrlCommands = new Map<string, () => void>([
   ['b', parent],
-  ['g', showAll]
+  ['g', showAll],
 ])
 
 function runCtrlCommand(key: string): boolean {

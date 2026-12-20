@@ -227,7 +227,7 @@ const exposureLabel = computed(() => {
 })
 
 const histogramPath = computed(() =>
-  viewer.histogram.value ? histogramToPath(viewer.histogram.value) : ''
+  viewer.histogram.value ? histogramToPath(viewer.histogram.value) : '',
 )
 
 const histogramColorClass = computed(() => {
@@ -249,7 +249,7 @@ const channelLabels = computed<Record<ChannelMode, string>>(() => ({
   g: t('hdrViewer.channels.g'),
   b: t('hdrViewer.channels.b'),
   a: t('hdrViewer.channels.a'),
-  luminance: t('hdrViewer.channels.luminance')
+  luminance: t('hdrViewer.channels.luminance'),
 }))
 
 function formatNum(value: number): string {

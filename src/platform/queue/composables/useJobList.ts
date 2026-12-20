@@ -16,7 +16,7 @@ import {
   formatClockTime,
   formatShortMonthDay,
   isToday,
-  isYesterday
+  isYesterday,
 } from '@/utils/dateTimeUtil'
 import { resolveNodeDisplayName } from '@/utils/nodeTitleUtil'
 import { clampPercentInt } from '@/utils/numberUtil'
@@ -24,7 +24,7 @@ import {
   buildJobDisplay,
   isActiveJobState,
   jobStateFromTask,
-  withDeploymentBuildName
+  withDeploymentBuildName,
 } from '@/platform/queue/presentation/queueDisplay'
 
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
@@ -33,7 +33,7 @@ import type {
   JobState,
   JobGroup,
   JobListItem,
-  JobSortMode
+  JobSortMode,
 } from '@/platform/queue/presentation/queueDisplay'
 const ADDED_HINT_DURATION_MS = 3000
 const toPercent = (fraction: number) =>
@@ -53,7 +53,7 @@ const taskIdToKey = (id: string | number | undefined) => {
 const dateLabelForTimestamp = (
   ts: number,
   locale: string,
-  relativeFormatter: Intl.RelativeTimeFormat
+  relativeFormatter: Intl.RelativeTimeFormat,
 ) => {
   const formatRelativeDay = (value: number) => {
     const formatted = relativeFormatter.format(value, 'day')
@@ -87,13 +87,13 @@ type JobProgress = {
 
 function progressFills(
   progress?: JobProgress,
-  modelDownload?: JobModelDownload
+  modelDownload?: JobModelDownload,
 ) {
   return {
     progressTotalPercent: modelDownload ? undefined : progress?.totalPercent,
     progressCurrentPercent: modelDownload
       ? downloadPercent(modelDownload)
-      : progress?.currentNodePercent
+      : progress?.currentNodePercent,
   }
 }
 
@@ -161,7 +161,7 @@ export function useJobList() {
       recentlyAddedPendingIds.value = nextAdded
       seenPendingIds.value = nextSeen
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const shouldShowAddedHint = (task: TaskItemImpl, state: JobState) => {
@@ -196,19 +196,19 @@ export function useJobList() {
     return {
       totalPercent: toPercent(executionStore.executionProgressForJob(jobId)),
       currentNodePercent: toPercent(
-        executionStore.executingNodeProgressForJob(jobId) ?? 0
+        executionStore.executingNodeProgressForJob(jobId) ?? 0,
       ),
       currentNodeName: resolveNodeDisplayName(
         executionStore.executingNodeForJob(jobId),
-        { emptyLabel: t('g.emDash'), untitledLabel: t('g.untitled') }
-      )
+        { emptyLabel: t('g.emDash'), untitledLabel: t('g.untitled') },
+      ),
     }
   }
 
   const currentNodeName = computed(() =>
     executionStore.activeJobId
       ? jobProgress(executionStore.activeJobId).currentNodeName
-      : t('g.emDash')
+      : t('g.emDash'),
   )
 
   const selectedJobTab = ref<JobTab>('All')
@@ -225,7 +225,7 @@ export function useJobList() {
       ...queueStore.pendingTasks,
       ...queueStore.heldTasks,
       ...queueStore.runningTasks,
-      ...queueStore.historyTasks
+      ...queueStore.historyTasks,
     ]
     return orderBy(all, [mostRecentTimestamp], ['desc'])
   })
@@ -234,20 +234,20 @@ export function useJobList() {
     allTasksSorted.value.map((task) => ({
       task,
       state: jobStateFromTask(task, {
-        isInitializing: isJobInitializing(task.jobId)
-      })
-    }))
+        isInitializing: isJobInitializing(task.jobId),
+      }),
+    })),
   )
 
   const isInFailedTab = (state: JobState) =>
     state === 'failed' || state === 'cancelled'
 
   const hasFailedJobs = computed(() =>
-    tasksWithJobState.value.some(({ state }) => isInFailedTab(state))
+    tasksWithJobState.value.some(({ state }) => isInFailedTab(state)),
   )
 
   const hasHeldJobs = computed(() =>
-    tasksWithJobState.value.some(({ state }) => state === 'held')
+    tasksWithJobState.value.some(({ state }) => state === 'held'),
   )
 
   watch(
@@ -256,7 +256,7 @@ export function useJobList() {
       if (!hasFailed && selectedJobTab.value === 'Failed') {
         selectedJobTab.value = 'All'
       }
-    }
+    },
   )
 
   watch(hasHeldJobs, (hasHeld) => {
@@ -281,7 +281,7 @@ export function useJobList() {
       >(workflowStore.activeWorkflow)
       if (!activeWorkflow) return []
       const activeId = optionalValue<typeof activeWorkflow.activeState | null>(
-        activeWorkflow.activeState
+        activeWorkflow.activeState,
       )?.id
       if (!activeId) return []
       entries = entries.filter(({ task }) => {
@@ -293,11 +293,11 @@ export function useJobList() {
   })
 
   const normalizedSearchQuery = computed(() =>
-    debouncedSearchQuery.value.trim().toLocaleLowerCase()
+    debouncedSearchQuery.value.trim().toLocaleLowerCase(),
   )
 
   const filteredTasks = computed<TaskItemImpl[]>(() =>
-    searchableTaskEntries.value.map(({ task }) => task)
+    searchableTaskEntries.value.map(({ task }) => task),
   )
 
   function activeDownload(jobId: string, state: JobState) {
@@ -331,7 +331,7 @@ export function useJobList() {
         ...progress,
         showAddedHint,
         isCloud,
-        modelDownload
+        modelDownload,
       })
 
       return {
@@ -358,7 +358,7 @@ export function useJobList() {
         computeHours:
           task.executionTime !== undefined
             ? task.executionTime / 3_600_000
-            : undefined
+            : undefined,
       }
     })
   })
@@ -413,7 +413,7 @@ export function useJobList() {
             : dateLabelForTimestamp(
                 ts,
                 localeValue,
-                relativeTimeFormatter.value
+                relativeTimeFormatter.value,
               )
         groups.push({ key, label, items: [] })
         groupIdx = groups.length - 1
@@ -448,6 +448,6 @@ export function useJobList() {
     filteredTasks,
     jobItems,
     groupedJobItems,
-    currentNodeName
+    currentNodeName,
   }
 }

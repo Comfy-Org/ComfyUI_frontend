@@ -23,7 +23,7 @@ const sampleClass = 'wrap-break-word whitespace-pre-wrap'
         t(
           'promptComposition.unresolved',
           { names: preview.variables.join(', ') },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
       }}
     </p>
@@ -35,7 +35,7 @@ const sampleClass = 'wrap-break-word whitespace-pre-wrap'
       {{
         t('promptComposition.tooManyPrompts', {
           count: preview.count,
-          max: maxBatchPrompts
+          max: maxBatchPrompts,
         })
       }}
     </p>

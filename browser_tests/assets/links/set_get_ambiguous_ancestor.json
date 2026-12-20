@@ -1,0 +1,437 @@
+{
+  "id": "cfe3b43d-8661-4d1b-8e09-f14a3950db41",
+  "revision": 0,
+  "last_node_id": 12,
+  "last_link_id": 7,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "PrimitiveString",
+      "pos": [0, 80],
+      "size": [210, 110],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "name": "value",
+          "type": "STRING",
+          "widget": {
+            "name": "value"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": [1]
+        }
+      ],
+      "widgets_values": ["root text"],
+      "title": "Original text source"
+    },
+    {
+      "id": 2,
+      "type": "SetNode",
+      "pos": [260, 80],
+      "size": [210, 110],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "aux_id": "kijai/ComfyUI-KJNodes",
+        "Node name for S&R": "SetNode"
+      },
+      "inputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "link": 1
+        }
+      ],
+      "outputs": [
+        {
+          "name": "STRING",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "widgets_values": ["prompt"],
+      "title": "Set_prompt"
+    },
+    {
+      "id": 10,
+      "type": "a41272f0-aec5-4c23-88b7-3ba0661eccc1",
+      "pos": [20, 260],
+      "size": [210, 110],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [],
+      "outputs": [],
+      "widgets_values": [],
+      "title": "Outer"
+    },
+    {
+      "id": 11,
+      "type": "CheckpointLoaderSimple",
+      "pos": [630, 60],
+      "size": [210, 110],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {},
+      "inputs": [
+        {
+          "name": "ckpt_name",
+          "type": "COMBO",
+          "widget": {
+            "name": "ckpt_name"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "MODEL",
+          "type": "MODEL",
+          "links": null
+        },
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": [7]
+        },
+        {
+          "name": "VAE",
+          "type": "VAE",
+          "links": null
+        }
+      ],
+      "widgets_values": [null],
+      "title": "Root CLIP source"
+    },
+    {
+      "id": 12,
+      "type": "SetNode",
+      "pos": [900, 60],
+      "size": [210, 110],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "properties": {
+        "aux_id": "kijai/ComfyUI-KJNodes",
+        "Node name for S&R": "SetNode"
+      },
+      "inputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "link": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "CLIP",
+          "type": "CLIP",
+          "links": null
+        }
+      ],
+      "widgets_values": ["clip"],
+      "title": "Root CLIP setter"
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "STRING"],
+    [7, 11, 1, 12, 0, "CLIP"]
+  ],
+  "groups": [],
+  "definitions": {
+    "subgraphs": [
+      {
+        "id": "a41272f0-aec5-4c23-88b7-3ba0661eccc3",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 100,
+          "lastLinkId": 100,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Inner",
+        "inputNode": {
+          "id": -10,
+          "bounding": [-200, 0, 128, 100]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [700, 0, 128, 48]
+        },
+        "inputs": [
+          {
+            "id": "a41272f0-aec5-4c23-88b7-3ba0661eccc4",
+            "name": "text",
+            "type": "STRING",
+            "linkIds": [5],
+            "pos": [0, 0]
+          }
+        ],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 31,
+            "type": "GetNode",
+            "pos": [100, 80],
+            "size": [210, 110],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "properties": {
+              "aux_id": "kijai/ComfyUI-KJNodes",
+              "Node name for S&R": "GetNode"
+            },
+            "inputs": [],
+            "outputs": [
+              {
+                "name": "CLIP",
+                "type": "CLIP",
+                "links": [6]
+              }
+            ],
+            "widgets_values": ["clip"],
+            "title": "Get_clip"
+          },
+          {
+            "id": 32,
+            "type": "CLIPTextEncode",
+            "pos": [390, 80],
+            "size": [210, 110],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "properties": {},
+            "inputs": [
+              {
+                "name": "text",
+                "type": "STRING",
+                "widget": {
+                  "name": "text"
+                },
+                "link": 5
+              },
+              {
+                "name": "clip",
+                "type": "CLIP",
+                "link": 6
+              }
+            ],
+            "outputs": [
+              {
+                "name": "CONDITIONING",
+                "type": "CONDITIONING",
+                "links": null
+              }
+            ],
+            "widgets_values": ["fallback text"],
+            "title": "Encode text"
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 5,
+            "origin_id": -10,
+            "origin_slot": 0,
+            "target_id": 32,
+            "target_slot": 0,
+            "type": "STRING"
+          },
+          {
+            "id": 6,
+            "origin_id": 31,
+            "origin_slot": 0,
+            "target_id": 32,
+            "target_slot": 1,
+            "type": "CLIP"
+          }
+        ],
+        "extra": {}
+      },
+      {
+        "id": "a41272f0-aec5-4c23-88b7-3ba0661eccc1",
+        "version": 1,
+        "state": {
+          "lastGroupId": 0,
+          "lastNodeId": 100,
+          "lastLinkId": 100,
+          "lastRerouteId": 0
+        },
+        "revision": 0,
+        "config": {},
+        "name": "Outer",
+        "inputNode": {
+          "id": -10,
+          "bounding": [-200, 0, 128, 100]
+        },
+        "outputNode": {
+          "id": -20,
+          "bounding": [700, 0, 128, 48]
+        },
+        "inputs": [],
+        "outputs": [],
+        "widgets": [],
+        "nodes": [
+          {
+            "id": 21,
+            "type": "CheckpointLoaderSimple",
+            "pos": [0, 80],
+            "size": [210, 110],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "properties": {},
+            "inputs": [
+              {
+                "name": "ckpt_name",
+                "type": "COMBO",
+                "widget": {
+                  "name": "ckpt_name"
+                },
+                "link": null
+              }
+            ],
+            "outputs": [
+              {
+                "name": "MODEL",
+                "type": "MODEL",
+                "links": null
+              },
+              {
+                "name": "CLIP",
+                "type": "CLIP",
+                "links": [2]
+              },
+              {
+                "name": "VAE",
+                "type": "VAE",
+                "links": null
+              }
+            ],
+            "widgets_values": [null],
+            "title": "Inner CLIP source"
+          },
+          {
+            "id": 22,
+            "type": "SetNode",
+            "pos": [260, 80],
+            "size": [210, 110],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "properties": {
+              "aux_id": "kijai/ComfyUI-KJNodes",
+              "Node name for S&R": "SetNode"
+            },
+            "inputs": [
+              {
+                "name": "CLIP",
+                "type": "CLIP",
+                "link": 2
+              }
+            ],
+            "outputs": [
+              {
+                "name": "CLIP",
+                "type": "CLIP",
+                "links": null
+              }
+            ],
+            "widgets_values": ["clip"],
+            "title": "Set_clip"
+          },
+          {
+            "id": 23,
+            "type": "GetNode",
+            "pos": [0, 250],
+            "size": [210, 110],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "properties": {
+              "aux_id": "kijai/ComfyUI-KJNodes",
+              "Node name for S&R": "GetNode"
+            },
+            "inputs": [],
+            "outputs": [
+              {
+                "name": "STRING",
+                "type": "STRING",
+                "links": [3]
+              }
+            ],
+            "widgets_values": ["prompt"],
+            "title": "Get_prompt"
+          },
+          {
+            "id": 24,
+            "type": "a41272f0-aec5-4c23-88b7-3ba0661eccc3",
+            "pos": [300, 250],
+            "size": [210, 110],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "properties": {},
+            "inputs": [
+              {
+                "name": "text",
+                "type": "STRING",
+                "widget": {
+                  "name": "text"
+                },
+                "link": 3
+              }
+            ],
+            "outputs": [],
+            "widgets_values": ["fallback text"],
+            "title": "Inner"
+          }
+        ],
+        "groups": [],
+        "links": [
+          {
+            "id": 2,
+            "origin_id": 21,
+            "origin_slot": 1,
+            "target_id": 22,
+            "target_slot": 0,
+            "type": "CLIP"
+          },
+          {
+            "id": 3,
+            "origin_id": 23,
+            "origin_slot": 0,
+            "target_id": 24,
+            "target_slot": 0,
+            "type": "STRING"
+          }
+        ],
+        "extra": {}
+      }
+    ]
+  },
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [0, 0]
+    },
+    "qgn_navigation_groups": []
+  },
+  "version": 0.4
+}

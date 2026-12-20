@@ -11,7 +11,7 @@ test.describe(
   { tag: ['@canvas', '@widget', '@vue-nodes'] },
   () => {
     test.use({
-      initialSettings: { 'Comfy.Workflow.NamedValuesRestore': true }
+      initialSettings: { 'Comfy.Workflow.NamedValuesRestore': true },
     })
 
     let workflowName = ''
@@ -21,7 +21,7 @@ test.describe(
     })
 
     test('keeps its value after saving, closing and reopening', async ({
-      comfyPage
+      comfyPage,
     }, testInfo) => {
       workflowName = `proto-named-widget-${testInfo.parallelIndex}-${testInfo.retry}-${Date.now()}`
 
@@ -38,7 +38,7 @@ test.describe(
       }, WIDGET_NAME)
 
       const nodeId = await comfyPage.searchBoxV2.addNodeAndGetId(
-        'Node With Output List'
+        'Node With Output List',
       )
       await expect(comfyPage.vueNodes.getNodeLocator(nodeId)).toBeVisible()
 
@@ -56,5 +56,5 @@ test.describe(
 
       await expect(widget).toHaveValue(TYPED_VALUE)
     })
-  }
+  },
 )

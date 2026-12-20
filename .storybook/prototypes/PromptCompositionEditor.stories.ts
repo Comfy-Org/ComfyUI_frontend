@@ -14,8 +14,8 @@ const meta: Meta<typeof PromptCompositionEditor> = {
     readOnly: false,
     modelValue: {
       text: 'A studio photograph of [[subject]].\nSoft window light.',
-      variables: [{ id: 'subject', label: 'Subject', value: 'a ceramic cup' }]
-    }
+      variables: [{ id: 'subject', label: 'Subject', value: 'a ceramic cup' }],
+    },
   },
   render: (args) => ({
     components: { PromptCompositionEditor },
@@ -23,8 +23,8 @@ const meta: Meta<typeof PromptCompositionEditor> = {
       const draft = ref({
         text: args.modelValue.text,
         variables: args.modelValue.variables.map((variable) => ({
-          ...variable
-        }))
+          ...variable,
+        })),
       })
       const history = useRefHistory(draft, { deep: true, capacity: 50 })
       watch(
@@ -32,10 +32,10 @@ const meta: Meta<typeof PromptCompositionEditor> = {
         (value) => {
           draft.value = {
             text: value.text,
-            variables: value.variables.map((variable) => ({ ...variable }))
+            variables: value.variables.map((variable) => ({ ...variable })),
           }
         },
-        { deep: true }
+        { deep: true },
       )
       return { args, draft, ...history }
     },
@@ -50,8 +50,8 @@ const meta: Meta<typeof PromptCompositionEditor> = {
           <PromptCompositionEditor v-model="draft" :read-only="args.readOnly" :can-undo="canUndo" :can-redo="canRedo" @undo="undo" @redo="redo" />
         </section>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -61,22 +61,22 @@ export const SharedDocument: Story = {
   play: async ({ canvas, userEvent, args }) => {
     if (args.readOnly) return
     const node = within(
-      canvas.getByRole('region', { name: 'Node-width editor' })
+      canvas.getByRole('region', { name: 'Node-width editor' }),
     )
     const standalone = within(
-      canvas.getByRole('region', { name: 'Standalone editor' })
+      canvas.getByRole('region', { name: 'Standalone editor' }),
     )
     await userEvent.click(node.getByRole('textbox', { name: 'Subject value' }))
     await userEvent.keyboard('{Control>}a{/Control}v')
     await expect(
-      standalone.getByRole('textbox', { name: 'Subject value' })
+      standalone.getByRole('textbox', { name: 'Subject value' }),
     ).toHaveValue('v')
     await userEvent.click(standalone.getByRole('button', { name: 'Undo' }))
     await expect(
-      node.getByRole('textbox', { name: 'Subject value' })
+      node.getByRole('textbox', { name: 'Subject value' }),
     ).toHaveValue('a ceramic cup')
     await expect(
-      standalone.getByRole('textbox', { name: 'Subject value' })
+      standalone.getByRole('textbox', { name: 'Subject value' }),
     ).toHaveValue('a ceramic cup')
-  }
+  },
 }

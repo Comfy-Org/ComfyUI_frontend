@@ -31,8 +31,6 @@
       :items="assetsWithKey"
       :grid-style
       :default-item-height="320"
-      :default-item-width="240"
-      :max-columns
     >
       <template #item="{ item }">
         <AssetCard
@@ -64,7 +62,7 @@ const {
   focusedAssetId,
   emptyTitle,
   emptyMessage,
-  requireNodeProvider
+  requireNodeProvider,
 } = defineProps<{
   assets: AssetDisplayItem[]
   loading?: boolean
@@ -82,7 +80,7 @@ defineEmits<{
 }>()
 
 const assetsWithKey = computed(() =>
-  assets.map((asset) => ({ ...asset, key: asset.id }))
+  assets.map((asset) => ({ ...asset, key: asset.id })),
 )
 
 const breakpoints = useBreakpoints(breakpointsTailwind)
@@ -98,10 +96,10 @@ const maxColumns = computed(() => {
   return 1
 })
 
-const gridStyle: CSSProperties = {
+const gridStyle = computed<CSSProperties>(() => ({
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fill, minmax(15rem, 1fr))',
+  gridTemplateColumns: `repeat(${maxColumns.value}, minmax(0, 1fr))`,
   gap: '1rem',
-  padding: '0.5rem'
-}
+  padding: '0.5rem',
+}))
 </script>

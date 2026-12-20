@@ -14,7 +14,7 @@ export function catmullRomSpline(
   p1: Point,
   p2: Point,
   p3: Point,
-  t: number
+  t: number,
 ): Point {
   // Centripetal Catmull-Rom Spline (alpha = 0.5) to prevent loops and overshoots
   const alpha = 0.5
@@ -38,7 +38,7 @@ export function catmullRomSpline(
     pB: Point,
     tA: number,
     tB: number,
-    t: number
+    t: number,
   ): Point => {
     if (Math.abs(tB - tA) < 0.0001) return pA
     const k = (t - tA) / (tB - tA)
@@ -78,7 +78,7 @@ function mul(p: Point, s: number): Point {
 export function resampleSegment(
   points: Point[],
   spacing: number,
-  startOffset: number
+  startOffset: number,
 ): { points: Point[]; remainder: number } {
   if (points.length === 0) return { points: [], remainder: startOffset }
 

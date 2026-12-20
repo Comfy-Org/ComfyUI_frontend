@@ -22,7 +22,7 @@
             :class="
               cn(
                 'icon-[lucide--chevron-right] text-muted-foreground transition-transform',
-                expandedSectionId === section.id && 'rotate-90'
+                expandedSectionId === section.id && 'rotate-90',
               )
             "
           />
@@ -71,7 +71,7 @@
 import {
   CollapsibleContent,
   CollapsibleRoot,
-  CollapsibleTrigger
+  CollapsibleTrigger,
 } from 'reka-ui'
 
 import type { AssetInfo } from '@comfyorg/ingest-types'
@@ -88,13 +88,13 @@ const { items } = defineProps<{
 }>()
 
 const { sections, expandedSectionId, onSectionOpenChange } = useAssetSections(
-  () => items
+  () => items,
 )
 
 function onThumbnailError(name: string, previewUrl: string | null | undefined) {
   console.warn('[share][assets][thumbnail-error]', {
     name,
-    previewUrl: previewUrl ?? null
+    previewUrl: previewUrl ?? null,
   })
 }
 </script>

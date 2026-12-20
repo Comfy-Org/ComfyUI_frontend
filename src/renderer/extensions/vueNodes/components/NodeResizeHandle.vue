@@ -22,7 +22,7 @@ const { t } = useI18n()
       cn(
         'pointer-events-auto absolute z-30 size-5 touch-none opacity-0 group-hover/node:opacity-100 focus-visible:outline-2 focus-visible:outline-white/40',
         handle.positionClasses,
-        handle.cursorClass
+        handle.cursorClass,
       )
     "
     @pointerdown.stop="emit('resize', $event, handle.corner)"

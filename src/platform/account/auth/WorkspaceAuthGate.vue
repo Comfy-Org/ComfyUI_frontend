@@ -80,7 +80,7 @@
             $t(
               initializationRetryable
                 ? 'workspaceAuth.initializationFailedDetail'
-                : 'workspaceAuth.initializationFailedSignOutDetail'
+                : 'workspaceAuth.initializationFailedSignOutDetail',
             )
           }}
         </p>
@@ -124,7 +124,7 @@ import {
   onUnmounted,
   ref,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -171,7 +171,7 @@ const {
   resolveWorkspaceOpen,
   chooseWorkspace,
   selectionFailed,
-  getWorkspaceRetryPath
+  getWorkspaceRetryPath,
 } = useOpenCloudWorkspace()
 const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
@@ -222,7 +222,7 @@ async function initialize(): Promise<void> {
   try {
     await until(() => isInitialized.value || signedInWithSso.value).toBe(true, {
       timeout: FIREBASE_INIT_TIMEOUT_MS,
-      throwOnTimeout: true
+      throwOnTimeout: true,
     })
     if (generation !== initializationGeneration) return
 
@@ -239,7 +239,7 @@ async function initialize(): Promise<void> {
           controller.abort()
           reject(new Error('Config refresh timeout'))
         }, CONFIG_REFRESH_TIMEOUT_MS)
-      })
+      }),
     ]).finally(() => clearTimeout(timeoutId))
     if (generation !== initializationGeneration) return
     if (remoteConfigStore.loadState !== 'authenticated') {
@@ -283,7 +283,7 @@ async function handleInitializationFailure(error: unknown, generation: number) {
   reportError(error, {
     surface: 'auth',
     errorType: 'workspace_auth_gate_initialization_failure',
-    ...initializationFailureReport(error)
+    ...initializationFailureReport(error),
   })
   initializationRetryable.value = isRetryableInitializationError(error)
   initializationState.value =
@@ -301,7 +301,7 @@ function selectWorkspace(id: string): Promise<boolean> {
   const generation = initializationGeneration
   return chooseWorkspace(
     id,
-    () => !signingOut && generation === initializationGeneration
+    () => !signingOut && generation === initializationGeneration,
   )
 }
 
@@ -309,7 +309,7 @@ async function completeInitialization(generation: number) {
   const isCurrent = () => !signingOut && generation === initializationGeneration
   const workspaceOpen = await resolveWorkspaceOpen(
     rememberPaymentLinkWorkspace,
-    isCurrent
+    isCurrent,
   )
   if (!isCurrent() || workspaceOpen === 'switching') return
   if (workspaceOpen === 'choose_workspace') {
@@ -327,12 +327,12 @@ async function showWorkspacePicker(generation: number) {
 }
 
 function initializationFailureReport(
-  error: unknown
+  error: unknown,
 ): Pick<ReportErrorOptions, 'level' | 'tags'> {
   return error instanceof SessionRevokedError
     ? {
         level: 'warning',
-        tags: { failure_code: error.code, outcome: 'gave_up' }
+        tags: { failure_code: error.code, outcome: 'gave_up' },
       }
     : { level: 'error' }
 }
@@ -369,8 +369,8 @@ async function handleSignOut(): Promise<void> {
       name: 'cloud-login',
       query: {
         switchAccount: 'true',
-        previousFullPath: encodeURIComponent(retryPath)
-      }
+        previousFullPath: encodeURIComponent(retryPath),
+      },
     })
     await useAuthActions().logout({ signInPath: href })
   } finally {
@@ -414,7 +414,7 @@ function initializeWorkspacesInBackground(): Promise<void> {
     if (!isInitialized.value) {
       await until(isInitialized).toBe(true, {
         timeout: FIREBASE_INIT_TIMEOUT_MS,
-        throwOnTimeout: true
+        throwOnTimeout: true,
       })
     }
     if (
@@ -431,7 +431,7 @@ function initializeWorkspacesInBackground(): Promise<void> {
     if (generation === initializationGeneration) {
       console.warn(
         '[WorkspaceAuthGate] Background workspace initialization failed:',
-        error
+        error,
       )
     }
   })
