@@ -7941,8 +7941,10 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           menu_info.push(...node.getExtraSlotMenuOptions(slot))
         }
 
-        if (appEntries?.trailing.length)
-          menu_info.push(null, ...appEntries.trailing)
+        if (appEntries?.trailing.length) {
+          if (menu_info.length) menu_info.push(null)
+          menu_info.push(...appEntries.trailing)
+        }
       }
       options.title = String(
         (slot.input ? slot.input.type : slot.output?.type) || '*',

@@ -195,6 +195,27 @@ describe('LGraphCanvas link visibility interactions', () => {
       ])
     })
 
+    it('opens on the link entries without a separator when the slot has no original entries', () => {
+      const { graph, canvas, menu } = createFanOut()
+      const lone = new LGraphNode('Lone target')
+      lone.addInput('in', 'MODEL')
+      lone.inputs[0].nameLocked = true
+      graph.add(lone)
+      vi.spyOn(lone, 'getSlotInPosition').mockReturnValue({
+        slot: 0,
+        input: lone.inputs[0],
+        link_pos: [0, 0],
+      })
+
+      canvas.processContextMenu(lone, event)
+
+      expect(
+        menu.mock.lastCall?.[0].map((option) =>
+          typeof option === 'object' && option ? option.content : option,
+        ),
+      ).toEqual(['Connect to Named Output'])
+    })
+
     it('hides every link leaving an output slot', () => {
       const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
 
