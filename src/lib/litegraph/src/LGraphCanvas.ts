@@ -117,7 +117,11 @@ import { Reroute } from './Reroute'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
 import { LinkConnector } from './canvas/LinkConnector'
-import { bindLinkDrag, canStartLinkDrag } from './canvas/bindLinkDrag'
+import {
+  bindLinkDrag,
+  canStartLinkDrag,
+  hasLinkPress,
+} from './canvas/bindLinkDrag'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
 import {
   findRerouteAtPoint,
@@ -761,6 +765,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     if (this._spaceKeyHeld?.linkPanWindow) {
       this._spaceKeyHeld.readOnly = value
     }
+    if (this._dragZoomStart?.linkPan) this._dragZoomStart.readOnly = value
     this._setReadOnly(value)
   }
 
@@ -1265,6 +1270,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     pos: Point
     scale: number
     readOnly: boolean
+    linkPan?: boolean
   } | null = null
 
   /** If true, enable live selection during drag. Nodes are selected/deselected in real-time. */
@@ -3207,7 +3213,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     const start = this._dragZoomStart
     if (!start) return
     this._dragZoomStart = null
-    this._setReadOnly(start.readOnly)
+    if (!this._spaceKeyHeld?.linkPanWindow) this._setReadOnly(start.readOnly)
   }
 
   /**
@@ -3981,6 +3987,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     held.linkPanWindow?.removeEventListener('blur', this._releaseLinkPan)
     if (held.linkPanWindow && this._dragZoomStart) {
       this._dragZoomStart.readOnly = held.readOnly
+      this._dragZoomStart.linkPan = true
     } else {
       this._setReadOnly(held.readOnly)
     }
@@ -4019,9 +4026,12 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           readOnly: this.read_only,
         }
         if (
-          this.linkConnector.isConnecting &&
+          hasLinkPress(this.linkConnector) &&
           !this._spaceKeyHeld.linkPanWindow
         ) {
+          if (this._dragZoomStart) {
+            this._spaceKeyHeld.readOnly = this._dragZoomStart.readOnly
+          }
           const view = this.getCanvasWindow()
           this._spaceKeyHeld.linkPanWindow = view
           view.addEventListener('blur', this._releaseLinkPan)

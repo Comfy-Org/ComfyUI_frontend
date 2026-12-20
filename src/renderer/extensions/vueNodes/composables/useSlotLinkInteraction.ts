@@ -7,6 +7,10 @@ import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LLink, slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import {
+  canStartLinkDrag,
+  trackLinkPress,
+} from '@/lib/litegraph/src/canvas/bindLinkDrag'
 import type { GestureState } from '@/lib/litegraph/src/canvas/reduceGesture'
 import {
   idleGesture,
@@ -155,9 +159,6 @@ export function isRerouteVisibleForLinkDrag(
   return false
 }
 
-const pressedConnectors = new WeakSet<LinkConnectorAdapter['linkConnector']>()
-const retainedSlotLinks = new WeakSet<RenderLink>()
-
 export function useSlotLinkInteraction({
   nodeId,
   index,
@@ -176,6 +177,7 @@ export function useSlotLinkInteraction({
   const conversion = useSharedCanvasPositionConversion()
   const pointerSession = createPointerSession()
   let activeAdapter: LinkConnectorAdapter | null = null
+  let finishLinkPress: ReturnType<typeof trackLinkPress> | undefined
   let autoPan: AutoPanController | null = null
   let press: SlotPress | null = null
   let gesture: GestureState = idleGesture
@@ -364,17 +366,8 @@ export function useSlotLinkInteraction({
     autoPan?.stop()
     autoPan = null
     if (press) clearCanvasPointerHistory(press.pointerId)
-    const releasedLink =
-      outcome === 'cancel' && state.pointerId === press?.pointerId
-        ? activeAdapter?.renderLinks.at(0)
-        : undefined
-    if (activeAdapter) {
-      activeAdapter.reset()
-      pressedConnectors.delete(activeAdapter.linkConnector)
-      if (releasedLink && activeAdapter.renderLinks[0] === releasedLink) {
-        retainedSlotLinks.add(releasedLink)
-      }
-    }
+    finishLinkPress?.(outcome)
+    finishLinkPress = undefined
     pointerSession.clear()
     press = null
     gesture = idleGesture
@@ -790,11 +783,10 @@ export function useSlotLinkInteraction({
       return
     }
 
-    if (pressedConnectors.has(adapter.linkConnector)) return
-    const pendingLink = adapter.renderLinks.at(0)
-    if (pendingLink && retainedSlotLinks.has(pendingLink)) adapter.reset()
-    if (adapter.linkConnector.isConnecting) return
-    pressedConnectors.add(adapter.linkConnector)
+    if (!canStartLinkDrag(adapter.linkConnector)) return
+    finishLinkPress = trackLinkPress(adapter.linkConnector, () =>
+      adapter.reset(),
+    )
     activeAdapter = adapter
     raf.cancel()
     dragContext.reset()

@@ -195,10 +195,8 @@ describe('LGraphCanvas link drag auto-pan', () => {
     },
   )
 
-  it('restores editing after a Space-panned link drag loses focus during zoom', () => {
+  function startZoom() {
     canvas.dragZoomEnabled = true
-    dragLinkTo(300, 300)
-    space('keydown')
     canvas.processMouseDown(
       new PointerEvent('pointerdown', {
         buttons: 1,
@@ -206,6 +204,31 @@ describe('LGraphCanvas link drag auto-pan', () => {
         shiftKey: true,
       }),
     )
+  }
+
+  it('restores editing when zoom starts before Space during a link drag', () => {
+    dragLinkTo(300, 300)
+    startZoom()
+    space('keydown')
+    space('keyup')
+    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
+    expect(canvas.read_only).toBe(false)
+  })
+
+  it('preserves a lock applied after link blur while zoom is finishing', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    startZoom()
+    window.dispatchEvent(new Event('blur'))
+    canvas.read_only = true
+    canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
+    expect(canvas.read_only).toBe(true)
+  })
+
+  it('restores editing after a Space-panned link drag loses focus during zoom', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    startZoom()
     window.dispatchEvent(new Event('blur'))
     canvas.processMouseMove(new PointerEvent('pointermove', { buttons: 0 }))
 

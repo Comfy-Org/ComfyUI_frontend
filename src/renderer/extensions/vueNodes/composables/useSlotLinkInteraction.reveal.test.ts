@@ -1,5 +1,6 @@
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
+import { bindLinkDrag } from '@/lib/litegraph/src/canvas/bindLinkDrag'
 
 import {
   useCanvasPositionConversion,
@@ -264,6 +265,33 @@ describe('hidden link visibility during slot drags', () => {
     await Promise.resolve()
 
     expect(isLinkRevealed(f.graphScope.rootGraphId, f.link.id)).toBe(true)
+  })
+
+  it('refuses a second slot drag while a canvas link press is armed', () => {
+    const f = createFixture()
+    const { pointer, linkConnector } = f.canvas
+    bindLinkDrag(pointer, linkConnector, vi.fn())
+    const slot = f.slot(f.source)
+    slot.drag(2)
+    expect(linkConnector.isConnecting).toBe(false)
+    window.dispatchEvent(new Event('blur'))
+    slot.drag(3)
+    expect(linkConnector.isConnecting).toBe(true)
+  })
+
+  it('retries a vetoed canvas cancellation from a Vue slot', () => {
+    const f = createFixture()
+    const { pointer, linkConnector } = f.canvas
+    linkConnector.dragNewFromOutput(f.graph, f.source, f.source.outputs[0])
+    bindLinkDrag(pointer, linkConnector, vi.fn())
+    linkConnector.events.addEventListener(
+      'reset',
+      (event) => event.preventDefault(),
+      { once: true },
+    )
+    pointer.reset()
+    f.slot(f.otherSource).drag()
+    expect(isLinkRevealed(f.graphScope.rootGraphId, f.otherLink.id)).toBe(true)
   })
 
   it('keeps a touch drop available while node search is opening', async () => {

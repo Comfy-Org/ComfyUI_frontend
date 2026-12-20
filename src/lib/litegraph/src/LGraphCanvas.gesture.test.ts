@@ -588,29 +588,49 @@ describe('LGraphCanvas pointer gestures', () => {
       expect(callbackArgs.get('node.onMouseUp')).toBeUndefined()
     })
 
-    it('starts a new slot drag once the extension stops vetoing reset', () => {
+    it('ends Space pan when Space precedes the first link movement', () => {
       a.addOutput('value', 'number')
       a.updateArea()
       const [x, y] = a.getOutputPos(0)
-      const connector = canvas.linkConnector
       gesture.press([x, y])
+      canvas.processKey(keyEvent('keydown', ' '))
       gesture.move(EMPTY)
-      const interrupted = connector.renderLinks.at(0)
-      assert.exists(interrupted)
-      const veto = (event: Event) => event.preventDefault()
-      connector.events.addEventListener('reset', veto)
+      expect(canvas.linkConnector.isConnecting).toBe(true)
       window.dispatchEvent(new Event('blur'))
-      expect(connector.renderLinks.at(0)).toBe(interrupted)
-
-      gesture.drag([x, y], FAR)
-      expect(connector.renderLinks.at(0)).toBe(interrupted)
-      connector.events.removeEventListener('reset', veto)
-      gesture.press([x, y])
-      gesture.move(EMPTY)
-      expect(connector.isConnecting).toBe(true)
-      expect(connector.renderLinks.at(0)).not.toBe(interrupted)
-      gesture.cancel()
+      expect(canvas.dragging_canvas).toBe(false)
+      expect(canvas.read_only).toBe(false)
     })
+
+    it.for(['blur', 'cancel'] as const)(
+      'starts a new slot drag once the extension stops vetoing reset after %s',
+      (end) => {
+        a.addOutput('value', 'number')
+        a.updateArea()
+        const [x, y] = a.getOutputPos(0)
+        const connector = canvas.linkConnector
+        gesture.press([x, y])
+        gesture.move(EMPTY)
+        const interrupted = connector.renderLinks.at(0)
+        assert.exists(interrupted)
+        const veto = (event: Event) => event.preventDefault()
+        connector.events.addEventListener('reset', veto)
+        const interrupt = {
+          blur: () => window.dispatchEvent(new Event('blur')),
+          cancel: () => gesture.cancel(),
+        }
+        interrupt[end]()
+        expect(connector.renderLinks.at(0)).toBe(interrupted)
+
+        gesture.drag([x, y], FAR)
+        expect(connector.renderLinks.at(0)).toBe(interrupted)
+        connector.events.removeEventListener('reset', veto)
+        gesture.press([x, y])
+        gesture.move(EMPTY)
+        expect(connector.isConnecting).toBe(true)
+        expect(connector.renderLinks.at(0)).not.toBe(interrupted)
+        gesture.cancel()
+      },
+    )
 
     it('preserves a pending canvas drop when a second slot press loses focus', () => {
       a.addOutput('value', 'number')
