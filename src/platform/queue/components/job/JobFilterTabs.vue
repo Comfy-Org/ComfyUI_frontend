@@ -15,20 +15,20 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import {
   getVisibleJobTabs,
-  jobTabLabelKeys
+  jobTabLabelKeys,
 } from '@/platform/queue/composables/jobTabs'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 
 const {
   selectedJobTab,
   hasFailedJobs,
-  hasHeldJobs = false
+  hasHeldJobs = false,
 } = defineProps<{
   selectedJobTab: JobTab
   hasFailedJobs: boolean
@@ -42,6 +42,6 @@ defineEmits<{
 const { t } = useI18n()
 
 const visibleJobTabs = computed(() =>
-  getVisibleJobTabs({ hasFailedJobs, hasHeldJobs })
+  getVisibleJobTabs({ hasFailedJobs, hasHeldJobs }),
 )
 </script>

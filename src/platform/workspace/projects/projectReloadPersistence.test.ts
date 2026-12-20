@@ -3,36 +3,35 @@ import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 
-import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
-
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   ingestApiClient,
-  setIngestApiAuth
+  setIngestApiAuth,
 } from '@/platform/remote/ingest/ingestApi'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
-  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+  DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
-import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
-import {
-  readDeploymentHint,
-  setDeploymentHint
-} from '@/platform/workspace/deploymentHint'
+import type { WorkspaceDeploymentList } from '@/platform/workspace/api/workspaceApi'
 import { switchToDeployment } from '@/platform/workspace/composables/useDeploymentSwitchGuard'
 import { waitForDeploymentPick } from '@/platform/workspace/composables/waitForDeploymentPick'
 import {
+  readDeploymentHint,
+  setDeploymentHint,
+} from '@/platform/workspace/deploymentHint'
+import {
   hasPendingDeploymentSwitchProject,
-  peekDeploymentSwitchProject
+  peekDeploymentSwitchProject,
 } from '@/platform/workspace/deploymentSwitchProject'
 import { reloadForDeploymentSwitch } from '@/platform/workspace/deploymentSwitchReload'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -40,7 +39,7 @@ import { useProjectSelectionEffects } from '@/platform/workspace/projects/usePro
 import { showProjectDeploymentPickDialog } from '@/platform/workspace/showProjectDeploymentDialogs'
 import {
   DEPLOYMENT_SWITCH_CANCELED,
-  useDeploymentPickStore
+  useDeploymentPickStore,
 } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -50,13 +49,13 @@ vi.mock(import('@/platform/workspace/showProjectDeploymentDialogs'))
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 setIngestApiAuth({
   getWorkspaceAuthHeader: async () => ({ Authorization: 'Bearer token' }),
   getFirebaseAuthHeader: async () => ({ Authorization: 'Bearer firebase' }),
-  attachRetryInterceptor: () => {}
+  attachRetryInterceptor: () => {},
 })
 
 const DEPLOYMENT = {
@@ -68,7 +67,7 @@ const DEPLOYMENT = {
   release_version: 1,
   status: 'ready' as const,
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 const LISTING: WorkspaceDeploymentList = {
@@ -76,7 +75,7 @@ const LISTING: WorkspaceDeploymentList = {
   pick_required: false,
   items: [DEPLOYMENT],
   picked_deployment_id: DEPLOYMENT.deployment_id,
-  pick_source: 'browser'
+  pick_source: 'browser',
 }
 
 function resetFreshSession(workspaceId: string) {
@@ -87,7 +86,7 @@ function resetFreshSession(workspaceId: string) {
   }
   Object.assign(useTeamWorkspaceStore(), {
     workspaceId,
-    activeWorkspaceId: workspaceId
+    activeWorkspaceId: workspaceId,
   })
 }
 
@@ -98,11 +97,11 @@ describe('project selection persistence across deployment-switch reload', () => 
     Object.defineProperty(window, 'location', {
       value: { reload: vi.fn(), origin: 'http://localhost' },
       writable: true,
-      configurable: true
+      configurable: true,
     })
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
-      activeWorkspaceId: 'ws-1'
+      activeWorkspaceId: 'ws-1',
     })
   })
 
@@ -110,10 +109,10 @@ describe('project selection persistence across deployment-switch reload', () => 
     const studioProject = listProjectsByRole.owner.projects[1]
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: LISTING
+      data: LISTING,
     })
     const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
-      data: undefined
+      data: undefined,
     })
 
     await useProjectsStore().load()
@@ -135,11 +134,11 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(useProjectsStore().selectedProject?.id).toBe(studioProject.id)
     expect(hasPendingDeploymentSwitchProject()).toBe(false)
     const deploymentsCall = getSpy.mock.calls.find(([url]) =>
-      url.includes('/workspaces/ws-1/deployments')
+      url.includes('/workspaces/ws-1/deployments'),
     )
     expect(deploymentsCall).toBeDefined()
     expect(deploymentsCall?.[1]?.headers).toMatchObject({
-      'X-Comfy-Project-ID': studioProject.id
+      'X-Comfy-Project-ID': studioProject.id,
     })
   })
 
@@ -147,7 +146,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     const studioProject = listProjectsByRole.owner.projects[1]
     reloadForDeploymentSwitch(() => {}, {
       workspaceId: 'ws-other',
-      projectId: studioProject.id
+      projectId: studioProject.id,
     })
     expect(hasPendingDeploymentSwitchProject()).toBe(true)
 
@@ -164,7 +163,7 @@ describe('project selection persistence across deployment-switch reload', () => 
   it('ignores and clears a saved project id not in the loaded project list', async () => {
     reloadForDeploymentSwitch(() => {}, {
       workspaceId: 'ws-1',
-      projectId: 'proj-deleted'
+      projectId: 'proj-deleted',
     })
 
     resetFreshSession('ws-1')
@@ -198,8 +197,8 @@ describe('project selection persistence across deployment-switch reload', () => 
       .mockResolvedValue({
         data: {
           ...LISTING,
-          items: [updatedDeployment]
-        }
+          items: [updatedDeployment],
+        },
       })
 
     await useProjectsStore().load()
@@ -221,10 +220,10 @@ describe('project selection persistence across deployment-switch reload', () => 
     expect(useProjectsStore().selectedProject?.id).toBe(studioProject.id)
     expect(hasPendingDeploymentSwitchProject()).toBe(false)
     const deploymentsCall = getSpy.mock.calls.find(([url]) =>
-      url.includes('/workspaces/ws-1/deployments')
+      url.includes('/workspaces/ws-1/deployments'),
     )
     expect(deploymentsCall?.[1]?.headers).toMatchObject({
-      'X-Comfy-Project-ID': studioProject.id
+      'X-Comfy-Project-ID': studioProject.id,
     })
   })
 
@@ -234,7 +233,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       const studioProject = listProjectsByRole.owner.projects[1]
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
 
@@ -243,7 +242,7 @@ describe('project selection persistence across deployment-switch reload', () => 
         .mockRejectedValueOnce(new Error('temporary outage'))
         .mockResolvedValueOnce(listProjectsByRole.owner)
       const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-        data: LISTING
+        data: LISTING,
       })
 
       const loading = useDeploymentPickStore().loadOnce()
@@ -259,10 +258,10 @@ describe('project selection persistence across deployment-switch reload', () => 
       expect(currentProjectId()).toBe(studioProject.id)
       expect(hasPendingDeploymentSwitchProject()).toBe(false)
       const deploymentsCall = getSpy.mock.calls.find(([url]) =>
-        url.includes('/workspaces/ws-1/deployments')
+        url.includes('/workspaces/ws-1/deployments'),
       )
       expect(deploymentsCall?.[1]?.headers).toMatchObject({
-        'X-Comfy-Project-ID': studioProject.id
+        'X-Comfy-Project-ID': studioProject.id,
       })
     } finally {
       vi.useRealTimers()
@@ -275,7 +274,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       const studioProject = listProjectsByRole.owner.projects[1]
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
 
@@ -283,7 +282,7 @@ describe('project selection persistence across deployment-switch reload', () => 
         .spyOn(projectsApi, 'list')
         .mockRejectedValue(new Error('503'))
       const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-        data: LISTING
+        data: LISTING,
       })
 
       const loading = useDeploymentPickStore().loadOnce()
@@ -307,39 +306,39 @@ describe('project selection persistence across deployment-switch reload', () => 
       ...listProjectsByRole.owner.projects[1],
       id: 'proj-single',
       name: 'Single Target',
-      shared_cloud_allowed: false
+      shared_cloud_allowed: false,
     }
     const projectsResponse = {
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], privateProject]
+      projects: [listProjectsByRole.owner.projects[0], privateProject],
     }
     reloadForDeploymentSwitch(() => {}, {
       workspaceId: 'ws-1',
-      projectId: privateProject.id
+      projectId: privateProject.id,
     })
     resetFreshSession('ws-1')
 
     vi.spyOn(projectsApi, 'list').mockResolvedValue(projectsResponse)
     const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: LISTING
+      data: LISTING,
     })
     const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
-      data: undefined
+      data: undefined,
     })
 
     await useDeploymentPickStore().loadOnce()
 
     expect(currentProjectId()).toBe(privateProject.id)
     expect(useDeploymentPickStore().pickedDeploymentId).toBe(
-      DEPLOYMENT.deployment_id
+      DEPLOYMENT.deployment_id,
     )
     expect(useDeploymentPickStore().noPickReason).toBeNull()
     expect(putSpy).not.toHaveBeenCalled()
     const deploymentsCall = getSpy.mock.calls.find(([url]) =>
-      url.includes('/workspaces/ws-1/deployments')
+      url.includes('/workspaces/ws-1/deployments'),
     )
     expect(deploymentsCall?.[1]?.headers).toMatchObject({
-      'X-Comfy-Project-ID': privateProject.id
+      'X-Comfy-Project-ID': privateProject.id,
     })
   })
 
@@ -348,16 +347,16 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectA = {
       ...listProjectsByRole.owner.projects[1],
       id: 'proj-a',
-      name: 'Project A'
+      name: 'Project A',
     }
     const projectB = {
       ...listProjectsByRole.owner.projects[1],
       id: 'proj-b',
-      name: 'Project B'
+      name: 'Project B',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
 
@@ -377,17 +376,17 @@ describe('project selection persistence across deployment-switch reload', () => 
     setDeploymentHint('ws-1', DEPLOYMENT.deployment_id, studioProject.id)
     reloadForDeploymentSwitch(() => {}, {
       workspaceId: 'ws-1',
-      projectId: studioProject.id
+      projectId: studioProject.id,
     })
     resetFreshSession('ws-1')
 
     let resolveProjects: (
-      value: typeof listProjectsByRole.owner
+      value: typeof listProjectsByRole.owner,
     ) => void = () => {}
     vi.spyOn(projectsApi, 'list').mockReturnValueOnce(
       new Promise((resolve) => {
         resolveProjects = resolve
-      })
+      }),
     )
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
 
@@ -424,7 +423,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       setDeploymentHint('ws-1', DEPLOYMENT.deployment_id, studioProject.id)
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
 
@@ -435,12 +434,12 @@ describe('project selection persistence across deployment-switch reload', () => 
       vi.spyOn(ingestApiClient, 'get').mockReturnValueOnce(
         new Promise((resolve) => {
           resolveDeployments = resolve
-        })
+        }),
       )
 
       const waiting = waitForDeploymentPick()
       await vi.advanceTimersByTimeAsync(
-        DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 100
+        DEPLOYMENT_LISTING_NO_HINT_WAIT_MS + 100,
       )
 
       expect(useDeploymentPickStore().bootDeployment).toBeUndefined()
@@ -449,7 +448,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       expect(await waiting).toBe(true)
       expect(useDeploymentPickStore().bootDeployment).toEqual(DEPLOYMENT)
       expect(DEPLOYMENT_LISTING_BACKSTOP_MS).toBeGreaterThan(
-        DEPLOYMENT_LISTING_NO_HINT_WAIT_MS
+        DEPLOYMENT_LISTING_NO_HINT_WAIT_MS,
       )
     } finally {
       vi.useRealTimers()
@@ -458,21 +457,21 @@ describe('project selection persistence across deployment-switch reload', () => 
 
   it.for([
     { label: 'single-target project', sharedCloudAllowed: false },
-    { label: 'multi-target project', sharedCloudAllowed: true }
+    { label: 'multi-target project', sharedCloudAllowed: true },
   ])(
     'does not treat boot marker restore as a user project switch with useProjectSelectionEffects mounted ($label) (4868447645)',
     async ({ sharedCloudAllowed }) => {
       const studioProject = {
         ...listProjectsByRole.owner.projects[1],
-        shared_cloud_allowed: sharedCloudAllowed
+        shared_cloud_allowed: sharedCloudAllowed,
       }
       const projectsList = {
         ...listProjectsByRole.owner,
-        projects: [listProjectsByRole.owner.projects[0], studioProject]
+        projects: [listProjectsByRole.owner.projects[0], studioProject],
       }
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
       vi.mocked(window.location.reload).mockClear()
@@ -483,10 +482,10 @@ describe('project selection persistence across deployment-switch reload', () => 
       vi.spyOn(useQueueStore(), 'update').mockResolvedValue(undefined)
       vi.spyOn(projectsApi, 'list').mockResolvedValue(projectsList)
       const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-        data: LISTING
+        data: LISTING,
       })
       const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
-        data: undefined
+        data: undefined,
       })
 
       const scope = effectScope()
@@ -500,7 +499,7 @@ describe('project selection persistence across deployment-switch reload', () => 
         expect(useDeploymentPickStore().bootDeployment).toEqual(DEPLOYMENT)
         expect(useDeploymentPickStore().noPickReason).toBeNull()
         const deploymentCalls = getSpy.mock.calls.filter(([url]) =>
-          url.includes('/workspaces/ws-1/deployments')
+          url.includes('/workspaces/ws-1/deployments'),
         )
         expect(deploymentCalls).toHaveLength(1)
         expect(putSpy).not.toHaveBeenCalled()
@@ -509,7 +508,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       } finally {
         scope.stop()
       }
-    }
+    },
   )
 
   it('aborts before calling the server or writing the hint when persisting the reload marker fails (4868447656)', async () => {
@@ -517,10 +516,10 @@ describe('project selection persistence across deployment-switch reload', () => 
     const studioProject = listProjectsByRole.owner.projects[1]
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
     const putSpy = vi.spyOn(ingestApiClient, 'put').mockResolvedValue({
-      data: undefined
+      data: undefined,
     })
 
     await useProjectsStore().load()
@@ -547,21 +546,21 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
 
     let resolvePut: () => void = () => {}
     vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
       new Promise((resolve) => {
         resolvePut = () => resolve({ data: undefined })
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -584,27 +583,27 @@ describe('project selection persistence across deployment-switch reload', () => 
       const studioProject = listProjectsByRole.owner.projects[1]
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
 
       let resolveFirst: (
-        value: typeof listProjectsByRole.owner
+        value: typeof listProjectsByRole.owner,
       ) => void = () => {}
       let resolveSecond: (
-        value: typeof listProjectsByRole.owner
+        value: typeof listProjectsByRole.owner,
       ) => void = () => {}
       const listSpy = vi
         .spyOn(projectsApi, 'list')
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveFirst = resolve
-          })
+          }),
         )
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveSecond = resolve
-          })
+          }),
         )
       vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
 
@@ -631,7 +630,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       const studioProject = listProjectsByRole.owner.projects[1]
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
       vi.mocked(reportError).mockClear()
@@ -646,7 +645,7 @@ describe('project selection persistence across deployment-switch reload', () => 
       const projectFailureReports = vi
         .mocked(reportError)
         .mock.calls.filter(
-          ([, opts]) => opts.errorType === 'failure_loading_projects'
+          ([, opts]) => opts.errorType === 'failure_loading_projects',
         )
       expect(projectFailureReports).toHaveLength(1)
     } finally {
@@ -659,21 +658,21 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: LISTING
+      data: LISTING,
     })
 
     let rejectDelete: (err: unknown) => void = () => {}
     vi.spyOn(ingestApiClient, 'delete').mockReturnValueOnce(
       new Promise((_, reject) => {
         rejectDelete = reject
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -686,7 +685,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     await store.reloadForProjectSwitch()
 
     rejectDelete(
-      new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted')
+      new WorkspaceApiError('Not permitted', 422, 'deployment_not_permitted'),
     )
     expect(await picking).toBe(DEPLOYMENT_SWITCH_CANCELED)
 
@@ -700,14 +699,14 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
 
     let resolvePutA: () => void = () => {}
@@ -716,12 +715,12 @@ describe('project selection persistence across deployment-switch reload', () => 
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolvePutA = () => resolve({ data: undefined })
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolvePutB = () => resolve({ data: undefined })
-        })
+        }),
       )
 
     await useProjectsStore().load()
@@ -749,21 +748,21 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     const getSpy = vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: LISTING
+      data: LISTING,
     })
 
     let resolveDefaultPut: () => void = () => {}
     vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
       new Promise((resolve) => {
         resolveDefaultPut = () => resolve({ data: undefined })
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -786,14 +785,14 @@ describe('project selection persistence across deployment-switch reload', () => 
     const studioProject = listProjectsByRole.owner.projects[1]
     vi.spyOn(projectsApi, 'list').mockResolvedValue(listProjectsByRole.owner)
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
 
     let resolvePut: () => void = () => {}
     vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
       new Promise((resolve) => {
         resolvePut = () => resolve({ data: undefined })
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -823,7 +822,7 @@ describe('project selection persistence across deployment-switch reload', () => 
 
     reloadForDeploymentSwitch(() => {}, {
       workspaceId: 'ws-1',
-      projectId: studioProject.id
+      projectId: studioProject.id,
     })
     window.dispatchEvent(new Event('pointerdown'))
     expect(hasPendingDeploymentSwitchProject()).toBe(true)
@@ -837,21 +836,21 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
 
     let resolvePutA: () => void = () => {}
     vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
       new Promise((resolve) => {
         resolvePutA = () => resolve({ data: undefined })
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -876,17 +875,17 @@ describe('project selection persistence across deployment-switch reload', () => 
     vi.spyOn(projectsApi, 'list')
       .mockResolvedValueOnce(listProjectsByRole.owner)
       .mockRejectedValueOnce(
-        new WorkspaceApiError('Not available', 403, 'projects_not_available')
+        new WorkspaceApiError('Not available', 403, 'projects_not_available'),
       )
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
 
     let resolvePut: () => void = () => {}
     vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
       new Promise((resolve) => {
         resolvePut = () => resolve({ data: undefined })
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -912,14 +911,14 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get').mockResolvedValue({
-      data: { builds_visible: true, items: [DEPLOYMENT] }
+      data: { builds_visible: true, items: [DEPLOYMENT] },
     })
 
     let rejectFirstA: (err: unknown) => void = () => {}
@@ -928,12 +927,12 @@ describe('project selection persistence across deployment-switch reload', () => 
       .mockReturnValueOnce(
         new Promise((_, reject) => {
           rejectFirstA = reject
-        })
+        }),
       )
       .mockReturnValueOnce(
         new Promise((resolve) => {
           resolveSecondA = () => resolve({ data: undefined })
-        })
+        }),
       )
 
     await useProjectsStore().load()
@@ -969,25 +968,25 @@ describe('project selection persistence across deployment-switch reload', () => 
     const projectB = {
       ...projectA,
       id: 'proj-other',
-      name: 'Other Project'
+      name: 'Other Project',
     }
     vi.spyOn(projectsApi, 'list').mockResolvedValue({
       ...listProjectsByRole.owner,
-      projects: [listProjectsByRole.owner.projects[0], projectA, projectB]
+      projects: [listProjectsByRole.owner.projects[0], projectA, projectB],
     })
     vi.spyOn(ingestApiClient, 'get')
       .mockResolvedValueOnce({
-        data: { builds_visible: true, items: [DEPLOYMENT] }
+        data: { builds_visible: true, items: [DEPLOYMENT] },
       })
       .mockResolvedValueOnce({
-        data: LISTING
+        data: LISTING,
       })
 
     let rejectPut: (err: unknown) => void = () => {}
     vi.spyOn(ingestApiClient, 'put').mockReturnValueOnce(
       new Promise((_, reject) => {
         rejectPut = reject
-      })
+      }),
     )
 
     await useProjectsStore().load()
@@ -999,7 +998,7 @@ describe('project selection persistence across deployment-switch reload', () => 
     const toastsBefore = useToast().toasts.length
     const switching = switchToDeployment(
       DEPLOYMENT.deployment_id,
-      'Studio Build'
+      'Studio Build',
     )
     await vi.waitFor(() => {
       expect(store.isSwitching).toBe(true)
@@ -1023,17 +1022,17 @@ describe('project selection persistence across deployment-switch reload', () => 
       const studioProject = listProjectsByRole.owner.projects[1]
       reloadForDeploymentSwitch(() => {}, {
         workspaceId: 'ws-1',
-        projectId: studioProject.id
+        projectId: studioProject.id,
       })
       resetFreshSession('ws-1')
 
       let resolveProjects: (
-        value: typeof listProjectsByRole.owner
+        value: typeof listProjectsByRole.owner,
       ) => void = () => {}
       vi.spyOn(projectsApi, 'list').mockReturnValueOnce(
         new Promise((resolve) => {
           resolveProjects = resolve
-        })
+        }),
       )
       vi.spyOn(ingestApiClient, 'get').mockResolvedValue({ data: LISTING })
 

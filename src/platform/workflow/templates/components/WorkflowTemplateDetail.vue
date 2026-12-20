@@ -1,13 +1,13 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import WorkflowTemplateDescription from '@/platform/workflow/templates/components/WorkflowTemplateDescription.vue'
 import WorkflowTemplateDetailGroup from '@/platform/workflow/templates/components/WorkflowTemplateDetailGroup.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import type {
   TemplateDetailGroup,
-  TemplateAssetSetup
+  TemplateAssetSetup,
 } from '@/platform/workflow/templates/types/templateDetail'
 
 const {
@@ -17,7 +17,7 @@ const {
   cloudUrl,
   isPartnerNode = false,
   openPending = false,
-  assetSetup
+  assetSetup,
 } = defineProps<{
   title: string
   description: string
@@ -49,7 +49,7 @@ const downloadAssetsAndOpenLabel = computed(() => {
 })
 
 defineExpose({
-  focus: () => detailRoot.value?.focus()
+  focus: () => detailRoot.value?.focus(),
 })
 </script>
 
@@ -82,7 +82,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeTitle'
-                    : 'templateWorkflows.detail.cloudUpsellTitle'
+                    : 'templateWorkflows.detail.cloudUpsellTitle',
                 )
               }}
             </h3>
@@ -91,7 +91,7 @@ defineExpose({
                 t(
                   isPartnerNode
                     ? 'templateWorkflows.detail.partnerNodeDescription'
-                    : 'templateWorkflows.detail.cloudUpsellDescription'
+                    : 'templateWorkflows.detail.cloudUpsellDescription',
                 )
               }}
             </p>

@@ -1,14 +1,9 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
   bootAgentApp,
-  mockAgentTurnApi
+  mockAgentTurnApi,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
@@ -20,11 +15,11 @@ import {
   demotedHostEditedText,
   demotedHostMessageId,
   demotedHostThreadId,
-  demotedHostWorkflowId
+  demotedHostWorkflowId,
 } from '@e2e/fixtures/data/agent/agentFollowerDemotedHostInput'
 import {
   AGENT_SUBGRAPH_HOST_ID,
-  agentSubgraphNodeDefs
+  agentSubgraphNodeDefs,
 } from '@e2e/fixtures/data/agent/agentSubgraphFollower'
 import { withPositionalHostValues } from '@e2e/fixtures/data/agent/promotedExtraStoredValue'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
@@ -32,6 +27,10 @@ import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowP
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
 import { subgraphHostWidgets } from '@e2e/fixtures/utils/subgraphHostInputs'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const REOPENED_MESSAGE_ID = 'c2827000-0000-4000-8000-000000000004'
 const REOPENED_THREAD_ID = 'c2827000-0000-4000-8000-000000000005'
@@ -44,8 +43,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/FRONT-5168'
-    }
+      description: 'https://linear.app/comfyorg/issue/FRONT-5168',
+    },
   },
   () => {
     async function promptAndAttach(
@@ -53,7 +52,7 @@ test.describe(
       hostSocket: AgentFollowerHostSocket,
       prompt: string,
       messageId: string,
-      threadId: string
+      threadId: string,
     ) {
       const before = hostSocket.subscribeCount()
       const panel = new AgentPanel(page)
@@ -68,8 +67,8 @@ test.describe(
         type: 'agent_message_done',
         data: {
           message_id: messageId,
-          thread_id: threadId
-        }
+          thread_id: threadId,
+        },
       })
       await panel.expectTurnSettled()
     }
@@ -79,7 +78,7 @@ test.describe(
         .poll(() => subgraphHostWidgets(page, AGENT_SUBGRAPH_HOST_ID))
         .toEqual([
           ['text', expectedText],
-          ['seed', demotedHostDocSeed]
+          ['seed', demotedHostDocSeed],
         ])
     }
 
@@ -104,7 +103,7 @@ test.describe(
 
     for (const { name, storedValues, refused } of [
       { name: 'control: two stored values', storedValues: 2, refused: false },
-      { name: 'three stored values', storedValues: 3, refused: true }
+      { name: 'three stored values', storedValues: 3, refused: true },
     ]) {
       test(name, async ({ page, agentFlagEnabled, toast }) => {
         test.setTimeout(90_000)
@@ -114,13 +113,13 @@ test.describe(
         const host = new HostDoc(
           demotedHostWorkflowId,
           withPositionalHostValues(declaredHostSeed(), storedValues),
-          demotedHostCatalog
+          demotedHostCatalog,
         )
         const hostSocket = new AgentFollowerHostSocket(
           page,
           demotedHostWorkflowId,
           host,
-          'apply'
+          'apply',
         )
         await hostSocket.install()
         const reports: string[] = []
@@ -133,18 +132,18 @@ test.describe(
             await mockAgentTurnApi(page, {
               message_id: demotedHostMessageId,
               thread_id: demotedHostThreadId,
-              workflow_id: demotedHostWorkflowId
+              workflow_id: demotedHostWorkflowId,
             })
-          }
+          },
         })
         const saved = await mockSavedWorkflowPersistence(
           page,
-          demotedHostWorkflowId
+          demotedHostWorkflowId,
         )
         await mockAgentSavedWorkflowSidebarFile(
           page,
           demotedHostWorkflowId,
-          saved
+          saved,
         )
         await loadSeedIntoActiveTab(page, declaredHostSeed())
         await promptAndAttach(
@@ -152,7 +151,7 @@ test.describe(
           hostSocket,
           'Have a look at this workflow',
           demotedHostMessageId,
-          demotedHostThreadId
+          demotedHostThreadId,
         )
         await expectCanvasWidgets(page, demotedHostDocText)
 
@@ -164,7 +163,7 @@ test.describe(
         })
 
         const rejection = toast.withText(
-          enMessages.agent.editRejected.widgetWrite
+          enMessages.agent.editRejected.widgetWrite,
         )
 
         await test.step('edit the promoted text by hand', () => editText(page))
@@ -194,13 +193,13 @@ test.describe(
               op: 'set_node_field',
               node_id: AGENT_SUBGRAPH_HOST_ID,
               field: 'title',
-              value: REOPENED_TITLE
-            }
+              value: REOPENED_TITLE,
+            },
           ])
           const previousGets = saved.servedContentGets()
           await page.reload({ waitUntil: 'domcontentloaded' })
           await expect(topbar.getWorkflowTab(savedName)).toBeVisible({
-            timeout: 30_000
+            timeout: 30_000,
           })
           await topbar.getWorkflowTab(savedName).click()
           await expect
@@ -209,7 +208,7 @@ test.describe(
           await mockAgentTurnApi(page, {
             message_id: REOPENED_MESSAGE_ID,
             thread_id: REOPENED_THREAD_ID,
-            workflow_id: demotedHostWorkflowId
+            workflow_id: demotedHostWorkflowId,
           })
           const panel = new AgentPanel(page)
           await panel.open()
@@ -220,13 +219,13 @@ test.describe(
             hostSocket,
             'Check the reopened workflow',
             REOPENED_MESSAGE_ID,
-            REOPENED_THREAD_ID
+            REOPENED_THREAD_ID,
           )
           const expectedText = refused
             ? demotedHostDocText
             : demotedHostEditedText
           await expect(
-            page.getByText(REOPENED_TITLE, { exact: true })
+            page.getByText(REOPENED_TITLE, { exact: true }),
           ).toBeVisible()
           expect(hostValues(host)).toEqual(expectedValues)
           await expectCanvasWidgets(page, expectedText)
@@ -234,5 +233,5 @@ test.describe(
         })
       })
     }
-  }
+  },
 )

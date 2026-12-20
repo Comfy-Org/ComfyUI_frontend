@@ -19,7 +19,6 @@
 
 <script setup lang="ts">
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
-
 import { useMouse, useRafFn } from '@vueuse/core'
 import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 
@@ -42,7 +41,7 @@ watch(
     if (ghost && position)
       setGhostTransform(`translate(${position.x + 12}px, ${position.y + 12}px)`)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 const { pause, resume } = useRafFn(
@@ -52,7 +51,7 @@ const { pause, resume } = useRafFn(
     if (pos && pos.x === x.value && pos.y === y.value) return
     rafPosition.value = { x: x.value, y: y.value }
   },
-  { immediate: false }
+  { immediate: false },
 )
 
 watch(
@@ -65,6 +64,6 @@ watch(
       rafPosition.value = undefined
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

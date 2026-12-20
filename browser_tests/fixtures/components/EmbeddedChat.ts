@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import type { Locator, Page } from '@playwright/test'
 
 export class EmbeddedChat {
   public readonly region: Locator
@@ -16,7 +15,7 @@ export class EmbeddedChat {
     this.entries = this.conversation.getByRole('article')
     this.message = this.region.getByRole('textbox', {
       name: 'Message',
-      exact: true
+      exact: true,
     })
     this.send = this.region.getByRole('button', { name: 'Send', exact: true })
     this.status = this.region.getByRole('status')
@@ -30,7 +29,7 @@ export class EmbeddedChat {
         async () => {
           const [promptBox, replyBox] = await Promise.all([
             promptText.boundingBox(),
-            replyText.boundingBox()
+            replyText.boundingBox(),
           ])
           return (
             promptBox &&
@@ -38,12 +37,12 @@ export class EmbeddedChat {
               promptStartsRightOfReply: promptBox.x > replyBox.x,
               sameRightEdge:
                 Math.abs(
-                  promptBox.x + promptBox.width - (replyBox.x + replyBox.width)
-                ) < 1
+                  promptBox.x + promptBox.width - (replyBox.x + replyBox.width),
+                ) < 1,
             }
           )
         },
-        { message: `"${prompt}" sits on the right, "${reply}" on the left` }
+        { message: `"${prompt}" sits on the right, "${reply}" on the left` },
       )
       .toEqual({ promptStartsRightOfReply: true, sameRightEdge: true })
   }

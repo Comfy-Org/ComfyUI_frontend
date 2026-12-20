@@ -1,9 +1,9 @@
 import { hasAppliedOp, linksMap, nodesMap } from '@comfyorg/comfy-multi-player'
 import type { Op } from '@comfyorg/comfy-multi-player'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type * as Y from 'yjs'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import { recordDevEvent } from './crdtLog'
 import { DocChangeCollector } from './docChangeCollector'
@@ -15,21 +15,22 @@ import { isLiveAgentUpdate } from './layoutFollowerBridge'
 import {
   LiveGraphApplier,
   readDocLink,
-  readDocWidgetValue
+  readDocWidgetValue,
 } from './liveGraphApplier'
 import type {
   ApplyMode,
+  ApplyResult,
   FrameChanges,
   LiveGraphApplierDeps,
   NodeChange,
-  RemoteApplyContext
+  RemoteApplyContext,
 } from './liveGraphApplier'
 import { LocalWidgetWrites } from './localWidgetWrites'
 import {
   addressedLinkInputs,
   changesForRejectedOps,
   linkInputKey,
-  withoutOwnedInputs
+  withoutOwnedInputs,
 } from './rejectedOpChanges'
 import type { OwnsLinkInput } from './rejectedOpChanges'
 import { hasReadableSchema } from './schemaGuard'
@@ -47,6 +48,7 @@ interface BoundTarget {
   collector: DocChangeCollector
   reportedPendingNodes: Map<string, NodeChange>
   failedProjections: FailedProjection[]
+  unreportedCreatedNodeIds: NodeId[]
   deferred: 'none' | 'catch-up' | 'stored' | 'mixed'
 }
 
@@ -75,7 +77,13 @@ export type FrameOutcome =
       nodes: DocNodeDelta
       createdNodeIds: NodeId[]
       failureCount: number
+      failureKinds: ApplyResult['failureKinds']
     }
+
+type RetryOutcome = Pick<
+  Extract<FrameOutcome, { applied: true }>,
+  'applied' | 'createdNodeIds' | 'failureCount'
+>
 
 const EMPTY_DELTA: DocNodeDelta = { added: [], removed: [] }
 
@@ -114,7 +122,7 @@ function hasFrameChanges(changes: FrameChanges): boolean {
     changes.interiorDeletes,
     changes.interiorAdds,
     changes.interiorLinkAdds,
-    changes.groups
+    changes.groups,
   ]
   return collections.some((collection) => collection && collection.size > 0)
 }
@@ -122,8 +130,8 @@ function hasFrameChanges(changes: FrameChanges): boolean {
 function pendingNodeDelta(target: BoundTarget, changes: FrameChanges) {
   const frameNodes = new Map(
     [...changes.nodes].filter(
-      ([id, change]) => target.reportedPendingNodes.get(id) !== change
-    )
+      ([id, change]) => target.reportedPendingNodes.get(id) !== change,
+    ),
   )
   target.reportedPendingNodes = new Map(changes.nodes)
   return docNodeDelta({ ...changes, nodes: frameNodes })
@@ -150,7 +158,7 @@ export class AgentCrdtProjection {
 
   constructor(
     private readonly getGraph: () => LGraph | null,
-    deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {}
+    deps: Omit<LiveGraphApplierDeps, 'getGraph' | 'holdsLocalWrite'> = {},
   ) {
     this.applier = new LiveGraphApplier({
       ...deps,
@@ -163,7 +171,7 @@ export class AgentCrdtProjection {
         if (held) {
           recordDevEvent('local_widget_write_held', {
             node_id: nodeId,
-            name: widget
+            name: widget,
           })
         }
         return held ?? false
@@ -178,13 +186,13 @@ export class AgentCrdtProjection {
         if (!links.has(key)) {
           recordDevEvent('local_link_write_held', {
             node_id: input.nodeId,
-            name: input.inputName
+            name: input.inputName,
           })
         }
         links.set(key, { nodeId: input.nodeId, inputName: input.inputName })
         this.heldLinks.set(workflowId, links)
         return held
-      }
+      },
     })
   }
 
@@ -195,7 +203,7 @@ export class AgentCrdtProjection {
    */
   noteLocalWrites(
     operations: readonly GraphOperation[],
-    workflowId: string
+    workflowId: string,
   ): void {
     const writes = this.localWrites.get(workflowId) ?? new LocalWidgetWrites()
     writes.note(operations)
@@ -206,7 +214,7 @@ export class AgentCrdtProjection {
   settleLocalWrites({
     operations,
     workflowId,
-    readBack = false
+    readBack = false,
   }: SettleLocalWritesOptions): Extract<
     FrameOutcome,
     { applied: true }
@@ -221,7 +229,7 @@ export class AgentCrdtProjection {
     if (missed.length === 0) return null
     return this.apply(workflowId, target, changesForRejectedOps(doc, missed), {
       actor: 'agent:settle',
-      opIds: []
+      opIds: [],
     })
   }
 
@@ -234,7 +242,7 @@ export class AgentCrdtProjection {
   replayHeldLinks(
     workflowId: string,
     input: HeldLinkTarget,
-    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS
+    ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
   ): Extract<FrameOutcome, { applied: true }> | null {
     const target = this.targets.get(workflowId)
     if (!target || !this.getGraph()) return null
@@ -243,20 +251,20 @@ export class AgentCrdtProjection {
       workflowId,
       doc,
       (_, link) =>
-        link.nodeId === input.nodeId && link.inputName === input.inputName
+        link.nodeId === input.nodeId && link.inputName === input.inputName,
     )
     const links = withoutOwnedInputs(doc, held, ownsInput)
     if (links.size === 0) return null
     return this.apply(workflowId, target, linkChanges(links), {
       actor: 'agent:settle',
-      opIds: []
+      opIds: [],
     })
   }
 
   private takeHeldLinks(
     workflowId: string,
     doc: Y.Doc,
-    matches: (key: string, link: HeldLinkTarget) => boolean
+    matches: (key: string, link: HeldLinkTarget) => boolean,
   ): Set<string> {
     const held = this.heldLinks.get(workflowId)
     if (!held) return new Set()
@@ -277,7 +285,8 @@ export class AgentCrdtProjection {
       collector: new DocChangeCollector(follower.doc),
       reportedPendingNodes: new Map(),
       failedProjections: [],
-      deferred: 'none'
+      unreportedCreatedNodeIds: [],
+      deferred: 'none',
     })
   }
 
@@ -295,7 +304,7 @@ export class AgentCrdtProjection {
    */
   applyFrame(
     update: DocUpdate &
-      Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>
+      Partial<Pick<ClassifiedDocUpdate, 'catchUp' | 'beforeSubscribeAck'>>,
   ): FrameOutcome {
     const target = this.targets.get(update.workflowId)
     if (!target) return { applied: false, nodes: EMPTY_DELTA }
@@ -322,9 +331,9 @@ export class AgentCrdtProjection {
         opIds: update.opIds?.filter((id) => id.length > 0) ?? [],
         liveAgentTurn: isLiveAgentUpdate(update),
         catchUp,
-        storedBeforeAck: !mixed && !catchUp
+        storedBeforeAck: !mixed && !catchUp,
       },
-      this.takeApplyMode(update.workflowId)
+      this.takeApplyMode(update.workflowId),
     )
   }
 
@@ -346,39 +355,42 @@ export class AgentCrdtProjection {
       target,
       target.collector.take(),
       { actor: 'agent-collected', opIds: [], catchUp, storedBeforeAck },
-      this.takeApplyMode(workflowId)
+      this.takeApplyMode(workflowId),
     )
   }
 
-  /** Replays failed frames oldest first until one fails again. */
-  retryFailed(workflowId: string): {
-    applied: true
-    createdNodeIds: NodeId[]
-    failureCount: number
-  } | null {
+  /** Replays every failed frame oldest first; frames that fail again stay queued. */
+  retryFailed(workflowId: string): RetryOutcome | null {
     const target = this.targets.get(workflowId)
     if (!target || target.failedProjections.length === 0 || !this.getGraph())
       return null
-    const createdNodeIds: NodeId[] = []
-    while (target.failedProjections.length > 0) {
-      const failed = target.failedProjections[0]
-      const outcome = this.project(
-        workflowId,
-        target,
-        changesAgainstDoc(target.follower.doc, failed.changes),
-        failed.context,
-        failed.mode
-      )
-      createdNodeIds.push(...outcome.createdNodeIds)
-      if (outcome.failureCount > 0)
-        return {
-          applied: true,
-          createdNodeIds,
-          failureCount: outcome.failureCount
-        }
-      target.failedProjections.shift()
+    const createdNodeIds = target.unreportedCreatedNodeIds.splice(0)
+    let failureCount = 0
+    let completed = false
+    const stillFailing: FailedProjection[] = []
+    const queued = target.failedProjections.splice(0)
+    let index = 0
+    try {
+      for (; index < queued.length; index++) {
+        const failed = queued[index]
+        const outcome = this.project(
+          workflowId,
+          target,
+          changesAgainstDoc(target.follower.doc, failed.changes),
+          failed.context,
+          failed.mode,
+        )
+        createdNodeIds.push(...outcome.createdNodeIds)
+        if (outcome.failureCount === 0) continue
+        failureCount += outcome.failureCount
+        stillFailing.push(failed)
+      }
+      completed = true
+    } finally {
+      if (!completed) target.unreportedCreatedNodeIds.push(...createdNodeIds)
+      target.failedProjections.unshift(...stillFailing, ...queued.slice(index))
     }
-    return { applied: true, createdNodeIds, failureCount: 0 }
+    return { applied: true, createdNodeIds, failureCount }
   }
 
   hasPendingFailure(workflowId: string): boolean {
@@ -397,7 +409,7 @@ export class AgentCrdtProjection {
     workflowId: string,
     ops: readonly Op[],
     ownsInput: OwnsLinkInput = NO_OWNED_INPUTS,
-    newer: readonly Op[] = []
+    newer: readonly Op[] = [],
   ): FrameOutcome {
     this.settleLocalWrites({ operations: ops, workflowId })
     const target = this.targets.get(workflowId)
@@ -407,7 +419,7 @@ export class AgentCrdtProjection {
     const rejected = changesForRejectedOps(doc, ops, ownsInput, {
       newer,
       docInteriorId: (definitionId, liveId, docTypes) =>
-        this.applier.docInteriorId(definitionId, liveId, docTypes)
+        this.applier.docInteriorId(definitionId, liveId, docTypes),
     })
     const addressed = addressedLinkInputs(ops)
     const held = this.takeHeldLinks(workflowId, doc, (key) => {
@@ -421,12 +433,12 @@ export class AgentCrdtProjection {
       ...rejected,
       links: new Set([
         ...rejected.links,
-        ...withoutOwnedInputs(doc, held, ownsInput)
-      ])
+        ...withoutOwnedInputs(doc, held, ownsInput),
+      ]),
     }
     return this.apply(workflowId, target, changes, {
       actor: 'agent:revert',
-      opIds: ops.map((op) => op.op_id)
+      opIds: ops.map((op) => op.op_id),
     })
   }
 
@@ -443,6 +455,7 @@ export class AgentCrdtProjection {
     target?.reportedPendingNodes.clear()
     if (target) {
       target.failedProjections.length = 0
+      target.unreportedCreatedNodeIds.length = 0
       target.deferred = 'none'
     }
     this.replacedLineages.add(workflowId)
@@ -468,7 +481,7 @@ export class AgentCrdtProjection {
     this.localWrites
       .get(workflowId)
       ?.settleAgainst((nodeId, widget) =>
-        readDocWidgetValue(target.follower.doc, nodeId, widget)
+        readDocWidgetValue(target.follower.doc, nodeId, widget),
       )
     return docNodeDelta(changes)
   }
@@ -486,7 +499,7 @@ export class AgentCrdtProjection {
     target: BoundTarget,
     changes: FrameChanges,
     context: RemoteApplyContext,
-    mode: ApplyMode = 'merge'
+    mode: ApplyMode = 'merge',
   ): Extract<FrameOutcome, { applied: true }> {
     const outcome = this.project(workflowId, target, changes, context, mode)
     if (outcome.failureCount > 0)
@@ -499,17 +512,17 @@ export class AgentCrdtProjection {
     target: BoundTarget,
     changes: FrameChanges,
     context: RemoteApplyContext,
-    mode: ApplyMode
+    mode: ApplyMode,
   ): Extract<FrameOutcome, { applied: true }> {
     const previous = this.projectingWorkflowId
     this.projectingWorkflowId = workflowId
-    const { createdNodeIds, failureCount } = (() => {
+    const { createdNodeIds, failureCount, failureKinds } = (() => {
       try {
         return this.applier.applyChanges(
           target.follower.doc,
           changes,
           context,
-          mode
+          mode,
         )
       } finally {
         this.projectingWorkflowId = previous
@@ -518,7 +531,7 @@ export class AgentCrdtProjection {
     if (createdNodeIds.length > 0) {
       recordDevEvent('agent_node_adapters_materialized', {
         workflowId,
-        nodeIds: createdNodeIds
+        nodeIds: createdNodeIds,
       })
     }
     return {
@@ -526,7 +539,8 @@ export class AgentCrdtProjection {
       hadChanges: mode === 'replace' || hasFrameChanges(changes),
       nodes: docNodeDelta(changes),
       createdNodeIds,
-      failureCount
+      failureCount,
+      failureKinds,
     }
   }
 }

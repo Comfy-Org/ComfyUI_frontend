@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import ProjectCustomBuildField from '@/platform/workspace/projects/ProjectCustomBuildField.vue'
 
 const Host = defineComponent({
   components: { ProjectCustomBuildField },
@@ -16,7 +16,7 @@ const Host = defineComponent({
   template: `<div>
     <ProjectCustomBuildField v-model="added" :own-builds-only="false" :disabled="disabled" />
     <output data-testid="added">{{ added }}</output>
-  </div>`
+  </div>`,
 })
 
 const i18n = createI18n({
@@ -24,14 +24,14 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 function renderField(props: { disabled?: boolean } = {}) {
   const user = userEvent.setup()
   render(Host, {
     props,
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return user
 }
@@ -45,14 +45,14 @@ describe('ProjectCustomBuildField', () => {
     renderField()
 
     const group = screen.getByRole('group', {
-      name: 'projects.form.customBuild'
+      name: 'projects.form.customBuild',
     })
     const add = screen.getByRole('button', {
-      name: 'projects.form.customBuildAdd'
+      name: 'projects.form.customBuildAdd',
     })
     expect(group).toContainElement(add)
     expect(add).toHaveAccessibleDescription(
-      'projects.form.customBuildCloudHint'
+      'projects.form.customBuildCloudHint',
     )
   })
 
@@ -60,23 +60,23 @@ describe('ProjectCustomBuildField', () => {
     const user = renderField()
 
     await user.click(
-      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' }),
     )
     expect(screen.getByTestId('added')).toHaveTextContent('true')
     expect(
       screen.getByRole('button', {
-        name: 'projects.form.customBuildRemoveLabel'
-      })
+        name: 'projects.form.customBuildRemoveLabel',
+      }),
     ).toHaveFocus()
 
     await user.click(
       screen.getByRole('button', {
-        name: 'projects.form.customBuildRemoveLabel'
-      })
+        name: 'projects.form.customBuildRemoveLabel',
+      }),
     )
     expect(screen.getByTestId('added')).toHaveTextContent('false')
     expect(
-      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' }),
     ).toHaveFocus()
   })
 
@@ -84,7 +84,7 @@ describe('ProjectCustomBuildField', () => {
     renderField({ disabled: true })
 
     expect(
-      screen.getByRole('button', { name: 'projects.form.customBuildAdd' })
+      screen.getByRole('button', { name: 'projects.form.customBuildAdd' }),
     ).toBeDisabled()
   })
 

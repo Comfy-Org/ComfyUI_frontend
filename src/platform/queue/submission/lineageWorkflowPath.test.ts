@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import {
   clearProjectWorkflowMeta,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
 
 import { lineageWorkflowPath } from './lineageWorkflowPath'
@@ -27,10 +27,10 @@ describe('lineageWorkflowPath', () => {
       workflow: new ComfyWorkflow({
         path: 'workflows/Unsaved Workflow.json',
         modified: 0,
-        size: -1
-      })
+        size: -1,
+      }),
     },
-    { case: 'there is no workflow', workflow: undefined }
+    { case: 'there is no workflow', workflow: undefined },
   ])('reports nothing when $case', ({ workflow }) => {
     expect(lineageWorkflowPath(workflow)).toBeUndefined()
   })
@@ -40,7 +40,7 @@ describe('lineageWorkflowPath', () => {
     setProjectWorkflowMeta(workflow.instanceId, {
       id: 'wf-1',
       projectId: 'project-1',
-      latestVersion: 1
+      latestVersion: 1,
     })
     expect(lineageWorkflowPath(workflow)).toBeUndefined()
   })

@@ -129,7 +129,7 @@ export type CopySegment<Key extends string> =
  */
 export function splitPlaceholders<Key extends string>(
   text: string,
-  keys: readonly Key[]
+  keys: readonly Key[],
 ): CopySegment<Key>[] {
   const pattern = new RegExp(`\\{(${keys.join('|')})\\}`, 'g')
   const segments: CopySegment<Key>[] = []

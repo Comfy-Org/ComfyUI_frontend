@@ -1,10 +1,10 @@
 import { computed, onMounted, watch } from 'vue'
 
 import { useNodePricing } from '@/composables/node/useNodePricing'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useApp } from '@/scripts/appInstance'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { installNodeBadges } from '@/systems/badgeSystem'
 
 /**
@@ -17,7 +17,7 @@ export const useNodeBadge = () => {
   const canvasStore = useCanvasStore()
 
   const showApiPricingBadge = computed(() =>
-    settingStore.get('Comfy.NodeBadge.ShowApiPricing')
+    settingStore.get('Comfy.NodeBadge.ShowApiPricing'),
   )
 
   watch(
@@ -25,11 +25,11 @@ export const useNodeBadge = () => {
       () => settingStore.get('Comfy.NodeBadge.NodeSourceBadgeMode'),
       () => settingStore.get('Comfy.NodeBadge.NodeIdBadgeMode'),
       () => settingStore.get('Comfy.NodeBadge.NodeLifeCycleBadgeMode'),
-      showApiPricingBadge
+      showApiPricingBadge,
     ],
     () => {
       canvasStore.canvas?.setDirty(true, true)
-    }
+    },
   )
 
   onMounted(() => {
@@ -42,7 +42,7 @@ export const useNodeBadge = () => {
       () => {
         if (!showApiPricingBadge.value) return
         canvasStore.canvas?.setDirty(true, true)
-      }
+      },
     )
 
     extensionStore.registerExtension({
@@ -53,9 +53,9 @@ export const useNodeBadge = () => {
           'litegraph:set-graph',
           () => {
             canvasStore.canvas?.setDirty(true, true)
-          }
+          },
         )
-      }
+      },
     })
   })
 }

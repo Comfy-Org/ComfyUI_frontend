@@ -155,7 +155,7 @@ describe('watchForTopupBalanceUpdate', () => {
     watchForTopupBalanceUpdate({
       source,
       onBalanceIncreased,
-      canVerifyReceipt: () => true
+      canVerifyReceipt: () => true,
     })
     returnToApp()
     await vi.advanceTimersByTimeAsync(60_000)
@@ -168,7 +168,7 @@ describe('watchForTopupBalanceUpdate', () => {
     fetchBalance.mockReturnValueOnce(
       new Promise((resolve) => {
         finish = resolve
-      })
+      }),
     )
     const onBalanceIncreased = vi
       .fn<() => Promise<'retry' | void>>()
@@ -177,7 +177,7 @@ describe('watchForTopupBalanceUpdate', () => {
     watchForTopupBalanceUpdate({
       source,
       onBalanceIncreased,
-      canVerifyReceipt: () => true
+      canVerifyReceipt: () => true,
     })
     returnToApp()
     await vi.advanceTimersByTimeAsync(2_000)
@@ -201,7 +201,7 @@ describe('watchForTopupBalanceUpdate', () => {
 
     watchForTopupBalanceUpdate({
       source,
-      onBalanceIncreased: () => Promise.reject(new Error('status down'))
+      onBalanceIncreased: () => Promise.reject(new Error('status down')),
     })
     returnToApp()
     await vi.advanceTimersByTimeAsync(30_000)

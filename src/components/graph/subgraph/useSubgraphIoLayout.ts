@@ -1,12 +1,11 @@
-import { useResizeObserver } from '@vueuse/core'
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
-import type { Ref } from 'vue'
-
 import type {
   Bounds,
   PointTuple,
-  Size2D as Size
+  Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { useResizeObserver } from '@vueuse/core'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import type { Ref } from 'vue'
 
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
@@ -34,7 +33,7 @@ function portHitRect(port: Element, origin: DOMRect, scale: number): Bounds {
 export function useSubgraphIoLayout(
   ioNode: () => SubgraphIoNode,
   element: Readonly<Ref<HTMLElement | null>>,
-  slots: () => SubgraphIoNode['allSlots']
+  slots: () => SubgraphIoNode['allSlots'],
 ) {
   const canvasStore = useCanvasStore()
   const { shouldRenderVueNodes } = useVueFeatureFlags()
@@ -44,7 +43,7 @@ export function useSubgraphIoLayout(
     const [width, height] = ioNode().size
     return {
       '--node-width': `${Math.max(MIN_NODE_WIDTH, width)}px`,
-      '--node-height': `${height}px`
+      '--node-height': `${height}px`,
     }
   })
 
@@ -59,7 +58,7 @@ export function useSubgraphIoLayout(
     layoutStore.reportContentSize(
       graphId,
       node.id,
-      override ?? { width: panel.offsetWidth, height: panel.offsetHeight }
+      override ?? { width: panel.offsetWidth, height: panel.offsetHeight },
     )
     layoutStore.updateNodeSlotOffsets(
       graphId,
@@ -70,9 +69,9 @@ export function useSubgraphIoLayout(
         bounds: portHitRect(
           row.querySelector('[data-port-anchor]') ?? row,
           panelRect,
-          scale
-        )
-      }))
+          scale,
+        ),
+      })),
     )
     node.arrange()
     canvasStore.canvas?.setDirty(true, true)
@@ -85,19 +84,19 @@ export function useSubgraphIoLayout(
 
   useResizeObserver(
     () => [element.value, ...rows.value],
-    () => report()
+    () => report(),
   )
   watch(
     [element, slots, shouldRenderVueNodes],
     () => {
       rows.value = [
         ...(element.value?.querySelectorAll<HTMLElement>(
-          '[data-subgraph-port]'
-        ) ?? [])
+          '[data-subgraph-port]',
+        ) ?? []),
       ]
       report()
     },
-    { flush: 'post', immediate: true }
+    { flush: 'post', immediate: true },
   )
 
   watch(
@@ -110,12 +109,12 @@ export function useSubgraphIoLayout(
           syncWithCanvas(canvas)
           const [x, y] = ioNode().boundingRect
           setTransform(
-            `translate(${(x + camera.x) * camera.z}px, ${(y + camera.y) * camera.z}px) scale(${camera.z})`
+            `translate(${(x + camera.x) * camera.z}px, ${(y + camera.y) * camera.z}px) scale(${camera.z})`,
           )
-        })
+        }),
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   let resizeOrigin: PointTuple = [0, 0]

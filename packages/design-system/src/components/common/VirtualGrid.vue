@@ -24,7 +24,7 @@ import {
   usePointer,
   useScroll,
   watchDebounced,
-  whenever
+  whenever,
 } from '@vueuse/core'
 import { clamp } from 'es-toolkit/compat'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -52,7 +52,7 @@ const {
   defaultItemHeight = 200,
   onLoadMore,
   canLoadMore = false,
-  revealIndex = -1
+  revealIndex = -1,
 } = defineProps<{
   items: readonly (T & HasKeyOrId)[]
   /** Lays out the grid; its `gridTemplateColumns` decides how many items share a row. */
@@ -74,17 +74,17 @@ const container = ref<HTMLElement | null>(null)
 const grid = ref<HTMLElement | null>(null)
 const { width, height } = useElementSize(container)
 const { y: scrollY } = useScroll(container, {
-  eventListenerOptions: { passive: true }
+  eventListenerOptions: { passive: true },
 })
 const {
   x: pointerX,
   y: pointerY,
-  isInside: isPointerInside
+  isInside: isPointerInside,
 } = usePointer({ target: container })
 
 const viewRows = computed(() => Math.ceil(height.value / rowPitch.value))
 const offsetRows = computed(() =>
-  Math.floor(Math.max(0, scrollY.value - rowTop.value) / rowPitch.value)
+  Math.floor(Math.max(0, scrollY.value - rowTop.value) / rowPitch.value),
 )
 const isValidGrid = computed(() => height.value && width.value && items?.length)
 
@@ -100,17 +100,17 @@ const state = computed(() => {
   return { start, end }
 })
 const renderedItems = computed(() =>
-  isValidGrid.value ? items.slice(state.value.start, state.value.end) : []
+  isValidGrid.value ? items.slice(state.value.start, state.value.end) : [],
 )
 
 function rowsToHeight(itemsCount: number): string {
   return `${Math.ceil(itemsCount / cols.value) * rowPitch.value}px`
 }
 const topSpacerStyle = computed<CSSProperties>(() => ({
-  height: rowsToHeight(state.value.start)
+  height: rowsToHeight(state.value.start),
 }))
 const bottomSpacerStyle = computed<CSSProperties>(() => ({
-  height: rowsToHeight(items.length - state.value.end)
+  height: rowsToHeight(items.length - state.value.end),
 }))
 
 const distance = 2 * defaultItemHeight * (1 + bufferRows)
@@ -119,7 +119,7 @@ useInfiniteScroll(
   async () => {
     await onLoadMore?.()
   },
-  { canLoadMore: () => canLoadMore, distance }
+  { canLoadMore: () => canLoadMore, distance },
 )
 
 const revealKey = computed(() => {
@@ -148,7 +148,7 @@ function measureGrid(): void {
     rowPitch: itemRect.height + pixels(style.rowGap),
     itemHeight: itemRect.height,
     trackLeft: itemRect.left - el.getBoundingClientRect().left,
-    stride: itemRect.width + pixels(style.columnGap)
+    stride: itemRect.width + pixels(style.columnGap),
   }
 }
 
@@ -175,23 +175,23 @@ function revealItem(): void {
   el.scrollTop = scrollTopToShow(
     {
       top: rowTop.value + row * rowPitch.value,
-      height: metrics.value.itemHeight
+      height: metrics.value.itemHeight,
     },
-    { scrollTop: el.scrollTop, viewHeight: el.clientHeight }
+    { scrollTop: el.scrollTop, viewHeight: el.clientHeight },
   )
 }
 
 watch([grid, () => gridStyle, () => items], measureGrid, { flush: 'post' })
 watchDebounced([width, height], measureGrid, {
   debounce: resizeDebounce,
-  flush: 'post'
+  flush: 'post',
 })
 watch(
   metrics,
   (next, prev) => {
     if (next && prev) keepFocusedItemInPlace(next, prev)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 whenever(() => metrics.value && revealKey.value, revealItem, { flush: 'post' })
 </script>

@@ -1,26 +1,24 @@
-import { getActivePinia } from 'pinia'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
-import { createI18n } from 'vue-i18n'
-
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import { resolveRunErrorMessage } from '@/platform/workflowErrors/errorCatalog/errorMessageResolver'
+import { api } from '@/scripts/api'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { validationError } from '@/utils/__tests__/nodeErrorHelpers'
 
 import ErrorNodeCard from './ErrorNodeCard.vue'
 import type { ErrorCardData } from './types'
-import { api } from '@/scripts/api'
 
 const mockGenerateErrorReport = vi.fn(
-  (_data?: unknown) => '# ComfyUI Error Report\n...'
+  (_data?: unknown) => '# ComfyUI Error Report\n...',
 )
 
 vi.mock(import('@/scripts/api'))
@@ -28,7 +26,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 
 vi.mock(import('@/utils/errorReportUtil'), () => ({
-  generateErrorReport: (data: unknown) => mockGenerateErrorReport(data)
+  generateErrorReport: (data: unknown) => mockGenerateErrorReport(data),
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
@@ -55,7 +53,7 @@ describe('ErrorNodeCard.vue', () => {
         pytorch_version: '2.1.0',
         ram_total: 32000,
         ram_free: 16000,
-        argv: ['--listen']
+        argv: ['--listen'],
       },
       devices: [
         {
@@ -65,9 +63,9 @@ describe('ErrorNodeCard.vue', () => {
           vram_total: 24000,
           vram_free: 12000,
           torch_vram_total: 24000,
-          torch_vram_free: 12000
-        }
-      ]
+          torch_vram_free: 12000,
+        },
+      ],
     }
 
     i18n = createI18n({
@@ -80,7 +78,7 @@ describe('ErrorNodeCard.vue', () => {
             details: 'Details',
             findIssues: 'Find Issues',
             findOnGithub: 'Find on GitHub',
-            getHelpAction: 'Get Help'
+            getHelpAction: 'Get Help',
           },
           rightSidePanel: {
             locateNode: 'Locate Node',
@@ -88,13 +86,13 @@ describe('ErrorNodeCard.vue', () => {
             errorLog: 'Error log',
             findOnGithubTooltip: 'Search GitHub issues for related problems',
             getHelpTooltip:
-              'Report this error and we\u0027ll help you resolve it'
+              'Report this error and we\u0027ll help you resolve it',
           },
           issueReport: {
-            helpFix: 'Help Fix This'
-          }
-        }
-      }
+            helpFix: 'Help Fix This',
+          },
+        },
+      },
     })
   })
 
@@ -107,15 +105,15 @@ describe('ErrorNodeCard.vue', () => {
       global: {
         plugins: [i18n, getActivePinia()!],
         stubs: {
-          TransitionCollapse: { template: '<div><slot /></div>' }
-        }
-      }
+          TransitionCollapse: { template: '<div><slot /></div>' },
+        },
+      },
     })
     return { container, user, onCopyToClipboard, onLocateNode }
   }
 
   async function toggleRuntimeDetails(
-    user: ReturnType<typeof userEvent.setup>
+    user: ReturnType<typeof userEvent.setup>,
   ) {
     await user.click(screen.getByRole('button', { name: /Details/ }))
   }
@@ -133,9 +131,9 @@ describe('ErrorNodeCard.vue', () => {
           message: 'RuntimeError: CUDA out of memory',
           details: 'Traceback line 1\nTraceback line 2',
           isRuntimeError: true,
-          exceptionType: 'RuntimeError'
-        }
-      ]
+          exceptionType: 'RuntimeError',
+        },
+      ],
     }
   }
 
@@ -148,9 +146,9 @@ describe('ErrorNodeCard.vue', () => {
           message: 'Server Error: No outputs',
           details: 'Error details',
           displayMessage:
-            'The workflow does not contain any output nodes to produce a result.'
-        }
-      ]
+            'The workflow does not contain any output nodes to produce a result.',
+        },
+      ],
     }
   }
 
@@ -160,7 +158,7 @@ describe('ErrorNodeCard.vue', () => {
       'model',
       {},
       'Required input is missing',
-      'model'
+      'model',
     )
 
     return {
@@ -173,10 +171,10 @@ describe('ErrorNodeCard.vue', () => {
           ...resolveRunErrorMessage({
             kind: 'node_validation',
             error,
-            nodeDisplayName
-          })
-        }
-      ]
+            nodeDisplayName,
+          }),
+        },
+      ],
     }
   }
 
@@ -196,20 +194,20 @@ describe('ErrorNodeCard.vue', () => {
     const detailsRegion = screen.getByRole('region', { name: 'Error log' })
     expect(detailsButton).toHaveAttribute(
       'aria-controls',
-      detailsRegion.getAttribute('id')
+      detailsRegion.getAttribute('id'),
     )
     expect(screen.getByText(/ComfyUI Error Report/)).toBeInTheDocument()
     expect(screen.getByText(/System Information/)).toBeInTheDocument()
     expect(screen.getByText(/OS: Linux/)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Find on GitHub/ })
+      screen.getByRole('button', { name: /Find on GitHub/ }),
     ).toBeInTheDocument()
 
     await toggleRuntimeDetails(user)
 
     expect(screen.queryByText(/ComfyUI Error Report/)).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: /Find on GitHub/ })
+      screen.queryByRole('button', { name: /Find on GitHub/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -226,7 +224,7 @@ describe('ErrorNodeCard.vue', () => {
 
     expect(screen.getByRole('button', { name: 'KSampler' })).toHaveAttribute(
       'title',
-      'KSampler'
+      'KSampler',
     )
   })
 
@@ -234,7 +232,7 @@ describe('ErrorNodeCard.vue', () => {
     renderCard(makeRuntimeErrorCard())
 
     expect(
-      screen.getByRole('button', { name: 'Locate KSampler' })
+      screen.getByRole('button', { name: 'Locate KSampler' }),
     ).toBeInTheDocument()
   })
 
@@ -272,9 +270,9 @@ describe('ErrorNodeCard.vue', () => {
           displayMessage:
             'Required input slots have no connection feeding them.',
           displayDetails: 'KSampler is missing a required input: model',
-          displayItemLabel: 'KSampler - model'
-        }
-      ]
+          displayItemLabel: 'KSampler - model',
+        },
+      ],
     })
 
     await waitFor(() => {
@@ -284,11 +282,11 @@ describe('ErrorNodeCard.vue', () => {
     expect(screen.queryByText('Missing connection')).not.toBeInTheDocument()
     expect(
       screen.queryByText(
-        'Required input slots have no connection feeding them.'
-      )
+        'Required input slots have no connection feeding them.',
+      ),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByText('KSampler is missing a required input: model')
+      screen.queryByText('KSampler is missing a required input: model'),
     ).not.toBeInTheDocument()
   })
 
@@ -301,7 +299,7 @@ describe('ErrorNodeCard.vue', () => {
 
   it('renders script-like node names as literal text', () => {
     const { container } = renderCard(
-      makeValidationErrorCard('<script>x</script>')
+      makeValidationErrorCard('<script>x</script>'),
     )
 
     expect(container.textContent).toContain('<script>x</script>')
@@ -322,7 +320,7 @@ describe('ErrorNodeCard.vue', () => {
 
     expect(onCopyToClipboard).toHaveBeenCalledTimes(1)
     expect(onCopyToClipboard.mock.calls[0][0]).toContain(
-      '# Full Report Content'
+      '# Full Report Content',
     )
   })
 
@@ -336,8 +334,8 @@ describe('ErrorNodeCard.vue', () => {
     })
     expect(mockGenerateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({
-        serverLogs: 'Failed to retrieve server logs'
-      })
+        serverLogs: 'Failed to retrieve server logs',
+      }),
     )
     expect(screen.getByText(/ComfyUI Error Report/)).toBeInTheDocument()
   })
@@ -369,12 +367,12 @@ describe('ErrorNodeCard.vue', () => {
     expect(openSpy).toHaveBeenCalledWith(
       expect.stringContaining('github.com/Comfy-Org/ComfyUI/issues?q='),
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
     expect(openSpy).toHaveBeenCalledWith(
       expect.stringContaining('CUDA%20out%20of%20memory'),
       expect.any(String),
-      expect.any(String)
+      expect.any(String),
     )
 
     openSpy.mockRestore()
@@ -393,13 +391,13 @@ describe('ErrorNodeCard.vue', () => {
     expect(openSpy).toHaveBeenCalledExactlyOnceWith(
       'https://comfysupport.portal.usepylon.com/forms/report-a-bug',
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
     expect(useTelemetry()?.trackHelpResourceClicked).toHaveBeenCalledWith(
       expect.objectContaining({
         resource_type: 'help_feedback',
-        source: 'error_dialog'
-      })
+        source: 'error_dialog',
+      }),
     )
 
     openSpy.mockRestore()
@@ -413,8 +411,8 @@ describe('ErrorNodeCard.vue', () => {
     })
     expect(mockGenerateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({
-        exceptionType: 'RuntimeError'
-      })
+        exceptionType: 'RuntimeError',
+      }),
     )
   })
 
@@ -428,9 +426,9 @@ describe('ErrorNodeCard.vue', () => {
         {
           message: 'Unknown error occurred',
           details: 'Some traceback',
-          isRuntimeError: true
-        }
-      ]
+          isRuntimeError: true,
+        },
+      ],
     }
 
     renderCard(card)
@@ -440,8 +438,8 @@ describe('ErrorNodeCard.vue', () => {
     })
     expect(mockGenerateErrorReport).toHaveBeenCalledWith(
       expect.objectContaining({
-        exceptionType: 'Runtime Error'
-      })
+        exceptionType: 'Runtime Error',
+      }),
     )
   })
 

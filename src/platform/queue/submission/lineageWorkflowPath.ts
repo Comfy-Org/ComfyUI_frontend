@@ -3,7 +3,7 @@ import { getProjectWorkflowMeta } from '@/platform/workspace/projects/projectWor
 
 /** Saved file path to report for lineage, or undefined when the tab has none to report. */
 export function lineageWorkflowPath(
-  workflow: ComfyWorkflow | undefined
+  workflow: ComfyWorkflow | undefined,
 ): string | undefined {
   if (!workflow?.isPersisted) return undefined
   if (getProjectWorkflowMeta(workflow.instanceId)) return undefined

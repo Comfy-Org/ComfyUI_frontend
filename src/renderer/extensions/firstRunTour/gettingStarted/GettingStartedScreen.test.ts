@@ -1,14 +1,13 @@
-import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
-import { getActivePinia } from 'pinia'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor } from '@testing-library/vue'
-
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { useTemplateWorkflows } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
+import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 import { CURATED_TEMPLATE_IDS, FALLBACK_TEMPLATE_IDS } from './tutorialCards'
@@ -19,14 +18,14 @@ const mocks = vi.hoisted(() => ({
   loadTemplate:
     vi.fn<ReturnType<typeof useTemplateWorkflows>['loadWorkflowTemplate']>(),
 
-  loadingTemplateId: { value: null as string | null }
+  loadingTemplateId: { value: null as string | null },
 }))
 
 vi.mock<unknown>(import('./firstRunEntry'), () => ({
   useFirstRunEntry: () => ({
     dismissGettingStarted: mocks.dismiss,
-    dismissIntoFirstRunTour: mocks.dismissIntoTour
-  })
+    dismissIntoFirstRunTour: mocks.dismissIntoTour,
+  }),
 }))
 
 vi.mock<unknown>(
@@ -39,27 +38,27 @@ vi.mock<unknown>(
         loadWorkflowTemplate: mocks.loadTemplate,
         loadingTemplateId: mocks.loadingTemplateId,
         getTemplateThumbnailUrl: () => 'thumb.png',
-        getTemplateTitle: (template: { name: string }) => template.name
-      })
+        getTemplateTitle: (template: { name: string }) => template.name,
+      }),
     }
-  }
+  },
 )
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const FocusScopeStub = {
   props: ['trapped', 'asChild', 'loop'],
   template:
-    '<div data-testid="focus-scope-stub" :data-trapped="trapped"><slot /></div>'
+    '<div data-testid="focus-scope-stub" :data-trapped="trapped"><slot /></div>',
 }
 
 async function renderScreen({
   stubFocusScope = false,
-  withOpenDialog = false
+  withOpenDialog = false,
 } = {}) {
   const pinia = getActivePinia()!
   if (withOpenDialog) {
@@ -70,8 +69,8 @@ async function renderScreen({
   return render(GettingStartedScreen, {
     global: {
       plugins: [i18n, pinia],
-      stubs: stubFocusScope ? { FocusScope: FocusScopeStub } : {}
-    }
+      stubs: stubFocusScope ? { FocusScope: FocusScopeStub } : {},
+    },
   })
 }
 
@@ -79,8 +78,8 @@ beforeEach(() => {
   vi.mocked(useWorkflowTemplatesStore().getTemplateByName).mockImplementation(
     (name) =>
       useWorkflowTemplatesStore().enhancedTemplates.find(
-        (template) => template.name === name
-      )
+        (template) => template.name === name,
+      ),
   )
 })
 
@@ -88,11 +87,11 @@ describe('GettingStartedScreen', () => {
   beforeEach(() => {
     useWorkflowTemplatesStore().isLoaded = true
     Object.assign(useWorkflowTemplatesStore(), {
-      enhancedTemplates: CURATED_TEMPLATE_IDS.map((name) => ({ name }))
+      enhancedTemplates: CURATED_TEMPLATE_IDS.map((name) => ({ name })),
     })
     mocks.loadTemplate.mockResolvedValue('loaded')
     vi.mocked(
-      useWorkflowTemplatesStore().loadWorkflowTemplates
+      useWorkflowTemplatesStore().loadWorkflowTemplates,
     ).mockResolvedValue(undefined)
     mocks.dismissIntoTour.mockResolvedValue(undefined)
     mocks.loadingTemplateId.value = null
@@ -100,7 +99,7 @@ describe('GettingStartedScreen', () => {
 
   async function pickFirstTemplate() {
     await userEvent.click(
-      screen.getByTestId(`getting-started-card-${CURATED_TEMPLATE_IDS[0]}`)
+      screen.getByTestId(`getting-started-card-${CURATED_TEMPLATE_IDS[0]}`),
     )
   }
 
@@ -112,8 +111,8 @@ describe('GettingStartedScreen', () => {
     await waitFor(() =>
       expect(mocks.loadTemplate).toHaveBeenCalledWith(
         CURATED_TEMPLATE_IDS[0],
-        'default'
-      )
+        'default',
+      ),
     )
     expect(mocks.dismissIntoTour).toHaveBeenCalledWith(CURATED_TEMPLATE_IDS[0])
     expect(mocks.dismiss).not.toHaveBeenCalled()
@@ -124,12 +123,12 @@ describe('GettingStartedScreen', () => {
     mocks.loadingTemplateId.value = CURATED_TEMPLATE_IDS[0]
 
     await userEvent.click(
-      screen.getByTestId(`getting-started-card-${CURATED_TEMPLATE_IDS[1]}`)
+      screen.getByTestId(`getting-started-card-${CURATED_TEMPLATE_IDS[1]}`),
     )
 
     expect(
       mocks.loadTemplate,
-      'a second template loading over the first leaves the tour on the wrong graph'
+      'a second template loading over the first leaves the tour on the wrong graph',
     ).not.toHaveBeenCalled()
   })
 
@@ -148,7 +147,7 @@ describe('GettingStartedScreen', () => {
 
     expect(
       rejections,
-      'the graph is already loaded, so a tour that throws must not escape the click'
+      'the graph is already loaded, so a tour that throws must not escape the click',
     ).toEqual([])
   })
 
@@ -160,15 +159,15 @@ describe('GettingStartedScreen', () => {
           { name: 'skew-b' },
           { name: 'skew-c' },
           { name: 'skew-d' },
-          { name: 'skew-e' }
-        ]
+          { name: 'skew-e' },
+        ],
       })
 
       await renderScreen()
 
       expect(
         screen.getAllByTestId(/^getting-started-card-skew-/),
-        'A loaded catalog sharing none of the pinned ids must still fill the grid, not leave the user on empty space'
+        'A loaded catalog sharing none of the pinned ids must still fill the grid, not leave the user on empty space',
       ).toHaveLength(CURATED_TEMPLATE_IDS.length)
     })
 
@@ -186,18 +185,18 @@ describe('GettingStartedScreen', () => {
             { name: 'popular-b' },
             { name: 'popular-c' },
             { name: 'popular-d' },
-            { name: 'popular-e' }
-          ]
+            { name: 'popular-e' },
+          ],
         })
       })
 
       await renderScreen()
 
       expect(
-        await screen.findAllByTestId(/^getting-started-card-popular-/)
+        await screen.findAllByTestId(/^getting-started-card-popular-/),
       ).toHaveLength(CURATED_TEMPLATE_IDS.length)
       expect(store.resolvePopularTemplates).toHaveBeenCalledWith(
-        CURATED_TEMPLATE_IDS.length
+        CURATED_TEMPLATE_IDS.length,
       )
     })
 
@@ -209,13 +208,13 @@ describe('GettingStartedScreen', () => {
       await renderScreen()
 
       await waitFor(() =>
-        expect(store.resolveTemplatesByName).toHaveBeenCalledOnce()
+        expect(store.resolveTemplatesByName).toHaveBeenCalledOnce(),
       )
       expect(store.loadWorkflowTemplates).not.toHaveBeenCalled()
       await waitFor(() =>
         expect(store.resolvePopularTemplates).toHaveBeenCalledWith(
-          CURATED_TEMPLATE_IDS.length
-        )
+          CURATED_TEMPLATE_IDS.length,
+        ),
       )
     })
 
@@ -227,27 +226,27 @@ describe('GettingStartedScreen', () => {
       vi.mocked(store.resolveTemplatesByName).mockReturnValue(
         new Promise<void>((resolve) => {
           finishLookup = resolve
-        })
+        }),
       )
 
       await renderScreen()
 
       expect(
-        screen.getAllByTestId(/^getting-started-card-skeleton-/)
+        screen.getAllByTestId(/^getting-started-card-skeleton-/),
       ).toHaveLength(CURATED_TEMPLATE_IDS.length)
 
       Object.assign(store, {
-        enhancedTemplates: CURATED_TEMPLATE_IDS.map((name) => ({ name }))
+        enhancedTemplates: CURATED_TEMPLATE_IDS.map((name) => ({ name })),
       })
       finishLookup()
 
       expect(
         await screen.findAllByTestId(
-          new RegExp(`^getting-started-card-${CURATED_TEMPLATE_IDS[0]}$`)
-        )
+          new RegExp(`^getting-started-card-${CURATED_TEMPLATE_IDS[0]}$`),
+        ),
       ).toHaveLength(1)
       expect(
-        screen.queryAllByTestId(/^getting-started-card-skeleton-/)
+        screen.queryAllByTestId(/^getting-started-card-skeleton-/),
       ).toHaveLength(0)
     })
 
@@ -256,8 +255,8 @@ describe('GettingStartedScreen', () => {
         enhancedTemplates: [
           { name: 'catalog-filler' },
           { name: FALLBACK_TEMPLATE_IDS[0] },
-          { name: CURATED_TEMPLATE_IDS[1] }
-        ]
+          { name: CURATED_TEMPLATE_IDS[1] },
+        ],
       })
 
       await renderScreen()
@@ -268,11 +267,11 @@ describe('GettingStartedScreen', () => {
 
       expect(
         ids,
-        'the curated pick is the one the grid was designed around, so it must not be pushed out of the grid by catalog order'
+        'the curated pick is the one the grid was designed around, so it must not be pushed out of the grid by catalog order',
       ).toEqual([
         `getting-started-card-${CURATED_TEMPLATE_IDS[1]}`,
         `getting-started-card-${FALLBACK_TEMPLATE_IDS[0]}`,
-        'getting-started-card-catalog-filler'
+        'getting-started-card-catalog-filler',
       ])
     })
   })
@@ -285,7 +284,7 @@ describe('GettingStartedScreen', () => {
 
       expect(
         mocks.dismiss,
-        'A first-run user must always have a visible way out of the takeover'
+        'A first-run user must always have a visible way out of the takeover',
       ).toHaveBeenCalledExactlyOnceWith('start_blank')
     })
 
@@ -296,7 +295,7 @@ describe('GettingStartedScreen', () => {
 
       expect(
         mocks.dismiss,
-        'Escape must follow the same safe dismissal path as the blank-canvas action'
+        'Escape must follow the same safe dismissal path as the blank-canvas action',
       ).toHaveBeenCalledExactlyOnceWith('escape')
     })
   })
@@ -318,7 +317,7 @@ describe('GettingStartedScreen', () => {
       const takeover = screen.getByRole('dialog')
       expect(
         takeover,
-        'stealing focus on mount would pull the user out of the open dialog (desktop sign-in approval)'
+        'stealing focus on mount would pull the user out of the open dialog (desktop sign-in approval)',
       ).not.toHaveFocus()
       expect(takeover.getAttribute('aria-modal')).toBe('false')
     })
@@ -332,19 +331,19 @@ describe('GettingStartedScreen', () => {
       expect(trapped()).toBe('true')
 
       const dialog = dialogStore.showDialog({
-        component: { template: '<div />' }
+        component: { template: '<div />' },
       })
       await nextTick()
       expect(
         trapped(),
-        'a trapped takeover under an open dialog (desktop sign-in approval, invite links) makes the dialog unreachable'
+        'a trapped takeover under an open dialog (desktop sign-in approval, invite links) makes the dialog unreachable',
       ).toBe('false')
 
       dialogStore.closeDialog({ key: dialog.key })
       await nextTick()
       expect(
         trapped(),
-        'the takeover must re-arm once the dialog stack empties'
+        'the takeover must re-arm once the dialog stack empties',
       ).toBe('true')
     })
   })
@@ -359,11 +358,11 @@ describe('GettingStartedScreen', () => {
         await pickFirstTemplate()
 
         expect(
-          await screen.findByText(enMessages.gettingStarted.templateFailed)
+          await screen.findByText(enMessages.gettingStarted.templateFailed),
         ).toBeVisible()
         expect(
           mocks.dismissIntoTour,
-          'A failed load must not dismiss the screen; the user would be left on a bare canvas'
+          'A failed load must not dismiss the screen; the user would be left on a bare canvas',
         ).not.toHaveBeenCalled()
         expect(mocks.dismiss).not.toHaveBeenCalled()
         expect(screen.getByText(enMessages.gettingStarted.retry)).toBeTruthy()
@@ -373,11 +372,11 @@ describe('GettingStartedScreen', () => {
 
         await waitFor(() =>
           expect(mocks.dismissIntoTour).toHaveBeenCalledWith(
-            CURATED_TEMPLATE_IDS[0]
-          )
+            CURATED_TEMPLATE_IDS[0],
+          ),
         )
         expect(mocks.loadTemplate).toHaveBeenCalledTimes(2)
-      }
+      },
     )
 
     it('retries a catalog load that resolved without loading anything', async () => {
@@ -388,11 +387,11 @@ describe('GettingStartedScreen', () => {
         'getting-started-retry-catalog',
         undefined,
         {
-          timeout: 1000
-        }
+          timeout: 1000,
+        },
       )
       vi.mocked(
-        useWorkflowTemplatesStore().loadWorkflowTemplates
+        useWorkflowTemplatesStore().loadWorkflowTemplates,
       ).mockImplementation(() => {
         useWorkflowTemplatesStore().isLoaded = true
         return Promise.resolve(undefined)
@@ -401,13 +400,13 @@ describe('GettingStartedScreen', () => {
 
       expect(
         useWorkflowTemplatesStore().loadWorkflowTemplates,
-        'The store swallows fetch errors and resolves with isLoaded false, so a failed catalog must be detected without a rejection'
+        'The store swallows fetch errors and resolves with isLoaded false, so a failed catalog must be detected without a rejection',
       ).toHaveBeenCalledTimes(2)
       await waitFor(() =>
         expect(
           screen.queryByTestId('getting-started-retry-catalog'),
-          'A successful retry must replace the error state with the grid'
-        ).toBeNull()
+          'A successful retry must replace the error state with the grid',
+        ).toBeNull(),
       )
     })
   })
