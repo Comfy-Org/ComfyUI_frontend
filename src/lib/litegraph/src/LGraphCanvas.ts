@@ -770,6 +770,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       this._interruptSpacePan()
   }
 
+  toggleReadOnly(): void {
+    if (this._readOnlyHolds.size) {
+      this._requestedReadOnly = !this._requestedReadOnly
+    } else {
+      this.read_only = !this.read_only
+    }
+  }
+
   holdReadOnly(): () => void {
     const hold = Symbol()
     if (!this._readOnlyHolds.size) this._requestedReadOnly = this.read_only

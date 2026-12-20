@@ -16,7 +16,10 @@ import {
 } from 'vitest'
 import { zClipboardItems } from '@comfyorg/graph-model/workflowSchema'
 import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import {
+  createCanvas,
+  pointerEvent,
+} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 
 import { i18n } from '@/i18n'
 import { useTelemetry } from '@comfyorg/telemetry'
@@ -912,6 +915,48 @@ describe('useCoreCommands', () => {
       expect(app.canvas.setDirty).toHaveBeenCalledWith(true, true)
     })
 
+    function installCanvas() {
+      const previous = app.canvas
+      const canvas = createCanvas(new LGraph())
+      app.canvas = canvas
+      onTestFinished(() => {
+        app.canvas = previous
+        canvas.unbindEvents()
+        canvas.canvas.remove()
+      })
+      return canvas
+    }
+
+    function zoomLockedCanvas() {
+      const canvas = installCanvas()
+      canvas.read_only = true
+      canvas.dragZoomEnabled = true
+      canvas.processMouseDown(
+        pointerEvent('pointerdown', 100, 100, {
+          ctrlKey: true,
+          shiftKey: true,
+        }),
+      )
+      return canvas
+    }
+
+    it('defers a toggle until drag zoom loses focus', async () => {
+      const canvas = zoomLockedCanvas()
+      await findCmd('Comfy.Canvas.ToggleLock').function()
+      expect(canvas.read_only).toBe(true)
+      window.dispatchEvent(new Event('blur'))
+      expect(canvas.read_only).toBe(false)
+    })
+
+    it('keeps the canvas locked after two toggles during drag zoom', async () => {
+      const canvas = zoomLockedCanvas()
+      const toggle = findCmd('Comfy.Canvas.ToggleLock')
+      await toggle.function()
+      await toggle.function()
+      window.dispatchEvent(new Event('blur'))
+      expect(canvas.read_only).toBe(true)
+    })
+
     it.for([
       { id: 'Comfy.Canvas.Lock', from: false, to: true },
       { id: 'Comfy.Canvas.Unlock', from: true, to: false },
@@ -920,11 +965,12 @@ describe('useCoreCommands', () => {
     ] as const)(
       '$id changes read-only state from $from to $to',
       async ({ id, from, to }) => {
-        app.canvas.read_only = from
+        const canvas = installCanvas()
+        canvas.read_only = from
 
         await findCmd(id).function()
 
-        expect(app.canvas.read_only).toBe(to)
+        expect(canvas.read_only).toBe(to)
       },
     )
   })
