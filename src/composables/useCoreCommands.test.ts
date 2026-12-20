@@ -20,7 +20,10 @@ import { useExternalLink } from '@/composables/useExternalLink'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { CANVAS_CLIPBOARD_KEY } from '@/core/graph/clipboard/clipboardStorage'
 import { i18n } from '@/i18n'
-import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
+import {
+  createCanvas,
+  keyEvent,
+} from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { LGraphNode, LGraphGroup } from '@/lib/litegraph/src/litegraph'
@@ -937,6 +940,17 @@ describe('useCoreCommands', () => {
         expect(canvas.read_only).toBe(locked)
       },
     )
+
+    it('restores editing after two lock toggles while Space is held', async () => {
+      const canvas = installCanvas()
+      canvas.processKey(keyEvent('keydown', ' '))
+      expect(canvas.read_only).toBe(true)
+      const toggle = findCmd('Comfy.Canvas.ToggleLock')
+      await toggle.function()
+      await toggle.function()
+      canvas.processKey(keyEvent('keyup', ' '))
+      expect(canvas.read_only).toBe(false)
+    })
 
     it('defers locking an editable canvas during a project switch', async () => {
       const canvas = installCanvas()

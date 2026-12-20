@@ -26,10 +26,7 @@ export function createCanvasEditing(
   }
 
   function toggle() {
-    const mode =
-      duringSuspension === undefined
-        ? canvas.read_only
-        : (beforeGesture ?? duringSuspension)
+    const mode = beforeGesture ?? duringSuspension ?? canvas.read_only
     request(!mode)
   }
 

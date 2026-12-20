@@ -300,6 +300,15 @@ describe('LGraphCanvas link drag auto-pan', () => {
     expect(canvas.linkConnector.isConnecting).toBe(false)
   })
 
+  it('keeps a lock toggled during a Space-panned link drag after blur', () => {
+    dragLinkTo(300, 300)
+    space('keydown')
+    canvas.editing.toggle()
+    window.dispatchEvent(new Event('blur'))
+    expect(canvas.linkConnector.isConnecting).toBe(false)
+    expect(canvas.read_only).toBe(true)
+  })
+
   it('preserves a canvas lock applied during a Space-panned link drag', () => {
     dragLinkTo(300, 300)
     space('keydown')
