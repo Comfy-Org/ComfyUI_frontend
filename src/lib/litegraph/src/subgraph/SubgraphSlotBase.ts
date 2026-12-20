@@ -30,7 +30,7 @@ import type {
   Hoverable
 } from '@comfyorg/graph-model/events'
 import type {
-  Serialisable,
+  Serializable,
   SubgraphIO
 } from '@comfyorg/graph-model/serialisation'
 import type { UUID } from '@/utils/uuid'
@@ -46,7 +46,7 @@ interface SubgraphSlotDrawOptions {
 /** Shared base class for the slots used on Subgraph . */
 export abstract class SubgraphSlot
   extends SlotBase
-  implements SubgraphIO, Hoverable, Serialisable<SubgraphIO>
+  implements SubgraphIO, Hoverable, Serializable<SubgraphIO>
 {
   static get defaultHeight() {
     return LiteGraph.NODE_SLOT_HEIGHT

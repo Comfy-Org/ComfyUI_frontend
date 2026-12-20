@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
   ISerialisedNode,
@@ -15,7 +15,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 /**
- * Characterises what happens when a node definition is registered while a
+ * Characterizes what happens when a node definition is registered while a
  * workflow is already open — the "user installs an extension mid-session"
  * case. The registration path under test is the one the app actually uses:
  * `app.registerNodeDef` delegates straight to
@@ -23,7 +23,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
  * from the definition and hands it to `LiteGraph.registerNodeType`. Testing
  * `LiteGraph.registerNodeType` alone would exercise the registry mutation but
  * none of the slot/widget construction that makes the "and then a node of it
- * serialises correctly" half meaningful.
+ * serializes correctly" half meaningful.
  *
  * The load-bearing half is what registration must *not* do. Registration adds
  * a type to a global registry; it has no business touching entities that
@@ -57,7 +57,7 @@ function nodeDef(name: string): ComfyNodeDefV1 {
   }
 }
 
-function serialisedNode(id: number, type: string): ISerialisedNode {
+function serializedNode(id: number, type: string): ISerialisedNode {
   return {
     id,
     type,
@@ -84,9 +84,9 @@ const workflow = (): SerialisableGraph => ({
   revision: 0,
   state: { lastNodeId: 3, lastLinkId: 1, lastGroupId: 0, lastRerouteId: 0 },
   nodes: [
-    serialisedNode(1, INSTALLED),
-    serialisedNode(2, INSTALLED),
-    serialisedNode(3, LATE)
+    serializedNode(1, INSTALLED),
+    serializedNode(2, INSTALLED),
+    serializedNode(3, LATE)
   ],
   links: [
     {
@@ -212,14 +212,14 @@ describe('registering a node definition while a graph is already loaded', () => 
 
   it('leaves the loaded graph serialising identically', async () => {
     const graph = loadedSession()
-    const serialisedBefore = graph.serialize()
+    const serializedBefore = graph.serialize()
     const versionBefore = graph._version
     const nodesBefore = [...graph.nodes]
     const classesBefore = nodesBefore.map((node) => node.constructor)
 
     await installLateDefinition()
 
-    expect(graph.serialize()).toEqual(serialisedBefore)
+    expect(graph.serialize()).toEqual(serializedBefore)
     expect(graph._version).toBe(versionBefore)
     expect(
       graph.nodes.every((node, index) => node === nodesBefore[index])
@@ -233,7 +233,7 @@ describe('registering a node definition while a graph is already loaded', () => 
 
     const added = LiteGraph.createNode(LATE)
     expect(added).not.toBeNull()
-    if (!added) throw new Error('Failed to create late-registered node')
+    assert.exists(added, 'Failed to create late-registered node')
     graph.add(added)
     const link = graph.nodes[0].connect(0, added, 0)
     expect(link).toBeTruthy()
@@ -242,10 +242,10 @@ describe('registering a node definition while a graph is already loaded', () => 
       'seed',
       'control_after_generate'
     ])
-    const serialised = added.serialize()
-    expect(serialised.type).toBe(LATE)
-    expect(serialised.widgets_values).toEqual([0, 'randomize'])
-    expect(serialised.inputs?.[0]).toMatchObject({
+    const serialized = added.serialize()
+    expect(serialized.type).toBe(LATE)
+    expect(serialized.widgets_values).toEqual([0, 'randomize'])
+    expect(serialized.inputs?.[0]).toMatchObject({
       name: 'latent',
       type: 'LATENT',
       link: link?.id
@@ -260,13 +260,13 @@ describe('a node whose type was unknown when the graph loaded', () => {
     const unknown = graph.getNodeById(toNodeId(3))
 
     // Not dropped: `configure` substitutes a bare LGraphNode carrying the
-    // original serialisation, so saving the workflow cannot silently discard a
+    // original serialization, so saving the workflow cannot silently discard a
     // node belonging to an extension the user has not installed yet.
     expect(unknown).toBeDefined()
     expect(unknown!.constructor).toBe(LGraphNode)
     expect(unknown!.has_errors).toBe(true)
     expect(unknown!.widgets?.map((widget) => widget.name)).toEqual(['UNKNOWN'])
-    expect(graph.serialize().nodes[2]).toEqual(serialisedNode(3, LATE))
+    expect(graph.serialize().nodes[2]).toEqual(serializedNode(3, LATE))
   })
 
   it('is not retroactively upgraded by the registration alone', async () => {

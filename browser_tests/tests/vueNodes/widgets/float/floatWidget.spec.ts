@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -208,6 +209,32 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
       .toBeLessThan(afterIncrement)
   })
 
+  test('keeps every typed digit and snaps the next step to the declared round', async ({
+    comfyPage
+  }) => {
+    await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
+
+    const cfgWidget = comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'cfg')
+      .first()
+    const controls = comfyPage.vueNodes.getInputNumberControls(cfgWidget)
+    const [ksamplerNode] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
+    const graphWidget = await ksamplerNode.getWidgetByName('cfg')
+
+    await test.step('typed value keeps every digit', async () => {
+      await controls.input.fill('7.123456')
+      await controls.input.blur()
+      await expect(controls.input).toHaveValue('7.123456')
+      await expect.poll(() => graphWidget.getValue()).toBe(7.123456)
+    })
+
+    await test.step('increment snaps to round 0.01', async () => {
+      await controls.incrementButton.click()
+      await expect(controls.input).toHaveValue('7.22')
+      await expect.poll(() => graphWidget.getValue()).toBe(7.22)
+    })
+  })
+
   test('persists value across a serialize and reload round-trip', async ({
     comfyPage
   }) => {
@@ -245,7 +272,7 @@ test.describe('Vue Float Widget', { tag: '@vue-nodes' }, () => {
     const initial = Number(await input.inputValue())
 
     const box = await thumb.boundingBox()
-    if (!box) throw new Error('Slider thumb has no bounding box')
+    assert(box, 'Slider thumb has no bounding box')
     const { mouse } = comfyPage.page
     await mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await mouse.down()

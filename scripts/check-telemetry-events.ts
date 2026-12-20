@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 import type { TelemetryEventName } from '@comfyorg/telemetry/types'
 
-const ADR = 'docs/adr/TELEMETRY-EVENTS-0079-posthog-event-naming.md'
+const ADR = 'docs/adr/TELEMETRY-EVENTS-posthog-event-naming.md'
 const BASELINE = 'packages/telemetry/event-names.baseline.json'
 const LABEL = 'posthog-event-change'
 
@@ -270,7 +270,7 @@ function readBaselineAt(ref: string): Baseline | null {
   return JSON.parse(shown.stdout) as Baseline
 }
 
-function labelled(changes: string[]): string[] {
+function labeled(changes: string[]): string[] {
   if (!changes.length) return []
   if (process.env.POSTHOG_EVENT_CHANGE_APPROVED === 'true') {
     process.stdout.write(
@@ -294,7 +294,7 @@ async function main(argv: string[]): Promise<number> {
   } else {
     const ref = argv[baseIndex + 1] ?? ''
     const base = readBaselineAt(ref)
-    if (base) problems.push(...labelled(compareBaselines(base, head)))
+    if (base) problems.push(...labeled(compareBaselines(base, head)))
     else process.stdout.write(`No ${BASELINE} at ${ref}; nothing to compare\n`)
   }
 

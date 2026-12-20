@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -13,6 +14,46 @@ test.describe(
   { tag: ['@vue-nodes', '@canvas', '@node'] },
   () => {
     test.use({ initialSettings: { 'Comfy.Minimap.Visible': false } })
+
+    test('collapse button clicks collapse, while drags resize without collapsing', async ({
+      comfyPage
+    }) => {
+      const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
+
+      await test.step('Click to collapse and expand', async () => {
+        await node.toggleCollapse()
+        await expect(node.body).toBeHidden()
+        await node.toggleCollapse()
+        await expect(node.body).toBeVisible()
+      })
+
+      await test.step('Drag the same button to resize northwest', async () => {
+        const before = await node.boundingBox()
+        expect(before).not.toBeNull()
+        if (!before) throw new Error('Node must be visible')
+        await node.dragHandle(node.collapseButton, -43, -29)
+        await comfyPage.nextFrame()
+
+        await expect(node.body).toBeVisible()
+        await expect
+          .poll(async () => (await node.boundingBox())?.width ?? 0)
+          .toBeGreaterThan(before.width + 30)
+        await expect
+          .poll(async () => (await node.boundingBox())?.y ?? 0)
+          .toBeLessThan(before.y - 20)
+      })
+
+      await test.step('Keyboard activation and subsequent clicks still work', async () => {
+        await comfyPage.keyboard.press('Enter', node.collapseButton)
+        await expect(node.body).toBeHidden()
+        await comfyPage.keyboard.press('Space', node.collapseButton)
+        await expect(node.body).toBeVisible()
+        await node.toggleCollapse()
+        await expect(node.body).toBeHidden()
+        await node.toggleCollapse()
+        await expect(node.body).toBeVisible()
+      })
+    })
 
     test('Resizing', async ({ comfyPage }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -158,16 +199,17 @@ test.describe(
         await node.resizeFromCorner('SE', 0, 200)
 
         const expandedBox = await node.boundingBox()
-        if (!expandedBox)
-          throw new Error('Node bounding box not found after SE grow')
+        assert(expandedBox, 'Node bounding box not found after SE grow')
         const bottomEdge = expandedBox.y + expandedBox.height
 
         // Overdrag once to hit the clamp, then again to prove further dragging
         // does not shrink past the minimum (idempotent clamp).
         await node.resizeFromCorner('NE', 0, expandedBox.height + 100)
         const clampedHeight = await getHeight()
-        if (clampedHeight === -1)
-          throw new Error('Node bounding box not found after NE clamp')
+        assert(
+          clampedHeight !== -1,
+          'Node bounding box not found after NE clamp'
+        )
         expect(clampedHeight).toBeLessThan(expandedBox.height)
 
         await node.resizeFromCorner('NE', 0, 200)

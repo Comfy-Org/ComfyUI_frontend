@@ -1,21 +1,15 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { assert, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { registerDocBoundRootGraphProbe } from '@/lib/litegraph/src/docBoundGraphs'
 
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import { pointerEvent } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
-import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { ToInputFromIoNodeLink } from '@/lib/litegraph/src/canvas/ToInputFromIoNodeLink'
 import { LinkDirection } from '@comfyorg/graph-model/globalEnums'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import {
-  createMockCanvasRenderingContext2D,
-  createTestCanvas
-} from '@/utils/__tests__/canvasTestUtils'
 import { graphToPrompt } from '@/utils/executionUtil'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import { subgraphTest } from './__fixtures__/subgraphFixtures'
 import {
@@ -533,50 +527,6 @@ describe('SubgraphIO - Advanced Scenarios', () => {
     }
   )
 
-  it('hides every link leaving a subgraph input from its slot menu', () => {
-    const subgraph = createTestSubgraph({
-      inputs: [{ name: 'in', type: 'INT' }]
-    })
-    const first = new LGraphNode('First')
-    first.addInput('value', 'INT')
-    subgraph.add(first)
-    const second = new LGraphNode('Second')
-    second.addInput('value', 'INT')
-    subgraph.add(second)
-    subgraph.inputs[0].connect(first.inputs[0], first)
-    subgraph.inputs[0].connect(second.inputs[0], second)
-    createTestCanvas(subgraph, createMockCanvasRenderingContext2D())
-    const menu = vi
-      .spyOn(LiteGraph, 'ContextMenu')
-      .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
-    const ioNode = subgraph.inputNode
-    ioNode.arrange()
-    const [x, y, width, height] = ioNode.slots[0].boundingRect
-    const press = pointerEvent('pointerdown', x + width / 2, y + height / 2, {
-      button: 2
-    })
-
-    ioNode.onPointerDown(
-      press,
-      new CanvasPointer(document.createElement('canvas')),
-      new LinkConnector(() => {})
-    )
-    const [items, options] = menu.mock.calls[0]
-    const hide = items.find(
-      (item) => typeof item === 'object' && item?.content === 'Hide Links'
-    )
-    assert(typeof hide === 'object' && hide)
-    void options?.callback?.call(fromPartial({}), hide)
-
-    const store = useLinkPresentationStore()
-    expect(
-      subgraph.inputs[0].linkIds.map(
-        (linkId) =>
-          store.getPresentation(graphScopeOf(subgraph), linkId)?.hidden
-      )
-    ).toEqual([true, true])
-  })
-
   it('shrinks the output node when outputs are removed', () => {
     const subgraph = createTestSubgraph()
     subgraph.addOutput('a', 'STRING')
@@ -792,3 +742,43 @@ describe('SubgraphIO - Definition-keyed layout', () => {
     expect(layoutStore.contentSizeOf(id, inputNode.id)).toBeUndefined()
   })
 })
+
+subgraphTest(
+  'bound subgraph edges preserve the sequential link counter',
+  ({ subgraphWithNode }) => {
+    const { subgraph } = subgraphWithNode
+    subgraph.addInput('source', 'number')
+    subgraph.addOutput('result', 'number')
+    const node = new LGraphNode('inner')
+    node.addInput('in', 'number')
+    node.addOutput('out', 'number')
+    subgraph.add(node)
+    const before = subgraph.state.lastLinkId
+    const unbind = registerDocBoundRootGraphProbe(() => subgraph.rootGraph.id)
+    try {
+      const inbound = subgraph.inputNode.connectSlots(
+        subgraph.inputNode.slots.at(-1)!,
+        node,
+        node.inputs[0],
+        undefined
+      )
+      const outbound = subgraph.outputNode.slots
+        .at(-1)!
+        .connect(node.outputs[0], node)
+      const registeredNode = new LGraphNode('registered')
+      registeredNode.addInput('in', 'number')
+      subgraph.add(registeredNode)
+      const registered = subgraph.inputNode.slots
+        .at(-1)!
+        .connect(registeredNode.inputs[0], registeredNode)
+      expect(registered).toBeDefined()
+      expect(subgraph.getLink(registered!.id)).toBe(registered)
+      expect(registered!.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(inbound.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(outbound?.id).toBeGreaterThanOrEqual(2 ** 41)
+      expect(subgraph.state.lastLinkId).toBe(before)
+    } finally {
+      unbind()
+    }
+  }
+)

@@ -94,12 +94,21 @@ function useFirstRunTourControllerInternal() {
       engine.step.selfAdvancing === true
   )
 
+  function runWasRefused() {
+    const diagnostics = executionErrorStore.viewedDiagnostics
+    return (
+      !!diagnostics &&
+      (diagnostics.nodeErrors !== null ||
+        executionErrorStore.promptErrorFor(diagnostics.rootGraphId) !== null)
+    )
+  }
+
   /** Recorded, not derived: the queue clears a status as soon as it turns terminal. */
   const runState = ref<RunState>('idle')
   watch(
     () => [
       executionStore.getWorkflowStatus(tourWorkflow.value),
-      executionErrorStore.hasNodeError || executionErrorStore.hasPromptError
+      runWasRefused()
     ],
     ([status, refused], previous) => {
       if (status !== undefined) stopAcceptDeadline()
@@ -160,7 +169,7 @@ function useFirstRunTourControllerInternal() {
    * drop the job without ever writing an outcome:
    *
    * - an accepted job that disappears with **no status written at all** — the
-   *   cloud "waiting for a machine" job that is cancelled or reconciled away
+   *   cloud "waiting for a machine" job that is canceled or reconciled away
    * - `handleServiceLevelError` ("Job has stagnated"), which drops the job and
    *   records a prompt error but never touches `workflowStatus`, so the
    *   `running` written by `handleExecutionStart` outlives the run

@@ -27,7 +27,6 @@ import { useI18n } from 'vue-i18n'
 
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import CustomDeploymentCard from '@/platform/workspace/components/CustomDeploymentCard.vue'
 import SwitchDeploymentCard from '@/platform/workspace/components/SwitchDeploymentCard.vue'
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
@@ -51,6 +50,8 @@ import type { BuildOfferShown } from '@/platform/workspace/platformFrame/customD
 import { watchBuildOfferShown } from '@/platform/workspace/platformFrame/watchBuildOfferShown'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
 import {
   answersForWorkflow,
   canSwitchTo,
@@ -69,18 +70,21 @@ const { entry = 'workflow_dialog' } = defineProps<{
 const { t } = useI18n()
 const { markFor, failedCheckNodeTypes } = useDeploymentCompatibility()
 const missingModelStore = useMissingModelStore()
-
-const missingNodes = nodesNeedingDeployment(
-  useMissingNodesErrorStore().missingNodesError?.nodeTypes ?? []
-)
-const packs = missingPacksOf(missingNodes)
 const workflowStore = useWorkflowStore()
+const missingNodes = nodesNeedingDeployment(viewedMissingNodeTypes())
+const packs = missingPacksOf(missingNodes)
 const openedWorkflow = workflowStore.activeWorkflow
 const models = computed<MissingBuildModel[]>((modelsWhenLastActive) =>
   modelsWhenLastActive && workflowStore.activeWorkflow !== openedWorkflow
     ? modelsWhenLastActive
-    : missingModelsOf(missingModelStore.visibleMissingModelCandidates ?? [])
+    : missingModelsOf(viewedVisibleMissingModelCandidates())
 )
+
+function viewedVisibleMissingModelCandidates() {
+  const rootGraphId = viewedRootGraphId()
+  if (!rootGraphId) return []
+  return missingModelStore.visibleMissingModelCandidatesFor(rootGraphId) ?? []
+}
 
 const deploymentPickStore = useDeploymentPickStore()
 const checkedWorkflow = openWorkflowForCheck(missingNodes)

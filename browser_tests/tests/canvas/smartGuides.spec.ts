@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {
   comfyExpect as expect,
   comfyPageFixture as test
@@ -50,7 +51,7 @@ function gapValues(comfyPage: ComfyPage) {
     )
 }
 
-async function centreOf(comfyPage: ComfyPage, index: number) {
+async function centerOf(comfyPage: ComfyPage, index: number) {
   const box = await comfyPage.page
     .getByRole('separator', GAP_HANDLE)
     .nth(index)
@@ -251,7 +252,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
             comfyPage.canvasOps.canvasPosToClientPos([shift, 0])
           ])
           const panel = await comfyPage.subgraph.inputPanel.boundingBox()
-          if (!panel) throw new Error('Input panel has no layout')
+          assert(panel, 'Input panel has no layout')
           const from = { x: panel.x + panel.width / 2, y: panel.y + 6 }
 
           await comfyMouse.move(from)
@@ -610,7 +611,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
         await distributeRow(comfyPage)
         const [evenGap] = await gapValues(comfyPage)
         const distributed = await leftsOf(comfyPage, ROW_TITLES)
-        const grip = await centreOf(comfyPage, 1)
+        const grip = await centerOf(comfyPage, 1)
 
         await comfyPage.canvasOps.dragAndDrop(grip, {
           x: grip.x + 30,
@@ -631,7 +632,7 @@ test.describe('Smart guides', { tag: ['@vue-nodes', '@canvas'] }, () => {
       }) => {
         await distributeRow(comfyPage)
         const distributed = await leftsOf(comfyPage, ROW_TITLES)
-        const grip = await centreOf(comfyPage, 1)
+        const grip = await centerOf(comfyPage, 1)
         const { mouse, keyboard } = comfyPage.page
 
         await mouse.move(grip.x, grip.y)

@@ -35,7 +35,8 @@
         v-model:date-filter="dateFilter"
         v-model:media-type-filters="mediaTypeFilters"
         :show-filters="isCloud && flags.assetsEnabled"
-        :show-generation-time-sort="activeTab === 'output'"
+        :show-sort-options="isCloud || isServerSorted"
+        :show-generation-time-sort="activeTab === 'output' && !isServerSorted"
       />
     </template>
     <template #body>
@@ -147,7 +148,7 @@
 
 <script setup lang="ts">
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { unrefElement, useAsyncState } from '@vueuse/core'
+import { unrefElement, useAsyncState, useElementVisibility } from '@vueuse/core'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   computed,
@@ -189,15 +190,20 @@ import type {
   MediaAssetGridMode,
   MediaAssetViewMode
 } from '@/platform/assets/components/mediaAssetViewOptions'
-import { getAssetType } from '@/platform/assets/adapters/outputAssetMappers'
+import {
+  getAssetType,
+  isGeneratedTempOutput
+} from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetDetails } from '@/platform/assets/composables/useAssetDetails'
 import { useAssetGridSelection } from '@/platform/assets/composables/useAssetGridSelection'
 import { useAssetSelection } from '@/platform/assets/composables/useAssetSelection'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import { useMediaAssetFiltering } from '@/platform/assets/composables/useMediaAssetFiltering'
+import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import {
@@ -213,6 +219,7 @@ import { isCloud } from '@/platform/distribution/types'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { supportsWorkflowMetadata } from '@/platform/workflow/utils/workflowExtractionUtil'
 import { openHdrViewer } from '@/services/hdrViewerService'
+import { useProjectOutputsRefresh } from '@/platform/assets/composables/useProjectOutputsRefresh'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
@@ -245,6 +252,7 @@ const activeTab = ref<'input' | 'output'>('output')
 const folderJobId = ref<string | null>(null)
 const folderParentAssetId = ref<string | null>(null)
 const folderParentCanModify = ref<boolean | undefined>(undefined)
+const folderParentCanDelete = ref<boolean | undefined>(undefined)
 const folderExecutionTime = ref<number | undefined>(undefined)
 const expectedFolderCount = ref(0)
 const isInFolderView = computed(() => folderJobId.value !== null)
@@ -295,8 +303,28 @@ const canDeleteInCurrentTab = computed(
 const shouldShowDeleteButton = computed(
   () =>
     canDeleteInCurrentTab.value &&
-    selectedAssets.value.every((asset) => canModifyAsset(asset))
+    selectedAssets.value.every((asset) => canRemove(asset))
 )
+
+const historyJobCanDelete = computed(() => {
+  const byJob = new Map<string, boolean | undefined>()
+  for (const item of mediaAssets.value) {
+    const metadata = getOutputAssetMetadata(item.user_metadata)
+    if (metadata?.jobId) byJob.set(metadata.jobId, metadata.can_delete)
+  }
+  return byJob
+})
+
+function canRemove(asset: AssetItem): boolean {
+  if (flags.assetsEnabled) return canModifyAsset(asset)
+  if (!projectsStore.available) return true
+  const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
+  if (!jobId) return false
+  const listed = historyJobCanDelete.value
+  if (listed.has(jobId)) return listed.get(jobId) === true
+  if (jobId === folderJobId.value) return folderParentCanDelete.value === true
+  return false
+}
 
 const toast = useToast()
 
@@ -355,10 +383,17 @@ const {
   exportMultipleWorkflows
 } = useMediaAssetActions()
 
-const currentAssets = computed(() =>
-  activeTab.value === 'input'
-    ? assetsStore.inputAssets
-    : assetsStore.outputAssets
+const sortBy = ref<MediaAssetSortOption>('newest')
+const isServerSorted = computed(
+  () => flags.assetsEnabled && flags.assetManagementEnabled
+)
+const sortedAssets = useServerSortedAssets(activeTab, sortBy, isServerSorted)
+const currentAssets = computed(
+  () =>
+    sortedAssets.value ??
+    (activeTab.value === 'input'
+      ? assetsStore.inputAssets
+      : assetsStore.outputAssets)
 )
 const loading = computed(() => toValue(currentAssets.value.isLoading))
 const mediaAssets = computed(() => toValue(currentAssets.value.items))
@@ -404,6 +439,9 @@ watch(
   (liveParent) => {
     if (liveParent) {
       folderParentCanModify.value = liveParent.can_modify
+      folderParentCanDelete.value = getOutputAssetMetadata(
+        liveParent.user_metadata
+      )?.can_delete
     }
   },
   { flush: 'sync' }
@@ -422,8 +460,11 @@ const baseAssets = computed(() => {
 })
 
 // Use media asset filtering composable
-const { searchQuery, sortBy, dateFilter, mediaTypeFilters, filteredAssets } =
-  useMediaAssetFiltering(baseAssets)
+const { searchQuery, dateFilter, mediaTypeFilters, filteredAssets } =
+  useMediaAssetFiltering(baseAssets, {
+    sortBy,
+    isSorted: () => isServerSorted.value && !isInFolderView.value
+  })
 
 const {
   assetItems: listViewAssetItems,
@@ -526,7 +567,9 @@ const assetDetails = useAssetDetails(
   detailsAssets,
   () => loading.value || isFolderLoading.value,
   {
-    hasMore: () => canLoadMoreAssets.value && sortBy.value === 'newest',
+    hasMore: () =>
+      canLoadMoreAssets.value &&
+      (isServerSorted.value || sortBy.value === 'newest'),
     loadMore: () => currentAssets.value.loadMore()
   }
 )
@@ -535,6 +578,16 @@ const refreshAssets = async () => {
   await currentAssets.value.invalidate()
 }
 
+const panelVisible = useElementVisibility(panelRef)
+useProjectOutputsRefresh(
+  () =>
+    isNonDefaultProject.value &&
+    flags.assetsEnabled &&
+    activeTab.value === 'output' &&
+    panelVisible.value,
+  () => assetsStore.flatOutputAssets
+)
+
 watch(
   activeTab,
   () => {
@@ -542,7 +595,7 @@ watch(
     // Clear search when switching tabs
     searchQuery.value = ''
     // Reset pagination state when tab changes
-    void refreshAssets()
+    if (!sortedAssets.value) void refreshAssets()
   },
   { immediate: true }
 )
@@ -560,12 +613,18 @@ function handleAssetSelectionToggle(asset: AssetItem) {
   toggleAssetSelection(asset, index, visibleAssets.value)
 }
 
+function isJobOutput(asset: AssetItem) {
+  return (
+    getAssetType(asset.tags) === 'output' ||
+    (isServerSorted.value && isGeneratedTempOutput(asset))
+  )
+}
+
 function canDeleteAsset(asset: AssetItem) {
-  const assetType = getAssetType(asset.tags)
   return (
     canDeleteInCurrentTab.value &&
-    canModifyAsset(asset) &&
-    (assetType === 'output' || (assetType === 'input' && isCloud))
+    canRemove(asset) &&
+    (isJobOutput(asset) || isCloud)
   )
 }
 
@@ -672,7 +731,10 @@ function handleAssetContextMenu(event: MouseEvent, asset: AssetItem) {
     const hasWorkflow =
       assetType === 'output' ||
       (assetType === 'input' && supportsWorkflowMetadata(asset.name))
-    const hasJobId = assetType !== 'input'
+    const hasJobId =
+      assetType === 'output' ||
+      (isJobOutput(asset) &&
+        !!getOutputAssetMetadata(asset.user_metadata)?.jobId)
     contextMenuItems.value = [
       {
         label: t('mediaAsset.actions.inspect'),
@@ -854,6 +916,7 @@ const enterFolderView = async (asset: AssetItem) => {
   folderJobId.value = jobId
   folderParentAssetId.value = asset.id
   folderParentCanModify.value = asset.can_modify
+  folderParentCanDelete.value = metadata.can_delete
   folderExecutionTime.value = executionTimeInSeconds
   expectedFolderCount.value = metadata.outputCount ?? 0
 
@@ -871,6 +934,7 @@ const exitFolderView = () => {
   folderJobId.value = null
   folderParentAssetId.value = null
   folderParentCanModify.value = undefined
+  folderParentCanDelete.value = undefined
   folderExecutionTime.value = undefined
   expectedFolderCount.value = 0
   folderAssets.value = []

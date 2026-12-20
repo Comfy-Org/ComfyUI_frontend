@@ -36,6 +36,11 @@ export interface AgentPanelOpMinterInputs {
   showWaitingEdits?(tabPaths: readonly string[]): void
 }
 
+type PageOpMinterHandle = Pick<
+  DocOpMinter,
+  'deliverHeldRestores' | 'defersLinkIntent'
+>
+
 const NO_WAITING_EDITS: ReadonlySet<string> = new Set()
 
 interface PageOpMinter {
@@ -55,18 +60,20 @@ const liveMinters = new Set<PageOpMinter>()
  * The handle carries no `detach`: the producer's lifetime is the page, and a
  * panel close must not be able to stop it. Page teardown goes through
  * {@link destroyAgentPageOpMinters}. See
- * `docs/adr/CRDT-FOLLOWER-0052-the-workflow-document-owns-the-follower-session.md`
+ * `docs/adr/CRDT-FOLLOWER-the-workflow-document-owns-the-follower-session.md`
  * Stage 2.
  */
 export function retainDocOpMinterForPage(
   transport: AgentDocFrameTransport,
   inputs: AgentPanelOpMinterInputs
-): { deliverHeldRestores(): void } {
+): PageOpMinterHandle {
   const existing = minters.get(transport)
   if (existing !== undefined) {
     existing.inputs = inputs
     return {
-      deliverHeldRestores: () => existing.minter?.deliverHeldRestores()
+      deliverHeldRestores: () => existing.minter?.deliverHeldRestores(),
+      defersLinkIntent: (graphId, nodeId, inputName) =>
+        existing.minter?.defersLinkIntent(graphId, nodeId, inputName) ?? false
     }
   }
   const owner: PageOpMinter = {
@@ -139,7 +146,8 @@ export function retainDocOpMinterForPage(
         interiorLinkIds
       ) ?? false,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
-      session()?.notifyWidgetWriteRefused(nodeId, widgetName)
+      session()?.notifyWidgetWriteRefused(nodeId, widgetName),
+    onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input)
   })
   owner.minter = attached
   minters.set(transport, owner)
@@ -171,7 +179,11 @@ export function retainDocOpMinterForPage(
       { immediate: true }
     )
   })
-  return { deliverHeldRestores: () => attached.deliverHeldRestores() }
+  return {
+    deliverHeldRestores: () => attached.deliverHeldRestores(),
+    defersLinkIntent: (graphId, nodeId, inputName) =>
+      attached.defersLinkIntent(graphId, nodeId, inputName)
+  }
 }
 
 function releaseWithoutPropagating(

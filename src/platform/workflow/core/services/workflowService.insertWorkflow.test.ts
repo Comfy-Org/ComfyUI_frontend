@@ -1,7 +1,15 @@
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import {
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { zComfyWorkflow1 } from '@comfyorg/graph-model/workflowSchema'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
@@ -57,7 +65,7 @@ class InsertWorkflowProbeNode extends LGraphNode {
   }
 }
 
-function serialisedNode(id: number, widgetValue: number): ISerialisedNode {
+function serializedNode(id: number, widgetValue: number): ISerialisedNode {
   return {
     id,
     type: PROBE_NODE_TYPE,
@@ -80,7 +88,7 @@ function graphJson(id: UUID, widgetValue: number): SerialisableGraph {
     version: 1,
     state: { lastGroupId: 0, lastNodeId: 2, lastLinkId: 0, lastRerouteId: 0 },
     config: {},
-    nodes: [serialisedNode(1, widgetValue), serialisedNode(2, widgetValue)],
+    nodes: [serializedNode(1, widgetValue), serializedNode(2, widgetValue)],
     links: [],
     groups: [],
     extra: {}
@@ -143,7 +151,7 @@ describe('insertWorkflow scratch graph isolation', () => {
     const liveGraph = new LGraph(graphJson(workflowId, 7))
     useDestination(liveGraph)
     const liveWidget = liveGraph.getNodeById(toNodeId(1))?.widgets?.[0]
-    if (!liveWidget) throw new Error('probe node widget missing')
+    assert.exists(liveWidget, 'probe node widget missing')
     liveWidget.value = 42
 
     await useWorkflowService().insertWorkflow(
@@ -158,7 +166,7 @@ describe('insertWorkflow scratch graph isolation', () => {
     const liveGraph = new LGraph(graphJson(workflowId, 7))
     useDestination(liveGraph)
     const nodeToDelete = liveGraph.getNodeById(toNodeId(2))
-    if (!nodeToDelete) throw new Error('probe node missing')
+    assert.exists(nodeToDelete, 'probe node missing')
     liveGraph.remove(nodeToDelete)
     const widgetStore = useWidgetValueStore()
     const liveWidgetId = widgetId(workflowId, toNodeId(1), 'value')

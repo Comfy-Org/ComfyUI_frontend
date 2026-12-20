@@ -80,7 +80,11 @@ import type {
   LoadedComfyWorkflow
 } from './comfyWorkflow'
 import { useWorkflowBookmarkStore } from './workflowBookmarkStore'
-import type { WorkflowRenameResult, WorkflowStore } from './workflowStoreTypes'
+import type {
+  SyncWorkflowsOutcome,
+  WorkflowRenameResult,
+  WorkflowStore
+} from './workflowStoreTypes'
 export { ComfyWorkflow, type LoadedComfyWorkflow }
 
 export const useWorkflowStore = defineStore('workflow', () => {
@@ -128,6 +132,13 @@ export const useWorkflowStore = defineStore('workflow', () => {
       return Promise.reject(error)
     })
 
+  const workflowForgotten = createEventHook<string>()
+
+  function forgetWorkflowState(rootGraphId: string) {
+    useWidgetHistoryStore().clearWorkflow(rootGraphId)
+    void workflowForgotten.trigger(rootGraphId)
+  }
+
   registerWorkflowRuntime({
     createChangeTracker: (workflow, initialState) =>
       new (providedChangeTracker())(workflow, initialState),
@@ -172,8 +183,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     },
     isDraftPersistenceEnabled: () =>
       useSettingStore().get('Comfy.Workflow.Persist'),
-    forgetNodeHistories: (rootGraphId) =>
-      useWidgetHistoryStore().clearWorkflow(rootGraphId),
+    forgetNodeHistories: forgetWorkflowState,
     async promptSave(workflow) {
       try {
         return await useDialogService().prompt({
@@ -589,7 +599,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
 
   function forgetNodeHistories(workflow: ComfyWorkflow) {
     const rootGraphId = workflow.activeState?.id
-    if (rootGraphId) useWidgetHistoryStore().clearWorkflow(rootGraphId)
+    if (rootGraphId) forgetWorkflowState(rootGraphId)
   }
 
   const closeWorkflow = async (
@@ -1010,27 +1020,31 @@ export const useWorkflowStore = defineStore('workflow', () => {
   const handleSyncWorkflowsError = (
     error: unknown,
     projectsAvailable: boolean
-  ) => {
-    if (error instanceof UnauthorizedError || isAbortError(error)) return
+  ): SyncWorkflowsOutcome => {
+    if (isAbortError(error)) return 'superseded'
+    if (error instanceof UnauthorizedError) return 'reported'
     if (
       projectsAvailable &&
       error instanceof WorkspaceApiError &&
       (error.status === 403 || error.status === 404)
     ) {
       useErrorHandling().toastErrorHandler(formatProjectWorkflowError(error))
-      return
+      return 'reported'
     }
     reportError(error, {
       surface: 'graph',
       errorType: 'error_listing_workflows'
     })
+    return 'failed'
   }
 
   const isSyncReady = ref(false)
   const isSyncLoading = ref(false)
   let syncGeneration = 0
 
-  async function syncWorkflowsResult(dir: string = ''): Promise<boolean> {
+  async function syncWorkflowsOutcome(
+    dir: string = ''
+  ): Promise<SyncWorkflowsOutcome> {
     const projectsAvailable = useProjectsStore().available
     const generation = ++syncGeneration
     const projectId = activeProjectId()
@@ -1041,12 +1055,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
         : syncUserDataWorkflows(dir, generation, projectsAvailable))
       const current = !projectsAvailable || generation === syncGeneration
       if (current) isSyncReady.value = true
-      return current
+      return current ? 'synced' : 'superseded'
     } catch (error) {
       if (!projectsAvailable || generation === syncGeneration) {
-        handleSyncWorkflowsError(error, projectsAvailable)
+        return handleSyncWorkflowsError(error, projectsAvailable)
       }
-      return false
+      return 'superseded'
     } finally {
       if (!projectsAvailable || generation === syncGeneration) {
         isSyncLoading.value = false
@@ -1054,8 +1068,12 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
+  async function syncWorkflowsResult(dir: string = ''): Promise<boolean> {
+    return (await syncWorkflowsOutcome(dir)) === 'synced'
+  }
+
   async function syncWorkflows(dir: string = ''): Promise<void> {
-    await syncWorkflowsResult(dir)
+    await syncWorkflowsOutcome(dir)
   }
 
   async function loadWorkflows(): Promise<void> {
@@ -1168,7 +1186,10 @@ export const useWorkflowStore = defineStore('workflow', () => {
     }
   }
 
-  const deleteWorkflow = async (workflow: ComfyWorkflow) => {
+  const deleteWorkflow = async (
+    workflow: ComfyWorkflow,
+    { onFileRemoved }: { onFileRemoved?: () => void } = {}
+  ) => {
     isBusy.value = true
     try {
       const isProjectWorkflow = Boolean(
@@ -1176,6 +1197,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
       )
       const draftKey = projectWorkflowDraftKey(workflow)
       await workflow.delete()
+      onFileRemoved?.()
       useWorkflowDraftStoreV2().removeDraft(draftKey)
       const unbookmarked = isProjectWorkflow
         ? true
@@ -1397,6 +1419,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     isPathClaimable,
     renameWorkflow,
     onWorkflowRenamed: workflowRenamed.on,
+    onWorkflowForgotten: workflowForgotten.on,
     onUserActivation: (listener: (workflow: ComfyWorkflow) => unknown) =>
       userActivation.on(async (workflow) => {
         try {
@@ -1419,6 +1442,7 @@ export const useWorkflowStore = defineStore('workflow', () => {
     getWorkflowByPath,
     syncWorkflows,
     syncWorkflowsResult,
+    syncWorkflowsOutcome,
     isSyncLoading,
     loadWorkflows,
 

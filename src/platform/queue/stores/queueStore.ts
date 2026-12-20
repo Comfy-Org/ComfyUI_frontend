@@ -286,7 +286,8 @@ export const useQueueUIStore = defineStore('queueUIStore', () => {
   const settingStore = useSettingStore()
   const isOverlayExpanded = computed({
     get: () => settingStore.get('Comfy.Queue.History.Expanded'),
-    set: (value) => settingStore.set('Comfy.Queue.History.Expanded', value)
+    set: (value) =>
+      settingStore.setInBackground('Comfy.Queue.History.Expanded', value)
   })
   function toggleOverlay() {
     isOverlayExpanded.value = !isOverlayExpanded.value

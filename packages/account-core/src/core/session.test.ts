@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 import { makeClient } from './__fixtures__/sessionClientFixture'
 import {
@@ -778,7 +778,7 @@ describe('ensureFresh', () => {
 
     expect(
       result?.status === 'ok' && result.session.token,
-      'the run path must carry the minted token, never the expired one (AUTH-CREDENTIALS-0011)'
+      'the run path must carry the minted token, never the expired one (AUTH-CREDENTIALS-cloud-credential-lifecycle-invariants)'
     ).toBe('workspace-jwt')
   })
 })
@@ -1508,7 +1508,7 @@ describe('sign-in state ownership', () => {
       expect(client.getSnapshot().phase).toBe('error')
     })
     const snapshot = client.getSnapshot()
-    if (snapshot.phase !== 'error') throw new Error('unreachable')
+    assert(snapshot.phase === 'error', 'unreachable')
     expect(snapshot.failure).toEqual({
       status: 'error',
       code: 'TOKEN_EXCHANGE_FAILED',
@@ -1577,7 +1577,7 @@ describe('sign-in state ownership', () => {
 
     expect(
       await explicit,
-      'resolving ok after sign-out is the AUTH-CREDENTIALS-0011 violation'
+      'resolving ok after sign-out is the AUTH-CREDENTIALS-cloud-credential-lifecycle-invariants violation'
     ).toBeUndefined()
     expect(client.getSnapshot().phase).toBe('signed-out')
     expect(client.getToken()).toBeUndefined()

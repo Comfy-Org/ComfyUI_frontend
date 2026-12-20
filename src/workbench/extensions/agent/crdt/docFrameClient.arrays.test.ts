@@ -124,7 +124,7 @@ describe('document frame result arrays and acknowledgements', () => {
     })
   })
 
-  // The relay serialises applied/skipped with `omitempty`: rejections carry
+  // The relay serializes applied/skipped with `omitempty`: rejections carry
   // neither, a fully-applied batch carries no `skipped`, and an all-redelivery
   // no-op carries no `applied`. Absent must read as empty, not malformed.
   it('accepts a relay rejection that omits applied and skipped', () => {

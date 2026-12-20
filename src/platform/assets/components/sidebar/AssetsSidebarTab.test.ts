@@ -111,7 +111,7 @@ const i18n = createI18n({
       g: { copyJobId: 'Copy Job ID' },
       projects: {
         assetsVisibilityNotice:
-          'Admins can see uploaded and generated files in this project.',
+          'Everyone with access to this project can see media uploaded or generated here.',
         assetOpenError: "Couldn't open this item",
         errors: {
           unknown: 'Something went wrong. Try again.'
@@ -617,8 +617,111 @@ describe('AssetsSidebarTab asset details modal', () => {
     expect(screen.getByTestId('lightbox-url')).toBeEmptyDOMElement()
   })
 
-  it('loads no further page from the modal when the list is not sorted newest first', async () => {
+  it('asks the server for the selected order and pages through it from the modal', async () => {
     enableFlags('assets', 'asset_management')
+    const oldest = { ...folderAsset, id: 'oldest', name: 'oldest.png' }
+    const fetchApi = vi.spyOn(api, 'fetchApi')
+    fetchApi.mockImplementation(async (url) => {
+      const { searchParams } = new URL(url, 'http://localhost')
+      const isOldestFirst = searchParams.get('order') === 'asc'
+      const isFirstPage = !searchParams.has('after')
+      return new Response(
+        JSON.stringify({
+          assets: isOldestFirst && isFirstPage ? [oldest] : [],
+          total: 2,
+          has_more: isOldestFirst && isFirstPage,
+          ...(isOldestFirst && isFirstPage && { next_cursor: 'page-2' })
+        })
+      )
+    })
+    renderTab({ sortable: true })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    await vi.waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Zoom' })).toBeVisible()
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom' }))
+
+    expect(screen.getByTestId('details-modal-asset')).toHaveTextContent(
+      'oldest.png'
+    )
+    await vi.waitFor(() =>
+      expect(
+        fetchApi.mock.calls
+          .map(([url]) => new URL(url, 'http://localhost'))
+          .filter(({ searchParams }) => searchParams.get('after') === 'page-2')
+          .map(({ searchParams }) => [
+            searchParams.get('sort'),
+            searchParams.get('order')
+          ])
+      ).toEqual([['created_at', 'asc']])
+    )
+  })
+
+  it.for([
+    { job_id: '11111111-1111-4111-8111-111111111111', copyJobIdItems: 1 },
+    { job_id: undefined, copyJobIdItems: 0 }
+  ])(
+    'offers Delete for a preview listed as its own card, and Copy job ID when it has a job ($job_id)',
+    async ({ job_id, copyJobIdItems }) => {
+      enableFlags('assets', 'asset_management')
+      const preview = {
+        ...folderAsset,
+        tags: ['temp'],
+        name: 'preview.png',
+        job_id,
+        user_metadata: undefined
+      }
+      vi.spyOn(api, 'fetchApi').mockImplementation(async () =>
+        Response.json({ assets: [preview], total: 1, has_more: false })
+      )
+      renderTab({ sortable: true })
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Oldest first' })
+      )
+      expect(await screen.findByText('preview.png')).toBeVisible()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+
+      expect(
+        await screen.findByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        })
+      ).toBeVisible()
+      expect(
+        screen.queryAllByRole('menuitem', {
+          name: 'mediaAsset.actions.copyJobId'
+        })
+      ).toHaveLength(copyJobIdItems)
+    }
+  )
+
+  it('loads the other tab once, in the selected order', async () => {
+    enableFlags('assets', 'asset_management')
+    const fetchApi = vi
+      .spyOn(api, 'fetchApi')
+      .mockImplementation(async () =>
+        Response.json({ assets: [], total: 0, has_more: false })
+      )
+    renderTab({ sortable: true, realTemplate: true })
+    await userEvent.click(screen.getByRole('button', { name: 'Oldest first' }))
+    fetchApi.mockClear()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Imported' }))
+
+    await vi.waitFor(() => expect(fetchApi).toHaveBeenCalled())
+    const requests = fetchApi.mock.calls.map(
+      ([url]) => new URL(url, 'http://localhost').searchParams
+    )
+    expect(
+      requests.map((params) => [params.get('tags_any'), params.get('order')])
+    ).toEqual([['input', 'asc']])
+  })
+
+  it('loads no further page from the modal when the browser sorts the loaded assets', async () => {
+    enableFlags('asset_management')
     const { outputAssets } = useAssetsStore()
     outputAssets.hasMore = true
     outputAssets.items = [
@@ -860,6 +963,10 @@ describe('AssetsSidebarTab asset details modal', () => {
 })
 
 describe('AssetsSidebarTab project assets', () => {
+  beforeEach(() => {
+    distribution.isCloud = true
+  })
+
   async function selectNonDefaultProject() {
     vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
     const projectsStore = useProjectsStore()
@@ -882,7 +989,7 @@ describe('AssetsSidebarTab project assets', () => {
 
     const notice = screen.getByRole('note')
     expect(notice).toHaveTextContent(
-      'Admins can see uploaded and generated files in this project.'
+      'Everyone with access to this project can see media uploaded or generated here.'
     )
     expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
   })
@@ -1121,12 +1228,170 @@ describe('AssetsSidebarTab project assets', () => {
     expect(await screen.findByText('teammate-output.png')).toBeVisible()
   })
 
-  it('hides the Delete context menu item reactively when project permissions change while the menu is open', async () => {
-    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.viewer)
+  it.for([
+    ['shows', true],
+    ['hides', false]
+  ] as const)(
+    '%s Delete for a job-history output whose can_delete is %s',
+    async ([, canDelete]) => {
+      distribution.isCloud = false
+      vi.mocked(projectsApi.list).mockResolvedValueOnce(
+        listProjectsByRole.editor
+      )
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+      useAssetsStore().outputAssets.items = [
+        {
+          ...folderAsset,
+          user_metadata: { ...folderAsset.user_metadata, can_delete: canDelete }
+        }
+      ]
+      renderTab()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.copyJobId'
+      })
+      expect(
+        screen.queryByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        }) !== null
+      ).toBe(canDelete)
+    }
+  )
+
+  it.for([
+    ['keeps', 'the parent drops off the page', undefined, true],
+    ['hides', 'the refreshed parent denies it', false, false]
+  ] as const)(
+    '%s Delete on a history folder child when %s',
+    async ([, , refreshed, expected]) => {
+      distribution.isCloud = false
+      vi.mocked(projectsApi.list).mockResolvedValueOnce(
+        listProjectsByRole.editor
+      )
+      const projectsStore = useProjectsStore()
+      await projectsStore.load()
+      projectsStore.select('proj-studio')
+      const parent = {
+        ...folderAsset,
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+      }
+      const assetsStore = useAssetsStore()
+      assetsStore.outputAssets.items = [parent]
+      vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+        {
+          ...folderAsset,
+          id: 'multi-output-child',
+          user_metadata: {
+            jobId: 'multi-output-job',
+            nodeId: '1',
+            subfolder: ''
+          }
+        }
+      ])
+      renderTab()
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
+
+      assetsStore.outputAssets.items =
+        refreshed === undefined
+          ? []
+          : [
+              {
+                ...parent,
+                user_metadata: {
+                  ...parent.user_metadata,
+                  can_delete: refreshed
+                }
+              }
+            ]
+      await nextTick()
+
+      await fireEvent.contextMenu(
+        screen.getByRole('button', { name: 'Enter output folder' })
+      )
+      await screen.findByRole('menuitem', {
+        name: 'mediaAsset.actions.copyJobId'
+      })
+      expect(
+        screen.queryByRole('menuitem', {
+          name: 'mediaAsset.actions.delete'
+        }) !== null
+      ).toBe(expected)
+    }
+  )
+
+  it('ignores can_delete in user_metadata when the Assets API is on', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
     const projectsStore = useProjectsStore()
     await projectsStore.load()
-    projectsStore.select('proj-default')
-    useAssetsStore().outputAssets.items = [folderAsset]
+    projectsStore.select('proj-studio')
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        can_modify: false,
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+      }
+    ]
+    renderTab()
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await screen.findByRole('menuitem', {
+      name: 'mediaAsset.actions.copyJobId'
+    })
+    expect(
+      screen.queryByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeNull()
+  })
+
+  it('keeps Delete on a job-history folder child when the job allows it', async () => {
+    distribution.isCloud = false
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    useAssetsStore().outputAssets.items = [
+      {
+        ...folderAsset,
+        user_metadata: { ...folderAsset.user_metadata, can_delete: true }
+      }
+    ]
+    vi.mocked(resolveOutputAssetItems).mockResolvedValue([
+      {
+        ...folderAsset,
+        id: 'multi-output-child',
+        user_metadata: { jobId: 'multi-output-job', nodeId: '1', subfolder: '' }
+      }
+    ])
+    renderTab()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    await waitFor(() => expect(resolveOutputAssetItems).toHaveBeenCalled())
+
+    await fireEvent.contextMenu(
+      screen.getByRole('button', { name: 'Enter output folder' })
+    )
+    expect(
+      await screen.findByRole('menuitem', { name: 'mediaAsset.actions.delete' })
+    ).toBeVisible()
+  })
+
+  it('hides the Delete context menu item reactively when can_modify refreshes to false while the menu is open', async () => {
+    vi.mocked(projectsApi.list).mockResolvedValueOnce(listProjectsByRole.editor)
+    const projectsStore = useProjectsStore()
+    await projectsStore.load()
+    projectsStore.select('proj-studio')
+    const assetsStore = useAssetsStore()
+    assetsStore.outputAssets.items = [{ ...folderAsset, can_modify: true }]
     renderTab()
 
     await fireEvent.contextMenu(
@@ -1138,7 +1403,7 @@ describe('AssetsSidebarTab project assets', () => {
       })
     ).toBeVisible()
 
-    projectsStore.select('proj-studio')
+    assetsStore.outputAssets.items = [{ ...folderAsset, can_modify: false }]
     await nextTick()
 
     expect(

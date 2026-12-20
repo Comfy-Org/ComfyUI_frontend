@@ -1245,6 +1245,31 @@ describe('Load3d', () => {
       expect(mocks.getCameraState).not.toHaveBeenCalled()
     })
 
+    it.for(['failed', 'empty', 'unknown-type', 'not-found'] as const)(
+      'redraws the cleared scene after a reload that ends %s',
+      async (outcome) => {
+        const mocks = setupLoadInternal()
+        await ctx.load3d.loadModel('a.glb')
+        ctx.forceRender.mockClear()
+        mocks.loaderLoadModel.mockResolvedValueOnce(outcome)
+
+        await ctx.load3d.loadModel('broken.glb')
+
+        expect(ctx.forceRender).toHaveBeenCalled()
+      }
+    )
+
+    it('leaves the scene to the newer load after a superseded reload', async () => {
+      const mocks = setupLoadInternal()
+      await ctx.load3d.loadModel('a.glb')
+      ctx.forceRender.mockClear()
+      mocks.loaderLoadModel.mockResolvedValueOnce('cancelled')
+
+      await ctx.load3d.loadModel('superseded.glb')
+
+      expect(ctx.forceRender).not.toHaveBeenCalled()
+    })
+
     it('uses default framing after a rejected reload', async () => {
       const mocks = setupLoadInternal()
       await ctx.load3d.loadModel('a.glb')

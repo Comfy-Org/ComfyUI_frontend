@@ -7,6 +7,7 @@ import { appendCloudResParam } from '@/platform/distribution/cloudPreviewUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { useAssetFilterOptions } from '@/platform/assets/composables/useAssetFilterOptions'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { isGeneratedTempOutput } from '@/platform/assets/adapters/outputAssetMappers'
 import {
   filterItemByBaseModels,
@@ -26,6 +27,7 @@ import type { FormDropdownItem } from '@/renderer/extensions/vueNodes/widgets/co
 import type { useAssetWidgetData } from '@/platform/assets/composables/useAssetWidgetData'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { resolvePreviewUrl } from '@/platform/assets/utils/assetPreviewUtil'
 import type { AssetKind } from '@/types/widgetTypes'
 import {
   createAnnotatedPath,
@@ -97,12 +99,16 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
   const { modelValue, assetData } = options
 
   const missingMediaStore = useMissingMediaStore()
-  const missingMediaValues = computed<ReadonlySet<string>>(
-    () =>
-      new Set(
-        missingMediaStore.missingMediaCandidates?.map((c) => c.name) ?? []
-      )
-  )
+  const executionErrorStore = useExecutionErrorStore()
+  const missingMediaValues = computed<ReadonlySet<string>>(() => {
+    const rootGraphId = executionErrorStore.viewedDiagnostics?.rootGraphId
+    if (rootGraphId === undefined) return new Set()
+    return new Set(
+      missingMediaStore
+        .missingMediaCandidatesFor(rootGraphId)
+        ?.map((c) => c.name) ?? []
+    )
+  })
 
   const filterOptions = computed<FilterOption[]>(() => {
     if (toValue(options.isAssetMode)) {
@@ -146,6 +152,12 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
     if (missingMediaValues.value.has(currentValue)) return undefined
     if (availableItems.value.some((item) => item.name === currentValue))
       return undefined
+    if (
+      toValue(options.isAssetMode) &&
+      assetData &&
+      !assetItems.value.some((item) => item.name === currentValue)
+    )
+      return undefined
 
     return {
       id: `missing-${currentValue}`,
@@ -182,7 +194,9 @@ export function useWidgetSelectItems(options: UseWidgetSelectItemsOptions) {
       label: getAssetDisplayName(asset),
       preview_url:
         kind === 'mesh'
-          ? ''
+          ? asset.preview_id
+            ? resolvePreviewUrl(asset)
+            : ''
           : isHdrImageFilename(asset.name)
             ? asset.preview_id
               ? hdrPreviewAssetUrl(asset.preview_id)

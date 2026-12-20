@@ -226,6 +226,11 @@ export const zAttachmentRejection = zAgentAttachmentRejected.pick({
   type: true
 })
 
+/** An agent error body that carries a machine-readable `code`. */
+export const zAgentErrorCode = zGeneratedAgentError
+  .pick({ code: true })
+  .required()
+
 export const zLoopbackOnlyRefusal = zGeneratedAgentError
   .extend({
     error: z.string().trim().min(1),
@@ -266,7 +271,7 @@ export const zCredentialNotOwnerError = z.object({
  * Both ids are optional on the wire: the server resolves them best-effort and
  * documents that a lookup failure "still yields the 409, just without the id".
  * A conflict with no ids is still a conflict, so the discriminator alone has to
- * be enough to recognise one.
+ * be enough to recognize one.
  */
 export const zTurnInProgressError = z
   .object({
@@ -336,6 +341,15 @@ const zAgentMessageDraftData = z
   })
   .passthrough()
 
+const zAgentToolCallDraftData = z
+  .object({
+    tool_call_id: z.string(),
+    tool_name: z.string(),
+    message_id: z.string(),
+    thread_id: z.string()
+  })
+  .passthrough()
+
 const zAgentUsage = z
   .object({
     input_tokens: z.number().nullish(),
@@ -395,6 +409,11 @@ const zAgentThinkingDraftEvent = z.object({
   data: zAgentMessageDraftData
 })
 
+const zAgentToolCallDraftEvent = z.object({
+  type: z.literal('agent_tool_call_draft'),
+  data: zAgentToolCallDraftData
+})
+
 const zAgentMessageDoneEvent = z.object({
   type: z.literal('agent_message_done'),
   data: zAgentMessageDoneData
@@ -449,6 +468,7 @@ export const zAgentWsEvent = z.discriminatedUnion('type', [
   zAgentMessageDeltaEvent,
   zAgentMessageDraftEvent,
   zAgentThinkingDraftEvent,
+  zAgentToolCallDraftEvent,
   zAgentMessageDoneEvent,
   zAgentActiveTabEvent,
   zAgentAskEvent,

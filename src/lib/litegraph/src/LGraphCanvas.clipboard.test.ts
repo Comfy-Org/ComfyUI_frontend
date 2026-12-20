@@ -3,6 +3,7 @@ import {
   SUBGRAPH_OUTPUT_ID
 } from '@/lib/litegraph/src/constants'
 import {
+  assert,
   afterEach,
   beforeEach,
   describe,
@@ -51,7 +52,7 @@ vi.mock(import('@/services/litegraphService'))
 const telemetryMocks = vi.hoisted(() => ({ reportError: vi.fn() }))
 vi.mock(import('@comfyorg/telemetry/reportError'), () => telemetryMocks)
 
-function createSerialisedNode(
+function createSerializedNode(
   id: number,
   type: string,
   proxyWidgets?: Array<[string, string]>
@@ -82,8 +83,8 @@ describe('clipboard ID allocation', () => {
     const canvas = createCanvas(rootGraph)
     const parsed: ClipboardItems = {
       nodes: [
-        createSerialisedNode(7, nodeType),
-        createSerialisedNode(8, nodeType)
+        createSerializedNode(7, nodeType),
+        createSerializedNode(8, nodeType)
       ],
       groups: [{ id: 7, title: 'Group', bounding: [0, 0, 100, 100] }],
       links: [
@@ -123,7 +124,7 @@ describe('clipboard ID allocation', () => {
     const after = vi.spyOn(canvas, 'emitAfterChange')
     localStorage.setItem(
       'litegrapheditor_clipboard',
-      JSON.stringify({ nodes: [createSerialisedNode(1, nodeType)] })
+      JSON.stringify({ nodes: [createSerializedNode(1, nodeType)] })
     )
     onTestFinished(() => localStorage.removeItem('litegrapheditor_clipboard'))
 
@@ -158,7 +159,7 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const extensionCallback = () => 'extension value'
-    const node = createSerialisedNode(1, nodeType)
+    const node = createSerializedNode(1, nodeType)
     node.properties = { extensionCallback }
 
     const result = canvas._deserializeItems({ nodes: [node] }, {})
@@ -194,8 +195,8 @@ describe('clipboard ID allocation', () => {
         {
           groups: [{ id: 1, title: 'Group', bounding: [0, 0, 100, 100] }],
           nodes: [
-            createSerialisedNode(1, workingType),
-            createSerialisedNode(2, throwingType)
+            createSerializedNode(1, workingType),
+            createSerializedNode(2, throwingType)
           ]
         },
         {}
@@ -220,7 +221,7 @@ describe('clipboard ID allocation', () => {
 
     expect(() =>
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
+        { nodes: [createSerializedNode(1, nodeType)] },
         {}
       )
     ).toThrow('onAdded failed')
@@ -245,7 +246,7 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const subgraph = createClipboardSubgraph(createUuidv4())
-    subgraph.nodes = [createSerialisedNode(1, nodeType)]
+    subgraph.nodes = [createSerializedNode(1, nodeType)]
 
     expect(() =>
       canvas._deserializeItems({ subgraphs: [subgraph] }, {})
@@ -272,7 +273,7 @@ describe('clipboard ID allocation', () => {
     const rootGraph = new LGraph()
     const canvas = createCanvas(rootGraph)
     const subgraph = createClipboardSubgraph(createUuidv4())
-    subgraph.nodes = [createSerialisedNode(1, nodeType)]
+    subgraph.nodes = [createSerializedNode(1, nodeType)]
 
     let thrown: unknown
     try {
@@ -307,8 +308,8 @@ describe('clipboard ID allocation', () => {
     const canvas = createCanvas(rootGraph)
     const selected = createTestNode(rootGraph)
     canvas.selectItems([selected])
-    const origin = createSerialisedNode(1, nodeType)
-    const target = createSerialisedNode(2, nodeType)
+    const origin = createSerializedNode(1, nodeType)
+    const target = createSerializedNode(2, nodeType)
     origin.outputs = [{ name: 'output', type: '*', links: [1] }]
     target.inputs = [{ name: 'input', type: '*', link: 1 }]
 
@@ -358,7 +359,7 @@ describe('clipboard ID allocation', () => {
     let thrown: unknown
     try {
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
+        { nodes: [createSerializedNode(1, nodeType)] },
         {}
       )
     } catch (error) {
@@ -393,7 +394,7 @@ describe('clipboard ID allocation', () => {
 
     expect(() =>
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
+        { nodes: [createSerializedNode(1, nodeType)] },
         {}
       )
     ).toThrow(finalizationError)
@@ -418,7 +419,7 @@ describe('clipboard ID allocation', () => {
     let completed = false
     try {
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
+        { nodes: [createSerializedNode(1, nodeType)] },
         {}
       )
       completed = true
@@ -445,7 +446,7 @@ describe('clipboard ID allocation', () => {
     let completed = false
     try {
       canvas._deserializeItems(
-        { nodes: [createSerialisedNode(1, nodeType)] },
+        { nodes: [createSerializedNode(1, nodeType)] },
         {}
       )
       completed = true
@@ -508,7 +509,7 @@ describe('link presentation transfer across recreation flows', () => {
       const origin = createTestNode(rootGraph, [], ['number'])
       const target = createTestNode(rootGraph, ['number'])
       const link = origin.connect(0, target, 0)
-      if (!link) throw new Error('Failed to connect clipboard test link')
+      assert.exists(link, 'Failed to connect clipboard test link')
       if (presentation) {
         useLinkPresentationStore().patch(
           graphScopeOf(rootGraph),
@@ -522,7 +523,7 @@ describe('link presentation transfer across recreation flows', () => {
         canvas._serializeItems([origin, target]),
         {}
       )
-      if (!results) throw new Error('Paste produced no results')
+      assert.exists(results, 'Paste produced no results')
       const { links } = results
 
       const pasted = [...links.values()][0]
@@ -548,7 +549,7 @@ describe('link presentation transfer across recreation flows', () => {
       const origin = createTestNode(rootGraph, [], ['number'])
       const target = createTestNode(rootGraph, ['number'])
       const link = origin.connect(0, target, 0)
-      if (!link) throw new Error('Failed to connect clipboard test link')
+      assert.exists(link, 'Failed to connect clipboard test link')
       const canvas = createCanvas(rootGraph)
       const items = canvas._serializeItems([origin, target])
       localStorage.setItem(
@@ -561,7 +562,7 @@ describe('link presentation transfer across recreation flows', () => {
       onTestFinished(() => localStorage.removeItem('litegrapheditor_clipboard'))
 
       const results = canvas._pasteFromClipboard()
-      if (!results) throw new Error('Paste produced no results')
+      assert.exists(results, 'Paste produced no results')
       const pasted = [...results.links.values()][0]
 
       expect(pasted).toBeDefined()
@@ -647,7 +648,7 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     expect(copied.links?.[0]?.target_id).toBe(2)
 
     const copiedTarget = copied.nodes?.[0]
-    if (!copiedTarget) throw new Error('Expected copied target node')
+    assert.exists(copiedTarget, 'Expected copied target node')
     copiedTarget.id = '2'
 
     const result = canvas._deserializeItems(copied, {
@@ -656,14 +657,12 @@ describe('_deserializeItems paste-time migration & auto-expose', () => {
     })
 
     const pastedTarget = result?.nodes.get(2)
-    if (!pastedTarget) throw new Error('Expected pasted target node')
+    assert.exists(pastedTarget, 'Expected pasted target node')
 
     const pastedInputLinkId = pastedTarget.inputs[0].link
     expect(pastedInputLinkId).not.toBeNull()
 
-    if (pastedInputLinkId == null) {
-      throw new Error('Expected pasted input link')
-    }
+    assert(pastedInputLinkId != null, 'Expected pasted input link')
 
     const pastedInputLink = rootGraph.links.get(pastedInputLinkId)
     expect(pastedInputLink?.origin_id).toBe(source.id)
@@ -1043,8 +1042,8 @@ describe('clipboard reroute id integrity', () => {
       outputs: [],
       widgets: [],
       nodes: [
-        createSerialisedNode(10, carrierType),
-        createSerialisedNode(11, carrierType)
+        createSerializedNode(10, carrierType),
+        createSerializedNode(11, carrierType)
       ],
       links: [
         {
@@ -1106,7 +1105,7 @@ describe('clipboard reroute id integrity', () => {
 
     const clipboardSubgraphId = createUuidv4()
     const parsed: ClipboardItems = {
-      nodes: [createSerialisedNode(99, clipboardSubgraphId)],
+      nodes: [createSerializedNode(99, clipboardSubgraphId)],
       groups: [],
       reroutes: [],
       links: [],
@@ -1170,8 +1169,10 @@ describe('paste-time createNode layout snapshot ordering', () => {
     const createNodeOp = applyOperation.mock.calls
       .map(([op]) => op)
       .find((op) => op.type === 'createNode' && op.nodeId === pastedNode.id)
-    if (createNodeOp?.type !== 'createNode')
-      throw new Error('expected a createNode layout operation')
+    assert(
+      createNodeOp?.type === 'createNode',
+      'expected a createNode layout operation'
+    )
 
     expect(createNodeOp.layout.position).toEqual({
       x: pastedNode.pos[0],

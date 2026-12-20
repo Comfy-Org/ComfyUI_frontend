@@ -15,6 +15,7 @@ import type {
   ComfyWorkflowJSON
 } from '@comfyorg/graph-model/workflowSchema'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { NodeError, UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
@@ -83,7 +84,11 @@ export const useSubgraphStore = defineStore('subgraph', () => {
           dependent_outputs: []
         }
       }
-      useExecutionErrorStore().recordNodeErrors(errors)
+      if (this.graph)
+        useExecutionErrorStore().recordNodeErrors(
+          toRootGraphId(this.graph.id),
+          errors
+        )
       useCanvasStore().getCanvas().draw(true, true)
       throw new Error(
         'The root graph of a subgraph blueprint must consist of only a single subgraph node'

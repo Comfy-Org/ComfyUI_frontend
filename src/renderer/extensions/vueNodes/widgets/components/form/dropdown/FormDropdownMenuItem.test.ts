@@ -146,6 +146,17 @@ describe('FormDropdownMenuItem', () => {
     })
   })
 
+  describe('Audio tile', () => {
+    it('shows an audio icon instead of loading the audio file as an image', () => {
+      renderItem(
+        { previewUrl: '/api/view?filename=tone.wav&type=input' },
+        { assetKind: 'audio' }
+      )
+      expect(screen.getByTestId('dropdown-item-audio-placeholder')).toBeTruthy()
+      expect(screen.queryByRole('img', { name: 'item_name' })).toBeNull()
+    })
+  })
+
   describe('Mesh thumbnail resolution', () => {
     it('shows 3D placeholder icon when mesh preview is unresolved', () => {
       renderItem({ name: '3d/model.glb' }, { assetKind: 'mesh' })
@@ -172,9 +183,7 @@ describe('FormDropdownMenuItem', () => {
       mockFindServerPreviewUrl.mockResolvedValue('/api/preview/resolved.png')
       renderItem({ name: '3d/model.glb' }, { assetKind: 'mesh' })
       fireIntersection(true)
-      const img = (await screen.findByAltText(
-        '3d/model.glb'
-      )) as HTMLImageElement
+      const img = await screen.findByAltText<HTMLImageElement>('3d/model.glb')
       expect(img.getAttribute('src')).toBe('/api/preview/resolved.png')
     })
 
@@ -203,18 +212,22 @@ describe('FormDropdownMenuItem', () => {
       expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
     })
 
-    it('ignores the previewUrl prop for mesh kind', async () => {
-      mockFindServerPreviewUrl.mockResolvedValue(null)
+    it('shows the row preview for mesh kind without looking one up', async () => {
+      mockFindServerPreviewUrl.mockResolvedValue('/api/preview/by-hash.png')
       renderItem(
         {
           name: '3d/model.glb',
-          previewUrl: '/api/view?filename=model.glb&type=input'
+          previewUrl: '/api/assets/row-thumb/content'
         },
         { assetKind: 'mesh' }
       )
       fireIntersection(true)
       await flushPromises()
-      expect(screen.queryByAltText('3d/model.glb')).toBeNull()
+      expect(mockFindServerPreviewUrl).not.toHaveBeenCalled()
+      expect(screen.getByAltText('3d/model.glb')).toHaveAttribute(
+        'src',
+        '/api/assets/row-thumb/content'
+      )
     })
   })
 

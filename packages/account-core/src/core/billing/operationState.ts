@@ -149,7 +149,7 @@ export type PendingBillingOperation = BillingOperationIdentity & {
   /** Set while the customer's last attempt was declined and they may try again. */
   readonly declineReason?: BillingDeclineReason
   readonly recoveryAction?: BillingRecoveryAction
-  /** The server's word on whether cancelling this operation would take effect; absent is no claim. */
+  /** The server's word on whether canceling this operation would take effect; absent is no claim. */
   readonly cancelable?: boolean
   /** True once the operation has ever waited on the customer; widens the poll budget. */
   readonly customerActionSeen: boolean
@@ -176,6 +176,7 @@ export interface BillingOperationReceipt {
   readonly autoTopUpActivation?: NonNullable<
     BillingOpStatus['auto_top_up_activation']
   >
+  readonly autoTopUpActivationReason?: 'consent_changed'
   readonly chargeBreakdown?: BillingChargeBreakdown
   readonly creditsAdded?: number
   readonly plan?: BillingOperationPlan
@@ -350,6 +351,10 @@ function receiptOf(
     ...(status.auto_top_up_activation === undefined
       ? {}
       : { autoTopUpActivation: status.auto_top_up_activation }),
+    ...(status.auto_top_up_activation === 'failed' &&
+    status.auto_top_up_activation_reason === 'consent_changed'
+      ? { autoTopUpActivationReason: status.auto_top_up_activation_reason }
+      : {}),
     ...(status.charge_breakdown === undefined
       ? {}
       : { chargeBreakdown: status.charge_breakdown }),

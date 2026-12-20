@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { assert, beforeEach, describe, expect, it } from 'vitest'
 
 import type {
   ISerialisedNode,
@@ -20,7 +20,7 @@ import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { createTestSubgraphData } from './subgraph/__fixtures__/subgraphHelpers'
 
 /**
- * Characterises what a graph is left holding when `configure` throws partway
+ * Characterizes what a graph is left holding when `configure` throws partway
  * through, and whether any of it survives into the next workflow loaded on the
  * same instance.
  *
@@ -29,7 +29,7 @@ import { createTestSubgraphData } from './subgraph/__fixtures__/subgraphHelpers'
  * question this file answers is not "does it unwind cleanly" — it does not —
  * but "is the damage contained to the graph that failed".
  *
- * The tests below record current `main` behaviour, including the places where
+ * The tests below record current `main` behavior, including the places where
  * it leaks. Assertions that pin a leak in place are marked LEAK and are a
  * description of today, not a statement that today is correct.
  *
@@ -68,7 +68,7 @@ beforeEach(() => {
   LiteGraph.registerNodeType('test/throwing', ThrowingNode)
 })
 
-function serialisedNode(id: number, type: string): ISerialisedNode {
+function serializedNode(id: number, type: string): ISerialisedNode {
   return {
     id,
     type,
@@ -100,9 +100,9 @@ const workflowWithMiddleNode = (type: string) =>
     revision: 0,
     state: { lastNodeId: 3, lastLinkId: 1, lastGroupId: 1, lastRerouteId: 1 },
     nodes: [
-      serialisedNode(1, 'test/good'),
-      serialisedNode(2, type),
-      serialisedNode(3, 'test/good')
+      serializedNode(1, 'test/good'),
+      serializedNode(2, type),
+      serializedNode(3, 'test/good')
     ],
     links: [
       {
@@ -153,8 +153,8 @@ const failingNestedWorkflow = (): SerialisableGraph => ({
           lastRerouteId: 1
         },
         nodes: [
-          serialisedNode(2, 'test/good'),
-          serialisedNode(3, 'test/throwing')
+          serializedNode(2, 'test/good'),
+          serializedNode(3, 'test/throwing')
         ],
         links: [
           {
@@ -178,7 +178,7 @@ const unrelatedWorkflow = (): SerialisableGraph => ({
   version: 1,
   revision: 0,
   state: { lastNodeId: 2, lastLinkId: 1, lastGroupId: 1, lastRerouteId: 1 },
-  nodes: [serialisedNode(1, 'test/good'), serialisedNode(2, 'test/good')],
+  nodes: [serializedNode(1, 'test/good'), serializedNode(2, 'test/good')],
   links: [
     {
       id: 1,
@@ -318,7 +318,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
     // Release the reused graph's store entities before configuring a second
     // graph with the same workflow id: the dedicated stores are keyed by root
     // graph id, and two live graphs claiming the same id are a collision the
-    // stores resolve by reminting (see ADR-CRDT-LAYOUT-0003), which is not what this test
+    // stores resolve by reminting (see ADR-CRDT-LAYOUT-crdt-layout-intent-and-local-measurement), which is not what this test
     // is about.
     reused.clear()
 
@@ -378,8 +378,7 @@ describe('a workflow loaded after a failed load, on the same graph', () => {
     expect(() => nested.configure(failingNestedWorkflow())).toThrow(
       'onConfigure exploded'
     )
-    if (!failedDefinition)
-      throw new Error('Expected failed subgraph definition')
+    assert.exists(failedDefinition, 'Expected failed subgraph definition')
 
     const scope = graphScopeOf(failedDefinition)
     const nodeIds = failedDefinition.nodes.map((node) => node.id)

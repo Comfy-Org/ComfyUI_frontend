@@ -13,6 +13,7 @@ import type { z } from 'zod'
 
 import type { BillingResult, BillingTransport } from './billingContracts'
 import type { BillingScope, BillingScopeSource } from './billingScope'
+import type { ScopedReadOptions } from './scopedReader'
 import { createScopedReader } from './scopedReader'
 import { readValidatedBillingResponse } from './sharedRead'
 import { wireCents } from './wireCents'
@@ -70,8 +71,7 @@ export interface AutoTopUpSnapshot {
   readonly readAt: number
 }
 
-export interface AutoTopUpReadOptions {
-  readonly signal?: AbortSignal
+export interface AutoTopUpReadOptions extends ScopedReadOptions {
   /** Bounds the request, when this caller is the one that issues it. */
   readonly timeoutMs?: number
 }
@@ -141,7 +141,7 @@ export function createAutoTopUpReader(
     getSnapshot: reader.getSnapshot,
     invalidate: () => {
       reader.setSnapshot(undefined)
-      reader.fenceInFlight({ detach: true })
+      reader.fenceInFlight()
     },
     dispose: reader.dispose
   }

@@ -47,6 +47,7 @@ const BUDGET_MESSAGE = "This deployment's budget has been reached."
 
 const listing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   items: [
     {
       deployment_id: 'dep-a2a2a2a2-0000-4000-8000-000000000002',
