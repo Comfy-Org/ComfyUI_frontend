@@ -27,8 +27,19 @@ setIngestApiAuth({
 })
 
 const runWithoutCapture: AssetLineageResponse = {
-  asset: { id: 'asset', hash: null },
-  job: { id: 'job', status: 'completed', create_time: '2026-12-12T15:41:00Z' },
+  asset: {
+    id: 'asset',
+    hash: null,
+    edit: null,
+    sources: null,
+    sources_truncated: false,
+  },
+  job: {
+    id: 'job',
+    status: 'completed',
+    create_time: '2026-12-12T15:41:00Z',
+    run_by: null,
+  },
   capture: null,
   inputs: [],
   inputs_recorded: true,
@@ -1053,7 +1064,14 @@ describe('AssetDetailsModal', () => {
           const open = asset('a.png', { id, hash, tags: [tag] })
           await renderModal(open, [open])
           await vi.waitFor(() => expect(get).toHaveBeenCalled())
-          await new Promise((resolve) => setTimeout(resolve))
+          await vi.waitFor(() =>
+            expect(
+              info().queryByRole('region', {
+                name: 'Generation details',
+                busy: true,
+              }),
+            ).not.toBeInTheDocument(),
+          )
 
           expect(!!info().queryByText(/This file was uploaded/)).toBe(explained)
         },

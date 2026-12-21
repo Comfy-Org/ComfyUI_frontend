@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "Просмотр шаблонов"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Преобразовать узлы Set/Get в именованные связи"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "Копировать"
   },
