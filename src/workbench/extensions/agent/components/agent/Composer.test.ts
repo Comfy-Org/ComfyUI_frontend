@@ -1014,33 +1014,72 @@ describe('Composer', () => {
     expect(emitted().stop).toHaveLength(1)
   })
 
-  it('still sends when the browser rejects the caret restore on Send (Android IME)', async () => {
+  describe('when the browser rejects the caret restore on Send (Android IME)', () => {
     // Android keyboards can change the editor text before ProseMirror reads
-    // it, so restoring the caret points one past the end of a text node and
-    // the browser throws IndexSizeError.
-    useAgentComposerStore().setText('run this')
-    const { emitted } = mount()
-    document.getSelection()?.removeAllRanges()
-    const collapse = vi
-      .spyOn(Selection.prototype, 'collapse')
-      .mockImplementation(() => {
+    // it, so restoring the caret points past the end of a text node and the
+    // browser throws IndexSizeError.
+    function rejectCaretRestore(times: 'once' | 'always') {
+      const reject = () => {
         throw new DOMException(
           "Failed to execute 'collapse' on 'Selection': The offset 10 is larger than the node's length (9).",
           'IndexSizeError',
         )
-      })
-    onTestFinished(() => collapse.mockRestore())
+      }
+      const collapse = vi.spyOn(Selection.prototype, 'collapse')
+      if (times === 'once') collapse.mockImplementationOnce(reject)
+      else collapse.mockImplementation(reject)
+      onTestFinished(() => collapse.mockRestore())
+      document.getSelection()?.removeAllRanges()
+      return collapse
+    }
 
-    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    function promptText(textbox: HTMLElement): Text {
+      const walker = document.createTreeWalker(textbox, NodeFilter.SHOW_TEXT)
+      const text = walker.nextNode()
+      assert(text instanceof Text)
+      return text
+    }
 
-    expect(collapse).toHaveBeenCalled()
-    expect(emitted().send).toHaveLength(1)
-    expect(screen.getByRole('textbox')).toHaveFocus()
+    it('still sends and keeps the composer editable', async () => {
+      useAgentComposerStore().setText('run this')
+      const { emitted } = mount()
+      const collapse = rejectCaretRestore('always')
 
-    collapse.mockRestore()
-    useAgentComposerStore().setText('')
-    await userEvent.keyboard('next')
-    await waitFor(() => expect(useAgentComposerStore().draft).toBe('next'))
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+      expect(collapse).toHaveBeenCalled()
+      expect(emitted().send).toEqual([['run this', []]])
+      expect(screen.getByRole('textbox')).toHaveFocus()
+
+      collapse.mockRestore()
+      const text = promptText(screen.getByRole('textbox'))
+      document.getSelection()?.collapse(text, text.length)
+      await userEvent.keyboard(' now')
+      await waitFor(() =>
+        expect(useAgentComposerStore().draft).toBe('run this now'),
+      )
+    })
+
+    it('sends the text on screen, not the text ProseMirror has not read yet', async () => {
+      useAgentComposerStore().setText('run this')
+      const { emitted } = mount()
+      const textbox = screen.getByRole('textbox')
+      const sendButton = screen.getByRole('button', { name: 'Send' })
+      sendButton.focus()
+      rejectCaretRestore('once')
+
+      // The keyboard commits a character and the user taps Send before the
+      // editor reads that change.
+      const text = promptText(textbox)
+      text.data = 'run this!'
+      sendButton.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      )
+      await nextTick()
+
+      expect(emitted().send).toEqual([['run this!', []]])
+      expect(textbox).toHaveFocus()
+    })
   })
 
   it('stops the run on Escape after clicking Send without moving focus (Safari/Firefox)', async () => {

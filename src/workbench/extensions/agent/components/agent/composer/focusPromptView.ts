@@ -2,29 +2,72 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import type { EditorView } from '@tiptap/pm/view'
 
 /**
- * Focuses the prompt editor without letting a rejected caret restore escape.
- *
- * Android keyboards can change the editor text before ProseMirror reads it.
- * `EditorView.focus()` then places the caret one past the end of a text node
- * and the browser throws `IndexSizeError`, which aborted the Send click that
- * asked for focus. ProseMirror re-reads the pending text change on its own,
- * so keeping DOM focus on the editor is enough; the failure is reported as a
- * warning so its rate stays visible.
+ * ProseMirror's DOM change tracker. It is not part of the published types,
+ * but `EditorView.focus()` pauses it and only resumes it on success.
  */
-export function focusPromptView(view: EditorView): void {
+interface DomChangeTracker {
+  flush(): void
+  start(): void
+}
+
+function domChangeTracker(view: EditorView): DomChangeTracker | undefined {
+  const tracker: unknown = Reflect.get(view, 'domObserver')
+  if (
+    typeof tracker === 'object' &&
+    tracker !== null &&
+    typeof Reflect.get(tracker, 'flush') === 'function' &&
+    typeof Reflect.get(tracker, 'start') === 'function'
+  )
+    return tracker as DomChangeTracker
+  return undefined
+}
+
+function isCaretOutOfRange(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'IndexSizeError'
+}
+
+function focusAfterRejectedCaret(view: EditorView): boolean {
+  const tracker = domChangeTracker(view)
+  if (!tracker) return false
+  tracker.flush()
   try {
     view.focus()
+    return true
+  } catch {
+    tracker.start()
+    return false
+  }
+}
+
+/**
+ * Focuses the prompt editor and reports, instead of throwing, when the
+ * browser rejects the caret restore.
+ *
+ * Android keyboards can change the editor text before ProseMirror reads it.
+ * `EditorView.focus()` then places the caret past the end of a text node, the
+ * browser throws `IndexSizeError`, and ProseMirror's DOM change tracking stays
+ * paused. That aborted the Send click that asked for focus. Here the pending
+ * DOM change is read into the editor state first, so a caller that submits
+ * next sends the text on screen, and tracking is resumed either way.
+ */
+export function focusPromptView(view: EditorView): boolean {
+  try {
+    view.focus()
+    return true
   } catch (error) {
+    const caretOutOfRange = isCaretOutOfRange(error)
+    const recovered = caretOutOfRange && focusAfterRejectedCaret(view)
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_prompt_editor_focus_failed',
-      level: 'warning',
-      fingerprint: [
-        'agent-prompt-editor-focus',
-        error instanceof Error ? error.name : 'unknown',
-      ],
+      level: caretOutOfRange ? 'warning' : 'error',
+      tags: { recovered },
+      ...(caretOutOfRange && {
+        fingerprint: ['agent-prompt-editor-focus', 'IndexSizeError'],
+      }),
     })
     if (view.dom.ownerDocument.activeElement !== view.dom)
       view.dom.focus({ preventScroll: true })
+    return recovered
   }
 }
