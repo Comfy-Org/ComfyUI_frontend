@@ -275,28 +275,28 @@ describe('getApiMediaRoute', () => {
     {
       name: 'a view route',
       href: `${origin}/api/view?filename=a.png&type=output`,
-      route: '/view?filename=a.png&type=output'
+      route: '/view?filename=a.png&type=output',
     },
     {
       name: 'a root-relative view route',
       href: '/api/view?filename=a.png',
-      route: '/view?filename=a.png'
+      route: '/view?filename=a.png',
     },
     {
       name: 'a view route with a percent-encoded query',
       href: `${origin}/api/view?filename=Beach+photo.png&subfolder=vid%2F2026`,
-      route: '/view?filename=Beach+photo.png&subfolder=vid%2F2026'
+      route: '/view?filename=Beach+photo.png&subfolder=vid%2F2026',
     },
     {
       name: 'an assets content route',
       href: `${origin}/api/assets/asset-1/content?disposition=inline`,
-      route: '/assets/asset-1/content?disposition=inline'
+      route: '/assets/asset-1/content?disposition=inline',
     },
     {
       name: 'a video route',
       href: `${origin}/api/viewvideo?filename=a.mp4`,
-      route: '/viewvideo?filename=a.mp4'
-    }
+      route: '/viewvideo?filename=a.mp4',
+    },
   ])('returns the route of $name on this API', ({ href, route }) => {
     expect(getApiMediaRoute(href)).toBe(route)
   })
@@ -304,41 +304,41 @@ describe('getApiMediaRoute', () => {
   it.for([
     {
       name: 'an off-origin URL embedding the API base',
-      href: `https://evil.example/x/${origin}/api/view?filename=a.png`
+      href: `https://evil.example/x/${origin}/api/view?filename=a.png`,
     },
     {
       name: 'a non-media API route',
-      href: `${origin}/api/system_stats?filename=a.png`
+      href: `${origin}/api/system_stats?filename=a.png`,
     },
     {
       name: 'an asset route that is not its content',
-      href: `${origin}/api/assets/asset-1`
+      href: `${origin}/api/assets/asset-1`,
     },
     {
       name: 'a dot-segment escape from a media route',
-      href: `${origin}/api/view/../userdata?filename=a.png`
+      href: `${origin}/api/view/../userdata?filename=a.png`,
     },
     {
       name: 'a view-route descendant',
-      href: `${origin}/api/view/extra?filename=a.png`
+      href: `${origin}/api/view/extra?filename=a.png`,
     },
     {
       name: 'a view-route prefix',
-      href: `${origin}/api/viewevil?filename=a.png`
+      href: `${origin}/api/viewevil?filename=a.png`,
     },
     {
       name: 'a view route outside the API base',
-      href: `${origin}/evil/api/view?filename=a.png`
+      href: `${origin}/evil/api/view?filename=a.png`,
     },
     {
       name: 'an encoded slash in an asset id',
-      href: `${origin}/api/assets/..%2F..%2Fuserdata%2Fx/content`
+      href: `${origin}/api/assets/..%2F..%2Fuserdata%2Fx/content`,
     },
     {
       name: 'a doubled API prefix',
-      href: `${origin}/api/api/view?filename=a.png`
+      href: `${origin}/api/api/view?filename=a.png`,
     },
-    { name: 'a malformed URL', href: 'http://[' }
+    { name: 'a malformed URL', href: 'http://[' },
   ])('returns undefined for $name', ({ href }) => {
     expect(getApiMediaRoute(href)).toBeUndefined()
   })
@@ -349,8 +349,8 @@ describe('getApiMediaRoute', () => {
       vi.mocked(api.apiURL).mockImplementation((route) => `${base}${route}`)
 
       expect(
-        getApiMediaRoute(`${origin}${base}/view?filename=a.png&type=output`)
+        getApiMediaRoute(`${origin}${base}/view?filename=a.png&type=output`),
       ).toBe('/view?filename=a.png&type=output')
-    }
+    },
   )
 })

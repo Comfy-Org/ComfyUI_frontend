@@ -20,7 +20,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 const clipboard = vi.hoisted(() => ({
@@ -300,21 +300,21 @@ describe('UserMessage', () => {
       cloud: false,
       assetsEnabled: true,
       url: expect.stringMatching(
-        /\/api\/assets\/asset-9\/content\?disposition=inline$/
-      )
+        /\/api\/assets\/asset-9\/content\?disposition=inline$/,
+      ),
     },
     {
       source: 'its input filename when the assets API is off',
       cloud: false,
       assetsEnabled: false,
-      url: expect.stringContaining('/view?filename=upload.png&type=input')
+      url: expect.stringContaining('/view?filename=upload.png&type=input'),
     },
     {
       source: 'its input filename on Cloud, which resolves across workspaces',
       cloud: true,
       assetsEnabled: true,
-      url: expect.stringContaining('/view?filename=upload.png&type=input')
-    }
+      url: expect.stringContaining('/view?filename=upload.png&type=input'),
+    },
   ])(
     'previews a rehydrated attachment by $source',
     ({ cloud, assetsEnabled, url }) => {
@@ -331,21 +331,21 @@ describe('UserMessage', () => {
           text: 'upscale this',
           attachments: ['upload.png'],
           attachment_refs: [
-            { name: 'upload.png', id: 'asset-9', kind: 'image' }
-          ]
-        }
+            { name: 'upload.png', id: 'asset-9', kind: 'image' },
+          ],
+        },
       }
       const { userAttachments } = normalizeAgentTranscript([persisted])
 
       renderMessage({
         text: 'upscale this',
-        attachments: userAttachments.get(toTurnId('turn-a'))
+        attachments: userAttachments.get(toTurnId('turn-a')),
       })
 
       expect(stubbedAssets()).toEqual([
-        { url, filename: 'upload.png', kind: 'image' }
+        { url, filename: 'upload.png', kind: 'image' },
       ])
-    }
+    },
   )
 
   it('uses the resolved kind for both a renamed grid asset and its lightbox identity', () => {

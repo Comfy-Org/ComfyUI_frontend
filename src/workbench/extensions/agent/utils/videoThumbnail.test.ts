@@ -6,7 +6,7 @@ import {
 } from '@/utils/__tests__/canvasTestUtils'
 import {
   releaseSharedObjectUrl,
-  retainSharedObjectUrl
+  retainSharedObjectUrl,
 } from '@/utils/objectUrlUtil'
 
 import { createVideoThumbnail } from './videoThumbnail'
@@ -113,15 +113,15 @@ describe('video thumbnail capture platform boundary', () => {
     const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
     const { video, canvas } = mediaPlatform(
       createTestCanvasElement({
-        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() })
-      })
+        ctx: createMockCanvasRenderingContext2D({ drawImage: vi.fn() }),
+      }),
     )
     vi.spyOn(canvas, 'toBlob').mockImplementation((callback) =>
-      callback(new Blob(['frame'], { type: 'image/jpeg' }))
+      callback(new Blob(['frame'], { type: 'image/jpeg' })),
     )
     const result = createVideoThumbnail(
       '/clip.mp4',
-      new AbortController().signal
+      new AbortController().signal,
     )
     video.dispatchEvent(new Event('loadeddata'))
     const poster = await result
