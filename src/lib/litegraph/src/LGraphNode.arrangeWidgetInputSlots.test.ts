@@ -40,7 +40,7 @@ describe('LGraphNode widget input slot arrangement', () => {
     node.arrange()
 
     expect(widget.computedHeight).toBe(
-      LiteGraph.NODE_WIDGET_HEIGHT + LiteGraph.NODE_WIDGET_GAP
+      LiteGraph.NODE_WIDGET_HEIGHT + LiteGraph.NODE_WIDGET_GAP,
     )
   })
 
@@ -94,7 +94,7 @@ describe('LGraphNode widget input slot arrangement', () => {
       () => node.inputs[0].pos,
       () => {
         notifications++
-      }
+      },
     )
 
     node.arrange()

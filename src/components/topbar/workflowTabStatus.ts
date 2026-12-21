@@ -44,12 +44,12 @@ export const TAB_POPOVER_STATUS_I18N_KEYS: Record<
   'workflow-running': 'sideToolbar.workflowTab.status.workflowRunning',
   'agent-replied': 'sideToolbar.workflowTab.status.agentReplied',
   'run-finished': 'sideToolbar.workflowTab.status.runFinished',
-  unsaved: 'sideToolbar.workflowTab.status.unsavedChanges'
+  unsaved: 'sideToolbar.workflowTab.status.unsavedChanges',
 }
 
 /** Resolves the highest-priority status mark for a workflow tab's left status slot. */
 export function resolvePrimaryTabStatus(
-  signals: TabStatusSignals
+  signals: TabStatusSignals,
 ): ResolvedTabPrimaryStatus | undefined {
   if (signals.awaitingApproval) {
     return { kind: 'waiting', labelKey: 'g.agentNeedsApproval' }
@@ -81,7 +81,7 @@ export function resolvePrimaryTabStatus(
 
 /** Lists every applicable status in priority order for an inactive tab's hover preview. */
 export function resolveTabPopoverStatuses(
-  signals: TabStatusSignals
+  signals: TabStatusSignals,
 ): TabPopoverStatusKind[] {
   const statuses: TabPopoverStatusKind[] = []
   if (signals.awaitingApproval) {

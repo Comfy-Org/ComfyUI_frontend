@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { cleanup, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -13,8 +13,8 @@ vi.mock<unknown>(
     get HERO_SLIDES() {
       return slides.value
     },
-    PROVIDER_ICON: { gemini: 'icon-mask-[comfy--gemini]' }
-  })
+    PROVIDER_ICON: { gemini: 'icon-mask-[comfy--gemini]' },
+  }),
 )
 
 const buildSlide = (id: string, title: string): HeroSlide => ({
@@ -23,7 +23,7 @@ const buildSlide = (id: string, title: string): HeroSlide => ({
   provider: 'gemini',
   src: `${id}.webm`,
   poster: `${id}.webp`,
-  mimeType: 'video/webm'
+  mimeType: 'video/webm',
 })
 
 const MESSAGES = {
@@ -33,22 +33,22 @@ const MESSAGES = {
     slideRoleDescription: 'slide',
     carouselRoleDescription: 'carousel',
     carouselLabel: 'Featured models',
-    slideStatus: '{title}, slide {current} of {total}'
-  }
+    slideStatus: '{title}, slide {current} of {total}',
+  },
 }
 
 async function renderCarousel(count: number) {
   slides.value = Array.from({ length: count }, (_, index) =>
-    buildSlide(`slide-${index}`, `Model ${index}`)
+    buildSlide(`slide-${index}`, `Model ${index}`),
   )
   const { default: CloudHeroCarousel } =
     await import('@/platform/cloud/onboarding/components/CloudHeroCarousel.vue')
   return render(CloudHeroCarousel, {
     global: {
       plugins: [
-        createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES } })
-      ]
-    }
+        createI18n({ legacy: false, locale: 'en', messages: { en: MESSAGES } }),
+      ],
+    },
   })
 }
 
@@ -64,12 +64,12 @@ describe('CloudHeroCarousel', () => {
 
   const activeSlide = () => {
     const exposed = allSlides().filter(
-      (el) => el.getAttribute('aria-hidden') !== 'true'
+      (el) => el.getAttribute('aria-hidden') !== 'true',
     )
 
     expect(
       exposed,
-      'exactly one slide may be exposed to assistive tech; the rest are aria-hidden'
+      'exactly one slide may be exposed to assistive tech; the rest are aria-hidden',
     ).toHaveLength(1)
     return exposed[0]
   }
@@ -96,34 +96,37 @@ describe('CloudHeroCarousel', () => {
 
     const strip = () =>
       Object.fromEntries(
-        allSlides().map((el) => [el.style.order, el.getAttribute('aria-label')])
+        allSlides().map((el) => [
+          el.style.order,
+          el.getAttribute('aria-label'),
+        ]),
       )
 
     expect(strip(), 'active slide starts in the middle slot').toEqual({
       0: 'Model 2',
       1: 'Model 0',
-      2: 'Model 1'
+      2: 'Model 1',
     })
 
     await user.click(screen.getByRole('button', { name: 'Next slide' }))
     expect(strip(), 'a step rotates the strip by one slot').toEqual({
       0: 'Model 0',
       1: 'Model 1',
-      2: 'Model 2'
+      2: 'Model 2',
     })
 
     await user.click(screen.getByRole('button', { name: 'Next slide' }))
     await user.click(screen.getByRole('button', { name: 'Next slide' }))
     expect(
       strip(),
-      'wrapping to the first slide travels one slot like any other step, rather than rewinding the whole strip'
+      'wrapping to the first slide travels one slot like any other step, rather than rewinding the whole strip',
     ).toEqual({ 0: 'Model 2', 1: 'Model 0', 2: 'Model 1' })
 
     await user.click(screen.getByRole('button', { name: 'Previous slide' }))
     expect(strip(), 'a backwards step rotates the other way').toEqual({
       0: 'Model 1',
       1: 'Model 2',
-      2: 'Model 0'
+      2: 'Model 0',
     })
   })
 
@@ -136,7 +139,7 @@ describe('CloudHeroCarousel', () => {
     expect(liveRegion).toBeInTheDocument()
     expect(
       liveRegion,
-      'silent until the user navigates; the reel also auto-advances and announcing that would talk over them'
+      'silent until the user navigates; the reel also auto-advances and announcing that would talk over them',
     ).toBeEmptyDOMElement()
 
     await user.click(screen.getByRole('button', { name: 'Next slide' }))
@@ -147,7 +150,7 @@ describe('CloudHeroCarousel', () => {
   it('renders navigation only when there is more than one slide', async () => {
     await renderCarousel(3)
     expect(
-      screen.getByRole('button', { name: 'Next slide' })
+      screen.getByRole('button', { name: 'Next slide' }),
     ).toBeInTheDocument()
 
     cleanup()

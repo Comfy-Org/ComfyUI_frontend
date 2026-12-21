@@ -24,7 +24,7 @@ export function useTextPreviewSystem(): void {
           return []
 
         return [
-          { widget, value: toPreviewText(outputs.getNodeOutputs(node)?.text) }
+          { widget, value: toPreviewText(outputs.getNodeOutputs(node)?.text) },
         ]
       })
     },
@@ -32,6 +32,6 @@ export function useTextPreviewSystem(): void {
       for (const { widget, value } of previews)
         if (widget.value !== value) widget.value = value
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

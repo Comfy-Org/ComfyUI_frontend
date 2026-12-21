@@ -5,14 +5,14 @@ import type { IWidgetOptions } from '@/lib/litegraph/src/litegraph'
 import {
   evaluateInput,
   getWidgetStep,
-  resolveNodeRootGraphId
+  resolveNodeRootGraphId,
 } from '@/lib/litegraph/src/litegraph'
 
 describe('getWidgetStep', () => {
   test('should return step2 when available', () => {
     const options: IWidgetOptions = {
       step2: 0.5,
-      step: 20
+      step: 20,
     }
 
     expect(getWidgetStep(options)).toBe(0.5)
@@ -20,7 +20,7 @@ describe('getWidgetStep', () => {
 
   test('should calculate from step when step2 is not available', () => {
     const options: IWidgetOptions = {
-      step: 20
+      step: 20,
     }
 
     expect(getWidgetStep(options)).toBe(2) // 20 * 0.1 = 2
@@ -35,13 +35,13 @@ describe('getWidgetStep', () => {
   test('should handle zero values correctly', () => {
     const optionsWithZeroStep2: IWidgetOptions = {
       step2: 0,
-      step: 20
+      step: 20,
     }
 
     expect(getWidgetStep(optionsWithZeroStep2)).toBe(2)
 
     const optionsWithZeroStep: IWidgetOptions = {
-      step: 0
+      step: 0,
     }
 
     expect(getWidgetStep(optionsWithZeroStep)).toBe(1)
@@ -55,9 +55,9 @@ describe('resolveNodeRootGraphId', () => {
     const node = {
       graph: {
         rootGraph: {
-          id: 'subgraph-root-id'
-        }
-      }
+          id: 'subgraph-root-id',
+        },
+      },
     } as GraphIdNode
 
     expect(resolveNodeRootGraphId(node)).toBe('subgraph-root-id')
@@ -65,7 +65,7 @@ describe('resolveNodeRootGraphId', () => {
 
   test('returns fallback graph id when node graph is missing', () => {
     const node = {
-      graph: null
+      graph: null,
     } as GraphIdNode
 
     expect(resolveNodeRootGraphId(node, 'app-root-id')).toBe('app-root-id')
@@ -77,7 +77,7 @@ describe('evaluateInput', () => {
     ['42', 42],
     ['3.14', 3.14],
     ['-7', -7],
-    ['0', 0]
+    ['0', 0],
   ])('plain number: "%s" = %d', ([input, expected]) => {
     expect(evaluateInput(input)).toBe(expected)
   })
@@ -86,7 +86,7 @@ describe('evaluateInput', () => {
     ['2+3', 5],
     ['(4+2)*3', 18],
     ['3.14*2', 6.28],
-    ['10/2+3', 8]
+    ['10/2+3', 8],
   ])('expression: "%s" = %d', ([input, expected]) => {
     expect(evaluateInput(input)).toBe(expected)
   })
@@ -105,7 +105,7 @@ describe('evaluateInput', () => {
     ['۱٬۰۰۰', ['fa'], 1000],
     ['\u200e−۳٫۵', ['fa'], -3.5],
     ['۲*۴', ['fa'], 8],
-    ['\u200e-5', ['he'], -5]
+    ['\u200e-5', ['he'], -5],
   ])('"%s" in %j = %d', ([input, locales, expected]) => {
     expect(evaluateInput(input, locales)).toBe(expected)
   })
@@ -115,12 +115,12 @@ describe('evaluateInput', () => {
     ['1.000,5', ['fr-FR']],
     ['1.2.3', ['en-US']],
     [',', ['en-US']],
-    ['\u200e', ['fa']]
+    ['\u200e', ['fa']],
   ])(
     'rejects "%s" in %j, which is not a number in those locales',
     ([input, locales]) => {
       expect(evaluateInput(input, locales)).toBeUndefined()
-    }
+    },
   )
 
   test('empty string returns 0 (Number("") === 0)', () => {
@@ -131,7 +131,7 @@ describe('evaluateInput', () => {
     'invalid input returns undefined: "%s"',
     (input) => {
       expect(evaluateInput(input)).toBeUndefined()
-    }
+    },
   )
 
   test('division by zero returns undefined', () => {
@@ -154,6 +154,6 @@ describe('evaluateInput', () => {
     '"%s" returns undefined (non-finite rejected)',
     (input) => {
       expect(evaluateInput(input)).toBeUndefined()
-    }
+    },
   )
 })

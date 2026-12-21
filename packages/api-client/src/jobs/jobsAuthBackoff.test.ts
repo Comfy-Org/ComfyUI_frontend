@@ -30,7 +30,7 @@ describe('createJobsAuthBackoff', () => {
       true,
       true,
       true,
-      false
+      false,
     ])
   })
 

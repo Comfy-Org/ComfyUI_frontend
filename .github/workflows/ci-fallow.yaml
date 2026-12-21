@@ -17,7 +17,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout ref
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
@@ -93,7 +93,7 @@ jobs:
             # the base the gate compared against
             npx fallow audit --root . --quiet --format json \
               --changed-since ${{ steps.audit-base.outputs.sha }}
-          docs: '[ADR-DEVEX-LINT-0015](docs/adr/DEVEX-LINT-0015-adopt-fallow-with-new-only-baselines.md)'
+          docs: '[ADR-DEVEX-LINT-adopt-fallow-with-new-only-baselines](docs/adr/DEVEX-LINT-adopt-fallow-with-new-only-baselines.md)'
           pr-number: ${{ github.event.pull_request.number }}
           token: ${{ github.token }}
 

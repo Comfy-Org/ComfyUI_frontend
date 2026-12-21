@@ -12,7 +12,10 @@
       />
 
       <!-- User Details -->
-      <h3 class="my-0 mb-1 truncate text-base font-bold text-foreground">
+      <h3
+        class="my-0 mb-1 max-w-full truncate text-base font-bold text-foreground"
+        :title="userDisplayName ?? undefined"
+      >
         {{ userDisplayName || $t('g.user') }}
       </h3>
       <p v-if="userEmail" class="my-0 truncate text-sm text-muted-foreground">
@@ -158,31 +161,31 @@
 </template>
 
 <script setup lang="ts">
-import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import Badge from '@comfyorg/design-system/badge/Badge'
-import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
+import Button from '@comfyorg/design-system/button/Button'
+import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
+import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { storeToRefs } from 'pinia'
+import { PopoverArrow, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { formatCreditsFromCents } from '@/base/credits/comfyCredits'
-import UserAvatar from '@comfyorg/design-system/common/UserAvatar'
-import Button from '@comfyorg/design-system/button/Button'
-import PopoverContent from '@comfyorg/design-system/popover/PopoverContent'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
 import { useExternalLink } from '@/composables/useExternalLink'
-import { useTelemetry } from '@comfyorg/telemetry'
+import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwitcherPopover.vue'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
+import { refreshBalanceInBackground } from '@/platform/billing/refreshBalanceInBackground'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
 import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
-import WorkspaceSwitcherPopover from '@/platform/account/components/WorkspaceSwitcherPopover.vue'
-import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
 
 const emit = defineEmits<{
   close: []
@@ -201,25 +204,25 @@ const {
   balance,
   balanceReadFailed,
   isLoading,
-  fetchBalance
+  fetchBalance,
 } = useBillingContext()
 const isBalanceUnavailable = computed(
-  () => balanceReadFailed.value && !isLoading.value && !balance.value
+  () => balanceReadFailed.value && !isLoading.value && !balance.value,
 )
 const { formatTierName } = useWorkspaceTierLabel()
 const { locale } = useI18n()
 
 const { initState, workspaces, workspaceName } = storeToRefs(
-  useTeamWorkspaceStore()
+  useTeamWorkspaceStore(),
 )
 const showWorkspaceSwitcher = computed(
-  () => initState.value === 'ready' && workspaces.value.length > 0
+  () => initState.value === 'ready' && workspaces.value.length > 0,
 )
 
 const { canTopUp } = useBillingCapabilities()
 
 const subscriptionTierName = computed(() =>
-  formatTierName(tier.value, subscription.value?.duration === 'ANNUAL')
+  formatTierName(tier.value, subscription.value?.duration === 'ANNUAL'),
 )
 
 const formattedBalance = computed(() => {
@@ -230,8 +233,8 @@ const formattedBalance = computed(() => {
     locale: locale.value,
     numberOptions: {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 2
-    }
+      maximumFractionDigits: 2,
+    },
   })
 })
 
@@ -248,7 +251,7 @@ const handleOpenPlanAndCreditsSettings = () => {
 const handleTopUp = () => {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })
   showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('avatar_menu')
+    source: paymentIntentSourceForAddCreditsClick('avatar_menu'),
   })
   emit('close')
 }
@@ -257,16 +260,16 @@ const handleOpenPartnerNodesInfo = () => {
   window.open(
     buildDocsUrl(docsPaths.partnerNodesPricing, {
       campaign: 'user_menu',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
   emit('close')
 }
 
 const handleLogout = async () => {
-  await handleSignOut()
   emit('close')
+  await handleSignOut()
 }
 
 onMounted(() => {

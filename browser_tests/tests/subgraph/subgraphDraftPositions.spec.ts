@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 interface SubgraphNodePosition {
   id: NodeId
@@ -14,7 +13,7 @@ function getSubgraphNodePositions(): SubgraphNodePosition[] {
   return sg.nodes.map((n) => ({
     id: n.id,
     x: n.pos[0],
-    y: n.pos[1]
+    y: n.pos[1],
   }))
 }
 
@@ -23,7 +22,7 @@ test.describe(
   { tag: ['@subgraph', '@vue-nodes'] },
   () => {
     test('Node positions are preserved after draft reload with subgraph auto-entry', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.setTimeout(30000)
 
@@ -36,7 +35,7 @@ test.describe(
       await expect
         .poll(async () => {
           positionsBefore = await comfyPage.page.evaluate(
-            getSubgraphNodePositions
+            getSubgraphNodePositions,
           )
           return positionsBefore.length
         })
@@ -44,7 +43,7 @@ test.describe(
 
       expect(
         positionsBefore.length,
-        'Expected nodes before reload'
+        'Expected nodes before reload',
       ).toBeGreaterThan(0)
 
       await comfyPage.workflow.waitForDraftPersisted()
@@ -58,7 +57,7 @@ test.describe(
         await expect
           .poll(async () => {
             const positionsNow = await comfyPage.page.evaluate(
-              getSubgraphNodePositions
+              getSubgraphNodePositions,
             )
             const after = positionsNow.find((n) => n.id === before.id)
             if (!after) return null
@@ -66,9 +65,9 @@ test.describe(
           })
           .toMatchObject({
             x: expect.closeTo(before.x, 0),
-            y: expect.closeTo(before.y, 0)
+            y: expect.closeTo(before.y, 0),
           })
       }
     })
-  }
+  },
 )

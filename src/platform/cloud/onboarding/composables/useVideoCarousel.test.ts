@@ -33,7 +33,7 @@ async function mountCarousel(slideCount: number) {
     carousel = useVideoCarousel({
       count: slideCount,
       root,
-      fallbackMs: FALLBACK_MS
+      fallbackMs: FALLBACK_MS,
     })
   })
   const videos = Array.from({ length: slideCount }, () => createVideo())
@@ -84,7 +84,7 @@ describe('useVideoCarousel', () => {
 
     expect(
       carousel.activeIndex.value,
-      'landing two slots away is what makes the index gap unreadable as a direction'
+      'landing two slots away is what makes the index gap unreadable as a direction',
     ).toBe(2)
     expect(carousel.lastStep.value).toBe(1)
   })
@@ -97,7 +97,7 @@ describe('useVideoCarousel', () => {
     expect(carousel.activeIndex.value).toBe(1)
     expect(
       carousel.lastStep.value,
-      'either direction moves one slot in a pair, so only the request distinguishes them'
+      'either direction moves one slot in a pair, so only the request distinguishes them',
     ).toBe(-1)
   })
 
@@ -109,14 +109,14 @@ describe('useVideoCarousel', () => {
     carousel.onError(2)
     expect(
       carousel.activeIndex.value,
-      'the third failure exhausts the set, which clears it and lands back on slide 0 rather than freezing on a poster for the session'
+      'the third failure exhausts the set, which clears it and lands back on slide 0 rather than freezing on a poster for the session',
     ).toBe(0)
 
     carousel.next()
 
     expect(
       carousel.activeIndex.value,
-      'cleared marks mean the reel keeps advancing'
+      'cleared marks mean the reel keeps advancing',
     ).toBe(1)
   })
 
@@ -152,7 +152,7 @@ describe('useVideoCarousel', () => {
 
     expect(
       carousel.activeIndex.value,
-      'each progress report pushes the stall deadline out past the watchdog'
+      'each progress report pushes the stall deadline out past the watchdog',
     ).toBe(0)
   })
 
@@ -165,7 +165,7 @@ describe('useVideoCarousel', () => {
 
     expect(
       carousel.activeIndex.value,
-      'a mid-decode freeze emits no waiting/pause/ended, so silence is the only signal the reel has died'
+      'a mid-decode freeze emits no waiting/pause/ended, so silence is the only signal the reel has died',
     ).toBe(1)
   })
 
@@ -174,7 +174,7 @@ describe('useVideoCarousel', () => {
 
     expect(
       vi.getTimerCount(),
-      'activeIndex cannot move with one slide, so a pending timer is the only observable difference'
+      'activeIndex cannot move with one slide, so a pending timer is the only observable difference',
     ).toBe(0)
   })
 
@@ -225,8 +225,8 @@ describe('useVideoCarousel', () => {
         onchange: null,
         addEventListener: vi.fn(),
         removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn()
-      }))
+        dispatchEvent: vi.fn(),
+      })),
     )
     const { carousel, videos } = await mountCarousel(3)
     await vi.advanceTimersByTimeAsync(FALLBACK_MS * 2)
@@ -271,8 +271,8 @@ describe('slideProgress', () => {
         currentTime: 3,
         duration: 12,
         elapsedMs: 0,
-        fallbackMs: FALLBACK_MS
-      })
+        fallbackMs: FALLBACK_MS,
+      }),
     ).toBe(0.25)
   })
 
@@ -284,10 +284,10 @@ describe('slideProgress', () => {
           currentTime: 3,
           duration,
           elapsedMs: 1500,
-          fallbackMs: FALLBACK_MS
-        })
+          fallbackMs: FALLBACK_MS,
+        }),
       ).toBe(0.25)
-    }
+    },
   )
 
   it('clamps a playhead that overruns its reported duration', () => {
@@ -296,8 +296,8 @@ describe('slideProgress', () => {
         currentTime: 30,
         duration: 12,
         elapsedMs: 0,
-        fallbackMs: FALLBACK_MS
-      })
+        fallbackMs: FALLBACK_MS,
+      }),
     ).toBe(1)
   })
 })

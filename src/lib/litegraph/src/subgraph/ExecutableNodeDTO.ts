@@ -3,23 +3,23 @@ import type {
   LGraphNode,
   LLink,
   Subgraph,
-  SubgraphNode
+  SubgraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
-import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { InvalidLinkError } from '@/lib/litegraph/src/infrastructure/InvalidLinkError'
 import { NullGraphError } from '@/lib/litegraph/src/infrastructure/NullGraphError'
 import { RecursionError } from '@/lib/litegraph/src/infrastructure/RecursionError'
 import { SlotIndexError } from '@/lib/litegraph/src/infrastructure/SlotIndexError'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
+import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
+import { hostInputOf } from '@/lib/litegraph/src/subgraph/hostInput'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export type ExecutionId = string
 
@@ -124,7 +124,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     /** A flattened map of all DTOs in this node network. Subgraph instances have been expanded into their inner nodes. */
     readonly nodesByExecutionId: Map<ExecutionId, ExecutableLGraphNode>,
     /** The actual subgraph instance that contains this node, otherwise undefined. */
-    readonly subgraphNode?: SubgraphNode
+    readonly subgraphNode?: SubgraphNode,
   ) {
     if (!node.graph) throw new NullGraphError()
 
@@ -134,7 +134,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     this.inputs = this.node.inputs.map((x, index) => ({
       linkId: inputLinkId(node.graph!, node.id, index) ?? null,
       name: x.name,
-      type: x.type
+      type: x.type,
     }))
     this.inputs.push(...this._ownedInputs())
 
@@ -159,7 +159,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       if (!link?.originIsIoNode) return []
       const owner = hostInputOf(
         subgraphNode,
-        subgraphNode.subgraph.inputs.at(link.origin_slot)
+        subgraphNode.subgraph.inputs.at(link.origin_slot),
       )
       if (!owner) return []
       const prefix = `${owner.name}.`
@@ -171,17 +171,17 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
                 linkId: null,
                 name: input.name + ownerInput.name.slice(owner.name.length),
                 type: ownerInput.type,
-                ownerSlot
-              }
+                ownerSlot,
+              },
             ]
-          : []
+          : [],
       )
     })
   }
 
   private _hostWidgetInput(
     subgraphNode: SubgraphNode,
-    input: INodeInputSlot
+    input: INodeInputSlot,
   ): ResolvedInput | undefined {
     const widget = subgraphNode.getWidgetFromSlot(input)
     if (!widget || widget.options.serialize === false) return
@@ -189,7 +189,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       node: this,
       origin_id: this.id,
       origin_slot: -1,
-      widgetInfo: { value: widget.value }
+      widgetInfo: { value: widget.value },
     }
   }
 
@@ -211,41 +211,41 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   resolveInput(
     slot: number,
     visited = new Set<string>(),
-    type?: ISlotType
+    type?: ISlotType,
   ): ResolvedInput | undefined {
     const uniqueId = `${this.subgraphNode?.subgraph.id}:${this.node.id}[I]${slot}`
     if (visited.has(uniqueId))
       throw new RecursionError(
         `Circular reference detected while resolving input ${slot} of node [${this.id}]. ` +
-          `This creates an infinite loop in link resolution. UniqueID: [${uniqueId}]`
+          `This creates an infinite loop in link resolution. UniqueID: [${uniqueId}]`,
       )
     visited.add(uniqueId)
 
     const input = this.inputs.at(slot)
     if (!input)
       throw new SlotIndexError(
-        `No input found for flattened id [${this.id}] slot [${slot}]`
+        `No input found for flattened id [${this.id}] slot [${slot}]`,
       )
     const { subgraphNode } = this
     if (input.ownerSlot !== undefined)
       return this._resolveHostInput(
         subgraphNode?.inputs[input.ownerSlot],
         visited,
-        type
+        type,
       )
     if (input.linkId == null) return
 
     const link = this.graph.getLink(input.linkId)
     if (!link)
       throw new InvalidLinkError(
-        `No link found in parent graph for id [${this.id}] slot [${slot}] ${input.name}`
+        `No link found in parent graph for id [${this.id}] slot [${slot}] ${input.name}`,
       )
     if (subgraphNode && link.originIsIoNode) {
       const subgraphInput = subgraphNode.subgraph.inputs.at(link.origin_slot)
       return this._resolveHostInput(
         hostInputOf(subgraphNode, subgraphInput),
         visited,
-        type
+        type,
       )
     }
 
@@ -256,11 +256,11 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     link: LLink,
     input: ExecutableNodeDTO['inputs'][number],
     visited: Set<string>,
-    type?: ISlotType
+    type?: ISlotType,
   ): ResolvedInput | undefined {
     const outputNodeExecutionId: ExecutionId = [
       ...this.subgraphNodePath,
-      link.origin_id
+      link.origin_id,
     ].join(':')
     const outputNodeDto = this.nodesByExecutionId.get(outputNodeExecutionId)
     if (!outputNodeDto) {
@@ -270,11 +270,11 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         inputName: input.name,
         linkId: link.id,
         originId: link.origin_id,
-        originSlot: link.origin_slot
+        originSlot: link.origin_slot,
       }
       console.warn(
         `[ExecutableNodeDTO] Input link has no origin node; skipping input [${link.target_slot}] ${input.name}`,
-        details
+        details,
       )
       reportDanglingInputLink(this.graph, details)
       return
@@ -282,7 +282,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     const resolved = outputNodeDto.resolveOutput(
       link.origin_slot,
       type ?? input.type,
-      visited
+      visited,
     )
     if (this.node.inputs[link.target_slot]?.widget)
       return resolved?.virtualValue ? undefined : resolved
@@ -292,7 +292,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
 
   private _resolveWidgetlessVirtualValue(
     link: LLink,
-    outputNodeDto: ExecutableLGraphNode
+    outputNodeDto: ExecutableLGraphNode,
   ): ResolvedInput | undefined {
     if (
       outputNodeDto.mode === LGraphEventMode.NEVER ||
@@ -309,14 +309,14 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       origin_id: outputNodeDto.id,
       origin_slot: -1,
       widgetInfo: { value },
-      virtualValue: true
+      virtualValue: true,
     }
   }
 
   private _resolveHostInput(
     hostInput: INodeInputSlot | undefined,
     visited: Set<string>,
-    type?: ISlotType
+    type?: ISlotType,
   ): ResolvedInput | undefined {
     const { subgraphNode } = this
     if (!subgraphNode || !hostInput) return
@@ -326,7 +326,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     const subgraphNodeDto = this._subgraphNodeDto()
     if (!subgraphNodeDto)
       throw new Error(
-        `No subgraph node DTO found for id [${this.subgraphNodePath.join(':')}]`
+        `No subgraph node DTO found for id [${this.subgraphNodePath.join(':')}]`,
       )
     return subgraphNodeDto.resolveInput(slot, visited, type)
   }
@@ -341,7 +341,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   resolveOutput(
     slot: number,
     type: ISlotType,
-    visited: Set<string>
+    visited: Set<string>,
   ): ResolvedInput | undefined {
     const uniqueId = `${this.subgraphNode?.subgraph.id}:${this.node.id}[O]${slot}`
     if (visited.has(uniqueId)) {
@@ -352,24 +352,25 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
           : ''
       throw new RecursionError(
         `Circular reference detected while resolving output ${slot} of node ${nodeInfo}${pathInfo}. ` +
-          `This creates an infinite loop in link resolution. UniqueID: [${uniqueId}]`
+          `This creates an infinite loop in link resolution. UniqueID: [${uniqueId}]`,
       )
     }
     visited.add(uniqueId)
 
-    // Muted nodes produce no output
     if (this.mode === LGraphEventMode.NEVER) return
 
-    // Upstreamed: Bypass nodes are bypassed using the first input with matching type
     if (this.mode === LGraphEventMode.BYPASS) {
-      // Bypass nodes by finding first input with matching type
-      const matchingIndex = this._getBypassSlotIndex(slot, type)
+      const matchingIndex = bypassInputIndex(
+        this.inputs,
+        this.node.outputs[slot].type,
+        slot,
+        type,
+      )
 
-      // No input types match - bypass not possible
       if (matchingIndex === -1) {
         console.warn(
           `[ExecutableNodeDTO.resolveOutput] No input types match type [${type}] for id [${this.id}] slot [${slot}]`,
-          this
+          this,
         )
         return
       }
@@ -382,16 +383,15 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       return this._resolveSubgraphOutput(slot, type, visited)
 
     if (node.isVirtualNode) {
-      // Cross-graph virtual nodes (e.g. Set/Get) resolve their source directly.
       const virtualSource = this.node.resolveVirtualOutput?.(slot)
       if (virtualSource) {
         const inputNodeDto = [...this.nodesByExecutionId.values()].find(
           (dto) =>
-            dto instanceof ExecutableNodeDTO && dto.node === virtualSource.node
+            dto instanceof ExecutableNodeDTO && dto.node === virtualSource.node,
         )
         if (!inputNodeDto)
           throw new Error(
-            `No DTO found for virtual source node [${virtualSource.node.id}]`
+            `No DTO found for virtual source node [${virtualSource.node.id}]`,
           )
 
         return inputNodeDto.resolveOutput(virtualSource.slot, type, visited)
@@ -401,12 +401,12 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         const { inputNode } = virtualLink.resolve(this.graph)
         if (!inputNode)
           throw new InvalidLinkError(
-            `Virtual node failed to resolve parent [${this.id}] slot [${slot}]`
+            `Virtual node failed to resolve parent [${this.id}] slot [${slot}]`,
           )
 
         const inputNodeExecutionId: ExecutionId = [
           ...this.subgraphNodePath,
-          inputNode.id
+          inputNode.id,
         ].join(':')
         const inputNodeDto = this.nodesByExecutionId.get(inputNodeExecutionId)
         if (!inputNodeDto)
@@ -415,55 +415,14 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         return inputNodeDto.resolveInput(virtualLink.target_slot, visited, type)
       }
 
-      // Virtual nodes without a matching input should be discarded.
       return
     }
 
     return {
       node: this,
       origin_id: this.id,
-      origin_slot: slot
+      origin_slot: slot,
     }
-  }
-
-  /**
-   * Finds the index of the input slot on this node that matches the given output {@link slot} index.
-   * Used when bypassing nodes.
-   * @param slot The output slot index on this node
-   * @param type The type of the final target input (so type list matches are accurate)
-   * @returns The index of the input slot on this node, otherwise `-1`.
-   */
-  private _getBypassSlotIndex(slot: number, type: ISlotType) {
-    const { inputs } = this
-    if (inputs.length === 0) return -1
-
-    const oppositeInput = inputs.at(slot)
-    const outputType = this.node.outputs[slot].type
-
-    // Any type short circuit - match slot ID, fallback to first slot
-    if (type === '*' || type === '') {
-      return inputs.length > slot ? slot : 0
-    }
-
-    // Prefer input with the same slot ID
-    if (
-      oppositeInput &&
-      litegraph().isValidConnection(oppositeInput.type, outputType) &&
-      litegraph().isValidConnection(oppositeInput.type, type)
-    ) {
-      return slot
-    }
-
-    // Preserve legacy behaviour; use exact match first.
-    const exactMatch = inputs.findIndex((input) => input.type === type)
-    if (exactMatch !== -1) return exactMatch
-
-    // Find first matching slot - prefer exact type
-    return inputs.findIndex(
-      (input) =>
-        litegraph().isValidConnection(input.type, outputType) &&
-        litegraph().isValidConnection(input.type, type)
-    )
   }
 
   /**
@@ -475,14 +434,14 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
   private _resolveSubgraphOutput(
     slot: number,
     type: ISlotType,
-    visited: Set<string>
+    visited: Set<string>,
   ): ResolvedInput | undefined {
     const { node } = this
     const output = node.outputs.at(slot)
 
     if (!output)
       throw new SlotIndexError(
-        `No output found for flattened id [${this.id}] slot [${slot}]`
+        `No output found for flattened id [${this.id}] slot [${slot}]`,
       )
     if (!node.isSubgraphNode())
       throw new TypeError(`Node is not a subgraph node: ${node.id}`)
@@ -495,7 +454,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
         node,
         innerResolved.link.origin_slot,
         visited,
-        type
+        type,
       )
     }
 
@@ -503,7 +462,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     if (!innerNode) {
       console.warn(
         `[ExecutableNodeDTO] Subgraph output link has no origin node; skipping output [${slot}] ${output.name}`,
-        { id: this.id, originId: innerResolved.link.origin_id }
+        { id: this.id, originId: innerResolved.link.origin_id },
       )
       reportDanglingSubgraphOutput(node.subgraph)
       return
@@ -512,18 +471,18 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     const innerNodeExecutionId: ExecutionId = [
       ...this.subgraphNodePath,
       node.id,
-      innerNode.id
+      innerNode.id,
     ].join(':')
     const innerNodeDto = this.nodesByExecutionId.get(innerNodeExecutionId)
     if (!innerNodeDto)
       throw new Error(
-        `No inner node DTO found for id [${innerNodeExecutionId}]`
+        `No inner node DTO found for id [${innerNodeExecutionId}]`,
       )
 
     return innerNodeDto.resolveOutput(
       innerResolved.link.origin_slot,
       type,
-      visited
+      visited,
     )
   }
 
@@ -531,13 +490,13 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
     node: SubgraphNode,
     inputSlot: number,
     visited: Set<string>,
-    type: ISlotType
+    type: ISlotType,
   ): ResolvedInput | undefined {
     const input = this.inputs.at(inputSlot)
     if (!input) {
       console.warn(
         `[ExecutableNodeDTO] Subgraph output passes through a missing input; skipping it`,
-        { id: this.id, inputSlot }
+        { id: this.id, inputSlot },
       )
       return
     }
@@ -549,7 +508,7 @@ export class ExecutableNodeDTO implements ExecutableLGraphNode {
       node: this,
       origin_id: this.id,
       origin_slot: -1,
-      widgetInfo: { value: useWidgetValueStore().getWidget(id)?.value }
+      widgetInfo: { value: useWidgetValueStore().getWidget(id)?.value },
     }
   }
 }
@@ -559,7 +518,7 @@ const reportedDanglingInputGraphs = new WeakSet<object>()
 
 function reportDanglingInputLink(
   graph: object,
-  context: Record<string, unknown>
+  context: Record<string, unknown>,
 ): void {
   if (reportedDanglingInputGraphs.has(graph)) return
   reportedDanglingInputGraphs.add(graph)
@@ -569,7 +528,7 @@ function reportDanglingInputLink(
     errorType: 'error_resolving_input_link_origin',
     level: 'warning',
     fingerprint: ['error_resolving_input_link_origin'],
-    logToConsole: false
+    logToConsole: false,
   })
 }
 
@@ -581,7 +540,7 @@ function reportDanglingSubgraphOutput(subgraph: object): void {
     errorType: 'error_resolving_subgraph_output_origin',
     level: 'warning',
     fingerprint: ['error_resolving_subgraph_output_origin'],
-    logToConsole: false
+    logToConsole: false,
   })
 }
 

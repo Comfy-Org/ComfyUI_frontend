@@ -29,7 +29,7 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
     logicalSrc = src,
     surface = 'assets',
     barCount = 40,
-    waveform = true
+    waveform = true,
   } = options
 
   const audioRef = ref<HTMLAudioElement>()
@@ -63,7 +63,7 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
 
   function generatePlaceholderBars(): WaveformBar[] {
     return Array.from({ length: barCount }, () => ({
-      height: Math.random() * 60 + 10
+      height: Math.random() * 60 + 10,
     }))
   }
 
@@ -79,7 +79,7 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
       const start = Math.floor((i * channelData.length) / barCount)
       const end = Math.max(
         start + 1,
-        Math.floor(((i + 1) * channelData.length) / barCount)
+        Math.floor(((i + 1) * channelData.length) / barCount),
       )
       let sum = 0
       for (let j = start; j < end && j < channelData.length; j++) {
@@ -90,7 +90,7 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
 
     const peak = Math.max(...averages) || 1
     bars.value = averages.map((avg) => ({
-      height: Math.max(8, (avg / peak) * 100)
+      height: Math.max(8, (avg / peak) * 100),
     }))
   }
 
@@ -157,11 +157,11 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
       reportError(error, {
         errorType: 'error_playing_audio',
         surface,
-        level: 'warning'
+        level: 'warning',
       })
       toast.error(t('g.error'), {
         id: playbackErrorToastId,
-        description: t('g.audioPlaybackFailed')
+        description: t('g.audioPlaybackFailed'),
       })
     }
   }
@@ -207,7 +207,7 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
     const rect = waveformRef.value.getBoundingClientRect()
     const ratio = Math.max(
       0,
-      Math.min(1, (event.clientX - rect.left) / rect.width)
+      Math.min(1, (event.clientX - rect.left) / rect.width),
     )
     currentTime.value = ratio * duration.value
 
@@ -221,7 +221,7 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
       currentTime.value = 0
       if (waveform) void decodeAudioSource(url)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -242,6 +242,6 @@ export function useWaveAudioPlayer(options: UseWaveAudioPlayerOptions) {
     volumeIcon,
     toggleMute,
     seekToRatio,
-    handleWaveformClick
+    handleWaveformClick,
   }
 }

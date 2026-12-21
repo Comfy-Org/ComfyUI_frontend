@@ -1,10 +1,11 @@
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
 
-import { useGroupMenuOptions } from '@/renderer/extensions/graphContextMenu/useGroupMenuOptions'
 import { LGraphCanvas, LGraphGroup } from '@/lib/litegraph/src/litegraph'
+import type { SubMenuOption } from '@/renderer/extensions/graphContextMenu/menuOption'
+import { useGroupMenuOptions } from '@/renderer/extensions/graphContextMenu/useGroupMenuOptions'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 
 vi.mock(import('@/scripts/app'))
@@ -14,7 +15,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 describe('useGroupMenuOptions.getGroupColorOptions', () => {
@@ -22,22 +23,22 @@ describe('useGroupMenuOptions.getGroupColorOptions', () => {
     const group = new LGraphGroup('Test Group')
     setCanvasSelection([group])
 
-    let submenu: { label: string; action: () => void }[] = []
+    let submenu: SubMenuOption[] = []
     const Wrapper = defineComponent({
       setup() {
         const { getGroupColorOptions } = useGroupMenuOptions()
         submenu = getGroupColorOptions(group, () => {}).submenu ?? []
         return () => null
-      }
+      },
     })
     render(Wrapper, { global: { plugins: [i18n] } })
 
     const paleBlueOption = submenu.find(
-      (option) => option.label === 'color.pale_blue'
+      (option) => option.label === 'color.pale_blue',
     )
     expect(paleBlueOption).toBeDefined()
 
-    paleBlueOption?.action()
+    paleBlueOption?.action?.()
 
     expect(group.color).toBe(LGraphCanvas.node_colors.pale_blue.groupcolor)
     expect(group.color).not.toBe(LGraphCanvas.node_colors.pale_blue.bgcolor)
