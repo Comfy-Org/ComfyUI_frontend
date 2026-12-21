@@ -8,9 +8,9 @@ export const publishedBlueprintFixture = comfyPageFixture.extend<{
   publishedBlueprint: async ({ comfyPage }, use) => {
     const blueprint = new PublishedBlueprintHelper(
       comfyPage.page,
-      new UserDataHelper(comfyPage.request, comfyPage.id, comfyPage.url)
+      new UserDataHelper(comfyPage.request, comfyPage.id, comfyPage.url),
     )
     await use(blueprint)
     await blueprint.teardown()
-  }
+  },
 })

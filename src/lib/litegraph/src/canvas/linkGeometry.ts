@@ -4,13 +4,22 @@ import type {
   LLink,
   ResolvedConnection,
   SubgraphInputNode,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
+import {
+  isSubgraphInputNode,
+  isSubgraphOutputNode,
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import type {
+  SourceNode,
+  TargetNode,
+} from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
 
 type LinkEndNode =
@@ -23,19 +32,41 @@ export type LinkEnd = LinkEndNode & {
   readonly position: Point
 }
 
+/** The live graph-space top edge drawn for the node at a link end, title included. */
+export function linkEndTop(end: LinkEnd): number {
+  const [, y] = end.node.pos
+  const titled =
+    end.kind === 'node' && end.node.title_mode !== TitleMode.NO_TITLE
+  return titled ? y - litegraph().NODE_TITLE_HEIGHT : y
+}
+
 function renderedSocketPosition(
   node: LGraphNode,
   slot: number,
-  side: SlotDirection
+  side: SlotDirection,
 ): Point {
   const isInput = side === 'input'
   if (litegraph().vueNodesMode) return getSlotPosition(node, slot, isInput)
   return isInput ? node.getInputPos(slot) : node.getOutputPos(slot)
 }
 
+/** The rendered position of the socket links leave a source's slot from. */
+export function sourceSocketPosition(node: SourceNode, slot: number): Point {
+  return isSubgraphInputNode(node)
+    ? node.slots[slot].pos
+    : renderedSocketPosition(node, slot, 'output')
+}
+
+/** The rendered position of the socket links arrive at a target's slot through. */
+export function targetSocketPosition(node: TargetNode, slot: number): Point {
+  return isSubgraphOutputNode(node)
+    ? node.slots[slot].pos
+    : renderedSocketPosition(node, slot, 'input')
+}
+
 function inputEnd(
   graph: LGraph,
-  { link, inputNode, input, subgraphOutput }: ResolvedConnection
+  { link, inputNode, input, subgraphOutput }: ResolvedConnection,
 ): LinkEnd | undefined {
   const slot = link.target_slot
   if (subgraphOutput) {
@@ -44,7 +75,7 @@ function inputEnd(
       kind: 'subgraphOutputs',
       node: subgraphOutput.parent,
       slot,
-      position: subgraphOutput.pos
+      position: subgraphOutput.pos,
     }
   }
   if (
@@ -57,13 +88,13 @@ function inputEnd(
     kind: 'node',
     node: inputNode,
     slot,
-    position: renderedSocketPosition(inputNode, slot, 'input')
+    position: renderedSocketPosition(inputNode, slot, 'input'),
   }
 }
 
 function outputEnd(
   graph: LGraph,
-  { link, outputNode, output, subgraphInput }: ResolvedConnection
+  { link, outputNode, output, subgraphInput }: ResolvedConnection,
 ): LinkEnd | undefined {
   const slot = link.origin_slot
   if (subgraphInput) {
@@ -72,7 +103,7 @@ function outputEnd(
       kind: 'subgraphInputs',
       node: subgraphInput.parent,
       slot,
-      position: subgraphInput.pos
+      position: subgraphInput.pos,
     }
   }
   if (!outputNode || !output || graph.getLink(link.id) !== link) return
@@ -80,14 +111,14 @@ function outputEnd(
     kind: 'node',
     node: outputNode,
     slot,
-    position: renderedSocketPosition(outputNode, slot, 'output')
+    position: renderedSocketPosition(outputNode, slot, 'output'),
   }
 }
 
 export function getLinkEnd(
   graph: LGraph,
   link: LLink,
-  side: SlotDirection
+  side: SlotDirection,
 ): LinkEnd | undefined {
   const resolved = link.resolve(graph)
   return side === 'input'
@@ -97,7 +128,7 @@ export function getLinkEnd(
 
 export function getLinkEndpointPositions(
   graph: LGraph,
-  link: LLink
+  link: LLink,
 ): [Point, Point] | undefined {
   const resolved = link.resolve(graph)
   const start = outputEnd(graph, resolved)

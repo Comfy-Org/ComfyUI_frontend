@@ -1,7 +1,6 @@
-import type { Locator, Page } from '@playwright/test'
-
-import type { WorkspaceStore } from '@e2e/types/globals'
 import { BaseDialog } from '@e2e/fixtures/components/BaseDialog'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Locator, Page } from '@playwright/test'
 
 export class CancelSubscriptionDialog extends BaseDialog {
   readonly heading: Locator
@@ -13,16 +12,16 @@ export class CancelSubscriptionDialog extends BaseDialog {
   constructor(page: Page) {
     super(page)
     this.heading = this.root.getByRole('heading', {
-      name: 'Cancel your plan?'
+      name: 'Cancel your plan?',
     })
     this.keepPlanButton = this.root.getByRole('button', {
-      name: 'Keep my plan'
+      name: 'Keep my plan',
     })
     this.confirmCancelButton = this.root.getByRole('button', {
-      name: 'Cancel my plan'
+      name: 'Cancel my plan',
     })
     this.cancelledHeading = this.root.getByRole('heading', {
-      name: 'Your plan is cancelled'
+      name: 'Your plan is canceled',
     })
     this.doneButton = this.root.getByRole('button', { name: 'Done' })
   }

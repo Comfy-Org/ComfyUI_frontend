@@ -1,6 +1,8 @@
+import { safeSessionStorage } from '@/base/storage/safeStorage'
+import { AGENT_ENTRY_POINTS } from '@/platform/workflowErrors/agentEntryPoint'
 import type {
   AgentErrorContext,
-  AgentErrorProblem
+  AgentErrorProblem,
 } from '@/platform/workflowErrors/agentErrorContext'
 
 const STORAGE_KEY = 'Comfy.AgentPanel.PendingSignInAccept'
@@ -13,7 +15,7 @@ export interface PendingSignInAccept {
 
 export function writePendingSignInAccept({
   draft,
-  errorContext
+  errorContext,
 }: PendingSignInAccept): void {
   const savedAt = Date.now()
   if (errorContext && tryWrite({ draft, errorContext, savedAt })) return
@@ -22,19 +24,16 @@ export function writePendingSignInAccept({
 
 function tryWrite(record: PendingSignInAccept & { savedAt: number }): boolean {
   try {
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(record))
-    return true
+    return (
+      safeSessionStorage.setItem(STORAGE_KEY, JSON.stringify(record)) === 'ok'
+    )
   } catch {
     return false
   }
 }
 
 export function clearPendingSignInAccept(): void {
-  try {
-    window.sessionStorage.removeItem(STORAGE_KEY)
-  } catch {
-    return
-  }
+  safeSessionStorage.removeItem(STORAGE_KEY)
 }
 
 const ERROR_SCOPES: readonly unknown[] = ['single', 'card', 'all']
@@ -43,7 +42,15 @@ const ERROR_CATEGORIES: readonly unknown[] = [
   'missing_media',
   'missing_node',
   'validation',
-  'execution_failure'
+  'execution_failure',
+  'execution_warning',
+  'search_no_results',
+  'download_failure',
+]
+const ENTRY_POINTS: readonly unknown[] = AGENT_ENTRY_POINTS
+const MISSING_PACK_REASONS: readonly unknown[] = [
+  'manager_unavailable',
+  'not_in_registry',
 ]
 
 type FieldChecks<T> = { [K in keyof Required<T>]: (value: unknown) => boolean }
@@ -56,7 +63,7 @@ function hasFields<T>(value: unknown, checks: FieldChecks<T>): boolean {
   if (typeof value !== 'object' || value === null) return false
   const record = value as Record<string, unknown>
   return Object.entries<(value: unknown) => boolean>(checks).every(
-    ([key, check]) => check(record[key])
+    ([key, check]) => check(record[key]),
   )
 }
 
@@ -68,19 +75,26 @@ const PROBLEM_FIELDS: FieldChecks<AgentErrorProblem> = {
   details: isOptionalString,
   nodeId: isOptionalString,
   nodeType: isOptionalString,
-  nodeTitle: isOptionalString
+  nodeTitle: isOptionalString,
 }
 
 const CONTEXT_FIELDS: FieldChecks<AgentErrorContext> = {
-  scope: (value) => ERROR_SCOPES.includes(value),
+  scope: (value) => value === undefined || ERROR_SCOPES.includes(value),
   count: (value) => typeof value === 'number' && Number.isFinite(value),
   problems: (value) =>
     Array.isArray(value) &&
     value.every((problem) => hasFields(problem, PROBLEM_FIELDS)),
   label: isString,
-  severity: (value) => value === 'error' || value === 'warning',
+  severity: (value) =>
+    value === undefined || value === 'error' || value === 'warning',
   workflowName: isOptionalString,
-  workflowPath: isOptionalString
+  workflowPath: isOptionalString,
+  packId: (value) => value === null || isOptionalString(value),
+  reason: (value) =>
+    value === undefined || MISSING_PACK_REASONS.includes(value),
+  entryPoint: (value) => value === undefined || ENTRY_POINTS.includes(value),
+  prefersAlternative: (value) =>
+    value === undefined || typeof value === 'boolean',
 }
 
 function isErrorContext(value: unknown): value is AgentErrorContext {
@@ -90,7 +104,7 @@ function isErrorContext(value: unknown): value is AgentErrorContext {
 function readPendingSignInAccept(): PendingSignInAccept | null {
   try {
     const stored: unknown = JSON.parse(
-      window.sessionStorage.getItem(STORAGE_KEY) ?? 'null'
+      safeSessionStorage.getItem(STORAGE_KEY) ?? 'null',
     )
     const { draft, savedAt, errorContext } = (stored ?? {}) as {
       draft?: unknown

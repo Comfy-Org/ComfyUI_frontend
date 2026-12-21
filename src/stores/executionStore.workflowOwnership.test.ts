@@ -1,12 +1,12 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { nextTick } from 'vue'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, toRaw } from 'vue'
 
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { useExecutionStore } from '@/stores/executionStore'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
 import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@/composables/useAppMode'))
@@ -21,12 +21,24 @@ function workflow(path: string): LoadedComfyWorkflow {
     path,
     instanceId: `instance-${path}`,
     activeState: { id: 'shared-graph-id' },
-    initialState: { id: 'shared-graph-id' }
+    initialState: { id: 'shared-graph-id' },
   })
 }
 
 const workflowA = workflow('workflows/a.json')
 const workflowB = workflow('workflows/b.json')
+const uniqueWorkflow = createMockLoadedWorkflow({
+  path: 'workflows/unique.json',
+  instanceId: 'instance-unique',
+  activeState: { id: 'unique-graph-id' },
+  initialState: { id: 'unique-graph-id' },
+})
+const closedWorkflow = createMockLoadedWorkflow({
+  path: 'workflows/closed.json',
+  instanceId: 'instance-closed',
+  activeState: { id: 'closed-graph-id' },
+  initialState: { id: 'closed-graph-id' },
+})
 
 function promptNode() {
   return { inputs: {}, class_type: 'TestNode', _meta: { title: 'Node' } }
@@ -60,7 +72,7 @@ describe('executionStore workflow ownership', () => {
       id: jobId,
       promptOutput: { '1': promptNode() },
       workflow: wf,
-      mode: 'graph'
+      mode: 'graph',
     })
   }
 
@@ -76,8 +88,60 @@ describe('executionStore workflow ownership', () => {
     expect(store.rememberStampAndCheckActiveWorkflow('job-b')).toBe(false)
   })
 
-  it('accepts a frame that names no job at all', () => {
-    expect(store.rememberStampAndCheckActiveWorkflow(undefined)).toBe(true)
+  it('rejects a frame that names no job at all', () => {
+    expect(store.rememberStampAndCheckActiveWorkflow(undefined)).toBe(false)
+  })
+
+  describe('finding the open tab a job belongs to', () => {
+    it.for<{
+      name: string
+      register: (s: ReturnType<typeof useExecutionStore>) => void
+      expected: LoadedComfyWorkflow | undefined
+    }>([
+      {
+        name: 'the workflow it was queued from',
+        register: () => queueJobFrom('job', workflowB),
+        expected: workflowB,
+      },
+      {
+        name: 'the tab instance',
+        register: (s) =>
+          s.ensureSessionWorkflowPath(
+            'job',
+            'workflows/renamed.json',
+            workflowB.instanceId,
+          ),
+        expected: workflowB,
+      },
+      {
+        name: 'the session path',
+        register: (s) => s.ensureSessionWorkflowPath('job', workflowB.path),
+        expected: workflowB,
+      },
+      {
+        name: 'a graph id only one tab holds',
+        register: (s) => {
+          openTabs(uniqueWorkflow)
+          s.registerJobWorkflowIdMapping('job', 'unique-graph-id')
+        },
+        expected: uniqueWorkflow,
+      },
+      {
+        name: 'the first tab, for a graph id two tabs share',
+        register: (s) =>
+          s.registerJobWorkflowIdMapping('job', 'shared-graph-id'),
+        expected: workflowA,
+      },
+      {
+        name: 'nothing, for a job whose tab is closed',
+        register: () => queueJobFrom('job', closedWorkflow),
+        expected: undefined,
+      },
+    ])('resolves $name', ({ register, expected }) => {
+      register(store)
+
+      expect(toRaw(store.openWorkflowForJob('job'))).toBe(expected)
+    })
   })
 
   describe('the session path, when no tab instance is known', () => {
@@ -94,13 +158,13 @@ describe('executionStore workflow ownership', () => {
       store.ensureSessionWorkflowPath(
         'job-a',
         workflowB.path,
-        workflowA.instanceId
+        workflowA.instanceId,
       )
 
       useWorkflowStore().activeWorkflow = workflowB
       expect(
         store.rememberStampAndCheckActiveWorkflow('job-a'),
-        'the instance still says A, so B does not own it'
+        'the instance still says A, so B does not own it',
       ).toBe(false)
     })
   })
@@ -110,24 +174,24 @@ describe('executionStore workflow ownership', () => {
       expect(
         store.rememberStampAndCheckActiveWorkflow(
           'job-from-a-previous-page',
-          'other-graph'
-        )
+          'other-graph',
+        ),
       ).toBe(false)
       expect(
         store.rememberStampAndCheckActiveWorkflow(
           'job-from-a-previous-page',
-          'shared-graph-id'
-        )
+          'shared-graph-id',
+        ),
       ).toBe(true)
     })
 
-    it('ignores the all-zero sentinel rather than comparing it', () => {
+    it('does not place a job by the all-zero sentinel', () => {
       expect(
         store.rememberStampAndCheckActiveWorkflow(
           'job-on-a-fresh-graph',
-          zeroUuid
-        )
-      ).toBe(true)
+          zeroUuid,
+        ),
+      ).toBe(false)
     })
 
     it('reaches the gate from a real progress_state frame', async () => {
@@ -140,17 +204,17 @@ describe('executionStore workflow ownership', () => {
             max: 10,
             state: 'running',
             node_id: '1',
-            prompt_id: 'job-elsewhere'
-          }
-        }
+            prompt_id: 'job-elsewhere',
+          },
+        },
       })
       await vi.waitFor(() =>
-        expect(store.nodeProgressStatesByJob['job-elsewhere']).toBeDefined()
+        expect(store.nodeProgressStatesByJob['job-elsewhere']).toBeDefined(),
       )
 
       expect(
         store.nodeProgressStates['1'],
-        "a frame stamped with another graph's id does not reach the visible tab"
+        "a frame stamped with another graph's id does not reach the visible tab",
       ).toBeUndefined()
     })
 
@@ -159,7 +223,7 @@ describe('executionStore workflow ownership', () => {
 
       expect(
         store.rememberStampAndCheckActiveWorkflow('job-b', 'shared-graph-id'),
-        'the path says B owns it, even though the graph id matches A'
+        'the path says B owns it, even though the graph id matches A',
       ).toBe(false)
     })
   })
@@ -169,7 +233,7 @@ describe('executionStore workflow ownership', () => {
       fire('execution_start', {
         prompt_id: jobId,
         workflow_id: workflowId,
-        timestamp: 1
+        timestamp: 1,
       })
       return jobId
     }
@@ -179,7 +243,7 @@ describe('executionStore workflow ownership', () => {
 
       expect(
         store.rememberStampAndCheckActiveWorkflow('job-elsewhere'),
-        'the stamp seen on execution_start still decides when no id is passed'
+        'the stamp seen on execution_start still decides when no id is passed',
       ).toBe(false)
     })
 
@@ -188,12 +252,12 @@ describe('executionStore workflow ownership', () => {
 
       store.rememberStampAndCheckActiveWorkflow(
         'job-elsewhere',
-        'shared-graph-id'
+        'shared-graph-id',
       )
 
       expect(
         store.rememberStampAndCheckActiveWorkflow('job-elsewhere'),
-        'the later stamp must not relabel the job onto the visible tab'
+        'the later stamp must not relabel the job onto the visible tab',
       ).toBe(false)
     })
 
@@ -204,7 +268,7 @@ describe('executionStore workflow ownership', () => {
       useWorkflowStore().activeWorkflow = workflowB
       expect(
         store.rememberStampAndCheckActiveWorkflow('job-a'),
-        'the instance says A, so the remembered stamp must not outrank it'
+        'the instance says A, so the remembered stamp must not outrank it',
       ).toBe(false)
       useWorkflowStore().activeWorkflow = workflowA
       expect(store.rememberStampAndCheckActiveWorkflow('job-a')).toBe(true)
@@ -216,60 +280,74 @@ describe('executionStore workflow ownership', () => {
 
       expect(
         store.rememberStampAndCheckActiveWorkflow('job-b'),
-        'the path says B owns it, even though the remembered stamp matches A'
+        'the path says B owns it, even though the remembered stamp matches A',
       ).toBe(false)
     })
 
-    it('stops a tab switch from adopting a foreign job', async () => {
+    it('stops a tab switch from painting a foreign job', async () => {
       foreignJobStarted('job-elsewhere', 'other-graph')
       expect(store.queuedJobs['job-elsewhere']).toBeDefined()
 
       useWorkflowStore().activeWorkflow = workflowB
       await nextTick()
 
-      expect(store.activeJobId).toBeNull()
+      expect(store.rememberStampAndCheckOutputOwner('job-elsewhere')).toBe(
+        false,
+      )
+      expect(store.nodeProgressStates).toEqual({})
     })
 
     it('is forgotten with the job', () => {
-      foreignJobStarted('job-elsewhere', 'other-graph')
+      foreignJobStarted('job-focused', 'other-graph')
+      foreignJobStarted('job-here', 'shared-graph-id')
+      expect(store.rememberStampAndCheckActiveWorkflow('job-here')).toBe(true)
 
-      store.forgetFinishedJobs(['job-elsewhere'])
+      store.forgetFinishedJobs(['job-here'])
 
-      expect(
-        store.rememberStampAndCheckActiveWorkflow('job-elsewhere'),
-        'nothing is left to place the job, so the fallback admits it again'
-      ).toBe(true)
+      expect(store.rememberStampAndCheckActiveWorkflow('job-here')).toBe(false)
     })
   })
 
-  describe('reporting a rejected execution_start', () => {
-    function rejectionWarnings() {
-      return vi
-        .mocked(reportError)
-        .mock.calls.filter(
-          ([, options]) =>
-            options.errorType === 'warning_rejecting_unowned_execution_start'
-        )
-    }
+  describe('counting frames nothing can place', () => {
+    const tracked = () => vi.mocked(useTelemetry()!.trackUnroutableJobFrame)
 
-    it('does not report a rejection decided by the frame workflow id', () => {
-      fire('execution_start', {
-        prompt_id: 'job-elsewhere',
-        workflow_id: 'other-graph',
-        timestamp: 1
+    it('reports a job once when its frames carry no workflow id', () => {
+      store.rememberStampAndCheckOutputOwner('job-unstamped')
+      store.rememberStampAndCheckOutputOwner('job-unstamped', zeroUuid)
+
+      expect(tracked()).toHaveBeenCalledExactlyOnceWith({
+        predates_load: true,
       })
-
-      expect(store.activeJobId, 'the frame was still rejected').toBeNull()
-      expect(rejectionWarnings()).toHaveLength(0)
     })
 
-    it('does not report a rejection decided by the session path', () => {
-      store.ensureSessionWorkflowPath('job-b', workflowB.path)
+    it.for<{ name: string; frame: () => void }>([
+      {
+        name: 'a frame stamped with a workflow id',
+        frame: () =>
+          store.rememberStampAndCheckOutputOwner('job-stamped', 'other-graph'),
+      },
+      {
+        name: 'a job queued from an open tab',
+        frame: () => {
+          queueJobFrom('job-b', workflowB)
+          store.rememberStampAndCheckOutputOwner('job-b')
+        },
+      },
+      {
+        name: 'a job mapped to a workflow id',
+        frame: () => {
+          store.registerJobWorkflowIdMapping('job-mapped', 'other-graph')
+          store.rememberStampAndCheckOutputOwner('job-mapped')
+        },
+      },
+      {
+        name: 'an ownership check outside a frame',
+        frame: () => store.rememberStampAndCheckActiveWorkflow('job-history'),
+      },
+    ])('does not report $name', ({ frame }) => {
+      frame()
 
-      fire('execution_start', { prompt_id: 'job-b', timestamp: 1 })
-
-      expect(store.activeJobId).toBeNull()
-      expect(rejectionWarnings()).toHaveLength(0)
+      expect(tracked()).not.toHaveBeenCalled()
     })
   })
 })

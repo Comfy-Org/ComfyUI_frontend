@@ -1,7 +1,7 @@
 import {
   createSharedComposable,
   tryOnScopeDispose,
-  useThrottleFn
+  useThrottleFn,
 } from '@vueuse/core'
 import { computed, ref, watch } from 'vue'
 
@@ -31,12 +31,12 @@ export function scanPartnerNodesInGraph(): PartnerNodeInfo[] {
       if (nodeDef?.api_node) {
         found.set(nodeDef.name, {
           nodeName: nodeDef.name,
-          displayName: nodeDef.display_name || nodeDef.name
+          displayName: nodeDef.display_name || nodeDef.name,
         })
       }
       return found
     },
-    new Map()
+    new Map(),
   )
   return [...partnerNodesByName.values()]
 }
@@ -57,7 +57,7 @@ export const usePartnerNodesInGraph = createSharedComposable(() => {
     },
     200,
     true,
-    true
+    true,
   )
 
   const onGraphChanged = () => {
@@ -71,7 +71,7 @@ export const usePartnerNodesInGraph = createSharedComposable(() => {
     () => workflowStore.activeWorkflow,
     () => {
       void bumpGraphVersion()
-    }
+    },
   )
 
   const partnerNodes = computed<PartnerNodeInfo[]>(() => {

@@ -1,12 +1,12 @@
 <template>
-  <WidgetLayoutField :widget :input-id fill-width>
+  <WidgetLayoutField :widget-id :display-label :input-id fill-width>
     <template #between><slot name="between" /></template>
     <div
       :class="
         cn(
           WidgetInputBaseClass,
           'flex items-center gap-2 pr-2 pl-3 not-disabled:bg-transparent not-disabled:hover:bg-muted',
-          useWidgetHeight()
+          useWidgetHeight(),
         )
       "
     >
@@ -15,24 +15,24 @@
         v-bind="filteredProps"
         class="grow text-xs"
         :step
-        :aria-label="widget.name"
+        :aria-label="widgetName(widgetId)"
         @update:model-value="updateLocalValue"
       />
       <NumberField
         v-model="modelValue"
         :step
-        :min="widget.options?.min"
-        :max="widget.options?.max"
-        :disabled="widget.options?.disabled"
-        :format-options="{
-          minimumFractionDigits: precision,
-          maximumFractionDigits: precision
-        }"
+        :min="options.min"
+        :max="options.max"
+        :disabled="options.disabled"
+        :format-options="
+          numericFormatOptions(precision, { trimZeros, value: modelValue })
+        "
         class="h-auto w-auto shrink-0 bg-transparent focus-within:ring-0 hover:bg-transparent"
+        @keydown.capture="stepByKey"
       >
         <NumberFieldInput
           :id="inputId"
-          :aria-label="widget.name"
+          :aria-label="widgetName(widgetId)"
           class="field-sizing-content w-auto max-w-16 flex-none text-right text-xs"
         />
       </NumberField>
@@ -41,40 +41,56 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useId } from 'vue'
-
-import Slider from '@comfyorg/design-system/slider/Slider'
 import NumberField from '@comfyorg/design-system/number-field/NumberField'
 import NumberFieldInput from '@comfyorg/design-system/number-field/NumberFieldInput'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import { useWidgetHeight } from '@/types/widgetTypes'
+import Slider from '@comfyorg/design-system/slider/Slider'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useId } from 'vue'
+
+import {
+  numericFormatOptions,
+  precisionOption,
+} from '@/lib/litegraph/src/utils/numericWidget'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
+import { useSliderStepping } from '@/renderer/extensions/vueNodes/widgets/composables/useSliderStepping'
+import {
+  widgetName,
+  widgetOptions,
+} from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useWidgetHeight } from '@/types/widgetTypes'
 import {
   STANDARD_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
-import { useNumberStepCalculation } from '@/renderer/extensions/vueNodes/widgets/composables/useNumberStepCalculation'
 import { WidgetInputBaseClass } from './layout'
 import WidgetLayoutField from './layout/WidgetLayoutField.vue'
 
-const { widget } = defineProps<{
-  widget: SimplifiedWidget<number>
+const { widgetId, displayLabel } = defineProps<{
+  widgetId: WidgetId
+  displayLabel?: string
 }>()
+
+const options = computed(() => widgetOptions(widgetId))
 
 const modelValue = defineModel<number>({ default: 0 })
 const inputId = useId()
 
-const updateLocalValue = (newValue: number[] | undefined): void => {
-  if (newValue?.length) modelValue.value = newValue[0]
-}
-
 const filteredProps = computed(() =>
-  filterWidgetProps(widget.options, STANDARD_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, STANDARD_EXCLUDED_PROPS),
 )
 
-const p = widget.options?.precision
-const precision = typeof p === 'number' && p >= 0 ? p : undefined
+const precision = computed(() => precisionOption(options.value.precision))
+const trimZeros = computed(() =>
+  useSettingStore().get('Comfy.TrimFloatTrailingZeros'),
+)
 
-const step = useNumberStepCalculation(widget.options, precision, true)
+const step = useNumberStepCalculation(options, precision, true)
+const { slideTo, stepByKey } = useSliderStepping(modelValue, options, step)
+
+function updateLocalValue(newValue: number[] | undefined) {
+  if (newValue?.length) slideTo(newValue[0])
+}
 </script>

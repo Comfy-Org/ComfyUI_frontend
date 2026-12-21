@@ -111,11 +111,11 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import DialogDescription from '@comfyorg/design-system/dialog/DialogDescription'
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
@@ -125,7 +125,7 @@ import { useMissingModelDownload } from '@/platform/workflowErrors/missingModel/
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import {
   missingModelsDialogPhase,
-  missingModelsReceivedBytes
+  missingModelsReceivedBytes,
 } from '@/platform/workflowErrors/missingModel/missingModelsDialogProgress'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 import { formatSize } from '@/utils/formatUtil'
@@ -144,7 +144,7 @@ const {
   downloadableModels,
   gatedModelCount,
   downloadAllLabel,
-  downloadAllModels
+  downloadAllModels,
 } = useDownloadAllMissingModels(() => missingModelGroups)
 
 const rows = computed(() =>
@@ -153,16 +153,16 @@ const rows = computed(() =>
       key: `${group.directory ?? ''}/${model.name}`,
       model,
       directory: group.directory,
-      isAssetSupported: group.isAssetSupported
-    }))
-  )
+      isAssetSupported: group.isAssetSupported,
+    })),
+  ),
 )
 
 const downloads = computed(() =>
   downloadableModels.value.map((model) => ({
     state: downloadStore.stateFor(model),
-    size: fileSizeFor(model.url)
-  }))
+    size: fileSizeFor(model.url),
+  })),
 )
 
 const phase = computed(() => missingModelsDialogPhase(downloads.value))
@@ -186,7 +186,7 @@ const progressLabel = computed(() => {
   return bytes
     ? t('missingModelsModal.progress', {
         received: formatSize(bytes.received),
-        total: formatSize(bytes.total)
+        total: formatSize(bytes.total),
       })
     : undefined
 })

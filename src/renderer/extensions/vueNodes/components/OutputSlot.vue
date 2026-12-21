@@ -10,19 +10,15 @@
     :data-slot-type="slotData.type"
     @pointerenter="revealLinks"
     @pointerleave="unrevealLinks"
+    @contextmenu="onContextMenu"
   >
-    <div
-      class="relative flex h-full min-w-0 items-center"
-      data-part="slot-label"
-    >
-      <span v-if="!props.dotOnly && !hasNoLabel" class="truncate">
-        {{
-          slotData.label ||
-          slotData.localized_name ||
-          (slotData.name ?? `Output ${index}`)
-        }}
-      </span>
-    </div>
+    <span v-if="!effectiveDotOnly" class="truncate" data-part="slot-label">
+      {{
+        slotData.label ||
+        slotData.localized_name ||
+        (slotData.name ?? `Output ${index}`)
+      }}
+    </span>
     <SlotConnectionDot
       :slot-key
       class="w-3 translate-x-1/2"
@@ -33,6 +29,8 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, onErrorCaptured, ref } from 'vue'
 
 import { useErrorHandling } from '@/composables/useErrorHandling'
@@ -40,10 +38,9 @@ import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
 import { useNodeTooltips } from '@/renderer/extensions/vueNodes/composables/useNodeTooltips'
+import { useSlotContextMenu } from '@/renderer/extensions/vueNodes/composables/useSlotContextMenu'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 import { useSlotLinkReveal } from '@/renderer/extensions/vueNodes/composables/useSlotLinkReveal'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 
@@ -63,7 +60,7 @@ const hasNoLabel = computed(
   () =>
     !props.slotData.label &&
     !props.slotData.localized_name &&
-    props.slotData.name === ''
+    props.slotData.name === '',
 )
 const effectiveDotOnly = computed(() => props.dotOnly || hasNoLabel.value)
 // Error boundary implementation
@@ -73,13 +70,19 @@ const { toastErrorHandler } = useErrorHandling()
 
 const { getOutputSlotTooltip } = useNodeTooltips(() => props.nodeType || '')
 const tooltipText = computed(() =>
-  getOutputSlotTooltip(props.slotData, props.index)
+  getOutputSlotTooltip(props.slotData, props.index),
 )
+
+const { onContextMenu } = useSlotContextMenu({
+  nodeId: props.nodeId,
+  index: props.index,
+  direction: 'output',
+})
 
 const { revealLinks, unrevealLinks } = useSlotLinkReveal({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 
 onErrorCaptured((error) => {
@@ -91,7 +94,7 @@ onErrorCaptured((error) => {
 
 const { state: dragState } = useSlotLinkDragUIState()
 const slotKey = computed(() =>
-  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined
+  props.nodeId ? getSlotKey(props.nodeId, props.index, false) : undefined,
 )
 const shouldDim = computed(() => {
   if (!dragState.active) return false
@@ -100,20 +103,20 @@ const shouldDim = computed(() => {
 
 const slotWrapperClass = computed(() =>
   cn(
-    'lg-slot lg-slot--output group flex h-5 items-center justify-end rounded-l-lg',
+    'lg-slot lg-slot--output group flex h-5 items-center justify-end rounded-l-lg pr-(--node-slot-inset) group-data-collapsed/node:pr-0',
     'cursor-crosshair',
     effectiveDotOnly.value ? 'lg-slot--dot-only justify-center' : 'pl-2',
     {
       'lg-slot--connected': props.connected,
       'lg-slot--compatible': props.compatible,
-      'opacity-40': shouldDim.value
-    }
-  )
+      'opacity-40': shouldDim.value,
+    },
+  ),
 )
 
 const { onPointerDown } = useSlotLinkInteraction({
   nodeId: props.nodeId,
   index: props.index,
-  type: 'output'
+  type: 'output',
 })
 </script>

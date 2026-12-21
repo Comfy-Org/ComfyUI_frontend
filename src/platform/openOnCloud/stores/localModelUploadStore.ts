@@ -2,33 +2,32 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, shallowRef, watch } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  isSupportedModelFileName,
+  modelFileUploadApi,
+} from '@/platform/assets/services/modelFileUploadApi'
+import type {
+  ModelFileUploadResult,
+  StagedModelFile,
+  UploadRouteRequest,
+} from '@/platform/assets/services/modelFileUploadApi'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
+import { readCloudMissingModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
+import type { CloudWorkflowGaps } from '@/platform/openOnCloud/cloudWorkflowCheck'
 import {
   cloudUploadRequest,
   readCloudUploadFolders,
   readLocalModelSizes,
-  waitForStoredModel
+  waitForStoredModel,
 } from '@/platform/openOnCloud/localModelUploadApi'
-import { readCloudMissingModels } from '@/platform/openOnCloud/cloudCompatibilityApi'
 import {
   bindLocalOpenOnCloudGrant,
-  UPLOAD_ROLLOUT_REFRESH_MS
+  UPLOAD_ROLLOUT_REFRESH_MS,
 } from '@/platform/openOnCloud/localOpenOnCloudRollout'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { desktopHostUser } from '@/platform/auth/desktopHost/desktopHostSession'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
-import type { CloudWorkflowGaps } from '@/platform/openOnCloud/cloudWorkflowCheck'
-import {
-  isSupportedModelFileName,
-  modelFileUploadApi
-} from '@/platform/workspace/api/modelFileUploadApi'
-import type {
-  ModelFileUploadResult,
-  StagedModelFile,
-  UploadRouteRequest
-} from '@/platform/workspace/api/modelFileUploadApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 
 /** A model Comfy Cloud lacks: its folder and name. */
 export type MissingModel = CloudWorkflowGaps['models'][number]
@@ -94,14 +93,14 @@ const COMPLETION_RETRY_REASONS = new Set<UploadFailure['reason']>([
   'featureDisabled',
   'storageLimit',
   'planUnavailable',
-  'accessDenied'
+  'accessDenied',
 ])
 
 function reportUploadFailure(cause: unknown) {
   reportError(cause, {
     surface: 'platform',
     errorType: 'error_uploading_local_model_to_cloud',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -113,7 +112,7 @@ export function modelKey({ folder, name }: MissingModel): string {
 function matchesModel(
   file: File,
   model: MissingModel,
-  size: number | undefined
+  size: number | undefined,
 ): boolean {
   return file.name === model.name && file.size === size
 }
@@ -122,10 +121,10 @@ function useUploadScope() {
   const { resolvedUserInfo } = useCurrentUser()
   const workspaces = useTeamWorkspaceStore()
   const workspaceId = computed(
-    () => workspaces.activeWorkspaceId ?? desktopHostUser.value?.workspaceId
+    () => workspaces.activeWorkspaceId ?? desktopHostUser.value?.workspaceId,
   )
   const owner = computed(
-    () => `${resolvedUserInfo.value?.id ?? ''}|${workspaceId.value ?? ''}`
+    () => `${resolvedUserInfo.value?.id ?? ''}|${workspaceId.value ?? ''}`,
   )
   return { workspaceId, owner }
 }
@@ -162,7 +161,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     return retryBatches.value[0]
   })
   const canCancel = computed(
-    () => upload.value.phase === 'uploading' && upload.value.canCancel
+    () => upload.value.phase === 'uploading' && upload.value.canCancel,
   )
   const percent = computed(() => {
     const current = upload.value
@@ -184,7 +183,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
       }
       clearPreparation()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   function clearPreparation(): void {
@@ -200,7 +199,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     const folders = [...new Set(models.map((model) => model.folder))]
     const [served, ...localSizes] = await Promise.all([
       readCloudUploadFolders(),
-      ...folders.map(readLocalModelSizes)
+      ...folders.map(readLocalModelSizes),
     ])
     if (currentPreparation !== preparation) return
     const next = new Map<string, number>()
@@ -214,7 +213,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
 
   function sizeOf(model: MissingModel): number | undefined {
     return sizes.value.get(
-      `${model.folder}/${model.name.replaceAll('\\', '/')}`
+      `${model.folder}/${model.name.replaceAll('\\', '/')}`,
     )
   }
 
@@ -265,7 +264,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     return (
       statuses.length > 0 &&
       statuses.every(
-        (pick) => pick && (isUploadablePick(pick) || pick.status === 'stored')
+        (pick) => pick && (isUploadablePick(pick) || pick.status === 'stored'),
       )
     )
   }
@@ -276,7 +275,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
 
   function boundRequest(
     startedBy: string,
-    targetWorkspaceId: string
+    targetWorkspaceId: string,
   ): UploadRouteRequest {
     return (route, init) =>
       owner.value === startedBy
@@ -294,7 +293,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     file: File,
     result: UploadFailure,
     staged: StagedModelFile | undefined,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): UploadStop {
     if (result.reason === 'failed') {
       reportUploadFailure(result.cause)
@@ -314,7 +313,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     pick: Exclude<UploadableModelPick, SubmittedModel>,
     progress: (sent: number) => void,
     signal: AbortSignal,
-    request: UploadRouteRequest
+    request: UploadRouteRequest,
   ): Promise<SubmittedModel | UploadStop> {
     if (pick.status === 'chosen' && !flags.openOnCloudModelUploadEnabled)
       return { phase: 'failed', reason: 'featureDisabled' }
@@ -338,14 +337,14 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
         disableCancel()
         staged = upload
         if (!signal.aborted) setPick(model, { status: 'staged', file, staged })
-      }
+      },
     })
     if (!result.ok)
       return handleUploadFailure(model, file, result, staged, signal)
     const submitted: SubmittedModel = {
       status: 'submitted',
       file,
-      taskId: result.taskId
+      taskId: result.taskId,
     }
     if (!signal.aborted) setPick(model, submitted)
     return submitted
@@ -355,7 +354,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     model: MissingModel,
     pick: UploadableModelPick,
     progress: (sent: number) => void,
-    { controller, owner: startedBy, workspaceId }: NonNullable<typeof batch>
+    { controller, owner: startedBy, workspaceId }: NonNullable<typeof batch>,
   ): Promise<UploadStop | undefined> {
     const { signal } = controller
     const request = boundRequest(startedBy, workspaceId)
@@ -379,7 +378,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     model: MissingModel,
     submitted: SubmittedModel,
     workspaceId: string,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<UploadStop | undefined> {
     const missing = await readCloudMissingModels([model], workspaceId, signal)
     if (signal.aborted) return { phase: 'failed', reason: 'cancelled' }
@@ -394,11 +393,11 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
   async function sendAll(
     models: MissingModel[],
     queue: { model: MissingModel; pick: UploadableModelPick }[],
-    current: NonNullable<typeof batch>
+    current: NonNullable<typeof batch>,
   ): Promise<UploadStop | undefined> {
     const total = queue.reduce(
       (sum, { pick }) => sum + (pick.status === 'chosen' ? pick.file.size : 0),
-      0
+      0,
     )
     let done = 0
     const { signal } = current.controller
@@ -408,7 +407,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
         sent: done,
         total,
         models,
-        canCancel: pick.status === 'chosen'
+        canCancel: pick.status === 'chosen',
       }
       const stop = await sendOne(
         model,
@@ -418,7 +417,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
           if (!signal.aborted && state.phase === 'uploading')
             upload.value = { ...state, sent: done + sent }
         },
-        current
+        current,
       )
       if (signal.aborted) {
         const hasProgress = models.some((model) => {
@@ -428,7 +427,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
         return {
           phase: 'failed',
           reason: 'cancelled',
-          ...(hasProgress ? { models } : {})
+          ...(hasProgress ? { models } : {}),
         }
       }
       if (stop) return { ...stop, models }
@@ -440,13 +439,13 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
 
   function recordBatchResult(
     models: MissingModel[],
-    needsRetry: boolean
+    needsRetry: boolean,
   ): void {
     const keys = new Set(models.map(modelKey))
     const otherBatches = retryBatches.value.filter(
       (batch) =>
         batch.length !== keys.size ||
-        batch.some((model) => !keys.has(modelKey(model)))
+        batch.some((model) => !keys.has(modelKey(model))),
     )
     retryBatches.value = needsRetry ? [models, ...otherBatches] : otherBatches
   }
@@ -454,7 +453,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
   async function confirmBatch(
     models: MissingModel[],
     workspaceId: string,
-    signal: AbortSignal
+    signal: AbortSignal,
   ): Promise<UploadStop | undefined> {
     if (signal.aborted) return
     upload.value = {
@@ -462,7 +461,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
       sent: 0,
       total: 0,
       models,
-      canCancel: false
+      canCancel: false,
     }
     const missing = await readCloudMissingModels(models, workspaceId, signal)
     if (missing?.length === 0) return
@@ -472,8 +471,8 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
       reason: 'confirmationPending',
       models,
       unconfirmedModels: models.filter((model) =>
-        missingKeys.has(modelKey(model))
-      )
+        missingKeys.has(modelKey(model)),
+      ),
     }
   }
 
@@ -495,7 +494,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     models: MissingModel[],
     stop: UploadStop | undefined,
     ownerChanged: boolean,
-    waitingForFiles = false
+    waitingForFiles = false,
   ): boolean {
     if (ownerChanged) {
       upload.value = { phase: 'failed', reason: 'accountChanged' }
@@ -509,7 +508,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
   function refreshCompatibility(
     models: MissingModel[],
     workspaceId: string,
-    shouldCheck: boolean
+    shouldCheck: boolean,
   ): void {
     const workflowCheck = useCloudWorkflowCheckStore()
     workflowCheck.rememberConfirmedUploads({ workspaceId, models })
@@ -519,13 +518,12 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
 
   async function start(
     models: MissingModel[],
-    { refreshWorkflow = true }: { refreshWorkflow?: boolean } = {}
+    { refreshWorkflow = true }: { refreshWorkflow?: boolean } = {},
   ): Promise<void> {
     const targetWorkspaceId = workspaceId.value
     if (!targetWorkspaceId || batch || isUploading.value || !canUpload(models))
       return
-    const workflows = useWorkflowStore()
-    const workflow = workflows.activeWorkflow
+    const isSameWorkflow = useCloudWorkflowCheckStore().bindWorkflowRevision()
     const sendNewFiles = canSendAll(models)
     const queue = models.flatMap((model) => {
       const pick = pickOf(model)
@@ -540,7 +538,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
       controller: new AbortController(),
       owner: owner.value,
       workspaceId: targetWorkspaceId,
-      ownerChanged: false
+      ownerChanged: false,
     }
     batch = current
     const grant = bindLocalOpenOnCloudGrant()
@@ -551,10 +549,10 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
       const transferStop = await sendAll(
         models,
         [...pending, ...newTransfers],
-        current
+        current,
       )
       const allStored = models.every(
-        (model) => pickOf(model).status === 'stored'
+        (model) => pickOf(model).status === 'stored',
       )
       const waitingForFiles =
         !transferStop && !allStored && flags.openOnCloudModelUploadEnabled
@@ -564,7 +562,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
           ? await confirmBatch(
               models,
               current.workspaceId,
-              current.controller.signal
+              current.controller.signal,
             )
           : waitingForFiles
             ? undefined
@@ -573,14 +571,14 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
         refreshCompatibility(
           models,
           current.workspaceId,
-          refreshWorkflow && workflows.activeWorkflow === workflow
+          refreshWorkflow && isSameWorkflow(),
         )
     } catch (cause) {
       reportUploadFailure(cause)
       finishBatch(
         models,
         { phase: 'failed', reason: 'failed', models },
-        current.ownerChanged
+        current.ownerChanged,
       )
     } finally {
       clearInterval(rolloutRefresh)
@@ -594,7 +592,7 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
 
   function reset(
     models: MissingModel[],
-    { freshVerdict = false }: { freshVerdict?: boolean } = {}
+    { freshVerdict = false }: { freshVerdict?: boolean } = {},
   ): void {
     if (isUploading.value) return
     clearPreparation()
@@ -604,21 +602,21 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     if (!recovery) upload.value = { phase: 'idle' }
     const keys = new Set(models.map(modelKey))
     const recoverableKeys = new Set(
-      retryBatches.value.flatMap((batch) => batch.map(modelKey))
+      retryBatches.value.flatMap((batch) => batch.map(modelKey)),
     )
     const confirmations = new Set(
       retryBatches.value
         .filter((batch) =>
-          batch.every((model) => pickOf(model).status === 'stored')
+          batch.every((model) => pickOf(model).status === 'stored'),
         )
-        .flatMap((batch) => batch.map(modelKey))
+        .flatMap((batch) => batch.map(modelKey)),
     )
     picks.value = new Map(
       [...picks.value].filter(([key, pick]) => {
         const wasStored = keys.has(key) && pick.status === 'stored'
         if (freshVerdict && wasStored && !confirmations.has(key)) return false
         return recoverableKeys.has(key) || isPendingPick(pick) || wasStored
-      })
+      }),
     )
     modelSnapshot = models
   }
@@ -644,6 +642,6 @@ export const useLocalModelUploadStore = defineStore('localModelUpload', () => {
     reselectUnconfirmedFiles,
     start,
     cancel,
-    reset
+    reset,
   }
 })

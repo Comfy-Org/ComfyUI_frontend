@@ -1,26 +1,26 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import {
+  formatSubscriptionDate,
+  resolveSubscriptionTierKey,
+} from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import {
   isEnterprisePlanSlug,
-  isUnknownTier
+  isUnknownTier,
 } from '@/platform/billing/subscription/constants/tierPricing'
-import {
-  formatSubscriptionDate,
-  resolveSubscriptionTierKey
-} from '@/platform/billing/components/subscriptionPanelWorkspace.logic'
 
 export function useScheduledPlanChange() {
   const { t, locale } = useI18n()
   const { subscription, plans } = useBillingContext()
 
   const scheduledChange = computed(
-    () => subscription.value?.scheduledChange ?? null
+    () => subscription.value?.scheduledChange ?? null,
   )
 
   const formattedDate = computed(() =>
-    formatSubscriptionDate(scheduledChange.value?.effective_at, locale.value)
+    formatSubscriptionDate(scheduledChange.value?.effective_at, locale.value),
   )
 
   const planName = computed(() => {
@@ -45,7 +45,7 @@ export function useScheduledPlanChange() {
 
   const planNameWithPeriod = computed(() => {
     const target = plans.value.find(
-      ({ slug }) => slug === scheduledChange.value?.plan_slug
+      ({ slug }) => slug === scheduledChange.value?.plan_slug,
     )
     const current = subscription.value
     const changesOnlyPeriod =
@@ -55,13 +55,13 @@ export function useScheduledPlanChange() {
       target.duration !== current.duration
     return changesOnlyPeriod
       ? t(`subscription.planWithPeriod.${target.duration.toLowerCase()}`, {
-          plan: planName.value
+          plan: planName.value,
         })
       : planName.value
   })
 
   const isDisplayable = computed(
-    () => Boolean(planName.value) && Boolean(formattedDate.value)
+    () => Boolean(planName.value) && Boolean(formattedDate.value),
   )
 
   return {
@@ -69,6 +69,6 @@ export function useScheduledPlanChange() {
     planName,
     planNameWithPeriod,
     formattedDate,
-    isDisplayable
+    isDisplayable,
   }
 }

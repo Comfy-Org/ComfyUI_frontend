@@ -20,7 +20,7 @@ function isInFlight(state: MissingModelDownloadState): boolean {
 }
 
 export function missingModelsDialogPhase(
-  downloads: readonly MissingModelDownload[]
+  downloads: readonly MissingModelDownload[],
 ): MissingModelsDialogPhase {
   if (downloads.some(({ state }) => isInFlight(state))) return 'downloading'
   if (
@@ -40,7 +40,7 @@ function receivedBytes({ state, size }: MissingModelDownload): number {
 }
 
 export function missingModelsReceivedBytes(
-  downloads: readonly MissingModelDownload[]
+  downloads: readonly MissingModelDownload[],
 ): { received: number; total: number } | undefined {
   const sizes = downloads.map(({ size }) => size)
   if (!sizes.every((size): size is number => size !== undefined)) {
@@ -50,7 +50,7 @@ export function missingModelsReceivedBytes(
   if (total <= 0) return undefined
   const received = downloads.reduce(
     (sum, download) => sum + receivedBytes(download),
-    0
+    0,
   )
   return { received: Math.min(received, total), total }
 }

@@ -1,3 +1,6 @@
+import type { AuthCredential } from '@comfyorg/api-client/authTypes'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { AssetDownloadMetadata } from '@comfyorg/telemetry/types'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import type { MockInstance } from 'vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,11 +9,11 @@ import {
   downloadFile,
   downloadFileAsBlob,
   extractFilenameFromContentDisposition,
-  openFileInNewTab
+  openFileInNewTab,
 } from '@/base/common/downloadUtil'
 
 const { mockIsCloud } = vi.hoisted(() => ({
-  mockIsCloud: { value: false }
+  mockIsCloud: { value: false },
 }))
 
 vi.mock(
@@ -18,11 +21,12 @@ vi.mock(
   () => ({
     get isCloud() {
       return mockIsCloud.value
-    }
-  })
+    },
+  }),
 )
 
 vi.mock(import('@/i18n'))
+vi.mock(import('@comfyorg/telemetry'))
 
 let createObjectURLSpy: MockInstance<typeof URL.createObjectURL>
 let revokeObjectURLSpy: MockInstance<typeof URL.revokeObjectURL>
@@ -45,7 +49,7 @@ describe('downloadUtil', () => {
       href: '',
       download: '',
       click: vi.fn(),
-      style: { display: '' }
+      style: { display: '' },
     })
 
     // Spy on DOM methods
@@ -152,15 +156,15 @@ describe('downloadUtil', () => {
       const blob = new Blob(['test'])
       const blobFn = vi.fn().mockResolvedValue(blob)
       const headersMock = {
-        get: vi.fn().mockReturnValue(null)
+        get: vi.fn().mockReturnValue(null),
       }
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
           status: 200,
           blob: blobFn,
-          headers: headersMock
-        })
+          headers: headersMock,
+        }),
       )
 
       downloadFile(testUrl)
@@ -186,8 +190,8 @@ describe('downloadUtil', () => {
         fromPartial<Response>({
           ok: false,
           status: 404,
-          blob: vi.fn()
-        })
+          blob: vi.fn(),
+        }),
       )
 
       downloadFile(testUrl)
@@ -208,15 +212,17 @@ describe('downloadUtil', () => {
       const blob = new Blob(['test'])
       const blobFn = vi.fn().mockResolvedValue(blob)
       const headersMock = {
-        get: vi.fn().mockReturnValue('attachment; filename="user-friendly.png"')
+        get: vi
+          .fn()
+          .mockReturnValue('attachment; filename="user-friendly.png"'),
       }
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
           status: 200,
           blob: blobFn,
-          headers: headersMock
-        })
+          headers: headersMock,
+        }),
       )
 
       downloadFile(testUrl)
@@ -242,16 +248,16 @@ describe('downloadUtil', () => {
         get: vi
           .fn()
           .mockReturnValue(
-            'attachment; filename="fallback.png"; filename*=UTF-8\'\'%E4%B8%AD%E6%96%87.png'
-          )
+            'attachment; filename="fallback.png"; filename*=UTF-8\'\'%E4%B8%AD%E6%96%87.png',
+          ),
       }
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
           status: 200,
           blob: blobFn,
-          headers: headersMock
-        })
+          headers: headersMock,
+        }),
       )
 
       downloadFile(testUrl)
@@ -272,15 +278,15 @@ describe('downloadUtil', () => {
       const blob = new Blob(['test'])
       const blobFn = vi.fn().mockResolvedValue(blob)
       const headersMock = {
-        get: vi.fn().mockReturnValue(null)
+        get: vi.fn().mockReturnValue(null),
       }
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
           status: 200,
           blob: blobFn,
-          headers: headersMock
-        })
+          headers: headersMock,
+        }),
       )
 
       downloadFile(testUrl, 'my-fallback.png')
@@ -305,8 +311,8 @@ describe('downloadUtil', () => {
       await expect(
         downloadFileAsBlob('/api/asset', {
           filename: 'asset.png',
-          fetch: fetchFile
-        })
+          fetch: fetchFile,
+        }),
       ).rejects.toThrow('Failed to fetch /api/asset: 503')
       expect(mockLink.click).not.toHaveBeenCalled()
     })
@@ -320,10 +326,170 @@ describe('downloadUtil', () => {
       await expect(
         downloadFileAsBlob('/api/asset', {
           filename: 'asset.png',
-          fetch: fetchFile
-        })
+          fetch: fetchFile,
+        }),
       ).rejects.toBe(networkError)
       expect(mockLink.click).not.toHaveBeenCalled()
+    })
+
+    describe('telemetry', () => {
+      const settled = {
+        auth_credential: 'bearer',
+        route: 'assets_content',
+        media_kind: 'video',
+        surface: 'gallery',
+        duration_ms: 250,
+        page_age_ms: 1250,
+        online: true,
+      } satisfies Partial<AssetDownloadMetadata>
+
+      function bearerFetch(respond: () => Promise<Response>) {
+        return (
+          _url: string,
+          onAuthCredential: (credential: AuthCredential) => void,
+        ) => {
+          onAuthCredential('bearer')
+          return respond()
+        }
+      }
+
+      beforeEach(() => {
+        vi.spyOn(performance, 'now')
+          .mockReturnValueOnce(1000)
+          .mockReturnValue(1250)
+      })
+
+      it.for([
+        {
+          name: 'completed',
+          respond: () => Promise.resolve(new Response('abcd')),
+          expected: { outcome: 'completed', phase: 'body', size_bytes: 4 },
+        },
+        {
+          name: 'http',
+          respond: () => Promise.resolve(new Response(null, { status: 404 })),
+          expected: {
+            outcome: 'failed',
+            phase: 'headers',
+            failure_kind: 'http',
+            status: 404,
+          },
+        },
+        {
+          name: 'network',
+          respond: () => Promise.reject(new TypeError('Failed to fetch')),
+          expected: {
+            outcome: 'failed',
+            phase: 'headers',
+            failure_kind: 'network',
+          },
+        },
+        {
+          name: 'abort',
+          respond: () =>
+            Promise.reject(new DOMException('aborted', 'AbortError')),
+          expected: {
+            outcome: 'failed',
+            phase: 'headers',
+            failure_kind: 'abort',
+          },
+        },
+        {
+          name: 'timeout',
+          respond: () =>
+            Promise.reject(new DOMException('timed out', 'TimeoutError')),
+          expected: {
+            outcome: 'failed',
+            phase: 'headers',
+            failure_kind: 'timeout',
+          },
+        },
+        {
+          name: 'body_read',
+          respond: () => {
+            const response = new Response('abcd')
+            vi.spyOn(response, 'blob').mockRejectedValue(
+              new TypeError('network error'),
+            )
+            return Promise.resolve(response)
+          },
+          expected: {
+            outcome: 'failed',
+            phase: 'body',
+            failure_kind: 'body_read',
+          },
+        },
+      ] as const)('reports a $name download', async ({ respond, expected }) => {
+        await downloadFileAsBlob('/api/assets/abc-123/content', {
+          filename: 'clip.mp4',
+          fetch: bearerFetch(respond),
+          surface: 'gallery',
+        }).catch(() => {})
+
+        expect(
+          useTelemetry()?.trackAssetDownload,
+        ).toHaveBeenCalledExactlyOnceWith({ ...settled, ...expected })
+      })
+
+      it('rethrows the original error after reporting it', async () => {
+        const networkError = new TypeError('Failed to fetch')
+
+        await expect(
+          downloadFileAsBlob('/api/assets/abc-123/content', {
+            filename: 'clip.mp4',
+            fetch: bearerFetch(() => Promise.reject(networkError)),
+          }),
+        ).rejects.toBe(networkError)
+      })
+
+      it.for([
+        { origin: 'same-origin', base: '', credential: 'session-cookie' },
+        {
+          origin: 'cross-origin',
+          base: 'https://storage.example.com',
+          credential: 'none',
+        },
+      ] as const)(
+        'reports $credential for a bare $origin fetch',
+        async ({ base, credential }) => {
+          vi.mocked(fetch).mockResolvedValue(new Response('abcd'))
+
+          await downloadFileAsBlob(
+            `${base}/api/view?filename=model.glb&type=output`,
+          )
+
+          expect(
+            useTelemetry()?.trackAssetDownload,
+          ).toHaveBeenCalledExactlyOnceWith({
+            ...settled,
+            auth_credential: credential,
+            route: 'view',
+            media_kind: '3d',
+            surface: 'unknown',
+            outcome: 'completed',
+            phase: 'body',
+            size_bytes: 4,
+          })
+        },
+      )
+
+      it('reports an unreported credential when fetch fails before attaching one', async () => {
+        await downloadFileAsBlob('/api/assets/abc-123/content', {
+          filename: 'clip.mp4',
+          fetch: () => Promise.reject(new Error('auth not ready')),
+          surface: 'gallery',
+        }).catch(() => {})
+
+        expect(
+          useTelemetry()?.trackAssetDownload,
+        ).toHaveBeenCalledExactlyOnceWith({
+          ...settled,
+          auth_credential: 'unreported',
+          outcome: 'failed',
+          phase: 'headers',
+          failure_kind: 'unknown',
+        })
+      })
     })
   })
 
@@ -353,8 +519,8 @@ describe('downloadUtil', () => {
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
-          blob: vi.fn().mockResolvedValue(blob)
-        })
+          blob: vi.fn().mockResolvedValue(blob),
+        }),
       )
 
       await openFileInNewTab(testUrl)
@@ -370,22 +536,22 @@ describe('downloadUtil', () => {
       const htmlBlob = new Blob(
         ['<script>globalThis.__pwned = true</script>'],
         {
-          type: 'text/html'
-        }
+          type: 'text/html',
+        },
       )
       const mockTab = { location: { href: '' }, closed: false, close: vi.fn() }
       windowOpenSpy.mockReturnValue(fromAny<Window, unknown>(mockTab))
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
-          blob: vi.fn().mockResolvedValue(htmlBlob)
-        })
+          blob: vi.fn().mockResolvedValue(htmlBlob),
+        }),
       )
 
       await openFileInNewTab('https://storage.googleapis.com/bucket/evil.png')
 
       expect(createObjectURLSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'application/octet-stream' })
+        expect.objectContaining({ type: 'application/octet-stream' }),
       )
     })
 
@@ -397,8 +563,8 @@ describe('downloadUtil', () => {
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
-          blob: vi.fn().mockResolvedValue(audioBlob)
-        })
+          blob: vi.fn().mockResolvedValue(audioBlob),
+        }),
       )
 
       await openFileInNewTab('https://storage.googleapis.com/bucket/clip.ogg')
@@ -414,8 +580,8 @@ describe('downloadUtil', () => {
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
-          blob: vi.fn().mockResolvedValue(blob)
-        })
+          blob: vi.fn().mockResolvedValue(blob),
+        }),
       )
 
       await openFileInNewTab('https://example.com/image.png')
@@ -431,7 +597,7 @@ describe('downloadUtil', () => {
       const mockTab = { location: { href: '' }, closed: false, close: vi.fn() }
       windowOpenSpy.mockReturnValue(fromAny<Window, unknown>(mockTab))
       vi.mocked(fetch).mockResolvedValue(
-        fromPartial<Response>({ ok: false, status: 404 })
+        fromPartial<Response>({ ok: false, status: 404 }),
       )
 
       await openFileInNewTab(testUrl)
@@ -448,8 +614,8 @@ describe('downloadUtil', () => {
       vi.mocked(fetch).mockResolvedValue(
         fromPartial<Response>({
           ok: true,
-          blob: vi.fn().mockResolvedValue(blob)
-        })
+          blob: vi.fn().mockResolvedValue(blob),
+        }),
       )
 
       await openFileInNewTab('https://example.com/image.png')
@@ -471,21 +637,21 @@ describe('downloadUtil', () => {
     it('extracts filename from simple quoted format', () => {
       const header = 'attachment; filename="test-file.png"'
       expect(extractFilenameFromContentDisposition(header)).toBe(
-        'test-file.png'
+        'test-file.png',
       )
     })
 
     it('extracts filename from unquoted format', () => {
       const header = 'attachment; filename=test-file.png'
       expect(extractFilenameFromContentDisposition(header)).toBe(
-        'test-file.png'
+        'test-file.png',
       )
     })
 
     it('extracts filename from RFC 5987 format', () => {
       const header = "attachment; filename*=UTF-8''test%20file.png"
       expect(extractFilenameFromContentDisposition(header)).toBe(
-        'test file.png'
+        'test file.png',
       )
     })
 
@@ -493,7 +659,7 @@ describe('downloadUtil', () => {
       const header =
         'attachment; filename="fallback.png"; filename*=UTF-8\'\'preferred.png'
       expect(extractFilenameFromContentDisposition(header)).toBe(
-        'preferred.png'
+        'preferred.png',
       )
     })
 

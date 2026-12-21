@@ -1,8 +1,8 @@
+import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
+import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_DARK_THEME_PRESET } from '@comfyorg/theme-core/builtInThemePresets'
-import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
 
 import { applyTheme } from './applyTheme'
@@ -18,18 +18,18 @@ function fixtureTheme() {
         LINK_COLOR: '#345678',
         CLEAR_BACKGROUND_COLOR: '#456789',
         BACKGROUND_IMAGE: 'fixture.png',
-        NODE_DEFAULT_SHAPE: 'legacy'
+        NODE_DEFAULT_SHAPE: 'legacy',
       },
       comfy_base: { 'comfy-menu-bg': '#56789a' },
-      theme: { background: '#6789ab' }
-    }
+      theme: { background: '#6789ab' },
+    },
   })
 }
 
 function fixtureCanvas() {
   return fromPartial<LGraphCanvas>({
     default_connection_color_byType: {},
-    setDirty: vi.fn()
+    setDirty: vi.fn(),
   })
 }
 
@@ -47,7 +47,7 @@ describe('applyTheme', () => {
     const style = document.createElement('div').style
     applyTheme(fixtureTheme(), { style })
     expect([style.getPropertyValue('--background'), style.colorScheme]).toEqual(
-      ['#6789ab', 'dark']
+      ['#6789ab', 'dark'],
     )
   })
 
@@ -64,12 +64,31 @@ describe('applyTheme', () => {
     const canvas = fixtureCanvas()
     applyTheme(fixtureTheme(), {
       style: document.createElement('div').style,
-      canvas
+      canvas,
     })
     expect([LiteGraph.NODE_TITLE_COLOR, LiteGraph.NODE_DEFAULT_SHAPE]).toEqual([
       '#234567',
-      LiteGraph.ROUND_SHAPE
+      LiteGraph.ROUND_SHAPE,
     ])
+  })
+
+  it('switches links to chalk for a chalk palette and back to solid for the next palette', () => {
+    const canvas = fixtureCanvas()
+    const style = document.createElement('div').style
+    const solidTheme = fixtureTheme()
+    const chalkTheme = resolveTheme({
+      ...solidTheme.preset,
+      colors: {
+        ...solidTheme.preset.colors,
+        litegraph_base: { LINK_STYLE: 'chalk' },
+      },
+    })
+
+    applyTheme(chalkTheme, { style, canvas })
+    const chalkStyle = LiteGraph.linkStyle
+    applyTheme(solidTheme, { style, canvas })
+
+    expect([chalkStyle, LiteGraph.linkStyle]).toEqual(['chalk', undefined])
   })
 
   it('writes canvas colors and respects a configured background image', () => {
@@ -80,13 +99,44 @@ describe('applyTheme', () => {
       canvas.node_title_color,
       canvas.default_link_color,
       canvas.background_image,
-      canvas.clear_background_color
+      canvas.clear_background_color,
     ]).toEqual(['#234567', '#345678', 'fixture.png', '#456789'])
     applyTheme(fixtureTheme(), { style, canvas, backgroundImage: 'user.png' })
     expect([
       canvas.clear_background_color,
-      style.getPropertyValue('--bg-img')
+      style.getPropertyValue('--bg-img'),
     ]).toEqual(['transparent', "url('user.png')"])
+  })
+
+  it('uses a fixed wallpaper for cover themes and restores tiling when switching back', () => {
+    const canvas = fixtureCanvas()
+    const style = document.createElement('div').style
+    const tiledTheme = fixtureTheme()
+    const coverTheme = resolveTheme({
+      ...tiledTheme.preset,
+      canvas_background_mode: 'cover',
+      colors: {
+        ...tiledTheme.preset.colors,
+        litegraph_base: { BACKGROUND_IMAGE: 'wallpaper.webp' },
+      },
+    })
+
+    applyTheme(coverTheme, { style, canvas })
+    expect([
+      style.getPropertyValue('--bg-img'),
+      canvas.background_image,
+      canvas.clear_background_color,
+    ]).toEqual(["url('wallpaper.webp')", '', 'transparent'])
+
+    applyTheme(coverTheme, { style, canvas, backgroundImage: 'user.png' })
+    expect(style.getPropertyValue('--bg-img')).toBe("url('user.png')")
+
+    applyTheme(tiledTheme, { style, canvas })
+    expect([
+      style.getPropertyValue('--bg-img'),
+      canvas.background_image,
+      canvas.clear_background_color,
+    ]).toEqual(['', 'fixture.png', '#456789'])
   })
 
   it('writes datatype colors to CSS and both canvas registries, clearing unknown types', () => {
@@ -96,14 +146,14 @@ describe('applyTheme', () => {
     applyTheme(fixtureTheme(), {
       style,
       canvas,
-      dataTypes: ['IMAGE', 'CUSTOM']
+      dataTypes: ['IMAGE', 'CUSTOM'],
     })
     expect([
       style.getPropertyValue('--color-datatype-IMAGE'),
       style.getPropertyValue('--color-datatype-CUSTOM'),
       canvas.default_connection_color_byType.IMAGE,
       LGraphCanvas.link_type_colors.IMAGE,
-      canvas.default_connection_color_byType.CUSTOM
+      canvas.default_connection_color_byType.CUSTOM,
     ]).toEqual(['#123456', '', '#123456', '#123456', ''])
   })
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { fakeWebSessionUser } from '#/testing'
+
 import { COMFY_CLIENT, createRequestAuthorizer } from './requestAuth'
 import type { WebSession, WebSessionErrorCode } from './sessionContracts'
 import type { SessionTokenResult } from './sessionTokenMint'
@@ -23,7 +24,7 @@ function sessionFor(userId: string, csrfToken = 'csrf-1'): WebSession {
     user: fakeWebSessionUser({ id: userId }),
     csrfToken,
     expiresAt: T0 + 60 * MINUTE,
-    absoluteExpiresAt: T0 + 24 * 60 * MINUTE
+    absoluteExpiresAt: T0 + 24 * 60 * MINUTE,
   }
 }
 
@@ -34,34 +35,34 @@ function tokenBody(token: string, expiresAt: number) {
     user_id: 'uid-1',
     workspace: { id: 'ws-personal', name: 'Personal', type: 'personal' },
     role: 'owner',
-    permissions: []
+    permissions: [],
   }
 }
 
 function json(
   status: number,
   body: unknown,
-  headers: Readonly<Record<string, string>> = {}
+  headers: Readonly<Record<string, string>> = {},
 ) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json', ...headers }
+    headers: { 'Content-Type': 'application/json', ...headers },
   })
 }
 
 type Respond = (
   sent: SentRequest,
-  index: number
+  index: number,
 ) => Response | Promise<Response>
 
 function setup({
   respond = (_, index) =>
     json(200, tokenBody(`jwt-${index}`, clock.now + 15 * MINUTE)),
-  timeoutMs
+  timeoutMs,
 }: { respond?: Respond; timeoutMs?: number } = {}) {
   const sent: SentRequest[] = []
   const state: { session: WebSession | undefined } = {
-    session: sessionFor('user-1')
+    session: sessionFor('user-1'),
   }
   const mint = createSessionTokenMint({
     apiBaseUrl: 'https://cloud.example/api/',
@@ -75,16 +76,16 @@ function setup({
         credentials: init.credentials,
         headers: Object.fromEntries(new Headers(init.headers).entries()),
         body: JSON.parse(String(init.body)),
-        signal: init.signal
+        signal: init.signal,
       }
       sent.push(request)
       return respond(request, sent.length)
-    }
+    },
   })
   return { mint, sent, state }
 }
 
-const clock = { now: T0 }
+const clock = { now: T0, wallShift: 0 }
 
 function heldUntilAborted(sent: SentRequest, answered: Promise<Response>) {
   return new Promise<Response>((resolve, reject) => {
@@ -98,6 +99,10 @@ function heldUntilAborted(sent: SentRequest, answered: Promise<Response>) {
 describe('createSessionTokenMint', () => {
   beforeEach(() => {
     clock.now = T0
+    clock.wallShift = 0
+    vi.spyOn(performance, 'now').mockImplementation(
+      () => clock.now - clock.wallShift,
+    )
   })
 
   it('sends nothing until a token is first asked for', async () => {
@@ -111,7 +116,7 @@ describe('createSessionTokenMint', () => {
 
   it.for<{ workspaceId?: string; header?: string; body: unknown }>([
     { body: {} },
-    { workspaceId: 'ws-9', header: 'ws-9', body: { workspace_id: 'ws-9' } }
+    { workspaceId: 'ws-9', header: 'ws-9', body: { workspace_id: 'ws-9' } },
   ])(
     'mints from the cookie with the session headers (workspace $workspaceId)',
     async ({ workspaceId, header, body }) => {
@@ -124,15 +129,15 @@ describe('createSessionTokenMint', () => {
         url: 'https://cloud.example/api/auth/token',
         method: 'POST',
         credentials: 'include',
-        body
+        body,
       })
       expect(request.headers).toEqual({
         'content-type': 'application/json',
         'x-comfy-client': COMFY_CLIENT,
         'x-csrf-token': 'csrf-1',
-        ...(header === undefined ? {} : { 'x-comfy-workspace-id': header })
+        ...(header === undefined ? {} : { 'x-comfy-workspace-id': header }),
       })
-    }
+    },
   )
 
   it('never sends a Firebase Authorization header', async () => {
@@ -158,7 +163,7 @@ describe('createSessionTokenMint', () => {
 
   it.for<{ name: string; sessionExpiresAt: number }>([
     { name: 'ends before the token', sessionExpiresAt: T0 + 10 * MINUTE },
-    { name: 'already passed its idle expiry', sessionExpiresAt: T0 - MINUTE }
+    { name: 'already passed its idle expiry', sessionExpiresAt: T0 - MINUTE },
   ])(
     'keeps the token until its own expiry when the local session copy $name',
     async ({ sessionExpiresAt }) => {
@@ -173,7 +178,7 @@ describe('createSessionTokenMint', () => {
 
       expect(tokens).toEqual(['jwt-1', 'jwt-1', 'jwt-1', 'jwt-1'])
       expect(sent).toHaveLength(1)
-    }
+    },
   )
 
   it('shares one request among concurrent callers for the same workspace', async () => {
@@ -182,7 +187,7 @@ describe('createSessionTokenMint', () => {
     const tokens = await Promise.all([
       mint.getWorkspaceToken('ws-1'),
       mint.getWorkspaceToken('ws-1'),
-      mint.getWorkspaceToken('ws-1')
+      mint.getWorkspaceToken('ws-1'),
     ])
 
     expect(tokens).toEqual(['jwt-1', 'jwt-1', 'jwt-1'])
@@ -198,7 +203,7 @@ describe('createSessionTokenMint', () => {
     const again = await Promise.all([
       mint.getWorkspaceToken(),
       mint.getWorkspaceToken('ws-1'),
-      mint.getWorkspaceToken('ws-2')
+      mint.getWorkspaceToken('ws-2'),
     ])
 
     expect([personal, team, otherTeam]).toEqual(['jwt-1', 'jwt-2', 'jwt-3'])
@@ -219,7 +224,7 @@ describe('createSessionTokenMint', () => {
     expect(sent.map((request) => request.headers['x-csrf-token'])).toEqual([
       'csrf-1',
       'csrf-2',
-      'csrf-1'
+      'csrf-1',
     ])
   })
 
@@ -232,7 +237,7 @@ describe('createSessionTokenMint', () => {
       respond: async (_, index) => {
         if (index === 1) await firstHeld
         return json(200, tokenBody(`jwt-${index}`, clock.now + 15 * MINUTE))
-      }
+      },
     })
 
     const forFirstUser = mint.mint()
@@ -256,7 +261,7 @@ describe('createSessionTokenMint', () => {
       respond: async (_, index) => {
         if (index === 1) await firstHeld
         return json(200, tokenBody(`jwt-${index}`, clock.now + 15 * MINUTE))
-      }
+      },
     })
 
     const stale = mint.mint()
@@ -279,18 +284,18 @@ describe('createSessionTokenMint', () => {
     {
       name: 'the session ended',
       after: undefined,
-      expected: { status: 'error', code: 'NO_SESSION' }
+      expected: { status: 'error', code: 'NO_SESSION' },
     },
     {
       name: 'another user took the session',
       after: sessionFor('user-2'),
-      expected: { status: 'error', code: 'IDENTITY_CHANGED' }
+      expected: { status: 'error', code: 'IDENTITY_CHANGED' },
     },
     {
       name: 'the same user re-read the session',
       after: sessionFor('user-1', 'csrf-2'),
-      expected: { status: 'ok' }
-    }
+      expected: { status: 'ok' },
+    },
   ])('answers a mint that lands after $name', async ({ after, expected }) => {
     let release = () => {}
     const held = new Promise<void>((resolve) => {
@@ -300,7 +305,7 @@ describe('createSessionTokenMint', () => {
       respond: async () => {
         await held
         return json(200, tokenBody('jwt-1', clock.now + 15 * MINUTE))
-      }
+      },
     })
 
     const pending = mint.mint()
@@ -328,67 +333,67 @@ describe('createSessionTokenMint', () => {
       status: 401,
       body: { message: 'no session' },
       code: 'NO_SESSION',
-      retryable: false
+      retryable: false,
     },
     {
       status: 401,
       body: { code: 'session_expired', message: 'x' },
       code: 'SESSION_EXPIRED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 401,
       body: { code: 'session_revoked', message: 'x' },
       code: 'SESSION_REVOKED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 401,
       body: { code: 'TOKEN_REVOKED', message: 'x' },
       code: 'SESSION_REVOKED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 403,
       body: { code: 'csrf_invalid', message: 'x' },
       code: 'CSRF_STALE',
-      retryable: false
+      retryable: false,
     },
     {
       status: 403,
       body: { code: 'sso_required', message: 'x' },
       code: 'SSO_REQUIRED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 403,
       body: { code: 'origin_not_allowed', message: 'x' },
       code: 'SESSION_REQUEST_REFUSED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 403,
       body: { error: { message: 'x', type: 'auth_type_not_allowed' } },
       code: 'SESSION_REQUEST_REFUSED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 400,
       body: { code: 'workspace_id_invalid', message: 'x' },
       code: 'SESSION_REQUEST_REFUSED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 404,
       body: { code: 'NOT_FOUND', message: 'Workspace not found' },
       code: 'WORKSPACE_ACCESS_DENIED',
-      retryable: false
+      retryable: false,
     },
     {
       status: 404,
       body: { message: 'Not Found' },
       code: 'SESSION_REQUEST_REFUSED',
-      retryable: false
+      retryable: false,
     },
     { status: 500, body: {}, code: 'SESSION_UNAVAILABLE', retryable: true },
     { status: 503, body: {}, code: 'SESSION_UNAVAILABLE', retryable: true },
@@ -396,8 +401,8 @@ describe('createSessionTokenMint', () => {
       status: 200,
       body: { token: 'jwt' },
       code: 'SESSION_UNAVAILABLE',
-      retryable: true
-    }
+      retryable: true,
+    },
   ])(
     'maps $status $body to $code without throwing',
     async ({ status, body, code, retryable }) => {
@@ -409,29 +414,29 @@ describe('createSessionTokenMint', () => {
         status: 'error',
         code,
         retryable,
-        httpStatus: status
+        httpStatus: status,
       })
-    }
+    },
   )
 
   it('maps a network failure to SESSION_UNAVAILABLE', async () => {
     const { mint } = setup({
       respond: () => {
         throw new TypeError('offline')
-      }
+      },
     })
 
     expect(await mint.mint()).toEqual({
       status: 'error',
       code: 'SESSION_UNAVAILABLE',
-      retryable: true
+      retryable: true,
     })
   })
 
   it('answers a mint that outruns timeoutMs as retryable SESSION_UNAVAILABLE', async () => {
     const { mint } = setup({
       timeoutMs: 5000,
-      respond: (sent) => heldUntilAborted(sent, new Promise(() => {}))
+      respond: (sent) => heldUntilAborted(sent, new Promise(() => {})),
     })
 
     const pending = mint.mint()
@@ -440,7 +445,7 @@ describe('createSessionTokenMint', () => {
     expect(await pending).toEqual({
       status: 'error',
       code: 'SESSION_UNAVAILABLE',
-      retryable: true
+      retryable: true,
     })
   })
 
@@ -454,10 +459,10 @@ describe('createSessionTokenMint', () => {
               sent.signal?.addEventListener('abort', () => {
                 body.error(new DOMException('aborted', 'AbortError'))
               })
-            }
+            },
           }),
-          { status: 401 }
-        )
+          { status: 401 },
+        ),
     })
 
     const pending = mint.mint()
@@ -472,7 +477,7 @@ describe('createSessionTokenMint', () => {
       answer = resolve
     })
     const { mint } = setup({
-      respond: (sent) => heldUntilAborted(sent, answered)
+      respond: (sent) => heldUntilAborted(sent, answered),
     })
 
     const pending = mint.mint()
@@ -481,16 +486,237 @@ describe('createSessionTokenMint', () => {
 
     expect(await pending).toMatchObject({
       status: 'ok',
-      credential: { token: 'jwt-slow' }
+      credential: { token: 'jwt-slow' },
     })
   })
 
   it('refuses a token that is already expired', async () => {
     const { mint } = setup({
-      respond: () => json(200, tokenBody('jwt', clock.now))
+      respond: () => json(200, tokenBody('jwt', clock.now)),
     })
 
     expect(await mint.mint()).toMatchObject({ code: 'SESSION_UNAVAILABLE' })
+  })
+
+  describe('when the browser clock disagrees with the server Date header', () => {
+    const HOUR = 60 * MINUTE
+
+    function serverAnswer(serverNow: number, expiresAt: number, token = 'jwt') {
+      return json(200, tokenBody(token, expiresAt), {
+        Date: new Date(serverNow).toUTCString(),
+      })
+    }
+
+    it('accepts and reuses a fresh token when the browser runs an hour fast', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`,
+          )
+        },
+      })
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE },
+      })
+      clock.now += 5 * MINUTE
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1' },
+      })
+      expect(sent).toHaveLength(1)
+    })
+
+    it('re-mints before expiry when the browser runs an hour slow', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now + HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`,
+          )
+        },
+      })
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-1', expiresAt: clock.now + 15 * MINUTE },
+      })
+      clock.now += 14.5 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' },
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints once the browser clock is corrected while a token is cached', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`,
+          )
+        },
+      })
+
+      await mint.mint()
+      clock.now -= HOUR
+      clock.wallShift -= HOUR
+      clock.now += 16 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' },
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints when the browser clock is corrected while the token body is loading', async () => {
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          const body = JSON.stringify(
+            tokenBody(`jwt-${index}`, serverNow + 15 * MINUTE),
+          )
+          return new Response(
+            new ReadableStream<Uint8Array>(
+              {
+                pull(controller) {
+                  if (index === 1) {
+                    clock.now -= HOUR
+                    clock.wallShift -= HOUR
+                  }
+                  controller.enqueue(new TextEncoder().encode(body))
+                  controller.close()
+                },
+              },
+              { highWaterMark: 0 },
+            ),
+            {
+              status: 200,
+              headers: {
+                'Content-Type': 'application/json',
+                Date: new Date(serverNow).toUTCString(),
+              },
+            },
+          )
+        },
+      })
+
+      await mint.mint()
+      clock.now += 16 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' },
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('drops the uncertain token but lifts the backoff on time when the clock is corrected during a 429', async () => {
+      const { mint, sent } = setup({
+        respond: (request, index) => {
+          const serverNow = clock.now - clock.wallShift - HOUR
+          const date = { Date: new Date(serverNow).toUTCString() }
+          return request.headers['x-comfy-workspace-id'] === 'ws-b' &&
+            index === 2
+            ? json(
+                429,
+                { code: 'rate_limited', message: 'x' },
+                {
+                  ...date,
+                  'Retry-After': '30',
+                },
+              )
+            : json(
+                200,
+                tokenBody(`jwt-${index}`, serverNow + 15 * MINUTE),
+                date,
+              )
+        },
+      })
+
+      await mint.mint('ws-a')
+      clock.now += MINUTE
+      await mint.mint('ws-b')
+      clock.now -= HOUR
+      clock.wallShift -= HOUR
+
+      expect(await mint.mint('ws-a')).toMatchObject({
+        code: 'SESSION_UNAVAILABLE',
+        httpStatus: 429,
+      })
+      clock.now += 31_000
+      expect(await mint.mint('ws-b')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-3' },
+      })
+      expect(await mint.mint('ws-a')).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-4' },
+      })
+      expect(sent).toHaveLength(4)
+    })
+
+    it('re-mints after a sleep that paused the monotonic clock', async () => {
+      const { mint, sent } = setup()
+
+      await mint.mint()
+      clock.now += 30 * MINUTE
+      clock.wallShift += 30 * MINUTE
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' },
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('re-mints after a sleep followed by a clock correction', async () => {
+      const FAST = 5 * MINUTE
+      const { mint, sent } = setup({
+        respond: (_, index) => {
+          const serverNow = clock.now - clock.wallShift - FAST
+          return serverAnswer(
+            serverNow,
+            serverNow + 15 * MINUTE,
+            `jwt-${index}`,
+          )
+        },
+      })
+
+      await mint.mint()
+      clock.now += 16 * MINUTE
+      clock.wallShift += 16 * MINUTE
+      clock.now -= FAST
+      clock.wallShift -= FAST
+
+      expect(await mint.mint()).toMatchObject({
+        status: 'ok',
+        credential: { token: 'jwt-2' },
+      })
+      expect(sent).toHaveLength(2)
+    })
+
+    it('refuses a token the server already let expire even when the slow browser would call it fresh', async () => {
+      const { mint } = setup({
+        respond: () => {
+          const serverNow = clock.now + HOUR
+          return serverAnswer(serverNow, serverNow - MINUTE)
+        },
+      })
+
+      expect(await mint.mint()).toMatchObject({ code: 'SESSION_UNAVAILABLE' })
+    })
   })
 
   it('does not cache failures', async () => {
@@ -499,7 +725,7 @@ describe('createSessionTokenMint', () => {
       respond: (_, index) =>
         statuses[index - 1] === 200
           ? json(200, tokenBody('jwt-ok', clock.now + 15 * MINUTE))
-          : json(503, {})
+          : json(503, {}),
     })
 
     const first = await mint.mint()
@@ -514,7 +740,7 @@ describe('createSessionTokenMint', () => {
       respond: (_, index) =>
         index === 2
           ? json(401, { code: 'session_revoked', message: 'x' })
-          : json(200, tokenBody(`jwt-${index}`, clock.now + 15 * MINUTE))
+          : json(200, tokenBody(`jwt-${index}`, clock.now + 15 * MINUTE)),
     })
 
     await mint.mint()
@@ -533,7 +759,7 @@ describe('createSessionTokenMint', () => {
     const reminted = await mint.remint()
     const afterwards = await Promise.all([
       mint.getWorkspaceToken(),
-      mint.getWorkspaceToken('ws-1')
+      mint.getWorkspaceToken('ws-1'),
     ])
 
     expect(reminted).toMatchObject({ credential: { token: 'jwt-3' } })
@@ -549,7 +775,7 @@ describe('createSessionTokenMint', () => {
 
     expect(reminted).toMatchObject([
       { credential: { token: 'jwt-2' } },
-      { credential: { token: 'jwt-2' } }
+      { credential: { token: 'jwt-2' } },
     ])
     expect(sent).toHaveLength(2)
   })
@@ -561,9 +787,9 @@ describe('createSessionTokenMint', () => {
           ? json(
               429,
               { code: 'rate_limited', message: 'x' },
-              { 'Retry-After': '30' }
+              { 'Retry-After': '30' },
             )
-          : json(200, tokenBody('jwt-ok', clock.now + 15 * MINUTE))
+          : json(200, tokenBody('jwt-ok', clock.now + 15 * MINUTE)),
     })
 
     const limited = await mint.mint()
@@ -575,7 +801,7 @@ describe('createSessionTokenMint', () => {
     expect(limited).toMatchObject({
       code: 'SESSION_UNAVAILABLE',
       httpStatus: 429,
-      retryAfterMs: 30_000
+      retryAfterMs: 30_000,
     })
     expect(stillLimited).toBe(limited)
     expect(recovered.status).toBe('ok')
@@ -586,45 +812,104 @@ describe('createSessionTokenMint', () => {
     {
       name: 'an HTTP-date',
       header: new Date(T0 + 45_000).toUTCString(),
-      waitMs: 45_000
+      waitMs: 45_000,
     },
     { name: 'a delay past the cap', header: '86400', waitMs: 10 * MINUTE },
     {
       name: 'a date already past',
       header: new Date(T0 - 1000).toUTCString(),
-      waitMs: undefined
-    }
+      waitMs: undefined,
+    },
   ])('reads Retry-After given as $name', async ({ header, waitMs }) => {
     const { mint } = setup({
       respond: () =>
         json(
           429,
           { code: 'rate_limited', message: 'x' },
-          { 'Retry-After': header }
-        )
+          { 'Retry-After': header },
+        ),
     })
 
     const limited = await mint.mint()
 
     expect(limited).toMatchObject({
       code: 'SESSION_UNAVAILABLE',
-      httpStatus: 429
+      httpStatus: 429,
     })
     expect(limited.status === 'error' && limited.retryAfterMs).toBe(
-      waitMs ?? undefined
+      waitMs ?? undefined,
     )
+  })
+
+  it.for([
+    { name: 'an hour fast', browserAheadMs: 60 * MINUTE },
+    { name: 'an hour slow', browserAheadMs: -60 * MINUTE },
+  ])(
+    'waits the HTTP-date Retry-After on the server clock when the browser runs $name',
+    async ({ browserAheadMs }) => {
+      const serverNow = T0 - browserAheadMs
+      const { mint } = setup({
+        respond: () =>
+          json(
+            429,
+            { code: 'rate_limited', message: 'x' },
+            {
+              Date: new Date(serverNow).toUTCString(),
+              'Retry-After': new Date(serverNow + 45_000).toUTCString(),
+            },
+          ),
+      })
+
+      const limited = await mint.mint()
+
+      expect(limited.status === 'error' && limited.retryAfterMs).toBe(45_000)
+    },
+  )
+
+  it('counts a slow 429 body against the HTTP-date Retry-After', async () => {
+    const { mint } = setup({
+      respond: () =>
+        new Response(
+          new ReadableStream<Uint8Array>(
+            {
+              pull(controller) {
+                clock.now += 10_000
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    JSON.stringify({ code: 'rate_limited', message: 'x' }),
+                  ),
+                )
+                controller.close()
+              },
+            },
+            { highWaterMark: 0 },
+          ),
+          {
+            status: 429,
+            headers: {
+              'Content-Type': 'application/json',
+              Date: new Date(T0).toUTCString(),
+              'Retry-After': new Date(T0 + 45_000).toUTCString(),
+            },
+          },
+        ),
+    })
+
+    const limited = await mint.mint()
+
+    expect(limited.status === 'error' && limited.retryAfterMs).toBe(35_000)
   })
 
   it('rejects getWorkspaceToken with the coded failure', async () => {
     const { mint } = setup({
-      respond: () => json(403, { code: 'csrf_invalid', message: 'x' })
+      respond: () => json(403, { code: 'csrf_invalid', message: 'x' }),
     })
 
     const pending = mint.getWorkspaceToken()
 
     await expect(pending).rejects.toBeInstanceOf(SessionTokenError)
     await expect(pending).rejects.toMatchObject({
-      failure: { code: 'CSRF_STALE', httpStatus: 403 }
+      failure: { code: 'CSRF_STALE', httpStatus: 403 },
     })
   })
 
@@ -632,16 +917,16 @@ describe('createSessionTokenMint', () => {
     const session = sessionFor('user-1')
     const { mint } = setup()
     const authorize = createRequestAuthorizer({
-      getWorkspaceToken: mint.getWorkspaceToken
+      getWorkspaceToken: mint.getWorkspaceToken,
     })
 
     const authorization = await authorize(
       { kind: 'session', session },
-      { target: 'resource', method: 'GET', workspaceId: 'ws-1' }
+      { target: 'resource', method: 'GET', workspaceId: 'ws-1' },
     )
 
     expect(authorization).toEqual({
-      headers: { Authorization: 'Bearer jwt-1' }
+      headers: { Authorization: 'Bearer jwt-1' },
     })
   })
 
@@ -656,8 +941,8 @@ describe('createSessionTokenMint', () => {
         token: 'jwt-1',
         uid: 'user-1',
         expiresAt: T0 + 15 * MINUTE,
-        role: 'owner'
-      }
+        role: 'owner',
+      },
     })
   })
 })

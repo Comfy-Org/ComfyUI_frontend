@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { buttonVariants } from '@comfyorg/design-system/button.variants'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 import type { CancelOffer } from '@/checkout/checkoutPage'
 
@@ -28,7 +27,7 @@ const { t } = useI18n()
     :class="
       cn(
         buttonVariants({ variant: 'tertiary', size: 'lg' }),
-        'w-full font-semibold'
+        'w-full font-semibold',
       )
     "
     @click="emit('cancel')"

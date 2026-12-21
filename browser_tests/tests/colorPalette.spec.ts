@@ -1,15 +1,16 @@
-import { expect } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   expectElementScreenshot,
   expectRegionScreenshot,
-  screenshotRegion
+  screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -36,7 +37,7 @@ const customColorPalettes = {
         PIPE_LINE_SDXL: '#7737AA',
         INT: '#29699C',
         XYPLOT: '#74DA5D',
-        X_Y: '#38291f'
+        X_Y: '#38291f',
       },
       litegraph_base: {
         BACKGROUND_IMAGE:
@@ -58,7 +59,7 @@ const customColorPalettes = {
         WIDGET_DISABLED_TEXT_COLOR: '#646464',
         LINK_COLOR: '#9A9',
         EVENT_LINK_COLOR: '#A86',
-        CONNECTING_LINK_COLOR: '#AFA'
+        CONNECTING_LINK_COLOR: '#AFA',
       },
       comfy_base: {
         'fg-color': '#fff',
@@ -71,9 +72,9 @@ const customColorPalettes = {
         'error-text': '#ff4444',
         'border-color': '#29292c',
         'tr-even-bg-color': 'rgba(28,28,28,.9)',
-        'tr-odd-bg-color': 'rgba(19,19,19,.9)'
-      }
-    }
+        'tr-odd-bg-color': 'rgba(19,19,19,.9)',
+      },
+    },
   },
   obsidian_dark: {
     version: 102,
@@ -97,7 +98,7 @@ const customColorPalettes = {
         PIPE_LINE_SDXL: '#7737AA',
         INT: '#29699C',
         XYPLOT: '#74DA5D',
-        X_Y: '#38291f'
+        X_Y: '#38291f',
       },
       litegraph_base: {
         BACKGROUND_IMAGE:
@@ -119,7 +120,7 @@ const customColorPalettes = {
         WIDGET_DISABLED_TEXT_COLOR: '#646464',
         LINK_COLOR: '#9A9',
         EVENT_LINK_COLOR: '#A86',
-        CONNECTING_LINK_COLOR: '#AFA'
+        CONNECTING_LINK_COLOR: '#AFA',
       },
       comfy_base: {
         'fg-color': '#fff',
@@ -132,9 +133,9 @@ const customColorPalettes = {
         'error-text': '#ff4444',
         'border-color': '#29292c',
         'tr-even-bg-color': 'rgba(28,28,28,.9)',
-        'tr-odd-bg-color': 'rgba(19,19,19,.9)'
-      }
-    }
+        'tr-odd-bg-color': 'rgba(19,19,19,.9)',
+      },
+    },
   },
   light_legacy: {
     id: 'light_legacy',
@@ -148,9 +149,9 @@ const customColorPalettes = {
         'contrast-mix-color': '#000',
         'interface-panel-hover-surface': 'var(--color-gray-200)',
         'interface-panel-selected-surface':
-          'color-mix(in srgb, var(--interface-panel-surface) 78%, var(--contrast-mix-color))'
-      }
-    }
+          'color-mix(in srgb, var(--interface-panel-surface) 78%, var(--contrast-mix-color))',
+      },
+    },
   },
   light_red: {
     id: 'light_red',
@@ -160,10 +161,10 @@ const customColorPalettes = {
       node_slot: {},
       litegraph_base: {},
       comfy_base: {
-        'fg-color': '#ff0000'
-      }
-    }
-  }
+        'fg-color': '#ff0000',
+      },
+    },
+  },
 }
 
 test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
@@ -171,19 +172,19 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.CustomColorPalettes': customColorPalettes
-      }
+        'Comfy.CustomColorPalettes': customColorPalettes,
+      },
     })
 
     test('Can show custom color palette', async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('nodes/every_node_color')
       const region = await screenshotRegion(
         comfyPage.page,
-        await comfyPage.nodeOps.getAllNodeRefs()
+        await comfyPage.nodeOps.getAllNodeRefs(),
       )
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'obsidian_dark')
       await region.expectScreenshot(
-        'custom-color-palette-obsidian-dark-all-colors.png'
+        'custom-color-palette-obsidian-dark-all-colors.png',
       )
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light_red')
       await region.expectScreenshot('custom-color-palette-light-red.png')
@@ -203,13 +204,13 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
 
     const region = await screenshotRegion(
       comfyPage.page,
-      await comfyPage.nodeOps.getAllNodeRefs()
+      await comfyPage.nodeOps.getAllNodeRefs(),
     )
     await comfyPage.settings.setSetting('Comfy.ColorPalette', 'obsidian_dark')
     await region.expectScreenshot('custom-color-palette-obsidian-dark.png')
     await comfyPage.settings.setSetting(
       'Comfy.ColorPalette',
-      'custom_obsidian_dark'
+      'custom_obsidian_dark',
     )
     await region.expectScreenshot('custom-color-palette-obsidian-dark.png')
   })
@@ -222,7 +223,7 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'nord')
       const node = await comfyPage.vueNodes.getFixtureByTitle('Load Image')
       await expectElementScreenshot(node.root, 'vue-node-nord-load-image.png')
-    }
+    },
   )
 
   test.describe('Custom light palette', () => {
@@ -230,12 +231,12 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       initialSettings: {
         'Comfy.UseNewMenu': 'Top',
         'Comfy.CustomColorPalettes': customColorPalettes,
-        'Comfy.ColorPalette': 'light_red'
-      }
+        'Comfy.ColorPalette': 'light_red',
+      },
     })
 
     test('fills selected surfaces with a visible muted color', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const menuButton = comfyPage.page.getByTestId('comfy-menu-button')
       await menuButton.click()
@@ -247,7 +248,7 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
               selected !== 'rgba(0, 0, 0, 0)' &&
               selected !== getComputedStyle(document.body).backgroundColor
             )
-          })
+          }),
         )
         .toBe(true)
       await expect(comfyPage.contextMenu.ariaMenu).toBeVisible()
@@ -255,12 +256,12 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       await expectRegionScreenshot(
         comfyPage.page,
         [menuButton, comfyPage.contextMenu.ariaMenu],
-        'custom-light-palette-menu-open.png'
+        'custom-light-palette-menu-open.png',
       )
     })
 
     test('supports Light palettes exported before the theme migration', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light_legacy')
       const menuButton = comfyPage.page.getByTestId('comfy-menu-button')
@@ -268,12 +269,12 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       await menuButton.hover()
       await expect(menuButton).toHaveCSS(
         'background-color',
-        'oklch(0.928 0.006 264.531)'
+        'oklch(0.928 0.006 264.531)',
       )
       await menuButton.click()
       await expect(menuButton).toHaveCSS(
         'background-color',
-        'color(srgb 0.78 0.78 0.78)'
+        'color(srgb 0.78 0.78 0.78)',
       )
     })
   })
@@ -301,7 +302,7 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
         .getNodeByTitle('KSampler')
         .getByTestId(/^node-header-/)
       const { valueControl } = comfyPage.vueNodes.getInputNumberControls(
-        comfyPage.vueNodes.getWidgetRowByLabel('KSampler', 'seed')
+        comfyPage.vueNodes.getWidgetRowByLabel('KSampler', 'seed'),
       )
 
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'classic')
@@ -316,7 +317,7 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       await expect(field).toHaveCSS('border-top-left-radius', '9999px')
       await expect(comfyPage.page.locator('html')).toHaveAttribute(
         'data-theme',
-        'classic'
+        'classic',
       )
       await expect(incrementIcon).toHaveCSS('width', '10px')
 
@@ -334,10 +335,10 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       await expect(field).toHaveCSS('border-top-width', '0px')
       await expect(field).toHaveCSS('border-top-left-radius', '6px')
       await expect(comfyPage.page.locator('html')).not.toHaveAttribute(
-        'data-theme'
+        'data-theme',
       )
       await expect(incrementIcon).toHaveCSS('width', '16px')
-    }
+    },
   )
 
   test.describe('Classic palette widget rows', { tag: '@vue-nodes' }, () => {
@@ -346,26 +347,26 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.nodeOps.addNode('SaveAnimatedWEBP', undefined, {
         x: 300,
-        y: 500
+        y: 500,
       })
       await comfyPage.nodeOps.addNode('LoadImage', undefined, {
         x: 750,
-        y: 500
+        y: 500,
       })
     })
 
     const fixedHeightRows = [
       { node: 'Save Animated WEBP', widget: 'filename_prefix' },
       { node: 'Save Animated WEBP', widget: 'lossless' },
-      { node: 'Load Image', widget: 'image' }
+      { node: 'Load Image', widget: 'image' },
     ]
 
     for (const { node, widget } of fixedHeightRows) {
       test(`sizes the ${widget} row like other widget rows`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await expect(
-          comfyPage.vueNodes.getWidgetRowByLabel(node, widget)
+          comfyPage.vueNodes.getWidgetRowByLabel(node, widget),
         ).toHaveCSS('height', '20px')
       })
     }
@@ -380,12 +381,27 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
       await expect(field).toHaveCSS('background-color', 'rgb(34, 34, 34)')
     })
 
+    test('keeps the widget slot off the decrement button', async ({
+      comfyPage,
+    }) => {
+      const { input, decrementButton } =
+        comfyPage.vueNodes.getInputNumberControls(
+          comfyPage.vueNodes.getWidgetRowByLabel('Save Animated WEBP', 'fps'),
+        )
+      await expect(input).toHaveValue('6.00')
+
+      const { height } = (await decrementButton.boundingBox())!
+      await decrementButton.click({ position: { x: 1, y: height / 2 } })
+
+      await expect(input).toHaveValue('5.99')
+    })
+
     test('fits the boolean switch into the curve of its row', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const row = comfyPage.vueNodes.getWidgetRowByLabel(
         'Save Animated WEBP',
-        'lossless'
+        'lossless',
       )
       const insideBorder = row.getByTestId(TestIds.widgets.rowHitArea)
       const track = row
@@ -396,17 +412,17 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
         .poll(async () => {
           const [field, switchTrack] = await Promise.all([
             insideBorder.boundingBox(),
-            track.boundingBox()
+            track.boundingBox(),
           ])
           if (!field || !switchTrack) return null
           return {
             top: Math.round(switchTrack.y - field.y),
             bottom: Math.round(
-              field.y + field.height - (switchTrack.y + switchTrack.height)
+              field.y + field.height - (switchTrack.y + switchTrack.height),
             ),
             right: Math.round(
-              field.x + field.width - (switchTrack.x + switchTrack.width)
-            )
+              field.x + field.width - (switchTrack.x + switchTrack.width),
+            ),
           }
         })
         .toEqual({ top: 0, bottom: 0, right: 0 })
@@ -425,12 +441,12 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
           window
             .app!.graph.getNodeById(nodeId)
             ?.inputs.findIndex((input) => input.name === 'steps') ?? -1,
-        toNodeId(2)
+        toNodeId(2),
       )
     })
 
     test('aligns a linked widget label with the other widget labels', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const linkedLabel = comfyPage.vueNodes
         .getInputSlotRow('2', stepsSlot)
@@ -441,28 +457,33 @@ test.describe('Color Palette', { tag: ['@screenshot', '@settings'] }, () => {
 
       await expect(linkedLabel).toHaveCSS('color', 'rgb(153, 153, 153)')
       await expect(widgetLabel).toHaveCSS('color', 'rgb(153, 153, 153)')
+      const textStart = (label: Locator) =>
+        label.evaluate((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          return range.getBoundingClientRect().x
+        })
       await expect
         .poll(async () => {
           const [linked, widget] = await Promise.all([
-            linkedLabel.boundingBox(),
-            widgetLabel.boundingBox()
+            textStart(linkedLabel),
+            textStart(widgetLabel),
           ])
-          if (!linked || !widget) return null
-          return Math.round(linked.x - widget.x)
+          return Math.round(linked - widget)
         })
         .toBe(0)
     })
 
     test('colours connected untyped slot dots like LiteGraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       for (const dot of [
         comfyPage.vueNodes.getOutputSlotConnectionDot('1', 0),
-        comfyPage.vueNodes.getInputSlotConnectionDot('2', stepsSlot)
+        comfyPage.vueNodes.getInputSlotConnectionDot('2', stepsSlot),
       ]) {
         await expect(dot.getByTestId('slot-dot')).toHaveCSS(
           'background-color',
-          'rgb(119, 255, 119)'
+          'rgb(119, 255, 119)',
         )
       }
     })
@@ -478,15 +499,15 @@ test.describe(
     })
 
     test('should adjust opacity via node opacity setting', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const region = await screenshotRegion(
         comfyPage.page,
-        await comfyPage.nodeOps.getAllNodeRefs()
+        await comfyPage.nodeOps.getAllNodeRefs(),
       )
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
 
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.canvasOps.moveMouseToEmptyArea()
       await comfyPage.nextFrame()
       await region.expectScreenshot('node-opacity-0.5.png')
 
@@ -498,21 +519,21 @@ test.describe(
     })
 
     test('should persist color adjustments when changing themes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.2)
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'arc')
-      await comfyPage.page.mouse.move(0, 0)
+      await comfyPage.page.mouse.move(-1, -1)
       await comfyPage.nextFrame()
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.nodeOps.getAllNodeRefs(),
-        'node-opacity-0.2-arc-theme.png'
+        'node-opacity-0.2-arc-theme.png',
       )
     })
 
     test('should not serialize color adjustments in workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Node.Opacity', 0.5)
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light')
@@ -525,7 +546,7 @@ test.describe(
               nodes: Array<{ bgcolor?: string; color?: string }>
             }
             return parsed.nodes
-          })
+          }),
         )
         .toBeDefined()
 
@@ -551,13 +572,13 @@ test.describe(
     })
 
     test('should lighten node colors when switching to light theme', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light')
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.nodeOps.getAllNodeRefs(),
-        'node-lightened-colors.png'
+        'node-lightened-colors.png',
       )
     })
 
@@ -566,46 +587,46 @@ test.describe(
         initialSettings: {
           'Comfy.UseNewMenu': 'Disabled',
           'Comfy.ColorPalette': 'light',
-          'Comfy.Node.Opacity': 0.3
-        }
+          'Comfy.Node.Opacity': 0.3,
+        },
       })
 
       test.beforeEach(async ({ comfyPage }) => {
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        await node?.clickContextMenuOption('Colors')
+        await node?.clickContextMenuOption('Color')
       })
 
       test('should persist color adjustments when changing custom node colors', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.page
-          .locator('.litemenu-entry.submenu span:has-text("red")')
-          .click()
+          .getByRole('menuitem', { name: 'Red', exact: true })
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        if (!node) throw new Error('Workflow should have a first node')
+        assert(node, 'Workflow should have a first node')
         await expectRegionScreenshot(
           comfyPage.page,
           [node],
-          'node-opacity-0.3-color-changed.png'
+          'node-opacity-0.3-color-changed.png',
         )
       })
 
       test('should persist color adjustments when removing custom node color', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await comfyPage.page
-          .locator('.litemenu-entry.submenu span:has-text("No color")')
-          .click()
+          .getByRole('menuitem', { name: 'No Color', exact: true })
+          .press('Enter')
         await comfyPage.contextMenu.waitForHidden()
         const node = await comfyPage.nodeOps.getFirstNodeRef()
-        if (!node) throw new Error('Workflow should have a first node')
+        assert(node, 'Workflow should have a first node')
         await expectRegionScreenshot(
           comfyPage.page,
           [node],
-          'node-opacity-0.3-color-removed.png'
+          'node-opacity-0.3-color-removed.png',
         )
       })
     })
-  }
+  },
 )

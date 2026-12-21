@@ -79,6 +79,12 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Select from '@comfyorg/design-system/select/Select'
+import SelectContent from '@comfyorg/design-system/select/SelectContent'
+import SelectItem from '@comfyorg/design-system/select/SelectItem'
+import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
+import SelectValue from '@comfyorg/design-system/select/SelectValue'
 import type { AcceptableValue } from 'reka-ui'
 import {
   PaginationEllipsis,
@@ -86,15 +92,8 @@ import {
   PaginationListItem,
   PaginationNext,
   PaginationPrev,
-  PaginationRoot
+  PaginationRoot,
 } from 'reka-ui'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Select from '@comfyorg/design-system/select/Select'
-import SelectContent from '@comfyorg/design-system/select/SelectContent'
-import SelectItem from '@comfyorg/design-system/select/SelectItem'
-import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
-import SelectValue from '@comfyorg/design-system/select/SelectValue'
 
 const { total, itemsPerPageOptions } = defineProps<{
   total: number

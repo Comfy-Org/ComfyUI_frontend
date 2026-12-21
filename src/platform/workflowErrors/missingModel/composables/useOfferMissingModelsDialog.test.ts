@@ -1,13 +1,16 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+
+const ROOT = toRootGraphId('0f1e2d3c-4b5a-4968-8776-655443322110')
 
 const overlay = vi.hoisted(() => ({
   isVisible: { value: false },
-  downloadableMissingModelGroups: { value: [] as MissingModelGroup[] }
+  downloadableMissingModelGroups: { value: [] as MissingModelGroup[] },
 }))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -15,22 +18,27 @@ const warnings = vi.hoisted(() => ({ modelsVisible: true }))
 
 vi.mock<unknown>(
   import('@/platform/workflowErrors/overlay/useErrorOverlayState'),
-  () => ({ useErrorOverlayState: () => overlay })
+  () => ({ useErrorOverlayState: () => overlay }),
 )
+vi.mock(import('@/platform/workflow/management/viewedRootGraph'), () => ({
+  viewedRootGraph: () => null,
+  viewedRootGraphId: () => ROOT,
+  provideViewedRootGraph: () => () => {},
+}))
 vi.mock<unknown>(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock<unknown>(
   import('@/platform/settings/missingWarningVisibility'),
   () => ({
-    isMissingWarningVisible: () => warnings.modelsVisible
-  })
+    isMissingWarningVisible: () => warnings.modelsVisible,
+  }),
 )
 vi.mock<unknown>(
   import('@/platform/workflowErrors/missingModel/components/MissingModelsDialogContent.vue'),
-  () => ({ default: {} })
+  () => ({ default: {} }),
 )
 
 function groupOf(...names: string[]): MissingModelGroup[] {
@@ -48,11 +56,11 @@ function groupOf(...names: string[]): MissingModelGroup[] {
           isAssetSupported: false,
           isMissing: true,
           url: `https://huggingface.co/comfy/test/resolve/main/${name}`,
-          directory: 'checkpoints'
+          directory: 'checkpoints',
         },
-        referencingNodes: [{ nodeId: '1', widgetName: 'ckpt_name' }]
-      }))
-    }
+        referencingNodes: [{ nodeId: '1', widgetName: 'ckpt_name' }],
+      })),
+    },
   ]
 }
 
@@ -104,7 +112,9 @@ describe('useOfferMissingModelsDialog', () => {
 
     expect(shownDialogs()).toHaveLength(1)
     expect(lastDialogProps().missingModelGroups).toEqual(groups)
-    expect(useExecutionErrorStore().dismissErrorOverlay).toHaveBeenCalledOnce()
+    expect(
+      useErrorOverlayStore().dismissErrorOverlay,
+    ).toHaveBeenCalledExactlyOnceWith(ROOT)
   })
 
   it('leaves the overlay in charge after Not now, without reopening the dialog', async () => {
@@ -118,11 +128,15 @@ describe('useOfferMissingModelsDialog', () => {
     expect(
       vi
         .mocked(useDialogStore().closeDialog)
-        .mock.calls.filter(([options]) => options?.key === 'missing-models')
+        .mock.calls.filter(([options]) => options?.key === 'missing-models'),
     ).toHaveLength(1)
-    expect(useExecutionErrorStore().showErrorOverlay).toHaveBeenCalledOnce()
+    expect(
+      useErrorOverlayStore().showErrorOverlay,
+    ).toHaveBeenCalledExactlyOnceWith(ROOT)
     expect(shownDialogs()).toHaveLength(1)
-    expect(useExecutionErrorStore().dismissErrorOverlay).toHaveBeenCalledOnce()
+    expect(
+      useErrorOverlayStore().dismissErrorOverlay,
+    ).toHaveBeenCalledExactlyOnceWith(ROOT)
   })
 
   it('offers again when a workflow needs a model it has not offered', async () => {
@@ -140,14 +154,14 @@ describe('useOfferMissingModelsDialog', () => {
       name: 'on Comfy Cloud',
       setup: () => {
         distribution.isCloud = true
-      }
+      },
     },
     {
       name: 'with missing model warnings turned off',
       setup: () => {
         warnings.modelsVisible = false
-      }
-    }
+      },
+    },
   ])('keeps the overlay $name', async ({ setup }) => {
     setup()
     await startOffering()
@@ -155,7 +169,7 @@ describe('useOfferMissingModelsDialog', () => {
     await surface(groupOf('flux.safetensors'))
 
     expect(shownDialogs()).toHaveLength(0)
-    expect(useExecutionErrorStore().dismissErrorOverlay).not.toHaveBeenCalled()
+    expect(useErrorOverlayStore().dismissErrorOverlay).not.toHaveBeenCalled()
   })
 
   it('keeps the overlay when nothing can be downloaded', async () => {

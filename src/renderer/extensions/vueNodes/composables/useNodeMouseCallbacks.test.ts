@@ -1,9 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
+// @vitest-environment jsdom
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, useTemplateRef } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
@@ -20,10 +21,17 @@ function createCanvas(graph: LGraph) {
     .mockReturnValue(createMockCanvasRenderingContext2D())
   const canvas = new LGraphCanvas(canvasElement, graph, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   useCanvasStore().canvas = canvas
   return canvas
+}
+
+function removedOnDoubleClick(testId: string) {
+  return {
+    'data-testid': testId,
+    onDblclick: () => screen.getByTestId(testId).remove(),
+  }
 }
 
 async function renderHoverHost(nodeId: NodeId) {
@@ -32,32 +40,45 @@ async function renderHoverHost(nodeId: NodeId) {
     useNodeMouseCallbacks(nodeId, root)
     return () =>
       h('div', { ref: 'root', 'data-testid': 'node' }, [
+        h('span', removedOnDoubleClick('title')),
         h('canvas', {
           'data-testid': 'widget',
-          onPointermove: (e: PointerEvent) => e.stopPropagation()
-        })
+          onPointermove: (e: PointerEvent) => e.stopPropagation(),
+        }),
+        h('div', { class: 'lg-node-widget' }, [
+          h('input', { 'data-testid': 'widget-input' }),
+        ]),
+        h('div', { class: 'lg-slot', 'data-testid': 'slot' }, [
+          h('span', removedOnDoubleClick('slot-part')),
+        ]),
       ])
   })
   render(Host)
   await nextTick()
   const nodeEl = screen.getByTestId('node')
   const widgetEl = screen.getByTestId('widget')
+  const doubleClick = (element: HTMLElement) =>
+    element.dispatchEvent(
+      new MouseEvent('dblclick', { clientX: 130, clientY: 245, bubbles: true }),
+    )
   return {
+    doubleClick: () => doubleClick(nodeEl),
+    doubleClickOn: (testId: string) => doubleClick(screen.getByTestId(testId)),
     enter: () =>
       nodeEl.dispatchEvent(
-        new PointerEvent('pointerenter', { clientX: 130, clientY: 245 })
+        new PointerEvent('pointerenter', { clientX: 130, clientY: 245 }),
       ),
     move: () =>
       widgetEl.dispatchEvent(
         new PointerEvent('pointermove', {
           clientX: 130,
           clientY: 245,
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       ),
     leave: () =>
       nodeEl.dispatchEvent(
-        new PointerEvent('pointerleave', { clientX: 600, clientY: 245 })
+        new PointerEvent('pointerleave', { clientX: 600, clientY: 245 }),
       ),
     down: () =>
       widgetEl.dispatchEvent(
@@ -66,13 +87,13 @@ async function renderHoverHost(nodeId: NodeId) {
           clientY: 245,
           button: 0,
           pointerId: 1,
-          bubbles: true
-        })
+          bubbles: true,
+        }),
       ),
     release: (pointerId = 1) =>
       window.dispatchEvent(
-        new PointerEvent('pointerup', { button: 0, pointerId })
-      )
+        new PointerEvent('pointerup', { button: 0, pointerId }),
+      ),
   }
 }
 
@@ -144,6 +165,155 @@ describe('useNodeMouseCallbacks', () => {
     expect(canvas.pointer_is_down).toBe(false)
   })
 
+  it.for([
+    { nodeAllowsInteraction: false, calls: 0 },
+    { nodeAllowsInteraction: true, calls: 1 },
+  ])(
+    'calls onMouseDown $calls time(s) on a non-interactive canvas when the node allow_interaction is $nodeAllowsInteraction, as the canvas renderer does',
+    async ({ nodeAllowsInteraction, calls }) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('Comparer')
+      node.flags.allow_interaction = nodeAllowsInteraction
+      graph.add(node)
+      createCanvas(graph).allow_interaction = false
+      const onMouseDown = vi.fn(() => false)
+      node.onMouseDown = onMouseDown
+      await nextTick()
+
+      const pointer = await renderHoverHost(node.id)
+      pointer.down()
+      pointer.release()
+
+      expect(onMouseDown).toHaveBeenCalledTimes(calls)
+    },
+  )
+
+  it('calls onDblClick with a node-relative position for a double click on the node, as the canvas renderer does', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Opener')
+    node.pos = [100, 200]
+    graph.add(node)
+    const canvas = createCanvas(graph)
+    const clicks: {
+      event: { type: string; canvasX: number; canvasY: number }
+      isPointerEvent: boolean
+      pos: number[]
+      canvas: LGraphCanvas
+      activeCanvas: LGraphCanvas
+    }[] = []
+    node.onDblClick = (e, pos, eventCanvas) => {
+      clicks.push({
+        event: { type: e.type, canvasX: e.canvasX, canvasY: e.canvasY },
+        isPointerEvent: 'pointerId' in e,
+        pos: [...pos],
+        canvas: eventCanvas,
+        activeCanvas: LGraphCanvas.active_canvas,
+      })
+    }
+    await nextTick()
+
+    const pointer = await renderHoverHost(node.id)
+    pointer.doubleClick()
+
+    expect(clicks).toEqual([
+      {
+        event: { type: 'dblclick', canvasX: 130, canvasY: 245 },
+        isPointerEvent: false,
+        pos: [30, 45],
+        canvas,
+        activeCanvas: canvas,
+      },
+    ])
+  })
+
+  it('calls onDblClick for a double click on a node part that removes itself while the event bubbles, as the title editor does', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Opener')
+    graph.add(node)
+    createCanvas(graph)
+    const onDblClick = vi.fn()
+    node.onDblClick = onDblClick
+    await nextTick()
+
+    const pointer = await renderHoverHost(node.id)
+    pointer.doubleClickOn('title')
+
+    expect(onDblClick).toHaveBeenCalledOnce()
+  })
+
+  it.for([
+    { target: 'a widget', testId: 'widget-input' },
+    { target: 'a slot', testId: 'slot' },
+    {
+      target: 'a slot part that removes itself while the event bubbles',
+      testId: 'slot-part',
+    },
+  ])('leaves a double click on $target to it', async ({ testId }) => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Opener')
+    graph.add(node)
+    createCanvas(graph)
+    const onDblClick = vi.fn()
+    node.onDblClick = onDblClick
+    await nextTick()
+
+    const pointer = await renderHoverHost(node.id)
+    pointer.doubleClickOn(testId)
+
+    expect(onDblClick).not.toHaveBeenCalled()
+  })
+
+  it.for([
+    {
+      mode: 'read-only',
+      nodeAllowsInteraction: true,
+      restrict: (canvas: LGraphCanvas) => (canvas.read_only = true),
+    },
+    {
+      mode: 'select-only',
+      nodeAllowsInteraction: true,
+      restrict: (canvas: LGraphCanvas) => (canvas.selectOnly = true),
+    },
+    {
+      mode: 'non-interactive',
+      nodeAllowsInteraction: false,
+      restrict: (canvas: LGraphCanvas) => (canvas.allow_interaction = false),
+    },
+  ])(
+    'does not call onDblClick while the canvas is $mode (node allow_interaction: $nodeAllowsInteraction)',
+    async ({ restrict, nodeAllowsInteraction }) => {
+      const graph = new LGraph()
+      const node = new LGraphNode('Opener')
+      node.flags.allow_interaction = nodeAllowsInteraction
+      graph.add(node)
+      restrict(createCanvas(graph))
+      const onDblClick = vi.fn()
+      node.onDblClick = onDblClick
+      await nextTick()
+
+      const pointer = await renderHoverHost(node.id)
+      pointer.doubleClick()
+
+      expect(onDblClick).not.toHaveBeenCalled()
+    },
+  )
+
+  it('calls onDblClick on a non-interactive canvas when the node allows interaction, as the canvas renderer does', async () => {
+    const graph = new LGraph()
+    const node = new LGraphNode('Opener')
+    node.flags.allow_interaction = true
+    graph.add(node)
+    createCanvas(graph).allow_interaction = false
+    const onDblClick = vi.fn()
+    node.onDblClick = onDblClick
+    await nextTick()
+
+    const pointer = await renderHoverHost(node.id)
+    pointer.doubleClick()
+
+    expect(onDblClick).toHaveBeenCalledOnce()
+  })
+
   it('delivers the leave to the node that received the enter after the graph changes', async () => {
     const entered = new LGraphNode('Comparer')
     const firstGraph = new LGraph()
@@ -191,8 +361,8 @@ describe('useNodeMouseCallbacks', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_invoking_node_mouse_callback'
-      })
+        errorType: 'failure_invoking_node_mouse_callback',
+      }),
     )
   })
 })

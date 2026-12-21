@@ -39,9 +39,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
+import {
+  formatPlanDate,
+  reducePlanConfirm,
+} from '@comfyorg/account-core/billing'
+import type {
+  PlanCommandOutcome,
+  PlanConfirmEvent,
+  PlanConfirmState,
+  PlanLifecycleIntent,
+} from '@comfyorg/account-core/billing'
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
@@ -52,16 +59,8 @@ import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import {
-  formatPlanDate,
-  reducePlanConfirm
-} from '@comfyorg/account-core/billing'
-import type {
-  PlanCommandOutcome,
-  PlanConfirmEvent,
-  PlanConfirmState,
-  PlanLifecycleIntent
-} from '@comfyorg/account-core/billing'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const confirm = defineModel<PlanConfirmState>({ required: true })
 const { run } = defineProps<{
@@ -83,22 +82,22 @@ function copyFor(intent: PlanLifecycleIntent) {
       body: date
         ? t(`${key}.stayConfirm.body`, { current: intent.planName, date })
         : t(`${key}.stayConfirm.bodyNoAmount`, { current: intent.planName }),
-      confirm: t(`${key}.actions.stay`, { plan: intent.planName })
+      confirm: t(`${key}.actions.stay`, { plan: intent.planName }),
     }
   }
   return {
     title: t(`${key}.resumeConfirm.title`, { plan: intent.planName }),
     body: t(`${key}.resumeConfirm.body`, {
-      date: formatPlanDate(intent.renewsAt, locale.value, null)
+      date: formatPlanDate(intent.renewsAt, locale.value, null),
     }),
-    confirm: t(`${key}.actions.resume`)
+    confirm: t(`${key}.actions.resume`),
   }
 }
 
 const copy = computed(() =>
   confirm.value.phase === 'closed'
     ? { title: '', body: '', confirm: '' }
-    : copyFor(confirm.value.intent)
+    : copyFor(confirm.value.intent),
 )
 
 function onOpenChange(open: boolean) {

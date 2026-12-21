@@ -1,12 +1,13 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { render } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   skipLeavePromptOnce,
-  takeLeavePromptSkip
+  takeLeavePromptSkip,
 } from '@/platform/workflow/management/leavePrompt'
+import type { WorkflowChangeTracker } from '@/platform/workflow/management/stores/comfyWorkflow'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { MAX_DRAFTS } from '@/platform/workflow/persistence/base/draftTypes'
@@ -24,7 +25,7 @@ vi.mock(import('@/scripts/api'))
 
 const portrait = fromPartial<ComfyWorkflow>({
   path: 'portrait.json',
-  isModified: true
+  isModified: true,
 })
 
 function leavePage() {
@@ -38,7 +39,7 @@ function seedRecoveryDrafts(workflows: ComfyWorkflow[]) {
   for (const workflow of workflows)
     store.saveDraft(workflow.path, JSON.stringify(blankGraph), {
       name: workflow.key,
-      isTemporary: true
+      isTemporary: true,
     })
 }
 
@@ -46,7 +47,7 @@ describe('UnloadWindowConfirmDialog', () => {
   beforeEach(() => {
     takeLeavePromptSkip()
     useSettingStore().$patch({
-      settingValues: { 'Comfy.Window.UnloadConfirmation': true }
+      settingValues: { 'Comfy.Window.UnloadConfirmation': true },
     })
     Object.assign(useWorkflowStore(), { modifiedWorkflows: [portrait] })
   })
@@ -56,18 +57,18 @@ describe('UnloadWindowConfirmDialog', () => {
       when: 'with unsaved work',
       unsaved: [portrait],
       setting: true,
-      asks: true
+      asks: true,
     },
     { when: 'with nothing unsaved', unsaved: [], setting: true, asks: false },
     {
       when: 'with the setting off',
       unsaved: [portrait],
       setting: false,
-      asks: false
-    }
+      asks: false,
+    },
   ])('asks before leaving $when: $asks', ({ unsaved, setting, asks }) => {
     useSettingStore().$patch({
-      settingValues: { 'Comfy.Window.UnloadConfirmation': setting }
+      settingValues: { 'Comfy.Window.UnloadConfirmation': setting },
     })
     Object.assign(useWorkflowStore(), { modifiedWorkflows: unsaved })
     render(UnloadWindowConfirmDialog)
@@ -103,40 +104,57 @@ describe('UnloadWindowConfirmDialog', () => {
         isModified: true,
         isTemporary: true,
         lastModified: 0,
-        activeState: structuredClone(blankGraph)
+        changeTracker: fromPartial<WorkflowChangeTracker>({
+          hasPreview: false,
+        }),
+        activeState: structuredClone(blankGraph),
       })
       Object.assign(useWorkflowStore(), {
         activeWorkflow: active,
         openWorkflows: [active],
-        modifiedWorkflows: [active]
+        modifiedWorkflows: [active],
       })
       const graph = useApp().rootGraph.serialize()
       vi.spyOn(useApp().rootGraph, 'serialize').mockReturnValue({
         ...graph,
-        extra: { marker: 'latest edit, not the tracker snapshot' }
+        extra: { marker: 'latest edit, not the tracker snapshot' },
       })
     })
 
-    it('checkpoints the latest active edits before leaving without marking them saved', () => {
-      render(UnloadWindowConfirmDialog)
+    it.for([false, true])(
+      'checkpoints recovery with preview active: %s',
+      (hasPreview) => {
+        const active = useWorkflowStore().activeWorkflow
+        expect(active).toBeDefined()
+        if (active)
+          active.changeTracker = fromPartial<WorkflowChangeTracker>({
+            hasPreview,
+          })
+        render(UnloadWindowConfirmDialog)
 
-      expect(leavePage().defaultPrevented).toBe(false)
+        expect(leavePage().defaultPrevented).toBe(false)
 
-      const draft = useWorkflowDraftStoreV2().getDraft('workflows/active.json')
-      expect(JSON.parse(draft?.data ?? 'null')?.extra).toEqual({
-        marker: 'latest edit, not the tracker snapshot'
-      })
-      expect(useWorkflowStore().activeWorkflow?.isModified).toBe(true)
-      expect(
-        JSON.parse(
-          localStorage.getItem(StorageKeys.lastOpenPaths('personal')) ?? 'null'
+        const draft = useWorkflowDraftStoreV2().getDraft(
+          'workflows/active.json',
         )
-      ).toEqual({
-        workspaceId: 'personal',
-        paths: ['workflows/active.json'],
-        activeIndex: 0
-      })
-    })
+        expect(JSON.parse(draft?.data ?? 'null')?.extra).toEqual(
+          hasPreview
+            ? blankGraph.extra
+            : { marker: 'latest edit, not the tracker snapshot' },
+        )
+        expect(useWorkflowStore().activeWorkflow?.isModified).toBe(true)
+        expect(
+          JSON.parse(
+            localStorage.getItem(StorageKeys.lastOpenPaths('personal')) ??
+              'null',
+          ),
+        ).toEqual({
+          workspaceId: 'personal',
+          paths: ['workflows/active.json'],
+          activeIndex: 0,
+        })
+      },
+    )
 
     it.for([
       { damage: 'none', lastModified: 0, asks: false },
@@ -146,8 +164,8 @@ describe('UnloadWindowConfirmDialog', () => {
       {
         damage: 'older than saved file',
         lastModified: Number.MAX_SAFE_INTEGER,
-        asks: true
-      }
+        asks: true,
+      },
     ] as const)(
       'checks inactive edits against persisted recovery data: $damage',
       ({ damage, lastModified, asks }) => {
@@ -157,17 +175,17 @@ describe('UnloadWindowConfirmDialog', () => {
           isModified: true,
           isTemporary: false,
           lastModified,
-          activeState: structuredClone(blankGraph)
+          activeState: structuredClone(blankGraph),
         })
         const active = useWorkflowStore().activeWorkflow
         Object.assign(useWorkflowStore(), {
           openWorkflows: [inactive, active],
-          modifiedWorkflows: [inactive, active]
+          modifiedWorkflows: [inactive, active],
         })
         const draftStore = useWorkflowDraftStoreV2()
         draftStore.saveDraft(inactive.path, JSON.stringify(blankGraph), {
           name: inactive.key,
-          isTemporary: false
+          isTemporary: false,
         })
         const payloadKey = StorageKeys.draftPayload(inactive.path, 'personal')
         const damageDraft = {
@@ -176,7 +194,7 @@ describe('UnloadWindowConfirmDialog', () => {
           'missing index': () => {
             const getItem = localStorage.getItem.bind(localStorage)
             vi.spyOn(localStorage, 'getItem').mockImplementation((key) =>
-              key === StorageKeys.draftIndex('personal') ? null : getItem(key)
+              key === StorageKeys.draftIndex('personal') ? null : getItem(key),
             )
           },
           'stale content': () =>
@@ -185,41 +203,41 @@ describe('UnloadWindowConfirmDialog', () => {
               JSON.stringify({
                 data: JSON.stringify({
                   ...blankGraph,
-                  extra: { marker: 'older edit' }
+                  extra: { marker: 'older edit' },
                 }),
-                updatedAt: Date.now()
-              })
+                updatedAt: Date.now(),
+              }),
             ),
-          'older than saved file': () => undefined
+          'older than saved file': () => undefined,
         }
         damageDraft[damage]()
         render(UnloadWindowConfirmDialog)
 
         expect(leavePage().defaultPrevented).toBe(asks)
-      }
+      },
     )
 
     it.for([
       {
         storage: 'localStorage',
         prefix: StorageKeys.prefixes.draftPayload,
-        asks: true
+        asks: true,
       },
       {
         storage: 'localStorage',
         prefix: StorageKeys.prefixes.draftIndex,
-        asks: true
+        asks: true,
       },
       {
         storage: 'localStorage',
         prefix: StorageKeys.prefixes.lastOpenPaths,
-        asks: true
+        asks: true,
       },
       {
         storage: 'sessionStorage',
         prefix: StorageKeys.prefixes.openPaths,
-        asks: false
-      }
+        asks: false,
+      },
     ] as const)(
       'checks recovery when $storage cannot write $prefix: $asks',
       ({ storage, prefix, asks }) => {
@@ -233,7 +251,7 @@ describe('UnloadWindowConfirmDialog', () => {
         render(UnloadWindowConfirmDialog)
 
         expect(leavePage().defaultPrevented).toBe(asks)
-      }
+      },
     )
 
     it.for(['QuotaExceededError', 'SecurityError'])(
@@ -243,7 +261,7 @@ describe('UnloadWindowConfirmDialog', () => {
         const path = 'workflows/active.json'
         store.saveDraft(path, JSON.stringify(blankGraph), {
           name: 'active.json',
-          isTemporary: true
+          isTemporary: true,
         })
         const payloadKey = StorageKeys.draftPayload(path, 'personal')
         const previousPayload = localStorage.getItem(payloadKey)
@@ -257,7 +275,7 @@ describe('UnloadWindowConfirmDialog', () => {
 
         expect(leavePage().defaultPrevented).toBe(true)
         expect(localStorage.getItem(payloadKey)).toBe(previousPayload)
-      }
+      },
     )
 
     it('keeps inactive recovery drafts when checkpointing fails at quota', () => {
@@ -269,21 +287,21 @@ describe('UnloadWindowConfirmDialog', () => {
           isModified: true,
           isTemporary: true,
           lastModified: 0,
-          activeState: structuredClone(blankGraph)
-        })
+          activeState: structuredClone(blankGraph),
+        }),
       )
       seedRecoveryDrafts(inactive)
       const active = useWorkflowStore().activeWorkflow
       Object.assign(useWorkflowStore(), {
         openWorkflows: [...inactive, active],
-        modifiedWorkflows: [...inactive, active]
+        modifiedWorkflows: [...inactive, active],
       })
       const indexKey = StorageKeys.draftIndex('personal')
       const previousIndex = localStorage.getItem(indexKey)
       const previousPayloads = inactive.map((workflow) =>
         localStorage.getItem(
-          StorageKeys.draftPayload(workflow.path, 'personal')
-        )
+          StorageKeys.draftPayload(workflow.path, 'personal'),
+        ),
       )
       const setItem = localStorage.setItem.bind(localStorage)
       vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
@@ -300,9 +318,9 @@ describe('UnloadWindowConfirmDialog', () => {
       expect(
         inactive.map((workflow) =>
           localStorage.getItem(
-            StorageKeys.draftPayload(workflow.path, 'personal')
-          )
-        )
+            StorageKeys.draftPayload(workflow.path, 'personal'),
+          ),
+        ),
       ).toEqual(previousPayloads)
     })
 
@@ -314,20 +332,20 @@ describe('UnloadWindowConfirmDialog', () => {
           isModified: true,
           isTemporary: true,
           lastModified: 0,
-          activeState: structuredClone(blankGraph)
-        })
+          activeState: structuredClone(blankGraph),
+        }),
       )
       seedRecoveryDrafts(inactive)
       const active = useWorkflowStore().activeWorkflow
       Object.assign(useWorkflowStore(), {
         openWorkflows: [...inactive, active],
-        modifiedWorkflows: [...inactive, active]
+        modifiedWorkflows: [...inactive, active],
       })
       render(UnloadWindowConfirmDialog)
 
       expect(leavePage().defaultPrevented).toBe(false)
       expect(
-        useWorkflowDraftStoreV2().getDraft('workflows/active.json')
+        useWorkflowDraftStoreV2().getDraft('workflows/active.json'),
       ).not.toBeNull()
     })
 

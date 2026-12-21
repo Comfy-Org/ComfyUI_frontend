@@ -30,6 +30,7 @@ export type PromptQueueState = {
 export type PromptQueueEvent =
   | { type: 'enqueued'; item: PromptQueueItem }
   | { type: 'started'; id: string }
+  | { type: 'released'; id: string }
   | { type: 'finished'; id: string }
   | { type: 'editStarted'; id: string; draft: PromptQueueDraft }
   | { type: 'editSubmitted'; item: PromptQueueItem }
@@ -44,26 +45,26 @@ export function emptyPromptQueue(): PromptQueueState {
     runningId: null,
     editingId: null,
     draft: null,
-    expanded: true
+    expanded: true,
   }
 }
 
 /** Node tags of a queued prompt, only for the target it was queued for. */
 export function queuedNodesFor(
   item: PromptQueueItem,
-  target: ComfyWorkflow | null
+  target: ComfyWorkflow | null,
 ): SelectedNode[] {
   return item.target === target ? item.nodes : []
 }
 
 export function visiblePromptQueueItems(
-  state: PromptQueueState
+  state: PromptQueueState,
 ): PromptQueueItem[] {
   return state.items.filter((item) => item.id !== state.editingId)
 }
 
 export function nextPromptQueueItem(
-  state: PromptQueueState
+  state: PromptQueueState,
 ): PromptQueueItem | undefined {
   if (state.runningId) return undefined
   return state.items.find((item) => item.id !== state.editingId)
@@ -71,7 +72,7 @@ export function nextPromptQueueItem(
 
 function itemById(
   items: PromptQueueItem[],
-  id: string
+  id: string,
 ): PromptQueueItem | undefined {
   return items.find((item) => item.id === id)
 }
@@ -86,19 +87,24 @@ function reduceStarted(state: PromptQueueState, id: string): PromptQueueState {
   return { ...state, runningId: id }
 }
 
+function reduceReleased(state: PromptQueueState, id: string): PromptQueueState {
+  if (state.runningId !== id) return state
+  return { ...state, runningId: null }
+}
+
 function reduceFinished(state: PromptQueueState, id: string): PromptQueueState {
   if (state.runningId !== id) return state
   return {
     ...state,
     runningId: null,
-    items: withoutItem(state.items, id)
+    items: withoutItem(state.items, id),
   }
 }
 
 function reduceEditStarted(
   state: PromptQueueState,
   id: string,
-  draft: PromptQueueDraft
+  draft: PromptQueueDraft,
 ): PromptQueueState {
   if (state.editingId || state.runningId === id) return state
   if (!itemById(state.items, id)) return state
@@ -107,18 +113,18 @@ function reduceEditStarted(
 
 function reduceEditSubmitted(
   state: PromptQueueState,
-  item: PromptQueueItem
+  item: PromptQueueItem,
 ): PromptQueueState {
   if (state.editingId === null) return state
   return {
     ...state,
     items: [...withoutItem(state.items, state.editingId), item],
     editingId: null,
-    draft: null
+    draft: null,
   }
 }
 
-function reduceEditCancelled(state: PromptQueueState): PromptQueueState {
+function reduceEditCanceled(state: PromptQueueState): PromptQueueState {
   if (state.editingId === null) return state
   return { ...state, editingId: null, draft: null }
 }
@@ -131,13 +137,15 @@ function reduceDeleted(state: PromptQueueState, id: string): PromptQueueState {
 
 export function reducePromptQueue(
   state: PromptQueueState,
-  event: PromptQueueEvent
+  event: PromptQueueEvent,
 ): PromptQueueState {
   switch (event.type) {
     case 'enqueued':
       return { ...state, items: [...state.items, event.item] }
     case 'started':
       return reduceStarted(state, event.id)
+    case 'released':
+      return reduceReleased(state, event.id)
     case 'finished':
       return reduceFinished(state, event.id)
     case 'editStarted':
@@ -145,7 +153,7 @@ export function reducePromptQueue(
     case 'editSubmitted':
       return reduceEditSubmitted(state, event.item)
     case 'editCancelled':
-      return reduceEditCancelled(state)
+      return reduceEditCanceled(state)
     case 'deleted':
       return reduceDeleted(state, event.id)
     case 'toggled':

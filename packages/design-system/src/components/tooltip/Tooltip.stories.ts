@@ -1,6 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import Button from '@comfyorg/design-system/button/Button'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 import Tooltip from './Tooltip.vue'
 import TooltipContent from './TooltipContent.vue'
@@ -22,8 +21,8 @@ const meta: Meta<typeof Tooltip> = {
         </TooltipTrigger>
         <TooltipContent>Add to library</TooltipContent>
       </Tooltip>
-    `
-  })
+    `,
+  }),
 }
 
 export default meta
@@ -44,8 +43,24 @@ export const Sides: Story = {
           <TooltipContent :side>Placed {{ side }}</TooltipContent>
         </Tooltip>
       </div>
-    `
-  })
+    `,
+  }),
+}
+
+export const LongUnbrokenText: Story = {
+  args: { defaultOpen: true },
+  render: (args) => ({
+    components: { Button, Tooltip, TooltipContent, TooltipTrigger },
+    setup: () => ({ args }),
+    template: `
+      <Tooltip v-bind="args">
+        <TooltipTrigger as-child>
+          <Button variant="secondary">Hover or focus</Button>
+        </TooltipTrigger>
+        <TooltipContent>qwen21_5\\qwen2.1_head_swap_copy_copy_512only_copy_masked_copy_linear_noquant_000000400.safetensors</TooltipContent>
+      </Tooltip>
+    `,
+  }),
 }
 
 export const OnButton: Story = {
@@ -61,6 +76,6 @@ export const OnButton: Story = {
       >
         <i class="icon-[lucide--trash-2]" />
       </Button>
-    `
-  })
+    `,
+  }),
 }

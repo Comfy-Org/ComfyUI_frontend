@@ -18,7 +18,7 @@ export function useTurnstileGate(enabled: Ref<boolean>) {
   const unavailable = ref(false)
 
   const waiting = computed(
-    () => enabled.value && !token.value && !unavailable.value
+    () => enabled.value && !token.value && !unavailable.value,
   )
 
   watch(enabled, () => {

@@ -1,49 +1,61 @@
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { toGroupId } from '@comfyorg/graph-model/groupId'
+import { serializeNodeId, toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { useDebounceFn } from '@vueuse/core'
 import _ from 'es-toolkit/compat'
 
 import { assert } from '@/base/assert'
-import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
-import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
+import {
+  observeGroupId,
+  observeLinkId,
+  observeNodeId,
+  observeRerouteId,
+} from '@/lib/litegraph/src/idAllocation'
+import type { LGraphState } from '@/lib/litegraph/src/idAllocation'
 import type { CanvasPointerEvent, LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type {
-  ComfyWorkflow,
-  WorkflowChangeTracker
-} from '@/platform/workflow/management/stores/comfyWorkflow'
-import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import {
-  collectSubgraphDefinitions,
-  parseFlattenableSubgraphDefinitions
-} from '@/platform/workflow/core/utils/workflowFlattening'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
+import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import {
   canCaptureCanvas,
   isCanvasCaptureBlocked,
-  resetCanvasTrackerForTest
+  resetCanvasTrackerForTest,
 } from '@/platform/workflow/core/canvasTrackerOwnership'
+import { cloneWorkflowState } from '@/platform/workflow/core/utils/stringifyWorkflowState'
+import {
+  collectSubgraphDefinitions,
+  parseFlattenableSubgraphDefinitions,
+} from '@/platform/workflow/core/utils/workflowFlattening'
+import type {
+  ComfyWorkflow,
+  WorkflowChangeTracker,
+} from '@/platform/workflow/management/stores/comfyWorkflow'
+import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
+import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
+import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
+import { useApp } from '@/scripts/appInstance'
+import { clipspace } from '@/scripts/clipspace'
+import { travelFocusedNodeHistory } from '@/scripts/focusedNodeHistory'
+import { isChangeCaptureSuppressed } from '@/services/changeCaptureSuppression'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { useQueueSettingsStore } from '@/stores/queueSettingsStore'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { useWidgetHistoryStore } from '@/stores/widgetHistoryStore'
-import { serializeNodeId } from '@comfyorg/graph-model/nodeId'
 import { isSelectOnly } from '@/utils/litegraphUtil'
 import { isModalOpen } from '@/utils/modalUtil'
+import { mergeNodeOutput } from '@/utils/nodeOutputUtil'
 
 import { api } from './api'
+import { emitGraphRestored } from './graphRestore'
 import {
   collectNodeHistoryWidgets,
   nodeHistoryValuesChanged,
-  withNodeHistoryValuesFrom
+  withNodeHistoryValuesFrom,
 } from './nodeHistoryWidgetValues'
-import { useApp } from '@/scripts/appInstance'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
-import { clipspace } from '@/scripts/clipspace'
-import { travelFocusedNodeHistory } from '@/scripts/focusedNodeHistory'
 
 function clone<T>(obj: T): T {
   return JSON.parse(JSON.stringify(obj))
@@ -56,11 +68,13 @@ function withoutExecutionOrder(nodes: ComfyWorkflowJSON['nodes']) {
 function withNormalizedNodeSizes(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
   const comparable = clone(state)
   const subgraphs = collectSubgraphDefinitions(
-    parseFlattenableSubgraphDefinitions(comparable.definitions?.subgraphs ?? [])
+    parseFlattenableSubgraphDefinitions(
+      comparable.definitions?.subgraphs ?? [],
+    ),
   )
   const nodes = [
     ...comparable.nodes,
-    ...subgraphs.flatMap((subgraph) => subgraph.nodes)
+    ...subgraphs.flatMap((subgraph) => subgraph.nodes),
   ]
   for (const node of nodes) {
     if ('size' in node) node.size = [0, 0]
@@ -71,18 +85,18 @@ function withNormalizedNodeSizes(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
 function matchesRestoredTarget(
   actual: ComfyWorkflowJSON,
   target: ComfyWorkflowJSON,
-  previous: ComfyWorkflowJSON
+  previous: ComfyWorkflowJSON,
 ): boolean {
   if (ChangeTracker.graphEqual(actual, target)) return true
   const comparableTarget = withNormalizedNodeSizes(target)
   return (
     ChangeTracker.graphEqual(
       withNormalizedNodeSizes(actual),
-      comparableTarget
+      comparableTarget,
     ) &&
     !ChangeTracker.graphEqual(
       comparableTarget,
-      withNormalizedNodeSizes(previous)
+      withNormalizedNodeSizes(previous),
     )
   )
 }
@@ -92,7 +106,7 @@ type NodeHistoryWidgets = ReturnType<typeof collectNodeHistoryWidgets>
 function differsOnlyInNodeHistoryWidgets(
   previous: ComfyWorkflowJSON,
   current: ComfyWorkflowJSON,
-  widgets: NodeHistoryWidgets
+  widgets: NodeHistoryWidgets,
 ): boolean {
   const { rootGraph } = useApp()
   return (
@@ -100,14 +114,14 @@ function differsOnlyInNodeHistoryWidgets(
     nodeHistoryValuesChanged(previous, current, widgets, rootGraph.id) &&
     ChangeTracker.graphEqual(
       withNodeHistoryValuesFrom(previous, current, widgets, rootGraph.id),
-      current
+      current,
     )
   )
 }
 
 function keepingLiveNodeHistoryValues(
   target: ComfyWorkflowJSON,
-  rootGraph: LGraph | null
+  rootGraph: LGraph | null,
 ): ComfyWorkflowJSON {
   if (!rootGraph) return target
   const widgets = collectNodeHistoryWidgets(rootGraph)
@@ -116,9 +130,37 @@ function keepingLiveNodeHistoryValues(
   return withNodeHistoryValuesFrom(target, live, widgets, rootGraph.id)
 }
 
+function keepIssuedIds(graph: LGraph | null, issued: LGraphState | null) {
+  if (!graph || !issued) return
+  const { state } = graph
+  observeNodeId(state, toNodeId(issued.lastNodeId))
+  observeLinkId(state, issued.lastLinkId)
+  observeGroupId(state, toGroupId(issued.lastGroupId))
+  observeRerouteId(state, issued.lastRerouteId)
+}
+
+function comparableSubgraphDefinitions(
+  definitions:
+    | Partial<NonNullable<ComfyWorkflowJSON['definitions']>>
+    | undefined,
+) {
+  return (
+    definitions && {
+      ...definitions,
+      subgraphs: definitions.subgraphs?.map((subgraph) => {
+        const comparable = _.omit(subgraph, ['state'])
+        const links = 'links' in subgraph ? subgraph.links : undefined
+        return Array.isArray(links)
+          ? { ...comparable, links: [...links].sort((a, b) => a.id - b.id) }
+          : comparable
+      }),
+    }
+  )
+}
+
 function forgetRemovedNodeHistories(
   rootGraph: LGraph | null,
-  widgets = rootGraph && collectNodeHistoryWidgets(rootGraph)
+  widgets = rootGraph && collectNodeHistoryWidgets(rootGraph),
 ): void {
   if (rootGraph && widgets)
     useWidgetHistoryStore().retainLive(rootGraph.id, widgets)
@@ -128,7 +170,7 @@ function isActiveTracker(tracker: ChangeTracker): boolean {
   return useWorkflowStore().activeWorkflow?.changeTracker === tracker
 }
 
-function historyShortcut(e: KeyboardEvent): 'undo' | 'redo' | undefined {
+export function historyShortcut(e: KeyboardEvent): 'undo' | 'redo' | undefined {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return
   const key = e.key.toUpperCase()
   if (key === 'Y' && !e.shiftKey) return 'redo'
@@ -169,7 +211,7 @@ const nonExecutionGraphProperties = new Set([
   'name',
   'description',
   'category',
-  'essentials_category'
+  'essentials_category',
 ])
 
 const nonExecutionNodeProperties = new Set([
@@ -183,7 +225,7 @@ const nonExecutionNodeProperties = new Set([
   'boxcolor',
   'shape',
   'showAdvanced',
-  'title'
+  'title',
 ])
 
 const nonExecutionSlotProperties = new Set([
@@ -196,7 +238,7 @@ const nonExecutionSlotProperties = new Set([
   'link',
   'links',
   'linkIds',
-  'slot_index'
+  'slot_index',
 ])
 
 const nonExecutionBoundaryNodeProperties = new Set(['bounding', 'pinned'])
@@ -212,10 +254,10 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 function omitProperties(
   record: Record<string, unknown>,
-  properties: ReadonlySet<string>
+  properties: ReadonlySet<string>,
 ): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(record).filter(([key]) => !properties.has(key))
+    Object.entries(record).filter(([key]) => !properties.has(key)),
   )
 }
 
@@ -258,7 +300,7 @@ function getExecutionLinkState(value: unknown): unknown {
       normalizeNodeId(value[1]),
       normalizeSlotIndex(value[2]),
       normalizeNodeId(value[3]),
-      normalizeSlotIndex(value[4])
+      normalizeSlotIndex(value[4]),
     ]
   }
 
@@ -268,7 +310,7 @@ function getExecutionLinkState(value: unknown): unknown {
     normalizeNodeId(link.origin_id),
     normalizeSlotIndex(link.origin_slot),
     normalizeNodeId(link.target_id),
-    normalizeSlotIndex(link.target_slot)
+    normalizeSlotIndex(link.target_slot),
   ]
 }
 
@@ -302,8 +344,8 @@ function getExecutionDefinitionsState(value: unknown): unknown {
     ...definitions,
     subgraphs: _.sortBy(
       definitions.subgraphs,
-      (subgraph) => asRecord(subgraph)?.id
-    ).map(getExecutionGraphState)
+      (subgraph) => asRecord(subgraph)?.id,
+    ).map(getExecutionGraphState),
   }
 }
 
@@ -315,13 +357,13 @@ function getExecutionGraphState(value: unknown): unknown {
   if (Array.isArray(graph.nodes)) {
     executionGraph.nodes = _.sortBy(
       graph.nodes.filter(isExecutableNodeState).map(getExecutionNodeState),
-      (node) => asRecord(node)?.id
+      (node) => asRecord(node)?.id,
     )
   }
   if (Array.isArray(graph.links)) {
     executionGraph.links = _.sortBy(
       graph.links.map(getExecutionLinkState),
-      (link) => JSON.stringify(link)
+      (link) => JSON.stringify(link),
     )
   } else if (!('links' in graph)) {
     executionGraph.links = []
@@ -361,7 +403,7 @@ function reportCanvasMismatchCall(method: string, workflowPath: string) {
   reportedCanvasMismatchCalls.add(key)
   assert(
     false,
-    `ChangeTracker.${method}() called while another workflow's graph is on the canvas`
+    `ChangeTracker.${method}() called while another workflow's graph is on the canvas`,
   )
 }
 
@@ -385,6 +427,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    */
   _restoringState: boolean = false
   private restoreChain?: Promise<void>
+  private preview?: { interrupt: () => void; rollback: () => void }
 
   /** Whether a workflow load is configuring this tracker's graph. */
   get isLoadingGraph(): boolean {
@@ -392,6 +435,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
   }
 
   ds?: { scale: number; offset: [number, number] }
+  /** Whether the graph had no nodes when this tracker last stored its view. */
+  leftEmpty = false
   nodeOutputs?: Partial<Record<string, ExecutedWsMessage['output']>>
 
   private subgraphState?: {
@@ -406,7 +451,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     /**
      * The initial state of the workflow
      */
-    public initialState: ComfyWorkflowJSON
+    public initialState: ComfyWorkflowJSON,
   ) {
     this.activeState = initialState
   }
@@ -429,6 +474,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       graph && app.hasPendingCamera(graph)
         ? undefined
         : { scale: ds.scale, offset: [ds.offset[0], ds.offset[1]] }
+    this.leftEmpty = graph ? graph.nodes.length === 0 : false
     this.nodeOutputs = useNodeOutputStore().snapshotOutputs()
     const navigation = useSubgraphNavigationStore().exportState()
     // Always store the navigation state, even if empty (root level)
@@ -452,6 +498,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       reportInactiveTrackerCall('deactivate', this.workflow.path)
       return
     }
+    this.preview?.interrupt()
     if (!this._restoringState && canCaptureCanvas(this)) {
       this.captureCanvasState()
     }
@@ -467,6 +514,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
    */
   prepareForSave() {
     if (isActiveTracker(this) && canCaptureCanvas(this)) {
+      this.preview?.interrupt()
       this.captureCanvasState()
     }
   }
@@ -480,10 +528,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (this.nodeOutputs) {
       useNodeOutputStore().restoreOutputs(this.nodeOutputs)
     }
+    const executionStore = useExecutionStore()
+    executionStore.showJobOutputs(executionStore.focusedJobFor(this.workflow))
     if (this.subgraphState) {
       const { navigation } = this.subgraphState
       const firstInvalidIndex = navigation.findIndex(
-        (id) => !app.rootGraph.subgraphs.has(id)
+        (id) => !app.rootGraph.subgraphs.has(id),
       )
       if (firstInvalidIndex !== -1) navigation.splice(firstInvalidIndex)
       useSubgraphNavigationStore().restoreState(navigation)
@@ -510,14 +560,14 @@ export class ChangeTracker implements WorkflowChangeTracker {
       if (initialState) {
         workflow.isModified = !ChangeTracker.graphEqual(
           initialState,
-          this.activeState
+          this.activeState,
         )
       } else {
         reportWorkflowStateAnomaly(
           'ChangeTracker has no initial state',
           'ChangeTracker.updateModified',
           workflow,
-          { isActive: isActiveTracker(this) }
+          { isActive: isActiveTracker(this) },
         )
       }
     }
@@ -529,7 +579,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       isAutoQueueOnChange() &&
       !_.isEqual(
         getExecutionGraphState(previousState),
-        getExecutionGraphState(this.activeState)
+        getExecutionGraphState(this.activeState),
       )
 
     api.dispatchCustomEvent('graphChanged', this.activeState)
@@ -545,6 +595,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const isInsideChangeTransaction = this.changeCount > 0
     if (
       !graph ||
+      this.preview ||
       isInsideChangeTransaction ||
       isUndoRedoing ||
       this.isLoadingGraph ||
@@ -570,7 +621,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
         !differsOnlyInNodeHistoryWidgets(
           previousState,
           currentState,
-          nodeHistoryWidgets
+          nodeHistoryWidgets,
         )
       ) {
         this.undoQueue.push(previousState)
@@ -591,13 +642,19 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (
       !graph ||
       !isActiveTracker(this) ||
+      this.preview ||
+      this.changeCount > 0 ||
       this.isLoadingGraph ||
       isChangeCaptureSuppressed() ||
       !canCaptureCanvas(this)
     )
       return
 
-    const currentState = clone(graph.serialize()) as ComfyWorkflowJSON
+    const currentState = cloneWorkflowState(
+      graph.serialize() as ComfyWorkflowJSON,
+      'change_tracker_squash',
+    )
+    if (!currentState) return
     if (ChangeTracker.graphEqual(this.activeState, currentState)) return
 
     const previousState = this.activeState
@@ -622,7 +679,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     if (!ChangeTracker._checkStateWarned) {
       ChangeTracker._checkStateWarned = true
       console.warn(
-        'checkState() is deprecated — use captureCanvasState() instead.'
+        'checkState() is deprecated — use captureCanvasState() instead.',
       )
     }
     this.captureCanvasState()
@@ -634,20 +691,40 @@ export class ChangeTracker implements WorkflowChangeTracker {
     ChangeTracker._checkStateWarned = false
   }
 
+  get hasPreview() {
+    return this.preview !== undefined
+  }
+
+  beginPreview(interrupt: () => void, rollback = interrupt): () => void {
+    this.preview?.interrupt()
+    this.captureCanvasState()
+    const preview = { interrupt, rollback }
+    this.preview = preview
+    return () => {
+      if (this.preview !== preview) return
+      this.preview = undefined
+      if (isActiveTracker(this)) this.captureCanvasState()
+    }
+  }
+
   async updateState(source: ComfyWorkflowJSON[], target: ComfyWorkflowJSON[]) {
     const restore = async () => {
-      if (this._restoringState || source.length === 0) return
+      if (this._restoringState) return
+      this.preview?.rollback()
       const prevState = source.pop()
       if (prevState) {
         const previousState = this.activeState
         const targetState = keepingLiveNodeHistoryValues(
           prevState,
-          this.workflow.graph
+          this.workflow.graph,
         )
         const restoresSavedState = ChangeTracker.graphEqual(
           targetState,
-          this.initialState
+          this.initialState,
         )
+        const issuedIds = this.workflow.graph && {
+          ...this.workflow.graph.state,
+        }
         let restored = false
         this._restoringState = true
         try {
@@ -659,8 +736,8 @@ export class ChangeTracker implements WorkflowChangeTracker {
             {
               checkForRerouteMigration: false,
               silentAssetErrors: true,
-              restoreHistory: true
-            }
+              restoreHistory: true,
+            },
           )
           restored = result !== false && result !== undefined
         } finally {
@@ -675,17 +752,31 @@ export class ChangeTracker implements WorkflowChangeTracker {
             source.push(prevState)
           }
           if (restored) {
-            this.updateModified(previousState)
-            forgetRemovedNodeHistories(this.workflow.graph)
+            keepIssuedIds(this.workflow.graph, issuedIds)
+            this.finishRestore(previousState)
           }
         }
       }
     }
     this.restoreChain = (this.restoreChain ?? Promise.resolve()).then(
       restore,
-      restore
+      restore,
     )
     return this.restoreChain
+  }
+
+  private finishRestore(previousState: ComfyWorkflowJSON) {
+    const { workflow } = this
+    const { graph } = workflow
+    this.updateModified(previousState)
+    forgetRemovedNodeHistories(graph)
+    if (graph)
+      emitGraphRestored({
+        workflow,
+        graph,
+        previous: previousState,
+        next: this.activeState,
+      })
   }
 
   async undo() {
@@ -738,9 +829,15 @@ export class ChangeTracker implements WorkflowChangeTracker {
       e.preventDefault()
       if (e.repeat || travelFocusedNodeHistory(shortcut)) return
       keyIgnored = false
+      const tracker = getCurrentChangeTracker()
       const selectOnly = isSelectOnly(useApp().canvas)
+      if (!selectOnly && tracker instanceof ChangeTracker) {
+        tracker.preview?.rollback()
+      }
       requestAnimationFrame(async () => {
-        await getCurrentChangeTracker()?.undoRedo(e, selectOnly)
+        if (tracker && tracker === getCurrentChangeTracker()) {
+          await tracker.undoRedo(e, selectOnly)
+        }
       })
     }
 
@@ -767,7 +864,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
         if (shortcut) onHistoryShortcut(e, shortcut)
         else onEditKey(e)
       },
-      true
+      true,
     )
 
     window.addEventListener('keyup', () => {
@@ -777,8 +874,12 @@ export class ChangeTracker implements WorkflowChangeTracker {
       }
     })
 
+    const isExpandedTextEditorOpen = () =>
+      dialogStore.isDialogOpen(TEXT_EDITOR_DIALOG_KEY) ||
+      usePromptPanelStore().isEditorFocused
+
     window.addEventListener('mouseup', () => {
-      if (dialogStore.isDialogOpen(TEXT_EDITOR_DIALOG_KEY)) return
+      if (isExpandedTextEditorOpen()) return
       captureState()
     })
 
@@ -802,7 +903,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
       title: string,
       value: string | number,
       callback: (v: string) => void,
-      event: CanvasPointerEvent
+      event: CanvasPointerEvent,
     ) {
       const extendedCallback = (v: string) => {
         callback(v)
@@ -829,25 +930,18 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
     api.addEventListener('executed', (e: CustomEvent<ExecutedWsMessage>) => {
       const detail = e.detail
-      const workflow =
-        useExecutionStore().queuedJobs[detail.prompt_id]?.workflow
+      const executionStore = useExecutionStore()
+      const workflow = executionStore.queuedJobs[detail.prompt_id]?.workflow
       const changeTracker = workflow?.changeTracker
       if (!changeTracker) return
+      if (executionStore.focusedJobFor(workflow) !== detail.prompt_id) return
       changeTracker.nodeOutputs ??= {}
       const nodeOutputs = changeTracker.nodeOutputs
       const output = nodeOutputs[detail.node]
-      if (detail.merge && output) {
-        for (const k in detail.output) {
-          const v = output[k]
-          if (v instanceof Array) {
-            output[k] = v.concat(detail.output[k])
-          } else {
-            output[k] = detail.output[k]
-          }
-        }
-      } else {
-        nodeOutputs[detail.node] = detail.output
-      }
+      nodeOutputs[detail.node] =
+        detail.merge && output
+          ? mergeNodeOutput(output, detail.output)
+          : detail.output
     })
   }
 
@@ -876,18 +970,32 @@ export class ChangeTracker implements WorkflowChangeTracker {
 
   static graphEqual(
     a: ComfyWorkflowJSON | null | undefined,
-    b: ComfyWorkflowJSON | null | undefined
+    b: ComfyWorkflowJSON | null | undefined,
   ) {
     if (!a || !b) {
       reportWorkflowStateAnomaly(
         'ChangeTracker.graphEqual() called with a missing state',
         'ChangeTracker.graphEqual',
         undefined,
-        { hasFirst: !!a, hasSecond: !!b }
+        { hasFirst: !!a, hasSecond: !!b },
       )
       return false
     }
     if (a === b) return true
+    // A state without a nodes array (truncated or hand-edited JSON) cannot
+    // equal another state.
+    if (!Array.isArray(a.nodes) || !Array.isArray(b.nodes)) {
+      reportWorkflowStateAnomaly(
+        'ChangeTracker.graphEqual() called with a state missing its nodes',
+        'ChangeTracker.graphEqual:nodes',
+        undefined,
+        {
+          firstHasNodes: Array.isArray(a.nodes),
+          secondHasNodes: Array.isArray(b.nodes),
+        },
+      )
+      return false
+    }
 
     // Compare nodes ignoring array position and execution order
     if (
@@ -898,7 +1006,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
           if (Array.isArray(arrA) && Array.isArray(arrB)) {
             return _.isEqual(new Set(arrA), new Set(arrB))
           }
-        }
+        },
       )
     ) {
       return false
@@ -910,20 +1018,30 @@ export class ChangeTracker implements WorkflowChangeTracker {
     )
       return false
 
-    // Compare other properties normally
-    for (const key of [
-      'links',
-      'floatingLinks',
-      'reroutes',
-      'groups',
-      'definitions',
-      'subgraphs'
-    ]) {
+    const linkId = (link: NonNullable<ComfyWorkflowJSON['links']>[number]) =>
+      Array.isArray(link) ? link[0] : link.id
+    const byLinkId = (
+      first: NonNullable<ComfyWorkflowJSON['links']>[number],
+      second: NonNullable<ComfyWorkflowJSON['links']>[number],
+    ) => linkId(first) - linkId(second)
+    if (
+      !_.isEqual(a.links, b.links) &&
+      !_.isEqual(
+        a.links && [...a.links].sort(byLinkId),
+        b.links && [...b.links].sort(byLinkId),
+      )
+    )
+      return false
+
+    for (const key of ['floatingLinks', 'reroutes', 'groups', 'subgraphs']) {
       if (!_.isEqual(a[key], b[key])) {
         return false
       }
     }
 
-    return true
+    return _.isEqual(
+      comparableSubgraphDefinitions(a.definitions),
+      comparableSubgraphDefinitions(b.definitions),
+    )
   }
 }

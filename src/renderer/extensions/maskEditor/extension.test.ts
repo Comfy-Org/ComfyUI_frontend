@@ -1,21 +1,16 @@
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 
-import {
-  buildStructuredMenu,
-  convertContextMenuToOptions
-} from '@/composables/graph/contextMenuConverter'
-import type { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import type {
   IContextMenuValue,
-  LGraphCanvas
+  LGraphCanvas,
 } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ContextMenuDivElement } from '@/lib/litegraph/src/types/contextMenu'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import type { useMaskEditor } from '@/renderer/extensions/maskEditor/composables/useMaskEditor'
 import { ComfyApp, app } from '@/scripts/app'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
-import { filterUnavailableCoreMediaMenuActions } from '@/utils/coreMediaMenuActionUtils'
 
 vi.mock(import('@/scripts/app'))
 
@@ -26,9 +21,9 @@ vi.mock(
   () => ({
     useMaskEditor: () =>
       fromPartial<ReturnType<typeof useMaskEditor>>({
-        openMaskEditor: openMaskEditorMock
-      })
-  })
+        openMaskEditor: openMaskEditorMock,
+      }),
+  }),
 )
 
 const { maskEditorExtension: ext } = await import('./extension')
@@ -36,7 +31,7 @@ const canvas = fromPartial<LGraphCanvas>({})
 const nodeData = fromPartial<ComfyNodeDef>({ name: 'LoadImage' })
 
 async function registerNodeType(
-  original?: LGraphNode['getExtraMenuOptions']
+  original?: LGraphNode['getExtraMenuOptions'],
 ): Promise<typeof LGraphNode> {
   class TestNode extends LGraphNode {}
   if (original) TestNode.prototype.getExtraMenuOptions = original
@@ -47,7 +42,7 @@ async function registerNodeType(
 
 function menuOptions(
   nodeType: typeof LGraphNode,
-  node: LGraphNode
+  node: LGraphNode,
 ): (IContextMenuValue | null)[] {
   const options: (IContextMenuValue | null)[] = []
   assert.exists(nodeType.prototype.getExtraMenuOptions)
@@ -84,32 +79,17 @@ describe('Comfy.MaskEditor getExtraMenuOptions', () => {
     expect(openMaskEditorMock).toHaveBeenCalledWith(node)
   })
 
-  it('keeps preview-only image nodes editable through the Vue menu', async () => {
+  it('keeps preview-only image nodes editable through the legacy menu', async () => {
     const nodeType = await registerNodeType()
     const node = createMockLGraphNode({ previewMediaType: 'image', imgs: [] })
-    const options = buildStructuredMenu(
-      convertContextMenuToOptions(menuOptions(nodeType, node), node),
-      'Extensions'
-    )
+    const options = menuOptions(nodeType, node)
 
-    expect(options.map((option) => option.label)).toEqual([
-      'Open in MaskEditor | Image Canvas'
+    expect(options.map((option) => option?.content)).toEqual([
+      'Open in MaskEditor | Image Canvas',
     ])
-    options[0].action?.()
+    const menuElement: ContextMenuDivElement = document.createElement('div')
+    await options[0]?.callback?.call(menuElement)
     expect(openMaskEditorMock).toHaveBeenCalledWith(node)
-  })
-
-  it('marks the item as a preview action', async () => {
-    const nodeType = await registerNodeType()
-    const items = menuOptions(nodeType, imageNode())
-
-    expect(items).toHaveLength(1)
-    expect(
-      filterUnavailableCoreMediaMenuActions(items, new Set(['preview']))
-    ).toEqual([])
-    expect(
-      filterUnavailableCoreMediaMenuActions(items, new Set(['input']))
-    ).toEqual(items)
   })
 
   it('appends after the existing handler and keeps its return value', async () => {
@@ -117,7 +97,7 @@ describe('Comfy.MaskEditor getExtraMenuOptions', () => {
     const original = vi.fn(function (
       this: LGraphNode,
       _canvas: LGraphCanvas,
-      options: (IContextMenuValue | null)[]
+      options: (IContextMenuValue | null)[],
     ) {
       options.push({ content: 'Core' })
       return originalResult
@@ -130,13 +110,13 @@ describe('Comfy.MaskEditor getExtraMenuOptions', () => {
     const result = nodeType.prototype.getExtraMenuOptions.call(
       node,
       canvas,
-      options
+      options,
     )
 
     expect(original.mock.contexts[0]).toBe(node)
     expect(options.map((item) => item?.content)).toEqual([
       'Core',
-      'Open in MaskEditor | Image Canvas'
+      'Open in MaskEditor | Image Canvas',
     ])
     expect(result).toBe(originalResult)
   })

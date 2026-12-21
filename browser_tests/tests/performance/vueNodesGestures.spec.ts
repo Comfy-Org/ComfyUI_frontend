@@ -1,31 +1,32 @@
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import {
+  centerOnGraph,
+  measureLoad,
+  reportPerf,
+} from '@e2e/fixtures/helpers/PanZoomPerfHelper'
 import type { PerfMeasurement } from '@e2e/fixtures/helpers/PerformanceHelper'
+import { createChainWorkflow } from '@e2e/fixtures/utils/chainWorkflow'
 import {
   measureNodeNudges,
   measureNodeSelect,
   measurePanFlicks,
   measureZoomFlicks,
-  measureZoomSteps
+  measureZoomSteps,
 } from '@e2e/fixtures/utils/gesturePerf'
-import {
-  centerOnGraph,
-  measureLoad,
-  reportPerf
-} from '@e2e/fixtures/helpers/PanZoomPerfHelper'
-import { createChainWorkflow } from '@e2e/fixtures/utils/chainWorkflow'
 
 const NODE_COUNT = 1000
 const TEST_TIMEOUT_MS = 600_000
 const MID_SCALE = 0.5
 const FAR_SCALE = 0.2
 const ACTUAL_SIZE_SCALE = 1
+const GRID_SPACING = 10
 
 function defineGestureTest(renderer: 'vue' | 'litegraph') {
   test(`${renderer} ${NODE_COUNT} nodes`, async ({ comfyPage }) => {
     const prefix = `${renderer}-${NODE_COUNT}`
     const measure = (
       scenario: string,
-      run: (name: string) => Promise<PerfMeasurement>
+      run: (name: string) => Promise<PerfMeasurement>,
     ) =>
       test.step(scenario, async () => {
         const name = `${prefix}-${scenario.replaceAll(' ', '-')}`
@@ -33,19 +34,19 @@ function defineGestureTest(renderer: 'vue' | 'litegraph') {
       })
 
     await measure('load', (name) =>
-      measureLoad(comfyPage, name, createChainWorkflow(NODE_COUNT), renderer)
+      measureLoad(comfyPage, name, createChainWorkflow(NODE_COUNT), renderer),
     )
     await comfyPage.expectNodeCount(NODE_COUNT)
 
     await centerOnGraph(comfyPage, MID_SCALE)
     await measure('zoom flick mid', (name) =>
-      measureZoomFlicks(comfyPage, name)
+      measureZoomFlicks(comfyPage, name),
     )
     await measure('pan flick mid', (name) => measurePanFlicks(comfyPage, name))
 
     await centerOnGraph(comfyPage, FAR_SCALE)
     await measure('zoom flick far', (name) =>
-      measureZoomFlicks(comfyPage, name)
+      measureZoomFlicks(comfyPage, name),
     )
     await measure('pan flick far', (name) => measurePanFlicks(comfyPage, name))
 
@@ -56,7 +57,11 @@ function defineGestureTest(renderer: 'vue' | 'litegraph') {
   })
 }
 
-test.use({ trace: 'off', video: 'off' })
+test.use({
+  trace: 'off',
+  video: 'off',
+  initialSettings: { 'Comfy.SnapToGrid.GridSize': GRID_SPACING },
+})
 
 test.describe('Vue nodes gestures', { tag: ['@perf', '@vue-nodes'] }, () => {
   test.setTimeout(TEST_TIMEOUT_MS)

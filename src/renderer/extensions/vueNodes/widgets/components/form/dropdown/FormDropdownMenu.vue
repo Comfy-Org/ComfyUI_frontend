@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import type { CSSProperties } from 'vue'
-import { computed, toValue } from 'vue'
-
-import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
-
 import type {
   FilterOption,
   OwnershipFilterOption,
-  OwnershipOption
-} from '@/platform/assets/types/filterTypes'
+  OwnershipOption,
+} from '@comfyorg/assets-core/filtering'
+import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
+import type { CSSProperties } from 'vue'
+import { computed, toValue, useTemplateRef } from 'vue'
+
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 
@@ -16,6 +15,11 @@ import FormDropdownMenuActions from './FormDropdownMenuActions.vue'
 import FormDropdownMenuFilter from './FormDropdownMenuFilter.vue'
 import FormDropdownMenuItem from './FormDropdownMenuItem.vue'
 import type { FormDropdownItem, LayoutMode, SortOption } from './types'
+import {
+  THUMBNAIL_SIZE,
+  useThumbnailZoom,
+  zoomThumbnail,
+} from './useThumbnailZoom'
 
 interface Props {
   items: MaybePaged<FormDropdownItem>
@@ -29,6 +33,7 @@ interface Props {
   baseModelOptions?: FilterOption[]
   candidateIndex?: number
   candidateLabel?: string
+  hasThumbnailSizes?: boolean
 }
 
 const {
@@ -42,7 +47,8 @@ const {
   showBaseModelFilter,
   baseModelOptions,
   candidateIndex = -1,
-  candidateLabel
+  candidateLabel,
+  hasThumbnailSizes,
 } = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'item-click', item: FormDropdownItem, index: number): void
@@ -52,69 +58,87 @@ const emit = defineEmits<{
 
 const filterSelected = defineModel<string>('filterSelected')
 const layoutMode = defineModel<LayoutMode>('layoutMode')
+const thumbnailSize = defineModel<number>('thumbnailSize', {
+  default: THUMBNAIL_SIZE.default,
+})
 const sortSelected = defineModel<string>('sortSelected')
 const searchQuery = defineModel<string>('searchQuery')
 const ownershipSelected = defineModel<OwnershipOption>('ownershipSelected')
 const baseModelSelected = defineModel<Set<string>>('baseModelSelected')
 
 type LayoutConfig = {
-  maxColumns: number
+  columns: string
   itemHeight: number
-  itemWidth: number
   gap: string
+}
+
+function tracksOf(width: number): string {
+  return `repeat(auto-fill, minmax(min(${width}px, 100%), 1fr))`
 }
 
 const LAYOUT_CONFIGS: Record<LayoutMode, LayoutConfig> = {
   grid: {
-    maxColumns: 4,
+    columns: tracksOf(THUMBNAIL_SIZE.default),
     itemHeight: 120,
-    itemWidth: 89,
-    gap: 'var(--spacing-4) var(--spacing-2)'
+    gap: 'calc(var(--spacing) * 4) calc(var(--spacing) * 2)',
   },
   list: {
-    maxColumns: 1,
+    columns: 'minmax(0, 1fr)',
     itemHeight: 64,
-    itemWidth: 380,
-    gap: 'var(--spacing-2)'
+    gap: 'calc(var(--spacing) * 2)',
   },
   'list-small': {
-    maxColumns: 1,
+    columns: 'minmax(0, 1fr)',
     itemHeight: 40,
-    itemWidth: 380,
-    gap: 'var(--spacing-1)'
-  }
+    gap: 'var(--spacing)',
+  },
 }
 
-const layoutConfig = computed<LayoutConfig>(
-  () => LAYOUT_CONFIGS[layoutMode.value ?? 'grid']
+const isZoomable = computed(
+  () => !!hasThumbnailSizes && layoutMode.value === 'grid',
 )
+
+const layoutConfig = computed<LayoutConfig>(() => {
+  if (!isZoomable.value) return LAYOUT_CONFIGS[layoutMode.value ?? 'grid']
+  const tileWidth = zoomThumbnail(thumbnailSize.value, 1)
+  return {
+    ...LAYOUT_CONFIGS.grid,
+    columns: tracksOf(tileWidth),
+  }
+})
 
 const gridStyle = computed<CSSProperties>(() => ({
   display: 'grid',
+  gridTemplateColumns: layoutConfig.value.columns,
   gap: layoutConfig.value.gap,
   padding: '1rem',
-  width: '100%'
+  width: '100%',
 }))
 
 const menuItems = computed(() => pagedItems(items))
 const hasMore = computed(() => isPaged(items) && toValue(items.hasMore))
+const revealIndex = computed(() =>
+  searchQuery.value ? candidateIndex : menuItems.value.findIndex(isSelected),
+)
 const isLoadingMore = computed(() => isPaged(items) && toValue(items.isLoading))
 
 function loadMore() {
   return isPaged(items) ? items.loadMore() : undefined
 }
 
-const onWheel = (event: WheelEvent) => {
-  if (event.ctrlKey || event.metaKey) event.preventDefault()
-}
+useThumbnailZoom(
+  useTemplateRef<HTMLElement>('menuRoot'),
+  thumbnailSize,
+  () => isZoomable.value,
+)
 </script>
 
 <template>
   <div
-    class="flex h-[640px] w-103 flex-col rounded-lg bg-node pt-4 outline -outline-offset-1 outline-node-border"
+    ref="menuRoot"
+    class="flex min-h-0 flex-1 flex-col rounded-lg bg-node py-4 outline -outline-offset-1 outline-node-border"
     data-capture-wheel="true"
     data-testid="form-dropdown-menu"
-    @wheel="onWheel"
   >
     <FormDropdownMenuFilter
       v-if="filterOptions.length > 0"
@@ -129,6 +153,8 @@ const onWheel = (event: WheelEvent) => {
       v-model:search-query="searchQuery"
       v-model:ownership-selected="ownershipSelected"
       v-model:base-model-selected="baseModelSelected"
+      v-model:thumbnail-size="thumbnailSize"
+      :has-thumbnail-sizes
       :sort-options
       :show-ownership-filter
       :ownership-options
@@ -152,10 +178,9 @@ const onWheel = (event: WheelEvent) => {
       :key="layoutMode"
       :items="menuItems"
       :grid-style
-      :max-columns="layoutConfig.maxColumns"
       :default-item-height="layoutConfig.itemHeight"
-      :default-item-width="layoutConfig.itemWidth"
       :buffer-rows="2"
+      :reveal-index
       class="mt-2 min-h-0 flex-1"
       :on-load-more="loadMore"
       :can-load-more="hasMore"

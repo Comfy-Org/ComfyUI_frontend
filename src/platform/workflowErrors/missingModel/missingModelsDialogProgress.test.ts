@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { MissingModelDownloadState } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import {
   missingModelsDialogPhase,
-  missingModelsReceivedBytes
+  missingModelsReceivedBytes,
 } from '@/platform/workflowErrors/missingModel/missingModelsDialogProgress'
 import type { MissingModelDownload } from '@/platform/workflowErrors/missingModel/missingModelsDialogProgress'
 
@@ -18,13 +18,13 @@ function downloading(receivedBytes: number | null): MissingModelDownloadState {
     paused: false,
     receivedBytes,
     totalBytes: null,
-    fraction: null
+    fraction: null,
   }
 }
 
 function download(
   state: MissingModelDownloadState,
-  size?: number
+  size?: number,
 ): MissingModelDownload {
   return { state, size }
 }
@@ -36,23 +36,23 @@ describe(missingModelsDialogPhase, () => {
     {
       name: 'one running while another failed',
       states: [downloading(10), failed],
-      phase: 'downloading'
+      phase: 'downloading',
     },
     { name: 'every model downloaded', states: [done, done], phase: 'ready' },
     {
       name: 'one failed, none running',
       states: [done, failed],
-      phase: 'failed'
+      phase: 'failed',
     },
     {
       name: 'one cancelled back to idle',
       states: [done, idle],
-      phase: 'offer'
+      phase: 'offer',
     },
-    { name: 'no downloadable models', states: [], phase: 'offer' }
+    { name: 'no downloadable models', states: [], phase: 'offer' },
   ] as const)('is $phase when $name', ({ states, phase }) => {
     expect(
-      missingModelsDialogPhase(states.map((state) => download(state)))
+      missingModelsDialogPhase(states.map((state) => download(state))),
     ).toBe(phase)
   })
 })
@@ -63,20 +63,20 @@ describe(missingModelsReceivedBytes, () => {
       missingModelsReceivedBytes([
         download(done, 300),
         download(downloading(50), 200),
-        download(idle, 500)
-      ])
+        download(idle, 500),
+      ]),
     ).toEqual({ received: 350, total: 1000 })
   })
 
   it('is unknown while any model has no known size', () => {
     expect(
-      missingModelsReceivedBytes([download(done, 300), download(idle)])
+      missingModelsReceivedBytes([download(done, 300), download(idle)]),
     ).toBeUndefined()
   })
 
   it('never reports more than the total', () => {
     expect(
-      missingModelsReceivedBytes([download(downloading(900), 100)])
+      missingModelsReceivedBytes([download(downloading(900), 100)]),
     ).toEqual({ received: 100, total: 100 })
   })
 })

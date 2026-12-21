@@ -1,21 +1,21 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
+import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { retry } from 'es-toolkit'
 import { cloneDeep } from 'es-toolkit/compat'
-import { createEventHook, until, useAsyncState } from '@vueuse/core'
 import { compare, valid } from 'semver'
 import { ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { CANVAS_NAVIGATION_PRESETS } from './canvasNavigation'
 import type { SettingParams, Settings } from './types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { SettingChangedMetadata } from '@comfyorg/telemetry/types'
 
 export const getSettingInfo = (setting: SettingParams) => {
   const parts = setting.category || setting.id.split('.')
   return {
     category: parts[0] ?? 'Other',
-    subCategory: parts[1] ?? 'Other'
+    subCategory: parts[1] ?? 'Other',
   }
 }
 
@@ -35,6 +35,7 @@ type RevertibleSettingId =
   | 'Comfy.Extension.Disabled'
   | 'Comfy.Extension.DisabledPacks'
   | 'Comfy.AgentPanel.OnboardedScopes'
+  | 'Comfy.Templates.HasOpenedLibrary'
 
 export type SettingWriteOutcome =
   | { status: 'saved' | 'unchanged' }
@@ -43,7 +44,7 @@ export type SettingWriteOutcome =
   | { status: 'unconfirmed'; cause: unknown }
 
 const PRE_STORAGE_REFUSAL_STATUSES = new Set([
-  400, 404, 405, 413, 414, 415, 422, 431
+  400, 404, 405, 413, 414, 415, 422, 431,
 ])
 
 function resolveDefaultValue<T>(value: T | (() => T)): T {
@@ -52,7 +53,7 @@ function resolveDefaultValue<T>(value: T | (() => T)): T {
 
 function tryMigrateDeprecatedValue(
   setting: SettingParams | undefined,
-  value: unknown
+  value: unknown,
 ) {
   return setting?.migrateDeprecatedValue?.(value) ?? value
 }
@@ -70,7 +71,7 @@ function tryMigrateDeprecatedValue(
 async function callHandler(
   setting: SettingParams | undefined,
   newValue: unknown,
-  oldValue: unknown
+  oldValue: unknown,
 ) {
   try {
     await setting?.onChange?.(newValue, oldValue)
@@ -83,7 +84,7 @@ async function onChange(
   setting: SettingParams | undefined,
   newValue: unknown,
   oldValue: unknown,
-  notify: (change: SettingChange) => void
+  notify: (change: SettingChange) => void,
 ) {
   // Started before notifying so extensions keep observing the change at the
   // same point, but awaited afterwards: a handler that cascades into other
@@ -109,7 +110,7 @@ async function persistMigration(write: () => Promise<unknown>) {
   } catch (error) {
     console.warn(
       '[settings] Failed to persist migration; retrying on next load',
-      error
+      error,
     )
   }
 }
@@ -117,7 +118,7 @@ async function persistMigration(write: () => Promise<unknown>) {
 function settingChangedEvent<K extends keyof Settings>(
   setting: SettingParams | undefined,
   key: K,
-  applied: AppliedSetting<Settings[K]>
+  applied: AppliedSetting<Settings[K]>,
 ): SettingChangedMetadata | undefined {
   if (!setting) return undefined
 
@@ -131,7 +132,7 @@ function settingChangedEvent<K extends keyof Settings>(
     ? {
         setting_id: key,
         previous_value: applied.previousValue,
-        new_value: applied.newValue
+        new_value: applied.newValue,
       }
     : { setting_id: key }
 }
@@ -141,7 +142,7 @@ export interface SettingPersistence {
   getSettings(options: { skipStatusRetry: boolean }): Promise<Partial<Settings>>
   storeSetting(
     id: keyof Settings,
-    value: Settings[keyof Settings]
+    value: Settings[keyof Settings],
   ): Promise<Response>
   storeSettings(settings: Partial<Settings>): Promise<unknown>
 }
@@ -158,17 +159,18 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   const settingsById = ref<Record<string, SettingParams>>({})
   const latestWrite = new Map<keyof Settings, number>()
   const settingChanged = createEventHook<SettingChange>()
+  let backgroundWriteFailureReported = false
 
   const {
     isReady,
     isLoading,
     error,
-    execute: loadSettingValues
+    execute: loadSettingValues,
   } = useAsyncState(
     async () => {
       if (Object.keys(settingsById.value).length) {
         throw new Error(
-          'Setting values must be loaded before any setting is registered.'
+          'Setting values must be loaded before any setting is registered.',
         )
       }
       settingValues.value = await retry(
@@ -176,8 +178,8 @@ export function settingStoreSetup(persistence: SettingPersistence) {
         {
           retries: 3,
           delay: (attempt) => Math.min(1000 * Math.pow(2, attempt), 8000),
-          shouldRetry: (error) => !isSessionEnded(error)
-        }
+          shouldRetry: (error) => !isSessionEnded(error),
+        },
       )
       await migrateZoomThresholdToFontSize()
       await migrateCanvasNavigationOverrides()
@@ -189,10 +191,10 @@ export function settingStoreSetup(persistence: SettingPersistence) {
         if (isSessionEnded(error)) return
         reportError(error, {
           surface: 'platform',
-          errorType: 'error_loading_settings'
+          errorType: 'error_loading_settings',
         })
-      }
-    }
+      },
+    },
   )
 
   async function load(): Promise<void> {
@@ -221,12 +223,12 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    */
   async function applySettingLocally<K extends keyof Settings>(
     key: K,
-    value: Settings[K]
+    value: Settings[K],
   ): Promise<AppliedSetting<Settings[K]> | undefined> {
     const clonedValue = cloneDeep(value)
     const newValue = tryMigrateDeprecatedValue(
       settingsById.value[key],
-      clonedValue
+      clonedValue,
     )
     const oldValue = get(key)
     if (newValue === oldValue) return undefined
@@ -240,21 +242,21 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       settingsById.value[key],
       newValue,
       oldValue,
-      settingChanged.trigger
+      settingChanged.trigger,
     )
 
     if (latestWrite.get(key) !== writeToken) return undefined
     return {
       previousValue: oldValue,
       newValue: typedNewValue,
-      writeToken
+      writeToken,
     }
   }
 
   async function revertSettingLocally<K extends keyof Settings>(
     key: K,
     hadValue: boolean,
-    applied: AppliedSetting<Settings[K]>
+    applied: AppliedSetting<Settings[K]>,
   ) {
     if (latestWrite.get(key) !== applied.writeToken) return
     if (hadValue) settingValues.value[key] = applied.previousValue
@@ -263,13 +265,13 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       settingsById.value[key],
       applied.previousValue,
       applied.newValue,
-      settingChanged.trigger
+      settingChanged.trigger,
     )
   }
 
   async function setWithOutcome<K extends RevertibleSettingId>(
     key: K,
-    value: Settings[K]
+    value: Settings[K],
   ): Promise<SettingWriteOutcome> {
     const hadValue = exists(key)
     const applied = await applySettingLocally(key, value)
@@ -282,19 +284,45 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       return { status: 'unconfirmed', cause }
     }
 
-    if (!response.ok) {
-      const status = PRE_STORAGE_REFUSAL_STATUSES.has(response.status)
-        ? 'refused'
-        : 'indeterminate'
-      if (status === 'refused') {
-        await revertSettingLocally(key, hadValue, applied)
-      }
-      return {
-        status,
-        statusCode: response.status,
-        statusText: response.statusText
-      }
+    if (!response.ok) return settleFailedWrite(key, hadValue, applied, response)
+
+    const event = settingChangedEvent(settingsById.value[key], key, applied)
+    if (event) useTelemetry()?.trackSettingChanged(event)
+    return { status: 'saved' }
+  }
+
+  async function settleFailedWrite<K extends keyof Settings>(
+    key: K,
+    hadValue: boolean,
+    applied: AppliedSetting<Settings[K]>,
+    response: Response,
+  ): Promise<SettingWriteOutcome> {
+    const status = PRE_STORAGE_REFUSAL_STATUSES.has(response.status)
+      ? 'refused'
+      : 'indeterminate'
+    if (status === 'refused') await revertSettingLocally(key, hadValue, applied)
+    return {
+      status,
+      statusCode: response.status,
+      statusText: response.statusText,
     }
+  }
+
+  /**
+   * Set a setting value, reverting it when the server refuses the save.
+   * @param key - The key of the setting to set.
+   * @param value - The value to set.
+   * @returns Whether the server saved the value.
+   */
+  async function set<K extends keyof Settings>(
+    key: K,
+    value: Settings[K],
+  ): Promise<SettingWriteOutcome> {
+    const hadValue = exists(key)
+    const applied = await applySettingLocally(key, value)
+    if (applied === undefined) return { status: 'unchanged' }
+    const response = await persistence.storeSetting(key, applied.newValue)
+    if (!response.ok) return settleFailedWrite(key, hadValue, applied, response)
 
     const event = settingChangedEvent(settingsById.value[key], key, applied)
     if (event) useTelemetry()?.trackSettingChanged(event)
@@ -302,17 +330,46 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   }
 
   /**
-   * Set a setting value.
-   * @param key - The key of the setting to set.
-   * @param value - The value to set.
+   * Set a setting value without awaiting the save; the first failed save on
+   * the page is reported as a warning and none escapes as a rejection.
    */
-  async function set<K extends keyof Settings>(key: K, value: Settings[K]) {
-    const applied = await applySettingLocally(key, value)
-    if (applied === undefined) return
-    await persistence.storeSetting(key, applied.newValue)
+  function setInBackground<K extends keyof Settings>(
+    key: K,
+    value: Settings[K],
+  ): void {
+    set(key, value).then(
+      (outcome) => {
+        if (outcome.status !== 'indeterminate' || outcome.statusCode === 401)
+          return
+        reportBackgroundWriteFailure(
+          key,
+          new Error(
+            `Setting save returned ${outcome.statusCode} ${outcome.statusText}`.trimEnd(),
+          ),
+          { status_code: outcome.statusCode },
+        )
+      },
+      (error: unknown) => {
+        if (isSessionEnded(error)) return
+        reportBackgroundWriteFailure(key, error)
+      },
+    )
+  }
 
-    const event = settingChangedEvent(settingsById.value[key], key, applied)
-    if (event) useTelemetry()?.trackSettingChanged(event)
+  function reportBackgroundWriteFailure(
+    key: keyof Settings,
+    error: unknown,
+    tags: Record<string, number> = {},
+  ): void {
+    if (backgroundWriteFailureReported) return
+    backgroundWriteFailureReported = true
+    reportError(error, {
+      surface: 'platform',
+      errorType: 'failure_writing_setting',
+      level: 'warning',
+      sentryMode: 'once_per_page',
+      tags: { setting: key, ...tags },
+    })
   }
 
   /**
@@ -358,7 +415,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * @returns The setting.
    */
   function getSettingById<K extends keyof Settings>(
-    key: K
+    key: K,
   ): SettingParams<Settings[K]> | undefined {
     return settingsById.value[key] as SettingParams<Settings[K]> | undefined
   }
@@ -369,7 +426,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
    * @returns The default value of the setting.
    */
   function getDefaultValue<K extends keyof Settings>(
-    key: K
+    key: K,
   ): Settings[K] | undefined {
     // Assertion: settingsById is not typed.
     const param = getSettingById(key)
@@ -383,7 +440,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
 
   function getVersionedDefaultValue<
     K extends keyof Settings,
-    TValue = Settings[K]
+    TValue = Settings[K],
   >(key: K, param: SettingParams<TValue> | undefined): TValue | null {
     // get default versioned value, skipping if the key is 'Comfy.InstalledVersion' to prevent infinite loop
     const defaultsByInstallVersion = param?.defaultsByInstallVersion
@@ -392,7 +449,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
 
       if (installedVersion) {
         const sortedVersions = Object.keys(defaultsByInstallVersion).sort(
-          (a, b) => compare(b, a)
+          (a, b) => compare(b, a),
         )
 
         for (const version of sortedVersions) {
@@ -438,8 +495,8 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       Object.assign(settingValues.value, {
         [setting.id]: tryMigrateDeprecatedValue(
           setting,
-          settingValues.value[setting.id]
-        )
+          settingValues.value[setting.id],
+        ),
       })
     }
     void onChange(setting, get(setting.id), undefined, settingChanged.trigger)
@@ -448,7 +505,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
   /**
    * A Navigation Mode preset stored before the Left Mouse Click Behavior and
    * Mouse Wheel Scroll settings shipped in 1.27.4 is the only record of that
-   * choice. Materialise the overrides it implies before anything can read
+   * choice. Materialize the overrides it implies before anything can read
    * their defaults, which describe a different preset and would otherwise
    * demote the stored mode to 'custom'.
    *
@@ -527,11 +584,12 @@ export function settingStoreSetup(persistence: SettingPersistence) {
     addSetting,
     applySettingLocally,
     set,
+    setInBackground,
     setWithOutcome,
     setMany,
     get,
     exists,
     getDefaultValue,
-    onSettingChanged: settingChanged.on
+    onSettingChanged: settingChanged.on,
   }
 }

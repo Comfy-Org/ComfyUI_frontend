@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core'
+import Button from '@comfyorg/design-system/button/Button'
+import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
 import { computed, watch } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
-import type { AgentFreeUseNoticeMetadata } from '@comfyorg/telemetry/types'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 import { AGENT_COST_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
 
 import { freeUseNoticeDismissedKey } from './freeUseNoticeDismissal'
@@ -13,10 +13,10 @@ const emit = defineEmits<{ notice: [metadata: AgentFreeUseNoticeMetadata] }>()
 const placement = 'near-composer' as const
 
 const { isAuthInitialized, resolvedUserInfo } = useCurrentUser()
-const dismissed = useLocalStorage(
+const dismissed = useSafeLocalStorage(
   () => freeUseNoticeDismissedKey(resolvedUserInfo.value?.id),
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 
 const visible = computed(() => isAuthInitialized.value && !dismissed.value)
@@ -26,7 +26,7 @@ watch(
   (onScreen) => {
     if (onScreen) emit('notice', { action: 'shown', placement })
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function onDismiss(): void {
@@ -44,7 +44,7 @@ function onDismiss(): void {
     class="flex items-start gap-3 rounded-lg bg-primary/30 px-4 py-3 text-foreground"
   >
     <p class="my-0 min-w-0 flex-1 text-sm/5">
-      {{ $t('agent.freeUseNotice') }}
+      {{ $t('agent.firstChatFreeNotice') }}
       <Button
         variant="link"
         size="unset"

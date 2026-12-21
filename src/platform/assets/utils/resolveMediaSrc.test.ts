@@ -1,8 +1,8 @@
+import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
+import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
-import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import { resolveMediaSrc } from '@/platform/assets/utils/assetUrlUtil'
 
 describe('resolveMediaSrc', () => {
@@ -10,7 +10,7 @@ describe('resolveMediaSrc', () => {
 
   function startWebSession(workspaceId: string | undefined) {
     release = provideWebSessionRequests(
-      fromPartial<WebSessionRequests>({ workspaceId: () => workspaceId })
+      fromPartial<WebSessionRequests>({ workspaceId: () => workspaceId }),
     )
   }
 
@@ -23,19 +23,19 @@ describe('resolveMediaSrc', () => {
 
   it('names the workspace on a relative assets content URL', () => {
     expect(resolveMediaSrc('/api/assets/abc/content')).toBe(
-      '/api/assets/abc/content?workspace_id=ws-1'
+      '/api/assets/abc/content?workspace_id=ws-1',
     )
   })
 
   it('keeps existing query params and does not double-prefix /api', () => {
     expect(resolveMediaSrc('/api/view?filename=a.mp4&type=output')).toBe(
-      '/api/view?filename=a.mp4&type=output&workspace_id=ws-1'
+      '/api/view?filename=a.mp4&type=output&workspace_id=ws-1',
     )
   })
 
   it('adds the /api prefix to a media route that lacks it', () => {
     expect(resolveMediaSrc('/view?filename=a.mp4')).toBe(
-      '/api/view?filename=a.mp4&workspace_id=ws-1'
+      '/api/view?filename=a.mp4&workspace_id=ws-1',
     )
   })
 
@@ -50,7 +50,7 @@ describe('resolveMediaSrc', () => {
     startWebSession(undefined)
 
     expect(resolveMediaSrc('/api/assets/abc/content')).toBe(
-      '/api/assets/abc/content'
+      '/api/assets/abc/content',
     )
   })
 
@@ -59,13 +59,13 @@ describe('resolveMediaSrc', () => {
     release = undefined
 
     expect(resolveMediaSrc('/api/assets/abc/content')).toBe(
-      '/api/assets/abc/content'
+      '/api/assets/abc/content',
     )
   })
 
   it('keeps a fragment after the workspace_id param', () => {
     expect(resolveMediaSrc('/api/assets/abc/content#t=10')).toBe(
-      '/api/assets/abc/content?workspace_id=ws-1#t=10'
+      '/api/assets/abc/content?workspace_id=ws-1#t=10',
     )
   })
 
@@ -73,9 +73,11 @@ describe('resolveMediaSrc', () => {
     const { origin } = window.location
 
     expect(
-      resolveMediaSrc(`${origin}/api/assets/abc/content?disposition=inline#t=2`)
+      resolveMediaSrc(
+        `${origin}/api/assets/abc/content?disposition=inline#t=2`,
+      ),
     ).toBe(
-      `${origin}/api/assets/abc/content?disposition=inline&workspace_id=ws-1#t=2`
+      `${origin}/api/assets/abc/content?disposition=inline&workspace_id=ws-1#t=2`,
     )
   })
 
@@ -98,7 +100,7 @@ describe('resolveMediaSrc', () => {
     'http://localhost:8188/api/view?filename=a.mp4',
     'blob:http://localhost/1234',
     'data:video/mp4;base64,AAAA',
-    '//cdn.example.com/api/view?filename=a.mp4'
+    '//cdn.example.com/api/view?filename=a.mp4',
   ])('leaves %s untouched', (url) => {
     expect(resolveMediaSrc(url)).toBe(url)
   })
@@ -107,7 +109,7 @@ describe('resolveMediaSrc', () => {
     'leaves the non-media route %s untouched',
     (url) => {
       expect(resolveMediaSrc(url)).toBe(url)
-    }
+    },
   )
 
   it.for([undefined, ''])('returns an empty string for %j', (url) => {

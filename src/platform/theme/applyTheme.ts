@@ -2,7 +2,7 @@ import type { Theme } from '@comfyorg/theme-core/resolveTheme'
 import { usesThemeAliases } from '@comfyorg/theme-core/resolveTheme'
 import {
   comfyBaseSchema,
-  themeSchema
+  themeSchema,
 } from '@comfyorg/theme-core/themePresetSchema'
 
 import { LGraphCanvas, LiteGraph } from '@/lib/litegraph/src/litegraph'
@@ -20,7 +20,7 @@ const THEME_ALIASED_LEGACY_KEYS: ReadonlySet<string> = new Set([
   'content-bg',
   'content-fg',
   'content-hover-bg',
-  'content-hover-fg'
+  'content-hover-fg',
 ])
 
 type ThemeTarget = {
@@ -38,7 +38,7 @@ function applyCssTokens(theme: Theme, style: CSSStyleDeclaration) {
   }
   style.setProperty(
     '--node-widget-gap',
-    `${theme.preset.colors.litegraph_base.NODE_WIDGET_GAP}px`
+    `${theme.preset.colors.litegraph_base.NODE_WIDGET_GAP}px`,
   )
   style.colorScheme = theme.colorScheme
 }
@@ -56,47 +56,42 @@ function applyLegacyCssVars(theme: Theme, target: ThemeTarget) {
       target.style.setProperty(`--${key}`, value)
     }
   }
-  if (target.backgroundImage) {
-    target.style.setProperty('--bg-img', `url('${target.backgroundImage}')`)
-  } else {
-    target.style.removeProperty('--bg-img')
-  }
 }
 
 function applyLiteGraphGlobals(theme: Theme) {
-  const { NODE_LIGHTNESS, ...values } = theme.preset.colors.litegraph_base
+  const { NODE_LIGHTNESS, LINK_STYLE, ...values } =
+    theme.preset.colors.litegraph_base
   if (typeof values.NODE_DEFAULT_SHAPE === 'string') {
     console.warn(
       `litegraph_base.NODE_DEFAULT_SHAPE only accepts [${[
         LiteGraph.BOX_SHAPE,
         LiteGraph.ROUND_SHAPE,
-        LiteGraph.CARD_SHAPE
-      ].join(', ')}] but got ${values.NODE_DEFAULT_SHAPE}`
+        LiteGraph.CARD_SHAPE,
+      ].join(', ')}] but got ${values.NODE_DEFAULT_SHAPE}`,
     )
   }
   Object.assign(LiteGraph, {
     ...values,
     nodeLightness: NODE_LIGHTNESS,
+    linkStyle: LINK_STYLE,
     NODE_DEFAULT_SHAPE:
       typeof values.NODE_DEFAULT_SHAPE === 'string'
         ? LiteGraph.ROUND_SHAPE
-        : values.NODE_DEFAULT_SHAPE
+        : values.NODE_DEFAULT_SHAPE,
   })
 }
 
 function applyCanvasColors(
   theme: Theme,
   canvas: LGraphCanvas,
-  backgroundImage?: string
+  wallpaper: string,
 ) {
   canvas.node_title_color = theme.canvas.nodeTitleColor
   canvas.default_link_color = theme.canvas.linkColor
-  if (backgroundImage) {
-    canvas.clear_background_color = 'transparent'
-  } else {
-    canvas.background_image = theme.canvas.backgroundImage
-    canvas.clear_background_color = theme.canvas.clearBackgroundColor
-  }
+  canvas.background_image = wallpaper ? '' : theme.canvas.backgroundImage
+  canvas.clear_background_color = wallpaper
+    ? 'transparent'
+    : theme.canvas.clearBackgroundColor
   canvas._pattern = undefined
 }
 
@@ -116,9 +111,16 @@ function applyDataTypeColors(theme: Theme, target: ThemeTarget) {
 }
 
 export function applyTheme(theme: Theme, target: ThemeTarget) {
+  const wallpaper =
+    target.backgroundImage ||
+    (theme.canvas.backgroundMode === 'cover'
+      ? theme.canvas.backgroundImage
+      : '')
+  if (wallpaper) target.style.setProperty('--bg-img', `url('${wallpaper}')`)
+  else target.style.removeProperty('--bg-img')
   if (target.canvas) {
     applyLiteGraphGlobals(theme)
-    applyCanvasColors(theme, target.canvas, target.backgroundImage)
+    applyCanvasColors(theme, target.canvas, wallpaper)
   }
   applyCssTokens(theme, target.style)
   applyDataTypeColors(theme, target)

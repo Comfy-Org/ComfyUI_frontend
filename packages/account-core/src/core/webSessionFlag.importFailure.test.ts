@@ -8,15 +8,15 @@ vi.mock(import('./requestAuth'), () => {
 
 it('is off, without sending the credentialed read, when the client header fails to load', async () => {
   const fetchImpl = vi.fn<typeof fetch>(
-    async () => new Response(JSON.stringify({ unified_web_session: true }))
+    async () => new Response(JSON.stringify({ unified_web_session: true })),
   )
 
   await expect(
     resolveUnifiedWebSession({
       cloudBaseUrl: 'https://cloud.example',
       fetchImpl,
-      probe: async () => true
-    })
+      probe: async () => true,
+    }),
   ).resolves.toBe(false)
   expect(fetchImpl).not.toHaveBeenCalled()
 })
