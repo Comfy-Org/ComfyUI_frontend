@@ -2760,8 +2760,9 @@ export class LiveGraphApplier {
     const afterConfigurePromotedKeys = promotedInputKeys(node)
     if (
       Array.isArray(widgets) &&
-      (widgets.length !== afterConfigurePromotedKeys.length ||
-        !isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys))
+      (!isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys) ||
+        (widgets.length !== afterConfigurePromotedKeys.length &&
+          !this.docNamedHostEntries(node, widgets)))
     ) {
       this.reportHostWidgetDrift(
         node,
@@ -2839,18 +2840,70 @@ export class LiveGraphApplier {
   ): void {
     const promoted =
       this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
-    if (Array.isArray(widgets) && widgets.length !== promoted.length) {
-      this.reportHostWidgetDrift(node, widgets.length, promoted.length, mode)
+    const entries =
+      Array.isArray(widgets) && widgets.length !== promoted.length
+        ? this.docNamedHostEntries(node, widgets)
+        : hostWidgetEntries(promoted, widgets)
+    if (!entries) {
+      const count = Array.isArray(widgets) ? widgets.length : 0
+      this.reportHostWidgetDrift(node, count, promoted.length, mode)
       return
     }
     const keysAtEntry = promotedInputKeys(node)
     if (this.refusesRebuiltHostArray(node, widgets, keysAtEntry, mode)) return
-    for (const [name, value] of hostWidgetEntries(promoted, widgets)) {
+    for (const [name, value] of entries) {
       if (!isWidgetValue(value)) continue
       if (this.holdsLocalWrite(node, name, value)) continue
       this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
       this.applyHostWidget(node, name, value)
     }
+  }
+
+  private docPromotedNames(node: LGraphNode): readonly string[] | null {
+    const doc = this.frameDocs.at(-1)
+    if (!doc || !node.graph?.isRootGraph) return null
+    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
+      return null
+    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    if (!names || new Set(names).size !== names.length) return null
+    return names
+  }
+
+  /**
+   * Pairs a host array that is longer than the live promoted inputs by the
+   * document's promoted names, when the array has one value per document name
+   * and every live promoted input is one of those names. The document's
+   * definition can promote an input the live definition lacks (the Agent
+   * converts a template's legacy proxy entry into a new input; the tab keeps
+   * its own definition), and that value has no live widget to land on. An
+   * extra name the live definition declares but does not promote still
+   * refuses, because that input should have shown a widget.
+   */
+  private docNamedHostEntries(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): [string, unknown][] | null {
+    if (!node.isSubgraphNode()) return null
+    const live = promotedInputs(node)
+    const names = this.docPromotedNames(node)
+    if (!names || names.length !== widgets.length) return null
+    if (names.length <= live.length) return null
+    const liveNames = live.map((input) => input.name)
+    if (new Set(liveNames).size !== liveNames.length) return null
+    const declaredLive = new Set(
+      node.subgraph.inputs.map((input) => input.name),
+    )
+    const promotedLive = new Set(liveNames)
+    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+      return null
+    const indexByName = new Map(names.map((name, index) => [name, index]))
+    const entries: [string, unknown][] = []
+    for (const name of liveNames) {
+      const index = indexByName.get(name)
+      if (index === undefined) return null
+      entries.push([name, widgets[index]])
+    }
+    return entries
   }
 
   private docOrderedPromotedInputs(
@@ -2860,15 +2913,10 @@ export class LiveGraphApplier {
     if (!Array.isArray(widgets)) return null
     const live = promotedInputs(node)
     if (live.length !== widgets.length) return null
-    const doc = this.frameDocs.at(-1)
-    if (!doc || !node.graph?.isRootGraph) return null
-    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
-      return null
-    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    const names = this.docPromotedNames(node)
     if (!names || names.length !== live.length) return null
     const byName = new Map(live.map((input) => [input.name, input]))
-    if (byName.size !== live.length || new Set(names).size !== names.length)
-      return null
+    if (byName.size !== live.length) return null
     const ordered = names.flatMap((name) => byName.get(name) ?? [])
     return ordered.length === live.length ? ordered : null
   }
