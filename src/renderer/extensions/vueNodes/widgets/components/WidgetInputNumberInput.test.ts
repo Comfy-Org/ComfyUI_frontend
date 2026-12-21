@@ -43,10 +43,10 @@ function renderComponent(widgetId: WidgetId, modelValue: number | undefined) {
 }
 
 async function renderControlledComponent(
-  widget: SimplifiedWidget<number>,
+  widgetId: WidgetId,
   modelValue: number
 ) {
-  const result = renderComponent(widget, modelValue)
+  const result = renderComponent(widgetId, modelValue)
   await result.rerender({
     'onUpdate:modelValue': (value: number) =>
       result.rerender({ modelValue: value })
@@ -657,7 +657,7 @@ describe('WidgetInputNumberInput Large Integer Precision Handling', () => {
         37
       )
       await rerender({
-        widget: createNumberInputWidget(37, 'int', { ...bounds, step2: 1 })
+        widgetId: createNumberInputWidget(37, 'int', { ...bounds, step2: 1 })
       })
 
       await user.click(screen.getByTestId('widget-number-row'))
