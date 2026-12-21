@@ -48,14 +48,14 @@ test.describe(
       const before = await ref.getProperty<[number, number]>('pos')
 
       await test.step('drag the node by its drag-handle widget', async () => {
-        await node.dragHandle(node.widgetRow('drag-handle'), 120, 80)
+        await node.dragHandle(node.widgetRow('drag-handle'), 120, -80)
         await comfyPage.nextFrame()
       })
 
       const after = await ref.getProperty<[number, number]>('pos')
       const scale = await comfyPage.canvasOps.getScale()
       expect((after[0] - before[0]) * scale).toBeCloseTo(120, -1)
-      expect((after[1] - before[1]) * scale).toBeCloseTo(80, -1)
+      expect((after[1] - before[1]) * scale).toBeCloseTo(-80, -1)
     })
   },
 )
