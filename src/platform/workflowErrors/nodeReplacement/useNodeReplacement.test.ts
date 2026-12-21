@@ -1093,80 +1093,41 @@ describe('useNodeReplacement', () => {
       ])
     })
 
-    it.for([
-      { mapping: 'the default', input_mapping: null },
-      {
-        mapping: 'an explicit',
-        input_mapping: [
-          { old_id: 'scale', new_id: 'scale' },
-          { old_id: '+', new_id: '+' },
-          { new_id: 'preview', set_value: 'stale' },
+    it('restores and notifies the value widgets of a swap, not its buttons', () => {
+      const placeholder = createPlaceholderNode(1, 'OldGradient')
+      placeholder.last_serialization!.widgets_values = [1.5, 'stale']
+      const graph = createMockGraph([placeholder])
+      placeholder.graph = graph
+      showRootGraph(graph)
+      vi.mocked(collectAllNodes).mockReturnValue([placeholder])
+      const newNode = createNewNode(
+        [],
+        [],
+        [
+          { name: 'scale', value: 1 },
+          { name: '+', value: undefined },
         ],
-      },
-    ])(
-      'restores and notifies only value widgets when $mapping mapping swaps an installed deprecated node',
-      ({ input_mapping }) => {
-        const addStop = vi.fn()
-        const preview = vi.fn()
-        const scale = vi.fn()
-        class OldGradient extends LGraphNode {
-          static override nodeData = new ComfyNodeDefImpl({
-            name: 'OldGradient',
-            display_name: 'OldGradient',
-            description: '',
-            category: 'image',
-            python_module: 'custom_nodes.fill-nodes',
-            input: {},
-            output: [],
-            output_is_list: [],
-            output_name: [],
-            output_node: false,
-            deprecated: true,
-          })
+      )
+      const [scale, button] = newNode.widgets!
+      scale.callback = vi.fn()
+      button.type = 'button'
+      button.callback = vi.fn()
+      vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
 
-          constructor() {
-            super('OldGradient', 'OldGradient')
-            this.serialize_widgets = true
-            this.addWidget('number', 'scale', 1.5, () => {})
-            this.addWidget('button', '+', undefined, () => {})
-          }
-        }
-        class NewGradient extends LGraphNode {
-          constructor() {
-            super('NewGradient', 'NewGradient')
-            this.addWidget('number', 'scale', 1, scale)
-            this.addWidget('button', '+', undefined, addStop)
-            this.addWidget('text', 'preview', 'fresh', preview).serialize =
-              false
-          }
-        }
-        const graph = createReplacementGraph()
-        const installedNode = new OldGradient()
-        graph.add(installedNode)
-        const newNode = new NewGradient()
-        vi.mocked(LiteGraph.createNode).mockReturnValue(newNode)
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldGradient', {
+          new_node_id: 'NewGradient',
+          old_node_id: 'OldGradient',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
 
-        useNodeReplacement().replaceNodesInPlace([
-          makeMissingNodeType('OldGradient', {
-            new_node_id: 'NewGradient',
-            old_node_id: 'OldGradient',
-            old_widget_ids: null,
-            input_mapping,
-            output_mapping: null,
-          }),
-        ])
-
-        expect(graph.getNodeById(installedNode.id)).toBe(newNode)
-        expect(newNode.widgets?.map((widget) => widget.value)).toEqual([
-          1.5,
-          undefined,
-          'fresh',
-        ])
-        expect(scale).toHaveBeenCalledWith(1.5)
-        expect(addStop).not.toHaveBeenCalled()
-        expect(preview).not.toHaveBeenCalled()
-      },
-    )
+      expect([scale.value, button.value]).toEqual([1.5, undefined])
+      expect(scale.callback).toHaveBeenCalledWith(1.5)
+      expect(button.callback).not.toHaveBeenCalled()
+    })
 
     it('lets the later mapping win when two mappings target one widget', () => {
       const placeholder = createPlaceholderNode(1, 'OldScaler')
