@@ -183,6 +183,11 @@ export const useSubgraphStore = defineStore('subgraph', () => {
       )
     }
 
+    override get insertionState(): ComfyWorkflowJSON | null {
+      const state = super.insertionState
+      return state && toPublishedState(state)
+    }
+
     private rebaseOntoLiveState(live: ComfyWorkflowJSON | undefined): void {
       const tracker = this.changeTracker
       if (!live || !tracker?.activeState || this.isModified) return

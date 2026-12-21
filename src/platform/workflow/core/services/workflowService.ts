@@ -1644,7 +1644,7 @@ export const useWorkflowService = () => {
       )
       return
     }
-    const workflowJSON = toRaw(loadedWorkflow.initialState)
+    const workflowJSON = toRaw(loadedWorkflow.insertionState)
     let items: ClipboardItems
     try {
       items = workflowToClipboardItems(workflowJSON)

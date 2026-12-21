@@ -366,6 +366,18 @@ describe('useSubgraphStore', () => {
     expect(
       useWorkflowDraftStoreV2().getDraft(projectWorkflowDraftKey(workflow)),
     ).toBeNull()
+
+    const loaded = await workflow.load()
+    expect(hiddenOn(loaded.initialState)).not.toHaveLength(0)
+    const sidebarItems = workflowToClipboardItems(
+      JSON.parse(JSON.stringify(loaded.insertionState)),
+    )
+    assert(sidebarItems.nodes?.[0])
+    const insertedFromSidebar = createTestSubgraphNode(subgraph, { id: 79 })
+    insertedFromSidebar.configure(sidebarItems.nodes[0])
+    expect(isInputHidden(insertedFromSidebar, 'seed')).toBe(false)
+    expect(hiddenOn(loaded.insertionState)).toEqual([])
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
   })
 
   it('keeps a blueprint modified when it is edited during the save', async () => {
