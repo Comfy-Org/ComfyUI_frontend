@@ -139,19 +139,16 @@ describe('QueueStatusPanel', () => {
     expect(showSubscriptionDialog).toHaveBeenCalledOnce()
   })
 
-  it('groups the note and the actions in one block', () => {
+  it('keeps the actions apart from the note', () => {
     renderPanel({
       rows: [run('a', 'running'), run('b', 'queued')],
       capacity: full,
     })
-    const block = screen.getByTestId('queue-status-panel-block')
-    expect(block).toContainElement(screen.getByTestId('run-capacity-note'))
-    expect(block).toContainElement(
+    const footer = screen.getByTestId('queue-status-panel-footer')
+    expect(footer).toContainElement(
       screen.getByTestId('queue-status-cancel-all'),
     )
-    expect(block).not.toContainElement(
-      screen.getByTestId('queue-status-panel-rows'),
-    )
+    expect(footer).not.toContainElement(screen.getByTestId('run-capacity-note'))
   })
 
   it('shows no note until a limit is reported', () => {

@@ -26,65 +26,63 @@
       />
     </div>
 
-    <div
-      class="mt-1.5 shrink-0 rounded-lg has-data-kind:mt-0 has-data-kind:bg-secondary"
-      data-testid="queue-status-panel-block"
-    >
-      <RunCapacityPanel
-        v-if="capacity"
-        :capacity
-        note-only
-        flat
-        class="px-3 py-3"
-        @upgrade="emit('upgrade')"
-      />
+    <RunCapacityPanel
+      v-if="capacity"
+      :capacity
+      note-only
+      flat
+      class="shrink-0 rounded-lg bg-secondary p-3"
+      @upgrade="emit('upgrade')"
+    />
 
-      <div class="mx-3 border-t border-border/50" aria-hidden />
-      <div
-        class="flex h-10 items-center justify-between gap-2 px-1"
-        data-testid="queue-status-panel-footer"
+    <div
+      class="-mx-1.5 mt-1.5 shrink-0 border-t border-border/50"
+      aria-hidden
+    />
+    <div
+      class="-mb-1.5 flex h-11 shrink-0 items-center justify-between gap-2 px-1"
+      data-testid="queue-status-panel-footer"
+    >
+      <Button
+        variant="muted-textonly"
+        size="sm"
+        :class="footerButtonClass"
+        data-testid="queue-status-panel-history"
+        @click="emit('history')"
       >
+        <i class="icon-[lucide--history] size-3.5" aria-hidden />
+        {{ t('queueStatus.history') }}
+      </Button>
+      <div v-if="hasBulkActions" class="flex shrink-0 items-center gap-0.5">
+        <Button
+          v-if="queuedCount > 0"
+          variant="muted-textonly"
+          size="sm"
+          :class="footerButtonClass"
+          data-testid="queue-status-clear-queue"
+          @click="emit('clearQueue')"
+        >
+          <i
+            class="icon-[lucide--x] size-3.5"
+            data-testid="queue-status-clear-queue-icon"
+            aria-hidden
+          />
+          {{ t('queueStatus.clearQueue') }}
+        </Button>
         <Button
           variant="muted-textonly"
           size="sm"
           :class="footerButtonClass"
-          data-testid="queue-status-panel-history"
-          @click="emit('history')"
+          data-testid="queue-status-cancel-all"
+          @click="emit('cancelAll')"
         >
-          <i class="icon-[lucide--history] size-3.5" aria-hidden />
-          {{ t('queueStatus.history') }}
+          <i
+            class="icon-[lucide--square] size-3.5"
+            data-testid="queue-status-cancel-all-icon"
+            aria-hidden
+          />
+          {{ t('queueStatus.cancelAll') }}
         </Button>
-        <div v-if="hasBulkActions" class="flex shrink-0 items-center gap-0.5">
-          <Button
-            v-if="queuedCount > 0"
-            variant="muted-textonly"
-            size="sm"
-            :class="footerButtonClass"
-            data-testid="queue-status-clear-queue"
-            @click="emit('clearQueue')"
-          >
-            <i
-              class="icon-[lucide--x] size-3.5"
-              data-testid="queue-status-clear-queue-icon"
-              aria-hidden
-            />
-            {{ t('queueStatus.clearQueue') }}
-          </Button>
-          <Button
-            variant="muted-textonly"
-            size="sm"
-            :class="footerButtonClass"
-            data-testid="queue-status-cancel-all"
-            @click="emit('cancelAll')"
-          >
-            <i
-              class="icon-[lucide--square] size-3.5"
-              data-testid="queue-status-cancel-all-icon"
-              aria-hidden
-            />
-            {{ t('queueStatus.cancelAll') }}
-          </Button>
-        </div>
       </div>
     </div>
   </div>
