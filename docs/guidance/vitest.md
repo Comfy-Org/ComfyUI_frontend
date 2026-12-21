@@ -229,7 +229,7 @@ import { customWidgetsExtension } from './customWidgets'
 await customWidgetsExtension.beforeRegisterNodeDef?.(
   TestCustomComboNode,
   fromPartial<ComfyNodeDef>({ name: 'CustomCombo' }),
-  app
+  app,
 )
 ```
 
@@ -253,7 +253,7 @@ const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 render(MyComponent, { global: { plugins: [i18n] } })
 
 expect(useToast().success).toHaveBeenCalledWith(
-  'mediaAsset.selection.exportStarted'
+  'mediaAsset.selection.exportStarted',
 )
 ```
 
