@@ -68,11 +68,18 @@ function lineage(
   fields: Partial<AssetLineageResponse> = {},
 ): AssetLineageResponse {
   return {
-    asset: { id: 'opened', hash: null },
+    asset: {
+      id: 'opened',
+      hash: null,
+      edit: null,
+      sources: null,
+      sources_truncated: false,
+    },
     job: {
       id: 'job-1',
       status: 'completed',
       create_time: '2026-12-12T15:41:00Z',
+      run_by: null,
     },
     capture: null,
     inputs,
