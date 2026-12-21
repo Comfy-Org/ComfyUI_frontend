@@ -21,12 +21,13 @@ export const embeddedChatNodes = {
         filename_prefix: [
           'STRING',
           {
-            default: `chat/${conversationFilename}`,
+            default: 'chat/snapshot',
             socketless: true,
           },
         ],
         model_state: ['MODEL_STATE', {}],
         user_message: ['STRING', { forceInput: true }],
+        metadata: ['STRING', { default: '{}', socketless: true }],
       },
     },
   },

@@ -41,7 +41,11 @@
       "mode": 0,
       "inputs": [{ "name": "text", "type": "STRING", "link": 2 }],
       "properties": {},
-      "widgets_values": ["", "chat/embedded-chat-e2e"]
+      "widgets_values": [
+        "",
+        "chat/snapshot",
+        "{\"conversation_name\":\"embedded-chat-e2e\",\"message_index\":0}"
+      ]
     }
   ],
   "links": [

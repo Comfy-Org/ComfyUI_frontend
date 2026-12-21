@@ -74,7 +74,7 @@ test.describe(
               response.ok() &&
               url.pathname.endsWith('/api/chat/history') &&
               url.searchParams.get('filename') ===
-                'chat/embedded-chat-e2e_00002_.safetensors [output]'
+                'chat/snapshot_00002_.safetensors [output]'
             )
           }),
           comfyPage.workflow.reloadAndWaitForApp(),
@@ -129,15 +129,26 @@ test.describe(
       })
     })
 
-    test('shows conversation names and selects the highest numbered snapshot', async ({
+    test('shows only deduplicated chat labels and selects the highest metadata index', async ({
       comfyPage,
     }) => {
       const { page } = comfyPage
       await page.route('**/api/chat/files', (route) =>
         route.fulfill({
           json: [
-            'chat/Saved~20trip_00002_.safetensors [output]',
-            'chat/Saved~20trip_00010_.safetensors [output]',
+            [
+              'z_99999_.safetensors [output]',
+              { conversation_name: 'Saved trip', message_index: 2 },
+            ],
+            [
+              'a.safetensors [output]',
+              { conversation_name: 'Saved trip', message_index: 10 },
+            ],
+            ['chat/Not~20a~20chat_100000_.safetensors [output]', {}],
+            [
+              'model-cache.safetensors',
+              { conversation_name: 'Invalid', message_index: -1 },
+            ],
           ],
         }),
       )
@@ -151,7 +162,7 @@ test.describe(
               message_id: 'saved',
               kind: 'assistant',
               text:
-                filename === 'chat/Saved~20trip_00010_.safetensors [output]'
+                filename === 'a.safetensors [output]'
                   ? 'Latest conversation turn'
                   : 'Earlier turn',
             },
@@ -165,6 +176,7 @@ test.describe(
         exact: true,
       })
       await expect(conversation).toHaveCount(1)
+      await expect(page.getByRole('option')).toHaveCount(2)
       await conversation.click()
       await expect(chat.getByRole('log')).toContainText(
         'Latest conversation turn',

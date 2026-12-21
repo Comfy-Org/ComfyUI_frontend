@@ -29,7 +29,10 @@ import type {
   ChatMessage,
   ChatWaiter,
 } from '@/renderer/extensions/embeddedChat/chatSchema'
-import { zChatInputClosed } from '@/renderer/extensions/embeddedChat/chatSchema'
+import {
+  zChatInputClosed,
+  zChatMetadata,
+} from '@/renderer/extensions/embeddedChat/chatSchema'
 
 const zPrompt = z.object({
   client_id: z.string(),
@@ -52,6 +55,8 @@ function createEmbeddedChatServer() {
   let waiter: ChatWaiter | undefined
   let userMessage: ChatHistoryMessage | undefined
   const histories = new Map<string, ChatHistoryMessage[]>()
+  const snapshots = new Map<string, z.infer<typeof zChatMetadata>>()
+  let submittedMetadata: z.infer<typeof zChatMetadata> | undefined
   const prompts = new Set<string>()
 
   function send(type: string, data: object) {
@@ -87,7 +92,7 @@ function createEmbeddedChatServer() {
 
     await page.route('**/api/chat/files', (route) =>
       route.fulfill({
-        json: [...histories.keys()],
+        json: [...snapshots],
       }),
     )
 
@@ -120,10 +125,14 @@ function createEmbeddedChatServer() {
           text: [generatorId, 0],
           model_state: [generatorId, 2],
           user_message: [inputId, 0],
-          filename_prefix: `chat/${conversationFilename}`,
+          filename_prefix: 'chat/snapshot',
         },
       })
-      expect(chat.inputs).not.toHaveProperty('metadata')
+      submittedMetadata = zChatMetadata.parse(
+        JSON.parse(String(chat.inputs.metadata)),
+      )
+      expect(submittedMetadata.conversation_name).toBe(conversationFilename)
+      expect(submittedMetadata.message_index).toBe(prompts.size)
 
       waiter = {
         prompt_id,
@@ -183,10 +192,10 @@ function createEmbeddedChatServer() {
       socket.send(Buffer.concat([header, node, Buffer.from(text)]))
     },
     finish(reply: (history: ChatHistoryMessage[]) => string) {
-      if (!waiter || !userMessage)
+      if (!waiter || !userMessage || !submittedMetadata)
         throw new Error('Chat input was not received')
       const { prompt_id, history } = waiter
-      const savedFilename = `${conversationFilename}_${String(prompts.size).padStart(5, '0')}_.safetensors`
+      const savedFilename = `snapshot_${String(prompts.size).padStart(5, '0')}_.safetensors`
       const filename = `chat/${savedFilename} [output]`
       const assistant: ChatHistoryMessage = {
         message_id: `${prompt_id}:${chatId}:assistant:0`,
@@ -194,6 +203,7 @@ function createEmbeddedChatServer() {
         text: reply(history),
       }
       histories.set(filename, [...history, userMessage, assistant])
+      snapshots.set(filename, submittedMetadata)
       const output: ChatMessage = {
         ...assistant,
         prompt_id,
@@ -214,6 +224,7 @@ function createEmbeddedChatServer() {
               filename: savedFilename,
               subfolder: 'chat',
               type: 'output',
+              metadata: submittedMetadata,
             },
           ],
         },
