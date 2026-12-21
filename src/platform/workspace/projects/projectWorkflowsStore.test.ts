@@ -1065,6 +1065,45 @@ describe('project workflows panel integration', () => {
     })
   })
 
+  it('keeps the reloaded version id when a save finishes after its content was reloaded', async () => {
+    await enableProjectsAndSelect('proj-studio')
+    const stored = row('wf-1', 'reload-flow', { latest_version: 2 })
+    vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([stored])
+    const store = useWorkflowStore()
+    await store.syncWorkflows()
+    const workflow = store.getWorkflowByPath('workflows/reload-flow.json')
+    assert.exists(workflow)
+    vi.mocked(projectWorkflowsApi.get).mockResolvedValue(stored)
+    vi.mocked(projectWorkflowsApi.getContent).mockResolvedValue({
+      id: 'ver-2',
+      version: 2,
+      created_at: '2026-01-01T00:00:00Z',
+      created_by: 'u-alice',
+      workflow_json: structuredClone(defaultGraph),
+    })
+    store.activeWorkflow = await workflow.load()
+    const pendingSave = deferred<WorkflowVersionResponse>()
+    vi.mocked(projectWorkflowsApi.saveVersion).mockReturnValueOnce(
+      pendingSave.promise,
+    )
+
+    const saving = store.saveWorkflow(workflow)
+    await vi.waitFor(() =>
+      expect(projectWorkflowsApi.saveVersion).toHaveBeenCalledOnce(),
+    )
+    await workflow.load({ force: true })
+    pendingSave.resolve({
+      id: 'ver-3',
+      version: 3,
+      latest_version: 3,
+      created_at: '2026-01-03T00:00:00Z',
+      created_by: 'u-alice',
+    })
+    await saving
+
+    expect(projectWorkflowRunIds(workflow)?.workflowVersionId).toBe('ver-2')
+  })
+
   it('keeps retained modified project workflows observable while userdata sync is pending', async () => {
     await enableProjectsAndSelect('proj-studio')
     vi.mocked(projectWorkflowsApi.list).mockResolvedValueOnce([

@@ -492,6 +492,9 @@ export class QueueSubmission {
             stoppedOnWorkflowChange = true
             break
           }
+          const queuedWorkflow = useWorkspaceStore().workflow
+            .activeWorkflow as ComfyWorkflow
+          const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
           let executionContext: ExecutionContext | undefined
           let submissionAccepted = false
           if (telemetry) {
@@ -514,12 +517,6 @@ export class QueueSubmission {
             applyPromotedWidgetControl(node, 'beforeQueued')
           }
 
-          const queuedWorkflow = useWorkspaceStore().workflow
-            .activeWorkflow as ComfyWorkflow
-          const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
-          const queuedWorkflowPath = isCloud
-            ? lineageWorkflowPath(queuedWorkflow)
-            : undefined
           const queuedRootGraphId = toRootGraphId(queueingGraph.id)
           const queueingGraphKeepsId = () =>
             queueingGraph.id === queuedRootGraphId
@@ -626,7 +623,9 @@ export class QueueSubmission {
                 previewMethod,
                 promptId: submission?.promptId,
                 cloudWorkflow: queuedCloudWorkflow,
-                workflowPath: queuedWorkflowPath,
+                workflowPath: isCloud
+                  ? lineageWorkflowPath(queuedWorkflow)
+                  : undefined,
               },
             )
             const responseReceivedAt = performance.now()
