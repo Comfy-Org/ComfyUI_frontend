@@ -3,14 +3,8 @@
     role="meter"
     :aria-valuemin="0"
     :aria-valuemax="capacity.limit"
-    :aria-valuenow="Math.min(capacity.running, capacity.limit)"
-    :aria-label="
-      t('queue.capacity.meterAria', {
-        running: capacity.running,
-        limit: capacity.limit,
-        waiting: capacity.waiting,
-      })
-    "
+    :aria-valuenow="valueNow"
+    :aria-label="ariaLabel"
     class="flex min-w-0 items-center gap-2 text-xs/4 text-muted-foreground tabular-nums"
     data-testid="run-capacity-meter"
   >
@@ -24,12 +18,8 @@
         :key="slot"
         :class="
           cn(
-            'h-1.5 w-2.5 rounded-full transition-colors duration-200',
-            filled
-              ? full
-                ? 'bg-foreground'
-                : 'bg-foreground/70'
-              : 'bg-foreground/15',
+            'h-1.5 w-2.5 rounded-full',
+            filled ? fillClass : 'bg-foreground/15',
           )
         "
         data-testid="run-capacity-segment"
@@ -42,33 +32,12 @@
       aria-hidden="true"
     >
       <span
-        :class="
-          cn(
-            'absolute inset-y-0 left-0 rounded-full transition-[width] duration-200',
-            full ? 'bg-foreground' : 'bg-foreground/70',
-          )
-        "
+        :class="cn('absolute inset-y-0 left-0 rounded-full', fillClass)"
         :style="{ width: `${fillPercent}%` }"
       />
     </span>
-    <span :class="cn('truncate', full && 'text-foreground')">
-      {{
-        capacity.limit === 1 && capacity.running <= 1
-          ? t('queue.capacity.oneAtATime')
-          : t(
-              compact
-                ? 'queue.capacity.meterCompact'
-                : 'queue.capacity.meterLabel',
-              {
-                running: capacity.running,
-                limit: capacity.limit,
-              },
-            )
-      }}
-    </span>
-    <span v-if="!compact && capacity.waiting > 0" class="shrink-0">
-      {{ t('queue.capacity.meterWaiting', { count: capacity.waiting }) }}
-    </span>
+    <span :class="cn('truncate', full && 'text-foreground')">{{ label }}</span>
+    <span v-if="waitingLabel" class="shrink-0">{{ waitingLabel }}</span>
   </div>
 </template>
 
@@ -89,7 +58,34 @@ const { t } = useI18n()
 
 const segments = computed(() => meterSegments(capacity))
 const full = computed(() => isAtCapacity(capacity))
+const fillClass = computed(() =>
+  full.value ? 'bg-foreground' : 'bg-foreground/70',
+)
+const valueNow = computed(() => Math.min(capacity.running, capacity.limit))
 const fillPercent = computed(() =>
-  Math.min(100, Math.round((capacity.running / capacity.limit) * 100)),
+  Math.round((valueNow.value / capacity.limit) * 100),
+)
+
+const label = computed(() => {
+  const counts = { running: capacity.running, limit: capacity.limit }
+  if (capacity.limit === 1 && capacity.running <= 1)
+    return t('queue.capacity.oneAtATime')
+  return compact
+    ? t('queue.capacity.meterCompact', counts)
+    : t('queue.capacity.meterLabel', counts)
+})
+
+const waitingLabel = computed(() =>
+  compact || capacity.waiting === 0
+    ? ''
+    : t('queue.capacity.meterWaiting', { count: capacity.waiting }),
+)
+
+const ariaLabel = computed(() =>
+  t('queue.capacity.meterAria', {
+    running: capacity.running,
+    limit: capacity.limit,
+    waiting: capacity.waiting,
+  }),
 )
 </script>

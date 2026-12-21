@@ -1,30 +1,18 @@
 <template>
   <div
-    v-if="upgradedTo !== undefined || kind"
+    v-if="state"
     role="status"
     class="flex w-full gap-2.5 rounded-lg border border-foreground/10 bg-foreground/5 py-2.5 pr-1.5 pl-3"
-    :data-kind="upgradedTo !== undefined ? 'upgraded' : kind"
+    :data-kind="state"
     data-testid="run-capacity-note"
   >
-    <i
-      :class="
-        cn(
-          'mt-0.5',
-          upgradedTo !== undefined
-            ? 'icon-[lucide--circle-check] text-success'
-            : kind === 'partnerInfo'
-              ? 'icon-[lucide--plug-zap] text-muted-foreground'
-              : 'icon-[lucide--gauge] text-credit',
-        )
-      "
-      aria-hidden="true"
-    />
+    <i :class="cn('mt-0.5', iconClass)" aria-hidden="true" />
     <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <p class="m-0 text-[13px]/4 font-medium text-foreground">{{ title }}</p>
+      <p class="m-0 text-sm/4 font-medium text-foreground">{{ title }}</p>
       <p class="m-0 text-xs/4 text-muted-foreground">{{ body }}</p>
       <div v-if="action" class="mt-2 flex flex-wrap items-center gap-1">
         <Button
-          :variant="action === 'upgrade' ? 'subscribe' : 'secondary'"
+          :variant="actionVariant"
           size="sm"
           class="h-7 px-2.5"
           data-testid="run-capacity-note-action"
@@ -33,7 +21,7 @@
           {{ actionLabel }}
         </Button>
         <Button
-          v-if="action !== 'learnMore'"
+          v-if="canPostpone"
           variant="muted-textonly"
           size="sm"
           class="h-7"
@@ -81,6 +69,18 @@ const emit = defineEmits<{
 const { t } = useI18n()
 
 const kind = computed(() => capacityNoteKind(capacity))
+const state = computed(() =>
+  upgradedTo === undefined ? kind.value : 'upgraded',
+)
+
+const ICON_CLASS: Record<NonNullable<typeof state.value>, string> = {
+  upgraded: 'icon-[lucide--circle-check] text-success',
+  partnerInfo: 'icon-[lucide--plug-zap] text-muted-foreground',
+  upgrade: 'icon-[lucide--gauge] text-credit',
+  askOwner: 'icon-[lucide--gauge] text-credit',
+  contactSales: 'icon-[lucide--gauge] text-credit',
+}
+const iconClass = computed(() => (state.value ? ICON_CLASS[state.value] : ''))
 
 const limitTitle = computed(() => {
   if (capacity.scope === 'workspace')
@@ -136,6 +136,11 @@ const action = computed(() => {
       return null
   }
 })
+
+const actionVariant = computed(() =>
+  action.value === 'upgrade' ? 'subscribe' : 'secondary',
+)
+const canPostpone = computed(() => action.value !== 'learnMore')
 
 const actionLabel = computed(() => {
   switch (action.value) {

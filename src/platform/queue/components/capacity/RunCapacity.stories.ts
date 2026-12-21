@@ -4,7 +4,6 @@ import { computed } from 'vue'
 import type { CapacityOffer, CapacityScope, RunCapacity } from './runCapacity'
 import RunCapacityMeter from './RunCapacityMeter.vue'
 import RunCapacityNote from './RunCapacityNote.vue'
-import RunCapacityPlanStrip from './RunCapacityPlanStrip.vue'
 
 type OfferKind = CapacityOffer['kind']
 
@@ -85,15 +84,6 @@ export const Note: Story = {
     }),
     template:
       '<div class="w-80"><RunCapacityNote :capacity="capacity" :upgraded-to="upgradedTo" /></div>',
-  }),
-}
-
-export const PlanStrip: Story = {
-  render: (args) => ({
-    components: { RunCapacityPlanStrip },
-    setup: () => ({ args }),
-    template:
-      '<div class="w-[26rem]"><RunCapacityPlanStrip :current-limit="args.limit" :plan-name="args.offerPlan" :limit="args.offerLimit" /></div>',
   }),
 }
 

@@ -1810,11 +1810,7 @@
       "waitingWorkspace": "Waiting · workspace limit is full",
       "waitingPartner": "Waiting · partner node limit is full",
       "waitingProvider": "Waiting · the provider is busy",
-      "waitingMachine": "Waiting · for a free machine",
-      "planStripTitle": "Run more at once",
-      "planStripNow": "Now",
-      "planStripLimit": "{limit} at a time",
-      "planStripNote": "Runs you already started keep going."
+      "waitingMachine": "Waiting · for a free machine"
     }
   },
   "menuLabels": {

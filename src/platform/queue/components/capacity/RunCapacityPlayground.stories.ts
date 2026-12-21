@@ -13,6 +13,7 @@ import type {
   WaitReason,
 } from './runCapacity'
 import {
+  METER_SEGMENT_LIMIT,
   capacityNoteKind,
   isAtCapacity,
   isUpgradeableWait,
@@ -21,7 +22,6 @@ import {
 } from './runCapacity'
 import RunCapacityMeter from './RunCapacityMeter.vue'
 import RunCapacityNote from './RunCapacityNote.vue'
-import RunCapacityPlanStrip from './RunCapacityPlanStrip.vue'
 
 const t = i18n.global.t
 
@@ -154,11 +154,35 @@ type SimJob = {
 
 type Seed = {
   status: Status
-  progress?: number
-  reason?: WaitReason
-  by?: string
-  count?: number
+  progress: number
+  reason: WaitReason
+  team: boolean
+  count: number
 }
+
+const run = (progress: number, count = 1): Seed => ({
+  status: 'running',
+  progress,
+  reason: 'plan',
+  team: false,
+  count,
+})
+
+const teamRun = (progress: number, count: number): Seed => ({
+  ...run(progress, count),
+  team: true,
+})
+
+const wait = (reason: WaitReason, count = 1): Seed => ({
+  status: 'waiting',
+  progress: 0,
+  reason,
+  team: false,
+  count,
+})
+
+const spreadProgress = (progress: number, index: number) =>
+  progress === 0 ? 0 : Math.max(2, (progress + index * 17) % 95)
 
 type Case = {
   id: string
@@ -183,10 +207,7 @@ const CASES: Case[] = [
       'Hover Run: "Adds one more run · 2 of 3 running".',
       'No note: nothing is held back, so there is nothing to sell.',
     ],
-    jobs: [
-      { status: 'running', progress: 40 },
-      { status: 'running', progress: 15 },
-    ],
+    jobs: [run(40), run(15)],
   },
   {
     id: 'full',
@@ -199,7 +220,7 @@ const CASES: Case[] = [
       'Still no note. It shows only when a run actually waits.',
       'Try "Add a run": the note appears with the run it holds.',
     ],
-    jobs: [{ status: 'running', progress: 60, count: 3 }],
+    jobs: [run(60, 3)],
   },
   {
     id: 'creator-held',
@@ -212,12 +233,7 @@ const CASES: Case[] = [
       'Waiting rows say "Waiting · plan limit is full", not a 0% that looks stuck.',
       'Upgrade opens the plans dialog; Not now hides the note for this session, the meter stays.',
     ],
-    jobs: [
-      { status: 'running', progress: 70 },
-      { status: 'running', progress: 35 },
-      { status: 'running', progress: 10 },
-      { status: 'waiting', reason: 'plan', count: 2 },
-    ],
+    jobs: [run(70), run(35), run(10), wait('plan', 2)],
   },
   {
     id: 'standard-held',
@@ -229,10 +245,7 @@ const CASES: Case[] = [
       'The meter reads "One run at a time" instead of "1 of 1".',
       'The note names Creator and how many of these runs it starts now (2 of 3).',
     ],
-    jobs: [
-      { status: 'running', progress: 45 },
-      { status: 'waiting', reason: 'plan', count: 3 },
-    ],
+    jobs: [run(45), wait('plan', 3)],
   },
   {
     id: 'free-held',
@@ -243,10 +256,7 @@ const CASES: Case[] = [
       'Singular copy: "1 waiting run would start now".',
       'Same note as Standard; the server picks the plan it offers.',
     ],
-    jobs: [
-      { status: 'running', progress: 25 },
-      { status: 'waiting', reason: 'plan' },
-    ],
+    jobs: [run(25), wait('plan')],
   },
   {
     id: 'pro-held',
@@ -257,10 +267,7 @@ const CASES: Case[] = [
       'Past 5 the next step is Team. This is a product call, see the open questions.',
       'The meter still draws one segment per slot up to 10.',
     ],
-    jobs: [
-      { status: 'running', progress: 50, count: 5 },
-      { status: 'waiting', reason: 'plan', count: 4 },
-    ],
+    jobs: [run(50, 5), wait('plan', 4)],
   },
   {
     id: 'team-member',
@@ -273,11 +280,7 @@ const CASES: Case[] = [
       'No Upgrade: only an owner can change the plan. The copy says who can.',
       'Past 10 slots the meter is one bar.',
     ],
-    jobs: [
-      { status: 'running', progress: 30, count: 3 },
-      { status: 'running', progress: 55, by: 'teammates', count: 22 },
-      { status: 'waiting', reason: 'workspace', count: 3 },
-    ],
+    jobs: [run(30, 3), teamRun(55, 22), wait('workspace', 3)],
   },
   {
     id: 'team-owner',
@@ -288,11 +291,7 @@ const CASES: Case[] = [
       'Contact sales instead of Upgrade: there is no bigger self-serve plan.',
       'Open question: buy extra slots in-app (July idea, $50 per slot) instead.',
     ],
-    jobs: [
-      { status: 'running', progress: 40, count: 6 },
-      { status: 'running', progress: 65, by: 'teammates', count: 19 },
-      { status: 'waiting', reason: 'workspace', count: 4 },
-    ],
+    jobs: [run(40, 6), teamRun(65, 19), wait('workspace', 4)],
   },
   {
     id: 'enterprise',
@@ -303,10 +302,7 @@ const CASES: Case[] = [
       'Meter only. The server offers nothing, so nothing is drawn.',
       'Waiting rows still name the limit.',
     ],
-    jobs: [
-      { status: 'running', progress: 35, by: 'teammates', count: 50 },
-      { status: 'waiting', reason: 'workspace', count: 2 },
-    ],
+    jobs: [teamRun(35, 50), wait('workspace', 2)],
   },
   {
     id: 'partner',
@@ -318,10 +314,7 @@ const CASES: Case[] = [
       'The note explains the limit and links to how it grows. No Upgrade.',
       'Waiting rows say "partner node limit is full".',
     ],
-    jobs: [
-      { status: 'running', progress: 45, count: 5 },
-      { status: 'waiting', reason: 'partner', count: 2 },
-    ],
+    jobs: [run(45, 5), wait('partner', 2)],
   },
   {
     id: 'provider',
@@ -333,11 +326,7 @@ const CASES: Case[] = [
       'No note and no Upgrade: a bigger plan would not start them.',
       'Each row says what it waits for. Cloud sends this as queue_reason.',
     ],
-    jobs: [
-      { status: 'running', progress: 30 },
-      { status: 'waiting', reason: 'provider' },
-      { status: 'waiting', reason: 'machine' },
-    ],
+    jobs: [run(30), wait('provider'), wait('machine')],
   },
   {
     id: 'mixed',
@@ -348,11 +337,7 @@ const CASES: Case[] = [
       'One run waits on the plan, one on the provider.',
       'The note counts only the plan wait: "1 waiting run would start now".',
     ],
-    jobs: [
-      { status: 'running', progress: 60, count: 3 },
-      { status: 'waiting', reason: 'plan' },
-      { status: 'waiting', reason: 'provider' },
-    ],
+    jobs: [run(60, 3), wait('plan'), wait('provider')],
   },
   {
     id: 'upgrade',
@@ -364,12 +349,7 @@ const CASES: Case[] = [
       '"Runs you already started keep going" answers the first worry.',
       'Upgrade: the limit becomes 5, the waiting runs start, the note confirms it once.',
     ],
-    jobs: [
-      { status: 'running', progress: 70 },
-      { status: 'running', progress: 35 },
-      { status: 'running', progress: 10 },
-      { status: 'waiting', reason: 'plan', count: 2 },
-    ],
+    jobs: [run(70), run(35), run(10), wait('plan', 2)],
     dialog: true,
   },
   {
@@ -382,10 +362,7 @@ const CASES: Case[] = [
       'The Run hint still says the next run waits.',
       'Use "Show the note again" to reset.',
     ],
-    jobs: [
-      { status: 'running', progress: 70, count: 3 },
-      { status: 'waiting', reason: 'plan', count: 2 },
-    ],
+    jobs: [run(70, 3), wait('plan', 2)],
     dismissed: true,
   },
   {
@@ -397,12 +374,7 @@ const CASES: Case[] = [
       'The queue panel that ships today gets the same meter under its header and the same note above its rows.',
       'Switch Upsell to "Off" to compare with production.',
     ],
-    jobs: [
-      { status: 'running', progress: 70 },
-      { status: 'running', progress: 35 },
-      { status: 'running', progress: 10 },
-      { status: 'waiting', reason: 'plan', count: 2 },
-    ],
+    jobs: [run(70), run(35), run(10), wait('plan', 2)],
     surface: 'panel',
   },
 ]
@@ -419,7 +391,6 @@ function playground() {
       TextTooltip,
       RunCapacityMeter,
       RunCapacityNote,
-      RunCapacityPlanStrip,
     },
     setup() {
       const caseId = ref(CASES[0].id)
@@ -453,44 +424,43 @@ function playground() {
 
       function makeJob(seed: Seed, index: number): SimJob {
         seq += 1
-        const byTeammate = seed.by === 'teammates'
         return {
           id: seq,
           title: `${TITLES[index % TITLES.length]} ${seq}`,
           status: seed.status,
-          progress: seed.progress ?? 0,
-          elapsed: (seed.progress ?? 0) * 450,
+          progress: seed.progress,
+          elapsed: seed.progress * 450,
           speed: 0.6 + ((seq * 7) % 10) / 8,
-          reason: seed.reason ?? 'plan',
-          by: byTeammate ? TEAMMATES[seq % TEAMMATES.length] : undefined,
+          reason: seed.reason,
+          by: seed.team ? TEAMMATES[seq % TEAMMATES.length] : undefined,
           art: GRADIENTS[seq % GRADIENTS.length],
         }
       }
 
       function load(c: Case) {
-        caseId.value = c.id
-        accountId.value = c.account
-        surface.value = c.surface ?? 'card'
+        const full = {
+          surface: 'card' as Surface,
+          dialog: false,
+          dismissed: false,
+          ...c,
+        }
+        caseId.value = full.id
+        accountId.value = full.account
+        surface.value = full.surface
         seq = 0
-        jobs.value = c.jobs.flatMap((seed, seedIndex) =>
-          Array.from({ length: seed.count ?? 1 }, (_, i) =>
+        jobs.value = full.jobs.flatMap((seed, seedIndex) =>
+          Array.from({ length: seed.count }, (_, i) =>
             makeJob(
-              {
-                ...seed,
-                progress:
-                  seed.progress === undefined
-                    ? undefined
-                    : Math.max(2, (seed.progress + i * 17) % 95),
-              },
+              { ...seed, progress: spreadProgress(seed.progress, i) },
               seedIndex + i,
             ),
           ),
         )
-        dismissed.value = c.dismissed ?? false
-        dialogOpen.value = c.dialog ?? false
+        dismissed.value = full.dismissed
+        dialogOpen.value = full.dialog
         upgradedTo.value = undefined
         cardOpen.value = true
-        paused.value = c.dialog ?? false
+        paused.value = full.dialog
         log.value = []
       }
 
@@ -518,10 +488,14 @@ function playground() {
         offer: account.value.offer,
       }))
 
+      function canStart(job: SimJob) {
+        return limitedWait(job.reason) || Math.random() < 0.03
+      }
+
       function startNext() {
         for (const job of waiting.value) {
           if (running.value.length >= account.value.limit) return
-          if (!limitedWait(job.reason) && Math.random() > 0.03) continue
+          if (!canStart(job)) continue
           job.status = 'running'
           job.elapsed = 0
           note(`${job.title} started`)
@@ -548,8 +522,12 @@ function playground() {
         return job.reason
       }
 
+      function ownerPrefix(job: SimJob) {
+        return job.by ? `${job.by} · ` : ''
+      }
+
       function subtitle(job: SimJob) {
-        const owner = job.by ? `${job.by} · ` : ''
+        const owner = ownerPrefix(job)
         if (job.status === 'running')
           return `${owner}${formatElapsed(job.elapsed)} · ${Math.round(job.progress)}%`
         if (job.status === 'failed') return 'Failed · other runs keep going'
@@ -587,22 +565,25 @@ function playground() {
         }
       })
 
-      const pillLabel = computed(() => {
-        const count = running.value.length
-        if (count === 0) return 'Queued'
-        if (
+      const showsLimitInPill = computed(
+        () =>
           upsell.value !== 'off' &&
           capacity.value.limit > 1 &&
-          isAtCapacity(capacity.value)
-        )
-          return t('queue.capacity.pillAtLimit', {
-            running: count,
-            limit: capacity.value.limit,
-          })
-        return count === 1
-          ? `Running ${Math.round(running.value[0].progress)}%`
-          : `${count} running`
-      })
+          isAtCapacity(capacity.value),
+      )
+      const PILL_LABELS = [
+        () => 'Queued',
+        () => `Running ${Math.round(running.value[0].progress)}%`,
+        () => `${running.value.length} running`,
+      ]
+      const pillLabel = computed(() =>
+        showsLimitInPill.value
+          ? t('queue.capacity.pillAtLimit', {
+              running: running.value.length,
+              limit: capacity.value.limit,
+            })
+          : PILL_LABELS[Math.min(running.value.length, 2)](),
+      )
       const pillBadge = computed(() =>
         waiting.value.length ? `${waiting.value.length} waiting` : '',
       )
@@ -612,11 +593,28 @@ function playground() {
         return offer.kind === 'upgrade' ? offer : null
       })
 
+      const stripColumns = computed(() =>
+        offerPlan.value
+          ? [
+              {
+                label: 'Now',
+                limit: account.value.limit,
+                dots: Math.min(account.value.limit, METER_SEGMENT_LIMIT),
+                next: false,
+              },
+              {
+                label: offerPlan.value.planName,
+                limit: offerPlan.value.limit,
+                dots: Math.min(offerPlan.value.limit, METER_SEGMENT_LIMIT),
+                next: true,
+              },
+            ]
+          : [],
+      )
+
       function addRuns(count: number) {
         for (let i = 0; i < count; i++) {
-          jobs.value.push(
-            makeJob({ status: 'waiting', reason: 'plan' }, jobs.value.length),
-          )
+          jobs.value.push(makeJob(wait('plan'), jobs.value.length))
         }
         note(count === 1 ? 'Added a run' : `Added ${count} runs`)
         startNext()
@@ -722,6 +720,7 @@ function playground() {
         pillLabel,
         pillBadge,
         offerPlan,
+        stripColumns,
         log,
         addRuns,
         finishOne,
@@ -920,11 +919,21 @@ function playground() {
                 <div class="flex items-start justify-between gap-3">
                   <div class="flex flex-col gap-1">
                     <div class="text-base font-semibold">Upgrade to {{ offerPlan.planName }}</div>
-                    <div class="text-xs text-muted-foreground">Stand-in for the plans dialog. Only the strip is part of this PR.</div>
+                    <div class="text-xs text-muted-foreground">Stand-in for the plans dialog. The strip goes in the existing dialog once parallel_runs is a billing source.</div>
                   </div>
                   <button type="button" class="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground" aria-label="Close" @click="closeDialog"><i class="icon-[lucide--x]" /></button>
                 </div>
-                <RunCapacityPlanStrip :current-limit="account.limit" :plan-name="offerPlan.planName" :limit="offerPlan.limit" />
+                <section class="flex flex-col gap-3 rounded-xl border border-credit/30 bg-credit/8 p-3" aria-label="Run more at once" data-testid="plan-strip">
+                  <div class="flex items-center gap-2 text-sm font-medium"><i class="icon-[lucide--gauge] text-credit" />Run more at once</div>
+                  <div class="flex items-center gap-2">
+                    <div v-for="column in stripColumns" :key="column.label" :class="cn('flex min-w-0 flex-1 flex-col gap-1.5 rounded-lg p-2.5', column.next && 'bg-background')">
+                      <span class="truncate text-xs text-muted-foreground">{{ column.label }}</span>
+                      <span class="flex flex-wrap gap-0.5"><span v-for="dot in column.dots" :key="dot" :class="cn('h-1.5 w-2.5 rounded-full', column.next && dot > account.limit ? 'bg-credit' : 'bg-foreground/60')" /></span>
+                      <span class="text-[13px] font-medium tabular-nums">{{ column.limit }} at a time</span>
+                    </div>
+                  </div>
+                  <p class="m-0 text-xs text-muted-foreground">Runs you already started keep going.</p>
+                </section>
                 <div class="flex flex-col gap-2 rounded-xl border border-foreground/10 p-3 text-xs text-muted-foreground">
                   <div class="flex justify-between"><span>{{ offerPlan.planName }}</span><span class="text-base-foreground">Plan card from the existing dialog</span></div>
                   <div class="h-2 w-2/3 rounded-full bg-foreground/10" />
