@@ -8,6 +8,7 @@ import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkfl
 export type WorkflowBadge =
   | { kind: 'version'; version: number }
   | { kind: 'edited'; version: number }
+  | { kind: 'unsaved' }
   | { kind: 'unavailable' }
 
 export interface RanWorkflow {
@@ -20,6 +21,7 @@ type Capture = NonNullable<LineageCapture>
 const PINNED_BADGES = new Map<string | null, 'version' | 'edited'>([
   ['verified', 'version'],
   ['mismatch', 'edited'],
+  ['none', 'version'],
 ])
 
 function reportUnlessUnreadable(error: unknown) {
@@ -42,8 +44,10 @@ async function readName(workflowId: string | null) {
 
 async function readBadge({
   pin,
+  cloud_workflow_id: workflowId,
   workflow_version_id: versionId,
 }: Capture): Promise<WorkflowBadge> {
+  if (pin === 'none' && !workflowId) return { kind: 'unsaved' }
   const kind = PINNED_BADGES.get(pin)
   if (!kind || !versionId) return { kind: 'unavailable' }
   try {
