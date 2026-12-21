@@ -15,6 +15,7 @@ import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/
 
 import {
   agentConsentErrorTags,
+  agentConsentFailureReport,
   useAgentConsentStore,
 } from './agentConsentStore'
 
@@ -51,6 +52,10 @@ function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
+}
+
+class AuthStoreErrorStub extends Error {
+  override name = 'AuthStoreError'
 }
 
 describe('agentConsentStore', () => {
@@ -110,6 +115,44 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentErrorTags(error)).toBeUndefined()
+  })
+
+  it('reports a load that never reached the consent read, because workspace setup failed, as a grouped warning', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new AuthStoreErrorStub('Пользователь не аутентифицирован'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(accountApi.get).not.toHaveBeenCalled()
+    expect(agentConsentFailureReport(error)).toEqual({
+      level: 'warning',
+      tags: { consent_stage: 'workspace_scope' },
+      fingerprint: ['agent-consent-workspace-scope', 'AuthStoreError'],
+    })
+  })
+
+  it('keeps a failed consent read at error level with its own grouping', async () => {
+    accountApi.get.mockRejectedValueOnce(new Error('offline'))
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error)).toEqual({ tags: undefined })
+  })
+
+  it('keeps the credential rail on a consent read left without auth', async () => {
+    accountApi.header.mockResolvedValueOnce(null)
+    accountApi.rail.mockReturnValueOnce('desktop_host')
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error)).toEqual({
+      tags: { credential_rail: 'desktop_host' },
+    })
   })
 
   it('settles a failed scope probe, so a direct caller is not reported as still checking', async () => {

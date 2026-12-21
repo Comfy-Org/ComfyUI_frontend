@@ -659,6 +659,28 @@ describe('useAgentConsent', () => {
     ])
   })
 
+  it('reports a request whose workspace setup failed as one grouped warning, not a consent read error', async () => {
+    class AuthStoreErrorStub extends Error {
+      override name = 'AuthStoreError'
+    }
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    const setupFailure = new AuthStoreErrorStub('使用者未驗證')
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      setupFailure,
+    )
+
+    await useAgentConsent().withConsent('button_click', vi.fn())
+
+    expect(fetchWithUnifiedRemint).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(setupFailure, {
+      surface: 'agent',
+      errorType: 'agent_consent_setting_load_failure',
+      level: 'warning',
+      tags: { consent_stage: 'workspace_scope' },
+      fingerprint: ['agent-consent-workspace-scope', 'AuthStoreError'],
+    })
+  })
+
   it('names the scope moving while it was still being resolved', async () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
     vi.mocked(useTeamWorkspaceStore().initialize).mockImplementationOnce(

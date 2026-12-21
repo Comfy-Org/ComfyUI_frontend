@@ -2,6 +2,7 @@ import {
   webSessionRequests,
   webSessionSend,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
@@ -37,6 +38,36 @@ export function agentConsentErrorTags(
     error.credentialRail
     ? { credential_rail: error.credentialRail }
     : undefined
+}
+
+/**
+ * Failures raised while resolving the account and workspace scope, before any
+ * consent request was sent: workspace setup failing (its message is translated,
+ * so grouping by message splits one cause per language) or no signed-in scope
+ * yet. Neither is the consent setting failing to load.
+ */
+const workspaceScopeFailures = new WeakSet<object>()
+
+/** How a failed consent load or write is reported: a workspace setup failure is one grouped warning; a failed consent request keeps its error level. */
+export function agentConsentFailureReport(
+  error: unknown,
+): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
+  const tags = agentConsentErrorTags(error)
+  if (
+    typeof error !== 'object' ||
+    error === null ||
+    !workspaceScopeFailures.has(error)
+  ) {
+    return { tags }
+  }
+  return {
+    level: 'warning',
+    tags: { ...tags, consent_stage: 'workspace_scope' },
+    fingerprint: [
+      'agent-consent-workspace-scope',
+      error instanceof Error ? error.name : 'unknown',
+    ],
+  }
 }
 
 export const useAgentConsentStore = defineStore('agentConsent', () => {
@@ -93,6 +124,8 @@ export const useAgentConsentStore = defineStore('agentConsent', () => {
     try {
       return await resolveScope()
     } catch (error) {
+      if (typeof error === 'object' && error !== null)
+        workspaceScopeFailures.add(error)
       if (session === initialSession && currentUserId() === initialUserId) {
         checkSettled.value = true
         checkFailed.value = true

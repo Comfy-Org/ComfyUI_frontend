@@ -28,7 +28,7 @@ import type { PendingSignInAccept } from '@/workbench/extensions/agent/services/
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { useAgentConsentIntroductionStore } from '@/workbench/extensions/agent/stores/agent/agentConsentIntroductionStore'
 import {
-  agentConsentErrorTags,
+  agentConsentFailureReport,
   useAgentConsentStore,
 } from '@/workbench/extensions/agent/stores/agent/agentConsentStore'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
@@ -74,11 +74,11 @@ const CARD_ERROR_TYPE = {
 
 function consentFailureReport(
   error: unknown,
-): Pick<ReportErrorOptions, 'level' | 'tags'> {
-  const tags = agentConsentErrorTags(error)
+): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
+  const report = agentConsentFailureReport(error)
   return error instanceof SessionRevokedError
-    ? { level: 'warning', tags: { ...tags, failure_code: error.code } }
-    : { tags }
+    ? { level: 'warning', tags: { ...report.tags, failure_code: error.code } }
+    : report
 }
 
 export function useAgentConsent() {
