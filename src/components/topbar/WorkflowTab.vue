@@ -47,13 +47,15 @@
               <WorkflowTabStatus class="order-first" :status="primaryStatus" />
               <span class="size-4 shrink-0" />
             </span>
-            <span class="@container/close-space relative flex-1 self-stretch">
+            <span
+              class="@container/close-space relative flex-1 self-stretch touch:min-w-3"
+            >
               <span
                 v-if="shouldShowUnsavedIndicator"
                 data-testid="workflow-dirty-indicator"
                 :class="
                   cn(
-                    'absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] touch:right-[max(calc(100%+0.25rem),1rem)] @max-[0.25rem]/close-space:group-focus-within/tab:invisible @max-[0.25rem]/close-space:group-hover/tab:invisible @max-[0.25rem]/close-space:touch:invisible',
+                    'absolute top-1/2 right-[calc(100%+0.25rem)] z-10 size-2 -translate-y-1/2 rounded-full group-focus-within/tab:right-[max(calc(100%+0.25rem),1rem)] group-hover/tab:right-[max(calc(100%+0.25rem),1rem)] @max-[0.25rem]/close-space:group-focus-within/tab:invisible @max-[0.25rem]/close-space:group-hover/tab:invisible touch:right-[max(calc(100%+0.25rem),1rem)]',
                     isActiveTab ? 'bg-foreground' : 'bg-muted-foreground',
                   )
                 "
