@@ -57,10 +57,11 @@ Knip stays. Each finding class has one owning tool:
 | Complexity                     | Fallow | `e2e-status` through `preflight`, pre-push |
 | Unused class and store members | Fallow | `e2e-status` through `preflight`, pre-push |
 
-Fallow's dead-code analysis also reports unused files, exports, and
-dependencies, and import cycles that dependency-cruiser owns. When Fallow and
-knip disagree, knip's exception list is the reference and `.fallowrc.jsonc`
-mirrors it.
+Fallow's dead-code rules for unused files, exports, and dependencies keep their
+default `error` severity, so a new finding in those classes also fails
+`e2e-status` through Fallow. Knip still owns them: when the two tools disagree,
+knip's exception list is the reference and `.fallowrc.jsonc` mirrors it. Fallow
+also reports import cycles, which dependency-cruiser owns.
 
 ### Baselines
 
@@ -80,8 +81,8 @@ finding to it needs the same justification as a new entry in `.fallowrc.jsonc`.
 
 ### Negative
 
-- Two tools run on every change, and their overlap on unused files, exports,
-  and dependencies means an exception sometimes has to be recorded twice.
+- Two tools gate unused files, exports, and dependencies, so an exception has
+  to be recorded in both `knip.config.ts` and `.fallowrc.jsonc`.
 - Fallow's verdict reaches branch protection only through `e2e-status`, so a
   Fallow failure reads as an E2E failure until the reader opens `preflight`.
 - A baseline can hide a new instance of an already-baselined pattern when it
