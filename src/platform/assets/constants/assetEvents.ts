@@ -6,5 +6,6 @@
 export const ASSETS_SEED_FAST_COMPLETE_EVENT = 'assets.seed.fast_complete'
 
 /** Whether a websocket frame type belongs to the backend's seed-scan broadcasts. */
-export const isAssetSeedFrame = (type: string): boolean =>
-  type.startsWith('assets.seed.')
+export function isAssetSeedFrame(type: string): boolean {
+  return type.startsWith('assets.seed.')
+}
