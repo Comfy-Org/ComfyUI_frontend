@@ -1,7 +1,7 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 
 export function useViewErrorsInGraph() {
   const canvasStore = useCanvasStore()

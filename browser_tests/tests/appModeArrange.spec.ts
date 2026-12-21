@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { setupBuilder } from '@e2e/fixtures/utils/builderTestUtils'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -10,11 +10,11 @@ const ARRANGE_OUTPUT = 'arrange-fit-widescreen.webp'
 
 test.describe('App mode arrange step', { tag: '@ui' }, () => {
   test.use({
-    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true }
+    initialSettings: { 'Comfy.AppBuilder.VueNodeSwitchDismissed': true },
   })
 
   test('Placeholder is shown when outputs are configured but no run has happened', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
 
@@ -23,14 +23,14 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
 
     await expect(appMode.steps.previewButton).toHaveAttribute(
       'aria-current',
-      'step'
+      'step',
     )
     await expect(appMode.arrangePreview).toBeVisible()
     await expect(appMode.arrangeNoOutputs).toBeHidden()
   })
 
   test('No-outputs state navigates to the Outputs step via "Switch to Outputs"', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
 
@@ -44,13 +44,13 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
 
     await expect(appMode.steps.outputsButton).toHaveAttribute(
       'aria-current',
-      'step'
+      'step',
     )
     await expect(appMode.arrangeNoOutputs).toBeHidden()
   })
 
   test('Connect-output popover from preview step navigates to the Outputs step', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { appMode } = comfyPage
 
@@ -67,19 +67,19 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
     await expect(appMode.connectOutputPopover).toBeHidden()
     await expect(appMode.steps.outputsButton).toHaveAttribute(
       'aria-current',
-      'step'
+      'step',
     )
   })
 
   test('Existing output is centred inside the padded arrange preview', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     await page.route(`**/view?*filename=${ARRANGE_OUTPUT}*`, (route) =>
       route.fulfill({
         path: assetPath('images/picker-widescreen-1280x720.webp'),
-        contentType: 'image/webp'
-      })
+        contentType: 'image/webp',
+      }),
     )
 
     await setupBuilder(comfyPage)
@@ -87,10 +87,10 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
     await page.evaluate(
       ({ nodeId, filename }) => {
         window.app!.nodeOutputs[nodeId] = {
-          images: [{ filename, subfolder: '', type: 'output' }]
+          images: [{ filename, subfolder: '', type: 'output' }],
         }
       },
-      { nodeId: SAVE_IMAGE_NODE_ID, filename: ARRANGE_OUTPUT }
+      { nodeId: SAVE_IMAGE_NODE_ID, filename: ARRANGE_OUTPUT },
     )
 
     const image = page.locator(`img[src*="${ARRANGE_OUTPUT}"]`)
@@ -102,16 +102,16 @@ test.describe('App mode arrange step', { tag: '@ui' }, () => {
       .poll(async () => {
         const [imageBox, paneBox] = await Promise.all([
           image.boundingBox(),
-          pane.boundingBox()
+          pane.boundingBox(),
         ])
         if (!imageBox || !paneBox) return null
         return {
           x: Math.round(
-            imageBox.x + imageBox.width / 2 - (paneBox.x + paneBox.width / 2)
+            imageBox.x + imageBox.width / 2 - (paneBox.x + paneBox.width / 2),
           ),
           y: Math.round(
-            imageBox.y + imageBox.height / 2 - (paneBox.y + paneBox.height / 2)
-          )
+            imageBox.y + imageBox.height / 2 - (paneBox.y + paneBox.height / 2),
+          ),
         }
       })
       .toEqual({ x: 0, y: 0 })

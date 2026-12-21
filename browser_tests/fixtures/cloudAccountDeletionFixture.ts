@@ -1,11 +1,10 @@
-import type { Page } from '@playwright/test'
-
-import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
+import { mockCloudComfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { DeleteAccountDialog } from '@e2e/fixtures/components/DeleteAccountDialog'
 import { DELETION_ACCEPTED } from '@e2e/fixtures/data/accountDeletion'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Page } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -24,7 +23,7 @@ class AccountDeletionHelper {
 
   async mockDeletion(
     eligibility: unknown,
-    answer: DeletionAnswer = DELETION_ACCEPTED
+    answer: DeletionAnswer = DELETION_ACCEPTED,
   ) {
     await this.page.route('**/api/user/deletion', async (route) => {
       const request = route.request()
@@ -34,7 +33,7 @@ class AccountDeletionHelper {
       return route.fulfill({
         status: answer.status,
         contentType: 'application/json',
-        body: JSON.stringify(answer.body)
+        body: JSON.stringify(answer.body),
       })
     })
   }
@@ -47,7 +46,7 @@ class AccountDeletionHelper {
     await this.page.route('**/cloud/account-deleted*', (route) =>
       route.request().resourceType() === 'document'
         ? route.fulfill({ contentType: 'text/html', body: appShell })
-        : route.fallback()
+        : route.fallback(),
     )
   }
 
@@ -63,9 +62,9 @@ export const test = mockCloudComfyPageFixture.extend<{
   accountDeletion: async ({ page }, use) => {
     await mockCloudBoot(page, {
       features: {},
-      settings: { 'Comfy.TutorialCompleted': true }
+      settings: { 'Comfy.TutorialCompleted': true },
     })
     await bootCloud(page)
     await use(new AccountDeletionHelper(page))
-  }
+  },
 })

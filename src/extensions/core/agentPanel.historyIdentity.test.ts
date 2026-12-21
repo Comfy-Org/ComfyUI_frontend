@@ -6,13 +6,13 @@ import type { User } from 'firebase/auth'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick } from 'vue'
 
+import { replayIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type * as DistributionTypes from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import type { ComfyExtension } from '@/types/comfy'
-import { replayIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import { useAgentChatHistoryRefresh } from '@/workbench/extensions/agent/composables/agent/useAgentChatHistoryRefresh'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 import { createAgentRestClient } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -30,8 +30,8 @@ vi.mock(
     DISTRIBUTION: 'cloud',
     isCloud: true,
     isDesktop: false,
-    isNightly: false
-  })
+    isNightly: false,
+  }),
 )
 vi.mock(
   import('@/renderer/extensions/firstRunTour/gettingStarted/firstRunEntry'),
@@ -39,13 +39,13 @@ vi.mock(
     useFirstRunEntry: () =>
       fromPartial({
         firstRunHoldsScreen: computed(() => false),
-        whenStartupDecided: async () => false
-      })
-  })
+        whenStartupDecided: async () => false,
+      }),
+  }),
 )
 vi.mock(
   import('@/workbench/extensions/agent/services/agent/workflowTabActivityTracker'),
-  () => ({ registerWorkflowTabActivityTracker: vi.fn(() => () => {}) })
+  () => ({ registerWorkflowTabActivityTracker: vi.fn(() => () => {}) }),
 )
 const mocks = vi.hoisted(() => ({ capturedExtensions: [] as ComfyExtension[] }))
 vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
@@ -53,15 +53,15 @@ vi.mock(import('@/platform/extensions/services/extensionService'), () => ({
     fromPartial({
       registerExtension: (extension: ComfyExtension) => {
         mocks.capturedExtensions.push(extension)
-      }
-    })
+      },
+    }),
 }))
 const { registerAgentPanelExtension } = await import('./agentPanel')
 registerAgentPanelExtension()
 
 function identityHistoryPage(
   id: string,
-  hasMore = false
+  hasMore = false,
 ): AgentThreadListResponse {
   return {
     threads: [
@@ -74,16 +74,16 @@ function identityHistoryPage(
         message_count: 1,
         created_at: '2026-10-01T00:00:00Z',
         updated_at: '2026-10-01T00:00:00Z',
-        last_message_at: '2026-10-01T00:00:00Z'
-      }
+        last_message_at: '2026-10-01T00:00:00Z',
+      },
     ],
     pagination: {
       offset: 0,
       limit: 100,
       total: 2,
       has_more: hasMore,
-      next_cursor: hasMore ? 'identity-page-2' : undefined
-    }
+      next_cursor: hasMore ? 'identity-page-2' : undefined,
+    },
   }
 }
 
@@ -92,25 +92,25 @@ describe('AgentPanel history during account transitions', () => {
     {
       change: 'the same account is reported again',
       nextId: 'account-a',
-      keepsPanel: true
+      keepsPanel: true,
     },
     { change: 'the account changes', nextId: 'account-b', keepsPanel: false },
-    { change: 'the account signs out', nextId: null, keepsPanel: false }
+    { change: 'the account signs out', nextId: null, keepsPanel: false },
   ])(
     'settles a pending history page safely when $change',
     async ({ nextId, keepsPanel }) => {
       const accountA = fromPartial<User>({
         uid: 'account-a',
-        getIdToken: vi.fn(async () => 'test-token')
+        getIdToken: vi.fn(async () => 'test-token'),
       })
       const identity = replayIdentityPort(() => accountA, 'sync')
       vi.spyOn(firebaseIdentity, 'onUserChanged').mockImplementation(
-        identity.register
+        identity.register,
       )
       const auth = useAuthStore()
       const currentUserService = vi.mocked(useCurrentUser())
       currentUserService.resolvedUserInfo = computed(() =>
-        auth.userId ? { id: auth.userId } : null
+        auth.userId ? { id: auth.userId } : null,
       )
       currentUserService.isLoggedIn = computed(() => Boolean(auth.userId))
       currentUserService.isAuthInitialized = computed(() => true)
@@ -134,9 +134,9 @@ describe('AgentPanel history during account transitions', () => {
             send: vi.fn(),
             close: vi.fn(),
             addEventListener: vi.fn(),
-            removeEventListener: vi.fn()
+            removeEventListener: vi.fn(),
           }
-        })
+        }),
       )
       const resetSocket = vi.spyOn(api, 'resetSocket')
       const history = useAgentChatHistoryStore()
@@ -154,7 +154,7 @@ describe('AgentPanel history during account transitions', () => {
       const threadRoute = /\/api\/agent\/threads\?/
       const secondPageRoute = /\/api\/agent\/threads\?.*after=identity-page-2/
       respondToFetch(threadRoute, () =>
-        Response.json(identityHistoryPage('account-a-page-1', true))
+        Response.json(identityHistoryPage('account-a-page-1', true)),
       )
       respondToFetch(
         secondPageRoute,
@@ -162,7 +162,7 @@ describe('AgentPanel history during account transitions', () => {
           secondPageSignal = init?.signal
           return secondPage
         },
-        { times: 1 }
+        { times: 1 },
       )
       const HistoryLoader = defineComponent({
         setup() {
@@ -171,14 +171,14 @@ describe('AgentPanel history during account transitions', () => {
             listThreads: rest.listThreads,
             history,
             untitledChat: () => 'Untitled',
-            onFailure
+            onFailure,
           })
           refreshPromise = refreshHistory()
           return () => h('div', { 'data-testid': 'history-owner' })
-        }
+        },
       })
       const setupExtension = mocks.capturedExtensions.find(
-        (ext) => ext.name === 'Comfy.AgentPanel'
+        (ext) => ext.name === 'Comfy.AgentPanel',
       )?.setup
       assert.exists(setupExtension)
       let extensionSetup: ReturnType<typeof setupExtension> | undefined =
@@ -186,17 +186,19 @@ describe('AgentPanel history during account transitions', () => {
       const Host = defineComponent({
         setup() {
           extensionSetup = setupExtension(
-            fromPartial<Parameters<NonNullable<ComfyExtension['setup']>>[0]>({})
+            fromPartial<Parameters<NonNullable<ComfyExtension['setup']>>[0]>(
+              {},
+            ),
           )
           const { docked } = useAgentDockMount()
           return () => (docked.value ? h(HistoryLoader) : null)
-        }
+        },
       })
       render(Host)
       await extensionSetup
       await screen.findByTestId('history-owner')
       await vi.waitFor(() =>
-        expect(fetchRequests(secondPageRoute)).toHaveLength(1)
+        expect(fetchRequests(secondPageRoute)).toHaveLength(1),
       )
       assert.exists(refreshPromise)
       assert.exists(secondPageSignal)
@@ -207,8 +209,8 @@ describe('AgentPanel history during account transitions', () => {
           ? null
           : fromPartial<User>({
               uid: nextId,
-              getIdToken: vi.fn(async () => 'test-token')
-            })
+              getIdToken: vi.fn(async () => 'test-token'),
+            }),
       )
       resolveSecondPage(Response.json(identityHistoryPage('account-a-page-2')))
       await refreshPromise
@@ -220,9 +222,9 @@ describe('AgentPanel history during account transitions', () => {
       expect(screen.queryByTestId('history-owner') !== null).toBe(keepsPanel)
       expect(secondPageSignal.aborted).toBe(!keepsPanel)
       expect(history.sessions.map(({ id }) => id)).toEqual(
-        keepsPanel ? ['account-a-page-1', 'account-a-page-2'] : []
+        keepsPanel ? ['account-a-page-1', 'account-a-page-2'] : [],
       )
       expect(onFailure).not.toHaveBeenCalled()
-    }
+    },
   )
 })

@@ -22,7 +22,7 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
   const initialized = ref(false)
 
   const canUndo = computed(
-    () => states.value.length > 1 && currentStateIndex.value > 0
+    () => states.value.length > 1 && currentStateIndex.value > 0,
   )
 
   const canRedo = computed(() => {
@@ -60,19 +60,19 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
       0,
       0,
       maskCanvas.width,
-      maskCanvas.height
+      maskCanvas.height,
     )
     const rgbState = rgbCtx.getImageData(
       0,
       0,
       rgbCanvas.width,
-      rgbCanvas.height
+      rgbCanvas.height,
     )
     const imgState = imgCtx.getImageData(
       0,
       0,
       imgCanvas.width,
-      imgCanvas.height
+      imgCanvas.height,
     )
 
     states.value.push({ mask: maskState, rgb: rgbState, img: imgState })
@@ -83,7 +83,7 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
   const saveState = (
     providedMaskData?: ImageData | ImageBitmap,
     providedRgbData?: ImageData | ImageBitmap,
-    providedImgData?: ImageData | ImageBitmap
+    providedImgData?: ImageData | ImageBitmap,
   ) => {
     const { maskCtx, rgbCtx, imgCtx, maskCanvas, rgbCanvas, imgCanvas } = layers
 
@@ -118,7 +118,7 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
         0,
         0,
         maskCanvas.width,
-        maskCanvas.height
+        maskCanvas.height,
       )
       rgbState = rgbCtx.getImageData(0, 0, rgbCanvas.width, rgbCanvas.height)
       imgState = imgCtx.getImageData(0, 0, imgCanvas.width, imgCanvas.height)
@@ -178,7 +178,7 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
     const targets = [
       { ctx: maskCtx, data: state.mask },
       { ctx: rgbCtx, data: state.rgb },
-      { ctx: imgCtx, data: state.img }
+      { ctx: imgCtx, data: state.img },
     ]
 
     targets.forEach(({ ctx, data }) => {
@@ -212,6 +212,6 @@ export function useCanvasHistory(layers: CanvasHistoryLayers, maxStates = 20) {
     saveState,
     undo,
     redo,
-    clearStates
+    clearStates,
   }
 }

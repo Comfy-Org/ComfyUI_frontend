@@ -12,8 +12,8 @@ const zAddressStatusBody = z.object({
     'correction_required',
     'verified',
     'not_required',
-    'unconfirmed'
-  ])
+    'unconfirmed',
+  ]),
 })
 
 const zProfileSessionBody = z.object({ url: z.url() })
@@ -27,14 +27,14 @@ export interface BillingAddressPort {
   readStatus(workspaceId: string): Promise<BillingAddressStatus>
   createProfileSession(
     workspaceId: string,
-    returnUrl: string
+    returnUrl: string,
   ): Promise<ProfileSession>
 }
 
 /** Reads an address status body for `workspaceId`; anything malformed, unconfirmed or about another workspace is `unavailable`. */
 export function parseBillingAddressStatus(
   body: unknown,
-  workspaceId: string
+  workspaceId: string,
 ): BillingAddressStatus {
   const parsed = zAddressStatusBody.safeParse(body)
   if (!parsed.success || parsed.data.workspace_id !== workspaceId)
@@ -51,7 +51,7 @@ function refused(reason: BillingAddressSessionFailure): ProfileSession {
 /** Reads a profile session response by its HTTP status and body. */
 export function parseBillingProfileSession(
   status: number,
-  body: unknown
+  body: unknown,
 ): ProfileSession {
   if (status === 403) return refused('forbidden')
   if (status === 409) return refused('conflict')
@@ -68,12 +68,12 @@ const SESSION_FAILURE = 'billing_address_session_failure'
 function reportRouteFailure(
   errorType: string,
   detail: string,
-  sentryMode?: 'never'
+  sentryMode?: 'never',
 ) {
   reportError(new Error(`Billing address route failed: ${detail}`), {
     errorType,
     surface: 'billing',
-    ...(sentryMode && { sentryMode })
+    ...(sentryMode && { sentryMode }),
   })
 }
 
@@ -86,7 +86,7 @@ export const httpBillingAddressPort: BillingAddressPort = {
   async readStatus(workspaceId) {
     try {
       const response = await api.fetchApi('/billing/address-status', {
-        cache: 'no-store'
+        cache: 'no-store',
       })
       if (!response.ok) {
         reportRouteFailure(STATUS_READ_FAILURE, `HTTP ${response.status}`)
@@ -108,12 +108,12 @@ export const httpBillingAddressPort: BillingAddressPort = {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           workspace_id: workspaceId,
-          return_url: returnUrl
-        })
+          return_url: returnUrl,
+        }),
       })
       const session = parseBillingProfileSession(
         response.status,
-        await readJson(response)
+        await readJson(response),
       )
       if (
         session.kind === 'refused' &&
@@ -122,12 +122,12 @@ export const httpBillingAddressPort: BillingAddressPort = {
       )
         reportRouteFailure(
           SESSION_FAILURE,
-          `${session.reason} (HTTP ${response.status})`
+          `${session.reason} (HTTP ${response.status})`,
         )
       return session
     } catch {
       reportRouteFailure(SESSION_FAILURE, 'no response', 'never')
       return refused('server_error')
     }
-  }
+  },
 }

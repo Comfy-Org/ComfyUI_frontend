@@ -13,13 +13,13 @@ interface MockWidget {
 function makeNode(comfyClass = 'CreateBoundingBoxes') {
   const widgets: MockWidget[] = [
     { name: 'width', hidden: false, options: {} },
-    { name: 'last_incoming', hidden: false, options: {} }
+    { name: 'last_incoming', hidden: false, options: {} },
   ]
   return {
     constructor: { comfyClass },
     size: [100, 100] as [number, number],
     setSize: vi.fn(),
-    widgets
+    widgets,
   }
 }
 

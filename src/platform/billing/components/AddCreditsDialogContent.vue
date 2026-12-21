@@ -34,48 +34,42 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type {
   AddCreditsTranslate,
   AutoTopUpActivation,
-  AutoTopUpActivationOutcome
+  AutoTopUpActivationOutcome,
 } from '@comfyorg/account-core/billing'
 import {
   addCreditsRefusalFor,
-  matchesServerCode
+  matchesServerCode,
 } from '@comfyorg/account-core/billing'
 import type {
   AddCreditsCheckoutResult,
-  AddCreditsPorts
+  AddCreditsPorts,
 } from '@comfyorg/account-ui/billing'
 import { AddCreditsDialog } from '@comfyorg/account-ui/billing'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import { computed, nextTick, onMounted, shallowRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { centsToCredits } from '@/base/credits/comfyCredits'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   addCreditsPendingTopup,
-  topupCheckoutFailure
+  topupCheckoutFailure,
 } from '@/platform/billing/addCredits/addCreditsFacts'
 import {
   purchaseActivationOutcome,
   readAutoTopUpActivation,
-  waitForPurchaseActivation
+  waitForPurchaseActivation,
 } from '@/platform/billing/addCredits/autoTopUpActivation'
-import { billingApi } from '@/platform/billing/api/billingApi'
 import { billingWebTopupUrl } from '@/platform/billing/addCredits/billingWebTopup'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
-import {
-  issueLocalBillingHandoff,
-  reserveBillingHandoffTab
-} from '@/platform/billing/localBillingHandoff'
-import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
-import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
 import { useAddCreditsAutoTopUpOffer } from '@/platform/billing/composables/useAddCreditsAutoTopUpOffer'
 import { useAutoTopUpSetupOffer } from '@/platform/billing/composables/useAutoTopUpSetupOffer'
@@ -83,26 +77,31 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
-import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
-import { useAddCreditsPlanLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
+import { useAddCreditsPlanLine } from '@/platform/billing/composables/useTopUpPlanCreditCopy'
+import {
+  issueLocalBillingHandoff,
+  reserveBillingHandoffTab,
+} from '@/platform/billing/localBillingHandoff'
+import { opensLocalBillingHandoff } from '@/platform/billing/localBillingWebEnabled'
+import { useBillingDialogsAccess } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 import { topupCheckoutReturnUrl } from '@/platform/billing/topupCheckoutReturnUrl'
 import type { CheckoutJourneyRecord } from '@/platform/billing/utils/checkoutJourney'
 import {
   getActiveCheckoutJourney,
   resolveCheckoutAssignment,
   resolveCheckoutJourney,
-  resolveEntrySource
+  resolveEntrySource,
 } from '@/platform/billing/utils/checkoutJourney'
 import {
   handOffCheckoutJourney,
   trackCheckoutJourneyPhase,
-  useCheckoutJourneyExit
+  useCheckoutJourneyExit,
 } from '@/platform/billing/utils/checkoutJourneyTelemetry'
+import { handsPopupsToSystemBrowser } from '@/platform/distribution/desktopBrowser'
 import { buildSupportUrl } from '@/platform/support/config'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const { isInsufficientCredits = false, source } = defineProps<{
@@ -114,8 +113,8 @@ const authStore = useAuthStore()
 const billingSupportUrl = computed(() =>
   buildSupportUrl('billing', {
     email: authStore.userEmail,
-    userId: authStore.userId
-  })
+    userId: authStore.userId,
+  }),
 )
 
 const { t, locale } = useI18n()
@@ -137,7 +136,7 @@ const {
   createHostedCheckout,
   openTopupPurchase,
   readTopupPurchaseReceipt,
-  quoteTopup
+  quoteTopup,
 } = useTopupOperation()
 const planLine = useAddCreditsPlanLine()
 
@@ -150,7 +149,7 @@ const negativeBalanceCredits = computed(() => {
 })
 
 const pendingTopup = computed(() =>
-  addCreditsPendingTopup(topupOperation.value, processingPayment.value)
+  addCreditsPendingTopup(topupOperation.value, processingPayment.value),
 )
 
 let paymentWatched = false
@@ -173,7 +172,7 @@ function trackTopupStarted(amountCents: number): void {
     payment_intent_source: source,
     amount_cents: amountCents,
     plan_line: planLine.value ?? 'none',
-    hosted_checkout_required: currentQuote(amountCents)?.hostedCheckoutRequired
+    hosted_checkout_required: currentQuote(amountCents)?.hostedCheckoutRequired,
   })
   if (checkoutReached) return
   const journey = activeOwnedJourney()
@@ -187,7 +186,7 @@ function trackTopupCheckoutFailed(startedAt: number): void {
     outcome: 'failure',
     payment_intent_source: source,
     failure_category: 'unknown',
-    duration_ms: Date.now() - startedAt
+    duration_ms: Date.now() - startedAt,
   })
 }
 
@@ -199,7 +198,7 @@ interface OwnedCheckout {
 }
 let ownedCheckout: OwnedCheckout | undefined
 function ownsCheckout(
-  checkout: OwnedCheckout | undefined
+  checkout: OwnedCheckout | undefined,
 ): checkout is OwnedCheckout {
   return (
     checkout?.generation === workspaceIdentity.workspaceTransitionGeneration
@@ -218,19 +217,19 @@ async function restartAddCredits(): Promise<void> {
   await nextTick()
   await useBillingDialogsAccess().showTopUpCreditsDialog({
     isInsufficientCredits,
-    source
+    source,
   })
 }
 
 async function createHandoffCheckout(
   amountCents: number,
   signal: AbortSignal,
-  autoTopUp: AutoTopUpActivation | undefined
+  autoTopUp: AutoTopUpActivation | undefined,
 ): ReturnType<AddCreditsPorts['createCheckout']> {
   const generation = workspaceIdentity.workspaceTransitionGeneration
   const issued = await issueLocalBillingHandoff(
     { intent: 'top-up', amountCents, autoTopUp },
-    signal
+    signal,
   )
   if (issued.status === 'error') {
     return {
@@ -239,8 +238,8 @@ async function createHandoffCheckout(
         kind: 'checkout_failed',
         ...(issued.message === undefined
           ? {}
-          : { serverMessage: issued.message })
-      }
+          : { serverMessage: issued.message }),
+      },
     }
   }
   ownedCheckout = { generation, enrollmentRequested: autoTopUp !== undefined }
@@ -276,7 +275,7 @@ function currentPurchase(amountCents: number) {
 async function reopenPurchase(
   retry: CheckoutPurchase,
   link: NonNullable<CheckoutPurchase['link']>,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<AddCreditsCheckoutResult | undefined> {
   const receipt = await readTopupPurchaseReceipt(link.purchaseId, signal)
   if (signal.aborted || !ownsCheckout(retry) || retry !== checkoutPurchase)
@@ -320,7 +319,7 @@ async function billingWebPurchaseLink(
   amountCents: number,
   signal: AbortSignal,
   autoTopUp: AutoTopUpActivation | undefined,
-  requiresEnrollment: boolean
+  requiresEnrollment: boolean,
 ) {
   const purchase = await openTopupPurchase(amountCents, signal, autoTopUp)
   if (!purchase || (requiresEnrollment && !purchase.offersEnrollment))
@@ -329,7 +328,7 @@ async function billingWebPurchaseLink(
     amountCents,
     autoTopUp,
     workspaceIdentity.activeWorkspaceId ?? undefined,
-    purchase.purchaseId
+    purchase.purchaseId,
   )
   return url === undefined
     ? undefined
@@ -340,11 +339,11 @@ async function openBillingWebCheckout(
   amountCents: number,
   signal: AbortSignal,
   autoTopUp: AutoTopUpActivation | undefined,
-  requiresPurchase: boolean
+  requiresPurchase: boolean,
 ): ReturnType<AddCreditsPorts['createCheckout']> {
   const checkout = {
     generation: workspaceIdentity.workspaceTransitionGeneration,
-    enrollmentRequested: autoTopUp !== undefined
+    enrollmentRequested: autoTopUp !== undefined,
   }
   if (!balance.value) await Promise.allSettled([fetchBalance()])
   if (signal.aborted || !ownsCheckout(checkout))
@@ -353,7 +352,7 @@ async function openBillingWebCheckout(
     amountCents,
     signal,
     autoTopUp,
-    requiresPurchase && autoTopUp !== undefined
+    requiresPurchase && autoTopUp !== undefined,
   )
   if (signal.aborted || !ownsCheckout(checkout))
     return { status: 'error', refusal: { kind: 'checkout_failed' } }
@@ -364,7 +363,7 @@ async function openBillingWebCheckout(
           generation: checkout.generation,
           amountCents,
           selection: autoTopUp,
-          link
+          link,
         }
       : undefined
   if (!link) {
@@ -376,8 +375,8 @@ async function openBillingWebCheckout(
       status: 'error',
       refusal: {
         kind: 'checkout_failed',
-        serverMessage: t('addCreditsDialog.checkoutFailed.enrollment')
-      }
+        serverMessage: t('addCreditsDialog.checkoutFailed.enrollment'),
+      },
     }
   }
   ownedCheckout = { ...checkout, purchaseId: link.purchaseId }
@@ -387,7 +386,7 @@ async function openBillingWebCheckout(
 async function createHostedTopupCheckout(
   amountCents: number,
   signal: AbortSignal,
-  autoTopUp: AutoTopUpActivation | undefined
+  autoTopUp: AutoTopUpActivation | undefined,
 ): ReturnType<AddCreditsPorts['createCheckout']> {
   const returnUrl = topupCheckoutReturnUrl()
   if (!returnUrl) {
@@ -400,11 +399,11 @@ async function createHostedTopupCheckout(
       amountCents,
       returnUrl,
       signal,
-      autoTopUp
+      autoTopUp,
     )
     const checkout = {
       generation,
-      activationSessionId: autoTopUp && sessionId
+      activationSessionId: autoTopUp && sessionId,
     }
     if (signal.aborted || !ownsCheckout(checkout)) {
       return { status: 'error', refusal: { kind: 'checkout_failed' } }
@@ -443,7 +442,7 @@ const ports: AddCreditsPorts = {
       amountCents,
       generation,
       configured: quoted.paymentConfigured,
-      hostedCheckoutRequired: quoted.hostedCheckoutRequired
+      hostedCheckoutRequired: quoted.hostedCheckoutRequired,
     }
     const { credits, balanceAfter, hostedCheckoutRequired } = quoted
     return {
@@ -452,7 +451,7 @@ const ports: AddCreditsPorts = {
       ...(balanceAfter === undefined ? {} : { balanceAfter }),
       ...(hostedCheckoutRequired === undefined
         ? {}
-        : { hostedCheckoutRequired })
+        : { hostedCheckoutRequired }),
     }
   },
   get activatesAutoTopUp() {
@@ -464,7 +463,7 @@ const ports: AddCreditsPorts = {
       operation: 'topup',
       stage: 'intent',
       outcome: 'pending',
-      payment_intent_source: source
+      payment_intent_source: source,
     })
     if (needsCheckoutRestart()) {
       void restartAddCredits()
@@ -488,7 +487,7 @@ const ports: AddCreditsPorts = {
             amountCents,
             signal,
             autoTopUp,
-            requiresPurchase
+            requiresPurchase,
           )
         : createHostedTopupCheckout(amountCents, signal, autoTopUp))
     if (result.status === 'error' && !signal.aborted)
@@ -503,11 +502,11 @@ const ports: AddCreditsPorts = {
     const scope = new AbortController()
     const stopOnWorkspaceChange = watch(
       () => workspaceIdentity.workspaceTransitionGeneration,
-      () => scope.abort()
+      () => scope.abort(),
     )
     async function finishActivation(
       checkout: OwnedCheckout,
-      read: () => Promise<AutoTopUpActivationOutcome | 'retry' | undefined>
+      read: () => Promise<AutoTopUpActivationOutcome | 'retry' | undefined>,
     ): Promise<'retry' | void> {
       readingActivation.value = true
       try {
@@ -523,7 +522,7 @@ const ports: AddCreditsPorts = {
     async function readHostedReceipt(
       checkout: OwnedCheckout,
       sessionId: string,
-      signal: AbortSignal
+      signal: AbortSignal,
     ) {
       const receipt = await billingApi.getTopupCheckout(sessionId, signal)
       if (
@@ -553,11 +552,11 @@ const ports: AddCreditsPorts = {
     let warnedFor: OwnedCheckout | undefined
     async function verifyPurchase(
       checkout: OwnedCheckout,
-      purchaseId: string
+      purchaseId: string,
     ): Promise<'retry' | void> {
       const receipt = await readTopupPurchaseReceipt(
         purchaseId,
-        scope.signal
+        scope.signal,
       ).catch(() => undefined)
       if (scope.signal.aborted || !ownsCheckout(checkout)) return
       if (checkout !== ownedCheckout) return 'retry'
@@ -573,8 +572,8 @@ const ports: AddCreditsPorts = {
       return finishActivation(checkout, () =>
         waitForPurchaseActivation(
           (signal) => readTopupPurchaseReceipt(purchaseId, signal),
-          scope.signal
-        )
+          scope.signal,
+        ),
       )
     }
 
@@ -591,14 +590,16 @@ const ports: AddCreditsPorts = {
         const { activationSessionId } = checkout
         if (activationSessionId === undefined)
           return landed(
-            checkout.enrollmentRequested ? { status: 'unconfirmed' } : undefined
+            checkout.enrollmentRequested
+              ? { status: 'unconfirmed' }
+              : undefined,
           )
         return finishActivation(checkout, () =>
           readAutoTopUpActivation(
             (signal) =>
               readHostedReceipt(checkout, activationSessionId, signal),
-            scope.signal
-          )
+            scope.signal,
+          ),
         )
       },
       source: {
@@ -606,13 +607,13 @@ const ports: AddCreditsPorts = {
         fetch: async () => {
           const [balanceRead, statusRead] = await Promise.allSettled([
             fetchBalance(),
-            fetchStatus()
+            fetchStatus(),
           ])
           if (balanceRead.status === 'rejected') throw balanceRead.reason
           if (statusRead.status === 'rejected') throw statusRead.reason
           return balance.value?.amountMicros ?? null
-        }
-      }
+        },
+      },
     })
     return () => {
       scope.abort()
@@ -626,7 +627,7 @@ const ports: AddCreditsPorts = {
     if (checkoutReached || !activeOwnedJourney()) return
     checkoutReached = true
     handOffCheckoutJourney()
-  }
+  },
 }
 
 function close() {
@@ -641,7 +642,7 @@ async function choosePlan(): Promise<void> {
   await nextTick()
   const dialogs = useBillingDialogsAccess()
   const opened = await dialogs.showSubscriptionRequiredDialog({
-    reason: 'upgrade_to_add_credits'
+    reason: 'upgrade_to_add_credits',
   })
   if (!opened) {
     toast.error(t('addCreditsDialog.plansOpenFailed'))
@@ -662,7 +663,7 @@ function enterTopupJourney(): void {
     entrySource,
     paymentIntentSource: source,
     intent: entrySource,
-    assignment: resolveCheckoutAssignment(api.getServerFeatures())
+    assignment: resolveCheckoutAssignment(api.getServerFeatures()),
   })
   if (resolved.status === 'blocked') return
   ownedJourney = resolved.record

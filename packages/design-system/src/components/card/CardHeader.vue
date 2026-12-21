@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 const { class: className } = defineProps<{
   class?: HTMLAttributes['class']
@@ -13,7 +12,7 @@ const { class: className } = defineProps<{
     :class="
       cn(
         'flex h-12 shrink-0 items-center justify-between gap-2 border-b px-4',
-        className
+        className,
       )
     "
   >

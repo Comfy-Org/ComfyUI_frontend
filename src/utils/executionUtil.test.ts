@@ -1,6 +1,6 @@
+import type { CurveData } from '@comfyorg/graph-model/curve'
 import { describe, expect, it } from 'vitest'
 
-import type { CurveData } from '@comfyorg/graph-model/curve'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
 import { graphToPrompt, takeVirtualNodeFailure } from './executionUtil'
@@ -21,7 +21,7 @@ function buildGraph(...nodes: LGraphNode[]) {
 function addNode(
   graph: LGraph,
   comfyClass: string,
-  properties: Record<string, unknown> = {}
+  properties: Record<string, unknown> = {},
 ) {
   const node = new LGraphNode(comfyClass)
   node.comfyClass = comfyClass
@@ -34,9 +34,9 @@ function curveData(): CurveData {
   return {
     points: [
       [0, 0],
-      [1, 1]
+      [1, 1],
     ],
-    interpolation: 'monotone_cubic'
+    interpolation: 'monotone_cubic',
   }
 }
 
@@ -53,7 +53,7 @@ describe('graphToPrompt widget serialization', () => {
     node.addWidget('curve', 'curve', curve, () => undefined, {})
 
     expect(await promptInputs(graph, node)).toEqual({
-      curve: { __type__: 'CURVE', __value__: curve }
+      curve: { __type__: 'CURVE', __value__: curve },
     })
   })
 
@@ -65,7 +65,7 @@ describe('graphToPrompt widget serialization', () => {
       'curve',
       curveData(),
       () => undefined,
-      {}
+      {},
     )
     widget.serializeValue = () => undefined
 
@@ -79,7 +79,7 @@ describe('graphToPrompt widget serialization', () => {
     node.addWidget('multiselect', 'tags', ['a', 'b'], () => undefined, {})
 
     expect(await promptInputs(graph, node)).toEqual({
-      tags: { __value__: ['a', 'b'] }
+      tags: { __value__: ['a', 'b'] },
     })
   })
 
@@ -99,7 +99,7 @@ describe('graphToPrompt widget serialization', () => {
       'prompt',
       'hello',
       () => undefined,
-      {}
+      {},
     )
     widget.value = null
 
@@ -115,7 +115,7 @@ describe('graphToPrompt widget serialization', () => {
     const graph = new LGraph()
     const node = addNode(graph, 'KSampler')
     const widget = node.addWidget('text', 'prompt', 'hello', () => undefined, {
-      serialize: false
+      serialize: false,
     })
     widget.value = null
 
@@ -133,8 +133,8 @@ describe('graphToPrompt widget serialization', () => {
       () => undefined,
       {
         values: ['fixed', 'increment'],
-        serialize: false
-      }
+        serialize: false,
+      },
     )
     node.addWidget('number', 'steps', 20, () => undefined, {})
 
@@ -178,7 +178,7 @@ describe('graphToPrompt', () => {
   it('produces empty output when all nodes are virtual', async () => {
     const graph = buildGraph(
       makeNode('Note', 'Note', true),
-      makeNode('MarkdownNote', 'MarkdownNote', true)
+      makeNode('MarkdownNote', 'MarkdownNote', true),
     )
 
     const { output } = await graphToPrompt(graph)
@@ -195,7 +195,7 @@ describe('graphToPrompt', () => {
 
     expect(
       workflow.nodes.some((node) => String(node.id) === String(note.id)),
-      'Workflow JSON should preserve virtual nodes by ID'
+      'Workflow JSON should preserve virtual nodes by ID',
     ).toBe(true)
   })
 
@@ -218,7 +218,7 @@ describe('graphToPrompt', () => {
     Object.assign(node, {
       applyToGraph() {
         throw thrown
-      }
+      },
     })
 
     const graph = buildGraph(node)
@@ -226,7 +226,7 @@ describe('graphToPrompt', () => {
 
     expect(takeVirtualNodeFailure(graph, thrown)).toStrictEqual({
       id: node.id,
-      type: 'PresetText|pysssss'
+      type: 'PresetText|pysssss',
     })
     expect(takeVirtualNodeFailure(graph, thrown)).toBeUndefined()
   })
@@ -237,7 +237,7 @@ describe('graphToPrompt _meta pack identity', () => {
     const graph = new LGraph()
     const packNode = addNode(graph, 'PackNode', {
       cnr_id: 'some-pack',
-      ver: '1.2.0'
+      ver: '1.2.0',
     })
     const auxNode = addNode(graph, 'AuxNode', { aux_id: 'aux/pack' })
     const bareNode = addNode(graph, 'BareNode')
@@ -247,11 +247,11 @@ describe('graphToPrompt _meta pack identity', () => {
     expect(output[String(packNode.id)]._meta).toEqual({
       title: 'PackNode',
       cnr_id: 'some-pack',
-      ver: '1.2.0'
+      ver: '1.2.0',
     })
     expect(output[String(auxNode.id)]._meta).toEqual({
       title: 'AuxNode',
-      aux_id: 'aux/pack'
+      aux_id: 'aux/pack',
     })
     expect(output[String(bareNode.id)]._meta).toEqual({ title: 'BareNode' })
   })
@@ -261,13 +261,13 @@ describe('graphToPrompt _meta pack identity', () => {
     const node = addNode(graph, 'InvalidIdentityNode', {
       cnr_id: {},
       aux_id: [],
-      ver: 123
+      ver: 123,
     })
 
     const { output } = await graphToPrompt(graph)
 
     expect(output[String(node.id)]._meta).toEqual({
-      title: 'InvalidIdentityNode'
+      title: 'InvalidIdentityNode',
     })
   })
 
@@ -277,15 +277,15 @@ describe('graphToPrompt _meta pack identity', () => {
       const graph = new LGraph()
       const node = addNode(graph, 'FallbackIdentityNode', {
         cnr_id: cnrId,
-        aux_id: 'aux/pack'
+        aux_id: 'aux/pack',
       })
 
       const { output } = await graphToPrompt(graph)
 
       expect(output[String(node.id)]._meta).toEqual({
         title: 'FallbackIdentityNode',
-        aux_id: 'aux/pack'
+        aux_id: 'aux/pack',
       })
-    }
+    },
   )
 })

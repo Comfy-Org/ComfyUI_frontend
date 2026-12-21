@@ -56,13 +56,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
 import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
+import SearchInput from '@comfyorg/design-system/search-input/SearchInput'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { jobSortModes } from '@/platform/queue/presentation/queueDisplay'
 import type { JobSortMode } from '@/platform/queue/presentation/queueDisplay'
 import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
@@ -70,7 +70,7 @@ import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTra
 const {
   hideShowAssetsAction = false,
   showSearch = false,
-  searchPlaceholder
+  searchPlaceholder,
 } = defineProps<{
   hideShowAssetsAction?: boolean
   showSearch?: boolean
@@ -79,10 +79,10 @@ const {
 
 const selectedWorkflowFilter = defineModel<'all' | 'current'>(
   'selectedWorkflowFilter',
-  { required: true }
+  { required: true },
 )
 const selectedSortMode = defineModel<JobSortMode>('selectedSortMode', {
-  required: true
+  required: true,
 })
 const searchQuery = defineModel<string>('searchQuery', { default: '' })
 
@@ -95,27 +95,27 @@ const { trackFeatureUsed } = useSurveyFeatureTracking('queue-progress-overlay')
 
 const showAssetsAction = computed(() => !hideShowAssetsAction)
 const searchPlaceholderText = computed(
-  () => searchPlaceholder ?? t('sideToolbar.queueProgressOverlay.searchJobs')
+  () => searchPlaceholder ?? t('sideToolbar.queueProgressOverlay.searchJobs'),
 )
 
 const workflowFilterOptions = computed(() => [
   {
     value: 'all' as const,
     label: t('sideToolbar.queueProgressOverlay.filterAllWorkflows'),
-    command: trackFeatureUsed
+    command: trackFeatureUsed,
   },
   {
     value: 'current' as const,
     label: t('sideToolbar.queueProgressOverlay.filterCurrentWorkflow'),
-    command: trackFeatureUsed
-  }
+    command: trackFeatureUsed,
+  },
 ])
 const sortOptions = computed(() =>
   jobSortModes.map((value) => ({
     value,
     label: sortLabel(value),
-    command: trackFeatureUsed
-  }))
+    command: trackFeatureUsed,
+  })),
 )
 
 const onSearchQueryUpdate = (value: string | undefined) => {

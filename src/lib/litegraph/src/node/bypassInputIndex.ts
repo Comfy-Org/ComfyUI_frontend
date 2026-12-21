@@ -1,4 +1,5 @@
 import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+
 import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 
 /**
@@ -9,7 +10,7 @@ export function bypassInputIndex(
   inputs: readonly { type: ISlotType }[],
   outputType: ISlotType,
   slot: number,
-  type: ISlotType
+  type: ISlotType,
 ): number {
   if (inputs.length === 0) return -1
 

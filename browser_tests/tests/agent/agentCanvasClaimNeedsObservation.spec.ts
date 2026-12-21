@@ -1,14 +1,13 @@
+import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
+import {
+  AGENT_NODE_IDS,
+  addLoadImageNode,
+} from '@e2e/fixtures/data/agent/agentRemoteApply'
+import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { STALE_AFTER_MS } from '@/workbench/extensions/agent/crdt/lifecycleTiming'
-
-import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
-import {
-  AGENT_NODE_IDS,
-  addLoadImageNode
-} from '@e2e/fixtures/data/agent/agentRemoteApply'
-import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 
 const COPY = enMessages.agent
 
@@ -19,7 +18,7 @@ test.describe(
     test.describe.configure({ timeout: 60_000 })
 
     test('export and save guidance is contradicted on an empty tab', async ({
-      page
+      page,
     }) => {
       const agent = new AgentRemoteApplyHarness(page)
       await agent.setUp()
@@ -29,15 +28,15 @@ test.describe(
 
       agent.reportToolCall('print_workflow', 'call-print')
       agent.finishTurn(
-        'Your nodes are ready. Open the menu to export or save the workflow.'
+        'Your nodes are ready. Open the menu to export or save the workflow.',
       )
 
       await agent.expectTurnReportedFinished()
       await expect(
-        agent.panel.getByTestId('agent-run-notice-emptyCanvas')
+        agent.panel.getByTestId('agent-run-notice-emptyCanvas'),
       ).toContainText(COPY.canvasIsEmptyAfterTurn)
       await expect(agent.workSummary).not.toContainText(
-        COPY.workedNotConfirmedOnCanvas
+        COPY.workedNotConfirmedOnCanvas,
       )
       expect(await agent.settledCanvasNodeIds()).toEqual([])
     })
@@ -48,8 +47,8 @@ test.describe(
         annotation: {
           type: 'source',
           description:
-            'https://linear.app/comfyorg/issue/PM-1343/test-agent-completes-an-image-edit-but-leaves-the-canvas-with-zero#comment-1741744b'
-        }
+            'https://linear.app/comfyorg/issue/PM-1343/test-agent-completes-an-image-edit-but-leaves-the-canvas-with-zero#comment-1741744b',
+        },
       },
       async ({ page }) => {
         await page.clock.install()
@@ -64,20 +63,20 @@ test.describe(
 
         await agent.expectTurnReportedFinished()
         await expect(
-          agent.panel.getByTestId('agent-run-notice-emptyCanvas')
+          agent.panel.getByTestId('agent-run-notice-emptyCanvas'),
         ).toContainText(COPY.canvasIsEmptyAfterTurn)
 
         await page.clock.fastForward(STALE_AFTER_MS + 1)
 
         await expect(agent.workSummary).toContainText(
-          COPY.workedNotConfirmedOnCanvas
+          COPY.workedNotConfirmedOnCanvas,
         )
         expect(await agent.settledCanvasNodeIds()).toEqual([])
-      }
+      },
     )
 
     test('a write the canvas took reads as done through a redelivered frame, with no notice', async ({
-      page
+      page,
     }) => {
       await page.clock.install()
       const agent = new AgentRemoteApplyHarness(page)
@@ -96,19 +95,19 @@ test.describe(
       await agent.expectTurnReportedFinished()
       await expect(agent.workSummary).toContainText(COPY.worked)
       await expect(agent.workSummary).not.toContainText(
-        COPY.workedNotConfirmedOnCanvas
+        COPY.workedNotConfirmedOnCanvas,
       )
       await expect(
-        agent.panel.getByTestId('agent-run-notice-emptyCanvas')
+        agent.panel.getByTestId('agent-run-notice-emptyCanvas'),
       ).toHaveCount(0)
 
       await page.clock.fastForward(STALE_AFTER_MS + 1)
 
       await expect(agent.workSummary).toContainText(COPY.worked)
       await expect(agent.workSummary).not.toContainText(
-        COPY.workedNotConfirmedOnCanvas
+        COPY.workedNotConfirmedOnCanvas,
       )
       await expect(agent.node(nodeId)).toBeVisible()
     })
-  }
+  },
 )

@@ -1,19 +1,19 @@
-import type {
-  ExecutableLGraphNode,
-  ExecutionId,
-  LGraph
-} from '@/lib/litegraph/src/litegraph'
-import {
-  ExecutableNodeDTO,
-  LGraphEventMode
-} from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
-
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
+
+import type {
+  ExecutableLGraphNode,
+  ExecutionId,
+  LGraph,
+} from '@/lib/litegraph/src/litegraph'
+import {
+  ExecutableNodeDTO,
+  LGraphEventMode,
+} from '@/lib/litegraph/src/litegraph'
 
 import { compressWidgetInputSlots } from './litegraphUtil'
 
@@ -23,7 +23,7 @@ type ExportedWidgetValueWrapper = {
 }
 
 function isExportedWidgetValueWrapper(
-  value: unknown
+  value: unknown,
 ): value is ExportedWidgetValueWrapper {
   return (
     typeof value === 'object' &&
@@ -61,7 +61,7 @@ const virtualNodeFailures = new WeakMap<
  */
 export function takeVirtualNodeFailure(
   graph: LGraph,
-  error: unknown
+  error: unknown,
 ): VirtualNodeFailure | undefined {
   const entry = virtualNodeFailures.get(graph)
   virtualNodeFailures.delete(graph)
@@ -74,7 +74,7 @@ export function takeVirtualNodeFailure(
  */
 export const graphToPrompt = async (
   graph: LGraph,
-  options: { sortNodes?: boolean } = {}
+  options: { sortNodes?: boolean } = {},
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
   virtualNodeFailures.delete(graph)
@@ -91,7 +91,7 @@ export const graphToPrompt = async (
         if (typeof error === 'object' && error !== null)
           virtualNodeFailures.set(graph, {
             error,
-            failure: { id: innerNode.id, type: innerNode.type }
+            failure: { id: innerNode.id, type: innerNode.type },
           })
         return Promise.reject(error)
       }
@@ -119,7 +119,7 @@ export const graphToPrompt = async (
     const dto: ExecutableLGraphNode = new ExecutableNodeDTO(
       node,
       [],
-      nodeDtoMap
+      nodeDtoMap,
     )
 
     nodeDtoMap.set(dto.id, dto)
@@ -193,13 +193,13 @@ export const graphToPrompt = async (
     }
 
     const cnrId = zNodePackMetadata.shape.cnr_id.safeParse(
-      node.properties.cnr_id
+      node.properties.cnr_id,
     ).data
     const auxId = zNodePackMetadata.shape.aux_id.safeParse(
-      node.properties.aux_id
+      node.properties.aux_id,
     ).data
     const packVersion = zNodePackMetadata.shape.ver.safeParse(
-      node.properties.ver
+      node.properties.ver,
     ).data
     output[node.id] = {
       inputs,
@@ -212,8 +212,8 @@ export const graphToPrompt = async (
         title: node.title,
         ...(cnrId && { cnr_id: cnrId }),
         ...(auxId && { aux_id: auxId }),
-        ...(packVersion && { ver: packVersion })
-      }
+        ...(packVersion && { ver: packVersion }),
+      },
     }
   }
 

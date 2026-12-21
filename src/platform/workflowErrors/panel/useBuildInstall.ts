@@ -11,7 +11,7 @@ import type { MissingPackGroup } from './useErrorGroups'
 
 export function useBuildInstall(
   missingPackGroups: MaybeRefOrGetter<readonly MissingPackGroup[]>,
-  missingModelGroups: MaybeRefOrGetter<readonly MissingModelGroup[]>
+  missingModelGroups: MaybeRefOrGetter<readonly MissingModelGroup[]>,
 ) {
   const platformFrames = usePlatformFrameStore()
   const workflows = useWorkflowStore()
@@ -28,13 +28,13 @@ export function useBuildInstall(
     )
   })
   const lacksOnlyModels = computed(
-    () => !workflowLacksNodes.value && toValue(missingModelGroups).length > 0
+    () => !workflowLacksNodes.value && toValue(missingModelGroups).length > 0,
   )
   const lacksNothing = computed(
-    () => !workflowLacksNodes.value && toValue(missingModelGroups).length === 0
+    () => !workflowLacksNodes.value && toValue(missingModelGroups).length === 0,
   )
   const installsModelsInFrame = computed(
-    () => lacksOnlyModels.value && platformFrames.isAvailable()
+    () => lacksOnlyModels.value && platformFrames.isAvailable(),
   )
 
   return { lacksOnlyModels, lacksNothing, installsModelsInFrame }

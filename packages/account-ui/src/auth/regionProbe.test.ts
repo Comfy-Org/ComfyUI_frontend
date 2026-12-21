@@ -34,19 +34,19 @@ describe('getClientCountry', () => {
   it.for([
     [
       'a non-200 response',
-      () => Promise.resolve(traceResponse('loc=CN', false))
+      () => Promise.resolve(traceResponse('loc=CN', false)),
     ],
     [
       'a body with no loc line',
-      () => Promise.resolve(traceResponse('h=x\nts=1'))
+      () => Promise.resolve(traceResponse('h=x\nts=1')),
     ],
     ['an empty loc value', () => Promise.resolve(traceResponse('loc=\n'))],
     [
       'an unknown-country sentinel',
-      () => Promise.resolve(traceResponse(TRACE_BODY('XX')))
+      () => Promise.resolve(traceResponse(TRACE_BODY('XX'))),
     ],
     ['a Tor sentinel', () => Promise.resolve(traceResponse(TRACE_BODY('T1')))],
-    ['a network error', () => Promise.reject(new Error('offline'))]
+    ['a network error', () => Promise.reject(new Error('offline'))],
   ] as const)('returns undefined for %s', async ([, respond]) => {
     respondToFetch(TRACE_URL, respond)
 
@@ -69,7 +69,7 @@ describe('getClientCountry', () => {
     vi.useFakeTimers()
     respondToFetch(
       TRACE_URL,
-      () => new Response(new ReadableStream({ start() {} }))
+      () => new Response(new ReadableStream({ start() {} })),
     )
 
     const country = getClientCountry()
@@ -102,7 +102,7 @@ describe('isInChina', () => {
 
     await expect(
       isInChina(),
-      'a China-routed client on a non-zh locale is only detectable by Baidu latency'
+      'a China-routed client on a non-zh locale is only detectable by Baidu latency',
     ).resolves.toBe(true)
   })
 
@@ -115,9 +115,9 @@ describe('isInChina', () => {
 
       await expect(
         isInChina(),
-        'a sentinel names no country, so treating it as "not China" would wave through Tor and unknown-IP clients'
+        'a sentinel names no country, so treating it as "not China" would wave through Tor and unknown-IP clients',
       ).resolves.toBe(true)
-    }
+    },
   )
 
   it('reports outside China when the edge is down but Google answers', async () => {

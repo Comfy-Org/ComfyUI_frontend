@@ -4,7 +4,6 @@ import { computed, shallowRef, watch } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useAppMode } from '@/composables/useAppMode'
 import { t } from '@/i18n'
-
 import { deploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import { useDeploymentSwitcherOffered } from '@/platform/workspace/composables/useDeploymentSwitcherOffered'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
@@ -28,7 +27,7 @@ export const UNREADY_DEPLOYMENT_TOOLTIP_KEYS: Record<
   failed: 'deploymentSwitcher.runBlocked.failed',
   notReady: 'deploymentSwitcher.runBlocked.notReady',
   noPick: 'deploymentSwitcher.runBlocked.noPick',
-  noTargets: 'deploymentSwitcher.runBlocked.noTargets'
+  noTargets: 'deploymentSwitcher.runBlocked.noTargets',
 }
 
 function reasonFor(status: string): UnreadyDeploymentReason | null {
@@ -46,7 +45,7 @@ let pendingRecheck: Promise<void> | undefined
 function recheckListingOnce(): Promise<void> {
   pendingRecheck = Promise.race([
     useDeploymentPickStore().load(),
-    promiseTimeout(READINESS_RECHECK_LIMIT_MS)
+    promiseTimeout(READINESS_RECHECK_LIMIT_MS),
   ]).finally(() => {
     pendingRecheck = undefined
   })
@@ -62,13 +61,13 @@ export function useUnreadyDeploymentRun() {
     () =>
       isSwitcherOffered.value &&
       !isAppMode.value &&
-      useDeploymentPickStore().switcherMounts > 0
+      useDeploymentPickStore().switcherMounts > 0,
   )
 
   const isSwitcherOnScreen = computed(
     () =>
       isSwitcherMounted.value &&
-      (!useProjectsStore().available || useDeploymentPickStore().isVisible)
+      (!useProjectsStore().available || useDeploymentPickStore().isVisible),
   )
 
   const unreadyReason = computed<UnreadyDeploymentReason | null>(() => {
@@ -93,7 +92,7 @@ export function useUnreadyDeploymentRun() {
       return
     }
     useToast().warning(t(UNREADY_DEPLOYMENT_TOOLTIP_KEYS[reason]), {
-      duration: 5000
+      duration: 5000,
     })
   }
 
@@ -105,13 +104,13 @@ export function useUnreadyDeploymentRun() {
   function watchRunInterrupted(
     startedOnScreen: boolean,
     runStillStands: () => boolean,
-    onInterrupted: () => void
+    onInterrupted: () => void,
   ) {
     const watchOnScreen = () => isSwitcherOnScreen.value && runStillStands()
     return watch(
       startedOnScreen ? watchOnScreen : runStillStands,
       onInterrupted,
-      { flush: 'sync', once: true }
+      { flush: 'sync', once: true },
     )
   }
 
@@ -120,7 +119,7 @@ export function useUnreadyDeploymentRun() {
    * The listing is read again first. A Run made during that read, or one that no longer stands after it, is dropped.
    */
   async function openSwitcherInsteadOfRun(
-    runStillStands: () => boolean
+    runStillStands: () => boolean,
   ): Promise<boolean> {
     const startedOnScreen = isSwitcherOnScreen.value
     if (!shouldRecheckRun(startedOnScreen)) return false
@@ -132,7 +131,7 @@ export function useUnreadyDeploymentRun() {
       runStillStands,
       () => {
         changedMeanwhile.value = true
-      }
+      },
     )
     await recheckListingOnce().finally(stopWatchingRun)
     if (changedMeanwhile.value || !runStillStands()) return true

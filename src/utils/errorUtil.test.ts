@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   getErrorMessage,
-  toError
+  toError,
 } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { describe, expect, it } from 'vitest'
 
 describe('toError', () => {
   it('returns the same Error instance when given an Error', () => {
@@ -72,7 +71,7 @@ describe('getErrorMessage', () => {
     const value = {
       get message(): string {
         throw new Error('message unavailable')
-      }
+      },
     }
     expect(getErrorMessage(value)).toBeUndefined()
   })

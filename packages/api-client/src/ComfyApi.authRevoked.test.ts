@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { ComfyApi } from './ComfyApi'
-import type { ComfyApiPorts } from './ComfyApi'
 import { anonymousApiAuthProvider } from './apiAuthProvider'
 import type { AuthTokenRequest } from './apiAuthProvider'
+import { ComfyApi } from './ComfyApi'
+import type { ComfyApiPorts } from './ComfyApi'
 import { provideWebSessionRequests } from './webSessionFetch'
 import type { WebSessionRequests } from './webSessionFetch'
 
 const ports: ComfyApiPorts = {
   isCloud: true,
   featureFlagOverride: () => undefined,
-  onFreeMemory: () => {}
+  onFreeMemory: () => {},
 }
 
 const RECONNECT_WINDOW_MS = 60_000
@@ -27,7 +27,7 @@ class FakeWebSocket {
   addEventListener = vi.fn(
     (event: string, handler: (event: unknown) => void) => {
       this.handlers[event] = handler
-    }
+    },
   )
   close = vi.fn(() => this.serverClose(1006, ''))
 
@@ -49,16 +49,16 @@ class FakeWebSocket {
 const latestSocket = () => FakeWebSocket.instances.at(-1)!
 
 function sessionRequests(
-  refreshSession: () => Promise<void>
+  refreshSession: () => Promise<void>,
 ): WebSessionRequests {
   const scope = {
     session: {
       user: { id: 'user', email: 'user@example.com', emailVerified: true },
       csrfToken: 'csrf',
       expiresAt: Number.MAX_SAFE_INTEGER,
-      absoluteExpiresAt: Number.MAX_SAFE_INTEGER
+      absoluteExpiresAt: Number.MAX_SAFE_INTEGER,
     },
-    epoch: 1
+    epoch: 1,
   }
   return {
     refreshSession,
@@ -69,14 +69,14 @@ function sessionRequests(
     workspaceToken: async () => ({
       status: 'error',
       code: 'NO_SESSION',
-      retryable: false
+      retryable: false,
     }),
     remintWorkspaceToken: async () => ({
       status: 'error',
       code: 'NO_SESSION',
-      retryable: false
+      retryable: false,
     }),
-    authorizeResource: async () => ({})
+    authorizeResource: async () => ({}),
   }
 }
 
@@ -84,7 +84,7 @@ describe('ComfyApi realtime socket after a revoked credential', () => {
   let api: ComfyApi
   let mintableToken: string | undefined
   const getAuthToken = vi.fn(
-    async (_request?: AuthTokenRequest) => mintableToken
+    async (_request?: AuthTokenRequest) => mintableToken,
   )
   const onRevokedSocketEnded = vi.fn()
 
@@ -168,7 +168,7 @@ describe('ComfyApi realtime socket after a revoked credential', () => {
   it.for([
     { code: 1008, reason: 'auth_expired' },
     { code: 1008, reason: 'max_lifetime' },
-    { code: 1006, reason: '' }
+    { code: 1006, reason: '' },
   ])(
     'keeps reconnecting after a $code $reason close',
     async ({ code, reason }) => {
@@ -181,7 +181,7 @@ describe('ComfyApi realtime socket after a revoked credential', () => {
       expect(FakeWebSocket.instances).toHaveLength(3)
       expect(forcedRefreshCount()).toBe(0)
       expect(onRevokedSocketEnded).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('opens no tokenless socket and keeps retrying while the refreshed credential cannot be minted', async () => {
@@ -234,7 +234,7 @@ describe('ComfyApi realtime socket after a revoked credential', () => {
     for (const type of [
       'status',
       'reconnecting',
-      'revokedSocketEnded'
+      'revokedSocketEnded',
     ] as const) {
       api.addEventListener(type, () => events.push(type))
     }

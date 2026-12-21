@@ -7,13 +7,13 @@ describe('agentSocketPolicy', () => {
     'treats %s as a mirrored Agent frame',
     (type) => {
       expect(agentSocketPolicy.isMirroredFrame(type)).toBe(true)
-    }
+    },
   )
 
   it.for(['agent', 'billing_status', 'my_agent_event'])(
     'does not treat %s as a mirrored Agent frame',
     (type) => {
       expect(agentSocketPolicy.isMirroredFrame(type)).toBe(false)
-    }
+    },
   )
 })

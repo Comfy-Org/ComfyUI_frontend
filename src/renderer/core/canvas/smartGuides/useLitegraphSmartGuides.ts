@@ -25,9 +25,9 @@ export function useLitegraphSmartGuides() {
       guides,
       ({ x, y }) => ({
         x: (x + offset[0]) * scale,
-        y: (y + offset[1]) * scale
+        y: (y + offset[1]) * scale,
       }),
-      color
+      color,
     )
     ctx.restore()
   }
@@ -36,10 +36,10 @@ export function useLitegraphSmartGuides() {
     () => canvasStore.canvas,
     (canvas) => {
       canvas.onDrawOverlay = useChainCallback(canvas.onDrawOverlay, (ctx) =>
-        draw(canvas, ctx)
+        draw(canvas, ctx),
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   watch(
@@ -52,6 +52,6 @@ export function useLitegraphSmartGuides() {
         color = getComputedStyle(canvas.canvas).getPropertyValue('--primary')
       canvas.setDirty(true)
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 }

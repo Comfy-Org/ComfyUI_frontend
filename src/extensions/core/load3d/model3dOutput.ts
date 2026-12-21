@@ -1,10 +1,9 @@
-import { z } from 'zod'
-
 import type {
   CameraState,
   LoadFolder,
-  Model3DInfo
+  Model3DInfo,
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import { z } from 'zod'
 
 export interface Model3DOutput {
   filePath: string
@@ -34,19 +33,19 @@ const zCameraShape = z.object({
       left: z.number(),
       right: z.number(),
       top: z.number(),
-      bottom: z.number()
+      bottom: z.number(),
     })
-    .optional()
+    .optional(),
 })
 
 const zCameraState = z.custom<CameraState>(
-  (value) => zCameraShape.safeParse(value).success
+  (value) => zCameraShape.safeParse(value).success,
 )
 
 const zModelTransform = z.object({
   position: zVector3,
   quaternion: zQuaternion,
-  scale: zVector3
+  scale: zVector3,
 })
 
 const zLoadFolder = z.enum(['output', 'temp'])
@@ -54,7 +53,7 @@ const zLoadFolder = z.enum(['output', 'temp'])
 const zModel3DItem = z.object({
   filename: z.string().min(1),
   subfolder: z.string().optional().catch(undefined),
-  type: zLoadFolder.optional().catch(undefined)
+  type: zLoadFolder.optional().catch(undefined),
 })
 
 const zOptionalList = z.array(z.unknown()).optional().catch(undefined)
@@ -63,7 +62,7 @@ const zModel3DNodeOutput = z.object({
   '3d': zOptionalList,
   camera_info: zOptionalList,
   model_3d_info: zOptionalList,
-  result: zOptionalList
+  result: zOptionalList,
 })
 
 function parseOptional<T>(schema: z.ZodType<T>, value: unknown): T | undefined {
@@ -85,7 +84,7 @@ export function readModel3DOutput(output: unknown): Model3DOutput | null {
         : item.filename,
       folder: item.type,
       cameraState: parseOptional(zCameraState, camera_info?.[0]),
-      modelTransform: parseOptional(zModelTransform, model_3d_info?.[0])
+      modelTransform: parseOptional(zModelTransform, model_3d_info?.[0]),
     }
   }
 
@@ -96,7 +95,7 @@ export function readModel3DOutput(output: unknown): Model3DOutput | null {
     cameraState: parseOptional(zCameraState, cameraInfo),
     modelTransform: parseOptional(
       zModelTransform,
-      Array.isArray(modelInfo) ? modelInfo[0] : undefined
-    )
+      Array.isArray(modelInfo) ? modelInfo[0] : undefined,
+    ),
   }
 }

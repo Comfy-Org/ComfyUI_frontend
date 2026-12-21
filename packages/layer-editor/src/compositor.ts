@@ -1,6 +1,6 @@
 import type {
   Size2D,
-  CompactRect as Rect
+  CompactRect as Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import type { EffectiveMode } from './mode'
 
@@ -40,7 +40,7 @@ export interface Compositor {
   composite(
     inputs: CompositeInput[],
     target?: FBOHandle | null,
-    region?: Rect
+    region?: Rect,
   ): void
 
   allocTarget(width: number, height: number): FBOHandle
@@ -49,7 +49,7 @@ export interface Compositor {
   targetTexture(handle: FBOHandle): WebGLTexture | null
 
   upload(
-    source: HTMLCanvasElement | ImageBitmap | OffscreenCanvas
+    source: HTMLCanvasElement | ImageBitmap | OffscreenCanvas,
   ): WebGLTexture
 
   readback(region?: Rect): ImageData
