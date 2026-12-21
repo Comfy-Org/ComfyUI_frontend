@@ -103,7 +103,8 @@ export const desktopAgentConsentTest = mergeTests(
             options?: { rejectedToken?: string },
           ) =>
             state?.status === 'signed_in' && state.workspaceId === workspaceId
-              ? options?.rejectedToken !== undefined && workspaceToken !== null
+              ? workspaceToken !== null &&
+                options?.rejectedToken === workspaceToken
                 ? `${workspaceToken}-renewed`
                 : workspaceToken
               : null,
