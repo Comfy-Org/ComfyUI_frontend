@@ -30,6 +30,12 @@
           class="size-7 shrink-0 rounded-md object-cover"
           data-testid="queue-status-thumb"
         />
+        <i
+          v-else-if="standstill"
+          :class="cn('size-4 shrink-0', STANDSTILL_ICON[standstill])"
+          data-testid="queue-status-standstill"
+          aria-hidden
+        />
         <RunCapacityGauge v-else-if="!outcome && capacity" :capacity />
         <span
           v-else
@@ -101,6 +107,7 @@ const {
   outcome = null,
   thumbSrc,
   stack = 0,
+  standstill,
 } = defineProps<{
   label: string
   badge?: string
@@ -115,6 +122,8 @@ const {
   thumbSrc?: string
   /** Cards peeking out under the chip while the list is folded. */
   stack?: number
+  /** Nothing runs until the user acts, so no spinner. */
+  standstill?: 'paused' | 'notPutBack'
 }>()
 
 const PEEK_BASE =
@@ -154,6 +163,11 @@ const disclosure = computed(() =>
 )
 /** Announces state changes, not every percent. */
 const liveness = computed(() => (progress === undefined ? 'polite' : 'off'))
+
+const STANDSTILL_ICON = {
+  paused: 'icon-[lucide--pause] text-foreground',
+  notPutBack: 'icon-[lucide--triangle-alert] text-warning',
+}
 
 const TERMINAL_ICON: Record<BatchOutcome, string> = {
   completed: 'icon-[lucide--check] text-foreground',

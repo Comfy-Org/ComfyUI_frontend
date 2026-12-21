@@ -28,6 +28,7 @@
             : undefined
         "
         :stack="peekDepth"
+        :standstill
         @activate="onPillActivate"
       />
 
@@ -44,6 +45,8 @@
           :can-cancel
           :above
           :align-start
+          :management
+          :added="added && paused"
           :style="{ maxHeight: `${availableHeight}px` }"
           @cancel="emit('cancel', $event)"
           @clear-queue="emit('clearQueue')"
@@ -51,6 +54,13 @@
           @history="openHistory"
           @details="emit('details', $event)"
           @upgrade="pinned = true"
+          @reorder="(id, index) => emit('reorder', id, index)"
+          @pause="emit('pause')"
+          @resume="emit('resume')"
+          @recover="emit('recover')"
+          @discard="emit('discard')"
+          @open-workflow="emit('openRunWorkflow', $event)"
+          @dismiss="emit('dismissRun', $event)"
         />
       </Transition>
     </div>
@@ -87,7 +97,12 @@ import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import QueueStatusIdle from './QueueStatusIdle.vue'
 import QueueStatusPanel from './QueueStatusPanel.vue'
 import QueueStatusPill from './QueueStatusPill.vue'
-import type { BatchOutcome, RecentResult, RunRow } from './queueStatusTypes'
+import type {
+  BatchOutcome,
+  QueueManagement,
+  RecentResult,
+  RunRow,
+} from './queueStatusTypes'
 
 const HOVER_CLOSE_GRACE_MS = 320
 /** The gap to the chip plus the margin kept from the window edge. */
@@ -101,6 +116,8 @@ const {
   canCancel = true,
   above = false,
   alignStart = false,
+  management,
+  startOpen = false,
 } = defineProps<{
   rows: RunRow[]
   recents: RecentResult[]
@@ -111,6 +128,10 @@ const {
   canCancel?: boolean
   above?: boolean
   alignStart?: boolean
+  /** Reorder, pause and recovery; without it the card only lists the runs. */
+  management?: QueueManagement
+  /** Opens the card by itself, for a queue that came back after a restart. */
+  startOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -123,13 +144,21 @@ const emit = defineEmits<{
   openWorkflow: [job: JobListItem]
   dismissOutcome: []
   panelOpen: [open: boolean]
+  reorder: [id: string, index: number]
+  pause: []
+  resume: []
+  recover: []
+  discard: []
+  openRunWorkflow: [id: string]
+  dismissRun: [id: string]
 }>()
 
 const { t } = useI18n()
 
 /** A click keeps the card open; hovering only fans it out for a look. */
-const pinned = ref(false)
+const pinned = ref(startOpen)
 const hovered = ref(false)
+const added = ref(false)
 const idleOpen = ref(false)
 const { start: scheduleCloseFan, stop: cancelCloseFan } = useTimeoutFn(
   () => {
@@ -147,12 +176,32 @@ function openFan(event: PointerEvent) {
 function close() {
   pinned.value = false
   hovered.value = false
+  added.value = false
 }
 
 const running = computed(() => rows.filter((run) => run.status === 'running'))
 const queued = computed(() => rows.filter((run) => run.status === 'queued'))
 const activeCount = computed(() => running.value.length + queued.value.length)
-const isActive = computed(() => activeCount.value > 0)
+const notPutBackCount = computed(
+  () => rows.filter((run) => run.status === 'notPutBack').length,
+)
+const offeredCount = computed(() =>
+  management?.recovery?.kind === 'offered' ? management.recovery.count : 0,
+)
+const isActive = computed(
+  () =>
+    activeCount.value > 0 ||
+    notPutBackCount.value > 0 ||
+    offeredCount.value > 0,
+)
+const paused = computed(() => !!management?.paused && queued.value.length > 0)
+const standstill = computed(() => {
+  if (running.value.length > 0) return undefined
+  if (paused.value || offeredCount.value > 0) return 'paused'
+  return queued.value.length === 0 && notPutBackCount.value > 0
+    ? 'notPutBack'
+    : undefined
+})
 const panelOpen = computed(
   () => isActive.value && (pinned.value || hovered.value),
 )
@@ -168,7 +217,15 @@ const availableHeight = computed(
 
 /** Upgrade opens the plans over the card, which stays to show the result. */
 const OVERLAYS = ['[role=dialog]', '[role=tooltip]', '[role=menu]']
-onClickOutside(root, close, { ignore: OVERLAYS })
+onClickOutside(root, onOutsideClick, { ignore: OVERLAYS })
+
+/** Run on a paused queue adds to the card, so the card stays. */
+function onOutsideClick({ target }: Event) {
+  const isRun =
+    target instanceof Element && target.closest('.queue-button-group')
+  if (!(management?.paused && isRun)) close()
+}
+
 onKeyStroke('Escape', ({ target }) => {
   if (!panelOpen.value) return
   if (target instanceof Element && target.closest(OVERLAYS.join())) return
@@ -179,6 +236,20 @@ onKeyStroke('Escape', ({ target }) => {
 
 /** Dragging the run bar moves the chip without resizing it. */
 watch(panelOpen, measure, { flush: 'sync' })
+
+/** Run on a paused queue starts nothing, so the card opens to say why. */
+watch(
+  () => management?.addedWhilePaused ?? 0,
+  (count, previous) => {
+    added.value = count > previous
+    if (added.value) pinned.value = true
+  },
+)
+
+watch(
+  () => management?.recovery?.kind,
+  () => (added.value = false),
+)
 
 watch(isActive, (active) => {
   if (!active) close()
@@ -193,9 +264,14 @@ const peekDepth = computed(() =>
   panelOpen.value ? 0 : Math.min(Math.max(activeCount.value - 1, 0), 2),
 )
 
-/** With one slot there is nothing to count, so the run's own progress shows. */
+/**
+ * With one slot there is nothing to count, so the run's own progress shows.
+ * A paused or recovered queue does not wait for a slot, so its own state shows.
+ */
 const gaugeCapacity = computed(() =>
-  capacity && capacity.limit > 1 && capacity.running > 0 ? capacity : null,
+  capacity && capacity.limit > 1 && capacity.running > 0 && !standstill.value
+    ? capacity
+    : null,
 )
 const soleProgress = computed(() =>
   running.value.length === 1 && !gaugeCapacity.value
@@ -203,6 +279,11 @@ const soleProgress = computed(() =>
     : undefined,
 )
 
+const queuedLabel = computed(() =>
+  t(paused.value ? 'queueStatus.pausedBadge' : 'queueStatus.waitingBadge', {
+    count: queued.value.length,
+  }),
+)
 const pillLabel = computed(() => {
   if (!isActive.value && outcome) return t(`queueStatus.${outcome}`)
   if (gaugeCapacity.value)
@@ -214,14 +295,17 @@ const pillLabel = computed(() => {
     return t('queueStatus.runningCount', { count: running.value.length })
   if (soleProgress.value !== undefined)
     return t('queueStatus.runningPercent', { percent: soleProgress.value })
-  return t('queueStatus.waitingBadge', { count: queued.value.length })
+  if (offeredCount.value > 0)
+    return t('queueStatus.offerBadge', { count: offeredCount.value })
+  if (queued.value.length === 0 && notPutBackCount.value > 0)
+    return t('queueStatus.notPutBackBadge', { count: notPutBackCount.value })
+  return queuedLabel.value
 })
 const pillBadge = computed(() => {
-  const labelCountsRuns = running.value.length > 0 || gaugeCapacity.value
-  if (!labelCountsRuns || queued.value.length === 0) return undefined
-  return t('queueStatus.waitingBadge', {
-    count: queued.value.length,
-  })
+  const labelCountsOthers =
+    running.value.length > 0 || gaugeCapacity.value || offeredCount.value > 0
+  if (!labelCountsOthers || queued.value.length === 0) return undefined
+  return queuedLabel.value
 })
 const idleLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.activeJobsShort', { count: 0 }, 0),

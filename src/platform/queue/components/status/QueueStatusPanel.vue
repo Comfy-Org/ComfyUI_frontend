@@ -11,23 +11,38 @@
     :aria-label="t('queueStatus.activeGenerations')"
     data-testid="queue-status-panel"
   >
-    <div
-      class="flex max-h-[min(60vh,26rem)] min-h-14 flex-col gap-1.5 overflow-y-auto *:shrink-0"
-      data-testid="queue-status-panel-rows"
-    >
-      <QueueStatusRow
-        v-for="(run, index) in rows"
-        :key="run.id"
-        :run
-        :can-cancel
-        :delay-ms="Math.min(index, 3) * 20"
-        @cancel="emit('cancel', run.id)"
-        @details="emit('details', run.id)"
-      />
-    </div>
+    <span v-if="management" class="sr-only" role="status">
+      {{ announcement }}
+    </span>
+    <QueueStatusNotes
+      :recovery
+      :not-put-back="notedRuns"
+      :added
+      @resume="emit('resume')"
+      @recover="emit('recover')"
+      @discard="emit('discard')"
+      @open-workflow="emit('openWorkflow', $event)"
+      @dismiss="emit('dismiss', $event)"
+    />
+
+    <QueueStatusRows
+      v-if="settledRows.length + queuedCount > 0"
+      :settled-rows
+      :queued-rows
+      :can-cancel
+      :management
+      :added
+      @cancel="emit('cancel', $event)"
+      @details="emit('details', $event)"
+      @open-workflow="emit('openWorkflow', $event)"
+      @dismiss="emit('dismiss', $event)"
+      @pause="emit('pause')"
+      @resume="emit('resume')"
+      @reorder="reorder"
+    />
 
     <RunCapacityPanel
-      v-if="capacity"
+      v-if="capacity && !management?.paused"
       :capacity
       note-only
       class="mt-2 shrink-0"
@@ -65,6 +80,7 @@
           {{ t('queueStatus.clearQueue') }}
         </Button>
         <Button
+          v-if="canCancelMoreThanQueue"
           variant="muted-textonly"
           size="sm"
           :class="footerButtonClass"
@@ -86,14 +102,17 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
-import { computed } from 'vue'
+import { partition } from 'es-toolkit'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
 import RunCapacityPanel from '@/platform/queue/components/capacity/RunCapacityPanel.vue'
 
-import QueueStatusRow from './QueueStatusRow.vue'
-import type { RunRow } from './queueStatusTypes'
+import QueueStatusNotes from './QueueStatusNotes.vue'
+import QueueStatusRows from './QueueStatusRows.vue'
+import type { QueueManagement, RunRow } from './queueStatusTypes'
+import { runName } from './runName'
 
 const {
   rows,
@@ -101,12 +120,18 @@ const {
   canCancel = true,
   above = false,
   alignStart = false,
+  management,
+  added = false,
 } = defineProps<{
   rows: RunRow[]
   capacity?: RunCapacity | null
   canCancel?: boolean
   above?: boolean
   alignStart?: boolean
+  /** Reorder, pause and recovery; without it the card only lists the runs. */
+  management?: QueueManagement
+  /** A run just joined the paused queue. */
+  added?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -116,16 +141,59 @@ const emit = defineEmits<{
   history: []
   details: [id: string]
   upgrade: []
+  /** The run and its new place among the waiting runs, from 0. */
+  reorder: [id: string, index: number]
+  pause: []
+  resume: []
+  recover: []
+  discard: []
+  openWorkflow: [id: string]
+  dismiss: [id: string]
 }>()
 
 const { t } = useI18n()
-const queuedCount = computed(
-  () => rows.filter((run) => run.status === 'queued').length,
+const rowsByPlace = computed(() =>
+  partition(rows, (run) => run.status === 'queued'),
 )
-/** Failed rows stay visible but are not something "Cancel all" can stop. */
+const queuedRows = computed(() => rowsByPlace.value[0])
+const notedRuns = computed(() =>
+  management?.notPutBackAs === 'note'
+    ? rows.filter((run) => run.status === 'notPutBack')
+    : [],
+)
+const settledRows = computed(() =>
+  rowsByPlace.value[1].filter((run) => !notedRuns.value.includes(run)),
+)
+const queuedCount = computed(() => queuedRows.value.length)
+const recovery = computed(() => management?.recovery)
+/** Ended rows stay visible but are not something "Cancel all" can stop. */
 const activeCount = computed(
-  () => rows.filter((run) => run.status !== 'failed').length,
+  () =>
+    rows.filter((run) => run.status === 'running' || run.status === 'queued')
+      .length,
 )
 const hasBulkActions = computed(() => canCancel && activeCount.value > 1)
+/** With a paused queue and no run in progress it would repeat Clear queue. */
+const canCancelMoreThanQueue = computed(
+  () => !management?.paused || activeCount.value > queuedCount.value,
+)
 const footerButtonClass = 'gap-1.5 hover:text-foreground'
+
+const announcement = ref('')
+watch(
+  () => added,
+  () => {
+    announcement.value = added ? t('queueStatus.addedWhilePaused') : ''
+  },
+  { immediate: true },
+)
+
+function reorder(run: RunRow, index: number) {
+  announcement.value = t('queueStatus.movedTo', {
+    title: runName(run, t),
+    position: index + 1,
+    total: queuedCount.value,
+  })
+  emit('reorder', run.id, index)
+}
 </script>
