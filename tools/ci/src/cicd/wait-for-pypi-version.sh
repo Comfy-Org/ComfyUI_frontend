@@ -33,31 +33,37 @@ escape_ere "$TARGET_VERSION"
 VERSION_PATTERN=$REPLY
 readonly VERSION_PATTERN
 
+remaining_seconds() {
+  echo $((deadline - $(date +%s)))
+}
+
+probe() {
+  local budget
+  budget=$(remaining_seconds)
+  ((budget > 0)) || return 1
+  curl -sf --connect-timeout $((budget < 10 ? budget : 10)) \
+    --max-time $((budget < 20 ? budget : 20)) "$@"
+}
+
 installable() {
-  curl -sf --connect-timeout 10 --max-time 20 \
-    "https://pypi.org/pypi/${PACKAGE}/${TARGET_VERSION}/json" -o /dev/null || return 1
-  # pip resolves against the simple index, which lags the JSON API.
+  probe "https://pypi.org/pypi/${PACKAGE}/${TARGET_VERSION}/json" -o /dev/null || return 1
   local simple_html
-  simple_html=$(curl -sf --connect-timeout 10 --max-time 20 "https://pypi.org/simple/${PACKAGE}/") || return 1
+  simple_html=$(probe "https://pypi.org/simple/${PACKAGE}/") || return 1
   grep -qE "(^|[/\">[:space:]])${DIST_PATTERN}-${VERSION_PATTERN}(-[^-[:space:]\"<>#/]+)*\.(whl|tar\.gz)([#\"<[:space:]]|$)" \
     <<<"$simple_html" || return 1
 }
 
 echo "Waiting up to $((timeout_seconds / 60))m for ${PACKAGE}==${TARGET_VERSION}..."
 
-SECONDS=0
-deadline=$timeout_seconds
-if ((timeout_seconds > 0)); then
-  while true; do
-    if installable; then
-      echo "${PACKAGE}==${TARGET_VERSION} is installable."
-      exit 0
-    fi
-    ((deadline - SECONDS > poll_seconds)) || break
-    sleep "$poll_seconds"
-    ((SECONDS < deadline)) || break
-  done
-fi
+deadline=$(($(date +%s) + timeout_seconds))
+while true; do
+  if installable; then
+    echo "${PACKAGE}==${TARGET_VERSION} is installable."
+    exit 0
+  fi
+  (($(remaining_seconds) > poll_seconds)) || break
+  sleep "$poll_seconds"
+done
 
 echo "::error::${PACKAGE}==${TARGET_VERSION} still not installable after $((timeout_seconds / 60))m (${timeout_seconds}s)."
 exit 1
