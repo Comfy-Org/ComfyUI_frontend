@@ -13,6 +13,16 @@ import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
+const FIRST_EDIT = ['prompt', 'abc', 'a']
+const SECOND_EDIT = ['prompt', 'abcde', 'abc']
+
+async function editAgain(input: HTMLElement) {
+  await fireEvent.focus(input)
+  await fireEvent.update(input, 'abcd')
+  await fireEvent.update(input, 'abcde')
+  await fireEvent.blur(input)
+}
+
 function pressEnter(input: HTMLElement, init: KeyboardEventInit = {}) {
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...init }))
 }
@@ -49,7 +59,8 @@ describe('WidgetInputText Value Binding', () => {
     if (trigger === 'blur') {
       await fireEvent.blur(input)
     } else {
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      // oxlint-disable-next-line testing-library/prefer-user-event
+      await fireEvent.keyDown(input, { key: 'Enter' })
     }
     return input
   }
@@ -153,41 +164,45 @@ describe('WidgetInputText Value Binding', () => {
 
   it.for([
     {
-      when: 'the input loses focus',
-      commit: ({ input }: TypedInput) => fireEvent.blur(input),
-      reports: 1,
+      when: 'the input loses focus, then is edited again',
+      commit: async ({ input }: TypedInput) => {
+        await fireEvent.blur(input)
+        await editAgain(input)
+      },
+      reports: [FIRST_EDIT, SECOND_EDIT],
+    },
+    {
+      when: 'Enter is pressed, then the edit goes on',
+      commit: async ({ input }: TypedInput) => {
+        pressEnter(input)
+        await editAgain(input)
+      },
+      reports: [FIRST_EDIT, SECOND_EDIT],
     },
     {
       when: 'the input is removed',
       commit: ({ unmount }: TypedInput) => unmount(),
-      reports: 1,
-    },
-    {
-      when: 'Enter is pressed',
-      commit: ({ input }: TypedInput) => pressEnter(input),
-      reports: 1,
+      reports: [FIRST_EDIT],
     },
     {
       when: 'Enter confirms an IME composition',
       commit: ({ input }: TypedInput) =>
         pressEnter(input, { isComposing: true }),
-      reports: 0,
+      reports: [],
     },
     {
       when: 'Enter confirms a Safari IME conversion',
       commit: ({ input }: TypedInput) => pressEnter(input, { keyCode: 229 }),
-      reports: 0,
+      reports: [],
     },
   ])(
-    'reports typing to the node $reports time(s) when $when',
+    'reports typing to the node once per commit when $when',
     async ({ commit, reports }) => {
       const typed = await typeIntoLiveInput()
 
       await commit(typed)
 
-      expect(typed.reported()).toEqual(
-        Array(reports).fill(['prompt', 'abc', 'a']),
-      )
+      expect(typed.reported()).toEqual(reports)
     },
   )
 

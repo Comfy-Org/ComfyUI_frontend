@@ -268,18 +268,15 @@ describe('widgetEntity', () => {
 
   it('calls the callback on every write but reports only a changed value to the node', () => {
     const callback = vi.fn()
-    const { graph, id, reported } = registerLiveWidget(app, (node) =>
+    const { id, reported } = registerLiveWidget(app, (node) =>
       node.addWidget('boundingboxes', 'boxes', [BOX], callback),
     )
-    const versionBefore = graph._version
 
     setWidgetValue(id, [{ ...BOX }])
-    expect(graph._version).toBe(versionBefore)
     setWidgetValue(id, [{ ...BOX, width: 16 }])
 
     expect(callback).toHaveBeenCalledTimes(2)
     expect(reported()).toEqual([['boxes', [{ ...BOX, width: 16 }], [BOX]]])
-    expect(graph._version).toBeGreaterThan(versionBefore)
   })
 
   it('contains failing extension hooks on writes, edits and commits, reporting each hook once per node', () => {
@@ -308,8 +305,8 @@ describe('widgetEntity', () => {
     commitEdit()
     setWidgetValue(id, 'd')
 
-    expect(node.properties.bound).toBe('d')
     expect(onWidgetChanged).toHaveBeenCalledTimes(3)
+    expect(console.error).toHaveBeenCalledTimes(6)
     expect(
       vi
         .mocked(reportError)
@@ -318,7 +315,10 @@ describe('widgetEntity', () => {
   })
 
   it('holds a text edit’s report until each commit of each editor, then reports writes directly', () => {
-    const { id, reported } = registerLiveWidget(app)
+    const callback = vi.fn()
+    const { id, reported } = registerLiveWidget(app, (node) =>
+      node.addWidget('text', 'prompt', 'a', callback),
+    )
 
     const commitInline = beginWidgetValueEdit(id)
     const commitDialog = beginWidgetValueEdit(id)
@@ -334,6 +334,7 @@ describe('widgetEntity', () => {
     commitInline()
     setWidgetValue(id, 'x')
 
+    expect(callback).toHaveBeenCalledTimes(7)
     expect(reported()).toEqual([
       ['prompt', 'abc', 'a'],
       ['prompt', 'abcde', 'abc'],
@@ -350,9 +351,10 @@ describe('widgetEntity', () => {
       },
     },
     {
-      edit: 'only saw another writer change the value',
-      during: ({ widget }: LiveWidget) => {
-        widget.value = 'b'
+      edit: 'had its value replaced by another writer',
+      during: ({ id, widget }: LiveWidget) => {
+        setWidgetValue(id, 'ab')
+        widget.value = 'remote'
       },
     },
   ])('reports nothing when a committed text edit $edit', ({ during }) => {

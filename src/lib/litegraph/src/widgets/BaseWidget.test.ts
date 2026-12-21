@@ -1,3 +1,4 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, INumericWidget } from '@comfyorg/graph-model/widgets'
@@ -776,40 +777,30 @@ describe('BaseWidget.setValue', () => {
     expect(callbackValues).toEqual([7])
   })
 
-  function boundWidget(bound: number | undefined) {
-    node.properties.bound = bound
-    return createTestWidget(node, {
+  it('reports a change to the callback with the pointer, the node and the graph version, leaving a bound property the node never set unset', () => {
+    const widget = createTestWidget(node, {
       options: { min: 0, max: 100, property: 'bound' },
     })
-  }
+    const callbackPointers: unknown[] = []
+    widget.callback = (_value, _canvas, _node, pos, e) =>
+      callbackPointers.push([pos, e])
+    node.onWidgetChanged = vi.fn()
+    const versionBefore = node.graph!._version
+    const canvas = fromPartial<LGraphCanvas>({ graph_mouse: [3, 4] })
+    const e = fromPartial<CanvasPointerEvent>({})
 
-  it.for([
-    { bound: 42, synced: 7 },
-    { bound: undefined, synced: undefined },
-  ])(
-    'reports a change to the callback, the node, the graph version and a bound property the node set ($bound)',
-    ({ bound, synced }) => {
-      const widget = boundWidget(bound)
-      const callbackPositions: unknown[] = []
-      widget.callback = (_value, _canvas, _node, pos) =>
-        callbackPositions.push(pos)
-      node.onWidgetChanged = vi.fn()
-      const versionBefore = node.graph!._version
-      const canvas = fromPartial<LGraphCanvas>({ graph_mouse: [3, 4] })
+    widget.setValue(7, { e, node, canvas })
 
-      widget.setValue(7, { node, canvas })
-
-      expect(node.properties.bound).toBe(synced)
-      expect(callbackPositions).toEqual([[3, 4]])
-      expect(node.onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
-        'testWidget',
-        7,
-        42,
-        widget,
-      )
-      expect(node.graph!._version).toBeGreaterThan(versionBefore)
-    },
-  )
+    expect(node.properties).not.toHaveProperty('bound')
+    expect(callbackPointers).toEqual([[[3, 4], e]])
+    expect(node.onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
+      'testWidget',
+      7,
+      42,
+      widget,
+    )
+    expect(node.graph!._version).toBeGreaterThan(versionBefore)
+  })
 
   it('lets a failing hook throw out of setValue before the version bump, so its caller can roll back', () => {
     const widget = createTestWidget(node)

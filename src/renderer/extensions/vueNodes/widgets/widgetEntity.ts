@@ -367,7 +367,12 @@ function callNodeHookExceptCallback(
 
 interface EditSession {
   editors: number
-  pending?: { oldValue: unknown; node: LGraphNode; widget: IBaseWidget }
+  pending?: {
+    oldValue: unknown
+    value: unknown
+    node: LGraphNode
+    widget: IBaseWidget
+  }
 }
 
 const editSessions = new Map<WidgetId | IBaseWidget, EditSession>()
@@ -378,7 +383,7 @@ function editKey(widget: IBaseWidget) {
 
 export type CommitWidgetEdit = (options?: { keepEditing?: boolean }) => void
 
-/** Holds a text edit's report until every editor commits; the commit reports the edit's own writes once. */
+/** Holds a text edit's report until every editor commits; a commit reports the edit's own last write, unless another writer has replaced it. */
 export function beginWidgetEdit(widget: IBaseWidget): CommitWidgetEdit {
   const key = editKey(widget)
   const session = editSessions.get(key) ?? { editors: 0 }
@@ -394,8 +399,8 @@ export function beginWidgetEdit(widget: IBaseWidget): CommitWidgetEdit {
       if (--session.editors === 0) editSessions.delete(key)
     }
     if (!pending?.node.graph) return
-    const { oldValue, node, widget: written } = pending
-    if (isEqual(written.value, oldValue)) return
+    const { oldValue, value, node, widget: written } = pending
+    if (!isEqual(written.value, value) || isEqual(value, oldValue)) return
     notifyWidgetValueChanged(
       written,
       written.value,
@@ -422,7 +427,7 @@ export function reportWidgetWrite(
   const session = editSessions.get(editKey(widget))
   if (session) {
     const editStart = session.pending ? session.pending.oldValue : oldValue
-    session.pending = { oldValue: editStart, node, widget }
+    session.pending = { oldValue: editStart, value, node, widget }
   }
   if (session || isEqual(value, oldValue)) {
     callNodeHook('callback', node, () =>
