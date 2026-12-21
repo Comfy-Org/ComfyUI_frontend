@@ -82,7 +82,7 @@
       />
     </section>
 
-    <div class="border-t" role="separator" />
+    <div class="my-4 border-t" role="separator" />
 
     <McpAssistantPicker
       :targets="pickerTargets"
