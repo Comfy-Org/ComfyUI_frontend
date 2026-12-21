@@ -23,9 +23,13 @@
       :retry-at="more.phase === 'limited' ? more.retryAt : undefined"
       @retry="loadMore"
     />
+    <Skeleton v-else-if="isLoadingFirst" class="h-9 w-full" />
+    <LineageMissingRow
+      v-else-if="copies.length === 0 && !hasMore"
+      :label="t('assetLineage.unavailable')"
+    />
     <div v-else class="flex items-center justify-between gap-3 text-xs">
-      <Skeleton v-if="copies.length === 0" class="h-9 w-full" />
-      <span v-else role="status" class="text-white/70 tabular-nums">
+      <span role="status" class="text-white/70 tabular-nums">
         {{
           t('assetLineage.showing', {
             shown: copies.length,
@@ -34,7 +38,7 @@
         }}
       </span>
       <Button
-        v-if="hasMore && copies.length > 0"
+        v-if="hasMore"
         variant="secondary"
         size="sm"
         :loading="more.phase === 'loading'"
@@ -55,6 +59,7 @@ import { useI18n } from 'vue-i18n'
 
 import LineageFileRow from '@/platform/assets/lineage/LineageFileRow.vue'
 import LineageLoadFailure from '@/platform/assets/lineage/LineageLoadFailure.vue'
+import LineageMissingRow from '@/platform/assets/lineage/LineageMissingRow.vue'
 import LineageNote from '@/platform/assets/lineage/LineageNote.vue'
 import type { LineageCopiesStep } from '@/platform/assets/lineage/lineageTrail'
 import { useLineageCopies } from '@/platform/assets/lineage/useLineageCopies'
@@ -71,5 +76,8 @@ const { copies, total, hasMore, isCut, more, loadMore } = useLineageCopies(
   step.input,
 )
 
+const isLoadingFirst = computed(
+  () => copies.value.length === 0 && more.value.phase === 'loading',
+)
 const title = computed(() => sameContentLabel(total.value, isCut.value))
 </script>

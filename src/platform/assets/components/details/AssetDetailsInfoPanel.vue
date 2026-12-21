@@ -326,7 +326,7 @@ const identity = useCloudAssetIdentity(() =>
   flags.lineagePanelEnabled ? asset : undefined,
 )
 
-const isUpload = computed(() => getTagAssetType(asset.tags) === 'input')
+const isUpload = computed(() => savedInRoot(asset) === 'input')
 
 const identityRows = computed(() => {
   const { id, hash } = identity.value ?? {}

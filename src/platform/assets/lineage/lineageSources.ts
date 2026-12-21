@@ -31,7 +31,8 @@ function toSourceRow(input: LineageInput): SourceRow {
   }
   if (state === 'ambiguous') return { kind: 'copies', key, input }
   if (state === 'deleted') return { kind: 'missing', key, why: 'deleted' }
-  const why = reason === 'not_recorded' ? 'cantMatch' : 'unavailable'
+  const isFromScan = state === 'unavailable' && reason === 'not_recorded'
+  const why = isFromScan ? 'cantMatch' : 'unavailable'
   return { kind: 'missing', key, why }
 }
 

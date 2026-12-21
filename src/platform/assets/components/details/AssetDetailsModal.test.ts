@@ -1040,6 +1040,25 @@ describe('AssetDetailsModal', () => {
         ])
       })
 
+      it.for([
+        { tag: 'input', explained: true },
+        { tag: 'temp', explained: false },
+        { tag: 'output', explained: false },
+      ])(
+        'without a readable run, calls a file tagged $tag an upload: $explained',
+        async ({ tag, explained }) => {
+          const get = enableLineagePanel().mockResolvedValue({
+            data: { ...runWithoutCapture, job: null },
+          })
+          const open = asset('a.png', { id, hash, tags: [tag] })
+          await renderModal(open, [open])
+          await vi.waitFor(() => expect(get).toHaveBeenCalled())
+          await new Promise((resolve) => setTimeout(resolve))
+
+          expect(!!info().queryByText(/This file was uploaded/)).toBe(explained)
+        },
+      )
+
       it('leaves the focus on the dialog when the lineage arrives', async () => {
         enableLineagePanel()
         const open = asset('a.png', { id, hash })
