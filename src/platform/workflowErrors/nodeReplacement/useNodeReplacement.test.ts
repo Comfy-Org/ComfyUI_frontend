@@ -19,8 +19,10 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import { computed } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
+import { trackNodeAttachments } from '@/core/graph/graphNodeAttachments'
 import { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import {
   canTransferReplacementOwnership,
@@ -890,6 +892,32 @@ describe('useNodeReplacement', () => {
 
       expect(graph._nodes.map((node) => node.type)).toEqual(['NewNode'])
       expect(graph._version).toBeGreaterThan(versionBefore)
+    })
+
+    it('moves readers of the placeholder id to the replacement', () => {
+      const graph = createReplacementGraph()
+      const placeholder = addSlottedNode(graph, 'OldNode', [], [])
+      markPlaceholder(placeholder)
+      vi.mocked(LiteGraph.createNode).mockReturnValue(
+        createSlottedNode('NewNode'),
+      )
+      const nodeAtId = computed(() => {
+        trackNodeAttachments(placeholder)
+        return graph.getNodeById(placeholder.id)
+      })
+      expect(nodeAtId.value).toBe(placeholder)
+
+      useNodeReplacement().replaceNodesInPlace([
+        makeMissingNodeType('OldNode', {
+          new_node_id: 'NewNode',
+          old_node_id: 'OldNode',
+          old_widget_ids: null,
+          input_mapping: null,
+          output_mapping: null,
+        }),
+      ])
+
+      expect(nodeAtId.value?.type).toBe('NewNode')
     })
 
     it('bails out before lifecycle when endpoint validation rejects', () => {
