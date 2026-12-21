@@ -871,11 +871,16 @@ describe('useNodeReplacement', () => {
       )
     })
 
-    it('invalidates graph version caches when the replaced node has no links', () => {
+    it('invalidates graph version caches and readers of the id when the replaced node has no links', () => {
       const graph = createReplacementGraph()
       const placeholder = addSlottedNode(graph, 'OldNode', [], [])
       markPlaceholder(placeholder)
       const versionBefore = graph._version
+      const nodeAtId = computed(() => {
+        trackNodeAttachments(placeholder)
+        return graph.getNodeById(placeholder.id)
+      })
+      expect(nodeAtId.value).toBe(placeholder)
       vi.mocked(LiteGraph.createNode).mockReturnValue(
         createSlottedNode('NewNode'),
       )
@@ -892,31 +897,6 @@ describe('useNodeReplacement', () => {
 
       expect(graph._nodes.map((node) => node.type)).toEqual(['NewNode'])
       expect(graph._version).toBeGreaterThan(versionBefore)
-    })
-
-    it('moves readers of the placeholder id to the replacement', () => {
-      const graph = createReplacementGraph()
-      const placeholder = addSlottedNode(graph, 'OldNode', [], [])
-      markPlaceholder(placeholder)
-      vi.mocked(LiteGraph.createNode).mockReturnValue(
-        createSlottedNode('NewNode'),
-      )
-      const nodeAtId = computed(() => {
-        trackNodeAttachments(placeholder)
-        return graph.getNodeById(placeholder.id)
-      })
-      expect(nodeAtId.value).toBe(placeholder)
-
-      useNodeReplacement().replaceNodesInPlace([
-        makeMissingNodeType('OldNode', {
-          new_node_id: 'NewNode',
-          old_node_id: 'OldNode',
-          old_widget_ids: null,
-          input_mapping: null,
-          output_mapping: null,
-        }),
-      ])
-
       expect(nodeAtId.value?.type).toBe('NewNode')
     })
 
