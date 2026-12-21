@@ -8,6 +8,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
+import { isAccountScheduledForDeletion } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
   onProjectNotFound,
@@ -163,7 +164,7 @@ export const useProjectsStore = defineStore('projects', () => {
       unavailableFor = workspaceId
       return 'not_available'
     }
-    if (reportFailure) {
+    if (reportFailure && !isAccountScheduledForDeletion(cause)) {
       reportError(cause, {
         errorType: 'failure_loading_projects',
         surface: 'workspace',

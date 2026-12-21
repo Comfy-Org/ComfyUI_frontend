@@ -27,3 +27,11 @@ export class NoWorkspaceAccessError extends WorkspaceApiError {
     this.name = 'NoWorkspaceAccessError'
   }
 }
+
+const ACCOUNT_SCHEDULED_FOR_DELETION = 'Account has been scheduled for deletion'
+
+export function isAccountScheduledForDeletion(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  if (error.message !== ACCOUNT_SCHEDULED_FOR_DELETION) return false
+  return !(error instanceof WorkspaceApiError) || error.status === 403
+}

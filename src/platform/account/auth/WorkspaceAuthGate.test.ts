@@ -45,7 +45,10 @@ import {
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import {
+  NoWorkspaceAccessError,
+  WorkspaceApiError,
+} from '@/platform/remote/ingest/ingestApiError'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -157,6 +160,11 @@ describe('WorkspaceAuthGate', () => {
         {
           name: 'cloud-login',
           path: '/cloud/login',
+          component: { template: '<div />' },
+        },
+        {
+          name: 'cloud-account-deleted',
+          path: '/cloud/account-deleted',
           component: { template: '<div />' },
         },
       ],
@@ -1123,6 +1131,25 @@ describe('WorkspaceAuthGate', () => {
         surface: 'auth',
         errorType: 'workspace_auth_gate_initialization_failure',
         ...report,
+      })
+    })
+
+    it('signs out to the account-deleted page, with nothing reported, when the account is scheduled for deletion', async () => {
+      vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
+        new WorkspaceApiError(
+          'Account has been scheduled for deletion',
+          403,
+          'FORBIDDEN',
+        ),
+      )
+
+      mountComponent()
+      await flushPromises()
+
+      expect(mockReportError).not.toHaveBeenCalled()
+      expect(useAuthActions().logout).toHaveBeenCalledExactlyOnceWith({
+        signInPath: '/cloud/account-deleted',
+        continueToSignInOnError: true,
       })
     })
 

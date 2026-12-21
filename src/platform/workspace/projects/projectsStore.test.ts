@@ -72,6 +72,22 @@ describe('useProjectsStore load', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('does not report a load refused because the account is scheduled for deletion', async () => {
+    const store = useProjectsStore()
+    await store.load()
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+
+    await expect(store.load()).resolves.toBe('failed')
+
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it('reports a failed load and keeps the previous list', async () => {
     const store = useProjectsStore()
     await store.load()

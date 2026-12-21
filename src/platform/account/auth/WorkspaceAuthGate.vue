@@ -144,7 +144,10 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import { isCloud } from '@/platform/distribution/types'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import {
+  NoWorkspaceAccessError,
+  isAccountScheduledForDeletion,
+} from '@/platform/remote/ingest/ingestApiError'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
@@ -280,6 +283,10 @@ async function handleInitializationFailure(error: unknown, generation: number) {
     await showWorkspacePicker(generation)
     return
   }
+  if (isAccountScheduledForDeletion(error)) {
+    await signOutDeletedAccount()
+    return
+  }
   reportError(error, {
     surface: 'auth',
     errorType: 'workspace_auth_gate_initialization_failure',
@@ -353,6 +360,20 @@ function isRetryableInitializationError(error: unknown): boolean {
 async function retryInitialization(): Promise<void> {
   initializationState.value = 'retrying'
   await initialize()
+}
+
+async function signOutDeletedAccount(): Promise<void> {
+  if (signingOut) return
+  signingOut = true
+  cancelInitialization()
+  try {
+    await useAuthActions().logout({
+      signInPath: router.resolve({ name: 'cloud-account-deleted' }).href,
+      continueToSignInOnError: true,
+    })
+  } finally {
+    signingOut = false
+  }
 }
 
 async function handleSignOut(): Promise<void> {
