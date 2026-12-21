@@ -40,7 +40,7 @@
         <Select v-model="targets" :disabled="!localEnabled">
           <SelectTrigger
             size="md"
-            class="w-64"
+            class="w-auto min-w-64 gap-3"
             data-testid="mcp-targets-trigger"
           >
             <SelectValue />
