@@ -14,7 +14,7 @@ function cellText(cell: HTMLTableCellElement): string {
 export function tablesToTsv(tables: Iterable<HTMLTableElement>): string {
   return Array.from(tables, (table) =>
     Array.from(table.rows, (row) =>
-      Array.from(row.cells, cellText).join('\t')
-    ).join('\n')
+      Array.from(row.cells, cellText).join('\t'),
+    ).join('\n'),
   ).join('\n\n')
 }

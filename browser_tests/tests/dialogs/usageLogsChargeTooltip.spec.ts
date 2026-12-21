@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { Tooltip } from '@e2e/fixtures/components/Tooltip'
 import { UsageLogsTable } from '@e2e/fixtures/components/UsageLogsTable'
 import {
@@ -7,10 +5,11 @@ import {
   AGENT_USAGE_EVENT_TYPE,
   API_USAGE_EVENT_TYPE,
   GPU_USAGE_EVENT_TYPE,
-  PARTNER_NODE_USAGE_EVENT_TYPE
+  PARTNER_NODE_USAGE_EVENT_TYPE,
 } from '@e2e/fixtures/data/customerEvents'
 import { localAuthFixture as test } from '@e2e/fixtures/localAuthFixture'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Activity tab charge tooltip',
@@ -18,7 +17,7 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.page.route('**/api/billing/events**', (route) =>
-        route.fulfill({ json: AGENT_USAGE_CUSTOMER_EVENTS })
+        route.fulfill({ json: AGENT_USAGE_CUSTOMER_EVENTS }),
       )
       await new UsageLogsTable(comfyPage.settingDialog).open()
     })
@@ -35,7 +34,7 @@ test.describe(
       await expect(tooltip.open).toContainText('Output Tokens: 1,536')
       await expectElementScreenshot(
         tooltip.surface(tooltip.open),
-        'activity-charge-tooltip-credits.png'
+        'activity-charge-tooltip-credits.png',
       )
     })
 
@@ -48,7 +47,7 @@ test.describe(
       await expect(tooltip.open).toContainText('Charge: <1 Credits')
       await expectElementScreenshot(
         tooltip.surface(tooltip.open),
-        'activity-charge-tooltip-sub-credit.png'
+        'activity-charge-tooltip-sub-credit.png',
       )
     })
 
@@ -62,12 +61,12 @@ test.describe(
       await expect(tooltip.open).not.toContainText('1 Credits')
       await expectElementScreenshot(
         tooltip.surface(tooltip.open),
-        'activity-charge-tooltip-one-credit.png'
+        'activity-charge-tooltip-one-credit.png',
       )
     })
 
     test('passes a non-numeric charge through unchanged', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const table = new UsageLogsTable(comfyPage.settingDialog)
       const tooltip = new Tooltip(comfyPage.page)
@@ -79,8 +78,8 @@ test.describe(
       await expect(tooltip.open).toContainText('Input Tokens: 320')
       await expectElementScreenshot(
         tooltip.surface(tooltip.open),
-        'activity-charge-tooltip-passthrough.png'
+        'activity-charge-tooltip-passthrough.png',
       )
     })
-  }
+  },
 )

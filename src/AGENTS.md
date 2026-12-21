@@ -14,7 +14,7 @@
 
   ```typescript
   reportError(error, {
-    errorType: 'failure_initializing_workspace_auth_gate'
+    errorType: 'failure_initializing_workspace_auth_gate',
   })
   ```
 

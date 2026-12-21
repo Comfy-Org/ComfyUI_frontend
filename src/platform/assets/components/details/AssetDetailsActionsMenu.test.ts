@@ -1,13 +1,13 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import en from '@/locales/en/main.json'
+import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { useAssetEditorActions } from '@/platform/assets/integration/assetEditorActions'
 
@@ -20,14 +20,14 @@ vi.mock(import('@/platform/assets/integration/assetEditorActions'), () => ({
     fromPartial<ReturnType<typeof useAssetEditorActions>>({
       canEditCanvas: () => canvas.editable,
       findSelectedLoader: () =>
-        canvas.loaderSelected ? fromPartial<LGraphNode>({}) : undefined
-    })
+        canvas.loaderSelected ? fromPartial<LGraphNode>({}) : undefined,
+    }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en }
+  messages: { en },
 })
 
 function asset(name: string, tags = ['output']): AssetItem {
@@ -36,13 +36,13 @@ function asset(name: string, tags = ['output']): AssetItem {
     name,
     tags,
     created_at: '2026-01-01T00:00:00',
-    updated_at: '2026-01-01T00:00:00'
+    updated_at: '2026-01-01T00:00:00',
   }
 }
 
 async function openMenu(
   open: AssetItem,
-  { canDelete = true, hasWorkflow = true } = {}
+  { canDelete = true, hasWorkflow = true } = {},
 ) {
   const onDelete = vi.fn()
   const onLeave = vi.fn()
@@ -54,9 +54,9 @@ async function openMenu(
       hasWorkflow,
       onDelete,
       onLeave,
-      onOpenWorkflow
+      onOpenWorkflow,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   await userEvent.click(screen.getByRole('button', { name: 'More options' }))
   return { onDelete, onLeave, onOpenWorkflow }
@@ -85,7 +85,7 @@ describe('AssetDetailsActionsMenu', () => {
       'Open as workflow in new tab',
       'Export workflow',
       'Copy file name',
-      'Delete'
+      'Delete',
     ])
   })
 
@@ -96,7 +96,7 @@ describe('AssetDetailsActionsMenu', () => {
       'Download',
       'Open as workflow in new tab',
       'Export workflow',
-      'Copy file name'
+      'Copy file name',
     ])
   })
 
@@ -121,7 +121,7 @@ describe('AssetDetailsActionsMenu', () => {
     const { onOpenWorkflow } = await openMenu(asset('photo.png'))
 
     await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Open as workflow in new tab' })
+      screen.getByRole('menuitem', { name: 'Open as workflow in new tab' }),
     )
 
     expect(onOpenWorkflow).toHaveBeenCalledOnce()
@@ -132,7 +132,7 @@ describe('AssetDetailsActionsMenu', () => {
     await openMenu(open)
 
     await userEvent.click(
-      screen.getByRole('menuitem', { name: 'Copy file name' })
+      screen.getByRole('menuitem', { name: 'Copy file name' }),
     )
 
     expect(actions.copyFileName).toHaveBeenCalledWith(open)
@@ -152,14 +152,14 @@ describe('AssetDetailsActionsMenu', () => {
     async function openInsert(open: AssetItem) {
       const handlers = await openMenu(open)
       await userEvent.click(
-        screen.getByRole('menuitem', { name: 'Insert into workflow' })
+        screen.getByRole('menuitem', { name: 'Insert into workflow' }),
       )
       return handlers
     }
 
     it.for([
       { outcome: 'leaves once the node is added', added: true, leaves: 1 },
-      { outcome: 'stays open when no node was added', added: false, leaves: 0 }
+      { outcome: 'stays open when no node was added', added: false, leaves: 0 },
     ])(
       'adds a new loader node named after the file type and $outcome',
       async ({ added, leaves }) => {
@@ -169,13 +169,13 @@ describe('AssetDetailsActionsMenu', () => {
 
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: 'As a new LoadVideo node'
-          })
+            name: 'As a new LoadVideo node',
+          }),
         )
 
         expect(actions.addWorkflow).toHaveBeenCalledWith(open)
         await vi.waitFor(() => expect(onLeave).toHaveBeenCalledTimes(leaves))
-      }
+      },
     )
 
     it('cannot add a node while the canvas cannot be edited', async () => {
@@ -183,14 +183,16 @@ describe('AssetDetailsActionsMenu', () => {
       await openInsert(asset('clip.mp4'))
 
       expect(
-        await screen.findByRole('menuitem', { name: 'As a new LoadVideo node' })
+        await screen.findByRole('menuitem', {
+          name: 'As a new LoadVideo node',
+        }),
       ).toHaveAttribute('aria-disabled', 'true')
     })
 
     it('adds nothing when the canvas stops being editable after the submenu opened', async () => {
       const { onLeave } = await openInsert(asset('clip.mp4'))
       const item = await screen.findByRole('menuitem', {
-        name: 'As a new LoadVideo node'
+        name: 'As a new LoadVideo node',
       })
       canvas.editable = false
 
@@ -204,13 +206,13 @@ describe('AssetDetailsActionsMenu', () => {
       await openInsert(asset('photo.png'))
 
       expect(
-        await screen.findByRole('menuitem', { name: 'Into the selected node' })
+        await screen.findByRole('menuitem', { name: 'Into the selected node' }),
       ).toHaveAttribute('aria-disabled', 'true')
     })
 
     it.for([
       { outcome: 'leaves once a node took it', took: true, leaves: 1 },
-      { outcome: 'stays open when no node took it', took: false, leaves: 0 }
+      { outcome: 'stays open when no node took it', took: false, leaves: 0 },
     ])(
       'puts the file on the selected loader node and $outcome',
       async ({ took, leaves }) => {
@@ -221,13 +223,13 @@ describe('AssetDetailsActionsMenu', () => {
 
         await userEvent.click(
           await screen.findByRole('menuitem', {
-            name: 'Into the selected node'
-          })
+            name: 'Into the selected node',
+          }),
         )
 
         expect(actions.addToSelectedNode).toHaveBeenCalledWith(open)
         await vi.waitFor(() => expect(onLeave).toHaveBeenCalledTimes(leaves))
-      }
+      },
     )
   })
 })

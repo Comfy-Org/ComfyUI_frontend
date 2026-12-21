@@ -3,7 +3,7 @@
     :class="
       cn(
         'comfy-vue-side-bar-container group/sidebar-tab flex size-full flex-col',
-        className
+        className,
       )
     "
   >
@@ -43,7 +43,7 @@ import SidebarTabCloseButton from '@/components/sidebar/tabs/SidebarTabCloseButt
 const {
   title,
   class: className,
-  closable = true
+  closable = true,
 } = defineProps<{
   title: string
   class?: string

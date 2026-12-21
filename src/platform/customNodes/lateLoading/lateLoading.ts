@@ -1,17 +1,17 @@
+import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useEventListener } from '@vueuse/core'
 import { delay } from 'es-toolkit'
 import { effectScope, ref } from 'vue'
 
-import { combineAbortSignals } from '@comfyorg/api-client/abortSignal'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useUserBusy } from '@/platform/customNodes/useUserBusy'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
-import { couldBootOnDeployment } from '@/platform/workspace/composables/waitForDeploymentPick'
-import { useApp } from '@/scripts/appInstance'
 import type { StartupHookFailure } from '@/platform/extensions/services/extensionService'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { couldBootOnDeployment } from '@/platform/workspace/composables/waitForDeploymentPick'
+import { useApp } from '@/scripts/appInstance'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyExtension } from '@/types/comfy'
 import { isNonNullish } from '@/utils/typeGuardUtil'
@@ -19,14 +19,14 @@ import { isNonNullish } from '@/utils/typeGuardUtil'
 import type {
   CpuServerReading,
   CpuServerStep,
-  CpuServerWatch
+  CpuServerWatch,
 } from './cpuServerStep'
 import { isBeingSetUp, watchCpuServer } from './cpuServerStep'
 import { markOpenGraphsAwaitingNodeTypes } from './lateNodeTypes'
 import {
   showFailedToast,
   showReadyToast,
-  showStartingToast
+  showStartingToast,
 } from './lateToasts'
 
 interface LateScriptFailure {
@@ -37,7 +37,7 @@ interface LateScriptFailure {
 interface ScriptLoader {
   importScript: (
     ext: string,
-    options?: { retry?: boolean }
+    options?: { retry?: boolean },
   ) => Promise<LateScriptFailure | undefined>
   reportFailures: (failures: LateScriptFailure[]) => void
 }
@@ -50,7 +50,7 @@ const LATE_CUSTOM_NODE_ERROR_TYPE = 'late_extension_failed'
 
 const MODULE_FETCH_FAILURES = [
   'Failed to fetch dynamically imported module',
-  'error loading dynamically imported module'
+  'error loading dynamically imported module',
 ]
 
 function messageOf(error: unknown): string {
@@ -61,7 +61,7 @@ function messageOf(error: unknown): string {
 function fetchFailureUrl(error: unknown): string | undefined {
   const message = messageOf(error)
   const wording = MODULE_FETCH_FAILURES.find((prefix) =>
-    message.startsWith(`${prefix}: `)
+    message.startsWith(`${prefix}: `),
   )
   return wording === undefined
     ? undefined
@@ -101,7 +101,7 @@ function swallowedFailure(url: string, swallowed: unknown[]): Error {
 /** Imports `url` through `load`; a failure counts as not fetched only when it names exactly `url`. */
 export async function importNoticingFetchFailure(
   url: string,
-  load: (url: string) => Promise<unknown>
+  load: (url: string) => Promise<unknown>,
 ): Promise<void> {
   const swallowed: unknown[] = []
   const stopListening = useEventListener(
@@ -110,7 +110,7 @@ export async function importNoticingFetchFailure(
     (event) => {
       const payload: unknown = event.payload
       swallowed.push(payload)
-    }
+    },
   )
   try {
     if ((await load(url)) !== undefined) return
@@ -144,7 +144,7 @@ function watchLateWork(signal: AbortSignal, onAbort: () => void) {
   return {
     isAborted: () => state?.aborted.value ?? true,
     isArtistBusy: () => state?.artistBusy.value ?? false,
-    stop: () => scope.stop()
+    stop: () => scope.stop(),
   }
 }
 
@@ -158,13 +158,13 @@ async function rebuildOpenWorkflow() {
 function reportLateCustomNodeFailure(
   extension: ComfyExtension,
   step: string,
-  error: unknown
+  error: unknown,
 ) {
   reportError(error, {
     errorType: LATE_CUSTOM_NODE_ERROR_TYPE,
     surface: 'platform',
     level: 'warning',
-    tags: { extension: extension.name, step }
+    tags: { extension: extension.name, step },
   })
 }
 
@@ -201,7 +201,7 @@ function reportNodeDefsFailure(error: unknown) {
     errorType: LATE_CUSTOM_NODE_ERROR_TYPE,
     surface: 'platform',
     level: 'warning',
-    tags: { step: 'getNodeDefs' }
+    tags: { step: 'getNodeDefs' },
   })
 }
 
@@ -210,7 +210,7 @@ async function fetchNodeDefs() {
     const fetched = await useApp().fetchNodeDefs()
     if (fetched.ok) return fetched.defs
     reportNodeDefsFailure(
-      new Error(`GET /object_info answered ${fetched.status}`)
+      new Error(`GET /object_info answered ${fetched.status}`),
     )
   } catch (error) {
     reportNodeDefsFailure(error)
@@ -219,7 +219,7 @@ async function fetchNodeDefs() {
 }
 
 async function startLateCustomNodes(
-  extensions: ComfyExtension[]
+  extensions: ComfyExtension[],
 ): Promise<boolean> {
   const service = useExtensionService()
   const failures = await service.invokeStartupHook(extensions, 'init')
@@ -229,12 +229,12 @@ async function startLateCustomNodes(
       ...(await service.invokeStartupHook(
         useExtensionStore().extensions,
         'addCustomNodeDefs',
-        defs
-      ))
+        defs,
+      )),
     )
   else useExtensionStore().oweNodeDefHooks()
   failures.push(
-    ...(await service.invokeStartupHook(extensions, 'registerCustomNodes'))
+    ...(await service.invokeStartupHook(extensions, 'registerCustomNodes')),
   )
   if (defs) await useApp().reloadNodeDefs(defs)
   failures.push(...(await service.invokeStartupHook(extensions, 'setup')))
@@ -252,11 +252,11 @@ interface BatchOutcome {
 
 async function runLateBatch(
   work: ReturnType<typeof watchLateWork>,
-  last: boolean
+  last: boolean,
 ): Promise<BatchOutcome> {
   await until(() => !useWorkspaceStore().spinner || work.isAborted()).toBe(true)
   await until(() => !work.isArtistBusy() || work.isAborted()).toBe(true, {
-    timeout: ARTIST_PAUSE_TIMEOUT_MS
+    timeout: ARTIST_PAUSE_TIMEOUT_MS,
   })
   if (work.isAborted()) return { turnedOn: false, allStarted: false }
 
@@ -268,7 +268,7 @@ async function runLateBatch(
   if (last || registered.length > 0) await rebuildOpenWorkflow()
   return {
     turnedOn: registered.length > 0,
-    allStarted: allRegistered && allHooksRan
+    allStarted: allRegistered && allHooksRan,
   }
 }
 
@@ -291,11 +291,11 @@ function isSettingUp(step: CpuServerStep | undefined): boolean {
 
 async function retryFetchFailures(
   failures: LateScriptFailure[],
-  { loader, waiting, signal, server }: LateRun
+  { loader, waiting, signal, server }: LateRun,
 ): Promise<LateScriptFailure[]> {
   const waited = await delay(LATE_CUSTOM_NODE_RETRY_MS, { signal }).then(
     () => true,
-    () => false
+    () => false,
   )
   if (!waited) return []
   if (isSettingUp(server.step())) await server.ready
@@ -304,8 +304,8 @@ async function retryFetchFailures(
     failures.map(({ ext }) =>
       loader
         .importScript(ext, { retry: true })
-        .finally(() => waiting.delete(ext))
-    )
+        .finally(() => waiting.delete(ext)),
+    ),
   )
   return retries.filter(isNonNullish)
 }
@@ -313,14 +313,14 @@ async function retryFetchFailures(
 async function turnOnInBatches(
   run: LateRun,
   work: ReturnType<typeof watchLateWork>,
-  onWaitingChange: () => void
+  onWaitingChange: () => void,
 ): Promise<LateOutcome> {
   const failures = (await run.firstTries).filter(isNonNullish)
   const fetchFailures = failures.filter(({ error }) =>
-    isModuleFetchFailure(error)
+    isModuleFetchFailure(error),
   )
   const otherFailures = failures.filter(
-    (failure) => !fetchFailures.includes(failure)
+    (failure) => !fetchFailures.includes(failure),
   )
   run.loader.reportFailures(otherFailures)
   const scriptsLoaded = otherFailures.length === 0
@@ -329,7 +329,7 @@ async function turnOnInBatches(
     return {
       turnedOn: batch.turnedOn,
       allStarted: batch.allStarted && scriptsLoaded,
-      failedAgain: []
+      failedAgain: [],
     }
   }
 
@@ -342,7 +342,7 @@ async function turnOnInBatches(
   return {
     turnedOn: first.turnedOn || last.turnedOn,
     allStarted: first.allStarted && last.allStarted && scriptsLoaded,
-    failedAgain
+    failedAgain,
   }
 }
 
@@ -366,7 +366,7 @@ async function turnOnLateCustomNodes(run: LateRun, startedAt: number) {
       reportError(error, {
         errorType: LATE_CUSTOM_NODE_ERROR_TYPE,
         surface: 'platform',
-        level: 'warning'
+        level: 'warning',
       })
   } finally {
     run.stopWatchingServer()
@@ -380,12 +380,12 @@ function startLateRun(
   run: Pick<LateRun, 'waiting' | 'loader' | 'signal'>,
   firstReading: Promise<CpuServerReading>,
   startedAt: number,
-  firstTries: (server: CpuServerWatch) => LateRun['firstTries']
+  firstTries: (server: CpuServerWatch) => LateRun['firstTries'],
 ) {
   const watching = new AbortController()
   const server = watchCpuServer(
     firstReading,
-    combineAbortSignals([run.signal, watching.signal])
+    combineAbortSignals([run.signal, watching.signal]),
   )
   useExtensionStore().holdNewCustomNodes()
   void turnOnLateCustomNodes(
@@ -393,9 +393,9 @@ function startLateRun(
       ...run,
       firstTries: firstTries(server),
       server,
-      stopWatchingServer: () => watching.abort()
+      stopWatchingServer: () => watching.abort(),
     },
-    startedAt
+    startedAt,
   )
 }
 
@@ -404,22 +404,22 @@ export async function loadCustomNodesWithDeadline(
   scripts: string[],
   loader: ScriptLoader,
   signal: AbortSignal,
-  firstReading: Promise<CpuServerReading>
+  firstReading: Promise<CpuServerReading>,
 ) {
   const startedAt = Date.now()
   const waiting = new Set(scripts)
   const importAll = () =>
     Promise.all(
       scripts.map((ext) =>
-        loader.importScript(ext).finally(() => waiting.delete(ext))
-      )
+        loader.importScript(ext).finally(() => waiting.delete(ext)),
+      ),
     )
   const readingInTime = await Promise.race([
     firstReading,
     delay(CPU_SERVER_FIRST_ANSWER_WAIT_MS, { signal }).then(
       () => undefined,
-      () => undefined
-    )
+      () => undefined,
+    ),
   ])
   if (signal.aborted) return
   if (isBeingSetUp(readingInTime)) {
@@ -427,7 +427,7 @@ export async function loadCustomNodesWithDeadline(
       { waiting, loader, signal },
       firstReading,
       startedAt,
-      (server) => server.ready.then(() => (signal.aborted ? [] : importAll()))
+      (server) => server.ready.then(() => (signal.aborted ? [] : importAll())),
     )
     return
   }
@@ -436,8 +436,8 @@ export async function loadCustomNodesWithDeadline(
   const settledInTime = await Promise.race([
     firstTries.then(() => true),
     delay(Math.max(0, startedAt + LATE_CUSTOM_NODE_WAIT_MS - Date.now())).then(
-      () => false
-    )
+      () => false,
+    ),
   ])
   if (settledInTime) {
     const failures = (await firstTries).filter(isNonNullish)
@@ -450,6 +450,6 @@ export async function loadCustomNodesWithDeadline(
     { waiting, loader, signal },
     firstReading,
     startedAt,
-    () => firstTries
+    () => firstTries,
   )
 }

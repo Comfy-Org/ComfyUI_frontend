@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
@@ -21,9 +21,9 @@ const testWithOpener = test.extend<{
       }
     }, ref.id)
     await use(
-      new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(String(ref.id)))
+      new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(String(ref.id))),
     )
-  }
+  },
 })
 
 test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
@@ -33,7 +33,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
   })
 
   test('should allow title renaming by double clicking on the node header', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const vueNode = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
     // Test renaming with Enter
@@ -66,7 +66,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
         await comfyPage.nextFrame()
         await expect(openerNode.title).toHaveText('Opened 1')
       })
-    }
+    },
   )
 
   testWithOpener.describe('on a node with inputs', () => {
@@ -79,7 +79,7 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
           function record(event: MouseEvent) {
             if (event.detail < 2) return
             element.dataset.repeatClicks = String(
-              Number(element.dataset.repeatClicks ?? 0) + 1
+              Number(element.dataset.repeatClicks ?? 0) + 1,
             )
           }
           element.addEventListener('click', record)
@@ -91,13 +91,13 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
           async () => {
             await openerNode.renameInputSlot('model', 'base model')
             await expect(
-              openerNode.root.getByText('base model', { exact: true })
+              openerNode.root.getByText('base model', { exact: true }),
             ).toBeVisible()
             await expect(openerNode.root).not.toHaveAttribute(
-              'data-repeat-clicks'
+              'data-repeat-clicks',
             )
             await expect(openerNode.title).toHaveText('KSampler')
-          }
+          },
         )
 
         await testWithOpener.step(
@@ -106,12 +106,12 @@ test.describe('Vue Nodes Renaming', { tag: '@vue-nodes' }, () => {
             await openerNode.doubleClickBody()
             await expect(openerNode.root).toHaveAttribute(
               'data-repeat-clicks',
-              '2'
+              '2',
             )
             await expect(openerNode.title).toHaveText('Opened 1')
-          }
+          },
         )
-      }
+      },
     )
   })
 })

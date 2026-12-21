@@ -1,8 +1,9 @@
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 import { resolveSubgraphInputTarget } from './resolveSubgraphInputTarget'
 
@@ -23,7 +24,7 @@ export interface PromotedSource {
  */
 export function promotedInputSource(
   node: LGraphNode,
-  input: INodeInputSlot
+  input: INodeInputSlot,
 ): PromotedSource | undefined {
   if (!input.widgetId) return undefined
   return resolveSubgraphInputTarget(node, input.name)
@@ -32,7 +33,7 @@ export function promotedInputSource(
 /** The host input slot backing a projected widget, matched by widgetId. */
 export function inputForWidget(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): INodeInputSlot | undefined {
   return node.getSlotFromWidget(widget)
 }
@@ -91,7 +92,7 @@ export function promotedInputWidget(input: INodeInputSlot): IBaseWidget | null {
     // back to the store.
     callback(next) {
       store.setValue(id, next)
-    }
+    },
   }
 }
 

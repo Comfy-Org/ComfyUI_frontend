@@ -1,23 +1,31 @@
 <script setup lang="ts">
+import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
+import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
+import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
 import { cn } from '@comfyorg/tailwind-utils'
 import {
   breakpointsTailwind,
   unrefElement,
   useBreakpoints,
-  useElementSize
+  useElementSize,
 } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, useTemplateRef } from 'vue'
 
-import AppBuilder from '@/components/builder/AppBuilder.vue'
 import AppModeToolbar from '@/components/appMode/AppModeToolbar.vue'
+import AppBuilder from '@/components/builder/AppBuilder.vue'
 import ExtensionSlot from '@/components/common/ExtensionSlot.vue'
 import SideToolbar from '@/components/sidebar/SideToolbar.vue'
 import WorkflowTabs from '@/components/topbar/WorkflowTabs.vue'
-import SplitterGroup from '@comfyorg/design-system/splitter/SplitterGroup'
-import SplitterPanel from '@comfyorg/design-system/splitter/SplitterPanel'
-import SplitterResizeHandle from '@comfyorg/design-system/splitter/SplitterResizeHandle'
+import { useAppMode } from '@/composables/useAppMode'
 import { usePanelSizing } from '@/composables/usePanelSizing'
+import {
+  BUILDER_MIN_SIZE,
+  SIDEBAR_MIN_SIZE,
+  SIDEBAR_MIN_WIDTH,
+  SIDE_PANEL_SIZE,
+  SIDE_TOOLBAR_WIDTH,
+} from '@/constants/splitterConstants'
 import { COACH_IDS } from '@/platform/onboarding/onboardingTours'
 import { vCoachmark } from '@/platform/onboarding/vCoachmark'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -25,16 +33,8 @@ import LinearControls from '@/renderer/extensions/linearMode/LinearControls.vue'
 import LinearPreview from '@/renderer/extensions/linearMode/LinearPreview.vue'
 import LinearProgressBar from '@/renderer/extensions/linearMode/LinearProgressBar.vue'
 import MobileDisplay from '@/renderer/extensions/linearMode/MobileDisplay.vue'
-import { useWorkspaceStore } from '@/stores/workspaceStore'
-import { useAppMode } from '@/composables/useAppMode'
-import {
-  BUILDER_MIN_SIZE,
-  SIDEBAR_MIN_SIZE,
-  SIDEBAR_MIN_WIDTH,
-  SIDE_PANEL_SIZE,
-  SIDE_TOOLBAR_WIDTH
-} from '@/constants/splitterConstants'
 import { useAppModeStore } from '@/stores/appModeStore'
+import { useWorkspaceStore } from '@/stores/workspaceStore'
 import { useAgentDockMount } from '@/workbench/extensions/agent/composables/useAgentDockMount'
 
 const settingStore = useSettingStore()
@@ -48,34 +48,34 @@ const mobileDisplay = useBreakpoints(breakpointsTailwind).smaller('md')
 
 const activeTab = computed(() => workspaceStore.sidebarTab.activeSidebarTab)
 const assetsPanelCoach = computed(() =>
-  activeTab.value?.id === 'assets' ? COACH_IDS.assetsPanel : undefined
+  activeTab.value?.id === 'assets' ? COACH_IDS.assetsPanel : undefined,
 )
 const sidebarOnLeft = computed(
-  () => settingStore.get('Comfy.Sidebar.Location') === 'left'
+  () => settingStore.get('Comfy.Sidebar.Location') === 'left',
 )
 const showLeftBuilder = computed(
-  () => !sidebarOnLeft.value && isArrangeMode.value
+  () => !sidebarOnLeft.value && isArrangeMode.value,
 )
 const showRightBuilder = computed(
-  () => sidebarOnLeft.value && isArrangeMode.value
+  () => sidebarOnLeft.value && isArrangeMode.value,
 )
 const hasLeftPanel = computed(
   () =>
     isArrangeMode.value ||
     (sidebarOnLeft.value && activeTab.value) ||
-    (!sidebarOnLeft.value && !isBuilderMode.value && hasOutputs.value)
+    (!sidebarOnLeft.value && !isBuilderMode.value && hasOutputs.value),
 )
 const hasRightPanel = computed(
   () =>
     isArrangeMode.value ||
     (sidebarOnLeft.value && !isBuilderMode.value && hasOutputs.value) ||
-    (!sidebarOnLeft.value && activeTab.value)
+    (!sidebarOnLeft.value && activeTab.value),
 )
 const leftPanelVisible = computed(
-  () => hasLeftPanel.value && !(showRightBuilder.value && !activeTab.value)
+  () => hasLeftPanel.value && !(showRightBuilder.value && !activeTab.value),
 )
 const rightPanelVisible = computed(
-  () => hasRightPanel.value && !(showLeftBuilder.value && !activeTab.value)
+  () => hasRightPanel.value && !(showLeftBuilder.value && !activeTab.value),
 )
 
 function sidePanelMinSize(isBuilder: boolean) {
@@ -83,7 +83,7 @@ function sidePanelMinSize(isBuilder: boolean) {
     isBuilder ? BUILDER_MIN_SIZE : SIDEBAR_MIN_SIZE,
     availableSplitterWidth.value > 0
       ? (SIDEBAR_MIN_WIDTH / availableSplitterWidth.value) * 100
-      : 0
+      : 0,
   )
 }
 
@@ -95,15 +95,15 @@ const availableSplitterWidth = computed(() =>
     workspaceWidth.value -
       (isBuilderMode.value ? 0 : SIDE_TOOLBAR_WIDTH) -
       Number(leftPanelVisible.value) -
-      Number(rightPanelVisible.value)
-  )
+      Number(rightPanelVisible.value),
+  ),
 )
 const {
   panelPercentages,
   panelRefs,
   onResizeStart,
   onResizeDragging,
-  onResizeEnd
+  onResizeEnd,
 } = usePanelSizing(
   [
     {
@@ -112,7 +112,10 @@ const {
       visible: () => Boolean(leftPanelVisible.value),
       minWidth: SIDEBAR_MIN_WIDTH,
       defaultWidth: () =>
-        Math.max(SIDEBAR_MIN_WIDTH, (window.innerWidth * SIDE_PANEL_SIZE) / 100)
+        Math.max(
+          SIDEBAR_MIN_WIDTH,
+          (window.innerWidth * SIDE_PANEL_SIZE) / 100,
+        ),
     },
     {
       id: 'linear-right-panel',
@@ -120,11 +123,14 @@ const {
       visible: () => Boolean(rightPanelVisible.value),
       minWidth: SIDEBAR_MIN_WIDTH,
       defaultWidth: () =>
-        Math.max(SIDEBAR_MIN_WIDTH, (window.innerWidth * SIDE_PANEL_SIZE) / 100)
-    }
+        Math.max(
+          SIDEBAR_MIN_WIDTH,
+          (window.innerWidth * SIDE_PANEL_SIZE) / 100,
+        ),
+    },
   ],
   availableSplitterWidth,
-  () => window.innerWidth * 0.2
+  () => window.innerWidth * 0.2,
 )
 
 const bottomLeftRef = useTemplateRef('bottomLeftRef')
@@ -151,7 +157,7 @@ function dragDrop(e: DragEvent) {
         :class="
           cn(
             'flex min-w-0 flex-1 overflow-hidden',
-            sidebarOnLeft ? 'flex-row' : 'flex-row-reverse'
+            sidebarOnLeft ? 'flex-row' : 'flex-row-reverse',
           )
         "
       >

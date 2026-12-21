@@ -31,6 +31,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import { useTelemetry } from '@comfyorg/telemetry'
+
 import { createJourneyId } from '@/platform/billing/utils/checkoutJourney'
 import { useInstallationDeploy } from '@/platform/workflow/deploy/composables/useInstallationDeploy'
 import { platformLinkRel } from '@/platform/workspace/utils/platformLink'
@@ -44,7 +45,7 @@ function track(buttonId: string) {
   useTelemetry()?.trackUiButtonClicked({
     button_id: buttonId,
     element_group: 'deploy_to_comfy_api',
-    ...(correlationId && { correlation_id: correlationId })
+    ...(correlationId && { correlation_id: correlationId }),
   })
 }
 

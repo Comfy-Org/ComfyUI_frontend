@@ -3,14 +3,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 
 vi.mock<unknown>(import('@/scripts/api'), () => ({
-  api: { fileURL: (route: string) => `https://cloud.example${route}` }
+  api: { fileURL: (route: string) => `https://cloud.example${route}` },
 }))
 
 describe('catalogMediaUrl', () => {
   it.for([
     {
       path: '/api/v1/catalog/media/uid/2',
-      url: 'https://cloud.example/api/v1/catalog/media/uid/2'
+      url: 'https://cloud.example/api/v1/catalog/media/uid/2',
     },
     { path: undefined, url: undefined },
     { path: '', url: undefined },
@@ -25,7 +25,7 @@ describe('catalogMediaUrl', () => {
     { path: '/api/v1/catalog/media/..%2f..%2fprompt', url: undefined },
     { path: '/api/v1/catalog/media/%2F%2Fevil.com', url: undefined },
     { path: '/api/v1/catalog/media/a%00', url: undefined },
-    { path: '/api/v1/catalog/media\\uid', url: undefined }
+    { path: '/api/v1/catalog/media\\uid', url: undefined },
   ])('turns $path into $url', ({ path, url }) => {
     expect(catalogMediaUrl(path)).toBe(url)
   })

@@ -40,10 +40,9 @@
 </template>
 
 <script setup lang="ts">
+import CompareDivider from '@comfyorg/design-system/media/CompareDivider'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { computed, ref, useTemplateRef, watchEffect } from 'vue'
-
-import CompareDivider from '@comfyorg/design-system/media/CompareDivider'
 
 const {
   baseSrc,
@@ -51,7 +50,7 @@ const {
   label,
   baseMuted = true,
   overlayMuted = true,
-  startPosition = 50
+  startPosition = 50,
 } = defineProps<{
   baseSrc: string
   overlaySrc: string

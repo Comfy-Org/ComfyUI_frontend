@@ -25,7 +25,7 @@ const isWorkflowStep = (value: unknown): value is WorkflowStep =>
 
 const readCreateComfyUiPrSteps = (): WorkflowStep[] => {
   const parsed: unknown = parse(
-    readFileSync('.github/workflows/release-weekly-comfyui.yaml', 'utf8')
+    readFileSync('.github/workflows/release-weekly-comfyui.yaml', 'utf8'),
   )
   expect(isRecord(parsed)).toBe(true)
 
@@ -46,7 +46,7 @@ describe('weekly ComfyUI release', () => {
   it('checks out the known ComfyUI base branch without API discovery', () => {
     const steps = readCreateComfyUiPrSteps()
     const checkoutIndex = steps.findIndex(
-      (step) => step.name === 'Checkout ComfyUI fork'
+      (step) => step.name === 'Checkout ComfyUI fork',
     )
     const checkout = steps[checkoutIndex]
 
@@ -55,11 +55,11 @@ describe('weekly ComfyUI release', () => {
       steps
         .slice(0, checkoutIndex)
         .map((step) => step.run ?? '')
-        .join('\n')
+        .join('\n'),
     ).not.toMatch(/\bgh\s+api\b/)
     expect(checkout.uses).toMatch(/^actions\/checkout@/)
     expect(checkout.with?.repository).toBe(
-      "${{ inputs.comfyui_fork || 'Comfy-Org/ComfyUI' }}"
+      "${{ inputs.comfyui_fork || 'Comfy-Org/ComfyUI' }}",
     )
     expect(checkout.with?.ref).toBe('master')
   })

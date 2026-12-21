@@ -1,19 +1,19 @@
-import { withTimeout } from 'es-toolkit/promise'
-
 import type {
   PlanNotStartedBanner,
-  RecoveryPaymentPage
+  RecoveryPaymentPage,
 } from '@comfyorg/account-core/billing'
 import {
   OPERATION_POLL_TIMING,
-  validateActionUrl
+  validateActionUrl,
 } from '@comfyorg/account-core/billing'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { withTimeout } from 'es-toolkit/promise'
 import {
   computed,
   onScopeDispose,
   shallowReactive,
   shallowRef,
-  watch
+  watch,
 } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -21,13 +21,12 @@ import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { t } from '@/i18n'
 import { billingApi } from '@/platform/billing/api/billingApi'
 import { reserveBillingTab } from '@/platform/billing/billingTab'
-import { hostedBillingRoute } from '@/platform/billing/hostedBillingRoutes'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { hostedBillingRoute } from '@/platform/billing/hostedBillingRoutes'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 const CANCEL_READS = 10
 const CANCEL_RECONCILE_TIMEOUT_MS = 30_000
@@ -58,7 +57,7 @@ const cancelingOperations = shallowReactive(new Map<string, Cancellation>())
 const cancelKey = (workspaceId: WorkspaceId, id: string) =>
   JSON.stringify([workspaceId, id])
 const latestCancellationRead = shallowReactive(
-  new Map<string | null | undefined, BillingOperation>()
+  new Map<string | null | undefined, BillingOperation>(),
 )
 
 function lastCancellationRead(id: string, workspaceId: WorkspaceId) {
@@ -73,7 +72,7 @@ let pendingPaymentRefresh: {
 
 function armPendingPaymentRefresh(
   source: RecoverySource,
-  refresh: () => Promise<unknown>
+  refresh: () => Promise<unknown>,
 ) {
   pendingPaymentRefresh?.stop()
   pendingPaymentRefresh = { source, stop: registerRefreshOnReturn(refresh) }
@@ -87,13 +86,13 @@ function disarmPendingPaymentRefresh(source: RecoverySource) {
 
 /** Opens the served payment action for an unpaid initial-signup invoice, read from the plans or the status copy of the served fact. */
 export function useSubscriptionPaymentRecovery(
-  source: RecoverySource = 'plans'
+  source: RecoverySource = 'plans',
 ) {
   const billing = useBillingContext()
   const { fetchPlans, fetchStatus } = billing
   const subscriptionPaymentRecovery = {
     plans: billing.subscriptionPaymentRecovery,
-    status: billing.statusPaymentRecovery
+    status: billing.statusPaymentRecovery,
   }[source]
   const capabilities = useBillingCapabilities()
   const { flags } = useFeatureFlags()
@@ -101,7 +100,7 @@ export function useSubscriptionPaymentRecovery(
 
   function paymentPageOf(
     opId: string,
-    operation: BillingOperation
+    operation: BillingOperation,
   ): RecoveryPaymentPage {
     if (operation.status !== 'pending') return { kind: 'unavailable' }
     if (validateActionUrl(operation.action_url)) return { kind: 'hostedPage' }
@@ -115,8 +114,8 @@ export function useSubscriptionPaymentRecovery(
         plan: operation.plan.slug,
         teamCreditStopId: operation.plan.team_credit_stop_id,
         operationId: opId,
-        workspaceId: workspace.activeWorkspaceId ?? undefined
-      }
+        workspaceId: workspace.activeWorkspaceId ?? undefined,
+      },
     )
     return checkout.kind === 'billing_web'
       ? { kind: 'clientSecretOnly', checkoutUrl: checkout.url.href }
@@ -141,7 +140,7 @@ export function useSubscriptionPaymentRecovery(
       : undefined
   })
   const recoveryPlanTier = computed<PlanNotStartedBanner['planTier']>(
-    () => current.value?.plan?.tier ?? null
+    () => current.value?.plan?.tier ?? null,
   )
   const cancellation = computed(() => {
     const id = subscriptionPaymentRecovery.value?.billing_op_id
@@ -152,16 +151,16 @@ export function useSubscriptionPaymentRecovery(
   const isCanceling = computed(
     () =>
       cancellation.value?.phase === 'posting' ||
-      cancellation.value?.phase === 'reading'
+      cancellation.value?.phase === 'reading',
   )
   const canRecheckCancellation = computed(
-    () => cancellation.value?.phase === 'unresolved'
+    () => cancellation.value?.phase === 'unresolved',
   )
   const canCancel = computed(
     () =>
       !canRecheckCancellation.value &&
       current.value?.status === 'pending' &&
-      current.value.cancelable === true
+      current.value.cancelable === true,
   )
   const recoveryPaymentPage = computed<RecoveryPaymentPage>(() => {
     if (cancellation.value) return { kind: 'unavailable' }
@@ -194,8 +193,8 @@ export function useSubscriptionPaymentRecovery(
         plan: operation.plan.slug,
         teamCreditStopId: operation.plan.team_credit_stop_id,
         operationId: operation.id,
-        workspaceId: workspace.activeWorkspaceId ?? undefined
-      }
+        workspaceId: workspace.activeWorkspaceId ?? undefined,
+      },
     )
     return checkout.kind === 'billing_web' ? checkout.url.href : undefined
   })
@@ -205,14 +204,14 @@ export function useSubscriptionPaymentRecovery(
   watch(
     [
       () => workspace.activeWorkspaceId,
-      () => subscriptionPaymentRecovery.value?.billing_op_id
+      () => subscriptionPaymentRecovery.value?.billing_op_id,
     ],
     () => {
       scope.abort()
       pauseReconciliation?.()
       scope = new AbortController()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   onScopeDispose(() => {
     scope.abort()
@@ -222,7 +221,7 @@ export function useSubscriptionPaymentRecovery(
   function acceptExactRead(
     id: string,
     workspaceId: typeof workspace.activeWorkspaceId,
-    operation: BillingOperation | undefined
+    operation: BillingOperation | undefined,
   ) {
     if (operation?.id !== id) return
     if (isServedRecovery(id))
@@ -236,7 +235,7 @@ export function useSubscriptionPaymentRecovery(
 
   function endsCancellationPoll(
     exact: BillingOperation | undefined,
-    request: CancellationRequest
+    request: CancellationRequest,
   ) {
     if (exact === undefined) return false
     return (
@@ -251,13 +250,13 @@ export function useSubscriptionPaymentRecovery(
     request: CancellationRequest,
     live: () => boolean,
     limit: number,
-    signal: AbortSignal
+    signal: AbortSignal,
   ) {
     let exact: BillingOperation | undefined
     for (let attempt = 0; attempt < limit && live(); attempt++) {
       if (limit > 1)
         await new Promise((resolve) =>
-          setTimeout(resolve, OPERATION_POLL_TIMING.initialMs)
+          setTimeout(resolve, OPERATION_POLL_TIMING.initialMs),
         )
       if (!live()) return
       const next = await billingApi
@@ -274,7 +273,7 @@ export function useSubscriptionPaymentRecovery(
     const reads = await Promise.allSettled([
       fetchPlans(),
       billing.fetchStatusFresh?.({ fresh: true }) ?? Promise.resolve(false),
-      capabilities.refresh()
+      capabilities.refresh(),
     ])
     const status = reads[1]
     return (
@@ -308,7 +307,7 @@ export function useSubscriptionPaymentRecovery(
     exact: BillingOperation | undefined,
     request: CancellationRequest,
     read: ReturnType<typeof beginReconciliation>,
-    retryIfCancelable: boolean
+    retryIfCancelable: boolean,
   ) {
     if (!read.live() || !exact) return
     const key = cancelKey(workspaceId, id)
@@ -333,7 +332,7 @@ export function useSubscriptionPaymentRecovery(
     workspaceId: WorkspaceId,
     request: CancellationRequest,
     limit: number,
-    retryIfCancelable = limit > 1
+    retryIfCancelable = limit > 1,
   ) {
     const read = beginReconciliation(cancelKey(workspaceId, id), request)
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -344,7 +343,7 @@ export function useSubscriptionPaymentRecovery(
         request,
         read.live,
         limit,
-        read.signal
+        read.signal,
       )
       await applyCancellationRead(
         id,
@@ -352,7 +351,7 @@ export function useSubscriptionPaymentRecovery(
         exact,
         request,
         read,
-        retryIfCancelable
+        retryIfCancelable,
       )
     }
     try {
@@ -360,7 +359,7 @@ export function useSubscriptionPaymentRecovery(
         settle(),
         new Promise<void>((resolve) => {
           timer = setTimeout(resolve, CANCEL_RECONCILE_TIMEOUT_MS)
-        })
+        }),
       ])
     } finally {
       clearTimeout(timer)
@@ -378,7 +377,7 @@ export function useSubscriptionPaymentRecovery(
         workspace.activeWorkspaceId,
         entry.phase === 'retry' ? 'unanswered' : entry.request,
         1,
-        retryIfCancelable
+        retryIfCancelable,
       )
   }
 
@@ -395,7 +394,7 @@ export function useSubscriptionPaymentRecovery(
     if (signal.aborted || request === undefined) {
       cancelingOperations.set(key, {
         phase: 'unresolved',
-        request: request ?? 'unanswered'
+        request: request ?? 'unanswered',
       })
       return
     }
@@ -403,7 +402,7 @@ export function useSubscriptionPaymentRecovery(
       id,
       workspaceId,
       request,
-      request === 'refused' ? 1 : CANCEL_READS
+      request === 'refused' ? 1 : CANCEL_READS,
     )
   }
 
@@ -415,7 +414,7 @@ export function useSubscriptionPaymentRecovery(
     try {
       return await withTimeout(
         () => requestCancellation(id, request.signal),
-        CANCEL_RECONCILE_TIMEOUT_MS
+        CANCEL_RECONCILE_TIMEOUT_MS,
       )
     } catch {
       return undefined
@@ -442,14 +441,14 @@ export function useSubscriptionPaymentRecovery(
           t(
             error.code === 'PAYMENT_IN_FLIGHT'
               ? 'billingOperation.cancelPaymentInFlight'
-              : 'billingOperation.cancelPaymentNotCancelable'
-          )
+              : 'billingOperation.cancelPaymentNotCancelable',
+          ),
         )
         return 'refused'
       }
       reportError(error, {
         surface: 'billing',
-        errorType: 'error_canceling_signup_payment'
+        errorType: 'error_canceling_signup_payment',
       })
       toast.error(t('billingOperation.cancelPaymentFailed'))
       return 'unanswered'
@@ -460,7 +459,7 @@ export function useSubscriptionPaymentRecovery(
     return Promise.allSettled([
       fetchPlans(),
       fetchStatus(),
-      capabilities.refresh()
+      capabilities.refresh(),
     ])
   }
 
@@ -471,7 +470,7 @@ export function useSubscriptionPaymentRecovery(
 
   function canOpenPayment(
     id: string,
-    workspaceId: typeof workspace.activeWorkspaceId
+    workspaceId: typeof workspace.activeWorkspaceId,
   ) {
     return (
       isServedRecovery(id) &&
@@ -492,19 +491,19 @@ export function useSubscriptionPaymentRecovery(
     const workspaceId = workspace.activeWorkspaceId
     const lastStatus = lastCancellationRead(
       recovery.billing_op_id,
-      workspaceId
+      workspaceId,
     )?.status
     const tab = reserveBillingTab()
     if (!tab) {
       toast.warning(t('g.warning'), {
-        description: t('subscription.preview.paymentPopupBlocked')
+        description: t('subscription.preview.paymentPopupBlocked'),
       })
       return
     }
     isOpeningPayment.value = true
     try {
       const operation = await billingApi.getBillingOpStatus(
-        recovery.billing_op_id
+        recovery.billing_op_id,
       )
       if (
         lastStatus !==
@@ -526,7 +525,7 @@ export function useSubscriptionPaymentRecovery(
       tab.close()
       reportError(error, {
         surface: 'billing',
-        errorType: 'error_reading_signup_payment_recovery_action'
+        errorType: 'error_reading_signup_payment_recovery_action',
       })
       reportPaymentUnavailable()
     } finally {
@@ -542,7 +541,7 @@ export function useSubscriptionPaymentRecovery(
     () =>
       [
         subscriptionPaymentRecovery.value?.billing_op_id,
-        workspace.activeWorkspaceId
+        workspace.activeWorkspaceId,
       ] as const,
     async ([opId, workspaceId], _, onCleanup) => {
       const readState = { stale: false }
@@ -579,11 +578,11 @@ export function useSubscriptionPaymentRecovery(
         }
         reportError(error, {
           surface: 'billing',
-          errorType: 'error_reading_signup_payment_recovery_plan'
+          errorType: 'error_reading_signup_payment_recovery_plan',
         })
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return {
@@ -599,6 +598,6 @@ export function useSubscriptionPaymentRecovery(
     recheckCancellation: () => recheckCancellation(),
     cancelPayment,
     finishPayment,
-    refreshOnVerificationReturn
+    refreshOnVerificationReturn,
   }
 }

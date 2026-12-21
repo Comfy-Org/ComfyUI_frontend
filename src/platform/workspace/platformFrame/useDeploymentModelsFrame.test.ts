@@ -7,13 +7,13 @@ import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspace
 import { usePlatformFrameStore } from './platformFrameStore'
 import {
   deploymentModelsRequest,
-  useDeploymentModelsFrame
+  useDeploymentModelsFrame,
 } from './useDeploymentModelsFrame'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/distribution/types'), () => ({ isCloud: true }))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -32,8 +32,8 @@ function bootOn(deploymentId: string | null) {
             release_id: 'r-2',
             status: 'ready',
             can_start: false,
-            created_at: '2026-10-01T00:00:00Z'
-          }
+            created_at: '2026-10-01T00:00:00Z',
+          },
   })
 }
 
@@ -46,7 +46,7 @@ function framedAt(): Record<string, string> | null {
 
 beforeEach(() => {
   Object.assign(useFeatureFlags().flags, {
-    customDeploymentsEditorEnabled: true
+    customDeploymentsEditorEnabled: true,
   })
   Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
 })
@@ -65,18 +65,18 @@ describe('useDeploymentModelsFrame', () => {
 
     expect(framedAt()).toEqual({ step: 'models', deployment: DEPLOYMENT })
     expect(usePlatformFrameStore().session?.request.handsOverWorkflow).toBe(
-      undefined
+      undefined,
     )
   })
 
   it.for([
     { label: 'on Comfy Cloud', boot: null, flag: true },
     { label: 'before the listing answers', boot: undefined, flag: true },
-    { label: 'with the flag off', boot: DEPLOYMENT, flag: false }
+    { label: 'with the flag off', boot: DEPLOYMENT, flag: false },
   ])('offers nothing $label', ({ boot, flag }) => {
     if (boot !== undefined) bootOn(boot)
     Object.assign(useFeatureFlags().flags, {
-      customDeploymentsEditorEnabled: flag
+      customDeploymentsEditorEnabled: flag,
     })
     const { bootDeploymentId, addModels } = useDeploymentModelsFrame()
 
@@ -90,15 +90,15 @@ describe('deploymentModelsRequest', () => {
   it('hands the open workflow over only when asked', () => {
     expect(deploymentModelsRequest(DEPLOYMENT)).toEqual({
       step: 'models',
-      deploymentId: DEPLOYMENT
+      deploymentId: DEPLOYMENT,
     })
     const handedOver = deploymentModelsRequest(DEPLOYMENT, {
-      handsOverWorkflow: true
+      handsOverWorkflow: true,
     })
     expect(handedOver).toEqual({
       step: 'models',
       deploymentId: DEPLOYMENT,
-      handsOverWorkflow: true
+      handsOverWorkflow: true,
     })
   })
 })

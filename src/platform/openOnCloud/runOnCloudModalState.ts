@@ -3,7 +3,7 @@ import type { CompatibilityModel } from '@comfyorg/ingest-types'
 import type {
   CloudWorkflowCheckState,
   CloudWorkflowGaps,
-  UncheckedModelInput
+  UncheckedModelInput,
 } from '@/platform/openOnCloud/cloudWorkflowCheck'
 
 export type RunOnCloudModalState =
@@ -25,7 +25,7 @@ function needsDeployment({ nodePacks, models }: CloudWorkflowGaps): boolean {
 
 export function runOnCloudModalState(
   check: CloudWorkflowCheckState,
-  { signedIn }: { signedIn: boolean }
+  { signedIn }: { signedIn: boolean },
 ): RunOnCloudModalState {
   if (check.phase !== 'answered') return { kind: 'checking' }
   const { verdict } = check
@@ -35,14 +35,14 @@ export function runOnCloudModalState(
         kind: 'ready',
         asksToSignIn: !signedIn,
         workspaceId: verdict.workspaceId,
-        uncheckedInputs: verdict.uncheckedInputs ?? []
+        uncheckedInputs: verdict.uncheckedInputs ?? [],
       }
     case 'missing':
       return needsDeployment(verdict.gaps)
         ? { kind: 'deploySetup' }
         : {
             kind: 'missingModels',
-            models: verdict.gaps.models
+            models: verdict.gaps.models,
           }
   }
 }

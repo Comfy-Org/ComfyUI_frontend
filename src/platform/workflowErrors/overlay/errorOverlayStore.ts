@@ -1,10 +1,10 @@
+import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
+import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { defineStore } from 'pinia'
 import { shallowReactive } from 'vue'
 
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useDialogService } from '@/services/dialogService'
-import type { ExecutionErrorWsMessage } from '@comfyorg/api-client/executionTypes'
-import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 /** Open error overlays, by root graph. Each is visible only on its graph. */
 export const useErrorOverlayStore = defineStore('errorOverlay', () => {
@@ -32,7 +32,7 @@ export const useErrorOverlayStore = defineStore('errorOverlay', () => {
 
   function showExecutionError(
     rootGraphId: RootGraphId,
-    detail: ExecutionErrorWsMessage
+    detail: ExecutionErrorWsMessage,
   ) {
     if (showsErrorsTab()) {
       showErrorOverlay(rootGraphId)
@@ -46,6 +46,6 @@ export const useErrorOverlayStore = defineStore('errorOverlay', () => {
     showErrorOverlay,
     showErrorOverlayIfErrorsTabShown,
     showExecutionError,
-    dismissErrorOverlay
+    dismissErrorOverlay,
   }
 })

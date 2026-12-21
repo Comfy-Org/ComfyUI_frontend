@@ -1,15 +1,15 @@
 <script setup lang="ts">
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { whenever } from '@vueuse/core'
 import { onMounted, onUpdated, ref, watch } from 'vue'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { DOMWidget } from '@/types/domWidget'
-import { isDOMWidget } from '@/scripts/domWidget'
-import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { isDOMWidget } from '@/scripts/domWidget'
+import type { DOMWidget } from '@/types/domWidget'
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId

@@ -1,9 +1,10 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
 
 vi.mock(import('@/scripts/app'))
 
@@ -11,13 +12,13 @@ const resolveMock = vi.hoisted(() => vi.fn())
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'),
   () => ({
-    resolveWidgetFromHostNode: resolveMock
-  })
+    resolveWidgetFromHostNode: resolveMock,
+  }),
 )
 
 const isDOMWidgetMock = vi.hoisted(() => vi.fn(() => true))
 vi.mock<unknown>(import('@/scripts/domWidget'), () => ({
-  isDOMWidget: isDOMWidgetMock
+  isDOMWidget: isDOMWidgetMock,
 }))
 
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
@@ -38,12 +39,12 @@ function addRootNode(): LGraphNode {
 function resolveDomWidgetOn(
   host: LGraphNode,
   element: HTMLElement,
-  hooks: { onPointerDown?: () => boolean } = {}
+  hooks: { onPointerDown?: () => boolean } = {},
 ) {
   resolveMock.mockImplementation((node) =>
     node === host
       ? { node, widget: { element, name: 'dom', ...hooks } }
-      : undefined
+      : undefined,
   )
 }
 
@@ -54,7 +55,7 @@ describe('WidgetDOM', () => {
 
   function mountWithWidget(
     domElement: HTMLElement,
-    hooks: { onPointerDown?: () => boolean } = {}
+    hooks: { onPointerDown?: () => boolean } = {},
   ) {
     const host = addRootNode()
     resolveDomWidgetOn(host, domElement, hooks)
@@ -63,10 +64,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: host.id
-      }
+        nodeId: host.id,
+      },
     })
   }
 
@@ -89,10 +90,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: toNodeId('missing')
-      }
+        nodeId: toNodeId('missing'),
+      },
     })
 
     // oxlint-disable-next-line testing-library/no-node-access
@@ -115,10 +116,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: host.id
-      }
+        nodeId: host.id,
+      },
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -128,7 +129,7 @@ describe('WidgetDOM', () => {
   it('mounts the DOM widget of a root graph owner while the canvas shows a subgraph', () => {
     const owner = addRootNode()
     useCanvasStore().currentGraph = createTestSubgraph({
-      rootGraph: app.rootGraph
+      rootGraph: app.rootGraph,
     })
     const owned = document.createElement('div')
     owned.setAttribute('data-testid', 'owned-dom')
@@ -139,10 +140,10 @@ describe('WidgetDOM', () => {
         widgetId: registerTestWidget({
           value: undefined,
           name: 'dom',
-          type: 'dom'
+          type: 'dom',
         }),
-        nodeId: owner.id
-      }
+        nodeId: owner.id,
+      },
     })
 
     expect(screen.getByTestId('owned-dom')).toBe(owned)
@@ -155,37 +156,41 @@ describe('WidgetDOM', () => {
     expect(root).toBeVisible()
   })
 
+  const POINTER_TYPES = ['pointerdown', 'pointermove', 'pointerup']
+
+  function typesLeavingWidget(hosted: HTMLElement) {
+    const reachedDocument: string[] = []
+    const listening = new AbortController()
+    onTestFinished(() => listening.abort())
+    for (const type of POINTER_TYPES)
+      document.addEventListener(
+        type,
+        () => reachedDocument.push(type),
+        listening,
+      )
+    for (const type of POINTER_TYPES)
+      hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+    return reachedDocument
+  }
+
   it.for([
     {
       widget: 'with onPointerDown',
       hooks: {
         onPointerDown() {
           return true
-        }
+        },
       },
-      escaped: ['pointerdown', 'pointermove', 'pointerup']
+      escaped: POINTER_TYPES,
     },
-    { widget: 'without onPointerDown', hooks: {}, escaped: [] }
+    { widget: 'without onPointerDown', hooks: {}, escaped: [] },
   ])(
     'pointer events from a widget $widget bubble out: $escaped',
     ({ hooks, escaped }) => {
       const hosted = document.createElement('div')
       mountWithWidget(hosted, hooks)
-      const reachedDocument: string[] = []
-      const listening = new AbortController()
-      onTestFinished(() => listening.abort())
-      const types = ['pointerdown', 'pointermove', 'pointerup']
-      for (const type of types)
-        document.addEventListener(
-          type,
-          () => reachedDocument.push(type),
-          listening
-        )
 
-      for (const type of types)
-        hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
-
-      expect(reachedDocument).toEqual(escaped)
-    }
+      expect(typesLeavingWidget(hosted)).toEqual(escaped)
+    },
   )
 })

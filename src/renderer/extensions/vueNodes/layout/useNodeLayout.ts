@@ -1,3 +1,6 @@
+import type { NodeLayout } from '@comfyorg/graph-model/layout'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 
@@ -6,9 +9,6 @@ import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import type { NodeLayout } from '@comfyorg/graph-model/layout'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
   const nodeId = toValue(nodeIdMaybe)
@@ -26,7 +26,7 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
 
       layoutRef.value = layoutStore.getNodeLayoutRef(rootGraphId, nodeId)
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const layout = computed(() => layoutRef.value?.value ?? null)
@@ -36,7 +36,7 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
     [
       () => layout.value?.position.x ?? 0,
       () => layout.value?.position.y ?? 0,
-      () => canvasStore.canvas
+      () => canvasStore.canvas,
     ],
     ([x, y, canvas], _, onCleanup) => {
       if (!canvas) {
@@ -49,7 +49,7 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
       })
       onCleanup(stop)
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   const size = computed(() => layout.value?.size ?? { width: 200, height: 100 })
 
@@ -67,6 +67,6 @@ export function useNodeLayout(nodeIdMaybe: MaybeRefOrGetter<NodeId>) {
     size,
     zIndex,
 
-    moveNodeTo
+    moveNodeTo,
   }
 }
