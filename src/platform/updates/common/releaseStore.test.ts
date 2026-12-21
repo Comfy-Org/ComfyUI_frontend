@@ -1334,6 +1334,44 @@ describe('useReleaseStore', () => {
       })
     })
 
+    it('reports a targeted note shown after the general note of the same version', async () => {
+      const store = useReleaseStore()
+      const general = { ...mockRelease, document_id: 'doc-general' }
+      const targeted = {
+        ...mockRelease,
+        id: 2,
+        document_id: 'doc-team',
+        targeted: true,
+      }
+      store.releases = [general]
+      store.reportSurfaceShown('whats_new_popup', mockRelease.version)
+      await store.handleWhatsNewSeen(mockRelease.version)
+
+      store.releases = [targeted, general]
+      store.reportSurfaceShown('whats_new_popup', mockRelease.version)
+      await store.handleWhatsNewSeen(mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceShown,
+      ).toHaveBeenCalledTimes(2)
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceResolved,
+      ).toHaveBeenCalledTimes(2)
+    })
+
+    it('still reports a note without a document ID once per version', () => {
+      const store = useReleaseStore()
+      store.releases = [mockRelease]
+
+      store.reportSurfaceShown('whats_new_popup', mockRelease.version)
+      store.releases = [{ ...mockRelease, id: 2 }]
+      store.reportSurfaceShown('whats_new_popup', mockRelease.version)
+
+      expect(
+        telemetryOf().trackVersionUpdateSurfaceShown,
+      ).toHaveBeenCalledTimes(1)
+    })
+
     it('reports clicking update', () => {
       const store = useReleaseStore()
       store.releases = [mockRelease]

@@ -253,6 +253,31 @@ describe('WhatsNewPopup', () => {
     expect(await screen.findByRole('button', { name: /close/i })).toBeTruthy()
   })
 
+  it('reports a new note of the same version while the popup stays open', async () => {
+    Object.assign(useReleaseStore(), { shouldShowPopup: true })
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 1,
+        version: '1.2.3',
+        document_id: 'doc-general',
+        content: '# General note',
+      } as ReleaseNote,
+    })
+    renderComponent()
+
+    Object.assign(useReleaseStore(), {
+      recentRelease: {
+        id: 2,
+        version: '1.2.3',
+        document_id: 'doc-team',
+        content: '# Targeted note',
+      } as ReleaseNote,
+    })
+    await nextTick()
+
+    expect(useReleaseStore().reportSurfaceShown).toHaveBeenCalledTimes(2)
+  })
+
   it('fetches releases on mount when not already loaded', async () => {
     Object.assign(useReleaseStore(), { shouldShowPopup: true })
     useReleaseStore().releases = []

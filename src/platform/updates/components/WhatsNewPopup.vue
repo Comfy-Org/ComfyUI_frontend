@@ -115,9 +115,15 @@ watch(
 )
 
 watch(
-  () => (shouldShow.value ? latestRelease.value?.version : undefined),
-  (version) => {
-    if (version) releaseStore.reportSurfaceShown('whats_new_popup', version)
+  () => {
+    const release = latestRelease.value
+    if (!shouldShow.value || !release) return undefined
+    return `${release.version}:${release.document_id ?? release.id}`
+  },
+  (shownNote) => {
+    const version = latestRelease.value?.version
+    if (shownNote && version)
+      releaseStore.reportSurfaceShown('whats_new_popup', version)
   },
   { immediate: true },
 )

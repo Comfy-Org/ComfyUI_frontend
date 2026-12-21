@@ -247,8 +247,15 @@ export const useReleaseStore = defineStore('release', () => {
   const shownSurfaces = new Set<string>()
   const resolvedSurfaces = new Set<string>()
 
-  function surfaceKey(surface: VersionUpdateSurface, version: string): string {
-    return `${surface}:${version}`
+  function noteKey(version: string): string {
+    const release = recentRelease.value
+    const documentId =
+      release?.version === version ? release.document_id?.trim() : undefined
+    return documentId ? `${version}:${documentId}` : version
+  }
+
+  function surfaceKey(surface: VersionUpdateSurface, note: string): string {
+    return `${surface}:${note}`
   }
 
   function reportSurfaceShown(
@@ -257,7 +264,7 @@ export const useReleaseStore = defineStore('release', () => {
   ): void {
     const release = recentRelease.value
     if (release?.version !== version) return
-    const key = surfaceKey(surface, version)
+    const key = surfaceKey(surface, noteKey(version))
     if (shownSurfaces.has(key)) return
     const telemetry = useTelemetry()
     if (!telemetry) return
@@ -274,8 +281,9 @@ export const useReleaseStore = defineStore('release', () => {
     surface: VersionUpdateSurface,
     version: string,
     action: VersionUpdateSurfaceAction,
+    note: string = noteKey(version),
   ): void {
-    const key = surfaceKey(surface, version)
+    const key = surfaceKey(surface, note)
     if (!shownSurfaces.has(key) || resolvedSurfaces.has(key)) return
     const telemetry = useTelemetry()
     if (!telemetry) return
@@ -331,6 +339,7 @@ export const useReleaseStore = defineStore('release', () => {
     }
 
     const documentId = release.document_id
+    const note = noteKey(version)
     // Closing a targeted note records only its ID. Writing the version as
     // seen would also hide the general note of that version, which the
     // person has not seen.
@@ -347,7 +356,7 @@ export const useReleaseStore = defineStore('release', () => {
         ? { 'Comfy.Release.SeenNoteIds': rememberSeenNote(documentId) }
         : {}),
     })
-    reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen')
+    reportSurfaceResolved('whats_new_popup', version, 'whats_new_seen', note)
   }
 
   // Bumped when the signed-in Cloud user changes, so a response fetched for
