@@ -264,6 +264,7 @@ const meta: Meta<Args> = {
       sessionStorage.removeItem('Comfy.Queue.RunCapacityUpgradeFrom')
       setBillingCapabilitiesMock({ canSubscribeSelfServe: true })
       useSettingStore().settingValues['Comfy.Queue.StatusToast'] = true
+      useSettingStore().settingValues['Comfy.QueueButton.BatchCountLimit'] = 100
       const sim = useSimulatedRuns(args)
       const plansOpen = ref(false)
       const queueSettings = useQueueSettingsStore()

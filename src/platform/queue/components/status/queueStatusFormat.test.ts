@@ -7,6 +7,7 @@ describe('formatElapsed', () => {
     expect(formatElapsed(0)).toBe('0:00')
     expect(formatElapsed(84_000)).toBe('1:24')
     expect(formatElapsed(605_999)).toBe('10:05')
+    expect(formatElapsed(3_700_000)).toBe('1:01:40')
   })
 
   it('never shows negative time', () => {

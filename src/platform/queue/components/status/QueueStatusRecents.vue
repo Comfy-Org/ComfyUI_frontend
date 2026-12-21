@@ -43,7 +43,7 @@
           </span>
         </span>
         <span class="pointer-events-none flex min-w-0 flex-1 flex-col">
-          <span class="truncate text-sm/5 text-foreground">
+          <span class="truncate text-sm/5 text-foreground" :title="result.name">
             {{ result.name }}
           </span>
           <span class="truncate text-xs/4 text-muted-foreground">
@@ -68,7 +68,7 @@
       v-else
       class="flex h-12 items-center px-3 text-sm/5 text-muted-foreground"
     >
-      {{ t('queueStatus.nothingRunning') }}
+      {{ t('queueStatus.noResults') }}
     </p>
 
     <div class="mt-1 flex h-9 items-center px-1">

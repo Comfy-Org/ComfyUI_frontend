@@ -14,7 +14,6 @@
       data-testid="queue-status"
       @pointerenter="openFan"
       @pointerleave="scheduleCloseFan"
-      @keydown.esc="close"
     >
       <QueueStatusPill
         :label="pillLabel"
@@ -34,7 +33,7 @@
 
       <Transition
         enter-active-class="transition-[translate,scale,opacity] duration-250 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
-        leave-active-class="transition-[translate,scale,opacity] duration-150 ease-in motion-reduce:transition-none"
+        leave-active-class="transition-[translate,scale,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
         :enter-from-class="panelHiddenClass"
         :leave-to-class="panelHiddenClass"
       >
@@ -50,6 +49,7 @@
           @clear-queue="emit('clearQueue')"
           @cancel-all="emit('cancelAll')"
           @history="openHistory"
+          @details="emit('details', $event)"
           @upgrade="pinned = true"
         />
       </Transition>
@@ -70,7 +70,13 @@
 
 <script setup lang="ts">
 import { cn } from '@comfyorg/tailwind-utils'
-import { useElementBounding, useTimeoutFn, useWindowSize } from '@vueuse/core'
+import {
+  onClickOutside,
+  onKeyStroke,
+  useElementBounding,
+  useTimeoutFn,
+  useWindowSize,
+} from '@vueuse/core'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -111,6 +117,7 @@ const emit = defineEmits<{
   clearQueue: []
   cancelAll: []
   history: []
+  details: [id: string]
   view: [job: JobListItem]
   openWorkflow: [job: JobListItem]
   dismissOutcome: []
@@ -158,6 +165,17 @@ const availableHeight = computed(
     PANEL_CLEARANCE_PX,
 )
 
+/** Upgrade opens the plans over the card, which stays to show the result. */
+const OVERLAYS = ['[role=dialog]', '[role=tooltip]', '[role=menu]']
+onClickOutside(root, close, { ignore: OVERLAYS })
+onKeyStroke('Escape', ({ target }) => {
+  if (!panelOpen.value) return
+  if (target instanceof Element && target.closest(OVERLAYS.join())) return
+  const hadFocus = root.value?.contains(document.activeElement)
+  close()
+  if (hadFocus) root.value?.querySelector('button')?.focus()
+})
+
 /** Dragging the run bar moves the chip without resizing it. */
 watch(panelOpen, measure, { flush: 'sync' })
 
@@ -195,11 +213,11 @@ const pillLabel = computed(() => {
     return t('queueStatus.runningCount', { count: running.value.length })
   if (soleProgress.value !== undefined)
     return t('queueStatus.runningPercent', { percent: soleProgress.value })
-  return t('g.queued')
+  return t('queueStatus.waitingBadge', { count: queued.value.length })
 })
 const pillBadge = computed(() => {
   if (running.value.length === 0 || queued.value.length === 0) return undefined
-  return t(capacity ? 'queueStatus.waitingBadge' : 'queueStatus.queuedBadge', {
+  return t('queueStatus.waitingBadge', {
     count: queued.value.length,
   })
 })

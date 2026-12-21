@@ -34,17 +34,10 @@
     </span>
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <span class="truncate text-sm/5 text-foreground">
+      <span class="truncate text-sm/5 text-foreground" :title="run.title">
         {{ run.title }}
       </span>
-      <span
-        :class="
-          cn(
-            'truncate text-xs/4',
-            isFailed ? 'text-destructive' : 'text-muted-foreground',
-          )
-        "
-      >
+      <span class="truncate text-xs/4 text-muted-foreground">
         {{ run.subtitle }}
       </span>
     </div>
@@ -69,9 +62,9 @@
         data-testid="queue-status-row-cancel"
         @click="emit('cancel')"
       >
-        <span
+        <i
           v-if="isRunning"
-          class="size-2.5 rounded-[2px] bg-current"
+          class="icon-[lucide--square] size-3.5"
           aria-hidden
         />
         <i v-else class="icon-[lucide--x]" aria-hidden />
@@ -80,8 +73,8 @@
 
     <span
       v-if="isRunning"
-      class="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-foreground/70 transition-[width] duration-200 ease-out"
-      :style="{ width: `${run.progress}%` }"
+      class="pointer-events-none absolute bottom-0 left-0 h-0.5 w-full origin-left bg-foreground/70 transition-transform duration-200 ease-out"
+      :style="{ transform: `scaleX(${run.progress / 100})` }"
       data-testid="queue-status-row-progress"
       aria-hidden
     />

@@ -106,7 +106,7 @@ describe('QueueStatusPanel', () => {
     expect(screen.getByTestId('queue-status-cancel-all')).toContainElement(
       square,
     )
-    expect(square).toHaveClass('bg-current')
+    expect(square).toHaveClass('icon-[lucide--square]')
   })
 
   it.for(['queue-status-clear-queue', 'queue-status-cancel-all'])(
@@ -159,13 +159,13 @@ describe('QueueStatusPanel', () => {
     expect(screen.queryByTestId('queue-status-cancel-all')).toBeNull()
   })
 
-  it('opens history from a failed row', async () => {
+  it('opens the details of a failed run', async () => {
     const user = userEvent.setup()
     const { emitted } = renderPanel({
       rows: [run('b', 'failed')],
     })
     await user.click(screen.getByTestId('queue-status-row-details'))
-    expect(emitted('history')).toHaveLength(1)
+    expect(emitted('details')).toHaveLength(1)
   })
 
   it('keeps the footer outside the scrolling row list', () => {

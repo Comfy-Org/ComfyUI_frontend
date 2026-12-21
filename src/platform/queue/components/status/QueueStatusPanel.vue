@@ -2,7 +2,7 @@
   <div
     :class="
       cn(
-        'absolute z-50 flex w-88 max-w-[calc(100vw-1rem)] flex-col rounded-xl border border-foreground/10 bg-background p-1.5 shadow-lg',
+        'absolute z-50 flex w-88 max-w-[calc(100vw-4.5rem)] flex-col rounded-xl border border-foreground/10 bg-background p-1.5 shadow-lg',
         above ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
         alignStart ? 'left-0' : 'right-0',
       )
@@ -20,9 +20,9 @@
         :key="run.id"
         :run
         :can-cancel
-        :delay-ms="Math.min(index, 8) * 30"
+        :delay-ms="Math.min(index, 3) * 20"
         @cancel="emit('cancel', run.id)"
-        @details="emit('history')"
+        @details="emit('details', run.id)"
       />
     </div>
 
@@ -72,8 +72,8 @@
           data-testid="queue-status-cancel-all"
           @click="emit('cancelAll')"
         >
-          <span
-            class="size-2.5 rounded-[2px] bg-current"
+          <i
+            class="icon-[lucide--square] size-3.5"
             data-testid="queue-status-cancel-all-icon"
             aria-hidden
           />
@@ -115,6 +115,7 @@ const emit = defineEmits<{
   clearQueue: []
   cancelAll: []
   history: []
+  details: [id: string]
   upgrade: []
 }>()
 

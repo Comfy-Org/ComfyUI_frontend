@@ -62,7 +62,7 @@ describe('QueueStatus', () => {
       rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],
     })
     expect(chip()).toHaveTextContent('2 running')
-    expect(chip()).toHaveTextContent('1 queued')
+    expect(chip()).toHaveTextContent('1 waiting')
     expect(screen.queryByTestId('run-capacity-segment')).toBeNull()
   })
 
@@ -70,7 +70,7 @@ describe('QueueStatus', () => {
     renderStatus({ rows: [run('a', 'running', 40)], capacity: capacity(1, 1) })
     expect(chip()).toHaveTextContent('Running 40%')
     expect(screen.getByTestId('queue-status-progress')).toHaveStyle({
-      width: '40%',
+      transform: 'scaleX(0.4)',
     })
   })
 
@@ -84,6 +84,20 @@ describe('QueueStatus', () => {
     await waitFor(() =>
       expect(screen.queryByTestId('queue-status-panel')).toBeNull(),
     )
+  })
+
+  it('closes on a click outside, and gives focus back to the chip on Escape', async () => {
+    const user = userEvent.setup()
+    renderStatus({ rows: [run('a', 'running'), run('b', 'queued')] })
+    await user.click(chip())
+    await user.click(document.body)
+    await waitFor(() =>
+      expect(screen.queryByTestId('queue-status-panel')).toBeNull(),
+    )
+    await user.click(chip())
+    screen.getByTestId('queue-status-panel-history').focus()
+    await user.keyboard('{Escape}')
+    expect(chip()).toHaveFocus()
   })
 
   it('goes from a finished batch to its results, and from a failed one to history', async () => {

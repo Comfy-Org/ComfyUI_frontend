@@ -37,7 +37,7 @@ describe('QueueStatusRow', () => {
   it('shows progress as a bar on the bottom edge while running', () => {
     renderRow(run('running', { progress: 40, subtitle: '40% · 0:52' }))
     const bar = screen.getByTestId('queue-status-row-progress')
-    expect(bar).toHaveStyle({ width: '40%' })
+    expect(bar).toHaveStyle({ transform: 'scaleX(0.4)' })
     expect(bar.className).toContain('bottom-0')
     expect(bar.className).toContain('left-0')
     expect(screen.getByTestId('queue-status-row')).toContainElement(bar)
@@ -89,7 +89,7 @@ describe('QueueStatusRow', () => {
     const row = screen.getByTestId('queue-status-row')
     expect(row).toHaveClass('bg-secondary/60')
     expect(row.className).not.toContain('bg-destructive')
-    expect(screen.getByText('Failed')).toHaveClass('text-destructive')
+    expect(screen.getByText('Failed')).toHaveClass('text-muted-foreground')
   })
 
   it('swaps the action for details on a failed job', async () => {

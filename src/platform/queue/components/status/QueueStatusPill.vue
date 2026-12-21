@@ -18,7 +18,7 @@
         data-testid="queue-status-toast"
         :class="
           cn(
-            'relative h-full items-center justify-start gap-2 rounded-none bg-transparent p-0 text-left font-normal hover:bg-secondary/80',
+            'relative h-full items-center justify-start gap-2 rounded-none bg-transparent p-0 text-left font-normal hover:bg-secondary/80 focus-visible:ring-inset',
             outcome ? (thumbSrc ? 'pr-3 pl-1' : 'px-3') : 'pr-2.5 pl-2.5',
           )
         "
@@ -36,9 +36,9 @@
           v-else
           class="relative flex size-4 shrink-0 items-center justify-center"
         >
-          <span
+          <Spinner
             v-if="!outcome"
-            class="inline-block size-[15px] animate-spin rounded-full border-2 border-foreground/20 border-t-foreground/80"
+            class="size-4 text-foreground"
             data-testid="queue-status-spinner"
             aria-hidden
           />
@@ -47,17 +47,14 @@
 
         <span
           class="truncate text-sm/5 font-normal whitespace-nowrap text-foreground tabular-nums"
-          aria-live="polite"
+          :aria-live="progress === undefined ? 'polite' : 'off'"
         >
           {{ label }}
         </span>
 
-        <span
-          v-if="badge"
-          class="shrink-0 rounded-full bg-foreground/8 px-2 py-0.5 text-xs/4 font-medium text-muted-foreground"
-        >
+        <Badge v-if="badge" variant="compact" severity="muted">
           {{ badge }}
-        </span>
+        </Badge>
 
         <i
           v-if="!outcome"
@@ -73,8 +70,8 @@
 
         <div
           v-if="progress !== undefined"
-          class="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-foreground/70 transition-[width] duration-200 ease-out"
-          :style="{ width: `${progress}%` }"
+          class="pointer-events-none absolute bottom-0 left-0 h-0.5 w-full origin-left bg-foreground/70 transition-transform duration-200 ease-out"
+          :style="{ transform: `scaleX(${progress / 100})` }"
           data-testid="queue-status-progress"
           aria-hidden
         />
@@ -84,7 +81,9 @@
 </template>
 
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
+import Spinner from '@comfyorg/design-system/spinner/Spinner'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -133,9 +132,14 @@ const emit = defineEmits<{ activate: [] }>()
 
 const { t } = useI18n()
 
-const accessibleName = computed(
-  () =>
-    `${label}, ${expanded ? t('queueStatus.hideRuns') : t('queueStatus.showRuns')}`,
+const accessibleName = computed(() =>
+  [
+    label,
+    badge,
+    expanded ? t('queueStatus.hideRuns') : t('queueStatus.showRuns'),
+  ]
+    .filter(Boolean)
+    .join(', '),
 )
 
 const TERMINAL_ICON: Record<BatchOutcome, string> = {

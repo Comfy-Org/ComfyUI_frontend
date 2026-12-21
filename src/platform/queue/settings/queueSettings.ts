@@ -49,7 +49,7 @@ export const QUEUE_SETTINGS: SettingParams[] = [
     name: 'Active generations under the Run button',
     type: 'boolean',
     tooltip:
-      'Shows running and queued jobs in a chip under the Run button. Turn off to return to the previous queue panel.',
+      'Shows running and waiting runs in a chip under the Run button. Turn off to return to the previous queue panel.',
     defaultValue: isNightly,
     experimental: true,
   },

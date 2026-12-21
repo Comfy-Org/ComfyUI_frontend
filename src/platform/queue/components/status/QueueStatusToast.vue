@@ -11,6 +11,7 @@
     @clear-queue="cancelRuns(idsWith('queued'))"
     @cancel-all="cancelRuns([...idsWith('running'), ...idsWith('queued')])"
     @history="openHistory"
+    @details="openRunDetails"
     @view="onViewItem"
     @open-workflow="openWorkflow"
     @dismiss-outcome="dismissOutcome"
@@ -23,20 +24,24 @@
 </template>
 
 <script setup lang="ts">
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
-import { computed } from 'vue'
+import { computed, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { loadJobWorkflow } from '@/platform/queue/actions/loadJobWorkflow'
 import { useRunCapacity } from '@/platform/queue/components/capacity/useRunCapacity'
+import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
 import { useJobList } from '@/platform/queue/composables/useJobList'
 import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useApp } from '@/scripts/appInstance'
+import { useDialogService } from '@/services/dialogService'
 import { useExecutionStore } from '@/stores/executionStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 import { formatShortMonthDay, isToday } from '@/utils/dateTimeUtil'
@@ -125,6 +130,22 @@ const onViewItem = wrapWithErrorHandlingAsync(openGallery)
 const openWorkflow = wrapWithErrorHandlingAsync(async (job: JobListItem) => {
   if (job.taskRef) await loadJobWorkflow(job.taskRef, useApp())
 })
+
+const failedTask = shallowRef<TaskItemImpl | null>(null)
+const { errorMessageValue, reportJobError } = useJobErrorReporting({
+  taskForJob: computed(() => failedTask.value),
+  copyToClipboard: useCopyToClipboard().copyToClipboard,
+  dialog: useDialogService(),
+})
+
+/** Shows the error of that run, or Job history when Cloud sent no error. */
+function openRunDetails(id: string) {
+  failedTask.value =
+    jobItems.value.find((job) => job.id === id)?.taskRef ?? null
+  if (failedTask.value?.executionError || errorMessageValue.value)
+    reportJobError()
+  else openHistory()
+}
 
 function openHistory() {
   sidebarTabStore.activeSidebarTabId = 'job-history'

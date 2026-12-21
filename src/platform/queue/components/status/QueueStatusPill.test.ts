@@ -35,7 +35,7 @@ describe('QueueStatusPill', () => {
   it('tracks a single run with the progress line', () => {
     renderPill({ progress: 64 })
     expect(screen.getByTestId('queue-status-progress')).toHaveStyle({
-      width: '64%',
+      transform: 'scaleX(0.64)',
     })
   })
 
