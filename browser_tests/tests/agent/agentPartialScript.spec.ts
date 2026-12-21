@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 
-import { expect, mergeTests } from '@playwright/test'
-
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import {
   MESSAGE_DONE_EVENT,
   TOOL_CALL_EVENT,
   agentTest,
-  pushAgentEvent
+  pushAgentEvent,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTest, webSocketFixture)
 
@@ -25,7 +24,7 @@ test(
     await expect.poll(() => postedMessages.length).toBe(1)
     assert(
       TOOL_CALL_EVENT.type === 'agent_tool_call',
-      'Expected the fixture tool-call event'
+      'Expected the fixture tool-call event',
     )
     pushAgentEvent(socket, {
       type: 'agent_tool_call',
@@ -41,15 +40,15 @@ test(
           remaining_count: 1,
           failed_index: 1,
           failure_code: 'unknown_widget',
-          requires_canvas_refresh: true
-        }
-      }
+          requires_canvas_refresh: true,
+        },
+      },
     })
     pushAgentEvent(socket, MESSAGE_DONE_EVENT)
     await expect(agentPanel.sendButton).toBeVisible()
     await agentPanel.openWorkSummary()
     await expect(agentPanel.activityRows).toHaveText([
-      'Script edits partially applied. Applied 1, remaining 1.'
+      'Script edits partially applied. Applied 1, remaining 1.',
     ])
-  }
+  },
 )

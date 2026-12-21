@@ -297,13 +297,13 @@ const zPartialEditOutcome = z
     remaining_count: z.number().int().min(1).max(255),
     failed_index: z.number().int().min(0).max(255),
     failure_code: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/),
-    requires_canvas_refresh: z.literal(true)
+    requires_canvas_refresh: z.literal(true),
   })
   .strict()
   .refine(
     (v) =>
       v.applied_count <= v.failed_index &&
-      v.failed_index + v.remaining_count === v.staged_count
+      v.failed_index + v.remaining_count === v.staged_count,
   )
 
 const zAgentToolCallData = zGeneratedAgentToolCallData
