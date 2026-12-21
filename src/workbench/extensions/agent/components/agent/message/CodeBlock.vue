@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import { cn } from '@comfyorg/tailwind-utils'
 import { watchDebounced } from '@vueuse/core'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
-import Button from '@comfyorg/design-system/button/Button'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 
 const { code, lang = 'text' } = defineProps<{
@@ -17,7 +16,7 @@ const { code, lang = 'text' } = defineProps<{
 const { t } = useI18n()
 const { copied, copyToClipboard } = useCopyToClipboard({
   copiedDuring: 2000,
-  showSuccessToast: false
+  showSuccessToast: false,
 })
 
 const highlighted = ref<string | null>(null)
@@ -34,14 +33,14 @@ watchDebounced(
       const html = await codeToHtml(currentCode, {
         lang: currentLang,
         theme: 'github-dark',
-        colorReplacements: { '#24292e': 'transparent' }
+        colorReplacements: { '#24292e': 'transparent' },
       })
       if (!canceled) highlighted.value = html
     } catch {
       if (!canceled) highlighted.value = null
     }
   },
-  { immediate: true, debounce: 100 }
+  { immediate: true, debounce: 100 },
 )
 </script>
 
@@ -67,7 +66,7 @@ watchDebounced(
           :class="
             cn(
               'size-3.5',
-              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+              copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
             )
           "
         />

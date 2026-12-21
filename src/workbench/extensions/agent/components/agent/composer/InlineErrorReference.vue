@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'
 
-import InlineReferenceRemoveButton from './InlineReferenceRemoveButton.vue'
 import { inlineReferenceChipClass } from './inlineReferenceChipStyles'
+import InlineReferenceRemoveButton from './InlineReferenceRemoveButton.vue'
 
 const { context, removeLabel, countLabel } = defineProps<{
   context: AgentErrorContext
@@ -18,7 +17,7 @@ const emit = defineEmits<{ remove: [] }>()
 
 const isError = computed(() => context.severity === 'error')
 const problemList = computed(() =>
-  context.problems.map((problem) => problem.message).join('\n')
+  context.problems.map((problem) => problem.message).join('\n'),
 )
 </script>
 
@@ -37,7 +36,7 @@ const problemList = computed(() =>
           (context.entryPoint && ENTRY_POINTS[context.entryPoint].icon) ??
             (isError
               ? 'icon-[lucide--circle-alert]'
-              : 'icon-[lucide--triangle-alert]')
+              : 'icon-[lucide--triangle-alert]'),
         )
       "
     />

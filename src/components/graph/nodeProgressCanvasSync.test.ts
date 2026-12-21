@@ -1,11 +1,11 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { expect, it, vi } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 import { createNodeProgressCanvasSync } from './nodeProgressCanvasSync'
 import type { NodeProgressCanvasSync } from './nodeProgressCanvasSync'
@@ -23,7 +23,7 @@ function runningState(id: string, value: number): ProgressState {
     prompt_id: 'job',
     state: 'running',
     value,
-    max: 100
+    max: 100,
   }
 }
 
@@ -41,7 +41,7 @@ function createNode(id: number) {
     set(value: number | undefined) {
       writes(value)
       progress = value
-    }
+    },
   })
   return {
     node,
@@ -49,7 +49,7 @@ function createNode(id: number) {
     writes,
     value() {
       return progress
-    }
+    },
   }
 }
 
@@ -64,7 +64,7 @@ function createGraph(nodes: LGraphNode[], subgraphId?: string) {
     },
     remove(node: LGraphNode) {
       graph.remove(node)
-    }
+    },
   }
 }
 
@@ -75,13 +75,13 @@ function createCanvas() {
 function locatorForNode(node: LGraphNode): NodeLocatorId {
   return createNodeLocatorId(
     node.graph?.id === SUBGRAPH_ID ? SUBGRAPH_ID : null,
-    node.id
+    node.id,
   )
 }
 
 it('does one graph build, then only touches changed and removed nodes', () => {
   const nodes = Array.from({ length: 1_000 }, (_, index) =>
-    createNode(index + 1)
+    createNode(index + 1),
   )
   const { graph } = createGraph(nodes.map(({ node }) => node))
   const canvas = createCanvas()
@@ -109,8 +109,8 @@ it('does one graph build, then only touches changed and removed nodes', () => {
   expect(
     nodes.every(
       ({ reads, writes }) =>
-        !reads.mock.calls.length && !writes.mock.calls.length
-    )
+        !reads.mock.calls.length && !writes.mock.calls.length,
+    ),
   ).toBe(true)
 
   sync.sync({ [locator]: runningState('1', 50) }, canvas, graph)
@@ -121,8 +121,8 @@ it('does one graph build, then only touches changed and removed nodes', () => {
       .slice(1)
       .every(
         ({ reads, writes }) =>
-          !reads.mock.calls.length && !writes.mock.calls.length
-      )
+          !reads.mock.calls.length && !writes.mock.calls.length,
+      ),
   ).toBe(true)
 
   clearNodeWork()
@@ -136,8 +136,8 @@ it('does one graph build, then only touches changed and removed nodes', () => {
   expect(
     nodes.every(
       ({ reads, writes }) =>
-        !reads.mock.calls.length && !writes.mock.calls.length
-    )
+        !reads.mock.calls.length && !writes.mock.calls.length,
+    ),
   ).toBe(true)
 
   clearNodeWork()
@@ -216,7 +216,7 @@ it('rebuilds scope on graph replacement and detaches old graph listeners', () =>
   sync.sync(
     { [subgraphLocator]: runningState('1', 50) },
     canvas,
-    subgraph.graph
+    subgraph.graph,
   )
   expect(conversions).toHaveBeenCalledExactlyOnceWith(subgraphNode.node)
   expect(subgraphNode.value()).toBe(0.5)

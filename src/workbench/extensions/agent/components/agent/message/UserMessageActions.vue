@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
 import Button from '@comfyorg/design-system/button/Button'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import type { UserAttachment } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 import type { SkillReference as SkillReferenceData } from '@/workbench/extensions/agent/types/skillReference'
 import type {
   PromptSnapshot,
-  WorkflowReference
+  WorkflowReference,
 } from '@/workbench/extensions/agent/types/workflowReference'
 
 import { userMessageClipboard } from './userMessageClipboard'
@@ -24,7 +23,7 @@ const {
   tags = [],
   workflowReferences = [],
   skillReference,
-  canEdit = false
+  canEdit = false,
 } = defineProps<{
   text: string
   readableText: string
@@ -42,14 +41,14 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const { copied, copyToClipboard } = useCopyToClipboard({
   copiedDuring: 2000,
-  showSuccessToast: false
+  showSuccessToast: false,
 })
 
 function onEdit(): void {
   emit('edit', {
     text,
     workflowReferences,
-    ...(skillReference ? { skillReference } : {})
+    ...(skillReference ? { skillReference } : {}),
   })
 }
 
@@ -63,15 +62,15 @@ async function copyMessage(): Promise<void> {
       workflowReferences,
       skillReference,
       tags,
-      attachments
+      attachments,
     })
     await copyToClipboard(content.text, {
       clipboardItems: [
         new ClipboardItem({
           'text/plain': new Blob([content.text], { type: 'text/plain' }),
-          'text/html': new Blob([content.html], { type: 'text/html' })
-        })
-      ]
+          'text/html': new Blob([content.html], { type: 'text/html' }),
+        }),
+      ],
     })
     return
   }
@@ -108,7 +107,7 @@ async function copyMessage(): Promise<void> {
             :class="
               cn(
                 'size-3',
-                copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
               )
             "
           />

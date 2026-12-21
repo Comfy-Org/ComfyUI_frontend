@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
-import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { webSessionTest } from '@e2e/fixtures/webSessionFixture'
+import { expect } from '@playwright/test'
 
 const TEAM_WORKSPACE_ID = 'ws-team'
 const TEAM_OPTIONS = ['team-checkpoint.safetensors']
@@ -11,10 +10,10 @@ const test = webSessionTest.extend({
   page: async ({ page }, use) => {
     await page.route('**/api/settings', (route) => route.fulfill(jsonRoute({})))
     await page.route('**/api/userdata**', (route) =>
-      route.fulfill(jsonRoute([]))
+      route.fulfill(jsonRoute([])),
     )
     await use(page)
-  }
+  },
 })
 
 test.describe(
@@ -25,12 +24,12 @@ test.describe(
 
     test.use({
       initialLocalStorage: {
-        'Comfy.Workspace.LastWorkspaceId': TEAM_WORKSPACE_ID
-      }
+        'Comfy.Workspace.LastWorkspaceId': TEAM_WORKSPACE_ID,
+      },
     })
 
     test('shows options from the selected team workspace', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.route(
         '**/api/models/checkpoints**',
@@ -42,10 +41,10 @@ test.describe(
             jsonRoute(
               workspaceId === TEAM_WORKSPACE_ID
                 ? TEAM_OPTIONS
-                : PERSONAL_OPTIONS
-            )
+                : PERSONAL_OPTIONS,
+            ),
           )
-        }
+        },
       )
 
       await comfyPage.workflow.loadWorkflow('inputs/remote_widget')
@@ -54,15 +53,15 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              ({ title }) => title === 'Remote Widget Node'
+              ({ title }) => title === 'Remote Widget Node',
             )
             return {
               options: node?.widgets?.[0].options.values,
-              value: node?.widgets?.[0].value
+              value: node?.widgets?.[0].value,
             }
-          })
+          }),
         )
         .toEqual({ options: TEAM_OPTIONS, value: TEAM_OPTIONS[0] })
     })
-  }
+  },
 )

@@ -1,7 +1,7 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
@@ -28,8 +28,8 @@ export const useAssetsSidebarBadgeStore = defineStore(
       countedHistoryAssetsByJobId.value = new Map(
         queueStore.historyTasks.map((task) => [
           task.jobId,
-          getAddedAssetCount(task)
-        ])
+          getAddedAssetCount(task),
+        ]),
       )
     }
 
@@ -37,7 +37,7 @@ export const useAssetsSidebarBadgeStore = defineStore(
       () =>
         [
           queueStore.historyTasks,
-          queueStore.hasFetchedHistorySnapshot
+          queueStore.hasFetchedHistorySnapshot,
         ] as const,
       ([historyTasks, hasFetchedHistorySnapshot]) => {
         if (!hasFetchedHistorySnapshot) {
@@ -72,13 +72,13 @@ export const useAssetsSidebarBadgeStore = defineStore(
 
           nextCountedAssetsByJobId.set(
             jobId,
-            Math.max(countedAssets, currentAssets)
+            Math.max(countedAssets, currentAssets),
           )
         }
 
         countedHistoryAssetsByJobId.value = nextCountedAssetsByJobId
       },
-      { immediate: true }
+      { immediate: true },
     )
 
     watch(
@@ -90,11 +90,11 @@ export const useAssetsSidebarBadgeStore = defineStore(
 
         unseenAddedAssetsCount.value = 0
         markCurrentHistoryAsSeen()
-      }
+      },
     )
 
     return {
-      unseenAddedAssetsCount
+      unseenAddedAssetsCount,
     }
-  }
+  },
 )

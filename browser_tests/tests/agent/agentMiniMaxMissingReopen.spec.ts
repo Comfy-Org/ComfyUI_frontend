@@ -1,28 +1,25 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
+import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
-
 import { Topbar } from '@e2e/fixtures/components/Topbar'
-import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
-import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
-import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
-
-import { zComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
-import { turn, widget } from '@e2e/fixtures/helpers/miniMaxTurn'
 import {
   workflowId,
   workflow,
   base,
   objectTypes,
   note,
-  scenarios
+  scenarios,
 } from '@e2e/fixtures/data/agent/miniMaxMissing'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import { turn, widget } from '@e2e/fixtures/helpers/miniMaxTurn'
+import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
+import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 type SavedFile = ReturnType<typeof zComfyWorkflow.parse>
 
@@ -30,10 +27,10 @@ async function controls(page: Page, keys: string[]) {
   const entries = await Promise.all(
     keys.map(async (key) => {
       const matches = await widget(page, key).evaluateAll((elements) =>
-        elements.map((element) => (element as HTMLInputElement).value)
+        elements.map((element) => (element as HTMLInputElement).value),
       )
       return [key, matches]
-    })
+    }),
   )
   return Object.fromEntries(entries)
 }
@@ -44,7 +41,7 @@ function savedPair(file: SavedFile) {
     node?.widgets_values,
     node && Object.hasOwn(node, 'widgets_values_named')
       ? node.widgets_values_named
-      : false
+      : false,
   ]
 }
 
@@ -58,7 +55,7 @@ async function expectPlaceholder(page: Page) {
           !node.isVirtualNode &&
           !!node.last_serialization
         )
-      })
+      }),
     )
     .toBe(true)
 }
@@ -70,7 +67,7 @@ for (const {
   definitions,
   before,
   after,
-  expected
+  expected,
 } of scenarios) {
   const missing = initial === base
   const keys = Object.keys(after)
@@ -80,7 +77,7 @@ for (const {
     shape === 'object'
       ? (file: SavedFile) =>
           objectTypes.map(
-            (type) => file.nodes.find((n) => n.type === type)?.[fieldName]
+            (type) => file.nodes.find((n) => n.type === type)?.[fieldName],
           )
       : savedPair
   const attach = attached
@@ -96,8 +93,8 @@ for (const {
           new HostDoc(
             workflowId,
             { nodes: persisted.nodes, links: persisted.links },
-            catalog
-          )
+            catalog,
+          ),
         )
 
   test(
@@ -106,8 +103,8 @@ for (const {
       tag: ['@cloud', '@agent', '@vue-nodes'],
       annotation: {
         type: 'issue',
-        description: 'https://linear.app/comfyorg/issue/FRONT-5304'
-      }
+        description: 'https://linear.app/comfyorg/issue/FRONT-5304',
+      },
     },
     async ({ page, agentFlagEnabled }) => {
       test.setTimeout(90000)
@@ -118,11 +115,11 @@ for (const {
         page,
         workflowId,
         host,
-        'apply'
+        'apply',
       )
       await socket.install()
       await bootAgentApp(page, agentFlagEnabled, {
-        objectInfo: initial
+        objectInfo: initial,
       })
       const saved = await mockSavedWorkflowPersistence(page, workflowId)
       await mockAgentSavedWorkflowSidebarFile(page, workflowId, saved)
@@ -137,10 +134,10 @@ for (const {
       async function checkFile(memo: string) {
         await expect.poll(() => saved.savedContent()).toContain(memo)
         const file = zComfyWorkflow.parse(
-          JSON.parse(saved.savedContent() ?? '{}')
+          JSON.parse(saved.savedContent() ?? '{}'),
         )
         expect(file.nodes.find((n) => n.type === note)?.widgets_values).toEqual(
-          [memo]
+          [memo],
         )
         expect(readValues(file)).toEqual(expected)
         return file
@@ -152,7 +149,7 @@ for (const {
       await page.keyboard.press('ControlOrMeta+s')
       const persisted = await checkFile('edited')
       await page.route('**/api/object_info', (route) =>
-        route.fulfill({ json: definitions })
+        route.fulfill({ json: definitions }),
       )
       restoreHost(socket, persisted)
       const beforeReload = socket.subscribeCount()
@@ -165,6 +162,6 @@ for (const {
       await turn(page, socket, true, beforeReload)
       await expect(field('memo')).toHaveValue('edited')
       await expect.poll(() => controls(page, keys)).toEqual(after)
-    }
+    },
   )
 }

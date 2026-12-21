@@ -1,13 +1,12 @@
 import { getCurrentScope, onScopeDispose, ref } from 'vue'
 
 import { writeClipboardText } from '@/base/common/clipboard'
-
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 
 async function writeToClipboard(
   text: string,
-  clipboardItems?: ClipboardItem[]
+  clipboardItems?: ClipboardItem[],
 ): Promise<boolean> {
   if (!clipboardItems) return writeClipboardText(text)
   try {
@@ -20,7 +19,7 @@ async function writeToClipboard(
 
 export function useCopyToClipboard({
   copiedDuring,
-  showSuccessToast = true
+  showSuccessToast = true,
 }: {
   copiedDuring?: number
   showSuccessToast?: boolean
@@ -36,12 +35,12 @@ export function useCopyToClipboard({
     {
       clipboardItems,
       toastOnSuccess = showSuccessToast,
-      toastOnError = true
+      toastOnError = true,
     }: {
       clipboardItems?: ClipboardItem[]
       toastOnSuccess?: boolean
       toastOnError?: boolean
-    } = {}
+    } = {},
   ): Promise<boolean> {
     const request = ++latestRequest
     copied.value = false
@@ -58,12 +57,12 @@ export function useCopyToClipboard({
       if (toastOnSuccess) {
         toast.success(t('g.success'), {
           description: t('clipboard.successMessage'),
-          duration: 3000
+          duration: 3000,
         })
       }
     } else if (toastOnError) {
       toast.error(t('g.error'), {
-        description: t('clipboard.errorMessage')
+        description: t('clipboard.errorMessage'),
       })
     }
 
@@ -78,6 +77,6 @@ export function useCopyToClipboard({
 
   return {
     copied,
-    copyToClipboard
+    copyToClipboard,
   }
 }

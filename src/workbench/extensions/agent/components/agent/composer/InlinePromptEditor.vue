@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { Node } from '@tiptap/pm/model'
-import { DOMParser, Fragment, Slice } from '@tiptap/pm/model'
 import { baseKeymap } from '@tiptap/pm/commands'
 import { closeHistory, history, redo, undo } from '@tiptap/pm/history'
 import { keymap } from '@tiptap/pm/keymap'
+import type { Node } from '@tiptap/pm/model'
+import { DOMParser, Fragment, Slice } from '@tiptap/pm/model'
 import { EditorState, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, EditorView } from '@tiptap/pm/view'
+import { default as DOMPurify } from 'dompurify'
 import {
   getCurrentInstance,
   h,
@@ -13,38 +14,35 @@ import {
   onMounted,
   render,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import type { VNode } from 'vue'
-import { default as DOMPurify } from 'dompurify'
 import { useI18n } from 'vue-i18n'
 
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
-
+import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
 import type {
   ComposerCaretRequest,
-  ComposerPrompt
+  ComposerPrompt,
 } from '@/workbench/extensions/agent/types/composerPrompt'
 import {
   composerReferenceKey,
-  composerReferenceName
+  composerReferenceName,
 } from '@/workbench/extensions/agent/types/composerPrompt'
-import { sameComposerReferenceOrder } from '@/workbench/extensions/agent/utils/composerPrompt'
+import type { PromptEditor } from '@/workbench/extensions/agent/types/promptEditor'
+import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+import type { WorkflowReferenceMetadata } from '@/workbench/extensions/agent/types/workflowReference'
 import {
   assetReferenceText,
-  nodeReferenceText
+  nodeReferenceText,
 } from '@/workbench/extensions/agent/utils/agentMessageText'
-import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
-import type { PromptEditor } from '@/workbench/extensions/agent/types/promptEditor'
-import type { WorkflowReferenceMetadata } from '@/workbench/extensions/agent/types/workflowReference'
-import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+import { sameComposerReferenceOrder } from '@/workbench/extensions/agent/utils/composerPrompt'
+
+import ComposerSkillReference from './ComposerSkillReference.vue'
 import InlineAssetReference from './InlineAssetReference.vue'
 import InlineErrorReference from './InlineErrorReference.vue'
 import InlineNodeReference from './InlineNodeReference.vue'
-import InlineWorkflowReference from './InlineWorkflowReference.vue'
-import { inlineReferenceNodeViewClass } from './inlineReferenceChipStyles'
-import ComposerSkillReference from './ComposerSkillReference.vue'
 import {
   inlinePromptSchema,
   pastedSkillCommand,
@@ -54,8 +52,10 @@ import {
   promptInsertionPoint,
   promptNodeReference,
   promptDraft,
-  promptTextOffset
+  promptTextOffset,
 } from './inlinePrompt'
+import { inlineReferenceNodeViewClass } from './inlineReferenceChipStyles'
+import InlineWorkflowReference from './InlineWorkflowReference.vue'
 
 defineOptions({ inheritAttrs: false })
 const {
@@ -67,7 +67,7 @@ const {
   editableWorkflowId,
   skillScope = '',
   searchHint,
-  caretRequest = null
+  caretRequest = null,
 } = defineProps<{
   label: string
   expanded?: boolean
@@ -80,7 +80,7 @@ const {
   caretRequest?: ComposerCaretRequest | null
 }>()
 const model = defineModel<ComposerPrompt>({
-  default: () => ({ text: '', references: [] })
+  default: () => ({ text: '', references: [] }),
 })
 const emit = defineEmits<{
   input: []
@@ -115,8 +115,8 @@ const plugins = [
       if (state.selection.empty) return false
       dispatch?.(
         state.tr.setSelection(
-          TextSelection.create(state.doc, state.selection.to)
-        )
+          TextSelection.create(state.doc, state.selection.to),
+        ),
       )
       return true
     },
@@ -124,23 +124,23 @@ const plugins = [
       if (state.selection.empty) return false
       dispatch?.(
         state.tr.setSelection(
-          TextSelection.create(state.doc, state.selection.from)
-        )
+          TextSelection.create(state.doc, state.selection.from),
+        ),
       )
       return true
     },
     'Shift-Enter': (state, dispatch) => {
       dispatch?.(state.tr.insertText('\n').scrollIntoView())
       return true
-    }
+    },
   }),
-  keymap(baseKeymap)
+  keymap(baseKeymap),
 ]
 
 function createState(): EditorState {
   return EditorState.create({
     doc: promptDocument(model.value),
-    plugins
+    plugins,
   })
 }
 
@@ -181,7 +181,7 @@ function resolvePastedSkillDescription(): void {
       transaction.setNodeMarkup(position, undefined, {
         ...node.attrs,
         description: skill.description,
-        resolvePastedName: false
+        resolvePastedName: false,
       })
     }
   })
@@ -189,7 +189,7 @@ function resolvePastedSkillDescription(): void {
     view.dispatch(
       transaction
         .setMeta('addToHistory', false)
-        .setMeta('resolveSkillMetadata', true)
+        .setMeta('resolveSkillMetadata', true),
     )
 }
 
@@ -197,13 +197,13 @@ function insertPastedContent(
   editor: EditorView,
   clipboard: DataTransfer,
   slice: Slice,
-  text: string
+  text: string,
 ): void {
   const { state } = editor
   const hasReferences = slice.content.content.some(
     (node) =>
       node.type === inlinePromptSchema.nodes.workflow ||
-      node.type === inlinePromptSchema.nodes.skill
+      node.type === inlinePromptSchema.nodes.skill,
   )
   let hasSkill = false
   state.doc.forEach((node, position) => {
@@ -224,7 +224,7 @@ function insertPastedContent(
         name,
         description,
         scope: skillScope,
-        resolvePastedName: !skill
+        resolvePastedName: !skill,
       })
       const content = [node]
       if (suffix) content.push(inlinePromptSchema.text(suffix))
@@ -233,7 +233,7 @@ function insertPastedContent(
           .replaceSelection(new Slice(Fragment.from(content), 0, 0))
           .setMeta('paste', true)
           .setMeta('uiEvent', 'paste')
-          .scrollIntoView()
+          .scrollIntoView(),
       )
     } else
       editor.dispatch(
@@ -241,7 +241,7 @@ function insertPastedContent(
           .insertText(text)
           .setMeta('paste', true)
           .setMeta('uiEvent', 'paste')
-          .scrollIntoView()
+          .scrollIntoView(),
       )
     editor.dispatch(closeHistory(editor.state.tr))
     return
@@ -257,9 +257,9 @@ function insertPastedContent(
   // The default clipboard parser collapses whitespace in inline slices.
   const pasted = DOMParser.fromSchema(inlinePromptSchema).parseSlice(
     DOMPurify.sanitize(clipboard.getData('text/html'), {
-      RETURN_DOM_FRAGMENT: true
+      RETURN_DOM_FRAGMENT: true,
     }),
-    { preserveWhitespace: 'full' }
+    { preserveWhitespace: 'full' },
   )
   const content = pasted.content.content.map((node) => {
     if (node.type === inlinePromptSchema.nodes.skill) {
@@ -269,7 +269,7 @@ function insertPastedContent(
       return inlinePromptSchema.nodes.skill.create({
         name: node.attrs.name,
         description: node.attrs.description,
-        scope: skillScope
+        scope: skillScope,
       })
     }
     if (node.type !== inlinePromptSchema.nodes.workflow) return node
@@ -283,7 +283,7 @@ function insertPastedContent(
       .replaceSelection(new Slice(Fragment.from(content), 0, 0))
       .setMeta('paste', true)
       .setMeta('uiEvent', 'paste')
-      .scrollIntoView()
+      .scrollIntoView(),
   )
   editor.dispatch(closeHistory(editor.state.tr))
 }
@@ -299,7 +299,7 @@ function searchHintDom(): HTMLElement {
 function removeReference(
   editor: EditorView,
   getPos: () => number | undefined,
-  node: Node
+  node: Node,
 ): void {
   const position = getPos()
   if (position === undefined) return
@@ -315,14 +315,14 @@ function componentNodeView(dom: HTMLElement, vnode: VNode) {
     dom,
     stopEvent: () => true,
     ignoreMutation: () => true,
-    destroy: () => render(null, dom)
+    destroy: () => render(null, dom),
   }
 }
 
 function assetReferenceView(
   node: Node,
   editor: EditorView,
-  getPos: () => number | undefined
+  getPos: () => number | undefined,
 ) {
   const dom = document.createElement('span')
   const reference = promptNodeReference(node, 0)
@@ -335,22 +335,22 @@ function assetReferenceView(
       previewUrl: reference.attachment.previewUrl,
       mediaKind: reference.attachment.mediaKind,
       removeLabel: t('agent.removeAssetReference', {
-        name: reference.attachment.name
+        name: reference.attachment.name,
       }),
       onHighlight: (active: boolean) => {
         if (active) activeAssetReferences.set(dom, reference.attachment.id)
         else if (!activeAssetReferences.delete(dom)) return
         emit('highlightAssets', [...new Set(activeAssetReferences.values())])
       },
-      onRemove: () => removeReference(editor, getPos, node)
-    })
+      onRemove: () => removeReference(editor, getPos, node),
+    }),
   )
 }
 
 function errorReferenceView(
   node: Node,
   editor: EditorView,
-  getPos: () => number | undefined
+  getPos: () => number | undefined,
 ) {
   const dom = document.createElement('span')
   const reference = promptNodeReference(node, 0)
@@ -362,9 +362,9 @@ function errorReferenceView(
     countLabel: t(
       'agent.errorContext.problemCount',
       { count: reference.context.count },
-      reference.context.count
+      reference.context.count,
     ),
-    onRemove: () => removeReference(editor, getPos, node)
+    onRemove: () => removeReference(editor, getPos, node),
   })
   return componentNodeView(dom, vnode)
 }
@@ -372,7 +372,7 @@ function errorReferenceView(
 function nodeReferenceView(
   node: Node,
   editor: EditorView,
-  getPos: () => number | undefined
+  getPos: () => number | undefined,
 ) {
   const dom = document.createElement('span')
   const reference = promptNodeReference(node, 0)
@@ -387,17 +387,17 @@ function nodeReferenceView(
       removeLabel: t(
         'agent.removeNodeLabel',
         { node: composerReferenceName(reference) },
-        { escapeParameter: false }
+        { escapeParameter: false },
       ),
-      onRemove: () => removeReference(editor, getPos, node)
-    })
+      onRemove: () => removeReference(editor, getPos, node),
+    }),
   )
 }
 
 function workflowReferenceView(
   node: Node,
   editor: EditorView,
-  getPos: () => number | undefined
+  getPos: () => number | undefined,
 ) {
   const id: unknown = node.attrs.id
   const name: unknown = node.attrs.name
@@ -411,8 +411,8 @@ function workflowReferenceView(
       name,
       unavailable: node.attrs.unavailable === true,
       onOpen: () => emit('openReferenceWorkflow', id, name),
-      onRemove: () => removeReference(editor, getPos, node)
-    })
+      onRemove: () => removeReference(editor, getPos, node),
+    }),
   )
 }
 
@@ -429,7 +429,7 @@ function focusRequestedCaret(): void {
   view.dispatch(
     view.state.tr
       .setSelection(TextSelection.create(view.state.doc, caret))
-      .scrollIntoView()
+      .scrollIntoView(),
   )
   view.focus()
   emit('caretRequestHandled')
@@ -451,7 +451,7 @@ onMounted(() => {
         ? { 'aria-activedescendant': activeDescendant }
         : {}),
       class:
-        'text-foreground w-full flex-1 cursor-text p-3 font-inter text-sm/5 font-normal wrap-anywhere whitespace-pre-wrap outline-none'
+        'text-foreground w-full flex-1 cursor-text p-3 font-inter text-sm/5 font-normal wrap-anywhere whitespace-pre-wrap outline-none',
     }),
     decorations(state) {
       if (state.selection.empty) {
@@ -459,8 +459,8 @@ onMounted(() => {
         return DecorationSet.create(state.doc, [
           Decoration.widget(state.selection.from, () => searchHintDom(), {
             side: 1,
-            key: `search-hint:${searchHint}`
-          })
+            key: `search-hint:${searchHint}`,
+          }),
         ])
       }
       const decorations: Decoration[] = []
@@ -471,10 +471,10 @@ onMounted(() => {
           if (node.type === inlinePromptSchema.nodes.workflow)
             decorations.push(
               Decoration.node(position, position + node.nodeSize, {
-                'data-selected': 'true'
-              })
+                'data-selected': 'true',
+              }),
             )
-        }
+        },
       )
       return DecorationSet.create(state.doc, decorations)
     },
@@ -488,7 +488,7 @@ onMounted(() => {
           previousReferences.some(
             (reference, index) =>
               composerReferenceKey(reference) !==
-              composerReferenceKey(nextReferences[index])
+              composerReferenceKey(nextReferences[index]),
           ))
       )
         closeHistory(transaction)
@@ -497,7 +497,7 @@ onMounted(() => {
         insertion.from = transaction.mapping.map(insertion.from, 1)
         insertion.to = Math.max(
           insertion.from,
-          transaction.mapping.map(insertion.to, collapsed ? 1 : -1)
+          transaction.mapping.map(insertion.to, collapsed ? 1 : -1),
         )
       }
       view.updateState(view.state.apply(transaction))
@@ -511,7 +511,7 @@ onMounted(() => {
             draft.references.some(
               (reference) =>
                 composerReferenceKey(reference) ===
-                composerReferenceKey(previous)
+                composerReferenceKey(previous),
             )
           )
             continue
@@ -544,7 +544,7 @@ onMounted(() => {
           const start =
             event.key === 'Backspace' ? from - adjacent.nodeSize : from
           editor.dispatch(
-            deleteReference(editor.state, start, adjacent).scrollIntoView()
+            deleteReference(editor.state, start, adjacent).scrollIntoView(),
           )
           event.preventDefault()
         }
@@ -566,7 +566,7 @@ onMounted(() => {
       blur: (_view, event) => {
         emit('blur', event)
         return false
-      }
+      },
     },
     transformPastedHTML: (html) => DOMPurify.sanitize(html),
     handlePaste(editor, event, slice) {
@@ -581,7 +581,7 @@ onMounted(() => {
     },
     clipboardTextSerializer: (slice) =>
       slice.content.textBetween(0, slice.content.size, '', (node) =>
-        referenceClipboardText(node)
+        referenceClipboardText(node),
       ),
     nodeViews: {
       skill(node) {
@@ -592,14 +592,14 @@ onMounted(() => {
           'rounded-sm [&.ProseMirror-selectednode]:ring-2 [&.ProseMirror-selectednode]:ring-foreground'
         return componentNodeView(
           dom,
-          h(ComposerSkillReference, { skill: reference })
+          h(ComposerSkillReference, { skill: reference }),
         )
       },
       node: nodeReferenceView,
       asset: assetReferenceView,
       error: errorReferenceView,
-      workflow: workflowReferenceView
-    }
+      workflow: workflowReferenceView,
+    },
   })
   focusRequestedCaret()
 })
@@ -622,8 +622,8 @@ watch(
           : Math.min(view.state.selection.head, doc.content.size))
       view.updateState(
         state.apply(
-          state.tr.setSelection(TextSelection.create(state.doc, position))
-        )
+          state.tr.setSelection(TextSelection.create(state.doc, position)),
+        ),
       )
       if (caret !== undefined) {
         view.focus()
@@ -643,17 +643,17 @@ watch(
     const transaction = view.state.tr.replace(
       start,
       end.a + overlap,
-      doc.slice(start, end.b + overlap)
+      doc.slice(start, end.b + overlap),
     )
     view.dispatch(
       closeHistory(
         transaction
           .setMeta('addToHistory', !metadataOnly)
-          .setMeta('syncExternalModel', true)
-      )
+          .setMeta('syncExternalModel', true),
+      ),
     )
   },
-  { flush: 'post', deep: true }
+  { flush: 'post', deep: true },
 )
 
 watch(
@@ -661,21 +661,21 @@ watch(
   (request) => {
     if (request) focusRequestedCaret()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 watch(
   () => [label, expanded, referenceMenuId, activeDescendant, searchHint],
-  () => view?.setProps({})
+  () => view?.setProps({}),
 )
 watch(
   [
     () => skillPacks.catalogConfirmed,
     () => skillPacks.packs,
     () => builtinSkills.catalogConfirmed,
-    () => builtinSkills.skills
+    () => builtinSkills.skills,
   ],
-  resolvePastedSkillDescription
+  resolvePastedSkillDescription,
 )
 onBeforeUnmount(() => {
   insertions.clear()
@@ -687,7 +687,7 @@ function selection() {
   if (!view) return { start: 0, end: 0 }
   return {
     start: promptTextOffset(view.state.doc, view.state.selection.from),
-    end: promptTextOffset(view.state.doc, view.state.selection.to)
+    end: promptTextOffset(view.state.doc, view.state.selection.to),
   }
 }
 
@@ -702,8 +702,8 @@ function replaceText(from: number, to: number, text: string): void {
     view.state.tr.insertText(
       text,
       promptDocumentPosition(view.state.doc, from),
-      promptDocumentPosition(view.state.doc, to)
-    )
+      promptDocumentPosition(view.state.doc, to),
+    ),
   )
 }
 
@@ -718,7 +718,7 @@ function captureInsertion(from?: number, to?: number) {
       ? to === undefined
         ? view.state.selection.to
         : promptDocumentPosition(view.state.doc, to)
-      : 0
+      : 0,
   }
   insertions.add(insertion)
   return {
@@ -726,12 +726,12 @@ function captureInsertion(from?: number, to?: number) {
       if (!view || !insertions.delete(insertion)) return
       const node = inlinePromptSchema.nodes.workflow.create({
         id: reference.id,
-        name: reference.name
+        name: reference.name,
       })
       const transaction = view.state.tr.replaceWith(
         insertion.from,
         insertion.to,
-        node
+        node,
       )
       const afterChip = insertion.from + node.nodeSize
       if (!transaction.doc.nodeAt(afterChip)?.text?.startsWith(' '))
@@ -739,18 +739,18 @@ function captureInsertion(from?: number, to?: number) {
       view.dispatch(
         transaction
           .setSelection(TextSelection.create(transaction.doc, afterChip + 1))
-          .scrollIntoView()
+          .scrollIntoView(),
       )
       view.focus()
     },
-    cancel: () => insertions.delete(insertion)
+    cancel: () => insertions.delete(insertion),
   }
 }
 
 function selectSkill(
   reference: SkillReferenceMetadata,
   from?: number,
-  to?: number
+  to?: number,
 ): boolean {
   if (!view) return false
   const { doc, selection } = view.state
@@ -762,7 +762,7 @@ function selectSkill(
       : promptDocumentPosition(doc, to)
   const node = inlinePromptSchema.nodes.skill.create({
     ...reference,
-    scope: skillScope
+    scope: skillScope,
   })
   const transaction = view.state.tr.replaceWith(position, end, node)
   const after = position + node.nodeSize
@@ -790,7 +790,7 @@ defineExpose({
   focusAtEnd: () => {
     if (!view) return
     view.dispatch(
-      view.state.tr.setSelection(TextSelection.atEnd(view.state.doc))
+      view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)),
     )
     view.focus()
   },
@@ -798,7 +798,7 @@ defineExpose({
   insertText,
   replaceText,
   selectSkill,
-  captureInsertion
+  captureInsertion,
 } satisfies PromptEditor)
 </script>
 

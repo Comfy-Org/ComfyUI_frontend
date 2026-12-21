@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   agentErrorReportTest as test,
   INLINE_DETAILS,
@@ -10,9 +8,10 @@ import {
   VALIDATION_DETAILS,
   VALIDATION_INLINE_DETAILS,
   readCompletedErrorReport,
-  readPendingErrorReport
+  readPendingErrorReport,
 } from '@e2e/fixtures/agentErrorReportFixture'
 import { sentTurn } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 import { REDACTED } from '@/platform/telemetry/redact'
 
@@ -23,14 +22,14 @@ test.describe(
     annotation: {
       type: 'source',
       description:
-        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25376#discussion_r4890910509'
-    }
+        'https://github.com/Comfy-Org/ComfyUI_frontend/pull/25376#discussion_r4890910509',
+    },
   },
   () => {
     test.use({
       initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true },
       viewport: { width: 1440, height: 1000 },
-      connectWebSocketToServer: false
+      connectWebSocketToServer: false,
     })
 
     test('validation details the report does not cover stay in the chat message', async ({
@@ -39,7 +38,7 @@ test.describe(
       uploads,
       failKSampler,
       askAgentFromErrorsTab,
-      postedMessages
+      postedMessages,
     }, testInfo) => {
       const page = comfyPage.page
 
@@ -77,7 +76,7 @@ test.describe(
 
       await test.step('return to the original draft and send the turn', async () => {
         await comfyPage.command.executeCommand(
-          'Workspace.PreviousOpenedWorkflow'
+          'Workspace.PreviousOpenedWorkflow',
         )
         await expect
           .poll(() => comfyPage.workflow.getActiveWorkflowPath())
@@ -99,14 +98,14 @@ test.describe(
         await expect(bubble).not.toContainText(SYNTHETIC_SECRET)
 
         await bubble.evaluate((element) =>
-          element.scrollIntoView({ block: 'start', behavior: 'instant' })
+          element.scrollIntoView({ block: 'start', behavior: 'instant' }),
         )
         await testInfo.attach(
           'Attached report with runtime summary and validation details',
           {
             body: await page.screenshot(),
-            contentType: 'image/png'
-          }
+            contentType: 'image/png',
+          },
         )
       })
 
@@ -124,7 +123,7 @@ test.describe(
       uploads,
       failKSampler,
       askAgentFromErrorsTab,
-      postedMessages
+      postedMessages,
     }, testInfo) => {
       const page = comfyPage.page
       const typed = 'why does /home/synthetic/model.bin fail?'
@@ -133,7 +132,7 @@ test.describe(
 
       await test.step('fail the sampler and ask the agent', async () => {
         await failKSampler(
-          `Synthetic sampler failure. Could not open [${diagnosticPath}] before retry token=${SYNTHETIC_SECRET}`
+          `Synthetic sampler failure. Could not open [${diagnosticPath}] before retry token=${SYNTHETIC_SECRET}`,
         )
         await askAgentFromErrorsTab()
         await expect(agentPanel.reportAttachmentChips).toHaveCount(1)
@@ -161,14 +160,14 @@ test.describe(
         await expect(bubble).not.toContainText(SYNTHETIC_SECRET)
 
         await bubble.evaluate((element) =>
-          element.scrollIntoView({ block: 'start', behavior: 'instant' })
+          element.scrollIntoView({ block: 'start', behavior: 'instant' }),
         )
         await testInfo.attach(
           'Removed report with restored inline runtime details',
           {
             body: await page.screenshot(),
-            contentType: 'image/png'
-          }
+            contentType: 'image/png',
+          },
         )
       })
 
@@ -181,5 +180,5 @@ test.describe(
       expect(turn.content).not.toMatch(SUMMARY_LINE)
       expect(turn.content).not.toContain(SYNTHETIC_SECRET)
     })
-  }
+  },
 )

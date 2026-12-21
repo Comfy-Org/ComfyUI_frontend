@@ -1,36 +1,37 @@
-import { getActivePinia } from 'pinia'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { render } from '@testing-library/vue'
 import type { RenderOptions } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { defineComponent, nextTick, shallowRef } from 'vue'
 import type { PropType } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import type { VueNodeBodyContext } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
-import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import {
+  createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { NodeId as VueNodeId } from '@/renderer/core/layout/types'
+import type { VueNodeBodyContext } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
+import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { app } from '@/scripts/app'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeDataStore } from '@/stores/nodeDataStore'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { seedRequiredInputMissingNodeError } from '@/utils/__tests__/executionErrorTestUtils'
 import {
   createMockNodeInputSlot,
-  createMockNodeOutputSlot
+  createMockNodeOutputSlot,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 import NodeSlots from './NodeSlots.vue'
@@ -48,7 +49,7 @@ const makeNodeData = (overrides: Partial<NodeState> = {}): NodeState => ({
   outputs: [],
   flags: { collapsed: false },
   ...overrides,
-  properties: overrides.properties ?? {}
+  properties: overrides.properties ?? {},
 })
 
 // Explicit stubs to capture props for assertions
@@ -64,7 +65,7 @@ const STUB_SLOT_PROPS = {
   hasError: { type: Boolean, required: false, default: false },
   index: { type: Number, required: true },
   readonly: { type: Boolean, required: false, default: false },
-  connected: { type: Boolean, required: false, default: false }
+  connected: { type: Boolean, required: false, default: false },
 } as const
 
 const InputSlotStub = defineComponent({
@@ -82,7 +83,7 @@ const InputSlotStub = defineComponent({
       :data-readonly="readonly ? 'true' : 'false'"
       :data-connected="connected ? 'true' : 'false'"
     />
-  `
+  `,
 })
 
 const OutputSlotStub = defineComponent({
@@ -99,13 +100,13 @@ const OutputSlotStub = defineComponent({
       :data-readonly="readonly ? 'true' : 'false'"
       :data-connected="connected ? 'true' : 'false'"
     />
-  `
+  `,
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 type SlotComponentStubs = NonNullable<
@@ -114,12 +115,12 @@ type SlotComponentStubs = NonNullable<
 
 const defaultSlotStubs: SlotComponentStubs = {
   InputSlot: InputSlotStub,
-  OutputSlot: OutputSlotStub
+  OutputSlot: OutputSlotStub,
 }
 
 function createTrackingStub(
   componentName: 'InputSlot' | 'OutputSlot',
-  mountCounts: Map<string, number>
+  mountCounts: Map<string, number>,
 ) {
   const cssClass =
     componentName === 'InputSlot' ? 'stub-input-slot' : 'stub-output-slot'
@@ -136,7 +137,7 @@ function createTrackingStub(
         :data-index="index"
         :data-name="slotData && slotData.name ? slotData.name : ''"
       />
-    `
+    `,
   })
 }
 
@@ -145,15 +146,15 @@ function renderSlots(
   stubs: SlotComponentStubs = defaultSlotStubs,
   pinia = getActivePinia()!,
   syncLayout = true,
-  body?: VueNodeBodyContext
+  body?: VueNodeBodyContext,
 ) {
   return render(NodeSlots, {
     global: {
       plugins: [i18n, pinia],
       stubs,
-      provide: body ? { [vueNodeBodyKey]: body } : {}
+      provide: body ? { [vueNodeBodyKey]: body } : {},
     },
-    props: { nodeData, syncLayout }
+    props: { nodeData, syncLayout },
   })
 }
 
@@ -181,7 +182,7 @@ function createConnectedGraph() {
 function renderSlotsWithTracking(
   nodeData: NodeState,
   mountCounts: Map<string, number>,
-  trackingTarget: 'InputSlot' | 'OutputSlot'
+  trackingTarget: 'InputSlot' | 'OutputSlot',
 ) {
   const trackingStub = createTrackingStub(trackingTarget, mountCounts)
   const stubs =
@@ -197,12 +198,12 @@ const OUTPUT_SLOT_SELECTOR = '.stub-output-slot'
 
 function querySlotElements(
   container: Element,
-  selector: string
+  selector: string,
 ): HTMLElement[] {
   // oxlint-disable-next-line testing-library/no-node-access
   const nodes = container.querySelectorAll(selector)
   return Array.from(nodes).filter(
-    (el): el is HTMLElement => el instanceof HTMLElement
+    (el): el is HTMLElement => el instanceof HTMLElement,
   )
 }
 
@@ -222,11 +223,11 @@ function getRenderedSlotElement(container: Element, slotName: string) {
 function expectSlotError(
   container: Element,
   slotName: string,
-  hasError: boolean
+  hasError: boolean,
 ) {
   expect(getRenderedSlotElement(container, slotName)).toHaveAttribute(
     'data-has-error',
-    hasError ? 'true' : 'false'
+    hasError ? 'true' : 'false',
   )
 }
 
@@ -235,7 +236,7 @@ describe('NodeSlots.vue', () => {
 
   it.for([
     { syncLayout: true, handsSlots: true },
-    { syncLayout: false, handsSlots: false }
+    { syncLayout: false, handsSlots: false },
   ])(
     'hands its rendered slot indices to the node body when syncLayout=$syncLayout',
     ({ syncLayout, handsSlots }) => {
@@ -243,7 +244,7 @@ describe('NodeSlots.vue', () => {
         slotItems: shallowRef(),
         widgetItems: shallowRef(),
         rowOf: () => undefined,
-        reportContentHeight: vi.fn()
+        reportContentHeight: vi.fn(),
       }
       const nodeData = makeNodeData({
         inputs: [
@@ -251,14 +252,14 @@ describe('NodeSlots.vue', () => {
           createMockNodeInputSlot({
             name: 'seed',
             type: 'INT',
-            widget: { name: 'seed' }
+            widget: { name: 'seed' },
           }),
-          createMockNodeInputSlot({ name: 'clip', type: 'CLIP' })
+          createMockNodeInputSlot({ name: 'clip', type: 'CLIP' }),
         ],
         outputs: [
           createMockNodeOutputSlot({ name: 'a', type: 'MODEL' }),
-          createMockNodeOutputSlot({ name: 'b', type: 'CLIP' })
-        ]
+          createMockNodeOutputSlot({ name: 'b', type: 'CLIP' }),
+        ],
       })
 
       const { unmount } = renderSlots(
@@ -266,17 +267,17 @@ describe('NodeSlots.vue', () => {
         defaultSlotStubs,
         getActivePinia(),
         syncLayout,
-        body
+        body,
       )
 
       expect(body.slotItems.value?.()).toEqual(
         handsSlots
           ? [{ kind: 'slots', inputs: [0, 2], outputs: [0, 1] }]
-          : undefined
+          : undefined,
       )
       unmount()
       expect(body.slotItems.value).toBeUndefined()
-    }
+    },
   )
 
   it('renders slots from nodeDataStore without resolving the live node', async () => {
@@ -294,7 +295,7 @@ describe('NodeSlots.vue', () => {
 
     const [registered] = useNodeDataStore().getGraphNodesFor(
       graph.rootGraph.id,
-      graph.id
+      graph.id,
     )
 
     // No app.rootGraph spy: the component must not need a graph traversal.
@@ -315,9 +316,9 @@ describe('NodeSlots.vue', () => {
       createMockNodeInputSlot({
         name: 'objWithWidget',
         type: 'number',
-        widget: { name: 'objWithWidget' }
+        widget: { name: 'objWithWidget' },
       }),
-      createMockNodeInputSlot({ name: 'stringInput', type: 'string' })
+      createMockNodeInputSlot({ name: 'stringInput', type: 'string' }),
     ]
 
     const { container } = renderSlots(makeNodeData({ inputs }))
@@ -330,7 +331,7 @@ describe('NodeSlots.vue', () => {
       name: el.dataset.name ?? '',
       nodeId: el.dataset.nodeId ?? '',
       type: el.dataset.type ?? '',
-      readonly: el.dataset.readonly === 'true'
+      readonly: el.dataset.readonly === 'true',
     }))
     expect(info).toEqual([
       {
@@ -338,15 +339,15 @@ describe('NodeSlots.vue', () => {
         name: 'objNoWidget',
         nodeId: toNodeId('123'),
         type: 'number',
-        readonly: false
+        readonly: false,
       },
       {
         index: 2,
         name: 'stringInput',
         nodeId: toNodeId('123'),
         type: 'string',
-        readonly: false
-      }
+        readonly: false,
+      },
     ])
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -356,7 +357,7 @@ describe('NodeSlots.vue', () => {
   it('maps outputs and passes correct indexes', () => {
     const outputs = [
       createMockNodeOutputSlot({ name: 'outA', type: 'any' }),
-      createMockNodeOutputSlot({ name: 'outB', type: 'any' })
+      createMockNodeOutputSlot({ name: 'outB', type: 'any' }),
     ]
 
     const { container } = renderSlots(makeNodeData({ outputs }))
@@ -368,7 +369,7 @@ describe('NodeSlots.vue', () => {
       name: el.dataset.name ?? '',
       nodeId: el.dataset.nodeId ?? '',
       type: el.dataset.type ?? '',
-      readonly: el.dataset.readonly === 'true'
+      readonly: el.dataset.readonly === 'true',
     }))
     expect(outInfo).toEqual([
       {
@@ -376,15 +377,15 @@ describe('NodeSlots.vue', () => {
         name: 'outA',
         nodeId: toNodeId('123'),
         type: 'any',
-        readonly: false
+        readonly: false,
       },
       {
         index: 1,
         name: 'outB',
         nodeId: toNodeId('123'),
         type: 'any',
-        readonly: false
-      }
+        readonly: false,
+      },
     ])
   })
 
@@ -396,25 +397,25 @@ describe('NodeSlots.vue', () => {
     const nodeData = makeNodeData({
       id: toVueNodeId(upstream.id),
       graphId: graph.id,
-      outputs: upstream.outputs
+      outputs: upstream.outputs,
     })
     const { container } = renderSlots(nodeData, defaultSlotStubs, pinia)
     await nextTick()
 
     expect(getRenderedSlotElement(container, 'out')).toHaveAttribute(
       'data-connected',
-      'true'
+      'true',
     )
     expect(getRenderedSlotElement(container, 'spare')).toHaveAttribute(
       'data-connected',
-      'false'
+      'false',
     )
 
     node.disconnectInput(0)
     await nextTick()
     expect(getRenderedSlotElement(container, 'out')).toHaveAttribute(
       'data-connected',
-      'false'
+      'false',
     )
   })
 
@@ -425,14 +426,14 @@ describe('NodeSlots.vue', () => {
     const nodeData = makeNodeData({
       id: toVueNodeId(node.id),
       graphId: graph.id,
-      inputs: node.inputs
+      inputs: node.inputs,
     })
     const { container } = renderSlots(nodeData, defaultSlotStubs, pinia)
     await nextTick()
 
     expect(getRenderedSlotElement(container, 'plain')).toHaveAttribute(
       'data-connected',
-      'true'
+      'true',
     )
   })
 
@@ -447,11 +448,11 @@ describe('NodeSlots.vue', () => {
       input: {
         required: {
           linked: ['FAKE', { advanced: true }],
-          unlinked: ['FAKE', { advanced: true }]
-        }
+          unlinked: ['FAKE', { advanced: true }],
+        },
       },
       output: [],
-      output_node: false
+      output_node: false,
     })
     const node = new LGraphNode('Advanced Sockets', 'AdvancedSockets')
     node.addInput('linked', 'FAKE')
@@ -464,31 +465,34 @@ describe('NodeSlots.vue', () => {
       makeNodeData({
         id: toVueNodeId(node.id),
         graphId: graph.id,
-        inputs: node.inputs
+        inputs: node.inputs,
       }),
       defaultSlotStubs,
-      pinia
+      pinia,
     )
     await nextTick()
 
     expect(
       querySlotElements(container, INPUT_SLOT_SELECTOR).map(
-        (el) => el.dataset.name
-      )
+        (el) => el.dataset.name,
+      ),
     ).toEqual(['linked'])
   })
 
   it('passes validation error state to matching input slots', async () => {
     const inputs = [
       createMockNodeInputSlot({ name: 'model', type: 'MODEL' }),
-      createMockNodeInputSlot({ name: 'steps', type: 'INT' })
+      createMockNodeInputSlot({ name: 'steps', type: 'INT' }),
     ]
+    const graph = new LGraph()
+    useCanvasStore().currentGraph = graph
     const nodeData = makeNodeData({ inputs })
     const { container } = renderSlots(nodeData)
     seedRequiredInputMissingNodeError(
       useExecutionErrorStore(),
+      toRootGraphId(graph.id),
       createNodeExecutionId([nodeData.id]),
-      'model'
+      'model',
     )
     await nextTick()
 
@@ -515,13 +519,14 @@ describe('NodeSlots.vue', () => {
     const nodeData = makeNodeData({
       id: toVueNodeId(interiorNode.id),
       graphId: subgraph.id,
-      inputs: interiorNode.inputs
+      inputs: interiorNode.inputs,
     })
     const { container } = renderSlots(nodeData, defaultSlotStubs, pinia)
     seedRequiredInputMissingNodeError(
       useExecutionErrorStore(),
+      toRootGraphId(graph.id),
       createNodeExecutionId([toNodeId(65), toNodeId(70)]),
-      'model'
+      'model',
     )
     await nextTick()
 
@@ -530,17 +535,18 @@ describe('NodeSlots.vue', () => {
   })
 
   it('maps nested subgraph execution ids to input slot errors', async () => {
-    const innerSubgraph = createTestSubgraph()
+    const rootGraph = createTestRootGraph()
+    const innerSubgraph = createTestSubgraph({ rootGraph })
     const innerNode = new LGraphNode('InnerNode')
     innerNode.id = toNodeId(63)
     innerNode.addInput('image', 'IMAGE')
     innerNode.addInput('mask', 'MASK')
     innerSubgraph.add(innerNode)
 
-    const outerSubgraph = createTestSubgraph()
+    const outerSubgraph = createTestSubgraph({ rootGraph })
     const innerSubgraphNode = createTestSubgraphNode(innerSubgraph, {
       id: toNodeId(70),
-      parentGraph: outerSubgraph
+      parentGraph: outerSubgraph,
     })
     outerSubgraph.add(innerSubgraphNode)
 
@@ -555,13 +561,14 @@ describe('NodeSlots.vue', () => {
     const nodeData = makeNodeData({
       id: toVueNodeId(innerNode.id),
       graphId: innerSubgraph.id,
-      inputs: innerNode.inputs
+      inputs: innerNode.inputs,
     })
     const { container } = renderSlots(nodeData, defaultSlotStubs, pinia)
     seedRequiredInputMissingNodeError(
       useExecutionErrorStore(),
+      toRootGraphId(graph.id),
       createNodeExecutionId([toNodeId(65), toNodeId(70), toNodeId(63)]),
-      'mask'
+      'mask',
     )
     await nextTick()
 
@@ -574,13 +581,13 @@ describe('NodeSlots.vue', () => {
     const outputs = [
       createMockNodeOutputSlot({ name: 'outA', type: 'IMAGE' }),
       createMockNodeOutputSlot({ name: 'outB', type: 'VIDEO' }),
-      createMockNodeOutputSlot({ name: 'outC', type: 'AUDIO' })
+      createMockNodeOutputSlot({ name: 'outC', type: 'AUDIO' }),
     ]
 
     const { container, rerender } = renderSlotsWithTracking(
       makeNodeData({ outputs }),
       mountCounts,
-      'OutputSlot'
+      'OutputSlot',
     )
 
     expect(mountCounts.get('outC')).toBe(1)
@@ -590,9 +597,9 @@ describe('NodeSlots.vue', () => {
       nodeData: makeNodeData({
         outputs: [
           createMockNodeOutputSlot({ name: 'outA', type: 'IMAGE' }),
-          createMockNodeOutputSlot({ name: 'outC', type: 'AUDIO' })
-        ]
-      })
+          createMockNodeOutputSlot({ name: 'outC', type: 'AUDIO' }),
+        ],
+      }),
     })
 
     expect(getRenderedSlotIndex(container, 'outC')).toBe(1)
@@ -611,7 +618,7 @@ describe('NodeSlots.vue', () => {
       createMockNodeInputSlot({ name: 'ref_images.img1', type: 'IMAGE' }),
       createMockNodeInputSlot({ name: 'ref_images.img2', type: 'IMAGE' }),
       createMockNodeInputSlot({ name: 'ref_videos.vid0', type: 'VIDEO' }),
-      createMockNodeInputSlot({ name: 'ref_videos.vid1', type: 'VIDEO' })
+      createMockNodeInputSlot({ name: 'ref_videos.vid1', type: 'VIDEO' }),
     ]
 
     const { container } = renderSlots(makeNodeData({ inputs }))
@@ -622,14 +629,14 @@ describe('NodeSlots.vue', () => {
 
     const info = inputEls.map((el) => ({
       index: Number(el.dataset.index),
-      name: el.dataset.name ?? ''
+      name: el.dataset.name ?? '',
     }))
     expect(info).toEqual([
       { index: 0, name: 'ref_images.img0' },
       { index: 1, name: 'ref_images.img1' },
       { index: 2, name: 'ref_images.img2' },
       { index: 3, name: 'ref_videos.vid0' },
-      { index: 4, name: 'ref_videos.vid1' }
+      { index: 4, name: 'ref_videos.vid1' },
     ])
   })
 
@@ -638,9 +645,9 @@ describe('NodeSlots.vue', () => {
       return render(NodeSlots, {
         global: {
           plugins: [i18n, pinia],
-          stubs: defaultSlotStubs
+          stubs: defaultSlotStubs,
         },
-        props: { nodeData, unified: true }
+        props: { nodeData, unified: true },
       })
     }
 
@@ -649,7 +656,7 @@ describe('NodeSlots.vue', () => {
       const nodeData = makeNodeData({
         id: toVueNodeId(node.id),
         graphId: graph.id,
-        inputs: node.inputs
+        inputs: node.inputs,
       })
       const { container } = renderUnified(nodeData, pinia)
 
@@ -669,13 +676,13 @@ describe('NodeSlots.vue', () => {
     const mountCounts = new Map<string, number>()
     const initialInputs = [
       createMockNodeInputSlot({ name: 'ref_images.img0', type: 'IMAGE' }),
-      createMockNodeInputSlot({ name: 'ref_videos.vid0', type: 'VIDEO' })
+      createMockNodeInputSlot({ name: 'ref_videos.vid0', type: 'VIDEO' }),
     ]
 
     const { container, rerender } = renderSlotsWithTracking(
       makeNodeData({ inputs: initialInputs }),
       mountCounts,
-      'InputSlot'
+      'InputSlot',
     )
 
     expect(mountCounts.get('ref_videos.vid0')).toBe(1)
@@ -686,9 +693,9 @@ describe('NodeSlots.vue', () => {
         inputs: [
           createMockNodeInputSlot({ name: 'ref_images.img0', type: 'IMAGE' }),
           createMockNodeInputSlot({ name: 'ref_images.img1', type: 'IMAGE' }),
-          createMockNodeInputSlot({ name: 'ref_videos.vid0', type: 'VIDEO' })
-        ]
-      })
+          createMockNodeInputSlot({ name: 'ref_videos.vid0', type: 'VIDEO' }),
+        ],
+      }),
     })
 
     expect(getRenderedSlotIndex(container, 'ref_videos.vid0')).toBe(2)

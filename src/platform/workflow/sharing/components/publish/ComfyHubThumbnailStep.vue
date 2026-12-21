@@ -58,7 +58,7 @@
               :alt="$t('comfyHubPublish.uploadComparisonBeforePrompt')"
               class="absolute inset-0 size-full object-contain"
               :style="{
-                clipPath: `inset(0 ${100 - previewSliderPosition}% 0 0)`
+                clipPath: `inset(0 ${100 - previewSliderPosition}% 0 0)`,
               }"
             />
             <div
@@ -71,7 +71,7 @@
             :class="
               cn(
                 'col-span-full row-span-full flex items-center-safe justify-center-safe gap-2',
-                hasBothComparisonImages && 'invisible'
+                hasBothComparisonImages && 'invisible',
               )
             "
           >
@@ -87,7 +87,7 @@
                     : 'flex-[0_1_1]',
                   comparisonOverStates[slot.key]
                     ? 'border-muted-foreground'
-                    : 'border-border hover:border-muted-foreground'
+                    : 'border-border hover:border-muted-foreground',
                 )
               "
               @dragenter.stop
@@ -130,7 +130,7 @@
               thumbnailPreviewUrl ? 'self-center p-1' : 'flex-1',
               isOverSingleDrop
                 ? 'border-muted-foreground'
-                : 'border-border hover:border-muted-foreground'
+                : 'border-border hover:border-muted-foreground',
             )
           "
           @dragenter.stop
@@ -186,17 +186,18 @@
 import Button from '@comfyorg/design-system/button/Button'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useDropZone, useObjectUrl } from '@vueuse/core'
+import { computed, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useSliderFromMouse } from '@/platform/workflow/sharing/composables/useSliderFromMouse'
 import type { ThumbnailType } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import {
   isFileTooLarge,
   MAX_IMAGE_SIZE_MB,
-  MAX_VIDEO_SIZE_MB
+  MAX_VIDEO_SIZE_MB,
 } from '@/platform/workflow/sharing/utils/validateFileSize'
-import { cn } from '@comfyorg/tailwind-utils'
-import { useDropZone, useObjectUrl } from '@vueuse/core'
-import { computed, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 const {
   thumbnailType = 'image',
@@ -205,7 +206,7 @@ const {
   existingThumbnailType = null,
   comparisonBeforeFile = null,
   comparisonAfterFile = null,
-  comparisonAfterUrl = null
+  comparisonAfterUrl = null,
 } = defineProps<{
   thumbnailType?: ThumbnailType
   thumbnailFile?: File | null
@@ -252,44 +253,44 @@ const uploadSectionLabel = computed(() => {
 const uploadDropText = computed(() =>
   thumbnailType === 'video'
     ? t('comfyHubPublish.uploadPromptDropVideo')
-    : t('comfyHubPublish.uploadPromptDropImage')
+    : t('comfyHubPublish.uploadPromptDropImage'),
 )
 
 const thumbnailOptions = [
   {
     value: 'image' as const,
     label: t('comfyHubPublish.thumbnailImage'),
-    icon: 'icon-[lucide--image]'
+    icon: 'icon-[lucide--image]',
   },
   {
     value: 'video' as const,
     label: t('comfyHubPublish.thumbnailVideo'),
-    icon: 'icon-[lucide--video]'
+    icon: 'icon-[lucide--video]',
   },
   {
     value: 'imageComparison' as const,
     label: t('comfyHubPublish.thumbnailImageComparison'),
-    icon: 'icon-[lucide--diff]'
-  }
+    icon: 'icon-[lucide--diff]',
+  },
 ]
 const existingSingleUrl = computed(() =>
   existingThumbnailType === thumbnailType
     ? (thumbnailUrl ?? undefined)
-    : undefined
+    : undefined,
 )
 // For imageComparison, thumbnailUrl is the "before" image (the backend's primary thumbnail_url).
 const existingComparisonUrls = computed(() =>
   existingThumbnailType === 'imageComparison'
     ? {
         before: thumbnailUrl ?? undefined,
-        after: comparisonAfterUrl ?? undefined
+        after: comparisonAfterUrl ?? undefined,
       }
-    : { before: undefined, after: undefined }
+    : { before: undefined, after: undefined },
 )
 
 const thumbnailFileUrl = useObjectUrl(() => thumbnailFile ?? undefined)
 const thumbnailPreviewUrl = computed(
-  () => thumbnailFileUrl.value ?? existingSingleUrl.value
+  () => thumbnailFileUrl.value ?? existingSingleUrl.value,
 )
 
 function isAnimatedImageUrl(url: string): boolean {
@@ -312,19 +313,19 @@ function setThumbnailPreview(file: File) {
 }
 
 const comparisonBeforeFileUrl = useObjectUrl(
-  () => comparisonBeforeFile ?? undefined
+  () => comparisonBeforeFile ?? undefined,
 )
 const comparisonAfterFileUrl = useObjectUrl(
-  () => comparisonAfterFile ?? undefined
+  () => comparisonAfterFile ?? undefined,
 )
 const comparisonPreviewUrls = computed(() => ({
   before: comparisonBeforeFileUrl.value ?? existingComparisonUrls.value.before,
-  after: comparisonAfterFileUrl.value ?? existingComparisonUrls.value.after
+  after: comparisonAfterFileUrl.value ?? existingComparisonUrls.value.after,
 }))
 
 const hasBothComparisonImages = computed(
   () =>
-    !!(comparisonPreviewUrls.value.before && comparisonPreviewUrls.value.after)
+    !!(comparisonPreviewUrls.value.before && comparisonPreviewUrls.value.after),
 )
 
 const comparisonPreviewRef = ref<HTMLElement | null>(null)
@@ -367,7 +368,9 @@ function isImageType(types: readonly string[]) {
 function isVideoModeMedia(types: readonly string[]) {
   return types.some(
     (type) =>
-      type.startsWith('video/') || type === 'image/gif' || type === 'image/webp'
+      type.startsWith('video/') ||
+      type === 'image/gif' ||
+      type === 'image/webp',
   )
 }
 
@@ -380,7 +383,7 @@ const { isOverDropZone: isOverSingleDrop } = useDropZone(singleDropRef, {
     if (file) {
       setThumbnailPreview(file)
     }
-  }
+  },
 })
 
 type ComparisonSlot = 'before' | 'after'
@@ -388,12 +391,12 @@ type ComparisonSlot = 'before' | 'after'
 const comparisonSlots = [
   {
     key: 'before' as const,
-    label: t('comfyHubPublish.uploadComparisonBeforePrompt')
+    label: t('comfyHubPublish.uploadComparisonBeforePrompt'),
   },
   {
     key: 'after' as const,
-    label: t('comfyHubPublish.uploadComparisonAfterPrompt')
-  }
+    label: t('comfyHubPublish.uploadComparisonAfterPrompt'),
+  },
 ]
 
 function setComparisonPreview(file: File, slot: ComparisonSlot) {
@@ -414,7 +417,7 @@ function handleComparisonSelect(event: Event, slot: ComparisonSlot) {
 }
 
 const comparisonDropRefs = reactive<Record<ComparisonSlot, HTMLElement | null>>(
-  { before: null, after: null }
+  { before: null, after: null },
 )
 function useComparisonDropZone(slot: ComparisonSlot) {
   return useDropZone(
@@ -425,8 +428,8 @@ function useComparisonDropZone(slot: ComparisonSlot) {
       onDrop(files) {
         const file = files?.[0]
         if (file) setComparisonPreview(file, slot)
-      }
-    }
+      },
+    },
   )
 }
 
@@ -435,6 +438,6 @@ const { isOverDropZone: isOverAfter } = useComparisonDropZone('after')
 
 const comparisonOverStates = computed(() => ({
   before: isOverBefore.value,
-  after: isOverAfter.value
+  after: isOverAfter.value,
 }))
 </script>

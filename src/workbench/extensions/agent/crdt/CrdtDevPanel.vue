@@ -1,4 +1,24 @@
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
+import Button from '@comfyorg/design-system/button/Button'
+import Field from '@comfyorg/design-system/field/Field'
+import FieldDescription from '@comfyorg/design-system/field/FieldDescription'
+import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
+import Label from '@comfyorg/design-system/label/Label'
+import type { BadgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
+import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import Message from '@comfyorg/design-system/message/Message'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
+import Switch from '@comfyorg/design-system/switch/Switch'
+import Table from '@comfyorg/design-system/table/Table'
+import TableBody from '@comfyorg/design-system/table/TableBody'
+import TableCell from '@comfyorg/design-system/table/TableCell'
+import TableRow from '@comfyorg/design-system/table/TableRow'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
+import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 import { useEventListener } from '@vueuse/core'
 import type { AcceptableValue } from 'reka-ui'
 import type { ComponentPublicInstance } from 'vue'
@@ -10,73 +30,53 @@ import {
   ref,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Badge from '@comfyorg/design-system/badge/Badge'
-import type { BadgeVariants } from '@comfyorg/design-system/lib/badge/badge.variants'
-import Button from '@comfyorg/design-system/button/Button'
-import Field from '@comfyorg/design-system/field/Field'
-import FieldDescription from '@comfyorg/design-system/field/FieldDescription'
-import FieldLabel from '@comfyorg/design-system/field/FieldLabel'
-import Label from '@comfyorg/design-system/label/Label'
-import Message from '@comfyorg/design-system/message/Message'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-import Switch from '@comfyorg/design-system/switch/Switch'
-import Table from '@comfyorg/design-system/table/Table'
-import TableBody from '@comfyorg/design-system/table/TableBody'
-import TableCell from '@comfyorg/design-system/table/TableCell'
-import TableRow from '@comfyorg/design-system/table/TableRow'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
-import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
-import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
-import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { safeLocalStorage } from '@/base/storage/safeStorage'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionStore } from '@/stores/executionStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { collectAllNodes } from '@/utils/graphTraversalUtil'
 import { useAgentConversationStore } from '@/workbench/extensions/agent/stores/agent/agentConversationStore'
 
-import type { CrdtLogScope, DevEvent } from './crdtLog'
-import type { CrdtLogLevel } from './crdtLogLevel'
-import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { AgentCrdtStatus } from './agentCrdtStatus'
 import type {
   CrdtDebugReportInput,
   ReportIdentifiers,
-  ReportSources
+  ReportSources,
 } from './crdtDebugReport'
-import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import {
   DEFAULT_REPORT_SOURCES,
-  collectCrdtDebugReport
+  collectCrdtDebugReport,
 } from './crdtDebugReport'
+import type { CrdtLogScope, DevEvent } from './crdtLog'
 import {
   DEV_EVENT_KINDS,
   clearDevEvents,
   devEventReplacer,
   devEvents,
-  stringifyDevEvents
+  stringifyDevEvents,
 } from './crdtLog'
+import type { CrdtLogLevel } from './crdtLogLevel'
+import { CRDT_LOG_LEVELS } from './crdtLogLevel'
+import type { CrdtDebugSnapshot } from './crdtSnapshot'
+import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
 import type { MergeScenario, MergeSimulation } from './mergeScenarios'
 import { getMergeScenarios, runScenario } from './mergeScenarios'
 import type {
   MergeTraceEntry,
   MergeVerdict,
-  NodeLifecycleRow
+  NodeLifecycleRow,
 } from './mergeTrace'
 import { MERGE_VOCABULARY, groupByRegister, nodeLifecycle } from './mergeTrace'
-import { collectMediaUiDiagnostics } from './mediaUiDiagnostics'
-import type { AgentCrdtStatus } from './agentCrdtStatus'
 
 /**
  * The CRDT debug instrument.
@@ -116,7 +116,7 @@ const reportSourceLabels = computed<
 >(() => [
   { key: 'serverLogs', label: t(`${i18nKey}.includeLogs`) },
   { key: 'settings', label: t(`${i18nKey}.includeSettings`) },
-  { key: 'workflow', label: t(`${i18nKey}.includeWorkflow`) }
+  { key: 'workflow', label: t(`${i18nKey}.includeWorkflow`) },
 ])
 
 const statusRows = computed<readonly (readonly [string, string])[]>(() => {
@@ -125,7 +125,7 @@ const statusRows = computed<readonly (readonly [string, string])[]>(() => {
     [t(`${i18nKey}.documentId`), status.workflowId ?? t(`${i18nKey}.none`)],
     [
       t(`${i18nKey}.connected`),
-      status.connected ? t(`${i18nKey}.yes`) : t(`${i18nKey}.no`)
+      status.connected ? t(`${i18nKey}.yes`) : t(`${i18nKey}.no`),
     ],
     [t(`${i18nKey}.updatesApplied`), String(status.updatesApplied)],
     [
@@ -137,17 +137,17 @@ const statusRows = computed<readonly (readonly [string, string])[]>(() => {
         outcomes.errored,
         outcomes.gap,
         outcomes.reset,
-        outcomes.dropped
-      ].join('/')
+        outcomes.dropped,
+      ].join('/'),
     ],
-    [t(`${i18nKey}.lastFrame`), status.lastFrameType ?? t(`${i18nKey}.none`)]
+    [t(`${i18nKey}.lastFrame`), status.lastFrameType ?? t(`${i18nKey}.none`)],
   ]
 })
 
 const tabs = computed(() => [
   { value: 'status', label: t(`${i18nKey}.tabStatus`) },
   { value: 'log', label: t(`${i18nKey}.tabLog`) },
-  { value: 'merge', label: t(`${i18nKey}.tabMerge`) }
+  { value: 'merge', label: t(`${i18nKey}.tabMerge`) },
 ])
 
 function selectOptions(values: readonly string[]): SelectOption[] {
@@ -160,15 +160,15 @@ const SCOPES: readonly CrdtLogScope[] = ['wire', 'doc']
 
 const scopeOptions = computed(() => [
   { name: t(`${i18nKey}.allScopes`), value: 'all' },
-  ...selectOptions(SCOPES)
+  ...selectOptions(SCOPES),
 ])
 const levelOptions = computed(() => [
   { name: t(`${i18nKey}.allLevels`), value: 'all' },
-  ...verbosityOptions
+  ...verbosityOptions,
 ])
 const kindOptions = computed(() => [
   { name: t(`${i18nKey}.allKinds`), value: 'all' },
-  ...selectOptions(DEV_EVENT_KINDS)
+  ...selectOptions(DEV_EVENT_KINDS),
 ])
 
 const VERDICT_SEVERITY: Record<
@@ -179,7 +179,7 @@ const VERDICT_SEVERITY: Record<
   'lww-dropped': 'secondary',
   'no-op': 'secondary',
   rejected: 'danger',
-  'not-reached': 'secondary'
+  'not-reached': 'secondary',
 }
 
 // ── open/close state, persisted ───────────────────────────────────────────
@@ -190,14 +190,14 @@ const open = ref(readOpen())
 const tab = ref<'status' | 'log' | 'merge'>('status')
 const dismissed = ref(readHidden())
 const chipButton = useTemplateRef<ComponentPublicInstance | HTMLButtonElement>(
-  'chipButton'
+  'chipButton',
 )
 const closeButton = useTemplateRef<ComponentPublicInstance | HTMLButtonElement>(
-  'closeButton'
+  'closeButton',
 )
 
 function focusButton(
-  control: ComponentPublicInstance | HTMLButtonElement | null
+  control: ComponentPublicInstance | HTMLButtonElement | null,
 ): void {
   const button =
     control instanceof HTMLButtonElement
@@ -276,14 +276,14 @@ watch(
     const control = value ? closeButton.value : chipButton.value
     focusButton(control)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(
   closeButton,
   (button) => {
     if (open.value) focusButton(button)
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 watch(tab, poll)
 
@@ -294,20 +294,23 @@ const docRows = computed<readonly (readonly [string, string])[]>(() => {
     [t(`${i18nKey}.schemaError`), state.schemaError ?? t(`${i18nKey}.none`)],
     [
       t(`${i18nKey}.schemaVersion`),
-      String(state.meta.schema_version ?? t(`${i18nKey}.none`))
+      String(state.meta.schema_version ?? t(`${i18nKey}.none`)),
     ],
     [
       t(`${i18nKey}.lastSequence`),
-      state.lastSeq === null ? t(`${i18nKey}.none`) : String(state.lastSeq)
+      state.lastSeq === null ? t(`${i18nKey}.none`) : String(state.lastSeq),
     ],
     [t(`${i18nKey}.tabId`), state.tabId ?? t(`${i18nKey}.none`)],
     [
       t(`${i18nKey}.nodes`),
-      `${state.nodeIds.length}: ${state.nodeIds.join(', ') || t(`${i18nKey}.none`)}`
+      `${state.nodeIds.length}: ${state.nodeIds.join(', ') || t(`${i18nKey}.none`)}`,
     ],
     [t(`${i18nKey}.links`), String(state.linkIds.length)],
     [t(`${i18nKey}.appliedOperationIds`), String(state.appliedOpIds.length)],
-    [t(`${i18nKey}.stampedRegisters`), String(Object.keys(state.stamps).length)]
+    [
+      t(`${i18nKey}.stampedRegisters`),
+      String(Object.keys(state.stamps).length),
+    ],
   ] as const
 })
 
@@ -322,8 +325,8 @@ const matchingEvents = computed<readonly DevEvent[]>(() =>
     (event) =>
       (scopeFilter.value === 'all' || event.scope === scopeFilter.value) &&
       (levelFilter.value === 'all' || event.level === levelFilter.value) &&
-      (kindFilter.value === 'all' || event.kind === kindFilter.value)
-  )
+      (kindFilter.value === 'all' || event.kind === kindFilter.value),
+  ),
 )
 
 interface LogRow {
@@ -344,7 +347,7 @@ const visibleLogRows = computed<readonly LogRow[]>(() =>
     .map((event) => {
       const detail = truncateDetail(
         stringifyDetail(event.detail),
-        MAX_RETAINED_DETAIL_CODE_POINTS
+        MAX_RETAINED_DETAIL_CODE_POINTS,
       )
       const allNodeIds = eventNodeIds(event)
       return {
@@ -352,9 +355,9 @@ const visibleLogRows = computed<readonly LogRow[]>(() =>
         detail,
         excerpt: truncateDetail(detail),
         nodeIds: allNodeIds.slice(0, MAX_NODE_ID_BUTTONS),
-        hiddenNodeIdCount: Math.max(0, allNodeIds.length - MAX_NODE_ID_BUTTONS)
+        hiddenNodeIdCount: Math.max(0, allNodeIds.length - MAX_NODE_ID_BUTTONS),
       }
-    })
+    }),
 )
 
 const level = defineModel<CrdtLogLevel>('level', { default: 'info' })
@@ -370,7 +373,7 @@ const scenario = shallowRef<MergeScenario>(mergeScenarios[0])
 const scenarioId = ref<string | undefined>(scenario.value.id)
 const scenarioOptions = mergeScenarios.map(({ id, title }) => ({
   name: title,
-  value: id
+  value: id,
 }))
 const simulation = shallowRef<MergeSimulation | null>(null)
 const NOTE_KEY = 'Comfy.Agent.CrdtDevPanel.note'
@@ -398,17 +401,17 @@ function run() {
 }
 
 const registerGroups = computed(() =>
-  simulation.value ? groupByRegister(simulation.value.entries) : []
+  simulation.value ? groupByRegister(simulation.value.entries) : [],
 )
 
 const lifecycle = computed(() =>
-  simulation.value ? nodeLifecycle(simulation.value.entries) : []
+  simulation.value ? nodeLifecycle(simulation.value.entries) : [],
 )
 
 function registerLine(entry: MergeTraceEntry): string {
   return t(`${i18nKey}.registerStamp`, {
     register: entry.registerLabel,
-    version: entry.stamp[0]
+    version: entry.stamp[0],
   })
 }
 
@@ -417,7 +420,7 @@ function lifecycleLine(row: NodeLifecycleRow): string {
     nodeId: row.nodeId,
     incarnation: row.incarnation,
     kind: row.entry.kind,
-    verdict: verdictLabel(row.entry)
+    verdict: verdictLabel(row.entry),
   })
 }
 
@@ -459,7 +462,7 @@ async function writeClipboard(text: string): Promise<boolean> {
   if (!ok) {
     reportError(new Error('Clipboard write failed'), {
       surface: 'agent',
-      errorType: 'crdt_dev_panel_clipboard_write_failed'
+      errorType: 'crdt_dev_panel_clipboard_write_failed',
     })
   }
   return ok
@@ -476,7 +479,7 @@ async function copyItem(key: string, text: string) {
 
 function itemCopyLabel(
   key: string,
-  idle: string = t(`${i18nKey}.copy`)
+  idle: string = t(`${i18nKey}.copy`),
 ): string {
   if (itemCopy.value?.key !== key) return idle
   return itemCopy.value.state === 'done'
@@ -493,7 +496,7 @@ function flashLogCopyState(ok: boolean) {
 async function copyLog() {
   try {
     flashLogCopyState(
-      await writeClipboard(stringifyDevEvents(matchingEvents.value))
+      await writeClipboard(stringifyDevEvents(matchingEvents.value)),
     )
   } catch {
     flashLogCopyState(false)
@@ -522,13 +525,13 @@ async function copyReport() {
       mergeTrace: simulation.value?.entries,
       mediaUiDiagnostics: collectCurrentMediaUiDiagnostics(),
       sources: reportSources.value,
-      ...(reportSources.value.workflow ? serializeActiveWorkflow() : {})
+      ...(reportSources.value.workflow ? serializeActiveWorkflow() : {}),
     })
     await copyCollectedReport(report)
   } catch (error) {
     reportError(error, {
       surface: 'agent',
-      errorType: 'crdt_dev_panel_report_copy_failed'
+      errorType: 'crdt_dev_panel_report_copy_failed',
     })
     reportCopyState.value = { status: 'failed', report: null }
   }
@@ -543,13 +546,13 @@ function collectCurrentMediaUiDiagnostics() {
       nodes: collectAllNodes(rootGraph),
       getNodeOutputs: (node) => nodeOutputStore.getNodeOutputs(node),
       getNodeImageUrls: (node) => nodeOutputStore.getNodeImageUrls(node),
-      root: document
+      root: document,
     })
   } catch (error) {
     reportError(error, {
       surface: 'agent',
       errorType: 'agent_crdt_media_ui_diagnostics_failed',
-      level: 'warning'
+      level: 'warning',
     })
     return undefined
   }
@@ -563,7 +566,7 @@ async function copyCollectedReport(report: string): Promise<void> {
   reportCopyState.value = { status: 'done' }
   reportCopyReset = setTimeout(
     () => (reportCopyState.value = { status: 'idle' }),
-    1600
+    1600,
   )
 }
 
@@ -577,7 +580,7 @@ function fallbackSnapshot(): CrdtDebugSnapshot {
     nodeIds: [],
     linkIds: [],
     appliedOpIds: [],
-    stamps: {}
+    stamps: {},
   }
 }
 
@@ -620,7 +623,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
       return [
         ...queueStore.runningTasks,
         ...queueStore.pendingTasks,
-        ...queueStore.historyTasks
+        ...queueStore.historyTasks,
       ].map((task) => task.jobId)
     }) ?? []
 
@@ -636,7 +639,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
       if (typeof counter !== 'number') return highest
       return highest === null ? counter : Math.max(highest, counter)
     },
-    null
+    null,
   )
   const activeWorkflow = read(() => useWorkflowStore().activeWorkflow)
 
@@ -658,7 +661,7 @@ function collectIdentifiers(crdt: CrdtDebugSnapshot): ReportIdentifiers {
     crdtLamport,
     clientId: read(() => api.clientId ?? null),
     deployEnv: read(() => resolveDeployEnv() ?? null),
-    backendUrl: read(() => `${api.api_host}${api.api_base}`) ?? 'unknown'
+    backendUrl: read(() => `${api.api_host}${api.api_base}`) ?? 'unknown',
   }
 }
 
@@ -678,8 +681,8 @@ const proxyTarget = computed(() => api.apiURL(''))
 const chipLabel = computed(() =>
   t(`${i18nKey}.chip`, {
     status: status.connected ? t(`${i18nKey}.live`) : t(`${i18nKey}.off`),
-    count: status.updatesApplied
-  })
+    count: status.updatesApplied,
+  }),
 )
 
 function stringifyDetail(detail: unknown): string {
@@ -716,9 +719,9 @@ function eventNodeIds(event: DevEvent): string[] {
   return [
     ...new Set(
       [...added, ...removed].filter(
-        (id): id is string => typeof id === 'string'
-      )
-    )
+        (id): id is string => typeof id === 'string',
+      ),
+    ),
   ]
 }
 
@@ -984,7 +987,7 @@ function fmtTime(at: number): string {
                 >
                   {{
                     t(`${i18nKey}.moreNodeIds`, {
-                      count: row.hiddenNodeIdCount
+                      count: row.hiddenNodeIdCount,
                     })
                   }}
                 </span>
@@ -1060,7 +1063,7 @@ function fmtTime(at: number): string {
               <div>
                 {{
                   t(`${i18nKey}.survivingNodes`, {
-                    count: simulation.survivingNodeIds.length
+                    count: simulation.survivingNodeIds.length,
                   })
                 }}:
                 {{

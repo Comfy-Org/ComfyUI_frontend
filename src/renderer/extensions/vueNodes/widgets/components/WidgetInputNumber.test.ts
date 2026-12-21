@@ -1,12 +1,12 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 import { app } from '@/scripts/app'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-import WidgetInputNumber from './WidgetInputNumber.vue'
 import { addControlledWidget } from './controlledWidgetFixture'
+import WidgetInputNumber from './WidgetInputNumber.vue'
 import { registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))
@@ -16,9 +16,9 @@ const variantStub = (name: string, testid: string) =>
     name,
     props: {
       widgetId: { type: String, required: true },
-      modelValue: { type: Number, default: 0 }
+      modelValue: { type: Number, default: 0 },
     },
-    template: `<div data-testid="${testid}" :data-model-value="String(modelValue)" :data-widget-id="widgetId" />`
+    template: `<div data-testid="${testid}" :data-model-value="String(modelValue)" :data-widget-id="widgetId" />`,
   })
 
 const WithControlStub = defineComponent({
@@ -26,28 +26,28 @@ const WithControlStub = defineComponent({
   props: {
     widgetId: { type: String, required: true },
     modelValue: { type: Number, default: 0 },
-    component: { type: Object, default: null }
+    component: { type: Object, default: null },
   },
   template:
-    '<div data-testid="widget-with-control" :data-model-value="String(modelValue)" />'
+    '<div data-testid="widget-with-control" :data-model-value="String(modelValue)" />',
 })
 
 const globalConfig = {
   stubs: {
     WidgetInputNumberInput: variantStub(
       'WidgetInputNumberInput',
-      'variant-input'
+      'variant-input',
     ),
     WidgetInputNumberSlider: variantStub(
       'WidgetInputNumberSlider',
-      'variant-slider'
+      'variant-slider',
     ),
     WidgetInputNumberGradientSlider: variantStub(
       'WidgetInputNumberGradientSlider',
-      'variant-gradient'
+      'variant-gradient',
     ),
-    WidgetWithControl: WithControlStub
-  }
+    WidgetWithControl: WithControlStub,
+  },
 }
 
 const makeWidget = (type: string): WidgetId =>
@@ -62,7 +62,7 @@ const makeControlledWidget = (): WidgetId => {
 const mount = (widgetId: WidgetId, modelValue = 0) =>
   render(WidgetInputNumber, {
     global: globalConfig,
-    props: { widgetId, modelValue }
+    props: { widgetId, modelValue },
   })
 
 describe('WidgetInputNumber variant selection', () => {
@@ -113,7 +113,7 @@ describe('WidgetInputNumber control-widget wrapping', () => {
     mount(makeWidget('slider'), 42)
     expect(screen.getByTestId('variant-slider')).toHaveAttribute(
       'data-model-value',
-      '42'
+      '42',
     )
   })
 
@@ -121,7 +121,7 @@ describe('WidgetInputNumber control-widget wrapping', () => {
     mount(makeControlledWidget(), 7)
     expect(screen.getByTestId('widget-with-control')).toHaveAttribute(
       'data-model-value',
-      '7'
+      '7',
     )
   })
 })

@@ -1,33 +1,37 @@
+import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia } from 'pinia'
-import { render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   UploadModelDialogContext,
-  UploadModelSuccess
+  UploadModelSuccess,
 } from '@/platform/assets/types/modelImport'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import {
   downloadModel,
   fetchModelMetadata,
-  openGatedRepoPage
+  openGatedRepoPage,
 } from '@/platform/workflowErrors/missingModel/missingModelDownload'
-import type {
-  MissingModelCandidate,
-  MissingModelViewModel
-} from '@/platform/workflowErrors/missingModel/types'
-import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import type {
+  MissingModelCandidate,
+  MissingModelViewModel,
+} from '@/platform/workflowErrors/missingModel/types'
 import { api } from '@/scripts/api'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
+const ROOT_GRAPH_ID = toRootGraphId('2e8c5a1f-6b3d-4f9e-a0c7-5d1b8e4f2a9c')
 const mockIsCloud = vi.hoisted(() => ({ value: true }))
 const mockIsDesktop = vi.hoisted(() => ({ value: false }))
 const mockShowUploadDialog = vi.hoisted(() => vi.fn())
@@ -36,20 +40,20 @@ const mockDownloadModel = vi.mocked(downloadModel)
 const mockFetchModelMetadata = vi.mocked(fetchModelMetadata)
 const mockOpenGatedRepoPage = vi.mocked(openGatedRepoPage)
 const mockRootGraph = vi.hoisted<{
-  value: Record<string, never> | null
+  value: { id: string } | null
 }>(() => ({ value: null }))
 const mockGetNodeByExecutionId = vi.hoisted(() => vi.fn())
 const mockApiListeners = vi.hoisted(
-  () => new Map<string, (event: CustomEvent) => void>()
+  () => new Map<string, (event: CustomEvent) => void>(),
 )
 type UploadModelContextResolver = () => UploadModelDialogContext | undefined
 const mockUploadContext = vi.hoisted(() => ({
-  resolver: undefined as UploadModelContextResolver | undefined
+  resolver: undefined as UploadModelContextResolver | undefined,
 }))
 const mockUploadCallbacks = vi.hoisted(() => ({
   onUploadSuccess: undefined as
     | ((result: UploadModelSuccess) => unknown)
-    | undefined
+    | undefined,
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -59,15 +63,14 @@ vi.mock<unknown>(import('@/scripts/app'), () => ({
     },
     get rootGraphOrUndefined() {
       return mockRootGraph.value
-    }
-  }
+    },
+  },
 }))
 
 vi.mock(import('@/scripts/api'))
 
 vi.mock<unknown>(import('@/utils/graphTraversalUtil'), () => ({
-  getActiveGraphNodeIds: vi.fn(() => new Set()),
-  getNodeByExecutionId: mockGetNodeByExecutionId
+  getNodeByExecutionId: mockGetNodeByExecutionId,
 }))
 
 vi.mock(import('@/platform/distribution/types'), () => ({
@@ -76,7 +79,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return mockIsDesktop.value
-  }
+  },
 }))
 
 vi.mock<unknown>(
@@ -84,7 +87,7 @@ vi.mock<unknown>(
   () => ({
     useModelUpload: (
       onUploadSuccess?: (result: UploadModelSuccess) => unknown,
-      uploadContext?: UploadModelDialogContext | UploadModelContextResolver
+      uploadContext?: UploadModelDialogContext | UploadModelContextResolver,
     ) => {
       mockUploadCallbacks.onUploadSuccess = onUploadSuccess
       mockUploadContext.resolver =
@@ -94,21 +97,21 @@ vi.mock<unknown>(
 
       return {
         isUploadButtonEnabled: { value: true },
-        showUploadDialog: mockShowUploadDialog
+        showUploadDialog: mockShowUploadDialog,
       }
-    }
-  })
+    },
+  }),
 )
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
     copied: ref(false),
-    copyToClipboard: mockCopyToClipboard
-  })
+    copyToClipboard: mockCopyToClipboard,
+  }),
 }))
 
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
-  spy: true
+  spy: true,
 })
 
 import MissingModelRow from './MissingModelRow.vue'
@@ -119,16 +122,16 @@ const i18n = createI18n({
   escapeParameter: true,
   messages: { en: enMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const TransitionCollapseStub = {
   name: 'TransitionCollapse',
-  template: '<div><slot /></div>'
+  template: '<div><slot /></div>',
 }
 
 function makeModel(
-  refs: MissingModelViewModel['referencingNodes']
+  refs: MissingModelViewModel['referencingNodes'],
 ): MissingModelViewModel {
   return {
     name: 'model.safetensors',
@@ -140,9 +143,9 @@ function makeModel(
       name: 'model.safetensors',
       directory: 'checkpoints',
       url: 'https://example.com/model.safetensors',
-      isMissing: true
+      isMissing: true,
     },
-    referencingNodes: refs
+    referencingNodes: refs,
   }
 }
 
@@ -152,7 +155,7 @@ function renderRow(
   isAssetSupported = true,
   directory: string | null = 'checkpoints',
   canCloudImport = true,
-  askAgentPort?: AskAgentPort
+  askAgentPort?: AskAgentPort,
 ) {
   const pinia = getActivePinia()!
 
@@ -162,15 +165,15 @@ function renderRow(
       directory,
       isAssetSupported,
       canCloudImport,
-      onLocateModel
+      onLocateModel,
     },
     global: {
       plugins: [pinia, i18n],
       provide: askAgentPort ? { [AskAgentPortKey]: askAgentPort } : {},
       stubs: {
-        TransitionCollapse: TransitionCollapseStub
-      }
-    }
+        TransitionCollapse: TransitionCollapseStub,
+      },
+    },
   })
 
   return { onLocateModel }
@@ -210,7 +213,7 @@ describe('MissingModelRow', () => {
     mockDownloadModel.mockResolvedValue(undefined)
     mockFetchModelMetadata.mockResolvedValue({
       fileSize: null,
-      gatedRepoUrl: null
+      gatedRepoUrl: null,
     })
   })
 
@@ -225,7 +228,7 @@ describe('MissingModelRow', () => {
         true,
         'checkpoints',
         true,
-        port
+        port,
       )
 
       const button = screen.getByTestId('missing-model-ask-agent')
@@ -243,13 +246,13 @@ describe('MissingModelRow', () => {
             expect.objectContaining({
               category: 'missing_model',
               message: expect.stringContaining(
-                'Missing model "model.safetensors" in checkpoints'
+                'Missing model "model.safetensors" in checkpoints',
               ),
               nodeId: '1',
-              nodeType: 'CheckpointLoaderSimple'
-            })
-          ]
-        })
+              nodeType: 'CheckpointLoaderSimple',
+            }),
+          ],
+        }),
       )
     })
 
@@ -260,7 +263,7 @@ describe('MissingModelRow', () => {
         true,
         'checkpoints',
         false,
-        agentPort()
+        agentPort(),
       )
 
       expect(screen.getByTestId('missing-model-ask-agent')).toBeInTheDocument()
@@ -275,7 +278,7 @@ describe('MissingModelRow', () => {
         true,
         'checkpoints',
         true,
-        agentPort()
+        agentPort(),
       )
 
       expect(screen.getByTestId('missing-model-download')).toBeInTheDocument()
@@ -289,7 +292,7 @@ describe('MissingModelRow', () => {
         true,
         'checkpoints',
         true,
-        agentPort()
+        agentPort(),
       )
 
       expect(screen.getByTestId('missing-model-import')).toBeInTheDocument()
@@ -304,7 +307,7 @@ describe('MissingModelRow', () => {
       renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
 
       expect(
-        screen.getByTestId('missing-model-ask-agent')
+        screen.getByTestId('missing-model-ask-agent'),
       ).toHaveAccessibleName('Ask agent about SD1.5/model.safetensors')
     })
 
@@ -316,7 +319,7 @@ describe('MissingModelRow', () => {
       renderRow(model, vi.fn(), true, 'checkpoints', true, agentPort())
 
       expect(
-        screen.getByTestId('missing-model-use-replacement')
+        screen.getByTestId('missing-model-use-replacement'),
       ).toBeInTheDocument()
       expect(screen.queryByTestId('missing-model-ask-agent')).toBeNull()
     })
@@ -361,7 +364,7 @@ describe('MissingModelRow', () => {
     renderRow(model)
 
     expect(mockFetchModelMetadata).toHaveBeenCalledWith(
-      'https://huggingface.co/comfy/test/resolve/main/model.safetensors'
+      'https://huggingface.co/comfy/test/resolve/main/model.safetensors',
     )
   })
 
@@ -380,9 +383,9 @@ describe('MissingModelRow', () => {
         {
           nodeId: '1',
           nodeLabel: 'CheckpointLoaderSimple',
-          widgetName: 'ckpt_name'
-        }
-      ]
+          widgetName: 'ckpt_name',
+        },
+      ],
     })
   })
 
@@ -392,13 +395,13 @@ describe('MissingModelRow', () => {
       vi.fn(),
       true,
       null,
-      false
+      false,
     )
 
     expect(screen.getByText('model.safetensors')).toBeInTheDocument()
     expect(screen.getByText('Unknown')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'CheckpointLoaderSimple' })
+      screen.getByRole('button', { name: 'CheckpointLoaderSimple' }),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull()
   })
@@ -411,15 +414,15 @@ describe('MissingModelRow', () => {
       filename: 'downloaded-model.safetensors',
       modelType: 'checkpoints',
       taskId: 'task-1',
-      status: 'processing'
+      status: 'processing',
     })
     await nextTick()
 
     expect(
-      store.importTaskIds['supported::checkpoints::model.safetensors']
+      store.importTaskIds['supported::checkpoints::model.safetensors'],
     ).toBe('task-1')
     expect(
-      screen.getByRole('progressbar', { name: 'Importing...' })
+      screen.getByRole('progressbar', { name: 'Importing...' }),
     ).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Importing...')
     expect(screen.getByText('downloaded-model.safetensors')).toBeInTheDocument()
@@ -427,16 +430,16 @@ describe('MissingModelRow', () => {
   })
 
   it('applies the completed imported model to every referencing node', async () => {
-    const graph = {}
+    const graph = { id: ROOT_GRAPH_ID }
     const firstWidget = {
       name: 'ckpt_name',
       value: 'old-first.safetensors',
-      callback: vi.fn()
+      callback: vi.fn(),
     }
     const secondWidget = {
       name: 'ckpt_name',
       value: 'old-second.safetensors',
-      callback: vi.fn()
+      callback: vi.fn(),
     }
     const firstSetDirtyCanvas = vi.fn()
     const secondSetDirtyCanvas = vi.fn()
@@ -445,13 +448,13 @@ describe('MissingModelRow', () => {
       if (nodeId === '1') {
         return {
           widgets: [firstWidget],
-          graph: { setDirtyCanvas: firstSetDirtyCanvas }
+          graph: { setDirtyCanvas: firstSetDirtyCanvas },
         }
       }
       if (nodeId === '2') {
         return {
           widgets: [secondWidget],
-          graph: { setDirtyCanvas: secondSetDirtyCanvas }
+          graph: { setDirtyCanvas: secondSetDirtyCanvas },
         }
       }
       return null
@@ -460,15 +463,15 @@ describe('MissingModelRow', () => {
     renderRow(
       makeModel([
         { nodeId: '1', widgetName: 'ckpt_name' },
-        { nodeId: '2', widgetName: 'ckpt_name' }
-      ])
+        { nodeId: '2', widgetName: 'ckpt_name' },
+      ]),
     )
 
     await mockUploadCallbacks.onUploadSuccess?.({
       filename: 'client-name.safetensors',
       modelType: 'checkpoints',
       taskId: 'task-1',
-      status: 'processing'
+      status: 'processing',
     })
     await nextTick()
 
@@ -482,9 +485,9 @@ describe('MissingModelRow', () => {
           bytes_total: 100,
           bytes_downloaded: 100,
           progress: 1,
-          status: 'completed'
-        }
-      })
+          status: 'completed',
+        },
+      }),
     )
 
     await waitFor(() => {
@@ -493,7 +496,7 @@ describe('MissingModelRow', () => {
     })
     expect(firstWidget.callback).toHaveBeenCalledWith('server-name.safetensors')
     expect(secondWidget.callback).toHaveBeenCalledWith(
-      'server-name.safetensors'
+      'server-name.safetensors',
     )
     expect(firstSetDirtyCanvas).toHaveBeenCalledWith(true, true)
     expect(secondSetDirtyCanvas).toHaveBeenCalledWith(true, true)
@@ -505,63 +508,68 @@ describe('MissingModelRow', () => {
     const secondWidget = { name: 'ckpt_name', value: 'model.safetensors' }
     const firstOnWidgetChanged = vi.fn()
     const secondOnWidgetChanged = vi.fn()
-    mockRootGraph.value = {}
+    mockRootGraph.value = { id: ROOT_GRAPH_ID }
     mockGetNodeByExecutionId.mockImplementation((_graph, nodeId) =>
       nodeId === '1'
         ? { widgets: [firstWidget], onWidgetChanged: firstOnWidgetChanged }
-        : { widgets: [secondWidget], onWidgetChanged: secondOnWidgetChanged }
+        : { widgets: [secondWidget], onWidgetChanged: secondOnWidgetChanged },
     )
     const model = makeModel([
       { nodeId: '1', widgetName: 'ckpt_name' },
-      { nodeId: '2', widgetName: 'ckpt_name' }
+      { nodeId: '2', widgetName: 'ckpt_name' },
     ])
     model.replacements = ['sub/model.safetensors', 'model_bf16.safetensors']
     const unrelated = {
       ...model.representative,
       nodeId: '3',
-      name: 'other.safetensors'
+      name: 'other.safetensors',
     }
     const store = useMissingModelStore()
-    store.setMissingModels([
+    store.setMissingModels(ROOT_GRAPH_ID, [
       { ...model.representative, nodeId: '1' },
       { ...model.representative, nodeId: '2' },
-      unrelated
+      unrelated,
     ])
     const recordedValues: string[][] = []
     useWorkflowStore().activeWorkflow = fromPartial({
       changeTracker: {
         captureCanvasState: () =>
-          recordedValues.push([firstWidget.value, secondWidget.value])
-      }
+          recordedValues.push([firstWidget.value, secondWidget.value]),
+      },
     })
     renderRow(model, vi.fn(), false, 'checkpoints')
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Use model_bf16.safetensors instead'
-      })
+        name: 'Use model_bf16.safetensors instead',
+      }),
     )
 
     expect([firstWidget.value, secondWidget.value]).toEqual([
       'model_bf16.safetensors',
-      'model_bf16.safetensors'
+      'model_bf16.safetensors',
     ])
-    expect(store.missingModelCandidates).toEqual([unrelated])
+    expect(store.missingModelCandidatesFor(ROOT_GRAPH_ID)).toEqual([unrelated])
     expect(recordedValues).toEqual([
-      ['model_bf16.safetensors', 'model_bf16.safetensors']
+      ['model_bf16.safetensors', 'model_bf16.safetensors'],
     ])
     expect(firstOnWidgetChanged.mock.calls).toEqual([
-      ['ckpt_name', 'model_bf16.safetensors', 'model.safetensors', firstWidget]
+      ['ckpt_name', 'model_bf16.safetensors', 'model.safetensors', firstWidget],
     ])
     expect(secondOnWidgetChanged.mock.calls).toEqual([
-      ['ckpt_name', 'model_bf16.safetensors', 'model.safetensors', secondWidget]
+      [
+        'ckpt_name',
+        'model_bf16.safetensors',
+        'model.safetensors',
+        secondWidget,
+      ],
     ])
   })
 
   it('locates the parent row directly when a cloud model has one reference', async () => {
     const user = userEvent.setup()
     const { onLocateModel } = renderRow(
-      makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
+      makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }]),
     )
 
     await user.click(screen.getByRole('button', { name: 'model.safetensors' }))
@@ -574,15 +582,15 @@ describe('MissingModelRow', () => {
     const { onLocateModel } = renderRow(
       makeModel([
         { nodeId: '1', widgetName: 'ckpt_name' },
-        { nodeId: '2', widgetName: 'ckpt_name' }
-      ])
+        { nodeId: '2', widgetName: 'ckpt_name' },
+      ]),
     )
 
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.queryAllByTestId('missing-model-locate')).toHaveLength(0)
 
     await user.click(
-      screen.getByRole('button', { name: 'Show referencing nodes' })
+      screen.getByRole('button', { name: 'Show referencing nodes' }),
     )
 
     const locateButtons = screen.getAllByTestId('missing-model-locate')
@@ -597,7 +605,7 @@ describe('MissingModelRow', () => {
     mockIsCloud.value = false
     const user = userEvent.setup()
     const { onLocateModel } = renderRow(
-      makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
+      makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }]),
     )
 
     await user.click(screen.getByRole('button', { name: 'model.safetensors' }))
@@ -612,7 +620,7 @@ describe('MissingModelRow', () => {
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(
-      screen.queryByTestId('missing-model-download')
+      screen.queryByTestId('missing-model-download'),
     ).not.toBeInTheDocument()
     expect(screen.queryByTestId('missing-model-import')).not.toBeInTheDocument()
   })
@@ -636,7 +644,7 @@ describe('MissingModelRow', () => {
 
     expect(screen.getByText('checkpoints · 14 GB')).toBeInTheDocument()
     expect(screen.getByTestId('missing-model-download')).toHaveTextContent(
-      'Download'
+      'Download',
     )
   })
 
@@ -647,7 +655,7 @@ describe('MissingModelRow', () => {
       'https://huggingface.co/bfl/FLUX.1/resolve/main/model.safetensors'
     mockFetchModelMetadata.mockResolvedValueOnce({
       fileSize: null,
-      gatedRepoUrl: 'https://huggingface.co/bfl/FLUX.1'
+      gatedRepoUrl: 'https://huggingface.co/bfl/FLUX.1',
     })
 
     renderRow(model, vi.fn(), false)
@@ -655,7 +663,7 @@ describe('MissingModelRow', () => {
 
     await waitFor(() => {
       expect(store.gatedRepoUrls[model.representative.url!]).toBe(
-        'https://huggingface.co/bfl/FLUX.1'
+        'https://huggingface.co/bfl/FLUX.1',
       )
     })
 
@@ -664,18 +672,18 @@ describe('MissingModelRow', () => {
     const gatedModelDownloadTooltip =
       'To download this gated model, sign in to Hugging Face and accept its license agreement.'
     const gatedAccess = screen.getByRole('link', {
-      name: 'Open Hugging Face repository for model.safetensors in a new tab'
+      name: 'Open Hugging Face repository for model.safetensors in a new tab',
     })
     expect(gatedAccess).toHaveAttribute(
       'href',
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
     expect(gatedAccess).toHaveAttribute('target', '_blank')
     expect(gatedAccess).toHaveAttribute('rel', 'noopener noreferrer')
 
     gatedAccess.focus()
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      gatedModelTooltip
+      gatedModelTooltip,
     )
     expect(gatedAccess).toHaveAccessibleDescription(gatedModelTooltip)
 
@@ -690,16 +698,16 @@ describe('MissingModelRow', () => {
       ...enMessages,
       g: {
         ...enMessages.g,
-        download: 'Visible download'
+        download: 'Visible download',
       },
       rightSidePanel: {
         ...enMessages.rightSidePanel,
         missingModels: {
           ...enMessages.rightSidePanel.missingModels,
           downloadModel: '{model} download action',
-          openHuggingFaceRepoNewTab: '{model} repository action in a new tab'
-        }
-      }
+          openHuggingFaceRepoNewTab: '{model} repository action in a new tab',
+        },
+      },
     })
     const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
     model.name = 'SD1.5/v1-5-pruned-emaonly.safetensors'
@@ -710,17 +718,17 @@ describe('MissingModelRow', () => {
     const store = useMissingModelStore()
     store.setGatedRepoUrl(
       model.representative.url,
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
     await nextTick()
 
     expect(screen.getByTestId('missing-model-download')).toHaveAccessibleName(
-      'SD1.5/v1-5-pruned-emaonly.safetensors download action'
+      'SD1.5/v1-5-pruned-emaonly.safetensors download action',
     )
     expect(
-      screen.getByTestId('missing-model-gated-access')
+      screen.getByTestId('missing-model-gated-access'),
     ).toHaveAccessibleName(
-      'SD1.5/v1-5-pruned-emaonly.safetensors repository action in a new tab'
+      'SD1.5/v1-5-pruned-emaonly.safetensors repository action in a new tab',
     )
   })
 
@@ -735,23 +743,23 @@ describe('MissingModelRow', () => {
     const store = useMissingModelStore()
     store.setGatedRepoUrl(
       model.representative.url,
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
     await nextTick()
 
     const gatedAccess = screen.getByRole('link', {
-      name: 'Open Hugging Face repository for model.safetensors in a new tab'
+      name: 'Open Hugging Face repository for model.safetensors in a new tab',
     })
     expect(gatedAccess).toHaveAttribute(
       'href',
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
     expect(gatedAccess).toHaveAttribute('target', '_blank')
     expect(gatedAccess).toHaveAttribute('rel', 'noopener noreferrer')
     expect(
       screen.queryByRole('button', {
-        name: /Open Hugging Face repository for model.safetensors/
-      })
+        name: /Open Hugging Face repository for model.safetensors/,
+      }),
     ).not.toBeInTheDocument()
     expect(mockOpenGatedRepoPage).not.toHaveBeenCalled()
   })
@@ -765,12 +773,12 @@ describe('MissingModelRow', () => {
     renderRow(model, vi.fn(), false)
     useMissingModelStore().setGatedRepoUrl(
       model.representative.url,
-      'https://example.com/untrusted'
+      'https://example.com/untrusted',
     )
     await nextTick()
 
     expect(
-      screen.queryByTestId('missing-model-gated-access')
+      screen.queryByTestId('missing-model-gated-access'),
     ).not.toBeInTheDocument()
     const download = screen.getByTestId('missing-model-download')
     expect(download).not.toHaveAttribute('aria-describedby')
@@ -782,7 +790,7 @@ describe('MissingModelRow', () => {
     const openModelAccessPage = vi.fn().mockResolvedValue(false)
     window.__comfyDesktop2 = {
       isRemote: () => false,
-      openModelAccessPage
+      openModelAccessPage,
     }
     const model = makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }])
     model.representative.url =
@@ -791,21 +799,21 @@ describe('MissingModelRow', () => {
     renderRow(model, vi.fn(), false)
     useMissingModelStore().setGatedRepoUrl(
       model.representative.url,
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
     await nextTick()
 
     await userEvent.click(
       screen.getByRole('button', {
-        name: 'Open Hugging Face repository for model.safetensors in the desktop app; may open in a new tab'
-      })
+        name: 'Open Hugging Face repository for model.safetensors in the desktop app; may open in a new tab',
+      }),
     )
 
     expect(openModelAccessPage).toHaveBeenCalledWith(
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
     expect(mockOpenGatedRepoPage).toHaveBeenCalledWith(
-      'https://huggingface.co/bfl/FLUX.1'
+      'https://huggingface.co/bfl/FLUX.1',
     )
   })
 
@@ -814,7 +822,7 @@ describe('MissingModelRow', () => {
       makeModel([{ nodeId: '1', widgetName: 'ckpt_name' }]),
       vi.fn(),
       true,
-      null
+      null,
     )
 
     expect(screen.getByText('Unknown')).toBeInTheDocument()
@@ -826,15 +834,15 @@ describe('MissingModelRow', () => {
     const { onLocateModel } = renderRow(
       makeModel([
         { nodeId: '1', widgetName: 'ckpt_name' },
-        { nodeId: '2', widgetName: 'ckpt_name' }
-      ])
+        { nodeId: '2', widgetName: 'ckpt_name' },
+      ]),
     )
 
     expect(screen.getByText('2')).toBeInTheDocument()
     expect(screen.queryAllByTestId('missing-model-locate')).toHaveLength(0)
 
     await user.click(
-      screen.getByRole('button', { name: 'Show referencing nodes' })
+      screen.getByRole('button', { name: 'Show referencing nodes' }),
     )
 
     const locateButtons = screen.getAllByTestId('missing-model-locate')
@@ -864,9 +872,9 @@ describe('MissingModelRow', () => {
       {
         name: 'model.safetensors',
         url: 'https://huggingface.co/comfy/test/resolve/main/model.safetensors',
-        directory: 'checkpoints'
+        directory: 'checkpoints',
       },
-      {}
+      {},
     )
   })
 
@@ -890,7 +898,7 @@ describe('MissingModelRow', () => {
         directory: 'checkpoints',
         progress: 0,
         status: 'downloading',
-        ...progress
+        ...progress,
       }
       for (const listener of progressListeners) listener(event)
     }
@@ -907,7 +915,7 @@ describe('MissingModelRow', () => {
       hostDownloadModel.mockReset().mockImplementation(async () => {
         emitHostProgress({
           id: `host-job-${hostDownloadModel.mock.calls.length}`,
-          status: 'pending'
+          status: 'pending',
         })
         return true
       })
@@ -920,7 +928,7 @@ describe('MissingModelRow', () => {
         onDownloadProgress: (listener) => {
           progressListeners.push(listener)
           return () => {}
-        }
+        },
       }
       useMissingModelDownloadStore().startTracking()
     })
@@ -931,37 +939,42 @@ describe('MissingModelRow', () => {
       await userEvent.click(screen.getByTestId('missing-model-download'))
       emitHostProgress({
         receivedBytes: 512 * 1024 * 1024,
-        totalBytes: 1024 * 1024 * 1024
+        totalBytes: 1024 * 1024 * 1024,
       })
       await nextTick()
 
       expect(hostDownloadModel).toHaveBeenCalledWith(
         hostUrl,
         'model.safetensors',
-        'checkpoints'
+        'checkpoints',
       )
       expect(
         screen.getByRole('progressbar', {
-          name: 'Downloading model.safetensors'
-        })
+          name: 'Downloading model.safetensors',
+        }),
       ).toHaveAttribute('aria-valuetext', '512 MB / 1 GB')
       expect(
-        screen.getByTestId('missing-model-download-progress')
+        screen.getByTestId('missing-model-download-progress'),
       ).toHaveTextContent(/^50%$/)
       expect(
-        screen.getByText('checkpoints · 512 MB / 1 GB')
+        screen.getByText('checkpoints · 512 MB / 1 GB'),
       ).toBeInTheDocument()
       expect(screen.queryByTestId('missing-model-download')).toBeNull()
     })
 
     it('marks the model downloaded and re-checks missing models once the download completes', async () => {
       const missingModelStore = useMissingModelStore()
-      missingModelStore.setMissingModels([
+      showGraphOnCanvas(
+        fromPartial<LGraph>({
+          rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID }),
+        }),
+      )
+      missingModelStore.setMissingModels(ROOT_GRAPH_ID, [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',
           directory: 'checkpoints',
-          isMissing: true
-        })
+          isMissing: true,
+        }),
       ])
       const refreshMissingModels = vi
         .spyOn(missingModelStore, 'refreshMissingModels')
@@ -974,26 +987,31 @@ describe('MissingModelRow', () => {
       await nextTick()
 
       expect(screen.getByTestId('missing-model-downloaded')).toHaveTextContent(
-        'Downloaded'
+        'Downloaded',
       )
       expect(refreshMissingModels).toHaveBeenCalledOnce()
     })
 
     it('offers Download again when the model is still missing after the re-check', async () => {
       const missingModelStore = useMissingModelStore()
-      missingModelStore.setMissingModels([
+      showGraphOnCanvas(
+        fromPartial<LGraph>({
+          rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID }),
+        }),
+      )
+      missingModelStore.setMissingModels(ROOT_GRAPH_ID, [
         fromPartial<MissingModelCandidate>({
           name: 'model.safetensors',
           directory: 'checkpoints',
-          isMissing: true
-        })
+          isMissing: true,
+        }),
       ])
       vi.spyOn(missingModelStore, 'refreshMissingModels').mockImplementation(
         async () => {
           missingModelStore.isRefreshingMissingModels = true
           await nextTick()
           missingModelStore.isRefreshingMissingModels = false
-        }
+        },
       )
       renderHostRow()
 
@@ -1013,15 +1031,15 @@ describe('MissingModelRow', () => {
       emitHostProgress({ status: 'error' })
       await userEvent.click(
         await screen.findByRole('button', {
-          name: 'Retry download for model.safetensors'
-        })
+          name: 'Retry download for model.safetensors',
+        }),
       )
 
       expect(hostDownloadModel).toHaveBeenCalledTimes(2)
       expect(
         screen.getByRole('progressbar', {
-          name: 'Downloading model.safetensors'
-        })
+          name: 'Downloading model.safetensors',
+        }),
       ).toBeVisible()
     })
 
@@ -1032,14 +1050,14 @@ describe('MissingModelRow', () => {
 
       await userEvent.click(
         await screen.findByRole('button', {
-          name: 'Pause download for model.safetensors'
-        })
+          name: 'Pause download for model.safetensors',
+        }),
       )
       emitHostProgress({ status: 'paused', receivedBytes: 1, totalBytes: 4 })
       await userEvent.click(
         await screen.findByRole('button', {
-          name: 'Resume download for model.safetensors'
-        })
+          name: 'Resume download for model.safetensors',
+        }),
       )
 
       expect(hostPauseDownload).toHaveBeenCalledWith('job-1')
@@ -1053,8 +1071,8 @@ describe('MissingModelRow', () => {
 
       await userEvent.click(
         await screen.findByRole('button', {
-          name: 'Cancel download for model.safetensors'
-        })
+          name: 'Cancel download for model.safetensors',
+        }),
       )
       emitHostProgress({ status: 'cancelled' })
 
@@ -1065,7 +1083,7 @@ describe('MissingModelRow', () => {
     it('offers no pause toggle on a host that cannot resume', async () => {
       window.__comfyDesktop2 = {
         ...window.__comfyDesktop2,
-        resumeDownload: undefined
+        resumeDownload: undefined,
       }
       renderHostRow()
       await userEvent.click(screen.getByTestId('missing-model-download'))

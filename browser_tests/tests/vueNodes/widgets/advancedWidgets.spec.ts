@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
@@ -30,13 +30,13 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
   async function getWidgetIndex(comfyPage: ComfyPage, widgetName: string) {
     const index = await comfyPage.page.evaluate((name) => {
       const node = window.app!.graph.nodes.find(
-        (node) => node.type === 'ModelSamplingFlux'
+        (node) => node.type === 'ModelSamplingFlux',
       )
       return node?.widgets?.findIndex((widget) => widget.name === name) ?? -1
     }, widgetName)
     expect(
       index,
-      `${widgetName} widget should exist on ModelSamplingFlux`
+      `${widgetName} widget should exist on ModelSamplingFlux`,
     ).toBeGreaterThanOrEqual(0)
     return index
   }
@@ -59,7 +59,7 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
   })
 
   test('should show advanced widgets when per-node toggle is clicked', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = getNode(comfyPage)
     const widgets = getWidgets(comfyPage)
@@ -82,7 +82,7 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
   })
 
   test('should suppress connected advanced widgets regardless of the advanced toggle', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = getNode(comfyPage)
     const maxShiftWidget = node.getByLabel('max_shift', { exact: true })
@@ -95,7 +95,7 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
     const primitive = await comfyPage.nodeOps.addNode(
       'PrimitiveFloat',
       {},
-      FLOAT_SOURCE_POSITION_LEFT_OF_NODE
+      FLOAT_SOURCE_POSITION_LEFT_OF_NODE,
     )
     const [target] =
       await comfyPage.nodeOps.getNodeRefsByType('ModelSamplingFlux')
@@ -106,13 +106,13 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
       .poll(() =>
         comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (node) => node.type === 'ModelSamplingFlux'
+            (node) => node.type === 'ModelSamplingFlux',
           )
           return (
             node?.inputs.find((input) => input.widget?.name === 'max_shift')
               ?.link ?? null
           )
-        })
+        }),
       )
       .not.toBeNull()
 
@@ -130,7 +130,7 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
   })
 
   test('should hide advanced footer button while collapsed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = getNode(comfyPage)
     const showAdvancedButton = node.getByText(SHOW_ADVANCED_INPUTS)
@@ -151,7 +151,7 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
   })
 
   test('should show advanced widgets when global setting is enabled', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = getNode(comfyPage)
     const widgets = getWidgets(comfyPage)
@@ -161,7 +161,7 @@ test.describe('Advanced Widget Visibility', { tag: '@vue-nodes' }, () => {
     // Enable the global setting
     await comfyPage.settings.setSetting(
       'Comfy.Node.AlwaysShowAdvancedWidgets',
-      true
+      true,
     )
 
     // All 4 widgets should now be visible
@@ -179,10 +179,10 @@ test.describe('Advanced socket-only input', { tag: '@vue-nodes' }, () => {
     const nodeRef = await comfyPage.nodeOps.addNode(
       'DevToolsNodeWithAdvancedSocketInput',
       {},
-      { x: 500, y: 200 }
+      { x: 500, y: 200 },
     )
     const node = comfyPage.vueNodes.getNodeByTitle(
-      'Node With Advanced Socket Input'
+      'Node With Advanced Socket Input',
     )
     const maskRow = comfyPage.vueNodes.getInputSlotRow(String(nodeRef.id), 1)
     const intRow = comfyPage.vueNodes.getInputSlotRow(String(nodeRef.id), 2)

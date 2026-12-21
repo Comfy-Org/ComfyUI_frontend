@@ -1,12 +1,11 @@
+import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
+import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { expect } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 
-import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
-import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
-
 // The assets sidebar's sort options live inside the settings popover and are
-// only rendered in cloud mode (`MediaAssetFilterBar.vue`:
-// `:show-sort-options="isCloud"`). We tag tests `@cloud` so they run against
+// rendered in cloud mode, or locally with server sort (covered by
+// `assets-server-sort.spec.ts`). We tag tests `@cloud` so they run against
 // the cloud Playwright project, and register `/api/assets` and
 // `/internal/files/input` route handlers as auto fixtures — Playwright runs
 // auto fixtures before the `comfyPage` fixture's internal `setup()`, so the
@@ -24,7 +23,7 @@ import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 const JOB_UUIDS: Record<string, string> = {
   'job-001': '00000000-0000-4000-a000-000000000001',
   'job-002': '00000000-0000-4000-a000-000000000002',
-  'job-003': '00000000-0000-4000-a000-000000000003'
+  'job-003': '00000000-0000-4000-a000-000000000003',
 }
 
 interface JobSpec {
@@ -37,7 +36,7 @@ interface JobSpec {
 const SPECS: JobSpec[] = [
   { id: 'job-001', filename: 'apple.png', createTime: 1000, durationSec: 5 },
   { id: 'job-002', filename: 'Zebra.png', createTime: 2000, durationSec: 10 },
-  { id: 'job-003', filename: 'Banana.png', createTime: 3000, durationSec: 3 }
+  { id: 'job-003', filename: 'Banana.png', createTime: 3000, durationSec: 3 },
 ]
 
 // 2 assets per job so outputCount > 1 and "See more outputs" renders.
@@ -57,7 +56,7 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
       preview_url: `/api/view?filename=${spec.id}_extra.png&type=output`,
       created_at: new Date(spec.createTime).toISOString(),
       updated_at: new Date(spec.createTime).toISOString(),
-      user_metadata: { executionTimeInSeconds: spec.durationSec }
+      user_metadata: { executionTimeInSeconds: spec.durationSec },
     },
     {
       id: `${spec.id}-asset-0`,
@@ -69,8 +68,8 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
       preview_url: `/api/view?filename=${spec.filename}&type=output`,
       created_at: new Date(spec.createTime + 1).toISOString(),
       updated_at: new Date(spec.createTime + 1).toISOString(),
-      user_metadata: { executionTimeInSeconds: spec.durationSec }
-    }
+      user_metadata: { executionTimeInSeconds: spec.durationSec },
+    },
   ]
 })
 
@@ -79,7 +78,7 @@ const CLOUD_ASSETS: Asset[] = SPECS.flatMap((spec) => {
 const NAME_BY_ID: Record<string, string> = {
   'job-001': 'apple',
   'job-002': 'Zebra',
-  'job-003': 'Banana'
+  'job-003': 'Banana',
 }
 
 async function expectAssetOrder(items: Locator, jobIds: string[]) {
@@ -103,13 +102,13 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify(makeAssetsResponse(CLOUD_ASSETS))
-        })
+          body: JSON.stringify(makeAssetsResponse(CLOUD_ASSETS)),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
+    { auto: true },
   ],
   stubInputFiles: [
     async ({ page }, use) => {
@@ -118,19 +117,19 @@ const test = comfyPageFixture.extend<{
         route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify([])
-        })
+          body: JSON.stringify([]),
+        }),
       )
       await use()
       await page.unroute(pattern)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   test('Settings menu exposes all six sort options in cloud mode', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -147,7 +146,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('Default order is newest first (descending create_time)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -173,13 +172,13 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('Name sorting orders output stacks in both grid and list views', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
     await tab.waitForAssets(SPECS.length)
     await expect(
-      comfyPage.page.getByRole('button', { name: 'See more outputs' })
+      comfyPage.page.getByRole('button', { name: 'See more outputs' }),
     ).toHaveCount(SPECS.length)
 
     await tab.openSettingsMenu()
@@ -198,7 +197,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('"Longest first" puts the slowest job at the top', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -214,7 +213,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('"Fastest first" puts the quickest job at the top', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()
@@ -230,7 +229,7 @@ test.describe('Assets sidebar - sort options', { tag: '@cloud' }, () => {
   })
 
   test('Sort persists when the search input is edited', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const tab = comfyPage.menu.assetsTab
     await tab.open()

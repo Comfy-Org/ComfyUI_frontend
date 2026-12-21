@@ -13,7 +13,7 @@ export const load3dTest = comfyPageFixture.extend<{
 
     const node = comfyPage.vueNodes.getNodeLocator('1')
     await use(new Load3DHelper(node))
-  }
+  },
 })
 
 export const load3dViewerTest = load3dTest.extend<{
@@ -21,5 +21,5 @@ export const load3dViewerTest = load3dTest.extend<{
 }>({
   viewer: async ({ comfyPage }, use) => {
     await use(new Load3DViewerHelper(comfyPage.page))
-  }
+  },
 })

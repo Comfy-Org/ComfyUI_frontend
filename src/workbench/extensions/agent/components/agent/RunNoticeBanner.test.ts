@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { i18n } from '@/i18n'
@@ -13,7 +13,7 @@ function mount({
   expanded = false,
   genericNoticeReady = false,
   hideIntro = false,
-  context
+  context,
 }: {
   workflowName?: string
   expanded?: boolean
@@ -27,9 +27,9 @@ function mount({
       workflowName,
       genericNoticeReady,
       hideIntro,
-      context
+      context,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -41,7 +41,7 @@ describe('RunNoticeBanner', () => {
   it('P7-01: renders no bound-workflow edit card and never writes dismissal storage when intro is hidden', async () => {
     const { rerender } = mount({
       workflowName: '3d_hunyuan-v2.1',
-      hideIntro: true
+      hideIntro: true,
     })
 
     expect(screen.queryByRole('note')).toBeNull()
@@ -50,7 +50,7 @@ describe('RunNoticeBanner', () => {
     await rerender({
       workflowName: '3d_hunyuan-v2.1',
       hideIntro: true,
-      genericNoticeReady: true
+      genericNoticeReady: true,
     })
 
     expect(screen.queryByRole('note')).toBeNull()
@@ -65,12 +65,12 @@ describe('RunNoticeBanner', () => {
 
       await rerender({
         expanded,
-        genericNoticeReady: true
+        genericNoticeReady: true,
       })
       expect(screen.getByRole('note')).toHaveTextContent(
-        i18n.global.t(expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice')
+        i18n.global.t(expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice'),
       )
-    }
+    },
   )
 
   it('hides the notice and persists the dismissal when X is clicked', async () => {
@@ -91,14 +91,14 @@ describe('RunNoticeBanner', () => {
     const { rerender, emitted } = mount({
       workflowName: 'portrait',
       genericNoticeReady: true,
-      context: 'mismatch'
+      context: 'mismatch',
     })
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
+      i18n.global.t('agent.viewingDifferentWorkflow'),
     )
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Show target workflow: portrait' })
+      screen.getByRole('button', { name: 'Show target workflow: portrait' }),
     )
     expect(emitted('showTarget')).toHaveLength(1)
 
@@ -111,13 +111,13 @@ describe('RunNoticeBanner', () => {
     localStorage.setItem(STORAGE_KEY, 'true')
     const { emitted } = mount({ context: 'unavailable' })
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.targetWorkflowUnavailable')
+      i18n.global.t('agent.targetWorkflowUnavailable'),
     )
     expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
     await userEvent.click(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.startNewChat')
-      })
+        name: i18n.global.t('agent.startNewChat'),
+      }),
     )
     expect(emitted('newChat')).toHaveLength(1)
   })
@@ -126,25 +126,25 @@ describe('RunNoticeBanner', () => {
     const view = mount({
       workflowName: 'portrait',
       genericNoticeReady: true,
-      hideIntro: true
+      hideIntro: true,
     })
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
     await view.rerender({
       workflowName: 'portrait',
       hideIntro: true,
-      context: 'mismatch'
+      context: 'mismatch',
     })
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.viewingDifferentWorkflow')
+      i18n.global.t('agent.viewingDifferentWorkflow'),
     )
     await view.rerender({
       workflowName: undefined,
       genericNoticeReady: true,
       hideIntro: false,
-      context: undefined
+      context: undefined,
     })
     expect(screen.getByRole('note')).toHaveTextContent(
-      i18n.global.t('agent.runNotice')
+      i18n.global.t('agent.runNotice'),
     )
   })
 })

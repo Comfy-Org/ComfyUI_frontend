@@ -1,15 +1,15 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   PARTNER_NODE_REUSE_MIN_REMAINING_MS,
-  createPartnerNodeTokenSource
+  createPartnerNodeTokenSource,
 } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
 import type { PartnerNodeTokenTarget } from '@/platform/auth/partnerNode/partnerNodeTokenSource'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const MINT_URL = 'https://cloud.test/api/auth/token'
@@ -19,7 +19,7 @@ const MINUTE = 60 * 1000
 
 function mintResponse(
   token: string,
-  { workspaceId = 'ws-a', lifetimeMs = 90 * MINUTE } = {}
+  { workspaceId = 'ws-a', lifetimeMs = 90 * MINUTE } = {},
 ) {
   return Response.json({
     token,
@@ -27,7 +27,7 @@ function mintResponse(
     user_id: 'uid-1',
     workspace: { id: workspaceId, name: 'Team', type: 'team' },
     role: 'owner',
-    permissions: []
+    permissions: [],
   })
 }
 
@@ -35,23 +35,23 @@ function setup() {
   let now = NOW
   const source = createPartnerNodeTokenSource({
     apiUrl: (route) => `https://cloud.test/api${route}`,
-    now: () => now
+    now: () => now,
   })
   return {
     source,
     advance: (ms: number) => {
       now += ms
-    }
+    },
   }
 }
 
 const target = (
-  overrides: Partial<PartnerNodeTokenTarget> = {}
+  overrides: Partial<PartnerNodeTokenTarget> = {},
 ): PartnerNodeTokenTarget => ({
   ownerUid: 'user-a',
   workspaceId: 'ws-a',
   credential: async () => 'firebase-id-token',
-  ...overrides
+  ...overrides,
 })
 
 describe('createPartnerNodeTokenSource', () => {
@@ -64,31 +64,31 @@ describe('createPartnerNodeTokenSource', () => {
     const [request] = fetchRequests(MINT_URL)
     expect(request.method).toBe('POST')
     expect(request.headers.get('Authorization')).toBe(
-      'Bearer firebase-id-token'
+      'Bearer firebase-id-token',
     )
     expect(JSON.parse(String(request.body))).toEqual({
       workspace_id: 'ws-a',
-      resource: 'partner-node'
+      resource: 'partner-node',
     })
   })
 
   it.for([
     {
       name: 'an HTTP refusal',
-      respond: () => Response.json({ message: 'no' }, { status: 403 })
+      respond: () => Response.json({ message: 'no' }, { status: 403 }),
     },
     {
       name: 'a malformed body',
-      respond: () => Response.json({ unexpected: true })
+      respond: () => Response.json({ unexpected: true }),
     },
     {
       name: 'a token for another workspace',
-      respond: () => mintResponse('pn-other', { workspaceId: 'ws-b' })
+      respond: () => mintResponse('pn-other', { workspaceId: 'ws-b' }),
     },
     {
       name: 'a token that has already expired',
-      respond: () => mintResponse('pn-expired', { lifetimeMs: 0 })
-    }
+      respond: () => mintResponse('pn-expired', { lifetimeMs: 0 }),
+    },
   ])('yields no token after $name and reports it', async ({ respond }) => {
     respondToFetch(MINT_URL, respond)
     const { source } = setup()
@@ -98,7 +98,7 @@ describe('createPartnerNodeTokenSource', () => {
       surface: 'auth',
       errorType: 'failure_minting_partner_node_token',
       level: 'warning',
-      tags: expect.any(Object)
+      tags: expect.any(Object),
     })
   })
 
@@ -106,7 +106,7 @@ describe('createPartnerNodeTokenSource', () => {
     const { source } = setup()
 
     await expect(
-      source.tokenFor(target({ credential: async () => undefined }))
+      source.tokenFor(target({ credential: async () => undefined })),
     ).resolves.toBeUndefined()
     expect(fetchRequests(MINT_URL)).toHaveLength(0)
   })
@@ -118,7 +118,7 @@ describe('createPartnerNodeTokenSource', () => {
     const tokens = await Promise.all([
       source.tokenFor(target()),
       source.tokenFor(target()),
-      source.tokenFor(target())
+      source.tokenFor(target()),
     ])
 
     expect(tokens).toEqual(['pn-1', 'pn-1', 'pn-1'])
@@ -147,12 +147,12 @@ describe('createPartnerNodeTokenSource', () => {
 
     await source.tokenFor(target({ workspaceId: 'ws-a' }))
     await expect(
-      source.tokenFor(target({ workspaceId: 'ws-b' }))
+      source.tokenFor(target({ workspaceId: 'ws-b' })),
     ).resolves.toBe('pn-ws-b')
 
     expect(fetchRequests(REVOKE_URL)).toHaveLength(0)
     await expect(
-      source.tokenFor(target({ workspaceId: 'ws-a' }))
+      source.tokenFor(target({ workspaceId: 'ws-a' })),
     ).resolves.toBe('pn-ws-a')
     expect(fetchRequests(MINT_URL)).toHaveLength(2)
   })
@@ -200,8 +200,8 @@ describe('createPartnerNodeTokenSource', () => {
     await expect(pending).resolves.toBeUndefined()
     await vi.waitFor(() =>
       expect(
-        fetchRequests(REVOKE_URL).map((r) => r.headers.get('Authorization'))
-      ).toEqual(['Bearer pn-late'])
+        fetchRequests(REVOKE_URL).map((r) => r.headers.get('Authorization')),
+      ).toEqual(['Bearer pn-late']),
     )
   })
 
@@ -217,7 +217,7 @@ describe('createPartnerNodeTokenSource', () => {
       surface: 'auth',
       errorType: 'failure_revoking_partner_node_sessions',
       level: 'warning',
-      tags: { reason: 'http', status: 500 }
+      tags: { reason: 'http', status: 500 },
     })
   })
 
@@ -243,13 +243,13 @@ describe('createPartnerNodeTokenSource', () => {
       {
         name: 'an ingest that refuses the sign-in',
         credential: 'firebase-id-token',
-        expected: ['Bearer firebase-id-token', 'Bearer pn-1']
+        expected: ['Bearer firebase-id-token', 'Bearer pn-1'],
       },
       {
         name: 'no sign-in credential',
         credential: undefined,
-        expected: ['Bearer pn-1']
-      }
+        expected: ['Bearer pn-1'],
+      },
     ])(
       'falls back to the held token with $name',
       async ({ credential, expected }) => {
@@ -259,9 +259,9 @@ describe('createPartnerNodeTokenSource', () => {
           'Bearer firebase-id-token'
             ? Response.json(
                 { code: 'auth_type_not_allowed', message: 'no' },
-                { status: 403 }
+                { status: 403 },
               )
-            : new Response(null, { status: 204 })
+            : new Response(null, { status: 204 }),
         )
         const { source } = setup()
         await source.tokenFor(target())
@@ -270,7 +270,7 @@ describe('createPartnerNodeTokenSource', () => {
 
         expect(revokeBearers()).toEqual(expected)
         expect(reportError).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
@@ -279,15 +279,15 @@ describe('createPartnerNodeTokenSource', () => {
         respond: () =>
           Response.json(
             { code: 'csrf_invalid', message: 'no' },
-            { status: 403 }
+            { status: 403 },
           ),
-        tags: { reason: 'http', status: 403 }
+        tags: { reason: 'http', status: 403 },
       },
       {
         name: 'a network failure',
         respond: () => Promise.reject(new TypeError('offline')),
-        tags: { reason: 'network' }
-      }
+        tags: { reason: 'network' },
+      },
     ])(
       'reports $name once without throwing or falling back',
       async ({ respond, tags }) => {
@@ -297,7 +297,7 @@ describe('createPartnerNodeTokenSource', () => {
         await source.tokenFor(target())
 
         await expect(
-          source.revokeLogin('firebase-id-token')
+          source.revokeLogin('firebase-id-token'),
         ).resolves.toBeUndefined()
 
         expect(revokeBearers()).toEqual(['Bearer firebase-id-token'])
@@ -306,9 +306,9 @@ describe('createPartnerNodeTokenSource', () => {
           surface: 'auth',
           errorType: 'failure_revoking_partner_node_sessions',
           level: 'warning',
-          tags
+          tags,
         })
-      }
+      },
     )
   })
 })

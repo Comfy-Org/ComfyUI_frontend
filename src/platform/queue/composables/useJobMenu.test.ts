@@ -1,29 +1,28 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useDialogService } from '@/services/dialogService'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
 import { describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useDialogService } from '@/services/dialogService'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -37,25 +36,25 @@ vi.mock(import('@/base/common/downloadUtil'), () => ({
       return downloadFileMock(url)
     }
     return downloadFileMock(url, filename)
-  }
+  },
 }))
 
 const copyToClipboardMock = vi.fn()
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
     copied: ref(false),
-    copyToClipboard: (text: string) => copyToClipboardMock(text)
-  })
+    copyToClipboard: (text: string) => copyToClipboardMock(text),
+  }),
 }))
 
 vi.mock(import('@/i18n'))
 
 const askAgentPortMock = {
   canAskAgent: ref(true),
-  askAgentAboutIssues: vi.fn(async () => {})
+  askAgentAboutIssues: vi.fn(async () => {}),
 }
 vi.mock(import('@/platform/workflowErrors/askAgentPort'), () => ({
-  useAskAgentPort: () => askAgentPortMock
+  useAskAgentPort: () => askAgentPortMock,
 }))
 
 let settingStoreMock: ReturnType<typeof useSettingStore>
@@ -74,10 +73,10 @@ vi.mock(import('@/services/dialogService'))
 
 const litegraphServiceMock = {
   addNodeOnGraph: vi.fn(),
-  getCanvasCenter: vi.fn()
+  getCanvasCenter: vi.fn(),
 }
 vi.mock<unknown>(import('@/services/litegraphService'), () => ({
-  useLitegraphService: () => litegraphServiceMock
+  useLitegraphService: () => litegraphServiceMock,
 }))
 
 let nodeDefStoreMock: ReturnType<typeof useNodeDefStore>
@@ -86,19 +85,20 @@ let queueStoreMock: ReturnType<typeof useQueueStore>
 
 const getJobWorkflowMock = vi.fn()
 vi.mock(import('@/platform/queue/services/jobOutputCache'), () => ({
-  getJobWorkflow: (jobId: string) => getJobWorkflowMock(jobId)
+  getJobWorkflow: (jobId: string) => getJobWorkflowMock(jobId),
 }))
 
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+
+import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import {
   frozenProject,
   listProjectsAtLimit,
-  listProjectsByRole
+  listProjectsByRole,
 } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 type MockTaskRef = Record<string, unknown>
 
@@ -107,7 +107,7 @@ type TestJobListItem = Omit<JobListItem, 'taskRef'> & {
 }
 
 const createJobItem = (
-  overrides: Partial<TestJobListItem> = {}
+  overrides: Partial<TestJobListItem> = {},
 ): JobListItem => ({
   id: overrides.id ?? 'job-1',
   title: overrides.title ?? 'Test job',
@@ -121,7 +121,7 @@ const createJobItem = (
   progressTotalPercent: overrides.progressTotalPercent,
   runningNodeName: overrides.runningNodeName,
   executionTimeMs: overrides.executionTimeMs,
-  computeHours: overrides.computeHours
+  computeHours: overrides.computeHours,
 })
 
 let currentItem: Ref<JobListItem | null>
@@ -151,8 +151,8 @@ describe('useJobMenu', () => {
       (filename, data) =>
         fromPartial<ReturnType<typeof workflowStoreMock.createTemporary>>({
           filename: filename ?? 'Untitled',
-          content: JSON.stringify(data)
-        })
+          content: JSON.stringify(data),
+        }),
     )
     vi.mocked(queueStoreMock.update).mockResolvedValue(undefined)
     vi.mocked(queueStoreMock.delete).mockResolvedValue(undefined)
@@ -160,7 +160,7 @@ describe('useJobMenu', () => {
     nodeDefStoreMock.nodeDefsByName = {
       LoadImage: fromPartial<ComfyNodeDefImpl>({ name: 'LoadImage' }),
       LoadVideo: fromPartial<ComfyNodeDefImpl>({ name: 'LoadVideo' }),
-      LoadAudio: fromPartial<ComfyNodeDefImpl>({ name: 'LoadAudio' })
+      LoadAudio: fromPartial<ComfyNodeDefImpl>({ name: 'LoadAudio' }),
     }
     // Default: no workflow available via lazy loading
     getJobWorkflowMock.mockResolvedValue(undefined)
@@ -182,14 +182,14 @@ describe('useJobMenu', () => {
     expect(getJobWorkflowMock).toHaveBeenCalledWith('55')
     expect(workflowStoreMock.createTemporary).toHaveBeenCalledWith(
       'Job 55.json',
-      workflow
+      workflow,
     )
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       {
         filename: 'Job 55.json',
-        content: JSON.stringify(workflow)
+        content: JSON.stringify(workflow),
       },
-      { initiator: 'user', opening: 'brought_in' }
+      { initiator: 'user', opening: 'brought_in' },
     )
   })
 
@@ -202,8 +202,8 @@ describe('useJobMenu', () => {
     expect(useToast().toasts).toEqual([
       expect.objectContaining({
         kind: 'warning',
-        description: 'queue.jobMenu.noWorkflowData'
-      })
+        description: 'queue.jobMenu.noWorkflowData',
+      }),
     ])
     expect(workflowStoreMock.createTemporary).not.toHaveBeenCalled()
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
@@ -215,7 +215,7 @@ describe('useJobMenu', () => {
     getJobWorkflowMock.mockResolvedValue(workflow)
     const loadError = new Error('configure() failed: malformed widget')
     vi.mocked(useWorkflowService().openWorkflow).mockRejectedValueOnce(
-      loadError
+      loadError,
     )
     setCurrentItem(createJobItem({ id: '77' }))
 
@@ -224,8 +224,8 @@ describe('useJobMenu', () => {
     expect(useDialogService().showErrorDialog).toHaveBeenCalledWith(
       loadError,
       expect.objectContaining({
-        reportType: 'queueOpenWorkflowError'
-      })
+        reportType: 'queueOpenWorkflowError',
+      }),
     )
   })
 
@@ -266,15 +266,15 @@ describe('useJobMenu', () => {
 
       expect(api.cancelJob).toHaveBeenCalledWith('job-1')
       expect(queueStoreMock.update).toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     {
       cancelled: true,
-      resolved: [{ phase: 'resolved', outcome: 'cancelled' }]
+      resolved: [{ phase: 'resolved', outcome: 'cancelled' }],
     },
-    { cancelled: false, resolved: [] }
+    { cancelled: false, resolved: [] },
   ])(
     'settles pending Run timing only when Cancel is confirmed ($cancelled)',
     async ({ cancelled: canceled, resolved }) => {
@@ -291,9 +291,9 @@ describe('useJobMenu', () => {
 
       expect(emit.mock.calls.map(([event]) => event)).toEqual([
         expect.objectContaining({ phase: 'started' }),
-        ...resolved.map((event) => expect.objectContaining(event))
+        ...resolved.map((event) => expect.objectContaining(event)),
       ])
-    }
+    },
   )
 
   it('offers Cancel job, not Remove job, for a held job and cancels it', async () => {
@@ -338,7 +338,7 @@ describe('useJobMenu', () => {
         stage: 'cancelled',
         outcome: 'success',
         source: 'menu',
-        job_count: 1
+        job_count: 1,
       })
     })
 
@@ -353,12 +353,12 @@ describe('useJobMenu', () => {
 
         expect(api.cancelJob).toHaveBeenCalledWith('job-1')
         expect(trackBillingEvent).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it.for([
       ['the server dispatched no cancel', { cancelled: false }],
-      ['the response body is not a cancel response', undefined]
+      ['the response body is not a cancel response', undefined],
     ] as const)(
       'reports nothing for a held job when %s',
       async ([, response]) => {
@@ -372,7 +372,7 @@ describe('useJobMenu', () => {
         expect(api.cancelJob).toHaveBeenCalledWith('job-1')
         expect(queueStoreMock.update).toHaveBeenCalled()
         expect(trackBillingEvent).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('reports nothing when the held job cancel fails', async () => {
@@ -388,7 +388,7 @@ describe('useJobMenu', () => {
 
     it.for([
       ['with budget hard caps off', true, false],
-      ['off Cloud', false, true]
+      ['off Cloud', false, true],
     ] as const)(
       'reports nothing for a held job cancelled %s',
       async ([, isCloud, hardCapsEnabled]) => {
@@ -403,7 +403,7 @@ describe('useJobMenu', () => {
 
         expect(api.cancelJob).toHaveBeenCalledWith('job-1')
         expect(trackBillingEvent).not.toHaveBeenCalled()
-      }
+      },
     )
   })
 
@@ -419,7 +419,7 @@ describe('useJobMenu', () => {
 
   it('propagates cancel failures from the API', async () => {
     vi.mocked(api.cancelJob).mockRejectedValueOnce(
-      new Error('Failed to cancel job')
+      new Error('Failed to cancel job'),
     )
     const { cancelJob } = mountJobMenu()
     setCurrentItem(createJobItem({ state: 'running' }))
@@ -437,9 +437,9 @@ describe('useJobMenu', () => {
       createJobItem({
         state: 'failed',
         taskRef: {
-          errorMessage: 'Something went wrong'
-        }
-      })
+          errorMessage: 'Something went wrong',
+        },
+      }),
     )
 
     await nextTick()
@@ -460,7 +460,7 @@ describe('useJobMenu', () => {
       exception_type: 'RuntimeError',
       traceback: ['line 1', 'line 2'],
       current_inputs: {},
-      current_outputs: {}
+      current_outputs: {},
     }
     const { jobMenuEntries } = mountJobMenu()
     setCurrentItem(
@@ -469,9 +469,9 @@ describe('useJobMenu', () => {
         taskRef: {
           errorMessage: 'CUDA out of memory',
           executionError,
-          createTime: 12345
-        }
-      })
+          createTime: 12345,
+        },
+      }),
     )
 
     await nextTick()
@@ -480,7 +480,7 @@ describe('useJobMenu', () => {
 
     expect(useDialogService().showExecutionErrorDialog).toHaveBeenCalledTimes(1)
     expect(useDialogService().showExecutionErrorDialog).toHaveBeenCalledWith(
-      executionError
+      executionError,
     )
     expect(useDialogService().showErrorDialog).not.toHaveBeenCalled()
   })
@@ -491,9 +491,9 @@ describe('useJobMenu', () => {
       createJobItem({
         state: 'failed',
         taskRef: {
-          errorMessage: 'Job failed with error'
-        }
-      })
+          errorMessage: 'Job failed with error',
+        },
+      }),
     )
 
     await nextTick()
@@ -503,7 +503,7 @@ describe('useJobMenu', () => {
     expect(useDialogService().showExecutionErrorDialog).not.toHaveBeenCalled()
     expect(useDialogService().showErrorDialog).toHaveBeenCalledExactlyOnceWith(
       new Error('Job failed with error'),
-      { reportType: 'queueJobError' }
+      { reportType: 'queueJobError' },
     )
   })
 
@@ -513,8 +513,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'failed',
-        taskRef: { jobId: 'job-9', errorMessage: 'CUDA out of memory' }
-      })
+        taskRef: { jobId: 'job-9', errorMessage: 'CUDA out of memory' },
+      }),
     )
 
     await nextTick()
@@ -523,7 +523,7 @@ describe('useJobMenu', () => {
     await runCommand(findActionEntry(jobMenuEntries.value, 'ask-agent'))
 
     await vi.waitFor(() =>
-      expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalled()
+      expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalled(),
     )
     expect(askAgentPortMock.askAgentAboutIssues).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -531,11 +531,11 @@ describe('useJobMenu', () => {
         problems: [
           expect.objectContaining({
             jobId: 'job-9',
-            message: 'CUDA out of memory'
-          })
-        ]
+            message: 'CUDA out of memory',
+          }),
+        ],
       }),
-      expect.objectContaining({ beforeAttach: expect.any(Function) })
+      expect.objectContaining({ beforeAttach: expect.any(Function) }),
     )
   })
 
@@ -554,8 +554,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'failed',
-        taskRef: { errorMessage: undefined }
-      })
+        taskRef: { errorMessage: undefined },
+      }),
     )
 
     await nextTick()
@@ -577,7 +577,7 @@ describe('useJobMenu', () => {
       filename: 'foo.png',
       widget: 'image',
       type: 'output',
-      expectedWidgetValue: 'bar/foo.png [output]'
+      expectedWidgetValue: 'bar/foo.png [output]',
     },
     {
       label: 'video output',
@@ -586,7 +586,7 @@ describe('useJobMenu', () => {
       filename: 'foo.mp4',
       widget: 'file',
       type: 'output',
-      expectedWidgetValue: 'bar/foo.mp4 [output]'
+      expectedWidgetValue: 'bar/foo.mp4 [output]',
     },
     {
       label: 'audio output',
@@ -595,7 +595,7 @@ describe('useJobMenu', () => {
       filename: 'foo.wav',
       widget: 'audio',
       type: 'output',
-      expectedWidgetValue: 'bar/foo.wav [output]'
+      expectedWidgetValue: 'bar/foo.wav [output]',
     },
     {
       label: 'temp image',
@@ -605,7 +605,7 @@ describe('useJobMenu', () => {
       widget: 'image',
       type: 'temp',
       // TODO(#14356): Missing-media detection cannot yet verify [temp] paths.
-      expectedWidgetValue: 'bar/foo.png [temp]'
+      expectedWidgetValue: 'bar/foo.png [temp]',
     },
     {
       label: 'image output with a missing type',
@@ -614,8 +614,8 @@ describe('useJobMenu', () => {
       filename: 'foo.png',
       widget: 'image',
       type: '',
-      expectedWidgetValue: 'bar/foo.png [output]'
-    }
+      expectedWidgetValue: 'bar/foo.png [output]',
+    },
   ] as const
 
   it.for(previewCases)(
@@ -626,12 +626,12 @@ describe('useJobMenu', () => {
       filename,
       widget,
       type,
-      expectedWidgetValue
+      expectedWidgetValue,
     }) => {
       const widgetCallback = vi.fn()
       const node = {
         widgets: [{ name: widget, value: null, callback: widgetCallback }],
-        graph: { setDirtyCanvas: vi.fn() }
+        graph: { setDirtyCanvas: vi.fn() },
       }
       litegraphServiceMock.addNodeOnGraph.mockReturnValueOnce(node)
       const { jobMenuEntries } = mountJobMenu()
@@ -640,13 +640,13 @@ describe('useJobMenu', () => {
         subfolder: 'bar',
         type,
         url: 'http://asset',
-        ...flags
+        ...flags,
       }
       setCurrentItem(
         createJobItem({
           state: 'completed',
-          taskRef: { previewOutput: preview }
-        })
+          taskRef: { previewOutput: preview },
+        }),
       )
 
       await nextTick()
@@ -655,14 +655,14 @@ describe('useJobMenu', () => {
 
       expect(litegraphServiceMock.addNodeOnGraph).toHaveBeenCalledWith(
         nodeDefStoreMock.nodeDefsByName[expectedNode],
-        { pos: [100, 200] }
+        { pos: [100, 200] },
       )
       expect(node.widgets.find(({ name }) => name === widget)?.value).toBe(
-        expectedWidgetValue
+        expectedWidgetValue,
       )
       expect(widgetCallback).toHaveBeenCalledWith(expectedWidgetValue)
       expect(node.graph.setDirtyCanvas).toHaveBeenCalledWith(true, true)
-    }
+    },
   )
 
   it('skips adding node when no loader definition', async () => {
@@ -675,10 +675,10 @@ describe('useJobMenu', () => {
           previewOutput: {
             filename: 'foo.png',
             subfolder: '',
-            type: 'output'
-          }
-        }
-      })
+            type: 'output',
+          },
+        },
+      }),
     )
 
     await nextTick()
@@ -697,10 +697,10 @@ describe('useJobMenu', () => {
           previewOutput: {
             filename: 'foo',
             subfolder: 'bar',
-            type: 'output'
-          }
-        }
-      })
+            type: 'output',
+          },
+        },
+      }),
     )
 
     await nextTick()
@@ -720,10 +720,10 @@ describe('useJobMenu', () => {
           previewOutput: {
             filename: 'foo.png',
             subfolder: '',
-            type: 'output'
-          }
-        }
-      })
+            type: 'output',
+          },
+        },
+      }),
     )
 
     await nextTick()
@@ -738,8 +738,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'completed',
-        taskRef: {}
-      })
+        taskRef: {},
+      }),
     )
 
     await nextTick()
@@ -755,9 +755,9 @@ describe('useJobMenu', () => {
       createJobItem({
         state: 'completed',
         taskRef: {
-          previewOutput: { url: 'https://asset', isImage: true }
-        }
-      })
+          previewOutput: { url: 'https://asset', isImage: true },
+        },
+      }),
     )
 
     await nextTick()
@@ -772,8 +772,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'completed',
-        taskRef: {}
-      })
+        taskRef: {},
+      }),
     )
 
     await nextTick()
@@ -790,8 +790,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         id: '7',
-        state: 'completed'
-      })
+        state: 'completed',
+      }),
     )
 
     await nextTick()
@@ -803,7 +803,7 @@ describe('useJobMenu', () => {
     const [filename, blob] = downloadBlobMock.mock.calls[0]
     expect(filename).toBe('Job 7.json')
     await expect(blob.text()).resolves.toBe(
-      JSON.stringify({ foo: 'bar' }, null, 2)
+      JSON.stringify({ foo: 'bar' }, null, 2),
     )
   })
 
@@ -814,8 +814,8 @@ describe('useJobMenu', () => {
     const { jobMenuEntries } = mountJobMenu()
     setCurrentItem(
       createJobItem({
-        state: 'completed'
-      })
+        state: 'completed',
+      }),
     )
 
     await nextTick()
@@ -825,11 +825,11 @@ describe('useJobMenu', () => {
     expect(useDialogService().prompt).toHaveBeenCalledWith({
       title: expect.stringContaining('workflowService.exportWorkflow'),
       message: expect.stringContaining('workflowService.enterFilename'),
-      defaultValue: 'Job job-1.json'
+      defaultValue: 'Job job-1.json',
     })
     expect(downloadBlobMock).toHaveBeenCalledExactlyOnceWith(
       'custom-name.json',
-      expect.any(Blob)
+      expect.any(Blob),
     )
   })
 
@@ -841,8 +841,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         id: '42',
-        state: 'completed'
-      })
+        state: 'completed',
+      }),
     )
 
     await nextTick()
@@ -851,7 +851,7 @@ describe('useJobMenu', () => {
 
     expect(downloadBlobMock).toHaveBeenCalledExactlyOnceWith(
       'existing.json',
-      expect.any(Blob)
+      expect.any(Blob),
     )
   })
 
@@ -862,8 +862,8 @@ describe('useJobMenu', () => {
     const { jobMenuEntries } = mountJobMenu()
     setCurrentItem(
       createJobItem({
-        state: 'completed'
-      })
+        state: 'completed',
+      }),
     )
 
     await nextTick()
@@ -878,8 +878,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'completed',
-        taskRef: { previewOutput: {} }
-      })
+        taskRef: { previewOutput: {} },
+      }),
     )
 
     await nextTick()
@@ -933,8 +933,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'completed',
-        taskRef: { previewOutput: {} }
-      })
+        taskRef: { previewOutput: {} },
+      }),
     )
 
     await nextTick()
@@ -949,16 +949,16 @@ describe('useJobMenu', () => {
 
     await nextTick()
     expect(
-      findActionEntry(jobMenuEntries.value, 'inspect-asset')?.disabled
+      findActionEntry(jobMenuEntries.value, 'inspect-asset')?.disabled,
     ).toBe(true)
     expect(
-      findActionEntry(jobMenuEntries.value, 'add-to-current')?.disabled
+      findActionEntry(jobMenuEntries.value, 'add-to-current')?.disabled,
     ).toBe(true)
     expect(findActionEntry(jobMenuEntries.value, 'download')?.disabled).toBe(
-      true
+      true,
     )
     expect(jobMenuEntries.value.some((entry) => entry.key === 'delete')).toBe(
-      false
+      false,
     )
   })
 
@@ -967,8 +967,8 @@ describe('useJobMenu', () => {
     setCurrentItem(
       createJobItem({
         state: 'failed',
-        taskRef: { errorMessage: 'Some error' }
-      })
+        taskRef: { errorMessage: 'Some error' },
+      }),
     )
 
     await nextTick()
@@ -980,7 +980,7 @@ describe('useJobMenu', () => {
       'report-error',
       'ask-agent',
       'd2',
-      'delete'
+      'delete',
     ])
   })
 
@@ -994,7 +994,7 @@ describe('useJobMenu', () => {
       'd1',
       'copy-id',
       'd2',
-      'cancel-job'
+      'cancel-job',
     ])
   })
 
@@ -1008,7 +1008,7 @@ describe('useJobMenu', () => {
       'd1',
       'copy-id',
       'd2',
-      'cancel-job'
+      'cancel-job',
     ])
     const cancelEntry = findActionEntry(jobMenuEntries.value, 'cancel-job')
     await runCommand(cancelEntry)
@@ -1032,22 +1032,22 @@ describe('useJobMenu', () => {
       'project_admin in project',
       listProjectsByRole.projectAdmin,
       'proj-studio',
-      true
+      true,
     ],
     [
       'workspace_admin in project',
       listProjectsByRole.workspaceAdmin,
       'proj-studio',
-      true
+      true,
     ],
     ['owner in project', listProjectsByRole.owner, 'proj-studio', true],
     [
       'viewer in default project',
       listProjectsByRole.viewer,
       'proj-default',
-      true
+      true,
     ],
-    ['projects off', null, null, true]
+    ['projects off', null, null, true],
   ] as const)(
     'gates cancel and remove job menu entries by project.queue permission for %s',
     async ([, response, projectId, expected]) => {
@@ -1066,12 +1066,12 @@ describe('useJobMenu', () => {
             taskRef:
               projectId === 'proj-studio'
                 ? { job: { can_cancel: expected, can_delete: expected } }
-                : undefined
-          })
+                : undefined,
+          }),
         )
         await nextTick()
         const cancelEntry = jobMenuEntries.value.find(
-          (entry) => entry.key === 'cancel-job'
+          (entry) => entry.key === 'cancel-job',
         )
         expect(cancelEntry?.visible !== false).toBe(expected)
 
@@ -1081,23 +1081,23 @@ describe('useJobMenu', () => {
             taskRef:
               projectId === 'proj-studio'
                 ? { job: { can_cancel: expected, can_delete: expected } }
-                : undefined
-          })
+                : undefined,
+          }),
         )
         await nextTick()
         const deleteEntry = jobMenuEntries.value.find(
-          (entry) => entry.key === 'delete'
+          (entry) => entry.key === 'delete',
         )
         expect(deleteEntry?.visible !== false).toBe(expected)
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 
   it.for([
     ['frozen editor', 'editor', true, true],
-    ['frozen viewer', 'viewer', false, false]
+    ['frozen viewer', 'viewer', false, false],
   ] as const)(
     'gates cancel while hiding delete for a %s',
     async ([, role, canCancelRuns, expectedCancelVisible]) => {
@@ -1106,8 +1106,8 @@ describe('useJobMenu', () => {
           ...listProjectsAtLimit,
           projects: [
             listProjectsAtLimit.projects[0],
-            { ...frozenProject, my_role: role, can_cancel_runs: canCancelRuns }
-          ]
+            { ...frozenProject, my_role: role, can_cancel_runs: canCancelRuns },
+          ],
         })
         const store = useProjectsStore()
         await store.load()
@@ -1118,13 +1118,13 @@ describe('useJobMenu', () => {
           createJobItem({
             state: 'running',
             taskRef: {
-              job: { can_cancel: canCancelRuns, can_delete: false }
-            }
-          })
+              job: { can_cancel: canCancelRuns, can_delete: false },
+            },
+          }),
         )
         await nextTick()
         const cancelEntry = jobMenuEntries.value.find(
-          (entry) => entry.key === 'cancel-job'
+          (entry) => entry.key === 'cancel-job',
         )
         expect(cancelEntry).toBeDefined()
         expect(cancelEntry?.visible !== false).toBe(expectedCancelVisible)
@@ -1133,26 +1133,26 @@ describe('useJobMenu', () => {
           createJobItem({
             state: 'failed',
             taskRef: {
-              job: { can_cancel: canCancelRuns, can_delete: false }
-            }
-          })
+              job: { can_cancel: canCancelRuns, can_delete: false },
+            },
+          }),
         )
         await nextTick()
         const deleteEntry = jobMenuEntries.value.find(
-          (entry) => entry.key === 'delete'
+          (entry) => entry.key === 'delete',
         )
         expect(deleteEntry).toBeDefined()
         expect(deleteEntry?.visible !== false).toBe(false)
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 
   it('hides cancel-job for a runner project with can_cancel_runs false', async () => {
     try {
       vi.spyOn(projectsApi, 'list').mockResolvedValueOnce(
-        listProjectsByRole.runner
+        listProjectsByRole.runner,
       )
       const store = useProjectsStore()
       await store.load()
@@ -1162,7 +1162,7 @@ describe('useJobMenu', () => {
       setCurrentItem(createJobItem({ state: 'running' }))
       await nextTick()
       const cancelEntry = jobMenuEntries.value.find(
-        (entry) => entry.key === 'cancel-job'
+        (entry) => entry.key === 'cancel-job',
       )
       expect(cancelEntry).toBeDefined()
       expect(cancelEntry?.visible !== false).toBe(false)
@@ -1179,7 +1179,7 @@ describe('useJobMenu', () => {
       'running',
       { can_cancel: true, can_delete: true },
       'cancel-job',
-      true
+      true,
     ],
     [
       'editor on another member running job',
@@ -1188,7 +1188,7 @@ describe('useJobMenu', () => {
       'running',
       { can_cancel: false, can_delete: false },
       'cancel-job',
-      false
+      false,
     ],
     [
       'project admin on another member running job',
@@ -1197,7 +1197,7 @@ describe('useJobMenu', () => {
       'running',
       { can_cancel: true, can_delete: false },
       'cancel-job',
-      true
+      true,
     ],
     [
       'editor on own failed job',
@@ -1206,7 +1206,7 @@ describe('useJobMenu', () => {
       'failed',
       { can_cancel: true, can_delete: true },
       'delete',
-      true
+      true,
     ],
     [
       'editor on another member failed job',
@@ -1215,7 +1215,7 @@ describe('useJobMenu', () => {
       'failed',
       { can_cancel: false, can_delete: false },
       'delete',
-      false
+      false,
     ],
     [
       'editor on another member cancelled job',
@@ -1224,7 +1224,7 @@ describe('useJobMenu', () => {
       'cancelled',
       { can_cancel: false, can_delete: false },
       'delete',
-      false
+      false,
     ],
     [
       'viewer with explicit can_cancel true overrides read-only project',
@@ -1233,7 +1233,7 @@ describe('useJobMenu', () => {
       'running',
       { can_cancel: true, can_delete: false },
       'cancel-job',
-      true
+      true,
     ],
     [
       'projects off honors explicit can_cancel false',
@@ -1242,7 +1242,7 @@ describe('useJobMenu', () => {
       'running',
       { can_cancel: false, can_delete: false },
       'cancel-job',
-      false
+      false,
     ],
     [
       'projects off defaults to true when can_cancel is absent',
@@ -1251,8 +1251,8 @@ describe('useJobMenu', () => {
       'running',
       {},
       'cancel-job',
-      true
-    ]
+      true,
+    ],
   ] as const)(
     'gates per-job cancel and delete menu items for %s',
     async ([, response, projectId, state, job, entryKey, expected]) => {
@@ -1268,8 +1268,8 @@ describe('useJobMenu', () => {
         setCurrentItem(
           createJobItem({
             state,
-            taskRef: { job }
-          })
+            taskRef: { job },
+          }),
         )
         await nextTick()
         const entry = jobMenuEntries.value.find((e) => e.key === entryKey)
@@ -1277,6 +1277,6 @@ describe('useJobMenu', () => {
       } finally {
         setSelectedProjectId(undefined)
       }
-    }
+    },
   )
 })

@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { cn } from '@comfyorg/tailwind-utils'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import { menuItemClass } from '@comfyorg/design-system/lib/menu/menuStyles'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useTemplateRef } from 'vue'
+
 import type { MentionMatch } from '@/workbench/extensions/agent/composables/agent/useAgentMentionPicker'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
+
 import AssetThumbnail from './AssetThumbnail.vue'
 import SkillMenuDescription from './SkillMenuDescription.vue'
 
@@ -19,7 +21,7 @@ const {
   nodeReferenceDisabledReason,
   duplicateNodeTitles,
   describedSkill,
-  descriptionId
+  descriptionId,
 } = defineProps<{
   match: MentionMatch
   index: number
@@ -41,12 +43,12 @@ const emit = defineEmits<{
 }>()
 const row = useTemplateRef<HTMLDivElement>('row')
 const description = computed(() =>
-  active && descriptionId ? describedSkill : undefined
+  active && descriptionId ? describedSkill : undefined,
 )
 const disabledReason = computed(() =>
   match.kind === 'node' || (match.kind === 'section' && match.id === 'nodes')
     ? nodeReferenceDisabledReason
-    : undefined
+    : undefined,
 )
 const asset = computed(() => (match.kind === 'asset' ? match.asset : undefined))
 const icon = computed(() => {
@@ -57,12 +59,12 @@ const icon = computed(() => {
     : 'icon-[comfy--workflow] size-4'
 })
 const unsavedWorkflow = computed(
-  () => match.kind === 'workflow' && match.workflow.id === undefined
+  () => match.kind === 'workflow' && match.workflow.id === undefined,
 )
 const nodeId = computed(() =>
   match.kind === 'node' && duplicateNodeTitles.has(match.node.title)
     ? match.node.id
-    : undefined
+    : undefined,
 )
 </script>
 
@@ -82,7 +84,7 @@ const nodeId = computed(() =>
           cn(
             menuItemClass,
             'w-full cursor-pointer aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-            active && 'bg-accent'
+            active && 'bg-accent',
           )
         "
         @mouseenter="emit('highlight')"

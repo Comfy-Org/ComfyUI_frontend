@@ -1,20 +1,20 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useAgentTargetNavigation } from '@/workbench/extensions/agent/composables/agent/useAgentTargetNavigation'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { api } from '@/scripts/api'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
+import { useAgentTargetNavigation } from '@/workbench/extensions/agent/composables/agent/useAgentTargetNavigation'
 import { AgentTargetNavigationError } from '@/workbench/extensions/agent/services/agent/targetAwareAgentNavigation'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { useAgentWorkflowTabBindingStore } from '@/workbench/extensions/agent/stores/agent/agentWorkflowTabBindingStore'
 
 const { workflowId, locatorId, name } = defineProps<{
   workflowId: string
@@ -47,7 +47,7 @@ watch(
   (activeTab) => {
     nodeCount.value = activeTab?.activeState?.nodes?.length
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 useEventListener(
@@ -57,7 +57,7 @@ useEventListener(
     if (tab.value === workflowStore.activeWorkflow) {
       nodeCount.value = event.detail.nodes?.length
     }
-  }
+  },
 )
 
 async function open(): Promise<void> {
@@ -71,7 +71,7 @@ async function open(): Promise<void> {
       if (!(error instanceof AgentTargetNavigationError))
         reportError(error, {
           surface: 'agent',
-          errorType: 'agent_target_navigation_failure'
+          errorType: 'agent_target_navigation_failure',
         })
       toast.warning(t('agent.targetNavigationUnavailable'), { duration: 5000 })
     }

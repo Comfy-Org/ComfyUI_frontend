@@ -1,6 +1,6 @@
 import type {
   CompactSize,
-  CompactRect as Rect
+  CompactRect as Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
 export interface SnapTargets {
   xs: number[]
@@ -40,7 +40,7 @@ function clampNum(v: number, lo: number, hi: number): number {
 export function buildSnapTargets(
   otherRects: Rect[],
   bounds?: CompactSize,
-  extras?: SnapExtras
+  extras?: SnapExtras,
 ): SnapTargets {
   const bw = bounds?.w ?? 1
   const bh = bounds?.h ?? 1
@@ -73,7 +73,7 @@ function overlaps(a0: number, a1: number, b0: number, b1: number): boolean {
 function eqCandidatesAxis(
   rect: Rect,
   others: Rect[],
-  axis: 'x' | 'y'
+  axis: 'x' | 'y',
 ): EqCandidate[] {
   const p = (r: Rect) => (axis === 'x' ? r.x : r.y)
   const s = (r: Rect) => (axis === 'x' ? r.w : r.h)
@@ -105,9 +105,9 @@ function eqCandidatesAxis(
           cross,
           spans: [
             [p(L) + s(L), pos],
-            [pos + s(rect), p(R)]
-          ]
-        }
+            [pos + s(rect), p(R)],
+          ],
+        },
       })
     }
   }
@@ -126,9 +126,9 @@ function eqCandidatesAxis(
           cross,
           spans: [
             [p(L2) + s(L2), p(L1)],
-            [p(L1) + s(L1), pos]
-          ]
-        }
+            [p(L1) + s(L1), pos],
+          ],
+        },
       })
     }
   }
@@ -147,9 +147,9 @@ function eqCandidatesAxis(
           cross,
           spans: [
             [pos + s(rect), p(R1)],
-            [p(R1) + s(R1), p(R2)]
-          ]
-        }
+            [p(R1) + s(R1), p(R2)],
+          ],
+        },
       })
     }
   }
@@ -159,7 +159,7 @@ function eqCandidatesAxis(
 export function nearestTarget(
   val: number,
   targets: number[],
-  thr: number
+  thr: number,
 ): number | null {
   let best: number | null = null
   let bd = thr
@@ -177,7 +177,7 @@ export function applySnap(
   mode: string,
   rect: Rect,
   targets: SnapTargets,
-  opts: SnapOpts
+  opts: SnapOpts,
 ): SnapResult {
   let { x, y, w, h } = rect
   const guides: Guide[] = []

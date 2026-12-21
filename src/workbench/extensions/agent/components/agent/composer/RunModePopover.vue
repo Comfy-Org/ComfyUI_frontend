@@ -1,19 +1,17 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { selectedMenuButtonClass } from '@comfyorg/design-system/lib/menu/menuStyles'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
+import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { DropdownMenuRadioGroup } from 'reka-ui'
 import { computed, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import MenuItemContent from '@comfyorg/design-system/menu/MenuItemContent'
-import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
-import { selectedMenuButtonClass } from '@comfyorg/design-system/lib/menu/menuStyles'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useTelemetry } from '@comfyorg/telemetry'
-
 import type { AgentRunModeValue } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
 
@@ -43,13 +41,13 @@ async function onSelectMode(value: string): Promise<void> {
     if (previousMode !== match.mode)
       useTelemetry()?.trackAgentRunModeChanged({
         from: previousMode,
-        to: match.mode
+        to: match.mode,
       })
     if (openedAs === openCount) open.value = false
   } catch (error) {
     reportError(error, {
       surface: 'agent',
-      errorType: 'agent_run_mode_save_failure'
+      errorType: 'agent_run_mode_save_failure',
     })
     toast.error(t('agent.runModeSaveFailed'))
   } finally {
@@ -60,7 +58,7 @@ async function onSelectMode(value: string): Promise<void> {
 const TRIGGER_LABEL_KEYS: Record<AgentRunModeValue, string> = {
   ask_approval: 'agent.runModeTriggerAsk',
   auto: 'agent.runModeTriggerAuto',
-  auto_limited: 'agent.runModeTriggerAutoLimit'
+  auto_limited: 'agent.runModeTriggerAutoLimit',
 }
 
 const triggerLabel = computed(() => t(TRIGGER_LABEL_KEYS[store.mode]))
@@ -68,7 +66,7 @@ const triggerLabel = computed(() => t(TRIGGER_LABEL_KEYS[store.mode]))
 const TRIGGER_TOOLTIP_KEYS: Record<AgentRunModeValue, string> = {
   ask_approval: 'agent.runModeTriggerAskTooltip',
   auto: 'agent.runModeTriggerAutoTooltip',
-  auto_limited: 'agent.runModeTriggerAutoLimitTooltip'
+  auto_limited: 'agent.runModeTriggerAutoLimitTooltip',
 }
 
 const triggerTooltip = computed(() => t(TRIGGER_TOOLTIP_KEYS[store.mode]))
@@ -83,14 +81,14 @@ const options: {
     mode: 'ask_approval',
     icon: 'icon-[lucide--hand]',
     title: 'agent.runModeAsk',
-    description: 'agent.runModeAskDescription'
+    description: 'agent.runModeAskDescription',
   },
   {
     mode: 'auto',
     icon: 'icon-[lucide--zap]',
     title: 'agent.runModeAuto',
-    description: 'agent.runModeAutoDescription'
-  }
+    description: 'agent.runModeAutoDescription',
+  },
 ]
 </script>
 
@@ -148,7 +146,7 @@ const options: {
         :class="
           cn(
             store.mode === option.mode && selectedMenuButtonClass,
-            savingMode === option.mode && 'data-disabled:opacity-100'
+            savingMode === option.mode && 'data-disabled:opacity-100',
           )
         "
         @select.prevent
@@ -165,7 +163,7 @@ const options: {
             checked:
               savingMode === option.mode
                 ? undefined
-                : store.mode === option.mode
+                : store.mode === option.mode,
           }"
           :has-submenu="false"
         />

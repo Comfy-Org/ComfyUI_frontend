@@ -2,11 +2,11 @@ import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { test } from '@e2e/fixtures/ecosystemSimulacraFixture'
 import {
   readEcosystemSimulacra,
-  seedNavigationGroups
+  seedNavigationGroups,
 } from '@e2e/fixtures/utils/ecosystemSimulacra'
 import {
   openSecondWorkflowTab,
-  removeGraphNode
+  removeGraphNode,
 } from '@e2e/fixtures/utils/legacyGraphInstancePatches'
 
 test.describe(
@@ -14,44 +14,44 @@ test.describe(
   { tag: '@canvas' },
   () => {
     test('Danbooru QuickGroupNavigation serialize wrapper saves its groups from another workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const groups = [{ id: 'saved-group', shortcutKey: '2' }]
       await seedNavigationGroups(comfyPage, groups)
       expect(
         (await comfyPage.workflow.getExportedWorkflow()).extra
-          ?.qgn_navigation_groups
+          ?.qgn_navigation_groups,
       ).toEqual(groups)
 
       await openSecondWorkflowTab(comfyPage)
 
       expect(
         (await comfyPage.workflow.getExportedWorkflow()).extra
-          ?.qgn_navigation_groups
+          ?.qgn_navigation_groups,
       ).toEqual(groups)
     })
 
     test('Danbooru QuickGroupNavigation configure wrapper restores groups imported into another workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const groups = [{ id: 'imported-group', shortcutKey: '1' }]
       await openSecondWorkflowTab(comfyPage)
 
       await comfyPage.workflow.loadWorkflow('nodes/single_ksampler', {
-        workflow: { extra: { qgn_navigation_groups: groups } }
+        workflow: { extra: { qgn_navigation_groups: groups } },
       })
 
       expect(
-        (await readEcosystemSimulacra(comfyPage)).navigation.groups
+        (await readEcosystemSimulacra(comfyPage)).navigation.groups,
       ).toEqual(groups)
     })
 
     test('halxp pretty-json serialize.bind(app.graph) wrapper exports the workflow on screen', async ({
-      comfyPage
+      comfyPage,
     }) => {
       expect(await comfyPage.workflow.getExportedWorkflow()).toHaveProperty(
         '_prettyPrint',
-        true
+        true,
       )
       await openSecondWorkflowTab(comfyPage)
       const node = await comfyPage.nodeOps.addNode('KSampler')
@@ -65,7 +65,7 @@ test.describe(
     })
 
     test('JDCN bound onNodeAdded and onNodeRemoved wrappers see edits in another workflow', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const first = await comfyPage.nodeOps.addNode('KSampler')
       await removeGraphNode(comfyPage, first)
@@ -86,5 +86,5 @@ test.describe(
         .soft(result.removed.slice(before.removed.length))
         .toEqual([String(second.id)])
     })
-  }
+  },
 )

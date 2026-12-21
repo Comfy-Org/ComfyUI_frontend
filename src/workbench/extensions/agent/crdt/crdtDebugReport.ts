@@ -1,25 +1,26 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { DISTRIBUTION } from '@/platform/distribution/types'
+import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import {
   REDACTED,
   sanitizeSecrets,
   sanitizeEventPayloads,
-  sanitizeArgv
+  sanitizeArgv,
 } from '@/platform/telemetry/redact'
-import { DISTRIBUTION } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 import { fence, truncate } from '@/utils/diagnosticReportFormat'
 import type {
   AssistantMessage,
-  ToolPart
+  ToolPart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
-import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import type { DevEvent } from './crdtLog'
 import { devEventReplacer } from './crdtLog'
-import type { MergeTraceEntry } from './mergeTrace'
+import type { CrdtDebugSnapshot } from './crdtSnapshot'
 import type { MediaUiDiagnostic } from './mediaUiDiagnostics'
+import type { MergeTraceEntry } from './mergeTrace'
 const MAX_LOG_CHARS = 40000
 const MAX_WORKFLOW_CHARS = 200000
 const MAX_SECTION_CHARS = 60000
@@ -37,7 +38,7 @@ export interface ReportSources {
 export const DEFAULT_REPORT_SOURCES: ReportSources = {
   serverLogs: true,
   settings: true,
-  workflow: true
+  workflow: true,
 }
 export interface ReportIdentifiers {
   userId: string | null
@@ -77,7 +78,7 @@ const EMPTY_REPORT_IDENTIFIERS: ReportIdentifiers = {
   crdtLamport: null,
   clientId: null,
   deployEnv: null,
-  backendUrl: 'unknown'
+  backendUrl: 'unknown',
 }
 export interface CrdtDebugReportInput {
   crdt: CrdtDebugSnapshot
@@ -99,9 +100,9 @@ async function attempt<T>(label: string, load: () => Promise<T>) {
       new Promise<never>((_, reject) => {
         timeout = setTimeout(
           () => reject(new Error(`${label} timed out`)),
-          SOURCE_TIMEOUT_MS
+          SOURCE_TIMEOUT_MS,
         )
-      })
+      }),
     ])
     return { label, ok: true as const, value }
   } catch (error) {
@@ -109,7 +110,7 @@ async function attempt<T>(label: string, load: () => Promise<T>) {
       surface: 'agent',
       errorType: 'agent_crdt_debug_report_source_failed',
       tags: { source: label },
-      level: 'warning'
+      level: 'warning',
     })
     return { label, ok: false as const, error: String(error) }
   } finally {
@@ -124,7 +125,7 @@ function json(value: unknown): string {
   }
 }
 function fitMediaDiagnostics(
-  diagnostics: readonly MediaUiDiagnostic[]
+  diagnostics: readonly MediaUiDiagnostic[],
 ): readonly MediaUiDiagnostic[] {
   const retained: MediaUiDiagnostic[] = []
   let serializedLength = '[\n\n]'.length
@@ -177,13 +178,13 @@ function systemSection(stats: SystemStats | null): string {
     `- **Embedded Python:** ${system.embedded_python ?? '?'}`,
     `- **PyTorch:** ${system.pytorch_version ?? '?'}`,
     `- **Arguments:** ${sanitizeArgv(argv)}`,
-    `- **RAM:** ${system.ram_free ?? '?'} free / ${system.ram_total ?? '?'} total`
+    `- **RAM:** ${system.ram_free ?? '?'} free / ${system.ram_total ?? '?'} total`,
   ]
   if (system.cloud_version)
     lines.push(`- **Cloud version:** ${system.cloud_version}`)
   if (system.comfyui_frontend_version)
     lines.push(
-      `- **Frontend (reported by backend):** ${system.comfyui_frontend_version}`
+      `- **Frontend (reported by backend):** ${system.comfyui_frontend_version}`,
     )
   for (const device of devices) {
     if (!isRecord(device)) {
@@ -191,7 +192,7 @@ function systemSection(stats: SystemStats | null): string {
       continue
     }
     lines.push(
-      `- **Device ${device.index ?? '?'}:** ${device.name} (${device.type}) — VRAM ${device.vram_free} free / ${device.vram_total} total, torch ${device.torch_vram_free} / ${device.torch_vram_total}`
+      `- **Device ${device.index ?? '?'}:** ${device.name} (${device.type}) — VRAM ${device.vram_free} free / ${device.vram_total} total, torch ${device.torch_vram_free} / ${device.torch_vram_total}`,
     )
   }
   return lines.join('\n')
@@ -221,7 +222,7 @@ function identifiersSection(identifiers: ReportIdentifiers): string {
     `- **Frontend version:** ${__COMFYUI_FRONTEND_VERSION__}`,
     `- **Distribution:** ${DISTRIBUTION}`,
     `- **Timestamp (UTC):** ${new Date().toISOString()}`,
-    `- **User agent:** ${navigator.userAgent}`
+    `- **User agent:** ${navigator.userAgent}`,
   ].join('\n')
 }
 
@@ -233,7 +234,7 @@ function crdtStatusLines(status: CrdtDebugSnapshot['status']): string[] {
     `- **Stale cause:** ${status.canvasStaleCause ?? 'none'}`,
     `- **Doc id:** ${status.workflowId ?? 'none'}`,
     `- **Updates applied:** ${status.updatesApplied}`,
-    `- **Last frame:** ${status.lastFrameType ?? 'none'}`
+    `- **Last frame:** ${status.lastFrameType ?? 'none'}`,
   ]
 }
 
@@ -246,14 +247,14 @@ function crdtSection(crdt: CrdtDebugSnapshot): string {
     `- **Schema error:** ${crdt.schemaError ?? 'none'}`,
     `- **Doc nodes (${crdt.nodeIds.length}):** ${crdt.nodeIds.join(', ') || 'none'}`,
     `- **Doc links (${crdt.linkIds.length}):** ${crdt.linkIds.join(', ') || 'none'}`,
-    `- **Applied op ids:** ${crdt.appliedOpIds.length}`
+    `- **Applied op ids:** ${crdt.appliedOpIds.length}`,
   ].join('\n')
 }
 function mergeSection(entries: readonly MergeTraceEntry[]): string {
   return entries
     .map(
       (entry) =>
-        `${entry.index + 1}. \`${entry.kind}\` by ${entry.actor} on ${entry.registerLabel} → **${entry.verdict.kind}**\n   ${entry.explanation}`
+        `${entry.index + 1}. \`${entry.kind}\` by ${entry.actor} on ${entry.registerLabel} → **${entry.verdict.kind}**\n   ${entry.explanation}`,
     )
     .join('\n')
 }
@@ -272,9 +273,9 @@ function serializeWorkflow(input: CrdtDebugReportInput):
         'text',
         truncate(
           String(sanitizeSecrets(input.workflowError)),
-          MAX_SECTION_CHARS
-        )
-      )
+          MAX_SECTION_CHARS,
+        ),
+      ),
     }
   }
   if (input.workflow === undefined) return { status: 'unavailable' }
@@ -286,8 +287,8 @@ function serializeWorkflow(input: CrdtDebugReportInput):
       status: 'failed (see source section)',
       section: fence(
         'text',
-        truncate(String(sanitizeSecrets(String(error))), MAX_SECTION_CHARS)
-      )
+        truncate(String(sanitizeSecrets(String(error))), MAX_SECTION_CHARS),
+      ),
     }
   }
   if (serialized.length > MAX_WORKFLOW_CHARS) {
@@ -295,8 +296,8 @@ function serializeWorkflow(input: CrdtDebugReportInput):
       status: `omitted (over ${MAX_WORKFLOW_CHARS} characters)`,
       section: fence(
         'json',
-        `<workflow omitted: ${serialized.length} characters — attach the .json file instead>`
-      )
+        `<workflow omitted: ${serialized.length} characters — attach the .json file instead>`,
+      ),
     }
   }
   return { status: 'collected', section: fence('json', serialized) }
@@ -318,14 +319,14 @@ interface RetainedTurnThinking {
 function fitToolCalls(
   calls: readonly RetainedToolCall[],
   context: string,
-  trailerFor: (retained: readonly RetainedToolCall[]) => string
+  trailerFor: (retained: readonly RetainedToolCall[]) => string,
 ) {
   const redactedCalls = calls.map((call) => sanitizeSecrets(call))
   function render(start: number) {
     return [
       context,
       fence('json', json(redactedCalls.slice(start))),
-      trailerFor(calls.slice(start))
+      trailerFor(calls.slice(start)),
     ].join('\n\n')
   }
   let low = 0
@@ -340,7 +341,7 @@ function fitToolCalls(
 
 function toRetainedToolCall(
   turnId: AssistantMessage['id'],
-  part: ToolPart
+  part: ToolPart,
 ): RetainedToolCall {
   return {
     turnId,
@@ -349,7 +350,7 @@ function toRetainedToolCall(
     state: part.state,
     ok: part.ok,
     durationMs: part.durationMs,
-    startedAtMs: part.startedAtMs ?? null
+    startedAtMs: part.startedAtMs ?? null,
   }
 }
 
@@ -363,7 +364,7 @@ function collectAgentToolCalls(messages: readonly AssistantMessage[]) {
   }
   function callsOf(message: AssistantMessage) {
     return toolPartsOf(message).map((part) =>
-      toRetainedToolCall(message.id, part)
+      toRetainedToolCall(message.id, part),
     )
   }
   const olderCalls = messages
@@ -372,32 +373,32 @@ function collectAgentToolCalls(messages: readonly AssistantMessage[]) {
   const latestCalls = latestIndex === -1 ? [] : callsOf(messages[latestIndex])
   const calls = [
     ...olderCalls.slice(Math.max(0, olderCalls.length - MAX_TOOL_CALLS)),
-    ...latestCalls
+    ...latestCalls,
   ]
   return { calls, total: olderCalls.length + latestCalls.length }
 }
 
 function collectTurnThinking(
   messages: readonly AssistantMessage[],
-  calls: readonly RetainedToolCall[]
+  calls: readonly RetainedToolCall[],
 ): RetainedTurnThinking[] {
   const retainedTurnIds = new Set(calls.map(({ turnId }) => turnId))
   return messages
     .filter(
       (message, index) =>
-        index === messages.length - 1 || retainedTurnIds.has(message.id)
+        index === messages.length - 1 || retainedTurnIds.has(message.id),
     )
     .map((message) => {
       const durations = message.parts.flatMap((part) =>
-        part.type === 'thinking' ? [part.durationMs ?? null] : []
+        part.type === 'thinking' ? [part.durationMs ?? null] : [],
       )
       return {
         turnId: message.id,
         thinkingDurationsMs: durations,
         thinkingTotalMs: durations.reduce<number>(
           (total, duration) => total + (duration ?? 0),
-          0
-        )
+          0,
+        ),
       }
     })
 }
@@ -408,12 +409,12 @@ function fitTurnThinking(turns: readonly RetainedTurnThinking[]) {
   }
   if (fits(turns)) return { turns, omittedTurns: 0 }
   const firstFittingTurn = turns.findIndex((_, index) =>
-    fits(turns.slice(index))
+    fits(turns.slice(index)),
   )
   if (firstFittingTurn !== -1) {
     return {
       turns: turns.slice(firstFittingTurn),
-      omittedTurns: firstFittingTurn
+      omittedTurns: firstFittingTurn,
     }
   }
   const latest = turns[turns.length - 1]
@@ -424,8 +425,8 @@ function fitTurnThinking(turns: readonly RetainedTurnThinking[]) {
     return {
       ...latest,
       thinkingDurationsMs: latest.thinkingDurationsMs.slice(
-        latest.thinkingDurationsMs.length - count
-      )
+        latest.thinkingDurationsMs.length - count,
+      ),
     }
   }
   let low = 0
@@ -438,25 +439,25 @@ function fitTurnThinking(turns: readonly RetainedTurnThinking[]) {
   return {
     turns: [withLastDurations(low)],
     omittedTurns: turns.length - 1,
-    omittedDurations: latest.thinkingDurationsMs.length - low
+    omittedDurations: latest.thinkingDurationsMs.length - low,
   }
 }
 
 function thinkingTrailer(
   messages: readonly AssistantMessage[],
-  calls: readonly RetainedToolCall[]
+  calls: readonly RetainedToolCall[],
 ) {
   const fitted = fitTurnThinking(collectTurnThinking(messages, calls))
   const omissions = [
     fitted.omittedTurns > 0 &&
       `Turns omitted to fit the size limit: ${fitted.omittedTurns}.`,
     fitted.omittedDurations !== undefined &&
-      `The latest turn keeps only its last ${fitted.turns[0].thinkingDurationsMs.length} durations; earlier durations omitted but still counted in thinkingTotalMs: ${fitted.omittedDurations}.`
+      `The latest turn keeps only its last ${fitted.turns[0].thinkingDurationsMs.length} durations; earlier durations omitted but still counted in thinkingTotalMs: ${fitted.omittedDurations}.`,
   ].filter((line) => line !== false)
   return [
     'Model thinking time per retained turn, measured in this tab: one entry per thinking part, null where no timing was observed.',
     ...omissions,
-    fence('json', json(sanitizeSecrets(fitted.turns)))
+    fence('json', json(sanitizeSecrets(fitted.turns))),
   ].join('\n\n')
 }
 function agentToolSection(messages: readonly AssistantMessage[] | undefined) {
@@ -466,20 +467,20 @@ function agentToolSection(messages: readonly AssistantMessage[] | undefined) {
   }
   const { calls, total } = collectAgentToolCalls(messages)
   const fitted = fitToolCalls(calls, context, (retained) =>
-    thinkingTrailer(messages, retained)
+    thinkingTrailer(messages, retained),
   )
   return {
     section: fitted.section,
     status:
       total === 0
         ? 'no retained calls'
-        : `${total > fitted.retained ? 'truncated' : 'collected'} (${fitted.retained}/${total} retained calls)`
+        : `${total > fitted.retained ? 'truncated' : 'collected'} (${fitted.retained}/${total} retained calls)`,
   }
 }
 function formatSource<T>(
   result: Awaited<ReturnType<typeof attempt<T>>> | null,
   warning: string,
-  renderValue: (value: T) => string
+  renderValue: (value: T) => string,
 ): {
   section: string
   status: string
@@ -487,20 +488,20 @@ function formatSource<T>(
   if (result === null) {
     return {
       section: '_Not included. Turned off by the tester._',
-      status: 'turned off'
+      status: 'turned off',
     }
   }
   if (!result.ok) {
     return {
       section: [warning, `_${result.label} unavailable: ${result.error}_`].join(
-        '\n\n'
+        '\n\n',
       ),
-      status: 'failed (see source section)'
+      status: 'failed (see source section)',
     }
   }
   return {
     section: [warning, renderValue(result.value)].join('\n\n'),
-    status: 'collected'
+    status: 'collected',
   }
 }
 function frontendSection(): string {
@@ -522,11 +523,11 @@ function frontendSection(): string {
     `- **Deploy environment:** ${deployEnvironment}`,
     `- **User agent:** ${navigator.userAgent}`,
     `- **Viewport:** ${window.innerWidth}×${window.innerHeight}`,
-    `- **Extensions (${extensionNames.length}):** ${extensionNames.join(', ') || 'none'}`
+    `- **Extensions (${extensionNames.length}):** ${extensionNames.join(', ') || 'none'}`,
   ].join('\n')
 }
 export async function collectCrdtDebugReport(
-  input: CrdtDebugReportInput
+  input: CrdtDebugReportInput,
 ): Promise<string> {
   const sources = input.sources ?? DEFAULT_REPORT_SOURCES
   const agentTools = agentToolSection(input.agentMessages)
@@ -538,23 +539,23 @@ export async function collectCrdtDebugReport(
       return store.systemStats
     }),
     sources.serverLogs ? attempt('Server logs', () => api.getLogs()) : null,
-    sources.settings ? attempt('Settings', () => api.getSettings()) : null
+    sources.settings ? attempt('Settings', () => api.getSettings()) : null,
   ])
   const systemReport = formatSource(
     stats,
     `${SHARING_WARNING} System details can identify your hardware, software versions and launch configuration.`,
-    systemSection
+    systemSection,
   )
   const logsReport = formatSource(
     logs,
     `${SHARING_WARNING} Backend logs can echo prompts, file paths and tokens.`,
-    (value) => fence('text', truncate(value, MAX_LOG_CHARS))
+    (value) => fence('text', truncate(value, MAX_LOG_CHARS)),
   )
   const settingsReport = formatSource(
     settings,
     `${SHARING_WARNING} Values under keys that look like credentials are replaced with \`${REDACTED}\`, at every depth — but a custom node may name a secret anything.`,
     (value) =>
-      fence('json', truncate(json(sanitizeSecrets(value)), MAX_SECTION_CHARS))
+      fence('json', truncate(json(sanitizeSecrets(value)), MAX_SECTION_CHARS)),
   )
   const workflow = serializeWorkflow(input)
   const mediaUiDiagnostics =
@@ -572,7 +573,7 @@ export async function collectCrdtDebugReport(
       ['System stats', systemReport],
       ['Server logs', logsReport],
       ['Settings', settingsReport],
-      ['Agent tool calls', agentTools]
+      ['Agent tool calls', agentTools],
     ] as const
   ).map(([label, result]) => `- ${label}: ${result.status}`)
   const sections: string[] = [
@@ -586,14 +587,14 @@ export async function collectCrdtDebugReport(
     [
       ...collectionStatus,
       `- Media UI diagnostics: ${mediaUiStatus}`,
-      `- Workflow: ${workflow?.status ?? 'unavailable'}`
-    ].join('\n')
+      `- Workflow: ${workflow?.status ?? 'unavailable'}`,
+    ].join('\n'),
   ]
   if (input.testerNote?.trim()) {
     sections.push(
       '## What the tester expected',
       input.testerNote.trim(),
-      '_(This is the tester\u2019s own description of the expected merge behaviour — treat it as a product signal, not a bug repro.)_'
+      '_(This is the tester\u2019s own description of the expected merge behaviour — treat it as a product signal, not a bug repro.)_',
     )
   }
   sections.push('## CRDT state', crdtSection(input.crdt))
@@ -601,7 +602,7 @@ export async function collectCrdtDebugReport(
     sections.push(
       '## Media UI diagnostics',
       'Counts and booleans only; selected filenames and resolved media URLs are not included.',
-      fence('json', json(mediaUiDiagnostics))
+      fence('json', json(mediaUiDiagnostics)),
     )
   }
   sections.push('## Agent tool calls', agentTools.section)
@@ -615,19 +616,19 @@ export async function collectCrdtDebugReport(
     `${SHARING_WARNING} Operation payload values appear as \`${REDACTED}\`; op ids and workflow ids appear verbatim.`,
     fence(
       'json',
-      truncate(json(sanitizeEventPayloads(input.events)), MAX_SECTION_CHARS)
-    )
+      truncate(json(sanitizeEventPayloads(input.events)), MAX_SECTION_CHARS),
+    ),
   )
   sections.push(
     '## Document stamps (LWW ledger)',
     `${SHARING_WARNING} Stamp keys name every actor that wrote to the document.`,
-    fence('json', truncate(json(input.crdt.stamps), MAX_SECTION_CHARS))
+    fence('json', truncate(json(input.crdt.stamps), MAX_SECTION_CHARS)),
   )
   if (workflow?.section !== undefined) {
     sections.push(
       '## Workflow',
       `${SHARING_WARNING} Prompts and API keys embedded in nodes appear verbatim.`,
-      workflow.section
+      workflow.section,
     )
   }
   sections.push('## Settings', settingsReport.section)

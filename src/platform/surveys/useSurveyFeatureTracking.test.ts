@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const getSurveyConfig = vi.hoisted(() =>
-  vi.fn<(featureId: string) => { enabled: boolean } | undefined>()
+  vi.fn<(featureId: string) => { enabled: boolean } | undefined>(),
 )
 
 vi.mock<unknown>(import('./surveyRegistry'), () => ({
-  getSurveyConfig
+  getSurveyConfig,
 }))
 
 describe('useSurveyFeatureTracking', () => {
@@ -47,7 +47,7 @@ describe('useSurveyFeatureTracking', () => {
     const { useSurveyFeatureTracking } =
       await import('./useSurveyFeatureTracking')
     const { trackFeatureUsed, useCount } = useSurveyFeatureTracking(
-      'implicit-enabled-feature'
+      'implicit-enabled-feature',
     )
 
     trackFeatureUsed()
@@ -61,7 +61,7 @@ describe('useSurveyFeatureTracking', () => {
     const { useSurveyFeatureTracking } =
       await import('./useSurveyFeatureTracking')
     const { trackFeatureUsed, useCount } = useSurveyFeatureTracking(
-      'nonexistent-feature'
+      'nonexistent-feature',
     )
 
     trackFeatureUsed()

@@ -1,5 +1,8 @@
 import { applyOps, mint, project } from '@comfyorg/comfy-multi-player'
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   afterEach,
   assert,
@@ -8,7 +11,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { z } from 'zod'
 
@@ -16,11 +19,8 @@ import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { readDocPromotedWidgets } from './agentSubgraphDefinitions'
 import { attachDocOpMinter } from './docOpMinter'
@@ -50,12 +50,12 @@ class NumberSource extends LGraphNode {
 const CATALOG: WidgetCatalog = {
   types: {
     'widget-input': { widget_order: ['value'] },
-    'number-source': { widget_order: [] }
-  }
+    'number-source': { widget_order: [] },
+  },
 }
 
 const zDocInputs = z.array(
-  z.object({ name: z.string(), link: z.number().nullable() }).passthrough()
+  z.object({ name: z.string(), link: z.number().nullable() }).passthrough(),
 )
 
 beforeEach(() => {
@@ -74,8 +74,8 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
       rootGraph: graph,
       inputs: [
         { name: 'steps', type: 'NUMBER' },
-        { name: 'extra', type: 'NUMBER' }
-      ]
+        { name: 'extra', type: 'NUMBER' },
+      ],
     })
     graph.subgraphs.set(subgraph.id, subgraph)
     const interior = LiteGraph.createNode('widget-input')
@@ -99,8 +99,8 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
     const workflow: WorkflowJSON = {
       ...saved,
       nodes: saved.nodes.map((node) =>
-        String(node.id) === String(host.id) ? { ...node, inputs: [] } : node
-      )
+        String(node.id) === String(host.id) ? { ...node, inputs: [] } : node,
+      ),
     }
     const doc = mint(workflow, CATALOG)
     onTestFinished(() => doc.destroy())
@@ -121,7 +121,7 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
         readDocPromotedWidgets(doc, String(nodeId)),
       mayWritePromotedHost: () => true,
       docHasSubgraphDefinition: () => true,
-      onWidgetWriteRefused: () => {}
+      onWidgetWriteRefused: () => {},
     })
 
     let version = 1
@@ -130,14 +130,14 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
       const ops = unsent
         .splice(0)
         .flatMap((operation) =>
-          mintWireOps([operation], { actor: 'human:user:tab', baseVersion })
+          mintWireOps([operation], { actor: 'human:user:tab', baseVersion }),
         )
       return applyOps(doc, ops, CATALOG).outcomes.map(({ outcome }) => outcome)
     }
 
     function docHostInputs() {
       const node = project(doc, CATALOG).nodes.find(
-        (candidate) => String(candidate.id) === String(host.id)
+        (candidate) => String(candidate.id) === String(host.id),
       )
       assert.exists(node)
       return zDocInputs
@@ -158,7 +158,7 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
 
   it.for([
     { input: 'steps', slot: 1, widget: { widget: 'steps' } },
-    { input: 'extra', slot: 0, widget: {} }
+    { input: 'extra', slot: 0, widget: {} },
   ])(
     'grows the declared $input input by name instead of dropping the link',
     async ({ input, slot, widget }) => {
@@ -176,15 +176,15 @@ describe('a hand-wired link into a subgraph host input the document lacks', () =
           name: input,
           type: 'NUMBER',
           ...widget,
-          promoted: true
-        }
+          promoted: true,
+        },
       })
       expect(echo()).toEqual(['applied'])
       expect(docHostInputs()).toEqual([[input, link.id]])
       expect(reportedErrorTypes()).not.toContain(
-        'agent_crdt_link_slot_not_in_doc'
+        'agent_crdt_link_slot_not_in_doc',
       )
-    }
+    },
   )
 
   it('keeps a link to an input declared only in the live definition local', async () => {

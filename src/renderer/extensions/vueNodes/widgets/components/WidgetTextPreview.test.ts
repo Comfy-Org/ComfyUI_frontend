@@ -1,27 +1,26 @@
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { getActivePinia } from 'pinia'
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, within } from '@testing-library/vue'
+import type {
+  NodeOutputWith,
+  ResultItem,
+} from '@comfyorg/api-client/executionTypes'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import userEvent from '@testing-library/user-event'
-
+import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type {
-  NodeOutputWith,
-  ResultItem
-} from '@comfyorg/api-client/executionTypes'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { resolveNode } from '@/utils/litegraphUtil'
 
-import WidgetTextPreview from './WidgetTextPreview.vue'
 import { registerTestWidget } from './widgetTestUtils'
+import WidgetTextPreview from './WidgetTextPreview.vue'
 
 const GRAPH_ID = 'graph-1'
 const NODE_ID = toNodeId('7')
@@ -29,18 +28,18 @@ const LOCATOR = createNodeLocatorId(null, NODE_ID)
 
 const { downloadFileMock, copyMock } = vi.hoisted(() => ({
   downloadFileMock: vi.fn(),
-  copyMock: vi.fn()
+  copyMock: vi.fn(),
 }))
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadFile: downloadFileMock
+  downloadFile: downloadFileMock,
 }))
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
     copied: ref(false),
-    copyToClipboard: copyMock
-  })
+    copyToClipboard: copyMock,
+  }),
 }))
 
 vi.mock(import('@/utils/litegraphUtil'))
@@ -59,16 +58,16 @@ function createTestI18n() {
       en: {
         g: {
           copyToClipboard: 'Copy to Clipboard',
-          download: 'Download'
-        }
-      }
-    }
+          download: 'Download',
+        },
+      },
+    },
   })
 }
 
 function renderPreview(
   text: string,
-  opts: { markdown?: boolean; file?: SavedFile } = {}
+  opts: { markdown?: boolean; file?: SavedFile } = {},
 ) {
   const pinia = getActivePinia()!
 
@@ -78,7 +77,7 @@ function renderPreview(
   if (opts.markdown !== undefined) {
     useWidgetValueStore().registerWidget<boolean>(
       widgetId(GRAPH_ID, NODE_ID, 'preview_mode'),
-      fromPartial({ type: 'boolean', value: opts.markdown, options: {} })
+      fromPartial({ type: 'boolean', value: opts.markdown, options: {} }),
     )
   }
 
@@ -93,12 +92,12 @@ function renderPreview(
       widgetId: registerTestWidget({
         name: 'preview_text',
         type: 'textPreview',
-        value: text
+        value: text,
       }),
       nodeId: NODE_ID,
-      modelValue: text
+      modelValue: text,
     },
-    global: { plugins: [pinia, createTestI18n()] }
+    global: { plugins: [pinia, createTestI18n()] },
   })
 }
 
@@ -121,8 +120,8 @@ describe('WidgetTextPreview', () => {
     expect(
       within(screen.getByRole('region', { name: 'preview_text' })).getByRole(
         'heading',
-        { level: 1 }
-      )
+        { level: 1 },
+      ),
     ).toHaveTextContent('Title')
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
@@ -131,7 +130,7 @@ describe('WidgetTextPreview', () => {
     renderPreview('hello world')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Copy to Clipboard' })
+      screen.getByRole('button', { name: 'Copy to Clipboard' }),
     )
 
     expect(copyMock).toHaveBeenCalledWith('hello world')
@@ -141,13 +140,13 @@ describe('WidgetTextPreview', () => {
     renderPreview('hello')
 
     expect(
-      screen.queryByRole('button', { name: 'Download' })
+      screen.queryByRole('button', { name: 'Download' }),
     ).not.toBeInTheDocument()
   })
 
   it('downloads the saved file via the /view url when clicked', async () => {
     renderPreview('hello', {
-      file: { filename: 'result_00001.txt', subfolder: 'sub', type: 'output' }
+      file: { filename: 'result_00001.txt', subfolder: 'sub', type: 'output' },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Download' }))

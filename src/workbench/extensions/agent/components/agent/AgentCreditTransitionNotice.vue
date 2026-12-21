@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Message from '@comfyorg/design-system/message/Message'
+import { onMounted } from 'vue'
 
 const emit = defineEmits<{ dismiss: []; shown: [] }>()
 

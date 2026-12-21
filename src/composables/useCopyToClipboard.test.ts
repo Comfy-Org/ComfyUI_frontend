@@ -5,7 +5,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope } from 'vue'
 
@@ -19,8 +19,8 @@ describe('useCopyToClipboard', () => {
     vi.stubGlobal('navigator', {
       clipboard: {
         write: vi.fn().mockResolvedValue(undefined),
-        writeText: vi.fn().mockResolvedValue(undefined)
-      }
+        writeText: vi.fn().mockResolvedValue(undefined),
+      },
     })
   })
 
@@ -31,7 +31,7 @@ describe('useCopyToClipboard', () => {
 
     expect(copied.value).toBe(true)
     expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ kind: 'success' })
+      expect.objectContaining({ kind: 'success' }),
     )
   })
 
@@ -39,7 +39,7 @@ describe('useCopyToClipboard', () => {
     const { copyToClipboard } = useCopyToClipboard()
 
     await expect(
-      copyToClipboard('hello', { toastOnSuccess: false })
+      copyToClipboard('hello', { toastOnSuccess: false }),
     ).resolves.toBe(true)
 
     expect(useToast().toasts).toEqual([])
@@ -49,7 +49,7 @@ describe('useCopyToClipboard', () => {
     'shows failure feedback with toastOnSuccess=%s',
     async (toastOnSuccess) => {
       vi.mocked(navigator.clipboard.writeText).mockRejectedValue(
-        new Error('denied')
+        new Error('denied'),
       )
       document.execCommand = vi.fn(() => false)
       onTestFinished(() => {
@@ -58,28 +58,28 @@ describe('useCopyToClipboard', () => {
       const { copied, copyToClipboard } = useCopyToClipboard()
 
       await expect(copyToClipboard('hello', { toastOnSuccess })).resolves.toBe(
-        false
+        false,
       )
 
       expect(copied.value).toBe(false)
       expect(useToast().toasts).toContainEqual(
-        expect.objectContaining({ kind: 'error' })
+        expect.objectContaining({ kind: 'error' }),
       )
-    }
+    },
   )
 
   it('falls back from rich content to plain text', async () => {
     const item = new ClipboardItem({
       'text/plain': new Blob(['plain payload'], { type: 'text/plain' }),
-      'text/html': new Blob(['<b>rich payload</b>'], { type: 'text/html' })
+      'text/html': new Blob(['<b>rich payload</b>'], { type: 'text/html' }),
     })
     vi.mocked(navigator.clipboard.write).mockRejectedValue(
-      new Error('Rich content rejected')
+      new Error('Rich content rejected'),
     )
 
     const { copyToClipboard } = useCopyToClipboard({ showSuccessToast: false })
     const success = await copyToClipboard('plain payload', {
-      clipboardItems: [item]
+      clipboardItems: [item],
     })
 
     expect(success).toBe(true)
@@ -93,7 +93,7 @@ describe('useCopyToClipboard', () => {
     try {
       const { copied, copyToClipboard } = useCopyToClipboard({
         copiedDuring: 1600,
-        showSuccessToast: false
+        showSuccessToast: false,
       })
 
       await copyToClipboard('hello')
@@ -111,14 +111,14 @@ describe('useCopyToClipboard', () => {
     try {
       vi.mocked(navigator.clipboard.writeText)
         .mockImplementationOnce(
-          () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+          () => new Promise<void>((resolve) => setTimeout(resolve, 100)),
         )
         .mockImplementationOnce(
-          () => new Promise<void>((resolve) => setTimeout(resolve, 500))
+          () => new Promise<void>((resolve) => setTimeout(resolve, 500)),
         )
       const { copied, copyToClipboard } = useCopyToClipboard({
         copiedDuring: 1600,
-        showSuccessToast: false
+        showSuccessToast: false,
       })
 
       const firstCopy = copyToClipboard('first')
@@ -140,13 +140,13 @@ describe('useCopyToClipboard', () => {
     try {
       vi.mocked(navigator.clipboard.writeText)
         .mockImplementationOnce(
-          () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+          () => new Promise<void>((resolve) => setTimeout(resolve, 100)),
         )
         .mockImplementationOnce(
           () =>
             new Promise<void>((_, reject) =>
-              setTimeout(() => reject(new Error('denied')), 500)
-            )
+              setTimeout(() => reject(new Error('denied')), 500),
+            ),
         )
       document.execCommand = vi.fn(() => false)
       onTestFinished(() => {
@@ -154,7 +154,7 @@ describe('useCopyToClipboard', () => {
       })
       const { copied, copyToClipboard } = useCopyToClipboard({
         copiedDuring: 1600,
-        showSuccessToast: false
+        showSuccessToast: false,
       })
 
       const firstCopy = copyToClipboard('first')
@@ -163,7 +163,7 @@ describe('useCopyToClipboard', () => {
 
       await expect(Promise.all([firstCopy, secondCopy])).resolves.toEqual([
         true,
-        false
+        false,
       ])
       expect(copied.value).toBe(false)
     } finally {
@@ -175,11 +175,11 @@ describe('useCopyToClipboard', () => {
     vi.useFakeTimers()
     try {
       vi.mocked(navigator.clipboard.writeText).mockImplementationOnce(
-        () => new Promise<void>((resolve) => setTimeout(resolve, 100))
+        () => new Promise<void>((resolve) => setTimeout(resolve, 100)),
       )
       const scope = effectScope()
       const clipboard = scope.run(() =>
-        useCopyToClipboard({ copiedDuring: 1600, showSuccessToast: false })
+        useCopyToClipboard({ copiedDuring: 1600, showSuccessToast: false }),
       )
       assert.exists(clipboard)
 

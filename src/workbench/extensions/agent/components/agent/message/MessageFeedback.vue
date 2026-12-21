@@ -1,20 +1,20 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-import Button from '@comfyorg/design-system/button/Button'
 import ButtonGroup from '@comfyorg/design-system/button-group/ButtonGroup'
-import Menu from '@comfyorg/design-system/menu/Menu'
+import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useAssetDownload } from '@/platform/assets/composables/useAssetDownload'
-import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
-import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import { renderAgentMarkdownToHtml } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
+import { resolveReplyAssetDownload } from '@/workbench/extensions/agent/utils/resolveReplyAssetDownload'
 
 const { markdown, assets = [] } = defineProps<{
   markdown: string
@@ -25,7 +25,7 @@ const emit = defineEmits<{ feedback: [vote: 'up' | 'down' | null] }>()
 const { t } = useI18n()
 const { copied, copyToClipboard } = useCopyToClipboard({
   copiedDuring: 2000,
-  showSuccessToast: false
+  showSuccessToast: false,
 })
 const { downloadFiles } = useAssetDownload()
 
@@ -39,7 +39,7 @@ function setVote(next: 'up' | 'down'): void {
 function copyPlainText(): void {
   const doc = new DOMParser().parseFromString(
     renderAgentMarkdownToHtml(markdown),
-    'text/html'
+    'text/html',
   )
   void copyToClipboard(doc.body.textContent?.trim() ?? '')
 }
@@ -48,8 +48,8 @@ const downloading = ref(false)
 const copyMenuItems = computed<MenuItem[]>(() => [
   {
     label: t('agent.copyMarkdown'),
-    command: () => copyToClipboard(markdown)
-  }
+    command: () => copyToClipboard(markdown),
+  },
 ])
 
 async function downloadAssets(): Promise<void> {
@@ -57,7 +57,7 @@ async function downloadAssets(): Promise<void> {
   downloading.value = true
   try {
     await downloadFiles(
-      await Promise.all(assets.map(resolveReplyAssetDownload))
+      await Promise.all(assets.map(resolveReplyAssetDownload)),
     )
   } finally {
     downloading.value = false
@@ -116,7 +116,7 @@ async function downloadAssets(): Promise<void> {
               :class="
                 cn(
                   'size-3',
-                  copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]'
+                  copied ? 'icon-[lucide--check]' : 'icon-[lucide--copy]',
                 )
               "
             />

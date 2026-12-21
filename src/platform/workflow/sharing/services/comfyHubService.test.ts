@@ -1,5 +1,6 @@
-import { assert, describe, expect, it, vi } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { assert, describe, expect, it, vi } from 'vitest'
+
 import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
@@ -11,7 +12,7 @@ function mockJsonResponse(payload: unknown, ok = true, status = 200): Response {
   return {
     ok,
     status,
-    json: async () => payload
+    json: async () => payload,
   } as Response
 }
 
@@ -21,14 +22,14 @@ describe('useComfyHubService', () => {
       mockJsonResponse({
         upload_url: 'https://upload.example.com/object',
         public_url: 'https://cdn.example.com/object',
-        token: 'upload-token'
-      })
+        token: 'upload-token',
+      }),
     )
 
     const service = useComfyHubService()
     const result = await service.requestAssetUploadUrl({
       filename: 'thumb.png',
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
 
     expect(api.fetchApi).toHaveBeenCalledWith('/hub/assets/upload-url', {
@@ -36,13 +37,13 @@ describe('useComfyHubService', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         filename: 'thumb.png',
-        content_type: 'image/png'
-      })
+        content_type: 'image/png',
+      }),
     })
     expect(result).toEqual({
       uploadUrl: 'https://upload.example.com/object',
       publicUrl: 'https://cdn.example.com/object',
-      token: 'upload-token'
+      token: 'upload-token',
     })
   })
 
@@ -54,15 +55,15 @@ describe('useComfyHubService', () => {
     await service.uploadFileToPresignedUrl({
       uploadUrl: 'https://upload.example.com/object',
       file,
-      contentType: 'image/png'
+      contentType: 'image/png',
     })
 
     expect(fetch).toHaveBeenCalledWith('https://upload.example.com/object', {
       method: 'PUT',
       headers: {
-        'Content-Type': 'image/png'
+        'Content-Type': 'image/png',
       },
-      body: file
+      body: file,
     })
   })
 
@@ -74,8 +75,8 @@ describe('useComfyHubService', () => {
         display_name: 'Builder',
         description: 'Builds workflows',
         avatar_url: 'https://cdn.example.com/avatar.png',
-        website_urls: []
-      })
+        website_urls: [],
+      }),
     )
 
     const service = useComfyHubService()
@@ -84,7 +85,7 @@ describe('useComfyHubService', () => {
       username: 'builder',
       displayName: 'Builder',
       description: 'Builds workflows',
-      avatarToken: 'avatar-token'
+      avatarToken: 'avatar-token',
     })
 
     expect(api.fetchApi).toHaveBeenCalledWith('/hub/profiles', {
@@ -95,15 +96,15 @@ describe('useComfyHubService', () => {
         username: 'builder',
         display_name: 'Builder',
         description: 'Builds workflows',
-        avatar_token: 'avatar-token'
-      })
+        avatar_token: 'avatar-token',
+      }),
     })
     expect(profile).toEqual({
       username: 'builder',
       name: 'Builder',
       description: 'Builds workflows',
       profilePictureUrl: 'https://cdn.example.com/avatar.png',
-      coverImageUrl: undefined
+      coverImageUrl: undefined,
     })
   })
 
@@ -112,8 +113,8 @@ describe('useComfyHubService', () => {
       mockJsonResponse({
         share_id: 'share-1',
         workflow_id: 'workflow-1',
-        thumbnail_type: 'image_comparison'
-      })
+        thumbnail_type: 'image_comparison',
+      }),
     )
 
     const service = useComfyHubService()
@@ -125,7 +126,7 @@ describe('useComfyHubService', () => {
       thumbnailType: 'imageComparison',
       thumbnailTokenOrUrl: 'thumb-token',
       thumbnailComparisonTokenOrUrl: 'thumb-compare-token',
-      sampleImageTokensOrUrls: ['sample-1']
+      sampleImageTokensOrUrls: ['sample-1'],
     })
 
     const [, options] = vi.mocked(api.fetchApi).mock.calls[0]
@@ -140,12 +141,12 @@ describe('useComfyHubService', () => {
       thumbnail_type: 'image_comparison',
       thumbnail_token_or_url: 'thumb-token',
       thumbnail_comparison_token_or_url: 'thumb-compare-token',
-      sample_image_tokens_or_urls: ['sample-1']
+      sample_image_tokens_or_urls: ['sample-1'],
     })
     expect(api.fetchApi).toHaveBeenCalledWith('/hub/workflows', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     })
   })
 
@@ -154,9 +155,9 @@ describe('useComfyHubService', () => {
       mockJsonResponse({
         labels: [
           { name: 'video', display_name: 'Video', type: 'tag' },
-          { name: 'text-to-image', display_name: 'Text to Image', type: 'tag' }
-        ]
-      })
+          { name: 'text-to-image', display_name: 'Text to Image', type: 'tag' },
+        ],
+      }),
     )
 
     const service = useComfyHubService()
@@ -174,8 +175,8 @@ describe('useComfyHubService', () => {
         display_name: 'Builder',
         description: 'Builds workflows',
         avatar_url: 'https://cdn.example.com/avatar.png',
-        website_urls: []
-      })
+        website_urls: [],
+      }),
     )
 
     const service = useComfyHubService()
@@ -187,7 +188,7 @@ describe('useComfyHubService', () => {
       name: 'Builder',
       description: 'Builds workflows',
       profilePictureUrl: 'https://cdn.example.com/avatar.png',
-      coverImageUrl: undefined
+      coverImageUrl: undefined,
     })
   })
 
@@ -196,11 +197,11 @@ describe('useComfyHubService', () => {
       mockJsonResponse(
         {
           code: 'project_content_not_publishable',
-          message: 'Project content cannot be published'
+          message: 'Project content cannot be published',
         },
         false,
-        403
-      )
+        403,
+      ),
     )
 
     const service = useComfyHubService()
@@ -210,13 +211,13 @@ describe('useComfyHubService', () => {
         username: 'builder',
         name: 'My Workflow',
         workflowFilename: 'workflows/test.json',
-        assetIds: []
-      })
+        assetIds: [],
+      }),
     ).resolves.toEqual({
       ok: false,
       reason: 'project_content_not_publishable',
       message:
-        'Content in a project cannot be published. Switch to the default project to publish.'
+        'Content in a project cannot be published. Switch to the default project to publish.',
     })
   })
 
@@ -224,7 +225,7 @@ describe('useComfyHubService', () => {
     'reports and explains how to recover when publishing fails with %s',
     async (code) => {
       vi.mocked(api.fetchApi).mockResolvedValue(
-        mockJsonResponse({ code, message: 'Backend wording' }, false, 400)
+        mockJsonResponse({ code, message: 'Backend wording' }, false, 400),
       )
 
       await expect(
@@ -232,21 +233,21 @@ describe('useComfyHubService', () => {
           username: 'builder',
           name: 'My Workflow',
           workflowFilename: 'workflows/test.json',
-          assetIds: []
-        })
+          assetIds: [],
+        }),
       ).resolves.toEqual({
         ok: false,
         reason: 'no_saved_version',
         message:
-          'This workflow has no saved version. Use Save As to save it under a new name, then try again.'
+          'This workflow has no saved version. Use Save As to save it under a new name, then try again.',
       })
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         new Error('Backend wording'),
         expect.objectContaining({
           errorType: 'error_publishing_workflow_no_saved_version',
-          tags: { code }
-        })
+          tags: { code },
+        }),
       )
-    }
+    },
   )
 })

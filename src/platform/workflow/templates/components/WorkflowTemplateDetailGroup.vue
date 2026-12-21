@@ -1,12 +1,11 @@
 <script setup lang="ts">
+import Badge from '@comfyorg/design-system/badge/Badge'
 import { cn } from '@comfyorg/tailwind-utils'
-
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import WorkflowTemplateFailedDownloadsMenu from '@/platform/workflow/templates/components/WorkflowTemplateFailedDownloadsMenu.vue'
 import WorkflowTemplateModelStatus from '@/platform/workflow/templates/components/WorkflowTemplateModelStatus.vue'
-import Badge from '@comfyorg/design-system/badge/Badge'
 import type { TemplateDetailGroup } from '@/platform/workflow/templates/types/templateDetail'
 
 const { group, titleId } = defineProps<{
@@ -24,14 +23,14 @@ const failedRows = computed(() =>
           {
             id: row.id,
             name: row.name,
-            reason: row.status.downloadState.reason
-          }
+            reason: row.status.downloadState.reason,
+          },
         ]
-      : []
-  )
+      : [],
+  ),
 )
 const erroredRows = computed(() =>
-  failedRows.value.filter(({ reason }) => reason === 'error')
+  failedRows.value.filter(({ reason }) => reason === 'error'),
 )
 const failureAnnouncement = computed(() => {
   const [first, ...rest] = failedRows.value
@@ -47,12 +46,12 @@ const failureAnnouncement = computed(() => {
       ? 'templateWorkflows.detail.downloadCancelledNamed'
       : 'templateWorkflows.detail.downloadFailedNamed',
     { model: first.name },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 })
 
 const failures = computed(() =>
-  erroredRows.value.map(({ id, name, reason }) => ({ id, name, reason }))
+  erroredRows.value.map(({ id, name, reason }) => ({ id, name, reason })),
 )
 
 function retryAll() {
@@ -97,7 +96,7 @@ function retryAll() {
         :class="
           cn(
             'grid min-h-14 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-md p-2',
-            row.status?.kind === 'installed' && 'opacity-60'
+            row.status?.kind === 'installed' && 'opacity-60',
           )
         "
       >
