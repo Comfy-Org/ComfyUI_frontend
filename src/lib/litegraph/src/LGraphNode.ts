@@ -220,7 +220,12 @@ function writeKeepingHoles<T>(target: T[], next: readonly T[]): boolean {
 
 function replaceKeepingHoles<T>(target: T[], source: readonly T[]) {
   const previous = target.slice()
-  if (writeKeepingHoles(target, source.slice())) return
+  try {
+    if (writeKeepingHoles(target, source.slice())) return
+  } catch (error) {
+    writeKeepingHoles(target, previous)
+    throw error
+  }
   writeKeepingHoles(target, previous)
   throw new TypeError('Slot array replacement refused an entry')
 }
