@@ -45,20 +45,36 @@ function finiteBounding(
   return isBounding(values) ? values : undefined
 }
 
+function finiteNodePlacement({ pos, size }: PlacedNode) {
+  const x = pos?.[0]
+  const y = pos?.[1]
+  if (!isFiniteNumber(x) || !isFiniteNumber(y)) return []
+  const width = size?.[0]
+  const right = x + (isFiniteNumber(width) ? width : 0)
+  return Number.isFinite(right) ? [{ x, y, right }] : []
+}
+
+type Placement = ReturnType<typeof finiteNodePlacement>[number]
+
+function placementX(node: Placement) {
+  return node.x
+}
+
+function placementY(node: Placement) {
+  return node.y
+}
+
+function placementRight(node: Placement) {
+  return node.right
+}
+
 function interiorBounds(nodes: readonly PlacedNode[] = []) {
-  const placed = nodes.flatMap(({ pos, size }) => {
-    const x = pos?.[0]
-    const y = pos?.[1]
-    if (!isFiniteNumber(x) || !isFiniteNumber(y)) return []
-    const width = size?.[0]
-    const right = x + (isFiniteNumber(width) ? width : 0)
-    return Number.isFinite(right) ? [{ x, y, right }] : []
-  })
+  const placed = nodes.flatMap(finiteNodePlacement)
   if (placed.length === 0) return { left: 0, top: 0, right: 0 }
   return {
-    left: Math.min(...placed.map(({ x }) => x)),
-    top: Math.min(...placed.map(({ y }) => y)),
-    right: Math.max(...placed.map(({ right }) => right)),
+    left: Math.min(...placed.map(placementX)),
+    top: Math.min(...placed.map(placementY)),
+    right: Math.max(...placed.map(placementRight)),
   }
 }
 
@@ -74,11 +90,6 @@ function ioNode(
   }
 }
 
-/**
- * A document-minted definition may omit its input or output node, or its
- * bounds. Place a missing one beside the interior nodes instead of refusing
- * the definition.
- */
 export function subgraphIoNodes(data: IoNodeSource): {
   inputNode: ExportedSubgraphIONode
   outputNode: ExportedSubgraphIONode

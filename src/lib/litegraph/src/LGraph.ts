@@ -3091,7 +3091,10 @@ export class Subgraph
       }
     }
 
-    const { inputNode, outputNode } = subgraphIoNodes(data)
+    const { inputNode, outputNode } = subgraphIoNodes({
+      ...data,
+      nodes: this.nodes,
+    })
     this.inputNode.configure(inputNode)
     this.outputNode.configure(outputNode)
     for (const node of this.nodes) node.updateComputedDisabled()
@@ -3224,7 +3227,10 @@ export class Subgraph
       return
     }
 
-    const mayContinue = this.events.dispatch('removing-input', { input, index })
+    const mayContinue = this.events.dispatch('removing-input', {
+      input,
+      index,
+    })
     if (!mayContinue) return
 
     input.disconnect()

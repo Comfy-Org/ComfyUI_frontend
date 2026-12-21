@@ -24,6 +24,7 @@ test.describe(
     for (const omitted of OMISSIONS) {
       test(`registers a definition written without ${omitted.join(' and ')}`, async ({
         agentConversation,
+        comfyPage,
         page,
       }) => {
         test.setTimeout(90_000)
@@ -66,6 +67,7 @@ test.describe(
             NESTED_OUTER_ID,
             [300, 300],
           )
+          await comfyPage.nextFrame()
           const renderedNode = agentConversation.vueNodes.getNodeLocator(nodeId)
           await expect(renderedNode).toBeVisible()
           await expect(renderedNode.getByTestId('node-title')).toHaveText(
@@ -79,6 +81,26 @@ test.describe(
           await expect(
             page.getByTestId(TestIds.subgraphIo.outputPanel),
           ).toBeVisible()
+        })
+
+        await test.step('inside, the IO nodes sit clear of the interior node', async () => {
+          await comfyPage.nextFrame()
+          await expect
+            .poll(() =>
+              page.evaluate(() => {
+                const graph = window.app!.canvas.graph
+                if (!graph || !('inputNode' in graph)) return null
+                const [interior] = graph.nodes
+                const [ix, , iw] = interior.boundingRect
+                const [inX, , inW, inH] = graph.inputNode.boundingRect
+                const [outX, , outW, outH] = graph.outputNode.boundingRect
+                return {
+                  inputClear: inW > 0 && inH > 0 && inX + inW <= ix,
+                  outputClear: outW > 0 && outH > 0 && outX >= ix + iw,
+                }
+              }),
+            )
+            .toEqual({ inputClear: true, outputClear: true })
         })
       })
     }
