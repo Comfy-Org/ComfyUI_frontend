@@ -29,6 +29,7 @@ const run = (id: string, status: RunRow['status']): RunRow => ({
   subtitle: '',
   status,
   progress: 0,
+  canCancel: true,
 })
 
 const full: RunCapacity = {
@@ -145,11 +146,22 @@ describe('QueueStatusPanel', () => {
 
   it('hides every way to cancel from someone who cannot cancel runs', () => {
     renderPanel({
-      rows: [run('a', 'running'), run('b', 'queued')],
-      canCancel: false,
+      rows: [run('a', 'running'), run('b', 'queued')].map((row) => ({
+        ...row,
+        canCancel: false,
+      })),
     })
     expect(screen.queryByTestId('queue-status-cancel-all')).toBeNull()
     expect(screen.queryByTestId('queue-status-row-cancel')).toBeNull()
+  })
+
+  it('offers cancel only on the runs this person may cancel', () => {
+    renderPanel({
+      rows: [run('a', 'running'), { ...run('b', 'queued'), canCancel: false }],
+    })
+    expect(screen.getByRole('button', { name: 'Stop a' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('queue-status-row-cancel')).toHaveLength(1)
+    expect(screen.queryByTestId('queue-status-cancel-all')).toBeNull()
   })
 
   it('does not count a failed row toward Cancel all', () => {

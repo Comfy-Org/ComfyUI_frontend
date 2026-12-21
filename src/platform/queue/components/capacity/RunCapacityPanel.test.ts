@@ -1,11 +1,19 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 
 import { i18n } from '@/i18n'
+import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
 
 import type { RunCapacity } from './runCapacity'
 import RunCapacityPanel from './RunCapacityPanel.vue'
+
+const workspace = reactive({ activeWorkspaceId: 'mine' })
+vi.mock(import('@/platform/workspace/ports/workspaceIdentity'), () => ({
+  useWorkspaceIdentity: () => fromPartial<WorkspaceIdentityAccess>(workspace),
+}))
 
 const showSubscriptionDialog = vi.hoisted(() => vi.fn<() => void>())
 vi.mock(
@@ -42,6 +50,7 @@ function renderPanel(props: { noteOnly?: boolean } = {}) {
 describe('RunCapacityPanel', () => {
   beforeEach(() => {
     sessionStorage.clear()
+    workspace.activeWorkspaceId = 'mine'
     i18n.global.locale.value = 'en'
   })
 
@@ -76,6 +85,16 @@ describe('RunCapacityPanel', () => {
 
     expect(screen.getByText('You can now run 5 at once')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('stays quiet in another workspace with a higher limit', async () => {
+    const { user, rerender } = renderPanel()
+
+    await user.click(screen.getByRole('button', { name: 'Upgrade' }))
+    workspace.activeWorkspaceId = 'studio'
+    await rerender({ capacity: pro, queued: 0 })
+
     expect(screen.queryByRole('status')).toBeNull()
   })
 

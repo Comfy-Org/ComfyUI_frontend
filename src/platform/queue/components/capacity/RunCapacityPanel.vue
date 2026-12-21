@@ -23,6 +23,7 @@ import { computed } from 'vue'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
 import { productLink } from '@/platform/links/productLink'
 import { useSafeSessionStorage } from '@/platform/storage/useSafeStorage'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 
 import type { RunCapacity } from './runCapacity'
 import RunCapacityMeter from './RunCapacityMeter.vue'
@@ -47,31 +48,35 @@ const {
 const emit = defineEmits<{ upgrade: [] }>()
 
 const { showSubscriptionDialog } = useSubscriptionPaywall()
+const workspaceIdentity = useWorkspaceIdentity()
+const workspaceId = computed(() => workspaceIdentity.activeWorkspaceId ?? null)
 const dismissed = useSafeSessionStorage<boolean>(
   'Comfy.Queue.RunCapacityNoteDismissed',
   false,
 )
 
-/** The limit when Upgrade was clicked, kept while the plans dialog is open. */
-const upgradeFrom = useSafeSessionStorage<number>(
-  'Comfy.Queue.RunCapacityUpgradeFrom',
-  0,
-)
-const upgradedTo = computed(() =>
-  upgradeFrom.value > 0 && capacity.limit > upgradeFrom.value
+/** The limit when Upgrade was clicked, and the workspace it belongs to. */
+const upgradeFrom = useSafeSessionStorage<{
+  workspaceId: string | null
+  limit: number
+}>('Comfy.Queue.RunCapacityUpgradeFrom', { workspaceId: null, limit: 0 })
+const upgradedTo = computed(() => {
+  const from = upgradeFrom.value
+  const upgradedHere = from.workspaceId === workspaceId.value && from.limit > 0
+  return upgradedHere && capacity.limit > from.limit
     ? capacity.limit
-    : undefined,
-)
+    : undefined
+})
 
 function onUpgrade() {
-  upgradeFrom.value = capacity.limit
+  upgradeFrom.value = { workspaceId: workspaceId.value, limit: capacity.limit }
   emit('upgrade')
   showSubscriptionDialog()
 }
 
 function onDismiss() {
   if (upgradedTo.value === undefined) dismissed.value = true
-  upgradeFrom.value = 0
+  upgradeFrom.value = { workspaceId: null, limit: 0 }
 }
 
 function openLink(url: string) {

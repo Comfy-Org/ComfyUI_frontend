@@ -23,6 +23,7 @@ const run = (
   subtitle: '',
   status,
   progress: 0,
+  canCancel: true,
   ...overrides,
 })
 

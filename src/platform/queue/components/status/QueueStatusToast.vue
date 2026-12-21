@@ -4,7 +4,6 @@
     :recents
     :capacity
     :outcome
-    :can-cancel="canCancelQueue()"
     :above
     :align-start
     @cancel="cancelRuns([$event])"
@@ -39,7 +38,6 @@ import { useJobList } from '@/platform/queue/composables/useJobList'
 import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useApp } from '@/scripts/appInstance'
 import { useDialogService } from '@/services/dialogService'
 import { useExecutionStore } from '@/stores/executionStore'
@@ -63,7 +61,6 @@ const { t, locale } = useI18n()
 const queueStore = useQueueStore()
 const executionStore = useExecutionStore()
 const sidebarTabStore = useSidebarTabStore()
-const { canCancelQueue } = useProjectPermissions()
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 const { jobItems } = useJobList()
 const capacity = useRunCapacity()
@@ -72,14 +69,23 @@ const { rows, outcome, dismissOutcome, markStopped, jobName } = useQueueRuns(
 )
 
 const idsWith = (status: RunRow['status']) =>
-  rows.value.filter((run) => run.status === status).map((run) => run.id)
+  rows.value
+    .filter((run) => run.status === status && run.canCancel)
+    .map((run) => run.id)
+
+/** Cancels the runs and returns the ones the server confirmed. */
+async function requestCancel(jobIds: string[]): Promise<string[]> {
+  if (jobIds.length > 1)
+    return (await queueStore.cancelJobs(jobIds))?.cancelled ?? []
+  const result = await queueStore.cancelJob(jobIds[0])
+  return result?.cancelled ? jobIds : []
+}
 
 const cancelRuns = wrapWithErrorHandlingAsync(async (jobIds: string[]) => {
   if (jobIds.length === 0) return
-  if (jobIds.length === 1) await queueStore.cancelJob(jobIds[0])
-  else await queueStore.cancelJobs(jobIds)
-  markStopped(jobIds)
-  executionStore.clearInitializationByJobIds(jobIds)
+  const canceled = await requestCancel(jobIds)
+  markStopped(canceled)
+  executionStore.clearInitializationByJobIds(canceled)
   await queueStore.update()
 })
 

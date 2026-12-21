@@ -91,6 +91,58 @@ describe('useQueueRuns', () => {
     expect(outcome.value).toBe(expected)
   })
 
+  it('keeps a failed run that the history no longer holds', async () => {
+    const { rows, outcome, jobs } = setup([
+      job('b', 'running'),
+      job('a', 'running'),
+    ])
+    jobs.value = [job('b', 'running'), job('a', 'failed')]
+    await nextTick()
+    jobs.value = [job('b', 'running')]
+    await nextTick()
+    expect(rows.value.map(({ id, status }) => [id, status])).toEqual([
+      ['b', 'running'],
+      ['a', 'failed'],
+    ])
+    jobs.value = [job('b', 'completed')]
+    await nextTick()
+    expect(outcome.value).toBe('failed')
+  })
+
+  it('ends as cancelled when the stopped runs drain one at a time', async () => {
+    const { outcome, jobs, markStopped } = setup([
+      job('c', 'running'),
+      job('b', 'running'),
+      job('a', 'running'),
+    ])
+    jobs.value = [job('c', 'running'), job('b', 'running'), job('a', 'failed')]
+    await nextTick()
+    markStopped(['b', 'c'])
+    jobs.value = [
+      job('c', 'running'),
+      job('b', 'cancelled'),
+      job('a', 'failed'),
+    ]
+    await nextTick()
+    jobs.value = [
+      job('c', 'cancelled'),
+      job('b', 'cancelled'),
+      job('a', 'failed'),
+    ]
+    await nextTick()
+    expect(outcome.value).toBe('cancelled')
+  })
+
+  it('forgets the stop when new work starts', async () => {
+    const { outcome, jobs, markStopped } = setup([job('a', 'running')])
+    markStopped(['a'])
+    jobs.value = [job('b', 'running'), job('a', 'cancelled')]
+    await nextTick()
+    jobs.value = [job('b', 'failed'), job('a', 'cancelled')]
+    await nextTick()
+    expect(outcome.value).toBe('failed')
+  })
+
   it('ends as cancelled when the last runs were stopped, whatever failed before', async () => {
     const { outcome, jobs, markStopped } = setup([job('a', 'running')])
     markStopped(['a'])

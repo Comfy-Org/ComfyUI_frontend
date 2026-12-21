@@ -4,7 +4,11 @@ import { useI18n } from 'vue-i18n'
 
 import { waitReasonKey } from '@/platform/queue/components/capacity/runCapacity'
 import { useWaitReasons } from '@/platform/queue/components/capacity/useRunCapacity'
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import type {
+  JobListItem,
+  JobState,
+} from '@/platform/queue/presentation/queueDisplay'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { useExecutionStore } from '@/stores/executionStore'
 
 import { formatRunningSubtitle } from './queueStatusFormat'
@@ -28,15 +32,19 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
   const { t } = useI18n()
   const executionStore = useExecutionStore()
   const waitReasons = useWaitReasons()
+  const { canCancelJob } = useProjectPermissions()
   const now = useNow({ interval: 1000 })
 
   const activeJobs = computed(() => getJobs().filter(isActive).reverse())
   const activeIds = computed(() => activeJobs.value.map((job) => job.id))
 
-  const batchIds = reactive(new Set<string>())
-  watch(activeIds, (ids) => ids.forEach((id) => batchIds.add(id)), {
-    immediate: true,
-  })
+  /** Last state of each run in the batch, kept after it leaves the history. */
+  const batch = reactive(new Map<string, JobState>())
+  function recordBatch() {
+    for (const job of getJobs())
+      if (isActive(job) || batch.has(job.id)) batch.set(job.id, job.state)
+  }
+  watch(getJobs, recordBatch, { immediate: true })
 
   function workflowName(jobId: string): string | undefined {
     const open = executionStore.openWorkflowForJob(jobId)
@@ -85,7 +93,8 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
     const progress = Math.round(job.progressTotalPercent ?? 0)
     const startedAt = remembered[job.id]?.startedAt
     return {
-      ...baseRow(job),
+      ...baseRow(job.id),
+      canCancel: canCancelJob(job.taskRef?.job),
       status: 'running',
       progress,
       subtitle: formatRunningSubtitle(
@@ -102,30 +111,26 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
         ? t('queueStatus.nextUp')
         : t('queueStatus.queuedPosition', { position: index + 1 })
     return {
-      ...baseRow(job),
+      ...baseRow(job.id),
+      canCancel: canCancelJob(job.taskRef?.job),
       status: 'queued',
       held: reason !== undefined,
       subtitle: reason ? t(waitReasonKey(reason)) : position,
     }
   }
 
-  function baseRow(job: JobListItem) {
-    return {
-      id: job.id,
-      title: jobName(job.id) ?? t('g.untitled'),
-      progress: 0,
-    }
+  function baseRow(id: string) {
+    return { id, title: jobName(id) ?? t('g.untitled'), progress: 0 }
   }
 
   const rows = computed<RunRow[]>(() => {
     if (activeJobs.value.length === 0) return []
-    const failed = getJobs().filter(
-      (job) => job.state === 'failed' && batchIds.has(job.id),
-    )
+    const failed = [...batch].filter(([, state]) => state === 'failed')
     return [
       ...activeJobs.value.filter(isRunning).map(runningRow),
-      ...failed.map((job): RunRow => ({
-        ...baseRow(job),
+      ...failed.map(([id]): RunRow => ({
+        ...baseRow(id),
+        canCancel: false,
         status: 'failed',
         subtitle: t('queueStatus.failedRow'),
       })),
@@ -144,29 +149,25 @@ export function useQueueRuns(getJobs: () => JobListItem[]) {
   )
 
   function batchOutcome(): BatchOutcome {
-    const states = getJobs()
-      .filter((job) => batchIds.has(job.id))
-      .map((job) => job.state)
+    const states = [...batch.values()]
     if (stoppedByUser.value) return 'cancelled'
     if (states.includes('failed')) return 'failed'
     return states.includes('cancelled') ? 'cancelled' : 'completed'
   }
 
-  watch(
-    () => activeIds.value.length,
-    (count, previous) => {
-      if (count > 0) {
-        keepOutcome()
-        outcome.value = null
-        stoppedByUser.value = false
-        return
-      }
-      if (previous === 0) return
-      outcome.value = batchOutcome()
-      batchIds.clear()
-      lingerOutcome()
-    },
-  )
+  watch(activeIds, (ids, previous) => {
+    if (ids.length > 0) {
+      keepOutcome()
+      outcome.value = null
+      if (ids.some((id) => !previous.includes(id))) stoppedByUser.value = false
+      return
+    }
+    if (previous.length === 0) return
+    recordBatch()
+    outcome.value = batchOutcome()
+    batch.clear()
+    lingerOutcome()
+  })
 
   function dismissOutcome() {
     keepOutcome()

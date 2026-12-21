@@ -8,6 +8,8 @@ export type RunRow = {
   /** `failed` stays in the list while the rest of the batch keeps running. */
   status: 'running' | 'queued' | 'failed'
   progress: number
+  /** Whether this person may stop or remove this run. */
+  canCancel: boolean
   /** A limit or a busy machine holds this queued run back. */
   held?: boolean
 }

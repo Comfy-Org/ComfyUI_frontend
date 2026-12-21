@@ -19,7 +19,7 @@
         v-for="(run, index) in rows"
         :key="run.id"
         :run
-        :can-cancel
+        :can-cancel="run.canCancel"
         :delay-ms="Math.min(index, 3) * 20"
         @cancel="emit('cancel', run.id)"
         @details="emit('details', run.id)"
@@ -98,13 +98,11 @@ import type { RunRow } from './queueStatusTypes'
 const {
   rows,
   capacity = null,
-  canCancel = true,
   above = false,
   alignStart = false,
 } = defineProps<{
   rows: RunRow[]
   capacity?: RunCapacity | null
-  canCancel?: boolean
   above?: boolean
   alignStart?: boolean
 }>()
@@ -119,13 +117,13 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const queuedCount = computed(
-  () => rows.filter((run) => run.status === 'queued').length,
-)
 /** Failed rows stay visible but are not something "Cancel all" can stop. */
-const activeCount = computed(
-  () => rows.filter((run) => run.status !== 'failed').length,
+const cancellable = computed(() =>
+  rows.filter((run) => run.canCancel && run.status !== 'failed'),
 )
-const hasBulkActions = computed(() => canCancel && activeCount.value > 1)
+const queuedCount = computed(
+  () => cancellable.value.filter((run) => run.status === 'queued').length,
+)
+const hasBulkActions = computed(() => cancellable.value.length > 1)
 const footerButtonClass = 'gap-1.5 hover:text-foreground'
 </script>

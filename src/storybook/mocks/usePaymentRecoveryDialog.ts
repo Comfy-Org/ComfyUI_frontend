@@ -14,7 +14,6 @@ export function usePaymentRecoveryDialog() {
   }
 }
 
-/** No story has a past-due account. */
-export function isTopUpDeniedPastDue(): boolean {
-  return false
+export function isTopUpDeniedPastDue(denial: string | undefined): boolean {
+  return denial === 'payment_past_due'
 }

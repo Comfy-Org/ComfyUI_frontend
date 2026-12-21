@@ -603,6 +603,18 @@ describe('TopMenuSection', () => {
 
       expect(screen.getByTestId('error-overlay')).not.toBeVisible()
     })
+
+    it('shows the error notice again when the chip comes back closed', async () => {
+      const { user } = setup()
+      await user.click(screen.getByTestId('status'))
+
+      useCanvasStore().isPickingNodes = true
+      await nextTick()
+      useCanvasStore().isPickingNodes = false
+      await nextTick()
+
+      expect(screen.getByTestId('error-overlay')).toBeVisible()
+    })
   })
 
   describe(QueueNotificationBannerHost, () => {

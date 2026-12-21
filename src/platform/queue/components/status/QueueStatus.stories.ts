@@ -205,6 +205,7 @@ function useSimulatedRuns(args: Args) {
       title: run.title,
       status,
       progress: run.progress,
+      canCancel: true,
       held: status === 'queued' && args.limitReported,
       subtitle: subtitle(run, index + 1),
     }

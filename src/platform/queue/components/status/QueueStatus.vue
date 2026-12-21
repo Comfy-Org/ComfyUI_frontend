@@ -40,7 +40,6 @@
           v-if="panelOpen"
           :rows
           :capacity
-          :can-cancel
           :above
           :align-start
           :style="{ maxHeight: `${availableHeight}px` }"
@@ -97,7 +96,6 @@ const {
   recents,
   capacity = null,
   outcome = null,
-  canCancel = true,
   above = false,
   alignStart = false,
 } = defineProps<{
@@ -107,7 +105,6 @@ const {
   capacity?: RunCapacity | null
   /** How the last batch ended, while its chip lingers. */
   outcome?: BatchOutcome | null
-  canCancel?: boolean
   above?: boolean
   alignStart?: boolean
 }>()
@@ -180,7 +177,8 @@ onKeyStroke('Escape', ({ target }) => {
 watch(panelOpen, measure, { flush: 'sync' })
 
 watch(isActive, (active) => {
-  if (!active) close()
+  if (active) idleOpen.value = false
+  else close()
 })
 watch(
   () => panelOpen.value || idleOpen.value,

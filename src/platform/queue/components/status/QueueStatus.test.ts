@@ -28,6 +28,7 @@ const run = (id: string, status: RunRow['status'], progress = 0): RunRow => ({
   subtitle: '',
   status,
   progress,
+  canCancel: true,
 })
 const capacity = (limit: number, running: number): RunCapacity => ({
   limit,
@@ -118,11 +119,25 @@ describe('QueueStatus', () => {
     expect(chip()).toHaveFocus()
   })
 
+  it('reports the recent results as closed once a run replaces them', async () => {
+    const user = userEvent.setup()
+    const { emitted, rerender } = renderStatus()
+    await user.click(screen.getByRole('button'))
+    expect(emitted('panelOpen').at(-1)).toEqual([true])
+    await rerender({ rows: [run('a', 'running')] })
+    expect(emitted('panelOpen').at(-1)).toEqual([false])
+  })
+
   it('goes from a finished batch to its results, and from a failed one to history', async () => {
     const user = userEvent.setup()
-    const done = renderStatus({ outcome: 'completed' })
+    const done = renderStatus({
+      outcome: 'completed',
+      onDismissOutcome: () => void done.rerender({ outcome: null }),
+    })
     await user.click(chip())
-    expect(done.emitted('dismissOutcome')).toHaveLength(1)
+    expect(
+      await screen.findByRole('group', { name: 'Recent results' }),
+    ).toBeVisible()
     expect(done.emitted('history')).toBeUndefined()
     done.unmount()
 

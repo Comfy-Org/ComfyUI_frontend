@@ -223,7 +223,7 @@ import {
   useWindowSize,
 } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ComfyActionbar from '@/components/actionbar/ComfyActionbar.vue'
@@ -381,6 +381,10 @@ const isQueueStatusShown = computed(
     !isChromeHiddenByStartScreen.value,
 )
 const isQueueStatusOpen = ref(false)
+/** A chip that comes back starts closed, and says so only when it opens. */
+watch(isQueueStatusShown, (shown) => {
+  if (!shown) isQueueStatusOpen.value = false
+})
 const queueStatusTarget = computed(() =>
   isActionbarFloating.value ? progressTarget.value : null,
 )
