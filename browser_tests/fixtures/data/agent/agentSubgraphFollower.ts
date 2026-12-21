@@ -347,46 +347,37 @@ export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
 export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
 
 /**
- * Document definition promotes `[text, noise_seed, seed]`; the canvas keeps its
- * own. `valuesEdit` rewrites the host's array on the already-created host.
+ * The host lands with the asset's definition; `valuesEdit` then gives the
+ * document's definition an extra `noise_seed` input and the host one more
+ * value, while the canvas keeps its own definition.
  */
 export function agentSubgraphDocOnlyInputFrames(): {
   initial: HostFrame[]
   valuesEdit: HostFrame
 } {
-  const workflow = structuredClone(subgraphWorkflow)
-  const definition = workflow.definitions.subgraphs[0]
+  const hostDoc = new HostDoc(
+    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+    subgraphWorkflow,
+    catalog,
+  )
+  const initial = hostDoc.initialSync()
+  const definition = structuredClone(subgraphWorkflow.definitions.subgraphs[0])
   const seedInput = definition.inputs.find((input) => input.name === 'seed')
-  const host = workflow.nodes.find((node) => node.id === AGENT_SUBGRAPH_HOST_ID)
-  if (!seedInput || !host) throw new Error('Subgraph host fixture is missing')
+  if (!seedInput) throw new Error('Subgraph definition fixture is missing seed')
   definition.inputs.splice(1, 0, {
     ...seedInput,
     id: 'c3e1d0a4-6f2b-4b8e-9a51-0d6f3b7e2a19',
     name: 'noise_seed',
     linkIds: [],
   })
-  host.inputs.push({
-    ...structuredClone(host.inputs[host.inputs.length - 1]),
-    name: 'noise_seed',
-    link: null,
-    widget: { name: 'noise_seed' },
+  const { update: valuesEdit } = hostDoc.coalesce(() => {
+    hostDoc.seedDefinition(definition)
+    hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
+      AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+      7,
+      AGENT_SUBGRAPH_DOC_ONLY_SEED,
+    ])
   })
-  host.widgets_values = [
-    AGENT_SUBGRAPH_INITIAL_TEXT,
-    7,
-    AGENT_SUBGRAPH_INITIAL_SEED,
-  ]
-  const hostDoc = new HostDoc(
-    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
-    workflow,
-    catalog,
-  )
-  const initial = hostDoc.initialSync()
-  const valuesEdit = hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
-    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
-    7,
-    AGENT_SUBGRAPH_DOC_ONLY_SEED,
-  ])
   return { initial, valuesEdit }
 }
 
