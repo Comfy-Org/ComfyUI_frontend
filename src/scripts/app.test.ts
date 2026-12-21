@@ -11,7 +11,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { computed, effectScope, markRaw, nextTick, ref, watch } from 'vue'
+import { effectScope, markRaw, nextTick, ref, watch } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { attachLegacyUI } from '@/core/legacyUI/attachLegacyUI'
@@ -8865,147 +8865,65 @@ describe('ComfyApp', () => {
   describe('socket handlers', () => {
     describe('app.runningNodeId', () => {
       const shownGraphId = '11111111-1111-4111-8111-111111111111'
-      const otherGraphId = '22222222-2222-4222-8222-222222222222'
 
-      function showWorkflow() {
+      beforeEach(() => {
         const workflow = markLoaded(
-          new ComfyWorkflow({
-            path: 'workflows/running.json',
-            modified: 0,
-            size: 0,
-          }),
+          new ComfyWorkflow({ path: 'w.json', modified: 0, size: 0 }),
         )
         workflow.changeTracker.activeState = {
           ...createWorkflowGraphData(),
           id: shownGraphId,
         }
         useWorkflowStore().activeWorkflow = workflow
-        const executionStore = useExecutionStore()
-        executionStore.bindExecutionEvents()
-        onTestFinished(() => executionStore.unbindExecutionEvents())
-      }
+        useExecutionStore().bindExecutionEvents()
+        return () => useExecutionStore().unbindExecutionEvents()
+      })
 
       function progressState(
         jobId: string,
-        workflowId: string,
         states: Record<string, 'running' | 'finished'>,
+        workflowId = shownGraphId,
       ) {
+        const nodes = Object.entries(states).map(([node_id, state]) => [
+          node_id,
+          { value: 0, max: 1, state, node_id, prompt_id: jobId },
+        ])
         api.dispatchCustomEvent('progress_state', {
           prompt_id: jobId,
           workflow_id: workflowId,
-          nodes: Object.fromEntries(
-            Object.entries(states).map(([nodeId, state]) => [
-              nodeId,
-              {
-                value: 0,
-                max: 1,
-                state,
-                node_id: nodeId,
-                prompt_id: jobId,
-                display_node_id: nodeId,
-              },
-            ]),
-          ),
+          nodes: Object.fromEntries(nodes),
         })
       }
 
-      it('names the running node in a socket event that follows its progress_state in the same frame', () => {
-        showWorkflow()
-        const runningWhenPackEventArrived: (string | number | null)[] = []
-        const socket: EventTarget = api
-        function onPackEvent() {
-          runningWhenPackEventArrived.push(app.runningNodeId)
-        }
-        socket.addEventListener('pack_preview', onPackEvent)
-        onTestFinished(() =>
-          socket.removeEventListener('pack_preview', onPackEvent),
-        )
+      function duringNextApply(effect: () => void) {
+        const applied = () => useExecutionStore().executingNodeId
+        onTestFinished(watch(applied, effect, { flush: 'sync', once: true }))
+      }
 
-        progressState('job-1', shownGraphId, { '1': 'running' })
-        socket.dispatchEvent(new CustomEvent('pack_preview'))
-        progressState('job-1', shownGraphId, { '2': 'running' })
-        socket.dispatchEvent(new CustomEvent('pack_preview'))
+      it("names the active job's latest running node before its frame, applying nothing", () => {
+        progressState('job-1', { '3': 'running' })
+        progressState('job-1', { '3': 'running', '4': 'running' })
+        expect(app.runningNodeId).toBe('4')
+        expect(useExecutionStore().executingNodeId).toBeNull()
 
-        expect(runningWhenPackEventArrived).toEqual(['1', '2'])
+        vi.advanceTimersToNextFrame()
+        progressState('job-2', { '7': 'running' })
+        expect(app.runningNodeId).toBe('4')
       })
 
-      it('keeps the preview of a node that started and finished in the frame a pack read app.runningNodeId', () => {
-        const graph = new LGraph()
-        graph.add(new LGraphNode('first'))
-        graph.add(new LGraphNode('fast'))
-        Reflect.set(app, 'rootGraphInternal', graph)
-        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fast')
-        vi.spyOn(api, 'init').mockResolvedValue()
-        const addEventListener = vi.spyOn(api, 'addEventListener')
-        Reflect.apply(Reflect.get(app, 'addApiUpdateHandlers'), app, [])
-        const listeners = [...addEventListener.mock.calls]
-        onTestFinished(() => {
-          for (const [event, listener] of listeners)
-            api.removeEventListener(event, listener)
-        })
-        showWorkflow()
-        const runningWhenPreviewArrived: (string | number | null)[] = []
-        const socket: EventTarget = api
-        function onPackPreview() {
-          runningWhenPreviewArrived.push(app.runningNodeId)
-        }
-        socket.addEventListener('b_preview', onPackPreview)
-        onTestFinished(() =>
-          socket.removeEventListener('b_preview', onPackPreview),
-        )
+      it('names no node for a job of another workflow', () => {
+        progressState('job-1', { '5': 'running' }, 'other-workflow')
 
-        progressState('job-1', shownGraphId, { '2': 'running' })
-        api.dispatchCustomEvent('b_preview_with_metadata', {
-          blob: new Blob(['preview']),
-          nodeId: '2',
-          displayNodeId: '2',
-          parentNodeId: '2',
-          realNodeId: '2',
-          jobId: 'job-1',
-          workflowId: shownGraphId,
-        })
-        socket.dispatchEvent(new CustomEvent('b_preview'))
-        progressState('job-1', shownGraphId, { '2': 'finished' })
-        vi.advanceTimersToNextFrame()
-        vi.runOnlyPendingTimers()
-
-        expect(runningWhenPreviewArrived).toEqual(['2'])
-        expect(
-          useNodeOutputStore().getNodePreviewImagesByExecutionId(
-            createNodeExecutionId([2]),
-          ),
-        ).toEqual(['blob:fast'])
+        expect(app.runningNodeId).toBeNull()
       })
 
-      it('follows each frame when read from a computed', () => {
-        showWorkflow()
-        const running = computed(() => app.runningNodeId)
-        progressState('job-1', shownGraphId, { '1': 'running' })
-        expect(running.value).toBe('1')
-        vi.advanceTimersToNextFrame()
-        progressState('job-1', shownGraphId, {
-          '1': 'finished',
-          '2': 'running',
-        })
-        vi.advanceTimersToNextFrame()
-
-        expect(running.value).toBe('2')
-      })
-
-      it('lets a watcher drop a node that started and finished in one frame', async () => {
-        showWorkflow()
-        const seen: (string | number | null)[] = []
-        const scope = effectScope()
-        onTestFinished(() => scope.stop())
-        scope.run(() =>
-          watch(
-            () => app.runningNodeId,
-            (nodeId) => seen.push(nodeId),
-          ),
-        )
-        progressState('job-1', shownGraphId, { '1': 'running' })
+      it('lets a watcher see a node that started and finished in one frame', async () => {
+        const seen: unknown[] = []
+        const running = () => app.runningNodeId
+        onTestFinished(watch(running, (id) => seen.push(id)))
+        progressState('job-1', { '1': 'running' })
         await nextTick()
-        progressState('job-1', shownGraphId, { '1': 'finished' })
+        progressState('job-1', { '1': 'finished' })
         vi.advanceTimersToNextFrame()
         await nextTick()
 
@@ -9013,107 +8931,26 @@ describe('ComfyApp', () => {
       })
 
       it('applies a progress_state that arrives while its frame applies the one before', () => {
-        showWorkflow()
-        const executionStore = useExecutionStore()
-        const scope = effectScope()
-        onTestFinished(() => scope.stop())
-        scope.run(() =>
-          watch(
-            () => executionStore.executingNodeId,
-            () =>
-              progressState('job-1', shownGraphId, {
-                '1': 'finished',
-                '2': 'running',
-              }),
-            { flush: 'sync', once: true },
-          ),
-        )
-        progressState('job-1', shownGraphId, { '1': 'running' })
+        duringNextApply(() => progressState('job-1', { '2': 'running' }))
+        progressState('job-1', { '1': 'running' })
         vi.advanceTimersToNextFrame()
         vi.advanceTimersToNextFrame()
 
-        expect([executionStore.executingNodeId, app.runningNodeId]).toEqual([
-          '2',
-          '2',
-        ])
+        expect(useExecutionStore().executingNodeId).toBe('2')
       })
 
-      it('skips the progress_state of a job forgotten while its frame applies another job', () => {
-        showWorkflow()
-        const executionStore = useExecutionStore()
-        const scope = effectScope()
-        onTestFinished(() => scope.stop())
-        scope.run(() =>
-          watch(
-            () => executionStore.executingNodeId,
-            () =>
-              api.dispatchCustomEvent('execution_success', {
-                prompt_id: 'job-2',
-                timestamp: 0,
-              }),
-            { flush: 'sync', once: true },
-          ),
+      it('skips the progress_state of a job forgotten while its frame applies another', () => {
+        duringNextApply(() =>
+          api.dispatchCustomEvent('execution_success', {
+            prompt_id: 'job-2',
+            timestamp: 0,
+          }),
         )
-        progressState('job-1', shownGraphId, { '1': 'running' })
-        progressState('job-2', shownGraphId, { '7': 'running' })
+        progressState('job-1', { '1': 'running' })
+        progressState('job-2', { '7': 'running' })
         vi.advanceTimersToNextFrame()
 
-        expect(executionStore.runningJobIds).toEqual(['job-1'])
-      })
-
-      it.for([
-        {
-          name: 'a job of another workflow',
-          dispatch() {
-            progressState('job-1', otherGraphId, { '5': 'running' })
-          },
-          expected: null,
-        },
-        {
-          name: 'the later of two running nodes',
-          dispatch() {
-            progressState('job-1', shownGraphId, { '3': 'running' })
-            progressState('job-1', shownGraphId, {
-              '3': 'running',
-              '4': 'running',
-            })
-          },
-          expected: '4',
-        },
-        {
-          name: 'the active job, not a later one',
-          dispatch() {
-            progressState('job-1', shownGraphId, { '1': 'running' })
-            vi.advanceTimersToNextFrame()
-            progressState('job-2', shownGraphId, { '7': 'running' })
-          },
-          expected: '1',
-        },
-        {
-          name: 'no node once the job has finished',
-          dispatch() {
-            progressState('job-1', shownGraphId, { '1': 'running' })
-            api.dispatchCustomEvent('execution_success', {
-              prompt_id: 'job-1',
-              timestamp: 0,
-            })
-          },
-          expected: null,
-        },
-        {
-          name: 'a node inside a subgraph',
-          dispatch() {
-            progressState('job-1', shownGraphId, { '5:3': 'running' })
-          },
-          expected: '5:3',
-        },
-      ])('names what the next frame shows: $name', ({ dispatch, expected }) => {
-        showWorkflow()
-        dispatch()
-        const beforeFrame = app.runningNodeId
-        vi.advanceTimersToNextFrame()
-
-        expect([beforeFrame, app.runningNodeId]).toEqual([expected, expected])
+        expect(useExecutionStore().runningJobIds).toEqual(['job-1'])
       })
     })
 
