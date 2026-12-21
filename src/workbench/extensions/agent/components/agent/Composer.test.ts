@@ -1014,6 +1014,35 @@ describe('Composer', () => {
     expect(emitted().stop).toHaveLength(1)
   })
 
+  it('still sends when the browser rejects the caret restore on Send (Android IME)', async () => {
+    // Android keyboards can change the editor text before ProseMirror reads
+    // it, so restoring the caret points one past the end of a text node and
+    // the browser throws IndexSizeError.
+    useAgentComposerStore().setText('run this')
+    const { emitted } = mount()
+    document.getSelection()?.removeAllRanges()
+    const collapse = vi
+      .spyOn(Selection.prototype, 'collapse')
+      .mockImplementation(() => {
+        throw new DOMException(
+          "Failed to execute 'collapse' on 'Selection': The offset 10 is larger than the node's length (9).",
+          'IndexSizeError',
+        )
+      })
+    onTestFinished(() => collapse.mockRestore())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    expect(collapse).toHaveBeenCalled()
+    expect(emitted().send).toHaveLength(1)
+    expect(screen.getByRole('textbox')).toHaveFocus()
+
+    collapse.mockRestore()
+    useAgentComposerStore().setText('')
+    await userEvent.keyboard('next')
+    await waitFor(() => expect(useAgentComposerStore().draft).toBe('next'))
+  })
+
   it('stops the run on Escape after clicking Send without moving focus (Safari/Firefox)', async () => {
     // Safari and Firefox don't move focus onto a plain-clicked <button> the
     // way Chrome does, so simulate that by dispatching the click directly
