@@ -5,7 +5,6 @@ import {
   comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
-// https://github.com/Comfy-Org/ComfyUI_frontend/pull/25478#pullrequestreview-6395552848
 const name = 'Seed controls'
 const path = name + '.json'
 const test = comfyPageFixture.extend({
