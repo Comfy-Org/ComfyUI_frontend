@@ -1007,7 +1007,14 @@ describe('AssetDetailsModal', () => {
           const open = asset('a.png', { id, hash, tags: [tag] })
           await renderModal(open, [open])
           await vi.waitFor(() => expect(get).toHaveBeenCalled())
-          await new Promise((resolve) => setTimeout(resolve))
+          await vi.waitFor(() =>
+            expect(
+              info().queryByRole('region', {
+                name: 'Generation details',
+                busy: true,
+              }),
+            ).not.toBeInTheDocument(),
+          )
 
           expect(!!info().queryByText(/This file was uploaded/)).toBe(explained)
         },
