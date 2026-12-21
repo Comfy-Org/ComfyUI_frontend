@@ -76,6 +76,8 @@ with a `.catch` on a wrapping promise instead would need an `await` before
   one string are indistinguishable. The queue fails with today's toast.
 - A build of the same graph during the attempt leaves the attempt's own
   failure unmarked, because the queue cannot tell which build threw.
+- A wrapper that calls the original build more than once, such as a retry
+  without a repair, marks nothing, even when every build threw from one node.
 - A wrapper that drops its arguments builds `app.rootGraph`. When that is not
   the queued graph, nothing is marked.
 - Setting a node's error flag marks its canvas dirty, so the classic error ring
