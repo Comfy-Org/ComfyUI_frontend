@@ -11,7 +11,7 @@ function supersedingRequote() {
       new Promise<PreviewSubscribeResult>((resolve) => {
         pending.at(-1)?.({ status: 'error', code: 'SUPERSEDED' })
         pending.push(resolve)
-      })
+      }),
   )
   const answerLatest = (result: PreviewSubscribeResult) =>
     pending.at(-1)?.(result)
@@ -25,14 +25,14 @@ describe('useCheckoutPromo', () => {
       prefill: { promotionCode: 'LAUNCH20' },
       live: () => true,
       requote,
-      memory: { recall: () => undefined, keep: () => {} }
+      memory: { recall: () => undefined, keep: () => {} },
     })
 
     const first = promo.apply()
     const second = promo.apply()
     answerLatest({
       status: 'ok',
-      value: previewOf({ promotion_code: 'LAUNCH20' })
+      value: previewOf({ promotion_code: 'LAUNCH20' }),
     })
     await Promise.all([first, second])
 
@@ -43,7 +43,7 @@ describe('useCheckoutPromo', () => {
   describe('applyCarried', () => {
     const accepted: PreviewSubscribeResult = {
       status: 'ok',
-      value: previewOf({ promotion_code: 'LAUNCH20' })
+      value: previewOf({ promotion_code: 'LAUNCH20' }),
     }
     const carrying = (promotionCode?: string) => {
       const requote = vi.fn(async (_code?: string) => accepted)
@@ -51,7 +51,7 @@ describe('useCheckoutPromo', () => {
         prefill: promotionCode === undefined ? undefined : { promotionCode },
         live: () => true,
         requote,
-        memory: { recall: () => undefined, keep: () => {} }
+        memory: { recall: () => undefined, keep: () => {} },
       })
       return { promo, requote }
     }
@@ -69,12 +69,12 @@ describe('useCheckoutPromo', () => {
       {
         name: 'the customer edited the carried code',
         setup: (promo: ReturnType<typeof useCheckoutPromo>) =>
-          promo.edit('OTHER')
+          promo.edit('OTHER'),
       },
       {
         name: 'the customer closed the field',
-        setup: (promo: ReturnType<typeof useCheckoutPromo>) => promo.dismiss()
-      }
+        setup: (promo: ReturnType<typeof useCheckoutPromo>) => promo.dismiss(),
+      },
     ])('leaves the field alone when $name', async ({ setup }) => {
       const { promo, requote } = carrying('LAUNCH20')
       setup(promo)

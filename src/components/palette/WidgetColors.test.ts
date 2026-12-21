@@ -1,6 +1,6 @@
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-node-access, testing-library/no-container, testing-library/prefer-user-event */
 import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -15,9 +15,9 @@ const i18n = createI18n({
   messages: {
     en: {
       palette: { swatchTitle: 'Edit', addColor: 'Add' },
-      widgetHistory: { undo: 'Undo', redo: 'Redo' }
-    }
-  }
+      widgetHistory: { undo: 'Undo', redo: 'Redo' },
+    },
+  },
 })
 
 vi.mock(import('@/scripts/app'))
@@ -26,9 +26,9 @@ function renderWidget(modelValue: string[], name = 'colors') {
   return render(WidgetColors, {
     props: {
       modelValue,
-      widgetId: registerTestWidget({ name, type: 'colors', value: modelValue })
+      widgetId: registerTestWidget({ name, type: 'colors', value: modelValue }),
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -88,7 +88,7 @@ const SwatchRowStub = defineComponent({
       <button data-testid="recolor-darker" @click="recolorFirst('#000000')" />
       <button data-testid="add-swatch" @click="add" />
     </div>
-  `
+  `,
 })
 
 function renderWithHistory(initial: string[]) {
@@ -96,15 +96,15 @@ function renderWithHistory(initial: string[]) {
   const widgetId = registerTestWidget({
     name: 'palette',
     type: 'colors',
-    value: initial
+    value: initial,
   })
   const Harness = defineComponent({
     components: { WidgetColors },
     setup: () => ({ value, widgetId }),
-    template: '<WidgetColors v-model="value" :widget-id="widgetId" />'
+    template: '<WidgetColors v-model="value" :widget-id="widgetId" />',
   })
   render(Harness, {
-    global: { plugins: [i18n], stubs: { PaletteSwatchRow: SwatchRowStub } }
+    global: { plugins: [i18n], stubs: { PaletteSwatchRow: SwatchRowStub } },
   })
   return { value, user: userEvent.setup() }
 }

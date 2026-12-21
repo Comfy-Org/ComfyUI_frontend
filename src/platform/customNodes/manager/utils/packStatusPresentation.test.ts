@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   isVerifiedVersion,
-  resolvePackStatusPresentation
+  resolvePackStatusPresentation,
 } from '@/platform/customNodes/manager/utils/packStatusPresentation'
 
 describe('resolvePackStatusPresentation', () => {
@@ -14,11 +14,11 @@ describe('resolvePackStatusPresentation', () => {
     ['NodeVersionStatusDeleted', 'deleted', 'warning'],
     ['NodeStatusActive', 'active', 'success'],
     ['NodeStatusBanned', 'banned', 'error'],
-    ['NodeStatusDeleted', 'deleted', 'warning']
+    ['NodeStatusDeleted', 'deleted', 'warning'],
   ] as const)('presents %s as %s/%s', ([statusType, label, severity]) => {
     expect(resolvePackStatusPresentation({ statusType })).toEqual({
       label,
-      severity
+      severity,
     })
   })
 
@@ -28,10 +28,10 @@ describe('resolvePackStatusPresentation', () => {
       expect(
         resolvePackStatusPresentation({
           statusType,
-          hasCompatibilityIssues: true
-        })
+          hasCompatibilityIssues: true,
+        }),
       ).toEqual({ label: 'banned', severity: 'error' })
-    }
+    },
   )
 
   it.for(['NodeVersionStatusActive', 'NodeVersionStatusFlagged'] as const)(
@@ -40,10 +40,10 @@ describe('resolvePackStatusPresentation', () => {
       expect(
         resolvePackStatusPresentation({
           statusType,
-          hasCompatibilityIssues: true
-        })
+          hasCompatibilityIssues: true,
+        }),
       ).toEqual({ label: 'conflicting', severity: 'error' })
-    }
+    },
   )
 
   it('lets an import failure outrank every status', () => {
@@ -51,8 +51,8 @@ describe('resolvePackStatusPresentation', () => {
       resolvePackStatusPresentation({
         statusType: 'NodeVersionStatusBanned',
         hasCompatibilityIssues: true,
-        importFailed: true
-      })
+        importFailed: true,
+      }),
     ).toEqual({ label: 'importFailed', severity: 'error' })
   })
 
@@ -61,9 +61,9 @@ describe('resolvePackStatusPresentation', () => {
     (statusType) => {
       expect(resolvePackStatusPresentation({ statusType })).toEqual({
         label: 'unknown',
-        severity: 'secondary'
+        severity: 'secondary',
       })
-    }
+    },
   )
 })
 
@@ -79,13 +79,13 @@ describe('isVerifiedVersion', () => {
     ['NodeStatusActive', 'NodeVersionStatusBanned', false, false],
     ['NodeStatusActive', 'NodeVersionStatusDeleted', false, false],
     ['NodeStatusActive', 'NodeStatusActive', false, false],
-    ['NodeStatusActive', undefined, false, false]
+    ['NodeStatusActive', undefined, false, false],
   ] as const)(
     'treats pack %s with version %s and hasConflict %s as verified: %s',
     ([packStatus, versionStatus, hasConflict, verified]) => {
       expect(
-        isVerifiedVersion({ packStatus, versionStatus, hasConflict })
+        isVerifiedVersion({ packStatus, versionStatus, hasConflict }),
       ).toBe(verified)
-    }
+    },
   )
 })

@@ -1,9 +1,9 @@
 import { globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import ts from 'typescript'
 
 import { normalizeI18nKey } from '@comfyorg/shared-frontend-utils/formatUtil'
+import ts from 'typescript'
 
 export const COMMAND_SOURCE_GLOB = 'src/**/*.ts'
 
@@ -45,7 +45,7 @@ export function findCommandSourceFiles(repositoryRoot: string): string[] {
 }
 
 function arrayLiteral(
-  expression: ts.Expression | undefined
+  expression: ts.Expression | undefined,
 ): ts.ArrayLiteralExpression | undefined {
   if (!expression) return
   if (ts.isArrayLiteralExpression(expression)) return expression
@@ -130,7 +130,7 @@ function wrapperType(node: ExpressionWrapper): ts.TypeNode | undefined {
 
 function isComfyExtensionReturn(
   expression: ts.Expression,
-  parent: ts.Node
+  parent: ts.Node,
 ): boolean {
   if (ts.isArrowFunction(parent))
     return parent.body === expression && isComfyExtensionType(parent.type)
@@ -153,7 +153,7 @@ function isComfyExtensionObject(node: ts.ObjectLiteralExpression): boolean {
 }
 
 function unresolvedExtensionCommands(
-  node: ts.Node
+  node: ts.Node,
 ): ts.PropertyAssignment | ts.ShorthandPropertyAssignment | undefined {
   if (
     (!ts.isPropertyAssignment(node) &&
@@ -190,29 +190,29 @@ function lineOf(sourceFile: ts.SourceFile, node: ts.Node): number {
 }
 
 function commandIdProperty(
-  element: ts.Expression
+  element: ts.Expression,
 ): ts.PropertyAssignment | ts.ShorthandPropertyAssignment | undefined {
   if (!ts.isObjectLiteralExpression(element)) return
   return element.properties.find(
     (
-      property
+      property,
     ): property is ts.PropertyAssignment | ts.ShorthandPropertyAssignment =>
       (ts.isPropertyAssignment(property) ||
         ts.isShorthandPropertyAssignment(property)) &&
-      propertyName(property.name) === 'id'
+      propertyName(property.name) === 'id',
   )
 }
 
 function collectCommandArrayElement(
   file: string,
   sourceFile: ts.SourceFile,
-  element: ts.Expression
+  element: ts.Expression,
 ): { declared: DeclaredCommand[]; unresolved: UnresolvedCommand[] } {
   if (ts.isStringLiteralLike(element)) return { declared: [], unresolved: [] }
   if (ts.isSpreadElement(element))
     return {
       declared: [],
-      unresolved: [{ file, line: lineOf(sourceFile, element) }]
+      unresolved: [{ file, line: lineOf(sourceFile, element) }],
     }
   const property = commandIdProperty(element)
   const line = lineOf(sourceFile, property ?? element)
@@ -223,21 +223,21 @@ function collectCommandArrayElement(
   )
     return {
       declared: [{ id: property.initializer.text, file, line }],
-      unresolved: []
+      unresolved: [],
     }
   return { declared: [], unresolved: [{ file, line }] }
 }
 
 export function collectDeclaredCommands(
   file: string,
-  source: string
+  source: string,
 ): { declared: DeclaredCommand[]; unresolved: UnresolvedCommand[] } {
   const sourceFile = ts.createSourceFile(
     file,
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS
+    ts.ScriptKind.TS,
   )
   const declared: DeclaredCommand[] = []
   const unresolved: UnresolvedCommand[] = []
@@ -251,8 +251,8 @@ export function collectDeclaredCommands(
           sourceFile,
           ts.isPropertyAssignment(unresolvedCommands)
             ? unresolvedCommands.initializer
-            : unresolvedCommands.name
-        )
+            : unresolvedCommands.name,
+        ),
       })
     for (const element of array?.elements ?? []) {
       const found = collectCommandArrayElement(file, sourceFile, element)
@@ -267,7 +267,7 @@ export function collectDeclaredCommands(
 
 export function findCommandLocaleGaps(
   declared: readonly DeclaredCommand[],
-  catalog: CommandCatalog
+  catalog: CommandCatalog,
 ): CommandLocaleGap[] {
   const gaps = new Map<string, CommandLocaleGap>()
   for (const command of declared) {
@@ -310,7 +310,7 @@ export function checkCommandLocales(repositoryRoot: string): {
   for (const file of files) {
     const found = collectDeclaredCommands(
       file,
-      readFileSync(resolve(repositoryRoot, file), 'utf8')
+      readFileSync(resolve(repositoryRoot, file), 'utf8'),
     )
     declared.push(...found.declared)
     unresolved.push(...found.unresolved)
@@ -319,7 +319,7 @@ export function checkCommandLocales(repositoryRoot: string): {
     files,
     declared,
     unresolved,
-    gaps: findCommandLocaleGaps(declared, readCommandCatalog(repositoryRoot))
+    gaps: findCommandLocaleGaps(declared, readCommandCatalog(repositoryRoot)),
   }
 }
 
@@ -337,11 +337,11 @@ export function formatUnresolved(command: UnresolvedCommand): string {
 
 function main(): void {
   const { files, declared, unresolved, gaps } = checkCommandLocales(
-    process.cwd()
+    process.cwd(),
   )
   if (gaps.length === 0 && unresolved.length === 0) {
     process.stdout.write(
-      `Command locale guard passed (${declared.length} declared commands across ${files.length} files)\n`
+      `Command locale guard passed (${declared.length} declared commands across ${files.length} files)\n`,
     )
     return
   }
@@ -349,18 +349,18 @@ function main(): void {
   if (gaps.length)
     reports.push(
       `Command locale guard found ${gaps.length} declared command(s) missing from ${COMMANDS_CATALOG_FILE}:\n\n` +
-        gaps.map(formatGap).join('\n')
+        gaps.map(formatGap).join('\n'),
     )
   if (unresolved.length)
     reports.push(
       `Command locale guard found ${unresolved.length} command declaration(s) that cannot be resolved:\n\n` +
-        unresolved.map(formatUnresolved).join('\n')
+        unresolved.map(formatUnresolved).join('\n'),
     )
   reports.push(
     `Locale regeneration prunes a command whose extension had not registered when ` +
       `scripts/collect-i18n-general.ts ran, and ESLint's cache can hide the result until an ` +
       `unrelated pull request fails. Restore missing entries, replace computed or spread command ` +
-      `declarations with statically declared ids, and fix collection for lazy extensions.`
+      `declarations with statically declared ids, and fix collection for lazy extensions.`,
   )
   process.stderr.write(reports.join('\n\n') + '\n')
   process.exitCode = 1

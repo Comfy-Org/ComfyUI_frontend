@@ -1,20 +1,20 @@
+import type { Positionable } from '@comfyorg/graph-model/interfaces'
+import type { NodeBoundsUpdate } from '@comfyorg/graph-model/layout'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { createSharedComposable, tryOnScopeDispose } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { toValue } from 'vue'
 
-import type { Positionable } from '@comfyorg/graph-model/interfaces'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { startMoveSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
 import type { MoveSnap } from '@/lib/litegraph/src/canvas/gestureSnap'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
 import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
-import type { NodeBoundsUpdate } from '@comfyorg/graph-model/layout'
-import type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useNodeSnap } from '@/renderer/extensions/vueNodes/composables/useNodeSnap'
 import { useShiftKeySync } from '@/renderer/extensions/vueNodes/composables/useShiftKeySync'
 import { isLGraphNode } from '@/utils/litegraphUtil'
@@ -47,7 +47,7 @@ export const useNodeDrag = createSharedComposable(() => {
   function startDrag(
     event: PointerEvent,
     nodeId: NodeId,
-    initialShiftKey: boolean
+    initialShiftKey: boolean,
   ) {
     const { rootGraphId } = canvasStore
     if (!rootGraphId) return
@@ -86,7 +86,7 @@ export const useNodeDrag = createSharedComposable(() => {
       ? new Map(
           toValue(selectedItems)
             .filter((item) => !isLGraphNode(item))
-            .map((item) => [item, { x: item.pos[0], y: item.pos[1] }])
+            .map((item) => [item, { x: item.pos[0], y: item.pos[1] }]),
         )
       : null
 
@@ -100,12 +100,12 @@ export const useNodeDrag = createSharedComposable(() => {
     if (!canvas || !graph) return null
     const nodeIds = [
       nodeId,
-      ...(otherSelectedNodesStartPositions?.keys() ?? [])
+      ...(otherSelectedNodesStartPositions?.keys() ?? []),
     ]
     const nodes = nodeIds.flatMap((id) => graph.getNodeById(id) ?? [])
     return startMoveSnap(canvas, [
       ...nodes,
-      ...(nonNodeStartPositions?.keys() ?? [])
+      ...(nonNodeStartPositions?.keys() ?? []),
     ])
   }
 
@@ -138,7 +138,7 @@ export const useNodeDrag = createSharedComposable(() => {
           }
         }
         updateNodePositions(nodeId)
-      }
+      },
     })
     autoPan.updatePointer(event.clientX, event.clientY)
     autoPan.start()
@@ -154,20 +154,20 @@ export const useNodeDrag = createSharedComposable(() => {
 
     const pointerDelta = {
       x: (lastPointerX - dragStartMouse.x) / canvas.ds.scale,
-      y: (lastPointerY - dragStartMouse.y) / canvas.ds.scale
+      y: (lastPointerY - dragStartMouse.y) / canvas.ds.scale,
     }
     const pannedBy = dragOrigin
       ? { x: dragStartPos.x - dragOrigin.x, y: dragStartPos.y - dragOrigin.y }
       : { x: 0, y: 0 }
     const raw = {
       x: pointerDelta.x + pannedBy.x,
-      y: pointerDelta.y + pannedBy.y
+      y: pointerDelta.y + pannedBy.y,
     }
     const snapped =
       moveSnap?.offset(raw, { snapToGrid: isShiftHeld.value }) ?? raw
     const canvasDelta = {
       x: snapped.x - pannedBy.x,
-      y: snapped.y - pannedBy.y
+      y: snapped.y - pannedBy.y,
     }
 
     const updates = [
@@ -175,9 +175,9 @@ export const useNodeDrag = createSharedComposable(() => {
         nodeId,
         position: {
           x: dragStartPos.x + canvasDelta.x,
-          y: dragStartPos.y + canvasDelta.y
-        }
-      }
+          y: dragStartPos.y + canvasDelta.y,
+        },
+      },
     ]
 
     if (
@@ -189,8 +189,8 @@ export const useNodeDrag = createSharedComposable(() => {
           nodeId: otherNodeId,
           position: {
             x: startPos.x + canvasDelta.x,
-            y: startPos.y + canvasDelta.y
-          }
+            y: startPos.y + canvasDelta.y,
+          },
         })
       }
     }
@@ -201,7 +201,7 @@ export const useNodeDrag = createSharedComposable(() => {
       item.move(
         start.x + canvasDelta.x - item.pos[0],
         start.y + canvasDelta.y - item.pos[1],
-        true
+        true,
       )
     }
   }
@@ -232,7 +232,7 @@ export const useNodeDrag = createSharedComposable(() => {
     const { canvas } = canvasStore
     if (stopFrame || !canvas) return
     stopFrame = onCanvasFrame(canvas, 'update', () =>
-      updateNodePositions(nodeId)
+      updateNodePositions(nodeId),
     )
   }
 
@@ -254,8 +254,8 @@ export const useNodeDrag = createSharedComposable(() => {
               x: snappedPos.x,
               y: snappedPos.y,
               width: currentLayout.size.width,
-              height: currentLayout.size.height
-            }
+              height: currentLayout.size.height,
+            },
           })
         }
       }
@@ -280,8 +280,8 @@ export const useNodeDrag = createSharedComposable(() => {
                   x: snappedPos.x,
                   y: snappedPos.y,
                   width: nodeLayout.size.width,
-                  height: nodeLayout.size.height
-                }
+                  height: nodeLayout.size.height,
+                },
               })
             }
           }
@@ -290,7 +290,7 @@ export const useNodeDrag = createSharedComposable(() => {
 
       if (boundsUpdates.length > 0) {
         layoutStore.batchUpdateNodeBounds(rootGraphId, boundsUpdates, {
-          source: LayoutSource.Vue
+          source: LayoutSource.Vue,
         })
       }
     }
@@ -332,6 +332,6 @@ export const useNodeDrag = createSharedComposable(() => {
     startDrag,
     handleDrag,
     endDrag,
-    cancelDrag: resetDragState
+    cancelDrag: resetDragState,
   }
 })

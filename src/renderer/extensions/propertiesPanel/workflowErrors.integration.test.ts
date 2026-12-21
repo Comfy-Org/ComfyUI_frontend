@@ -1,8 +1,10 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { getActivePinia, storeToRefs } from 'pinia'
 import type { Pinia } from 'pinia'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { fromPartial } from '@total-typescript/shoehorn'
 import {
   assert,
   beforeEach,
@@ -10,54 +12,51 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { defineComponent, nextTick, provide, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { testI18n } from '@/utils/__tests__/testI18n'
+import { useFocusNode } from '@/composables/canvas/useFocusNode'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
-import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
-import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
-import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
-  createTestCanvasElement,
-  createTestDragAndScale
-} from '@/utils/__tests__/canvasTestUtils'
-import { app } from '@/scripts/app'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
-import { isLGraphNode } from '@/utils/litegraphUtil'
-import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   LGraph,
   LGraphCanvas,
-  Subgraph
+  Subgraph,
 } from '@/lib/litegraph/src/litegraph'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
+import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
+import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
+import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
+import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { app } from '@/scripts/app'
+import { useDialogStore } from '@/stores/dialogStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
+import {
+  createTestCanvasElement,
+  createTestDragAndScale,
+} from '@/utils/__tests__/canvasTestUtils'
+import { createMockLoadedWorkflow } from '@/utils/__tests__/litegraphTestUtils'
 import {
   nodeError,
   runtimeError,
-  validationError
+  validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
-import { useFocusNode } from '@/composables/canvas/useFocusNode'
-import { WorkflowErrorManagerKey } from '@/platform/workflowErrors/workflowErrorManager'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
-import type { AskAgentPort } from '@/platform/workflowErrors/askAgentPort'
-import { createWorkflowErrorManager } from '@/platform/customNodes/manager/composables/workflowErrorManager'
-
-import ErrorGroupList from '@/platform/workflowErrors/panel/ErrorGroupList.vue'
+import { testI18n } from '@/utils/__tests__/testI18n'
+import { getNodeByExecutionId } from '@/utils/graphTraversalUtil'
+import { isLGraphNode } from '@/utils/litegraphUtil'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -68,14 +67,14 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     nodes: [],
     subgraphs: new Map(),
     serialize: vi.fn(() => ({})),
-    getNodeById: vi.fn()
+    getNodeById: vi.fn(),
   }
   Object.assign(rootGraph, { rootGraph })
   return {
     app: {
       rootGraph,
-      rootGraphOrUndefined: rootGraph
-    }
+      rootGraphOrUndefined: rootGraph,
+    },
   }
 })
 
@@ -89,8 +88,8 @@ vi.mock(
         return distribution.isCloud
       },
       isDesktop: false,
-      isNightly: false
-    }) as const
+      isNightly: false,
+    }) as const,
 )
 
 vi.mock(import('@/utils/graphTraversalUtil'), () => ({
@@ -98,17 +97,17 @@ vi.mock(import('@/utils/graphTraversalUtil'), () => ({
   getExecutionIdByNode: vi.fn(),
   getRootParentNode: vi.fn(() => null),
   forEachNode: vi.fn(),
-  mapAllNodes: vi.fn(() => [])
+  mapAllNodes: vi.fn(() => []),
 }))
 
 vi.mock<unknown>(import('@/utils/litegraphUtil'), () => ({
-  isLGraphNode: vi.fn(() => false)
+  isLGraphNode: vi.fn(() => false),
 }))
 
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: vi.fn(() => ({
-    copyToClipboard: vi.fn()
-  }))
+    copyToClipboard: vi.fn(),
+  })),
 }))
 
 vi.mock(
@@ -117,11 +116,11 @@ vi.mock(
     downloadModel: vi.fn(),
     fetchModelMetadata: vi.fn().mockResolvedValue({
       fileSize: null,
-      gatedRepoUrl: null
+      gatedRepoUrl: null,
     }),
     isModelDownloadable: vi.fn(() => true),
-    toBrowsableUrl: vi.fn((url: string) => url)
-  })
+    toBrowsableUrl: vi.fn((url: string) => url),
+  }),
 )
 
 const ROOT_GRAPH = fromPartial<LGraph>(app.rootGraph)
@@ -129,7 +128,7 @@ const SUBGRAPH = fromPartial<Subgraph>({
   id: 'subgraph',
   isRootGraph: false,
   nodes: [],
-  rootGraph: ROOT_GRAPH
+  rootGraph: ROOT_GRAPH,
 })
 app.rootGraph.subgraphs.set(SUBGRAPH.id, SUBGRAPH)
 const ROOT_ID = toRootGraphId(ROOT_GRAPH.id)
@@ -140,13 +139,13 @@ function createNodeFixture(
   id: string,
   title: string,
   graph: LGraph,
-  bounds: readonly [number, number, number, number]
+  bounds: readonly [number, number, number, number],
 ) {
   const node = new LGraphNode(title)
   node.id = toNodeId(id)
   node.graph = graph
   Object.defineProperty(node, 'boundingRect', {
-    value: Rectangle.from(bounds)
+    value: Rectangle.from(bounds),
   })
   graph.nodes.push(node)
   return node
@@ -166,9 +165,9 @@ function seedTwoErrorGroups(pinia: Pinia) {
           type: 'required_input_missing',
           message: 'Required input is missing',
           details: '',
-          extra_info: { input_name: 'clip' }
-        }
-      ]
+          extra_info: { input_name: 'clip' },
+        },
+      ],
     },
     '2': {
       class_type: 'CLIPLoader',
@@ -177,22 +176,22 @@ function seedTwoErrorGroups(pinia: Pinia) {
         {
           type: 'weird_error',
           message: 'Something odd happened',
-          details: ''
-        }
-      ]
-    }
+          details: '',
+        },
+      ],
+    },
   })
 }
 
 function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
   const user = userEvent.setup()
   useWorkflowStore(pinia).activeWorkflow = createMockLoadedWorkflow({
-    graph: ROOT_GRAPH
+    graph: ROOT_GRAPH,
   })
   useCanvasStore(pinia).currentGraph = ROOT_GRAPH
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: { template: '<div />' } }]
+    routes: [{ path: '/', component: { template: '<div />' } }],
   })
   const Host = defineComponent({
     components: { ErrorGroupList },
@@ -204,17 +203,17 @@ function renderList(pinia: Pinia, askAgentPort?: AskAgentPort) {
       return { selectedItems, focusNode }
     },
     template:
-      '<ErrorGroupList :selected-items="selectedItems" @locate-node="focusNode" />'
+      '<ErrorGroupList :selected-items="selectedItems" @locate-node="focusNode" />',
   })
   render(Host, {
     global: {
       plugins: [testI18n, pinia, router],
       stubs: {
         AsyncSearchInput: {
-          template: '<input />'
-        }
-      }
-    }
+          template: '<input />',
+        },
+      },
+    },
   })
   return { user }
 }
@@ -227,7 +226,7 @@ function createCanvasFixture(pinia: Pinia, graph = ROOT_GRAPH) {
     canvas: createTestCanvasElement({ width: 900, height: 700 }),
     dpr: 1,
     ds: createTestDragAndScale(900, 700),
-    animateToBounds: vi.fn()
+    animateToBounds: vi.fn(),
   })
   canvas.setGraph = vi.fn((nextGraph) => {
     canvas.graph = nextGraph
@@ -257,17 +256,17 @@ describe('ErrorGroupList selection emphasis', () => {
       '1',
       'SamplerNode',
       ROOT_GRAPH,
-      SAMPLER_BOUNDS
+      SAMPLER_BOUNDS,
     )
     LOADER_NODE = createNodeFixture(
       '2',
       'LoaderNode',
       ROOT_GRAPH,
-      LOADER_BOUNDS
+      LOADER_BOUNDS,
     )
     vi.mocked(isLGraphNode).mockReturnValue(true)
     vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) =>
-      nodeId === '1' ? SAMPLER_NODE : LOADER_NODE
+      nodeId === '1' ? SAMPLER_NODE : LOADER_NODE,
     )
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       callback(0)
@@ -281,20 +280,20 @@ describe('ErrorGroupList selection emphasis', () => {
     useExecutionErrorStore(pinia).recordExecutionError(ROOT_ID, {
       ...runtimeError('1'),
       exception_type: 'torch.OutOfMemoryError',
-      exception_message: 'CUDA out of memory'
+      exception_message: 'CUDA out of memory',
     })
     const { user } = renderList(pinia)
 
     await user.click(
       screen.getByRole('button', {
-        name: 'Deploy your setup to Comfy Cloud'
-      })
+        name: 'Deploy your setup to Comfy Cloud',
+      }),
     )
 
     await waitFor(() =>
       expect(
-        useDialogStore(pinia).isDialogOpen('global-run-on-comfy-cloud')
-      ).toBe(true)
+        useDialogStore(pinia).isDialogOpen('global-run-on-comfy-cloud'),
+      ).toBe(true),
     )
   })
 
@@ -306,10 +305,10 @@ describe('ErrorGroupList selection emphasis', () => {
     const samplerSection = getSectionByTitle('Missing connection')
     const loaderSection = getSectionByTitle('Validation failed')
     await user.click(
-      within(samplerSection).getByRole('button', { name: 'Collapse' })
+      within(samplerSection).getByRole('button', { name: 'Collapse' }),
     )
     await user.click(
-      within(loaderSection).getByRole('button', { name: 'Collapse' })
+      within(loaderSection).getByRole('button', { name: 'Collapse' }),
     )
     expect(isSectionExpanded(samplerSection)).toBe(false)
     expect(isSectionExpanded(loaderSection)).toBe(false)
@@ -323,11 +322,11 @@ describe('ErrorGroupList selection emphasis', () => {
     expect(isSectionExpanded(loaderSection)).toBe(false)
     expect(
       within(samplerSection).getByText(
-        'SamplerNode is missing a required input: clip'
-      )
+        'SamplerNode is missing a required input: clip',
+      ),
     ).toBeInTheDocument()
     expect(
-      within(loaderSection).queryByText('Something odd happened')
+      within(loaderSection).queryByText('Something odd happened'),
     ).not.toBeInTheDocument()
   })
 
@@ -363,11 +362,11 @@ describe('ErrorGroupList selection emphasis', () => {
 
     await waitFor(() => {
       expect(isSectionExpanded(getSectionByTitle('Validation failed'))).toBe(
-        false
+        false,
       )
     })
     expect(isSectionExpanded(getSectionByTitle('Missing connection'))).toBe(
-      true
+      true,
     )
   })
 
@@ -382,17 +381,17 @@ describe('ErrorGroupList selection emphasis', () => {
     expect(isSectionExpanded(loaderSection)).toBe(false)
 
     setCanvasSelection([
-      createNodeFixture('99', 'Unrelated', ROOT_GRAPH, [0, 0, 0, 0])
+      createNodeFixture('99', 'Unrelated', ROOT_GRAPH, [0, 0, 0, 0]),
     ])
     await waitFor(() => {
       // No emphasis: the strip falls back to the workflow summary
       expect(screen.getByTestId('selection-context-strip')).toHaveTextContent(
-        '2 nodes — 2 errors'
+        '2 nodes — 2 errors',
       )
     })
     expect(isSectionExpanded(loaderSection)).toBe(false)
     expect(isSectionExpanded(getSectionByTitle('Missing connection'))).toBe(
-      true
+      true,
     )
   })
 
@@ -428,7 +427,7 @@ describe('ErrorGroupList selection emphasis', () => {
     release_id: 'rel-3',
     status: 'ready',
     created_at: '2026-10-01T00:00:00Z',
-    can_start: false
+    can_start: false,
   }
 
   function showMissingModelOn(bootDeployment: WorkspaceDeployment | null) {
@@ -446,8 +445,8 @@ describe('ErrorGroupList selection emphasis', () => {
         name: 'qwen_image_2.1_vae.safetensors',
         directory: 'vae',
         isMissing: true,
-        isAssetSupported: true
-      }
+        isAssetSupported: true,
+      },
     ])
     renderList(pinia)
     return screen.getByTestId('errors-summary-hero')
@@ -455,7 +454,7 @@ describe('ErrorGroupList selection emphasis', () => {
 
   it.for([
     { runsOn: 'a deployment', bootDeployment: production, sendsToBuild: true },
-    { runsOn: 'Comfy Cloud', bootDeployment: null, sendsToBuild: false }
+    { runsOn: 'Comfy Cloud', bootDeployment: null, sendsToBuild: false },
   ])(
     'on $runsOn, the summary sends a missing model to the Build: $sendsToBuild',
     ({ bootDeployment, sendsToBuild }) => {
@@ -463,24 +462,24 @@ describe('ErrorGroupList selection emphasis', () => {
 
       expect(
         within(hero).queryByText(
-          'Add these to video-minimax-h3 copy, then deploy a new version.'
-        ) !== null
+          'Add these to video-minimax-h3 copy, then deploy a new version.',
+        ) !== null,
       ).toBe(sendsToBuild)
       expect(
         within(hero).queryByRole('link', { name: /Edit build on Platform/ }) !==
-          null
+          null,
       ).toBe(sendsToBuild)
       expect(
         within(hero).queryByRole('button', {
-          name: /Build with your agent/
-        })
+          name: /Build with your agent/,
+        }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     { runsOn: 'a deployment', bootDeployment: production, offersImport: false },
-    { runsOn: 'Comfy Cloud', bootDeployment: null, offersImport: true }
+    { runsOn: 'Comfy Cloud', bootDeployment: null, offersImport: true },
   ])(
     'on $runsOn, a missing model offers Comfy Cloud import: $offersImport',
     ({ bootDeployment, offersImport }) => {
@@ -488,41 +487,41 @@ describe('ErrorGroupList selection emphasis', () => {
 
       const group = screen.getByTestId('error-group-missing-model')
       expect(
-        within(group).queryByRole('button', { name: 'Import' }) !== null
+        within(group).queryByRole('button', { name: 'Import' }) !== null,
       ).toBe(offersImport)
-    }
+    },
   )
 
   it('asks for a reload instead of the Build once the deployment runs a newer release', () => {
     Object.assign(useDeploymentPickStore(getActivePinia()), {
-      changeSinceBoot: 'release'
+      changeSinceBoot: 'release',
     })
 
     const hero = showMissingModelOn(production)
 
     expect(
-      within(hero).getByText('Finish setup before running the workflow')
+      within(hero).getByText('Finish setup before running the workflow'),
     ).toBeInTheDocument()
     expect(
       within(hero).getByText(
-        'This deployment now runs a different Release. Reload to get its nodes.'
-      )
+        'This deployment now runs a different Release. Reload to get its nodes.',
+      ),
     ).toBeInTheDocument()
     expect(
-      within(hero).queryByRole('button', { name: /Build with your agent/ })
+      within(hero).queryByRole('button', { name: /Build with your agent/ }),
     ).not.toBeInTheDocument()
   })
 
   it('names the Build in the summary as its owner wrote it', () => {
     const hero = showMissingModelOn({
       ...production,
-      build_name: "R&D's studio"
+      build_name: "R&D's studio",
     })
 
     expect(
       within(hero).getByText(
-        "Add these to R&D's studio, then deploy a new version."
-      )
+        "Add these to R&D's studio, then deploy a new version.",
+      ),
     ).toBeInTheDocument()
   })
 
@@ -530,13 +529,13 @@ describe('ErrorGroupList selection emphasis', () => {
     const hero = showMissingModelOn({
       ...production,
       build_name: '  ',
-      deployment_name: "R&D's studio"
+      deployment_name: "R&D's studio",
     })
 
     expect(
       within(hero).getByText(
-        "Add these to R&D's studio's build on Platform, then deploy a new version."
-      )
+        "Add these to R&D's studio's build on Platform, then deploy a new version.",
+      ),
     ).toBeInTheDocument()
   })
 
@@ -544,19 +543,19 @@ describe('ErrorGroupList selection emphasis', () => {
     {
       build: 'has a name',
       buildName: 'video-minimax-h3 copy',
-      summary: 'Add these models to video-minimax-h3 copy.'
+      summary: 'Add these models to video-minimax-h3 copy.',
     },
     {
       build: 'has no name',
       buildName: '  ',
-      summary: "Add these models to production's build."
-    }
+      summary: "Add these models to production's build.",
+    },
   ])(
     'promises no new version when the frame installs the models and the Build $build',
     ({ buildName, summary }) => {
       vi.spyOn(
         usePlatformFrameStore(getActivePinia()),
-        'isAvailable'
+        'isAvailable',
       ).mockReturnValue(true)
 
       const hero = showMissingModelOn({ ...production, build_name: buildName })
@@ -565,10 +564,10 @@ describe('ErrorGroupList selection emphasis', () => {
       expect(within(hero).queryByText(/deploy a new version/)).toBeNull()
       expect(
         within(hero).getByRole('button', {
-          name: 'Add the missing models to the build'
-        })
+          name: 'Add the missing models to the build',
+        }),
       ).toBeInTheDocument()
-    }
+    },
   )
 
   function showMissingCustomNodesOnComfyCloud() {
@@ -587,15 +586,15 @@ describe('ErrorGroupList selection emphasis', () => {
       gonePickedDeploymentId: null,
       pickRequired: false,
       goneDefaultDeploymentId: null,
-      buildsVisible: true
+      buildsVisible: true,
     }
     pickStore.bootDeployment = null
     useMissingNodesErrorStore(pinia).setMissingNodeTypes(ROOT_ID, [
       {
         type: 'VHS_VideoCombine',
         cnrId: 'comfyui-videohelpersuite',
-        isReplaceable: false
-      }
+        isReplaceable: false,
+      },
     ])
     return pinia
   }
@@ -605,32 +604,32 @@ describe('ErrorGroupList selection emphasis', () => {
 
     const hero = screen.getByTestId('errors-summary-hero')
     expect(
-      within(hero).getByText("Comfy Cloud doesn't have these custom nodes")
+      within(hero).getByText("Comfy Cloud doesn't have these custom nodes"),
     ).toBeInTheDocument()
     expect(
-      within(hero).getByRole('button', { name: 'Set up a Custom Build' })
+      within(hero).getByRole('button', { name: 'Set up a Custom Build' }),
     ).toBeInTheDocument()
   })
 
   it('puts Ask agent beside Set up a Custom Build, leaving the title and description full width', () => {
     renderList(showMissingCustomNodesOnComfyCloud(), {
       canAskAgent: ref(true),
-      askAgentAboutIssues: vi.fn(() => Promise.resolve())
+      askAgentAboutIssues: vi.fn(() => Promise.resolve()),
     })
 
     const actions = screen.getByTestId('errors-summary-custom-deployment')
     expect(
-      within(actions).getByRole('button', { name: 'Set up a Custom Build' })
+      within(actions).getByRole('button', { name: 'Set up a Custom Build' }),
     ).toBeInTheDocument()
     expect(
-      within(actions).getByTestId('error-card-ask-agent')
+      within(actions).getByTestId('error-card-ask-agent'),
     ).toBeInTheDocument()
     expect(screen.getAllByTestId('error-card-ask-agent')).toHaveLength(1)
     expect(screen.getByTestId('errors-summary-title')).toHaveTextContent(
-      'Setup required'
+      'Setup required',
     )
     expect(screen.getByTestId('errors-summary-description')).toHaveTextContent(
-      "Comfy Cloud doesn't have these custom nodes"
+      "Comfy Cloud doesn't have these custom nodes",
     )
   })
 
@@ -644,17 +643,17 @@ describe('ErrorGroupList selection emphasis', () => {
         name: 'qwen_image_2.1_vae.safetensors',
         directory: 'vae',
         isMissing: true,
-        isAssetSupported: true
-      }
+        isAssetSupported: true,
+      },
     ])
     renderList(pinia)
 
     const hero = screen.getByTestId('errors-summary-hero')
     expect(
-      within(hero).getByText('Finish setup before running the workflow')
+      within(hero).getByText('Finish setup before running the workflow'),
     ).toBeInTheDocument()
     expect(
-      within(hero).getByRole('button', { name: 'Set up a Custom Build' })
+      within(hero).getByRole('button', { name: 'Set up a Custom Build' }),
     ).toBeInTheDocument()
   })
 
@@ -672,7 +671,7 @@ describe('ErrorGroupList selection emphasis', () => {
       previousVersion: null,
       stage: 'building',
       progress: { step: 3, of: 7 },
-      startedAt: Date.now()
+      startedAt: Date.now(),
     })
 
     it('shows the build progress and links to it on Platform in place of Set up a Custom Build', () => {
@@ -684,12 +683,12 @@ describe('ErrorGroupList selection emphasis', () => {
       const link = within(actions).getByRole('link', { name: /^Building v1/ })
       expect(link).toHaveTextContent('~12 min left')
       expect(new URL(link.getAttribute('href') ?? '').pathname).toBe(
-        '/profile/builds/build-9/releases/rel-1'
+        '/profile/builds/build-9/releases/rel-1',
       )
       expect(
         within(actions).queryByRole('button', {
-          name: 'Set up a Custom Build'
-        })
+          name: 'Set up a Custom Build',
+        }),
       ).not.toBeInTheDocument()
     })
 
@@ -704,13 +703,13 @@ describe('ErrorGroupList selection emphasis', () => {
         gonePickedDeploymentId: null,
         pickRequired: false,
         goneDefaultDeploymentId: null,
-        buildsVisible: true
+        buildsVisible: true,
       }
       usePlatformFrameStore(pinia).build = firstBuild()
       renderList(pinia)
 
       expect(
-        screen.getByRole('link', { name: /^Building v1/ })
+        screen.getByRole('link', { name: /^Building v1/ }),
       ).toBeInTheDocument()
     })
 
@@ -720,19 +719,19 @@ describe('ErrorGroupList selection emphasis', () => {
       renderList(pinia)
 
       expect(
-        screen.getByRole('link', { name: /^Building v1/ })
+        screen.getByRole('link', { name: /^Building v1/ }),
       ).toHaveTextContent('~12 min left')
     })
 
     it('shows no first build row for a parked build with no deployment yet', () => {
       const pinia = showMissingCustomNodesOnComfyCloud()
       usePlatformFrameStore(pinia).parkedBuilds = [
-        { ...firstBuild(), deploymentId: '' }
+        { ...firstBuild(), deploymentId: '' },
       ]
       renderList(pinia)
 
       expect(
-        screen.queryByTestId('deployment-build-running')
+        screen.queryByTestId('deployment-build-running'),
       ).not.toBeInTheDocument()
     })
 
@@ -742,10 +741,10 @@ describe('ErrorGroupList selection emphasis', () => {
       renderList(pinia)
 
       expect(
-        screen.queryByTestId('deployment-build-running')
+        screen.queryByTestId('deployment-build-running'),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Set up a Custom Build' })
+        screen.getByRole('button', { name: 'Set up a Custom Build' }),
       ).toBeInTheDocument()
     })
 
@@ -755,10 +754,10 @@ describe('ErrorGroupList selection emphasis', () => {
       renderList(pinia)
 
       expect(
-        screen.queryByTestId('deployment-build-running')
+        screen.queryByTestId('deployment-build-running'),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Set up a Custom Build' })
+        screen.getByRole('button', { name: 'Set up a Custom Build' }),
       ).toBeInTheDocument()
     })
   })
@@ -769,7 +768,7 @@ describe('ErrorGroupList selection emphasis', () => {
     renderList(getActivePinia()!)
 
     expect(
-      screen.queryByRole('button', { name: 'Set up a Custom Build' })
+      screen.queryByRole('button', { name: 'Set up a Custom Build' }),
     ).not.toBeInTheDocument()
   })
 
@@ -782,8 +781,8 @@ describe('ErrorGroupList selection emphasis', () => {
         widgetName: 'ckpt_name',
         name: 'missing.safetensors',
         isMissing: true,
-        isAssetSupported: false
-      }
+        isAssetSupported: false,
+      },
     ])
     renderList(pinia)
 
@@ -804,9 +803,9 @@ describe('ErrorGroupList selection emphasis', () => {
             SAMPLER_NODE.id,
             nodeDisplayName,
             ROOT_GRAPH,
-            SAMPLER_BOUNDS
+            SAMPLER_BOUNDS,
           )
-        : LOADER_NODE
+        : LOADER_NODE,
     )
     const pinia = getActivePinia()!
     seedTwoErrorGroups(pinia)
@@ -814,10 +813,10 @@ describe('ErrorGroupList selection emphasis', () => {
     renderList(pinia)
 
     expect(
-      screen.getByRole('button', { name: /Info for A & B <C>/ })
+      screen.getByRole('button', { name: /Info for A & B <C>/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Locate A & B <C>/ })
+      screen.getByRole('button', { name: /Locate A & B <C>/ }),
     ).toBeInTheDocument()
     expect(screen.queryAllByLabelText(/&(?:amp|lt|gt);/)).toHaveLength(0)
   })
@@ -833,7 +832,7 @@ describe('ErrorGroupList selection emphasis', () => {
     await waitFor(() => {
       expect(canvas.animateToBounds).toHaveBeenCalledWith(
         SAMPLER_NODE.boundingRect,
-        { viewport: [0, 0, 900, 700] }
+        { viewport: [0, 0, 900, 700] },
       )
     })
     expect(canvas.setGraph).not.toHaveBeenCalled()
@@ -844,10 +843,10 @@ describe('ErrorGroupList selection emphasis', () => {
       LOADER_NODE.id,
       LOADER_NODE.title,
       SUBGRAPH,
-      LOADER_BOUNDS
+      LOADER_BOUNDS,
     )
     vi.mocked(getNodeByExecutionId).mockImplementation((_, nodeId) =>
-      nodeId === '2' ? subgraphLoaderNode : SAMPLER_NODE
+      nodeId === '2' ? subgraphLoaderNode : SAMPLER_NODE,
     )
     const pinia = getActivePinia()!
     seedTwoErrorGroups(pinia)
@@ -861,7 +860,7 @@ describe('ErrorGroupList selection emphasis', () => {
       expect(canvas.setGraph).toHaveBeenCalledWith(SUBGRAPH)
       expect(canvas.animateToBounds).toHaveBeenCalledWith(
         subgraphLoaderNode.boundingRect,
-        { viewport: [0, 0, 900, 700] }
+        { viewport: [0, 0, 900, 700] },
       )
     })
   })
@@ -872,10 +871,10 @@ it.for([
   {
     name: 'missing and blocked the last run',
     nodeErrors: {
-      '1': nodeError([validationError('value_not_in_list', 'ckpt_name')])
+      '1': nodeError([validationError('value_not_in_list', 'ckpt_name')]),
     },
-    badgeCount: 1
-  }
+    badgeCount: 1,
+  },
 ])(
   'blocked-run badge count is $badgeCount when $name',
   ({ nodeErrors, badgeCount }) => {
@@ -888,8 +887,8 @@ it.for([
         name: 'missing.safetensors',
         directory: 'checkpoints',
         isMissing: true,
-        isAssetSupported: false
-      }
+        isAssetSupported: false,
+      },
     ])
     useExecutionErrorStore(pinia).recordNodeErrors(ROOT_ID, nodeErrors)
 
@@ -897,7 +896,7 @@ it.for([
 
     expect(screen.getByTestId('error-group-missing-model')).toBeInTheDocument()
     expect(screen.queryAllByTestId('blocked-last-run-indicator')).toHaveLength(
-      badgeCount
+      badgeCount,
     )
-  }
+  },
 )

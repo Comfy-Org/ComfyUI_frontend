@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import type { CSSProperties } from 'vue'
-import { computed, toValue, useTemplateRef } from 'vue'
-
-import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
-
 import type {
   FilterOption,
   OwnershipFilterOption,
-  OwnershipOption
+  OwnershipOption,
 } from '@comfyorg/assets-core/filtering'
+import VirtualGrid from '@comfyorg/design-system/common/VirtualGrid'
+import type { CSSProperties } from 'vue'
+import { computed, toValue, useTemplateRef } from 'vue'
+
 import { isPaged, pagedItems } from '@/utils/pagedList'
 import type { MaybePaged } from '@/utils/pagedList'
 
@@ -19,7 +18,7 @@ import type { FormDropdownItem, LayoutMode, SortOption } from './types'
 import {
   THUMBNAIL_SIZE,
   useThumbnailZoom,
-  zoomThumbnail
+  zoomThumbnail,
 } from './useThumbnailZoom'
 
 interface Props {
@@ -49,7 +48,7 @@ const {
   baseModelOptions,
   candidateIndex = -1,
   candidateLabel,
-  hasThumbnailSizes
+  hasThumbnailSizes,
 } = defineProps<Props>()
 const emit = defineEmits<{
   (e: 'item-click', item: FormDropdownItem, index: number): void
@@ -60,7 +59,7 @@ const emit = defineEmits<{
 const filterSelected = defineModel<string>('filterSelected')
 const layoutMode = defineModel<LayoutMode>('layoutMode')
 const thumbnailSize = defineModel<number>('thumbnailSize', {
-  default: THUMBNAIL_SIZE.default
+  default: THUMBNAIL_SIZE.default,
 })
 const sortSelected = defineModel<string>('sortSelected')
 const searchQuery = defineModel<string>('searchQuery')
@@ -81,22 +80,22 @@ const LAYOUT_CONFIGS: Record<LayoutMode, LayoutConfig> = {
   grid: {
     columns: tracksOf(THUMBNAIL_SIZE.default),
     itemHeight: 120,
-    gap: 'calc(var(--spacing) * 4) calc(var(--spacing) * 2)'
+    gap: 'calc(var(--spacing) * 4) calc(var(--spacing) * 2)',
   },
   list: {
     columns: 'minmax(0, 1fr)',
     itemHeight: 64,
-    gap: 'calc(var(--spacing) * 2)'
+    gap: 'calc(var(--spacing) * 2)',
   },
   'list-small': {
     columns: 'minmax(0, 1fr)',
     itemHeight: 40,
-    gap: 'var(--spacing)'
-  }
+    gap: 'var(--spacing)',
+  },
 }
 
 const isZoomable = computed(
-  () => !!hasThumbnailSizes && layoutMode.value === 'grid'
+  () => !!hasThumbnailSizes && layoutMode.value === 'grid',
 )
 
 const layoutConfig = computed<LayoutConfig>(() => {
@@ -104,7 +103,7 @@ const layoutConfig = computed<LayoutConfig>(() => {
   const tileWidth = zoomThumbnail(thumbnailSize.value, 1)
   return {
     ...LAYOUT_CONFIGS.grid,
-    columns: tracksOf(tileWidth)
+    columns: tracksOf(tileWidth),
   }
 })
 
@@ -113,13 +112,13 @@ const gridStyle = computed<CSSProperties>(() => ({
   gridTemplateColumns: layoutConfig.value.columns,
   gap: layoutConfig.value.gap,
   padding: '1rem',
-  width: '100%'
+  width: '100%',
 }))
 
 const menuItems = computed(() => pagedItems(items))
 const hasMore = computed(() => isPaged(items) && toValue(items.hasMore))
 const revealIndex = computed(() =>
-  searchQuery.value ? candidateIndex : menuItems.value.findIndex(isSelected)
+  searchQuery.value ? candidateIndex : menuItems.value.findIndex(isSelected),
 )
 const isLoadingMore = computed(() => isPaged(items) && toValue(items.isLoading))
 
@@ -130,7 +129,7 @@ function loadMore() {
 useThumbnailZoom(
   useTemplateRef<HTMLElement>('menuRoot'),
   thumbnailSize,
-  () => isZoomable.value
+  () => isZoomable.value,
 )
 </script>
 

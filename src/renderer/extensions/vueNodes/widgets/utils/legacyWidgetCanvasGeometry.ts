@@ -1,5 +1,6 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 
 export const LEGACY_CANVAS_BLEED = 8
 
@@ -21,20 +22,20 @@ const canvasHeightBeforeVueNodes = new WeakMap<
 
 export function readLegacyWidgetGeometry(
   widget: IBaseWidget,
-  node: LGraphNode
+  node: LGraphNode,
 ): LegacyWidgetGeometry {
   return {
     y: widget.y,
     last_y: widget.last_y,
     width: widget.width,
-    canvasHeight: node.canvasHeight
+    canvasHeight: node.canvasHeight,
   }
 }
 
 export function writeLegacyWidgetGeometry(
   widget: IBaseWidget,
   node: LGraphNode,
-  { y, last_y, width, canvasHeight }: LegacyWidgetGeometry
+  { y, last_y, width, canvasHeight }: LegacyWidgetGeometry,
 ) {
   widget.y = y
   widget.last_y = last_y
@@ -45,7 +46,7 @@ export function writeLegacyWidgetGeometry(
 export function rememberGeometryBeforeVueNodes(
   widget: IBaseWidget,
   node: LGraphNode,
-  { canvasHeight, ...widgetGeometry }: LegacyWidgetGeometry
+  { canvasHeight, ...widgetGeometry }: LegacyWidgetGeometry,
 ) {
   if (!widgetGeometryBeforeVueNodes.has(widget))
     widgetGeometryBeforeVueNodes.set(widget, widgetGeometry)

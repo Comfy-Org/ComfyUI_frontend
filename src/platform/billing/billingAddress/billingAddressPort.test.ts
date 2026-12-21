@@ -19,14 +19,14 @@ describe('httpBillingAddressPort', () => {
   describe('readStatus', () => {
     it('reads the served status for the asked workspace', async () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
-        jsonResponse({ workspace_id: WORKSPACE_ID, status: 'verified' })
+        jsonResponse({ workspace_id: WORKSPACE_ID, status: 'verified' }),
       )
 
       await expect(
-        httpBillingAddressPort.readStatus(WORKSPACE_ID)
+        httpBillingAddressPort.readStatus(WORKSPACE_ID),
       ).resolves.toBe('verified')
       expect(api.fetchApi).toHaveBeenCalledWith('/billing/address-status', {
-        cache: 'no-store'
+        cache: 'no-store',
       })
       expect(reportError).not.toHaveBeenCalled()
     })
@@ -39,46 +39,46 @@ describe('httpBillingAddressPort', () => {
       {
         name: 'a non-200 response',
         respond: async () => jsonResponse({ detail: 'nope' }, 500),
-        report: {}
+        report: {},
       },
       {
         name: 'a body the contract does not allow',
         respond: async () =>
           jsonResponse({ workspace_id: WORKSPACE_ID, status: 'renamed' }),
-        report: {}
+        report: {},
       },
       {
         name: 'a body that is not JSON',
         respond: async () => new Response('<html>', { status: 200 }),
-        report: {}
+        report: {},
       },
       {
         name: 'a network failure',
         respond: () => Promise.reject(new TypeError('offline')),
-        report: { sentryMode: 'never' }
+        report: { sentryMode: 'never' },
       },
       {
         name: 'an answer about another workspace',
         respond: async () =>
           jsonResponse({
             workspace_id: 'ws-other',
-            status: 'correction_required'
+            status: 'correction_required',
           }),
-        report: null
+        report: null,
       },
       {
         name: 'an unconfirmed answer',
         respond: async () =>
           jsonResponse({ workspace_id: WORKSPACE_ID, status: 'unconfirmed' }),
-        report: null
-      }
+        report: null,
+      },
     ])(
       'treats $name as unavailable and reports only a failed read',
       async ({ respond, report }) => {
         vi.mocked(api.fetchApi).mockImplementation(respond)
 
         await expect(
-          httpBillingAddressPort.readStatus(WORKSPACE_ID)
+          httpBillingAddressPort.readStatus(WORKSPACE_ID),
         ).resolves.toBe('unavailable')
         if (report === null) expect(reportError).not.toHaveBeenCalled()
         else
@@ -87,21 +87,21 @@ describe('httpBillingAddressPort', () => {
             {
               errorType: 'billing_address_status_read_failure',
               surface: 'billing',
-              ...report
-            }
+              ...report,
+            },
           )
-      }
+      },
     )
   })
 
   describe('createProfileSession', () => {
     it('posts the workspace and return URL and opens the served session', async () => {
       vi.mocked(api.fetchApi).mockResolvedValue(
-        jsonResponse({ url: SESSION_URL })
+        jsonResponse({ url: SESSION_URL }),
       )
 
       await expect(
-        httpBillingAddressPort.createProfileSession(WORKSPACE_ID, RETURN_URL)
+        httpBillingAddressPort.createProfileSession(WORKSPACE_ID, RETURN_URL),
       ).resolves.toEqual({ kind: 'opened', url: SESSION_URL })
       expect(api.fetchApi).toHaveBeenCalledWith(
         '/billing/billing-profile-session',
@@ -110,9 +110,9 @@ describe('httpBillingAddressPort', () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             workspace_id: WORKSPACE_ID,
-            return_url: RETURN_URL
-          })
-        }
+            return_url: RETURN_URL,
+          }),
+        },
       )
     })
 
@@ -126,45 +126,45 @@ describe('httpBillingAddressPort', () => {
         name: '403',
         respond: async () => jsonResponse({}, 403),
         reason: 'forbidden',
-        report: null
+        report: null,
       },
       {
         name: '409',
         respond: async () => jsonResponse({}, 409),
         reason: 'conflict',
-        report: null
+        report: null,
       },
       {
         name: '502',
         respond: async () => jsonResponse({}, 502),
         reason: 'server_error',
-        report: {}
+        report: {},
       },
       {
         name: 'a network failure',
         respond: () => Promise.reject(new TypeError('offline')),
         reason: 'server_error',
-        report: { sentryMode: 'never' }
+        report: { sentryMode: 'never' },
       },
       {
         name: '200 without a URL',
         respond: async () => jsonResponse({ url: 'not a url' }),
         reason: 'unexpected_response',
-        report: {}
+        report: {},
       },
       {
         name: '401',
         respond: async () => jsonResponse({}, 401),
         reason: 'unexpected_response',
-        report: {}
-      }
+        report: {},
+      },
     ])(
       'refuses $name as $reason and reports only an unexpected failure',
       async ({ respond, reason, report }) => {
         vi.mocked(api.fetchApi).mockImplementation(respond)
 
         await expect(
-          httpBillingAddressPort.createProfileSession(WORKSPACE_ID, RETURN_URL)
+          httpBillingAddressPort.createProfileSession(WORKSPACE_ID, RETURN_URL),
         ).resolves.toEqual({ kind: 'refused', reason })
         if (report === null) expect(reportError).not.toHaveBeenCalled()
         else
@@ -173,10 +173,10 @@ describe('httpBillingAddressPort', () => {
             {
               errorType: 'billing_address_session_failure',
               surface: 'billing',
-              ...report
-            }
+              ...report,
+            },
           )
-      }
+      },
     )
   })
 })

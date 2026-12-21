@@ -1,6 +1,5 @@
-import { render, screen } from '@testing-library/vue'
-
 import { fetchRequests, respondToFetch } from '@comfyorg/test-utils/fetch'
+import { render, screen } from '@testing-library/vue'
 
 import type { HandoffState } from '@/handoff/handoffTab'
 import { handoffTab } from '@/handoff/handoffTab'
@@ -10,7 +9,7 @@ import HandoffEndedView from '@/views/HandoffEndedView.vue'
 function renderEnded(state: HandoffState | undefined) {
   handoffTab.value = state
   return render(HandoffEndedView, {
-    global: { plugins: [createBillingI18n()] }
+    global: { plugins: [createBillingI18n()] },
   })
 }
 
@@ -26,7 +25,7 @@ const CHECKING: HandoffState = {
   reference: 'op-7',
   workspace: 'Studio',
   token: 'comfy-scoped-session-1',
-  since: NOW
+  since: NOW,
 }
 
 const reports = (status: string) => () => Response.json({ status })
@@ -43,9 +42,9 @@ describe('HandoffEndedView', () => {
     { ending: 'refused', title: LINK },
     {
       ending: 'storage_unavailable',
-      title: "Checkout can't open in this browser"
+      title: "Checkout can't open in this browser",
     },
-    { ending: 'unconfirmed', title: "We couldn't confirm your payment" }
+    { ending: 'unconfirmed', title: "We couldn't confirm your payment" },
   ] as const)(
     'explains $ending without offering a sign-in or a retry',
     ({ ending, title }) => {
@@ -54,10 +53,10 @@ describe('HandoffEndedView', () => {
       expect(screen.getByRole('heading', { name: title })).toBeVisible()
       expect(screen.queryByRole('button')).toBeNull()
       expect(
-        screen.getByRole('link', { name: 'Contact support' })
+        screen.getByRole('link', { name: 'Contact support' }),
       ).toHaveAttribute('href', expect.stringMatching(/^mailto:/))
       expect(fetch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('says a payment went through, for which workspace and under which reference, without a button that needs the session', () => {
@@ -65,14 +64,14 @@ describe('HandoffEndedView', () => {
       kind: 'ended',
       ending: 'completed',
       workspace: 'Studio',
-      reference: 'op-7'
+      reference: 'op-7',
     })
 
     expect(
-      screen.getByRole('heading', { name: "You're all set" })
+      screen.getByRole('heading', { name: "You're all set" }),
     ).toBeVisible()
     expect(
-      screen.getByText(/A payment for Studio went through\./)
+      screen.getByText(/A payment for Studio went through\./),
     ).toBeVisible()
     expect(screen.getByText('Your reference for this payment:')).toBeVisible()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent('op-7')
@@ -84,9 +83,9 @@ describe('HandoffEndedView', () => {
   it.for<{ name: string; state: HandoffState | undefined }>([
     {
       name: 'a session that may have charged',
-      state: { kind: 'ended', ending: 'unconfirmed' }
+      state: { kind: 'ended', ending: 'unconfirmed' },
     },
-    { name: 'a tab that has not recorded how it ended', state: undefined }
+    { name: 'a tab that has not recorded how it ended', state: undefined },
   ])(
     'warns against paying again for $name, claiming neither a charge nor its absence',
     ({ state }) => {
@@ -94,8 +93,8 @@ describe('HandoffEndedView', () => {
 
       expect(
         screen.getByRole('heading', {
-          name: "We couldn't confirm your payment"
-        })
+          name: "We couldn't confirm your payment",
+        }),
       ).toBeVisible()
       expect(screen.getByText(/Don't pay again yet/)).toBeVisible()
       expect(screen.getByText(UNCONFIRMED_CLOSE_LINE)).toBeVisible()
@@ -103,23 +102,23 @@ describe('HandoffEndedView', () => {
       expect(screen.queryByText(/automatically update/)).toBeNull()
       expect(screen.queryByTestId('checkout-ending-code')).toBeNull()
       expect(fetch).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('asks the customer not to pay again and names the payment for support', () => {
     renderEnded({
       kind: 'ended',
       ending: 'payment_pending',
-      reference: 'op-7'
+      reference: 'op-7',
     })
 
     expect(
-      screen.getByRole('heading', { name: 'Checking your payment' })
+      screen.getByRole('heading', { name: 'Checking your payment' }),
     ).toBeVisible()
     expect(screen.getByText(/Don't pay again while we check/)).toBeVisible()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent('op-7')
     expect(
-      screen.getByRole('link', { name: 'Contact support' })
+      screen.getByRole('link', { name: 'Contact support' }),
     ).toHaveAttribute('href', expect.stringContaining('Reference%3A%20op-7'))
   })
 
@@ -127,7 +126,7 @@ describe('HandoffEndedView', () => {
     renderEnded({ kind: 'ended', ending: 'payment_pending' })
 
     expect(
-      screen.getByRole('heading', { name: 'Checking your payment' })
+      screen.getByRole('heading', { name: 'Checking your payment' }),
     ).toBeVisible()
     expect(screen.queryByTestId('checkout-ending-code')).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
@@ -141,16 +140,16 @@ describe('HandoffEndedView', () => {
 
     await vi.advanceTimersByTimeAsync(0)
     expect(
-      screen.getByRole('heading', { name: 'Checking your payment' })
+      screen.getByRole('heading', { name: 'Checking your payment' }),
     ).toBeVisible()
 
     await vi.advanceTimersByTimeAsync(1_500)
 
     expect(
-      screen.getByRole('heading', { name: "You're all set" })
+      screen.getByRole('heading', { name: "You're all set" }),
     ).toBeVisible()
     expect(
-      screen.getByText(/A payment for Studio went through\./)
+      screen.getByText(/A payment for Studio went through\./),
     ).toBeVisible()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent('op-7')
     expect(screen.queryByText(/Nothing was charged/)).toBeNull()
@@ -162,27 +161,27 @@ describe('HandoffEndedView', () => {
       Response.json(
         {
           code: 'INVALID_CREDENTIAL',
-          message: 'The billing session has ended'
+          message: 'The billing session has ended',
         },
-        { status: 401 }
-      )
+        { status: 401 },
+      ),
     )
     renderEnded(CHECKING)
 
     await vi.advanceTimersByTimeAsync(0)
 
     expect(
-      screen.getByRole('heading', { name: "We couldn't confirm your payment" })
+      screen.getByRole('heading', { name: "We couldn't confirm your payment" }),
     ).toBeVisible()
     expect(screen.getByText(/Don't pay again yet/)).toBeVisible()
     expect(
       screen.getByText(
-        'If nothing has changed after 24 hours, contact support with this code:'
-      )
+        'If nothing has changed after 24 hours, contact support with this code:',
+      ),
     ).toBeVisible()
     expect(screen.getByTestId('checkout-ending-code')).toHaveTextContent('op-7')
     expect(
-      screen.getByRole('link', { name: 'Contact support' })
+      screen.getByRole('link', { name: 'Contact support' }),
     ).toHaveAttribute('href', expect.stringContaining('Reference%3A%20op-7'))
     expect(screen.getByText(UNCONFIRMED_CLOSE_LINE)).toBeVisible()
     expect(screen.queryByText(/still can't confirm/)).toBeNull()

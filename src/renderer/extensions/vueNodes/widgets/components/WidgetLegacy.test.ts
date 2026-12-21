@@ -1,25 +1,24 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import {
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { app } from '@/scripts/app'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
+import { app } from '@/scripts/app'
 import {
   createMockCanvasRenderingContext2D,
-  stubCanvasGetContext
+  stubCanvasGetContext,
 } from '@/utils/__tests__/canvasTestUtils'
-
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { restoreGeometryBeforeVueNodes } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 
 import WidgetLegacy from './WidgetLegacy.vue'
 
@@ -37,46 +36,46 @@ const heightCases: HeightCase[] = [
   {
     name: 'zero computed height with a negative legacy size',
     widget: { computedHeight: 0, computeSize: () => [0, -4] },
-    expectedCanvasHeight: 0
+    expectedCanvasHeight: 0,
   },
   {
     name: 'zero computed height before a positive legacy size',
     widget: { computedHeight: 0, computeSize: () => [0, 30] },
-    expectedCanvasHeight: 0
+    expectedCanvasHeight: 0,
   },
   {
     name: 'negative legacy size before layout measurement',
     widget: { computeSize: () => [0, -4] },
-    expectedCanvasHeight: 0
+    expectedCanvasHeight: 0,
   },
   {
     name: 'negative layout minimum',
     widget: { computeLayoutSize: () => ({ minWidth: 0, minHeight: -4 }) },
-    expectedCanvasHeight: 0
+    expectedCanvasHeight: 0,
   },
   {
     name: 'computed height before legacy size',
     widget: { computedHeight: 30, computeSize: () => [0, -4] },
-    expectedCanvasHeight: 96
+    expectedCanvasHeight: 96,
   },
   {
     name: 'legacy size before layout minimum',
     widget: {
       computeLayoutSize: () => ({ minWidth: 0, minHeight: 30 }),
-      computeSize: () => [0, -4]
+      computeSize: () => [0, -4],
     },
-    expectedCanvasHeight: 0
+    expectedCanvasHeight: 0,
   },
   {
     name: 'positive legacy size',
     widget: { computeSize: () => [0, 30] },
-    expectedCanvasHeight: 96
+    expectedCanvasHeight: 96,
   },
   {
     name: 'default height without size measurements',
     widget: {},
-    expectedCanvasHeight: 76
-  }
+    expectedCanvasHeight: 76,
+  },
 ]
 
 describe('WidgetLegacy canvas sizing', () => {
@@ -98,17 +97,17 @@ describe('WidgetLegacy canvas sizing', () => {
         function (this: HTMLCanvasElement) {
           canvases.push(this)
           return null
-        }
+        },
       )
       render(WidgetLegacy, {
         props: {
           nodeId: node.id,
-          widgetId: widgetId(app.rootGraph.id, node.id, 'stack_data')
-        }
+          widgetId: widgetId(app.rootGraph.id, node.id, 'stack_data'),
+        },
       })
 
       expect(canvases.at(-1)?.height).toBe(expectedCanvasHeight)
-    }
+    },
   )
 
   it('draws a growable widget at its row height instead of the canvas layout height', async () => {
@@ -130,8 +129,8 @@ describe('WidgetLegacy canvas sizing', () => {
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'comparer')
-      }
+        widgetId: widgetId(app.rootGraph.id, node.id, 'comparer'),
+      },
     })
 
     const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
@@ -160,8 +159,8 @@ describe('WidgetLegacy canvas sizing', () => {
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'comparer')
-      }
+        widgetId: widgetId(app.rootGraph.id, node.id, 'comparer'),
+      },
     })
 
     const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
@@ -187,25 +186,25 @@ describe('WidgetLegacy canvas width', () => {
     const layoutWidth = 200
     const zoomedRectWidth = layoutWidth * 0.5
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
-      layoutWidth
+      layoutWidth,
     )
     vi.spyOn(
       HTMLCanvasElement.prototype,
-      'getBoundingClientRect'
+      'getBoundingClientRect',
     ).mockReturnValue(DOMRect.fromRect({ width: zoomedRectWidth, height: 20 }))
     const canvases: HTMLCanvasElement[] = []
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
       function (this: HTMLCanvasElement) {
         canvases.push(this)
         return null
-      }
+      },
     )
 
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'frame_load_cap')
-      }
+        widgetId: widgetId(app.rootGraph.id, node.id, 'frame_load_cap'),
+      },
     })
 
     expect(widget.width).toBe(layoutWidth)
@@ -245,23 +244,23 @@ describe('WidgetLegacy bleed', () => {
         translate: (x, y) => {
           transform = transform.translate(x, y)
         },
-        getTransform: () => transform
+        getTransform: () => transform,
       })
     })
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'curve')
-      }
+        widgetId: widgetId(app.rootGraph.id, node.id, 'curve'),
+      },
     })
 
     const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
     expect({
       backingStore: [canvas.width, canvas.height],
-      draw: draws.at(-1)
+      draw: draws.at(-1),
     }).toEqual({
       backingStore: [432, 96],
-      draw: { width: 200, y: 1, height: 30, origin: [16, 16] }
+      draw: { width: 200, y: 1, height: 30, origin: [16, 16] },
     })
   })
 })
@@ -275,7 +274,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
       width: widget.width,
       y: widget.y,
       last_y: widget.last_y,
-      canvasHeight: node.canvasHeight
+      canvasHeight: node.canvasHeight,
     }
   }
 
@@ -292,8 +291,8 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
         y: 0,
         options: {},
         draw: () => {},
-        ...widgetOverrides
-      })
+        ...widgetOverrides,
+      }),
     )
     graph.add(node)
     widget.width = canvasGeometry.width
@@ -306,19 +305,19 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
       .mockReturnValue(createMockCanvasRenderingContext2D())
     useCanvasStore().canvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     await nextTick()
 
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
-      panelRowGeometry.width
+      panelRowGeometry.width,
     )
     stubCanvasGetContext()
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(graph.id, node.id, 'loras')
-      }
+        widgetId: widgetId(graph.id, node.id, 'loras'),
+      },
     })
     return { node, widget }
   }
@@ -328,7 +327,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     const { node, widget } = await renderInPanel({
       draw(this: IBaseWidget, _ctx, host) {
         geometryInDraw.push(readGeometry(this, host))
-      }
+      },
     })
 
     expect(geometryInDraw.at(-1)).toEqual(panelRowGeometry)
@@ -341,7 +340,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
       mouse(this: IBaseWidget, _event, _pos, host) {
         geometryInMouse.push(readGeometry(this, host))
         return true
-      }
+      },
     })
     const target = screen.getByTestId('legacy-widget-hit-area')
     const user = userEvent.setup()
@@ -349,7 +348,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     await user.pointer({
       keys: '[MouseLeft>]',
       target,
-      coords: { offsetX: 28, offsetY: 11 }
+      coords: { offsetX: 28, offsetY: 11 },
     })
     expect(readGeometry(widget, node)).toEqual(canvasGeometry)
     await user.pointer({ target, coords: { offsetX: 60, offsetY: 11 } })
@@ -357,7 +356,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
     await user.pointer({
       keys: '[/MouseLeft]',
       target,
-      coords: { offsetX: 60, offsetY: 11 }
+      coords: { offsetX: 60, offsetY: 11 },
     })
     expect(readGeometry(widget, node)).toEqual(canvasGeometry)
 
@@ -388,7 +387,7 @@ describe('WidgetLegacy in the properties panel beside the LiteGraph canvas', () 
         if (redrawn) return
         redrawn = true
         this.triggerDraw?.()
-      }
+      },
     })
     expect(redrawn).toBe(true)
 
@@ -418,12 +417,12 @@ describe('WidgetLegacy repaint', () => {
   const dirtySignals = [
     {
       name: 'node.setDirtyCanvas',
-      markDirty: (node: LGraphNode) => node.setDirtyCanvas(true)
+      markDirty: (node: LGraphNode) => node.setDirtyCanvas(true),
     },
     {
       name: 'graph.setDirtyCanvas',
-      markDirty: (node: LGraphNode) => node.graph?.setDirtyCanvas(true)
-    }
+      markDirty: (node: LGraphNode) => node.graph?.setDirtyCanvas(true),
+    },
   ]
 
   it.for(dirtySignals)(
@@ -442,7 +441,7 @@ describe('WidgetLegacy repaint', () => {
       stubCanvasGetContext()
       const canvas = new LGraphCanvas(document.createElement('canvas'), graph, {
         skip_render: true,
-        skip_events: true
+        skip_events: true,
       })
       useCanvasStore().canvas = canvas
       await nextTick()
@@ -450,8 +449,8 @@ describe('WidgetLegacy repaint', () => {
       render(WidgetLegacy, {
         props: {
           nodeId: node.id,
-          widgetId: widgetId(app.rootGraph.id, node.id, 'stack_data')
-        }
+          widgetId: widgetId(app.rootGraph.id, node.id, 'stack_data'),
+        },
       })
       canvas.draw()
       const drawsOnMount = draw.mock.calls.length
@@ -464,7 +463,7 @@ describe('WidgetLegacy repaint', () => {
       expect(widget.last_y).toBe(widget.y)
       canvas.draw()
       expect(draw).toHaveBeenCalledTimes(drawsOnMount + 1)
-    }
+    },
   )
 })
 
@@ -475,14 +474,14 @@ describe('WidgetLegacy pointer events', () => {
       button: 'MouseLeft',
       expectedPositions: [
         [28, 11],
-        [28, 11]
-      ]
+        [28, 11],
+      ],
     },
     {
       name: 'keeps secondary button presses away from mouse',
       button: 'MouseRight',
-      expectedPositions: []
-    }
+      expectedPositions: [],
+    },
   ]
 
   async function renderToggle(mouse: IBaseWidget['mouse']) {
@@ -497,8 +496,8 @@ describe('WidgetLegacy pointer events', () => {
         y: 0,
         options: {},
         mouse,
-        draw: () => {}
-      })
+        draw: () => {},
+      }),
     )
     graph.add(node)
     const canvasElement = document.createElement('canvas')
@@ -507,7 +506,7 @@ describe('WidgetLegacy pointer events', () => {
       .mockReturnValue(createMockCanvasRenderingContext2D())
     useCanvasStore().canvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     await nextTick()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -515,8 +514,8 @@ describe('WidgetLegacy pointer events', () => {
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'toggle')
-      }
+        widgetId: widgetId(app.rootGraph.id, node.id, 'toggle'),
+      },
     })
     return screen.getByTestId('legacy-widget-hit-area')
   }
@@ -528,7 +527,7 @@ describe('WidgetLegacy pointer events', () => {
     const target = await renderToggle(mouse)
     await userEvent.pointer([
       { keys: `[${button}>]`, target, coords },
-      { keys: `[/${button}]`, target, coords }
+      { keys: `[/${button}]`, target, coords },
     ])
 
     expect(mouse.mock.calls.map(([, pos]) => pos)).toEqual(expectedPositions)
@@ -540,7 +539,7 @@ describe('WidgetLegacy pointer events', () => {
 
     expect({
       hitArea: hitArea.hasPointerCapture(1),
-      canvas: screen.getByTestId('legacy-widget-canvas').hasPointerCapture(1)
+      canvas: screen.getByTestId('legacy-widget-canvas').hasPointerCapture(1),
     }).toEqual({ hitArea: true, canvas: false })
   })
 })
@@ -563,7 +562,7 @@ describe('WidgetLegacy ownership', () => {
         mouse() {
           widget.value = [17, 29][index]
           return true
-        }
+        },
       })
       return widget
     })
@@ -573,22 +572,22 @@ describe('WidgetLegacy ownership', () => {
       interior,
       {
         skip_render: true,
-        skip_events: true
-      }
+        skip_events: true,
+      },
     )
     useCanvasStore().canvas = canvas
     useCanvasStore().currentGraph = interior
     render(WidgetLegacy, {
       props: {
         nodeId: nodes[0].id,
-        widgetId: widgetId(app.rootGraph.id, nodes[0].id, 'value')
-      }
+        widgetId: widgetId(app.rootGraph.id, nodes[0].id, 'value'),
+      },
     })
 
     await userEvent.pointer({
       keys: '[MouseLeft]',
       target: screen.getByTestId('legacy-widget-hit-area'),
-      coords: { offsetX: 28, offsetY: 11 }
+      coords: { offsetX: 28, offsetY: 11 },
     })
 
     expect(widgets.map((widget) => widget.value)).toEqual([17, 1])
@@ -610,8 +609,8 @@ describe('WidgetLegacy growable pointer events', () => {
         options: {},
         computeLayoutSize: () => ({ minWidth: 0, minHeight: 20 }),
         mouse,
-        draw: () => {}
-      })
+        draw: () => {},
+      }),
     )
     graph.add(node)
     const canvasElement = document.createElement('canvas')
@@ -620,7 +619,7 @@ describe('WidgetLegacy growable pointer events', () => {
       .mockReturnValue(createMockCanvasRenderingContext2D())
     useCanvasStore().canvas = new LGraphCanvas(canvasElement, graph, {
       skip_render: true,
-      skip_events: true
+      skip_events: true,
     })
     await nextTick()
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
@@ -629,19 +628,19 @@ describe('WidgetLegacy growable pointer events', () => {
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'comparer')
-      }
+        widgetId: widgetId(app.rootGraph.id, node.id, 'comparer'),
+      },
     })
     const target = screen.getByTestId('legacy-widget-hit-area')
     const coords = { offsetX: 28, offsetY: 150 }
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target, coords },
-      { keys: '[/MouseLeft]', target, coords }
+      { keys: '[/MouseLeft]', target, coords },
     ])
 
     expect(mouse.mock.calls.map(([, pos]) => pos)).toEqual([
       [28, 150],
-      [28, 150]
+      [28, 150],
     ])
   })
 })
@@ -659,7 +658,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
       y: 0,
       options: {},
       draw,
-      mouse
+      mouse,
     }
     return { widget, draw, mouse }
   }
@@ -671,14 +670,14 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
     useCanvasStore().canvas = new LGraphCanvas(
       document.createElement('canvas'),
       graph,
-      { skip_render: true, skip_events: true }
+      { skip_render: true, skip_events: true },
     )
     await nextTick()
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
-        widgetId: widgetId(graph.id, node.id, 'compare')
-      }
+        widgetId: widgetId(graph.id, node.id, 'compare'),
+      },
     })
     return screen.getByTestId('legacy-widget-hit-area')
   }
@@ -705,7 +704,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
     replaced.widget.triggerDraw?.()
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target, coords },
-      { keys: '[/MouseLeft]', target, coords }
+      { keys: '[/MouseLeft]', target, coords },
     ])
 
     expect(current.draw).toHaveBeenCalled()
@@ -723,7 +722,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
     await nextTick()
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target, coords },
-      { keys: '[/MouseLeft]', target, coords }
+      { keys: '[/MouseLeft]', target, coords },
     ])
 
     expect(appeared.draw).toHaveBeenCalled()
@@ -742,7 +741,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
     const dragTo = { offsetX: 60, offsetY: 11 }
     await userEvent.pointer([
       { target, coords: dragTo },
-      { keys: '[/MouseLeft]', target, coords: dragTo }
+      { keys: '[/MouseLeft]', target, coords: dragTo },
     ])
 
     expect(replaced.mouse).not.toHaveBeenCalled()
@@ -762,7 +761,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
     const dragTo = { offsetX: 60, offsetY: 11 }
     await userEvent.pointer([
       { target, coords: dragTo },
-      { keys: '[/MouseLeft]', target, coords: dragTo }
+      { keys: '[/MouseLeft]', target, coords: dragTo },
     ])
 
     expect(dragged.mouse).toHaveBeenCalled()
@@ -785,7 +784,7 @@ describe('WidgetLegacy when a pack replaces its widget', () => {
     await nextTick()
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target, coords },
-      { keys: '[/MouseLeft]', target, coords }
+      { keys: '[/MouseLeft]', target, coords },
     ])
 
     const [loaded, reloaded] = created

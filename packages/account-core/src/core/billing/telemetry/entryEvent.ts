@@ -1,6 +1,6 @@
 import type {
   PaymentIntentSource,
-  SubscriptionCheckoutTier
+  SubscriptionCheckoutTier,
 } from './vocabulary'
 
 /**

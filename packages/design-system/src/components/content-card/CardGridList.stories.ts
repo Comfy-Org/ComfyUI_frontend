@@ -1,8 +1,7 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-
 import CardBottom from '@comfyorg/design-system/content-card/CardBottom'
 import CardContainer from '@comfyorg/design-system/content-card/CardContainer'
 import CardTop from '@comfyorg/design-system/content-card/CardTop'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
 interface GridArgs {
   minWidth: string
@@ -18,31 +17,31 @@ const meta: Meta<GridArgs> = {
   argTypes: {
     minWidth: {
       control: 'text',
-      description: 'Minimum width for each grid item'
+      description: 'Minimum width for each grid item',
     },
     maxWidth: {
       control: 'text',
-      description: 'Maximum width for each grid item'
+      description: 'Maximum width for each grid item',
     },
     padding: {
       control: 'text',
-      description: 'Padding around the grid'
+      description: 'Padding around the grid',
     },
     gap: {
       control: 'text',
-      description: 'Gap between grid items'
+      description: 'Gap between grid items',
     },
     columns: {
       control: 'number',
-      description: 'Fixed number of columns (overrides auto-fill)'
-    }
+      description: 'Fixed number of columns (overrides auto-fill)',
+    },
   },
   args: {
     minWidth: '15rem',
     maxWidth: '1fr',
     padding: '0rem',
-    gap: '1rem'
-  }
+    gap: '1rem',
+  },
 }
 
 export default meta
@@ -58,7 +57,7 @@ export const Default: Story = {
           ? `repeat(${args.columns}, 1fr)`
           : `repeat(auto-fill, minmax(${args.minWidth}, ${args.maxWidth}))`,
         padding: args.padding,
-        gap: args.gap
+        gap: args.gap,
       }
       return { gridStyle }
     },
@@ -77,6 +76,6 @@ export const Default: Story = {
           </template>
         </CardContainer>
       </div>
-    `
-  })
+    `,
+  }),
 }

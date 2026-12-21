@@ -1,32 +1,32 @@
 <script setup lang="ts">
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useResizeObserver, whenever } from '@vueuse/core'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   getWidgetSizing,
-  minRowHeight
+  minRowHeight,
 } from '@/lib/litegraph/src/utils/widgetLayout'
-import type { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { augmentToCanvasPointerEvent } from '@/renderer/extensions/vueNodes/utils/eventUtils'
-import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
-import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWidgetHostNode } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetHostNode'
 import {
   LEGACY_CANVAS_BLEED,
   readLegacyWidgetGeometry,
   rememberGeometryBeforeVueNodes,
-  writeLegacyWidgetGeometry
+  writeLegacyWidgetGeometry,
 } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { resolveWidgetFromHostNode } from '@/renderer/extensions/vueNodes/widgets/utils/resolvePromotedWidget'
 import { widgetName } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const { widgetId, nodeId } = defineProps<{
   widgetId: WidgetId
@@ -75,7 +75,7 @@ function bindWidget() {
       widgetInstance.callback,
       function (this: IBaseWidget) {
         this.triggerDraw?.()
-      }
+      },
     )
   widgetInstance.triggerDraw = draw
   draw()
@@ -98,7 +98,7 @@ watch(() => findLegacyWidget()?.widget, bindWidget, { flush: 'post' })
 function getRowHeights(
   widget: IBaseWidget,
   node: LGraphNode,
-  row: HTMLElement
+  row: HTMLElement,
 ): { minHeight: number; height: number; grows: boolean } {
   const sizing = getWidgetSizing(widget, node, row.clientWidth)
   if (sizing?.kind === 'growable') {
@@ -108,7 +108,7 @@ function getRowHeights(
   }
   const minHeight = Math.max(
     0,
-    widget.computedHeight ?? (sizing ? minRowHeight(sizing) : 20)
+    widget.computedHeight ?? (sizing ? minRowHeight(sizing) : 20),
   )
   const height = Math.max(minHeight, row.clientHeight)
   return { minHeight, height, grows: false }
@@ -116,7 +116,7 @@ function getRowHeights(
 
 function classicDrawY(
   node: LGraphNode,
-  { minHeight, height, grows }: ReturnType<typeof getRowHeights>
+  { minHeight, height, grows }: ReturnType<typeof getRowHeights>,
 ) {
   return !grows && height > minHeight ? node.size[1] - height : 1
 }
@@ -132,7 +132,7 @@ function withRowGeometry(run: () => void) {
     y: rowGeometry.y,
     last_y: rowGeometry.y,
     width: rowGeometry.width,
-    canvasHeight: rowGeometry.canvasHeight
+    canvasHeight: rowGeometry.canvasHeight,
   })
   try {
     run()
@@ -169,13 +169,13 @@ function draw() {
 }
 function augmentToWidgetPointerEvent(
   e: PointerEvent,
-  node: LGraphNode
+  node: LGraphNode,
 ): asserts e is CanvasPointerEvent {
   augmentToCanvasPointerEvent(e, node, canvas)
   canvas.graph_mouse[1] += widgetInstance?.y ?? 0
   Object.assign(e, {
     canvasX: canvas.graph_mouse[0],
-    canvasY: canvas.graph_mouse[1]
+    canvasY: canvas.graph_mouse[1],
   })
 }
 function isInWidgetBand(e: PointerEvent) {
@@ -247,7 +247,7 @@ function handleMove(e: PointerEvent) {
         :style="{
           top: `-${LEGACY_CANVAS_BLEED}px`,
           left: `-${LEGACY_CANVAS_BLEED}px`,
-          width: `calc(100% + ${2 * LEGACY_CANVAS_BLEED}px)`
+          width: `calc(100% + ${2 * LEGACY_CANVAS_BLEED}px)`,
         }"
       />
     </div>

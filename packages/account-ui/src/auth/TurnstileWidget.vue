@@ -12,11 +12,10 @@
 </template>
 
 <script setup lang="ts">
-import { useTimeoutFn } from '@vueuse/core'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-
 import type { TurnstileApi } from '@comfyorg/account-core/turnstileScript'
 import { loadTurnstile } from '@comfyorg/account-core/turnstileScript'
+import { useTimeoutFn } from '@vueuse/core'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 const {
   siteKey,
@@ -24,7 +23,7 @@ const {
   expiredMessage,
   failedMessage,
   errorClass,
-  loader = loadTurnstile
+  loader = loadTurnstile,
 } = defineProps<{
   siteKey: string
   theme?: 'light' | 'dark' | 'auto'
@@ -61,7 +60,7 @@ const { start: armTimeout, stop: clearLoadTimeout } = useTimeoutFn(
     unavailable.value = true
   },
   TURNSTILE_LOAD_TIMEOUT_MS,
-  { immediate: false }
+  { immediate: false },
 )
 
 const clearToken = () => {
@@ -126,7 +125,7 @@ onMounted(async () => {
         errorMessage.value = failedMessage
         unavailable.value = true
         if (widgetId && turnstile) turnstile.reset(widgetId)
-      }
+      },
     })
   } catch (error) {
     clearLoadTimeout()

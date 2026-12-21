@@ -33,8 +33,8 @@ export function useSmartGuides() {
         wires: settingStore.get('Comfy.Canvas.SmartGuides.SnapToWires'),
         spacing: settingStore.get('Comfy.Canvas.SmartGuides.SnapToSpacing'),
         distance: settingStore.get('Comfy.Canvas.SmartGuides.SnapDistance'),
-        gap: settingStore.get('Comfy.Canvas.SmartGuides.Gap')
-      }))
-    )
+        gap: settingStore.get('Comfy.Canvas.SmartGuides.Gap'),
+      })),
+    ),
   )
 }

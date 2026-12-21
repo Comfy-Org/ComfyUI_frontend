@@ -1,6 +1,8 @@
 import { applyOps, mint } from '@comfyorg/comfy-multi-player'
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
+import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { render } from '@testing-library/vue'
 import { isPlainObject } from 'es-toolkit'
 import { getActivePinia } from 'pinia'
@@ -11,20 +13,17 @@ import * as Y from 'yjs'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
-import { parseWireOps } from '@e2e/fixtures/agentWireFrame'
-import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
-
 import { createFakeAgentSocket } from './__fixtures__/agentSocket'
+import { toWorkflowJson } from './__fixtures__/workflowJson'
 import { encodeBase64 } from './docFrameClient'
 import { mintWireOps } from './opEnvelope'
 import { RESULT_TIMEOUT_MS } from './opSender'
 import { useAgentCrdtFollower } from './useAgentCrdtFollower'
-import { toWorkflowJson } from './__fixtures__/workflowJson'
 
 const WORKFLOW_ID = 'wf-held-widget'
 const AGENT_ACTOR = 'agent:comfy'
 const CATALOG: WidgetCatalog = {
-  types: { HeldSource: { widget_order: ['steps'] } }
+  types: { HeldSource: { widget_order: ['steps'] } },
 }
 
 class HeldSource extends LGraphNode {
@@ -82,12 +81,12 @@ function mountHeldEdit() {
         follower = useAgentCrdtFollower(ref(WORKFLOW_ID), {
           transport: agentSocket.transport,
           getGraph: () => liveGraph.value,
-          isTargetActive
+          isTargetActive,
         })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [getActivePinia()!] } }
+    { global: { plugins: [getActivePinia()!] } },
   )
   onTestFinished(() => view.unmount())
 
@@ -100,7 +99,7 @@ function mountHeldEdit() {
       lineage_seq: 1,
       update_b64: encodeBase64(Y.encodeStateAsUpdate(host, before)),
       actor: 'agent:comfy:host',
-      op_ids: []
+      op_ids: [],
     } satisfies DocUpdateData)
   }
   const hostSets = (value: number): void => {
@@ -108,7 +107,7 @@ function mountHeldEdit() {
     seq += 1
     const ops = mintWireOps(
       [{ op: 'set_widget', node_id: nodeId, widget: 'steps', value }],
-      { actor: AGENT_ACTOR, baseVersion: seq + 1 }
+      { actor: AGENT_ACTOR, baseVersion: seq + 1 },
     )
     expect(applyOps(host, ops, CATALOG).outcomes[0].outcome).toBe('applied')
     deliverDelta(before)
@@ -120,30 +119,30 @@ function mountHeldEdit() {
     workflow_id: WORKFLOW_ID,
     ok: true,
     seq,
-    lineage_seq: 1
+    lineage_seq: 1,
   } satisfies DocSubscribedData)
   deliverDelta(new Uint8Array([0]))
 
   async function editThenHostAppliesLaterRemote(
     local: number,
-    remote: number
+    remote: number,
   ): Promise<string> {
     widget.value = local
     follower.enqueueHumanOperations([
-      { op: 'set_widget', node_id: nodeId, widget: 'steps', value: local }
+      { op: 'set_widget', node_id: nodeId, widget: 'steps', value: local },
     ])
     await vi.waitFor(() => expect(sentFrameOps()).toHaveLength(1))
     const [localOp] = sentFrameOps()
     const before = Y.encodeStateVector(host)
     expect(applyOps(host, [localOp] as Op[], CATALOG).outcomes[0].outcome).toBe(
-      'applied'
+      'applied',
     )
     const remoteOps = mintWireOps(
       [{ op: 'set_widget', node_id: nodeId, widget: 'steps', value: remote }],
-      { actor: AGENT_ACTOR, baseVersion: seq + 1 }
+      { actor: AGENT_ACTOR, baseVersion: seq + 1 },
     )
     expect(applyOps(host, remoteOps, CATALOG).outcomes[0].outcome).toBe(
-      'applied'
+      'applied',
     )
     seq += 1
     deliverDelta(before)
@@ -158,7 +157,7 @@ function mountHeldEdit() {
       seq,
       lineage_seq: 1,
       applied: [opId],
-      skipped: []
+      skipped: [],
     })
 
   return {
@@ -170,7 +169,7 @@ function mountHeldEdit() {
     follower,
     editThenHostAppliesLaterRemote,
     acknowledge,
-    hostSets
+    hostSets,
   }
 }
 
@@ -191,7 +190,7 @@ describe('a held widget write whose ack lands after a turned-away remote value',
     acknowledge(opId)
     expect({
       live: widget.value,
-      serialized: graph.serialize().nodes[0].widgets_values
+      serialized: graph.serialize().nodes[0].widgets_values,
     }).toEqual({ live: 40, serialized: [40] })
   })
 
@@ -202,7 +201,7 @@ describe('a held widget write whose ack lands after a turned-away remote value',
       liveGraph,
       isTargetActive,
       editThenHostAppliesLaterRemote,
-      acknowledge
+      acknowledge,
     } = mountHeldEdit()
     const other = buildGraph(77)
     expect(other.nodeId).toBe(nodeId)
@@ -215,7 +214,7 @@ describe('a held widget write whose ack lands after a turned-away remote value',
     expect({
       local: widget.value,
       other: other.widget.value,
-      otherSerialized: other.graph.serialize().nodes[0].widgets_values
+      otherSerialized: other.graph.serialize().nodes[0].widgets_values,
     }).toEqual({ local: 25, other: 77, otherSerialized: [77] })
   })
 
@@ -228,7 +227,7 @@ describe('a held widget write whose ack lands after a turned-away remote value',
     vi.advanceTimersByTime(RESULT_TIMEOUT_MS)
     expect({
       live: widget.value,
-      serialized: graph.serialize().nodes[0].widgets_values
+      serialized: graph.serialize().nodes[0].widgets_values,
     }).toEqual({ live: 25, serialized: [25] })
 
     hostSets(50)
@@ -247,7 +246,7 @@ describe('a held widget write whose ack lands after a turned-away remote value',
     acknowledge(opId)
     expect(follower.status.value).toMatchObject({
       canvasMayBeStale: true,
-      canvasStaleCause: 'projection_failed'
+      canvasStaleCause: 'projection_failed',
     })
   })
 })

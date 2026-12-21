@@ -8,7 +8,7 @@
       :class="
         cn(
           'rounded-sm transition-shadow',
-          index === activeIndex && 'ring-2 ring-ring'
+          index === activeIndex && 'ring-2 ring-ring',
         )
       "
       @pointerdown="emit('select', index)"
@@ -51,18 +51,17 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { textOnColor } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useTemplateRef, watch } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
 import BoundingBoxesRegionForm from '@/components/boundingBoxes/BoundingBoxesRegionForm.vue'
-import Button from '@comfyorg/design-system/button/Button'
 import {
   regionColor,
-  regionTag
+  regionTag,
 } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type { Region } from '@/composables/boundingBoxes/boundingBoxesUtil'
-import { textOnColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 
 const { regions, activeIndex, maxColors } = defineProps<{
   regions: readonly Region[]
@@ -88,6 +87,6 @@ function tagStyle(region: Region) {
 
 watch(
   () => activeIndex,
-  (index) => items.value?.[index]?.scrollIntoView?.({ block: 'nearest' })
+  (index) => items.value?.[index]?.scrollIntoView?.({ block: 'nearest' }),
 )
 </script>

@@ -7,8 +7,8 @@ describe('api.getExtensions', () => {
     { name: 'empty list', paths: [] },
     {
       name: 'multiple paths',
-      paths: ['/extensions/core.js', '/extensions/custom/widget.js']
-    }
+      paths: ['/extensions/core.js', '/extensions/custom/widget.js'],
+    },
   ])('returns $name unchanged', async ({ paths }) => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(Response.json(paths))
 
@@ -18,12 +18,12 @@ describe('api.getExtensions', () => {
   it.for([
     { name: 'object envelope', payload: { extensions: [] } },
     { name: 'non-string entry', payload: ['/extensions/core.js', 17] },
-    { name: 'null list', payload: null }
+    { name: 'null list', payload: null },
   ])('rejects $name', async ({ payload }) => {
     vi.spyOn(api, 'fetchApi').mockResolvedValue(Response.json(payload))
 
     await expect(api.getExtensions()).rejects.toMatchObject({
-      name: 'ZodError'
+      name: 'ZodError',
     })
   })
 })

@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { APP_URL } from '@e2e/fixtures/utils/cloudAppSetup'
+import type { Locator, Page } from '@playwright/test'
 
 export class PlanChangeCheckout {
   readonly pricingHeading: Locator
@@ -11,7 +10,7 @@ export class PlanChangeCheckout {
   constructor(private readonly page: Page) {
     this.pricingHeading = page.getByRole('heading', { name: 'Choose a Plan' })
     this.confirmHeading = page.getByRole('heading', {
-      name: 'Confirm your upgrade'
+      name: 'Confirm your upgrade',
     })
     this.confirmButton = page.getByRole('button', { name: 'Confirm upgrade' })
     this.successHeading = page.getByRole('heading', { name: "You're all set" })

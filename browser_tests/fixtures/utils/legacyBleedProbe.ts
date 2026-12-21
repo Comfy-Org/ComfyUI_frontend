@@ -1,11 +1,9 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { TestIds } from '@e2e/fixtures/selectors'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { TestIds } from '@e2e/fixtures/selectors'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 export const bleedProbeMarkerReach = 32
 
@@ -33,13 +31,13 @@ async function addLegacyBleedProbe(page: Page): Promise<NodeId> {
                 -markerReach,
                 y + markerHeight - markerReach,
                 2 * markerReach,
-                2 * markerReach
+                2 * markerReach,
               )
             },
             mouse(this: { value: number }) {
               this.value++
               return true
-            }
+            },
           })
           this.addWidget('text', 'below', '', () => {})
         }
@@ -50,7 +48,7 @@ async function addLegacyBleedProbe(page: Page): Promise<NodeId> {
       node.pos = [400, 200]
       app.graph.add(node)
       return String(node.id)
-    }, bleedProbeMarkerReach)
+    }, bleedProbeMarkerReach),
   )
 }
 
@@ -70,7 +68,7 @@ export async function openBleedProbe(comfyPage: ComfyPage) {
 
 export function readBleedProbeMouseCalls(
   page: Page,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): Promise<number> {
   return page.evaluate((id) => {
     const marker = window.app?.graph

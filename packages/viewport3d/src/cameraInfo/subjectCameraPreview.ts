@@ -32,7 +32,7 @@ const DEFAULT_LAYOUT: InsetPreviewLayout = {
   width: PREVIEW_WIDTH,
   height: PREVIEW_HEIGHT,
   marginRight: PREVIEW_PADDING,
-  marginBottom: PREVIEW_PADDING
+  marginBottom: PREVIEW_PADDING,
 }
 
 export interface InsetPreviewTarget {
@@ -73,7 +73,7 @@ export function fitCameraAspect(camera: THREE.Camera, aspect: number): void {
 function withPreviewAspect(
   camera: THREE.Camera,
   aspect: number,
-  render: () => void
+  render: () => void,
 ): void {
   if (camera instanceof THREE.PerspectiveCamera) {
     const saved = camera.aspect
@@ -102,7 +102,7 @@ function withPreviewAspect(
 
 function fitsCanvas(
   { width, height, marginRight, marginBottom }: InsetPreviewLayout,
-  canvas: InsetPreviewTarget['canvas']
+  canvas: InsetPreviewTarget['canvas'],
 ): boolean {
   return (
     width > 0 &&
@@ -121,7 +121,7 @@ export function renderInsetPreview({
   hidden,
   layout = DEFAULT_LAYOUT,
   borderColor = PREVIEW_BORDER_COLOR,
-  backgroundColor = PREVIEW_BACKGROUND_COLOR
+  backgroundColor = PREVIEW_BACKGROUND_COLOR,
 }: InsetPreviewTarget): void {
   if (!fitsCanvas(layout, canvas)) return
   const { width, height, marginRight, marginBottom } = layout

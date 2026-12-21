@@ -1,14 +1,15 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   bleedProbeMarkerReach,
   openBleedProbe,
-  readBleedProbeMouseCalls
+  readBleedProbeMouseCalls,
 } from '@e2e/fixtures/utils/legacyBleedProbe'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
 import { magentaPixel, screenPixelAt } from '@e2e/fixtures/utils/screenPixel'
+
 import { LEGACY_CANVAS_BLEED } from '@/renderer/extensions/vueNodes/widgets/utils/legacyWidgetCanvasGeometry'
 
 test.describe(
@@ -20,7 +21,7 @@ test.describe(
     })
 
     test('shows a marker drawn past the corner of its row, under the widget below', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { markerRow, below } = await openBleedProbe(comfyPage)
 
@@ -39,14 +40,14 @@ test.describe(
         const insideBelow = { x: belowBox.x + 8, y: belowBox.y + 2 }
         expect(
           insideBelow.y,
-          'sample inside the widget below lies within the bleed'
+          'sample inside the widget below lies within the bleed',
         ).toBeLessThan(rowBox.y + rowBox.height + LEGACY_CANVAS_BLEED)
         expect(
           insideBelow.x,
-          'sample inside the widget below lies under the marker'
+          'sample inside the widget below lies under the marker',
         ).toBeLessThan(rowBox.x + bleedProbeMarkerReach)
         expect(await screenPixelAt(comfyPage.page, insideBelow)).not.toEqual(
-          magentaPixel
+          magentaPixel,
         )
       })
     })
@@ -57,7 +58,7 @@ test.describe(
 
       await comfyPage.page.mouse.click(
         rowBox.x + rowBox.width / 2,
-        rowBox.y + rowBox.height / 2
+        rowBox.y + rowBox.height / 2,
       )
 
       await expect
@@ -66,19 +67,19 @@ test.describe(
     })
 
     test('a click just above the row reaches the widget above', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { nodeId, markerRow, neighbor } = await openBleedProbe(comfyPage)
       const rowBox = await requireBoundingBox(markerRow)
       const neighborBox = await requireBoundingBox(neighbor)
       const point = {
         x: neighborBox.x + neighborBox.width - 16,
-        y: neighborBox.y + neighborBox.height - 1
+        y: neighborBox.y + neighborBox.height - 1,
       }
       expect(point.y, 'click point is above the row').toBeLessThan(rowBox.y)
       expect(
         rowBox.y - point.y,
-        'click point is within the bleed above the row'
+        'click point is within the bleed above the row',
       ).toBeLessThanOrEqual(LEGACY_CANVAS_BLEED)
 
       await comfyPage.page.mouse.click(point.x, point.y)
@@ -88,18 +89,18 @@ test.describe(
     })
 
     test('a click just below the row reaches the widget below', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { nodeId, markerRow, below } = await openBleedProbe(comfyPage)
       const rowBox = await requireBoundingBox(markerRow)
       const belowBox = await requireBoundingBox(below)
       const point = {
         x: belowBox.x + belowBox.width - 16,
-        y: belowBox.y + 1
+        y: belowBox.y + 1,
       }
       expect(
         point.y,
-        'click point is within the bleed below the row'
+        'click point is within the bleed below the row',
       ).toBeLessThan(rowBox.y + rowBox.height + LEGACY_CANVAS_BLEED)
 
       await comfyPage.page.mouse.click(point.x, point.y)
@@ -107,5 +108,5 @@ test.describe(
       await expect(below).toBeFocused()
       expect(await readBleedProbeMouseCalls(comfyPage.page, nodeId)).toBe(0)
     })
-  }
+  },
 )

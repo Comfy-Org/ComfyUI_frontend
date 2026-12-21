@@ -1,18 +1,17 @@
+import type { Position } from '@e2e/fixtures/types'
 import type { Page } from '@playwright/test'
 import { expect } from '@playwright/test'
-
-import type { Position } from '@e2e/fixtures/types'
 
 export const magentaPixel = [
   expect.closeTo(255, -1),
   expect.closeTo(0, -1),
   expect.closeTo(255, -1),
-  255
+  255,
 ]
 
 export async function screenPixelAt(
   page: Page,
-  { x, y }: Position
+  { x, y }: Position,
 ): Promise<number[]> {
   const png = await page.screenshot({ clip: { x, y, width: 1, height: 1 } })
   return page.evaluate(async (base64) => {

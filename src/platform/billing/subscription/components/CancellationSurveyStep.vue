@@ -18,7 +18,7 @@
           :class="
             cn(
               'flex w-full cursor-pointer items-center gap-2 rounded-[10px] border border-border/50 bg-transparent p-2.5 text-left text-sm transition-colors hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
-              reason === option && 'border-transparent bg-secondary'
+              reason === option && 'border-transparent bg-secondary',
             )
           "
         >
@@ -26,7 +26,7 @@
             :class="
               cn(
                 'flex size-4 shrink-0 items-center justify-center rounded-full border border-border/50',
-                reason === option && 'border-foreground bg-foreground'
+                reason === option && 'border-foreground bg-foreground',
               )
             "
             aria-hidden="true"
@@ -70,24 +70,23 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { onMounted, ref, useId } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Textarea from '@comfyorg/design-system/textarea/Textarea'
 import CancellationStepLayout from '@/platform/billing/subscription/components/CancellationStepLayout.vue'
 import type {
   CancellationReason,
-  CancellationSurveyExit
+  CancellationSurveyExit,
 } from '@/platform/billing/subscription/utils/cancellationSurvey'
 import {
   CANCELLATION_REASONS,
   cancellationSurveyExitEvent,
-  cancellationSurveyShownEvent
+  cancellationSurveyShownEvent,
 } from '@/platform/billing/subscription/utils/cancellationSurvey'
-import { useTelemetry } from '@comfyorg/telemetry'
 
 const { surveyId, experimentVariant, onExit } = defineProps<{
   surveyId: string
@@ -103,7 +102,7 @@ const commentId = useId()
 onMounted(() => {
   telemetry?.trackInAppSurvey(
     'shown',
-    cancellationSurveyShownEvent({ surveyId, experimentVariant })
+    cancellationSurveyShownEvent({ surveyId, experimentVariant }),
   )
 })
 
@@ -116,7 +115,7 @@ function exit(choice: CancellationSurveyExit) {
     surveyId,
     answers: { reason: reason.value, comment: comment.value },
     exit: choice,
-    experimentVariant
+    experimentVariant,
   })
   telemetry?.trackInAppSurvey(stage, event)
   onExit(choice)

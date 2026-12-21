@@ -22,11 +22,11 @@ const workflow = z
         steps: z.array(
           z.object({
             run: z.string().optional(),
-            with: z.record(z.string(), z.string()).optional()
-          })
-        )
-      })
-    })
+            with: z.record(z.string(), z.string()).optional(),
+          }),
+        ),
+      }),
+    }),
   })
   .parse(parse(workflowText))
 
@@ -56,9 +56,9 @@ function runPayload(env: {
         PATH: process.env.PATH,
         GITHUB_OUTPUT: output,
         ASSET_CACHE_BUST: 'cache-salt',
-        ...env
-      }
-    }
+        ...env,
+      },
+    },
   )
   return { result, output: readFileSync(output, 'utf8') }
 }
@@ -73,7 +73,7 @@ describe('static preview workflow', () => {
     expect(workflow.jobs.dispatch.environment).toBe('pr-preview')
     expect(workflowText.match(/CLOUD_DISPATCH_TOKEN/g)).toHaveLength(1)
     expect(JSON.stringify(workflow.jobs.gate)).not.toContain(
-      'CLOUD_DISPATCH_TOKEN'
+      'CLOUD_DISPATCH_TOKEN',
     )
   })
 })
@@ -83,7 +83,7 @@ describe('static preview dispatch payload', () => {
     const { result, output } = runPayload({
       PR_NUMBER: '42',
       HEAD_SHA,
-      BRANCH: 'feature/say-"hi"'
+      BRANCH: 'feature/say-"hi"',
     })
 
     expect(result.status).toBe(0)
@@ -95,7 +95,7 @@ describe('static preview dispatch payload', () => {
       branch: 'feature/say-"hi"',
       pr_number: '42',
       variant: '',
-      asset_cache_bust: 'cache-salt'
+      asset_cache_bust: 'cache-salt',
     })
   })
 
@@ -103,22 +103,22 @@ describe('static preview dispatch payload', () => {
     { name: 'branch main', env: { PR_NUMBER: '42', HEAD_SHA, BRANCH: 'main' } },
     {
       name: 'branch refs/heads/main',
-      env: { PR_NUMBER: '42', HEAD_SHA, BRANCH: 'refs/heads/main' }
+      env: { PR_NUMBER: '42', HEAD_SHA, BRANCH: 'refs/heads/main' },
     },
     { name: 'an empty branch', env: { PR_NUMBER: '42', HEAD_SHA, BRANCH: '' } },
     {
       name: 'an empty PR number',
-      env: { PR_NUMBER: '', HEAD_SHA, BRANCH: 'x' }
+      env: { PR_NUMBER: '', HEAD_SHA, BRANCH: 'x' },
     },
     { name: 'PR number 0', env: { PR_NUMBER: '0', HEAD_SHA, BRANCH: 'x' } },
     {
       name: 'a non-numeric PR number',
-      env: { PR_NUMBER: '4a', HEAD_SHA, BRANCH: 'x' }
+      env: { PR_NUMBER: '4a', HEAD_SHA, BRANCH: 'x' },
     },
     {
       name: 'a short SHA',
-      env: { PR_NUMBER: '42', HEAD_SHA: 'abc123', BRANCH: 'x' }
-    }
+      env: { PR_NUMBER: '42', HEAD_SHA: 'abc123', BRANCH: 'x' },
+    },
   ])('refuses $name without writing a payload', ({ env }) => {
     const { result, output } = runPayload(env)
 

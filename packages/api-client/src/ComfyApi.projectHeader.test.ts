@@ -6,7 +6,7 @@ import { ComfyApi } from './ComfyApi'
 function createApi(
   isCloud: boolean,
   getProjectId: string | undefined | (() => string | undefined),
-  onProjectNotFound?: (projectId: string) => void
+  onProjectNotFound?: (projectId: string) => void,
 ) {
   const selection = new AbortController()
   const readProjectId =
@@ -19,7 +19,7 @@ function createApi(
       const projectId = readProjectId()
       return projectId ? { projectId, signal: selection.signal } : undefined
     },
-    onProjectNotFound
+    onProjectNotFound,
   })
   return { api, selection }
 }
@@ -60,27 +60,27 @@ describe('ComfyApi project header', () => {
       case: 'a selected project on cloud',
       isCloud: true,
       projectId: 'proj-studio',
-      expected: 'proj-studio'
+      expected: 'proj-studio',
     },
     {
       case: 'no selected project on cloud',
       isCloud: true,
       projectId: undefined,
-      expected: null
+      expected: null,
     },
     {
       case: 'a selected project off cloud',
       isCloud: false,
       projectId: 'proj-studio',
-      expected: null
-    }
+      expected: null,
+    },
   ])('sends $expected for $case', async ({ isCloud, projectId, expected }) => {
     vi.mocked(fetch).mockResolvedValue(new Response())
 
     await createApi(isCloud, projectId).api.fetchApi('/jobs')
 
     expect(new Headers(sent()?.headers).get('X-Comfy-Project-ID')).toBe(
-      expected
+      expected,
     )
   })
 
@@ -90,11 +90,14 @@ describe('ComfyApi project header', () => {
     await createApi(true, 'proj-studio').api.fetchApi('/inputs/upload-url', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: 'photo.png', content_type: 'image/png' })
+      body: JSON.stringify({
+        filename: 'photo.png',
+        content_type: 'image/png',
+      }),
     })
 
     expect(new Headers(sent()?.headers).get('X-Comfy-Project-ID')).toBe(
-      'proj-studio'
+      'proj-studio',
     )
   })
 
@@ -135,7 +138,7 @@ describe('ComfyApi project header', () => {
     const caller = new AbortController()
 
     await createApi(true, 'proj-studio').api.fetchApi('/jobs', {
-      signal: caller.signal
+      signal: caller.signal,
     })
     caller.abort()
 
@@ -147,7 +150,7 @@ describe('ComfyApi project header', () => {
     const onProjectNotFound = vi.fn()
 
     await createApi(true, 'proj-studio', onProjectNotFound).api.fetchApi(
-      '/jobs'
+      '/jobs',
     )
 
     expect(onProjectNotFound).toHaveBeenCalledWith('proj-studio')
@@ -168,25 +171,25 @@ describe('ComfyApi project header', () => {
     const { api } = createApi(true, () => projectId)
     api.setAuthProvider({
       ...anonymousApiAuthProvider,
-      getAuthToken: async () => 'tok-1'
+      getAuthToken: async () => 'tok-1',
     })
 
     await api.init()
     expect(
-      new URL(FakeWebSocket.created[0].url).searchParams.get('project_id')
+      new URL(FakeWebSocket.created[0].url).searchParams.get('project_id'),
     ).toBe('proj-studio')
 
     projectId = 'proj-brand'
     await api.reconnectSocket()
     expect(FakeWebSocket.created[0].closed).toBe(true)
     expect(
-      new URL(FakeWebSocket.created[1].url).searchParams.get('project_id')
+      new URL(FakeWebSocket.created[1].url).searchParams.get('project_id'),
     ).toBe('proj-brand')
 
     projectId = undefined
     await api.reconnectSocket()
     expect(
-      new URL(FakeWebSocket.created[2].url).searchParams.has('project_id')
+      new URL(FakeWebSocket.created[2].url).searchParams.has('project_id'),
     ).toBe(false)
   })
 })

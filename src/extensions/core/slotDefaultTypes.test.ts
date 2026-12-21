@@ -1,14 +1,14 @@
+import type {
+  ComfyNodeDef,
+  ComfyInputsSpec,
+} from '@comfyorg/object-info-parser'
 import { describe, expect, it } from 'vitest'
 
 import { collectRegistrableSlotTypes } from '@/extensions/core/slotDefaultTypes'
-import type {
-  ComfyNodeDef,
-  ComfyInputsSpec
-} from '@comfyorg/object-info-parser'
 
 function nodeDef(
   input: ComfyInputsSpec,
-  extra: Partial<ComfyNodeDef> = {}
+  extra: Partial<ComfyNodeDef> = {},
 ): ComfyNodeDef {
   return {
     name: 'TestNode',
@@ -21,7 +21,7 @@ function nodeDef(
     output_name: [],
     output_node: false,
     input,
-    ...extra
+    ...extra,
   }
 }
 
@@ -36,14 +36,14 @@ describe('collectRegistrableSlotTypes', () => {
               options: [
                 {
                   key: 'text',
-                  inputs: { required: { prompt: ['STRING', {}] } }
+                  inputs: { required: { prompt: ['STRING', {}] } },
                 },
-                { key: 'edit', inputs: { required: { image: ['IMAGE', {}] } } }
-              ]
-            }
-          ]
-        }
-      })
+                { key: 'edit', inputs: { required: { image: ['IMAGE', {}] } } },
+              ],
+            },
+          ],
+        },
+      }),
     )
 
     expect(inputTypes.has('IMAGE')).toBe(true)
@@ -56,10 +56,10 @@ describe('collectRegistrableSlotTypes', () => {
         required: {
           images: [
             'COMFY_AUTOGROW_V3',
-            { template: { input: { required: { image: ['IMAGE', {}] } } } }
-          ]
-        }
-      })
+            { template: { input: { required: { image: ['IMAGE', {}] } } } },
+          ],
+        },
+      }),
     )
 
     expect(inputTypes.has('IMAGE')).toBe(true)
@@ -74,18 +74,18 @@ describe('collectRegistrableSlotTypes', () => {
             value: [
               'COMFY_MATCHTYPE_V3',
               {
-                template: { allowed_types: 'IMAGE,LATENT', template_id: 't1' }
-              }
-            ]
-          }
+                template: { allowed_types: 'IMAGE,LATENT', template_id: 't1' },
+              },
+            ],
+          },
         },
         {
           output: ['COMFY_MATCHTYPE_V3'],
           output_name: ['out'],
           output_is_list: [false],
-          output_matchtypes: ['t1']
-        }
-      )
+          output_matchtypes: ['t1'],
+        },
+      ),
     )
 
     expect(outputTypes).toEqual(['IMAGE', 'LATENT'])
@@ -100,21 +100,21 @@ describe('collectRegistrableSlotTypes', () => {
           required: {
             on_true: [
               'COMFY_MATCHTYPE_V3',
-              { template: { allowed_types: 'IMAGE,LATENT', template_id: 'a' } }
+              { template: { allowed_types: 'IMAGE,LATENT', template_id: 'a' } },
             ],
             on_false: [
               'COMFY_MATCHTYPE_V3',
-              { template: { allowed_types: 'MASK', template_id: 'a' } }
-            ]
-          }
+              { template: { allowed_types: 'MASK', template_id: 'a' } },
+            ],
+          },
         },
         {
           output: ['COMFY_MATCHTYPE_V3'],
           output_name: ['out'],
           output_is_list: [false],
-          output_matchtypes: ['a']
-        }
-      )
+          output_matchtypes: ['a'],
+        },
+      ),
     )
 
     expect(outputTypes).toEqual(['IMAGE', 'LATENT', 'MASK'])
@@ -122,19 +122,19 @@ describe('collectRegistrableSlotTypes', () => {
 
   it('skips widget-backed types unless they force a socket', () => {
     const widgetOnly = collectRegistrableSlotTypes(
-      nodeDef({ required: { seed: ['INT', {}] } })
+      nodeDef({ required: { seed: ['INT', {}] } }),
     )
     expect(widgetOnly.inputTypes.has('INT')).toBe(false)
 
     const forced = collectRegistrableSlotTypes(
-      nodeDef({ required: { seed: ['INT', { forceInput: true }] } })
+      nodeDef({ required: { seed: ['INT', { forceInput: true }] } }),
     )
     expect(forced.inputTypes.has('INT')).toBe(true)
   })
 
   it('does not register a legacy combo option as a socket type', () => {
     const { inputTypes } = collectRegistrableSlotTypes(
-      nodeDef({ required: { ckpt: [['a.safetensors', 'b.ckpt'], {}] } })
+      nodeDef({ required: { ckpt: [['a.safetensors', 'b.ckpt'], {}] } }),
     )
 
     expect(inputTypes.has('COMBO')).toBe(false)
@@ -153,15 +153,15 @@ describe('collectRegistrableSlotTypes', () => {
                   key: 'edit',
                   inputs: {
                     required: { image: ['IMAGE', {}] },
-                    optional: { mask: ['MASK', {}] }
-                  }
-                }
-              ]
-            }
-          ]
+                    optional: { mask: ['MASK', {}] },
+                  },
+                },
+              ],
+            },
+          ],
         },
-        optional: { extra: ['LATENT', {}] }
-      })
+        optional: { extra: ['LATENT', {}] },
+      }),
     )
 
     expect(inputTypes.has('IMAGE')).toBe(true)
@@ -175,9 +175,9 @@ describe('collectRegistrableSlotTypes', () => {
         nodeDef({ required: {} }, {
           output: [null],
           output_name: ['out'],
-          output_is_list: [false]
-        } as unknown as Partial<ComfyNodeDef>)
-      )
+          output_is_list: [false],
+        } as unknown as Partial<ComfyNodeDef>),
+      ),
     ).not.toThrow()
   })
 })

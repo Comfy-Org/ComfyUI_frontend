@@ -1,13 +1,11 @@
+import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePricing'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 import { onMounted, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { ApiNodeCostEstimate } from '@comfyorg/shared-frontend-utils/nodePricing'
-
-import { api } from '@/scripts/api'
 import { useNodePricing } from '@/composables/node/useNodePricing'
+import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
 export type RunCostEstimateState =
@@ -17,7 +15,7 @@ export type RunCostEstimateState =
 
 /** The api-node cost state of the graph on canvas. */
 export function useRunCostEstimate(
-  isEstimable: Readonly<Ref<boolean>>
+  isEstimable: Readonly<Ref<boolean>>,
 ): Readonly<Ref<RunCostEstimateState>> {
   const { estimateGraphRunCost } = useNodePricing()
   const state = ref<RunCostEstimateState>({ status: 'idle' })
@@ -38,7 +36,7 @@ export function useRunCostEstimate(
     } catch (cause) {
       reportError(cause, {
         surface: 'agent',
-        errorType: 'run_cost_estimate_failed'
+        errorType: 'run_cost_estimate_failed',
       })
       if (mine === generation) state.value = { status: 'unavailable' }
     }
