@@ -1,7 +1,8 @@
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { TitleMode } from '@comfyorg/graph-model/globalEnums'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 export interface CompactSlotRow {
   slot: INodeSlot
@@ -12,7 +13,7 @@ export interface CompactSlotRow {
 /** Whether a node of this type and title mode can bundle its slots into a title bar. */
 export function supportsSlotCompaction(
   type: string | undefined,
-  titleMode: TitleMode | undefined
+  titleMode: TitleMode | undefined,
 ): boolean {
   return type !== 'Reroute' && titleMode !== TitleMode.NO_TITLE
 }
@@ -32,7 +33,7 @@ export function compactSurfaceAnchors({
   top,
   rowHeight,
   inset,
-  width
+  width,
 }: {
   columns: readonly CompactSlotColumn[]
   top: number
@@ -48,10 +49,10 @@ export function compactSurfaceAnchors({
           index,
           {
             x: direction === 'input' ? inset : width - inset,
-            y: top + (row + 0.5) * rowHeight
-          }
-        ])
-      )
-    ])
+            y: top + (row + 0.5) * rowHeight,
+          },
+        ]),
+      ),
+    ]),
   )
 }

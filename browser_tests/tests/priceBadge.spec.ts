@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 const apiNodeName = 'Node With Price Badge'
@@ -28,16 +30,16 @@ test.describe('Price badge', { tag: '@vue-nodes' }, () => {
     await comfyPage.subgraph.editor.togglePromotion(subgraphNode.root, {
       nodeName: apiNodeName,
       widgetName: 'price',
-      toState: true
+      toState: true,
     })
     await comfyPage.vueNodes.selectComboOption('New Subgraph', 'price', '2x')
     await expect(nodePrice, 'Price is reactive').toHaveText(
-      `${initialPrice * 2} credits/Run`
+      `${initialPrice * 2} credits/Run`,
     )
   })
 
   test('Price badge displays the complete label above the node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.menu.topbar.newWorkflowButton.click()
     await comfyPage.nextFrame()
@@ -48,8 +50,7 @@ test.describe('Price badge', { tag: '@vue-nodes' }, () => {
 
     const nodeBox = await node.boundingBox()
     const badgeBox = await node.priceBadge.boundingBox()
-    if (!(nodeBox && badgeBox))
-      throw new Error('Pricing badge layout is unavailable')
+    assert(nodeBox && badgeBox, 'Pricing badge layout is unavailable')
 
     expect(badgeBox.height).toBe(20)
     expect(badgeBox.x + badgeBox.width).toBeCloseTo(nodeBox.x + nodeBox.width)

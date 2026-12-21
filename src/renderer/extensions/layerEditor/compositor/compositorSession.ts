@@ -1,34 +1,35 @@
 import {
   applyLayerState,
   parseLayerState,
-  resolveInitialLayerState
+  resolveInitialLayerState,
 } from '@comfyorg/layer-editor/persistence/compositorLayerState'
+import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { imageRefViewQuery } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import { getCompositorWidgetValue } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {
   getCompositorBBoxes,
   getCompositorCanvas,
   getCompositorInputsFingerprint,
-  getCompositorLayers
+  getCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
-import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 
 export async function loadCompositorSession(
   session: LayerEditorSession,
   node: LGraphNode,
-  fallbackLayerName: (index: number) => string
+  fallbackLayerName: (index: number) => string,
 ): Promise<number> {
   const refs = getCompositorLayers(node) ?? []
   const rand = useApp().getRandParam()
   const urls = refs.map((fileRef) =>
-    api.apiURL(`/view?${imageRefViewQuery(fileRef)}${rand}`)
+    api.apiURL(`/view?${imageRefViewQuery(fileRef)}${rand}`),
   )
   const names = refs.map(
     (fileRef, i) =>
-      fileRef.filename.replace(/\.[^.]+$/, '') || fallbackLayerName(i)
+      fileRef.filename.replace(/\.[^.]+$/, '') || fallbackLayerName(i),
   )
   const failed = await session.loadImages(urls, names)
 
@@ -37,7 +38,7 @@ export async function loadCompositorSession(
     parseLayerState(getCompositorWidgetValue(node)),
     getCompositorInputsFingerprint(node),
     getCompositorBBoxes(node),
-    canvas
+    canvas,
   )
   if (initialState) {
     applyLayerState(initialState, session.imageLayers.value, session)

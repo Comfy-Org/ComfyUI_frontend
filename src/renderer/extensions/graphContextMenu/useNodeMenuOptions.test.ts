@@ -1,14 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-import { describe, expect, it, vi } from 'vitest'
 
-import { useNodeMenuOptions } from '@/renderer/extensions/graphContextMenu/useNodeMenuOptions'
 import type { Positionable } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useNodeMenuOptions } from '@/renderer/extensions/graphContextMenu/useNodeMenuOptions'
 
 vi.mock(import('@/scripts/app'))
 
@@ -19,9 +19,9 @@ vi.mock<unknown>(
       shapeOptions: [],
       applyShape: vi.fn(),
       applyColor: vi.fn(),
-      colorOptions: []
-    })
-  })
+      colorOptions: [],
+    }),
+  }),
 )
 
 vi.mock(
@@ -33,9 +33,9 @@ vi.mock(
       toggleNodeSlotCompaction: vi.fn(),
       toggleNodePin: vi.fn(),
       toggleNodeBypass: vi.fn(),
-      runBranch: vi.fn()
-    })
-  })
+      runBranch: vi.fn(),
+    }),
+  }),
 )
 
 const i18n = createI18n({
@@ -43,7 +43,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const nodeWithMode = (mode: LGraphEventMode, id = 1): LGraphNode => {
@@ -56,7 +56,7 @@ const nodeWithMode = (mode: LGraphEventMode, id = 1): LGraphNode => {
 const selectNodes = (selected: LGraphNode[]) => {
   const canvasStore = useCanvasStore()
   vi.spyOn(canvasStore, 'canvas', 'get').mockReturnValue({
-    selectedItems: new Set<Positionable>(selected)
+    selectedItems: new Set<Positionable>(selected),
   } as ReturnType<typeof canvasStore.getCanvas>)
 }
 
@@ -69,7 +69,7 @@ const getBypassLabel = (selected: LGraphNode[]): string => {
       const { getBypassOption } = useNodeMenuOptions()
       label = getBypassOption(() => {}).label ?? ''
       return () => null
-    }
+    },
   })
   render(Wrapper, { global: { plugins: [i18n] } })
   return label
@@ -78,7 +78,7 @@ const getBypassLabel = (selected: LGraphNode[]): string => {
 describe('useNodeMenuOptions.getBypassOption', () => {
   it('labels as "Bypass" when no node is bypassed', () => {
     expect(getBypassLabel([nodeWithMode(LGraphEventMode.ALWAYS, 1)])).toBe(
-      'contextMenu.Bypass'
+      'contextMenu.Bypass',
     )
   })
 
@@ -86,8 +86,8 @@ describe('useNodeMenuOptions.getBypassOption', () => {
     expect(
       getBypassLabel([
         nodeWithMode(LGraphEventMode.BYPASS, 1),
-        nodeWithMode(LGraphEventMode.BYPASS, 2)
-      ])
+        nodeWithMode(LGraphEventMode.BYPASS, 2),
+      ]),
     ).toBe('contextMenu.Remove Bypass')
   })
 
@@ -95,15 +95,15 @@ describe('useNodeMenuOptions.getBypassOption', () => {
     expect(
       getBypassLabel([
         nodeWithMode(LGraphEventMode.BYPASS, 1),
-        nodeWithMode(LGraphEventMode.ALWAYS, 2)
-      ])
+        nodeWithMode(LGraphEventMode.ALWAYS, 2),
+      ]),
     ).toBe('contextMenu.Bypass')
   })
 })
 
 describe('useNodeMenuOptions slot compaction entry', () => {
   const node = (
-    overrides: { type?: string; compactSlots?: boolean } = {}
+    overrides: { type?: string; compactSlots?: boolean } = {},
   ): LGraphNode => {
     const created = nodeWithMode(LGraphEventMode.ALWAYS)
     if (overrides.type) created.type = overrides.type
@@ -113,7 +113,7 @@ describe('useNodeMenuOptions slot compaction entry', () => {
 
   const compactionLabel = (
     selected: LGraphNode[],
-    vueNodes = true
+    vueNodes = true,
   ): string | undefined => {
     const settings = useSettingStore().settingValues
     settings['Comfy.Node.SlotCompaction'] = true
@@ -125,10 +125,10 @@ describe('useNodeMenuOptions slot compaction entry', () => {
         const { getNodeVisualOptions } = useNodeMenuOptions()
         label = getNodeVisualOptions(
           { collapsed: false, pinned: false },
-          () => {}
+          () => {},
         ).find((option) => option.id === 'compactSlots')?.label
         return () => null
-      }
+      },
     })
     render(Wrapper, { global: { plugins: [i18n] } })
     return label
@@ -138,29 +138,29 @@ describe('useNodeMenuOptions slot compaction entry', () => {
     {
       name: 'an uncompacted node',
       selected: () => [node()],
-      expected: 'contextMenu.Compact Slots'
+      expected: 'contextMenu.Compact Slots',
     },
     {
       name: 'a compacted node',
       selected: () => [node({ compactSlots: true })],
-      expected: 'contextMenu.Expand Slots'
+      expected: 'contextMenu.Expand Slots',
     },
     {
       name: 'a mixed selection',
       selected: () => [node({ compactSlots: true }), node()],
-      expected: 'contextMenu.Compact Slots'
+      expected: 'contextMenu.Compact Slots',
     },
     { name: 'an empty selection', selected: () => [], expected: undefined },
     {
       name: 'a compacted node selected with a Reroute',
       selected: () => [node({ compactSlots: true }), node({ type: 'Reroute' })],
-      expected: 'contextMenu.Expand Slots'
+      expected: 'contextMenu.Expand Slots',
     },
     {
       name: 'a selection of only Reroutes',
       selected: () => [node({ type: 'Reroute' })],
-      expected: undefined
-    }
+      expected: undefined,
+    },
   ])('offers $expected for $name', ({ selected, expected }) => {
     expect(compactionLabel(selected())).toBe(expected)
   })
@@ -174,7 +174,7 @@ describe('useNodeMenuOptions.getNodeVisualOptions', () => {
   it.for([
     { name: 'offers', collapsed: false, pinned: false, offered: true },
     { name: 'hides', collapsed: true, pinned: false, offered: false },
-    { name: 'hides', collapsed: false, pinned: true, offered: false }
+    { name: 'hides', collapsed: false, pinned: true, offered: false },
   ])(
     '$name Fit Height when collapsed is $collapsed and pinned is $pinned',
     ({ collapsed, pinned, offered }) => {
@@ -185,11 +185,11 @@ describe('useNodeMenuOptions.getNodeVisualOptions', () => {
             .getNodeVisualOptions({ collapsed, pinned }, () => {})
             .map((option) => option.id)
           return () => null
-        }
+        },
       })
       render(Wrapper, { global: { plugins: [i18n] } })
 
       expect(ids.includes('fitHeight')).toBe(offered)
-    }
+    },
   )
 })

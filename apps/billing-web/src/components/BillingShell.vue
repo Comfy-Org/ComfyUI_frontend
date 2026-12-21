@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { provideBillingClient } from '@comfyorg/account-ui/billing'
 /**
  * Owns the billing client's lifetime. The composables never dispose what they
  * are handed, so the scope end — sign-out, an account or workspace switch —
@@ -8,8 +9,6 @@
  * plans and saved cards.
  */
 import { onUnmounted } from 'vue'
-
-import { provideBillingClient } from '@comfyorg/account-ui/billing'
 
 import { provideAutoTopUpSettings } from '@/session/autoTopUpSettings'
 import { createModeBillingClient } from '@/session/billingWebAuth'

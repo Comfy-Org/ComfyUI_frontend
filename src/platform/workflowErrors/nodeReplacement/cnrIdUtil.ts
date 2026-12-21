@@ -8,7 +8,7 @@ import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
  * @returns The cnrId string, or undefined if not found
  */
 export function getCnrIdFromProperties(
-  properties: Record<string, unknown> | undefined | null
+  properties: Record<string, unknown> | undefined | null,
 ): string | undefined {
   if (typeof properties?.cnr_id === 'string' && properties.cnr_id.length > 0)
     return properties.cnr_id

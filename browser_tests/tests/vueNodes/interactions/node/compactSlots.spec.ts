@@ -1,12 +1,11 @@
-import type { Page } from '@playwright/test'
-
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { openContextMenu } from '@e2e/fixtures/utils/contextMenuTestHelpers'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { Page } from '@playwright/test'
 
 const KSAMPLER = '3'
 const NEGATIVE_PROMPT = '7'
@@ -16,7 +15,7 @@ function inputIndex(page: Page, nodeId: string, name: string) {
       window
         .app!.graph.getNodeById(id)!
         .inputs.findIndex((input) => input.name === inputName),
-    [toNodeId(nodeId), name] as const
+    [toNodeId(nodeId), name] as const,
   )
 }
 
@@ -31,7 +30,7 @@ function inputOrigin(page: Page, nodeId: string, name: string) {
         linkId == null ? undefined : graph.getLink(linkId)?.origin_id
       return origin == null ? null : String(origin)
     },
-    [toNodeId(nodeId), name] as const
+    [toNodeId(nodeId), name] as const,
   )
 }
 
@@ -44,7 +43,7 @@ function inputEndpointOnScreen(page: Page, nodeId: string, index: number) {
       const [x, y] = canvas.ds.convertOffsetToCanvas(node.getInputPos(slot))
       return { x: x + rect.left, y: y + rect.top }
     },
-    [toNodeId(nodeId), index] as const
+    [toNodeId(nodeId), index] as const,
   )
 }
 
@@ -54,7 +53,7 @@ async function compactKSampler(comfyPage: ComfyPage) {
   await expect(
     comfyPage.vueNodes
       .getNodeLocator(KSAMPLER)
-      .getByTestId('compact-slot-bar-input')
+      .getByTestId('compact-slot-bar-input'),
   ).toBeVisible()
 }
 
@@ -66,7 +65,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
   })
 
   test('compacting hides the slot rows and keeps the node height', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const node = comfyPage.vueNodes.getNodeLocator(KSAMPLER)
     const before = await node.boundingBox()
@@ -75,21 +74,21 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
 
     const positive = await inputIndex(comfyPage.page, KSAMPLER, 'positive')
     await expect(
-      comfyPage.vueNodes.getInputSlotRow(KSAMPLER, positive)
+      comfyPage.vueNodes.getInputSlotRow(KSAMPLER, positive),
     ).toBeHidden()
     expect((await node.boundingBox())?.height).toBe(before?.height)
     await expect
       .poll(() =>
         comfyPage.page.evaluate(
           (id) => window.app!.graph.getNodeById(id)?.flags.compactSlots,
-          toNodeId(KSAMPLER)
-        )
+          toNodeId(KSAMPLER),
+        ),
       )
       .toBe(true)
   })
 
   test('the inspection sheet lists hidden slots and disconnects one', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await compactKSampler(comfyPage)
     const node = comfyPage.vueNodes.getNodeLocator(KSAMPLER)
@@ -118,7 +117,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
   })
 
   test('hovering a bundle opens the sheet and anchors links to its rows', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await compactKSampler(comfyPage)
     const { page } = comfyPage
@@ -132,7 +131,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
     await test.step('Resting on the bundle opens the sheet', async () => {
       await page.mouse.move(
         bundle.x + bundle.width / 2,
-        bundle.y + bundle.height / 2
+        bundle.y + bundle.height / 2,
       )
       await expect(sheet).toBeVisible()
     })
@@ -159,7 +158,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
   })
 
   test('dropping on a palette row connects that hidden input', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await compactKSampler(comfyPage)
     const { page } = comfyPage
@@ -173,7 +172,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
     await test.step('Drag a CONDITIONING link into the node', async () => {
       await page.mouse.move(
         source.x + source.width / 2,
-        source.y + source.height / 2
+        source.y + source.height / 2,
       )
       await page.mouse.down()
       await page.mouse.move(target.x + 40, target.y + 60, { steps: 12 })
@@ -187,7 +186,7 @@ test.describe('Compacted node slots', { tag: ['@vue-nodes', '@node'] }, () => {
         .boundingBox()
       if (!row) throw new Error('palette row is not available')
       await page.mouse.move(row.x + row.width / 2, row.y + row.height / 2, {
-        steps: 6
+        steps: 6,
       })
       await page.mouse.up()
       await expect

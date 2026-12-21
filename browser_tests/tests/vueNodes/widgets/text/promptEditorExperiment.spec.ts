@@ -1,16 +1,15 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { hostTelemetryFixture } from '@e2e/fixtures/hostTelemetryFixture'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import {
   expandPrompt,
   promptEditorEvents,
-  promptNodes
+  promptNodes,
 } from '@e2e/fixtures/utils/promptEditorExperiment'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, hostTelemetryFixture).extend<{
   promptEditorArm: 'control' | 'panel'
@@ -21,12 +20,12 @@ const test = mergeTests(comfyPageFixture, hostTelemetryFixture).extend<{
       route.fulfill(
         jsonRoute({
           enable_telemetry: true,
-          'prompt-editor-surface': promptEditorArm
-        })
-      )
+          'prompt-editor-surface': promptEditorArm,
+        }),
+      ),
     )
     await use(page)
-  }
+  },
 })
 
 test.describe(
@@ -38,7 +37,7 @@ test.describe(
 
       test('edits in the dialog and reports the session', async ({
         comfyPage,
-        hostTelemetryWithoutBuildStamp
+        hostTelemetryWithoutBuildStamp,
       }) => {
         await expandPrompt(comfyPage, 0)
         const dialog = comfyPage.page.getByRole('dialog')
@@ -53,16 +52,16 @@ test.describe(
               event: 'app:prompt_editor_exposure',
               properties: {
                 variant: 'control',
-                '$feature/prompt-editor-surface': 'control'
-              }
+                '$feature/prompt-editor-surface': 'control',
+              },
             },
             {
               event: 'app:prompt_editor_opened',
               properties: {
                 surface: 'dialog',
                 trigger: 'expand_button',
-                '$feature/prompt-editor-surface': 'control'
-              }
+                '$feature/prompt-editor-surface': 'control',
+              },
             },
             {
               event: 'app:prompt_editor_closed',
@@ -73,9 +72,9 @@ test.describe(
                 end_reason: 'close',
                 duration_ms: expect.any(Number),
                 input_count: 4,
-                node_switch_count: 0
-              }
-            }
+                node_switch_count: 0,
+              },
+            },
           ])
       })
     })
@@ -85,7 +84,7 @@ test.describe(
 
       test('edits in the prompt panel, follows the selection and reports the session', async ({
         comfyPage,
-        hostTelemetryWithoutBuildStamp
+        hostTelemetryWithoutBuildStamp,
       }) => {
         const panel = comfyPage.page.getByTestId('prompt-panel')
         const editor = panel.getByRole('textbox', { name: 'text' })
@@ -109,7 +108,7 @@ test.describe(
           const other = promptNodes(comfyPage).nth(1)
           await other.getByText('CLIP Text Encode (Prompt)').first().click()
           await expect(editor).toHaveValue(
-            await other.getByRole('textbox', { name: 'text' }).inputValue()
+            await other.getByRole('textbox', { name: 'text' }).inputValue(),
           )
         })
 
@@ -125,16 +124,16 @@ test.describe(
                 event: 'app:prompt_editor_exposure',
                 properties: {
                   variant: 'panel',
-                  '$feature/prompt-editor-surface': 'panel'
-                }
+                  '$feature/prompt-editor-surface': 'panel',
+                },
               },
               {
                 event: 'app:prompt_editor_opened',
                 properties: {
                   surface: 'panel',
                   trigger: 'expand_button',
-                  '$feature/prompt-editor-surface': 'panel'
-                }
+                  '$feature/prompt-editor-surface': 'panel',
+                },
               },
               {
                 event: 'app:prompt_editor_closed',
@@ -145,12 +144,12 @@ test.describe(
                   end_reason: 'close',
                   duration_ms: expect.any(Number),
                   input_count: 4,
-                  node_switch_count: 1
-                }
-              }
+                  node_switch_count: 1,
+                },
+              },
             ])
         })
       })
     })
-  }
+  },
 )

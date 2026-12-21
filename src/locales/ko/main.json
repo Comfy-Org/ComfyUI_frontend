@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "다른 모델 유형",
     "missingModelImportWillReplace": "이 가져오기는 다음에서 {model}(을)를 대체합니다:",
     "modelAssociatedWithLink": "제공하신 링크와 연결된 모델:",
-    "modelAvailableInAllProjects": "이 워크스페이스의 모든 프로젝트에서 사용 가능",
     "modelInfo": {
       "addBaseModel": "베이스 모델 추가...",
       "addTag": "태그 추가...",

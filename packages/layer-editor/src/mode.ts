@@ -62,13 +62,13 @@ export interface LayerModeDef {
 function def(
   blend: BlendFn,
   blendSpace: ColorSpace,
-  composite: CompositeMode
+  composite: CompositeMode,
 ): LayerModeDef {
   return {
     blend,
     defaultBlendSpace: blendSpace,
     defaultCompositeSpace: 'linear',
-    defaultComposite: composite
+    defaultComposite: composite,
   }
 }
 
@@ -98,7 +98,7 @@ export const LAYER_MODES: Record<BlendFn, LayerModeDef> = {
   hue: def('hue', 'perceptual', 'clip-to-backdrop'),
   saturation: def('saturation', 'perceptual', 'clip-to-backdrop'),
   color: def('color', 'perceptual', 'clip-to-backdrop'),
-  luminosity: def('luminosity', 'linear', 'clip-to-backdrop')
+  luminosity: def('luminosity', 'linear', 'clip-to-backdrop'),
 }
 
 export function defaultMode(blend: BlendFn = 'normal'): LayerMode {
@@ -108,13 +108,13 @@ export function defaultMode(blend: BlendFn = 'normal'): LayerMode {
     blendSpace: 'auto',
     compositeSpace: 'auto',
     composite: d.defaultComposite,
-    legacy: false
+    legacy: false,
   }
 }
 
 export function resolveMode(
   mode: LayerMode,
-  opts?: { groupPassThrough?: boolean }
+  opts?: { groupPassThrough?: boolean },
 ): EffectiveMode {
   const def = LAYER_MODES[mode.blend]
   if (mode.legacy) {
@@ -123,7 +123,7 @@ export function resolveMode(
       blendSpace: 'perceptual',
       compositeSpace: 'perceptual',
       composite: mode.composite,
-      legacy: true
+      legacy: true,
     }
   }
   const blend = opts?.groupPassThrough ? 'normal' : mode.blend
@@ -136,6 +136,6 @@ export function resolveMode(
         ? def.defaultCompositeSpace
         : mode.compositeSpace,
     composite: mode.composite,
-    legacy: false
+    legacy: false,
   }
 }

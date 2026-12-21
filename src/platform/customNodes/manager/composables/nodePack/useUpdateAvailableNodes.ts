@@ -1,9 +1,9 @@
 import { computed, onMounted } from 'vue'
 
-import type { components } from '@/types/comfyRegistryTypes'
+import { getPackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
 import { useInstalledPacks } from '@/platform/customNodes/manager/composables/nodePack/useInstalledPacks'
 import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
-import { getPackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
+import type { components } from '@/types/comfyRegistryTypes'
 
 /**
  * Composable to find NodePacks that have updates available
@@ -29,7 +29,7 @@ export const useUpdateAvailableNodes = () => {
   // Filter only enabled outdated packs
   const enabledUpdateAvailableNodePacks = computed(() => {
     return updateAvailableNodePacks.value.filter((pack) =>
-      comfyManagerStore.isPackEnabled(pack.id)
+      comfyManagerStore.isPackEnabled(pack.id),
     )
   })
 
@@ -59,6 +59,6 @@ export const useUpdateAvailableNodes = () => {
     hasUpdateAvailable,
     hasDisabledUpdatePacks,
     isLoading,
-    error
+    error,
   }
 }

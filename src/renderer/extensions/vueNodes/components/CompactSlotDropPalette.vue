@@ -3,7 +3,7 @@
     :class="
       cn(
         'pointer-events-none absolute inset-x-0 z-40 flex',
-        direction === 'output' && 'justify-end'
+        direction === 'output' && 'justify-end',
       )
     "
   >
@@ -15,7 +15,7 @@
           cn(
             'lg-slot flex items-center gap-2 rounded-md px-1',
             direction === 'output' && 'flex-row-reverse',
-            row.index === aimedIndex && 'bg-primary/20 ring-1 ring-primary'
+            row.index === aimedIndex && 'bg-primary/20 ring-1 ring-primary',
           )
         "
         :style="{ height: `${rowHeight}px` }"
@@ -42,12 +42,12 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
-import type { CompactSlotRow } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
+
+import type { CompactSlotRow } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 
 import CompactSlotSurface from './CompactSlotSurface.vue'
 import InputSlot from './InputSlot.vue'

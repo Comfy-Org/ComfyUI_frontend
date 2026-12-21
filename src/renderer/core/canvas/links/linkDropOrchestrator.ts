@@ -1,3 +1,9 @@
+import type { SlotLayout } from '@comfyorg/graph-model/layout'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { parseSlotId } from '@comfyorg/graph-model/slotId'
+import type { SlotDirection, SlotId } from '@comfyorg/graph-model/slotId'
+
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
@@ -5,14 +11,9 @@ import type { LinkConnectorAdapter } from '@/renderer/core/canvas/links/linkConn
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { getGraphSlotLayout } from '@/renderer/core/canvas/litegraph/slotCalculations'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { getSlotKey } from '@/renderer/core/layout/slots/slotIdentifier'
-import type { SlotLayout } from '@comfyorg/graph-model/layout'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import type { SlotLinkDragContext } from '@/renderer/extensions/vueNodes/composables/slotLinkDragContext'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { parseSlotId } from '@comfyorg/graph-model/slotId'
-import type { SlotDirection, SlotId } from '@comfyorg/graph-model/slotId'
 
 interface DropResolutionContext {
   adapter: LinkConnectorAdapter | null
@@ -22,7 +23,7 @@ interface DropResolutionContext {
 
 function getCandidateSlotLayout(
   graph: LGraph,
-  rawKey: string
+  rawKey: string,
 ): { key: SlotId; layout: SlotLayout } | null {
   const identifier = parseSlotId(rawKey)
   if (!identifier) return null
@@ -30,7 +31,7 @@ function getCandidateSlotLayout(
     graph,
     identifier.nodeId,
     identifier.index,
-    identifier.direction === 'input'
+    identifier.direction === 'input',
   )
 
   return layout ? { key: identifier.key, layout } : null
@@ -40,7 +41,7 @@ function getCandidateSlotLayout(
 export function preferredSlotIndex(
   node: LGraphNode,
   direction: SlotDirection,
-  type: INodeSlot['type']
+  type: INodeSlot['type'],
 ): number | undefined {
   return direction === 'input'
     ? node.findInputByType(type)?.index
@@ -49,7 +50,7 @@ export function preferredSlotIndex(
 
 export const resolveSlotTargetCandidate = (
   target: EventTarget | null,
-  { adapter, graph }: DropResolutionContext
+  { adapter, graph }: DropResolutionContext,
 ): SlotDropCandidate | null => {
   const { state: dragState, setCompatibleForKey } = useSlotLinkDragUIState()
   if (!(target instanceof HTMLElement)) return null
@@ -88,7 +89,7 @@ export const resolveSlotTargetCandidate = (
 
 export const resolveNodeSurfaceSlotCandidate = (
   target: EventTarget | null,
-  { adapter, graph, session }: DropResolutionContext
+  { adapter, graph, session }: DropResolutionContext,
 ): SlotDropCandidate | null => {
   const { setCompatibleForKey } = useSlotLinkDragUIState()
   if (!(target instanceof HTMLElement)) return null
@@ -132,7 +133,7 @@ export const resolveNodeSurfaceSlotCandidate = (
       graph.rootGraph.id,
       nodeId,
       index,
-      isInput ? 'input' : 'output'
+      isInput ? 'input' : 'output',
     )
   const layout = rendered && getGraphSlotLayout(graph, nodeId, index, isInput)
   if (!layout) {

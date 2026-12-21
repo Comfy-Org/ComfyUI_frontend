@@ -28,7 +28,7 @@ describe('contextMenuCompat', () => {
     expect(console.warn).toHaveBeenCalledWith(
       expect.stringContaining('"Test Extension"'),
       expect.any(String),
-      expect.any(String)
+      expect.any(String),
     )
   })
 
@@ -37,7 +37,7 @@ describe('contextMenuCompat', () => {
     legacyMenuCompat.setCurrentExtension('test.extension')
 
     const patchFunction = function (
-      this: LGraphCanvas
+      this: LGraphCanvas,
     ): (IContextMenuValue | null)[] {
       const items = originalGetCanvasMenuOptions.call(this)
       items.push({ content: 'Custom', callback: () => {} })

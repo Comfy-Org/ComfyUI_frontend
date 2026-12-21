@@ -4,7 +4,7 @@ import { getBillingTelemetryEventName } from './billingTelemetryEvent'
 import type { BillingTelemetryEvent } from './billingTelemetryEvent'
 import {
   getBillingWebTelemetryEventPayload,
-  getCloudAppBillingTelemetryEventPayload
+  getCloudAppBillingTelemetryEventPayload,
 } from './payload'
 
 describe('the cancel events', () => {
@@ -21,7 +21,7 @@ describe('the cancel events', () => {
         stage: 'intent',
         outcome: 'pending',
         current_tier: 'pro',
-        cycle: 'yearly'
+        cycle: 'yearly',
       },
       eventName: 'billing.cancel.intent',
       payload: {
@@ -29,14 +29,14 @@ describe('the cancel events', () => {
         stage: 'intent',
         outcome: 'pending',
         current_tier: 'pro',
-        cycle: 'yearly'
-      }
+        cycle: 'yearly',
+      },
     },
     {
       name: 'the customer leaving the flow',
       event: { operation: 'cancel', stage: 'abandoned', outcome: 'pending' },
       eventName: 'billing.cancel.abandoned',
-      payload: { operation: 'cancel', stage: 'abandoned', outcome: 'pending' }
+      payload: { operation: 'cancel', stage: 'abandoned', outcome: 'pending' },
     },
     {
       name: 'a refusal before any operation exists',
@@ -45,7 +45,7 @@ describe('the cancel events', () => {
         stage: 'failed',
         outcome: 'failure',
         failure_category: 'network',
-        current_tier: 'team'
+        current_tier: 'team',
       },
       eventName: 'billing.cancel.failed',
       payload: {
@@ -53,18 +53,18 @@ describe('the cancel events', () => {
         stage: 'failed',
         outcome: 'failure',
         failure_category: 'network',
-        current_tier: 'team'
-      }
-    }
+        current_tier: 'team',
+      },
+    },
   ])('names and reports $name', ({ event, eventName, payload }) => {
     expect(getBillingTelemetryEventName(event)).toBe(eventName)
     expect(getCloudAppBillingTelemetryEventPayload(event)).toStrictEqual({
       ...payload,
-      billing_surface: 'cloud_app'
+      billing_surface: 'cloud_app',
     })
     expect(getBillingWebTelemetryEventPayload(event)).toStrictEqual({
       ...payload,
-      billing_surface: 'billing_web'
+      billing_surface: 'billing_web',
     })
   })
 })

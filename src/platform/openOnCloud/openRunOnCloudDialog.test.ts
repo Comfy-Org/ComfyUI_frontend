@@ -8,7 +8,7 @@ describe(openRunOnCloudDialog, () => {
     await expect(openRunOnCloudDialog(() => true)).resolves.toBe(true)
 
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      true
+      true,
     )
   })
 
@@ -19,7 +19,7 @@ describe(openRunOnCloudDialog, () => {
 
     await expect(opening).resolves.toBe(false)
     expect(useDialogStore().isDialogOpen('global-run-on-comfy-cloud')).toBe(
-      false
+      false,
     )
   })
 })

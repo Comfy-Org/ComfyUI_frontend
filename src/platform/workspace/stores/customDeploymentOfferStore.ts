@@ -17,5 +17,5 @@ export const useCustomDeploymentOfferStore = defineStore(
     }
 
     return { offerOnce, withdrawOffer }
-  }
+  },
 )

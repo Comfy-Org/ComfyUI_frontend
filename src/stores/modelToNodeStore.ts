@@ -1,15 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { MODEL_NODE_MAPPINGS } from '@/stores/modelNodeMappings'
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import { MODEL_NODE_MAPPINGS } from '@/stores/modelNodeMappings'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { matchesWidgetName } from '@/utils/widgetBinding'
 
 const LEGACY_MODEL_FOLDERS: Partial<Record<string, string>> = {
   unet: 'diffusion_models',
   clip: 'text_encoders',
-  t2i_adapter: 'controlnet'
+  t2i_adapter: 'controlnet',
 }
 
 /** Helper class that defines how to construct a node from a model. */
@@ -31,7 +31,7 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
   const modelToNodeMap = ref<Partial<Record<string, ModelNodeProvider[]>>>({})
   const nodeDefStore = useNodeDefStore()
   const isReady = computed(
-    () => Object.keys(nodeDefStore.nodeDefsByName).length > 0
+    () => Object.keys(nodeDefStore.nodeDefsByName).length > 0,
   )
   let registeredNodeDefs: Record<string, ComfyNodeDefImpl> | undefined
 
@@ -42,8 +42,8 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
       Object.values(modelToNodeMap.value)
         .filter((providers) => providers !== undefined)
         .flat()
-        .map((provider) => [provider.nodeDef.name, provider.key])
-    )
+        .map((provider) => [provider.nodeDef.name, provider.key]),
+    ),
   )
 
   /** Internal computed for efficient reverse lookup: nodeType -> category */
@@ -90,7 +90,7 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
   }
 
   function findProvidersAlongPath(
-    segments: readonly string[]
+    segments: readonly string[],
   ): ModelNodeProvider[] | undefined {
     for (let i = segments.length; i >= 1; i--) {
       const path = segments.slice(0, i).join('/')
@@ -102,7 +102,7 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
   }
 
   function findProvidersWithFallback(
-    modelType: string
+    modelType: string,
   ): ModelNodeProvider[] | undefined {
     if (!modelType || typeof modelType !== 'string') {
       return undefined
@@ -154,7 +154,7 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
     modelType: string,
     nodeProvider:
       | ModelNodeProvider
-      | { nodeDef: undefined; key: string | RegExp }
+      | { nodeDef: undefined; key: string | RegExp },
   ) {
     registerDefaults()
     if (!nodeProvider.nodeDef) return
@@ -170,11 +170,11 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
   function quickRegister(
     modelType: string,
     nodeClass: string,
-    key: string | RegExp
+    key: string | RegExp,
   ) {
     registerNodeProvider(
       modelType,
-      new ModelNodeProvider(nodeDefStore.nodeDefsByName[nodeClass], key)
+      new ModelNodeProvider(nodeDefStore.nodeDefsByName[nodeClass], key),
     )
   }
 
@@ -195,7 +195,7 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
       const providers = (modelToNodeMap.value[modelType] ??= [])
       const alreadyRegistered = providers.some(
         (provider) =>
-          provider.nodeDef.name === nodeDef.name && provider.key === key
+          provider.nodeDef.name === nodeDef.name && provider.key === key,
       )
       if (!alreadyRegistered) {
         providers.push(new ModelNodeProvider(nodeDef, key))
@@ -214,6 +214,6 @@ export const useModelToNodeStore = defineStore('modelToNode', () => {
     getAllNodeProviders,
     registerNodeProvider,
     quickRegister,
-    registerDefaults
+    registerDefaults,
   }
 })

@@ -14,36 +14,36 @@ import type { CustomDeploymentPitch } from '@/platform/workspace/customDeploymen
 import CustomDeploymentCard from './CustomDeploymentCard.vue'
 
 vi.mock(import('@/base/common/downloadUtil'), () => ({
-  downloadBlob: vi.fn()
+  downloadBlob: vi.fn(),
 }))
 
 vi.mock(import('@/platform/workflow/deploy/utils/agentApps'), () => ({
-  openAgentApp: vi.fn()
+  openAgentApp: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
 vi.mock(import('@/config/comfyApi'), () => ({
-  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org'
+  getComfyPlatformBaseUrl: () => 'https://platform.comfy.org',
 }))
 
 vi.mock(import('@/composables/useExternalLink'), () => ({
   useExternalLink: () =>
     fromPartial<ReturnType<typeof useExternalLink>>({
-      buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`
-    })
+      buildDocsUrl: (path: string) => `https://docs.comfy.org${path}`,
+    }),
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderCard(
   pitch: Partial<CustomDeploymentPitch> = {},
   videoSources: { src: string; type: string }[] = [],
-  handsOverWorkflow = false
+  handsOverWorkflow = false,
 ) {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   const onDone = vi.fn()
@@ -56,14 +56,14 @@ function renderCard(
         points: ['Deploy your node packs', 'Work on the GPU you choose'],
         platformLabel: 'Deploy on Platform',
         brief: '# The brief for an agent',
-        ...pitch
+        ...pitch,
       },
       videoSources,
       handsOverWorkflow,
       onDone,
-      onDismiss
+      onDismiss,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { onDone, onDismiss, user }
 }
@@ -77,7 +77,7 @@ function openWorkflow() {
   useWorkflowStore().activeWorkflow = fromPartial({
     filename: 'portrait',
     activeState: { nodes: [] },
-    changeTracker: { prepareForSave: vi.fn() }
+    changeTracker: { prepareForSave: vi.fn() },
   })
 }
 
@@ -86,7 +86,7 @@ function windowThatClosesAfterOpening(): Window {
   return fromPartial<Window>({
     get closed() {
       return reads++ > 0
-    }
+    },
   })
 }
 
@@ -98,7 +98,7 @@ function linkFollowedOnNextClick(): () => boolean {
       followed.push(!event.defaultPrevented)
       event.preventDefault()
     },
-    { once: true }
+    { once: true },
   )
   return () => followed.length === 1 && followed[0]
 }
@@ -109,14 +109,14 @@ describe('CustomDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Deploy Custom Nodes on Comfy Cloud'
-      })
+        name: 'Deploy Custom Nodes on Comfy Cloud',
+      }),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('Create a Custom Build that runs your custom nodes.')
+      screen.getByText('Create a Custom Build that runs your custom nodes.'),
     ).toBeVisible()
     expect(
-      screen.getAllByRole('listitem').map((item) => item.textContent.trim())
+      screen.getAllByRole('listitem').map((item) => item.textContent.trim()),
     ).toEqual(['Deploy your node packs', 'Work on the GPU you choose'])
   })
 
@@ -125,11 +125,11 @@ describe('CustomDeploymentCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Deploy Custom Nodes on Comfy Cloud'
-      })
+        name: 'Deploy Custom Nodes on Comfy Cloud',
+      }),
     ).toHaveAttribute('autofocus')
     expect(
-      screen.getByRole('link', { name: 'Deploy on Platform' })
+      screen.getByRole('link', { name: 'Deploy on Platform' }),
     ).not.toHaveAttribute('autofocus')
   })
 
@@ -139,7 +139,7 @@ describe('CustomDeploymentCard', () => {
 
     expect(link).toHaveAttribute(
       'href',
-      'https://platform.comfy.org/profile/builds?utm_source=comfyui&utm_medium=app&utm_content=custom-deployment-card'
+      'https://platform.comfy.org/profile/builds?utm_source=comfyui&utm_medium=app&utm_content=custom-deployment-card',
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -162,9 +162,9 @@ describe('CustomDeploymentCard', () => {
 
     expect(open).toHaveBeenCalledExactlyOnceWith(
       expect.stringMatching(
-        /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=[A-Za-z0-9_-]{16,64}&utm_source=comfy_cloud&utm_medium=app&utm_content=custom-deployment-card$/
+        /^https:\/\/platform\.comfy\.org\/profile\/builds\/new\?step=import&handoff=[A-Za-z0-9_-]{16,64}&utm_source=comfy_cloud&utm_medium=app&utm_content=custom-deployment-card$/,
       ),
-      '_blank'
+      '_blank',
     )
     expect(followsLink()).toBe(false)
     expect(onDone).toHaveBeenCalledOnce()
@@ -197,16 +197,16 @@ describe('CustomDeploymentCard', () => {
 
       expect(open).not.toHaveBeenCalled()
       expect(followsLink()).toBe(true)
-    }
+    },
   )
 
   it.for([
     {
       video: 'has sources',
       sources: [{ src: 'deploy.mp4', type: 'video/mp4' }],
-      shows: true
+      shows: true,
     },
-    { video: 'has none', sources: [], shows: false }
+    { video: 'has none', sources: [], shows: false },
   ])('shows the video only when it $video', ({ sources, shows }) => {
     renderCard({}, sources)
 
@@ -225,15 +225,15 @@ describe('CustomDeploymentCard', () => {
         {
           label: '2 missing node packs',
           name: 'comfyui-birefnet',
-          more: '+1 more'
+          more: '+1 more',
         },
-        { label: '1 missing model', name: 'BiRefNet-general.safetensors' }
-      ]
+        { label: '1 missing model', name: 'BiRefNet-general.safetensors' },
+      ],
     })
 
     const missing = screen.getByTestId('custom-deployment-missing')
     expect(missing).toHaveTextContent(
-      '2 missing node packscomfyui-birefnet+1 more1 missing modelBiRefNet-general.safetensors'
+      '2 missing node packscomfyui-birefnet+1 more1 missing modelBiRefNet-general.safetensors',
     )
   })
 
@@ -246,14 +246,14 @@ describe('CustomDeploymentCard', () => {
 
     expect(
       (await screen.findAllByRole('menuitem')).map((item) =>
-        item.textContent.trim()
-      )
+        item.textContent.trim(),
+      ),
     ).toEqual(['Open in Claude desktop', 'Open in Codex', 'Copy prompt'])
   })
 
   it.for([
     { row: 'Open in Claude desktop', app: 'claude' },
-    { row: 'Open in Codex', app: 'codex' }
+    { row: 'Open in Codex', app: 'codex' },
   ])(
     '$row starts the app with the brief and stays open',
     async ({ row, app }) => {
@@ -264,7 +264,7 @@ describe('CustomDeploymentCard', () => {
       expect(openAgentApp).toHaveBeenCalledWith(app, '# The brief for an agent')
       expect(downloadBlob).not.toHaveBeenCalled()
       expect(onDone).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('copies the brief for an agent, then says so and stays open', async () => {
@@ -274,11 +274,11 @@ describe('CustomDeploymentCard', () => {
 
     await waitFor(() =>
       expect(screen.getByTestId('custom-deployment-agent')).toHaveTextContent(
-        /^Copied/
-      )
+        /^Copied/,
+      ),
     )
     expect(await navigator.clipboard.readText()).toBe(
-      '# The brief for an agent'
+      '# The brief for an agent',
     )
     expect(downloadBlob).not.toHaveBeenCalled()
     expect(onDone).not.toHaveBeenCalled()
@@ -286,10 +286,10 @@ describe('CustomDeploymentCard', () => {
 
   it('keeps the original label and downloads nothing when the brief did not reach the clipboard', async () => {
     const { user } = renderCard({
-      workflow: { fileName: 'portrait.json', serialize: () => '{}' }
+      workflow: { fileName: 'portrait.json', serialize: () => '{}' },
     })
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(
-      new Error('Clipboard permission denied')
+      new Error('Clipboard permission denied'),
     )
 
     await pickRow(user, 'Copy prompt')
@@ -297,11 +297,11 @@ describe('CustomDeploymentCard', () => {
     await waitFor(() =>
       expect(screen.getByTestId('custom-deployment-agent')).not.toHaveAttribute(
         'data-state',
-        'open'
-      )
+        'open',
+      ),
     )
     expect(screen.getByTestId('custom-deployment-agent')).toHaveTextContent(
-      'Build with your agent'
+      'Build with your agent',
     )
     expect(downloadBlob).not.toHaveBeenCalled()
   })
@@ -311,8 +311,8 @@ describe('CustomDeploymentCard', () => {
     const { user } = renderCard({
       workflow: {
         fileName: 'portrait.json',
-        serialize: () => JSON.stringify(activeState)
-      }
+        serialize: () => JSON.stringify(activeState),
+      },
     })
 
     await pickRow(user, 'Open in Claude desktop')
@@ -322,7 +322,7 @@ describe('CustomDeploymentCard', () => {
     expect(JSON.parse(await blob.text())).toEqual(activeState)
     expect(openAgentApp).toHaveBeenCalledWith(
       'claude',
-      '# The brief for an agent'
+      '# The brief for an agent',
     )
   })
 

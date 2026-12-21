@@ -20,10 +20,10 @@ function followerSourcePaths(repositoryRoot: string): string[] {
             name.endsWith('.ts') &&
             !name.endsWith('.test.ts') &&
             !name.endsWith('.d.ts') &&
-            !EXEMPT_FOLLOWER_SOURCES.has(name)
+            !EXEMPT_FOLLOWER_SOURCES.has(name),
         )
         .map(
-          (name) => `${FOLLOWER_CORE_DIRECTORY}/${name.replaceAll('\\', '/')}`
+          (name) => `${FOLLOWER_CORE_DIRECTORY}/${name.replaceAll('\\', '/')}`,
         )
     : []
   return [...new Set([FOLLOWER_SEAM_PATH, ...discovered])].sort()
@@ -42,7 +42,7 @@ const MUTATING_METHODS = new Set([
   'set',
   'setAttribute',
   'transact',
-  'unshift'
+  'unshift',
 ])
 
 type FollowerInvariantViolation = {
@@ -81,7 +81,7 @@ function hasYType(type: ts.TypeNode | undefined): boolean {
   if (type === undefined) return false
   const constituents = ts.isUnionTypeNode(type) ? type.types : [type]
   return constituents.some((constituent) =>
-    Y_SHARED_TYPE.test(constituent.getText())
+    Y_SHARED_TYPE.test(constituent.getText()),
   )
 }
 
@@ -96,7 +96,7 @@ function isNewYDoc(expression: ts.Expression | undefined): boolean {
 }
 
 function isFollowerDocApplyRemoteUpdate(
-  method: ts.SignatureDeclaration | undefined
+  method: ts.SignatureDeclaration | undefined,
 ): boolean {
   return (
     method !== undefined &&
@@ -119,7 +119,7 @@ function isThisDoc(expression: ts.Expression): boolean {
 const Y_APPLY_UPDATES = new Set(['applyUpdate', 'applyUpdateV2'])
 
 function isYjsImport(
-  statement: ts.Statement
+  statement: ts.Statement,
 ): statement is ts.ImportDeclaration {
   return (
     ts.isImportDeclaration(statement) &&
@@ -129,7 +129,7 @@ function isYjsImport(
 }
 
 function namedImports(
-  statement: ts.ImportDeclaration
+  statement: ts.ImportDeclaration,
 ): readonly ts.ImportSpecifier[] {
   const bindings = statement.importClause?.namedBindings
   return bindings && ts.isNamedImports(bindings) ? bindings.elements : []
@@ -150,7 +150,7 @@ function isYApplyUpdate(expression: ts.Expression, aliases: Tracking): boolean {
 
 function isAllowedFollowerApply(
   source: ts.SourceFile,
-  call: ts.CallExpression
+  call: ts.CallExpression,
 ): boolean {
   return (
     basename(source.fileName) === 'followerDoc.ts' &&
@@ -178,7 +178,7 @@ function isFollowerDocAccess(expression: ts.Expression): boolean {
 }
 
 function calledMember(
-  call: ts.CallExpression
+  call: ts.CallExpression,
 ): { name: string; receiver: ts.Expression } | null {
   const callee = unwrapped(call.expression)
   if (ts.isPropertyAccessExpression(callee))
@@ -195,21 +195,21 @@ function addViolation(
   violations: FollowerInvariantViolation[],
   source: ts.SourceFile,
   node: ts.Node,
-  message: string
+  message: string,
 ): void {
   const position = source.getLineAndCharacterOfPosition(node.getStart(source))
   violations.push({
     path: source.fileName,
     line: position.line + 1,
     column: position.character + 1,
-    message
+    message,
   })
 }
 
 function addDiagnosticViolation(
   violations: FollowerInvariantViolation[],
   source: ts.SourceFile,
-  diagnostic: ts.Diagnostic
+  diagnostic: ts.Diagnostic,
 ): void {
   const position = source.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
   violations.push({
@@ -218,8 +218,8 @@ function addDiagnosticViolation(
     column: position.character + 1,
     message: `cannot inspect malformed TypeScript: ${ts.flattenDiagnosticMessageText(
       diagnostic.messageText,
-      '\n'
-    )}`
+      '\n',
+    )}`,
   })
 }
 
@@ -239,7 +239,7 @@ function sourceFile(sourceInput: FollowerSource): ts.SourceFile {
     sourceInput.contents,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS
+    ts.ScriptKind.TS,
   )
 }
 
@@ -254,12 +254,12 @@ function sourceChecker(source: ts.SourceFile): ts.TypeChecker {
       fileName === source.fileName ? source : undefined,
     readFile: () => undefined,
     useCaseSensitiveFileNames: () => true,
-    writeFile: () => undefined
+    writeFile: () => undefined,
   }
   const program = ts.createProgram(
     [source.fileName],
     { noLib: true, noResolve: true },
-    host
+    host,
   )
   if (!program.getSourceFiles().includes(source))
     throw new Error(`cannot bind follower source ${source.fileName}`)
@@ -269,11 +269,11 @@ function sourceChecker(source: ts.SourceFile): ts.TypeChecker {
 function addParseDiagnostics(
   violations: FollowerInvariantViolation[],
   source: ts.SourceFile,
-  contents: string
+  contents: string,
 ): void {
   const diagnostics = ts.transpileModule(contents, {
     compilerOptions: { target: ts.ScriptTarget.Latest },
-    reportDiagnostics: true
+    reportDiagnostics: true,
   }).diagnostics
   for (const diagnostic of diagnostics ?? [])
     addDiagnosticViolation(violations, source, diagnostic)
@@ -302,7 +302,7 @@ type Tracking = {
 
 function declarationOf(
   checker: ts.TypeChecker,
-  node: ts.Node
+  node: ts.Node,
 ): ts.Node | undefined {
   const symbol = checker.getSymbolAtLocation(node)
   return symbol?.valueDeclaration ?? symbol?.declarations?.[0]
@@ -335,7 +335,7 @@ function declarationName(declaration: SupportedDeclaration): string | null {
 }
 
 function iteratedExpression(
-  declaration: ts.VariableDeclaration
+  declaration: ts.VariableDeclaration,
 ): ts.Expression | undefined {
   const list = declaration.parent
   return ts.isVariableDeclarationList(list) && ts.isForOfStatement(list.parent)
@@ -344,7 +344,7 @@ function iteratedExpression(
 }
 
 function callbackReceiver(
-  parameter: ts.ParameterDeclaration
+  parameter: ts.ParameterDeclaration,
 ): ts.Expression | undefined {
   const callback = parameter.parent
   if (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))
@@ -356,7 +356,7 @@ function callbackReceiver(
 }
 
 function declarationSource(
-  declaration: Exclude<SupportedDeclaration, ts.BindingElement>
+  declaration: Exclude<SupportedDeclaration, ts.BindingElement>,
 ): ts.Expression | undefined {
   if (ts.isVariableDeclaration(declaration))
     return declaration.initializer ?? iteratedExpression(declaration)
@@ -366,7 +366,7 @@ function declarationSource(
 }
 
 function bindingSourceExpression(
-  element: ts.BindingElement
+  element: ts.BindingElement,
 ): ts.Expression | undefined {
   let current: ts.Node = element.parent
   while (
@@ -390,7 +390,7 @@ function boundPropertyName(element: ts.BindingElement): string | null {
 
 function shouldTrackBindingElement(
   element: ts.BindingElement,
-  referencesTrackedDoc: (expression: ts.Expression) => boolean
+  referencesTrackedDoc: (expression: ts.Expression) => boolean,
 ): boolean {
   const source = bindingSourceExpression(element)
   if (source === undefined) return false
@@ -403,7 +403,7 @@ function shouldTrackBindingElement(
 
 function shouldTrackDeclaration(
   declaration: SupportedDeclaration,
-  referencesTrackedDoc: (expression: ts.Expression) => boolean
+  referencesTrackedDoc: (expression: ts.Expression) => boolean,
 ): boolean {
   const name = declarationName(declaration)
   if (name === null) return false
@@ -418,7 +418,7 @@ function shouldTrackDeclaration(
 
 function instanceofSharedTypeDeclarations(
   source: ts.SourceFile,
-  checker: ts.TypeChecker
+  checker: ts.TypeChecker,
 ): Set<ts.Node> {
   const declarations = new Set<ts.Node>()
   function collect(node: ts.Node): void {
@@ -443,7 +443,7 @@ function trackedDocs(source: ts.SourceFile, checker: ts.TypeChecker): Tracking {
   const declarations = sourceDeclarations(source)
   const tracking = {
     checker,
-    tracked: instanceofSharedTypeDeclarations(source, checker)
+    tracked: instanceofSharedTypeDeclarations(source, checker),
   }
   const referencesTrackedDoc = trackedDocReference(tracking)
   let changed = true
@@ -462,7 +462,7 @@ function trackedDocs(source: ts.SourceFile, checker: ts.TypeChecker): Tracking {
 
 function isApplyUpdateAlias(
   declaration: SupportedDeclaration,
-  aliases: Tracking
+  aliases: Tracking,
 ): boolean {
   if (!ts.isIdentifier(declaration.name)) return false
   if (ts.isBindingElement(declaration))
@@ -476,7 +476,7 @@ function isApplyUpdateAlias(
 
 function yApplyUpdateAliases(
   source: ts.SourceFile,
-  checker: ts.TypeChecker
+  checker: ts.TypeChecker,
 ): Tracking {
   const aliases: Tracking = { checker, tracked: new Set() }
   for (const element of source.statements
@@ -493,7 +493,7 @@ function yApplyUpdateAliases(
 function inspectCalls(
   source: ts.SourceFile,
   tracking: Tracking,
-  violations: FollowerInvariantViolation[]
+  violations: FollowerInvariantViolation[],
 ): void {
   const referencesTrackedDoc = trackedDocReference(tracking)
   const applyUpdateAliases = yApplyUpdateAliases(source, tracking.checker)
@@ -507,7 +507,7 @@ function inspectCalls(
           violations,
           source,
           node,
-          'only FollowerDoc.applyRemoteUpdate may integrate a Yjs update'
+          'only FollowerDoc.applyRemoteUpdate may integrate a Yjs update',
         )
 
       const member = calledMember(node)
@@ -520,7 +520,7 @@ function inspectCalls(
           violations,
           source,
           node,
-          `follower code must not call ${member.name} on a shared document value`
+          `follower code must not call ${member.name} on a shared document value`,
         )
     }
     ts.forEachChild(node, inspect)
@@ -529,7 +529,7 @@ function inspectCalls(
 }
 
 export function scanFollowerInvariantSource(
-  sourceInput: FollowerSource
+  sourceInput: FollowerSource,
 ): FollowerInvariantViolation[] {
   const source = sourceFile(sourceInput)
   const violations: FollowerInvariantViolation[] = []
@@ -539,7 +539,7 @@ export function scanFollowerInvariantSource(
 }
 
 export function scanFollowerInvariantSources(
-  repositoryRoot: string
+  repositoryRoot: string,
 ): FollowerInvariantViolation[] {
   const sources: FollowerSource[] = []
   const violations: FollowerInvariantViolation[] = []
@@ -550,13 +550,13 @@ export function scanFollowerInvariantSources(
         path: sourcePath,
         line: 1,
         column: 1,
-        message: 'required follower source is missing'
+        message: 'required follower source is missing',
       })
       continue
     }
     sources.push({
       path: absolutePath,
-      contents: readFileSync(absolutePath, 'utf8')
+      contents: readFileSync(absolutePath, 'utf8'),
     })
   }
   return [...violations, ...sources.flatMap(scanFollowerInvariantSource)]
@@ -564,12 +564,12 @@ export function scanFollowerInvariantSources(
 
 function formatFollowerInvariantViolations(
   repositoryRoot: string,
-  violations: readonly FollowerInvariantViolation[]
+  violations: readonly FollowerInvariantViolation[],
 ): string {
   return violations
     .map(
       ({ column, line, message, path }) =>
-        `${relative(repositoryRoot, path)}:${line}:${column}: ${message}`
+        `${relative(repositoryRoot, path)}:${line}:${column}: ${message}`,
     )
     .join('\n')
 }
@@ -584,8 +584,8 @@ if (isMain) {
     throw new Error(
       `Follower document mutation violations:\n${formatFollowerInvariantViolations(
         repositoryRoot,
-        violations
-      )}`
+        violations,
+      )}`,
     )
   process.stdout.write('Follower document mutation validation passed\n')
 }

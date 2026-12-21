@@ -32,7 +32,7 @@
           !nodeData.flags?.ghost &&
           !isGhostPlacing
           ? 'pointer-events-auto'
-          : 'pointer-events-none'
+          : 'pointer-events-none',
       )
     "
     :style="{
@@ -41,7 +41,7 @@
       '--collapsed-node-max-width': `${MIN_NODE_WIDTH}px`,
       transform: nodeTransform,
       zIndex: zIndex,
-      opacity: Math.min(nodeOpacity, OPACITY_THAT_KEEPS_NODE_COMPOSITED)
+      opacity: Math.min(nodeOpacity, OPACITY_THAT_KEEPS_NODE_COMPOSITED),
     }"
     :inert="isGhostPlacing"
     v-bind="pointerHandlers"
@@ -75,7 +75,7 @@
           selectionShapeClass,
           hasAnyError ? '-inset-1.75' : '-inset-0.75',
           isEmphasized || executing ? 'block border-3' : 'hidden',
-          isEmphasized ? 'border-foreground' : executing && 'border-primary'
+          isEmphasized ? 'border-foreground' : executing && 'border-primary',
         )
       "
     />
@@ -90,7 +90,7 @@
       :class="
         cn(
           'relative flex flex-1 flex-col',
-          !isCollapsed && 'transform-[translate(0)] [clip-path:inset(-16px)]'
+          !isCollapsed && 'transform-[translate(0)] [clip-path:inset(-16px)]',
         )
       "
     >
@@ -109,13 +109,13 @@
             errorSeverity === 'error' && 'ring-destructive',
             bypassed && bypassOverlayClass,
             muted && mutedOverlayClass,
-            isDraggingOver && 'bg-primary/10 ring-4 ring-primary'
+            isDraggingOver && 'bg-primary/10 ring-4 ring-primary',
           )
         "
         :style="{
           '--node': themeStore.toNodeColor(nodeData.bgcolor),
           '--component-node-background': 'var(--node)',
-          backgroundColor: themeStore.toNodeColor(nodeData?.color)
+          backgroundColor: themeStore.toNodeColor(nodeData?.color),
         }"
       >
         <div
@@ -145,7 +145,7 @@
                   event,
                   'NW',
                   onDrag,
-                  CanvasPointer.maxClickDrift
+                  CanvasPointer.maxClickDrift,
                 )
             "
             @update:title="handleHeaderTitleUpdate"
@@ -173,7 +173,7 @@
             :style="{
               rowGap: `${VUE_NODE_BODY.gap}px`,
               paddingTop: `${VUE_NODE_BODY.paddingTop}px`,
-              paddingBottom: `${VUE_NODE_BODY.paddingBottom}px`
+              paddingBottom: `${VUE_NODE_BODY.paddingBottom}px`,
             }"
             :data-testid="`node-body-${nodeData.id}`"
             data-part="node-body"
@@ -205,7 +205,7 @@
                       : 'shrink-0',
                   region.height === undefined &&
                     region.growsIntoLeftover &&
-                    'grow'
+                    'grow',
                 )
               "
               :style="
@@ -277,6 +277,20 @@
 </template>
 
 <script setup lang="ts">
+import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
+import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
+import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
+import type {
+  CompassCorners,
+  Size2D,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
 import {
@@ -288,45 +302,41 @@ import {
   shallowReactive,
   shallowRef,
   useTemplateRef,
-  watch
+  watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
-import type {
-  CompassCorners,
-  Size2D
-} from '@comfyorg/shared-frontend-utils/geometry'
+import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
 import type { LGraphButton } from '@/lib/litegraph/src/litegraph'
 import { LGraphEventMode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import { TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useThemeStore } from '@/platform/theme/themeStore'
-import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { allowsNodeInteraction } from '@/renderer/core/canvas/allowsNodeInteraction'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
+import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
 import { titleEdgeSlotAnchor } from '@/renderer/core/layout/slots/derivedSlotAnchors'
-import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
 import { useCompositedTransform } from '@/renderer/core/layout/transform/useCompositedTransform'
-import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
-import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
-import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
+import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
+import { showNodeOptions } from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
 import AppOutput from '@/renderer/extensions/linearMode/AppOutput.vue'
+import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import CompactSlotOverlay from '@/renderer/extensions/vueNodes/components/CompactSlotOverlay.vue'
+import NodeBadges from '@/renderer/extensions/vueNodes/components/NodeBadges.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { useNodeEventHandlers } from '@/renderer/extensions/vueNodes/composables/useNodeEventHandlers'
 import { useNodeMouseCallbacks } from '@/renderer/extensions/vueNodes/composables/useNodeMouseCallbacks'
@@ -335,77 +345,67 @@ import { usePartitionedBadges } from '@/renderer/extensions/vueNodes/composables
 import { useProcessedWidgets } from '@/renderer/extensions/vueNodes/composables/useProcessedWidgets'
 import { useMountedNodeSize } from '@/renderer/extensions/vueNodes/composables/useVueNodeResizeTracking'
 import { useNodeExecutionState } from '@/renderer/extensions/vueNodes/execution/useNodeExecutionState'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
+import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
+import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
+import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import {
   growableRegionsKey,
   useGrowableRegions,
-  userHeightTrack
+  userHeightTrack,
 } from '@/renderer/extensions/vueNodes/layout/useGrowableRegions'
-import { registerNodeHeightFit } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
 import { useNodeLayout } from '@/renderer/extensions/vueNodes/layout/useNodeLayout'
 import type {
   BodyItem,
-  VueNodeBodyLayout
+  VueNodeBodyLayout,
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import {
   layoutVueNodeBody,
-  VUE_NODE_BODY
+  VUE_NODE_BODY,
 } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { vueNodeBodyKey } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayoutRegistry'
 import { useLiveInputImage } from '@/renderer/extensions/vueNodes/preview/useLiveInputImage'
 import { useNodePreviewState } from '@/renderer/extensions/vueNodes/preview/useNodePreviewState'
 import {
   shouldHideLinkedCoreLoadAudioPlayer,
-  shouldHideLinkedCoreMediaInputPreview
+  shouldHideLinkedCoreMediaInputPreview,
 } from '@/renderer/extensions/vueNodes/utils/linkedCoreMediaUtils'
 import {
   isAdvancedSocketInput,
-  nonWidgetedInputs
+  nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
-import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
+import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
+import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
 import { useApp } from '@/scripts/appInstance'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { isVideoResult } from '@comfyorg/api-client/results/resultItem'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
-import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
 import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { isWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
-import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
-import { isVideoOutput } from '@/utils/litegraphUtil'
 import {
   getNodeByLocatorId,
-  locatorIdFromState
+  locatorIdFromState,
 } from '@/utils/graphTraversalUtil'
-import { cn } from '@comfyorg/tailwind-utils'
-import { isTransparent } from '@comfyorg/shared-frontend-utils/colorUtil'
+import { isVideoOutput } from '@/utils/litegraphUtil'
 
-import { minRowHeight } from '@/lib/litegraph/src/utils/widgetLayout'
-import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { resizeNodeLayout } from '@/renderer/core/layout/operations/graphLayoutAttachment'
-import { MIN_NODE_WIDTH } from '@/renderer/core/layout/transform/graphRenderTransform'
-import { useTransformState } from '@/renderer/core/layout/transform/useTransformState'
-
-import { measureNodeMinimum } from '@/renderer/extensions/vueNodes/interactions/resize/nodeMinimumSize'
-import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
-import { useNodeResize } from '@/renderer/extensions/vueNodes/interactions/resize/useNodeResize'
-import LivePreview from './LivePreview.vue'
 import GrowableRegionHandle from './GrowableRegionHandle.vue'
-import NodeContent from './NodeContent.vue'
-import NodeHeader from './NodeHeader.vue'
-import NodeFooter from './NodeFooter.vue'
-import NodeResizeHandle from './NodeResizeHandle.vue'
-import NodeProgressBar from './NodeProgressBar.vue'
-import NodeSlots from './NodeSlots.vue'
-import NodeWidgets from './NodeWidgets.vue'
 import {
   IMAGE_PREVIEW_HEIGHT_RESERVE,
-  NODE_CONTENT_GAP
+  NODE_CONTENT_GAP,
 } from './imagePreviewLayout'
+import LivePreview from './LivePreview.vue'
+import NodeContent from './NodeContent.vue'
+import NodeFooter from './NodeFooter.vue'
+import NodeHeader from './NodeHeader.vue'
+import NodeProgressBar from './NodeProgressBar.vue'
+import NodeResizeHandle from './NodeResizeHandle.vue'
+import NodeSlots from './NodeSlots.vue'
+import NodeWidgets from './NodeWidgets.vue'
 
 const { nodeData } = defineProps<{
   nodeData: NodeState
@@ -423,6 +423,7 @@ const { handleNodeCollapse, handleNodeTitleUpdate, handleNodeRightClick } =
 const nodeId = computed(() => nodeData.id)
 
 const canvasStore = useCanvasStore()
+const executionErrorStore = useExecutionErrorStore()
 const transformState = useTransformState()
 
 const { isGhostPlacing } = storeToRefs(useCanvasStore())
@@ -432,17 +433,21 @@ const isEmphasized = computed(() => {
 })
 
 const nodeLocatorId = computed(
-  () => locatorIdFromState(nodeData, canvasStore.rootGraphId) ?? undefined
+  () => locatorIdFromState(nodeData, canvasStore.rootGraphId) ?? undefined,
 )
 const { executing, progress } = useNodeExecutionState(nodeLocatorId)
 const errorSeverity = computed(() =>
-  getNodeErrorSeverity(nodeData, canvasStore.rootGraphId, lgraphNode.value)
+  getNodeErrorSeverity(
+    nodeData,
+    executionErrorStore.viewedDiagnostics,
+    lgraphNode.value,
+  ),
 )
 
 const hasAnyError = computed(() => errorSeverity.value !== 'none')
 
 const showErrorsTabEnabled = computed(() =>
-  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
+  settingStore.get('Comfy.RightSidePanel.ShowErrorsTab'),
 )
 
 const displayHeader = computed(() => nodeData.titleMode !== TitleMode.NO_TITLE)
@@ -451,7 +456,7 @@ const bodyTop = computed(
   () =>
     (displayHeader.value
       ? themePx(themeTokens.value, 'node-header-height')
-      : 0) - LiteGraph.NODE_TITLE_HEIGHT
+      : 0) - LiteGraph.NODE_TITLE_HEIGHT,
 )
 
 const isRerouteNode = computed(() => nodeData.type === 'Reroute')
@@ -462,7 +467,7 @@ const isSlotCompacted = computed(
     !!nodeData.flags?.compactSlots &&
     settingStore.get('Comfy.Node.SlotCompaction') &&
     !isCollapsed.value &&
-    supportsSlotCompaction(nodeData.type, nodeData.titleMode)
+    supportsSlotCompaction(nodeData.type, nodeData.titleMode),
 )
 const compactHeader = computed(
   () =>
@@ -470,17 +475,17 @@ const compactHeader = computed(
     displayHeader.value &&
     !isRerouteNode.value &&
     !nodeData.showAdvanced &&
-    !(hasAnyError.value && showErrorsTabEnabled.value)
+    !(hasAnyError.value && showErrorsTabEnabled.value),
 )
 const bypassed = computed(
-  (): boolean => nodeData.mode === LGraphEventMode.BYPASS
+  (): boolean => nodeData.mode === LGraphEventMode.BYPASS,
 )
 const muted = computed((): boolean => nodeData.mode === LGraphEventMode.NEVER)
 
 const stateAttributes = computed(() => ({
   mode: bypassed.value ? 'bypass' : muted.value ? 'muted' : undefined,
   executing: executing.value ? '' : undefined,
-  error: hasAnyError.value ? errorSeverity.value : undefined
+  error: hasAnyError.value ? errorSeverity.value : undefined,
 }))
 
 const OPACITY_THAT_KEEPS_NODE_COMPOSITED = 0.999
@@ -524,11 +529,11 @@ useMountedNodeSize(
   (element) =>
     canResizeNode.value
       ? { minAt: minimumSizeAt(element), requestedSize }
-      : undefined
+      : undefined,
 )
 const nodeTransform = computed(
   () =>
-    `translate(${position.value.x ?? 0}px, ${(position.value.y ?? 0) - LiteGraph.NODE_TITLE_HEIGHT}px)`
+    `translate(${position.value.x ?? 0}px, ${(position.value.y ?? 0) - LiteGraph.NODE_TITLE_HEIGHT}px)`,
 )
 const { setTransform: setDraggedTransform, releaseTransform } =
   useCompositedTransform(nodeRef)
@@ -550,14 +555,14 @@ const growable = useGrowableRegions({
   },
   resizeNode: resizeNodeTo,
   onCommit: () =>
-    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+    useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState(),
 })
 const mediaUserHeight = computed(() =>
-  growable.heightOf(CANVAS_IMAGE_PREVIEW_WIDGET)
+  growable.heightOf(CANVAS_IMAGE_PREVIEW_WIDGET),
 )
 
 const imageSharesNodeWithWidgets = computed(
-  () => nodeMedia.value?.type === 'image' && hasExpandingWidget.value
+  () => nodeMedia.value?.type === 'image' && hasExpandingWidget.value,
 )
 
 const imagePreviewGrowth = computed(() => {
@@ -572,12 +577,12 @@ const nodeSizeStyle = computed(() =>
     ? {}
     : {
         '--node-width': `${size.value.width}px`,
-        '--node-height': `${size.value.height + LiteGraph.NODE_TITLE_HEIGHT + imagePreviewGrowth.value}px`
-      }
+        '--node-height': `${size.value.height + LiteGraph.NODE_TITLE_HEIGHT + imagePreviewGrowth.value}px`,
+      },
 )
 
 const { pointerHandlers, isDragging } = useNodePointerInteractions(
-  () => nodeData
+  () => nodeData,
 )
 useNodeMouseCallbacks(() => nodeData.id, nodeRef)
 const badges = usePartitionedBadges(nodeData)
@@ -597,20 +602,20 @@ const handleContextMenu = (event: MouseEvent) => {
 function requestedSize({ width, height }: Size2D): Size2D {
   return {
     width,
-    height: removeNodeTitleHeight(height) - imagePreviewGrowth.value
+    height: removeNodeTitleHeight(height) - imagePreviewGrowth.value,
   }
 }
 
 function resizeNodeTo(
   height: number,
   width = size.value.width,
-  position?: { x: number; y: number }
+  position?: { x: number; y: number },
 ) {
   const node = resolveLGraphNode()
   if (!node) return
   resizeNodeLayout(node, requestedSize({ width, height }), {
     position,
-    source: LayoutSource.Vue
+    source: LayoutSource.Vue,
   })
 }
 
@@ -621,20 +626,20 @@ const canResizeNode = computed(
     nodeData.resizable !== false &&
     !nodeData.flags?.pinned &&
     !isSelectMode.value &&
-    shouldHandleNodePointerEvents.value
+    shouldHandleNodePointerEvents.value,
 )
 
 function minimumSizeAt(element: HTMLElement) {
   return (width: number) =>
     measureNodeMinimum(element, width, {
       scale: transformState.camera.z,
-      rowSlack: bodyLayout.value?.slack ?? 0
+      rowSlack: bodyLayout.value?.slack ?? 0,
     })
 }
 
 provide(growableRegionsKey, {
   heightOf: growable.heightOf,
-  handle: computed(() => (canResizeNode.value ? growable.handle : undefined))
+  handle: computed(() => (canResizeNode.value ? growable.handle : undefined)),
 })
 
 function fitToContent(options: { widen: boolean }) {
@@ -646,7 +651,7 @@ function fitToContent(options: { widen: boolean }) {
       nodeElement,
       sole,
       growableMinHeight(sole),
-      options
+      options,
     )
   const expanding = expandingWidget.value
   const textWidget =
@@ -666,13 +671,13 @@ function fitToContent(options: { widen: boolean }) {
       layout.minBodyHeight +
         bodyTop.value +
         footerOverhang.value +
-        LiteGraph.NODE_TITLE_HEIGHT
+        LiteGraph.NODE_TITLE_HEIGHT,
     )
     useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
   } else growable.fitNode(nodeElement, options)
 }
 onBeforeUnmount(
-  registerNodeHeightFit(nodeData.id, () => fitToContent({ widen: false }))
+  registerNodeHeightFit(nodeData.id, () => fitToContent({ widen: false })),
 )
 
 function fillsWithUnsizedRow() {
@@ -681,7 +686,7 @@ function fillsWithUnsizedRow() {
       item.kind === 'control' &&
       item.growable &&
       !item.sizing &&
-      item.userHeight === undefined
+      item.userHeight === undefined,
   )
 }
 
@@ -690,7 +695,7 @@ const { startResize } = useNodeResize((result) => {
   resizeNodeTo(
     result.size.height,
     Math.max(result.size.width, minNodeWidth.value),
-    result.position
+    result.position,
   )
 })
 
@@ -698,7 +703,7 @@ const handleResizePointerDown = (
   event: PointerEvent,
   corner: CompassCorners,
   onDrag?: () => void,
-  clickTolerance = 0
+  clickTolerance = 0,
 ) => {
   if (event.button !== 0 || !canResizeNode.value) return
   if (!allowsNodeInteraction(canvasStore.canvas, resolveLGraphNode())) {
@@ -713,12 +718,12 @@ const handleResizePointerDown = (
       minAt: minimumSizeAt(element),
       snapItem: resolveLGraphNode() ?? undefined,
       onDrag,
-      clickTolerance
+      clickTolerance,
     })
 }
 
 const displayedMedia = computed(() =>
-  nodeMedia.value?.items.length ? nodeMedia.value : liveInputImage.value
+  nodeMedia.value?.items.length ? nodeMedia.value : liveInputImage.value,
 )
 
 const mediaRegions = computed(() => [
@@ -729,8 +734,8 @@ const mediaRegions = computed(() => [
           media: displayedMedia.value,
           height: mediaUserHeight.value,
           fills: !imageSharesNodeWithWidgets.value,
-          growsIntoLeftover: !widgetTakesSpareHeight.value
-        }
+          growsIntoLeftover: !widgetTakesSpareHeight.value,
+        },
       ]
     : []),
   ...promotedPreviews.value.map((media) => ({
@@ -738,8 +743,8 @@ const mediaRegions = computed(() => [
     media,
     height: growable.heightOf(media.name),
     fills: true,
-    growsIntoLeftover: false
-  }))
+    growsIntoLeftover: false,
+  })),
 ])
 
 const hasSoleImage = computed(
@@ -747,15 +752,15 @@ const hasSoleImage = computed(
     mediaRegions.value.reduce(
       (count, { media }) =>
         count + (media.type === 'image' ? media.items.length : 0),
-      0
-    ) === 1
+      0,
+    ) === 1,
 )
 
 const { latestPreviewUrl, shouldShowPreviewImg } = useNodePreviewState(
   () => nodeData.id,
   {
-    isCollapsed
-  }
+    isCollapsed,
+  },
 )
 
 const cursorClass = computed(() => {
@@ -767,23 +772,23 @@ const bodyRoundingClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: '',
     card: 'rounded-br-(--node-radius)',
-    default: 'rounded-b-(--node-radius)'
-  })
+    default: 'rounded-b-(--node-radius)',
+  }),
 )
 
 const shapeClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: '',
     card: 'rounded-tl-(--node-radius) rounded-br-(--node-radius)',
-    default: 'rounded-(--node-radius)'
-  })
+    default: 'rounded-(--node-radius)',
+  }),
 )
 
 const isTransparentHeaderless = computed(
   () =>
     !displayHeader.value &&
     !!nodeData.bgcolor &&
-    isTransparent(nodeData.bgcolor)
+    isTransparent(nodeData.bgcolor),
 )
 
 const selectionShapeClass = computed(() => {
@@ -796,7 +801,7 @@ const selectionShapeClass = computed(() => {
       : 'rounded-tl-[calc(var(--node-radius)+7px)] rounded-br-[calc(var(--node-radius)+7px)]',
     default: hasAnyError.value
       ? 'rounded-[calc(var(--node-radius)+7px)]'
-      : 'rounded-[calc(var(--node-radius)+3px)]'
+      : 'rounded-[calc(var(--node-radius)+3px)]',
   })
 })
 
@@ -807,16 +812,16 @@ const bypassOverlayClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: `${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
     card: `before:rounded-tl-(--node-radius) before:rounded-br-(--node-radius) ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
-    default: `before:rounded-(--node-radius) ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`
-  })
+    default: `before:rounded-(--node-radius) ${BEFORE_OVERLAY_BASE} before:bg-bypass/60`,
+  }),
 )
 
 const mutedOverlayClass = computed(() =>
   shapeVariantClass(nodeData.shape, {
     box: BEFORE_OVERLAY_BASE,
     card: `before:rounded-tl-(--node-radius) before:rounded-br-(--node-radius) ${BEFORE_OVERLAY_BASE}`,
-    default: `before:rounded-(--node-radius) ${BEFORE_OVERLAY_BASE}`
-  })
+    default: `before:rounded-(--node-radius) ${BEFORE_OVERLAY_BASE}`,
+  }),
 )
 
 // Event handlers
@@ -850,7 +855,7 @@ const handleToggleAdvanced = () => {
 const handleEnterSubgraph = () => {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'graph_node_open_subgraph_clicked',
-    element_group: 'graph_node'
+    element_group: 'graph_node',
   })
   const graph = useApp().rootGraph
   if (!graph) {
@@ -892,7 +897,7 @@ const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)
 
 const titleButtons = computed(
   () =>
-    lgraphNode.value?.title_buttons.filter((button) => button.iconClass) ?? []
+    lgraphNode.value?.title_buttons.filter((button) => button.iconClass) ?? [],
 )
 
 function handleTitleButtonClick(button: LGraphButton) {
@@ -905,7 +910,7 @@ function handleTitleButtonClick(button: LGraphButton) {
     reportError(error, {
       surface: 'graph',
       errorType: 'failure_invoking_node_title_button_callback',
-      tags: { node_type: node.type, button: button.name ?? '' }
+      tags: { node_type: node.type, button: button.name ?? '' },
     })
   }
 }
@@ -938,21 +943,21 @@ const renderedWidgetIds = computed(() => {
 
 const { canSelectInputs, nodeType, processedWidgets } = useProcessedWidgets(
   () => nodeData,
-  () => renderedWidgetIds.value
+  () => renderedWidgetIds.value,
 )
 const measuredLabelsKey = computed(() =>
   [
     nodeData.title,
     ...nodeData.inputs.map(
-      (slot) => slot.label || slot.localized_name || slot.name
+      (slot) => slot.label || slot.localized_name || slot.name,
     ),
     ...nodeData.outputs.map(
-      (slot) => slot.label || slot.localized_name || slot.name
+      (slot) => slot.label || slot.localized_name || slot.name,
     ),
     ...processedWidgets.value
       .filter(({ visible }) => visible)
-      .map(({ widgetId, name }) => `${widgetId}:${name}`)
-  ].join('\n')
+      .map(({ widgetId, name }) => `${widgetId}:${name}`),
+  ].join('\n'),
 )
 
 const minNodeWidth = ref(LiteGraph.NODE_WIDTH)
@@ -962,28 +967,28 @@ watch(
     if (node && !collapsed)
       minNodeWidth.value = Math.ceil(node.computeSize()[0])
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const hasRenderableWidgets = computed(() => processedWidgets.value.length > 0)
 const processedWidgetModel = computed(() => ({
   processedWidgets: processedWidgets.value,
   nodeType: nodeType.value,
-  canSelectInputs: canSelectInputs.value
+  canSelectInputs: canSelectInputs.value,
 }))
 const hasExpandingWidget = computed(() =>
   processedWidgets.value.some(
-    (widget) => widget.visible && shouldExpand(widget.type, widget.sizing)
-  )
+    (widget) => widget.visible && shouldExpand(widget.type, widget.sizing),
+  ),
 )
 
 const visibleWidgets = computed(() =>
-  processedWidgets.value.filter(({ visible }) => visible)
+  processedWidgets.value.filter(({ visible }) => visible),
 )
 
 const expandingWidget = computed(() => {
   const expanding = visibleWidgets.value.filter(({ type, sizing }) =>
-    shouldExpand(type, sizing)
+    shouldExpand(type, sizing),
   )
   return expanding.length === 1 ? expanding[0].name : undefined
 })
@@ -993,12 +998,12 @@ const soleGrowableWidget = computed(() =>
   !nodeMedia.value?.items.length &&
   !promotedPreviews.value.length
     ? expandingWidget.value
-    : undefined
+    : undefined,
 )
 
 function growableMinHeight(name: string) {
   const sizing = processedWidgets.value.find(
-    (widget) => widget.name === name
+    (widget) => widget.name === name,
   )?.sizing
   return sizing && minRowHeight(sizing)
 }
@@ -1009,8 +1014,8 @@ const widgetTakesSpareHeight = computed(() =>
       visible &&
       shouldExpand(type, sizing) &&
       (sizing?.kind !== 'growable' || sizing.maxHeight === undefined) &&
-      growable.heightOf(name) === undefined
-  )
+      growable.heightOf(name) === undefined,
+  ),
 )
 
 const showAdvancedInputsButton = computed(() => {
@@ -1028,21 +1033,21 @@ const showAdvancedInputsButton = computed(() => {
       return widgetValueStore.getWidget(id)?.options?.advanced
     }) || nodeData.inputs.some((input) => isAdvancedSocketInput(node, input))
   const alwaysShowAdvanced = settingStore.get(
-    'Comfy.Node.AlwaysShowAdvancedWidgets'
+    'Comfy.Node.AlwaysShowAdvancedWidgets',
   )
   return hasAdvancedWidgets && !alwaysShowAdvanced
 })
 
 const hasVideoInput = computed(() =>
-  nodeData.inputs.some((input) => input.type === 'VIDEO')
+  nodeData.inputs.some((input) => input.type === 'VIDEO'),
 )
 
 const VIDEO_PREVIEW_WIDGET_TYPES = new Set(['videoedit', 'videoconcat'])
 
 const hasVideoPreviewWidget = computed(() =>
   widgetIds.value.some((id) =>
-    VIDEO_PREVIEW_WIDGET_TYPES.has(widgetValueStore.getWidget(id)?.type ?? '')
-  )
+    VIDEO_PREVIEW_WIDGET_TYPES.has(widgetValueStore.getWidget(id)?.type ?? ''),
+  ),
 )
 
 const nodeMedia = computed(() => {
@@ -1068,7 +1073,7 @@ const nodeMedia = computed(() => {
   const items = nodeOutputs
     .getNodeOutputItems(node, outputs)
     .filter((item) =>
-      type === 'video' ? isVideoResult(item) : item.mediaType === 'images'
+      type === 'video' ? isVideoResult(item) : item.mediaType === 'images',
     )
   if (!items.length) return undefined
 
@@ -1079,7 +1084,7 @@ const nodeMedia = computed(() => {
 const isDraggingOver = ref(false)
 
 const badgesStyle = computed(() => ({
-  marginBottom: `${4 + (hasAnyError.value || isDraggingOver.value ? 4 : 0) + (isEmphasized.value || executing.value ? 3 : 0)}px`
+  marginBottom: `${4 + (hasAnyError.value || isDraggingOver.value ? 4 : 0) + (isEmphasized.value || executing.value ? 3 : 0)}px`,
 }))
 
 function handleDragOver(event: DragEvent) {
@@ -1124,7 +1129,7 @@ const contentHeights = shallowReactive(new Map<string, number>())
 
 const bodyWidth = computed(() => Math.max(size.value.width, minNodeWidth.value))
 const bodyHeight = computed(
-  () => size.value.height - bodyTop.value - footerOverhang.value
+  () => size.value.height - bodyTop.value - footerOverhang.value,
 )
 
 const bodyLayout = computed<VueNodeBodyLayout | undefined>((previous) => {
@@ -1137,44 +1142,47 @@ const bodyLayout = computed<VueNodeBodyLayout | undefined>((previous) => {
       .map((region): BodyItem => ({
         kind: 'media',
         key: region.name,
-        userHeight: region.height
-      }))
+        userHeight: region.height,
+      })),
   ].map((item) =>
     item.kind === 'control'
       ? { ...item, contentHeight: contentHeights.get(item.key) }
-      : item
+      : item,
   )
   const next = layoutVueNodeBody(
     bodyWidth.value,
     bodyHeight.value,
     items,
-    themeTokens.value
+    themeTokens.value,
   )
   return previous && isEqual(previous, next) ? previous : next
 })
 
 function offsetFromBody(points: ReadonlyMap<number, { x: number; y: number }>) {
   return new Map(
-    [...points].map(([index, { x, y }]) => [index, { x, y: y + bodyTop.value }])
+    [...points].map(([index, { x, y }]) => [
+      index,
+      { x, y: y + bodyTop.value },
+    ]),
   )
 }
 
 function titleEdgeAnchors(
   direction: 'input' | 'output',
   slotCount: number,
-  rendered: ReadonlyMap<number, { x: number; y: number }>
+  rendered: ReadonlyMap<number, { x: number; y: number }>,
 ) {
   const edge = titleEdgeSlotAnchor({
     direction,
     width: bodyWidth.value,
     headerHeight: themePx(themeTokens.value, 'node-header-height'),
-    titleHeight: LiteGraph.NODE_TITLE_HEIGHT
+    titleHeight: LiteGraph.NODE_TITLE_HEIGHT,
   })
   return new Map(
     Array.from({ length: slotCount }, (_, index) => [
       index,
-      rendered.get(index) ?? edge
-    ])
+      rendered.get(index) ?? edge,
+    ]),
   )
 }
 
@@ -1191,13 +1199,13 @@ const slotAnchors = computed(() => {
     input: titleEdgeAnchors(
       'input',
       nodeData.inputs.length,
-      new Map([...input, ...(surface?.input ?? [])])
+      new Map([...input, ...(surface?.input ?? [])]),
     ),
     output: titleEdgeAnchors(
       'output',
       nodeData.outputs.length,
-      surface?.output ?? new Map()
-    )
+      surface?.output ?? new Map(),
+    ),
   }
 })
 
@@ -1208,7 +1216,7 @@ provide(vueNodeBodyKey, {
   reportContentHeight: (key, height) => {
     if (Math.abs((contentHeights.get(key) ?? 0) - height) > 0.5)
       contentHeights.set(key, height)
-  }
+  },
 })
 
 watch(
@@ -1218,10 +1226,10 @@ watch(
     layoutStore.setDerivedSlotAnchors(rootGraphId, id, anchors)
     canvasStore.canvas?.setDirty(true, true)
     onCleanup(() =>
-      layoutStore.setDerivedSlotAnchors(rootGraphId, id, undefined)
+      layoutStore.setDerivedSlotAnchors(rootGraphId, id, undefined),
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 watch(bodyLayout, () => canvasStore.canvas?.setDirty(true, true))
 </script>

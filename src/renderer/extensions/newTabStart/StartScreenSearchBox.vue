@@ -9,7 +9,7 @@
       :class="
         cn(
           'pointer-events-none absolute top-4 left-3.75 z-1 text-muted-foreground',
-          composing ? 'icon-[lucide--astroid]' : 'icon-[lucide--search]'
+          composing ? 'icon-[lucide--astroid]' : 'icon-[lucide--search]',
         )
       "
       aria-hidden="true"
@@ -75,15 +75,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
 import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
 import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
 import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
 import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { COMPOSER_FRAME_CLASS } from '@/workbench/extensions/agent/components/agent/composer/composerFrame'
 import type { AgentPromptDraft } from '@/workbench/extensions/agent/types/agentPromptDraft'
@@ -98,7 +97,7 @@ const {
   expanded = false,
   activeDescendant,
   uploadScope,
-  draftKey
+  draftKey,
 } = defineProps<{
   composing?: boolean
   shortcutHint?: string
@@ -124,13 +123,13 @@ const composerRef = useTemplateRef<{
   hasContent: boolean
 }>('composerRef')
 const composerHasContent = computed(
-  () => composing && (composerRef.value?.hasContent ?? false)
+  () => composing && (composerRef.value?.hasContent ?? false),
 )
 
 const KEY_ACTIONS: Record<string, () => void> = {
   Enter: () => emit('enter'),
   ArrowDown: () => emit('move', 1),
-  ArrowUp: () => emit('move', -1)
+  ArrowUp: () => emit('move', -1),
 }
 
 function updateQuery(value: string | number | undefined): void {

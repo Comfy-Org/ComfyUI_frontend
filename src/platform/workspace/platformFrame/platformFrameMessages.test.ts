@@ -21,14 +21,14 @@ describe('readFrameMessage', () => {
       releaseId: 'r-2',
       version: 2,
       deploymentId: 'd-1',
-      deploymentName: 'portrait-upscale'
+      deploymentName: 'portrait-upscale',
     },
     {
       type: 'build-progress',
       releaseId: 'r-2',
       step: 3,
       of: 5,
-      label: 'Installing nodes'
+      label: 'Installing nodes',
     },
     { type: 'build-failed', releaseId: 'r-2', reason: 'pip failed' },
     { type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'd-1' },
@@ -37,8 +37,8 @@ describe('readFrameMessage', () => {
       type: 'deploy-failed',
       releaseId: 'r-2',
       deploymentId: 'd-1',
-      reason: 'timed_out'
-    }
+      reason: 'timed_out',
+    },
   ])('takes $type as Platform sends it (case %$)', (message) => {
     expect(readFrameMessage(message)).toEqual(message)
   })
@@ -53,8 +53,8 @@ describe('readFrameMessage', () => {
         version: 2,
         deploymentId: 'd-1',
         deploymentName: 'portrait-upscale',
-        models: [' a.safetensors ', 'a.safetensors', 7, '', 'b.safetensors']
-      })
+        models: [' a.safetensors ', 'a.safetensors', 7, '', 'b.safetensors'],
+      }),
     ).toMatchObject({ models: ['a.safetensors', 'b.safetensors'] })
   })
 
@@ -70,10 +70,10 @@ describe('readFrameMessage', () => {
           version: 2,
           deploymentId: 'd-1',
           deploymentName: 'portrait-upscale',
-          models
-        })
+          models,
+        }),
       ).not.toHaveProperty('models')
-    }
+    },
   )
 
   it('keeps the Build name Platform sends with build-started', () => {
@@ -86,14 +86,14 @@ describe('readFrameMessage', () => {
         version: 1,
         deploymentId: '',
         deploymentName: 'test1',
-        buildName: ' Flux Studio '
-      })
+        buildName: ' Flux Studio ',
+      }),
     ).toMatchObject({ deploymentName: 'test1', buildName: 'Flux Studio' })
   })
 
   it.for([
     { label: 'blank', buildName: '  ' },
-    { label: 'not a string', buildName: 7 }
+    { label: 'not a string', buildName: 7 },
   ])('drops a Build name that is $label', ({ buildName }) => {
     expect(
       readFrameMessage({
@@ -104,8 +104,8 @@ describe('readFrameMessage', () => {
         version: 1,
         deploymentId: '',
         deploymentName: 'test1',
-        buildName
-      })
+        buildName,
+      }),
     ).not.toHaveProperty('buildName')
   })
 
@@ -117,28 +117,28 @@ describe('readFrameMessage', () => {
     { label: 'ready with no signedIn', data: { type: 'ready' } },
     {
       label: 'ready with a numeric userId',
-      data: { type: 'ready', signedIn: true, userId: 7 }
+      data: { type: 'ready', signedIn: true, userId: 7 },
     },
     { label: 'token-wanted with no userId', data: { type: 'token-wanted' } },
     {
       label: 'step-shown with a step the editor does not size',
-      data: { type: 'step-shown', step: 'nodes' }
+      data: { type: 'step-shown', step: 'nodes' },
     },
     {
       label: 'content-height as a string',
-      data: { type: 'content-height', height: '304px' }
+      data: { type: 'content-height', height: '304px' },
     },
     {
       label: 'content-height of no pixels',
-      data: { type: 'content-height', height: 0 }
+      data: { type: 'content-height', height: 0 },
     },
     {
       label: 'limit-shown with no shown flag',
-      data: { type: 'limit-shown' }
+      data: { type: 'limit-shown' },
     },
     {
       label: 'limit-shown as a string',
-      data: { type: 'limit-shown', shown: 'true' }
+      data: { type: 'limit-shown', shown: 'true' },
     },
     {
       label: 'build-started with an unknown kind',
@@ -149,8 +149,8 @@ describe('readFrameMessage', () => {
         releaseId: 'r-2',
         version: 2,
         deploymentId: 'd-1',
-        deploymentName: 'portrait-upscale'
-      }
+        deploymentName: 'portrait-upscale',
+      },
     },
     {
       label: 'build-progress with a step that is not a number',
@@ -159,21 +159,21 @@ describe('readFrameMessage', () => {
         releaseId: 'r-2',
         step: '3',
         of: 5,
-        label: 'Installing nodes'
-      }
+        label: 'Installing nodes',
+      },
     },
     {
       label: 'deploy-failed with no reason',
-      data: { type: 'deploy-failed', releaseId: 'r-2', deploymentId: 'd-1' }
+      data: { type: 'deploy-failed', releaseId: 'r-2', deploymentId: 'd-1' },
     },
     {
       label: 'build-waiting, which Platform does not send',
-      data: { type: 'build-waiting', releaseId: 'r-2', deploymentId: 'd-1' }
+      data: { type: 'build-waiting', releaseId: 'r-2', deploymentId: 'd-1' },
     },
     {
       label: 'deployment-ready with no deployment',
-      data: { type: 'deployment-ready', releaseId: 'r-2' }
-    }
+      data: { type: 'deployment-ready', releaseId: 'r-2' },
+    },
   ])('drops $label', ({ data }) => {
     expect(readFrameMessage(data)).toBeNull()
   })
@@ -184,8 +184,8 @@ describe('readFrameMessage', () => {
         type: 'deploy-sent',
         releaseId: 'r-2',
         deploymentId: 'd-1',
-        run: 'rm -rf /'
-      })
+        run: 'rm -rf /',
+      }),
     ).toEqual({ type: 'deploy-sent', releaseId: 'r-2', deploymentId: 'd-1' })
   })
 })

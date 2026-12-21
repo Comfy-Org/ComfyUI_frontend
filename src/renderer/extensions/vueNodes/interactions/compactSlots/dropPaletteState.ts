@@ -17,7 +17,7 @@ function contains(rect: Bounds, { x, y }: Point2D): boolean {
 /** Opens when a dragged link enters `node` and closes once the pointer leaves `keep`. */
 export function nextDropPaletteState(
   state: DropPaletteState,
-  { pointer, node, keep }: { pointer: Point2D; node: Bounds; keep: Bounds }
+  { pointer, node, keep }: { pointer: Point2D; node: Bounds; keep: Bounds },
 ): DropPaletteState {
   if (state.phase === 'open') return contains(keep, pointer) ? state : CLOSED
   if (!contains(node, pointer)) return state

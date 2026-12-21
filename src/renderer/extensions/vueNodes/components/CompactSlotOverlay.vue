@@ -9,7 +9,7 @@
         $t(
           pinned === direction
             ? 'slotCompaction.hideSlots'
-            : 'slotCompaction.showSlots'
+            : 'slotCompaction.showSlots',
         )
       "
       :aria-expanded="inspectedDirection === direction"
@@ -17,7 +17,7 @@
         cn(
           'absolute top-0 z-40 flex h-(--node-header-height) cursor-pointer items-center',
           'pointer-coarse:after:absolute pointer-coarse:after:-inset-3',
-          direction === 'input' ? 'left-0' : 'right-0'
+          direction === 'input' ? 'left-0' : 'right-0',
         )
       "
       @pointerdown.stop
@@ -55,11 +55,16 @@
 </template>
 
 <script setup lang="ts">
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
+import { cn } from '@comfyorg/tailwind-utils'
+import { themePx } from '@comfyorg/theme-core/themePresetSchema'
 import {
   onClickOutside,
   unrefElement,
   useMediaQuery,
-  useTimeoutFn
+  useTimeoutFn,
 } from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
@@ -70,28 +75,23 @@ import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
-import { useCompactSlotDropPalette } from '@/renderer/extensions/vueNodes/interactions/compactSlots/useCompactSlotDropPalette'
 import {
   COMPACT_SURFACE_INSET,
-  compactSurfaceAnchors
+  compactSurfaceAnchors,
 } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import type {
   CompactSlotColumn,
-  CompactSlotRow
+  CompactSlotRow,
 } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import { useCompactSlotDropPalette } from '@/renderer/extensions/vueNodes/interactions/compactSlots/useCompactSlotDropPalette'
 import {
   inputHasWidget,
-  nonWidgetedInputs
+  nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
 import {
   disconnectSlot,
-  slotHasLinks
+  slotHasLinks,
 } from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
-import { themePx } from '@comfyorg/theme-core/themePresetSchema'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-import type { Point2D, Size2D } from '@comfyorg/shared-frontend-utils/geometry'
-import { cn } from '@comfyorg/tailwind-utils'
 
 import CompactSlotDropPalette from './CompactSlotDropPalette.vue'
 import CompactSlotInspectSheet from './CompactSlotInspectSheet.vue'
@@ -122,19 +122,19 @@ const hovered = ref<SlotDirection>()
 const { start: settleHover, stop: holdHover } = useTimeoutFn(
   () => (hovered.value = hoverTarget.value),
   () => (hoverTarget.value ? HOVER_DELAY_MS.open : HOVER_DELAY_MS.close),
-  { immediate: false }
+  { immediate: false },
 )
 const { state: linkDrag } = useSlotLinkDragUIState()
 const draggedDirection = computed(() =>
   linkDrag.active && String(linkDrag.source?.nodeId) === String(nodeData.id)
     ? linkDrag.source?.type
-    : undefined
+    : undefined,
 )
 const inspectedDirection = computed(
   () =>
     draggedDirection.value ??
     pinned.value ??
-    (dismissed.value ? undefined : hovered.value)
+    (dismissed.value ? undefined : hovered.value),
 )
 
 function trackMouse(event: PointerEvent, direction: SlotDirection | undefined) {
@@ -161,37 +161,39 @@ const columns = computed((): CompactSlotColumn[] => {
   const graph = canvasStore.currentGraph
   const rowsOf = (
     direction: CompactSlotColumn['direction'],
-    slots: INodeSlot[]
+    slots: INodeSlot[],
   ): CompactSlotRow[] =>
     slots.map((slot, index) => ({
       slot,
       index,
-      connected: !!graph && slotHasLinks(graph, direction, nodeData.id, index)
+      connected: !!graph && slotHasLinks(graph, direction, nodeData.id, index),
     }))
   const inputs = rowsOf('input', nodeData.inputs).filter(
-    ({ slot }) => !inputHasWidget(slot)
+    ({ slot }) => !inputHasWidget(slot),
   )
   const outputs = rowsOf('output', nodeData.outputs)
   return [
     ...(inputs.length ? [{ direction: 'input' as const, rows: inputs }] : []),
-    ...(outputs.length ? [{ direction: 'output' as const, rows: outputs }] : [])
+    ...(outputs.length
+      ? [{ direction: 'output' as const, rows: outputs }]
+      : []),
   ]
 })
 
 const inspectedColumns = computed(() =>
   columns.value.filter(
-    ({ direction }) => direction === inspectedDirection.value
-  )
+    ({ direction }) => direction === inspectedDirection.value,
+  ),
 )
 
 const bundleDirections = computed((): SlotDirection[] => [
   ...(nonWidgetedInputs(nodeData.inputs).length ? (['input'] as const) : []),
-  ...(nodeData.outputs.length ? (['output'] as const) : [])
+  ...(nodeData.outputs.length ? (['output'] as const) : []),
 ])
 
 const surfaceStyle = computed(() => ({
   '--node': themeStore.toNodeColor(nodeData.bgcolor),
-  top: 'var(--node-header-height)'
+  top: 'var(--node-header-height)',
 }))
 
 const { palette, aimedIndex } = useCompactSlotDropPalette(
@@ -200,19 +202,19 @@ const { palette, aimedIndex } = useCompactSlotDropPalette(
     x: position.x,
     y: position.y - LiteGraph.NODE_TITLE_HEIGHT,
     width: size.width,
-    height: size.height + LiteGraph.NODE_TITLE_HEIGHT
-  })
+    height: size.height + LiteGraph.NODE_TITLE_HEIGHT,
+  }),
 )
 
 const slotInset = computed(() =>
-  themePx(themeStore.activeTheme.cssTokens, 'node-slot-inset')
+  themePx(themeStore.activeTheme.cssTokens, 'node-slot-inset'),
 )
 
 const surfaceTop = computed(
   () =>
     themePx(themeStore.activeTheme.cssTokens, 'node-header-height') -
     LiteGraph.NODE_TITLE_HEIGHT +
-    COMPACT_SURFACE_INSET
+    COMPACT_SURFACE_INSET,
 )
 
 const anchors = computed(() => {
@@ -223,7 +225,7 @@ const anchors = computed(() => {
       top: surfaceTop.value,
       rowHeight: open.rowHeight,
       inset: COMPACT_SURFACE_INSET + PALETTE_ROW_PADDING_X + slotInset.value,
-      width: size.width
+      width: size.width,
     })
   if (!inspectedColumns.value.length) return undefined
   return compactSurfaceAnchors({
@@ -233,7 +235,7 @@ const anchors = computed(() => {
       ? SHEET_ROW_HEIGHT.coarse
       : SHEET_ROW_HEIGHT.fine,
     inset: COMPACT_SURFACE_INSET + slotInset.value,
-    width: size.width
+    width: size.width,
   })
 })
 

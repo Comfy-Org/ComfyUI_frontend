@@ -1,7 +1,8 @@
-import tailwindcss from '@tailwindcss/vite'
-import vue from '@vitejs/plugin-vue'
 import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+
+import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 /** The same commit resolution as the Cloud app's build, so RUM versions line up. */
@@ -19,20 +20,20 @@ function frontendCommit(): string {
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
   define: {
-    __BILLING_WEB_COMMIT__: JSON.stringify(frontendCommit())
+    __BILLING_WEB_COMMIT__: JSON.stringify(frontendCommit()),
   },
   resolve: {
     alias: [
       {
         find: '@',
-        replacement: fileURLToPath(new URL('./src', import.meta.url))
+        replacement: fileURLToPath(new URL('./src', import.meta.url)),
       },
       {
         find: /^\/fonts\//,
         replacement: fileURLToPath(
-          new URL('../../public/fonts/', import.meta.url)
-        )
-      }
-    ]
-  }
+          new URL('../../public/fonts/', import.meta.url),
+        ),
+      },
+    ],
+  },
 })

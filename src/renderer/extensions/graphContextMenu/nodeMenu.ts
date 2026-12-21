@@ -12,7 +12,7 @@ export const NODE_MENU_SECTIONS = {
     'connectNamedOutput',
     'connectToInput',
     'makeSetter',
-    'removeOutputName'
+    'removeOutputName',
   ],
   media: [
     'openImage',
@@ -21,7 +21,7 @@ export const NODE_MENU_SECTIONS = {
     'pasteImage',
     'saveImage',
     'previewResolution',
-    'downloadImages'
+    'downloadImages',
   ],
   selection: ['rename', 'copy', 'duplicate'],
   actions: [
@@ -31,7 +31,7 @@ export const NODE_MENU_SECTIONS = {
     'bypass',
     'groupAlways',
     'groupNever',
-    'groupBypass'
+    'groupBypass',
   ],
   structure: [
     'convertSubgraph',
@@ -45,12 +45,12 @@ export const NODE_MENU_SECTIONS = {
     'fitGroup',
     'collapse',
     'compactSlots',
-    'fitHeight'
+    'fitHeight',
   ],
   properties: ['nodeInfo', 'propertiesPanel', 'shape', 'color', 'advanced'],
   legacy: ['editSubgraphWidgets', 'copyClipspace', 'pasteClipspace'],
   widgets: [WIDGET_ITEMS],
-  delete: ['delete']
+  delete: ['delete'],
 } as const
 
 type NodeMenuEntry =
@@ -77,7 +77,7 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'convertToNamedLinks',
     'propertiesPanel',
     'advanced',
-    'nodeInfo'
+    'nodeInfo',
   ],
   node: [
     'rename',
@@ -86,7 +86,7 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'compactSlots',
     'pin',
     'color',
-    'shape'
+    'shape',
   ],
   actions: [
     'runBranch',
@@ -98,16 +98,16 @@ export const CLASSIC_NODE_MENU_SECTIONS = {
     'copyClipspace',
     'pasteClipspace',
     'copy',
-    'duplicate'
+    'duplicate',
   ],
   structure: ['frameNodes', 'align', 'distribute', 'tidyUp', 'fitGroup'],
   legacy: ['editSubgraphWidgets'],
-  delete: ['delete']
+  delete: ['delete'],
 } as const satisfies NodeMenuLayout
 
 /** Whether a layout entry stands for the clicked widget's items rather than one item. */
 export function isWidgetItems(
-  entry: NodeMenuEntry
+  entry: NodeMenuEntry,
 ): entry is typeof WIDGET_ITEMS {
   return entry === WIDGET_ITEMS
 }
@@ -116,14 +116,14 @@ const callbackIds = new WeakMap<object, NodeMenuItemId>()
 
 export function markNodeMenuCallback<T extends object>(
   callback: T,
-  id: NodeMenuItemId
+  id: NodeMenuItemId,
 ): T {
   callbackIds.set(callback, id)
   return callback
 }
 
 export function getNodeMenuCallbackId(
-  callback: object
+  callback: object,
 ): NodeMenuItemId | undefined {
   return callbackIds.get(callback)
 }

@@ -1,17 +1,16 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import {
   MISSING_PACK_WORKFLOW,
-  bootCloudWithoutBuilds
+  bootCloudWithoutBuilds,
 } from '@e2e/fixtures/utils/customBuildOfferCloud'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Custom Build offer from the keyboard',
   { tag: ['@cloud', '@ui'] },
   () => {
     test('focus moves into the offer, stays there, lands on the toast offer when it closes, and the toast offer opens the frame', async ({
-      page
+      page,
     }) => {
       test.slow()
       await bootCloudWithoutBuilds(page)
@@ -19,7 +18,7 @@ test.describe(
 
       const dialog = page.getByRole('dialog')
       const title = dialog.getByRole('heading', {
-        name: 'Create a Custom Build to run this workflow'
+        name: 'Create a Custom Build to run this workflow',
       })
       const toastOffer = page.getByTestId('error-overlay-custom-build')
 
@@ -57,5 +56,5 @@ test.describe(
         await expect(title).toBeHidden()
       })
     })
-  }
+  },
 )

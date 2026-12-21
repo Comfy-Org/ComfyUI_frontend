@@ -5,23 +5,23 @@ import { basename } from 'node:path'
 import { isEqual } from 'es-toolkit'
 import { z } from 'zod'
 
+import type { HostDoc } from '../browser_tests/fixtures/agentConversationHostDoc'
 import type {
   AgentConversation,
-  zAgentConversationRequest
+  zAgentConversationRequest,
 } from '../browser_tests/fixtures/data/agent/agentConversation'
-import { OP_ENVELOPE_KEYS } from '../browser_tests/fixtures/data/agent/recordedGraphOperation'
 import {
   assertOpsApply,
   mintedIds,
   zAgentConversation,
-  zAgentConversationWorkflow
+  zAgentConversationWorkflow,
 } from '../browser_tests/fixtures/data/agent/agentConversation'
-import type { HostDoc } from '../browser_tests/fixtures/agentConversationHostDoc'
+import { OP_ENVELOPE_KEYS } from '../browser_tests/fixtures/data/agent/recordedGraphOperation'
 import type { AgentWsEvent } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   isAgentEvent,
   zAgentTurnAccepted,
-  zAgentWsEvent
+  zAgentWsEvent,
 } from '../src/workbench/extensions/agent/schemas/agentApiSchema'
 
 const STACK =
@@ -41,7 +41,7 @@ const zJsonColumn = z.unknown().transform((value, ctx) => {
 })
 
 export const zSeedFixture = z.object({
-  workflow: zAgentConversationWorkflow
+  workflow: zAgentConversationWorkflow,
 })
 
 const zParentRow = z.object({
@@ -54,9 +54,9 @@ const zParentRow = z.object({
   children: z.array(
     z.object({
       op_id: z.string().nullable(),
-      status: z.string().nullable()
-    })
-  )
+      status: z.string().nullable(),
+    }),
+  ),
 })
 
 // The draft is the doc host's projection as the cloud cached it, so it is read
@@ -65,7 +65,7 @@ const zDraftNode = z
   .object({
     id: z.coerce.string(),
     type: z.string(),
-    widgets_values: z.unknown().optional()
+    widgets_values: z.unknown().optional(),
   })
   .passthrough()
 
@@ -76,15 +76,15 @@ export const zRowsDump = z.object({
     z
       .object({ nodes: z.array(zDraftNode), links: z.array(z.unknown()) })
       .passthrough()
-      .nullable()
-  )
+      .nullable(),
+  ),
 })
 
 // The candidate set: data.ops when it is a list, else data.op.
 const zOpsCarrier = z.object({
   data: z
     .object({ ops: z.array(z.unknown()).optional().catch(undefined) })
-    .passthrough()
+    .passthrough(),
 })
 
 // Every socket frame the recorder saw, agent event or not; zAgentConversation
@@ -183,14 +183,14 @@ export function refuse(reason: string): never {
 export function parseOrRefuse<S extends z.ZodTypeAny>(
   schema: S,
   value: unknown,
-  what: string
+  what: string,
 ): z.output<S> {
   const parsed = schema.safeParse(value)
   if (!parsed.success)
     refuse(
       `${what}: ${parsed.error.issues
         .map((issue) => `${issue.path.join('.') || '(root)'} ${issue.message}`)
-        .join('; ')}`
+        .join('; ')}`,
     )
   return parsed.data
 }
@@ -207,7 +207,7 @@ export const turnLabel = (index: number): string => `turn ${index + 1}`
 function checkRecording(
   raw: RawCapture,
   seedIds: Set<string>,
-  rowSets: number
+  rowSets: number,
 ): void {
   if (!/^[A-Za-z0-9_-]+$/.test(raw.attempt))
     refuse(`attempt label ${JSON.stringify(raw.attempt)} is not [A-Za-z0-9_-]+`)
@@ -218,13 +218,13 @@ function checkRecording(
   const driverIds = new Set(seeded)
   if (!sameSet(driverIds, seedIds))
     refuse(
-      `the driver seeded ${list(driverIds)} but the seed fixture given here has ${list(seedIds)}`
+      `the driver seeded ${list(driverIds)} but the seed fixture given here has ${list(seedIds)}`,
     )
   if (!raw.saw_stream) refuse('frame stream never opened')
   if (raw.turns.length === 0) refuse('no turns recorded')
   if (raw.turns.length !== rowSets)
     refuse(
-      `recorded ${raw.turns.length} turn(s) but read ${rowSets} audit row set(s)`
+      `recorded ${raw.turns.length} turn(s) but read ${rowSets} audit row set(s)`,
     )
 }
 
@@ -234,7 +234,7 @@ function turnIds(turn: RecordedTurn, label: string): TurnIds {
   const ack = zAgentTurnAccepted.safeParse(turn.accepted.body)
   if (!ack.success)
     refuse(
-      `${label} ack without ids: ${JSON.stringify(turn.accepted.body ?? {})}`
+      `${label} ack without ids: ${JSON.stringify(turn.accepted.body ?? {})}`,
     )
   return { threadId: ack.data.thread_id, messageId: ack.data.message_id }
 }
@@ -246,7 +246,7 @@ function isSameTurn(data: RecordedFrame['data'], id: TurnIds): boolean {
 function dropBucket(
   { type, data }: RecordedFrame,
   turn: number,
-  seedTurn: TurnIds | null
+  seedTurn: TurnIds | null,
 ): string | null {
   // Unparseable payloads belong to no turn; the heartbeat carries no ids.
   if (type === '__raw__') return 'unparseable'
@@ -261,16 +261,16 @@ function dropBucket(
 function assertTurnsClosed(kept: KeptFrame[][]): void {
   for (const [index, turn] of kept.entries()) {
     const dones = turn.filter(
-      ({ event }) => event.type === 'agent_message_done'
+      ({ event }) => event.type === 'agent_message_done',
     ).length
     if (dones > 1)
       refuse(
-        `${turnLabel(index)} carries ${dones} agent_message_done frames; exactly one closes a turn`
+        `${turnLabel(index)} carries ${dones} agent_message_done frames; exactly one closes a turn`,
       )
     const last = turn.at(-1)
     if (last?.event.type !== 'agent_message_done')
       refuse(
-        `last kept frame of ${turnLabel(index)} is ${last?.event.type}, not agent_message_done`
+        `last kept frame of ${turnLabel(index)} is ${last?.event.type}, not agent_message_done`,
       )
   }
 }
@@ -278,7 +278,7 @@ function assertTurnsClosed(kept: KeptFrame[][]): void {
 function keepTurnFrames(
   frames: RecordedFrame[],
   ids: TurnIds[],
-  seedTurn: TurnIds | null
+  seedTurn: TurnIds | null,
 ): { kept: KeptFrame[][]; dropped: Record<string, number> } {
   const kept: KeptFrame[][] = ids.map(() => [])
   const dropped: Record<string, number> = {}
@@ -295,9 +295,9 @@ function keepTurnFrames(
       event: parseOrRefuse(
         zAgentWsEvent,
         { type, data },
-        `${turnLabel(turn)} ${type} frame`
+        `${turnLabel(turn)} ${type} frame`,
       ),
-      at_ms: frame.at_ms
+      at_ms: frame.at_ms,
     })
   }
 
@@ -309,13 +309,13 @@ function keepTurnFrames(
 
 function recordedWorkflowId(
   kept: KeptFrame[],
-  seededId: string | null
+  seededId: string | null,
 ): string {
   if (seededId === null) refuse('recording has no seeded workflow id')
   const tabs = new Set(
     kept.flatMap(({ event }) =>
-      event.type === 'agent_active_tab' ? [event.data.workflow_id] : []
-    )
+      event.type === 'agent_active_tab' ? [event.data.workflow_id] : [],
+    ),
   )
   if (tabs.size > 1)
     refuse(`agent_active_tab frames disagree on workflow_id: ${list(tabs)}`)
@@ -341,7 +341,7 @@ function echoedOps(row: ParentRow): Array<Record<string, unknown>> {
 // Bare count keys are excluded because read tools carry them.
 function appliedOps(
   row: ParentRow,
-  applied: string[]
+  applied: string[],
 ): Array<Record<string, unknown>> {
   const echoed = echoedOps(row).flatMap((op) => {
     const opId = z.string().safeParse(op.op_id)
@@ -350,13 +350,13 @@ function appliedOps(
   const twice = repeated(echoed.map(([opId]) => opId))
   if (twice.length > 0)
     refuse(
-      `parent row ${row.id} echoes op ids ${list(twice)} more than once; an audit id names one operation`
+      `parent row ${row.id} echoes op ids ${list(twice)} more than once; an audit id names one operation`,
     )
   const byId = new Map(echoed)
   const missing = applied.filter((opId) => !byId.has(opId))
   if (missing.length > 0)
     refuse(
-      `parent row ${row.id} applied op ids ${missing.join(', ')} are not echoed in its result`
+      `parent row ${row.id} applied op ids ${missing.join(', ')} are not echoed in its result`,
     )
   // The envelope is the wire's, not the operation's; the replay mints its own.
   return applied.map((opId) => {
@@ -367,27 +367,27 @@ function appliedOps(
 }
 
 const repeated = (values: string[]): string[] => [
-  ...new Set(values.filter((value, index) => values.indexOf(value) !== index))
+  ...new Set(values.filter((value, index) => values.indexOf(value) !== index)),
 ]
 
 function parentToolCall(
   row: ParentRow,
-  workflowId: string
+  workflowId: string,
 ): { toolCallId: string; appliedOps: GraphOps } {
   const applied = row.children.flatMap((child) =>
-    child.status === 'ok' && child.op_id ? [child.op_id] : []
+    child.status === 'ok' && child.op_id ? [child.op_id] : [],
   )
   const repeatedIds = repeated(applied)
   if (repeatedIds.length > 0)
     refuse(
-      `parent row ${row.id} applies op ids ${list(repeatedIds)} more than once; the replay would apply them once per child row`
+      `parent row ${row.id} applies op ids ${list(repeatedIds)} more than once; the replay would apply them once per child row`,
     )
   if (row.result === null && applied.length > 0)
     refuse(`parent row ${row.id} has applied ops but a NULL result`)
 
   if (applied.length > 0 && row.workflow_id !== workflowId)
     refuse(
-      `parent row ${row.id} applied ops on ${row.workflow_id}, not the seeded workflow ${workflowId}`
+      `parent row ${row.id} applied ops on ${row.workflow_id}, not the seeded workflow ${workflowId}`,
     )
 
   return { toolCallId: row.tool_call_id, appliedOps: appliedOps(row, applied) }
@@ -395,7 +395,7 @@ function parentToolCall(
 
 // The ops a call applied ride the frame that closed it.
 const isTerminalToolCall = (
-  event: AgentWsEvent
+  event: AgentWsEvent,
 ): event is Extract<AgentWsEvent, { type: 'agent_tool_call' }> =>
   event.type === 'agent_tool_call' && event.data.status !== 'running'
 
@@ -412,7 +412,7 @@ function replayEventData(event: AgentWsEvent): Record<string, unknown> {
 function buildResponse(
   frames: KeptFrame[],
   opsByToolCall: Map<string, GraphOps>,
-  cancelAfterFrame: number | undefined
+  cancelAfterFrame: number | undefined,
 ): { response: DraftEntry[]; cancelAfter: number | undefined } {
   const response: DraftEntry[] = []
   const entryOfFrame: number[] = []
@@ -439,7 +439,7 @@ function buildResponse(
     cancelAfter:
       cancelAfterFrame === undefined
         ? undefined
-        : (entryOfFrame[cancelAfterFrame] ?? -1)
+        : (entryOfFrame[cancelAfterFrame] ?? -1),
   }
 }
 
@@ -450,39 +450,39 @@ function buildResponse(
 function checkTurnAgreement(
   kept: KeptFrame[],
   rows: ParentRow[],
-  label: string
+  label: string,
 ): void {
   const frameCalls = kept.flatMap(({ event }) =>
-    isTerminalToolCall(event) ? [event.data.tool_call_id] : []
+    isTerminalToolCall(event) ? [event.data.tool_call_id] : [],
   )
   const repeatedFrames = repeated(frameCalls)
   if (repeatedFrames.length > 0)
     refuse(
-      `${label}: tool calls ${list(repeatedFrames)} carry more than one terminal frame; the replay would apply their ops once per frame`
+      `${label}: tool calls ${list(repeatedFrames)} carry more than one terminal frame; the replay would apply their ops once per frame`,
     )
   const rowCalls = rows.map((row) => row.tool_call_id)
   const repeatedRows = repeated(rowCalls)
   if (repeatedRows.length > 0)
     refuse(
-      `${label}: audit parent rows repeat tool calls ${list(repeatedRows)}; only one operation list per call can be the turn's`
+      `${label}: audit parent rows repeat tool calls ${list(repeatedRows)}; only one operation list per call can be the turn's`,
     )
   if (!sameSet(new Set(frameCalls), new Set(rowCalls)))
     refuse(
-      `${label}: frames ${list(new Set(frameCalls))} and audit parent rows ${list(new Set(rowCalls))} disagree; the rows are not this turn`
+      `${label}: frames ${list(new Set(frameCalls))} and audit parent rows ${list(new Set(rowCalls))} disagree; the rows are not this turn`,
     )
   // One id is a join key, not proof that both records describe the same call:
   // the frame and the row must also name the same tool and the same outcome.
   const frameById = new Map(
     kept.flatMap(({ event }) =>
-      isTerminalToolCall(event) ? [[event.data.tool_call_id, event.data]] : []
-    )
+      isTerminalToolCall(event) ? [[event.data.tool_call_id, event.data]] : [],
+    ),
   )
   for (const row of rows) {
     const frame = frameById.get(row.tool_call_id)!
     const outcome = row.status === 'ok' ? 'success' : 'error'
     if (row.tool_name !== frame.tool_name || outcome !== frame.status)
       refuse(
-        `${label}: tool call ${row.tool_call_id} is ${frame.tool_name} (${frame.status}) on the wire but ${row.tool_name} (${row.status}) in the audit row`
+        `${label}: tool call ${row.tool_call_id} is ${frame.tool_name} (${frame.status}) on the wire but ${row.tool_name} (${row.status}) in the audit row`,
       )
   }
 }
@@ -494,7 +494,7 @@ function replayHost(conversation: AgentConversation): HostDoc {
     return assertOpsApply(conversation)
   } catch (error) {
     refuse(
-      `the replay rejects this recording: ${error instanceof Error ? error.message : String(error)}`
+      `the replay rejects this recording: ${error instanceof Error ? error.message : String(error)}`,
     )
   }
 }
@@ -515,9 +515,9 @@ function projectedState(workflow: {
     nodes: workflow.nodes.map((node) => ({
       id: String(node.id),
       type: node.type,
-      widgets_values: node.widgets_values ?? null
+      widgets_values: node.widgets_values ?? null,
     })),
-    links: workflow.links.map((link) => JSON.stringify(link)).sort()
+    links: workflow.links.map((link) => JSON.stringify(link)).sort(),
   }
 }
 
@@ -529,7 +529,7 @@ function checkDraft(
   draft: NormalizedRows['draft'],
   seedIds: Set<string>,
   host: HostDoc,
-  workflowId: string
+  workflowId: string,
 ): DraftCounts {
   if (draft === null)
     refuse(`no workflow_drafts row for ${workflowId}: the seed did not bind`)
@@ -538,13 +538,13 @@ function checkDraft(
   const storedTwice = repeated(persisted.nodes.map((node) => node.id))
   if (storedTwice.length > 0)
     refuse(
-      `draft for ${workflowId} holds node ids ${list(storedTwice)} more than once`
+      `draft for ${workflowId} holds node ids ${list(storedTwice)} more than once`,
     )
   const stored = new Map(persisted.nodes.map((node) => [node.id, node]))
   const outcome = new Set(replayed.nodes.map((node) => node.id))
   if (!sameSet(new Set(stored.keys()), outcome))
     refuse(
-      `draft for ${workflowId} holds node ids ${list(stored.keys()) || '(none)'} but the replayed ops leave ${list(outcome) || '(none)'}`
+      `draft for ${workflowId} holds node ids ${list(stored.keys()) || '(none)'} but the replayed ops leave ${list(outcome) || '(none)'}`,
     )
   // Structural equality: a draft that crossed a JSON column may order object
   // keys differently, and that is not a different value.
@@ -555,17 +555,17 @@ function checkDraft(
       !isEqual(kept.widgets_values, node.widgets_values)
     )
       refuse(
-        `draft for ${workflowId} stores node ${node.id} as ${kept.type} ${JSON.stringify(kept.widgets_values)} but the replayed ops leave ${node.type} ${JSON.stringify(node.widgets_values)}`
+        `draft for ${workflowId} stores node ${node.id} as ${kept.type} ${JSON.stringify(kept.widgets_values)} but the replayed ops leave ${node.type} ${JSON.stringify(node.widgets_values)}`,
       )
   }
   if (persisted.links.join('\n') !== replayed.links.join('\n'))
     refuse(
-      `draft for ${workflowId} stores links ${persisted.links.join(', ') || '(none)'} but the replayed ops leave ${replayed.links.join(', ') || '(none)'}`
+      `draft for ${workflowId} stores links ${persisted.links.join(', ') || '(none)'} but the replayed ops leave ${replayed.links.join(', ') || '(none)'}`,
     )
   return {
     draft_nodes: stored.size,
     added_nodes: [...outcome].filter((id) => !seedIds.has(id)).length,
-    deleted_nodes: [...seedIds].filter((id) => !outcome.has(id)).length
+    deleted_nodes: [...seedIds].filter((id) => !outcome.has(id)).length,
   }
 }
 
@@ -602,18 +602,18 @@ function buildConversation(options: {
         capture: {
           backend: 'Comfy-Org/cloud',
           thread_id: threadId,
-          exported_at: provenance.exportedAt
-        }
+          exported_at: provenance.exportedAt,
+        },
       },
       workflow: {
         id: workflowId,
         name: workflow.name,
         catalog: workflow.catalog,
-        seed: workflow.seed
+        seed: workflow.seed,
       },
-      turns
+      turns,
     },
-    'assembled conversation'
+    'assembled conversation',
   )
 }
 
@@ -653,7 +653,7 @@ function buildReceipt(options: {
     frames_dropped: options.framesDropped,
     ...options.draft,
     cloud_sha: provenance.cloudSha,
-    model: provenance.model
+    model: provenance.model,
   }
 }
 
@@ -669,13 +669,13 @@ function childStatuses(parents: ParentRow[]): Record<string, number> {
 function cancelAfterFrame(
   turn: RecordedTurn,
   frames: KeptFrame[],
-  label: string
+  label: string,
 ): number | undefined {
   const sent = turn.cancel_sent_at_ms
   if (sent === undefined) return undefined
   if (turn.cancel_ack?.status !== 202)
     refuse(
-      `${label} cancel was not accepted: ${JSON.stringify(turn.cancel_ack ?? null)}`
+      `${label} cancel was not accepted: ${JSON.stringify(turn.cancel_ack ?? null)}`,
     )
   const stamps = frames.map((frame) => frame.at_ms)
   if (stamps.some((stamp) => stamp === undefined))
@@ -692,7 +692,7 @@ function assembleTurn(
   frames: KeptFrame[],
   rows: NormalizedRows,
   workflowId: string,
-  label: string
+  label: string,
 ): { turn: DraftTurn; receipt: TurnReceipt } {
   const calls = rows.parents.map((row) => parentToolCall(row, workflowId))
   checkTurnAgreement(frames, rows.parents, label)
@@ -700,14 +700,14 @@ function assembleTurn(
   const { response, cancelAfter } = buildResponse(
     frames,
     new Map(calls.map((call) => [call.toolCallId, call.appliedOps])),
-    cancelAfterIndex
+    cancelAfterIndex,
   )
   return {
     turn: {
       message_id: ids.messageId,
       request: { content: turn.prompt },
       cancel_after: cancelAfter,
-      response
+      response,
     },
     receipt: {
       message_id: ids.messageId,
@@ -718,8 +718,8 @@ function assembleTurn(
         .length,
       child_statuses: childStatuses(rows.parents),
       rows: rows.path,
-      rows_sha256: rows.sha256
-    }
+      rows_sha256: rows.sha256,
+    },
   }
 }
 
@@ -738,7 +738,7 @@ export function assembleConversation(input: AssembleInput) {
   const strayed = ids.findIndex((id) => id.threadId !== threadId)
   if (strayed > 0)
     refuse(
-      `${turnLabel(strayed)} landed on thread ${ids[strayed].threadId}, not ${threadId}`
+      `${turnLabel(strayed)} landed on thread ${ids[strayed].threadId}, not ${threadId}`,
     )
 
   const { kept, dropped } = keepTurnFrames(raw.frames, ids, seedTurn)
@@ -750,8 +750,8 @@ export function assembleConversation(input: AssembleInput) {
       kept[index],
       rows[index],
       workflowId,
-      turnLabel(index)
-    )
+      turnLabel(index),
+    ),
   )
 
   const conversation = buildConversation({
@@ -759,14 +759,14 @@ export function assembleConversation(input: AssembleInput) {
     threadId,
     workflowId,
     seedMessageId: seedTurn?.messageId ?? null,
-    turns: turns.map((turn) => turn.turn)
+    turns: turns.map((turn) => turn.turn),
   })
   // The draft agrees with the document the replay itself is left with.
   const draft = checkDraft(
     rows.at(-1)!.draft,
     seedIds,
     replayHost(conversation),
-    workflowId
+    workflowId,
   )
 
   return {
@@ -777,7 +777,7 @@ export function assembleConversation(input: AssembleInput) {
       workflowId,
       turns: turns.map((turn) => turn.receipt),
       framesDropped: dropped,
-      draft
-    })
+      draft,
+    }),
   }
 }

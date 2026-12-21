@@ -3,7 +3,7 @@ export const CATEGORIES: readonly Category[] = [
   'color',
   'size',
   'weight',
-  'family'
+  'family',
 ]
 
 const TEXT_SIZE = /^([2-9]?xl|[23]?xs|sm|base|lg)(\/|$)/
@@ -59,5 +59,5 @@ export const ELEMENT_DEFAULTS: Partial<Record<string, readonly Category[]>> = {
   code: ['size', 'family'],
   kbd: ['size', 'family'],
   pre: ['size', 'family'],
-  samp: ['size', 'family']
+  samp: ['size', 'family'],
 }

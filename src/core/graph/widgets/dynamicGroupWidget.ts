@@ -1,23 +1,24 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+
+import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
 import { t } from '@/i18n'
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
 import {
   captureInputLayout,
   inputLink,
-  replaceNodeInputs
+  replaceNodeInputs,
 } from '@/lib/litegraph/src/node/slotLinks'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   getWidgetIds,
-  resolveNodeRootGraphId
+  resolveNodeRootGraphId,
 } from '@/lib/litegraph/src/utils/widget'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-import { zDynamicGroupInputSpec } from '@comfyorg/object-info-parser'
-import { useLitegraphServiceAccess } from '@/core/graph/litegraphServiceAccess'
+import { VueOnlyWidget } from '@/lib/litegraph/src/widgets/VueOnlyWidget'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { deriveWidgetSurfaces } from '@/types/widgetVisibility'
@@ -28,19 +29,19 @@ import {
   dynamicGroupRowAllocationBound,
   isRemoteDynamicGroupRowWrite,
   markDynamicGroupController,
-  reportDynamicGroupRowRefusal
+  reportDynamicGroupRowRefusal,
 } from './dynamicGroupDiagnostics'
 
 export function dynamicGroupWidget(
   node: LGraphNode,
   inputName: string,
-  inputData: InputSpec
+  inputData: InputSpec,
 ) {
   const {
     min,
     max,
     template,
-    group_name = inputName
+    group_name = inputName,
   } = zDynamicGroupInputSpec.parse(inputData)[1]
   const fields = { ...template.required, ...template.optional }
   const store = useWidgetValueStore()
@@ -51,7 +52,7 @@ export function dynamicGroupWidget(
     value: min,
     y: 0,
     hidden: true,
-    options: { min, max, socketless: true, serialize: false }
+    options: { min, max, socketless: true, serialize: false },
   })
   markDynamicGroupController(controller, Object.keys(fields).length)
   node.addCustomWidget(
@@ -66,11 +67,11 @@ export function dynamicGroupWidget(
         options: {
           socketless: true,
           serialize: false,
-          surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' }
-        }
+          surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
+        },
       },
-      node
-    )
+      node,
+    ),
   )
   const initialCount = controller.value
   let rowCount = 0
@@ -85,7 +86,7 @@ export function dynamicGroupWidget(
       socketless: true,
       serialize: false,
       iconClass: 'icon-[lucide--plus]',
-      surfaces: { canvas: 'never', vueNode: 'shown', panel: 'shown' }
+      surfaces: { canvas: 'never', vueNode: 'shown', panel: 'shown' },
     },
     callback: () =>
       changeRows(() => {
@@ -94,14 +95,14 @@ export function dynamicGroupWidget(
           rows().length < dynamicGroupRowAllocationBound(controller)
         )
           controller.value = rows().length + 1
-      })
+      }),
   })
 
   function rows() {
     return (node.widgets ?? []).filter(
       (widget) =>
         widget.type === 'dynamic_group_row' &&
-        widget.name.startsWith(`${inputName}.`)
+        widget.name.startsWith(`${inputName}.`),
     )
   }
 
@@ -111,7 +112,7 @@ export function dynamicGroupWidget(
     headers.forEach((header, index) => {
       header.label = t('dynamicGroup.row', {
         group: group_name,
-        index: index + 1
+        index: index + 1,
       })
       header.options.disabled = headers.length <= min
     })
@@ -143,7 +144,8 @@ export function dynamicGroupWidget(
     if (!node.widgets) return false
     const prefix = `${inputName}.${index}`
     const removed = node.widgets.filter(
-      (widget) => widget.name === prefix || widget.name.startsWith(`${prefix}.`)
+      (widget) =>
+        widget.name === prefix || widget.name.startsWith(`${prefix}.`),
     )
     if (!removed.length) return false
     if (!removeRowInputs(prefix, hosts)) return false
@@ -163,7 +165,7 @@ export function dynamicGroupWidget(
   function removeRowInputs(prefix: string, hosts: PromotionHostLookup) {
     const previous = captureInputLayout(node)
     const inputs = previous.inputs.filter(
-      (input) => !input.name.startsWith(`${prefix}.`)
+      (input) => !input.name.startsWith(`${prefix}.`),
     )
     const graph = node.graph
     const promotedInputs = new Set(
@@ -174,14 +176,14 @@ export function dynamicGroupWidget(
           link?.origin_id === SUBGRAPH_INPUT_ID
           ? [graph.inputs[link.origin_slot]]
           : []
-      })
+      }),
     )
     const result = replaceNodeInputs(
       node,
       previous,
       inputs,
       previous.links,
-      true
+      true,
     )
     if (!result.ok) return false
     for (const link of node.graph?.floatingLinks.values() ?? []) {
@@ -202,7 +204,7 @@ export function dynamicGroupWidget(
   function fieldLabel(
     index: number,
     field: string,
-    row = t('dynamicGroup.row', { group: group_name, index: index + 1 })
+    row = t('dynamicGroup.row', { group: group_name, index: index + 1 }),
   ) {
     return `${row} ${fields[field][1]?.display_name ?? field}`
   }
@@ -211,7 +213,7 @@ export function dynamicGroupWidget(
     oldIndex: number,
     newIndex: number,
     hosts: PromotionHostLookup,
-    rowLabel?: string
+    rowLabel?: string,
   ) {
     for (const field of Object.keys(fields)) {
       const name = `${inputName}.${newIndex}.${field}`
@@ -248,7 +250,7 @@ export function dynamicGroupWidget(
   function renameRow(
     oldPrefix: string,
     newPrefix: string,
-    hosts: PromotionHostLookup
+    hosts: PromotionHostLookup,
   ) {
     const rowLabel = rows().find((row) => row.name === oldPrefix)?.label
     renameRowWidgets(oldPrefix, newPrefix)
@@ -261,7 +263,7 @@ export function dynamicGroupWidget(
       Number(oldPrefix.slice(inputName.length + 1)),
       Number(newPrefix.slice(inputName.length + 1)),
       hosts,
-      rowLabel
+      rowLabel,
     )
   }
 
@@ -278,7 +280,7 @@ export function dynamicGroupWidget(
       options: {
         socketless: true,
         serialize: false,
-        surfaces: { canvas: 'never', vueNode: 'shown', panel: 'shown' }
+        surfaces: { canvas: 'never', vueNode: 'shown', panel: 'shown' },
       },
       callback: () => {
         if (rows().length <= min) return
@@ -289,19 +291,19 @@ export function dynamicGroupWidget(
               node,
               'remove_row',
               requested,
-              rows().length
+              rows().length,
             )
           publish()
         })
-      }
+      },
     })
     addRowFields(index, hosts)
     const addedInputs = node.inputs.splice(previous.inputs.length)
     const inputs = [
       ...previous.inputs,
       ...addedInputs.filter(
-        (added) => !previous.inputs.some((input) => input.name === added.name)
-      )
+        (added) => !previous.inputs.some((input) => input.name === added.name),
+      ),
     ]
     const result = replaceNodeInputs(node, previous, inputs, previous.links)
     if (!result.ok) {
@@ -312,7 +314,7 @@ export function dynamicGroupWidget(
     }
     for (const addedInput of addedInputs) {
       const existing = previous.inputs.find(
-        (input) => input.name === addedInput.name
+        (input) => input.name === addedInput.name,
       )
       if (existing) existing.widget = addedInput.widget
     }
@@ -326,7 +328,7 @@ export function dynamicGroupWidget(
   function updateInputLabel(
     name: string,
     label: string,
-    hosts: PromotionHostLookup
+    hosts: PromotionHostLookup,
   ) {
     const slot = node.findInputSlot(name)
     if (slot === -1) return
@@ -341,7 +343,7 @@ export function dynamicGroupWidget(
   function addRowFields(index: number, hosts: PromotionHostLookup) {
     for (const [fields, isOptional] of [
       [template.required, false],
-      [template.optional, true]
+      [template.optional, true],
     ] as const) {
       for (const [field, spec] of Object.entries(fields ?? {})) {
         const name = `${inputName}.${index}.${field}`
@@ -350,7 +352,7 @@ export function dynamicGroupWidget(
         addNodeInput(node, {
           ...(refreshed ??
             transformInputSpecV1ToV2(spec, { name, isOptional })),
-          display_name: fieldLabel(index, field)
+          display_name: fieldLabel(index, field),
         })
         const input = updateInputLabel(name, fieldLabel(index, field), hosts)
         let auxiliaryIndex = 0
@@ -358,7 +360,7 @@ export function dynamicGroupWidget(
           const options = widget.options
           options.surfaces = {
             ...deriveWidgetSurfaces(widget),
-            canvas: 'never'
+            canvas: 'never',
           }
           widget.options = options
           if (widget.name === name) {
@@ -389,7 +391,7 @@ export function dynamicGroupWidget(
     if (!isRemoteDynamicGroupRowWrite(node))
       reportDynamicGroupRowRefusal(node, 'add_row', requested, rowCount)
     throw new RangeError(
-      `Row count exceeds the allocation bound for DynamicGroup '${inputName}'`
+      `Row count exceeds the allocation bound for DynamicGroup '${inputName}'`,
     )
   }
 
@@ -409,7 +411,7 @@ export function dynamicGroupWidget(
         node,
         rowCount > count ? 'remove_row' : 'add_row',
         count,
-        rowCount
+        rowCount,
       )
   }
 
@@ -421,7 +423,7 @@ export function dynamicGroupWidget(
       const count = Math.max(min, requested)
       assertWithinAllocationBound(count)
       resizeRows(count)
-    }
+    },
   })
   controller.value = initialCount
   return { widget: controller }
@@ -435,7 +437,7 @@ function createPromotionHostLookup(): PromotionHostLookup {
     if (!hosts) {
       hosts = new Map()
       for (const host of mapUniqueNodes(subgraph.rootGraph, (node) =>
-        node.isSubgraphNode() ? node : undefined
+        node.isSubgraphNode() ? node : undefined,
       )) {
         const instances = hosts.get(host.subgraph) ?? []
         instances.push(host)
@@ -451,7 +453,7 @@ function renamePromotedInputLabel(
   slot: number,
   previous: string,
   next: string,
-  hosts: PromotionHostLookup
+  hosts: PromotionHostLookup,
 ) {
   const graph = node.graph
   if (!isSubgraph(graph)) return
@@ -467,7 +469,7 @@ function renamePromotedInputLabel(
 function disconnectOrphanedPromotion(
   graph: LGraph | Subgraph | null,
   slot: number,
-  hosts: PromotionHostLookup
+  hosts: PromotionHostLookup,
 ) {
   if (!isSubgraph(graph) || graph.inputs[slot]?.linkIds.length !== 0) return
   const input = graph.inputs[slot]

@@ -850,7 +850,6 @@
     "missingModelImportUnknownType": "ein anderer Modelltyp",
     "missingModelImportWillReplace": "Dieser Import ersetzt {model} in:",
     "modelAssociatedWithLink": "Das mit dem von Ihnen angegebenen Link verknüpfte Modell:",
-    "modelAvailableInAllProjects": "In allen Projekten dieses Arbeitsbereichs verfügbar",
     "modelInfo": {
       "addBaseModel": "Basismodell hinzufügen...",
       "addTag": "Tag hinzufügen...",

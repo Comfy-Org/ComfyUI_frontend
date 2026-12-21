@@ -10,7 +10,7 @@
       :class="
         cn(
           'relative before:absolute before:-inset-3 before:-z-10',
-          column.direction === 'output' && 'ml-auto'
+          column.direction === 'output' && 'ml-auto',
         )
       "
     >
@@ -21,7 +21,7 @@
           :class="
             cn(
               'group/row flex h-5 items-center gap-1 pointer-coarse:h-10',
-              column.direction === 'output' && 'flex-row-reverse'
+              column.direction === 'output' && 'flex-row-reverse',
             )
           "
         >
@@ -30,7 +30,7 @@
             :class="
               cn(
                 'min-w-0 flex-1',
-                column.direction === 'output' && 'justify-end'
+                column.direction === 'output' && 'justify-end',
               )
             "
             :slot-data="row.slot"
@@ -59,16 +59,16 @@
 </template>
 
 <script setup lang="ts">
-import { onKeyStroke } from '@vueuse/core'
-
 import Button from '@comfyorg/design-system/button/Button'
-import type {
-  CompactSlotColumn,
-  CompactSlotRow
-} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import type { NodeState } from '@comfyorg/graph-model/nodeState'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
+import { onKeyStroke } from '@vueuse/core'
+
+import type {
+  CompactSlotColumn,
+  CompactSlotRow,
+} from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 
 import CompactSlotSurface from './CompactSlotSurface.vue'
 import InputSlot from './InputSlot.vue'

@@ -1,16 +1,16 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Workflow tab switch keeps the graph instance', () => {
   test('keeps the same node objects after switching to another tab and back', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const rootGraphId = await comfyPage.subgraph.getRootGraphId()
     const nodeIds = await comfyPage.workflow.getGraphNodeIds()
     const firstNode = await comfyPage.page.evaluateHandle(
-      () => window.app!.rootGraph.nodes[0]
+      () => window.app!.rootGraph.nodes[0],
     )
 
     await comfyPage.workflow.openNewTabThenReturn()
@@ -24,13 +24,13 @@ test.describe('Workflow tab switch keeps the graph instance', () => {
     expect(
       await comfyPage.page.evaluate(
         (node) => window.app!.rootGraph.getNodeById(node.id) === node,
-        firstNode
-      )
+        firstNode,
+      ),
     ).toBe(true)
   })
 
   test('gives a tab loaded from the same serialized root id its own live graph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { topbar } = comfyPage.menu
     const serialized = await comfyPage.workflow.getExportedWorkflow()
@@ -47,7 +47,7 @@ test.describe('Workflow tab switch keeps the graph instance', () => {
     expect(copyRootGraphId).not.toBe(originalRootGraphId)
     const addedNode = await comfyPage.nodeOps.addNode('Note', undefined, {
       x: 1200,
-      y: 900
+      y: 900,
     })
     const addedNodeId = String(addedNode.id)
 

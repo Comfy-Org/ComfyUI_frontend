@@ -1,10 +1,10 @@
 import { useSelectedLiteGraphItems } from '@/composables/canvas/useSelectedLiteGraphItems'
 import { LGraphEventMode } from '@/lib/litegraph/src/litegraph'
-import { fitNodeHeight } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useApp } from '@/scripts/appInstance'
-import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { supportsSlotCompaction } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
+import { fitNodeHeight } from '@/renderer/extensions/vueNodes/layout/nodeHeightFit'
+import { useApp } from '@/scripts/appInstance'
 import { filterOutputNodes } from '@/utils/nodeFilterUtil'
 
 /**
@@ -43,7 +43,7 @@ export function useSelectedNodeActions() {
 
   const toggleNodeSlotCompaction = () => {
     const selectedNodes = getSelectedNodesShallow().filter((node) =>
-      supportsSlotCompaction(node.type, node.title_mode)
+      supportsSlotCompaction(node.type, node.title_mode),
     )
     const compact = !selectedNodes.every((node) => node.flags.compactSlots)
     selectedNodes.forEach((node) => {
@@ -84,6 +84,6 @@ export function useSelectedNodeActions() {
     toggleNodeSlotCompaction,
     toggleNodePin,
     toggleNodeBypass,
-    runBranch
+    runBranch,
   }
 }

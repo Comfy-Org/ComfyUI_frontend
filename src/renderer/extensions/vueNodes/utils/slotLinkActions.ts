@@ -1,17 +1,18 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+
 import type { LGraph } from '@/lib/litegraph/src/LGraph'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { slotFloatingLinks } from '@/lib/litegraph/src/LLink'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 /** Whether a slot has any link attached, floating links included. */
 export function slotHasLinks(
   graph: LGraph,
   direction: SlotDirection,
   nodeId: NodeId,
-  index: number
+  index: number,
 ): boolean {
   const scope = graphScopeOf(graph)
   const linkStore = useLinkStore()
@@ -26,7 +27,7 @@ export function slotHasLinks(
 export function disconnectSlot(
   node: LGraphNode,
   direction: SlotDirection,
-  index: number
+  index: number,
 ): void {
   if (direction === 'input') node.disconnectInput(index, true)
   else node.disconnectOutput(index)

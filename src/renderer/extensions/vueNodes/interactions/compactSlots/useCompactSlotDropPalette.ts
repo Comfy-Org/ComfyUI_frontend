@@ -1,3 +1,6 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 import { computed, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
@@ -11,26 +14,23 @@ import type { DropPaletteState } from '@/renderer/extensions/vueNodes/interactio
 import type { CompactSlotRow } from '@/renderer/extensions/vueNodes/interactions/compactSlots/slotCompaction'
 import { VUE_NODE_BODY } from '@/renderer/extensions/vueNodes/layout/vueNodeBodyLayout'
 import { slotHasLinks } from '@/renderer/extensions/vueNodes/utils/slotLinkActions'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 const PALETTE_PADDING = 4
 const POINTER_METRICS = {
   fine: { rowHeight: VUE_NODE_BODY.slotRowHeight + 4, closeMarginPx: 32 },
-  touch: { rowHeight: 40, closeMarginPx: 48 }
+  touch: { rowHeight: 40, closeMarginPx: 48 },
 } as const
 
 /** The palette of compatible slots shown while a link is dragged over a compacted node whose canvas bounds, title included, are `nodeBounds`. */
 export function useCompactSlotDropPalette(
   nodeId: MaybeRefOrGetter<NodeId>,
-  nodeBounds: MaybeRefOrGetter<Bounds>
+  nodeBounds: MaybeRefOrGetter<Bounds>,
 ) {
   const canvasStore = useCanvasStore()
   const { state: drag } = useSlotLinkDragUIState()
 
   const metrics = computed(() =>
-    drag.pointerType === 'touch' ? POINTER_METRICS.touch : POINTER_METRICS.fine
+    drag.pointerType === 'touch' ? POINTER_METRICS.touch : POINTER_METRICS.fine,
   )
 
   const offer = computed(() => {
@@ -54,16 +54,16 @@ export function useCompactSlotDropPalette(
             {
               slot,
               index,
-              connected: slotHasLinks(graph, direction, id, index)
-            }
+              connected: slotHasLinks(graph, direction, id, index),
+            },
           ]
-        : []
+        : [],
     )
     if (rows.length < 2) return undefined
     return {
       direction,
       rows,
-      defaultIndex: preferredSlotIndex(target, direction, originSlot.type)
+      defaultIndex: preferredSlotIndex(target, direction, originSlot.type),
     }
   })
 
@@ -77,7 +77,7 @@ export function useCompactSlotDropPalette(
     return {
       ...current,
       rowHeight,
-      height: current.rows.length * rowHeight + 2 * PALETTE_PADDING
+      height: current.rows.length * rowHeight + 2 * PALETTE_PADDING,
     }
   })
 
@@ -90,7 +90,7 @@ export function useCompactSlotDropPalette(
       x: node.x - margin,
       y: node.y - margin,
       width: node.width + 2 * margin,
-      height: height + 2 * margin
+      height: height + 2 * margin,
     }
   }
 
@@ -105,9 +105,9 @@ export function useCompactSlotDropPalette(
       state.value = nextDropPaletteState(state.value, {
         pointer,
         node,
-        keep: keepArea(node)
+        keep: keepArea(node),
       })
-    }
+    },
   )
 
   const aimedIndex = computed(() => {

@@ -13,7 +13,7 @@ export function titleEdgeSlotAnchor({
   direction,
   width,
   headerHeight,
-  titleHeight
+  titleHeight,
 }: {
   direction: 'input' | 'output'
   width: number
@@ -25,6 +25,6 @@ export function titleEdgeSlotAnchor({
       direction === 'input'
         ? TITLE_SLOT_BUNDLE_INSET
         : width - TITLE_SLOT_BUNDLE_INSET,
-    y: headerHeight / 2 - titleHeight
+    y: headerHeight / 2 - titleHeight,
   }
 }
