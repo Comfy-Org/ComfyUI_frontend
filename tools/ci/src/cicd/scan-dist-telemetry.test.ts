@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -61,6 +62,11 @@ describe('scanDistDirectory', () => {
       content: 'const sdk = "posthog-js";',
     },
     {
+      checkId: 'posthog',
+      file: 'assets/entry.mjs',
+      content: 'posthog.init("key");',
+    },
+    {
       checkId: 'datadog',
       file: 'assets/chunk.js',
       content: 'const app = "@datadog/browser-rum";',
@@ -82,7 +88,8 @@ describe('scanDistDirectory', () => {
     },
   ])('flags $checkId violation in $file', ({ checkId, file, content }) => {
     const dir = makeDistFixture({
-      'index.html': '<!doctype html><html></html>',
+      'index.html':
+        '<!doctype html><script type="module" src="/assets/entry.mjs"></script>',
       'assets/app.js': 'console.info("clean");',
       [file]: content,
     })
@@ -104,5 +111,31 @@ describe('scanDistDirectory', () => {
     expect(() => scanDistDirectory(clean, ['unknown-check'])).toThrow(
       /Unknown dist check/,
     )
+  })
+})
+
+describe('scan-dist-telemetry CLI', () => {
+  it.for([
+    { label: 'a clean build', leak: '', status: 0 },
+    { label: 'a leaking build', leak: 'posthog.capture("ev");', status: 1 },
+  ])('exits $status on $label', ({ leak, status }) => {
+    const dir = makeDistFixture({
+      'index.html': '<!doctype html><html></html>',
+      'assets/app.js': `console.info("clean");${leak}`,
+    })
+
+    const result = spawnSync(
+      'pnpm',
+      [
+        'exec',
+        'tsx',
+        'tools/ci/src/cicd/scan-dist-telemetry.ts',
+        dir,
+        '--check=posthog',
+      ],
+      { encoding: 'utf8' },
+    )
+
+    expect(result.status).toBe(status)
   })
 })

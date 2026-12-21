@@ -12,7 +12,7 @@ export interface DistCheck {
 }
 
 const FONT_EXTENSIONS = new Set(['.woff', '.woff2', '.ttf', '.otf'])
-const SCANNED_ASSET_EXTENSIONS = new Set(['.html', '.js'])
+const SCANNED_ASSET_EXTENSIONS = new Set(['.html', '.js', '.mjs'])
 
 const TELEMETRY_GUIDANCE = [
   '1. Use the TelemetryProvider pattern (see src/platform/telemetry/)',
@@ -237,7 +237,7 @@ export function scanDistDirectory(
     selectedChecks.some((check) => check.kind === 'text-patterns') &&
     scannedAssets.length === 0
   ) {
-    throw new Error(`No .html or .js assets found in ${distDir}`)
+    throw new Error(`No .html, .js or .mjs assets found in ${distDir}`)
   }
 
   return selectedChecks.flatMap((check) =>
