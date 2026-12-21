@@ -1,13 +1,13 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { isEqual } from 'es-toolkit'
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import {
   dynamicComboOptionTypes,
-  inputSpecTree
+  inputSpecTree,
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 
 /**
  * Select DynamicCombo options so that `node` exposes a socket of `wantedType`.
@@ -26,7 +26,7 @@ import {
  */
 export function revealDynamicInputSlot(
   node: LGraphNode,
-  wantedType: string
+  wantedType: string,
 ): boolean {
   if (node.findInputByType(wantedType)) return false
 
@@ -43,10 +43,10 @@ export function revealDynamicInputSlot(
 function revealWithin(
   node: LGraphNode,
   rootSpec: InputSpecV2,
-  wantedType: string
+  wantedType: string,
 ): boolean {
   const comboSpecs = inputSpecTree(rootSpec).filter(
-    (spec) => spec.type === 'COMFY_DYNAMICCOMBO_V3'
+    (spec) => spec.type === 'COMFY_DYNAMICCOMBO_V3',
   )
   return revealFromCombo(node, comboSpecs, wantedType, 0, new Set())
 }
@@ -56,7 +56,7 @@ function revealFromCombo(
   comboSpecs: InputSpecV2[],
   wantedType: string,
   startIndex: number,
-  usedWidgets: Set<IBaseWidget>
+  usedWidgets: Set<IBaseWidget>,
 ): boolean {
   const widgets = node.widgets
   if (!widgets) return false
@@ -65,7 +65,7 @@ function revealFromCombo(
     const spec = comboSpecs[index]
     const options = dynamicComboOptionTypes(spec)
     const matchingOptions = options.filter(({ types }) =>
-      types.includes(wantedType)
+      types.includes(wantedType),
     )
     if (!matchingOptions.length) continue
 
@@ -73,7 +73,7 @@ function revealFromCombo(
       widgets,
       spec,
       options.map(({ key }) => key),
-      usedWidgets
+      usedWidgets,
     )
 
     for (const option of matchingOptions) {
@@ -86,7 +86,7 @@ function revealFromCombo(
             index,
             usedWidgets,
             widget,
-            option.key
+            option.key,
           )
         )
           return true
@@ -100,13 +100,13 @@ function matchingWidgets(
   widgets: IBaseWidget[],
   spec: InputSpecV2,
   keys: string[],
-  usedWidgets: Set<IBaseWidget>
+  usedWidgets: Set<IBaseWidget>,
 ): IBaseWidget[] {
   return widgets
     .filter(
       (widget) =>
         !usedWidgets.has(widget) &&
-        (widget.name === spec.name || isEqual(widget.options.values, keys))
+        (widget.name === spec.name || isEqual(widget.options.values, keys)),
     )
     .sort((a, b) => Number(b.name === spec.name) - Number(a.name === spec.name))
 }
@@ -118,7 +118,7 @@ function tryOption(
   index: number,
   usedWidgets: Set<IBaseWidget>,
   widget: IBaseWidget,
-  optionKey: string
+  optionKey: string,
 ): boolean {
   const previousValue = widget.value
   widget.value = optionKey
@@ -130,7 +130,7 @@ function tryOption(
       comboSpecs,
       wantedType,
       index + 1,
-      new Set(usedWidgets).add(widget)
+      new Set(usedWidgets).add(widget),
     )
 
   if (!revealed) widget.value = previousValue

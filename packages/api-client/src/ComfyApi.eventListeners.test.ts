@@ -6,7 +6,7 @@ import type { ComfyApiPorts } from './ComfyApi'
 const ports: ComfyApiPorts = {
   isCloud: false,
   featureFlagOverride: () => undefined,
-  onFreeMemory: () => {}
+  onFreeMemory: () => {},
 }
 
 describe('ComfyApi event listener error isolation', () => {
@@ -27,7 +27,7 @@ describe('ComfyApi event listener error isolation', () => {
     expect(calls).toEqual(['a', 'b'])
     expect(console.warn).toHaveBeenCalledOnce()
     expect(String(vi.mocked(console.warn).mock.calls[0][0])).toContain(
-      'reconnected'
+      'reconnected',
     )
     // The thrown error itself is logged (second arg) for debugging.
     expect(vi.mocked(console.warn).mock.calls[0][1]).toBeInstanceOf(Error)
@@ -61,7 +61,7 @@ describe('ComfyApi event listener error isolation', () => {
       then(_onFulfilled: unknown, onRejected: (e: unknown) => void) {
         onRejected(err)
         return this
-      }
+      },
     }))
     expect(() => api.dispatchCustomEvent('reconnected')).not.toThrow()
 
@@ -74,7 +74,7 @@ describe('ComfyApi event listener error isolation', () => {
     const handleEvent = vi.fn()
 
     api.addEventListener('reconnected', {
-      handleEvent
+      handleEvent,
     } as unknown as () => void)
     api.dispatchCustomEvent('reconnected')
 

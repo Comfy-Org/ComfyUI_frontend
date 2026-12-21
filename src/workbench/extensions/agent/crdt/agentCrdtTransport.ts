@@ -16,7 +16,7 @@ function traceableFrame(frame: string): Record<string, unknown> | null {
 
 export function createLoggedTransport(
   base: DocFrameTransport,
-  diagnosticsEnabled: () => boolean
+  diagnosticsEnabled: () => boolean,
 ): DocFrameTransport {
   return {
     send(frame) {
@@ -25,7 +25,7 @@ export function createLoggedTransport(
       wireLog.trace('ws_out', 'outbound frame', {
         delivered,
         frame: parsed,
-        ...(parsed === null ? { unparsed_chars: frame.length } : {})
+        ...(parsed === null ? { unparsed_chars: frame.length } : {}),
       })
       return delivered
     },
@@ -34,6 +34,6 @@ export function createLoggedTransport(
     },
     removeEventListener(type, listener) {
       base.removeEventListener(type, listener)
-    }
+    },
   }
 }

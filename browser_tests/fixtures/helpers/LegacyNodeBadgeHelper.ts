@@ -22,7 +22,9 @@ export class LegacyNodeBadgeHelper {
 
       for (const target of targets) {
         const node = window.app!.graph.nodes.find((node) =>
-          target.title ? node.title === target.title : node.type === target.type
+          target.title
+            ? node.title === target.title
+            : node.type === target.type,
         )
         if (!node) throw new Error(`Badge node not found: ${target.key}`)
 
@@ -38,7 +40,7 @@ export class LegacyNodeBadgeHelper {
             drawBadges.call(this, ctx, options)
             probe.setAttribute(
               `data-${target.key}-texts`,
-              JSON.stringify(texts)
+              JSON.stringify(texts),
             )
             probe.dataset.frames = String(Number(probe.dataset.frames) + 1)
           } finally {
@@ -79,14 +81,14 @@ export class LegacyNodeBadgeHelper {
   }
 
   async expectState(
-    expectations: readonly { key: string; text: string; visible: boolean }[]
+    expectations: readonly { key: string; text: string; visible: boolean }[],
   ) {
     await this.redraw()
     for (const expectation of expectations) {
       await this.expectText(
         expectation.key,
         expectation.text,
-        expectation.visible
+        expectation.visible,
       )
     }
   }

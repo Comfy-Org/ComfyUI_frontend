@@ -7,7 +7,7 @@ import type { RendererView } from '#/three/RendererView'
 import type {
   CameraState,
   EventManagerInterface,
-  ViewHelperManagerInterface
+  ViewHelperManagerInterface,
 } from './interfaces'
 
 export class ViewHelperManager implements ViewHelperManagerInterface {
@@ -25,7 +25,7 @@ export class ViewHelperManager implements ViewHelperManagerInterface {
     2,
     -2,
     0,
-    4
+    4,
   )
   private readonly savedViewport = new THREE.Vector4()
 
@@ -34,7 +34,7 @@ export class ViewHelperManager implements ViewHelperManagerInterface {
     getActiveCamera: () => THREE.Camera,
     getControls: () => OrbitControls,
     getCameraState: () => CameraState,
-    eventManager: EventManagerInterface
+    eventManager: EventManagerInterface,
   ) {
     this.getActiveCamera = getActiveCamera
     this.getControls = getControls

@@ -4,18 +4,18 @@ import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createMockLGraphGroup,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 import { findParentGroup } from './parentGroup'
 
 const node: LGraphNode = Object.assign(createMockLGraphNode(), {
-  boundingRect: new Rectangle(100, 100, 50, 50)
+  boundingRect: new Rectangle(100, 100, 50, 50),
 })
 
 function group(x: number, y: number, width: number, height: number) {
   return createMockLGraphGroup({
-    boundingRect: new Rectangle(x, y, width, height)
+    boundingRect: new Rectangle(x, y, width, height),
   })
 }
 
@@ -35,13 +35,13 @@ describe('findParentGroup', () => {
     {
       name: 'overlapping, larger first',
       groups: [wide, overlapping],
-      expected: overlapping
+      expected: overlapping,
     },
     {
       name: 'overlapping, smaller first',
       groups: [overlapping, wide],
-      expected: overlapping
-    }
+      expected: overlapping,
+    },
   ])('picks the parent group for $name', ({ groups, expected }) => {
     expect(findParentGroup(groups, node)).toBe(expected)
   })

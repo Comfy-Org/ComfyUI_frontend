@@ -1,13 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { api } from '@/scripts/api'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   mapInputFileToAssetItem,
-  unflattenOutputAssets
+  unflattenOutputAssets,
 } from '@/platform/assets/adapters/outputAssetMappers'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { api } from '@/scripts/api'
 
 vi.mock(import('@/scripts/api'))
 
@@ -17,7 +16,7 @@ beforeEach(() => {
 })
 
 vi.mock(import('@/platform/distribution/cloudPreviewUtil'), () => ({
-  appendCloudResParam: vi.fn()
+  appendCloudResParam: vi.fn(),
 }))
 
 describe('mapInputFileToAssetItem', () => {
@@ -34,7 +33,7 @@ describe('mapInputFileToAssetItem', () => {
     ['photo.png [output]', 'photo.png'],
     ['photo.png [temp]', 'photo.png'],
     ['clip.mp4[input]', 'clip.mp4'],
-    ['MyFile.WEBP [Input]', 'MyFile.WEBP']
+    ['MyFile.WEBP [Input]', 'MyFile.WEBP'],
   ])(
     'strips ComfyUI directory annotation: %s -> %s',
     ([input, expectedName]) => {
@@ -43,9 +42,9 @@ describe('mapInputFileToAssetItem', () => {
       expect(asset.name).toBe(expectedName)
       expect(asset.id).toBe(`input-1-${expectedName}`)
       expect(asset.preview_url).toBe(
-        `/api/view?filename=${encodeURIComponent(expectedName)}&type=input`
+        `/api/view?filename=${encodeURIComponent(expectedName)}&type=input`,
       )
-    }
+    },
   )
 
   it('leaves non-annotation brackets in the filename intact', () => {
@@ -57,11 +56,11 @@ describe('mapInputFileToAssetItem', () => {
   it('previews a nested file using its directory and basename separately', () => {
     const asset = mapInputFileToAssetItem(
       'references\\drafts\\photo.png [input]',
-      0
+      0,
     )
 
     expect(asset.preview_url).toBe(
-      '/api/view?filename=photo.png&type=input&subfolder=references%2Fdrafts'
+      '/api/view?filename=photo.png&type=input&subfolder=references%2Fdrafts',
     )
   })
 
@@ -84,15 +83,15 @@ describe('unflattenOutputAssets', () => {
         size: 1,
         tags: ['output'],
         created_at,
-        updated_at: created_at
+        updated_at: created_at,
       }))
 
       expect(unflattenOutputAssets(assets, order).map(({ id }) => id)).toEqual([
         'a',
         'b',
-        'c'
+        'c',
       ])
-    }
+    },
   )
 
   it('places a job by its first file when listed oldest first', () => {
@@ -103,17 +102,17 @@ describe('unflattenOutputAssets', () => {
       job_id,
       tags: ['output'],
       created_at,
-      updated_at: created_at
+      updated_at: created_at,
     })
     const assets = [
       file('a1', 'job-a', '2026-01-01T00:00:00Z'),
       file('b1', 'job-b', '2026-01-02T00:00:00Z'),
-      file('a2', 'job-a', '2026-01-03T00:00:00Z')
+      file('a2', 'job-a', '2026-01-03T00:00:00Z'),
     ]
 
     expect(unflattenOutputAssets(assets, 'asc').map(({ id }) => id)).toEqual([
       'job-a',
-      'job-b'
+      'job-b',
     ])
   })
 
@@ -122,14 +121,14 @@ describe('unflattenOutputAssets', () => {
       job_id: 'job-id',
       size: 1,
       created_at: '2026-01-01T00:00:00Z',
-      updated_at: '2026-01-01T00:00:00Z'
+      updated_at: '2026-01-01T00:00:00Z',
     }
     const assets = [
       {
         ...asset,
         id: 'temp-id',
         name: 'preview.png',
-        tags: ['temp']
+        tags: ['temp'],
       },
       {
         ...asset,
@@ -137,8 +136,8 @@ describe('unflattenOutputAssets', () => {
         name: 'saved.png',
         created_at: '2026-01-01T00:00:01Z',
         updated_at: '2026-01-01T00:00:01Z',
-        tags: ['output']
-      }
+        tags: ['output'],
+      },
     ] satisfies AssetItem[]
 
     const [grouped] = unflattenOutputAssets(assets)
@@ -146,7 +145,7 @@ describe('unflattenOutputAssets', () => {
 
     expect(metadata?.allOutputs?.map((output) => output.type)).toEqual([
       'temp',
-      'output'
+      'output',
     ])
   })
 
@@ -155,22 +154,22 @@ describe('unflattenOutputAssets', () => {
       job_id: 'job-id',
       size: 1,
       tags: ['output'],
-      updated_at: '2026-01-01T00:00:00Z'
+      updated_at: '2026-01-01T00:00:00Z',
     }
     const assets = [
       {
         ...asset,
         id: 'saved-id',
         name: 'saved.png',
-        created_at: '2026-01-01T00:00:00Z'
+        created_at: '2026-01-01T00:00:00Z',
       },
       {
         ...asset,
         id: 'preview-id',
         name: 'preview.png',
         created_at: '2026-01-01T00:00:01Z',
-        preview_url: '/api/view?filename=preview.png&type=temp'
-      }
+        preview_url: '/api/view?filename=preview.png&type=temp',
+      },
     ] satisfies AssetItem[]
 
     const [grouped] = unflattenOutputAssets(assets)
@@ -179,7 +178,7 @@ describe('unflattenOutputAssets', () => {
     expect(metadata?.assetId).toBe('saved-id')
     expect(metadata?.allOutputs?.map((output) => output.type)).toEqual([
       'output',
-      'temp'
+      'temp',
     ])
   })
 
@@ -193,8 +192,8 @@ describe('unflattenOutputAssets', () => {
         tags: ['output', 'temp'],
         created_at: '2026-01-01T00:00:00Z',
         updated_at: '2026-01-01T00:00:00Z',
-        user_metadata: { subfolder: 'previews' }
-      }
+        user_metadata: { subfolder: 'previews' },
+      },
     ] satisfies AssetItem[])
     const metadata = getOutputAssetMetadata(grouped.user_metadata)
 
@@ -203,10 +202,10 @@ describe('unflattenOutputAssets', () => {
       metadata?.allOutputs?.map(({ filename, subfolder, type }) => ({
         filename,
         subfolder,
-        type
-      }))
+        type,
+      })),
     ).toEqual([
-      { filename: 'single_temp.png', subfolder: 'previews', type: 'temp' }
+      { filename: 'single_temp.png', subfolder: 'previews', type: 'temp' },
     ])
   })
 
@@ -215,14 +214,14 @@ describe('unflattenOutputAssets', () => {
     {
       loaderPath: 'renders/hdr_00001.exr',
       hash: undefined,
-      subfolder: 'renders'
+      subfolder: 'renders',
     },
     {
       loaderPath: 'archive/renders/hdr_00001.exr',
       hash: undefined,
-      subfolder: 'archive/renders'
+      subfolder: 'archive/renders',
     },
-    { loaderPath: 'renders/hdr_00001.exr', hash: 'blake3:abc', subfolder: '' }
+    { loaderPath: 'renders/hdr_00001.exr', hash: 'blake3:abc', subfolder: '' },
   ])(
     'reads the subfolder "$subfolder" from a local output at $loaderPath with hash $hash',
     ({ loaderPath, hash, subfolder }) => {
@@ -237,8 +236,8 @@ describe('unflattenOutputAssets', () => {
           tags: ['output'],
           created_at: '2026-01-01T00:00:00Z',
           updated_at: '2026-01-01T00:00:00Z',
-          user_metadata: {}
-        }
+          user_metadata: {},
+        },
       ] satisfies AssetItem[])
       const metadata = getOutputAssetMetadata(grouped.user_metadata)
 
@@ -246,10 +245,10 @@ describe('unflattenOutputAssets', () => {
       expect(
         metadata?.allOutputs?.map((output) => ({
           filename: output.filename,
-          subfolder: output.subfolder
-        }))
+          subfolder: output.subfolder,
+        })),
       ).toEqual([{ filename: 'hdr_00001.exr', subfolder }])
-    }
+    },
   )
 
   it('keeps the representative asset id apart from same-named outputs', () => {
@@ -258,11 +257,11 @@ describe('unflattenOutputAssets', () => {
       name: 'ComfyUI_00001.glb',
       size: 1,
       tags: ['output'],
-      updated_at: '2026-01-01T00:00:00Z'
+      updated_at: '2026-01-01T00:00:00Z',
     }
     const assets = [
       { ...asset, id: 'earlier-id', created_at: '2026-01-01T00:00:00Z' },
-      { ...asset, id: 'later-id', created_at: '2026-01-01T00:00:01Z' }
+      { ...asset, id: 'later-id', created_at: '2026-01-01T00:00:01Z' },
     ] satisfies AssetItem[]
 
     const [grouped] = unflattenOutputAssets(assets)
@@ -272,7 +271,7 @@ describe('unflattenOutputAssets', () => {
     expect(metadata?.assetId).toBe('later-id')
     expect(metadata?.allOutputs?.map((output) => output.assetId)).toEqual([
       'earlier-id',
-      'later-id'
+      'later-id',
     ])
   })
 })

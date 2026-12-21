@@ -2,7 +2,7 @@ import { readFrameMessage } from '@/platform/workspace/platformFrame/platformFra
 import type {
   EditorMessage,
   FrameMessage,
-  HandedWorkflow
+  HandedWorkflow,
 } from '@/platform/workspace/platformFrame/platformFrameMessages'
 
 export interface FrameAccount {
@@ -36,7 +36,7 @@ export function connectPlatformFrame({
   workflow,
   account,
   onMessage,
-  onSignInHandoff
+  onSignInHandoff,
 }: PlatformFrameConnection): () => void {
   let connected = true
   let workflowWithheld = false
@@ -51,7 +51,7 @@ export function connectPlatformFrame({
   }
 
   async function sendTokenIfWanted(
-    message: FrameMessage
+    message: FrameMessage,
   ): Promise<SignInHandoff> {
     const uid = account.uid()
     if (uid === null || !wantsToken(message, uid)) return 'not-wanted'

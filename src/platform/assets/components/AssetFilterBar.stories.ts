@@ -1,3 +1,4 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 
@@ -5,9 +6,8 @@ import {
   createAssetWithSpecificBaseModel,
   createAssetWithSpecificExtension,
   createAssetWithoutBaseModel,
-  createAssetWithoutExtension
+  createAssetWithoutExtension,
 } from '@/platform/assets/fixtures/ui-mock-assets'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 
 import AssetFilterBar from './AssetFilterBar.vue'
 
@@ -19,9 +19,9 @@ const meta: Meta<typeof AssetFilterBar> = {
     docs: {
       description: {
         component:
-          'Filter bar for asset browser that dynamically shows/hides filters based on available options.'
-      }
-    }
+          'Filter bar for asset browser that dynamically shows/hides filters based on available options.',
+      },
+    },
   },
   decorators: [
     () => ({
@@ -34,14 +34,14 @@ const meta: Meta<typeof AssetFilterBar> = {
             <p>Filter bar with proper chrome styling showing contextual background and borders.</p>
           </div>
         </div>
-      `
-    })
+      `,
+    }),
   ],
   argTypes: {
     assets: {
-      description: 'Array of assets to generate filter options from'
-    }
-  }
+      description: 'Array of assets to generate filter options from',
+    },
+  },
 }
 
 export default meta
@@ -55,20 +55,20 @@ export const BothFiltersVisible: Story = {
         createAssetWithSpecificExtension('safetensors'),
         createAssetWithSpecificExtension('ckpt'),
         createAssetWithSpecificBaseModel('sd15'),
-        createAssetWithSpecificBaseModel('sdxl')
+        createAssetWithSpecificBaseModel('sdxl'),
       ])
       return { assets }
     },
-    template: '<AssetFilterBar :assets="assets" />'
+    template: '<AssetFilterBar :assets="assets" />',
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Shows both file format and base model filters when assets contain both types of options.'
-      }
-    }
-  }
+          'Shows both file format and base model filters when assets contain both types of options.',
+      },
+    },
+  },
 }
 
 export const OnlyFileFormatFilter: Story = {
@@ -78,25 +78,25 @@ export const OnlyFileFormatFilter: Story = {
       const assets = ref<AssetItem[]>([
         {
           ...createAssetWithSpecificExtension('safetensors'),
-          user_metadata: undefined
+          user_metadata: undefined,
         },
         {
           ...createAssetWithSpecificExtension('ckpt'),
-          user_metadata: undefined
-        }
+          user_metadata: undefined,
+        },
       ])
       return { assets }
     },
-    template: '<AssetFilterBar :assets="assets" />'
+    template: '<AssetFilterBar :assets="assets" />',
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Shows only file format filter when assets have file extensions but no base model metadata.'
-      }
-    }
-  }
+          'Shows only file format filter when assets have file extensions but no base model metadata.',
+      },
+    },
+  },
 }
 
 export const OnlyBaseModelFilter: Story = {
@@ -106,22 +106,22 @@ export const OnlyBaseModelFilter: Story = {
       const assets = ref<AssetItem[]>([
         {
           ...createAssetWithSpecificBaseModel('sd15'),
-          name: 'model_without_extension'
+          name: 'model_without_extension',
         },
-        { ...createAssetWithSpecificBaseModel('sdxl'), name: 'another_model' }
+        { ...createAssetWithSpecificBaseModel('sdxl'), name: 'another_model' },
       ])
       return { assets }
     },
-    template: '<AssetFilterBar :assets="assets" />'
+    template: '<AssetFilterBar :assets="assets" />',
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Shows only base model filter when assets have base model metadata but no recognizable file extensions.'
-      }
-    }
-  }
+          'Shows only base model filter when assets have base model metadata but no recognizable file extensions.',
+      },
+    },
+  },
 }
 
 export const NoFiltersVisible: Story = {
@@ -131,16 +131,16 @@ export const NoFiltersVisible: Story = {
       const assets = ref<AssetItem[]>([])
       return { assets }
     },
-    template: '<AssetFilterBar :assets="assets" />'
+    template: '<AssetFilterBar :assets="assets" />',
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Shows no filters when no assets are provided or assets contain no filterable options.'
-      }
-    }
-  }
+          'Shows no filters when no assets are provided or assets contain no filterable options.',
+      },
+    },
+  },
 }
 
 export const NoFiltersFromAssetsWithoutOptions: Story = {
@@ -149,20 +149,20 @@ export const NoFiltersFromAssetsWithoutOptions: Story = {
     setup() {
       const assets = ref<AssetItem[]>([
         createAssetWithoutExtension(),
-        createAssetWithoutBaseModel()
+        createAssetWithoutBaseModel(),
       ])
       return { assets }
     },
-    template: '<AssetFilterBar :assets="assets" />'
+    template: '<AssetFilterBar :assets="assets" />',
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Shows no filters when assets are provided but contain no filterable options (no extensions or base models).'
-      }
-    }
-  }
+          'Shows no filters when assets are provided but contain no filterable options (no extensions or base models).',
+      },
+    },
+  },
 }
 
 export const CategorySwitchingReactivity: Story = {
@@ -175,26 +175,26 @@ export const CategorySwitchingReactivity: Story = {
         {
           ...createAssetWithSpecificExtension('safetensors'),
           tags: ['models', 'checkpoints'],
-          user_metadata: { base_model: 'sd15' }
+          user_metadata: { base_model: 'sd15' },
         },
         {
           ...createAssetWithSpecificExtension('safetensors'),
           tags: ['models', 'checkpoints'],
-          user_metadata: { base_model: 'sdxl' }
-        }
+          user_metadata: { base_model: 'sdxl' },
+        },
       ]
 
       const loraAssets: AssetItem[] = [
         {
           ...createAssetWithSpecificExtension('pt'),
           tags: ['models', 'loras'],
-          user_metadata: { base_model: 'sd15' }
+          user_metadata: { base_model: 'sd15' },
         },
         {
           ...createAssetWithSpecificExtension('pt'),
           tags: ['models', 'loras'],
-          user_metadata: undefined
-        }
+          user_metadata: undefined,
+        },
       ]
 
       const allAssets = [...checkpointAssets, ...loraAssets]
@@ -252,14 +252,14 @@ export const CategorySwitchingReactivity: Story = {
         </div>
         <AssetFilterBar :assets="categoryFilteredAssets" />
       </div>
-    `
+    `,
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Interactive demo showing filter options updating reactively when category changes. Click buttons to see filters adapt to the selected category.'
-      }
-    }
-  }
+          'Interactive demo showing filter options updating reactively when category changes. Click buttons to see filters adapt to the selected category.',
+      },
+    },
+  },
 }

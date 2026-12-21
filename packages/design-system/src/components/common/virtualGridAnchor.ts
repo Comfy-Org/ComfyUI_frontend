@@ -13,26 +13,26 @@ export function anchorAt(
     cols: number
     trackLeft: number
     stride: number
-  }
+  },
 ): GridAnchor {
   const rows = (grid.scrollTop + focus.y - grid.rowTop) / grid.rowPitch
   const row = Math.max(0, Math.floor(rows))
   const col = clamp(
     Math.floor((focus.x - grid.trackLeft) / grid.stride),
     0,
-    grid.cols - 1
+    grid.cols - 1,
   )
   return {
     index: row * grid.cols + col,
     rowFraction: Math.max(0, rows - row),
-    focusY: focus.y
+    focusY: focus.y,
   }
 }
 
 /** The scroll offset that shows `item` whole: unchanged when it already shows, otherwise centering it. */
 export function scrollTopToShow(
   item: { top: number; height: number },
-  view: { scrollTop: number; viewHeight: number }
+  view: { scrollTop: number; viewHeight: number },
 ): number {
   const isShown =
     item.top >= view.scrollTop &&
@@ -45,11 +45,11 @@ export function scrollTopToShow(
 export function scrollTopFor(
   anchor: GridAnchor,
   cols: number,
-  { rowTop, rowPitch }: RowGeometry
+  { rowTop, rowPitch }: RowGeometry,
 ): number {
   const row = Math.floor(anchor.index / cols)
   return Math.max(
     0,
-    rowTop + (row + anchor.rowFraction) * rowPitch - anchor.focusY
+    rowTop + (row + anchor.rowFraction) * rowPitch - anchor.focusY,
   )
 }

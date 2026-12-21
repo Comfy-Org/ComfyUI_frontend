@@ -10,7 +10,7 @@ export class AgentTargetNavigationError extends Error {
   constructor(
     readonly code: AgentTargetNavigationErrorCode,
     readonly workflowId: string,
-    readonly locatorId?: string
+    readonly locatorId?: string,
   ) {
     super(`Agent navigation failed: ${code}`)
     this.name = 'AgentTargetNavigationError'
@@ -32,7 +32,7 @@ interface TargetAwareAgentNavigationDependencies<Tab, Node> {
 }
 
 export function createTargetAwareAgentNavigation<Tab, Node>(
-  dependencies: TargetAwareAgentNavigationDependencies<Tab, Node>
+  dependencies: TargetAwareAgentNavigationDependencies<Tab, Node>,
 ) {
   function target(reference: AgentGraphReference): Tab {
     const tab = dependencies.tabForWorkflow(reference.workflowId)
@@ -40,13 +40,13 @@ export function createTargetAwareAgentNavigation<Tab, Node>(
       throw new AgentTargetNavigationError(
         'missing_target',
         reference.workflowId,
-        reference.locatorId
+        reference.locatorId,
       )
     if (!dependencies.isOpen(tab))
       throw new AgentTargetNavigationError(
         'closed_target',
         reference.workflowId,
-        reference.locatorId
+        reference.locatorId,
       )
     return tab
   }
@@ -57,27 +57,27 @@ export function createTargetAwareAgentNavigation<Tab, Node>(
       throw new AgentTargetNavigationError(
         'activation_failed',
         reference.workflowId,
-        reference.locatorId
+        reference.locatorId,
       )
     if (dependencies.activeTab() !== tab)
       throw new AgentTargetNavigationError(
         'activation_failed',
         reference.workflowId,
-        reference.locatorId
+        reference.locatorId,
       )
     const node = dependencies.resolveIn(tab, reference.locatorId)
     if (node === undefined)
       throw new AgentTargetNavigationError(
         'missing_node',
         reference.workflowId,
-        reference.locatorId
+        reference.locatorId,
       )
     await dependencies.focus(node)
     if (dependencies.activeTab() !== tab)
       throw new AgentTargetNavigationError(
         'activation_failed',
         reference.workflowId,
-        reference.locatorId
+        reference.locatorId,
       )
     return node
   }

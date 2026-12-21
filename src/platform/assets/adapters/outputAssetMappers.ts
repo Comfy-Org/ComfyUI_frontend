@@ -1,23 +1,24 @@
-import type { AssetContext } from '@comfyorg/assets-core/media'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import {
-  getOutputSubfolder,
-  getAssetType as getAssetSourceType
-} from '@comfyorg/assets-core/metadata'
-import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
-import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
 import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
+import type { AssetContext } from '@comfyorg/assets-core/media'
+import {
+  getOutputSubfolder,
+  getAssetType as getAssetSourceType,
+} from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+
+import { getStoredOutputIdentity } from '@/platform/assets/adapters/outputAssetResolver'
+import type { OutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
+import { getAssetViewUrl } from '@/platform/assets/utils/assetUrlUtil'
+import { findLast } from '@/utils/arrayUtil'
+import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
 import {
   getMediaTypeFromFilename,
   isPreviewableMediaType,
-  parseFilePath
+  parseFilePath,
 } from '@/utils/formatUtil'
-import { parseAnnotatedPath } from '@/utils/createAnnotatedPath'
-import { findLast } from '@/utils/arrayUtil'
+import { resultItemPreviewUrl, resultItemUrl } from '@/utils/resultItemUrl'
 
 /**
  * Extract asset type from tags array
@@ -38,7 +39,7 @@ export function mapTaskOutputToAssetItem(
     | 'createTime'
     | 'executionStartTimestamp'
   >,
-  output: AugmentedResultItem
+  output: AugmentedResultItem,
 ): AssetItem {
   const metadata: OutputAssetMetadata = {
     jobId: taskItem.jobId,
@@ -46,7 +47,7 @@ export function mapTaskOutputToAssetItem(
     subfolder: output.subfolder,
     executionTimeInSeconds: taskItem.executionTimeInSeconds,
     format: output.format,
-    create_time: taskItem.createTime
+    create_time: taskItem.createTime,
   }
 
   const executionTime = taskItem.executionStartTimestamp
@@ -63,7 +64,7 @@ export function mapTaskOutputToAssetItem(
     tags: ['output'],
     thumbnail_url: resultItemPreviewUrl(output),
     preview_url: resultItemUrl(output),
-    user_metadata: metadata
+    user_metadata: metadata,
   }
 }
 
@@ -106,7 +107,7 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
     subfolder: getOutputSubfolder(asset) ?? '',
     type: isTempOutput(asset) ? 'temp' : 'output',
     url,
-    previewUrl: asset.thumbnail_url ?? url
+    previewUrl: asset.thumbnail_url ?? url,
   }
 }
 
@@ -118,7 +119,7 @@ function flatAssetToResultItem(asset: AssetItem): AugmentedResultItem {
  */
 export function unflattenOutputAssets(
   flatAssets: readonly AssetItem[],
-  order: 'asc' | 'desc' = 'desc'
+  order: 'asc' | 'desc' = 'desc',
 ): AssetItem[] {
   const assetsByJob = new Map<string, AssetItem[]>()
   const ungrouped: AssetItem[] = []
@@ -138,7 +139,7 @@ export function unflattenOutputAssets(
     const ordered = [...assets].sort(byCreatedAtAsc)
     const representative =
       findLast([...ordered].sort(byIsTemp), (asset) =>
-        isPreviewableMediaType(getMediaTypeFromFilename(asset.name))
+        isPreviewableMediaType(getMediaTypeFromFilename(asset.name)),
       ) ?? ordered.at(-1)!
     return {
       ...representative,
@@ -150,13 +151,13 @@ export function unflattenOutputAssets(
         subfolder: getOutputSubfolder(representative) ?? '',
         assetId: representative.id,
         outputCount: ordered.length,
-        allOutputs: ordered.map(flatAssetToResultItem)
-      }
+        allOutputs: ordered.map(flatAssetToResultItem),
+      },
     }
   })
 
   return [...grouped, ...ungrouped].sort((a, b) =>
-    order === 'asc' ? byCreatedAtDesc(b, a) : byCreatedAtDesc(a, b)
+    order === 'asc' ? byCreatedAtDesc(b, a) : byCreatedAtDesc(a, b),
   )
 }
 
@@ -174,8 +175,8 @@ export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
       ...metadata,
       jobId: asset.job_id,
       subfolder: getOutputSubfolder(asset) ?? '',
-      assetId: asset.id
-    }
+      assetId: asset.id,
+    },
   }
 }
 
@@ -189,7 +190,7 @@ export function mapOutputFileToAssetItem(asset: AssetItem): AssetItem {
 export function mapInputFileToAssetItem(
   filename: string,
   index: number,
-  directory: 'input' | 'output' = 'input'
+  directory: 'input' | 'output' = 'input',
 ): AssetItem {
   const { filepath } = parseAnnotatedPath(filename)
   const { filename: name, subfolder } = parseFilePath(filepath)
@@ -201,7 +202,7 @@ export function mapInputFileToAssetItem(
     size: 0,
     created_at,
     updated_at: created_at,
-    tags: [directory]
+    tags: [directory],
   }
   const preview_url = getAssetViewUrl(asset)
   return { ...asset, preview_url, thumbnail_url: preview_url }
