@@ -290,6 +290,16 @@ export class UserDataExistsError extends Error {
   readonly status = 409
 }
 
+/** Thrown by storeUserData for a non-200 answer, after it reported the failure. */
+export class UserDataStoreError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
 const CLIENT_ID_STORAGE_KEY = 'clientId'
 
 let reportedClientIdStorageFailure = false
@@ -2124,7 +2134,7 @@ export class ComfyApi extends EventTarget {
         )
       if (options.throwOnError !== false) {
         if (exists) throw new UserDataExistsError(message)
-        throw new Error(message)
+        throw new UserDataStoreError(message, resp.status)
       }
     }
 

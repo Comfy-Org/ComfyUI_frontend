@@ -81,7 +81,7 @@
       </section>
 
       <section
-        v-if="rows.length > 0"
+        v-if="rows.length > 0 || identityRows.length > 0"
         class="flex flex-col gap-2.5 px-5 py-3.5"
         :aria-label="$t('assetDetails.assetDetails')"
       >
@@ -97,6 +97,11 @@
               {{ row.value }}
             </dd>
           </div>
+          <AssetDetailsCopyRow
+            v-for="row in identityRows"
+            :key="`${row.label}:${row.value}`"
+            v-bind="row"
+          />
         </dl>
       </section>
     </div>
@@ -133,11 +138,14 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getAssetType as getTagAssetType,
   isGeneratedTempOutput,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
+import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetailsCopyRow.vue'
+import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
@@ -291,6 +299,27 @@ const rows = computed(() => {
     frames && {
       label: t('assetDetails.frames'),
       value: number.format(frames),
+    },
+  ].filter((row) => !!row)
+})
+
+const { flags } = useFeatureFlags()
+const identity = useCloudAssetIdentity(() =>
+  flags.lineagePanelEnabled ? asset : undefined,
+)
+
+const identityRows = computed(() => {
+  const { id, hash } = identity.value ?? {}
+  return [
+    id && {
+      label: t('assetDetails.assetId'),
+      copyLabel: t('assetDetails.copyAssetId'),
+      value: id,
+    },
+    hash && {
+      label: t('assetDetails.contentHash'),
+      copyLabel: t('assetDetails.copyContentHash'),
+      value: hash,
     },
   ].filter((row) => !!row)
 })
