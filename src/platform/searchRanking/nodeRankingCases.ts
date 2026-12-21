@@ -1,7 +1,7 @@
 import { createNodeRankedSearch } from '@/platform/searchRanking/nodeRankedSearch'
 import type {
   RankedResult,
-  RankWeights
+  RankWeights,
 } from '@/platform/searchRanking/rankedSearch'
 
 import coreNodes from './__fixtures__/coreNodeSearchRanking.json' with { type: 'json' }
@@ -11,7 +11,7 @@ const shownResults = 64
 
 const nodes = Object.entries(coreNodes.nodes).map(([name, display_name]) => ({
   name,
-  display_name
+  display_name,
 }))
 
 interface RankingCaseResult {
@@ -40,7 +40,7 @@ export function rankCoreNodeCases(weights?: RankWeights): RankingCaseResult[] {
       query,
       first,
       rank: index === -1 ? undefined : index + 1,
-      top: names[0]
+      top: names[0],
     }
   })
 }
@@ -56,7 +56,7 @@ function isNumericColumn(rows: readonly (readonly string[])[], column: number) {
 /** Lays out rows, the first being the header, as columns padded to their widest cell, right-aligning columns of numbers. */
 export function formatTable(rows: readonly (readonly string[])[]): string[] {
   const widths = rows[0].map((_, column) =>
-    Math.max(...rows.map((row) => row[column].length))
+    Math.max(...rows.map((row) => row[column].length)),
   )
   const numeric = widths.map((_, column) => isNumericColumn(rows, column))
   return rows.map((row) =>
@@ -64,9 +64,9 @@ export function formatTable(rows: readonly (readonly string[])[]): string[] {
       .map((cell, column) =>
         numeric[column]
           ? cell.padStart(widths[column])
-          : cell.padEnd(widths[column])
+          : cell.padEnd(widths[column]),
       )
-      .join('  ')}`.trimEnd()
+      .join('  ')}`.trimEnd(),
   )
 }
 
@@ -81,7 +81,7 @@ const resultHeader = [
   'Position',
   'Length',
   'Diff',
-  'Field'
+  'Field',
 ]
 
 const round = (value: number) => String(Math.round(value * 1000) / 1000)
@@ -93,9 +93,9 @@ function resultRow(
     reason,
     field,
     deprecated,
-    score: [, loose, tier, tieBreak, ...rest]
+    score: [, loose, tier, tieBreak, ...rest],
   }: RankedResult<{ name: string }>,
-  index: number
+  index: number,
 ): string[] {
   const matched = reason !== 'unmatched'
   return [
@@ -107,7 +107,7 @@ function resultRow(
     matched ? `${reason}${deprecated ? ' (deprecated)' : ''}` : '-',
     round(-tieBreak),
     ...rest.map(round),
-    matched ? `"${field}"` : ''
+    matched ? `"${field}"` : '',
   ]
 }
 
@@ -118,7 +118,7 @@ export function explainCoreNodeCases(weights?: RankWeights): string {
   const search = coreNodeSearch(weights)
   const legend = [
     'Results sort by Match (literal, typo, approximate), then each number left to right: lower first, except Uses, higher first.',
-    'Tier comes from the weight named in Reason, plus the deprecated penalty.'
+    'Tier comes from the weight named in Reason, plus the deprecated penalty.',
   ].join('\n')
   const cases = rankCoreNodeCases(weights).map((result) =>
     [
@@ -128,9 +128,9 @@ export function explainCoreNodeCases(weights?: RankWeights): string {
         ...search
           .explain(result.query, shownResults)
           .slice(0, explainedResults)
-          .map(resultRow)
-      ])
-    ].join('\n')
+          .map(resultRow),
+      ]),
+    ].join('\n'),
   )
   return [legend, ...cases].join('\n\n')
 }

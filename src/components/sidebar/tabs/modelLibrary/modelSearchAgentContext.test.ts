@@ -12,15 +12,15 @@ describe('modelSearchAgentContext', () => {
         {
           category: 'search_no_results',
           message:
-            'Searched the model library for "juggernaut" and found no matching model.'
-        }
-      ]
+            'Searched the model library for "juggernaut" and found no matching model.',
+        },
+      ],
     })
   })
 
   it('names the folder it searched', () => {
     const [problem] = modelSearchAgentContext('juggernaut', {
-      folder: 'checkpoints'
+      folder: 'checkpoints',
     }).problems
 
     expect(problem.details).toBe('Folder: checkpoints')
@@ -28,7 +28,7 @@ describe('modelSearchAgentContext', () => {
 
   it('leaves out the generic models fallback, which names no folder', () => {
     const [problem] = modelSearchAgentContext('juggernaut', {
-      folder: 'models'
+      folder: 'models',
     }).problems
 
     expect(problem.details).toBeUndefined()
@@ -41,8 +41,8 @@ describe('modelSearchAgentContext', () => {
         nodeId: '12',
         nodeType: 'CheckpointLoaderSimple',
         nodeTitle: 'Load Checkpoint',
-        widgetName: 'ckpt_name'
-      }
+        widgetName: 'ckpt_name',
+      },
     }).problems
 
     expect(problem).toEqual({
@@ -52,7 +52,7 @@ describe('modelSearchAgentContext', () => {
       nodeId: '12',
       nodeType: 'CheckpointLoaderSimple',
       nodeTitle: 'Load Checkpoint',
-      details: 'Folder: checkpoints\nWidget: ckpt_name'
+      details: 'Folder: checkpoints\nWidget: ckpt_name',
     })
   })
 })

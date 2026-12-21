@@ -680,7 +680,7 @@ jobs:
         changes,
         preflight,
         playwright-tests-chromium-sharded,
-        playwright-tests-cloud-sharded
+        playwright-tests-cloud-sharded,
       ]
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.changes.outputs.should-run == 'true' }}
@@ -777,7 +777,7 @@ jobs:
         preflight,
         playwright-tests-chromium-sharded,
         playwright-tests-cloud-sharded,
-        playwright-tests
+        playwright-tests,
       ]
     permissions:
       actions: read

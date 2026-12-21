@@ -5,7 +5,7 @@ import {
   LGraph,
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 
 class IntSource extends LGraphNode {
@@ -31,8 +31,8 @@ function createCanvas(graph: LGraph): LGraphCanvas {
       measureText: vi.fn().mockReturnValue({ width: 50 }),
       getTransform: vi
         .fn()
-        .mockReturnValue({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
-    })
+        .mockReturnValue({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    }),
   )
   el.getBoundingClientRect = vi
     .fn()
@@ -43,7 +43,7 @@ function createCanvas(graph: LGraph): LGraphCanvas {
 describe('LGraphCanvas.showConnectionMenu slot defaults', () => {
   it.for([
     { preferLinkReroutes: false, listed: true },
-    { preferLinkReroutes: true, listed: false }
+    { preferLinkReroutes: true, listed: false },
   ])(
     'lists a skip_list node type: $listed when preferring link reroutes is $preferLinkReroutes',
     ({ preferLinkReroutes, listed }) => {
@@ -63,13 +63,13 @@ describe('LGraphCanvas.showConnectionMenu slot defaults', () => {
       canvas.showConnectionMenu({
         nodeFrom: source,
         slotFrom: source.outputs[0],
-        e: fromPartial({ canvasX: 0, canvasY: 0 })
+        e: fromPartial({ canvasX: 0, canvasY: 0 }),
       })
 
       const entries = [...document.querySelectorAll('.litemenu-entry')].map(
-        (entry) => entry.textContent
+        (entry) => entry.textContent,
       )
       expect(entries.includes(HiddenFromLists.type)).toBe(listed)
-    }
+    },
   )
 })

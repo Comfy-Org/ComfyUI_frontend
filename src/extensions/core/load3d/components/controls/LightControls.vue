@@ -51,18 +51,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Slider from '@comfyorg/design-system/slider/Slider'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
 import type {
   HDRIConfig,
-  MaterialMode
+  MaterialMode,
 } from '@comfyorg/viewport3d/load3d/interfaces'
+import { computed, ref } from 'vue'
+
+import { useDismissableOverlay } from '@/composables/useDismissableOverlay'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 const lightIntensity = defineModel<number>('lightIntensity')
@@ -74,29 +74,29 @@ const { embedded = false } = defineProps<{
 }>()
 
 const usesHdriIntensity = computed(
-  () => !!hdriConfig.value?.hdriPath?.length && !!hdriConfig.value?.enabled
+  () => !!hdriConfig.value?.hdriPath?.length && !!hdriConfig.value?.enabled,
 )
 
 const showIntensityControl = computed(() => materialMode.value === 'original')
 
 const lightIntensityMaximum = useSettingStore().get(
-  'Comfy.Load3D.LightIntensityMaximum'
+  'Comfy.Load3D.LightIntensityMaximum',
 )
 const lightIntensityMinimum = useSettingStore().get(
-  'Comfy.Load3D.LightIntensityMinimum'
+  'Comfy.Load3D.LightIntensityMinimum',
 )
 const lightAdjustmentIncrement = useSettingStore().get(
-  'Comfy.Load3D.LightAdjustmentIncrement'
+  'Comfy.Load3D.LightAdjustmentIncrement',
 )
 
 const sliderMin = computed(() =>
-  usesHdriIntensity.value ? 0 : lightIntensityMinimum
+  usesHdriIntensity.value ? 0 : lightIntensityMinimum,
 )
 const sliderMax = computed(() =>
-  usesHdriIntensity.value ? 5 : lightIntensityMaximum
+  usesHdriIntensity.value ? 5 : lightIntensityMaximum,
 )
 const sliderStep = computed(() =>
-  usesHdriIntensity.value ? 0.1 : lightAdjustmentIncrement
+  usesHdriIntensity.value ? 0.1 : lightAdjustmentIncrement,
 )
 
 const sliderValue = computed(() => {
@@ -116,7 +116,7 @@ useDismissableOverlay({
   getTriggerEl: () => triggerRef.value?.$el ?? null,
   onDismiss: () => {
     showLightIntensity.value = false
-  }
+  },
 })
 
 function toggleLightIntensity() {

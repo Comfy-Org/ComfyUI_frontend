@@ -26,19 +26,19 @@ function translateCopy(key: string): string {
 const title = computed(() => translateCopy(copy.value.title))
 const description = computed(() => translateCopy(copy.value.description))
 const prefill = computed(() =>
-  copy.value.prefill ? translateCopy(copy.value.prefill) : undefined
+  copy.value.prefill ? translateCopy(copy.value.prefill) : undefined,
 )
 const timing = computed(() => {
   const { starts, next } = speechTiming([
     { text: t('agent.greeting', { name: userName ?? t('agent.friend') }) },
     { text: title.value, pauseBeforeMs: 250 },
-    { text: description.value, pauseBeforeMs: 150 }
+    { text: description.value, pauseBeforeMs: 150 },
   ])
   return {
     intro: starts[0],
     title: starts[1],
     description: starts[2],
-    followUp: next + 100
+    followUp: next + 100,
   }
 })
 watch(
@@ -50,7 +50,7 @@ watch(
     onCleanup(release)
     emit('prefilled', timing.value.followUp)
   },
-  { immediate: true, flush: 'post' }
+  { immediate: true, flush: 'post' },
 )
 </script>
 

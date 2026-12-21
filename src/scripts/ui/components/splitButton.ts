@@ -1,5 +1,6 @@
 import { $el } from '@/scripts/ui/utils'
 import { prop } from '@/scripts/utils'
+
 import { ComfyButton } from './button'
 import { ComfyPopup } from './popup'
 
@@ -14,7 +15,7 @@ export class ComfySplitButton {
       primary,
       mode,
       horizontal = 'left',
-      position = 'relative'
+      position = 'relative',
     }: {
       primary: ComfyButton
       mode?: 'hover' | 'click'
@@ -24,7 +25,7 @@ export class ComfySplitButton {
     ...items: Array<HTMLElement | ComfyButton>
   ) {
     this.arrow = new ComfyButton({
-      icon: 'chevron-down'
+      icon: 'chevron-down',
     })
     this.element = $el(
       'div.comfyui-split-button' + (mode === 'hover' ? '.hover' : ''),
@@ -32,19 +33,19 @@ export class ComfySplitButton {
         $el(
           'div.comfyui-split-primary',
           {
-            ariaLabel: 'Queue current workflow'
+            ariaLabel: 'Queue current workflow',
           },
-          primary.element
+          primary.element,
         ),
         $el(
           'div.comfyui-split-arrow',
           {
             ariaLabel: 'Open extra opens',
-            ariaHasPopup: 'true'
+            ariaHasPopup: 'true',
           },
-          this.arrow.element
-        )
-      ]
+          this.arrow.element,
+        ),
+      ],
     )
     this.popup = new ComfyPopup({
       target: this.element,
@@ -53,7 +54,7 @@ export class ComfySplitButton {
         'comfyui-split-button-popup' + (mode === 'hover' ? ' hover' : ''),
       closeOnEscape: mode === 'click',
       position,
-      horizontal
+      horizontal,
     })
 
     this.arrow.withPopup(this.popup, mode)
@@ -63,7 +64,7 @@ export class ComfySplitButton {
 
   update() {
     this.popup.element.replaceChildren(
-      ...this.items.map((b) => ('element' in b ? b.element : b))
+      ...this.items.map((b) => ('element' in b ? b.element : b)),
     )
   }
 }

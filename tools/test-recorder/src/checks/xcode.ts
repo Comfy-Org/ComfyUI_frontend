@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process'
-import { detectPlatform } from './platform'
+
 import { pass, fail, info } from '../ui/logger'
+import { detectPlatform } from './platform'
 import type { CheckResult } from './types'
 
 export async function checkXcode(): Promise<CheckResult> {
@@ -22,13 +23,13 @@ export async function checkXcode(): Promise<CheckResult> {
       '  xcode-select --install',
       '',
       'A popup will appear — click "Install" and wait (~5 min).',
-      'When done, come back here and press Enter.'
+      'When done, come back here and press Enter.',
     ]
     info(instructions)
     return {
       name: 'Xcode CLI Tools',
       ok: false,
-      installInstructions: instructions
+      installInstructions: instructions,
     }
   }
 }

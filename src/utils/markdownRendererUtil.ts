@@ -9,7 +9,7 @@ const ALLOWED_ATTRS = [
   'loop',
   'muted',
   'preload',
-  'poster'
+  'poster',
 ]
 
 type RuntimeLinkToken = Omit<Tokens.Link, 'tokens'> & {
@@ -63,7 +63,7 @@ interface MarkdownOverrides {
 
 function createMarkdownRenderer(
   baseUrl?: string,
-  renderTable?: Renderer['table']
+  renderTable?: Renderer['table'],
 ): Renderer {
   const normalizedBase = baseUrl ? baseUrl.replace(/\/+$/, '') : ''
   const renderer = new Renderer()
@@ -90,25 +90,25 @@ function createMarkdownRenderer(
 export function renderMarkdownToHtml(
   markdown: string,
   baseUrl?: string,
-  { table, tokenizer }: MarkdownOverrides = {}
+  { table, tokenizer }: MarkdownOverrides = {},
 ): string {
   if (!markdown) return ''
 
   let html = marked.parse(markdown, {
     renderer: createMarkdownRenderer(baseUrl, table),
     ...(tokenizer && { tokenizer }),
-    gfm: true
+    gfm: true,
   }) as string
 
   if (baseUrl) {
     html = html.replace(
       MEDIA_SRC_REGEX,
-      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`
+      `$1${baseUrl.replace(/\/+$/, '')}/$2$3`,
     )
   }
 
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ALLOWED_TAGS,
-    ADD_ATTR: [...ALLOWED_ATTRS, 'target', 'rel']
+    ADD_ATTR: [...ALLOWED_ATTRS, 'target', 'rel'],
   })
 }

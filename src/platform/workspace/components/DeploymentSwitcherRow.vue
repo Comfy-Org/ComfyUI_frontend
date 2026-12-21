@@ -11,7 +11,7 @@
         cn(
           switcherItemClass,
           'aria-checked:bg-secondary aria-checked:data-highlighted:bg-accent',
-          muted && 'data-disabled:opacity-100'
+          muted && 'data-disabled:opacity-100',
         )
       "
       @select="emit('select', $event)"
@@ -36,7 +36,7 @@
           :class="
             cn(
               'min-w-0 flex-1 truncate',
-              muted ? 'text-muted-foreground' : 'text-foreground'
+              muted ? 'text-muted-foreground' : 'text-foreground',
             )
           "
         >
@@ -96,12 +96,11 @@
 </template>
 
 <script setup lang="ts">
+import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
+import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useResizeObserver } from '@vueuse/core'
 import { computed, onMounted, onUpdated, ref, useId, useTemplateRef } from 'vue'
-
-import MenuRadioItem from '@comfyorg/design-system/menu/MenuRadioItem'
-import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
 import { useI18n } from 'vue-i18n'
 
 import DeploymentStatusIcon from '@/platform/workspace/components/DeploymentStatusIcon.vue'
@@ -109,7 +108,7 @@ import DeploymentSwitcherRowFill from '@/platform/workspace/components/Deploymen
 import DeploymentSwitcherRowTrailing from '@/platform/workspace/components/DeploymentSwitcherRowTrailing.vue'
 import {
   switcherItemClass,
-  switcherTrailingSlotClass
+  switcherTrailingSlotClass,
 } from '@/platform/workspace/components/deploymentSwitcherStyles'
 import type { DeploymentStatusTone } from '@/platform/workspace/composables/useDeploymentLabels'
 import type { BuildRowProgress } from '@/platform/workspace/platformFrame/platformFrameBuild'
@@ -133,7 +132,7 @@ const {
   disabled = false,
   unpickable = false,
   editLabel = null,
-  openLabel = null
+  openLabel = null,
 } = defineProps<{
   value: string
   title: string
@@ -163,16 +162,16 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const bodyClass = computed(() =>
-  progress ? 'relative isolate overflow-hidden' : undefined
+  progress ? 'relative isolate overflow-hidden' : undefined,
 )
 const detailText = computed(() =>
-  switching ? t('deploymentSwitcher.switching') : detail
+  switching ? t('deploymentSwitcher.switching') : detail,
 )
 const deploymentCellClass = computed(() =>
   cn(
     'shrink-0 truncate text-muted-foreground',
-    progress ? 'min-w-16 whitespace-nowrap' : 'w-16'
-  )
+    progress ? 'min-w-16 whitespace-nowrap' : 'w-16',
+  ),
 )
 const deploymentCell = computed(() => {
   if (!progress) return deployment
@@ -188,7 +187,7 @@ const describedBy = computed(
   () =>
     [note && noteId, problem && problemId, shortcut.value && shortcutHintId]
       .filter(Boolean)
-      .join(' ') || undefined
+      .join(' ') || undefined,
 )
 
 const shortcut = computed(() => {
@@ -196,13 +195,13 @@ const shortcut = computed(() => {
     return {
       key: 'e',
       hint: t('platformFrame.updateShortcut'),
-      run: () => emit('edit')
+      run: () => emit('edit'),
     }
   if (openLabel)
     return {
       key: 'o',
       hint: t('deploymentSwitcher.openShortcut'),
-      run: () => emit('open')
+      run: () => emit('open'),
     }
   return null
 })
@@ -221,8 +220,8 @@ const showsAction = computed(() => actionLabel !== null && !switching)
 const detailClass = computed(() =>
   cn(
     'w-18 shrink-0 truncate tabular-nums',
-    tone === 'failed' && !switching ? 'text-warning' : 'text-muted-foreground'
-  )
+    tone === 'failed' && !switching ? 'text-warning' : 'text-muted-foreground',
+  ),
 )
 
 const titleText = useTemplateRef<HTMLElement>('titleText')
@@ -241,7 +240,7 @@ function overflows(element: HTMLElement | null): boolean {
 
 function measureTruncation() {
   isTruncated.value = [titleText, deploymentText, detailCell].some((cell) =>
-    overflows(cell.value)
+    overflows(cell.value),
   )
 }
 

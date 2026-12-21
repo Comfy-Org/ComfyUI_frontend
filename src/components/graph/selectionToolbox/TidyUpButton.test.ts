@@ -1,15 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import type { Component } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import TidyUpButton from '@/components/graph/selectionToolbox/TidyUpButton.vue'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { setCanvasSelection } from '@/utils/__tests__/canvasSelectionTestUtils'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
@@ -23,10 +23,10 @@ const i18n = createI18n({
         tidyUpTooltip: 'Tidy up the selection',
         gapHandle: 'Gap between nodes',
         gapValue: '{value} canvas units',
-        mixedGaps: 'Mixed'
-      }
-    }
-  }
+        mixedGaps: 'Mixed',
+      },
+    },
+  },
 })
 
 const nodeWithId = (id: number) => {
@@ -55,7 +55,7 @@ function selectRow() {
 
 function renderButton(
   SelectionGapHandles: Component | boolean = true,
-  Slider: Component | boolean = false
+  Slider: Component | boolean = false,
 ) {
   const lift = ref(0)
   const view = render(
@@ -65,13 +65,13 @@ function renderButton(
           h('div', { 'data-selection-toolbox': '' }, [
             h(TidyUpButton, {
               lift: lift.value,
-              'onUpdate:lift': (value: number) => (lift.value = value)
+              'onUpdate:lift': (value: number) => (lift.value = value),
             }),
-            h('button', 'Bypass')
-          ])
-        )
+            h('button', 'Bypass'),
+          ]),
+        ),
     }),
-    { global: { plugins: [i18n], stubs: { SelectionGapHandles, Slider } } }
+    { global: { plugins: [i18n], stubs: { SelectionGapHandles, Slider } } },
   )
   return { ...view, lift }
 }
@@ -92,18 +92,18 @@ describe('TidyUpButton', () => {
     {
       change: 'other nodes',
       next: () => [nodeWithId(3), nodeWithId(4)],
-      staysOpen: false
+      staysOpen: false,
     },
     {
       change: 'other nodes with the same ids',
       next: () => [nodeWithId(1), nodeWithId(2)],
-      staysOpen: false
+      staysOpen: false,
     },
     {
       change: 'the same nodes in another order',
       next: ([first, second]) => [second, first],
-      staysOpen: true
-    }
+      staysOpen: true,
+    },
   ])(
     'keeps the gap bar open: $staysOpen, when the selection changes to $change',
     async ({ next, staysOpen }) => {
@@ -119,11 +119,11 @@ describe('TidyUpButton', () => {
       await nextTick()
 
       await waitFor(() =>
-        expect(screen.queryByRole('slider') !== null).toBe(staysOpen)
+        expect(screen.queryByRole('slider') !== null).toBe(staysOpen),
       )
       unmount()
       expect(lift.value).toBe(0)
-    }
+    },
   )
 
   it('stays open and lifted for a press on another toolbox button', async () => {
@@ -164,9 +164,9 @@ describe('TidyUpButton', () => {
           h('input', {
             role: 'slider',
             'aria-valuenow': props.modelValue[0],
-            onInput: () => emit('update:modelValue', [48])
+            onInput: () => emit('update:modelValue', [48]),
           })
-      }
+      },
     })
     const { unmount } = renderButton(false, InputSlider)
     const user = userEvent.setup()
@@ -217,10 +217,10 @@ describe('TidyUpButton', () => {
       {
         keys: '[MouseLeft>]',
         target: handle,
-        coords: { clientX: 275, clientY: 200 }
+        coords: { clientX: 275, clientY: 200 },
       },
       { target: handle, coords: { clientX: 282, clientY: 200 } },
-      { keys: '[/MouseLeft]', target: handle }
+      { keys: '[/MouseLeft]', target: handle },
     ])
 
     expect(second.pos[0] - first.pos[0] - 160).toBe(37)
@@ -274,9 +274,9 @@ describe('TidyUpButton', () => {
           h('input', {
             role: 'slider',
             'aria-valuenow': props.modelValue[0],
-            onInput: () => emit('update:modelValue', [31])
+            onInput: () => emit('update:modelValue', [31]),
           })
-      }
+      },
     })
     const { unmount } = renderButton(false, PreviewSlider)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })

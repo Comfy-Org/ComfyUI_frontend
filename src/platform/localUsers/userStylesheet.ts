@@ -16,7 +16,7 @@ function reportLoadFailure({ cause, status }: UserStylesheetLoadFailure): void {
     errorType: 'failure_loading_user_stylesheet',
     surface: 'platform',
     level: 'warning',
-    tags: { status }
+    tags: { status },
   })
 }
 
@@ -27,7 +27,7 @@ async function fetchUserStylesheet(): Promise<string | undefined> {
     if (res.status !== 200) {
       reportLoadFailure({
         cause: `Unexpected user.css response: ${res.status}`,
-        status: res.status
+        status: res.status,
       })
       return undefined
     }
@@ -63,7 +63,7 @@ function inlineStylesheet(css: string): HTMLStyleElement {
 
 /** Loads the selected user's `user.css` from their userdata directory. */
 export async function loadUserStylesheet({
-  multiUser
+  multiUser,
 }: {
   multiUser: boolean
 }): Promise<void> {

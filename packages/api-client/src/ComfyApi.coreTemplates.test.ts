@@ -7,7 +7,7 @@ function createApi() {
   const api = new ComfyApi({
     isCloud: true,
     featureFlagOverride: () => undefined,
-    onFreeMemory: () => {}
+    onFreeMemory: () => {},
   })
   vi.spyOn(api, 'fileURL').mockImplementation((route) => route)
   return api
@@ -26,7 +26,7 @@ describe('ComfyApi core template index', () => {
 
     expect(await createApi().fetchCoreWorkflowTemplates()).toEqual({
       ok: false,
-      error
+      error,
     })
   })
 
@@ -37,18 +37,18 @@ describe('ComfyApi core template index', () => {
 
     expect(await createApi().fetchCoreWorkflowTemplates('ja')).toEqual({
       ok: true,
-      templates: index
+      templates: index,
     })
   })
 
   it('returns a failure outcome when the index is not JSON', async () => {
     vi.spyOn(axios, 'get').mockResolvedValue({
       data: '<!doctype html>',
-      headers: { 'content-type': 'text/html' }
+      headers: { 'content-type': 'text/html' },
     })
 
     expect(await createApi().fetchCoreWorkflowTemplates()).toMatchObject({
-      ok: false
+      ok: false,
     })
   })
 
@@ -57,13 +57,13 @@ describe('ComfyApi core template index', () => {
       .spyOn(axios, 'get')
       .mockResolvedValueOnce({
         data: '<!doctype html>',
-        headers: { 'content-type': 'text/html' }
+        headers: { 'content-type': 'text/html' },
       })
       .mockResolvedValueOnce(jsonResponse(index))
 
     expect(await createApi().fetchCoreWorkflowTemplates('ja')).toEqual({
       ok: true,
-      templates: index
+      templates: index,
     })
     expect(get).toHaveBeenLastCalledWith('/templates/index.json')
   })
@@ -74,7 +74,7 @@ describe('ComfyApi core template index', () => {
     expect(await createApi().getCoreWorkflowTemplates()).toEqual([])
     expect(console.error).toHaveBeenCalledWith(
       'Error loading core workflow templates:',
-      expect.any(Error)
+      expect.any(Error),
     )
   })
 })

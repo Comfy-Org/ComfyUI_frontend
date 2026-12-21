@@ -1,11 +1,11 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { useEventListener } from '@vueuse/core'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import {
   copyToCanvasClipboard,
   discardCanvasCopy,
-  forgetCanvasCopy
+  forgetCanvasCopy,
 } from '@/core/graph/clipboard/canvasClipboard'
 import { t } from '@/i18n'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -16,7 +16,7 @@ import { shouldIgnoreCopyPaste } from './clipboardTarget'
 
 function writeClipboardMetadata(
   data: DataTransfer | null,
-  serialized: string
+  serialized: string,
 ): boolean {
   if (!data) return false
   try {
@@ -25,7 +25,7 @@ function writeClipboardMetadata(
   } catch (error) {
     reportError(error, {
       errorType: 'error_writing_clipboard_metadata',
-      surface: 'graph'
+      surface: 'graph',
     })
     return false
   }
@@ -50,19 +50,19 @@ export const useCopy = () => {
       const { serialized, stored } = copy
       if (serialized === undefined) {
         useToast().error(t('g.error'), {
-          description: t('clipboard.errorMessage')
+          description: t('clipboard.errorMessage'),
         })
         return
       }
       keyboardCopy = copy
       const metadataWritten = writeClipboardMetadata(
         e.clipboardData,
-        serialized
+        serialized,
       )
       if (!stored && !metadataWritten) {
         forgetCanvasCopy()
         useToast().error(t('g.error'), {
-          description: t('clipboard.errorMessage')
+          description: t('clipboard.errorMessage'),
         })
       }
       e.preventDefault()

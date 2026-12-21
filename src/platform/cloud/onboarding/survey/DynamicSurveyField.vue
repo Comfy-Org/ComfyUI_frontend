@@ -61,7 +61,7 @@
       :placeholder="
         $t(
           `cloudOnboarding.survey.options.${field.id}.otherPlaceholder`,
-          $t('cloudOnboarding.survey.otherPlaceholder')
+          $t('cloudOnboarding.survey.otherPlaceholder'),
         )
       "
       @update:model-value="onOtherChange"
@@ -92,17 +92,17 @@
 </template>
 
 <script setup lang="ts">
+import Input from '@comfyorg/design-system/input/Input'
+import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
+import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Input from '@comfyorg/design-system/input/Input'
-import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
-import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import type {
   LocalizedString,
   OnboardingSurveyField,
-  OnboardingSurveyOption
+  OnboardingSurveyOption,
 } from '@/platform/remoteConfig/types'
 
 import { OTHER_TEXT_MAX_LENGTH } from './surveySchema'
@@ -111,7 +111,7 @@ const {
   field,
   modelValue,
   otherValue,
-  errorMessage = ''
+  errorMessage = '',
 } = defineProps<{
   field: OnboardingSurveyField
   modelValue: string | string[] | undefined
@@ -139,7 +139,7 @@ const inputClass =
 const isOtherSelected = computed(() =>
   Array.isArray(modelValue)
     ? modelValue.includes('other')
-    : modelValue === 'other'
+    : modelValue === 'other',
 )
 
 const resolveLocalized = (value: LocalizedString): string => {
@@ -166,7 +166,7 @@ const onMultiChange = (value: unknown) => {
   const selected = Array.isArray(value) ? value : []
   emit(
     'update:modelValue',
-    selected.filter((v): v is string => typeof v === 'string')
+    selected.filter((v): v is string => typeof v === 'string'),
   )
 }
 const onTextChange = (value: string | number | undefined) => {

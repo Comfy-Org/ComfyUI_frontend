@@ -12,7 +12,7 @@ const RUNTIME_CONFIG = {
   projectId: 'runtime',
   storageBucket: 'runtime.appspot.com',
   messagingSenderId: '999',
-  appId: '999'
+  appId: '999',
 }
 
 async function loadFresh() {
@@ -21,14 +21,14 @@ async function loadFresh() {
     import('./firebaseIdentity'),
     import('firebase/app'),
     import('firebase/auth'),
-    import('@/platform/remoteConfig/remoteConfigStore')
+    import('@/platform/remoteConfig/remoteConfigStore'),
   ])
   return { ...identity, ...firebaseApp, ...firebaseAuth, ...remote }
 }
 
 const defaultApp = fromPartial<FirebaseApp>({
   name: '[DEFAULT]',
-  options: RUNTIME_CONFIG
+  options: RUNTIME_CONFIG,
 })
 const signedIn = fromPartial<User>({ uid: 'user-1' })
 
@@ -41,13 +41,13 @@ function expectPersistenceHierarchy(
     | 'browserSessionPersistence'
     | 'indexedDBLocalPersistence'
     | 'browserPopupRedirectResolver'
-  >
+  >,
 ) {
   expect(sdk.initializeAuth).toHaveBeenCalledWith(
     defaultApp,
     expect.objectContaining({
-      popupRedirectResolver: sdk.browserPopupRedirectResolver
-    })
+      popupRedirectResolver: sdk.browserPopupRedirectResolver,
+    }),
   )
   const persistence = vi.mocked(sdk.initializeAuth).mock.lastCall?.[1]
     ?.persistence
@@ -70,12 +70,12 @@ describe('firebaseIdentity', () => {
     const { firebaseIdentity, initializeApp, initializeAuth } = sdk
     vi.mocked(initializeApp).mockReturnValue(defaultApp)
     vi.mocked(initializeAuth).mockReturnValue(
-      fromPartial<Auth>({ currentUser: signedIn })
+      fromPartial<Auth>({ currentUser: signedIn }),
     )
     const remoteConfigStore = sdk.useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
-      false
+      false,
     )
 
     firebaseIdentity.initialize()
@@ -113,7 +113,7 @@ describe('firebaseIdentity', () => {
       const remoteConfigStore = sdk.useRemoteConfigStore()
       remoteConfigStore.acceptConfig(
         { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
-        false
+        false,
       )
       sdk.firebaseIdentity.initialize()
       const persistence = vi.mocked(sdk.initializeAuth).mock.lastCall?.[1]
@@ -160,7 +160,7 @@ describe('firebaseIdentity', () => {
       const remoteConfigStore = sdk.useRemoteConfigStore()
       remoteConfigStore.acceptConfig(
         { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
-        false
+        false,
       )
       localStorage.setItem('unrelated', 'kept')
 
@@ -193,7 +193,7 @@ describe('firebaseIdentity', () => {
 
       expect(() => firebaseIdentity.initialize()).toThrow(/remote config/)
       expect(initializeApp).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('boots on the build-time fallback config, without asserting, when the config fetch failed', async () => {
@@ -201,7 +201,7 @@ describe('firebaseIdentity', () => {
       firebaseIdentity,
       initializeApp,
       initializeAuth,
-      useRemoteConfigStore
+      useRemoteConfigStore,
     } = await loadFresh()
     vi.mocked(initializeApp).mockReturnValue(defaultApp)
     vi.mocked(initializeAuth).mockReturnValue(fromPartial<Auth>({}))
@@ -213,7 +213,7 @@ describe('firebaseIdentity', () => {
 
     expect(initializeApp).toHaveBeenCalledWith(
       expect.objectContaining({ projectId: 'dreamboothy-dev' }),
-      '[DEFAULT]'
+      '[DEFAULT]',
     )
     expect(console.error).not.toHaveBeenCalled()
   })
@@ -225,16 +225,16 @@ describe('firebaseIdentity', () => {
       getApps,
       getAuth,
       initializeApp,
-      initializeAuth
+      initializeAuth,
     } = sdk
     const remoteConfigStore = sdk.useRemoteConfigStore()
     remoteConfigStore.acceptConfig(
       { ...remoteConfigStore.config, firebase_config: RUNTIME_CONFIG },
-      false
+      false,
     )
     vi.mocked(getApps).mockReturnValue([defaultApp])
     vi.mocked(initializeAuth).mockReturnValue(
-      fromPartial<Auth>({ currentUser: signedIn })
+      fromPartial<Auth>({ currentUser: signedIn }),
     )
 
     firebaseIdentity.initialize()
