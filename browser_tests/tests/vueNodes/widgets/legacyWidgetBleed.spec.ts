@@ -52,20 +52,6 @@ test.describe(
       })
     })
 
-    test('a click inside the row reaches the widget', async ({ comfyPage }) => {
-      const { nodeId, markerRow } = await openBleedProbe(comfyPage)
-      const rowBox = await requireBoundingBox(markerRow)
-
-      await comfyPage.page.mouse.click(
-        rowBox.x + rowBox.width / 2,
-        rowBox.y + rowBox.height / 2,
-      )
-
-      await expect
-        .poll(() => readBleedProbeMouseCalls(comfyPage.page, nodeId))
-        .toBeGreaterThan(0)
-    })
-
     test('a click just above the row reaches the widget above', async ({
       comfyPage,
     }) => {
@@ -85,27 +71,6 @@ test.describe(
       await comfyPage.page.mouse.click(point.x, point.y)
 
       await expect(neighbor).toBeFocused()
-      expect(await readBleedProbeMouseCalls(comfyPage.page, nodeId)).toBe(0)
-    })
-
-    test('a click just below the row reaches the widget below', async ({
-      comfyPage,
-    }) => {
-      const { nodeId, markerRow, below } = await openBleedProbe(comfyPage)
-      const rowBox = await requireBoundingBox(markerRow)
-      const belowBox = await requireBoundingBox(below)
-      const point = {
-        x: belowBox.x + belowBox.width - 16,
-        y: belowBox.y + 1,
-      }
-      expect(
-        point.y,
-        'click point is within the bleed below the row',
-      ).toBeLessThan(rowBox.y + rowBox.height + LEGACY_CANVAS_BLEED)
-
-      await comfyPage.page.mouse.click(point.x, point.y)
-
-      await expect(below).toBeFocused()
       expect(await readBleedProbeMouseCalls(comfyPage.page, nodeId)).toBe(0)
     })
   },

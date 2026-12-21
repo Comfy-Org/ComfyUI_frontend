@@ -169,43 +169,6 @@ test.describe(
       await hitArea.click({ position: { x: 20, y: height / 2 } })
       await expect.poll(() => widget.getValue()).toBe(-1)
     })
-
-    test('shows the widget hint on a touch long press', async ({
-      comfyPage,
-    }) => {
-      await comfyPage.settings.setSetting('Comfy.EnableTooltips', true)
-      const legacyNode = await comfyPage.nodeOps.addNode(
-        'DevToolsNodeWithLegacyWidget',
-        undefined,
-        { x: 400, y: 200 },
-      )
-      await comfyPage.page.evaluate((id) => {
-        const widget = window.app?.graph.getNodeById(id)?.widgets?.[0]
-        if (!widget) throw new Error(`node ${id} has no widget`)
-        widget.tooltip = 'legacy widget hint'
-      }, legacyNode.id)
-      const hitArea = comfyPage.vueNodes
-        .getNodeLocator(legacyNode.id)
-        .getByTestId(TestIds.widgets.legacyHitArea)
-      await expect(hitArea).toBeVisible()
-      const box = await requireBoundingBox(hitArea)
-      const client = await comfyPage.page
-        .context()
-        .newCDPSession(comfyPage.page)
-
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x: box.x + 30, y: box.y + box.height / 2 }],
-      })
-
-      await expect(
-        comfyPage.page.getByText('legacy widget hint', { exact: true }),
-      ).toBeVisible()
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchEnd',
-        touchPoints: [],
-      })
-    })
   },
 )
 

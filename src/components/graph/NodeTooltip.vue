@@ -160,7 +160,8 @@ function onPointerMove(event: PointerEvent) {
   }
   hideTooltip()
 
-  if (!isCanvasSurface(event.target) || event.buttons !== 0) return
+  if (!(event.target instanceof HTMLCanvasElement) || event.buttons !== 0)
+    return
   startIdle()
 }
 

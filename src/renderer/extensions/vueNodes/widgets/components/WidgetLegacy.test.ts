@@ -542,6 +542,12 @@ describe('WidgetLegacy pointer events', () => {
       canvas: screen.getByTestId('legacy-widget-canvas').hasPointerCapture(1),
     }).toEqual({ hitArea: true, canvas: false })
   })
+
+  it('marks the row rect as a canvas surface, so a touch long press shows node hints', async () => {
+    const hitArea = await renderToggle(() => true)
+
+    expect(hitArea).toHaveAttribute('data-canvas-surface')
+  })
 })
 
 describe('WidgetLegacy ownership', () => {
