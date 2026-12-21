@@ -33,6 +33,11 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
     const node = window.LiteGraph!.createNode('test/OverdrawProbe')!
     node.pos = [400, 200]
     window.app!.graph.add(node)
+    window.app!.graph.add(
+      window.LiteGraph!.createNode('PreviewImage', undefined, {
+        pos: [800, 200],
+      }),
+    )
     return String(node.id)
   })
 
