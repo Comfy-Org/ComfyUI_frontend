@@ -20,7 +20,7 @@ function signatureOf(event: ErrorEvent): string | undefined {
 
 /** Drops an event after its signature reaches the per-page limit. */
 export function capRepeatedSentryEvent(
-  event: ErrorEvent
+  event: ErrorEvent,
 ): ErrorEvent | undefined {
   const signature = signatureOf(event)
   if (signature === undefined) return event

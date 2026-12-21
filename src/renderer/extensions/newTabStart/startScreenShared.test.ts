@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isPlainEscape,
   startScreenBox,
-  startScreenEscape
+  startScreenEscape,
 } from './startScreenShared'
 
 describe('startScreenEscape', () => {
@@ -11,7 +11,7 @@ describe('startScreenEscape', () => {
     handled: false,
     fromStartScreen: true,
     menuOpen: false,
-    modalOpen: false
+    modalOpen: false,
   }
 
   it.for([
@@ -21,9 +21,9 @@ describe('startScreenEscape', () => {
     {
       case: 'outside start screen',
       change: { fromStartScreen: false },
-      expected: 'ignore'
+      expected: 'ignore',
     },
-    { case: 'modal open', change: { modalOpen: true }, expected: 'ignore' }
+    { case: 'modal open', change: { modalOpen: true }, expected: 'ignore' },
   ])('returns $expected when $case', ({ change, expected }) => {
     expect(startScreenEscape({ ...base, ...change })).toBe(expected)
   })
@@ -32,10 +32,10 @@ describe('startScreenEscape', () => {
 describe('isPlainEscape', () => {
   it('accepts a bare Escape and rejects other keys', () => {
     expect(isPlainEscape(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(
-      true
+      true,
     )
     expect(isPlainEscape(new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(
-      false
+      false,
     )
   })
 
@@ -45,10 +45,10 @@ describe('isPlainEscape', () => {
     { name: 'Shift', init: { shiftKey: true } },
     { name: 'Ctrl', init: { ctrlKey: true } },
     { name: 'Meta', init: { metaKey: true } },
-    { name: 'Alt', init: { altKey: true } }
+    { name: 'Alt', init: { altKey: true } },
   ])('ignores Escape with $name', ({ init }) => {
     expect(
-      isPlainEscape(new KeyboardEvent('keydown', { key: 'Escape', ...init }))
+      isPlainEscape(new KeyboardEvent('keydown', { key: 'Escape', ...init })),
     ).toBe(false)
   })
 })
@@ -59,7 +59,7 @@ describe('startScreenBox', () => {
   it('covers only the canvas when no side panel is showing, and unions it when present', () => {
     expect(startScreenBox(canvas, null)).toEqual(canvas)
     expect(
-      startScreenBox(canvas, { left: 1000, top: 40, right: 1300, bottom: 800 })
+      startScreenBox(canvas, { left: 1000, top: 40, right: 1300, bottom: 800 }),
     ).toEqual({ left: 300, top: 40, right: 1300, bottom: 800 })
   })
 })

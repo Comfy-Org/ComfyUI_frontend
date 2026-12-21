@@ -5,12 +5,12 @@ import type { Component } from 'vue'
 import { computed, defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { BalanceInfo } from '@/platform/billing/composables/types'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import CurrentUserButton from './CurrentUserButton.vue'
@@ -21,7 +21,7 @@ const mockIsCloud = vi.hoisted(() => ({ value: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockIsCloud.value
-  }
+  },
 }))
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -29,7 +29,7 @@ vi.mock(import('@/platform/billing/composables/useBillingContext'))
 vi.mock(import('@/platform/workspace/composables/useWorkspaceUI'))
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/billing/composables/useBillingDialogs'))
@@ -45,24 +45,24 @@ vi.mock<unknown>(
       name: 'WorkspaceProfilePicMock',
       render() {
         return h('div', 'WorkspaceProfilePic')
-      }
-    }
-  })
+      },
+    },
+  }),
 )
 
 const CurrentUserPopoverWorkspaceStub = defineComponent({
   name: 'CurrentUserPopoverWorkspace',
   props: {
-    accountActionsOnly: Boolean
+    accountActionsOnly: Boolean,
   },
   setup(props) {
     return () =>
       h('div', [
         h('span', 'Workspace Popover Content'),
         h('button', 'Account action'),
-        props.accountActionsOnly ? h('span', 'Account Actions Only') : ''
+        props.accountActionsOnly ? h('span', 'Account Actions Only') : '',
       ])
-  }
+  },
 })
 
 // Mock the CurrentUserPopoverLegacy component
@@ -78,20 +78,20 @@ vi.mock(import('./CurrentUserPopoverLegacy.vue'), () => ({
             'button',
             {
               'data-testid': 'close-popover',
-              onClick: () => emit('close')
+              onClick: () => emit('close'),
             },
-            'Close'
-          )
+            'Close',
+          ),
         ])
-    }
-  })
+    },
+  }),
 }))
 
 describe('CurrentUserButton', () => {
   beforeEach(() => {
     useCurrentUser().isLoggedIn = computed(() => true)
     useCurrentUser().userPhotoUrl = computed(
-      () => 'https://example.com/avatar.jpg'
+      () => 'https://example.com/avatar.jpg',
     )
     useCurrentUser().userDisplayName = computed(() => 'Test User')
     useCurrentUser().userEmail = computed(() => 'test@example.com')
@@ -103,13 +103,13 @@ describe('CurrentUserButton', () => {
 
   function renderComponent(
     workspacePopover: Component = CurrentUserPopoverWorkspaceStub,
-    props: { side?: 'bottom' | 'left' | 'right' } = {}
+    props: { side?: 'bottom' | 'left' | 'right' } = {},
   ) {
     const user = userEvent.setup()
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
-      messages: { en: enMessages }
+      messages: { en: enMessages },
     })
 
     const result = render(CurrentUserButton, {
@@ -121,13 +121,13 @@ describe('CurrentUserButton', () => {
           ProfileMenuWorkspace: {
             props: ['flyoutSide'],
             template:
-              '<div :data-flyout-side="flyoutSide" data-testid="profile-menu">New Profile Menu</div>'
+              '<div :data-flyout-side="flyoutSide" data-testid="profile-menu">New Profile Menu</div>',
           },
           WorkspaceSwitcherPopover: true,
           SubscribeButton: true,
-          DeploymentSwitcher: true
-        }
-      }
+          DeploymentSwitcher: true,
+        },
+      },
     })
 
     return { user, ...result }
@@ -153,7 +153,7 @@ describe('CurrentUserButton', () => {
       useTeamWorkspaceStore().initState = 'ready'
       Object.assign(useTeamWorkspaceStore(), {
         workspaceName: `${workspaceType} workspace`,
-        isInPersonalWorkspace: workspaceType === 'personal'
+        isInPersonalWorkspace: workspaceType === 'personal',
       })
       const { user } = renderComponent(CurrentUserPopoverWorkspace)
 
@@ -167,8 +167,8 @@ describe('CurrentUserButton', () => {
 
       await waitFor(() =>
         expect(
-          screen.queryByTestId('credits-info-button')
-        ).not.toBeInTheDocument()
+          screen.queryByTestId('credits-info-button'),
+        ).not.toBeInTheDocument(),
       )
       expect(billing.fetchBalance).toHaveBeenCalledOnce()
 
@@ -176,7 +176,7 @@ describe('CurrentUserButton', () => {
 
       expect(await screen.findByText('158')).toBeInTheDocument()
       expect(billing.fetchBalance).toHaveBeenCalledTimes(2)
-    }
+    },
   )
 
   it('toggles popover on button click', async () => {
@@ -209,7 +209,7 @@ describe('CurrentUserButton', () => {
 
       expect(screen.getByText('Workspace Popover Content')).toBeInTheDocument()
       expect(screen.getByText('Account Actions Only')).toBeInTheDocument()
-    }
+    },
   )
 
   it('hides popover when closePopover is called', async () => {
@@ -231,7 +231,7 @@ describe('CurrentUserButton', () => {
     renderComponent()
     expect(screen.getByRole('img', { name: 'User Avatar' })).toHaveAttribute(
       'src',
-      'https://example.com/avatar.jpg'
+      'https://example.com/avatar.jpg',
     )
     expect(screen.queryByText('WorkspaceProfilePic')).not.toBeInTheDocument()
   })
@@ -258,16 +258,16 @@ describe('CurrentUserButton', () => {
       useTeamWorkspaceStore().initState = 'ready'
       Object.assign(useTeamWorkspaceStore(), {
         isInPersonalWorkspace: workspaceType === 'personal',
-        workspaceName: 'My Team'
+        workspaceName: 'My Team',
       })
 
       renderComponent()
 
       expect(screen.getByText('WorkspaceProfilePic')).toBeInTheDocument()
       expect(
-        screen.queryByRole('img', { name: 'User Avatar' })
+        screen.queryByRole('img', { name: 'User Avatar' }),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('sizes the workspace tile and its click target for the sidebar', () => {
@@ -279,18 +279,18 @@ describe('CurrentUserButton', () => {
     useTeamWorkspaceStore().initState = 'ready'
     Object.assign(useTeamWorkspaceStore(), {
       isInPersonalWorkspace: false,
-      workspaceName: 'My Team'
+      workspaceName: 'My Team',
     })
 
     renderComponent(CurrentUserPopoverWorkspaceStub, { side: 'right' })
 
     expect(screen.getByText('WorkspaceProfilePic')).toHaveAttribute(
       'small',
-      'true'
+      'true',
     )
     expect(screen.getByRole('button', { name: 'Current user' })).toHaveClass(
       'h-10',
-      'w-full'
+      'w-full',
     )
   })
 
@@ -319,13 +319,13 @@ describe('CurrentUserButton', () => {
     {
       flag: true,
       shown: 'New Profile Menu',
-      hidden: 'Workspace Popover Content'
+      hidden: 'Workspace Popover Content',
     },
     {
       flag: false,
       shown: 'Workspace Popover Content',
-      hidden: 'New Profile Menu'
-    }
+      hidden: 'New Profile Menu',
+    },
   ])(
     'opens the profile menu billing_new_ux_enabled=$flag picks',
     async ({ flag, shown, hidden }) => {
@@ -337,32 +337,32 @@ describe('CurrentUserButton', () => {
 
       expect(screen.getByText(shown)).toBeInTheDocument()
       expect(screen.queryByText(hidden)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
     { side: undefined, flyoutSide: 'left' },
     { side: 'right', flyoutSide: 'right' },
-    { side: 'left', flyoutSide: 'left' }
+    { side: 'left', flyoutSide: 'left' },
   ] as const)(
     'opens the menu on side=$side with flyouts toward the canvas ($flyoutSide)',
     async ({ side, flyoutSide }) => {
       vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = true
       useTeamWorkspaceStore().initState = 'ready'
       const { user } = renderComponent(CurrentUserPopoverWorkspaceStub, {
-        side
+        side,
       })
 
       await user.click(screen.getByRole('button', { name: 'Current user' }))
 
       expect(screen.getByTestId('profile-menu')).toHaveAttribute(
         'data-flyout-side',
-        flyoutSide
+        flyoutSide,
       )
       expect(screen.getByRole('dialog')).toHaveAttribute(
         'data-side',
-        side ?? 'bottom'
+        side ?? 'bottom',
       )
-    }
+    },
   )
 })

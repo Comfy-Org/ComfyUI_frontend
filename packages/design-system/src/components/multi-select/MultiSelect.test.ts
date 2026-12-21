@@ -1,22 +1,21 @@
-import { render, screen } from '@testing-library/vue'
-import type { ComponentProps } from 'vue-component-type-helpers'
+import type { MultiSelectProps } from '@comfyorg/design-system/lib/multi-select/types'
+import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { FocusScope } from 'reka-ui'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { nextTick, ref } from 'vue'
-
-import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
-import type { MultiSelectProps } from '@comfyorg/design-system/lib/multi-select/types'
+import type { ComponentProps } from 'vue-component-type-helpers'
 
 const options = [
   { name: 'Option A', value: 'a' },
   { name: 'Option B', value: 'b' },
-  { name: 'Option C', value: 'c' }
+  { name: 'Option C', value: 'c' },
 ]
 
 function renderInParent(
   multiSelectProps: Partial<ComponentProps<typeof MultiSelect>> = {},
-  modelValue: { name: string; value: string }[] = []
+  modelValue: { name: string; value: string }[] = [],
 ) {
   const parentEscapeCount = { value: 0 }
 
@@ -35,17 +34,17 @@ function renderInParent(
           emptyText: 'No results found',
           clearAllLabel: 'Clear all',
           formatSelectedCount: (count: number) => `${count} selected`,
-          ...multiSelectProps
+          ...multiSelectProps,
         },
         onEsc: () => {
           parentEscapeCount.value++
-        }
+        },
       }
-    }
+    },
   }
 
   const { unmount } = render(Parent, {
-    container: document.body.appendChild(document.createElement('div'))
+    container: document.body.appendChild(document.createElement('div')),
   })
 
   return { unmount, parentEscapeCount }
@@ -56,8 +55,8 @@ function dispatchEscape(element: Element) {
     new KeyboardEvent('keydown', {
       key: 'Escape',
       code: 'Escape',
-      bubbles: true
-    })
+      bubbles: true,
+    }),
   )
 }
 
@@ -101,7 +100,7 @@ describe('MultiSelect', () => {
         showSearchBox: enabled,
         showClearButton: enabled,
         showSelectedCount: enabled,
-        modelValue: []
+        modelValue: [],
       } satisfies MultiSelectProps & { modelValue: [] }
       render(MultiSelect, { props })
       await userEvent
@@ -110,7 +109,7 @@ describe('MultiSelect', () => {
       expect(screen.getByText('Nothing available')).toBeVisible()
       expect(screen.queryByRole('combobox')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
-    }
+    },
   )
 
   it.for(['header', 'footer'] as const)(
@@ -127,9 +126,9 @@ describe('MultiSelect', () => {
           showSearchBox: true,
           showSelectedCount: true,
           showClearButton: true,
-          actionsPlacement
+          actionsPlacement,
         },
-        [options[0], options[1]]
+        [options[0], options[1]],
       )
 
       await user.click(screen.getByRole('button', { name: 'Choisir' }))
@@ -139,17 +138,17 @@ describe('MultiSelect', () => {
       expect(screen.getByText('0 choisis')).toBeVisible()
       await user.type(
         screen.getByRole('combobox', { name: 'Rechercher' }),
-        'zzz'
+        'zzz',
       )
       expect(screen.getByText('Aucun résultat')).toBeVisible()
       unmount()
-    }
+    },
   )
 
   it('opens above a dialog already in the document', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const user = userEvent.setup()
@@ -161,7 +160,7 @@ describe('MultiSelect', () => {
     const content = findContentElement()
     expect(content).not.toBeNull()
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()
@@ -170,7 +169,7 @@ describe('MultiSelect', () => {
   it('opens above a dialog even when the caller passes its own contentStyle z-index', async () => {
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const dialog = screen.getByTestId('existing-overlay')
     const user = userEvent.setup()
@@ -182,7 +181,7 @@ describe('MultiSelect', () => {
     const content = findContentElement()
     expect(content).not.toBeNull()
     expect(dialog.compareDocumentPosition(content!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
+      Node.DOCUMENT_POSITION_FOLLOWING,
     )
 
     unmount()
@@ -249,7 +248,7 @@ describe('MultiSelect', () => {
     it('shows selected count when items are selected', () => {
       const { unmount } = renderInParent({}, [
         { name: 'Option A', value: 'a' },
-        { name: 'Option B', value: 'b' }
+        { name: 'Option B', value: 'b' },
       ])
 
       expect(screen.getByText('2')).toBeInTheDocument()
@@ -269,7 +268,7 @@ describe('MultiSelect', () => {
   it('shows selected option labels in the trigger', () => {
     const { unmount } = renderInParent({}, [
       { name: 'Option A', value: 'a' },
-      { name: 'Option B', value: 'b' }
+      { name: 'Option B', value: 'b' },
     ])
 
     expect(screen.getByText('Option A, Option B')).toBeInTheDocument()
@@ -290,14 +289,14 @@ describe('MultiSelect', () => {
       components: { MultiSelect },
       setup: () => ({
         sel: ref([options[0], options[2]]),
-        options
-      })
+        options,
+      }),
     }
 
     const { unmount } = render(Parent)
 
     expect(
-      screen.getAllByTestId('chip').map((chip) => chip.textContent.trim())
+      screen.getAllByTestId('chip').map((chip) => chip.textContent.trim()),
     ).toEqual(['Option A', 'Option C'])
     expect(screen.queryByText('Option A, Option C')).not.toBeInTheDocument()
 
@@ -314,11 +313,11 @@ describe('MultiSelect', () => {
             <MultiSelect v-model="sel" :options="options" :show-search-box="true" accessible-label="Choose options" search-label="Search" search-placeholder="Search" empty-text="No results found" clear-all-label="Clear all" :format-selected-count="count => String(count)" />
           </div>
         </FocusScope>`,
-      setup: () => ({ sel: ref([]), options })
+      setup: () => ({ sel: ref([]), options }),
     }
 
     const { unmount } = render(InTrap, {
-      container: document.body.appendChild(document.createElement('div'))
+      container: document.body.appendChild(document.createElement('div')),
     })
 
     await user.click(screen.getByRole('button'))

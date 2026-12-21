@@ -1,14 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
-import { app } from '@/scripts/app'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+import { app } from '@/scripts/app'
 
 import { useWidgetHostNode } from './useWidgetHostNode'
 
@@ -46,7 +46,7 @@ describe('useWidgetHostNode', () => {
 
     const node = scopedOwner(
       canvasNode.id,
-      createNodeLocatorId(null, locatedNode.id)
+      createNodeLocatorId(null, locatedNode.id),
     )
 
     expect(node.value).toBe(locatedNode)
@@ -127,9 +127,9 @@ describe('useWidgetHostNode', () => {
           old_node_id: 'PlacedNode',
           old_widget_ids: null,
           input_mapping: null,
-          output_mapping: null
-        }
-      }
+          output_mapping: null,
+        },
+      },
     ])
 
     const replacement = app.rootGraph.getNodeById(placed.id)

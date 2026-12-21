@@ -1,7 +1,7 @@
 export function installNodeClassWidget({
   classes,
   outputsHiddenOn,
-  testId
+  testId,
 }: {
   classes: string[]
   outputsHiddenOn: string
@@ -16,6 +16,6 @@ export function installNodeClassWidget({
       element.dataset.testid = testId
       element.textContent = node.comfyClass
       node.addDOMWidget('nodeClass', 'nodeClass', element)
-    }
+    },
   })
 }

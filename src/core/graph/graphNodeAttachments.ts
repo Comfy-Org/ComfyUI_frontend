@@ -1,7 +1,7 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ShallowRef } from 'vue'
 import { shallowRef } from 'vue'
 
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { graphNodeEvents } from '@/lib/litegraph/src/graphNodeEvents'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 

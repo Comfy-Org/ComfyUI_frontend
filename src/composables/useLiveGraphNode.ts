@@ -11,7 +11,7 @@ import { useApp } from '@/scripts/appInstance'
  * configured or the node is replaced (see {@link trackReplacement}).
  */
 export function useLiveGraphNode(
-  resolve: () => LGraphNode | null | undefined
+  resolve: () => LGraphNode | null | undefined,
 ): ComputedRef<LGraphNode | undefined> {
   const node = shallowRef<LGraphNode>()
   const configurations = shallowRef(0)
@@ -24,7 +24,7 @@ export function useLiveGraphNode(
   useEventListener(
     () => useApp().rootGraphOrUndefined?.events,
     'configured',
-    () => configurations.value++
+    () => configurations.value++,
   )
   return computed(() => node.value)
 }

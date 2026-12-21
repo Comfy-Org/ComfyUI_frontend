@@ -1,42 +1,42 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, shallowRef } from 'vue'
 
 import {
   computeGapBars,
-  detectSelectionGrid
+  detectSelectionGrid,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import type {
   GapBar,
-  LayoutBox
+  LayoutBox,
 } from '@/components/graph/selectionGrid/selectionGridLayout'
 import { useGapDragSession } from '@/components/graph/selectionGrid/useGapDragSession'
 import { useSelectionGrid } from '@/components/graph/selectionGrid/useSelectionGrid'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 vi.mock(import('@/components/graph/selectionGrid/useSelectionGrid'), {
-  spy: true
+  spy: true,
 })
 
 const row: LayoutBox[] = [
   { id: toNodeId('a'), x: 0, y: 0, width: 200, height: 100 },
   { id: toNodeId('b'), x: 230, y: 10, width: 150, height: 100 },
-  { id: toNodeId('c'), x: 400, y: 0, width: 100, height: 100 }
+  { id: toNodeId('c'), x: 400, y: 0, width: 100, height: 100 },
 ]
 
 const gridWithWideNode: LayoutBox[] = [
   { id: toNodeId('a'), x: 0, y: 0, width: 200, height: 100 },
   { id: toNodeId('b'), x: 260, y: 0, width: 120, height: 100 },
   { id: toNodeId('c'), x: 0, y: 140, width: 240, height: 100 },
-  { id: toNodeId('d'), x: 260, y: 140, width: 120, height: 100 }
+  { id: toNodeId('d'), x: 260, y: 140, width: 120, height: 100 },
 ]
 
 const nearlyTouchingGrid: LayoutBox[] = [
   { id: toNodeId('a'), x: 0, y: 0, width: 200, height: 100 },
   { id: toNodeId('b'), x: 260.4, y: 0, width: 120, height: 100 },
   { id: toNodeId('c'), x: 0, y: 140, width: 260.3, height: 100 },
-  { id: toNodeId('d'), x: 260.4, y: 140, width: 120, height: 100 }
+  { id: toNodeId('d'), x: 260.4, y: 140, width: 120, height: 100 },
 ]
 
 const firstBarOf = (boxes: LayoutBox[]): GapBar => {
@@ -58,7 +58,7 @@ const positionsOf = (boxes: LayoutBox[]) =>
 describe('useGapDragSession', () => {
   const placeBoxes = vi.fn()
   const moveBoxes = vi.fn<ReturnType<typeof useSelectionGrid>['moveBoxes']>(
-    () => true
+    () => true,
   )
   const recordUndoStep = vi.fn()
   const selectedNodes = shallowRef<LGraphNode[]>([])
@@ -84,7 +84,7 @@ describe('useGapDragSession', () => {
       },
       moveBoxes,
       recordUndoStep,
-      tidyUp: vi.fn()
+      tidyUp: vi.fn(),
     }))
     rowNodes = selectBoxes(row)
   })
@@ -106,9 +106,9 @@ describe('useGapDragSession', () => {
       [
         { id: 'a', x: 0, y: 0 },
         { id: 'b', x: 242, y: 10 },
-        { id: 'c', x: 412, y: 0 }
+        { id: 'c', x: 412, y: 0 },
       ],
-      { captureUndo: false }
+      { captureUndo: false },
     )
   })
 
@@ -140,7 +140,7 @@ describe('useGapDragSession', () => {
   it('reads a fractional gap as its whole number, so a press without a move changes nothing', () => {
     const fractionalRow = [
       { id: toNodeId('a'), x: 0, y: 0, width: 200, height: 100 },
-      { id: toNodeId('b'), x: 230.6, y: 0, width: 150, height: 100 }
+      { id: toNodeId('b'), x: 230.6, y: 0, width: 150, height: 100 },
     ]
     selectBoxes(fractionalRow)
     const session = useGapDragSession()
@@ -180,7 +180,7 @@ describe('useGapDragSession', () => {
     expect(moveBoxes).toHaveBeenCalledTimes(2)
     expect(moveBoxes.mock.calls.map(([nodes]) => nodes)).toEqual([
       rowNodes,
-      rowNodes
+      rowNodes,
     ])
   })
 
@@ -287,7 +287,7 @@ describe('useGapDragSession', () => {
       { id: toNodeId('a'), x: 0, y: 0, width: 200, height: 100 },
       { id: toNodeId('b'), x: 260.4, y: 0, width: 120, height: 100 },
       { id: toNodeId('c'), x: 0, y: 140, width: 240.3, height: 100 },
-      { id: toNodeId('d'), x: 260.4, y: 140, width: 120, height: 100 }
+      { id: toNodeId('d'), x: 260.4, y: 140, width: 120, height: 100 },
     ]
     selectBoxes(fractionalGrid)
     const session = useGapDragSession()
@@ -322,16 +322,16 @@ describe('useGapDragSession', () => {
         { id: 'a', x: 0, y: 0 },
         { id: 'b', x: 240, y: 0 },
         { id: 'c', x: 0, y: 140 },
-        { id: 'd', x: 240, y: 140 }
+        { id: 'd', x: 240, y: 140 },
       ],
-      { captureUndo: false }
+      { captureUndo: false },
     )
   })
 
   describe('nudge', () => {
     const tightRow = [
       { id: toNodeId('a'), x: 0, y: 0, width: 200, height: 100 },
-      { id: toNodeId('b'), x: 205, y: 0, width: 150, height: 100 }
+      { id: toNodeId('b'), x: 205, y: 0, width: 150, height: 100 },
     ]
 
     it('measures the gap again on each press instead of trusting the bar it is given', () => {
@@ -346,8 +346,8 @@ describe('useGapDragSession', () => {
       expect(moveBoxes.mock.calls.map(([, positions]) => positions)).toEqual([
         [
           { id: 'a', x: 0, y: 0 },
-          { id: 'b', x: 200, y: 0 }
-        ]
+          { id: 'b', x: 200, y: 0 },
+        ],
       ])
     })
 

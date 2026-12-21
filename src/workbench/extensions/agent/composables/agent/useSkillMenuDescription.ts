@@ -8,7 +8,7 @@ const HOVER_CLOSE_DELAY_MS = 150
 type DescriptionTrigger = 'hover' | 'input'
 
 export function useSkillMenuDescription(
-  activeSkill: () => SkillReferenceMetadata | undefined
+  activeSkill: () => SkillReferenceMetadata | undefined,
 ) {
   const trigger = ref<DescriptionTrigger>()
   const ready = ref(false)
@@ -23,7 +23,7 @@ export function useSkillMenuDescription(
         ready.value = true
       }, SHOW_DELAY_MS)
       onCleanup(() => clearTimeout(timer))
-    }
+    },
   )
 
   function keepOpen(): void {
@@ -33,7 +33,7 @@ export function useSkillMenuDescription(
 
   return {
     describedSkill: computed(() =>
-      ready.value && trigger.value ? activeSkill() : undefined
+      ready.value && trigger.value ? activeSkill() : undefined,
     ),
     requestDescription(source: DescriptionTrigger): void {
       keepOpen()
@@ -50,6 +50,6 @@ export function useSkillMenuDescription(
         trigger.value = undefined
       }, HOVER_CLOSE_DELAY_MS)
     },
-    keepDescriptionOpen: keepOpen
+    keepDescriptionOpen: keepOpen,
   }
 }

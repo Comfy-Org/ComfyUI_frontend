@@ -6,7 +6,7 @@ import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { app } from '@/scripts/app'
 import {
   createMockLGraph,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 import { useLiveGraphNode } from './useLiveGraphNode'
@@ -56,10 +56,10 @@ describe(useLiveGraphNode, () => {
     const replacement = createMockLGraphNode({ id: 1, graph })
     current = replacement
     graphNodeEvents.dispatch('node:attached', {
-      node: createMockLGraphNode({ id: 2, graph })
+      node: createMockLGraphNode({ id: 2, graph }),
     })
     graphNodeEvents.dispatch('node:attached', {
-      node: createMockLGraphNode({ id: 1, graph: createMockLGraph() })
+      node: createMockLGraphNode({ id: 1, graph: createMockLGraph() }),
     })
     expect(live.value).toBe(original)
 

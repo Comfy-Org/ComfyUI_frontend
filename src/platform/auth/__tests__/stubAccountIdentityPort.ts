@@ -3,7 +3,7 @@ import type { Auth, User } from 'firebase/auth'
 import {
   initializeAuth,
   onAuthStateChanged,
-  onIdTokenChanged
+  onIdTokenChanged,
 } from 'firebase/auth'
 import { vi } from 'vitest'
 
@@ -40,7 +40,7 @@ export function stubFirebaseAuthHarness() {
  */
 export function replayIdentityPort(
   currentUser: () => User | null,
-  deliver: 'microtask' | 'sync' = 'microtask'
+  deliver: 'microtask' | 'sync' = 'microtask',
 ) {
   const observers = new Set<IdentityObserver>()
   const register = (observer: IdentityObserver): (() => void) => {
@@ -70,7 +70,7 @@ export function signInFirebaseUser(mint: () => Promise<string>): void {
       const minted = await mint()
       tokenObservers.forEach((observer) => observer(user))
       return minted
-    }
+    },
   })
   vi.mocked(onAuthStateChanged).mockImplementation((_auth, observer) => {
     if (typeof observer === 'function') observer(user)

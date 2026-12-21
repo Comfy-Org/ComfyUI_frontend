@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import { registerEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
@@ -12,7 +11,7 @@ import { useAskAgentAboutNodes } from '@/workbench/extensions/agent/composables/
 import type { NodeAskInputMethod } from '@/workbench/extensions/agent/types/agentNodeAsk'
 import {
   nodeExamplePrompts,
-  nodeTraits
+  nodeTraits,
 } from '@/workbench/extensions/agent/utils/nodeExamplePrompts'
 
 const { fromWidth } = defineProps<{ fromWidth?: number }>()
@@ -45,7 +44,7 @@ onMounted(() => {
   unregisterEscapeOverride = registerEscapeOverride(handleEscapeOverride)
   if (width.value)
     requestAnimationFrame(() =>
-      requestAnimationFrame(() => (width.value = undefined))
+      requestAnimationFrame(() => (width.value = undefined)),
     )
 })
 
@@ -61,7 +60,7 @@ useEventListener(
     if (root.value && target instanceof Node && !root.value.contains(target))
       emit('close')
   },
-  true
+  true,
 )
 
 function send(question: string, inputMethod: NodeAskInputMethod): void {

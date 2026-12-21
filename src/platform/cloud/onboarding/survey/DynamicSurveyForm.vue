@@ -94,15 +94,15 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useElementSize } from '@vueuse/core'
 import { useForm } from 'vee-validate'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type {
   OnboardingSurvey,
-  OnboardingSurveyField
+  OnboardingSurveyField,
 } from '@/platform/remoteConfig/types'
 import { toTypedSchema } from '@/utils/zodTypedSchema'
 
@@ -114,7 +114,7 @@ import {
   hasNonEmptyValue,
   isOtherValue,
   prepareSurvey,
-  visibleFields
+  visibleFields,
 } from './surveySchema'
 import type { SurveyValues } from './surveySchema'
 
@@ -140,13 +140,13 @@ const introText = computed(() => {
 const liveValues = ref<SurveyValues>(buildInitialValues(preparedSurvey.value))
 
 const validationSchema = computed(() =>
-  toTypedSchema(buildZodSchema(preparedSurvey.value, liveValues.value, t))
+  toTypedSchema(buildZodSchema(preparedSurvey.value, liveValues.value, t)),
 )
 
 const { values, errors, setFieldValue, validate, resetForm } =
   useForm<SurveyValues>({
     initialValues: liveValues.value,
-    validationSchema
+    validationSchema,
   })
 
 watch(
@@ -158,11 +158,11 @@ watch(
     stepIndex.value = 0
     touched.value = new Set()
     isAdvancing.value = false
-  }
+  },
 )
 
 const visible = computed(() =>
-  visibleFields(preparedSurvey.value, values as SurveyValues)
+  visibleFields(preparedSurvey.value, values as SurveyValues),
 )
 const stepIndex = ref(0)
 const touched = ref(new Set<string>())
@@ -171,7 +171,7 @@ const isAdvancing = ref(false)
 const questionContent = useTemplateRef<HTMLElement>('questionContent')
 const { height: contentHeight } = useElementSize(questionContent)
 const animatedHeightStyle = computed(() =>
-  contentHeight.value ? { height: `${contentHeight.value}px` } : {}
+  contentHeight.value ? { height: `${contentHeight.value}px` } : {},
 )
 
 const currentField = computed(() => visible.value[stepIndex.value])
@@ -206,8 +206,8 @@ const totalSteps = computed(() => Math.max(visible.value.length, 1))
 const progressPercent = computed(() =>
   Math.max(
     100 / totalSteps.value,
-    ((stepIndex.value + 1) / totalSteps.value) * 100
-  )
+    ((stepIndex.value + 1) / totalSteps.value) * 100,
+  ),
 )
 
 const isCurrentValid = computed(() => {
@@ -269,7 +269,7 @@ const onSubmit = async () => {
   if (!result.valid) return
   emit(
     'submit',
-    buildSubmissionPayload(preparedSurvey.value, values as SurveyValues)
+    buildSubmissionPayload(preparedSurvey.value, values as SurveyValues),
   )
 }
 </script>

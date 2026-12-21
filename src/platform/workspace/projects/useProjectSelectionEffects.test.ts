@@ -5,7 +5,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { effectScope, nextTick } from 'vue'
 import type { EffectScope } from 'vue'
@@ -69,7 +69,7 @@ describe('useProjectSelectionEffects', () => {
     const startRun = (jobId: string) =>
       api.dispatchCustomEvent('execution_start', {
         prompt_id: jobId,
-        timestamp: 0
+        timestamp: 0,
       })
     startRun('old-project-job')
     expect(executionStore.activeJobId).toBe('old-project-job')
@@ -105,7 +105,7 @@ describe('useProjectSelectionEffects', () => {
   it('does not reload lists or reconnect the socket when projects are unavailable and no project is selected', async () => {
     setSelectedProjectId(undefined)
     vi.spyOn(projectsApi, 'list').mockRejectedValueOnce(
-      new WorkspaceApiError('Projects off', 403, 'projects_not_available')
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available'),
     )
 
     await useProjectsStore().load()
@@ -169,5 +169,5 @@ it.for([false, true])(
     } finally {
       scope.stop()
     }
-  }
+  },
 )

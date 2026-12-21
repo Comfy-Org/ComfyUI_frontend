@@ -1,16 +1,16 @@
+import type {
+  IBaseWidget,
+  IVideoConcatWidget,
+} from '@comfyorg/graph-model/widgets'
 import { assert, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 
 import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IVideoConcatWidget
-} from '@comfyorg/graph-model/widgets'
 import { useVideoConcatWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useVideoConcatWidget'
 
 function isVideoConcatWidget(
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): widget is IVideoConcatWidget {
   return widget.type === 'videoconcat'
 }
@@ -25,12 +25,12 @@ function buildConcat({ widgetBeforeAdding = false } = {}) {
   if (!widgetBeforeAdding) graph.add(concat)
   addAutogrow(concat, {
     input: { required: { video: ['VIDEO', {}] } },
-    prefix: 'video'
+    prefix: 'video',
   })
   const widget = useVideoConcatWidget()(concat, {
     type: 'VIDEO_CONCAT',
     name: 'order',
-    source: '0'
+    source: '0',
   })
   assert(isVideoConcatWidget(widget))
   if (widgetBeforeAdding) graph.add(concat)
@@ -65,7 +65,7 @@ describe('syncConcatOrderWithLinks', () => {
       expect(clipTitles(concat, widget.value.order ?? [])).toEqual([
         'blue',
         'red',
-        'green'
+        'green',
       ])
 
       concat.disconnectInput(slotOf(concat, '0.video0'))
@@ -75,10 +75,10 @@ describe('syncConcatOrderWithLinks', () => {
       expect(concat.inputs[1].name).toBe('0.video0')
       expect(clipTitles(concat, widget.value.order ?? [])).toEqual([
         'blue',
-        'green'
+        'green',
       ])
       expect(widget.value.order).toEqual(['video1', 'video0'])
-    }
+    },
   )
 
   it('stops following links once the node is removed', async () => {

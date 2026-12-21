@@ -11,7 +11,7 @@ const {
   rail,
   methods,
   locked = false,
-  savedPayTarget
+  savedPayTarget,
 } = defineProps<{
   rail: Extract<RailView, { kind: 'tabs' }>
   methods: readonly SavedPaymentMethod[]

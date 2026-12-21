@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { reactiveOmit } from '@vueuse/core'
 import type { CheckboxRootEmits, CheckboxRootProps } from 'reka-ui'
 import { CheckboxIndicator, CheckboxRoot, useForwardPropsEmits } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
 
 const props = defineProps<
   CheckboxRootProps & { class?: HTMLAttributes['class'] }
@@ -21,7 +20,7 @@ const forwarded = useForwardPropsEmits(reactiveOmit(props, 'class'), emits)
     :class="
       cn(
         'inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border bg-transparent text-background transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:border-foreground data-[state=checked]:bg-foreground data-[state=indeterminate]:border-foreground data-[state=indeterminate]:bg-foreground',
-        props.class
+        props.class,
       )
     "
   >
@@ -33,7 +32,7 @@ const forwarded = useForwardPropsEmits(reactiveOmit(props, 'class'), emits)
               'size-3',
               slotProps.state === 'indeterminate'
                 ? 'icon-[lucide--minus]'
-                : 'icon-[lucide--check]'
+                : 'icon-[lucide--check]',
             )
           "
         />

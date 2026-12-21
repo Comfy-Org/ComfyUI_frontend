@@ -32,7 +32,7 @@ const phase = computed(() => submitPhaseOf(page))
 const outcome = computed(() =>
   page.outcome === undefined || page.outcome.kind === 'reconciling'
     ? undefined
-    : page.outcome
+    : page.outcome,
 )
 </script>
 

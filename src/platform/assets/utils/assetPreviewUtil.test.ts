@@ -1,15 +1,14 @@
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   findOutputAsset,
   findServerPreviewUrl,
   isAssetPreviewSupported,
   persistThumbnail,
-  resolvePreviewUrl
+  resolvePreviewUrl,
 } from '@/platform/assets/utils/assetPreviewUtil'
-
 import { api } from '@/scripts/api'
 
 const mockUploadAssetFromBase64 = vi.hoisted(() => vi.fn())
@@ -20,7 +19,7 @@ const mockDistributionState = vi.hoisted(() => ({ isCloud: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return mockDistributionState.isCloud
-  }
+  },
 }))
 vi.mock(import('@/scripts/api'))
 
@@ -28,8 +27,8 @@ vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock<unknown>(import('@/platform/assets/services/assetService'), () => ({
   assetService: {
     uploadAssetFromBase64: mockUploadAssetFromBase64,
-    updateAsset: mockUpdateAsset
-  }
+    updateAsset: mockUpdateAsset,
+  },
 }))
 
 function mockFetchResponse(assets: Record<string, unknown>[]) {
@@ -42,7 +41,7 @@ function mockFetchEmpty() {
 
 function mockFetchError() {
   vi.mocked(api.fetchApi).mockResolvedValueOnce(
-    new Response(null, { status: 500 })
+    new Response(null, { status: 500 }),
   )
 }
 
@@ -51,13 +50,13 @@ const cloudAsset = {
   name: 'mesh/ComfyUI_00003_.glb',
   hash: 'c6cadcee57dd.glb',
   preview_id: null,
-  preview_url: undefined
+  preview_url: undefined,
 }
 
 const cloudAssetWithPreview = {
   ...cloudAsset,
   preview_id: 'aaaa-bbbb',
-  preview_url: '/api/view?type=output&filename=preview.png'
+  preview_url: '/api/view?type=output&filename=preview.png',
 }
 
 const localAsset = {
@@ -65,21 +64,21 @@ const localAsset = {
   name: 'ComfyUI_00081_.glb',
   preview_id: null,
   preview_url:
-    '/api/view?type=output&filename=ComfyUI_00081_.glb&subfolder=mesh'
+    '/api/view?type=output&filename=ComfyUI_00081_.glb&subfolder=mesh',
 }
 
 const localAssetWithPreview = {
   ...localAsset,
   preview_id: '3df94ee8-preview',
-  preview_url: '/api/view?type=output&filename=preview.png'
+  preview_url: '/api/view?type=output&filename=preview.png',
 }
 
 beforeEach(() => {
   vi.mocked(api.apiURL).mockImplementation(
-    (path) => `http://localhost:8188${path}`
+    (path) => `http://localhost:8188${path}`,
   )
   vi.spyOn(useAssetsStore().outputAssets, 'invalidate').mockImplementation(
-    mockInvalidateOutputAssets
+    mockInvalidateOutputAssets,
   )
 })
 
@@ -99,27 +98,27 @@ describe('resolvePreviewUrl', () => {
     {
       kind: 'a preview_url',
       asset: cloudAssetWithPreview,
-      url: 'http://localhost:8188/api/view?type=output&filename=preview.png'
+      url: 'http://localhost:8188/api/view?type=output&filename=preview.png',
     },
     {
       kind: 'a preview_id without preview_url',
       asset: { ...cloudAsset, preview_id: 'aaaa-bbbb' },
-      url: 'http://localhost:8188/assets/aaaa-bbbb/content'
+      url: 'http://localhost:8188/assets/aaaa-bbbb/content',
     },
     {
       kind: 'a job-grouped card with no preview',
       asset: {
         ...cloudAsset,
         id: 'job-1',
-        user_metadata: { jobId: 'job-1', subfolder: '', assetId: 'file-1' }
+        user_metadata: { jobId: 'job-1', subfolder: '', assetId: 'file-1' },
       },
-      url: 'http://localhost:8188/assets/file-1/content'
+      url: 'http://localhost:8188/assets/file-1/content',
     },
     {
       kind: 'an ungrouped card with no preview',
       asset: cloudAsset,
-      url: `http://localhost:8188/assets/${cloudAsset.id}/content`
-    }
+      url: `http://localhost:8188/assets/${cloudAsset.id}/content`,
+    },
   ])('resolves $kind', ({ asset, url }) => {
     expect(resolvePreviewUrl(asset)).toBe(url)
   })
@@ -133,7 +132,7 @@ describe('findOutputAsset', () => {
 
     expect(api.fetchApi).toHaveBeenCalledOnce()
     expect(vi.mocked(api.fetchApi).mock.calls[0][0]).toContain(
-      'hash=c6cadcee57dd.glb'
+      'hash=c6cadcee57dd.glb',
     )
     expect(result).toEqual(cloudAsset)
   })
@@ -159,14 +158,14 @@ describe('findOutputAsset', () => {
     const includePublic = vi
       .mocked(api.fetchApi)
       .mock.calls.map(([url]) =>
-        new URL(url, 'http://localhost').searchParams.get('include_public')
+        new URL(url, 'http://localhost').searchParams.get('include_public'),
       )
     expect(includePublic).toEqual(['false', 'false'])
   })
 
   it.for([
     { runtime: 'cloud', isCloud: true, expected: 'true' },
-    { runtime: 'local', isCloud: false, expected: null }
+    { runtime: 'local', isCloud: false, expected: null },
   ])(
     'sends capped_total=$expected on both lookups on $runtime',
     async ({ isCloud, expected }) => {
@@ -182,10 +181,10 @@ describe('findOutputAsset', () => {
       const cappedTotals = vi
         .mocked(api.fetchApi)
         .mock.calls.map(([url]) =>
-          new URL(url, 'http://localhost').searchParams.get('capped_total')
+          new URL(url, 'http://localhost').searchParams.get('capped_total'),
         )
       expect(cappedTotals).toEqual([expected, expected])
-    }
+    },
   )
 
   it('returns undefined when no asset matches', async () => {
@@ -200,7 +199,7 @@ describe('findOutputAsset', () => {
     mockFetchEmpty()
     mockFetchResponse([
       { id: '1', name: 'ComfyUI_00001_.glb_preview.png' },
-      { id: '2', name: 'ComfyUI_00001_.glb' }
+      { id: '2', name: 'ComfyUI_00001_.glb' },
     ])
 
     const result = await findOutputAsset('ComfyUI_00001_.glb')
@@ -231,7 +230,7 @@ describe('findServerPreviewUrl', () => {
 
     expect(api.apiURL).toHaveBeenCalledWith(cloudAssetWithPreview.preview_url)
     expect(result).toBe(
-      `http://localhost:8188${cloudAssetWithPreview.preview_url}`
+      `http://localhost:8188${cloudAssetWithPreview.preview_url}`,
     )
   })
 
@@ -271,10 +270,10 @@ describe('persistThumbnail', () => {
 
     expect(mockUploadAssetFromBase64).toHaveBeenCalledOnce()
     expect(mockUploadAssetFromBase64.mock.calls[0][0].name).toBe(
-      'ComfyUI_00081_.glb_preview.png'
+      'ComfyUI_00081_.glb_preview.png',
     )
     expect(mockUpdateAsset).toHaveBeenCalledWith(localAsset.id, {
-      preview_id: 'new-preview-id'
+      preview_id: 'new-preview-id',
     })
   })
 
@@ -306,7 +305,7 @@ describe('persistThumbnail', () => {
 
     const blob = new Blob(['fake-png'], { type: 'image/png' })
     await expect(
-      persistThumbnail('ComfyUI_00081_.glb', blob)
+      persistThumbnail('ComfyUI_00081_.glb', blob),
     ).resolves.toBeUndefined()
   })
 
@@ -319,10 +318,10 @@ describe('persistThumbnail', () => {
     await persistThumbnail('c6cadcee57dd.glb', blob)
 
     expect(mockUploadAssetFromBase64.mock.calls[0][0].name).toBe(
-      'mesh/ComfyUI_00003_.glb_preview.png'
+      'mesh/ComfyUI_00003_.glb_preview.png',
     )
     expect(mockUpdateAsset).toHaveBeenCalledWith(cloudAsset.id, {
-      preview_id: 'new-preview-id'
+      preview_id: 'new-preview-id',
     })
   })
 
