@@ -34,6 +34,7 @@ export interface McpSetupPlan {
   readonly link?: { readonly href: string; readonly labelKey: string }
   readonly noteKey?: string
   readonly showFallback: boolean
+  readonly showAddress?: boolean
 }
 
 interface LocalContext {
@@ -90,10 +91,10 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
       }
     case 'other':
       return {
-        action: { kind: 'copy', text: CLOUD_MCP_URL, labelKey: label },
         blocks: [],
         steps: cloudSteps(id),
         showFallback: false,
+        showAddress: true,
       }
   }
 }

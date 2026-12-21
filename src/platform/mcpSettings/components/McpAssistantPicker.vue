@@ -1,32 +1,5 @@
 <template>
   <section class="flex flex-col gap-4" data-testid="mcp-assistant-picker">
-    <p v-if="targets === 'cloud'" class="m-0 text-sm text-muted-foreground">
-      {{ $t('mcpSettings.cloud.description') }}
-    </p>
-
-    <div v-if="targets === 'cloud'" class="flex flex-col gap-2">
-      <label for="mcp-cloud-address" class="text-sm text-muted-foreground">
-        {{ $t('mcpSettings.cloud.address') }}
-      </label>
-      <InputGroup>
-        <InputGroupInput
-          id="mcp-cloud-address"
-          :model-value="CLOUD_MCP_URL"
-          readonly
-          class="font-mono"
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            data-testid="mcp-cloud-copy-address"
-            @click="copy(CLOUD_MCP_URL)"
-          >
-            <i class="icon-[lucide--copy]" aria-hidden="true" />
-            {{ $t('mcpSettings.cloud.copy') }}
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-    </div>
-
     <slot name="before-assistants" />
 
     <div class="border-t" role="separator" />
@@ -71,7 +44,7 @@
         <h4 class="m-0 text-sm font-semibold">
           {{
             $t('mcpSettings.cloud.addTo', {
-              assistant: $t(`mcpSettings.assistants.${selectedId}.name`),
+              assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
             })
           }}
         </h4>
@@ -144,6 +117,25 @@
           >{{ block.code }}</pre>
       </div>
 
+      <div
+        v-if="plan.showAddress"
+        class="flex min-w-0 items-center gap-2"
+        data-testid="mcp-cloud-address"
+      >
+        <code class="truncate font-mono text-xs text-muted-foreground">
+          {{ CLOUD_MCP_URL }}
+        </code>
+        <Button
+          variant="muted-textonly"
+          size="icon-sm"
+          :tooltip="$t('mcpSettings.cloud.copyAddress')"
+          :aria-label="$t('mcpSettings.cloud.copyAddress')"
+          @click="copy(CLOUD_MCP_URL)"
+        >
+          <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
+        </Button>
+      </div>
+
       <ol
         v-if="plan.steps.length"
         class="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground"
@@ -174,9 +166,28 @@
         <i class="icon-[lucide--external-link]" aria-hidden="true" />
       </Button>
 
-      <p v-if="plan.showFallback" class="m-0 text-xs text-muted-foreground">
-        {{ $t('mcpSettings.cloud.fallback') }}
-      </p>
+      <i18n-t
+        v-if="plan.showFallback"
+        keypath="mcpSettings.cloud.fallback"
+        tag="p"
+        class="m-0 text-xs text-muted-foreground"
+        data-testid="mcp-fallback"
+      >
+        <template #copy>
+          <Button
+            variant="link"
+            size="unset"
+            class="text-xs font-normal text-foreground underline underline-offset-2"
+            data-testid="mcp-fallback-copy"
+            @click="copy(CLOUD_MCP_URL)"
+          >
+            {{ $t('mcpSettings.cloud.copyAddressInline') }}
+          </Button>
+        </template>
+        <template #assistant>{{
+          $t(`mcpSettings.assistants.${selectedId}.name`)
+        }}</template>
+      </i18n-t>
     </Card>
   </section>
 </template>
@@ -184,10 +195,6 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import Card from '@comfyorg/design-system/card/Card'
-import InputGroup from '@comfyorg/design-system/input-group/InputGroup'
-import InputGroupAddon from '@comfyorg/design-system/input-group/InputGroupAddon'
-import InputGroupButton from '@comfyorg/design-system/input-group/InputGroupButton'
-import InputGroupInput from '@comfyorg/design-system/input-group/InputGroupInput'
 import ToggleGroup from '@comfyorg/design-system/toggle-group/ToggleGroup'
 import ToggleGroupItem from '@comfyorg/design-system/toggle-group/ToggleGroupItem'
 import { cn } from '@comfyorg/tailwind-utils'

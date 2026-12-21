@@ -8020,7 +8020,7 @@
   },
   "mcpSettings": {
     "title": "AI assistants (MCP)",
-    "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows.",
+    "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows. Comfy Cloud runs use your credits.",
     "local": {
       "toggle": "Let AI assistants use this ComfyUI",
       "statusLabel": "Status",
@@ -8062,12 +8062,12 @@
       "targetsInfo": "Which should I pick?"
     },
     "cloud": {
-      "description": "Runs on Comfy Cloud and uses your credits. Your assistant asks you to sign in with Comfy.",
-      "address": "Server address",
       "copy": "Copy",
       "chooseAssistant": "Choose your assistant",
       "addTo": "Add Comfy to {assistant}",
-      "fallback": "Didn't open? Copy the server address above and add it in your assistant's settings."
+      "fallback": "Didn't open? {copy} and add it in {assistant}'s settings.",
+      "copyAddressInline": "Copy the server address",
+      "copyAddress": "Copy server address"
     },
     "assistants": {
       "claude": {
@@ -8104,7 +8104,6 @@
       },
       "other": {
         "name": "Other",
-        "action": "Copy address",
         "step1": "Open your assistant's connector or MCP settings.",
         "step2": "Add a server and paste the address.",
         "step3": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
