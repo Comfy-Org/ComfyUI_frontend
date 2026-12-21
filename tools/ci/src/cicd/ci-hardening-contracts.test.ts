@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { assert, describe, expect, it, vi } from 'vitest'
 import { parse } from 'yaml'
@@ -186,5 +189,91 @@ describe('release-version-bump stale PR closer', () => {
       'heads/version-bump-main-20260402',
     ])
     expect(core.info).toHaveBeenCalledWith('Closed 2 stale PR(s).')
+  })
+})
+
+describe('release-version-bump input preparation', () => {
+  function prepareInputs(env: Record<string, string | undefined>) {
+    const workflow = loadWorkflow('.github/workflows/release-version-bump.yaml')
+    const run =
+      workflow.jobs['bump-version'].steps.find(
+        ({ id }) => id === 'prepared-inputs',
+      )?.run ?? ''
+    expect(run).not.toBe('')
+    const dir = mkdtempSync(join(tmpdir(), 'prepare-inputs-'))
+    const outputFile = join(dir, 'output')
+    try {
+      execFileSync('bash', ['-c', run], {
+        env: {
+          PATH: process.env.PATH,
+          RAW_VERSION_TYPE: '',
+          RAW_PRE_RELEASE: '',
+          RAW_BRANCH: '',
+          SCHEDULE: '',
+          GITHUB_OUTPUT: outputFile,
+          ...env,
+        },
+      })
+      return Object.fromEntries(
+        readFileSync(outputFile, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line): [string, string] => {
+            const separator = line.indexOf('=')
+            return [line.slice(0, separator), line.slice(separator + 1)]
+          }),
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it.for([
+    {
+      label: 'the nightly schedule',
+      env: { EVENT_NAME: 'schedule', SCHEDULE: '0 0 * * *' },
+      expected: {
+        version_type: 'patch',
+        branch_slug: 'main-nightly',
+        labels: 'Release,nightly-bump',
+      },
+    },
+    {
+      label: 'the weekly schedule',
+      env: { EVENT_NAME: 'schedule', SCHEDULE: '0 20 * * 1' },
+      expected: {
+        version_type: 'minor',
+        branch_slug: 'main',
+        labels: 'Release,weekly-release-cut',
+      },
+    },
+    {
+      label: 'a manual patch bump on main',
+      env: {
+        EVENT_NAME: 'workflow_dispatch',
+        RAW_VERSION_TYPE: 'patch',
+        RAW_BRANCH: 'main',
+      },
+      expected: {
+        version_type: 'patch',
+        branch_slug: 'main',
+        labels: 'Release',
+      },
+    },
+    {
+      label: 'a manual patch bump on a core branch',
+      env: {
+        EVENT_NAME: 'workflow_dispatch',
+        RAW_VERSION_TYPE: 'patch',
+        RAW_BRANCH: 'core/1.62',
+      },
+      expected: {
+        version_type: 'patch',
+        branch_slug: 'core-1-62',
+        labels: 'Release',
+      },
+    },
+  ])('labels only $label as nightly', ({ env, expected }) => {
+    expect(prepareInputs(env)).toMatchObject(expected)
   })
 })
