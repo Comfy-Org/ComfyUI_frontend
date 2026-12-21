@@ -1,6 +1,7 @@
 import type { JobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as distribution from '@/platform/distribution/types'
 import { useReconnectQueueRefresh } from '@/platform/queue/runtime/useReconnectQueueRefresh'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { api } from '@/scripts/api'
@@ -18,6 +19,7 @@ function makeJob(id: string, status: JobListItem['status']): JobListItem {
 }
 
 vi.mock(import('@/scripts/api'))
+vi.mock(import('@/platform/distribution/types'), { spy: true })
 
 describe('useReconnectQueueRefresh', () => {
   beforeEach(() => {
@@ -737,6 +739,33 @@ describe('useReconnectQueueRefresh', () => {
     })
 
     describe('when the server cannot say what became of a run', () => {
+      it('does not retry an unreadable Cloud job on ordinary queue updates', async () => {
+        const cloud = vi
+          .spyOn(distribution, 'isCloud', 'get')
+          .mockReturnValue(true)
+        try {
+          followRun('missing')
+          const refresh = useReconnectQueueRefresh()
+          const first = refresh()
+          await vi.runAllTimersAsync()
+          await first
+          expect(api.getJobDetail).toHaveBeenCalledTimes(2)
+
+          const queue = useQueueStore()
+          async function updateQueue(times: number) {
+            for (let i = 0; i < times; i++) await queue.update()
+          }
+          await updateQueue(6)
+          await vi.runAllTimersAsync()
+
+          expect(api.getQueue).toHaveBeenCalledTimes(7)
+          expect(api.getJobDetail).toHaveBeenCalledTimes(2)
+          expect(useExecutionStore().activeJobId).toBe('missing')
+        } finally {
+          cloud.mockRestore()
+        }
+      })
+
       it('gives up on a job detail request that never answers', async () => {
         const executionStore = useExecutionStore()
         executionStore.queuedJobs['job-0'] = { nodes: {} }
