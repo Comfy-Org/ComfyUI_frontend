@@ -57,6 +57,7 @@ describe('useAskAgentAboutJob', () => {
       async (context: AgentErrorContext, options?: AskAgentOptions) => {
         if (!consent.granted) return
         if (options?.beforeAttach && !(await options.beforeAttach())) return
+        if (!port.canAskAgent.value) return
         attached.push({
           ...context,
           workflowName:
@@ -295,14 +296,17 @@ describe('useAskAgentAboutJob', () => {
     expect(attached).toHaveLength(0)
   })
 
-  it('does not leave a half-opened job workflow behind when the new tab is opened', async () => {
+  it('finishes opening the job tab and attaches nothing when the agent turns off after the workflow is created', async () => {
     const store = useWorkflowStore()
     Object.assign(store, {
       openWorkflows: [tab('workflows/open.json', 'wf-open')],
       activeWorkflow: tab('workflows/open.json', 'wf-open'),
     })
     const temp = tab('workflows/Job job-7.json', 'wf-temp')
-    vi.mocked(store.createTemporary).mockReturnValue(temp)
+    vi.mocked(store.createTemporary).mockImplementation(() => {
+      port.canAskAgent.value = false
+      return temp
+    })
     getJobWorkflowMock.mockResolvedValue({ nodes: [] })
     vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
 
@@ -315,6 +319,8 @@ describe('useAskAgentAboutJob', () => {
       temp,
       expect.not.objectContaining({ isCurrent: expect.anything() }),
     )
+    expect(useDialogService().showErrorDialog).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
   })
 
   it('leaves the person on their tab when they back out of consent', async () => {
