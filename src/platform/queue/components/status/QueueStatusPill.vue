@@ -8,7 +8,7 @@
       aria-hidden
     />
     <div
-      class="relative z-2 flex h-9 overflow-hidden rounded-lg border border-foreground/10 bg-background shadow-md has-focus-visible:border-ring"
+      class="relative z-2 flex h-9 overflow-hidden rounded-lg border border-border/50 bg-background shadow-md has-focus-visible:border-ring"
     >
       <Button
         variant="base"

@@ -70,6 +70,8 @@ type PlanName = keyof typeof PLANS
 type Args = {
   plan: PlanName
   running: number
+  /** Slots that other members of the workspace use. */
+  teammates: number
   waiting: number
   /** Runs that wait on something a bigger plan does not fix. */
   waitingElsewhere: ('provider' | 'machine')[]
@@ -135,8 +137,10 @@ function useSimulatedRuns(args: Args) {
     for (let i = 0; i < total; i++) addRun(overrides)
   }
 
+  const slotsInUse = () => inState('running').length + args.teammates
+
   function startNext() {
-    const free = limits.value.limit - inState('running').length
+    const free = limits.value.limit - slotsInUse()
     const held = inState('waiting').filter((run) => !run.elsewhere)
     for (const run of held.slice(0, Math.max(0, free))) run.state = 'running'
   }
@@ -234,6 +238,7 @@ function useSimulatedRuns(args: Args) {
     rows,
     recents,
     inState,
+    slotsInUse,
     addRun,
     startNext,
     reset,
@@ -248,12 +253,14 @@ const meta: Meta<Args> = {
   argTypes: {
     plan: { control: 'select', options: Object.keys(PLANS) },
     running: { control: { type: 'number', min: 0, max: 40 } },
+    teammates: { control: { type: 'number', min: 0, max: 40 } },
     waiting: { control: { type: 'number', min: 0, max: 20 } },
     waitingElsewhere: { control: 'check', options: ['provider', 'machine'] },
   },
   args: {
     plan: 'Creator',
     running: 3,
+    teammates: 0,
     waiting: 2,
     waitingElsewhere: [],
     failed: 0,
@@ -291,7 +298,7 @@ const meta: Meta<Args> = {
         args.limitReported
           ? {
               ...sim.limits.value,
-              running: sim.inState('running').length,
+              running: sim.slotsInUse(),
               waiting: sim.inState('waiting').filter((run) => !run.elsewhere)
                 .length,
             }
@@ -396,18 +403,23 @@ export const OneAtATime: Story = {
 
 export const ProLimit: Story = { args: { plan: 'Pro', running: 5, waiting: 4 } }
 
-/** A member cannot change the plan, so the note says who can. */
+/** Teammates use most slots. A member cannot raise the limit, so the note says who can. */
 export const TeamMember: Story = {
-  args: { plan: 'Team member', running: 25, waiting: 3 },
+  args: { plan: 'Team member', running: 3, teammates: 22, waiting: 2 },
 }
 
 export const TeamOwner: Story = {
-  args: { plan: 'Team owner', running: 25, waiting: 4 },
+  args: { plan: 'Team owner', running: 3, teammates: 22, waiting: 2 },
 }
 
-/** No bigger plan to offer: the count and the reasons, no note. */
+/** No bigger plan to offer, so the note leads to sales. */
 export const Enterprise: Story = {
-  args: { plan: 'Enterprise', running: 40, waiting: 2 },
+  args: { plan: 'Enterprise', running: 4, teammates: 36, waiting: 2 },
+}
+
+/** Teammates hold every slot: the chip still says why nothing starts. */
+export const TeammatesUseAll: Story = {
+  args: { plan: 'Team member', running: 0, teammates: 25, waiting: 1 },
 }
 
 export const PartnerNodeLimit: Story = {

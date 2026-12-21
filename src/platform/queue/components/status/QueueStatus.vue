@@ -81,6 +81,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
+import { capacityCountKey } from '@/platform/queue/components/capacity/runCapacity'
 import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 
 import QueueStatusIdle from './QueueStatusIdle.vue'
@@ -194,7 +195,7 @@ const peekDepth = computed(() =>
 
 /** With one slot there is nothing to count, so the run's own progress shows. */
 const gaugeCapacity = computed(() =>
-  capacity && capacity.limit > 1 && running.value.length > 0 ? capacity : null,
+  capacity && capacity.limit > 1 && capacity.running > 0 ? capacity : null,
 )
 const soleProgress = computed(() =>
   running.value.length === 1 && !gaugeCapacity.value
@@ -205,8 +206,8 @@ const soleProgress = computed(() =>
 const pillLabel = computed(() => {
   if (!isActive.value && outcome) return t(`queueStatus.${outcome}`)
   if (gaugeCapacity.value)
-    return t('queue.capacity.meterLabel', {
-      running: running.value.length,
+    return t(capacityCountKey(gaugeCapacity.value), {
+      running: gaugeCapacity.value.running,
       limit: gaugeCapacity.value.limit,
     })
   if (running.value.length > 1)
@@ -216,7 +217,8 @@ const pillLabel = computed(() => {
   return t('queueStatus.waitingBadge', { count: queued.value.length })
 })
 const pillBadge = computed(() => {
-  if (running.value.length === 0 || queued.value.length === 0) return undefined
+  const labelCountsRuns = running.value.length > 0 || gaugeCapacity.value
+  if (!labelCountsRuns || queued.value.length === 0) return undefined
   return t('queueStatus.waitingBadge', {
     count: queued.value.length,
   })

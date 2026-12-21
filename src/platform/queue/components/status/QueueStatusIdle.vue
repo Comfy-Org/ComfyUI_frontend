@@ -1,7 +1,7 @@
 <template>
   <Popover v-model:open="open">
     <div
-      class="pointer-events-auto flex h-9 overflow-hidden rounded-lg border border-foreground/10 bg-background shadow-md has-focus-visible:border-ring"
+      class="pointer-events-auto flex h-9 overflow-hidden rounded-lg border border-border/50 bg-background shadow-md has-focus-visible:border-ring"
     >
       <PopoverTrigger as-child>
         <Button
@@ -25,7 +25,7 @@
       :side-offset="8"
       :collision-padding="8"
       data-testid="queue-status-idle-panel"
-      class="w-80 rounded-xl border-foreground/10 p-1.5 shadow-lg"
+      class="w-80 rounded-xl border-border/50 p-1.5 shadow-lg"
       @open-auto-focus="focusListWithoutRing"
     >
       <div

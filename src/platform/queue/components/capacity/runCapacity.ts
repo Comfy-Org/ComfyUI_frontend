@@ -11,6 +11,7 @@ export type CapacityScope = 'plan' | 'workspace' | 'partner'
 /** Parallel-run capacity as the server reports it, plus the live run counts. */
 export interface RunCapacity {
   limit: number
+  /** Runs that hold a slot; a workspace limit counts every member. */
   running: number
   waiting: number
   scope: CapacityScope
@@ -25,6 +26,13 @@ const METER_SEGMENT_LIMIT = 10
 
 export function isAtCapacity({ running, limit }: RunCapacity): boolean {
   return running >= limit
+}
+
+/** Slots of a shared limit are "in use", as most may not be the reader's runs. */
+export function capacityCountKey({ scope }: RunCapacity): string {
+  return scope === 'workspace'
+    ? 'queue.capacity.workspaceMeterLabel'
+    : 'queue.capacity.meterLabel'
 }
 
 /** Waiting runs that the offered plan would start at once. */

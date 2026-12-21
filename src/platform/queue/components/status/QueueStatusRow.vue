@@ -1,10 +1,6 @@
 <template>
   <div
-    :class="
-      cn(
-        'queue-status-row group relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden rounded-lg bg-secondary/60 pr-1.5 pl-3 transition-colors focus-within:bg-secondary/80 hover:bg-secondary/80',
-      )
-    "
+    class="queue-status-row group relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden rounded-lg bg-secondary/60 pr-1.5 pl-3 transition-colors focus-within:bg-secondary/80 hover:bg-secondary/80"
     :style="{ '--row-delay': `${delayMs}ms` }"
     :data-status="run.held ? 'held' : run.status"
     data-testid="queue-status-row"
@@ -46,7 +42,7 @@
       v-if="isFailed"
       variant="muted-textonly"
       size="sm"
-      class="h-7 shrink-0 hover:bg-background/80"
+      class="shrink-0 hover:bg-background/80"
       data-testid="queue-status-row-details"
       @click="emit('details')"
     >
@@ -55,8 +51,8 @@
     <TextTooltip v-else-if="canCancel" :text="actionTooltip" side="left">
       <Button
         variant="muted-textonly"
-        size="unset"
-        class="size-7 shrink-0 rounded-md opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+        size="icon"
+        class="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
         :aria-label="actionLabel"
         :data-action="isRunning ? 'stop' : 'remove'"
         data-testid="queue-status-row-cancel"
@@ -84,7 +80,6 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
-import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 

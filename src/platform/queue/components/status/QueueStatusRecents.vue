@@ -53,8 +53,8 @@
         <TextTooltip :text="t('queueStatus.openWorkflowTooltip')" side="top">
           <Button
             variant="muted-textonly"
-            size="unset"
-            class="size-7 shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground pointer-coarse:opacity-100"
+            size="icon"
+            class="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground pointer-coarse:opacity-100"
             :aria-label="t('queueStatus.openWorkflow', { name: result.name })"
             data-testid="queue-status-recent-workflow"
             @click="emit('openWorkflow', result.job)"
@@ -75,7 +75,7 @@
       <Button
         variant="muted-textonly"
         size="sm"
-        class="h-7 gap-1.5 hover:text-foreground"
+        class="gap-1.5 hover:text-foreground"
         data-testid="queue-status-go-history"
         @click="emit('history')"
       >

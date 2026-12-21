@@ -7,7 +7,7 @@
         'relative flex w-full gap-3 rounded-lg border p-3',
         sells
           ? 'border-credit/40 bg-credit/10'
-          : 'border-foreground/10 bg-secondary/50',
+          : 'border-border/50 bg-secondary/50',
       )
     "
     :data-kind="state"

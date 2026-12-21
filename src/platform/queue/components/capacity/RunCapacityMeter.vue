@@ -24,7 +24,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RunCapacity } from './runCapacity'
-import { isAtCapacity } from './runCapacity'
+import { capacityCountKey, isAtCapacity } from './runCapacity'
 import RunCapacityGauge from './RunCapacityGauge.vue'
 
 const { capacity, queued } = defineProps<{
@@ -42,7 +42,7 @@ const label = computed(() => {
   const counts = { running: capacity.running, limit: capacity.limit }
   if (capacity.limit === 1 && capacity.running <= 1)
     return t('queue.capacity.oneAtATime')
-  return t('queue.capacity.meterLabel', counts)
+  return t(capacityCountKey(capacity), counts)
 })
 
 const waitingCount = computed(() => queued ?? capacity.waiting)

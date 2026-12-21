@@ -5,7 +5,23 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
 import type { RunCapacity, WaitReason } from './runCapacity'
 
-type CapacityLimit = Pick<RunCapacity, 'limit' | 'scope' | 'offer' | 'waiting'>
+type CapacityLimit = Pick<
+  RunCapacity,
+  'limit' | 'scope' | 'offer' | 'waiting'
+> & {
+  /** Runs of every member, for a limit the workspace shares. */
+  workspaceRunning?: number
+}
+
+/** Null for a shared limit without its total: own runs alone would mislead. */
+export function toRunCapacity(
+  { workspaceRunning, ...limit }: CapacityLimit,
+  ownRunning: number,
+): RunCapacity | null {
+  if (limit.scope !== 'workspace') return { ...limit, running: ownRunning }
+  if (workspaceRunning === undefined) return null
+  return { ...limit, running: Math.max(workspaceRunning, ownRunning) }
+}
 
 /** Parallel-run capacity, with limit-held runs counted by Cloud, or null until it reports them. */
 export function useRunCapacity() {
@@ -17,11 +33,7 @@ export function useRunCapacity() {
 
   return computed<RunCapacity | null>(() => {
     const limit = reported.at(0)
-    if (!limit) return null
-    return {
-      ...limit,
-      running: queueStore.runningTasks.length,
-    }
+    return limit ? toRunCapacity(limit, queueStore.runningTasks.length) : null
   })
 }
 

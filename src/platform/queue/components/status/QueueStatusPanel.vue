@@ -2,7 +2,7 @@
   <div
     :class="
       cn(
-        'absolute z-50 flex w-88 max-w-[calc(100vw-4.5rem)] flex-col rounded-xl border border-foreground/10 bg-background p-1.5 shadow-lg',
+        'absolute z-50 flex w-88 max-w-[calc(100vw-4.5rem)] flex-col rounded-xl border border-border/50 bg-background p-1.5 shadow-lg',
         above ? 'bottom-full mb-1.5' : 'top-full mt-1.5',
         alignStart ? 'left-0' : 'right-0',
       )
@@ -127,5 +127,5 @@ const activeCount = computed(
   () => rows.filter((run) => run.status !== 'failed').length,
 )
 const hasBulkActions = computed(() => canCancel && activeCount.value > 1)
-const footerButtonClass = 'h-7 gap-1.5 hover:text-foreground'
+const footerButtonClass = 'gap-1.5 hover:text-foreground'
 </script>

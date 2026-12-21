@@ -57,6 +57,24 @@ describe('QueueStatus', () => {
     expect(chip()).toHaveTextContent('1 waiting')
   })
 
+  it('counts the slots of the whole workspace on a shared limit', () => {
+    renderStatus({
+      rows: [run('a', 'running'), run('b', 'queued')],
+      capacity: { ...capacity(25, 25), scope: 'workspace' },
+    })
+    expect(chip()).toHaveTextContent('25 of 25 in use')
+    expect(chip()).toHaveTextContent('1 waiting')
+  })
+
+  it('shows a workspace limit that only teammates fill', () => {
+    renderStatus({
+      rows: [run('a', 'queued')],
+      capacity: { ...capacity(25, 25), scope: 'workspace' },
+    })
+    expect(chip()).toHaveTextContent('25 of 25 in use')
+    expect(chip()).toHaveTextContent('1 waiting')
+  })
+
   it('only counts the runs while no limit is reported', () => {
     renderStatus({
       rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],
