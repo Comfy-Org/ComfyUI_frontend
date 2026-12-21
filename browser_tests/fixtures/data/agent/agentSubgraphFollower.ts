@@ -343,6 +343,37 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
   ).initialSync()
 }
 
+export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
+export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
+
+export function agentSubgraphDocOnlyInputFrames(): {
+  initial: HostFrame[]
+  valuesEdit: HostFrame
+} {
+  const workflow = structuredClone(subgraphWorkflow)
+  const definition = workflow.definitions.subgraphs[0]
+  const seedInput = definition.inputs.find((input) => input.name === 'seed')
+  if (!seedInput) throw new Error('Subgraph definition fixture is missing seed')
+  definition.inputs.splice(1, 0, {
+    ...seedInput,
+    id: 'c3e1d0a4-6f2b-4b8e-9a51-0d6f3b7e2a19',
+    name: 'noise_seed',
+    linkIds: [],
+  })
+  const hostDoc = new HostDoc(
+    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+    workflow,
+    catalog,
+  )
+  const initial = hostDoc.initialSync()
+  const valuesEdit = hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
+    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+    7,
+    AGENT_SUBGRAPH_DOC_ONLY_SEED,
+  ])
+  return { initial, valuesEdit }
+}
+
 export const AGENT_STALE_ROOT_SOURCE_ID = 40
 
 /**
