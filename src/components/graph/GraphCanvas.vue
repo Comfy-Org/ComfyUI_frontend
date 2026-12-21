@@ -69,7 +69,7 @@
             ? 'topbar-workflow-tabs'
             : 'topbar-project-switcher'
         "
-        class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center border-b border-border/50 bg-background shadow-md"
+        class="workflow-tabs-container pointer-events-auto relative flex h-(--workflow-tabs-height) w-full items-center bg-background"
       >
         <div
           v-if="menuInTopbarCorner"
@@ -94,8 +94,13 @@
         >
           <ComfyMenuButton tooltip-side="bottom" />
         </div>
-        <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
-        <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        <div
+          data-testid="topbar-tab-bar-divider"
+          class="flex h-full min-w-0 flex-1 items-center border-b border-border/50 shadow-md"
+        >
+          <ProjectSwitcher :show-divider="workflowTabsPosition === 'Topbar'" />
+          <WorkflowTabs v-if="workflowTabsPosition === 'Topbar'" />
+        </div>
       </div>
     </template>
     <template #side-toolbar>
