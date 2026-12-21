@@ -42,6 +42,7 @@ const test = base.extend<{ repo: ReturnType<typeof createRepo> }>({
     repo.git('init', '-q')
     repo.git('config', 'user.name', 'Hook test')
     repo.git('config', 'user.email', 'hook@test.invalid')
+    repo.git('config', 'commit.gpgsign', 'false')
     repo.git('config', 'core.hooksPath', '/dev/null')
     await use(repo)
   },
