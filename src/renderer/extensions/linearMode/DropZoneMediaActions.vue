@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import ImageLightbox from '@comfyorg/design-system/media/ImageLightbox'
+import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 const { mediaUrl, label, onMaskEdit } = defineProps<{
   mediaUrl: string

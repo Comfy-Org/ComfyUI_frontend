@@ -8,7 +8,7 @@ import './vitest.network.setup'
 
 import {
   safeLocalStorage,
-  safeSessionStorage
+  safeSessionStorage,
 } from '@/base/storage/safeStorage'
 import { clearRegisteredLiteGraphTypes } from '@/lib/litegraph/src/litegraphInstance'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
@@ -26,8 +26,8 @@ function testRuntimeConfig(): Window['__CONFIG__'] {
       projectId: 'test',
       storageBucket: 'test.appspot.com',
       messagingSenderId: '123',
-      appId: '123'
-    }
+      appId: '123',
+    },
   }
 }
 
@@ -41,7 +41,7 @@ beforeEach(({ task }) => {
       throw new Error(
         'Frontend setup shares Pinia, timers, and DOM state. ' +
           'Keep this test and its ancestor suites sequential, or move it to ' +
-          'a project with test-owned fixtures and no frontend setup.'
+          'a project with test-owned fixtures and no frontend setup.',
       )
     }
   }
@@ -66,7 +66,7 @@ afterEach(() => {
 // but not awaited here: the app module's import tree includes `useApp()`
 // callers, so awaiting it inside this factory would deadlock on itself.
 const appBridge = vi.hoisted(() => ({
-  loading: undefined as Promise<unknown> | undefined
+  loading: undefined as Promise<unknown> | undefined,
 }))
 vi.mock('@/scripts/appInstance', () => {
   let appModule: typeof import('@/scripts/app') | undefined
@@ -77,7 +77,7 @@ vi.mock('@/scripts/appInstance', () => {
     useApp: () => {
       if (!appModule) throw new Error('@/scripts/app is still loading')
       return appModule.app
-    }
+    },
   }
 })
 // Settle before vitest.timer.setup.ts resets the document so the app's DOM
@@ -136,6 +136,6 @@ globalThis.Worker = vi.fn(function () {
     terminate: vi.fn(),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn()
+    dispatchEvent: vi.fn(),
   }
 })

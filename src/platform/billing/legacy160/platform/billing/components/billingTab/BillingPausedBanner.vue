@@ -20,7 +20,7 @@
         {{
           invoiceAmount
             ? $t('workspacePanel.billingStatus.paused.invoiceBody', {
-                amount: invoiceAmount
+                amount: invoiceAmount,
               })
             : $t(paused.bodyKey)
         }}
@@ -45,7 +45,7 @@ import { computed } from 'vue'
 import PaymentRecoveryActions from '@/platform/billing/components/PaymentRecoveryActions.vue'
 import {
   pausedBannerCopy,
-  usePausedBanner
+  usePausedBanner,
 } from '@/platform/billing/composables/usePausedBanner'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 
@@ -57,7 +57,7 @@ const { isPaused } = usePausedBanner()
 const paused = computed(() => pausedBannerCopy(canManageBilling))
 const { reportShownWhile, payInvoiceAmount } = usePaymentRecoveryDialog()
 const invoiceAmount = computed(() =>
-  paused.value.action === 'updatePayment' ? payInvoiceAmount.value : null
+  paused.value.action === 'updatePayment' ? payInvoiceAmount.value : null,
 )
 reportShownWhile('billing_tab_banner', isPaused)
 </script>

@@ -1,17 +1,18 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
+
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 
 test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
   test.use({
-    initialSettings: { 'Comfy.Workflow.Persist': true }
+    initialSettings: { 'Comfy.Workflow.Persist': true },
   })
 
   test('keeps saving drafts for many tabs while localStorage is nearly full', async ({
-    comfyPage
+    comfyPage,
   }) => {
     test.setTimeout(90_000)
     const topbar = comfyPage.menu.topbar
@@ -43,7 +44,7 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
 
     await test.step('open 40 unsaved workflows', async () => {
       await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
-        fileName: 'quota-scale-edit'
+        fileName: 'quota-scale-edit',
       })
       await page
         .getByRole('textbox', { name: 'text', exact: true })
@@ -52,7 +53,7 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
       await comfyPage.workflow.switchToTab('quota-scale-edit')
       await expect
         .poll(() => comfyPage.workflow.getDraftWorkflows(), {
-          timeout: 20_000
+          timeout: 20_000,
         })
         .toHaveLength(40)
       tabNames = await topbar.getTabNames()
@@ -62,8 +63,8 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
     await test.step('payloads are in IndexedDB, not localStorage', async () => {
       const localPayloadKeys = await page.evaluate(() =>
         Object.keys(localStorage).filter((key) =>
-          key.startsWith('Comfy.Workflow.Draft.')
-        )
+          key.startsWith('Comfy.Workflow.Draft.'),
+        ),
       )
       expect(localPayloadKeys).toEqual([])
     })
@@ -73,15 +74,15 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
       await expect.poll(() => topbar.getTabNames()).toEqual(tabNames)
       await comfyPage.workflow.switchToTab('quota-scale-edit')
       await expect(
-        page.getByRole('textbox', { name: 'text', exact: true })
+        page.getByRole('textbox', { name: 'text', exact: true }),
       ).toHaveValue(
-        'An edited prompt survives forty tabs and a full localStorage.'
+        'An edited prompt survives forty tabs and a full localStorage.',
       )
     })
   })
 
   test('moves drafts written by an older build out of localStorage', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     const legacyPath = 'workflows/Legacy draft.json'
@@ -91,9 +92,9 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
         await comfyPage.workflow.loadWorkflow('widgets/multiline_single_node', {
           nodes: {
             1: {
-              widgets_values: ['A recognizable prompt from the legacy draft.']
-            }
-          }
+              widgets_values: ['A recognizable prompt from the legacy draft.'],
+            },
+          },
         })
         await comfyPage.menu.topbar.openBlankWorkflows(1)
         await comfyPage.workflow.switchToTab('multiline_single_node')
@@ -102,7 +103,7 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
         return await page.evaluate(
           ({ path, draftKey }) => {
             const indexKey = Object.keys(localStorage).find((key) =>
-              key.startsWith('Comfy.Workflow.DraftIndex.v3:')
+              key.startsWith('Comfy.Workflow.DraftIndex.v3:'),
             )
             if (!indexKey) throw new Error('no IndexedDB-backed draft index')
             const scope = indexKey.slice('Comfy.Workflow.DraftIndex.v3:'.length)
@@ -111,8 +112,8 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
               `Comfy.Workflow.Draft.v2:${scope}:${draftKey}`,
               JSON.stringify({
                 data: JSON.stringify(window.app!.graph.serialize()),
-                updatedAt
-              })
+                updatedAt,
+              }),
             )
             localStorage.setItem(
               `Comfy.Workflow.DraftIndex.v2:${scope}`,
@@ -125,14 +126,14 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
                     path,
                     name: 'Legacy draft',
                     isTemporary: true,
-                    updatedAt
-                  }
-                }
-              })
+                    updatedAt,
+                  },
+                },
+              }),
             )
             return { scope, draftKey }
           },
-          { path: legacyPath, draftKey: hashPath(legacyPath) }
+          { path: legacyPath, draftKey: hashPath(legacyPath) },
         )
       })
 
@@ -144,24 +145,24 @@ test.describe('Workflow drafts in IndexedDB', { tag: ['@slow'] }, () => {
       await expect
         .poll(async () =>
           (await readPersistedDraftPayloads(page)).find(
-            ({ id }) => id === `${seeded.scope}:${seeded.draftKey}`
-          )
+            ({ id }) => id === `${seeded.scope}:${seeded.draftKey}`,
+          ),
         )
         .toMatchObject({
           payload: {
             data: expect.stringContaining(
-              'A recognizable prompt from the legacy draft.'
-            )
-          }
+              'A recognizable prompt from the legacy draft.',
+            ),
+          },
         })
       const storage = await page.evaluate((scope) => {
         return {
           legacyKeys: Object.keys(localStorage).filter(
             (key) =>
               key.startsWith('Comfy.Workflow.Draft.v2:') ||
-              key.startsWith('Comfy.Workflow.DraftIndex.v2:')
+              key.startsWith('Comfy.Workflow.DraftIndex.v2:'),
           ),
-          index: localStorage.getItem(`Comfy.Workflow.DraftIndex.v3:${scope}`)
+          index: localStorage.getItem(`Comfy.Workflow.DraftIndex.v3:${scope}`),
         }
       }, seeded.scope)
       expect(storage.legacyKeys).toEqual([])

@@ -1,11 +1,10 @@
-import { render, screen, within } from '@testing-library/vue'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
 import { createSharedComposable } from '@vueuse/core'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, onScopeDispose, ref } from 'vue'
-
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 
 import { i18n } from '@/i18n'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
@@ -23,12 +22,12 @@ const workspaceRefusal: OwnerBudgetRefusal = {
   spentCredits: 5000,
   limitCredits: 5000,
   resetsAt: '2026-12-15T12:00:00Z',
-  otherBudgets: []
+  otherBudgets: [],
 }
 
 function serveCanSetBudgets(granted: () => boolean) {
   vi.mocked(useBillingCapabilities()).canSetBudgets = computed(() =>
-    receiveServerFact('can_set_budgets', granted())
+    receiveServerFact('can_set_budgets', granted()),
   )
 }
 
@@ -36,15 +35,15 @@ function renderDialog(
   refusal: OwnerBudgetRefusal,
   onClose = vi.fn(),
   canSetBudgets = true,
-  heldJob = false
+  heldJob = false,
 ) {
   serveCanSetBudgets(() => canSetBudgets)
   return {
     onClose,
     ...render(OwnerBudgetRefusalDialog, {
       props: { refusal, onClose, heldJob },
-      global: { plugins: [i18n] }
-    })
+      global: { plugins: [i18n] },
+    }),
   }
 }
 
@@ -81,33 +80,33 @@ describe('OwnerBudgetRefusalDialog', () => {
         reason: 'workspace_cap_exceeded',
         view: 'owner',
         has_reset_date: true,
-        can_set_budgets: served
+        can_set_budgets: served,
       })
-    }
+    },
   )
 
   it('names the amounts and the reset date the Owner was served', () => {
     renderDialog(workspaceRefusal)
 
     expect(
-      screen.getByRole('heading', { name: "Your workflow didn't run" })
+      screen.getByRole('heading', { name: "Your workflow didn't run" }),
     ).toBeVisible()
     expect(
       screen.getByText(
-        "This workspace has used its budget: 5,000 of 5,000 credits this month. Raise the budget to run now, or wait until Dec 15. Jobs that are already running may also stop if they need more of this budget. Buying credits doesn't raise a budget."
-      )
+        "This workspace has used its budget: 5,000 of 5,000 credits this month. Raise the budget to run now, or wait until Dec 15. Jobs that are already running may also stop if they need more of this budget. Buying credits doesn't raise a budget.",
+      ),
     ).toBeVisible()
   })
 
   it.for([
     [
       true,
-      "This job's API key has used its budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15."
+      "This job's API key has used its budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15.",
     ],
     [
       false,
-      "This job's API key has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15."
-    ]
+      "This job's API key has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15.",
+    ],
   ] as const)(
     "words a held job's API key cap as that job's, can_set_budgets %s",
     ([canSetBudgets, sentence]) => {
@@ -115,39 +114,39 @@ describe('OwnerBudgetRefusalDialog', () => {
         { ...workspaceRefusal, cap: 'apiKey' },
         vi.fn(),
         canSetBudgets,
-        true
+        true,
       )
 
       expect(
-        screen.getByRole('heading', { name: 'This job is still on hold' })
+        screen.getByRole('heading', { name: 'This job is still on hold' }),
       ).toBeVisible()
       expect(screen.getByText(sentence, { exact: false })).toBeVisible()
-    }
+    },
   )
 
   it('keeps the run refusal wording when a run is refused', () => {
     renderDialog({ ...workspaceRefusal, cap: 'apiKey' })
 
     expect(
-      screen.getByRole('heading', { name: "Your workflow didn't run" })
+      screen.getByRole('heading', { name: "Your workflow didn't run" }),
     ).toBeVisible()
     expect(
       screen.getByText(
         "The API key you're using has used its budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15.",
-        { exact: false }
-      )
+        { exact: false },
+      ),
     ).toBeVisible()
   })
 
   it.for([
     [
       'user',
-      "You've used your budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15."
+      "You've used your budget: 5,000 of 5,000 credits this month. Raise it to run now, or wait until Dec 15.",
     ],
     [
       'deployment',
-      "This deployment has used its budget: 5,000 of 5,000 credits this month, so it's paused. Raise the budget, then start the deployment again."
-    ]
+      "This deployment has used its budget: 5,000 of 5,000 credits this month, so it's paused. Raise the budget, then start the deployment again.",
+    ],
   ] as const)('words the %s cap for the Owner', ([cap, sentence]) => {
     renderDialog({ ...workspaceRefusal, cap })
 
@@ -174,7 +173,7 @@ describe('OwnerBudgetRefusalDialog', () => {
     const link = screen.getByRole('link', { name: 'Raise budget' })
     link.addEventListener('click', (event) => event.preventDefault())
     const correlationId = new URL(
-      link.getAttribute('href') ?? ''
+      link.getAttribute('href') ?? '',
     ).searchParams.get('correlation_id')
 
     await userEvent.click(link)
@@ -185,7 +184,7 @@ describe('OwnerBudgetRefusalDialog', () => {
       stage: 'opened',
       outcome: 'pending',
       correlation_id: correlationId,
-      target: 'budgets'
+      target: 'budgets',
     })
   })
 
@@ -203,11 +202,11 @@ describe('OwnerBudgetRefusalDialog', () => {
     const { trackBillingEvent } = renderDialogRecordingLaterEvents({
       ...workspaceRefusal,
       otherBudgets: [
-        { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 }
-      ]
+        { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 },
+      ],
     })
     const toggle = screen.getByRole('button', {
-      name: 'View 1 more budget at its limit'
+      name: 'View 1 more budget at its limit',
     })
 
     await userEvent.click(toggle)
@@ -217,7 +216,7 @@ describe('OwnerBudgetRefusalDialog', () => {
       operation: 'budget_refusal',
       stage: 'other_budgets_expanded',
       outcome: 'pending',
-      reason: 'workspace_cap_exceeded'
+      reason: 'workspace_cap_exceeded',
     })
   })
 
@@ -232,18 +231,18 @@ describe('OwnerBudgetRefusalDialog', () => {
       ...workspaceRefusal,
       otherBudgets: [
         { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 },
-        { scopeKind: 'api_key', spentCredits: 300, limitCredits: 250 }
-      ]
+        { scopeKind: 'api_key', spentCredits: 300, limitCredits: 250 },
+      ],
     })
     const toggle = screen.getByRole('button', {
-      name: 'View 2 more budgets at their limit'
+      name: 'View 2 more budgets at their limit',
     })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByText('Member')).toBeNull()
     expect(
       screen.queryByText("Buying credits doesn't raise a budget.", {
-        exact: false
-      })
+        exact: false,
+      }),
     ).toBeNull()
 
     await userEvent.click(toggle)
@@ -262,12 +261,12 @@ describe('OwnerBudgetRefusalDialog', () => {
     renderDialog({
       ...workspaceRefusal,
       otherBudgets: [
-        { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 }
-      ]
+        { scopeKind: 'member', spentCredits: 1200, limitCredits: 1000 },
+      ],
     })
 
     expect(
-      screen.getByRole('button', { name: 'View 1 more budget at its limit' })
+      screen.getByRole('button', { name: 'View 1 more budget at its limit' }),
     ).toBeVisible()
   })
 
@@ -287,37 +286,37 @@ describe('OwnerBudgetRefusalDialog', () => {
       refusal: {
         ...workspaceRefusal,
         spentCredits: 9000,
-        limitCredits: 9000
-      }
+        limitCredits: 9000,
+      },
     })
 
     expect(
       screen.getByText('This workspace has used its budget: 9,000 of 9,000', {
-        exact: false
-      })
+        exact: false,
+      }),
     ).toBeVisible()
     expect(
-      screen.queryByText("You've used your budget", { exact: false })
+      screen.queryByText("You've used your budget", { exact: false }),
     ).toBeNull()
   })
 
   it.for([
     [
       'workspace',
-      'This workspace has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15.'
+      'This workspace has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15.',
     ],
     [
       'user',
-      "You've used your budget: 5,000 of 5,000 credits this month. You can run again on Dec 15."
+      "You've used your budget: 5,000 of 5,000 credits this month. You can run again on Dec 15.",
     ],
     [
       'apiKey',
-      "The API key you're using has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15."
+      "The API key you're using has used its budget: 5,000 of 5,000 credits this month. It can run again on Dec 15.",
     ],
     [
       'deployment',
-      "This deployment has used its budget: 5,000 of 5,000 credits this month, so it's paused. Start it again on Dec 15."
-    ]
+      "This deployment has used its budget: 5,000 of 5,000 credits this month, so it's paused. Start it again on Dec 15.",
+    ],
   ] as const)(
     'offers no Raise budget for the %s cap when Cloud serves can_set_budgets false',
     ([cap, sentence]) => {
@@ -326,7 +325,7 @@ describe('OwnerBudgetRefusalDialog', () => {
       expect(screen.getByText(sentence, { exact: false })).toBeVisible()
       expect(screen.queryByRole('link', { name: 'Raise budget' })).toBeNull()
       expect(screen.queryByText(/Raise/)).toBeNull()
-    }
+    },
   )
 
   it('offers Raise budget once Cloud grants can_set_budgets while the dialog is open', async () => {
@@ -334,17 +333,17 @@ describe('OwnerBudgetRefusalDialog', () => {
     serveCanSetBudgets(() => granted.value)
     render(OwnerBudgetRefusalDialog, {
       props: { refusal: workspaceRefusal, onClose: vi.fn() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(screen.queryByRole('link', { name: 'Raise budget' })).toBeNull()
 
     granted.value = true
 
     expect(
-      await screen.findByRole('link', { name: 'Raise budget' })
+      await screen.findByRole('link', { name: 'Raise budget' }),
     ).toBeVisible()
     expect(
-      screen.getByText('Raise the budget to run now', { exact: false })
+      screen.getByText('Raise the budget to run now', { exact: false }),
     ).toBeVisible()
   })
 
@@ -355,11 +354,11 @@ describe('OwnerBudgetRefusalDialog', () => {
       createSharedComposable(() => {
         onScopeDispose(released)
         return sharedCapabilities
-      })
+      }),
     )
     const { unmount } = render(OwnerBudgetRefusalDialog, {
       props: { refusal: workspaceRefusal, onClose: vi.fn() },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(released).not.toHaveBeenCalled()
 

@@ -1,11 +1,11 @@
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 import { createNodeRankedSearch } from '@/platform/searchRanking/nodeRankedSearch'
 import type {
   OptionFilterWithValue,
-  RankedSearch
+  RankedSearch,
 } from '@/platform/searchRanking/rankedSearch'
 import { OptionFilter } from '@/platform/searchRanking/rankedSearch'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 export class NodeSearchService {
   public readonly nodeSearch: RankedSearch<ComfyNodeDefImpl>
@@ -17,35 +17,35 @@ export class NodeSearchService {
   constructor(data: ComfyNodeDefImpl[]) {
     this.nodeSearch = createNodeRankedSearch(
       data,
-      () => useNodeFrequencyStore().nodeFrequencyLookup
+      () => useNodeFrequencyStore().nodeFrequencyLookup,
     )
 
     this.inputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'input',
       name: 'Input Type',
       invokeSequence: 'i',
-      getItemOptions: (node) => node.inputTypes
+      getItemOptions: (node) => node.inputTypes,
     })
 
     this.outputTypeFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'output',
       name: 'Output Type',
       invokeSequence: 'o',
-      getItemOptions: (node) => node.outputTypes
+      getItemOptions: (node) => node.outputTypes,
     })
 
     this.nodeCategoryFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'category',
       name: 'Category',
       invokeSequence: 'c',
-      getItemOptions: (node) => [node.category]
+      getItemOptions: (node) => [node.category],
     })
 
     this.nodeSourceFilter = new OptionFilter<ComfyNodeDefImpl>(data, {
       id: 'source',
       name: 'Source',
       invokeSequence: 's',
-      getItemOptions: (node) => [node.nodeSource.displayText]
+      getItemOptions: (node) => [node.nodeSource.displayText],
     })
   }
 
@@ -55,13 +55,13 @@ export class NodeSearchService {
     options?: { limit?: number },
     extraOptions: {
       matchWildcards?: boolean
-    } = {}
+    } = {},
   ): ComfyNodeDefImpl[] {
     const { matchWildcards = true } = extraOptions
     const wildcard = matchWildcards ? '*' : undefined
     const matchedNodes = this.nodeSearch.search(
       query,
-      filters.length ? undefined : options?.limit
+      filters.length ? undefined : options?.limit,
     )
 
     const results = matchedNodes.filter((node) => {
@@ -80,7 +80,7 @@ export class NodeSearchService {
               const { filterDef, value } = filterAndValue
               return filterDef.matches(node, value, { wildcard })
             })
-          })
+          }),
       )
     }
 
@@ -92,7 +92,7 @@ export class NodeSearchService {
       this.inputTypeFilter,
       this.outputTypeFilter,
       this.nodeCategoryFilter,
-      this.nodeSourceFilter
+      this.nodeSourceFilter,
     ]
   }
 }

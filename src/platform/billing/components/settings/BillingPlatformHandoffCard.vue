@@ -29,7 +29,7 @@
               cn(
                 'text-muted-foreground underline hover:text-foreground',
                 !href &&
-                  'cursor-pointer appearance-none border-none bg-transparent p-0 font-[inherit]'
+                  'cursor-pointer appearance-none border-none bg-transparent p-0 font-[inherit]',
               )
             "
             @click="open"
@@ -65,11 +65,11 @@ const { audience, memberUsageVisible = true } = defineProps<{
 
 const HANDOFF = {
   owner: { path: '/profile/billing', target: 'open_billing' },
-  member: { path: '/profile/usage', target: 'usage' }
+  member: { path: '/profile/usage', target: 'usage' },
 } as const
 
 const { href, button, open } = usePlatformBillingLink(
   () => HANDOFF[audience].path,
-  () => ({ target: HANDOFF[audience].target })
+  () => ({ target: HANDOFF[audience].target }),
 )
 </script>

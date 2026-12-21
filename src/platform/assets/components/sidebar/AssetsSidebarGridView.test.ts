@@ -1,15 +1,14 @@
-import { fromPartial } from '@total-typescript/shoehorn'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { render, screen } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { useElementSize } from '@vueuse/core'
-import { defineComponent, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 import { MEDIA_ASSET_GRID_MODE } from '@/platform/assets/components/mediaAssetViewOptions'
 import type { MediaAssetGridMode } from '@/platform/assets/components/mediaAssetViewOptions'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
-
 import AssetsSidebarGridView from '@/platform/assets/components/sidebar/AssetsSidebarGridView.vue'
+import { mockPagedList } from '@/utils/__tests__/pagedListUtils'
 
 vi.mock(import('@vueuse/core'), { spy: true })
 
@@ -17,7 +16,7 @@ beforeEach(() => {
   vi.mocked(useElementSize).mockReturnValue({
     width: ref(400),
     height: ref(200),
-    stop: vi.fn()
+    stop: vi.fn(),
   })
 })
 
@@ -26,17 +25,17 @@ const MediaAssetCardStub = defineComponent({
   props: {
     showNativeVideoControls: {
       type: Boolean,
-      default: true
-    }
+      default: true,
+    },
   },
   template:
-    '<div data-testid="media-asset-card" :data-show-native-video-controls="showNativeVideoControls" />'
+    '<div data-testid="media-asset-card" :data-show-native-video-controls="showNativeVideoControls" />',
 })
 
 const videoAsset: AssetItem = fromPartial({
   id: 'video-asset',
   name: 'clip.mp4',
-  tags: []
+  tags: [],
 })
 
 function renderGridView(gridMode: MediaAssetGridMode) {
@@ -46,13 +45,13 @@ function renderGridView(gridMode: MediaAssetGridMode) {
       isSelected: () => false,
       showOutputCount: () => false,
       getOutputCount: () => 0,
-      gridMode
+      gridMode,
     },
     global: {
       stubs: {
-        MediaAssetCard: MediaAssetCardStub
-      }
-    }
+        MediaAssetCard: MediaAssetCardStub,
+      },
+    },
   })
 }
 
@@ -60,12 +59,12 @@ describe('AssetsSidebarGridView', () => {
   it.for([
     {
       gridMode: MEDIA_ASSET_GRID_MODE.gridSmall,
-      expectedNativeControls: false
+      expectedNativeControls: false,
     },
     {
       gridMode: MEDIA_ASSET_GRID_MODE.grid,
-      expectedNativeControls: true
-    }
+      expectedNativeControls: true,
+    },
   ])(
     'sets native video controls to $expectedNativeControls in $gridMode mode',
     ({ gridMode, expectedNativeControls }) => {
@@ -73,8 +72,8 @@ describe('AssetsSidebarGridView', () => {
 
       expect(screen.getByTestId('media-asset-card')).toHaveAttribute(
         'data-show-native-video-controls',
-        String(expectedNativeControls)
+        String(expectedNativeControls),
       )
-    }
+    },
   )
 })

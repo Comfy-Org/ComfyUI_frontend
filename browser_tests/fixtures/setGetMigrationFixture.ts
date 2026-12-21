@@ -1,10 +1,8 @@
-import { z } from 'zod'
-
 import type { PromptResponse } from '@comfyorg/api-client/types'
 import type { ComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
+import { z } from 'zod'
 
 const promptRequest = z.object({ prompt: zComfyApiWorkflow })
 
@@ -51,16 +49,16 @@ export const test = comfyPageFixture.extend<{
                   graphs.find((candidate) =>
                     candidate.nodes.some(
                       (node) =>
-                        node.isSubgraphNode() && node.subgraph === current
-                    )
+                        node.isSubgraphNode() && node.subgraph === current,
+                    ),
                   ) ?? root
               }
               return [...visited].flatMap((scope) =>
                 scope.nodes.filter(
                   (node) =>
                     node.type === set &&
-                    node.widgets?.[0]?.value === this.widgets?.[0]?.value
-                )
+                    node.widgets?.[0]?.value === this.widgets?.[0]?.value,
+                ),
               )
             }
 
@@ -91,7 +89,7 @@ export const test = comfyPageFixture.extend<{
       })
       await use()
     },
-    { auto: true }
+    { auto: true },
   ],
 
   runAndCapturePrompt: async ({ comfyPage }, use) => {
@@ -102,7 +100,7 @@ export const test = comfyPageFixture.extend<{
       const response: PromptResponse = {
         prompt_id: `captured-prompt-${++number}`,
         number,
-        node_errors: {}
+        node_errors: {},
       }
       return route.fulfill({ json: response })
     })
@@ -110,10 +108,10 @@ export const test = comfyPageFixture.extend<{
       const queued = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/prompt' &&
-          response.request().method() === 'POST'
+          response.request().method() === 'POST',
       )
       await runButton.click()
       return promptRequest.parse((await queued).request().postDataJSON()).prompt
     })
-  }
+  },
 })

@@ -23,7 +23,7 @@ git diff "$BASE_SHA...$COMMIT_SHA"
 
 These files are the review criteria. Read them before judging the diff, and cite them in comments instead of restating general advice.
 
-1. Root `AGENTS.md`, and every `AGENTS.md` in a directory the diff touches (for example `src/AGENTS.md`, `browser_tests/AGENTS.md`, `.github/AGENTS.md`).
+1. Root `AGENTS.md`, and every `AGENTS.md` in a directory the diff touches (for example `src/AGENTS.md`, `.github/AGENTS.md`).
 2. The `docs/guidance/*.md` files for the changed file types: `typescript.md`, `vue-components.md`, `state-and-effects.md`, `error-handling.md`, `testing-principles.md`, `vitest.md`, `playwright.md`, `storybook.md`.
 3. Accepted ADRs in `docs/adr/` that govern the changed area.
 4. The review lenses in `.agents/checks/*.md`. Each file's frontmatter `description` says what it checks. Apply the lenses that match the diff, such as `bug-hunter`, `ddd-structure`, `security-auditor`, `performance-profiler`, `vue-patterns`, `error-handling`, `test-quality`, `pattern-compliance`, `adr-compliance` and `ecosystem-compat`. Skip lenses that run external tools you do not have.
@@ -35,7 +35,7 @@ Beyond the lenses, check these repository-specific points, all from root `AGENTS
 - **Comments.** Any comment added by the diff, other than curt JSDoc on an exported API, is a finding. Tool directives such as `eslint-disable-next-line` or `@vitest-environment` are not comments; the Suppressions rule below judges them. Run the `comment-sicko` skill (`.claude/skills/comment-sicko/SKILL.md`) and fold its triaged findings into this review.
 - **Suppressions.** Search added lines for `eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`, `as any`, double assertions and non-null assertions. Request changes for every `@ts-ignore`, `@ts-nocheck` and `as any`, for `@ts-expect-error` outside a test that verifies a compiler error, and for file-wide or multi-rule lint disables. Accept a narrow exception only when the PR description names an external constraint you can verify, and say what you verified.
 - **Server and API types.** A hand-declared response type that duplicates one from `@comfyorg/ingest-types` or `@comfyorg/registry-types` is a finding.
-- **Server facts.** A gate that derives a server fact on the client is a finding (`docs/adr/API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md`).
+- **Server facts.** A gate that derives a server fact on the client is a finding (`docs/adr/API-SERVER-FACTS-server-facts-are-rendered-not-derived.md`).
 - **Libraries.** Flag reimplementations of `es-toolkit`, VueUse, `@comfyorg/design-system` components, `cn()` from `@comfyorg/tailwind-utils`, and `DOMPurify`. PrimeVue imports are banned. Use Tailwind 4 semantic theme tokens, not `dark:` variants or `!important`.
 - **Entity architecture.** New methods on `LGraphNode`, `LGraphCanvas`, `LGraph` or `Subgraph`, or changes to extension-facing callbacks without migration guidance, are findings.
 - **Tests.** A bug fix needs a regression test; a behavioral change needs its contract tested. Judge tests against `docs/guidance/testing-principles.md`.

@@ -29,7 +29,7 @@ export function rememberPaymentLinkWorkspace(query: LocationQueryRaw): void {
 
 /** Whether a remembered payment link names a workspace other than the active one. */
 export function isPaymentLinkWorkspaceRefused(
-  activeWorkspaceId: string | undefined
+  activeWorkspaceId: string | undefined,
 ): boolean {
   const requested = readPaymentLinkWorkspace()
   return typeof requested === 'string' && requested !== activeWorkspaceId

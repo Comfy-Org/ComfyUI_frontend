@@ -50,7 +50,7 @@
         }
         window.opener.postMessage(
           { type: 'comfy-local-web-sign-in', search: search },
-          target
+          target,
         )
         document.getElementById('status').textContent =
           'Finishing sign-in in ComfyUI. You can close this window.'

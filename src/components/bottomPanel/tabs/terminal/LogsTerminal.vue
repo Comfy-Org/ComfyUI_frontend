@@ -35,7 +35,7 @@ const { errorMessage, loading } = useLogsTerminal(terminal)
 
 const terminalCreated = (
   { terminal: instance, useAutoSize }: ReturnType<typeof useTerminal>,
-  root: Ref<HTMLElement | undefined>
+  root: Ref<HTMLElement | undefined>,
 ) => {
   // Auto-size terminal to fill container width.
   // minCols: 80 ensures minimum width for colab environments.

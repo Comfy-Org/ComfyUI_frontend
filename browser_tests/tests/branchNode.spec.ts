@@ -1,19 +1,18 @@
-import { z } from 'zod'
-
+import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
-import { zComfyApiWorkflow } from '@comfyorg/graph-model/workflowSchema'
+import { z } from 'zod'
 
 const zPromptRequestBody = z.object({ prompt: zComfyApiWorkflow })
 
 test('Branch Node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
   await comfyPage.nodeOps.clearGraph()
   await comfyPage.searchBoxV2.addNode('Test Branch Node', {
-    position: { x: 700, y: 200 }
+    position: { x: 700, y: 200 },
   })
   const branchNode =
     await comfyPage.vueNodes.getFixtureByTitle('Test Branch Node')
@@ -57,7 +56,7 @@ test('Branch Node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
     await new ExecutionHelper(comfyPage).run({
       onPromptRequest: (body) => {
         requestBody = body
-      }
+      },
     })
     const { prompt } = zPromptRequestBody.parse(requestBody)
     expect(Object.values(prompt)).toContainEqual(
@@ -65,9 +64,9 @@ test('Branch Node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
         class_type: 'DevToolsBranchNode',
         inputs: expect.objectContaining({
           branch: userLabel,
-          branch_names: { __value__: [userLabel, 'branch1', 'branch2'] }
-        })
-      })
+          branch_names: { __value__: [userLabel, 'branch1', 'branch2'] },
+        }),
+      }),
     )
   })
 
@@ -84,7 +83,7 @@ test('Branch Node', { tag: '@vue-nodes' }, async ({ comfyPage }) => {
 
   await test.step('Connect primitive', async () => {
     await comfyPage.searchBoxV2.addNode('Primitive', {
-      position: { x: 200, y: 500 }
+      position: { x: 200, y: 500 },
     })
     const primitiveNode =
       await comfyPage.vueNodes.getFixtureByTitle('Primitive')

@@ -54,18 +54,18 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Menu from '@comfyorg/design-system/menu/Menu'
+import { computed, ref, useTemplateRef, watch } from 'vue'
+
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
-import { projectLabel } from '@/platform/workspace/projects/projectLabel'
-import { trackProjectSwitcherOpened } from '@/platform/workspace/projects/projectsTelemetry'
-import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { projectLabel } from '@/platform/workspace/projects/projectLabel'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { trackProjectSwitcherOpened } from '@/platform/workspace/projects/projectsTelemetry'
+import ProjectSwitcherMenu from '@/platform/workspace/projects/ProjectSwitcherMenu.vue'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { useProjectDialogs } from '@/platform/workspace/projects/useProjectDialogs'
 
 const { showDivider = true } = defineProps<{
   showDivider?: boolean
@@ -83,10 +83,10 @@ watch(isOpen, (open) => {
 })
 const menu = useTemplateRef('menu')
 const current = computed(() =>
-  projectsStore.available ? projectsStore.selectedProject : undefined
+  projectsStore.available ? projectsStore.selectedProject : undefined,
 )
 const canSwitch = computed(
-  () => workflowStore.tabsRestored && !projectSwitch.isSwitching
+  () => workflowStore.tabsRestored && !projectSwitch.isSwitching,
 )
 
 function focusSearch(event: Event) {
@@ -95,7 +95,7 @@ function focusSearch(event: Event) {
 }
 
 const choose = wrapWithErrorHandlingAsync((projectId: string) =>
-  projectSwitch.switchTo(projectId)
+  projectSwitch.switchTo(projectId),
 )
 
 function create() {

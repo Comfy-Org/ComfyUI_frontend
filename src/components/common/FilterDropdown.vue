@@ -1,11 +1,10 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
 import { mapValues } from 'es-toolkit'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
 
 const { filterLabels } = defineProps<{
   filterLabels?: Record<string, string>
@@ -14,7 +13,7 @@ const { filterLabels } = defineProps<{
 const { t } = useI18n()
 const filters = defineModel<Record<string, boolean>>({ required: true })
 const allSelected = computed(() =>
-  Object.values(filters.value).every((enabled) => enabled)
+  Object.values(filters.value).every((enabled) => enabled),
 )
 const items = computed<MenuItem[]>(() => [
   {
@@ -22,13 +21,13 @@ const items = computed<MenuItem[]>(() => [
     checked: allSelected.value,
     command: () => {
       filters.value = mapValues(filters.value, () => true)
-    }
+    },
   },
   ...Object.entries(filters.value).map(([filter, enabled]) => ({
     label: filterLabels?.[filter] ? t(filterLabels[filter]) : filter,
     checked: enabled && !allSelected.value,
-    command: () => toggleCategory(filter)
-  }))
+    command: () => toggleCategory(filter),
+  })),
 ])
 
 function toggleCategory(category: string) {

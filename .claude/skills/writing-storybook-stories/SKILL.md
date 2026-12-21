@@ -69,8 +69,8 @@ const meta: Meta<typeof MyComponent> = {
       return { value, ...toRefs(args) }
     },
     template:
-      '<MyComponent v-model="value" :disabled="disabled" :size="size" />'
-  })
+      '<MyComponent v-model="value" :disabled="disabled" :size="size" />',
+  }),
 }
 
 export const Default: Story = {}
@@ -81,23 +81,23 @@ export const Default: Story = {}
 ```typescript
 const meta: Meta<ComponentPropsAndSlots<typeof Button>> = {
   argTypes: {
-    default: { control: 'text' }
+    default: { control: 'text' },
   },
   args: {
-    default: 'Button'
+    default: 'Button',
   },
   render: (args) => ({
     components: { Button },
     setup() {
       return { args }
     },
-    template: '<Button v-bind="args">{{ args.default }}</Button>'
-  })
+    template: '<Button v-bind="args">{{ args.default }}</Button>',
+  }),
 }
 
 export const Default: Story = {}
 export const LongLabel: Story = {
-  args: { default: 'A label long enough to wrap inside a narrow toolbar' }
+  args: { default: 'A label long enough to wrap inside a narrow toolbar' },
 }
 ```
 
@@ -108,7 +108,7 @@ function story(billing: Partial<BillingContextMockState>): Story {
   return {
     beforeEach() {
       setBillingContextMock({ isTeamPlan: true, ...billing })
-    }
+    },
   }
 }
 
@@ -123,7 +123,7 @@ export const MenuOpen: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Open' }))
     await expect(canvas.getByRole('menu')).toBeVisible()
-  }
+  },
 }
 ```
 
@@ -140,8 +140,8 @@ export const AllVariants: Story = {
         <MyComponent loading />
         <MyComponent invalid />
       </div>
-    `
-  })
+    `,
+  }),
 }
 ```
 

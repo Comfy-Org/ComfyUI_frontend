@@ -13,8 +13,8 @@ vi.mock<unknown>(import('@comfyorg/design-system/slider/Slider'), () => ({
     name: 'SliderStub',
     props: ['modelValue', 'ariaLabelledby'],
     emits: ['update:modelValue'],
-    template: `<button :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [50])">{{ modelValue?.[0] }}</button>`
-  }
+    template: `<button :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [50])">{{ modelValue?.[0] }}</button>`,
+  },
 }))
 
 const i18n = createI18n({
@@ -25,15 +25,15 @@ const i18n = createI18n({
       maskEditor: {
         paintBucketSettings: 'Paint Bucket Settings',
         tolerance: 'Tolerance',
-        fillOpacity: 'Fill Opacity'
-      }
-    }
-  }
+        fillOpacity: 'Fill Opacity',
+      },
+    },
+  },
 })
 
 const renderPanel = () =>
   renderWithTooltipProvider(PaintBucketSettingsPanel, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
 const spinbutton = (name: string): HTMLInputElement =>

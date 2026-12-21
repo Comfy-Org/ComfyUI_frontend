@@ -30,7 +30,7 @@
             :class="
               cn(
                 'flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-6 text-sm text-muted-foreground',
-                dragging && 'border-primary bg-primary/10'
+                dragging && 'border-primary bg-primary/10',
               )
             "
             @dragover.prevent="dragging = true"
@@ -86,7 +86,7 @@
             {{
               $t(
                 FILE_FAILURE[phase.reason] ??
-                  'workspacePanel.billingTab.taxExemption.dialog.failed'
+                  'workspacePanel.billingTab.taxExemption.dialog.failed',
               )
             }}
           </p>
@@ -140,14 +140,14 @@ const { workspaceName, legalName, upload } = defineProps<{
   workspaceName: string | null
   legalName: string | null
   upload: (
-    file: File
+    file: File,
   ) => Promise<'submitted' | 'refreshed' | TaxExemptionUploadFailure>
 }>()
 
 const FILE_FAILURE: Partial<Record<TaxExemptionUploadFailure, string>> = {
   too_large: 'workspacePanel.billingTab.taxExemption.dialog.tooLarge',
   wrong_type: 'workspacePanel.billingTab.taxExemption.dialog.wrongType',
-  invalid_pdf: 'workspacePanel.billingTab.taxExemption.dialog.invalidPdf'
+  invalid_pdf: 'workspacePanel.billingTab.taxExemption.dialog.invalidPdf',
 }
 
 const phase = shallowRef<UploadPhase>({ kind: 'empty' })

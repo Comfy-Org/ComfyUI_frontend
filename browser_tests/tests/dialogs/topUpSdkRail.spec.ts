@@ -1,13 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   CreateTopupCheckoutResponse,
-  TopupQuoteResponse
+  TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { TopUpCreditsDialog } from '@e2e/fixtures/components/TopUpCreditsDialog'
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -16,21 +11,25 @@ import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { recordOpenedUrl } from '@e2e/fixtures/utils/recordOpenedUrl'
 import { workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 const BOOT_FEATURES = {
-  billing_control_enabled: true
+  billing_control_enabled: true,
 } satisfies RemoteConfig
 
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_fe2475'
 
 const OPENING_BALANCE = {
   amount_micros: 10_000_000,
-  currency: 'usd'
+  currency: 'usd',
 } satisfies BillingBalanceResponse
 
 const TOPPED_UP_BALANCE = {
   amount_micros: 60_000_000,
-  currency: 'usd'
+  currency: 'usd',
 } satisfies BillingBalanceResponse
 
 interface CheckoutRoutes {
@@ -50,22 +49,22 @@ async function setupCheckout(page: Page): Promise<CheckoutRoutes> {
   await setupCloudApp(page, {
     workspace: ws,
     features: BOOT_FEATURES,
-    billingCapabilities: createBillingCapabilities(ws.id)
+    billingCapabilities: createBillingCapabilities(ws.id),
   })
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
   await page.route('**/api/billing/balance', (route) =>
-    route.fulfill(jsonRoute(served))
+    route.fulfill(jsonRoute(served)),
   )
   await page.route('**/api/billing/topup/quote', (route) =>
     route.fulfill(
       jsonRoute({
         amount_cents: 5_000,
         credits: 10_550,
-        expires_at: '2099-01-01T00:00:00Z'
-      } satisfies TopupQuoteResponse)
-    )
+        expires_at: '2099-01-01T00:00:00Z',
+      } satisfies TopupQuoteResponse),
+    ),
   )
   await page.route('**/api/billing/topup/checkout', async (route) => {
     checkoutRequests.push(route.request())
@@ -75,8 +74,8 @@ async function setupCheckout(page: Page): Promise<CheckoutRoutes> {
     }
     await route.fulfill(
       jsonRoute({
-        checkout_url: CHECKOUT_URL
-      } satisfies CreateTopupCheckoutResponse)
+        checkout_url: CHECKOUT_URL,
+      } satisfies CreateTopupCheckoutResponse),
     )
   })
   await page.route('**/api/billing/topup', (route) => {
@@ -92,7 +91,7 @@ async function setupCheckout(page: Page): Promise<CheckoutRoutes> {
     },
     creditBalance: () => {
       served = TOPPED_UP_BALANCE
-    }
+    },
   }
 }
 
@@ -111,12 +110,12 @@ async function openTopUpAndContinue(page: Page) {
 async function expectHandOffThenLanding(
   page: Page,
   routes: CheckoutRoutes,
-  dialog: TopUpCreditsDialog
+  dialog: TopUpCreditsDialog,
 ) {
   await expect(dialog.openedHeading).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute(
     'data-opened-url',
-    CHECKOUT_URL
+    CHECKOUT_URL,
   )
   routes.creditBalance()
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -126,7 +125,7 @@ async function expectHandOffThenLanding(
 
 test.describe('Top-up checkout rail (FE-2475)', { tag: '@cloud' }, () => {
   test('issues through the SDK transport while the rail is on', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     await recordOpenedUrl(page)
@@ -141,13 +140,13 @@ test.describe('Top-up checkout rail (FE-2475)', { tag: '@cloud' }, () => {
     expect(idempotencyKey(issued)).toBeTruthy()
     expect(issued.postDataJSON()).toMatchObject({
       amount_cents: 5_000,
-      idempotency_key: idempotencyKey(issued)
+      idempotency_key: idempotencyKey(issued),
     })
     await expectHandOffThenLanding(page, routes, dialog)
   })
 
   test('surfaces a closed backend gate as a checkout that did not open, with no legacy retry', async ({
-    page
+    page,
   }) => {
     test.setTimeout(60_000)
     const routes = await setupCheckout(page)
@@ -157,7 +156,7 @@ test.describe('Top-up checkout rail (FE-2475)', { tag: '@cloud' }, () => {
 
     await expect(dialog.notice).toHaveAttribute(
       'data-notice',
-      'checkout_failed'
+      'checkout_failed',
     )
     expect(routes.checkoutRequests.map(billingClient)).toEqual(['sdk'])
     expect(routes.purchaseRequests).toHaveLength(0)

@@ -1,10 +1,9 @@
-import { render, screen } from '@testing-library/vue'
+import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, ref } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
-
-import AsyncSearchInput from '@comfyorg/design-system/search-input/AsyncSearchInput'
 
 type Searcher = NonNullable<ComponentProps<typeof AsyncSearchInput>['searcher']>
 
@@ -12,7 +11,7 @@ function renderSearch(
   initialQuery: string = '',
   searcher?: Searcher,
   updateKey?: { value: unknown },
-  onEnter?: (event: KeyboardEvent) => void
+  onEnter?: (event: KeyboardEvent) => void,
 ) {
   const query = ref(initialQuery)
   const key = updateKey
@@ -27,7 +26,7 @@ function renderSearch(
       :searcher="searcher"
       :update-key="key"
       @enter="onEnter"
-    />`
+    />`,
   })
   const utils = render(Harness)
   return { ...utils, query, key }
@@ -38,7 +37,7 @@ describe('AsyncSearchInput', () => {
     it('renders the initial query', () => {
       renderSearch('hello')
       expect(screen.getByRole('textbox', { name: 'Search' })).toHaveValue(
-        'hello'
+        'hello',
       )
     })
 
@@ -157,7 +156,7 @@ describe('AsyncSearchInput', () => {
       const Harness = defineComponent({
         components: { AsyncSearchInput },
         setup: () => ({ autofocus }),
-        template: `<AsyncSearchInput accessible-label="Search" clear-label="Clear" :autofocus="autofocus" />`
+        template: `<AsyncSearchInput accessible-label="Search" clear-label="Clear" :autofocus="autofocus" />`,
       })
       return render(Harness)
     }

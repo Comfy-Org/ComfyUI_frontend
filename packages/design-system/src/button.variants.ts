@@ -27,7 +27,7 @@ export const buttonVariants = cva({
       'brand-solid':
         'bg-brand-yellow text-primary-comfy-ink hover:bg-brand-yellow/90 focus-visible:ring-2 focus-visible:ring-primary-warm-white',
       'brand-ghost-accent':
-        'bg-white/8 text-primary-warm-white hover:bg-brand-yellow hover:text-primary-comfy-ink focus-visible:ring-2 focus-visible:ring-brand-yellow'
+        'bg-white/8 text-primary-warm-white hover:bg-brand-yellow hover:text-primary-comfy-ink focus-visible:ring-2 focus-visible:ring-brand-yellow',
     },
     size: {
       sm: 'h-6 rounded-sm px-2 py-1 text-xs',
@@ -40,14 +40,14 @@ export const buttonVariants = cva({
       brand:
         'h-12 rounded-2xl px-5 font-formula text-sm font-semibold tracking-[0.7px] uppercase lg:h-13 xl:h-14 2xl:h-16',
       'brand-icon': 'size-10 rounded-2xl xl:size-12',
-      unset: ''
-    }
+      unset: '',
+    },
   },
 
   defaultVariants: {
     variant: 'secondary',
-    size: 'md'
-  }
+    size: 'md',
+  },
 })
 
 export type ButtonVariants = VariantProps<typeof buttonVariants>
@@ -69,7 +69,7 @@ const variants = [
   'subscribe',
   'brand-ghost',
   'brand-solid',
-  'brand-ghost-accent'
+  'brand-ghost-accent',
 ] as const satisfies Array<ButtonVariants['variant']>
 const sizes = [
   'sm',
@@ -80,7 +80,7 @@ const sizes = [
   'icon-lg',
   'link',
   'brand',
-  'brand-icon'
+  'brand-icon',
 ] as const satisfies Array<ButtonVariants['size']>
 
 export const FOR_STORIES = { variants, sizes } as const
