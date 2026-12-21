@@ -477,6 +477,15 @@ export const zAgentPostMessageRequest = z.object({
   draft: z
     .object({
       content: z.record(z.string(), z.unknown()).optional(),
+      doc_seq: z.coerce
+        .bigint()
+        .min(BigInt('-9223372036854775808'), {
+          error: 'Invalid value: Expected int64 to be >= -9223372036854775808',
+        })
+        .max(BigInt('9223372036854775807'), {
+          error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+        })
+        .optional(),
     })
     .optional(),
   model_selection: zAgentModelSelection.optional(),
@@ -2658,9 +2667,12 @@ export const zCccStaffPermissions = z.object({
   display_name: z.string().max(200).optional(),
   updated_at: z.iso.datetime(),
   updated_by: z.string(),
-  version: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  version: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
 })
 
 export const zCccStagingMediaUse = z.object({
@@ -4534,7 +4546,7 @@ export const zHubWorkflowListResponse = z.object({
 })
 
 /**
- * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the saved workflow, every field is null, `pin` included, so a capture never reveals a workflow the caller cannot read. The fork ids are also null when not captured or not readable.
+ * The saved workflow the job ran from, as checked at submit. Null when the job has no capture. When the caller cannot read the linked saved workflow, or it has been deleted, every field is null, `pin` included. A job linked to no saved workflow returns only `pin: none`. So an all-null capture never says which workflow, nor whether it is hidden, deleted or (on the job detail) not recorded yet: show it as not available. The fork ids are also null when not captured or not readable.
  */
 export const zLineageCapture = z
   .object({
@@ -4542,6 +4554,8 @@ export const zLineageCapture = z
     forked_from_version_id: z.string().nullable(),
     forked_from_workflow_id: z.string().nullable(),
     pin: z.string().nullable(),
+    version: z.int().nullable(),
+    workflow_name: z.string().nullable(),
     workflow_version_id: z.string().nullable(),
   })
   .nullable()
@@ -4604,14 +4618,28 @@ export const zJobInputsResponse = z.object({
 export const zAssetLineageResponse = zJobInputsResponse.and(
   z.object({
     asset: z.object({
+      edit: z
+        .object({
+          claimed: z.boolean(),
+          via: z.string(),
+        })
+        .nullable(),
       hash: z.string().nullable(),
       id: z.uuid(),
+      sources: z.array(zLineageSource).nullable(),
+      sources_truncated: z.boolean(),
     }),
     capture: zLineageCapture,
     job: z
       .object({
         create_time: z.iso.datetime(),
         id: z.uuid(),
+        run_by: z
+          .object({
+            id: z.string(),
+            name: z.string(),
+          })
+          .nullable(),
         status: z.string(),
       })
       .nullable(),
@@ -5479,6 +5507,7 @@ export const zJobDetailResponse = z.object({
   budget_hold: zJobBudgetHold.optional(),
   can_cancel: z.boolean().optional(),
   can_delete: z.boolean().optional(),
+  capture: zLineageCapture.optional(),
   create_time: z.coerce
     .bigint()
     .min(BigInt('-9223372036854775808'), {
@@ -8949,6 +8978,15 @@ export const zImportPublishedAssetsHeaders = z.object({
  */
 export const zImportPublishedAssetsResponse2 = zImportPublishedAssetsResponse
 
+export const zCreateLineageTraceExportBody = z.object({
+  asset_ids: z.array(z.uuid()).min(1).max(50),
+})
+
+/**
+ * Accepted - trace task queued
+ */
+export const zCreateLineageTraceExportResponse = zAssetDownloadResponse
+
 /**
  * Prune result
  */
@@ -9988,6 +10026,7 @@ export const zGetJobDetailPath = z.object({
 
 export const zGetJobDetailQuery = z.object({
   short_link: z.enum(['ephemeral_tool_chain', 'default']).optional(),
+  include_capture: z.boolean().optional().default(false),
 })
 
 /**
@@ -11288,9 +11327,12 @@ export const zGetCccPublicCacheAuthorityResponse = z.object({
 })
 
 export const zGetCccRevisionItemPath = z.object({
-  rev: z.coerce.bigint().gte(BigInt(1)).max(BigInt('9223372036854775807'), {
-    error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
-  }),
+  rev: z.coerce
+    .bigint()
+    .gte(BigInt(1))
+    .max(BigInt('9223372036854775807'), {
+      error: 'Invalid value: Expected int64 to be <= 9223372036854775807',
+    }),
   uid: z.uuid(),
 })
 
