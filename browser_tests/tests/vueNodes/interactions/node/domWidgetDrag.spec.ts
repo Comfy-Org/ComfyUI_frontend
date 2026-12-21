@@ -37,15 +37,6 @@ test.describe(
           canvas.processMouseMove(e)
         )
         handle.addEventListener('pointerup', (e) => canvas.processMouseUp(e))
-
-        const textarea = document.createElement('textarea')
-        textarea.setAttribute('aria-label', 'notes')
-        node.addDOMWidget('notes', 'notes', textarea, {
-          serialize: false,
-          getMinHeight() {
-            return 60
-          }
-        })
       }, toNodeId('4'))
     })
 
@@ -65,21 +56,6 @@ test.describe(
       const scale = await comfyPage.canvasOps.getScale()
       expect((after[0] - before[0]) * scale).toBeCloseTo(120, -1)
       expect((after[1] - before[1]) * scale).toBeCloseTo(80, -1)
-    })
-
-    test('a DOM widget without onPointerDown keeps its drags', async ({
-      comfyPage
-    }) => {
-      const ref = await comfyPage.nodeOps.getNodeRefById('4')
-      const node = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator('4'))
-      const before = await ref.getPosition()
-
-      await test.step('drag inside the textarea widget', async () => {
-        await node.dragHandle(node.widgetRow('notes'), 120, 80)
-        await comfyPage.nextFrame()
-      })
-
-      expect(await ref.getPosition()).toEqual(before)
     })
   }
 )

@@ -155,42 +155,37 @@ describe('WidgetDOM', () => {
     expect(root).toBeVisible()
   })
 
-  function escapesWidget(
-    hooks: { onPointerDown?: () => boolean },
-    type: string
-  ) {
-    const hosted = document.createElement('div')
-    mountWithWidget(hosted, hooks)
-    const escaped = vi.fn()
-    const listening = new AbortController()
-    onTestFinished(() => listening.abort())
-    document.addEventListener(type, escaped, listening)
-
-    hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
-
-    return escaped.mock.calls.length === 1
-  }
-
-  it.for(['pointerdown', 'pointermove', 'pointerup'])(
-    'lets %s from a widget with onPointerDown bubble out of the widget',
-    (type) => {
-      expect(
-        escapesWidget(
-          {
-            onPointerDown() {
-              return true
-            }
-          },
-          type
+  it.for([
+    {
+      widget: 'with onPointerDown',
+      hooks: {
+        onPointerDown() {
+          return true
+        }
+      },
+      escaped: ['pointerdown', 'pointermove', 'pointerup']
+    },
+    { widget: 'without onPointerDown', hooks: {}, escaped: [] }
+  ])(
+    'pointer events from a widget $widget bubble out: $escaped',
+    ({ hooks, escaped }) => {
+      const hosted = document.createElement('div')
+      mountWithWidget(hosted, hooks)
+      const reachedDocument: string[] = []
+      const listening = new AbortController()
+      onTestFinished(() => listening.abort())
+      const types = ['pointerdown', 'pointermove', 'pointerup']
+      for (const type of types)
+        document.addEventListener(
+          type,
+          () => reachedDocument.push(type),
+          listening
         )
-      ).toBe(true)
-    }
-  )
 
-  it.for(['pointerdown', 'pointermove', 'pointerup'])(
-    'keeps %s inside a widget without onPointerDown',
-    (type) => {
-      expect(escapesWidget({}, type)).toBe(false)
+      for (const type of types)
+        hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+
+      expect(reachedDocument).toEqual(escaped)
     }
   )
 })
