@@ -1,20 +1,20 @@
 import type { RetentionFlowResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 
-import type { BillingType } from '@/platform/billing/composables/types'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { billingApi } from '@/platform/billing/api/billingApi'
+import type { BillingType } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import type { CancellationFlowDialogOptions } from './launchCancellationFlow'
 import {
   launchCancellationFlow,
-  recordRetentionFlowEvent
+  recordRetentionFlowEvent,
 } from './launchCancellationFlow'
 
 const mocks = vi.hoisted(
@@ -25,8 +25,8 @@ const mocks = vi.hoisted(
   } => ({
     billingType: { value: 'workspace' },
     activeWorkspaceId: 'workspace-1',
-    isPersonal: true
-  })
+    isPersonal: true,
+  }),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -36,11 +36,11 @@ vi.mock(import('@/platform/billing/api/billingApi'))
 const offer = {
   id: 'save_30_next_3_v1',
   percent_off: 30,
-  duration_in_months: 3
+  duration_in_months: 3,
 }
 
 function retentionFlow(
-  overrides: Partial<RetentionFlowResponse> = {}
+  overrides: Partial<RetentionFlowResponse> = {},
 ): RetentionFlowResponse {
   return {
     session_id: '00000000-0000-4000-8000-000000000001',
@@ -49,9 +49,9 @@ function retentionFlow(
       currency: 'usd',
       unit_amount: 2000,
       quantity: 1,
-      period_end: 2_000_000_000
+      period_end: 2_000_000_000,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -72,18 +72,18 @@ beforeEach(() => {
   mocks.isPersonal = true
   useRemoteConfigStore().acceptConfig(
     { cancellation_survey_id: 'survey-1' },
-    false
+    false,
   )
 
   vi.spyOn(
     useTeamWorkspaceStore(),
     'activeWorkspaceId',
-    'get'
+    'get',
   ).mockImplementation(() => mocks.activeWorkspaceId)
   vi.spyOn(
     useTeamWorkspaceStore(),
     'isInPersonalWorkspace',
-    'get'
+    'get',
   ).mockImplementation(() => mocks.isPersonal)
 })
 
@@ -92,13 +92,13 @@ describe('launchCancellationFlow', () => {
     {
       name: 'unresolved billing',
       billingType: 'unknown',
-      isPersonal: true
+      isPersonal: true,
     },
     {
       name: 'a team workspace',
       billingType: 'workspace',
-      isPersonal: false
-    }
+      isPersonal: false,
+    },
   ] as const)(
     'opens the flow without a retention session for $name',
     async ({ billingType, isPersonal }) => {
@@ -115,15 +115,15 @@ describe('launchCancellationFlow', () => {
           surveyId: 'survey-1',
           flow: null,
           workspaceId: 'workspace-1',
-          isScopeCurrent: expect.any(Function)
-        }
+          isScopeCurrent: expect.any(Function),
+        },
       ])
-    }
+    },
   )
 
   it('prepares a retention session for a loaded personal workspace', async () => {
     vi.mocked(billingApi.prepareRetentionFlow).mockResolvedValue(
-      retentionFlow()
+      retentionFlow(),
     )
     const { shown, showFlow } = captureFlow()
 
@@ -166,7 +166,7 @@ describe('launchCancellationFlow', () => {
 
   it.for([
     { name: 'is not configured', config: {} },
-    { name: 'is blank', config: { cancellation_survey_id: '' } }
+    { name: 'is blank', config: { cancellation_survey_id: '' } },
   ])('skips the survey when its ID $name', async ({ config }) => {
     useRemoteConfigStore().acceptConfig(config, false)
     const { shown, showFlow } = captureFlow()
@@ -180,23 +180,23 @@ describe('launchCancellationFlow', () => {
     {
       name: 'offers are switched off',
       error: new WorkspaceApiError('off', 503),
-      reported: false
+      reported: false,
     },
     {
       name: 'the plan is ineligible',
       error: new WorkspaceApiError('no', 422),
-      reported: false
+      reported: false,
     },
     {
       name: 'billing-api fails',
       error: new WorkspaceApiError('boom', 500),
-      reported: true
+      reported: true,
     },
     {
       name: 'the request is lost',
       error: new Error('Network Error'),
-      reported: true
-    }
+      reported: true,
+    },
   ])(
     'opens the flow without an offer when $name',
     async ({ error, reported }) => {
@@ -208,19 +208,19 @@ describe('launchCancellationFlow', () => {
       expect(shown[0].flow).toBeNull()
       expect(billingApi.recordRetentionFlowEvent).not.toHaveBeenCalled()
       expect(vi.mocked(reportError).mock.calls.length > 0).toBe(reported)
-    }
+    },
   )
 
   it.for([
     {
       name: 'an offer arm',
-      flow: retentionFlow({ experiment_variant: offer.id, offer })
+      flow: retentionFlow({ experiment_variant: offer.id, offer }),
     },
     {
       name: 'the control arm',
-      flow: retentionFlow({ experiment_variant: 'control' })
+      flow: retentionFlow({ experiment_variant: 'control' }),
     },
-    { name: 'a session outside the experiment', flow: retentionFlow() }
+    { name: 'a session outside the experiment', flow: retentionFlow() },
   ])(
     'hands over the session for $name, leaving the open to the dialog',
     async ({ flow }) => {
@@ -231,18 +231,18 @@ describe('launchCancellationFlow', () => {
 
       expect(billingApi.recordRetentionFlowEvent).not.toHaveBeenCalled()
       expect(shown[0].flow).toEqual(flow)
-    }
+    },
   )
 
   it('prepares one session for repeated launches from the same workspace', async () => {
     vi.mocked(billingApi.prepareRetentionFlow).mockResolvedValue(
-      retentionFlow({ experiment_variant: offer.id, offer })
+      retentionFlow({ experiment_variant: offer.id, offer }),
     )
     const { showFlow } = captureFlow()
 
     await Promise.all([
       launchCancellationFlow({ showFlow }),
-      launchCancellationFlow({ showFlow })
+      launchCancellationFlow({ showFlow }),
     ])
     await launchCancellationFlow({ showFlow })
 
@@ -255,7 +255,7 @@ describe('launchCancellationFlow', () => {
     vi.mocked(billingApi.prepareRetentionFlow).mockReturnValue(
       new Promise((resolve) => {
         resolvePrepare = resolve
-      })
+      }),
     )
     const { shown, showFlow } = captureFlow()
 
@@ -272,7 +272,7 @@ describe('launchCancellationFlow', () => {
     expect(billingApi.prepareRetentionFlow).toHaveBeenCalledOnce()
     expect(shown.map(({ workspaceId }) => workspaceId)).toEqual([
       'workspace-2',
-      'workspace-1'
+      'workspace-1',
     ])
   })
 
@@ -291,7 +291,7 @@ describe('launchCancellationFlow', () => {
 
   it.for([
     { workspaceStillCurrent: true, level: 'error', toast: true },
-    { workspaceStillCurrent: false, level: 'warning', toast: false }
+    { workspaceStillCurrent: false, level: 'warning', toast: false },
   ])(
     'contains a flow that fails to open (workspace current: $workspaceStillCurrent)',
     async ({ workspaceStillCurrent, level, toast }) => {
@@ -302,19 +302,19 @@ describe('launchCancellationFlow', () => {
           showFlow: vi.fn(async () => {
             if (!workspaceStillCurrent) mocks.activeWorkspaceId = 'workspace-2'
             throw error
-          })
-        })
+          }),
+        }),
       ).resolves.toBeUndefined()
 
       expect(reportError).toHaveBeenCalledWith(
         error,
         expect.objectContaining({
           errorType: 'error_showing_cancellation_flow',
-          level
-        })
+          level,
+        }),
       )
       expect(useToast().toasts.length > 0).toBe(toast)
-    }
+    },
   )
 })
 
@@ -324,30 +324,30 @@ describe('recordRetentionFlowEvent', () => {
       name: 'records an event',
       error: undefined,
       outcome: 'recorded',
-      reported: false
+      reported: false,
     },
     {
       name: 'treats an expired session as expired',
       error: new WorkspaceApiError('stale', 409, 'RETENTION_SESSION_STALE'),
       outcome: 'expired',
-      reported: false
+      reported: false,
     },
     {
       name: 'reports any other failure',
       error: new WorkspaceApiError('boom', 500),
       outcome: 'failed',
-      reported: true
-    }
+      reported: true,
+    },
   ])('$name', async ({ error, outcome, reported }) => {
     if (error)
       vi.mocked(billingApi.recordRetentionFlowEvent).mockRejectedValue(error)
 
     await expect(
-      recordRetentionFlowEvent('session-1', 'offer_shown')
+      recordRetentionFlowEvent('session-1', 'offer_shown'),
     ).resolves.toBe(outcome)
     expect(billingApi.recordRetentionFlowEvent).toHaveBeenCalledWith({
       session_id: 'session-1',
-      event: 'offer_shown'
+      event: 'offer_shown',
     })
     expect(vi.mocked(reportError).mock.calls.length > 0).toBe(reported)
   })

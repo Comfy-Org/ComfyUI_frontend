@@ -1,19 +1,19 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import { describe, expect, it } from 'vitest'
 
-import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
+import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTemplateInputDownloadStore } from '@/platform/workflow/templates/stores/templateInputDownloadStore'
 
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useMissingMediaStore } from './missingMediaStore'
 import type { MissingMediaCandidate } from './types'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const ROOT = toRootGraphId('11111111-1111-4111-8111-111111111111')
 
 function makeCandidate(
   nodeId: string,
   name: string,
-  mediaType: 'image' | 'video' | 'audio' = 'image'
+  mediaType: 'image' | 'video' | 'audio' = 'image',
 ): MissingMediaCandidate {
   return {
     nodeId,
@@ -21,7 +21,7 @@ function makeCandidate(
     widgetName: 'image',
     mediaType,
     name,
-    isMissing: true
+    isMissing: true,
   }
 }
 
@@ -68,7 +68,7 @@ describe('useMissingMediaStore', () => {
       filename: 'photo.png',
       progress: 0.25,
       status: 'downloading',
-      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }]
+      templateInputs: [{ templateId: 'template-a', assetId: 'asset-a' }],
     })
     const store = useMissingMediaStore()
     store.setMissingMedia(ROOT, [makeCandidate('1', 'photo.png')])
@@ -91,7 +91,7 @@ describe('useMissingMediaStore', () => {
     const store = useMissingMediaStore()
     store.setMissingMedia(ROOT, [
       makeCandidate('1', 'photo.png'),
-      makeCandidate('2', 'clip.mp4', 'video')
+      makeCandidate('2', 'clip.mp4', 'video'),
     ])
     const controller = store.restartVerification(ROOT)
 
@@ -108,7 +108,7 @@ describe('useMissingMediaStore', () => {
     store.setMissingMedia(ROOT, [
       makeCandidate('1', 'photo.png'),
       makeCandidate('1', 'other.png'),
-      makeCandidate('2', 'clip.mp4', 'video')
+      makeCandidate('2', 'clip.mp4', 'video'),
     ])
 
     expect(store.missingMediaNodeIds(ROOT).size).toBe(2)
@@ -123,15 +123,15 @@ describe('useMissingMediaStore', () => {
       store.setMissingMedia(ROOT, [
         {
           ...makeCandidate('65', 'host.png'),
-          widgetName: 'outer_image'
-        }
+          widgetName: 'outer_image',
+        },
       ])
 
       expect(
-        store.isWidgetMissingMedia(ROOT, hostExecutionId, 'outer_image')
+        store.isWidgetMissingMedia(ROOT, hostExecutionId, 'outer_image'),
       ).toBe(true)
       expect(store.isWidgetMissingMedia(ROOT, hostExecutionId, 'other')).toBe(
-        false
+        false,
       )
     })
   })

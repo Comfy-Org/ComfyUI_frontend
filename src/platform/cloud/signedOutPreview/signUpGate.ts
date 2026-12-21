@@ -1,9 +1,9 @@
-import SignUpToContinueDialogContent from '@/platform/cloud/signedOutPreview/SignUpToContinueDialogContent.vue'
 import {
   leaveForSignUp,
   onSignedOutPreviewBlocked,
-  signedOutPreviewShareId
+  signedOutPreviewShareId,
 } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import SignUpToContinueDialogContent from '@/platform/cloud/signedOutPreview/SignUpToContinueDialogContent.vue'
 import { useDialogService } from '@/services/dialogService'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -17,8 +17,8 @@ function showSignUpToContinueDialog() {
     component: SignUpToContinueDialogContent,
     props: {
       onClose: () => dialogStore.closeDialog({ key: DIALOG_KEY }),
-      onSignUp: leaveForSignUp
-    }
+      onSignUp: leaveForSignUp,
+    },
   })
 }
 

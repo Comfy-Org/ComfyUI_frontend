@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
 import { api } from '@/scripts/api'
 
 import type { ChatMedia } from './chatSchema'
@@ -14,19 +14,19 @@ const { t } = useI18n()
 
 function mediaAttributes({ kind, filename, subfolder, type }: ChatMedia) {
   const src = api.apiURL(
-    '/view?' + new URLSearchParams({ filename, subfolder, type })
+    '/view?' + new URLSearchParams({ filename, subfolder, type }),
   )
   if (kind === 'image')
     return {
       src,
       alt: t('chat.generatedImage'),
-      class: 'my-2 block max-w-full'
+      class: 'my-2 block max-w-full',
     }
   return {
     src,
     controls: true,
     preload: 'metadata',
-    class: kind === 'audio' ? 'my-2 block w-full' : 'my-2 block max-w-full'
+    class: kind === 'audio' ? 'my-2 block w-full' : 'my-2 block max-w-full',
   }
 }
 </script>
@@ -36,7 +36,7 @@ function mediaAttributes({ kind, filename, subfolder, type }: ChatMedia) {
     :class="
       cn(
         'chat-entry mb-4 flex flex-col',
-        message.kind === 'user' && 'ml-12 items-end'
+        message.kind === 'user' && 'ml-12 items-end',
       )
     "
   >
@@ -48,7 +48,7 @@ function mediaAttributes({ kind, filename, subfolder, type }: ChatMedia) {
         cn(
           'wrap-anywhere whitespace-pre-wrap',
           message.kind === 'user' &&
-            'w-fit max-w-full rounded-lg bg-accent px-3 py-2'
+            'w-fit max-w-full rounded-lg bg-accent px-3 py-2',
         )
       "
     >

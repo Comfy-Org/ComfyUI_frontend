@@ -25,7 +25,7 @@ export function describeServerFactGate<T>({
   fact,
   perturbations,
   mount,
-  read
+  read,
 }: ServerFactGate<T>) {
   async function readWith(value: boolean, perturbation?: Perturbation) {
     perturbation?.apply()
@@ -35,7 +35,7 @@ export function describeServerFactGate<T>({
 
   describe(`${name} renders one server fact`, () => {
     const cases = FACT_VALUES.flatMap((value) =>
-      perturbations.map((perturbation) => ({ value, perturbation }))
+      perturbations.map((perturbation) => ({ value, perturbation })),
     )
 
     it.for(cases)(
@@ -43,7 +43,7 @@ export function describeServerFactGate<T>({
       async ({ value, perturbation }) => {
         const baseline = await readWith(value)
         expect(await readWith(value, perturbation)).toEqual(baseline)
-      }
+      },
     )
 
     it('changes when the fact flips', async () => {

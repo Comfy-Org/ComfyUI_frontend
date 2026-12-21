@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GAMUT_NAMES,
   detectGamutFromChromaticities,
-  gamutToSrgbMatrix
+  gamutToSrgbMatrix,
 } from './colorGamut'
 
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
@@ -16,7 +16,7 @@ describe('gamutToSrgbMatrix', () => {
   it('matches the published linear Rec.2020 to sRGB matrix', () => {
     const expected = [
       1.6605, -0.5876, -0.0728, -0.1246, 1.1329, -0.0083, -0.0182, -0.1006,
-      1.1187
+      1.1187,
     ]
     const actual = gamutToSrgbMatrix('Rec.2020')
     for (let i = 0; i < 9; i++) {
@@ -53,8 +53,8 @@ describe('detectGamutFromChromaticities', () => {
         blueX: 0.131,
         blueY: 0.046,
         whiteX: 0.3127,
-        whiteY: 0.329
-      })
+        whiteY: 0.329,
+      }),
     ).toBe('Rec.2020')
   })
 
@@ -68,8 +68,8 @@ describe('detectGamutFromChromaticities', () => {
         blueX: 0.131,
         blueY: 0.046,
         whiteX: 0.314,
-        whiteY: 0.351
-      })
+        whiteY: 0.351,
+      }),
     ).toBe('sRGB')
   })
 
@@ -83,8 +83,8 @@ describe('detectGamutFromChromaticities', () => {
         blueX: 0.15,
         blueY: 0.06,
         whiteX: 0.3127,
-        whiteY: 0.329
-      })
+        whiteY: 0.329,
+      }),
     ).toBe('sRGB')
   })
 })

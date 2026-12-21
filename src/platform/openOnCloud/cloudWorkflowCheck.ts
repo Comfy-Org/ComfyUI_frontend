@@ -51,7 +51,7 @@ export type CloudWorkflowCheckEvent =
 
 export function reduceCloudWorkflowCheck(
   state: CloudWorkflowCheckState,
-  event: CloudWorkflowCheckEvent
+  event: CloudWorkflowCheckEvent,
 ): CloudWorkflowCheckState {
   switch (event.type) {
     case 'invalidated':

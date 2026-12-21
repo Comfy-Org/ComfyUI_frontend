@@ -1,8 +1,7 @@
 import { vi } from 'vitest'
 
-import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
-
 import type { useBillingDialogs as realUseBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { provideBillingDialogs } from '@/platform/billing/subscription/composables/billingDialogsAccess'
 
 type BillingDialogs = ReturnType<typeof realUseBillingDialogs>
 
@@ -12,7 +11,7 @@ const dialog: ReturnType<BillingDialogs['showBillingComingSoonDialog']> = {
   component: {},
   contentProps: {},
   dialogComponentProps: {},
-  priority: 1
+  priority: 1,
 }
 
 const billingDialogs = vi.mockObject<BillingDialogs>(
@@ -22,9 +21,9 @@ const billingDialogs = vi.mockObject<BillingDialogs>(
     showBillingComingSoonDialog: () => dialog,
     showCancelSubscriptionDialog: async () => dialog,
     showCancelSubscriptionFlow: async () => {},
-    showDowngradeToPersonalDialog: async () => null
+    showDowngradeToPersonalDialog: async () => null,
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useBillingDialogs = vi.fn(() => billingDialogs)

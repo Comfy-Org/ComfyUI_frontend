@@ -6,13 +6,13 @@ import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/use
 import { useDeploymentCompatibility } from '@/platform/workspace/composables/useDeploymentCompatibility'
 import { fullDeploymentLabel } from '@/platform/workspace/composables/useDeploymentLabels'
 import { nodesNeedingDeployment } from '@/platform/workspace/missingForDeployment'
-import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import { openWorkflowNeedsDeploymentDialog } from '@/platform/workspace/openCustomDeploymentDialog'
 import { openWorkflowForCheck } from '@/platform/workspace/openWorkflowForCheck'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/platformFrameWaysIn'
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
+import { viewedMissingNodeTypes } from '@/platform/workspace/viewedMissingNodeTypes'
 import { workflowDeploymentOffer } from '@/platform/workspace/workflowDeploymentOffer'
 
 export type IssuesToastBuildOffer =
@@ -28,25 +28,25 @@ export function useIssuesToastBuildOffer() {
     useDeploymentCompatibility()
 
   function offerFromCheck(
-    deployments: readonly WorkspaceDeployment[]
+    deployments: readonly WorkspaceDeployment[],
   ): IssuesToastBuildOffer | null {
     const missingNodeTypes = viewedMissingNodeTypes()
     const workflowOffer = workflowDeploymentOffer(
       deployments,
       markFor,
       openWorkflowForCheck(nodesNeedingDeployment(missingNodeTypes)),
-      { failedCheckNodeTypes: failedCheckNodeTypes.value }
+      { failedCheckNodeTypes: failedCheckNodeTypes.value },
     )
     if (workflowOffer.kind === 'switch') {
       return {
         kind: 'switch',
-        buildName: fullDeploymentLabel(workflowOffer.choices[0].deployment)
+        buildName: fullDeploymentLabel(workflowOffer.choices[0].deployment),
       }
     }
     if (workflowOffer.kind !== 'noneRunIt') return null
     return {
       kind: 'create',
-      basis: workflowOffer.basis
+      basis: workflowOffer.basis,
     }
   }
 
@@ -62,12 +62,12 @@ export function useIssuesToastBuildOffer() {
   })
 
   function answeredWithoutOffer(
-    deployments: readonly { deployment_id: string }[]
+    deployments: readonly { deployment_id: string }[],
   ): boolean {
     return (
       markFor(null)?.kind === 'runs' ||
       deployments.some(
-        ({ deployment_id }) => markFor(deployment_id)?.kind === 'runs'
+        ({ deployment_id }) => markFor(deployment_id)?.kind === 'runs',
       )
     )
   }

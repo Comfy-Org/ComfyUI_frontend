@@ -7,26 +7,25 @@ import {
   mint,
   nodesMap,
   project,
-  readGraph
+  readGraph,
 } from '@comfyorg/comfy-multi-player'
 import type {
   ApplyOutcome,
   GraphSnapshot,
   Op,
   WidgetCatalog,
-  WorkflowJSON
+  WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
+import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import * as Y from 'yjs'
 
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { ServerDocFrame } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import { DOC_PROTOCOL_VERSION } from '@/workbench/extensions/agent/crdt/docFrameClient'
 import type { GraphOperation } from '@/workbench/extensions/agent/crdt/graphOperations'
-
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
-import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
-import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { mintWireOps } from '@/workbench/extensions/agent/crdt/opEnvelope'
 
 const HOST_ACTOR = 'agent:comfy:host'
@@ -37,7 +36,7 @@ type HostLinkTuple = [
   fromSlot: number,
   toNode: string | number,
   toSlot: number,
-  type: string
+  type: string,
 ]
 
 // The shape the fake host puts on the wire; production's parseServerDocFrame
@@ -87,7 +86,7 @@ export class HostDoc {
     private readonly workflowId: string,
     seed: WorkflowJSON,
     private readonly catalog: WidgetCatalog,
-    private readonly lineageSeq = 1
+    private readonly lineageSeq = 1,
   ) {
     this.doc = mint(seed, catalog)
   }
@@ -126,7 +125,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -138,8 +137,8 @@ export class HostDoc {
         workflow_id: this.workflowId,
         ok: true,
         seq: this.seq,
-        ...(this.lineageSeq !== 0 && { lineage_seq: this.lineageSeq })
-      } satisfies DocSubscribedData
+        ...(this.lineageSeq !== 0 && { lineage_seq: this.lineageSeq }),
+      } satisfies DocSubscribedData,
     }
   }
 
@@ -164,8 +163,8 @@ export class HostDoc {
         v: DOC_PROTOCOL_VERSION,
         workflow_id: this.workflowId,
         ok: false,
-        reason
-      }
+        reason,
+      },
     }
   }
 
@@ -180,19 +179,19 @@ export class HostDoc {
     const before = Y.encodeStateVector(this.doc)
     const ops = mintWireOps(operations as GraphOperation[], {
       actor: HOST_ACTOR,
-      baseVersion: this.seq
+      baseVersion: this.seq,
     })
     const result = applyOps(this.doc, ops, this.catalog)
     const rejected = result.outcomes.filter((o) => o.outcome !== 'applied')
     if (rejected.length > 0)
       throw new Error(
-        `conversation graph_ops did not apply: ${JSON.stringify(rejected)}`
+        `conversation graph_ops did not apply: ${JSON.stringify(rejected)}`,
       )
     this.seq += 1
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      ops.map((op) => op.op_id)
+      ops.map((op) => op.op_id),
     )
   }
 
@@ -200,7 +199,7 @@ export class HostDoc {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(
       { nodes: [], links: [], definitions: { subgraphs: [definition] } },
-      this.catalog
+      this.catalog,
     )
       .getMap<unknown>('definitions')
       .get(definition.id)
@@ -212,7 +211,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -221,7 +220,7 @@ export class HostDoc {
     definitionId: string,
     nodeId: number,
     moved: WorkflowJSON,
-    link: HostLinkTuple
+    link: HostLinkTuple,
   ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(moved, this.catalog)
@@ -243,7 +242,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -256,7 +255,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -277,14 +276,14 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
   /** Test-only replacement preserving the caller's named-widget key order. */
   replaceDocumentWidgets(
     nodeId: number,
-    entries: readonly (readonly [string, unknown])[]
+    entries: readonly (readonly [string, unknown])[],
   ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const node = nodesMap(this.doc).get(String(nodeId))
@@ -298,13 +297,13 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
   replaceOpaqueWidgetValues(
     nodeId: number,
-    values: readonly unknown[]
+    values: readonly unknown[],
   ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const node = nodesMap(this.doc).get(String(nodeId))
@@ -319,7 +318,7 @@ export class HostDoc {
     return this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
   }
 
@@ -332,7 +331,7 @@ export class HostDoc {
     const update = this.updateFrame(
       Y.encodeStateAsUpdate(this.doc, before),
       HOST_ACTOR,
-      []
+      [],
     )
     return { value, update }
   }
@@ -340,7 +339,7 @@ export class HostDoc {
   applyWire(ops: WireOpEnvelope[]): WireApplyResult {
     const before = Y.encodeStateVector(this.doc)
     const seen = new Set(
-      ops.filter((op) => hasAppliedOp(this.doc, op.op_id)).map((o) => o.op_id)
+      ops.filter((op) => hasAppliedOp(this.doc, op.op_id)).map((o) => o.op_id),
     )
     const { outcomes } = applyOps(this.doc, ops as Op[], this.catalog)
     const applied: string[] = []
@@ -378,16 +377,16 @@ export class HostDoc {
             index: outcomes.indexOf(rejected),
             op_id: rejected.op_id,
             code: rejected.reason.code,
-            message: rejected.reason.message
-          }
-        })
-      }
+            message: rejected.reason.message,
+          },
+        }),
+      },
     }
     const update = consumed
       ? this.updateFrame(
           Y.encodeStateAsUpdate(this.doc, before),
           advisoryActor(ops[0]),
-          applied
+          applied,
         )
       : null
     return { result, update, outcomes }
@@ -396,7 +395,7 @@ export class HostDoc {
   private updateFrame(
     update: Uint8Array,
     actor: string,
-    opIds: string[]
+    opIds: string[],
   ): HostFrame {
     return {
       type: 'doc_update',
@@ -407,8 +406,8 @@ export class HostDoc {
         lineage_seq: this.lineageSeq,
         update_b64: toBase64(update),
         actor,
-        op_ids: opIds
-      } satisfies DocUpdateData
+        op_ids: opIds,
+      } satisfies DocUpdateData,
     }
   }
 }

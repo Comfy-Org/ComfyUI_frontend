@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Label from '@comfyorg/design-system/label/Label'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 const { class: className } = defineProps<{
   class?: HTMLAttributes['class']
@@ -18,7 +16,7 @@ const { class: className } = defineProps<{
         'group/field-label peer/field-label w-fit leading-snug group-data-[disabled=true]/field:opacity-50',
         'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border *:data-[slot=field]:p-4',
         'has-data-[state=checked]:border-foreground has-data-[state=checked]:bg-foreground/10',
-        className
+        className,
       )
     "
   >

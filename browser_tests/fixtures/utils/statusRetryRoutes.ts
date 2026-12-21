@@ -7,7 +7,7 @@ export const STATUS_RETRY_PROBE_ROUTE = '**/api/status-retry-probe'
 
 const SERVICE_UNAVAILABLE: ErrorResponse = {
   code: 'service_unavailable',
-  message: 'Temporarily unavailable, please retry'
+  message: 'Temporarily unavailable, please retry',
 }
 
 /** Answers a request with a retryable 503. */
@@ -30,7 +30,7 @@ export async function routeUnavailableGets(
   page: Page,
   routeGlob: string,
   unavailableCount: number,
-  recovered: (route: Route) => Promise<void> = (route) => route.fallback()
+  recovered: (route: Route) => Promise<void> = (route) => route.fallback(),
 ): Promise<Request[]> {
   const gets: Request[] = []
   await page.route(routeGlob, (route) => {
@@ -47,16 +47,16 @@ export async function routeUnavailableGets(
 export function fetchThroughApp(
   page: Page,
   route: string,
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST',
 ): Promise<number> {
   return page.evaluate(
     async ({ route, method }) => {
       const response = await window.app!.api.fetchApi(route, {
         method,
-        body: method === 'POST' ? '{}' : undefined
+        body: method === 'POST' ? '{}' : undefined,
       })
       return response.status
     },
-    { route, method }
+    { route, method },
   )
 }

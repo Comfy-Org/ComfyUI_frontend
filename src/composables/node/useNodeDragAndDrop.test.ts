@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { MIME_ASSET_INFO } from '@/platform/assets/constants/assetDrag'
+
 import { useNodeDragAndDrop } from './useNodeDragAndDrop'
 
 function createFile(name: string, type = 'image/png'): File {
@@ -17,7 +18,7 @@ function createDragEvent(options: {
   const { files = [], types = [], uri = '', assetInfo = '' } = options
   const data: Record<string, string> = {
     'text/uri-list': uri,
-    [MIME_ASSET_INFO]: assetInfo
+    [MIME_ASSET_INFO]: assetInfo,
   }
   const dataTransfer = new DataTransfer()
   for (const file of files) dataTransfer.items.add(file)
@@ -31,7 +32,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, { onDrop: vi.fn().mockResolvedValue([]) })
 
     const isDragging = node.onDragOver?.(
-      createDragEvent({ files: [createFile('image.png')] })
+      createDragEvent({ files: [createFile('image.png')] }),
     )
 
     expect(isDragging).toBe(true)
@@ -43,11 +44,11 @@ describe('useNodeDragAndDrop', () => {
 
     useNodeDragAndDrop(node, {
       onDrop: vi.fn().mockResolvedValue([]),
-      onDragOver
+      onDragOver,
     })
 
     const isDragging = node.onDragOver?.(
-      createDragEvent({ files: [createFile('image.png')] })
+      createDragEvent({ files: [createFile('image.png')] }),
     )
 
     expect(onDragOver).toHaveBeenCalledTimes(1)
@@ -59,7 +60,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, { onDrop: vi.fn().mockResolvedValue([]) })
 
     const isDragging = node.onDragOver?.(
-      createDragEvent({ types: ['text/uri-list'] })
+      createDragEvent({ types: ['text/uri-list'] }),
     )
 
     expect(isDragging).toBe(true)
@@ -70,7 +71,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, { onDrop: vi.fn().mockResolvedValue([]) })
 
     const isDragging = node.onDragOver?.(
-      Object.assign(new MouseEvent('dragover'), { dataTransfer: null })
+      Object.assign(new MouseEvent('dragover'), { dataTransfer: null }),
     )
 
     expect(isDragging).toBe(false)
@@ -85,11 +86,11 @@ describe('useNodeDragAndDrop', () => {
 
     useNodeDragAndDrop(node, {
       onDrop,
-      fileFilter: (file) => file.type === 'image/png'
+      fileFilter: (file) => file.type === 'image/png',
     })
 
     const result = await node.onDragDrop?.(
-      createDragEvent({ files: [keep, skip] })
+      createDragEvent({ files: [keep, skip] }),
     )
 
     expect(result).toBe(true)
@@ -102,18 +103,18 @@ describe('useNodeDragAndDrop', () => {
 
     useNodeDragAndDrop(node, {
       onDrop,
-      fileFilter: (file) => file.type.startsWith('image/')
+      fileFilter: (file) => file.type.startsWith('image/'),
     })
 
     const result = await node.onDragDrop?.(
       createDragEvent({
-        files: [createFile('sky.exr', '')]
-      })
+        files: [createFile('sky.exr', '')],
+      }),
     )
 
     expect(result).toBe(true)
     expect(onDrop).toHaveBeenCalledWith([
-      expect.objectContaining({ name: 'sky.exr', type: 'image/x-exr' })
+      expect.objectContaining({ name: 'sky.exr', type: 'image/x-exr' }),
     ])
   })
 
@@ -135,7 +136,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, {
       onDrop: vi.fn().mockResolvedValue([]),
       fileFilter: () => false,
-      onReject
+      onReject,
     })
 
     const result = await node.onDragDrop?.(createDragEvent({ files: [file] }))
@@ -151,7 +152,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, {
       onDrop: vi.fn().mockResolvedValue([]),
       fileFilter: () => false,
-      onReject
+      onReject,
     })
 
     const result = await node.onDragDrop?.(createDragEvent({ files: [file] }))
@@ -165,7 +166,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, { onDrop: vi.fn().mockResolvedValue([]) })
 
     const result = await node.onDragDrop?.(
-      createDragEvent({ types: ['text/plain'] })
+      createDragEvent({ types: ['text/plain'] }),
     )
 
     expect(result).toBe(false)
@@ -175,11 +176,11 @@ describe('useNodeDragAndDrop', () => {
   it('onDragDrop handles same-origin uri drops without URL.parse', async () => {
     vi.stubGlobal(
       'URL',
-      Object.assign(class extends URL {}, { parse: undefined })
+      Object.assign(class extends URL {}, { parse: undefined }),
     )
     const onDrop = vi.fn().mockResolvedValue([])
     vi.mocked(fetch).mockResolvedValue(
-      new Response(new Blob(['uri'], { type: 'image/png' }))
+      new Response(new Blob(['uri'], { type: 'image/png' })),
     )
     const uri = `${location.origin}/api/file?filename=uri.png`
 
@@ -187,7 +188,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, { onDrop })
 
     const result = await node.onDragDrop?.(
-      createDragEvent({ uri, types: ['text/uri-list'] })
+      createDragEvent({ uri, types: ['text/uri-list'] }),
     )
 
     expect(result).toBe(true)
@@ -201,39 +202,39 @@ describe('useNodeDragAndDrop', () => {
     { assetInfo: { filename: 'clip.wav' }, name: 'clip.wav' },
     {
       assetInfo: { filename: 'aa7ecf08.wav', display_name: 'clip.wav' },
-      name: 'clip.wav'
+      name: 'clip.wav',
     },
     {
       assetInfo: { filename: 'clip.wav', display_name: 'renders/clip.wav' },
-      name: 'clip.wav'
+      name: 'clip.wav',
     },
     {
       assetInfo: { filename: 'aa7ecf08.wav', display_name: 'My clip' },
-      name: 'aa7ecf08.wav'
+      name: 'aa7ecf08.wav',
     },
     {
       assetInfo: { filename: 'aa7ecf08.wav', display_name: 'clip.mp3' },
-      name: 'aa7ecf08.wav'
+      name: 'aa7ecf08.wav',
     },
     { assetInfo: { filename: 'clip.wav', display_name: '' }, name: 'clip.wav' },
     {
       assetInfo: { filename: 'aa7ecf08.wav', display_name: 'Take.WAV' },
-      name: 'Take.WAV'
+      name: 'Take.WAV',
     },
     {
       assetInfo: { filename: 'aa7ecf08.wav', display_name: '..\\clip.wav' },
-      name: 'aa7ecf08.wav'
+      name: 'aa7ecf08.wav',
     },
     {
       assetInfo: { filename: 'aa7ecf08.wav', display_name: 'Take 1: clip.wav' },
-      name: 'aa7ecf08.wav'
-    }
+      name: 'aa7ecf08.wav',
+    },
   ])(
     'onDragDrop names a fetched asset-card file $name from filename $assetInfo.filename and display name "$assetInfo.display_name"',
     async ({ assetInfo, name }) => {
       const onDrop = vi.fn().mockResolvedValue([])
       vi.mocked(fetch).mockResolvedValue(
-        new Response(new Blob(['uri'], { type: 'audio/wav' }))
+        new Response(new Blob(['uri'], { type: 'audio/wav' })),
       )
 
       const node = new LGraphNode('test')
@@ -243,13 +244,13 @@ describe('useNodeDragAndDrop', () => {
         createDragEvent({
           uri: `${location.origin}/api/assets/asset-1/content`,
           types: ['text/uri-list', MIME_ASSET_INFO],
-          assetInfo: JSON.stringify(assetInfo)
-        })
+          assetInfo: JSON.stringify(assetInfo),
+        }),
       )
 
       expect(result).toBe(true)
       expect(onDrop.mock.calls[0][0][0].name).toBe(name)
-    }
+    },
   )
 
   it('onDragDrop returns false for cross-origin uri drops', async () => {
@@ -260,8 +261,8 @@ describe('useNodeDragAndDrop', () => {
     const result = await node.onDragDrop?.(
       createDragEvent({
         uri: 'https://example.com/api/file?filename=uri.png',
-        types: ['text/uri-list']
-      })
+        types: ['text/uri-list'],
+      }),
     )
 
     expect(result).toBe(false)
@@ -278,7 +279,7 @@ describe('useNodeDragAndDrop', () => {
     useNodeDragAndDrop(node, { onDrop })
 
     const result = await node.onDragDrop?.(
-      createDragEvent({ uri, types: ['text/uri-list'] })
+      createDragEvent({ uri, types: ['text/uri-list'] }),
     )
 
     expect(result).toBe(false)
@@ -293,20 +294,20 @@ describe('useNodeDragAndDrop', () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }))
     useNodeDragAndDrop(nodeA, { onDrop })
     const badResponseResult = await nodeA.onDragDrop?.(
-      createDragEvent({ uri, types: ['text/uri-list'] })
+      createDragEvent({ uri, types: ['text/uri-list'] }),
     )
     expect(badResponseResult).toBe(false)
 
     const nodeB = new LGraphNode('test')
     vi.mocked(fetch).mockResolvedValueOnce(
-      new Response(new Blob(['uri'], { type: 'image/jpeg' }))
+      new Response(new Blob(['uri'], { type: 'image/jpeg' })),
     )
     useNodeDragAndDrop(nodeB, {
       onDrop,
-      fileFilter: (file) => file.type === 'image/png'
+      fileFilter: (file) => file.type === 'image/png',
     })
     const filteredOutResult = await nodeB.onDragDrop?.(
-      createDragEvent({ uri, types: ['text/uri-list'] })
+      createDragEvent({ uri, types: ['text/uri-list'] }),
     )
 
     expect(filteredOutResult).toBe(false)

@@ -2,20 +2,20 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isIssuesTabEnabled } from '@/platform/settings/missingWarningVisibility'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
+import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
+import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import {
+  buildAllErrorContext,
+  buildGroupErrorContext,
+} from '@/platform/workflowErrors/panel/buildAgentErrorContext'
+import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
 import { useErrorGroups } from '@/platform/workflowErrors/panel/useErrorGroups'
 import type {
   MissingPackGroup,
-  SwapNodeGroup
+  SwapNodeGroup,
 } from '@/platform/workflowErrors/panel/useErrorGroups'
-import {
-  buildAllErrorContext,
-  buildGroupErrorContext
-} from '@/platform/workflowErrors/panel/buildAgentErrorContext'
-import type { ErrorGroup } from '@/platform/workflowErrors/panel/types'
-import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 type OverlayCopy = {
   title?: string
@@ -35,7 +35,7 @@ function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
     return {
       title: error.toastTitle ?? error.displayTitle ?? group.displayTitle,
       message,
-      unclamped: error.toastUnclamped
+      unclamped: error.toastUnclamped,
     }
   }
 
@@ -45,7 +45,7 @@ function resolveSingleOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
 
   return {
     title: group.toastTitle ?? group.displayTitle,
-    message
+    message,
   }
 }
 
@@ -56,7 +56,7 @@ function resolveGroupOverlayCopy(group: ErrorGroup): OverlayCopy | undefined {
 
   return {
     title: group.displayTitle,
-    message
+    message,
   }
 }
 
@@ -77,7 +77,7 @@ function getMissingMediaRows(groups: MissingMediaGroup[]) {
 }
 
 function hasSingleRowWithAtMostOneReference(
-  rows: Array<{ referencingNodes: readonly unknown[] }>
+  rows: Array<{ referencingNodes: readonly unknown[] }>,
 ): boolean {
   const row = rows[0]
   return rows.length === 1 && row.referencingNodes.length <= 1
@@ -92,7 +92,7 @@ interface OverlayGroupContext {
 
 function isSingleLeafGroup(
   group: ErrorGroup,
-  context: OverlayGroupContext
+  context: OverlayGroupContext,
 ): boolean {
   if (group.type === 'execution') {
     return group.cards.length === 1 && group.cards[0]?.errors.length === 1
@@ -114,18 +114,18 @@ function isSingleLeafGroup(
 
   if (group.type === 'missing_model') {
     return hasSingleRowWithAtMostOneReference(
-      getMissingModelRows(context.missingModelGroups)
+      getMissingModelRows(context.missingModelGroups),
     )
   }
 
   return hasSingleRowWithAtMostOneReference(
-    getMissingMediaRows(context.missingMediaGroups)
+    getMissingMediaRows(context.missingMediaGroups),
   )
 }
 
 function shouldUseAggregateCopyForSingleGroup(
   group: ErrorGroup,
-  context: OverlayGroupContext
+  context: OverlayGroupContext,
 ): boolean {
   if (group.type === 'missing_node') {
     return context.missingPackGroups.length > 1
@@ -153,16 +153,16 @@ export function useErrorOverlayState() {
     missingPackGroups,
     missingModelGroups,
     missingMediaGroups,
-    swapNodeGroups
+    swapNodeGroups,
   } = useErrorGroups('')
 
   const hasError = computed(() =>
-    allErrorGroups.value.some((group) => group.severity === 'error')
+    allErrorGroups.value.some((group) => group.severity === 'error'),
   )
 
   const overlayGroups = computed(() => {
     const actionable = allErrorGroups.value.filter(
-      (group) => group.severity !== 'warning'
+      (group) => group.severity !== 'warning',
     )
     return actionable.length > 0 ? actionable : allErrorGroups.value
   })
@@ -170,25 +170,25 @@ export function useErrorOverlayState() {
   const downloadableMissingModelGroups = computed(() =>
     overlayGroups.value.every((group) => group.type === 'missing_model')
       ? missingModelGroups.value
-      : []
+      : [],
   )
 
   const totalErrorCount = computed(() =>
-    overlayGroups.value.reduce((sum, group) => sum + group.count, 0)
+    overlayGroups.value.reduce((sum, group) => sum + group.count, 0),
   )
 
   const multipleIssueCountLabel = computed(() =>
     t(
       'errorOverlay.multipleIssueCount',
       { count: totalErrorCount.value },
-      totalErrorCount.value
-    )
+      totalErrorCount.value,
+    ),
   )
 
   const aggregateOverlayCopy = computed<OverlayCopy>(() => ({
     title: multipleIssueCountLabel.value,
     message: t('errorOverlay.multipleIssuesMessage'),
-    aggregate: true
+    aggregate: true,
   }))
 
   const overlayCopy = computed<OverlayCopy | undefined>(() => {
@@ -201,7 +201,7 @@ export function useErrorOverlayState() {
       missingPackGroups: missingPackGroups.value,
       missingModelGroups: missingModelGroups.value,
       missingMediaGroups: missingMediaGroups.value,
-      swapNodeGroups: swapNodeGroups.value
+      swapNodeGroups: swapNodeGroups.value,
     }
 
     if (shouldUseAggregateCopyForSingleGroup(group, context)) {
@@ -222,7 +222,7 @@ export function useErrorOverlayState() {
   const overlayUnclamped = computed(() => overlayCopy.value?.unclamped === true)
 
   const overlayGroupKeys = computed(() =>
-    allErrorGroups.value.map((group) => group.groupKey)
+    allErrorGroups.value.map((group) => group.groupKey),
   )
 
   const askAgentContext = computed(() => {
@@ -232,13 +232,13 @@ export function useErrorOverlayState() {
       missingPackGroups: missingPackGroups.value,
       swapNodeGroups: swapNodeGroups.value,
       missingModelGroups: missingModelGroups.value,
-      missingMediaGroups: missingMediaGroups.value
+      missingMediaGroups: missingMediaGroups.value,
     }
     const base =
       groups.length === 1
         ? buildGroupErrorContext(groups[0], context)
         : buildAllErrorContext(groups, context, {
-            label: t('agent.errorContext.allLabel')
+            label: t('agent.errorContext.allLabel'),
           })
     return overlayTitle.value && !overlayCopy.value?.aggregate
       ? { ...base, label: overlayTitle.value }
@@ -263,6 +263,6 @@ export function useErrorOverlayState() {
     overlayUnclamped,
     overlayGroupKeys,
     totalErrorCount,
-    askAgentContext
+    askAgentContext,
   }
 }

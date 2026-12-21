@@ -10,5 +10,5 @@ export const useWidgetHeightStore = defineWidgetComponentStore({
     .finite()
     .positive()
     .transform((height) => ({ height: Math.round(height) })),
-  encode: ({ height }) => Math.round(height)
+  encode: ({ height }) => Math.round(height),
 })

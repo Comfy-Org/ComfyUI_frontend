@@ -11,12 +11,12 @@ const K = new Uint32Array([
   0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
   0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
   0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ])
 
 const INITIAL_STATE = [
   0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
-  0x1f83d9ab, 0x5be0cd19
+  0x1f83d9ab, 0x5be0cd19,
 ]
 
 function rotr(x: number, n: number): number {
@@ -27,7 +27,7 @@ function compressBlocks(
   state: Uint32Array,
   words: Uint32Array,
   bytes: Uint8Array,
-  end: number
+  end: number,
 ) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   for (let offset = 0; offset < end; offset += 64) {
@@ -62,7 +62,7 @@ function compressBlocks(
 
 export async function fileSha256(
   file: Blob,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<string | undefined> {
   const state = Uint32Array.from(INITIAL_STATE)
   const words = new Uint32Array(64)
@@ -83,6 +83,6 @@ export async function fileSha256(
   view.setUint32(last.length - 4, (file.size * 8) >>> 0)
   compressBlocks(state, words, last, last.length)
   return Array.from(state, (word) => word.toString(16).padStart(8, '0')).join(
-    ''
+    '',
   )
 }

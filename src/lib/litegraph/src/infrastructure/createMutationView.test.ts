@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   createArrayMutationView,
-  createMutationView
+  createMutationView,
 } from './createMutationView'
 import { Rectangle } from './Rectangle'
 
@@ -39,7 +39,7 @@ describe('createMutationView', () => {
     const synchronize = vi.fn(() => target.set([3, 4]))
     const view = createMutationView(target, {
       synchronize,
-      commit: vi.fn()
+      commit: vi.fn(),
     })
 
     expect(view[0]).toBe(3)
@@ -64,7 +64,7 @@ describe('createMutationView', () => {
         if (property === 'pos') return pos
         if (property === 'size') return size
         return value
-      }
+      },
     })
 
     view.pos[0] = 10
@@ -81,7 +81,7 @@ describe('createMutationView', () => {
       mutateThenThrow(this: number[]) {
         this[0] = 3
         throw new Error('failed mutation')
-      }
+      },
     })
     const commit = vi.fn()
     const view = createMutationView(target, { commit })

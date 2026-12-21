@@ -1,9 +1,13 @@
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   fireEvent,
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
 import {
   assert,
@@ -12,23 +16,20 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'
 import GlobalDialog from '@/components/dialog/GlobalDialog.vue'
-import { openBoundingBoxesDialog } from './boundingBoxesDialog'
-import messages from '@/locales/en/main.json'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
+import messages from '@/locales/en/main.json'
 import { app } from '@/scripts/app'
 import { useDialogStore } from '@/stores/dialogStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+
+import { openBoundingBoxesDialog } from './boundingBoxesDialog'
+import BoundingBoxesDialogContent from './BoundingBoxesDialogContent.vue'
 
 vi.mock(import('@/scripts/app'))
 
@@ -41,9 +42,9 @@ vi.mock<unknown>(import('./BoundingBoxesDialogHeader.vue'), async () => {
     default: defineComponent(
       () => () =>
         h('div', [
-          h('div', { id: BOUNDING_BOXES_HEADER_ACTIONS_ID, role: 'group' })
-        ])
-    )
+          h('div', { id: BOUNDING_BOXES_HEADER_ACTIONS_ID, role: 'group' }),
+        ]),
+    ),
   }
 })
 
@@ -55,9 +56,9 @@ const i18n = createI18n({
       g: messages.g,
       widgetHistory: messages.widgetHistory,
       boundingBoxes: messages.boundingBoxes,
-      palette: { swatchTitle: 'Edit', addColor: 'Add' }
-    }
-  }
+      palette: { swatchTitle: 'Edit', addColor: 'Add' },
+    },
+  },
 })
 
 function addBoxesNode(value: BoundingBox[] = [], callback = () => {}) {
@@ -75,7 +76,7 @@ const box = (desc: string): BoundingBox => ({
   y: 64,
   width: 256,
   height: 256,
-  metadata: { type: 'obj', text: '', desc, palette: ['#ff0000'] }
+  metadata: { type: 'obj', text: '', desc, palette: ['#ff0000'] },
 })
 
 beforeEach(() => {
@@ -92,8 +93,8 @@ describe('openBoundingBoxesDialog', () => {
     const header = await screen.findByRole('group')
     await waitFor(() =>
       expect(
-        within(header).getByRole('button', { name: 'Clear all' })
-      ).toBeInTheDocument()
+        within(header).getByRole('button', { name: 'Clear all' }),
+      ).toBeInTheDocument(),
     )
   })
 
@@ -106,14 +107,14 @@ describe('openBoundingBoxesDialog', () => {
     expect(options.props).toMatchObject({ nodeId: node.id, widgetId })
     expect(options.dialogComponentProps).toMatchObject({
       maximized: true,
-      dismissOnPointerDownOutside: false
+      dismissOnPointerDownOutside: false,
     })
 
     const { props } = options
     assert(props && 'close' in props && typeof props.close === 'function')
     props.close()
     expect(useDialogStore().closeDialog).toHaveBeenCalledWith({
-      key: 'global-bounding-boxes-editor'
+      key: 'global-bounding-boxes-editor',
     })
   })
 })
@@ -128,7 +129,7 @@ describe('BoundingBoxesDialogContent', () => {
     const close = vi.fn()
     const { unmount } = render(BoundingBoxesDialogContent, {
       props: { nodeId, widgetId, close },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     return { close, unmount }
   }
@@ -142,7 +143,7 @@ describe('BoundingBoxesDialogContent', () => {
   function reconfigure(graph: LGraph) {
     graph.events.dispatch('configuring', {
       data: graph.serialize(),
-      clearGraph: true
+      clearGraph: true,
     })
   }
 
@@ -159,10 +160,10 @@ describe('BoundingBoxesDialogContent', () => {
     expect(callback).toHaveBeenLastCalledWith(
       [box('a dog')],
       expect.anything(),
-      node
+      node,
     )
     expect(node.widgets?.find((w) => w.name === 'bboxes')?.value).toEqual([
-      box('a dog')
+      box('a dog'),
     ])
   })
 

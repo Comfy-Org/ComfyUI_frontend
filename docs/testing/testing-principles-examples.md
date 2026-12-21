@@ -156,7 +156,7 @@ for (const link of rootGraph.links.values()) {
 ```ts
 const links = [...rootGraph.links.values()]
 expect(links.map((link) => store.getPresentation(scope, link.id))).toEqual(
-  links.map(() => expected)
+  links.map(() => expected),
 )
 ```
 

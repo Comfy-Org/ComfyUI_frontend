@@ -1,42 +1,44 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+
 import { LiteGraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { updatePendingWarnings } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
+import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type {
   MissingNodeType,
-  NodeReplacement
+  NodeReplacement,
 } from '@/platform/workflowErrors/nodeReplacement/types'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import {
   collectAllNodes,
-  getExecutionIdByNode
+  getExecutionIdByNode,
 } from '@/utils/graphTraversalUtil'
-import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
+
 import { getCoreEquivalent } from './coreEquivalentAllowlist'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 
 function replacementFieldsFor(replacement: NodeReplacement | null) {
   return {
     isReplaceable: replacement !== null,
-    replacement: replacement ?? undefined
+    replacement: replacement ?? undefined,
   }
 }
 
 export function missingNodeReplacementFields(
   type: string,
-  saved?: Parameters<typeof getCoreEquivalent>[0] | null
+  saved?: Parameters<typeof getCoreEquivalent>[0] | null,
 ) {
   const candidate = saved ? getCoreEquivalent(saved) : null
   return {
     editorReplacementCandidate: candidate ?? undefined,
     ...replacementFieldsFor(
-      useNodeReplacementStore().resolveMissingNodeReplacement(type, candidate)
-    )
+      useNodeReplacementStore().resolveMissingNodeReplacement(type, candidate),
+    ),
   }
 }
 
@@ -44,7 +46,7 @@ function withCurrentReplacement(nodeType: MissingNodeType): MissingNodeType {
   if (typeof nodeType === 'string') return nodeType
   const replacement = useNodeReplacementStore().resolveMissingNodeReplacement(
     nodeType.type,
-    nodeType.editorReplacementCandidate
+    nodeType.editorReplacementCandidate,
   )
   return { ...nodeType, ...replacementFieldsFor(replacement) }
 }
@@ -81,7 +83,7 @@ function scanMissingNodes(rootGraph: LGraph): MissingNodeType[] {
       type: originalType,
       nodeId: executionId ?? String(node.id),
       cnrId,
-      ...missingNodeReplacementFields(originalType, node.last_serialization)
+      ...missingNodeReplacementFields(originalType, node.last_serialization),
     })
   }
 
@@ -112,7 +114,7 @@ export function refreshMissingNodeReplacements(): void {
     const pending = workflow.pendingWarnings?.missingNodeTypes
     if (!pending) continue
     updatePendingWarnings(workflow, {
-      missingNodeTypes: pending.map(withCurrentReplacement)
+      missingNodeTypes: pending.map(withCurrentReplacement),
     })
   }
 }

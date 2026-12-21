@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useToast } from '@/components/ui/toast/toastStore'
 import type {
   ComfyWorkflow,
-  LoadedComfyWorkflow
+  LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
@@ -15,7 +15,7 @@ vi.mock(import('@/i18n'))
 const replaced = fromPartial<MissingModelCandidate>({
   name: 'new.safetensors',
   rewrittenFrom: 'old.safetensors',
-  replacedAutomatically: true
+  replacedAutomatically: true,
 })
 
 let capturedWhileActive: string[]
@@ -26,9 +26,9 @@ function workflowAt(path: string) {
     changeTracker: {
       captureCanvasState: () =>
         capturedWhileActive.push(
-          useWorkflowStore().activeWorkflow?.path ?? 'none'
-        )
-    }
+          useWorkflowStore().activeWorkflow?.path ?? 'none',
+        ),
+    },
   })
   return workflow
 }

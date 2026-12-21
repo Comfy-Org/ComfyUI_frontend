@@ -1,24 +1,23 @@
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { setTelemetryRegistry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { setTelemetryRegistry } from '@comfyorg/telemetry'
-import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 
 import {
   heldJobsReason,
   reportHeldJobsFailure,
-  trackHeldJobsEvent
+  trackHeldJobsEvent,
 } from './heldJobsTelemetry'
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -35,7 +34,7 @@ function recordBillingEvents() {
 const tabOpened = {
   operation: 'held_jobs',
   stage: 'tab_opened',
-  outcome: 'pending'
+  outcome: 'pending',
 } as const
 
 function heldJob(reason?: string): JobListItem {
@@ -49,8 +48,8 @@ function heldJob(reason?: string): JobListItem {
       status: 'held_budget',
       create_time: 0,
       priority: 0,
-      ...(reason && { budget_hold: { reason, can_resume: true } })
-    })
+      ...(reason && { budget_hold: { reason, can_resume: true } }),
+    }),
   }
 }
 
@@ -71,13 +70,13 @@ describe('held jobs telemetry gate', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
       errorType: 'held_jobs_resume_failed',
       surface: 'billing',
-      tags: { status: 500 }
+      tags: { status: 500 },
     })
   })
 
   it.for([
     ['with budget hard caps off', true, false],
-    ['off Cloud', false, true]
+    ['off Cloud', false, true],
   ] as const)('sends nothing %s', ([, isCloud, hardCapsEnabled]) => {
     distribution.isCloud = isCloud
     vi.mocked(useFeatureFlags().flags).workspaceBudgetsHardCapsEnabled =
@@ -98,20 +97,20 @@ describe('heldJobsReason', () => {
     [
       'member and API key caps',
       ['user_cap_exceeded', 'api_key_cap_exceeded'],
-      'budget_cap'
+      'budget_cap',
     ],
     [
       'a budget check outage',
       ['budget_check_unavailable'],
-      'budget_check_unavailable'
+      'budget_check_unavailable',
     ],
     ['a hold reason it does not know', ['project_cap_exceeded'], 'other'],
     ['no served hold', [undefined], 'other'],
     [
       'a cap and an outage',
       ['workspace_cap_exceeded', 'budget_check_unavailable'],
-      'mixed'
-    ]
+      'mixed',
+    ],
   ] as const)('sums up %s', ([, reasons, expected]) => {
     expect(heldJobsReason(reasons.map(heldJob))).toBe(expected)
   })

@@ -8,11 +8,11 @@ RuleTester.it = it
 
 const error = (construct: string) => ({
   messageId: 'conditional' as const,
-  data: { construct }
+  data: { construct },
 })
 
 new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 }).run('no-conditional-test-logic', noConditionalTestLogic, {
   valid: [
     {
@@ -27,7 +27,7 @@ describe('suite', () => {
   test.beforeEach(async () => { if (a) {} })
   test.describe('nested', () => { while (a) {} })
 })
-`
+`,
     },
     {
       name: 'retry probes, browser callbacks, fakes, and inline helpers',
@@ -42,7 +42,7 @@ it('probes', async () => {
   const v = a ?? b
   a?.b()
 })
-`
+`,
     },
     {
       name: 'table rows and a skip with a condition',
@@ -51,14 +51,14 @@ it.each([[a ? 1 : 2]])('row %s', (n) => { expect(n).toBe(1) })
 test.skip(({ browserName }) => browserName === 'webkit' ? true : false, 'r')
 it.runIf(a ? b : c)('gated', () => {})
 test.fail(() => (a ? true : false), 'r')
-`
+`,
     },
     {
       name: 'an extend of something other than a test',
       code: `
 const schema = zBase.extend({})
 schema('x', () => { if (a) {} })
-`
+`,
     },
     {
       name: 'a parameter that shadows a fixture name',
@@ -67,7 +67,7 @@ const custom = test.extend({})
 function helper(custom) {
   custom('label', () => { if (ready) work() })
 }
-`
+`,
     },
     {
       name: 'parameters and local functions with test-like names',
@@ -79,15 +79,15 @@ function helper(customTest, test, it) {
 }
 function localTest(label, fn) { fn() }
 localTest('label', () => { if (ready) work() })
-`
+`,
     },
     {
       name: 'a member destructured from a fixture',
       code: `
 const { describe: suite } = test.extend({})
 suite('group', () => { if (flag) work() })
-`
-    }
+`,
+    },
   ],
   invalid: [
     {
@@ -116,8 +116,8 @@ it('all', () => {
         error('while'),
         error('do-while'),
         error('forEach'),
-        error('&& statement')
-      ]
+        error('&& statement'),
+      ],
     },
     {
       name: 'short-circuit statements behind await, void, or a nested operand',
@@ -131,8 +131,8 @@ test('a', async ({ page }) => {
       errors: [
         error('&& statement'),
         error('&& statement'),
-        error('&& statement')
-      ]
+        error('&& statement'),
+      ],
     },
     {
       name: 'aliased tests, modifiers, each rows, options, and steps',
@@ -167,8 +167,8 @@ register()
         error('for-of'),
         error('while'),
         error('switch'),
-        error('do-while')
-      ]
+        error('do-while'),
+      ],
     },
     {
       name: 'imported tests and a fixture extended from one',
@@ -182,7 +182,7 @@ agentTest('c', () => { if (a) {} })
 const extended = test.extend({})
 extended('d', () => { if (a) {} })
 `,
-      errors: [error('if'), error('if'), error('if'), error('if')]
-    }
-  ]
+      errors: [error('if'), error('if'), error('if'), error('if')],
+    },
+  ],
 })

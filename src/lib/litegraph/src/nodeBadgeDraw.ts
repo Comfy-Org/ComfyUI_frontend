@@ -26,7 +26,7 @@ function joinedCoreText(coreRows: readonly CoreBadgeData[]): string {
       .map((row) => row.text)
       .filter((text) => text.length > 0)
       .join(' '),
-    { length: CORE_TEXT_LIMIT }
+    { length: CORE_TEXT_LIMIT },
   )
 }
 
@@ -41,8 +41,8 @@ function buildDrawObjects(rows: readonly BadgeData[]): LGraphBadge[] {
       new LGraphBadge({
         text: coreText,
         fgColor: firstCore.fgColor,
-        bgColor: firstCore.bgColor
-      })
+        bgColor: firstCore.bgColor,
+      }),
     )
   }
 
@@ -53,8 +53,8 @@ function buildDrawObjects(rows: readonly BadgeData[]): LGraphBadge[] {
         text: row.text,
         fgColor: row.fgColor,
         bgColor: row.bgColor,
-        iconOptions: getCreditsIconOptions()
-      })
+        iconOptions: getCreditsIconOptions(),
+      }),
     )
   }
   return badges
@@ -76,7 +76,7 @@ let rowsProviderRegistration: symbol | undefined
  * imports the derivation's store/pricing dependency graph.
  */
 export function registerBadgeRowsProvider(
-  provider: BadgeRowsProvider
+  provider: BadgeRowsProvider,
 ): () => void {
   if (rowsProvider && rowsProvider !== provider) {
     console.error('A badge rows provider is already registered')
@@ -106,7 +106,7 @@ const drawCache = new WeakMap<
  */
 export function badgeDrawObjects(
   node: LGraphNode,
-  rows: readonly BadgeData[]
+  rows: readonly BadgeData[],
 ): LGraphBadge[] {
   const cached = drawCache.get(node)
   if (cached?.rows === rows) return cached.badges

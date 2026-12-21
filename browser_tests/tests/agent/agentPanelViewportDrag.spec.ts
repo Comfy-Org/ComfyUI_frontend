@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
 
 // Matrix rank 83: https://linear.app/comfyorg/issue/PM-1242
 test.describe(
@@ -25,7 +24,7 @@ test.describe(
       const handleCenterY = handleBox.y + handleBox.height / 2
       await comfyMouse.dragAndDrop(
         { x: handleCenterX, y: handleCenterY },
-        { x: 0, y: handleCenterY }
+        { x: 0, y: handleCenterY },
       )
       await expect
         .poll(async () => (await panel.boundingBox())?.width ?? 0)
@@ -33,7 +32,7 @@ test.describe(
     })
 
     test('keeps the sidebar reachable after a wide panel drag', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const sidebar = comfyPage.menu.sideToolbar
       await expect(sidebar).toBeVisible()
@@ -41,7 +40,7 @@ test.describe(
     })
 
     test('keeps the canvas toolbar reachable after a wide panel drag', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const toolbar = comfyPage.actionbar.root
       await expect(toolbar).toBeVisible()
@@ -49,7 +48,7 @@ test.describe(
     })
 
     test('keeps the Run control reachable after a wide panel drag', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const runControl = comfyPage.actionbar.queueButton.root
       await expect(runControl).toBeVisible()
@@ -57,11 +56,11 @@ test.describe(
     })
 
     test('keeps the panel fully inside the viewport after a wide drag', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.page.getByTestId('docked-agent-panel')
       await expect(panel).toBeVisible()
       await expect(panel).toBeInViewport({ ratio: 1 })
     })
-  }
+  },
 )

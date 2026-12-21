@@ -9,7 +9,7 @@ describe('buildTree', () => {
       { path: 'a/b/c/' },
       { path: 'a/b/d.txt' },
       { path: 'a/e/' },
-      { path: 'f.txt' }
+      { path: 'f.txt' },
     ]
 
     const tree = buildTree(items, (item) => item.path.split('/'))
@@ -33,34 +33,34 @@ describe('buildTree', () => {
                   label: 'c',
                   leaf: false,
                   children: [],
-                  data: { path: 'a/b/c/' }
+                  data: { path: 'a/b/c/' },
                 },
                 {
                   key: 'root/a/b/d.txt',
                   label: 'd.txt',
                   leaf: true,
                   children: [],
-                  data: { path: 'a/b/d.txt' }
-                }
-              ]
+                  data: { path: 'a/b/d.txt' },
+                },
+              ],
             },
             {
               key: 'root/a/e',
               label: 'e',
               leaf: false,
               children: [],
-              data: { path: 'a/e/' }
-            }
-          ]
+              data: { path: 'a/e/' },
+            },
+          ],
         },
         {
           key: 'root/f.txt',
           label: 'f.txt',
           leaf: true,
           children: [],
-          data: { path: 'f.txt' }
-        }
-      ]
+          data: { path: 'f.txt' },
+        },
+      ],
     })
   })
 })
@@ -70,7 +70,7 @@ describe('sortedTree', () => {
     key: label,
     label,
     leaf,
-    children: []
+    children: [],
   })
 
   it('should return a new node instance', () => {
@@ -85,7 +85,7 @@ describe('sortedTree', () => {
       key: 'root',
       label: 'root',
       leaf: false,
-      children: [createNode('c'), createNode('a'), createNode('b')]
+      children: [createNode('c'), createNode('a'), createNode('b')],
     }
 
     const result = sortedTree(node)
@@ -101,8 +101,8 @@ describe('sortedTree', () => {
           createNode('file.txt', true),
           createNode('folder1'),
           createNode('another.txt', true),
-          createNode('folder2')
-        ]
+          createNode('folder2'),
+        ],
       }
 
       const result = sortedTree(node, { groupLeaf: true })
@@ -121,10 +121,10 @@ describe('sortedTree', () => {
               createNode('z.txt', true),
               createNode('subfolder2'),
               createNode('a.txt', true),
-              createNode('subfolder1')
-            ]
-          }
-        ]
+              createNode('subfolder1'),
+            ],
+          },
+        ],
       }
 
       const result = sortedTree(node, { groupLeaf: true })
@@ -138,7 +138,7 @@ describe('sortedTree', () => {
     const node: TreeNode = {
       key: 'leaf',
       label: 'leaf',
-      leaf: true
+      leaf: true,
     }
 
     const result = sortedTree(node)

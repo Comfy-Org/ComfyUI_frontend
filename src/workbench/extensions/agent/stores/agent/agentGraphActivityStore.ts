@@ -1,8 +1,7 @@
-import { defineStore } from 'pinia'
-import { ref } from 'vue'
-
 import type { RootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
 
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
@@ -56,7 +55,7 @@ export const useAgentGraphActivityStore = defineStore(
     function recordMaterialized(
       target: AgentGraphTarget,
       nodeIds: readonly NodeId[],
-      turnId?: TurnId | null
+      turnId?: TurnId | null,
     ): void {
       if (nodeIds.length === 0) return
       // PM-1874: a materialization can arrive after its own turn finished --
@@ -86,7 +85,7 @@ export const useAgentGraphActivityStore = defineStore(
       state.value = {
         phase: 'running',
         ...target,
-        nodeIds: [...new Set([...previous, ...nodeIds])]
+        nodeIds: [...new Set([...previous, ...nodeIds])],
       }
     }
 
@@ -134,7 +133,7 @@ export const useAgentGraphActivityStore = defineStore(
       finishTurn,
       removeNodes,
       dismiss,
-      resetWorkflow
+      resetWorkflow,
     }
-  }
+  },
 )
