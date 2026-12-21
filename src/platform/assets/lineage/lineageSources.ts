@@ -17,9 +17,8 @@ export type SourceRow =
 export interface LineageSources {
   recorded: boolean
   partial: boolean
+  workflowGone: boolean
   rows: SourceRow[]
-  /** Inputs of a batch, exactly one of which made this file. */
-  batch: SourceRow[]
   uncheckedCount: number
 }
 
@@ -43,12 +42,11 @@ export function describeSources(
   if (!lineage.job) return undefined
   const { inputs, inputs_recorded: recorded } = lineage
   const checked = inputs.filter((input) => input.reason !== 'too_many_inputs')
-  const inBatch = (input: LineageInput) => input.reason === 'graph_removed'
   return {
     recorded,
     partial: recorded && !lineage.inputs_complete,
-    rows: checked.filter((input) => !inBatch(input)).map(toSourceRow),
-    batch: checked.filter(inBatch).map(toSourceRow),
+    workflowGone: lineage.stored_graph === 'removed',
+    rows: checked.map(toSourceRow),
     uncheckedCount: inputs.length - checked.length,
   }
 }

@@ -5687,16 +5687,15 @@
     "filesCount": "{count} file | {count} files",
     "generationDetails": "Generation details",
     "help": {
-      "batch": "This file was made in a batch, so it has the same content as one of the inputs below.",
       "copies": "Several files have this exact content. Any of them could be the one used here.",
       "deleted": "A project member deleted this file in the last 30 days.",
       "editClaimed": "The uploader says they edited this in the mask editor, but we can't confirm that.",
       "editStripped": "This file was uploaded without its saved workflow.",
       "notCaptured": "Comfy didn't record which files made this one, so these are our best guess from the workflow.",
       "partial": "Some files used to make this one might be missing from this list.",
-      "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable."
+      "tooMany": "This file was made from more files than we can check at once. Any we couldn't check show as Unavailable.",
+      "workflowGone": "This run used the files below, but its workflow is gone, so we can't tell which of them made this file."
     },
-    "matchesOneOf": "Matches 1 of {count} input | Matches 1 of {count} inputs",
     "noInputs": "Made without any files",
     "notCaptured": "Not captured",
     "openedFiles": "Files you opened",
