@@ -2714,6 +2714,9 @@ describe('useWorkspaceAuthStore', () => {
         Response.json(personalTokenResponse),
       )
 
+      vi.mocked(
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
+      ).mockReturnValue(true)
       const store = useWorkspaceAuthStore()
       const { unifiedToken } = storeToRefs(store)
       await store.mintAtLogin()
@@ -2748,6 +2751,9 @@ describe('useWorkspaceAuthStore', () => {
         }),
       )
 
+      vi.mocked(
+        useTeamWorkspaceStore().forgetRevokedActiveWorkspace,
+      ).mockReturnValue(true)
       const store = useWorkspaceAuthStore()
       const { unifiedToken } = storeToRefs(store)
       await store.mintAtLogin()
@@ -2757,6 +2763,7 @@ describe('useWorkspaceAuthStore', () => {
       expect(useToast().error).not.toHaveBeenCalled()
       expect(reportError).not.toHaveBeenCalled()
       expect(unifiedToken.value).toBeNull()
+      expect(mockReload).toHaveBeenCalledOnce()
     })
 
     it('remintUnifiedOnce does not toast or clear the slot on a transient re-mint failure', async () => {

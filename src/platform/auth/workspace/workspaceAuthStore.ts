@@ -516,12 +516,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       // this failure's one report. Same reason as `logToConsole: false` there.
       surfaceUnifiedPermanentFailure(code)
     }
-    endWorkspaceSession(
-      isWorkspaceSelectionDenied(code)
-        ? (currentWorkspace.value?.id ?? undefined)
-        : undefined,
-      code,
-    )
+    endRefusedSession(code, report.failure.accountScheduledForDeletion)
   }
 
   // One tab per (uid, workspace) proactively refreshes; the rest adopt its
@@ -766,15 +761,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       return getUnifiedToken() ?? null
     }
     if (result?.status === 'error' && isPermanentSessionError(result.code)) {
-      if (!result.accountScheduledForDeletion) {
-        surfaceUnifiedPermanentFailure(result.code, 'unified_remint_refused')
-      }
-      endWorkspaceSession(
-        isWorkspaceSelectionDenied(result.code)
-          ? (currentWorkspace.value?.id ?? undefined)
-          : undefined,
-        result.code,
-      )
+      refuseRemintedSession(result.code, result.accountScheduledForDeletion)
     } else if (result?.status === 'error') {
       console.warn('Unified reactive re-mint failed:', result.code)
     }
@@ -796,6 +783,28 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     error.value = null
     clearSessionStorage()
     clearUnifiedContext()
+  }
+
+  function endRefusedSession(
+    code: SessionErrorCode,
+    accountScheduledForDeletion?: boolean,
+  ): void {
+    endWorkspaceSession(
+      isWorkspaceSelectionDenied(code) && !accountScheduledForDeletion
+        ? (currentWorkspace.value?.id ?? undefined)
+        : undefined,
+      code,
+    )
+  }
+
+  function refuseRemintedSession(
+    code: SessionErrorCode,
+    accountScheduledForDeletion?: boolean,
+  ): void {
+    if (!accountScheduledForDeletion) {
+      surfaceUnifiedPermanentFailure(code, 'unified_remint_refused')
+    }
+    endRefusedSession(code, accountScheduledForDeletion)
   }
 
   function endWorkspaceSession(
