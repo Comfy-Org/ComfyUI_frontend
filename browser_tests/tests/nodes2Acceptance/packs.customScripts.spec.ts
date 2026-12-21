@@ -1,7 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { PerRenderer } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import {
   MAGENTA,
   PACK_RENDERERS,
@@ -31,6 +34,51 @@ const MISSING_PRESET_MESSAGE = `Preset text '${MISSING_PRESET}' not found. Pleas
 const PREPARE_FAILED = 'failed while the workflow was being prepared'
 const DODGER_BLUE = [30, 144, 255] as const
 const MATH_RESULT = 987654321
+
+async function presetRed(comfyPage: ComfyPage, presetId: NodeId) {
+  const area = await paddedNodeRect(comfyPage, presetId)
+  return countColor(comfyPage, area, RED)
+}
+
+interface PresetErrorMarks {
+  presetId: NodeId
+  encodeId: NodeId
+  ringBefore: number
+  redBefore: number
+}
+
+const expectPresetErrorMarked = {
+  classic: async (comfyPage, { presetId, encodeId, ringBefore, redBefore }) => {
+    expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
+    await expect
+      .poll(
+        async () =>
+          (await errorOutlinePixels(comfyPage, presetId)) - ringBefore,
+        {
+          message: 'error ring around the Preset Text node',
+        },
+      )
+      .toBeGreaterThan(2_000)
+    expect(
+      await errorOutlinePixels(comfyPage, encodeId),
+      'no error ring around the CLIP Text Encode node without an error',
+    ).toBeLessThan(200)
+    await expect
+      .poll(async () => (await presetRed(comfyPage, presetId)) - redBefore, {
+        message: "the pack's red mark on the Preset Text node",
+      })
+      .toBeGreaterThan(2_400)
+  },
+  'Nodes 2.0': async (comfyPage, { presetId, encodeId }) => {
+    await expect(comfyPage.vueNodes.getNodeLocator(presetId)).toHaveAttribute(
+      'data-error',
+      'error',
+    )
+    await expect(
+      comfyPage.vueNodes.getNodeLocator(encodeId),
+    ).not.toHaveAttribute('data-error')
+  },
+} satisfies PerRenderer<[marks: PresetErrorMarks]>
 
 for (const renderer of PACK_RENDERERS) {
   test.describe(
@@ -130,12 +178,8 @@ for (const renderer of PACK_RENDERERS) {
           )
           const { presetId, encodeId } =
             await addPresetTextWithMissingPreset(comfyPage)
-          async function presetRed() {
-            const area = await paddedNodeRect(comfyPage, presetId)
-            return countColor(comfyPage, area, RED)
-          }
           const ringBefore = await errorOutlinePixels(comfyPage, presetId)
-          const redBefore = await presetRed()
+          const redBefore = await presetRed(comfyPage, presetId)
 
           const errorsPanel = await queueAndOpenErrors(comfyPage)
           await expect(
@@ -144,34 +188,13 @@ for (const renderer of PACK_RENDERERS) {
           ).toContainText(PREPARE_FAILED)
           await comfyPage.menu.propertiesPanel.close()
 
-          if (comfyPage.isVueNodes) {
-            await expect(
-              comfyPage.vueNodes.getNodeLocator(presetId),
-            ).toHaveAttribute('data-error', 'error')
-            await expect(
-              comfyPage.vueNodes.getNodeLocator(encodeId),
-            ).not.toHaveAttribute('data-error')
-            return
-          }
-          expect(ringBefore, 'no error ring before queueing').toBeLessThan(200)
-          await expect
-            .poll(
-              async () =>
-                (await errorOutlinePixels(comfyPage, presetId)) - ringBefore,
-              {
-                message: 'error ring around the Preset Text node',
-              },
-            )
-            .toBeGreaterThan(2_000)
-          expect(
-            await errorOutlinePixels(comfyPage, encodeId),
-            'no error ring around the CLIP Text Encode node without an error',
-          ).toBeLessThan(200)
-          await expect
-            .poll(async () => (await presetRed()) - redBefore, {
-              message: "the pack's red mark on the Preset Text node",
-            })
-            .toBeGreaterThan(2_400)
+          const expectMarked = expectPresetErrorMarked[renderer.name]
+          await expectMarked(comfyPage, {
+            presetId,
+            encodeId,
+            ringBefore,
+            redBefore,
+          })
         })
 
       if (UPSTREAM_PATCHES_APPLIED)

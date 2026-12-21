@@ -1,3 +1,5 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
@@ -6,14 +8,13 @@ import {
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
+  clickNodeButton,
   dispatchExecuted,
   dispatchJobEnd,
   expectPackLoaded,
   inputImage,
   keepMixlabOffNodeDrawHooks,
-  legacyWidgetPoint,
   nodeScreenRect,
-  nodeGeometry,
   padRect,
   showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -31,6 +32,19 @@ import {
   waitForDrawnPreview,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.efficiency'
 
+async function expectLoraRowsFor(
+  comfyPage: ComfyPage,
+  id: NodeId,
+  count: number,
+) {
+  await setLoraCount(comfyPage, id, count)
+  await expect
+    .poll(() => visibleLoraNameRows(comfyPage, id), {
+      message: `visible lora_name rows for lora_count ${count}`,
+    })
+    .toBe(count)
+}
+
 for (const renderer of PACK_RENDERERS) {
   test.describe(
     `efficiency-nodes-comfyui on ${renderer.name}`,
@@ -47,14 +61,9 @@ for (const renderer of PACK_RENDERERS) {
       }) => {
         const id = await addPackNode(comfyPage, 'LoRA Stacker', [100, 80])
 
-        for (const count of [3, 1, 6]) {
-          await setLoraCount(comfyPage, id, count)
-          await expect
-            .poll(() => visibleLoraNameRows(comfyPage, id), {
-              message: `visible lora_name rows for lora_count ${count}`,
-            })
-            .toBe(count)
-        }
+        await expectLoraRowsFor(comfyPage, id, 3)
+        await expectLoraRowsFor(comfyPage, id, 1)
+        await expectLoraRowsFor(comfyPage, id, 6)
       })
 
       test('KSampler (Efficient) seed button sets the seed to -1', async ({
@@ -66,24 +75,7 @@ for (const renderer of PACK_RENDERERS) {
           node.widgets!.find((w) => w.name === 'seed')!.value = 12345
         }, id)
 
-        if (comfyPage.isVueNodes) {
-          await comfyPage.vueNodes
-            .getNodeLocator(id)
-            .getByRole('button', { name: SEED_BUTTON })
-            .click()
-        } else {
-          const {
-            size: [width],
-          } = await nodeGeometry(comfyPage, id)
-          const button = await legacyWidgetPoint(
-            comfyPage,
-            id,
-            SEED_BUTTON,
-            width / 2,
-            10,
-          )
-          await comfyPage.page.mouse.click(button.x, button.y)
-        }
+        await clickNodeButton[renderer.name](comfyPage, id, SEED_BUTTON)
 
         await expect
           .poll(() =>

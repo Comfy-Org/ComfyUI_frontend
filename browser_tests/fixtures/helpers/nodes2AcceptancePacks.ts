@@ -15,6 +15,7 @@ import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
 import { swapForCompatibleReplacement } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 import { createSolidPng } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
+import type { PerRenderer } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 import { PACK_LOAD_STEP } from '@e2e/reporters/nodes2Acceptance/steps'
 
@@ -495,6 +496,29 @@ export async function nodeGeometry(comfyPage: ComfyPage, nodeId: NodeId) {
     return { pos: [...node.pos], size: [...node.size] }
   }, nodeId)
 }
+
+/** Clicks a node's widget button where each renderer draws it. */
+export const clickNodeButton = {
+  classic: async (comfyPage, nodeId, name) => {
+    const {
+      size: [width],
+    } = await nodeGeometry(comfyPage, nodeId)
+    const button = await legacyWidgetPoint(
+      comfyPage,
+      nodeId,
+      name,
+      width / 2,
+      10,
+    )
+    await comfyPage.page.mouse.click(button.x, button.y)
+  },
+  'Nodes 2.0': async (comfyPage, nodeId, name) => {
+    await comfyPage.vueNodes
+      .getNodeLocator(nodeId)
+      .getByRole('button', { name })
+      .click()
+  },
+} satisfies PerRenderer<[nodeId: NodeId, name: string]>
 
 export async function expectSplitColors(
   comfyPage: ComfyPage,

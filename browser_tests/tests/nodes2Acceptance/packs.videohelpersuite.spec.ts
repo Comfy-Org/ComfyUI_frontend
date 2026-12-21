@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
@@ -6,10 +8,10 @@ import {
   PACK_RENDERERS,
   PACK_TAGS,
   addPackNode,
+  clickNodeButton,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
   graphToClient,
-  legacyWidgetPoint,
   nodeGeometry,
   showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
@@ -45,24 +47,7 @@ for (const renderer of PACK_RENDERERS) {
           [340, 300],
         )
         const chooser = comfyPage.page.waitForEvent('filechooser')
-        if (comfyPage.isVueNodes) {
-          await comfyPage.vueNodes
-            .getNodeLocator(id)
-            .getByRole('button', { name: UPLOAD_BUTTON })
-            .click()
-        } else {
-          const {
-            size: [width],
-          } = await nodeGeometry(comfyPage, id)
-          const button = await legacyWidgetPoint(
-            comfyPage,
-            id,
-            UPLOAD_BUTTON,
-            width / 2,
-            10,
-          )
-          await comfyPage.page.mouse.click(button.x, button.y)
-        }
+        await clickNodeButton[renderer.name](comfyPage, id, UPLOAD_BUTTON)
         await (await chooser).setFiles(payload)
 
         await expect
@@ -91,7 +76,7 @@ for (const renderer of PACK_RENDERERS) {
         const video = previewVideo(comfyPage, id)
         await expect(video).toBeVisible()
         const box = await video.boundingBox()
-        if (!box) throw new Error('preview has no box')
+        assert(box, 'preview has no box')
         const { pos: before } = await nodeGeometry(comfyPage, id)
         const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 

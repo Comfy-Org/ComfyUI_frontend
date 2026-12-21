@@ -1,7 +1,9 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { PerRenderer } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import {
   PACK_RENDERERS,
   PACK_TAGS,
@@ -24,6 +26,17 @@ import {
   pointsStore,
   helpButtonCenter,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.kjnodes'
+
+const helpButtonTarget = {
+  classic: async (comfyPage, id) => {
+    const point = await comfyPage.page.evaluate((nodeId) => {
+      const node = window.app!.graph.getNodeById(nodeId)!
+      return [node.pos[0] + node.size[0] - 11, node.pos[1] - 13] as const
+    }, id)
+    return graphToClient(comfyPage, point)
+  },
+  'Nodes 2.0': (comfyPage, id) => helpButtonCenter(comfyPage, id),
+} satisfies PerRenderer<[id: NodeId]>
 
 for (const renderer of PACK_RENDERERS) {
   test.describe(
@@ -148,17 +161,7 @@ for (const renderer of PACK_RENDERERS) {
           [200, 200],
           [320, 120],
         )
-        const target = comfyPage.isVueNodes
-          ? await helpButtonCenter(comfyPage, id)
-          : await comfyPage.page
-              .evaluate((nodeId) => {
-                const node = window.app!.graph.getNodeById(nodeId)!
-                return [
-                  node.pos[0] + node.size[0] - 11,
-                  node.pos[1] - 13,
-                ] as const
-              }, id)
-              .then((point) => graphToClient(comfyPage, point))
+        const target = await helpButtonTarget[renderer.name](comfyPage, id)
 
         await comfyPage.page.mouse.click(target.x, target.y)
 
