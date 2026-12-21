@@ -35,6 +35,21 @@ export async function loadWorkflowAndOpenErrorsTab(
 ) {
   await comfyPage.workflow.loadWorkflow(workflow, overrides)
 
+  const overlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
+  const keepWorking = comfyPage.page
+    .getByTestId(TestIds.dialogs.missingModelsDialog)
+    .getByTestId(TestIds.dialogs.missingModelsDialogKeepWorking)
+  const notNow = comfyPage.page
+    .getByTestId(TestIds.dialogs.missingModelsDialog)
+    .getByTestId(TestIds.dialogs.missingModelsDialogNotNow)
+  await expect(overlay.or(notNow).or(keepWorking)).toBeVisible()
+  if (await keepWorking.isVisible()) {
+    await keepWorking.click()
+    await expect(keepWorking).toBeHidden()
+    await openErrorsTab(comfyPage)
+    return
+  }
+
   const errorOverlay = await waitForErrorOverlay(comfyPage)
   await errorOverlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
   await expect(errorOverlay).toBeHidden()

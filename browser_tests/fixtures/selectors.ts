@@ -76,6 +76,7 @@ export const TestIds = {
     missingModelsDialog: 'missing-models-dialog',
     missingModelsDialogNotNow: 'missing-models-dialog-not-now',
     missingModelsDialogDownloadAll: 'missing-models-dialog-download-all',
+    missingModelsDialogKeepWorking: 'missing-models-dialog-keep-working',
     missingModelExpand: 'missing-model-expand',
     missingModelImport: 'missing-model-import',
     missingModelImportableRows: 'missing-model-importable-rows',
