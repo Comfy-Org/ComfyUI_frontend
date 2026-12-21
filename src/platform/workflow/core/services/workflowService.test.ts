@@ -4922,7 +4922,6 @@ describe('useWorkflowService', () => {
         expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
           description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
         })
-        // storeUserData already reported it; the close path must not add a second event.
         expect(reportErrorMock).not.toHaveBeenCalled()
       })
 
@@ -4938,7 +4937,6 @@ describe('useWorkflowService', () => {
         expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
           description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
         })
-        // The project save path does not report its own failures.
         expect(reportErrorMock).toHaveBeenCalledWith(
           refused,
           expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
