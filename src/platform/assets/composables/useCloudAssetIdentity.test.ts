@@ -17,7 +17,10 @@ import {
   useCloudAssetIdentity,
 } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import { getJobAssets } from '@/platform/queue/services/jobOutputCache'
+import {
+  getJobAssets,
+  getJobDetail,
+} from '@/platform/queue/services/jobOutputCache'
 
 vi.mock(import('@/platform/distribution/types'), () => ({
   isCloud: true,
@@ -115,11 +118,11 @@ describe('resolveCloudAssetIdentity', () => {
   })
 
   it.for([
-    { stored: HASH, hash: HASH },
-    { stored: STORED_HASH, hash: HASH },
-    { stored: DIGEST, hash: HASH },
-    { stored: 'photo.png', hash: undefined },
-  ])('reads the stored hash $stored as $hash', async ({ stored, hash }) => {
+    { name: 'a canonical hash', stored: HASH, hash: HASH },
+    { name: 'a storage key', stored: STORED_HASH, hash: HASH },
+    { name: 'a bare digest', stored: DIGEST, hash: HASH },
+    { name: 'no hash from a file name', stored: 'photo.png', hash: undefined },
+  ])('reads $name', async ({ stored, hash }) => {
     expect(await resolveCloudAssetIdentity(apiAsset({ hash: stored }))).toEqual(
       { id: FIRST_ID, hash },
     )
@@ -149,6 +152,32 @@ describe('resolveCloudAssetIdentity', () => {
       id: FIRST_ID,
       hash: HASH,
     })
+  })
+
+  it('keeps the hash a grouped tile gave its expanded output when the job assets fail', async () => {
+    vi.mocked(getJobAssets).mockRejectedValue(new Error('offline'))
+    const [tile] = unflattenOutputAssets([
+      apiAsset({ job_id: JOB_ID, hash: STORED_HASH }),
+      apiAsset({ id: LAST_ID, name: 'b.png', job_id: JOB_ID }),
+    ])
+    const expanded = await resolveOutputAssetItems(
+      getOutputAssetMetadata(tile.user_metadata)!,
+    )
+
+    expect(
+      await resolveCloudAssetIdentity(
+        expanded.find(({ name }) => name === 'a.png')!,
+      ),
+    ).toEqual({ id: FIRST_ID, hash: HASH })
+  })
+
+  it('has no identity when the other outputs of the job cannot be loaded', async () => {
+    vi.mocked(getJobDetail).mockResolvedValue(undefined)
+    serveJobAssets([{ id: LAST_ID, name: 'a.png', node_id: '10' }])
+    const tile = historyItem([output()])
+    tile.user_metadata = { ...tile.user_metadata, outputCount: 2 }
+
+    expect(await resolveCloudAssetIdentity(tile)).toBeUndefined()
   })
 
   it.for([
