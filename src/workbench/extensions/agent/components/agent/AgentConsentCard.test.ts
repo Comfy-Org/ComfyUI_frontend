@@ -42,14 +42,14 @@ describe('AgentConsentCard', () => {
     renderCard()
 
     expect(screen.getByTestId('agent-consent-paid-badge')).toHaveTextContent(
-      'Paid feature · uses credits',
+      'Uses credits',
     )
   })
 
   it('keeps the paid badge while the sign-in step is pending', () => {
     renderCard({ requiresSignIn: true })
 
-    expect(screen.getByText('Paid feature · uses credits')).toBeInTheDocument()
+    expect(screen.getByText('Uses credits')).toBeInTheDocument()
   })
 
   it('emits the decision made by the user', async () => {
