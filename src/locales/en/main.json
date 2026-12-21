@@ -8042,15 +8042,14 @@
         "installFirst": "First, install Comfy MCP on this computer:",
         "claudePaste": "In Claude, open Settings > Developer > Edit config and paste it.",
         "claudeRestart": "Restart Claude.",
-        "claudeCloud": "For Comfy Cloud, connect it in Claude and sign in with Comfy.",
+        "claudeCloud": "For Comfy Cloud, connect it in Claude and sign in with Comfy. No API key needed.",
         "connectCloud": "Connect Comfy Cloud in Claude",
         "terminalRun": "Run this in your terminal.",
         "terminalMcp": "In Claude Code, type /mcp.",
         "cursorPaste": "Paste it into ~/.cursor/mcp.json.",
         "otherPaste": "Add these servers in your assistant's MCP settings.",
         "restart": "Restart your assistant.",
-        "signIn": "Sign in with your Comfy account when asked.",
-        "tryIt": "Ask your assistant to run a workflow.",
+        "signIn": "Sign in with your Comfy account when asked. No API key needed.",
         "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not this computer.",
         "chatgptNoLocal": "ChatGPT can't use this computer. Choose Comfy Cloud above, or another assistant."
       }
@@ -8069,36 +8068,42 @@
         "action": "Connect in Claude",
         "step1": "Claude opens the Comfy connector.",
         "step2": "Click Connect.",
-        "step3": "Sign in with your Comfy account."
+        "step3": "Sign in with your Comfy account. No API key needed.",
+        "askName": "Claude"
       },
       "chatgpt": {
         "name": "ChatGPT",
         "action": "Open ChatGPT settings",
         "step1": "In Apps, add a new app.",
         "step2": "Paste the server address.",
-        "step3": "Sign in with your Comfy account."
+        "step3": "Sign in with your Comfy account. No API key needed.",
+        "askName": "ChatGPT"
       },
       "cursor": {
         "name": "Cursor",
         "action": "Add to Cursor",
         "step1": "Cursor opens and asks to add Comfy.",
         "step2": "Click Install.",
-        "step3": "Sign in with your Comfy account."
+        "step3": "Sign in with your Comfy account. No API key needed.",
+        "askName": "Cursor"
       },
       "claudeCode": {
         "name": "Claude Code",
         "action": "Copy command",
         "step1": "Run this command in your terminal.",
         "step2": "In Claude Code, type /mcp.",
-        "step3": "Pick comfy and sign in."
+        "step3": "Pick comfy and sign in with Comfy. No API key needed.",
+        "askName": "Claude Code"
       },
       "other": {
         "name": "Other",
         "action": "Copy address",
         "step1": "Open your assistant's connector or MCP settings.",
         "step2": "Add a server and paste the address.",
-        "step3": "Sign in with your Comfy account."
+        "step3": "Sign in with your Comfy account. No API key needed.",
+        "askName": "your assistant"
       }
-    }
+    },
+    "testStep": "Ask {assistant}: \"List my Comfy workflows\" to check it works."
   }
 }

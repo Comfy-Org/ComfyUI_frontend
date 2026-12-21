@@ -123,6 +123,13 @@
         <li v-for="step in plan.steps" :key="step">
           {{ $t(step) }}
         </li>
+        <li data-testid="mcp-test-step">
+          {{
+            $t('mcpSettings.testStep', {
+              assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
+            })
+          }}
+        </li>
       </ol>
 
       <Button

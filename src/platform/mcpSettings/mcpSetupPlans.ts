@@ -79,7 +79,6 @@ export function getMcpSetupPlan(
 
   const withCloud = targets === 'both'
   const signIn = withCloud ? [`${LOCAL_STEPS}.signIn`] : []
-  const tryIt = withCloud ? [] : [`${LOCAL_STEPS}.tryIt`]
 
   switch (id) {
     case 'chatgpt':
@@ -100,7 +99,7 @@ export function getMcpSetupPlan(
         steps: [
           `${LOCAL_STEPS}.claudePaste`,
           `${LOCAL_STEPS}.claudeRestart`,
-          ...(withCloud ? [`${LOCAL_STEPS}.claudeCloud`] : tryIt),
+          ...(withCloud ? [`${LOCAL_STEPS}.claudeCloud`] : []),
         ],
         cloudLink: withCloud
           ? 'https://claude.ai/settings/connectors'
@@ -121,7 +120,6 @@ export function getMcpSetupPlan(
           `${LOCAL_STEPS}.terminalRun`,
           `${LOCAL_STEPS}.terminalMcp`,
           ...signIn,
-          ...tryIt,
         ],
         showFallback: false,
       }
@@ -136,7 +134,6 @@ export function getMcpSetupPlan(
           `${LOCAL_STEPS}.${id}Paste`,
           `${LOCAL_STEPS}.restart`,
           ...signIn,
-          ...tryIt,
         ],
         showFallback: false,
       }
