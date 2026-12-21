@@ -99,7 +99,7 @@ function savedOnOneMask(): SerialisableGraph {
         ],
         outputs: [{ name: 'matte', type: 'VIDEO', links: [] }],
         properties: {},
-        widgets_values: [42, 'fixed', '1', 7],
+        widgets_values: [9876, 'fixed', '1', 7],
       },
     ],
     links: [
@@ -160,7 +160,7 @@ describe('Optional dynamic combo on workflow load', () => {
       maskLinkId: node.getInputLink(maskSlot)?.id,
     }).toEqual({
       widgets: {
-        seed: 42,
+        seed: 9876,
         control_after_generate: 'fixed',
         mask_count: '1',
         'mask_count.frame_1': 7,
