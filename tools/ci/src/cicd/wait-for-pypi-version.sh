@@ -40,7 +40,8 @@ remaining_seconds() {
 probe() {
   local budget
   budget=$(remaining_seconds)
-  ((budget > 0)) || return 1
+  ((budget > 0 || first_attempt)) || return 1
+  ((budget > 0)) || budget=1
   curl -sf --connect-timeout $((budget < 10 ? budget : 10)) \
     --max-time $((budget < 20 ? budget : 20)) "$@"
 }
@@ -56,11 +57,13 @@ installable() {
 echo "Waiting up to $((timeout_seconds / 60))m for ${PACKAGE}==${TARGET_VERSION}..."
 
 deadline=$(($(date +%s) + timeout_seconds))
+first_attempt=$((timeout_seconds > 0))
 while true; do
   if installable; then
     echo "${PACKAGE}==${TARGET_VERSION} is installable."
     exit 0
   fi
+  first_attempt=0
   (($(remaining_seconds) > poll_seconds)) || break
   sleep "$poll_seconds"
 done

@@ -11,6 +11,7 @@ interface RunOptions {
   targetVersion?: string | null
   jsonAvailable?: boolean
   jsonProbeSeconds?: number
+  clockTickPerRead?: number
   simpleResponses?: string[]
   timeoutSeconds?: number
   pollSeconds?: number
@@ -56,7 +57,13 @@ function writeWaitStubs(binDir: string): void {
   )
   fs.writeFileSync(
     path.join(binDir, 'date'),
-    '#!/usr/bin/env bash\n[[ "$1" == "+%s" ]] && cat "$STUB_DIR/clock"\n',
+    [
+      '#!/usr/bin/env bash',
+      'now=$(cat "$STUB_DIR/clock")',
+      'echo $((now + STUB_DATE_TICK)) > "$STUB_DIR/clock"',
+      'echo "$now"',
+      '',
+    ].join('\n'),
     { mode: 0o755 },
   )
 }
@@ -83,6 +90,7 @@ function buildWaitEnv(
   {
     jsonAvailable = true,
     jsonProbeSeconds = 0,
+    clockTickPerRead = 0,
     timeoutSeconds = 1,
     pollSeconds = 1,
     sleepOverrunSeconds = 0,
@@ -98,6 +106,7 @@ function buildWaitEnv(
     STUB_SIMPLE_MAX: String(Math.max(0, simpleCount - 1)),
     STUB_JSON_AVAILABLE: String(jsonAvailable),
     STUB_JSON_SECONDS: String(jsonProbeSeconds),
+    STUB_DATE_TICK: String(clockTickPerRead),
     TIMEOUT_SECONDS: String(timeoutSeconds),
     POLL_SECONDS: String(pollSeconds),
     STUB_SLEEP_OVERRUN: String(sleepOverrunSeconds),
@@ -131,6 +140,7 @@ function runWait(options: RunOptions) {
     cwd: dir,
     encoding: 'utf8',
     env: buildWaitEnv(dir, binDir, countFile, simpleResponses.length, options),
+    timeout: 10_000,
   })
 
   const simpleCalls = Number(fs.readFileSync(countFile, 'utf8'))
@@ -212,7 +222,7 @@ describe('wait-for-pypi-version.sh', () => {
         '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>',
       ],
       timeoutSeconds: 30,
-      pollSeconds: 0,
+      pollSeconds: 5,
     })
 
     expect(res.status).toBe(0)
@@ -249,15 +259,44 @@ describe('wait-for-pypi-version.sh', () => {
     expect(res.status).toBe(1)
   })
 
-  it('skips the index request when the JSON request runs past the deadline', () => {
+  it('skips a later index request when its JSON request runs past the deadline', () => {
+    const res = runWait({
+      simpleResponses: [
+        '<a href="/files/comfyui_frontend_package-1.62.0.tar.gz">old</a>',
+        '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>',
+      ],
+      timeoutSeconds: 25,
+      pollSeconds: 5,
+      jsonProbeSeconds: 15,
+    })
+
+    expect(res.simpleCalls).toBe(1)
+    expect(res.status).toBe(1)
+  })
+
+  it('completes the first check when the clock ticks past a one-second deadline', () => {
     const res = runWait({
       simpleResponses: [
         '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>',
       ],
-      timeoutSeconds: 10,
-      jsonProbeSeconds: 15,
+      timeoutSeconds: 1,
+      clockTickPerRead: 1,
     })
 
+    expect(res.simpleCalls).toBe(1)
+    expect(res.status).toBe(0)
+  })
+
+  it('rejects a version on the index while its JSON request fails', () => {
+    const res = runWait({
+      jsonAvailable: false,
+      simpleResponses: [
+        '<a href="/files/comfyui_frontend_package-1.62.1-py3-none-any.whl">new</a>',
+      ],
+      timeoutSeconds: 1,
+    })
+
+    expect(res.maxTimes).toEqual(['1'])
     expect(res.simpleCalls).toBe(0)
     expect(res.status).toBe(1)
   })
