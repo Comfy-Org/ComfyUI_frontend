@@ -3458,11 +3458,6 @@
       "count": 2
     }
   },
-  "src/platform/theme/legacyThemeMigration.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 6
-    }
-  },
   "src/platform/workflow/core/services/workflowService.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 4

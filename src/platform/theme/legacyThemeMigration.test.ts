@@ -20,6 +20,14 @@ vi.mock(import('@/scripts/app'), async () => {
   }
 })
 
+async function loadSettings(stored: Partial<Settings> = {}) {
+  vi.mocked(api.getSettings).mockResolvedValue(fromPartial<Settings>(stored))
+  const settings = useSettingStore()
+  await settings.load()
+  CORE_SETTINGS.forEach(settings.addSetting)
+  return settings
+}
+
 describe('saved legacy theme migration', () => {
   beforeEach(() => {
     vi.spyOn(api, 'getSettings')
@@ -28,10 +36,7 @@ describe('saved legacy theme migration', () => {
   })
 
   it('keeps an imported preset selectable and restores it after reload', async () => {
-    vi.mocked(api.getSettings).mockResolvedValue(fromPartial<Settings>({}))
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
+    const settings = await loadSettings()
     const service = useThemeService()
     const custom = { ...DEFAULT_THEME_PRESET, id: 'spooky', name: 'My theme' }
 
@@ -53,12 +58,9 @@ describe('saved legacy theme migration', () => {
   })
 
   it('keeps a saved selection absent from the preset registry for an extension that registers later', async () => {
-    vi.mocked(api.getSettings).mockResolvedValue(
-      fromPartial<Settings>({ 'Comfy.ColorPalette': 'missing-theme' }),
-    )
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
+    const settings = await loadSettings({
+      'Comfy.ColorPalette': 'missing-theme',
+    })
 
     await useThemeService().loadCustomThemePresets()
 
@@ -77,15 +79,10 @@ describe('saved legacy theme migration', () => {
           node_slot: { IMAGE: '#123456' },
         },
       }
-      vi.mocked(api.getSettings).mockResolvedValue(
-        fromPartial<Settings>({
-          'Comfy.CustomColorPalettes': { dark: custom },
-          'Comfy.ColorPalette': activeId,
-        }),
-      )
-      const settings = useSettingStore()
-      await settings.load()
-      CORE_SETTINGS.forEach(settings.addSetting)
+      const settings = await loadSettings({
+        'Comfy.CustomColorPalettes': { dark: custom },
+        'Comfy.ColorPalette': activeId,
+      })
 
       await useThemeService().loadCustomThemePresets()
 
@@ -104,15 +101,10 @@ describe('saved legacy theme migration', () => {
   it('avoids occupied IDs and does not migrate again on reload', async () => {
     const custom = { ...DEFAULT_THEME_PRESET, name: 'Legacy dark' }
     const occupied = { ...custom, id: 'dark-custom', name: 'Another theme' }
-    vi.mocked(api.getSettings).mockResolvedValue(
-      fromPartial<Settings>({
-        'Comfy.CustomColorPalettes': { dark: custom, 'dark-custom': occupied },
-        'Comfy.ColorPalette': 'light',
-      }),
-    )
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
+    const settings = await loadSettings({
+      'Comfy.CustomColorPalettes': { dark: custom, 'dark-custom': occupied },
+      'Comfy.ColorPalette': 'light',
+    })
     const service = useThemeService()
 
     await service.loadCustomThemePresets()
@@ -129,12 +121,9 @@ describe('saved legacy theme migration', () => {
   it.for([undefined, { blue: { ...DEFAULT_THEME_PRESET, id: 'blue' } }])(
     'restores non-conflicting presets without writing settings (%j)',
     async (presets) => {
-      vi.mocked(api.getSettings).mockResolvedValue(
-        fromPartial<Settings>({ 'Comfy.CustomColorPalettes': presets }),
-      )
-      const settings = useSettingStore()
-      await settings.load()
-      CORE_SETTINGS.forEach(settings.addSetting)
+      await loadSettings({
+        'Comfy.CustomColorPalettes': presets,
+      })
 
       await useThemeService().loadCustomThemePresets()
 
@@ -144,16 +133,11 @@ describe('saved legacy theme migration', () => {
   )
 
   it('keeps built-in and custom themes available when persistence fails', async () => {
-    vi.mocked(api.getSettings).mockResolvedValue(
-      fromPartial<Settings>({
-        'Comfy.CustomColorPalettes': { dark: DEFAULT_THEME_PRESET },
-        'Comfy.ColorPalette': 'dark',
-      }),
-    )
     vi.mocked(api.storeSettings).mockRejectedValue(new Error('Offline'))
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
+    const settings = await loadSettings({
+      'Comfy.CustomColorPalettes': { dark: DEFAULT_THEME_PRESET },
+      'Comfy.ColorPalette': 'dark',
+    })
 
     await useThemeService().loadCustomThemePresets()
 
@@ -174,15 +158,10 @@ describe('saved legacy theme migration', () => {
         theme: { background: '#111111' },
       },
     }
-    vi.mocked(api.getSettings).mockResolvedValue(
-      fromPartial<Settings>({
-        'Comfy.CustomColorPalettes': { chalk: saved },
-        'Comfy.ColorPalette': 'chalk',
-      }),
-    )
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
+    await loadSettings({
+      'Comfy.CustomColorPalettes': { chalk: saved },
+      'Comfy.ColorPalette': 'chalk',
+    })
     const service = useThemeService()
     await service.loadCustomThemePresets()
     await service.setActiveTheme('chalk')
@@ -202,12 +181,7 @@ describe('saved legacy theme migration', () => {
   })
 
   it('claims every provided id before waiting for the selected theme stylesheet', async () => {
-    vi.mocked(api.getSettings).mockResolvedValue(
-      fromPartial<Settings>({ 'Comfy.ColorPalette': 'first-a' }),
-    )
-    const settings = useSettingStore()
-    await settings.load()
-    CORE_SETTINGS.forEach(settings.addSetting)
+    await loadSettings({ 'Comfy.ColorPalette': 'first-a' })
     const service = useThemeService()
     const preset = (id: string, name: string) => ({
       preset: { ...DEFAULT_THEME_PRESET, id, name },
