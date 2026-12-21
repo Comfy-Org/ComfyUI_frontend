@@ -1388,6 +1388,7 @@ export class LiveGraphApplier {
 
         this.applyLinks(graph, doc, [...changes.links], context)
         this.notifyLoaded(graph, loaded, context, 'onAfterGraphConfigured')
+        if (loaded.length > 0) graph.updateExecutionOrder()
         const createdGroups = this.applyGroups(
           graph,
           doc,

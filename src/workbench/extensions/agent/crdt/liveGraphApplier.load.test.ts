@@ -160,6 +160,16 @@ describe('LiveGraphApplier node creation through loadSerializedNode', () => {
     expect(loadedGraphNode).toHaveBeenCalledWith(liveNode(graph, 7), useApp())
   })
 
+  it('delivers graph events to an unlinked created node', () => {
+    const graph = applyWorkflow({ nodes: [sampler(7, [])], links: [] })
+    const onPing = vi.fn()
+    Object.assign(liveNode(graph, 7), { onPing })
+
+    graph.sendEventToAllNodes('onPing')
+
+    expect(onPing).toHaveBeenCalledOnce()
+  })
+
   const sourceLinkedToSampler: WorkflowJSON = {
     nodes: [
       {
