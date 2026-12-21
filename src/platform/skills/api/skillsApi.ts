@@ -31,10 +31,6 @@ export class SkillPacksApiError extends Error {
   }
 }
 
-/**
- * Agent responses use `{ error }`; ingest uses the canonical ErrorResponse.
- * Preserve either producer's message, preferring explicit `message` fields.
- */
 async function toApiError(response: Response): Promise<SkillPacksApiError> {
   const body: unknown = await response
     .clone()
@@ -67,12 +63,7 @@ export function isLoopbackOnlyRefusal(
   )
 }
 
-/**
- * Ingest refuses a cookie-only request (no bearer token, no client header)
- * with this 403. The tab sends one only while a sign-in or sign-out is
- * still settling, so it is not a broken session. It shares its code with
- * real Origin refusals, so the message must name the header too.
- */
+/** Ingest's 403 for a cookie-only request sent without X-Comfy-Client. */
 export function isClientHeaderMissingRefusal(
   error: unknown,
 ): error is SkillPacksApiError {
