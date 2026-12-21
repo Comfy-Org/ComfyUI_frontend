@@ -1,6 +1,5 @@
-import type { Locator } from '@playwright/test'
-
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator } from '@playwright/test'
 
 class BoundingBoxCoordinate {
   public readonly root: Locator
@@ -45,10 +44,10 @@ export class WidgetBoundingBoxFixture {
     this.x = new BoundingBoxCoordinate(this.root.getByTestId('bounding-box-x'))
     this.y = new BoundingBoxCoordinate(this.root.getByTestId('bounding-box-y'))
     this.width = new BoundingBoxCoordinate(
-      this.root.getByTestId('bounding-box-width')
+      this.root.getByTestId('bounding-box-width'),
     )
     this.height = new BoundingBoxCoordinate(
-      this.root.getByTestId('bounding-box-height')
+      this.root.getByTestId('bounding-box-height'),
     )
   }
 }

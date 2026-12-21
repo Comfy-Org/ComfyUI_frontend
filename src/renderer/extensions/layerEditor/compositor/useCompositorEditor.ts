@@ -1,17 +1,17 @@
 import { useI18n } from 'vue-i18n'
 
-import {
-  getCompositorInputsFingerprint,
-  hasCompositorLayers
-} from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
+import { useToast } from '@/components/ui/toast/toastStore'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import {
   LayerEditorDialogContent,
   LayerEditorDialogHeader,
-  layerEditorDialogProps
+  layerEditorDialogProps,
 } from '@/renderer/extensions/layerEditor/composables/layerEditorDialog'
+import {
+  getCompositorInputsFingerprint,
+  hasCompositorLayers,
+} from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
 import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 export function useCompositorEditor() {
@@ -23,7 +23,7 @@ export function useCompositorEditor() {
       !getCompositorInputsFingerprint(node)?.length
     ) {
       useToast().info(t('layerEditor.title'), {
-        description: t('compositor.runWorkflowFirst')
+        description: t('compositor.runWorkflowFirst'),
       })
       return
     }
@@ -34,13 +34,13 @@ export function useCompositorEditor() {
       component: LayerEditorDialogContent,
       props: {
         node,
-        mode: 'compositor'
+        mode: 'compositor',
       },
-      dialogComponentProps: layerEditorDialogProps
+      dialogComponentProps: layerEditorDialogProps,
     })
   }
 
   return {
-    openCompositorEditor
+    openCompositorEditor,
   }
 }

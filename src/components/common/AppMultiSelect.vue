@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
-import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
 import type { MultiSelectProps } from '@comfyorg/design-system/lib/multi-select/types'
 import type { SelectOption } from '@comfyorg/design-system/lib/select/types'
+import MultiSelect from '@comfyorg/design-system/multi-select/MultiSelect'
+import { useI18n } from 'vue-i18n'
 
 type TranslatedProps =
   | 'accessibleLabel'
@@ -27,10 +26,10 @@ const {
 >()
 
 const selectedItems = defineModel<SelectOption[]>({
-  required: true
+  required: true,
 })
 const searchQuery = defineModel<string>('searchQuery', {
-  default: ''
+  default: '',
 })
 const { t } = useI18n()
 </script>

@@ -4,10 +4,11 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { describe, expect, it, vi } from 'vitest'
 
 const TRANSFORMED_ACTION = "comfyPage.page.getByText('Queue').click()"
@@ -47,7 +48,7 @@ describe('runTransform overwrite guard', () => {
       await expect(runTransform(input, { output })).rejects.toThrow('exit:1')
       expect(readFileSync(output, 'utf-8')).toBe('// existing committed spec\n')
       expect(logSpy.mock.calls.flat().join('\n')).toMatch(
-        /Refusing to overwrite/
+        /Refusing to overwrite/,
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })

@@ -8,7 +8,7 @@ export function useNumberScrub({
   step,
   disabled,
   onScrub,
-  onClick
+  onClick,
 }: {
   value: MaybeRefOrGetter<number>
   min: MaybeRefOrGetter<number>
@@ -59,7 +59,7 @@ export function useNumberScrub({
       const offset = Math.round(dx) * toValue(step)
       const nextValue = Math.min(
         toValue(max),
-        Math.max(toValue(min), startValue + offset)
+        Math.max(toValue(min), startValue + offset),
       )
       onScrub(nextValue)
     }

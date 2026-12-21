@@ -5,7 +5,7 @@ export enum NodeSourceType {
   CustomNodes = 'custom_nodes',
   Blueprint = 'blueprint',
   Essentials = 'essentials',
-  Unknown = 'unknown'
+  Unknown = 'unknown',
 }
 export const CORE_NODE_MODULES = ['nodes', 'comfy_extras', 'comfy_api_nodes']
 
@@ -20,7 +20,7 @@ const UNKNOWN_NODE_SOURCE: NodeSource = {
   type: NodeSourceType.Unknown,
   className: 'comfy-unknown',
   displayText: 'Unknown',
-  badgeText: '?'
+  badgeText: '?',
 }
 
 function shortenNodeName(name: string) {
@@ -31,7 +31,7 @@ function shortenNodeName(name: string) {
 
 export function getNodeSource(
   python_module?: string,
-  essentials_category?: string
+  essentials_category?: string,
 ): NodeSource {
   if (!python_module) {
     return UNKNOWN_NODE_SOURCE
@@ -44,21 +44,21 @@ export function getNodeSource(
       type: NodeSourceType.Essentials,
       className: 'comfy-essentials',
       displayText: displayName,
-      badgeText: displayName
+      badgeText: displayName,
     }
   } else if (CORE_NODE_MODULES.includes(modules[0])) {
     return {
       type: NodeSourceType.Core,
       className: 'comfy-core',
       displayText: 'Comfy Core',
-      badgeText: '🦊'
+      badgeText: '🦊',
     }
   } else if (modules[0] === 'blueprint') {
     return {
       type: NodeSourceType.Blueprint,
       className: 'blueprint',
       displayText: 'Blueprint',
-      badgeText: 'bp'
+      badgeText: 'bp',
     }
   } else if (modules[0] === 'custom_nodes') {
     const moduleName = modules[1]
@@ -71,7 +71,7 @@ export function getNodeSource(
       type: NodeSourceType.CustomNodes,
       className: 'comfy-custom-nodes',
       displayText: displayName,
-      badgeText: displayName
+      badgeText: displayName,
     }
   } else {
     return UNKNOWN_NODE_SOURCE
@@ -93,5 +93,5 @@ export function isCustomNode(node: NodeDefLike): boolean {
 export enum NodeBadgeMode {
   None = 'None',
   ShowAll = 'Show all',
-  HideBuiltIn = 'Hide built-in'
+  HideBuiltIn = 'Hide built-in',
 }

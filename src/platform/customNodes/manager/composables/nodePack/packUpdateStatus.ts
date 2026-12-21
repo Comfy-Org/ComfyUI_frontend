@@ -1,7 +1,7 @@
 import { compare, valid } from 'semver'
 
-import type { components } from '@/types/comfyRegistryTypes'
 import type { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type NodePack = components['schemas']['Node']
 type ComfyManagerStore = ReturnType<typeof useComfyManagerStore>
@@ -29,7 +29,7 @@ export function isNightlyVersion(version: string | undefined): boolean {
  */
 export function getPackUpdateStatus(
   pack: NodePack | undefined,
-  managerStore: ComfyManagerStore
+  managerStore: ComfyManagerStore,
 ): PackUpdateStatus {
   const isInstalled = managerStore.isPackInstalled(pack?.id)
   const installedVersion = managerStore.getInstalledPackVersion(pack?.id ?? '')
@@ -49,6 +49,6 @@ export function getPackUpdateStatus(
     installedVersion,
     latestVersion,
     isNightly,
-    isUpdateAvailable
+    isUpdateAvailable,
   }
 }

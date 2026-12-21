@@ -3,18 +3,19 @@ import { ref } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
 import {
   dedupeMissingNodeTypes,
   removePendingMissingNodeTypesByExecutionIdPrefix,
   removePendingMissingNodeTypesByNodeId,
-  removePendingMissingNodeTypesByType
+  removePendingMissingNodeTypesByType,
 } from '@/platform/workflow/core/utils/pendingWarnings'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import {
   getExecutionIdByNode,
   isExecutionPathActive,
-  mapUniqueNodes
+  mapUniqueNodes,
 } from '@/utils/graphTraversalUtil'
 
 /** Installed nodes whose definition is deprecated and whose registered replacement can be created. */
@@ -23,9 +24,9 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
 
   function entryFor(
     node: LGraphNode,
-    nodeId: string
+    nodeId: string,
   ): MissingNodeType | undefined {
-    if (!node.constructor.nodeData?.deprecated) return undefined
+    if (!nodeDefinition(node)?.deprecated) return undefined
     const replacement = useNodeReplacementStore().getReplacementFor(node.type)
     if (!replacement) return undefined
     if (!(replacement.new_node_id in LiteGraph.registered_node_types))
@@ -54,14 +55,14 @@ export const useDeprecatedNodesStore = defineStore('deprecatedNodes', () => {
   function removeByType(types: string[]): void {
     nodeTypes.value = removePendingMissingNodeTypesByType(
       nodeTypes.value,
-      types
+      types,
     )
   }
 
   function removeByNodeId(executionId: string): void {
     nodeTypes.value = removePendingMissingNodeTypesByExecutionIdPrefix(
       removePendingMissingNodeTypesByNodeId(nodeTypes.value, executionId),
-      `${executionId}:`
+      `${executionId}:`,
     )
   }
 

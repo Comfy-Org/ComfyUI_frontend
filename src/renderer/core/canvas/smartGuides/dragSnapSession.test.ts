@@ -14,7 +14,7 @@ const defaults: SmartGuidesConfig = {
   wires: true,
   spacing: true,
   distance: 8,
-  gap: 0
+  gap: 0,
 }
 
 const wiresOnly = { ...defaults, edges: false, spacing: false }
@@ -29,7 +29,7 @@ function canvasFor(graph: LGraph, scale = 1) {
   return createMockCanvas({
     graph,
     ds: { scale },
-    visible_area: new Float32Array([-1000, -1000, 3000, 3000])
+    visible_area: new Float32Array([-1000, -1000, 3000, 3000]),
   })
 }
 
@@ -62,6 +62,11 @@ function groupScene() {
   group.size = [400, 400]
   graph.add(group)
 
+  const otherGroup = new LGraphGroup('Other')
+  otherGroup.pos = [2000, 2000]
+  otherGroup.size = [300, 250]
+  graph.add(otherGroup)
+
   const child = new LGraphNode('Child')
   child.pos = [50, 100]
   child.size = [150, 60]
@@ -88,7 +93,7 @@ function groupScene() {
 function subgraphScene(side: 'input' | 'output') {
   const slot = [{ name: 'io', type: 'STRING' }]
   const subgraph = createTestSubgraph(
-    side === 'input' ? { inputs: slot } : { outputs: slot }
+    side === 'input' ? { inputs: slot } : { outputs: slot },
   )
   const bar = side === 'input' ? subgraph.inputNode : subgraph.outputNode
   bar.pos = [0, 0]
@@ -107,10 +112,10 @@ function subgraphScene(side: 'input' | 'output') {
   const wiredSlotY = () =>
     (side === 'input' ? wired.getInputPos(0) : wired.getOutputPos(0))[1]
 
-  const neighbour = new LGraphNode('Neighbour')
-  neighbour.pos = [-400, bar.boundingRect[1] + 3]
-  neighbour.size = [150, 60]
-  subgraph.add(neighbour)
+  const neighbor = new LGraphNode('Neighbour')
+  neighbor.pos = [-400, bar.boundingRect[1] + 3]
+  neighbor.size = [150, 60]
+  subgraph.add(neighbor)
 
   function placeWired(slotOffset: number) {
     wired.pos = [600, 0]
@@ -135,6 +140,38 @@ describe.for(['input', 'output'] as const)('a subgraph %s bar', (side) => {
     const snap = providerWith(defaults).move(canvas, [bar])
     expect(snap?.offset({ x: 0, y: 0 }, free).y).toBe(0)
   })
+
+  it.for(['panel', 'node'] as const)(
+    'repeats a 30 px horizontal gap when dragging the %s',
+    (dragged) => {
+      const subgraph = createTestSubgraph({})
+      const bar = side === 'input' ? subgraph.inputNode : subgraph.outputNode
+      const other = side === 'input' ? subgraph.outputNode : subgraph.inputNode
+      other.pos = [4000, 4000]
+      bar.pos = [0, 0]
+      bar.arrange()
+      const [x, y, width] = bar.boundingRect
+      const first = new LGraphNode('First')
+      const second = new LGraphNode('Second')
+      first.pos = [x + width + 30, y]
+      second.pos = [first.pos[0] + 150 + 30, y]
+      for (const node of [first, second]) {
+        node.size = [150, 60]
+        subgraph.add(node)
+        node.updateArea()
+      }
+
+      const item = dragged === 'panel' ? bar : second
+      const canvas = canvasFor(subgraph)
+      const snap = providerWith(defaults).move(canvas, [item])
+      expect(snap?.offset({ x: 4, y: 0 }, free).x).toBe(0)
+      const unsnapped = providerWith({ ...defaults, spacing: false }).move(
+        canvas,
+        [item],
+      )
+      expect(unsnapped?.offset({ x: 4, y: 0 }, free).x).toBe(4)
+    },
+  )
 })
 
 describe('createSmartGuidesProvider move', () => {
@@ -167,7 +204,7 @@ describe('createSmartGuidesProvider move', () => {
   it('does not snap when disabled', () => {
     const { canvas, source } = routedGraph()
     expect(
-      providerWith({ ...defaults, enabled: false }).move(canvas, [source])
+      providerWith({ ...defaults, enabled: false }).move(canvas, [source]),
     ).toBeUndefined()
   })
 
@@ -192,8 +229,46 @@ describe('createSmartGuidesProvider resize', () => {
     const snap = providerWith(defaults).resize(canvas, group)
     const out = snap?.resize({ x: 0, y: 0, width: 205, height: 400 }, 'SE', {
       ...free,
-      min: { width: 0, height: 0 }
+      min: { width: 0, height: 0 },
     })
     expect(out?.width).toBe(200)
   })
+
+  it.for([
+    {
+      name: 'a group matches another group',
+      resized: 'group',
+      bounds: { x: 0, y: 0, width: 297, height: 400 },
+      width: 300,
+    },
+    {
+      name: 'a group ignores a node',
+      resized: 'group',
+      bounds: { x: 0, y: 0, width: 152, height: 400 },
+      width: 152,
+    },
+    {
+      name: 'a node matches another node',
+      resized: 'dragged',
+      bounds: { x: 600, y: 105, width: 147, height: 60 },
+      width: 150,
+    },
+    {
+      name: 'a node ignores a group',
+      resized: 'dragged',
+      bounds: { x: 600, y: 105, width: 297, height: 60 },
+      width: 297,
+    },
+  ] as const)(
+    'matches widths of its own kind only: $name',
+    ({ resized, bounds, width }) => {
+      const scene = groupScene()
+      const snap = providerWith(defaults).resize(scene.canvas, scene[resized])
+      const out = snap?.resize(bounds, 'SE', {
+        ...free,
+        min: { width: 0, height: 0 },
+      })
+      expect(out?.width).toBe(width)
+    },
+  )
 })

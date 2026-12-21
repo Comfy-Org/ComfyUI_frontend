@@ -89,15 +89,6 @@
 </template>
 
 <script setup lang="ts">
-import { refDebounced } from '@vueuse/core'
-import { debounce } from 'es-toolkit/compat'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { onRekaPointerDownOutside } from '@/components/dialog/dialogDismissGuards'
-import NodePreview from '@/components/node/NodePreview.vue'
-import NodeSearchFilter from '@/components/searchbox/NodeSearchFilter.vue'
-import NodeSearchItem from '@/components/searchbox/NodeSearchItem.vue'
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
@@ -107,26 +98,34 @@ import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
 import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutocomplete'
-import { useSettingStore } from '@/platform/settings/settingStore'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
-import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import { useNodeDefStore } from '@/stores/nodeDefStore'
-import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
-import type { FuseFilterWithValue } from '@/utils/fuseUtil'
+import { refDebounced } from '@vueuse/core'
+import { debounce } from 'es-toolkit/compat'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import SearchFilterChip from '@/components/common/SearchFilterChip.vue'
+import { onRekaPointerDownOutside } from '@/components/dialog/dialogDismissGuards'
+import NodePreview from '@/components/node/NodePreview.vue'
+import NodeSearchFilter from '@/components/searchbox/NodeSearchFilter.vue'
+import NodeSearchItem from '@/components/searchbox/NodeSearchItem.vue'
+import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useSearchQueryTracking } from '@/platform/telemetry/searchQuery/useSearchQueryTracking'
+import { useNodeDefStore } from '@/stores/nodeDefStore'
+import { useNodeFrequencyStore } from '@/stores/nodeFrequencyStore'
 
 const settingStore = useSettingStore()
 const { t } = useI18n()
 const telemetry = useTelemetry()
 
 const enableNodePreview = computed(() =>
-  settingStore.get('Comfy.NodeSearchBoxImpl.NodePreview')
+  settingStore.get('Comfy.NodeSearchBoxImpl.NodePreview'),
 )
 
 const { filters, searchLimit = 64 } = defineProps<{
-  filters: FuseFilterWithValue<ComfyNodeDefImpl, string>[]
+  filters: OptionFilterWithValue<ComfyNodeDefImpl, string>[]
   searchLimit?: number
 }>()
 
@@ -139,10 +138,10 @@ const inputId = `comfy-vue-node-search-box-input-${Math.random()}`
 const hoveredSuggestion = ref<ComfyNodeDefImpl | null>(null)
 const currentQuery = ref('')
 const searchLabel = computed(() =>
-  t('g.searchPlaceholder', { subject: t('g.nodes') })
+  t('g.searchPlaceholder', { subject: t('g.nodes') }),
 )
 const placeholder = computed(() =>
-  filters.length === 0 ? searchLabel.value : ''
+  filters.length === 0 ? searchLabel.value : '',
 )
 
 const nodeDefStore = useNodeDefStore()
@@ -156,9 +155,9 @@ const suggestions = computed(() =>
         ...nodeDefStore.nodeSearchService.searchNode(
           searchedQuery.value,
           filters,
-          { limit: searchLimit }
-        )
-      ]
+          { limit: searchLimit },
+        ),
+      ],
 )
 
 useSearchQueryTracking('node_modal', currentQuery, suggestions)
@@ -174,8 +173,8 @@ onUnmounted(() => {
 })
 
 const emit = defineEmits<{
-  addFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
-  removeFilter: [filter: FuseFilterWithValue<ComfyNodeDefImpl, string>]
+  addFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
+  removeFilter: [filter: OptionFilterWithValue<ComfyNodeDefImpl, string>]
   addNode: [nodeDef: ComfyNodeDefImpl, dragEvent?: MouseEvent]
 }>()
 
@@ -183,7 +182,7 @@ const emit = defineEmits<{
 function onAddNode(nodeDef: ComfyNodeDefImpl, event?: MouseEvent) {
   telemetry?.trackNodeSearchResultSelected({
     node_type: nodeDef.name,
-    last_query: currentQuery.value
+    last_query: currentQuery.value,
   })
   emit('addNode', nodeDef, event)
 }
@@ -210,14 +209,14 @@ onMounted(() => {
   })
 })
 const onAddFilter = (
-  filterAndValue: FuseFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
 ) => {
   filterVisible.value = false
   emit('addFilter', filterAndValue)
 }
 const onRemoveFilter = async (
   event: Event,
-  filterAndValue: FuseFilterWithValue<ComfyNodeDefImpl, string>
+  filterAndValue: OptionFilterWithValue<ComfyNodeDefImpl, string>,
 ) => {
   event.stopPropagation()
   event.preventDefault()

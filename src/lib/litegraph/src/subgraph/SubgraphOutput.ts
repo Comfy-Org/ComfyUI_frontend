@@ -1,26 +1,27 @@
 import type {
   LGraphNode,
   SubgraphInput,
-  SubgraphOutputNode
+  SubgraphOutputNode,
 } from '@comfyorg/graph-model/entityRegistry'
-
-import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
-import {
-  linkIdReservations,
-  mintLinkId
-} from '@/lib/litegraph/src/idAllocation'
-import { anchorRerouteChain } from '@/lib/litegraph/src/Reroute'
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
-  PointTuple as Point,
-  ReadOnlyRect
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import type {
+  PointTuple as Point,
+  ReadOnlyRect,
+} from '@comfyorg/shared-frontend-utils/geometry'
+
+import { idMintModeFor } from '@/lib/litegraph/src/docBoundGraphs'
+import {
+  linkIdReservations,
+  mintLinkId,
+} from '@/lib/litegraph/src/idAllocation'
 import { LiteGraph } from '@/lib/litegraph/src/litegraphInstance'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { LLink, replaceLinkTopology } from '@/lib/litegraph/src/LLink'
+import { anchorRerouteChain } from '@/lib/litegraph/src/Reroute'
 
 import { SubgraphSlot } from './SubgraphSlotBase'
 import { isNodeSlot, isSubgraphInput } from './subgraphTypeGuards'
@@ -31,7 +32,7 @@ import { isNodeSlot, isSubgraphInput } from './subgraphTypeGuards'
  * IMPORTANT: A subgraph "output" is both an output AND an input.  It creates an extra link connection point between
  * a parent graph and a subgraph, so is conceptually similar to a reroute.
  *
- * This can be a little confusing, but is easier to visualise when imagining editing a subgraph.
+ * This can be a little confusing, but is easier to visualize when imagining editing a subgraph.
  * You have "Subgraph Outputs", because they go from inside the subgraph and out, but links to them come from "node outputs".
  *
  * Functionally, however, when editing a subgraph, that "subgraph output" is the "target" or "input side" of a link.
@@ -42,7 +43,7 @@ export class SubgraphOutput extends SubgraphSlot {
   override connect(
     slot: INodeOutputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
 
@@ -68,7 +69,8 @@ export class SubgraphOutput extends SubgraphSlot {
 
     const linkId = mintLinkId(
       subgraph.state,
-      linkIdReservations(subgraph.rootGraph)
+      linkIdReservations(subgraph.rootGraph),
+      idMintModeFor(subgraph),
     )
 
     const link = new LLink(
@@ -78,7 +80,7 @@ export class SubgraphOutput extends SubgraphSlot {
       outputIndex,
       this.parent.id,
       this.parent.slots.indexOf(this),
-      afterRerouteId
+      afterRerouteId,
     )
 
     if (!replaceLinkTopology(subgraph, existingLink, link)) {
@@ -99,7 +101,7 @@ export class SubgraphOutput extends SubgraphSlot {
       outputIndex,
       true,
       link,
-      slot
+      slot,
     )
     if (subgraph.getLink(link.id) !== link) {
       subgraph.afterChange()
@@ -135,7 +137,7 @@ export class SubgraphOutput extends SubgraphSlot {
    * the fromSlot should be an output slot.
    */
   override isValidTarget(
-    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput
+    fromSlot: INodeInputSlot | INodeOutputSlot | SubgraphInput | SubgraphOutput,
   ): boolean {
     if (isNodeSlot(fromSlot) && 'links' in fromSlot) {
       return LiteGraph.isValidConnection(fromSlot.type, this.type)
@@ -159,7 +161,7 @@ export class SubgraphOutput extends SubgraphSlot {
         link.origin_slot,
         false,
         link,
-        this
+        this,
       )
     }
     this.linkIds.length = 0

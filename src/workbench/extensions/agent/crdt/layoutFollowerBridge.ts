@@ -1,27 +1,33 @@
-import { assert } from '@/base/assert'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
+import { assert } from '@/base/assert'
+
+import { wireLog } from './crdtLog'
 import type {
   DocFrameClient,
   DocOp,
   DocReseedResult,
   DocReset,
   DocSubscribed,
-  DocUpdate
+  DocUpdate,
 } from './docFrameClient'
-import { wireLog } from './crdtLog'
-import { RESEED_CONFLICT, STALE_SCHEMA_RESEED_REQUIRED } from './docFrameCodes'
+import {
+  RESEED_CONFLICT,
+  STALE_SCHEMA_RESEED_REQUIRED,
+  invalidatesConfirmedSubscribe,
+} from './docFrameCodes'
 import { FollowerDoc } from './followerDoc'
 import { FollowerSchemaError, assertReadableSchema } from './schemaGuard'
 
 /** A document update after the follower bridge has classified its provenance. */
 export interface ClassifiedDocUpdate extends DocUpdate {
   catchUp: boolean
+  beforeSubscribeAck?: boolean
 }
 
 export function isLiveAgentUpdate(
   update: Pick<DocUpdate, 'actor'> &
-    Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>
+    Partial<Pick<ClassifiedDocUpdate, 'catchUp'>>,
 ): boolean {
   return update.catchUp === false && update.actor?.startsWith('agent:') === true
 }
@@ -38,9 +44,9 @@ function trySend(send: () => boolean): boolean {
         failure_kind: 'caught_unexpected',
         feature_area: 'agent',
         operation: 'sync',
-        outcome: 'recovered'
+        outcome: 'recovered',
       },
-      level: 'error'
+      level: 'error',
     })
     wireLog.warn('frame_send_failed', 'outbound doc frame dropped', error)
     return false
@@ -54,7 +60,7 @@ function trySend(send: () => boolean): boolean {
  * semantic update into layoutStore: semantic and layout state remain separate
  * Y.Docs.
  *
- * Subscription is modelled as INTENT reconciled against transport REALITY, and
+ * Subscription is modeled as INTENT reconciled against transport REALITY, and
  * teardown is failure-tolerant; see the two id fields and {@link destroy}.
  */
 export class LayoutFollowerBridge extends EventTarget {
@@ -140,6 +146,10 @@ export class LayoutFollowerBridge extends EventTarget {
     return this.sentWorkflowId
   }
 
+  get currentLineageSeq(): number | null {
+    return this.lineageSeq
+  }
+
   /** The higher of the last applied doc seq and the current subscribe's ack. */
   get lastSequence(): number {
     return Math.max(this.lastSeq ?? 0, this.ackSeq ?? 0)
@@ -199,7 +209,7 @@ export class LayoutFollowerBridge extends EventTarget {
    * socket — so consumers rebind their observers to the new doc rather than
    * staying attached to the destroyed one. Re-subscribing to the SAME
    * workflow keeps the doc: that is the same-lineage catch-up path
-   * (ADR-GRAPH-DOCUMENT-0024), where the state vector makes the delta cheap.
+   * (ADR-GRAPH-DOCUMENT-graph-activation-and-document-objects-for-in-app-agent-targets), where the state vector makes the delta cheap.
    */
   subscribe(workflowId: string, knownLineageSeq: number | null = null): void {
     const lineage = this.lineageWorkflowId
@@ -213,7 +223,7 @@ export class LayoutFollowerBridge extends EventTarget {
       this.dropDocForNewLineage()
       this.lineageSeq = knownLineageSeq
       this.dispatchEvent(
-        new CustomEvent('follower_replaced', { detail: { workflowId } })
+        new CustomEvent('follower_replaced', { detail: { workflowId } }),
       )
       this.reconcile()
       return
@@ -236,8 +246,8 @@ export class LayoutFollowerBridge extends EventTarget {
         this.client.subscribe(
           desired,
           this.follower.stateVector(),
-          this.lineageSeq ?? 0
-        )
+          this.lineageSeq ?? 0,
+        ),
       )
     ) {
       this.sentWorkflowId = desired
@@ -247,8 +257,8 @@ export class LayoutFollowerBridge extends EventTarget {
       this.catchUpPending = false
       this.dispatchEvent(
         new CustomEvent('doc_subscribe_sent', {
-          detail: { workflowId: desired }
-        })
+          detail: { workflowId: desired },
+        }),
       )
       return true
     }
@@ -276,8 +286,8 @@ export class LayoutFollowerBridge extends EventTarget {
     if (expectedSeq === null) {
       assert(
         false,
-        'followers send a whole canvas only to answer a current stale-schema refusal — see ADR-CRDT-FOLLOWER-0025',
-        { workflowId }
+        'followers send a whole canvas only to answer a current stale-schema refusal — see ADR-CRDT-FOLLOWER-in-app-agent-crdt-follower-and-distribution-resolved-boundaries',
+        { workflowId },
       )
       return false
     }
@@ -323,7 +333,7 @@ export class LayoutFollowerBridge extends EventTarget {
       this.client.removeEventListener('doc_ops_result', this.forwardFrame)
       this.client.removeEventListener(
         'doc_reseed_result',
-        this.onDocReseedResult
+        this.onDocReseedResult,
       )
       this.desiredWorkflowId = null
       this.sentWorkflowId = null
@@ -349,12 +359,13 @@ export class LayoutFollowerBridge extends EventTarget {
 
     const classifiedUpdate: ClassifiedDocUpdate = {
       ...update,
-      catchUp: isCatchUp
+      beforeSubscribeAck: this.ackSeq === null,
+      catchUp: isCatchUp,
     }
     this.dispatchEvent(
       new CustomEvent('doc_update', {
-        detail: classifiedUpdate
-      })
+        detail: classifiedUpdate,
+      }),
     )
   }
 
@@ -368,14 +379,14 @@ export class LayoutFollowerBridge extends EventTarget {
         workflowId: update.workflowId,
         seq: update.seq,
         lineageSeq: update.lineageSeq,
-        actor: update.actor
+        actor: update.actor,
       }
       this.dispatchEvent(new CustomEvent('doc_reset', { detail: reset }))
       this.dropDocForNewLineage()
       this.lineageSeq = update.lineageSeq
       this.resubscribe()
       this.dispatchEvent(
-        new CustomEvent('follower_replaced', { detail: reset })
+        new CustomEvent('follower_replaced', { detail: reset }),
       )
       return true
     }
@@ -388,8 +399,8 @@ export class LayoutFollowerBridge extends EventTarget {
       return false
     this.dispatchEvent(
       new CustomEvent('doc_stale', {
-        detail: { workflowId: update.workflowId, seq: update.seq }
-      })
+        detail: { workflowId: update.workflowId, seq: update.seq },
+      }),
     )
     return true
   }
@@ -423,8 +434,8 @@ export class LayoutFollowerBridge extends EventTarget {
   private reportGap(workflowId: string, expected: number, received: number) {
     this.dispatchEvent(
       new CustomEvent('doc_gap', {
-        detail: { workflowId, expected, received }
-      })
+        detail: { workflowId, expected, received },
+      }),
     )
     this.resubscribe()
   }
@@ -439,8 +450,8 @@ export class LayoutFollowerBridge extends EventTarget {
       this.schemaError = error
       this.dispatchEvent(
         new CustomEvent('schema_error', {
-          detail: { workflowId: update.workflowId, found: error.found }
-        })
+          detail: { workflowId: update.workflowId, found: error.found },
+        }),
       )
       return false
     }
@@ -478,6 +489,12 @@ export class LayoutFollowerBridge extends EventTarget {
     if (!(event instanceof CustomEvent)) return
     const subscribed = event.detail as DocSubscribed
     if (subscribed.workflowId !== this.sentWorkflowId) return
+    if (
+      !subscribed.ok &&
+      this.ackSeq !== null &&
+      !invalidatesConfirmedSubscribe(subscribed.code)
+    )
+      return
     this.reseedToken =
       subscribed.workflowId !== this.reseedBlockedUntilConfirmedWorkflowId &&
       !subscribed.ok &&
@@ -485,7 +502,7 @@ export class LayoutFollowerBridge extends EventTarget {
       subscribed.expectedSeq
         ? {
             workflowId: subscribed.workflowId,
-            expectedSeq: subscribed.expectedSeq
+            expectedSeq: subscribed.expectedSeq,
           }
         : null
     if (!subscribed.ok) {
@@ -513,12 +530,12 @@ export class LayoutFollowerBridge extends EventTarget {
       const reset: DocReset = {
         workflowId: subscribed.workflowId,
         seq: subscribed.seq ?? 0,
-        lineageSeq
+        lineageSeq,
       }
       this.dispatchEvent(new CustomEvent('doc_reset', { detail: reset }))
       this.dropDocForNewLineage()
       this.dispatchEvent(
-        new CustomEvent('follower_replaced', { detail: reset })
+        new CustomEvent('follower_replaced', { detail: reset }),
       )
     }
     this.lineageSeq = lineageSeq ?? this.lineageSeq
@@ -529,7 +546,7 @@ export class LayoutFollowerBridge extends EventTarget {
       this.catchUpPending = false
       this.integratedSeq = Math.max(
         this.integratedSeq ?? 0,
-        this.lastSeq ?? seq
+        this.lastSeq ?? seq,
       )
     } else if (
       (this.integratedSeq !== null && seq === this.integratedSeq + 1) ||
@@ -552,7 +569,7 @@ export class LayoutFollowerBridge extends EventTarget {
       workflowId: result.workflowId,
       seq: result.seq ?? 0,
       lineageSeq: result.seq ?? 0,
-      actor: 'system:client-seed'
+      actor: 'system:client-seed',
     }
     this.dispatchEvent(new CustomEvent('doc_reset', { detail: reset }))
     this.dropDocForNewLineage()

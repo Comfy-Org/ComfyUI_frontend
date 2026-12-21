@@ -1,0 +1,77 @@
+name: Preview Gate
+description: >
+  Decide whether the sender of an event (the pusher or labeler, never a commit
+  author) may trigger a PR preview. The head repository must be this
+  repository. A [bot] sender passes only when listed in bot-allowlist. With a
+  GitHub App configured, a human sender must be a member of the org; without
+  one, a human sender must have write, maintain or admin permission on this
+  repository. Any API failure or half-configured App denies. Check this action
+  out from the default branch, never from PR code.
+
+inputs:
+  sender-login:
+    description: github.event.sender.login of the triggering event
+    required: true
+  sender-type:
+    description: github.event.sender.type of the triggering event
+    required: false
+    default: ''
+  head-repo:
+    description: Full name of the PR head repository; empty denies
+    required: true
+  org:
+    description: Organization whose membership the App checks
+    required: false
+    default: Comfy-Org
+  app-id:
+    description: ID of a GitHub App with members:read on the org; empty falls back to the repo permission check
+    required: false
+    default: ''
+  app-private-key:
+    description: Private key of that GitHub App
+    required: false
+    default: ''
+  bot-allowlist:
+    description: Comma or space separated [bot] logins allowed to trigger previews
+    required: false
+    default: ''
+  github-token:
+    description: Token able to read collaborator permissions on this repository
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  allowed:
+    description: "'true' only when the sender passed the gate"
+    value: ${{ steps.check.outputs.allowed }}
+  reason:
+    description: Why the sender was allowed or denied
+    value: ${{ steps.check.outputs.reason }}
+
+runs:
+  using: composite
+  steps:
+    - name: Mint an org membership token
+      id: app-token
+      if: inputs.app-id != '' && inputs.app-private-key != ''
+      uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      with:
+        app-id: ${{ inputs.app-id }}
+        private-key: ${{ inputs.app-private-key }}
+        owner: ${{ inputs.org }}
+        permission-members: read
+
+    - name: Check the sender
+      id: check
+      shell: bash
+      env:
+        SENDER_LOGIN: ${{ inputs.sender-login }}
+        SENDER_TYPE: ${{ inputs.sender-type }}
+        HEAD_REPO: ${{ inputs.head-repo }}
+        REPOSITORY: ${{ github.repository }}
+        ORG: ${{ inputs.org }}
+        BOT_ALLOWLIST: ${{ inputs.bot-allowlist }}
+        GATE_MODE: ${{ inputs.app-id != '' && inputs.app-private-key != '' && 'org-member' || (inputs.app-id == '' && inputs.app-private-key == '' && 'repo-writer' || 'misconfigured') }}
+        MEMBERSHIP_TOKEN: ${{ steps.app-token.outputs.token }}
+        REPO_TOKEN: ${{ inputs.github-token }}
+      run: bash "${GITHUB_ACTION_PATH}/check-sender.sh"

@@ -1,13 +1,14 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useDocumentVisibility } from '@vueuse/core'
 import { effectScope, ref, watch } from 'vue'
 import type { Ref } from 'vue'
 
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import {
   bindMountedNodeSize,
-  mountedGraphScope
+  mountedGraphScope,
 } from '@/renderer/core/layout/store/mountedNodeSizes'
+import type { NodeResizeContract } from '@/renderer/core/layout/store/mountedNodeSizes'
 import { removeNodeTitleHeight } from '@/renderer/core/layout/utils/nodeSizeUtil'
 
 type Measurement = (entry: ResizeObserverEntry) => boolean
@@ -74,7 +75,8 @@ import.meta.hot?.dispose(stopTracking)
 export function useMountedNodeSize(
   element: Readonly<Ref<HTMLElement | null>>,
   id: () => string,
-  type: () => string | undefined
+  type: () => string | undefined,
+  resize: (element: HTMLElement) => NodeResizeContract | undefined,
 ) {
   const canvasStore = useCanvasStore()
   const rebinding = ref(0)
@@ -87,16 +89,21 @@ export function useMountedNodeSize(
       () =>
         canvasStore.currentGraph && mountedGraphScope(canvasStore.currentGraph),
       () => canvasStore.canvas,
-      rebinding
+      rebinding,
     ],
     ([element, id, , , , canvas], _, onCleanup) => {
       const graph = canvasStore.currentGraph
       if (!element || !graph || !canvas) return
       const nodeId = toNodeId(id)
-      const binding = bindMountedNodeSize(graph, nodeId, () => {
-        stop()
-        rebinding.value++
-      })
+      const binding = bindMountedNodeSize(
+        graph,
+        nodeId,
+        () => {
+          stop()
+          rebinding.value++
+        },
+        () => resize(element),
+      )
       const stop = track(element, (entry) => {
         const [box] = entry.borderBoxSize
         const width = box.inlineSize
@@ -104,7 +111,7 @@ export function useMountedNodeSize(
         if (
           !binding.report(
             { width, height: removeNodeTitleHeight(height) },
-            element.dataset.collapsed !== undefined
+            element.dataset.collapsed !== undefined,
           )
         )
           return false
@@ -117,6 +124,6 @@ export function useMountedNodeSize(
         delete element.dataset.measured
       })
     },
-    { flush: 'post' }
+    { flush: 'post' },
   )
 }

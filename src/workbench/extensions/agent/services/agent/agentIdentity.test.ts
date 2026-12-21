@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isRetryableRequestFailure } from '@/workbench/extensions/agent/composables/agent/useAgentSession'
+
 import { resolveAgentIdentity } from './agentIdentity'
 import { AgentApiError } from './agentRestClient'
 
 function harness(
   getIdentity: () => Promise<{ userId: string }>,
-  isRetryable: (error: unknown) => boolean = () => true
+  isRetryable: (error: unknown) => boolean = () => true,
 ) {
   const connected = new Set<() => void>()
   const onFailure = vi.fn()
@@ -17,12 +18,12 @@ function harness(
       return () => connected.delete(listener)
     },
     isRetryable,
-    onFailure
+    onFailure,
   })
   return {
     ...identity,
     connect: () => connected.forEach((listener) => listener()),
-    onFailure
+    onFailure,
   }
 }
 
@@ -50,7 +51,7 @@ describe('resolveAgentIdentity', () => {
     await flush()
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'account-a'
+      userId: 'account-a',
     })
 
     identity.reset()
@@ -59,7 +60,7 @@ describe('resolveAgentIdentity', () => {
 
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'account-b'
+      userId: 'account-b',
     })
   })
 
@@ -71,7 +72,7 @@ describe('resolveAgentIdentity', () => {
         () =>
           new Promise((resolve) => {
             finishStale = resolve
-          })
+          }),
       )
       .mockResolvedValueOnce({ userId: 'account-b' })
     const identity = harness(getIdentity)
@@ -83,7 +84,7 @@ describe('resolveAgentIdentity', () => {
 
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'account-b'
+      userId: 'account-b',
     })
   })
 
@@ -105,7 +106,7 @@ describe('resolveAgentIdentity', () => {
     expect(getIdentity).toHaveBeenCalledTimes(3)
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'local-user'
+      userId: 'local-user',
     })
   })
 
@@ -123,7 +124,7 @@ describe('resolveAgentIdentity', () => {
     expect(getIdentity).toHaveBeenCalledTimes(2)
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'local-user'
+      userId: 'local-user',
     })
   })
 
@@ -153,7 +154,7 @@ describe('resolveAgentIdentity', () => {
     expect(getIdentity).toHaveBeenCalledOnce()
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'local-user'
+      userId: 'local-user',
     })
   })
 
@@ -194,7 +195,7 @@ describe('resolveAgentIdentity', () => {
 
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'account-b'
+      userId: 'account-b',
     })
   })
 
@@ -204,7 +205,7 @@ describe('resolveAgentIdentity', () => {
       () =>
         new Promise((_, reject) => {
           failLookup = reject
-        })
+        }),
     )
 
     identity.stop()
@@ -230,7 +231,7 @@ describe('resolveAgentIdentity', () => {
       throw new AgentApiError('not found', 404, null)
     })
     const identity = harness(getIdentity, (error) =>
-      isRetryableRequestFailure(error, false)
+      isRetryableRequestFailure(error, false),
     )
     await flush()
 
@@ -264,7 +265,7 @@ describe('resolveAgentIdentity', () => {
 
     expect(identity.state.value).toEqual({
       status: 'resolved',
-      userId: 'local-user'
+      userId: 'local-user',
     })
   })
 
@@ -288,8 +289,8 @@ describe('resolveAgentIdentity', () => {
     // every reopen, so the marker has to count cumulatively or it reads "after 1".
     expect(identity.onFailure).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: expect.stringContaining('after 9 attempts')
-      })
+        message: expect.stringContaining('after 9 attempts'),
+      }),
     )
   })
 
@@ -312,6 +313,27 @@ describe('resolveAgentIdentity', () => {
 
     expect(identity.onFailure).toHaveBeenCalledWith(terminal)
     expect(identity.state.value).toEqual({ status: 'rejected' })
+  })
+
+  it('forgets the user without a lookup until the next reset asks for one', async () => {
+    const getIdentity = vi.fn(async () => ({ userId: 'user-a' }))
+    const identity = harness(getIdentity)
+    await flush()
+
+    identity.reset({ lookup: false })
+    identity.connect()
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+
+    expect(identity.state.value).toEqual({ status: 'pending' })
+    expect(getIdentity).toHaveBeenCalledOnce()
+
+    identity.reset()
+    await flush()
+
+    expect(identity.state.value).toEqual({
+      status: 'resolved',
+      userId: 'user-a',
+    })
   })
 
   it('reports again for a new account, because reset refreshes the report budget', async () => {

@@ -4,6 +4,7 @@ import type { AddCreditsWait } from './addCreditsRefusal'
 /** One English table every host translates by key; `{support}` marks where the support link renders. */
 export const ADD_CREDITS_COPY = {
   title: 'Add credits',
+  plansOpenFailed: 'Couldn’t open plans. Try again.',
   customAmountLabel: 'Or enter an amount',
   'amountError.below_min': 'Minimum is {amount}.',
   'amountError.above_max':
@@ -12,17 +13,23 @@ export const ADD_CREDITS_COPY = {
   negativeBalance: 'Your balance is −{credits} credits.',
   balanceAfter: 'After this top-up: {credits} credits.',
   stillNegativeAfter: 'Still negative after this top-up: −{credits} credits.',
-  'planLine.no_plan':
-    "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
-  'planLine.ended':
-    "Buying credits doesn't restart your Cloud plan. Resubscribe to run workflows on Cloud.",
+  'planTitle.no_plan': 'You need a Cloud plan to run workflows on Cloud',
+  'planTitle.ended': 'You need an active Cloud plan to run workflows on Cloud',
+  'planTitle.ended_sales_managed':
+    'You need an active Cloud plan to run workflows on Cloud',
+  'planTitle.free_runs':
+    'You need a Cloud plan to keep running workflows on Cloud',
+  'planLine.no_plan': "Buying credits doesn't start a plan.",
+  'planLine.ended': "Buying credits doesn't restart your plan.",
   'planLine.ended_sales_managed':
-    "Buying credits doesn't restart your Cloud plan. Contact sales to renew it.",
+    "Buying credits doesn't restart your plan. Contact sales to renew it.",
   'planLine.free_runs':
-    "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used.",
+    "Buying credits doesn't start a plan. Once your free runs are used, running workflows needs a plan.",
+  choosePlan: 'Choose a plan',
   credits: '{credits} credits',
   creditsUnavailable: '— credits',
   paidAtCheckout: '{amount}, paid at checkout',
+  plusTaxAtCheckout: '{amount} plus tax at checkout',
   continue: 'Continue',
   opening: 'Opening…',
   'processing.title': 'A {amount} payment is still processing',
@@ -41,8 +48,14 @@ export const ADD_CREDITS_COPY = {
   'notVerified.footerTitle': '{amount} top-up',
   'notVerified.footer': 'Not verified',
   'notVerified.action': 'Contact support',
+  purchaseReplaced:
+    'A newer checkout replaced this one. Review your top-up before continuing.',
+  paymentUnverified:
+    "We couldn't confirm this payment. Check Billing before paying again.",
   'checkoutFailed.title': "Couldn't open checkout",
   'checkoutFailed.body': 'Nothing was charged. Try again.',
+  'checkoutFailed.enrollment':
+    'Nothing was charged. Try again, or uncheck auto top-up to buy credits only.',
   'amountAboveMax.title': "This amount is above your workspace's top-up limit.",
   'amountAboveMax.body':
     'Nothing has been charged. Choose a smaller amount, or contact support to raise your limit.',
@@ -66,6 +79,14 @@ export const ADD_CREDITS_COPY = {
     'Credits are added to this workspace as soon as your payment goes through.',
   'opened.credits': 'Credits',
   'opened.amount': 'Amount',
+  'opened.topUpCredits': 'Top-up credits',
+  'opened.subtotal': 'Subtotal',
+  'opened.estimatedTax': 'Estimated tax',
+  'opened.taxShownOnStripe': 'Shown on Stripe',
+  'opened.totalDue': 'Total due',
+  'opened.totalPlusTax': '{amount} + tax',
+  'opened.taxNote':
+    'Tax depends on your billing address. Stripe shows the exact amount before you pay.',
   'opened.reopen': 'Reopen checkout',
   close: 'Close',
   'blocked.title': "Checkout didn't open",
@@ -87,6 +108,8 @@ export const ADD_CREDITS_COPY = {
   'autoTopUp.limitOff':
     'Up to {max} a month, the maximum. Turn on to set a lower limit.',
   'autoTopUp.limitHint': 'Most you can set here: {max} a month.',
+  'autoTopUp.limitIncludesTax':
+    'Your monthly limit includes tax. You get credits for the price before tax.',
   'autoTopUp.consentNoCard':
     'Top-ups are charged to the card you pay with at checkout, up to {max} a month. Turn this off anytime in {billing}.',
   'autoTopUp.consentDefaultCard':
@@ -110,10 +133,12 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpOn.noLimit': 'No monthly limit.',
   'autoTopUpOn.done': 'Done',
   'autoTopUpFailed.title': "Auto top-up didn't turn on",
+  'autoTopUpFailed.consentChanged':
+    "Your credits were added. We didn't turn on auto top-up because the settings, card, or spending limit changed during checkout.",
   'autoTopUpFailed.body':
     'Your credits were added. Set up auto top-up in Billing to try again.',
   'autoTopUpUnconfirmed.title': 'Credits added',
-  'autoTopUpUnconfirmed.body': 'Open Billing to check that auto top-up is on.'
+  'autoTopUpUnconfirmed.body': 'Open Billing to check that auto top-up is on.',
 } as const satisfies Record<string, string>
 
 export type AddCreditsCopyKey = keyof typeof ADD_CREDITS_COPY
@@ -130,19 +155,19 @@ export type AddCreditsCopyParams = Readonly<Record<string, string | number>>
 /** The host's translator; the default fills the English table. */
 export type AddCreditsTranslate = (
   key: AddCreditsCopyKey,
-  params?: AddCreditsCopyParams
+  params?: AddCreditsCopyParams,
 ) => string
 
 export const translateAddCreditsDefault: AddCreditsTranslate = (
   key,
-  params = {}
+  params = {},
 ) =>
   ADD_CREDITS_COPY[key].replace(/\{(\w+)\}/g, (token, name: string) =>
-    name in params ? String(params[name]) : token
+    name in params ? String(params[name]) : token,
   )
 
 export function amountErrorCopyKey(
-  error: AddCreditsAmountError
+  error: AddCreditsAmountError,
 ): AddCreditsCopyKey {
   return `amountError.${error}`
 }
@@ -150,7 +175,7 @@ export function amountErrorCopyKey(
 const WAIT_KEYS = {
   minute: ['wait.minute', 'wait.minutes'],
   hour: ['wait.hour', 'wait.hours'],
-  day: ['wait.day', 'wait.days']
+  day: ['wait.day', 'wait.days'],
 } as const satisfies Record<
   Exclude<AddCreditsWait['unit'], 'later'>,
   readonly [AddCreditsCopyKey, AddCreditsCopyKey]
@@ -158,7 +183,7 @@ const WAIT_KEYS = {
 
 export function waitCopy(
   wait: Exclude<AddCreditsWait, { readonly unit: 'later' }>,
-  translate: AddCreditsTranslate
+  translate: AddCreditsTranslate,
 ): string {
   const [one, many] = WAIT_KEYS[wait.unit]
   return wait.count === 1

@@ -19,30 +19,33 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useAsyncState } from '@vueuse/core'
 import { computed, nextTick, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
 import AppSpinner from '@/components/common/AppSpinner.vue'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   getSurveyCompletedStatus,
-  getUserCloudStatus
+  getUserCloudStatus,
 } from '@/platform/cloud/onboarding/auth'
 import { hasPendingDesktopLoginCode } from '@/platform/cloud/onboarding/desktopLoginRedemption'
-import { useAuthStore } from '@/stores/authStore'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
+import { withSafeExtensionBoot } from '@/platform/customNodes/safeExtensionBoot'
 
 import CloudLoginViewSkeleton from './skeletons/CloudLoginViewSkeleton.vue'
 import CloudSurveyViewSkeleton from './skeletons/CloudSurveyViewSkeleton.vue'
 
 const route = useRoute()
 const router = useRouter()
+const destination = () => getSafePreviousFullPath(route.query) ?? '/'
 const { wrapWithErrorHandlingAsync } = useErrorHandling()
 const { flags } = useFeatureFlags()
 const onboardingSurveyEnabled = computed(
-  () => flags.onboardingSurveyEnabled ?? true
+  () => flags.onboardingSurveyEnabled ?? true,
 )
 
 const skeletonType = ref<'login' | 'survey' | 'loading'>('loading')
@@ -53,13 +56,13 @@ const hasDesktopSignInToApprove = () =>
 const desktopLoginApprovalRoute = () => ({
   name: 'cloud-desktop-login',
   query: route.query,
-  hash: route.hash
+  hash: route.hash,
 })
 
 const {
   isLoading,
   error,
-  execute: checkUserStatus
+  execute: checkUserStatus,
 } = useAsyncState(
   wrapWithErrorHandlingAsync(async () => {
     await nextTick()
@@ -68,27 +71,27 @@ const {
       await router.replace(
         hasDesktopSignInToApprove()
           ? desktopLoginApprovalRoute()
-          : { path: '/' }
+          : destination(),
       )
       return
     }
 
     const [cloudUserStats, surveyStatus] = await Promise.all([
       getUserCloudStatus(),
-      getSurveyCompletedStatus(useAuthStore().userId)
+      getSurveyCompletedStatus(useAuthStore().userId),
     ])
 
     // Navigate based on user status
     if (!cloudUserStats) {
       skeletonType.value = 'login'
-      await router.replace({ name: 'cloud-login' })
+      await router.replace({ name: 'cloud-login', query: route.query })
       return
     }
 
     // Survey is required for all users when feature flag is enabled
     if (!surveyStatus) {
       skeletonType.value = 'survey'
-      await router.replace({ name: 'cloud-survey' })
+      await router.replace({ name: 'cloud-survey', query: route.query })
       return
     }
 
@@ -98,10 +101,10 @@ const {
     }
 
     // User is fully onboarded (active or whitelist check disabled)
-    globalThis.location.href = '/'
+    globalThis.location.href = withSafeExtensionBoot(destination())
   }),
   null,
-  { resetOnExecute: false }
+  { resetOnExecute: false },
 )
 
 const errorMessage = computed(() => {

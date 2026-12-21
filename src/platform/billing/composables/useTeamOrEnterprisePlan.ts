@@ -11,8 +11,8 @@ export function useTeamOrEnterprisePlan() {
   const { isTeamPlan, tier } = useBillingContext()
   return computed(() =>
     pendingServerFact(
-      'BE-20674',
-      isTeamPlan.value || tier.value === 'TEAM' || tier.value === 'ENTERPRISE'
-    )
+      'BE-28181',
+      isTeamPlan.value || tier.value === 'TEAM' || tier.value === 'ENTERPRISE',
+    ),
   )
 }

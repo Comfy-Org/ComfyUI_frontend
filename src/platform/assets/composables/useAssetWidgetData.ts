@@ -1,9 +1,10 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { computed, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { isCloud } from '@/platform/distribution/types'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { isCloud } from '@/platform/distribution/types'
+import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 /**
@@ -18,14 +19,14 @@ import { useModelToNodeStore } from '@/stores/modelToNodeStore'
  * @returns Reactive data including category, assets, dropdown items, loading state, and errors
  */
 export function useAssetWidgetData(
-  nodeType: MaybeRefOrGetter<string | undefined>
+  nodeType: MaybeRefOrGetter<string | undefined>,
 ) {
   if (!isCloud)
     return {
       category: computed(() => undefined),
       assets: computed<AssetItem[]>(() => []),
       isLoading: computed(() => false),
-      error: computed(() => null)
+      error: computed(() => null),
     }
 
   const assetsStore = useAssetsStore()
@@ -52,8 +53,8 @@ export function useAssetWidgetData(
   })
 
   watch(
-    () => toValue(nodeType),
-    async (currentNodeType) => {
+    [() => toValue(nodeType), () => currentProjectId()] as const,
+    async ([currentNodeType]) => {
       if (!currentNodeType) {
         return
       }
@@ -65,7 +66,7 @@ export function useAssetWidgetData(
         await assetsStore.updateModelsForNodeType(currentNodeType)
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return { category, assets, isLoading, error }

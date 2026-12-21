@@ -36,19 +36,19 @@ export const CUSTOM_NODE_TIER_NODE_EXCLUSIONS: readonly TierNodeExclusion[] = [
       'publish and pin a non-banned iTools version whose crop hook waits on the live preview widget, then remove this entry',
     ticket:
       'https://linear.app/comfyorg/issue/FE-1675/e2e-nodes-tests-fix-itools-crop-lifecycle-race-and-restore-s1-s8',
-    tiers: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8']
-  }
+    tiers: ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S7', 'S8'],
+  },
 ]
 
 function exclusionsForPack(
   target: TierNodeExclusionTarget,
-  exclusions: readonly TierNodeExclusion[]
+  exclusions: readonly TierNodeExclusion[],
 ): readonly TierNodeExclusion[] {
   const folded = target.pack.toLowerCase()
   return exclusions.filter(
     (exclusion) =>
       exclusion.pack.toLowerCase() === folded &&
-      exclusion.identity === target.identity
+      exclusion.identity === target.identity,
   )
 }
 
@@ -56,27 +56,27 @@ export function eligibleNodeTypesForTier(
   target: TierNodeExclusionTarget,
   tier: CustomNodeNodeExclusionTier,
   nodeTypes: readonly string[],
-  exclusions: readonly TierNodeExclusion[] = CUSTOM_NODE_TIER_NODE_EXCLUSIONS
+  exclusions: readonly TierNodeExclusion[] = CUSTOM_NODE_TIER_NODE_EXCLUSIONS,
 ): string[] {
   const packExclusions = exclusionsForPack(target, exclusions)
   for (const exclusion of packExclusions) {
     if (!nodeTypes.includes(exclusion.nodeType))
       throw new Error(
-        `${target.pack}/${exclusion.nodeType} ${exclusion.tiers.join('/')} exclusion names a node that no longer registers; remove the stale exclusion`
+        `${target.pack}/${exclusion.nodeType} ${exclusion.tiers.join('/')} exclusion names a node that no longer registers; remove the stale exclusion`,
       )
   }
 
   const excluded = new Set(
     packExclusions
       .filter((exclusion) => exclusion.tiers.includes(tier))
-      .map((exclusion) => exclusion.nodeType)
+      .map((exclusion) => exclusion.nodeType),
   )
   return nodeTypes.filter((nodeType) => !excluded.has(nodeType))
 }
 
 export function tierNodeExclusionProblems(
   targets: readonly TierNodeExclusionTarget[],
-  exclusions: readonly TierNodeExclusion[] = CUSTOM_NODE_TIER_NODE_EXCLUSIONS
+  exclusions: readonly TierNodeExclusion[] = CUSTOM_NODE_TIER_NODE_EXCLUSIONS,
 ): string[] {
   const targetsByPack: Partial<Record<string, TierNodeExclusionTarget[]>> =
     groupBy(targets, (target) => target.pack.toLowerCase())
@@ -87,13 +87,13 @@ export function tierNodeExclusionProblems(
     const packTargets = targetsByPack[exclusion.pack.toLowerCase()]
     if (!packTargets) {
       problems.push(
-        `${exclusion.pack}/${exclusion.nodeType} is not in the manifest`
+        `${exclusion.pack}/${exclusion.nodeType} is not in the manifest`,
       )
       continue
     }
     if (!packTargets.some(({ identity }) => identity === exclusion.identity))
       problems.push(
-        `${exclusion.pack}/${exclusion.nodeType} is pinned to ${exclusion.identity}, but the manifest uses ${packTargets.map(({ identity }) => identity).join(', ')}`
+        `${exclusion.pack}/${exclusion.nodeType} is pinned to ${exclusion.identity}, but the manifest uses ${packTargets.map(({ identity }) => identity).join(', ')}`,
       )
     for (const tier of exclusion.tiers) {
       const key = `${exclusion.pack.toLowerCase()}/${exclusion.identity}/${exclusion.nodeType}/${tier}`

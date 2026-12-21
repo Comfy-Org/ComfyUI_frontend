@@ -1,16 +1,15 @@
+import {
+  toOwningGraphId,
+  toRootGraphId,
+} from '@comfyorg/graph-model/graphScopeId'
+import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { onBeforeUnmount, onMounted, watch } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { registerMinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import type { MinimapDecorationLayer } from '@/platform/canvas/minimapDecorationRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import {
-  toOwningGraphId,
-  toRootGraphId
-} from '@comfyorg/graph-model/graphScopeId'
-import { parseNodeId } from '@comfyorg/graph-model/nodeId'
-
 import { useAgentGraphActivityStore } from '@/workbench/extensions/agent/stores/agent/agentGraphActivityStore'
 
 interface AgentGraphActivityPresentationOptions {
@@ -18,7 +17,7 @@ interface AgentGraphActivityPresentationOptions {
 }
 
 export function useAgentGraphActivityPresentation({
-  graph
+  graph,
 }: AgentGraphActivityPresentationOptions): void {
   const activity = useAgentGraphActivityStore()
   const settings = useSettingStore()
@@ -43,7 +42,7 @@ export function useAgentGraphActivityPresentation({
       events.addEventListener('node:removed', onNodeRemoved)
       onCleanup(() => events.removeEventListener('node:removed', onNodeRemoved))
     },
-    { immediate: true, flush: 'sync' }
+    { immediate: true, flush: 'sync' },
   )
 
   function syncMinimapLayer(): void {
@@ -58,13 +57,13 @@ export function useAgentGraphActivityPresentation({
         target: {
           rootGraphId,
           owningGraphId: toOwningGraphId(state.rootGraphId),
-          nodeId
+          nodeId,
         },
-        enter: 'pop'
-      }))
+        enter: 'pop',
+      })),
     )
     if (state.phase === 'running' && !settings.get('Comfy.Minimap.Visible'))
-      void settings.set('Comfy.Minimap.Visible', true)
+      settings.setInBackground('Comfy.Minimap.Visible', true)
   }
 
   watch(() => activity.state, syncMinimapLayer, { immediate: true })
@@ -82,7 +81,7 @@ export function useAgentGraphActivityPresentation({
         reportError(error, {
           surface: 'agent',
           errorType: 'failure_tearing_down_agent_panel',
-          tags: { step: 'disposeMinimapLayer' }
+          tags: { step: 'disposeMinimapLayer' },
         })
       } catch {
         return
