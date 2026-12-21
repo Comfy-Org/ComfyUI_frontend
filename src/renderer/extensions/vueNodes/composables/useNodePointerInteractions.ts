@@ -51,6 +51,7 @@ export function useNodePointerInteractions(
   const { forwardEventToCanvas, shouldHandleNodePointerEvents } =
     useCanvasInteractions()
   const { bringNodeToFront } = useNodeZIndex()
+  const workflowStore = useWorkflowStore()
 
   let gesture: GestureState = idleGesture
   let press: Press | null = null
@@ -128,10 +129,12 @@ export function useNodePointerInteractions(
     endDrag: (activePress, event) => {
       if (!activePress.movingNode) return
       endDrag(event, canDrag() ? activePress.nodeId : undefined)
-      useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
+      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
     },
     cancelDrag: (activePress) => {
-      if (activePress.movingNode) cancelDrag()
+      if (!activePress.movingNode) return
+      cancelDrag()
+      workflowStore.activeWorkflow?.changeTracker.captureCanvasState()
     },
   }
 

@@ -555,9 +555,13 @@ describe('useNodePointerInteractions', () => {
     },
   )
 
-  it('cancel while dragging cancels the drag without ending it', async () => {
+  it('cancel while dragging cancels the drag without ending it, then records where the node was left for undo', async () => {
     const { canvas, first } = await setup()
     const { endDrag, cancelDrag } = useNodeDrag()
+    const captureCanvasState = vi.fn()
+    useWorkflowStore().activeWorkflow = fromPartial({
+      changeTracker: { captureCanvasState },
+    })
     const node = mountNode(createNodeState({ id: first.id }))
     node.press(10, 10)
     node.move(40, 10)
@@ -566,6 +570,7 @@ describe('useNodePointerInteractions', () => {
     node.release(40, 10)
 
     expect(cancelDrag).toHaveBeenCalledOnce()
+    expect(captureCanvasState).toHaveBeenCalledAfter(vi.mocked(cancelDrag))
     expect(endDrag).not.toHaveBeenCalled()
     expect(layoutStore.isDraggingVueNodes.value).toBe(false)
     expect(selectedTitles(canvas)).toEqual(['First'])
