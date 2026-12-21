@@ -14,6 +14,7 @@ import type {
 import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
+import { toRaw } from 'vue'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { serializeItems } from '@/core/graph/clipboard/graphTransfer'
@@ -187,7 +188,7 @@ export const useSubgraphStore = defineStore('subgraph', () => {
 
     override get insertionState(): ComfyWorkflowJSON | null {
       const state = super.insertionState
-      return state && toPublishedState(state)
+      return state && toPublishedState(toRaw(state))
     }
 
     private rebaseOntoLiveState(live: ComfyWorkflowJSON | undefined): void {

@@ -13,7 +13,7 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
-import { ref } from 'vue'
+import { ref, toRaw } from 'vue'
 
 vi.mock(import('@vueuse/router'), () => ({ useRouteHash: () => ref('') }))
 
@@ -379,9 +379,7 @@ describe('useSubgraphStore', () => {
 
     const loaded = await workflow.load()
     expect(hiddenOn(loaded.initialState)).not.toHaveLength(0)
-    const sidebarItems = workflowToClipboardItems(
-      JSON.parse(JSON.stringify(loaded.insertionState)),
-    )
+    const sidebarItems = workflowToClipboardItems(toRaw(loaded.insertionState))
     assert(sidebarItems.nodes?.[0])
     const insertedFromSidebar = createTestSubgraphNode(subgraph, { id: 79 })
     insertedFromSidebar.configure(sidebarItems.nodes[0])
