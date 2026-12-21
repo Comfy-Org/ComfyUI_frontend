@@ -41,7 +41,7 @@
       "mode": 0,
       "inputs": [{ "name": "text", "type": "STRING", "link": 2 }],
       "properties": {},
-      "widgets_values": ["embedded-chat-e2e"]
+      "widgets_values": ["", "chat/embedded-chat-e2e"]
     }
   ],
   "links": [

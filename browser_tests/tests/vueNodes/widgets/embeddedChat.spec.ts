@@ -1,6 +1,5 @@
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { EmbeddedChat } from '@e2e/fixtures/components/EmbeddedChat'
-import { conversationFilename } from '@e2e/fixtures/data/embeddedChat'
 import { embeddedChatFixture as test } from '@e2e/fixtures/embeddedChatFixture'
 
 test.describe(
@@ -74,7 +73,8 @@ test.describe(
             return (
               response.ok() &&
               url.pathname.endsWith('/api/chat/history') &&
-              url.searchParams.get('filename') === conversationFilename
+              url.searchParams.get('filename') ===
+                'chat/embedded-chat-e2e_00002_.safetensors [output]'
             )
           }),
           comfyPage.workflow.reloadAndWaitForApp(),
@@ -127,6 +127,51 @@ test.describe(
         await expect(chat.getByRole('log')).toBeEmpty()
         await send.hover()
       })
+    })
+
+    test('shows conversation names and selects the highest numbered snapshot', async ({
+      comfyPage,
+    }) => {
+      const { page } = comfyPage
+      await page.route('**/api/chat/files', (route) =>
+        route.fulfill({
+          json: [
+            'chat/Saved~20trip_00002_.safetensors [output]',
+            'chat/Saved~20trip_00010_.safetensors [output]',
+          ],
+        }),
+      )
+      await page.route('**/api/chat/history?**', (route) => {
+        const filename = new URL(route.request().url()).searchParams.get(
+          'filename',
+        )
+        return route.fulfill({
+          json: [
+            {
+              message_id: 'saved',
+              kind: 'assistant',
+              text:
+                filename === 'chat/Saved~20trip_00010_.safetensors [output]'
+                  ? 'Latest conversation turn'
+                  : 'Earlier turn',
+            },
+          ],
+        })
+      })
+      const chat = page.getByRole('region', { name: 'Chat', exact: true })
+      await chat.getByRole('combobox', { name: 'Saved conversations' }).click()
+      const conversation = page.getByRole('option', {
+        name: 'Saved trip',
+        exact: true,
+      })
+      await expect(conversation).toHaveCount(1)
+      await conversation.click()
+      await expect(chat.getByRole('log')).toContainText(
+        'Latest conversation turn',
+      )
+      await expect(
+        chat.getByRole('combobox', { name: 'Saved conversations' }),
+      ).toHaveText('Saved trip')
     })
 
     test('keeps the draft and live reply across workflow tabs', async ({

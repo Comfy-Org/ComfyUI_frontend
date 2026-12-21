@@ -85,6 +85,12 @@ function createEmbeddedChatServer() {
       await route.fulfill({ json: histories.get(filename ?? '') ?? [] })
     })
 
+    await page.route('**/api/chat/files', (route) =>
+      route.fulfill({
+        json: [...histories.keys()],
+      }),
+    )
+
     await page.route('**/api/prompt', async (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const { client_id, prompt_id, prompt } = zPrompt.parse(
@@ -112,11 +118,12 @@ function createEmbeddedChatServer() {
         class_type: 'Chat',
         inputs: {
           text: [generatorId, 0],
-          filename: conversationFilename,
           model_state: [generatorId, 2],
           user_message: [inputId, 0],
+          filename_prefix: `chat/${conversationFilename}`,
         },
       })
+      expect(chat.inputs).not.toHaveProperty('metadata')
 
       waiter = {
         prompt_id,
@@ -124,8 +131,8 @@ function createEmbeddedChatServer() {
         node_id: chatId,
         input_node_id: inputId,
         generator_node_id: generatorId,
-        filename: conversationFilename,
-        history: histories.get(conversationFilename) ?? [],
+        filename: String(chat.inputs.filename),
+        history: histories.get(String(chat.inputs.filename)) ?? [],
       }
       await route.fulfill({
         json: {
@@ -178,7 +185,9 @@ function createEmbeddedChatServer() {
     finish(reply: (history: ChatHistoryMessage[]) => string) {
       if (!waiter || !userMessage)
         throw new Error('Chat input was not received')
-      const { prompt_id, filename, history } = waiter
+      const { prompt_id, history } = waiter
+      const savedFilename = `${conversationFilename}_${String(prompts.size).padStart(5, '0')}_.safetensors`
+      const filename = `chat/${savedFilename} [output]`
       const assistant: ChatHistoryMessage = {
         message_id: `${prompt_id}:${chatId}:assistant:0`,
         kind: 'assistant',
@@ -198,7 +207,16 @@ function createEmbeddedChatServer() {
         prompt_id,
         node: chatId,
         display_node: chatId,
-        output: { chat: [output] },
+        output: {
+          chat: [output],
+          files: [
+            {
+              filename: savedFilename,
+              subfolder: 'chat',
+              type: 'output',
+            },
+          ],
+        },
       } satisfies ExecutedWsMessage)
       send('execution_success', {
         prompt_id,

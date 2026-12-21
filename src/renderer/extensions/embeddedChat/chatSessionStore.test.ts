@@ -51,7 +51,7 @@ beforeEach(() => {
   }
 })
 
-function setup() {
+function setup(initialFilename = 'chat', initialPrefix = 'chat/chat') {
   const graph = new LGraph()
   const app = fromPartial<ReturnType<typeof appInstance.useApp>>({
     rootGraph: graph,
@@ -71,6 +71,8 @@ function setup() {
         [chatId]: {
           class_type: 'Chat',
           inputs: {
+            filename: filename.value,
+            filename_prefix: filenamePrefix.value,
             text: [generatorId, 0],
             model_state: [generatorId, 2],
             user_message: [inputId, 0],
@@ -102,12 +104,21 @@ function setup() {
   generator.addOutput('text', 'STRING')
   generator.addOutput('thinking', 'STRING')
   generator.addOutput('state', 'MODEL_STATE')
-  const chat = new LGraphNode('Chat')
+  class ChatNode extends LGraphNode {}
+  const chat = new ChatNode('Chat')
+  chat.type = 'Chat'
   chat.comfyClass = 'Chat'
+  chat.serialize_widgets = true
   chat.addInput('text', 'STRING')
   chat.addInput('model_state', 'MODEL_STATE')
   chat.addInput('user_message', 'STRING')
-  const filename = chat.addWidget('text', 'filename', 'chat', () => {})
+  const filename = chat.addWidget('text', 'filename', initialFilename, () => {})
+  const filenamePrefix = chat.addWidget(
+    'text',
+    'filename_prefix',
+    initialPrefix,
+    () => {},
+  )
   const store = useChatSessionStore()
   graph.add(source)
   graph.add(generator)
@@ -135,7 +146,17 @@ function setup() {
     },
   )
   if (!session) throw new Error('Chat did not mount')
-  return { session, wrapper, filename, chat, generator, source, graph, appSpy }
+  return {
+    session,
+    wrapper,
+    filename,
+    filenamePrefix,
+    chat,
+    generator,
+    source,
+    graph,
+    appSpy,
+  }
 }
 
 describe('embedded Chat lifecycle', () => {
@@ -194,7 +215,7 @@ describe('embedded Chat lifecycle', () => {
             { message_id: 'other', kind: 'assistant', text: 'other chat' },
           ]),
         )
-      return Promise.resolve(Response.json({ filename: 'other' }))
+      return Promise.resolve(Response.json([]))
     })
     const { session, wrapper, filename } = setup()
     await vi.waitFor(() =>
@@ -219,33 +240,228 @@ describe('embedded Chat lifecycle', () => {
       'other chat',
     ])
     session.draft.value = 'discard'
-    await session.reset()
+    mocks.fetchApi.mockClear()
+    session.reset()
     expect(session.messages.value).toEqual([])
     expect(session.draft.value).toBe('')
-    expect(mocks.fetchApi).toHaveBeenLastCalledWith(
-      '/chat/reset',
-      expect.objectContaining({
-        body: JSON.stringify({ filename: 'other' }),
-      }),
-    )
+    expect(filename.value).toBe('')
+    await flushPromises()
+    expect(mocks.fetchApi).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
-  it('keeps a newer draft with the same text while Reset is pending', async () => {
-    const { session } = setup()
+  it('keeps a reset conversation empty after refreshing saved files and serializes that choice', async () => {
+    const { session, filename, filenamePrefix, graph, chat } = setup(
+      'chat/chat_00008_.safetensors [output]',
+    )
     await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
-    let confirm!: (response: Response) => void
-    const resetResponse = new Promise<Response>((resolve) => {
-      confirm = resolve
+    mocks.fetchApi.mockImplementation(async () =>
+      Response.json(['chat/chat_00008_.safetensors [output]']),
+    )
+    session.reset()
+    await session.refreshFiles()
+    expect(filename.value).toBe('')
+    expect(session.messages.value).toEqual([])
+    expect(
+      graph.serialize().nodes.find(({ id }) => String(id) === String(chat.id))
+        ?.widgets_values,
+    ).toEqual(['', 'chat/chat'])
+    const restored = setup('', String(filenamePrefix.value))
+    await restored.session.refreshFiles()
+    expect(restored.filename.value).toBe('')
+    expect(restored.session.conversationName.value).toBe('chat')
+    session.draft.value = 'start again'
+    await session.send()
+    const submitted = mocks.queuePrompt.mock.calls[0][1][String(chat.id)]
+    expect(submitted.inputs).toMatchObject({
+      filename: '',
+      filename_prefix: 'chat/chat',
     })
-    mocks.fetchApi.mockReturnValueOnce(resetResponse)
-    session.draft.value = 'keep this'
-    const resetting = session.reset()
-    session.draft.value = ''
-    session.draft.value = 'keep this'
-    confirm(Response.json({ filename: 'chat' }))
-    await resetting
-    expect(session.draft.value).toBe('keep this')
+  })
+
+  it('groups filenames by conversation and selects the highest suffix without moving a restored input', async () => {
+    mocks.fetchApi.mockImplementation(async (url) =>
+      Response.json(
+        url === '/chat/files'
+          ? [
+              'chat/Trip_99999_.safetensors [output]',
+              'chat/Trip_00002_.safetensors [output]',
+              'chat/Trip_100000_.safetensors [output]',
+              'chat/Work_00001_.safetensors [input]',
+              'unnamed.safetensors',
+            ]
+          : [],
+      ),
+    )
+    const { session, filename, filenamePrefix } = setup(
+      'chat/Trip_00002_.safetensors [output]',
+      'chat/Trip',
+    )
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    await session.refreshFiles()
+    expect(filename.value).toBe('chat/Trip_00002_.safetensors [output]')
+    expect(session.chatNames.value).toEqual([
+      'Trip',
+      'Work',
+      'unnamed.safetensors',
+    ])
+    session.selectChat('Trip')
+    expect(filename.value).toBe('chat/Trip_100000_.safetensors [output]')
+    expect(filenamePrefix.value).toBe('chat/Trip')
+    expect(session.conversationName.value).toBe('Trip')
+  })
+
+  it('keeps a fresh conversation empty until its latest saved file is selected explicitly', async () => {
+    mocks.fetchApi.mockImplementation(async (url) =>
+      Response.json(
+        url === '/chat/files'
+          ? [
+              'chat/chat-001_00002_.safetensors [output]',
+              'chat/chat-001_00010_.safetensors [output]',
+            ]
+          : [],
+      ),
+    )
+    const { session, filename } = setup('', 'chat/chat-001')
+    await session.refreshFiles()
+    expect(filename.value).toBe('')
+    session.selectChat('chat-001')
+    expect(filename.value).toBe('chat/chat-001_00010_.safetensors [output]')
+  })
+
+  it('continues an exact restored file without waiting for file discovery', async () => {
+    let respond!: (value: Response) => void
+    const listing = new Promise<Response>((resolve) => {
+      respond = resolve
+    })
+    mocks.fetchApi.mockImplementation(async (url) =>
+      url === '/chat/files' ? listing : Response.json([]),
+    )
+    const { session, filename, chat } = setup(
+      'chat/Trip_00005_.safetensors [output]',
+      'chat/Trip',
+    )
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    expect(filename.value).toBe('chat/Trip_00005_.safetensors [output]')
+    expect(session.conversationName.value).toBe('Trip')
+    session.draft.value = 'continue from here'
+    await session.send()
+    const submitted = mocks.queuePrompt.mock.calls[0][1][String(chat.id)]
+    expect(submitted.inputs).toMatchObject({
+      filename: 'chat/Trip_00005_.safetensors [output]',
+      filename_prefix: 'chat/Trip',
+    })
+    respond(Response.json(['chat/Trip_00012_.safetensors [output]']))
+    await flushPromises()
+    expect(filename.value).toBe('chat/Trip_00005_.safetensors [output]')
+  })
+
+  it.for([
+    ['New conversation', 'chat/New~20conversation'],
+    ['%year% / * ~', 'chat/~25year~25~20~2F~20~2A~20~7E'],
+    ['.', 'chat/~2E'],
+    ['..', 'chat/~2E~2E'],
+    ['Trip 🌸', 'chat/Trip~20~F0~9F~8C~B8'],
+    ['name~2Fname', 'chat/name~7E2Fname'],
+  ] as const)(
+    'persists the label %s in the save prefix %s without date tokens',
+    async ([name, prefix]) => {
+      const { session, filename, chat, graph } = setup()
+      await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+      mocks.fetchApi.mockClear()
+      session.createChat(name)
+      expect(filename.value).toBe('')
+      expect(session.conversationName.value).toBe(name)
+      expect(session.chatNames.value).toContain(name)
+      expect(session.messages.value).toEqual([])
+      expect(
+        graph.serialize().nodes.find(({ id }) => String(id) === String(chat.id))
+          ?.widgets_values,
+      ).toEqual(['', prefix])
+      await flushPromises()
+      expect(mocks.fetchApi).not.toHaveBeenCalled()
+      session.draft.value = 'hello'
+      await session.send()
+      const submitted = mocks.queuePrompt.mock.calls[0][1][String(chat.id)]
+      expect(submitted.inputs).toMatchObject({
+        filename: '',
+        filename_prefix: prefix,
+      })
+      expect(submitted.inputs).not.toHaveProperty('metadata')
+    },
+  )
+
+  it('keeps its own saved output across a stale listing and serializes the new snapshot', async () => {
+    const { session, chat, filename, graph } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    let respond!: (value: Response) => void
+    const listing = new Promise<Response>((resolve) => {
+      respond = resolve
+    })
+    mocks.fetchApi.mockImplementation(async (url) =>
+      url === '/chat/files' ? listing : Response.json([]),
+    )
+    const refreshing = session.refreshFiles()
+    session.draft.value = 'hello'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    const output = {
+      chat: [],
+      files: [
+        {
+          filename: 'chat_00001_.safetensors',
+          subfolder: 'chat',
+          type: 'output',
+        },
+      ],
+    }
+    emit('executed', {
+      prompt_id: 'another-workflow',
+      node: String(chat.id),
+      output,
+    })
+    expect(filename.value).toBe('chat')
+    emit('executed', { prompt_id: promptId, node: String(chat.id), output })
+    expect(filename.value).toBe('chat/chat_00001_.safetensors [output]')
+    expect(
+      graph.serialize().nodes.find(({ id }) => String(id) === String(chat.id))
+        ?.widgets_values,
+    ).toEqual(['chat/chat_00001_.safetensors [output]', 'chat/chat'])
+    respond(Response.json(['chat/chat_00000_.safetensors [output]']))
+    await refreshing
+    emit('execution_success', { prompt_id: promptId })
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    session.selectChat('chat')
+    expect(filename.value).toBe('chat/chat_00001_.safetensors [output]')
+  })
+
+  it('recovers a saved snapshot from job outputs after missing its executed event', async () => {
+    const { session, chat, filename } = setup()
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    session.draft.value = 'hello'
+    await session.send()
+    const promptId: string = mocks.queuePrompt.mock.calls[0][0]
+    mocks.fetchApi.mockImplementation(async (url) => {
+      if (url === `/jobs/${promptId}`)
+        return Response.json({
+          status: 'completed',
+          outputs: {
+            [String(chat.id)]: {
+              files: [
+                {
+                  filename: 'chat_00001_.safetensors',
+                  subfolder: 'chat',
+                  type: 'output',
+                },
+              ],
+            },
+          },
+        })
+      return Response.json([])
+    })
+    emit('reconnected', {})
+    await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
+    expect(filename.value).toBe('chat/chat_00001_.safetensors [output]')
   })
 
   it('submits a queued message once, filters previews by generator and prompt, and preserves final inline media', async () => {
