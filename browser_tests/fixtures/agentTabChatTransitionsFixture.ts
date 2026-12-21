@@ -1,6 +1,5 @@
 import type {
   AgentMessage,
-  AgentPostMessageRequest,
   AgentRunMode,
   AgentSkillListResponse,
 } from '@comfyorg/ingest-types'
@@ -15,6 +14,7 @@ import {
   agentUserTranscript,
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AgentWorkflowChatsMock } from '@e2e/fixtures/helpers/agentWorkflowChats'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
 import { expect } from '@playwright/test'
@@ -68,7 +68,7 @@ class TabChatTransitions {
   readonly posted: {
     requestedThreadId: string
     threadId: string
-    body: AgentPostMessageRequest
+    body: ParsedAgentPostMessageRequest
   }[] = []
   readonly unexpectedMutations: string[] = []
   private agentSocket: WebSocketRoute | undefined

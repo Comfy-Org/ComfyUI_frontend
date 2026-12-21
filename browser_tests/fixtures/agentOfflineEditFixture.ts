@@ -1,5 +1,4 @@
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -18,6 +17,7 @@ import {
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
 import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
 import { expect } from '@playwright/test'
@@ -55,7 +55,7 @@ class AgentOfflineEditScenario {
     private readonly host: HostDoc,
     private readonly hostSocket: AgentFollowerHostSocket,
     private readonly saved: SavedWorkflow,
-    private readonly posts: AgentPostMessageRequest[],
+    private readonly posts: ParsedAgentPostMessageRequest[],
   ) {
     this.comfyPage = new ComfyPage(page, request)
     this.panel = new AgentPanel(page)
@@ -255,7 +255,7 @@ export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
       workflow_id: WORKFLOW_ID,
     })
 
-    const posts: AgentPostMessageRequest[] = []
+    const posts: ParsedAgentPostMessageRequest[] = []
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const parsed: unknown = JSON.parse(route.request().postData() ?? '{}')

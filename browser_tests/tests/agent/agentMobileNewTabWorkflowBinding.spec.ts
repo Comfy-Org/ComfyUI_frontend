@@ -1,9 +1,9 @@
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 import { agentTest } from '@e2e/fixtures/agentPanelFixture'
 import { workflowSelectionTest } from '@e2e/fixtures/agentWorkflowSelectionFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import { devices, expect, mergeTests } from '@playwright/test'
@@ -82,7 +82,7 @@ test.describe(
     }) => {
       test.setTimeout(60_000)
 
-      const posted: AgentPostMessageRequest[] = []
+      const posted: ParsedAgentPostMessageRequest[] = []
       let nextAck: AgentTurnAccepted = {
         thread_id: THREAD_ID,
         message_id: FIRST_MESSAGE_ID,
