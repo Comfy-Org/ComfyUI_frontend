@@ -19,10 +19,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
 import { blockForSignUp } from '@/platform/cloud/signedOutPreview/signUpGate'
-import Button from '@comfyorg/design-system/button/Button'
 
 const { t } = useI18n()
 </script>

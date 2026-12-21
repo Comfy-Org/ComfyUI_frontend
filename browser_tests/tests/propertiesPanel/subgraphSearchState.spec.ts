@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
-import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import type { NodeReference } from '@e2e/fixtures/utils/litegraphUtils'
+import { expect } from '@playwright/test'
 
 // Static workflow with two sibling subgraph instances (ids 2 and 4) plus a
 // normal node (EmptyLatentImage, id 3). Using a premade fixture keeps these
@@ -44,7 +43,7 @@ test.describe(
     })
 
     test('search resets when selecting a different subgraph node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -59,7 +58,7 @@ test.describe(
     })
 
     test('search resets in subgraph editor when selecting different subgraph', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -78,7 +77,7 @@ test.describe(
     })
 
     test('search resets when going from subgraph to normal node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA } = await loadTwoSubgraphs(comfyPage)
 
@@ -109,7 +108,7 @@ test.describe(
     })
 
     test('search resets when going from no selection to node selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.nextFrame()
@@ -122,7 +121,7 @@ test.describe(
     })
 
     test('search resets after switching away and back to a tab', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.nextFrame()
@@ -139,7 +138,7 @@ test.describe(
     })
 
     test('search resets when toggling subgraph editor mode', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA } = await loadTwoSubgraphs(comfyPage)
 
@@ -156,7 +155,7 @@ test.describe(
     })
 
     test('search resets when switching between normal nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('default')
       await comfyPage.nextFrame()
@@ -170,7 +169,7 @@ test.describe(
     })
 
     test('panel renders without stale search after subgraph switch', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -188,7 +187,7 @@ test.describe(
     })
 
     test('search remains functional in the new subgraph after switching', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { subgraphA, subgraphB } = await loadTwoSubgraphs(comfyPage)
 
@@ -206,5 +205,5 @@ test.describe(
       await expect(panel.searchBox).toHaveValue('seed')
       await expect(panel.contentArea).toBeVisible()
     })
-  }
+  },
 )

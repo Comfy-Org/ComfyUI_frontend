@@ -56,14 +56,14 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useEventListener } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
-import Button from '@comfyorg/design-system/button/Button'
 import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+import type { MissingPackGroup } from '@/platform/workflowErrors/panel/useErrorGroups'
 import { DEPLOYMENT_LISTING_FOCUS_RETRY_MS } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type { WorkspaceDeployment } from '@/platform/workspace/api/workspaceApi'
 import { useDeploymentLabels } from '@/platform/workspace/composables/useDeploymentLabels'
@@ -75,7 +75,7 @@ import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPi
 import {
   platformSurfaceLink,
   platformLinkRel,
-  platformLinkWindowFeatures
+  platformLinkWindowFeatures,
 } from '@/platform/workspace/utils/platformLink'
 
 import RunningBuildLink from './RunningBuildLink.vue'
@@ -105,7 +105,7 @@ useEventListener(window, 'focus', () => {
 const platformFrames = usePlatformFrameStore()
 const { lacksOnlyModels, lacksNothing } = useBuildInstall(
   () => missingPackGroups,
-  () => missingModelGroups
+  () => missingModelGroups,
 )
 
 const frameRequest = computed<PlatformFrameRequest | null>(() => {
@@ -115,7 +115,7 @@ const frameRequest = computed<PlatformFrameRequest | null>(() => {
     : {
         step: 'update',
         deploymentId: deployment.deployment_id,
-        handsOverWorkflow: true
+        handsOverWorkflow: true,
       }
 })
 
@@ -135,7 +135,7 @@ function openFrame(request: PlatformFrameRequest) {
 }
 
 const runningBuild = useRunningBuild(
-  (build) => build.deploymentId === deployment.deployment_id
+  (build) => build.deploymentId === deployment.deployment_id,
 )
 
 const buildUrl = computed(() =>
@@ -143,7 +143,7 @@ const buildUrl = computed(() =>
     deployment.build_id
       ? `/profile/builds/${encodeURIComponent(deployment.build_id)}`
       : '/profile/builds',
-    'deployment-build-actions'
-  )
+    'deployment-build-actions',
+  ),
 )
 </script>

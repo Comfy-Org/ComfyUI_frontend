@@ -1,7 +1,6 @@
 import type { GetFeaturesResponses } from '@comfyorg/ingest-types'
-import type { PostHogConfig } from 'posthog-js'
-
 import type { TelemetryEventName } from '@comfyorg/telemetry/types'
+import type { PostHogConfig } from 'posthog-js'
 
 export type { TurnstileMode } from '@comfyorg/account-core/turnstile'
 
@@ -144,8 +143,11 @@ export type RemoteConfig = Partial<GetFeaturesResponses[200]> & {
   workspace_budgets_hard_caps_enabled?: boolean
   billing_new_ux_enabled?: boolean
   billing_auto_top_up_at_checkout_enabled?: boolean
+  billing_address_correction_enabled?: boolean
+  tax_exemption_upload_enabled?: boolean
   v1_payment_recovery?: boolean
   unified_billing_settings?: boolean
+  auto_top_up_tax_notice_enabled?: boolean
   oauth_consent_switch_account_enabled?: boolean
   sentry_dsn?: string
   turnstile_sitekey?: string

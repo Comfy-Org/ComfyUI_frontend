@@ -15,17 +15,19 @@ describe('DownloadItem', () => {
       filename: 'model.safetensors',
       savePath: '/models/checkpoints/model.safetensors',
       status: DownloadStatus.IN_PROGRESS,
-      progress: 0.1
+      progress: 0.1,
     }
     const { rerender } = render(DownloadItem, {
       props: { download },
       global: {
-        plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })]
-      }
+        plugins: [
+          createI18n({ legacy: false, locale: 'en', messages: { en } }),
+        ],
+      },
     })
 
     const progress = screen.getByRole('progressbar', {
-      name: 'checkpoints/model.safetensors'
+      name: 'checkpoints/model.safetensors',
     })
     expect(progress).toHaveValue(10)
     expect(screen.queryByText('10%')).not.toBeInTheDocument()

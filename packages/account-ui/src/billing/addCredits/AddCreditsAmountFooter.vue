@@ -50,12 +50,12 @@
 <script setup lang="ts">
 import type {
   AddCreditsAmountView,
-  AddCreditsTranslate
+  AddCreditsTranslate,
 } from '@comfyorg/account-core/billing'
 
 import type {
   AddCreditsFooterCopy,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
 import { footerBarClass, primaryActionClass } from './addCreditsPresentation'
 

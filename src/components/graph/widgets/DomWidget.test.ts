@@ -6,16 +6,16 @@ import { defineComponent, h, nextTick, reactive, ref } from 'vue'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { BaseDOMWidget } from '@/types/domWidget'
 import type { DomWidgetState } from '@/stores/domWidgetStore'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import type { BaseDOMWidget } from '@/types/domWidget'
 import { createMockLGraphNode } from '@/utils/__tests__/litegraphTestUtils'
 
 import DomWidget from './DomWidget.vue'
 import { reportDomWidgetMountFailure } from './domWidgetMountReporting'
 
 vi.mock(import('./domWidgetMountReporting'), () => ({
-  reportDomWidgetMountFailure: vi.fn()
+  reportDomWidgetMountFailure: vi.fn(),
 }))
 
 beforeEach(() => {
@@ -26,7 +26,7 @@ beforeEach(() => {
     selected_nodes: {},
     selectNode: vi.fn(),
     bringToFront: vi.fn(),
-    selectedItems: new Set()
+    selectedItems: new Set(),
   })
   Object.assign(useCanvasStore(), { linearMode: false })
   useSettingStore().settingValues['Comfy.DOMClippingEnabled'] = false
@@ -40,20 +40,20 @@ const mockCanvasElement = document.createElement('canvas')
 vi.mock(import('@/composables/element/useDomClipping'), () => ({
   useDomClipping: () => ({
     style: mockClippingStyle,
-    updateClipPath: mockUpdateClipPath
-  })
+    updateClipPath: mockUpdateClipPath,
+  }),
 }))
 
 function createWidgetState(
   disabled: boolean,
-  id = 'dom-widget-id'
+  id = 'dom-widget-id',
 ): DomWidgetState {
   const domWidgetStore = useDomWidgetStore()
   const node = createMockLGraphNode({
     id: 1,
     constructor: {
-      nodeData: {}
-    }
+      nodeData: {},
+    },
   })
 
   const widget = fromPartial<BaseDOMWidget>({
@@ -63,7 +63,7 @@ function createWidgetState(
     value: '',
     options: {},
     node,
-    computedDisabled: disabled
+    computedDisabled: disabled,
   })
 
   domWidgetStore.registerWidget(widget)
@@ -90,8 +90,8 @@ describe('DomWidget style', () => {
     const widgetState = createWidgetState(false)
     const { container } = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
 
     // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -107,8 +107,8 @@ describe('DomWidget style', () => {
     const widgetState = createWidgetState(true)
     const { container } = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
 
     widgetState.zIndex = 3
@@ -125,8 +125,8 @@ describe('DomWidget style', () => {
     const widgetState = createWidgetState(false)
     const { container } = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
 
     mockClippingStyle.value = { clipPath: 'inset(1px)' }
@@ -141,8 +141,8 @@ describe('DomWidget style', () => {
     const widgetState = createWidgetState(false)
     render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
     mockUpdateClipPath.mockClear()
 
@@ -164,17 +164,17 @@ describe('DomWidget style', () => {
     legacyFirst.updateArea()
     useCanvasStore().getCanvas().selectedItems = new Set([
       firstSelected,
-      legacyFirst
+      legacyFirst,
     ])
     useCanvasStore().getCanvas().selected_nodes = {
       1: legacyFirst,
-      2: firstSelected
+      2: firstSelected,
     }
 
     render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
     useSettingStore().settingValues['Comfy.DOMClippingEnabled'] = true
     await nextTick()
@@ -189,8 +189,8 @@ describe('DomWidget style', () => {
         width: firstSelected.renderArea[2],
         height: firstSelected.renderArea[3],
         scale: 1,
-        offset: [0, 0]
-      }
+        offset: [0, 0],
+      },
     )
   })
 
@@ -198,8 +198,8 @@ describe('DomWidget style', () => {
     const widgetState = createWidgetState(false)
     const { container } = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
 
     mockClippingStyle.value = { clipPath: 'inset(1px)' }
@@ -215,8 +215,8 @@ describe('DomWidget style', () => {
     widgetState.visible = false
     const { container } = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
 
     widgetState.zIndex = 3
@@ -239,16 +239,16 @@ describe('DomWidget component widgets', () => {
       component: defineComponent({
         props: { nodeId: { type: [Number, String] }, widgetId: String },
         setup: (props) => () =>
-          h('output', `node ${props.nodeId} widget ${props.widgetId}`)
+          h('output', `node ${props.nodeId} widget ${props.widgetId}`),
       }),
       inputSpec: {},
-      widgetId: 'graph:1:preview_text'
+      widgetId: 'graph:1:preview_text',
     })
 
     render(DomWidget, { props: { widgetState } })
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'node 1 widget graph:1:preview_text'
+      'node 1 widget graph:1:preview_text',
     )
   })
 })
@@ -264,10 +264,10 @@ describe('DomWidget position update matrix', () => {
     'keeps stable styles and writes changed positions for %i widgets',
     async (count) => {
       const states = Array.from({ length: count }, (_, index) =>
-        createWidgetState(false, `position-widget-${index}`)
+        createWidgetState(false, `position-widget-${index}`),
       )
       const rendered = states.map((widgetState) =>
-        render(DomWidget, { props: { widgetState } })
+        render(DomWidget, { props: { widgetState } }),
       )
       const roots = rendered.map(({ container }) => {
         // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
@@ -277,7 +277,7 @@ describe('DomWidget position update matrix', () => {
 
       await nextTick()
       expect(roots.map((root) => root.getAttribute('style'))).toEqual(
-        initialStyles
+        initialStyles,
       )
 
       for (const state of states) {
@@ -285,11 +285,11 @@ describe('DomWidget position update matrix', () => {
       }
       await nextTick()
       expect(roots.map((root) => root.style.left)).toEqual(
-        Array.from({ length: count }, () => '1px')
+        Array.from({ length: count }, () => '1px'),
       )
 
       for (const result of rendered) result.unmount()
-    }
+    },
   )
 })
 
@@ -303,7 +303,7 @@ describe('native DOM widget interaction lifecycle', () => {
     Object.assign(widgetState.widget, { element: input })
     vi.spyOn(HTMLElement.prototype, 'appendChild').mockImplementation(function (
       this: HTMLElement,
-      child: Node
+      child: Node,
     ) {
       if (child === input) throw new Error('mount failed')
       return Node.prototype.appendChild.call(this, child)
@@ -312,7 +312,9 @@ describe('native DOM widget interaction lifecycle', () => {
     const escapedErrors: unknown[] = []
     const rendered = render(DomWidget, {
       props: { widgetState },
-      global: { config: { errorHandler: (error) => escapedErrors.push(error) } }
+      global: {
+        config: { errorHandler: (error) => escapedErrors.push(error) },
+      },
     })
 
     return { rendered, escapedErrors }
@@ -330,8 +332,8 @@ describe('native DOM widget interaction lifecycle', () => {
       {
         nodeId: widgetState.widget.node.id,
         nodeType: widgetState.widget.node.type,
-        widgetName: 'test_widget'
-      }
+        widgetName: 'test_widget',
+      },
     )
     expect(escapedErrors).toEqual([])
 
@@ -382,18 +384,18 @@ describe('native DOM widget interaction lifecycle', () => {
 
     const rendered = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
     await nextTick()
     await nextTick()
 
     input.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(useCanvasStore().getCanvas().selectNode).toHaveBeenCalledWith(
-      widgetState.widget.node
+      widgetState.widget.node,
     )
     expect(useCanvasStore().getCanvas().bringToFront).toHaveBeenCalledWith(
-      widgetState.widget.node
+      widgetState.widget.node,
     )
 
     document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
@@ -414,8 +416,8 @@ describe('native DOM widget interaction lifecycle', () => {
     widgetState.readonly = true
     const { container } = render(DomWidget, {
       props: {
-        widgetState
-      }
+        widgetState,
+      },
     })
     await nextTick()
 

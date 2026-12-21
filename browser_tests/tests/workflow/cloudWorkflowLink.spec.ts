@@ -2,7 +2,7 @@ import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   expect,
   workflowLinkFixture as test,
-  workflowLinkScenario
+  workflowLinkScenario,
 } from '@e2e/fixtures/workflowLinkFixture'
 
 test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
@@ -14,7 +14,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
 
     test('opens the file, clears the link and saves back to the same file', async ({
       page,
-      workflowLink
+      workflowLink,
     }) => {
       const topbar = new Topbar(page)
 
@@ -24,7 +24,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
         .poll(() => workflowLink.getActiveWorkflowPath())
         .toBe(workflowLinkScenario.path)
       await expect(topbar.getActiveTab()).toContainText(
-        workflowLinkScenario.tabName
+        workflowLinkScenario.tabName,
       )
       await expect.poll(() => workflowLink.hasLinkInUrl()).toBe(false)
 
@@ -45,7 +45,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
     test('shows the error and leaves the restored tabs as they were', async ({
       page,
       toast,
-      workflowLink
+      workflowLink,
     }) => {
       const topbar = new Topbar(page)
       await workflowLink.openWithRestoredTabs()
@@ -56,7 +56,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
       await workflowLink.open(workflowLink.linkUrl)
 
       await expect(
-        toast.withText(workflowLinkScenario.notOpenedToast)
+        toast.withText(workflowLinkScenario.notOpenedToast),
       ).toBeVisible()
       await expect.poll(() => topbar.getTabNames()).toEqual(restoredTabs)
       expect(await topbar.getActiveTabName()).toBe(restoredActiveTab)
@@ -72,7 +72,7 @@ test.describe('Cloud workflow-id link', { tag: '@cloud' }, () => {
 
     test('keeps the link through sign-in and opens the file after it', async ({
       page,
-      workflowLink
+      workflowLink,
     }) => {
       await page.goto(workflowLink.linkUrl)
 

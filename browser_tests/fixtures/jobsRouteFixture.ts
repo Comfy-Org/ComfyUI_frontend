@@ -1,31 +1,30 @@
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-import type { Page } from '@playwright/test'
-import type { z } from 'zod'
-import {
-  zHistoryManageRequest,
-  zQueueManageRequest,
-  zQueueManageResponse
-} from '@comfyorg/ingest-types/zod'
-import type {
-  HistoryManageRequest,
-  QueueManageRequest
-} from '@comfyorg/ingest-types'
-
 import type {
   JobDetailInput,
   JobStatus,
   RawJobListItem,
-  JobsListResponse
+  JobsListResponse,
 } from '@comfyorg/api-client/jobs/jobTypes'
+import type {
+  HistoryManageRequest,
+  QueueManageRequest,
+} from '@comfyorg/ingest-types'
+import {
+  zHistoryManageRequest,
+  zQueueManageRequest,
+  zQueueManageResponse,
+} from '@comfyorg/ingest-types/zod'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Page } from '@playwright/test'
+import type { z } from 'zod'
 
 const terminalJobStatuses = [
   'completed',
   'failed',
-  'cancelled'
+  'cancelled',
 ] as const satisfies readonly JobStatus[]
 const activeJobStatuses = [
   'in_progress',
-  'pending'
+  'pending',
 ] as const satisfies readonly JobStatus[]
 const defaultJobsListLimit = 200
 const defaultScenarioHistoryLimit = 64
@@ -48,7 +47,7 @@ export interface JobsScenario {
 
 function hasExactStatuses(url: URL, statuses: readonly JobStatus[]): boolean {
   const requestedStatuses = new Set(
-    url.searchParams.get('status')?.split(',') ?? []
+    url.searchParams.get('status')?.split(',') ?? [],
   )
 
   return (
@@ -64,7 +63,7 @@ function searchParamNumber(url: URL, name: string, fallback: number): number {
 
 function hasJobsListPageParams(
   url: URL,
-  { limit, offset }: Pick<JobsListRoute, 'limit' | 'offset'>
+  { limit, offset }: Pick<JobsListRoute, 'limit' | 'offset'>,
 ): boolean {
   return (
     searchParamNumber(url, 'limit', defaultJobsListLimit) ===
@@ -84,7 +83,7 @@ function createJobsListResponse({
   jobs,
   limit = defaultJobsListLimit,
   offset = defaultJobsListOffset,
-  responseLimit = limit
+  responseLimit = limit,
 }: Omit<JobsListRoute, 'statuses'>): JobsListResponse {
   const pageJobs = jobs.slice(offset, offset + responseLimit)
 
@@ -94,8 +93,8 @@ function createJobsListResponse({
       offset,
       limit: responseLimit,
       total: jobs.length,
-      has_more: offset + pageJobs.length < jobs.length
-    }
+      has_more: offset + pageJobs.length < jobs.length,
+    },
   }
 }
 
@@ -114,10 +113,10 @@ export function createRouteMockJob({
       subfolder: '',
       type: 'output',
       nodeId: '1',
-      mediaType: 'images'
+      mediaType: 'images',
     },
     outputs_count: 1,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -127,20 +126,20 @@ export class JobsRouteMocker {
   async mockJobsHistory(
     jobs: readonly RawJobListItem[],
     limit = defaultJobsListLimit,
-    options: Pick<JobsListRoute, 'responseLimit'> = {}
+    options: Pick<JobsListRoute, 'responseLimit'> = {},
   ): Promise<void> {
     await this.mockJobsList({
       statuses: terminalJobStatuses,
       jobs,
       limit,
-      ...options
+      ...options,
     })
   }
 
   async mockJobsQueue(jobs: readonly RawJobListItem[]): Promise<void> {
     await this.mockJobsList({
       statuses: activeJobStatuses,
-      jobs
+      jobs,
     })
   }
 
@@ -166,7 +165,7 @@ export class JobsRouteMocker {
         }
 
         await requestRoute.fulfill({ json: response })
-      }
+      },
     )
   }
 
@@ -175,7 +174,7 @@ export class JobsRouteMocker {
     return await this.mockPostManageRoute(
       'queue',
       zQueueManageRequest,
-      response
+      response,
     )
   }
 
@@ -197,14 +196,14 @@ export class JobsRouteMocker {
         }
 
         await requestRoute.fulfill({ json: detail })
-      }
+      },
     )
   }
 
   private async mockPostManageRoute<TRequest>(
     type: 'queue' | 'history',
     requestSchema: z.ZodType<TRequest>,
-    response: unknown
+    response: unknown,
   ): Promise<TRequest[]> {
     const requests: TRequest[] = []
 
@@ -217,10 +216,10 @@ export class JobsRouteMocker {
         }
 
         requests.push(
-          requestSchema.parse(requestRoute.request().postDataJSON())
+          requestSchema.parse(requestRoute.request().postDataJSON()),
         )
         await requestRoute.fulfill({ json: response })
-      }
+      },
     )
 
     return requests
@@ -232,5 +231,5 @@ export const jobsRouteFixture = base.extend<{
 }>({
   jobsRoutes: async ({ page }, use) => {
     await use(new JobsRouteMocker(page))
-  }
+  },
 })

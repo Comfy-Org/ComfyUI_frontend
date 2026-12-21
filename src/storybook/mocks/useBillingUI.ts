@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 import type {
   WorkspaceRole,
-  WorkspaceType
+  WorkspaceType,
 } from '@/platform/workspace/api/workspaceApi'
 
 export interface WorkspaceUIMockState {
@@ -23,7 +23,7 @@ const defaultState: WorkspaceUIMockState = {
   canManageSubscriptionLifecycle: true,
   canDowngradeToPersonal: true,
   isSubscriptionCancelled: false,
-  canReactivatePlan: true
+  canReactivatePlan: true,
 }
 
 const state = ref<WorkspaceUIMockState>({ ...defaultState })
@@ -39,17 +39,17 @@ export function useBillingUI() {
     permissions: computed(() => ({
       canManageSubscription: receiveServerFact(
         'can_manage_subscription',
-        state.value.canManageSubscription
+        state.value.canManageSubscription,
       ),
       canManageSubscriptionLifecycle: receiveServerFact(
         'can_manage_subscription',
-        state.value.canManageSubscriptionLifecycle
+        state.value.canManageSubscriptionLifecycle,
       ),
-      canDowngradeToPersonal: state.value.canDowngradeToPersonal
+      canDowngradeToPersonal: state.value.canDowngradeToPersonal,
     })),
     isSubscriptionCancelled: computed(
-      () => state.value.isSubscriptionCancelled
+      () => state.value.isSubscriptionCancelled,
     ),
-    canReactivatePlan: computed(() => state.value.canReactivatePlan)
+    canReactivatePlan: computed(() => state.value.canReactivatePlan),
   }
 }

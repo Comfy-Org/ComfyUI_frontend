@@ -5,12 +5,12 @@ import type {
   HandoffState,
   PaymentOutcomeEnv,
   TabMarker,
-  TabStorage
+  TabStorage,
 } from '@/handoff/handoffTab'
 import {
   followPaymentOutcome,
   handoffTab,
-  readHandoffState
+  readHandoffState,
 } from '@/handoff/handoffTab'
 
 const CLOUD = 'https://testcloud.comfy.org'
@@ -21,7 +21,7 @@ const exchanged = {
   expires_at: '2026-11-09T12:30:00Z',
   user: { id: 'user-1', email: 'a@example.com' },
   workspace: { id: 'ws-1', name: 'Studio', type: 'team' },
-  role: 'owner'
+  role: 'owner',
 }
 
 const CHECKING: HandoffState = {
@@ -30,7 +30,7 @@ const CHECKING: HandoffState = {
   reference: 'op-7',
   workspace: 'Studio',
   token: 'comfy-scoped-session-1',
-  since: NOW
+  since: NOW,
 }
 
 const liveSession: HandoffState = {
@@ -41,8 +41,8 @@ const liveSession: HandoffState = {
     userId: 'user-1',
     email: 'a@example.com',
     workspace: { id: 'ws-1', name: 'Studio', type: 'team' },
-    role: 'owner'
-  }
+    role: 'owner',
+  },
 }
 
 function memoryStorage(): TabStorage & { items: Map<string, string> } {
@@ -51,7 +51,7 @@ function memoryStorage(): TabStorage & { items: Map<string, string> } {
     items,
     getItem: (key) => items.get(key) ?? null,
     setItem: (key, value) => void items.set(key, value),
-    removeItem: (key) => void items.delete(key)
+    removeItem: (key) => void items.delete(key),
   }
 }
 
@@ -64,13 +64,13 @@ const blockedStorage: TabStorage = {
   },
   removeItem: () => {
     throw new DOMException('blocked', 'SecurityError')
-  }
+  },
 }
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -80,7 +80,7 @@ function memoryMarker(): TabMarker {
     read: () => value,
     write: (next) => {
       value = next
-    }
+    },
   }
 }
 
@@ -90,13 +90,13 @@ function setup(
     storage = memoryStorage(),
     marker = memoryMarker(),
     respond = () => json(200, exchanged),
-    exchangeTimeoutMs = 10_000
+    exchangeTimeoutMs = 10_000,
   }: {
     storage?: TabStorage
     marker?: TabMarker
     respond?: (init?: RequestInit) => Response | Promise<Response>
     exchangeTimeoutMs?: number
-  } = {}
+  } = {},
 ) {
   const location = new URL(url, 'https://testbilling.comfy.org')
   let hash = location.hash
@@ -107,7 +107,7 @@ function setup(
     replaceUrl: () => {
       hash = ''
     },
-    markExchangePending: () => {}
+    markExchangePending: () => {},
   })
   if (capture.kind !== 'captured') throw new Error('capture halted')
   const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => respond(init))
@@ -118,7 +118,7 @@ function setup(
     fetchImpl,
     cloudBaseUrl: CLOUD,
     now: () => NOW,
-    exchangeTimeoutMs
+    exchangeTimeoutMs,
   }
   return { env, fetchImpl, storage }
 }
@@ -155,7 +155,7 @@ describe('runHandoffBootstrap', () => {
     try {
       Object.defineProperty(AbortSignal, 'timeout', {
         configurable: true,
-        value: undefined
+        value: undefined,
       })
       const { env, fetchImpl } = setup('/handoff#token=tok-1')
 
@@ -191,13 +191,13 @@ describe('runHandoffBootstrap', () => {
     {
       name: 'a spent or expired link (410)',
       status: 410,
-      ending: 'link_unavailable'
+      ending: 'link_unavailable',
     },
     { name: 'a refused issuance (403)', status: 403, ending: 'refused' },
-    { name: 'a server error', status: 503, ending: 'exchange_lost' }
+    { name: 'a server error', status: 503, ending: 'exchange_lost' },
   ])('ends on $name without retrying', async ({ status, ending }) => {
     const { env, fetchImpl } = setup('/handoff#token=tok-1', {
-      respond: () => json(status, { code: 'X' })
+      respond: () => json(status, { code: 'X' }),
     })
 
     await runHandoffBootstrap(env)
@@ -209,12 +209,12 @@ describe('runHandoffBootstrap', () => {
   it.for([
     {
       name: 'a lost response',
-      respond: () => Promise.reject(new TypeError('offline'))
+      respond: () => Promise.reject(new TypeError('offline')),
     },
     {
       name: 'an unreadable body',
-      respond: () => json(200, { session_token: 'x' })
-    }
+      respond: () => json(200, { session_token: 'x' }),
+    },
   ])('treats $name as a spent token', async ({ respond }) => {
     const { env, fetchImpl } = setup('/handoff#token=tok-1', { respond })
 
@@ -230,9 +230,9 @@ describe('runHandoffBootstrap', () => {
       respond: (init) =>
         new Promise<Response>((_resolve, reject) =>
           init?.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason)
-          )
-        )
+            reject(init.signal?.reason),
+          ),
+        ),
     })
 
     await runHandoffBootstrap(env)
@@ -244,16 +244,16 @@ describe('runHandoffBootstrap', () => {
     'signs the tab in with the %s role the exchange reports',
     async (role) => {
       const { env } = setup('/handoff#token=tok-1', {
-        respond: () => json(200, { ...exchanged, role })
+        respond: () => json(200, { ...exchanged, role }),
       })
 
       await runHandoffBootstrap(env)
 
       expect(handoffTab.value).toMatchObject({
         kind: 'session',
-        session: { role }
+        session: { role },
       })
-    }
+    },
   )
 
   it('ends instead of keeping the session only in memory when storing it fails', async () => {
@@ -273,11 +273,11 @@ describe('runHandoffBootstrap', () => {
     expect(writes).toBeGreaterThan(0)
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'storage_unavailable'
+      ending: 'storage_unavailable',
     })
     expect(readHandoffState(storage)).toEqual({
       kind: 'ended',
-      ending: 'storage_unavailable'
+      ending: 'storage_unavailable',
     })
   })
 
@@ -285,7 +285,7 @@ describe('runHandoffBootstrap', () => {
     const storage = memoryStorage()
     storage.setItem(
       'comfy.billing-web.handoff.v1',
-      JSON.stringify({ kind: 'session', exchange: exchanged })
+      JSON.stringify({ kind: 'session', exchange: exchanged }),
     )
     let storedDuringExchange: unknown
     const { env } = setup('/handoff#token=tok-2', {
@@ -293,20 +293,20 @@ describe('runHandoffBootstrap', () => {
       respond: () => {
         storedDuringExchange = readHandoffState(storage)
         return Promise.reject(new TypeError('reloaded'))
-      }
+      },
     })
 
     await runHandoffBootstrap(env)
 
     expect(storedDuringExchange).toEqual({
       kind: 'ended',
-      ending: 'exchange_lost'
+      ending: 'exchange_lost',
     })
   })
 
   it('does not spend the token when the tab cannot keep a session', async () => {
     const { env, fetchImpl } = setup('/handoff#token=tok-1', {
-      storage: blockedStorage
+      storage: blockedStorage,
     })
 
     await expect(runHandoffBootstrap(env)).resolves.toBe('handoff')
@@ -314,20 +314,20 @@ describe('runHandoffBootstrap', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'storage_unavailable'
+      ending: 'storage_unavailable',
     })
   })
 
   it.for([
     { name: '/handoff', path: '/handoff' },
-    { name: 'a return page', path: '/return/topup' }
+    { name: 'a return page', path: '/return/topup' },
   ])(
     'restores the stored session on $name after a reload, without exchanging',
     async ({ path }) => {
       const storage = memoryStorage()
       storage.setItem(
         'comfy.billing-web.handoff.v1',
-        JSON.stringify({ kind: 'session', exchange: exchanged })
+        JSON.stringify({ kind: 'session', exchange: exchanged }),
       )
       const { env, fetchImpl } = setup(path, { storage })
 
@@ -335,45 +335,45 @@ describe('runHandoffBootstrap', () => {
 
       expect(fetchImpl).not.toHaveBeenCalled()
       expect(handoffTab.value).toEqual(liveSession)
-    }
+    },
   )
 
   it.for<{ name: string; stored: object; knows: object }>([
     {
       name: 'a payment it saw succeed',
       stored: { paid: 'op-7' },
-      knows: { paid: 'op-7' }
+      knows: { paid: 'op-7' },
     },
     {
       name: 'a subscription it kept',
       stored: { kept: 'op-7' },
-      knows: { kept: 'op-7' }
+      knows: { kept: 'op-7' },
     },
     {
       name: 'a payment request that never got an answer',
       stored: { unanswered: 'lost' },
-      knows: { unanswered: 'lost' }
+      knows: { unanswered: 'lost' },
     },
     {
       name: 'a payment request the reload cut off before its answer, which is now lost',
       stored: { unanswered: 'sent' },
-      knows: { unanswered: 'lost' }
+      knows: { unanswered: 'lost' },
     },
     {
       name: "an older build's charge attempt, as a request that was never answered",
       stored: { chargeAttempted: true },
-      knows: { unanswered: 'lost' }
+      knows: { unanswered: 'lost' },
     },
     {
       name: 'a payment Cloud accepted whose operation it had not stored yet',
       stored: { accepted: 'op-7' },
-      knows: { accepted: 'op-7' }
-    }
+      knows: { accepted: 'op-7' },
+    },
   ])('restores a live session that knows $name', async ({ stored, knows }) => {
     const storage = memoryStorage()
     storage.setItem(
       'comfy.billing-web.handoff.v1',
-      JSON.stringify({ kind: 'session', exchange: exchanged, ...stored })
+      JSON.stringify({ kind: 'session', exchange: exchanged, ...stored }),
     )
 
     await runHandoffBootstrap(setup('/return/topup', { storage }).env)
@@ -385,22 +385,22 @@ describe('runHandoffBootstrap', () => {
     {
       name: 'that started no payment as a link that no longer works',
       stored: {},
-      ended: { kind: 'ended', ending: 'link_unavailable' }
+      ended: { kind: 'ended', ending: 'link_unavailable' },
     },
     {
       name: 'whose payment request never got an answer as an unconfirmed payment',
       stored: { unanswered: 'lost' },
-      ended: { kind: 'ended', ending: 'unconfirmed' }
+      ended: { kind: 'ended', ending: 'unconfirmed' },
     },
     {
       name: 'whose payment request was still waiting for its answer as an unconfirmed payment',
       stored: { unanswered: 'sent' },
-      ended: { kind: 'ended', ending: 'unconfirmed' }
+      ended: { kind: 'ended', ending: 'unconfirmed' },
     },
     {
       name: "with an older build's charge attempt as an unconfirmed payment",
       stored: { chargeAttempted: true },
-      ended: { kind: 'ended', ending: 'unconfirmed' }
+      ended: { kind: 'ended', ending: 'unconfirmed' },
     },
     {
       name: 'that saw a payment succeed before a later attempt failed as completed',
@@ -409,14 +409,14 @@ describe('runHandoffBootstrap', () => {
         kind: 'ended',
         ending: 'completed',
         workspace: 'Studio',
-        reference: 'op-7'
-      }
+        reference: 'op-7',
+      },
     },
     {
       name: 'whose accepted payment had no stored operation yet as checking that payment',
       stored: { accepted: 'op-7' },
-      ended: CHECKING
-    }
+      ended: CHECKING,
+    },
   ])(
     'ends a stored session $name when it expired before the reload',
     async ({ stored, ended }) => {
@@ -426,15 +426,15 @@ describe('runHandoffBootstrap', () => {
         JSON.stringify({
           kind: 'session',
           exchange: { ...exchanged, expires_at: '2026-11-09T11:59:59Z' },
-          ...stored
-        })
+          ...stored,
+        }),
       )
       const { env } = setup('/handoff', { storage })
 
       await runHandoffBootstrap(env)
 
       expect(handoffTab.value).toEqual(ended)
-    }
+    },
   )
 
   it('restores an expired session with a payment still settling as checking that payment', async () => {
@@ -443,8 +443,8 @@ describe('runHandoffBootstrap', () => {
       'comfy.billing-web.handoff.v1',
       JSON.stringify({
         kind: 'session',
-        exchange: { ...exchanged, expires_at: '2026-11-09T11:59:59Z' }
-      })
+        exchange: { ...exchanged, expires_at: '2026-11-09T11:59:59Z' },
+      }),
     )
     storage.setItem(
       'comfy:billing:operation:user-1:ws-1',
@@ -453,8 +453,8 @@ describe('runHandoffBootstrap', () => {
         kind: 'subscription',
         presentation: 'hosted',
         attemptStartedAt: NOW - 40 * 60_000,
-        awaited: true
-      })
+        awaited: true,
+      }),
     )
 
     await runHandoffBootstrap(setup('/return/topup', { storage }).env)
@@ -471,8 +471,8 @@ describe('runHandoffBootstrap', () => {
       JSON.stringify({
         kind: 'session',
         exchange: { ...exchanged, expires_at: '2026-11-09T11:59:59Z' },
-        paid: 'op-7'
-      })
+        paid: 'op-7',
+      }),
     )
     storage.setItem(
       'comfy:billing:operation:user-1:ws-1',
@@ -481,14 +481,14 @@ describe('runHandoffBootstrap', () => {
         kind: 'topup',
         presentation: 'embedded',
         attemptStartedAt: NOW - 40 * 60_000,
-        settled: 'succeeded'
-      })
+        settled: 'succeeded',
+      }),
     )
     const ended = {
       kind: 'ended',
       ending: 'completed',
       workspace: 'Studio',
-      reference: 'op-7'
+      reference: 'op-7',
     }
 
     await runHandoffBootstrap(setup('/return/topup', { storage }).env)
@@ -502,38 +502,38 @@ describe('runHandoffBootstrap', () => {
     {
       name: 'a link that no longer works',
       stored: { ending: 'link_unavailable' },
-      restored: { kind: 'ended', ending: 'link_unavailable' }
+      restored: { kind: 'ended', ending: 'link_unavailable' },
     },
     {
       name: "an older build's session end as unconfirmed",
       stored: { ending: 'session_ended' },
-      restored: { kind: 'ended', ending: 'unconfirmed' }
+      restored: { kind: 'ended', ending: 'unconfirmed' },
     },
     {
       name: 'a completed payment that lost its workspace as unconfirmed',
       stored: { ending: 'completed', reference: 'op-7' },
-      restored: { kind: 'ended', ending: 'unconfirmed' }
+      restored: { kind: 'ended', ending: 'unconfirmed' },
     },
     {
       name: 'a payment still being checked, with the bearer its outcome read needs',
       stored: CHECKING,
-      restored: CHECKING
+      restored: CHECKING,
     },
     {
       name: 'a payment an older build left being checked, which kept no bearer',
       stored: { ending: 'payment_pending', reference: 'op-7' },
-      restored: { kind: 'ended', ending: 'payment_pending', reference: 'op-7' }
+      restored: { kind: 'ended', ending: 'payment_pending', reference: 'op-7' },
     },
     {
       name: 'a payment it could not confirm, with its reference',
       stored: { ending: 'unconfirmed', reference: 'op-7' },
-      restored: { kind: 'ended', ending: 'unconfirmed', reference: 'op-7' }
-    }
+      restored: { kind: 'ended', ending: 'unconfirmed', reference: 'op-7' },
+    },
   ])('keeps $name across a reload', async ({ stored, restored }) => {
     const storage = memoryStorage()
     storage.setItem(
       'comfy.billing-web.handoff.v1',
-      JSON.stringify({ kind: 'ended', ...stored })
+      JSON.stringify({ kind: 'ended', ...stored }),
     )
     const { env } = setup('/handoff', { storage })
 
@@ -549,11 +549,11 @@ describe('runHandoffBootstrap', () => {
       kind: 'ended',
       ending: 'completed',
       workspace: 'Studio',
-      reference: 'op-7'
+      reference: 'op-7',
     }
     const readOutcome = vi.fn<PaymentOutcomeEnv['readOutcome']>(async () => ({
       kind: 'outcome',
-      status: 'succeeded'
+      status: 'succeeded',
     }))
     storage.setItem('comfy.billing-web.handoff.v1', JSON.stringify(CHECKING))
 
@@ -568,7 +568,7 @@ describe('runHandoffBootstrap', () => {
     expect(handoffTab.value).toEqual(completed)
     expect(readOutcome).toHaveBeenCalledTimes(1)
     expect(storage.items.get('comfy.billing-web.handoff.v1')).not.toContain(
-      'comfy-scoped-session-1'
+      'comfy-scoped-session-1',
     )
   })
 
@@ -580,7 +580,7 @@ describe('runHandoffBootstrap', () => {
     expect(fetchImpl).not.toHaveBeenCalled()
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'link_unavailable'
+      ending: 'link_unavailable',
     })
   })
 
@@ -597,16 +597,16 @@ describe('runHandoffBootstrap', () => {
   it('keeps the storage ending across a reload when storage was blocked from the start', async () => {
     const marker = memoryMarker()
     await runHandoffBootstrap(
-      setup('/handoff#token=tok-1', { storage: blockedStorage, marker }).env
+      setup('/handoff#token=tok-1', { storage: blockedStorage, marker }).env,
     )
 
     await runHandoffBootstrap(
-      setup('/handoff', { storage: blockedStorage, marker }).env
+      setup('/handoff', { storage: blockedStorage, marker }).env,
     )
 
     expect(handoffTab.value).toEqual({
       kind: 'ended',
-      ending: 'storage_unavailable'
+      ending: 'storage_unavailable',
     })
   })
 
@@ -615,7 +615,7 @@ describe('runHandoffBootstrap', () => {
     await runHandoffBootstrap(setup('/handoff#token=tok-1', { marker }).env)
 
     await expect(runHandoffBootstrap(setup('/', { marker }).env)).resolves.toBe(
-      'handoff'
+      'handoff',
     )
 
     expect(handoffTab.value).toEqual({ kind: 'ended', ending: 'unconfirmed' })
@@ -623,7 +623,7 @@ describe('runHandoffBootstrap', () => {
 
   it.for([
     { name: 'a completed payment', marked: 'completed' },
-    { name: "an older build's session end", marked: 'session_ended' }
+    { name: "an older build's session end", marked: 'session_ended' },
   ])(
     'ends a tab marked as $name whose storage is gone as unconfirmed',
     async ({ marked }) => {
@@ -633,7 +633,7 @@ describe('runHandoffBootstrap', () => {
       await runHandoffBootstrap(setup('/handoff', { marker }).env)
 
       expect(handoffTab.value).toEqual({ kind: 'ended', ending: 'unconfirmed' })
-    }
+    },
   )
 
   it('leaves a normal tab with blocked storage to its own sign-in', async () => {

@@ -1,13 +1,12 @@
 import type {
   BillingCycle,
-  SubscriptionCheckoutTier
+  SubscriptionCheckoutTier,
 } from '@comfyorg/account-core/billing'
-import { describe, expect, it } from 'vitest'
-
 import type {
   SubscriptionDuration,
-  SubscriptionTier
+  SubscriptionTier,
 } from '@comfyorg/billing-core'
+import { describe, expect, it } from 'vitest'
 
 import { toBillingCycle, toCurrentTier } from './billingPlanTelemetry'
 
@@ -24,7 +23,7 @@ describe('the plan in the telemetry vocabulary', () => {
     { tier: 'TEAM', reported: 'team' },
     { tier: 'ENTERPRISE', reported: undefined },
     { tier: null, reported: undefined },
-    { tier: undefined, reported: undefined }
+    { tier: undefined, reported: undefined },
   ])('reports the tier $tier as $reported', ({ tier, reported }) => {
     expect(toCurrentTier(tier)).toBe(reported)
   })
@@ -36,11 +35,11 @@ describe('the plan in the telemetry vocabulary', () => {
     { duration: 'MONTHLY', reported: 'monthly' },
     { duration: 'ANNUAL', reported: 'yearly' },
     { duration: null, reported: undefined },
-    { duration: undefined, reported: undefined }
+    { duration: undefined, reported: undefined },
   ])(
     'reports the duration $duration as $reported',
     ({ duration, reported }) => {
       expect(toBillingCycle(duration)).toBe(reported)
-    }
+    },
   )
 })

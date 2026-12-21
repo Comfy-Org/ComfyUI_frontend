@@ -19,7 +19,7 @@ export function snapshotRaster(node: RasterData): RasterSnapshot {
     naturalWidth: node.naturalWidth,
     naturalHeight: node.naturalHeight,
     transform: { ...node.transform },
-    mask: node.mask ? { ...node.mask } : undefined
+    mask: node.mask ? { ...node.mask } : undefined,
   }
 }
 
@@ -31,7 +31,7 @@ export class BakeRasterCommand implements Command {
     private readonly node: RasterData,
     private readonly before: RasterSnapshot,
     private readonly after: RasterSnapshot,
-    private readonly store: ContentStore
+    private readonly store: ContentStore,
   ) {}
 
   apply(dir: Direction): void {

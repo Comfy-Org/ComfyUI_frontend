@@ -1,19 +1,19 @@
-import { expect } from '@playwright/test'
-
 import type {
   ExportedSubgraph,
   ISerialisedNode,
-  SerialisableGraph
+  SerialisableGraph,
 } from '@comfyorg/graph-model/serialisation'
+import { templateApiFixture as test } from '@e2e/fixtures/templateApiFixture'
+import { expect } from '@playwright/test'
+
 import {
   MEDIA_KIND_BY_SINK_TYPE,
-  TOUR_ROLE_PINS
+  TOUR_ROLE_PINS,
 } from '@/renderer/extensions/firstRunTour/roles/tourRolePins'
 import type {
   RolePin,
-  RolePins
+  RolePins,
 } from '@/renderer/extensions/firstRunTour/roles/tourRolePins'
-import { templateApiFixture as test } from '@e2e/fixtures/templateApiFixture'
 
 const baseUrl = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -22,17 +22,17 @@ const pinnedTemplates = Object.entries(TOUR_ROLE_PINS)
 function pinnedRoles(pins: RolePins): [string, RolePin][] {
   const roles = { source: pins.source, prompt: pins.prompt, sink: pins.sink }
   return Object.entries(roles).filter(
-    (entry): entry is [string, RolePin] => entry[1] !== undefined
+    (entry): entry is [string, RolePin] => entry[1] !== undefined,
   )
 }
 
 /** Subgraph definitions nest, and so does the resolver's host-mapping. */
 function nodesOf(
-  graph: SerialisableGraph | ExportedSubgraph
+  graph: SerialisableGraph | ExportedSubgraph,
 ): ISerialisedNode[] {
   return [
     ...(graph.nodes ?? []),
-    ...(graph.definitions?.subgraphs ?? []).flatMap(nodesOf)
+    ...(graph.definitions?.subgraphs ?? []).flatMap(nodesOf),
   ]
 }
 
@@ -43,7 +43,7 @@ function matchingNodes(workflow: SerialisableGraph, id: number) {
 
 test.describe('first-run tour role pins', { tag: '@workflow' }, () => {
   test('every pinned node still exists with its pinned type', async ({
-    request
+    request,
   }) => {
     const unserved: string[] = []
 
@@ -60,23 +60,23 @@ test.describe('first-run tour role pins', { tag: '@workflow' }, () => {
         const matches = matchingNodes(workflow, pin.id)
         expect(
           matches,
-          `${templateId} pins its ${role} to node ${pin.id}, which this backend serves ${matches.length} times — a nested same-id node would resolve arbitrarily`
+          `${templateId} pins its ${role} to node ${pin.id}, which this backend serves ${matches.length} times — a nested same-id node would resolve arbitrarily`,
         ).toHaveLength(1)
         expect(
           matches[0]?.type,
-          `${templateId} pins its ${role} to node ${pin.id}, which this backend no longer serves as a ${pin.type}`
+          `${templateId} pins its ${role} to node ${pin.id}, which this backend no longer serves as a ${pin.type}`,
         ).toBe(pin.type)
       }
 
       expect(
         MEDIA_KIND_BY_SINK_TYPE[pins.sink.type],
-        `${templateId} pins a ${pins.sink.type} sink but claims mediaKind '${pins.mediaKind}', so the result step would preview the wrong medium`
+        `${templateId} pins a ${pins.sink.type} sink but claims mediaKind '${pins.mediaKind}', so the result step would preview the wrong medium`,
       ).toBe(pins.mediaKind)
     }
     // On failure fix the pin, do not widen this.
     expect(
       unserved,
-      'every pinned template must be served, or its card vanishes from the Getting Started grid and its pins go unchecked'
+      'every pinned template must be served, or its card vanishes from the Getting Started grid and its pins go unchecked',
     ).toEqual([])
   })
 })

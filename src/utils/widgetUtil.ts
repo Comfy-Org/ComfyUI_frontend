@@ -1,15 +1,16 @@
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useDialogService } from '@/services/dialogService'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export type WidgetValue = boolean | number | string | object | undefined
 
 export function getWidgetDefaultValue(
-  spec: InputSpec | undefined
+  spec: InputSpec | undefined,
 ): WidgetValue {
   if (!spec) return undefined
 
@@ -44,12 +45,12 @@ export function getWidgetDefaultValue(
 export function renameWidget(
   widget: IBaseWidget,
   node: LGraphNode,
-  newLabel: string
+  newLabel: string,
 ): boolean {
   const label = newLabel || undefined
   // TODO(ecs-widget-label-identity): the `input.label` write below is the interim
   // on-ramp. End-state is an ECS WidgetIdentity.label serialized field (name =
-  // identity, label = display per ADR-SUBGRAPH-PROMOTION-0009) written via WidgetHandle.setLabel — the
+  // identity, label = display per ADR-SUBGRAPH-PROMOTION-represent-promoted-widgets-as-linked-inputs) written via WidgetHandle.setLabel — the
   // widget entity owns its label, so the socketless/DOM-widget case (no input slot
   // to carry input.label, e.g. CLIPTextEncode `text`) is fixed by construction.
   const input =
@@ -67,7 +68,7 @@ export function renameWidget(
   // Fires for all node types; listeners guard against non-subgraph nodes.
   node.graph?.trigger('node:slot-label:changed', {
     nodeId: node.id,
-    slotType: NodeSlotType.INPUT
+    slotType: NodeSlotType.INPUT,
   })
 
   return true
@@ -75,20 +76,20 @@ export function renameWidget(
 
 export async function promptWidgetLabel(
   widget: IBaseWidget,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): Promise<string | null> {
   return useDialogService().prompt({
     title: t('g.rename'),
     message: t('g.enterNewNamePrompt'),
     defaultValue: widget.label,
-    placeholder: widget.name
+    placeholder: widget.name,
   })
 }
 
 export async function promptRenameWidget(
   widget: IBaseWidget,
   node: LGraphNode,
-  t: (key: string) => string
+  t: (key: string) => string,
 ): Promise<string | null> {
   const rawLabel = await promptWidgetLabel(widget, t)
   if (rawLabel === null) return null

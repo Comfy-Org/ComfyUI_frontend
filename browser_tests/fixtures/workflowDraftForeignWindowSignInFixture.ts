@@ -1,20 +1,29 @@
-import type { Locator, Page } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import {
   cloudAppExpect as expect,
   cloudAppFixture,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { bootCloud, mockCloudBoot } from '@e2e/fixtures/utils/cloudBootMocks'
+import type { PersistedDraftPayload } from '@e2e/fixtures/utils/draftStorage'
+import { readPersistedDraftPayloads } from '@e2e/fixtures/utils/draftStorage'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Locator, Page } from '@playwright/test'
+import { z } from 'zod'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
+
+const zDraftPayload = z.object({ data: z.string() })
+const zTouchedGraph = z.object({ extra: z.object({ e2eTouch: z.unknown() }) })
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const BOOT_FEATURES = {} satisfies RemoteConfig
 const BOOT_SETTINGS = {
   'Comfy.TutorialCompleted': true,
-  'Comfy.Workflow.Persist': true
+  'Comfy.Workflow.Persist': true,
+}
+
+function toDraftId({ id }: PersistedDraftPayload): string {
+  return id
 }
 
 class WorkflowDraftForeignWindowSignInHelper {
@@ -22,7 +31,7 @@ class WorkflowDraftForeignWindowSignInHelper {
 
   constructor(private readonly page: Page) {
     this.logoutButton = page.getByRole('button', {
-      name: 'Logout (E2E Test User)'
+      name: 'Logout (E2E Test User)',
     })
   }
 
@@ -47,61 +56,30 @@ class WorkflowDraftForeignWindowSignInHelper {
     })
   }
 
-  getDraftKeys(): Promise<string[]> {
-    return this.page.evaluate(() => {
-      const keys: string[] = []
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (key?.startsWith('Comfy.Workflow.Draft.v2:')) keys.push(key)
-      }
-      return keys.sort()
-    })
+  async getDraftIds(): Promise<string[]> {
+    const drafts = await readPersistedDraftPayloads(this.page)
+    return drafts.map(toDraftId).sort()
   }
 
-  hasPersistedTouch(e2eTouch: string): Promise<boolean> {
-    return this.page.evaluate((expectedTouch) => {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i)
-        if (!key?.startsWith('Comfy.Workflow.Draft.v2:')) continue
-
-        const rawPayload = localStorage.getItem(key)
-        if (!rawPayload) continue
-
-        const payload: unknown = JSON.parse(rawPayload)
-        if (
-          typeof payload !== 'object' ||
-          payload === null ||
-          !('data' in payload) ||
-          typeof payload.data !== 'string'
-        )
-          continue
-
-        const graph: unknown = JSON.parse(payload.data)
-        if (
-          typeof graph === 'object' &&
-          graph !== null &&
-          'extra' in graph &&
-          typeof graph.extra === 'object' &&
-          graph.extra !== null &&
-          'e2eTouch' in graph.extra &&
-          graph.extra.e2eTouch === expectedTouch
-        )
-          return true
-      }
-
-      return false
-    }, e2eTouch)
+  async hasPersistedTouch(e2eTouch: string): Promise<boolean> {
+    const drafts = await readPersistedDraftPayloads(this.page)
+    return drafts.some(({ payload }) => {
+      const draft = zDraftPayload.safeParse(payload)
+      if (!draft.success) return false
+      const graph = zTouchedGraph.safeParse(JSON.parse(draft.data.data))
+      return graph.success && graph.data.extra.e2eTouch === e2eTouch
+    })
   }
 
   hasWorkspaceContext(): Promise<boolean> {
     return this.page.evaluate(
-      () => sessionStorage.getItem('Comfy.Workspace.Current') !== null
+      () => sessionStorage.getItem('Comfy.Workspace.Current') !== null,
     )
   }
 
   hasClearedWorkspaceContext(): Promise<boolean> {
     return this.page.evaluate(
-      () => sessionStorage.getItem('Comfy.Workspace.Current') === null
+      () => sessionStorage.getItem('Comfy.Workspace.Current') === null,
     )
   }
 
@@ -110,7 +88,7 @@ class WorkflowDraftForeignWindowSignInHelper {
     await this.bootWindow(secondWindow)
     await secondWindow.evaluate(() => {
       const key = Object.keys(localStorage).find((candidate) =>
-        candidate.startsWith('firebase:authUser:')
+        candidate.startsWith('firebase:authUser:'),
       )
       if (!key || !localStorage.getItem(key)) {
         throw new Error('no shared Firebase auth record')
@@ -123,7 +101,7 @@ class WorkflowDraftForeignWindowSignInHelper {
   private async bootWindow(page: Page): Promise<void> {
     await mockCloudBoot(page, {
       features: BOOT_FEATURES,
-      settings: BOOT_SETTINGS
+      settings: BOOT_SETTINGS,
     })
     await bootCloud(page)
     await page.goto(APP_URL)
@@ -131,7 +109,7 @@ class WorkflowDraftForeignWindowSignInHelper {
     await page.waitForFunction(
       () =>
         !!(window.app!.extensionManager as WorkspaceStore).workflow
-          .activeWorkflow?.activeState
+          .activeWorkflow?.activeState,
     )
   }
 }
@@ -143,7 +121,7 @@ export const workflowDraftForeignWindowSignInFixture = cloudAppFixture.extend<{
     const workflowDraft = new WorkflowDraftForeignWindowSignInHelper(page)
     await workflowDraft.boot()
     await use(workflowDraft)
-  }
+  },
 })
 
 export { expect }

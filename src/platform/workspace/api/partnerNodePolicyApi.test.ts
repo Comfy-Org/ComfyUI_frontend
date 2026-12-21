@@ -4,7 +4,7 @@ import {
   getPartnerNodePolicy,
   getPartnerProviders,
   PartnerNodePolicyApiError,
-  updatePartnerNodePolicy
+  updatePartnerNodePolicy,
 } from '@/platform/workspace/api/partnerNodePolicyApi'
 import { api } from '@/scripts/api'
 
@@ -22,21 +22,21 @@ describe('partnerNodePolicyApi', () => {
           {
             provider_id: 'openai',
             display_name: 'OpenAI (inc. Sora)',
-            node_categories: ['OpenAI', 'Sora']
-          }
-        ]
-      })
+            node_categories: ['OpenAI', 'Sora'],
+          },
+        ],
+      }),
     )
 
     await expect(getPartnerProviders()).resolves.toEqual([
       {
         id: 'openai',
         displayName: 'OpenAI (inc. Sora)',
-        nodeCategories: ['OpenAI', 'Sora']
-      }
+        nodeCategories: ['OpenAI', 'Sora'],
+      },
     ])
     expect(api.fetchApi).toHaveBeenCalledWith('/providers', {
-      cache: 'no-store'
+      cache: 'no-store',
     })
   })
 
@@ -44,22 +44,22 @@ describe('partnerNodePolicyApi', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse({
         enforcement_enabled: true,
-        providers: [{ provider_id: 'openai', enabled: false }]
-      })
+        providers: [{ provider_id: 'openai', enabled: false }],
+      }),
     )
 
     await expect(getPartnerNodePolicy()).resolves.toEqual({
       enforcementEnabled: true,
-      providers: [{ providerId: 'openai', enabled: false }]
+      providers: [{ providerId: 'openai', enabled: false }],
     })
     expect(api.fetchApi).toHaveBeenCalledWith('/workspace/provider-policy', {
-      cache: 'no-store'
+      cache: 'no-store',
     })
   })
 
   it('maps 404 to an unconfigured policy', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse({}, { status: 404, statusText: 'Not Found' })
+      jsonResponse({}, { status: 404, statusText: 'Not Found' }),
     )
 
     await expect(getPartnerNodePolicy()).resolves.toBeNull()
@@ -69,46 +69,46 @@ describe('partnerNodePolicyApi', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       jsonResponse({
         enforcement_enabled: false,
-        providers: [{ provider_id: 'openai', enabled: true }]
-      })
+        providers: [{ provider_id: 'openai', enabled: true }],
+      }),
     )
 
     await expect(
       updatePartnerNodePolicy({
         enforcementEnabled: false,
-        providers: [{ providerId: 'openai', enabled: true }]
-      })
+        providers: [{ providerId: 'openai', enabled: true }],
+      }),
     ).resolves.toEqual({
       enforcementEnabled: false,
-      providers: [{ providerId: 'openai', enabled: true }]
+      providers: [{ providerId: 'openai', enabled: true }],
     })
     expect(api.fetchApi).toHaveBeenCalledWith('/workspace/provider-policy', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         enforcement_enabled: false,
-        providers: [{ provider_id: 'openai', enabled: true }]
-      })
+        providers: [{ provider_id: 'openai', enabled: true }],
+      }),
     })
   })
 
   it('preserves response status codes for policy decisions', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse({}, { status: 403, statusText: 'Forbidden' })
+      jsonResponse({}, { status: 403, statusText: 'Forbidden' }),
     )
 
     await expect(getPartnerProviders()).rejects.toEqual(
-      new PartnerNodePolicyApiError(403, 'Forbidden')
+      new PartnerNodePolicyApiError(403, 'Forbidden'),
     )
   })
 
   it('rejects malformed policy responses', async () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
-      jsonResponse({ enforcement_enabled: 'yes', providers: [] })
+      jsonResponse({ enforcement_enabled: 'yes', providers: [] }),
     )
 
     await expect(getPartnerNodePolicy()).rejects.toMatchObject({
-      name: 'ZodError'
+      name: 'ZodError',
     })
   })
 })

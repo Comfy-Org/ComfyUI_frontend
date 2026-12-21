@@ -1,10 +1,10 @@
-import { WORKSPACE_INSET_RIGHT } from '@/composables/useWorkspaceInset'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { Locator } from '@playwright/test'
+
+import { WORKSPACE_INSET_RIGHT } from '@/composables/useWorkspaceInset'
 
 const PANEL_INSET = 240
 
@@ -17,13 +17,13 @@ test.describe('Viewport-centered dialog maximize', { tag: '@ui' }, () => {
   }
 
   test('stays on screen when maximized and recenters when restored', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.page.evaluate(
       ({ property, inset }) => {
         document.documentElement.style.setProperty(property, `${inset}px`)
       },
-      { property: WORKSPACE_INSET_RIGHT, inset: PANEL_INSET }
+      { property: WORKSPACE_INSET_RIGHT, inset: PANEL_INSET },
     )
     await expect
       .poll(() =>
@@ -32,8 +32,8 @@ test.describe('Viewport-centered dialog maximize', { tag: '@ui' }, () => {
             getComputedStyle(document.documentElement)
               .getPropertyValue(property)
               .trim(),
-          WORKSPACE_INSET_RIGHT
-        )
+          WORKSPACE_INSET_RIGHT,
+        ),
       )
       .toBe(`${PANEL_INSET}px`)
 
@@ -42,12 +42,12 @@ test.describe('Viewport-centered dialog maximize', { tag: '@ui' }, () => {
         key: 'viewport-center-maximize',
         title: 'Viewport center',
         component: { render: () => null },
-        dialogComponentProps: { maximizable: true }
+        dialogComponentProps: { maximizable: true },
       })
     })
 
     const dialog = comfyPage.page.getByRole('dialog', {
-      name: 'Viewport center'
+      name: 'Viewport center',
     })
     await waitForLayout(dialog)
 

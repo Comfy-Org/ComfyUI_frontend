@@ -1,5 +1,5 @@
-import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -11,7 +11,7 @@ import {
   needsWorkspaceAccountChoice,
   redeemSignInHandoff,
   resolveWorkspaceAccountChoice,
-  trackWorkspaceSignInBoot
+  trackWorkspaceSignInBoot,
 } from './workspaceSignInHandoff'
 
 vi.mock(import('firebase/auth'))
@@ -40,10 +40,10 @@ function workspaceOpener(reply: Reply | null, { closed = false } = {}) {
         new MessageEvent('message', {
           data: reply.data,
           origin: reply.origin ?? WORKSPACE_ORIGIN,
-          source: fromPartial<Window>(reply.source === 'other' ? {} : opener)
-        })
+          source: fromPartial<Window>(reply.source === 'other' ? {} : opener),
+        }),
       )
-    })
+    }),
   }
   vi.stubGlobal('opener', opener)
   return requests
@@ -53,7 +53,7 @@ function completeExchange(customToken = 'custom-token') {
   return () =>
     new Response(
       JSON.stringify({ status: 'complete', custom_token: customToken }),
-      { status: 200 }
+      { status: 200 },
     )
 }
 
@@ -73,7 +73,7 @@ async function expectFailedHandoff() {
 }
 
 const codeReply: Reply = {
-  data: { type: 'comfy.workspace-sign-in.code', code: CODE }
+  data: { type: 'comfy.workspace-sign-in.code', code: CODE },
 }
 
 describe('workspace sign-in handoff', () => {
@@ -81,7 +81,7 @@ describe('workspace sign-in handoff', () => {
     resolveWorkspaceAccountChoice()
     vi.stubEnv('VITE_STAGING_WORKSPACE_ORIGIN', WORKSPACE_ORIGIN)
     vi.mocked(useAuthStore().loginWithCustomToken).mockResolvedValue(
-      fromPartial({ user: { uid: 'uid-b' } })
+      fromPartial({ user: { uid: 'uid-b' } }),
     )
   })
 
@@ -113,7 +113,7 @@ describe('workspace sign-in handoff', () => {
     expect(
       globalThis.location.pathname +
         globalThis.location.search +
-        globalThis.location.hash
+        globalThis.location.hash,
     ).toBe('/?workspace=ws-1#keep')
     await expectFailedHandoff()
   })
@@ -124,7 +124,7 @@ describe('workspace sign-in handoff', () => {
     openFromWorkspace()
 
     const handoff = await redeemSignInHandoff(
-      useAuthStore().loginWithCustomToken
+      useAuthStore().loginWithCustomToken,
     )
 
     expect(handoff).toEqual({ kind: 'signed_in', uid: 'uid-b' })
@@ -132,10 +132,10 @@ describe('workspace sign-in handoff', () => {
       {
         message: {
           type: 'comfy.workspace-sign-in.request',
-          code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/)
+          code_challenge: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
         },
-        targetOrigin: WORKSPACE_ORIGIN
-      }
+        targetOrigin: WORKSPACE_ORIGIN,
+      },
     ])
     const [, init] = vi.mocked(fetch).mock.calls[0]
     const exchange = JSON.parse(String(init?.body))
@@ -144,7 +144,7 @@ describe('workspace sign-in handoff', () => {
     expect(useAuthStore().loginWithCustomToken).toHaveBeenCalledWith(
       'token-for-b',
       expect.any(AbortSignal),
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(globalThis.opener).toBeNull()
   })
@@ -154,7 +154,7 @@ describe('workspace sign-in handoff', () => {
     openFromWorkspace('/?workspace=ws-1')
 
     const handoff = await redeemSignInHandoff(
-      useAuthStore().loginWithCustomToken
+      useAuthStore().loginWithCustomToken,
     )
 
     expect(handoff).toEqual({ kind: 'none' })
@@ -164,7 +164,7 @@ describe('workspace sign-in handoff', () => {
 
   it.for([
     ['another origin', { origin: 'https://attacker.example' }],
-    ['another window', { source: 'other' }]
+    ['another window', { source: 'other' }],
   ] as const)(
     'ignores a code from %s and leaves the sign-in alone',
     async ([, sender]) => {
@@ -179,7 +179,7 @@ describe('workspace sign-in handoff', () => {
 
       expect(fetch).not.toHaveBeenCalled()
       expect(useAuthStore().loginWithCustomToken).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('tells the user when Workspace could not sign Cloud in', async () => {
@@ -203,12 +203,13 @@ describe('workspace sign-in handoff', () => {
     ['the code expired or was used', () => new Response('{}', { status: 404 })],
     [
       'the code was never redeemed',
-      () => new Response(JSON.stringify({ status: 'pending' }), { status: 200 })
+      () =>
+        new Response(JSON.stringify({ status: 'pending' }), { status: 200 }),
     ],
     [
       'Cloud is unreachable',
-      () => Promise.reject(new TypeError('Failed to fetch'))
-    ]
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    ],
   ] as const)(
     'keeps the current sign-in and tells the user when %s',
     async ([, respond]) => {
@@ -219,7 +220,7 @@ describe('workspace sign-in handoff', () => {
       await expectFailedHandoff()
 
       expect(useAuthStore().loginWithCustomToken).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('stops waiting for a Workspace reply when manual sign-in starts', async () => {
@@ -249,7 +250,7 @@ describe('workspace sign-in handoff', () => {
         onPromoting()
         await promotion
         return fromPartial({ user: { uid: 'uid-b' } })
-      }
+      },
     )
     openFromWorkspace()
 
@@ -257,7 +258,7 @@ describe('workspace sign-in handoff', () => {
     const boot = handoff.then(() => {})
     trackWorkspaceSignInBoot(boot)
     await vi.waitFor(() =>
-      expect(useAuthStore().loginWithCustomToken).toHaveBeenCalled()
+      expect(useAuthStore().loginWithCustomToken).toHaveBeenCalled(),
     )
     const manualSignIn = cancelWorkspaceSignInHandoff()
     const canStartManual = vi.fn()
@@ -286,17 +287,17 @@ describe('workspace sign-in handoff', () => {
         onPromoting()
         await promotion
         return fromPartial({ user: { uid: 'uid-b' } })
-      }
+      },
     )
     globalThis.history.replaceState(null, '', '/?workspace_sign_in=1')
     workspaceSignIn.captureSignInHandoff()
 
     const handoff = workspaceSignIn.redeemSignInHandoff(
-      useAuthStore().loginWithCustomToken
+      useAuthStore().loginWithCustomToken,
     )
     workspaceSignIn.trackWorkspaceSignInBoot(handoff.then(() => {}))
     await vi.waitFor(() =>
-      expect(useAuthStore().loginWithCustomToken).toHaveBeenCalled()
+      expect(useAuthStore().loginWithCustomToken).toHaveBeenCalled(),
     )
     const canContinue = vi.fn()
     const recovery = workspaceSignIn
@@ -309,7 +310,7 @@ describe('workspace sign-in handoff', () => {
     finishPromotion()
     await vi.advanceTimersByTimeAsync(0)
     await expect(workspaceSignIn.cancelWorkspaceSignInHandoff()).resolves.toBe(
-      false
+      false,
     )
   })
 
@@ -318,13 +319,13 @@ describe('workspace sign-in handoff', () => {
     workspaceOpener(codeReply)
     respondToFetch(EXCHANGE_URL, completeExchange())
     vi.mocked(useAuthStore().loginWithCustomToken).mockImplementation(
-      () => new Promise(() => {})
+      () => new Promise(() => {}),
     )
     openFromWorkspace()
 
     const recovery = expectFailedHandoff()
     await vi.waitFor(() =>
-      expect(useAuthStore().loginWithCustomToken).toHaveBeenCalled()
+      expect(useAuthStore().loginWithCustomToken).toHaveBeenCalled(),
     )
     await vi.advanceTimersByTimeAsync(10_000)
     await recovery
@@ -334,7 +335,7 @@ describe('workspace sign-in handoff', () => {
     workspaceOpener(codeReply)
     respondToFetch(EXCHANGE_URL, completeExchange())
     vi.mocked(useAuthStore().loginWithCustomToken).mockRejectedValue(
-      new Error('auth/invalid-custom-token')
+      new Error('auth/invalid-custom-token'),
     )
     openFromWorkspace()
 
@@ -343,7 +344,7 @@ describe('workspace sign-in handoff', () => {
 
   it.for([
     ['network', () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['server', () => new Response('{}', { status: 500 })]
+    ['server', () => new Response('{}', { status: 500 })],
   ] as const)(
     'reports a %s exchange failure once',
     async ([reason, respond]) => {
@@ -359,10 +360,10 @@ describe('workspace sign-in handoff', () => {
           surface: 'auth',
           errorType: 'auth_workspace_handoff_exchange_failed',
           level: 'warning',
-          tags: { reason }
-        }
+          tags: { reason },
+        },
       )
-    }
+    },
   )
 
   it('reports one warning for an exchange body timeout', async () => {
@@ -374,9 +375,9 @@ describe('workspace sign-in handoff', () => {
       () =>
         new Promise((_resolve, reject) => {
           deadline.signal.addEventListener('abort', () =>
-            reject(deadline.signal.reason)
+            reject(deadline.signal.reason),
           )
-        })
+        }),
     )
     respondToFetch(EXCHANGE_URL, () => response)
     openFromWorkspace()

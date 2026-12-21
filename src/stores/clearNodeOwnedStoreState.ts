@@ -1,11 +1,10 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
-import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { parseNodeId } from '@comfyorg/graph-model/nodeId'
+import { createNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 
 import { usePreviewExposureStore } from './previewExposureStore'
-import { useWidgetValueStore } from './widgetValueStore'
 import { useWidgetComponents } from './widgetComponents'
+import { useWidgetValueStore } from './widgetValueStore'
 
 export function clearNodeOwnedStoreState(node: LGraphNode): void {
   const graph = node.graph
@@ -19,7 +18,7 @@ export function clearNodeOwnedStoreState(node: LGraphNode): void {
     rootGraphId,
     createNodeLocatorId(
       graph.isRootGraph || graph.id === rootGraphId ? null : graph.id,
-      nodeId
-    )
+      nodeId,
+    ),
   )
 }

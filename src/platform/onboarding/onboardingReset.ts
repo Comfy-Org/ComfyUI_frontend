@@ -1,11 +1,11 @@
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { isCloud } from '@/platform/distribution/types'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 
 import {
   clearOnboardingReplay,
-  requestOnboardingReplay
+  requestOnboardingReplay,
 } from './onboardingReplay'
 import { TOUR_SEEN_SETTING } from './onboardingTours'
 
@@ -19,14 +19,14 @@ export async function resetOnboardingState(): Promise<OnboardingResetResult> {
     return {
       status: 'failed',
       cause:
-        'No signed-in account, so the onboarding replay cannot be requested'
+        'No signed-in account, so the onboarding replay cannot be requested',
     }
   }
   if (!requestOnboardingReplay(ownerId)) {
     return {
       status: 'failed',
       cause:
-        'Session storage is unavailable, so the onboarding replay cannot be requested'
+        'Session storage is unavailable, so the onboarding replay cannot be requested',
     }
   }
 
@@ -43,7 +43,7 @@ export async function resetOnboardingState(): Promise<OnboardingResetResult> {
     return {
       status: 'failed',
       cause:
-        `Failed to clear seen onboarding tours: ${response.status} ${response.statusText}`.trim()
+        `Failed to clear seen onboarding tours: ${response.status} ${response.statusText}`.trim(),
     }
   }
 

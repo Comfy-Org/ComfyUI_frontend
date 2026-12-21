@@ -1,9 +1,8 @@
-import { render, screen } from '@testing-library/vue'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
-
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetGalleria from './WidgetGalleria.vue'
 import { registerTestWidget } from './widgetTestUtils'
@@ -19,16 +18,16 @@ const i18n = createI18n({
         galleryImagePosition: 'Gallery image {index} of {total}',
         galleryThumbnailPosition: 'Gallery thumbnail {index} of {total}',
         previousImage: 'Previous image',
-        nextImage: 'Next image'
-      }
-    }
-  }
+        nextImage: 'Next image',
+      },
+    },
+  },
 })
 
 const images = [
   'https://example.com/one.jpg',
   'https://example.com/two.jpg',
-  'https://example.com/three.jpg'
+  'https://example.com/three.jpg',
 ]
 
 function renderGallery(value: string[] = images, options: IWidgetOptions = {}) {
@@ -39,10 +38,10 @@ function renderGallery(value: string[] = images, options: IWidgetOptions = {}) {
         value,
         name: 'gallery',
         type: 'galleria',
-        options
-      })
+        options,
+      }),
     },
-    props: { modelValue: value }
+    props: { modelValue: value },
   })
 }
 
@@ -50,11 +49,11 @@ describe('WidgetGalleria', () => {
   it.for([
     { name: 'null', value: null },
     { name: 'a non-array value', value: 'not-an-array' },
-    { name: 'an array without image URLs', value: [null, 1, ''] }
+    { name: 'an array without image URLs', value: [null, 1, ''] },
   ])('renders an empty gallery for persisted $name', ({ value }) => {
     render(WidgetGalleria, {
       global: { plugins: [i18n] },
-      props: { modelValue: value }
+      props: { modelValue: value },
     })
 
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
@@ -65,13 +64,13 @@ describe('WidgetGalleria', () => {
     renderGallery()
 
     expect(
-      screen.getByRole('region', { name: 'Image gallery' })
+      screen.getByRole('region', { name: 'Image gallery' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('img', { name: 'Gallery image 1 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 1 of 3' }),
     ).toHaveAttribute('src', images[0])
     expect(
-      screen.getAllByRole('button', { name: /Gallery thumbnail/ })
+      screen.getAllByRole('button', { name: /Gallery thumbnail/ }),
     ).toHaveLength(3)
   })
 
@@ -85,7 +84,7 @@ describe('WidgetGalleria', () => {
 
     await user.click(next)
     expect(
-      screen.getByRole('img', { name: 'Gallery image 2 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 2 of 3' }),
     ).toHaveAttribute('src', images[1])
 
     await user.click(next)
@@ -93,7 +92,7 @@ describe('WidgetGalleria', () => {
 
     await user.click(previous)
     expect(
-      screen.getByRole('img', { name: 'Gallery image 2 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 2 of 3' }),
     ).toHaveAttribute('src', images[1])
   })
 
@@ -102,16 +101,16 @@ describe('WidgetGalleria', () => {
     renderGallery()
 
     const thumbnail = screen.getByRole('button', {
-      name: 'Gallery thumbnail 3 of 3'
+      name: 'Gallery thumbnail 3 of 3',
     })
     await user.click(thumbnail)
 
     expect(
-      screen.getByRole('img', { name: 'Gallery image 3 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 3 of 3' }),
     ).toHaveAttribute('src', images[2])
     expect(thumbnail).toHaveAttribute('aria-current', 'true')
     expect(
-      screen.getByRole('button', { name: 'Gallery thumbnail 1 of 3' })
+      screen.getByRole('button', { name: 'Gallery thumbnail 1 of 3' }),
     ).not.toHaveAttribute('aria-current')
   })
 
@@ -119,30 +118,30 @@ describe('WidgetGalleria', () => {
     const user = userEvent.setup()
     renderGallery()
     const thumbnails = screen.getAllByRole('button', {
-      name: /Gallery thumbnail/
+      name: /Gallery thumbnail/,
     })
 
     expect(thumbnails.map((thumbnail) => thumbnail.tabIndex)).toEqual([
-      0, -1, -1
+      0, -1, -1,
     ])
 
     thumbnails[0].focus()
     await user.keyboard('{ArrowRight}')
     expect(thumbnails[1]).toHaveFocus()
     expect(
-      screen.getByRole('img', { name: 'Gallery image 2 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 2 of 3' }),
     ).toHaveAttribute('src', images[1])
 
     await user.keyboard('{End}')
     expect(thumbnails[2]).toHaveFocus()
     expect(
-      screen.getByRole('img', { name: 'Gallery image 3 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 3 of 3' }),
     ).toHaveAttribute('src', images[2])
 
     await user.keyboard('{Home}')
     expect(thumbnails[0]).toHaveFocus()
     expect(
-      screen.getByRole('img', { name: 'Gallery image 1 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 1 of 3' }),
     ).toHaveAttribute('src', images[0])
   })
 
@@ -157,12 +156,12 @@ describe('WidgetGalleria', () => {
     const gallery = renderGallery()
 
     await user.click(
-      screen.getByRole('button', { name: 'Gallery thumbnail 3 of 3' })
+      screen.getByRole('button', { name: 'Gallery thumbnail 3 of 3' }),
     )
     await gallery.rerender({ modelValue: images.slice(0, 2) })
 
     expect(
-      screen.getByRole('img', { name: 'Gallery image 2 of 2' })
+      screen.getByRole('img', { name: 'Gallery image 2 of 2' }),
     ).toHaveAttribute('src', images[1])
 
     await gallery.rerender({ modelValue: [] })
@@ -171,7 +170,7 @@ describe('WidgetGalleria', () => {
 
     await gallery.rerender({ modelValue: images })
     expect(
-      screen.getByRole('img', { name: 'Gallery image 1 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 1 of 3' }),
     ).toHaveAttribute('src', images[0])
   })
 
@@ -183,19 +182,19 @@ describe('WidgetGalleria', () => {
       showItemNavigators: false,
       autoPlay: true,
       circular: true,
-      transitionInterval: 1000
+      transitionInterval: 1000,
     }
     renderGallery(images, options)
 
     expect(
-      screen.getByRole('button', { name: 'Previous image' })
+      screen.getByRole('button', { name: 'Previous image' }),
     ).toBeDisabled()
     expect(
-      screen.getAllByRole('button', { name: /Gallery thumbnail/ })
+      screen.getAllByRole('button', { name: /Gallery thumbnail/ }),
     ).toHaveLength(3)
     await vi.advanceTimersByTimeAsync(5000)
     expect(
-      screen.getByRole('img', { name: 'Gallery image 1 of 3' })
+      screen.getByRole('img', { name: 'Gallery image 1 of 3' }),
     ).toHaveAttribute('src', images[0])
   })
 
@@ -217,21 +216,21 @@ describe('WidgetGalleria', () => {
             galleryImagePosition: '{total} images, number {index}',
             galleryThumbnailPosition: '{total} previews, number {index}',
             previousImage: 'Previous',
-            nextImage: 'Next'
-          }
-        }
-      }
+            nextImage: 'Next',
+          },
+        },
+      },
     })
     render(WidgetGalleria, {
       global: { plugins: [translated] },
-      props: { modelValue: images }
+      props: { modelValue: images },
     })
 
     expect(
-      screen.getByRole('img', { name: '3 images, number 1' })
+      screen.getByRole('img', { name: '3 images, number 1' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: '3 previews, number 1' })
+      screen.getByRole('button', { name: '3 previews, number 1' }),
     ).toBeInTheDocument()
   })
 })
