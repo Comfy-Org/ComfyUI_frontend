@@ -316,7 +316,7 @@ describe('subgraph input node ports', () => {
     { name: 'ARROW', shape: RenderShape.ARROW },
     { name: 'GRID', shape: RenderShape.GRID },
   ])(
-    'draws an $name boundary port as a circle, as the canvas IO node does',
+    'draws a $name boundary port as a circle, as the canvas IO node does',
     async ({ shape }) => {
       const { graph } = await renderInputNode()
       graph.addInput('port', 'STRING').shape = shape

@@ -53,6 +53,12 @@ describe('SlotConnectionDot', () => {
     )
   })
 
+  it('draws a CIRCLE as the plain dot, as the canvas does', () => {
+    renderDot({ ...defaultSlot, type: '*', shape: RenderShape.CIRCLE })
+
+    expect(screen.getByTestId('slot-dot').tagName).toBe('DIV')
+  })
+
   it('draws an ARROW as a right-pointing triangle, in the ink color when its type has none', () => {
     renderDot({ ...defaultSlot, type: '*', shape: RenderShape.ARROW })
 
