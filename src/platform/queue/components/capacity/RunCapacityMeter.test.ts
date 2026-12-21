@@ -1,0 +1,70 @@
+import { render, screen } from '@testing-library/vue'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { i18n } from '@/i18n'
+
+import type { RunCapacity } from './runCapacity'
+import RunCapacityMeter from './RunCapacityMeter.vue'
+
+function capacity(overrides: Partial<RunCapacity> = {}): RunCapacity {
+  return {
+    limit: 3,
+    running: 2,
+    waiting: 0,
+    scope: 'plan',
+    offer: { kind: 'none' },
+    ...overrides,
+  }
+}
+
+function renderMeter(props: { capacity: RunCapacity; compact?: boolean }) {
+  return render(RunCapacityMeter, { props, global: { plugins: [i18n] } })
+}
+
+describe('RunCapacityMeter', () => {
+  beforeEach(() => {
+    i18n.global.locale.value = 'en'
+  })
+
+  it('names the running runs against the limit', () => {
+    renderMeter({ capacity: capacity() })
+
+    expect(screen.getByText('2 of 3 running')).toBeInTheDocument()
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '2')
+  })
+
+  it('adds the waiting runs', () => {
+    renderMeter({ capacity: capacity({ running: 3, waiting: 2 }) })
+
+    expect(screen.getByText('· 2 waiting')).toBeInTheDocument()
+  })
+
+  it('says one at a time on a limit of one', () => {
+    renderMeter({ capacity: capacity({ limit: 1, running: 1 }) })
+
+    expect(screen.getByText('One run at a time')).toBeInTheDocument()
+  })
+
+  it('drops the waiting count when compact', () => {
+    renderMeter({
+      capacity: capacity({ running: 3, waiting: 2 }),
+      compact: true,
+    })
+
+    expect(screen.getByText('3 of 3')).toBeInTheDocument()
+    expect(screen.queryByText('· 2 waiting')).toBeNull()
+  })
+
+  it('draws one segment per slot up to ten', () => {
+    renderMeter({ capacity: capacity() })
+
+    expect(screen.getAllByTestId('run-capacity-segment')).toHaveLength(3)
+  })
+
+  it('draws a single bar past ten slots', () => {
+    renderMeter({ capacity: capacity({ limit: 25, running: 25 }) })
+
+    expect(screen.queryAllByTestId('run-capacity-segment')).toHaveLength(0)
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '25')
+  })
+})
