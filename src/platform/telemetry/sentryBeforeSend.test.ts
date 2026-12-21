@@ -314,7 +314,38 @@ describe('sentryBeforeSend', () => {
     expect(result?.tags?.extension).toBeUndefined()
   })
 
-  it.for(['<anonymous>', '[native code]', 'native', '   '])(
+  it.for([
+    {
+      case: 'a single anonymous frame',
+      frames: [{ filename: '<anonymous>', abs_path: '<anonymous>' }],
+    },
+    {
+      case: 'anonymous and native frames only',
+      frames: [
+        { abs_path: '<anonymous>', function: 'Ze' },
+        { filename: '[native code]' },
+        { abs_path: '<anonymous>' },
+      ],
+    },
+  ])('tags an error thrown only from evaluated code: $case', ({ frames }) => {
+    expect(
+      sentryBeforeSend(eventWithFrames('fetchApi is not defined', frames), {}),
+    ).toMatchObject({ tags: { error_origin: 'third_party' } })
+  })
+
+  it('keeps an app frame above anonymous frames first-party', () => {
+    const result = sentryBeforeSend(
+      eventWithFrames('x is undefined', [
+        { abs_path: '<anonymous>' },
+        { abs_path: APP_CHUNK, function: 'loadWorkflow' },
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
+  it.for(['[native code]', 'native', '   '])(
     'leaves origin untagged for an unidentifiable top frame %s',
     (path) => {
       const event = {

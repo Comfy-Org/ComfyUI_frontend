@@ -125,16 +125,26 @@ export function sentryThirdPartyErrorFilter(
 
 const DOM_INSERT_PASS_THROUGH = /(?:^|\.)insertBefore$/
 
+/**
+ * Tags an error whose attributable stack frame is not app code. A stack with
+ * no located frame but at least one `<anonymous>` frame is tagged third-party
+ * too: app code always runs from a bundled script URL and never evaluates
+ * code, so such a stack comes from a console, extension or injected script.
+ */
 export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
   try {
     const frames = event.exception?.values?.at(-1)?.stacktrace?.frames ?? []
     let origin: TelemetryErrorOrigin | undefined
+    let sawAnonymousFrame = false
     for (let index = frames.length - 1; index >= 0; index--) {
       const frame = frames[index]
       const normalized = (frame.abs_path ?? frame.filename)?.trim()
+      if (normalized === '<anonymous>') {
+        sawAnonymousFrame = true
+        continue
+      }
       if (
         !normalized ||
-        normalized === '<anonymous>' ||
         normalized === '[native code]' ||
         normalized === 'native'
       )
@@ -146,6 +156,7 @@ export function tagSentryNonFirstPartyOrigin(event: ErrorEvent): ErrorEvent {
       )
         break
     }
+    if (!origin && sawAnonymousFrame) origin = { origin: 'third_party' }
     if (!origin) return event
 
     if (origin.origin === 'first_party') return event
