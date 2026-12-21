@@ -1,15 +1,10 @@
 <template>
-  <section class="flex flex-col gap-4" data-testid="mcp-cloud-section">
-    <div class="flex flex-col gap-1">
-      <h3 v-if="showHeading" class="m-0 text-base font-semibold">
-        {{ $t('mcpSettings.cloud.heading') }}
-      </h3>
-      <p class="m-0 text-sm text-muted-foreground">
-        {{ $t('mcpSettings.cloud.description') }}
-      </p>
-    </div>
+  <section class="flex flex-col gap-4" data-testid="mcp-assistant-picker">
+    <p v-if="targets === 'cloud'" class="m-0 text-sm text-muted-foreground">
+      {{ $t('mcpSettings.cloud.description') }}
+    </p>
 
-    <div class="flex flex-col gap-2">
+    <div v-if="targets === 'cloud'" class="flex flex-col gap-2">
       <label for="mcp-cloud-address" class="text-sm text-muted-foreground">
         {{ $t('mcpSettings.cloud.address') }}
       </label>
@@ -72,48 +67,79 @@
         <h4 class="m-0 text-sm font-semibold">
           {{
             $t('mcpSettings.cloud.addTo', {
-              assistant: $t(`mcpSettings.assistants.${selected.id}.name`),
+              assistant: $t(`mcpSettings.assistants.${selectedId}.name`),
             })
           }}
         </h4>
         <Button
-          v-if="selected.action.kind === 'link'"
+          v-if="plan.action?.kind === 'link'"
           as="a"
           variant="primary"
-          :href="selected.action.href"
+          :href="plan.action.href"
           target="_blank"
           rel="noopener noreferrer"
           data-testid="mcp-assistant-action"
         >
-          {{ $t(`mcpSettings.assistants.${selected.id}.action`) }}
+          {{ $t(plan.action.labelKey) }}
           <i class="icon-[lucide--external-link]" aria-hidden="true" />
         </Button>
         <Button
-          v-else
+          v-else-if="plan.action?.kind === 'copy'"
           variant="primary"
           data-testid="mcp-assistant-action"
-          @click="copy(selected.action.text)"
+          @click="copy(plan.action.text)"
         >
           <i class="icon-[lucide--copy]" aria-hidden="true" />
-          {{ $t(`mcpSettings.assistants.${selected.id}.action`) }}
+          {{ $t(plan.action.labelKey) }}
         </Button>
       </div>
 
+      <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
+        {{ $t(plan.noteKey) }}
+      </p>
+
+      <div
+        v-if="needsInstall && targets !== 'cloud'"
+        class="flex flex-col gap-2"
+      >
+        <p class="m-0 text-sm text-muted-foreground">
+          {{ $t('mcpSettings.local.steps.installFirst') }}
+        </p>
+        <pre
+          class="m-0 overflow-x-auto rounded-md bg-background p-3 font-mono text-xs"
+          >{{ LOCAL_MCP_INSTALL_COMMAND }}</pre>
+      </div>
+
       <pre
-        v-if="selected.id === 'claudeCode'"
-        class="m-0 overflow-x-auto rounded-md bg-background p-3 font-mono text-xs"
-        data-testid="mcp-claude-code-command"
-        >{{ CLAUDE_CODE_COMMAND }}</pre>
+        v-if="plan.code"
+        class="m-0 max-h-48 overflow-auto rounded-md bg-background p-3 font-mono text-xs"
+        data-testid="mcp-setup-code"
+        >{{ plan.code }}</pre>
 
       <ol
+        v-if="plan.steps.length"
         class="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground"
       >
-        <li v-for="step in STEP_KEYS" :key="step">
-          {{ $t(`mcpSettings.assistants.${selected.id}.${step}`) }}
+        <li v-for="step in plan.steps" :key="step">
+          {{ $t(step) }}
         </li>
       </ol>
 
-      <p v-if="selected.showFallback" class="m-0 text-xs text-muted-foreground">
+      <Button
+        v-if="plan.cloudLink"
+        as="a"
+        variant="secondary"
+        class="self-start"
+        :href="plan.cloudLink"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-testid="mcp-assistant-cloud-link"
+      >
+        {{ $t('mcpSettings.local.steps.connectCloud') }}
+        <i class="icon-[lucide--external-link]" aria-hidden="true" />
+      </Button>
+
+      <p v-if="plan.showFallback" class="m-0 text-xs text-muted-foreground">
         {{ $t('mcpSettings.cloud.fallback') }}
       </p>
     </Card>
@@ -133,22 +159,31 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed, ref } from 'vue'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
+import { LOCAL_MCP_INSTALL_COMMAND } from '@/platform/localMcp/localMcpClients'
+import type { LocalMcpTools } from '@/platform/localMcp/localMcpClients'
 import {
-  CLAUDE_CODE_COMMAND,
   CLOUD_MCP_URL,
   MCP_ASSISTANTS,
 } from '@/platform/mcpSettings/mcpAssistants'
 import type { McpAssistantId } from '@/platform/mcpSettings/mcpAssistants'
+import { getMcpSetupPlan } from '@/platform/mcpSettings/mcpSetupPlans'
+import type { McpTargets } from '@/platform/mcpSettings/mcpSetupPlans'
 
-const { showHeading = false } = defineProps<{ showHeading?: boolean }>()
-
-const STEP_KEYS = ['step1', 'step2', 'step3'] as const
+const {
+  targets,
+  address,
+  tools,
+  needsInstall = false,
+} = defineProps<{
+  targets: McpTargets
+  address?: string
+  tools?: LocalMcpTools
+  needsInstall?: boolean
+}>()
 
 const selectedId = ref<McpAssistantId>('claude')
-const selected = computed(
-  () =>
-    MCP_ASSISTANTS.find((assistant) => assistant.id === selectedId.value) ??
-    MCP_ASSISTANTS[0],
+const plan = computed(() =>
+  getMcpSetupPlan(selectedId.value, targets, { address, tools }),
 )
 
 const { copyToClipboard } = useCopyToClipboard()

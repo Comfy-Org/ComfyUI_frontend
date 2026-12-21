@@ -8022,7 +8022,6 @@
     "title": "AI assistants (MCP)",
     "description": "Let assistants like Claude, ChatGPT or Cursor run your workflows.",
     "local": {
-      "heading": "This computer",
       "toggle": "Let AI assistants use this ComfyUI",
       "statusLabel": "Status",
       "status": {
@@ -8031,11 +8030,32 @@
         "unreachable": "ComfyUI isn't reachable",
         "off": "Off"
       },
-      "setUp": "Set up",
-      "addAnother": "Add another app"
+      "targetsLabel": "Assistants can use",
+      "targets": {
+        "both": "This computer and Comfy Cloud",
+        "local": "This computer only",
+        "cloud": "Comfy Cloud only"
+      },
+      "steps": {
+        "copyConfig": "Copy config",
+        "copyCommands": "Copy commands",
+        "installFirst": "First, install Comfy MCP on this computer:",
+        "claudePaste": "In Claude, open Settings > Developer > Edit config and paste it.",
+        "claudeRestart": "Restart Claude.",
+        "claudeCloud": "For Comfy Cloud, connect it in Claude and sign in with Comfy.",
+        "connectCloud": "Connect Comfy Cloud in Claude",
+        "terminalRun": "Run this in your terminal.",
+        "terminalMcp": "In Claude Code, type /mcp.",
+        "cursorPaste": "Paste it into ~/.cursor/mcp.json.",
+        "otherPaste": "Add these servers in your assistant's MCP settings.",
+        "restart": "Restart your assistant.",
+        "signIn": "Sign in with your Comfy account when asked.",
+        "tryIt": "Ask your assistant to run a workflow.",
+        "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not this computer.",
+        "chatgptNoLocal": "ChatGPT can't use this computer. Choose Comfy Cloud above, or another assistant."
+      }
     },
     "cloud": {
-      "heading": "Comfy Cloud",
       "description": "Runs on Comfy Cloud and uses your credits. Your assistant asks you to sign in with Comfy.",
       "address": "Server address",
       "copy": "Copy",
