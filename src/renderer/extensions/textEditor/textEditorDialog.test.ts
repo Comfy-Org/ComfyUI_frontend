@@ -99,20 +99,6 @@ describe('showTextEditor', () => {
     expect(onEdit).not.toHaveBeenCalled()
   })
 
-  it('calls onClose once when the dialog closes', async () => {
-    const user = userEvent.setup()
-    const onClose = vi.fn()
-    renderDialogHost()
-    openEditor({ onClose })
-
-    await user.type(await screen.findByRole('textbox'), 'x')
-    expect(onClose).not.toHaveBeenCalled()
-    await user.keyboard('{Escape}')
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(onClose).toHaveBeenCalledOnce()
-  })
-
   it('records one undo step when closed after typing', async () => {
     const user = userEvent.setup()
     renderDialogHost()

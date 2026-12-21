@@ -143,7 +143,7 @@ let closeFocusView: (() => void) | undefined
 
 function openFocusView({ node, widget }: PromptPanelTarget) {
   const state = getWidgetState(node, widget)
-  const commitEdit = beginWidgetEdit(node, widget)
+  const commitEdit = beginWidgetEdit(widget)
   closeFocusView = showTextEditor({
     readText: () =>
       String(getWidgetState(node, widget)?.value ?? widget.value ?? ''),

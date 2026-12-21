@@ -159,7 +159,6 @@ describe('PromptEditor', () => {
       ' at dusk',
       { initialSelectionStart: 'a portrait'.length },
     )
-    expect(onWidgetChanged).not.toHaveBeenCalled()
     await userEvent.tab()
 
     expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(

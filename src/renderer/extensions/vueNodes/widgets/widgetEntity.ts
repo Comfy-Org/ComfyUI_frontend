@@ -17,6 +17,7 @@ import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual } from 'es-toolkit'
 import { getActivePinia } from 'pinia'
 import type { Pinia } from 'pinia'
@@ -33,11 +34,8 @@ import {
 import type { SafeControlWidget } from '@/core/graph/widgets/controlWidget'
 import { resolveDynamicInputSpec } from '@/core/graph/widgets/dynamicInputSpec'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  callNodeHook,
-  notifyWidgetEditCommitted,
-  notifyWidgetValueChanged,
-} from '@/lib/litegraph/src/widgets/BaseWidget'
+import { notifyWidgetValueChanged } from '@/lib/litegraph/src/widgets/BaseWidget'
+import type { WidgetChangeHook } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { useApp } from '@/scripts/appInstance'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
@@ -334,57 +332,86 @@ function normalizeWidgetValue(value: unknown): WidgetValue {
   return undefined
 }
 
+const reportedHookFailures = new WeakMap<LGraphNode, Set<WidgetChangeHook>>()
+
+/** Runs an extension's widget-change hook, reporting its first failure per node and hook instead of throwing. */
+function callNodeHook(
+  hook: WidgetChangeHook,
+  node: LGraphNode,
+  call: () => void,
+) {
+  try {
+    call()
+  } catch (error) {
+    const reported = reportedHookFailures.get(node) ?? new Set()
+    if (reported.has(hook)) {
+      console.error(error)
+      return
+    }
+    reportedHookFailures.set(node, reported.add(hook))
+    reportError(error, {
+      surface: 'graph',
+      errorType: 'failure_invoking_widget_change_hook',
+      context: { hook, nodeType: node.type },
+    })
+  }
+}
+
+function callNodeHookExceptCallback(
+  hook: WidgetChangeHook,
+  node: LGraphNode,
+  call: () => void,
+) {
+  if (hook !== 'callback') callNodeHook(hook, node, call)
+}
+
 interface EditSession {
-  startValue: unknown
   editors: number
-  writtenTo: { node: LGraphNode; widget: IBaseWidget }
+  pending?: { oldValue: unknown; node: LGraphNode; widget: IBaseWidget }
 }
 
 const editSessions = new Map<WidgetId | IBaseWidget, EditSession>()
 
-const editKey = (widget: IBaseWidget) => widget.widgetId ?? widget
+function editKey(widget: IBaseWidget) {
+  return widget.widgetId ?? widget
+}
 
 export type CommitWidgetEdit = (options?: { keepEditing?: boolean }) => void
 
-/**
- * Starts one editor's text edit: until every editor commits, writes only fire
- * the callback. The returned commit reports the edit once, if it changed the
- * value, to the widget that took the latest write, and does nothing after the
- * editor has finished.
- */
-export function beginWidgetEdit(
-  node: LGraphNode,
-  widget: IBaseWidget,
-): CommitWidgetEdit {
+/** Holds a text edit's report until every editor commits; the commit reports the edit's own writes once. */
+export function beginWidgetEdit(widget: IBaseWidget): CommitWidgetEdit {
   const key = editKey(widget)
-  const session = editSessions.get(key) ?? {
-    startValue: widget.value,
-    editors: 0,
-    writtenTo: { node, widget },
-  }
+  const session = editSessions.get(key) ?? { editors: 0 }
   session.editors++
   editSessions.set(key, session)
   let isFinished = false
   return ({ keepEditing = false } = {}) => {
     if (isFinished) return
-    const { node: target, widget: written } = session.writtenTo
-    const oldValue = session.startValue
-    session.startValue = written.value
+    const { pending } = session
+    session.pending = undefined
     if (!keepEditing) {
       isFinished = true
       if (--session.editors === 0) editSessions.delete(key)
     }
-    if (target.graph && !isEqual(written.value, oldValue))
-      notifyWidgetEditCommitted(written, written.value, oldValue, target)
+    if (!pending?.node.graph) return
+    const { oldValue, node, widget: written } = pending
+    if (isEqual(written.value, oldValue)) return
+    notifyWidgetValueChanged(
+      written,
+      written.value,
+      oldValue,
+      { node },
+      callNodeHookExceptCallback,
+    )
   }
 }
 
 export function beginWidgetValueEdit(id: WidgetId): CommitWidgetEdit {
   const live = widgetLive(id)
-  return live ? beginWidgetEdit(live.node, live.widget) : () => {}
+  return live ? beginWidgetEdit(live.widget) : () => {}
 }
 
-/** Reports a UI write; an unchanged or still-edited value only fires the callback. */
+/** Reports a UI write as the canvas does; an unchanged or still-edited value only fires the callback. */
 export function reportWidgetWrite(
   node: LGraphNode,
   widget: IBaseWidget,
@@ -393,7 +420,10 @@ export function reportWidgetWrite(
 ): void {
   const canvas = useApp().canvas
   const session = editSessions.get(editKey(widget))
-  if (session) session.writtenTo = { node, widget }
+  if (session) {
+    const editStart = session.pending ? session.pending.oldValue : oldValue
+    session.pending = { oldValue: editStart, node, widget }
+  }
   if (session || isEqual(value, oldValue)) {
     callNodeHook('callback', node, () =>
       widget.callback?.(widget.value, canvas, node, undefined, undefined),

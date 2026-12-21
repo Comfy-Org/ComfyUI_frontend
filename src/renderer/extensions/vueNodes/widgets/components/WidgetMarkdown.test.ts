@@ -1,5 +1,4 @@
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
@@ -9,13 +8,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 
 import WidgetMarkdown from './WidgetMarkdown.vue'
-import { registerTestWidget } from './widgetTestUtils'
+import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))
 
@@ -273,32 +271,19 @@ describe('WidgetMarkdown Dual Mode Display', () => {
     })
 
     it('reports an edit to the node once, when the editor closes', async () => {
-      const graph = new LGraph()
-      vi.mocked(app).rootGraph = graph
-      const node = new LGraphNode('Note')
-      node.addWidget('text', 'notes', '# A', () => {})
-      const onWidgetChanged = vi.fn()
-      node.onWidgetChanged = onWidgetChanged
-      graph.add(node)
-      const id = widgetId(graph.id, node.id, 'notes')
-      const { container } = renderComponent(id, '# A', (value) =>
+      const { id, reported } = registerLiveWidget(app)
+      const { container } = renderComponent(id, 'a', (value) =>
         setWidgetValue(id, String(value)),
       )
 
       await dblClickToEdit(container)
       const textarea = screen.getByRole('textbox')
       await fireEvent.focus(textarea)
-      await fireEvent.update(textarea, '# AB')
-      await fireEvent.update(textarea, '# ABC')
-      expect(onWidgetChanged).not.toHaveBeenCalled()
+      await fireEvent.update(textarea, 'ab')
+      await fireEvent.update(textarea, 'abc')
       await blurTextarea()
 
-      expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
-        'notes',
-        '# ABC',
-        '# A',
-        expect.anything(),
-      )
+      expect(reported()).toEqual([['prompt', 'abc', 'a']])
     })
 
     it('renders updated HTML after value change and blur', async () => {

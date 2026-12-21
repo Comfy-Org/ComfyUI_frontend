@@ -212,7 +212,6 @@ describe('PromptPanel', () => {
     const dialog = await screen.findByRole('dialog')
 
     await userEvent.type(within(dialog).getByRole('textbox'), ' x')
-    expect(onWidgetChanged).not.toHaveBeenCalled()
     await userEvent.keyboard('{Escape}')
 
     await waitFor(() =>

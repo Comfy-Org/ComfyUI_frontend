@@ -1,19 +1,21 @@
 import Input from '@comfyorg/design-system/input/Input'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
 
 import WidgetInputText from './WidgetInputText.vue'
-import { registerTestWidget } from './widgetTestUtils'
+import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
 
 vi.mock(import('@/scripts/app'))
+
+function pressEnter(input: HTMLElement, init: KeyboardEventInit = {}) {
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...init }))
+}
 
 describe('WidgetInputText Value Binding', () => {
   const createInputTextWidget = (
@@ -135,87 +137,57 @@ describe('WidgetInputText Value Binding', () => {
     })
   })
 
-  it('reports typing to the node once, when the input loses focus', async () => {
-    const graph = new LGraph()
-    vi.mocked(app).rootGraph = graph
-    const node = new LGraphNode('Prompt')
-    node.addWidget('text', 'prompt', 'a', () => {})
-    const onWidgetChanged = vi.fn()
-    node.onWidgetChanged = onWidgetChanged
-    graph.add(node)
-    const id = widgetId(graph.id, node.id, 'prompt')
-    renderComponent(id, 'a', {
-      'onUpdate:modelValue': (value: string) => setWidgetValue(id, value),
+  async function typeIntoLiveInput() {
+    const live = registerLiveWidget(app)
+    const { unmount } = renderComponent(live.id, 'a', {
+      'onUpdate:modelValue': (value: string) => setWidgetValue(live.id, value),
     })
-
     const input = screen.getByRole('textbox')
     await fireEvent.focus(input)
     await fireEvent.update(input, 'ab')
     await fireEvent.update(input, 'abc')
-    expect(onWidgetChanged).not.toHaveBeenCalled()
-    await fireEvent.blur(input)
+    return { ...live, input, unmount }
+  }
 
-    expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
-      'prompt',
-      'abc',
-      'a',
-      expect.anything(),
-    )
-  })
-
-  it('reports an edit still in progress when the input is removed', async () => {
-    const graph = new LGraph()
-    vi.mocked(app).rootGraph = graph
-    const node = new LGraphNode('Prompt')
-    node.addWidget('text', 'prompt', 'a', () => {})
-    const onWidgetChanged = vi.fn()
-    node.onWidgetChanged = onWidgetChanged
-    graph.add(node)
-    const id = widgetId(graph.id, node.id, 'prompt')
-    const { unmount } = renderComponent(id, 'a', {
-      'onUpdate:modelValue': (value: string) => setWidgetValue(id, value),
-    })
-
-    const input = screen.getByRole('textbox')
-    await fireEvent.focus(input)
-    await fireEvent.update(input, 'ab')
-    unmount()
-    setWidgetValue(id, 'abc')
-
-    expect(onWidgetChanged.mock.calls.map((call) => call.slice(0, 3))).toEqual([
-      ['prompt', 'ab', 'a'],
-      ['prompt', 'abc', 'ab'],
-    ])
-  })
+  type TypedInput = Awaited<ReturnType<typeof typeIntoLiveInput>>
 
   it.for([
-    ['an IME composition', { isComposing: true }],
-    ['a Safari IME conversion', { keyCode: 229 }],
-  ] as const)(
-    'does not commit on an Enter that confirms %s',
-    async ([, imeEnter]) => {
-      const graph = new LGraph()
-      vi.mocked(app).rootGraph = graph
-      const node = new LGraphNode('Prompt')
-      node.addWidget('text', 'prompt', 'a', () => {})
-      const onWidgetChanged = vi.fn()
-      node.onWidgetChanged = onWidgetChanged
-      graph.add(node)
-      const id = widgetId(graph.id, node.id, 'prompt')
-      renderComponent(id, 'a', {
-        'onUpdate:modelValue': (value: string) => setWidgetValue(id, value),
-      })
+    {
+      when: 'the input loses focus',
+      commit: ({ input }: TypedInput) => fireEvent.blur(input),
+      reports: 1,
+    },
+    {
+      when: 'the input is removed',
+      commit: ({ unmount }: TypedInput) => unmount(),
+      reports: 1,
+    },
+    {
+      when: 'Enter is pressed',
+      commit: ({ input }: TypedInput) => pressEnter(input),
+      reports: 1,
+    },
+    {
+      when: 'Enter confirms an IME composition',
+      commit: ({ input }: TypedInput) =>
+        pressEnter(input, { isComposing: true }),
+      reports: 0,
+    },
+    {
+      when: 'Enter confirms a Safari IME conversion',
+      commit: ({ input }: TypedInput) => pressEnter(input, { keyCode: 229 }),
+      reports: 0,
+    },
+  ])(
+    'reports typing to the node $reports time(s) when $when',
+    async ({ commit, reports }) => {
+      const typed = await typeIntoLiveInput()
 
-      const input = screen.getByRole('textbox')
-      await fireEvent.focus(input)
-      await fireEvent.update(input, 'ab')
-      input.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', ...imeEnter }),
+      await commit(typed)
+
+      expect(typed.reported()).toEqual(
+        Array(reports).fill(['prompt', 'abc', 'a']),
       )
-      expect(onWidgetChanged).not.toHaveBeenCalled()
-      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
-
-      expect(onWidgetChanged).toHaveBeenCalledOnce()
     },
   )
 

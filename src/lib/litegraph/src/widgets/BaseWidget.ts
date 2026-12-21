@@ -20,7 +20,6 @@ import type {
   PointTuple as Point,
   SizeTuple as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { reactive } from 'vue'
 
 import { t } from '@/i18n'
@@ -133,87 +132,31 @@ export function extensionValue<T>(value: T): T | null | undefined {
   return value
 }
 
-type WidgetChangeHook = 'callback' | 'setProperty' | 'onWidgetChanged'
+export type WidgetChangeHook = 'callback' | 'setProperty' | 'onWidgetChanged'
 
-type HookRunner = (
-  hook: WidgetChangeHook,
-  node: LGraphNode,
+function propagateHookFailure(
+  _hook: WidgetChangeHook,
+  _node: LGraphNode,
   call: () => void,
-) => void
-
-const propagateHookFailure: HookRunner = (_hook, _node, call) => call()
-
-const reportedHookFailures = new WeakMap<LGraphNode, Set<WidgetChangeHook>>()
-
-/** Runs an extension's widget-change hook so that its failure is reported once per node and hook, not thrown into the write. */
-export const callNodeHook: HookRunner = (hook, node, call) => {
-  try {
-    call()
-  } catch (error) {
-    const reported = reportedHookFailures.get(node) ?? new Set()
-    if (reported.has(hook)) {
-      console.error(error)
-      return
-    }
-    reportedHookFailures.set(node, reported.add(hook))
-    reportError(error, {
-      surface: 'graph',
-      errorType: 'failure_invoking_widget_change_hook',
-      context: { hook, nodeType: node.type },
-    })
-  }
+) {
+  call()
 }
 
-/**
- * Reports a widget value that has just changed, as the canvas does: syncs the
- * bound property, calls the widget callback and the node's `onWidgetChanged`,
- * and bumps the graph version. A failing hook throws to the caller unless
- * `runHook` contains it.
- */
+/** Reports a changed value as the canvas does; `runHook` decides what a failing extension hook does. */
 export function notifyWidgetValueChanged(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
   oldValue: unknown,
   { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point },
-  runHook: HookRunner = propagateHookFailure,
+  runHook = propagateHookFailure,
 ): void {
-  syncBoundProperty(widget, value, node, runHook)
-  runHook('callback', node, () =>
-    widget.callback?.(widget.value, canvas, node, pos, e),
-  )
-  reportChangeToNode(widget, value, oldValue, node, runHook)
-}
-
-/** Reports a committed edit whose callback already ran on each input. */
-export function notifyWidgetEditCommitted(
-  widget: IBaseWidget,
-  value: IBaseWidget['value'],
-  oldValue: unknown,
-  node: LGraphNode,
-): void {
-  syncBoundProperty(widget, value, node, callNodeHook)
-  reportChangeToNode(widget, value, oldValue, node, callNodeHook)
-}
-
-function syncBoundProperty(
-  widget: IBaseWidget,
-  value: IBaseWidget['value'],
-  node: LGraphNode,
-  runHook: HookRunner,
-) {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
     runHook('setProperty', node, () => node.setProperty(property, value))
   }
-}
-
-function reportChangeToNode(
-  widget: IBaseWidget,
-  value: IBaseWidget['value'],
-  oldValue: unknown,
-  node: LGraphNode,
-  runHook: HookRunner,
-) {
+  runHook('callback', node, () =>
+    widget.callback?.(widget.value, canvas, node, pos, e),
+  )
   runHook('onWidgetChanged', node, () =>
     node.onWidgetChanged?.(
       extensionValue(widget.name) ?? '',

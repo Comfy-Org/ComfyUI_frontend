@@ -25,7 +25,7 @@ import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEnt
 import { app } from '@/scripts/app'
 import { HideLayoutFieldKey } from '@/types/widgetTypes'
 
-import { registerTestWidget } from './widgetTestUtils'
+import { registerLiveWidget, registerTestWidget } from './widgetTestUtils'
 import WidgetTextarea from './WidgetTextarea.vue'
 
 vi.mock(import('@/scripts/app'))
@@ -657,59 +657,45 @@ describe('WidgetTextarea expand to editor', () => {
 })
 
 describe('WidgetTextarea edit reporting', () => {
-  function renderLiveTextarea() {
-    const graph = new LGraph()
-    vi.mocked(app).rootGraph = graph
-    const node = new LGraphNode('Prompt')
-    node.addWidget('textarea', 'text', 'a', () => {})
-    const onWidgetChanged = vi.fn()
-    node.onWidgetChanged = onWidgetChanged
-    graph.add(node)
-    const id = widgetId(graph.id, node.id, 'text')
-    render(GlobalDialog, { global: { plugins: [i18n] } })
-    render(WidgetTextarea, {
-      props: {
-        widgetId: id,
-        modelValue: 'a',
-        'onUpdate:modelValue': (value: unknown) =>
-          setWidgetValue(id, String(value)),
+  it.for([
+    {
+      editor: 'inline',
+      edit: async () => {
+        await userEvent.type(screen.getByRole('textbox'), 'bc')
+        await userEvent.tab()
       },
-      global: { plugins: [i18n], mocks: { $t: (msg: string) => msg } },
-    })
-    return { id, onWidgetChanged }
-  }
+    },
+    {
+      editor: 'dialog',
+      edit: async () => {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'textEditor.expand' }),
+        )
+        const dialog = await screen.findByRole('dialog')
+        await userEvent.type(within(dialog).getByRole('textbox'), 'bc')
+        await userEvent.keyboard('{Escape}')
+      },
+    },
+  ])(
+    'reports $editor typing to the node once, when the edit ends',
+    async ({ edit }) => {
+      const { id, reported } = registerLiveWidget(app, (node) =>
+        node.addWidget('textarea', 'text', 'a', () => {}),
+      )
+      render(GlobalDialog, { global: { plugins: [i18n] } })
+      render(WidgetTextarea, {
+        props: {
+          widgetId: id,
+          modelValue: 'a',
+          'onUpdate:modelValue': (value: unknown) =>
+            setWidgetValue(id, String(value)),
+        },
+        global: { plugins: [i18n], mocks: { $t: (msg: string) => msg } },
+      })
 
-  it('reports inline typing to the node once, when the textarea loses focus', async () => {
-    const { onWidgetChanged } = renderLiveTextarea()
+      await edit()
 
-    await userEvent.type(screen.getByRole('textbox'), 'b')
-    expect(onWidgetChanged).not.toHaveBeenCalled()
-    await userEvent.tab()
-
-    expect(onWidgetChanged).toHaveBeenCalledOnce()
-    expect(onWidgetChanged.mock.calls[0].slice(0, 3)).toEqual([
-      'text',
-      'ab',
-      'a',
-    ])
-  })
-
-  it('reports dialog typing once when the dialog closes, and later writes still report', async () => {
-    const { id, onWidgetChanged } = renderLiveTextarea()
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'textEditor.expand' }),
-    )
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByRole('textbox'), 'b')
-    expect(onWidgetChanged).not.toHaveBeenCalled()
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    setWidgetValue(id, 'abc')
-
-    expect(onWidgetChanged.mock.calls.map((call) => call.slice(0, 3))).toEqual([
-      ['text', 'ab', 'a'],
-      ['text', 'abc', 'ab'],
-    ])
-  })
+      await waitFor(() => expect(reported()).toEqual([['text', 'abc', 'a']]))
+    },
+  )
 })

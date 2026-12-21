@@ -57,9 +57,7 @@ const textareaAttributes = computed(() =>
   getWidgetTextareaAttributes(target.node, target.widget),
 )
 
-const editSession = useWidgetEditSession(() =>
-  beginWidgetEdit(target.node, target.widget),
-)
+const editSession = useWidgetEditSession(() => beginWidgetEdit(target.widget))
 
 let isEdited = false
 
