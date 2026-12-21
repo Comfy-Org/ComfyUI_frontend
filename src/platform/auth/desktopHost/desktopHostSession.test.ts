@@ -126,7 +126,7 @@ describe('desktopHostSession', () => {
     await startDesktopHostSession(bridge)
     reportDesktopHostWorkspaceTokenRefused('host-token')
 
-    push({ ...SIGNED_IN, workspaceId: 'ws-2' } as DesktopHostAuthState)
+    push({ ...SIGNED_IN, workspaceId: 'ws-2' })
     await desktopHostWorkspaceToken('ws-2')
 
     expect(bridge.getWorkspaceToken).toHaveBeenCalledExactlyOnceWith('ws-2')
