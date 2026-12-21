@@ -147,15 +147,15 @@ describe('openModalSource', () => {
   it.for([
     {
       markup: '<div role="dialog" aria-modal="true"></div>',
-      source: 'aria_modal'
+      source: 'aria_modal',
     },
     {
       markup: '<div role="dialog" data-state="open"></div>',
-      source: 'reka_dialog'
+      source: 'reka_dialog',
     },
     { markup: '<dialog open></dialog>', source: 'native_dialog' },
     { markup: '<div class="comfy-modal"></div>', source: 'legacy_modal' },
-    { markup: '', source: null }
+    { markup: '', source: null },
   ])('reports $source for "$markup"', ({ markup, source }) => {
     document.body.innerHTML = markup
 

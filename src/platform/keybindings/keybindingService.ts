@@ -42,7 +42,7 @@ function reportDegradedRestore(
 const SAVE_COMMAND_IDS = new Set([
   'Comfy.SaveWorkflow',
   'Comfy.SaveWorkflowAs',
-  'Comfy.ExportWorkflow'
+  'Comfy.ExportWorkflow',
 ])
 
 /**
@@ -56,7 +56,7 @@ function reportBlockedSave(commandId: string, source: ModalSource) {
     level: 'warning',
     sentryMode: 'never',
     logToConsole: false,
-    tags: { command_id: commandId, modal_source: source }
+    tags: { command_id: commandId, modal_source: source },
   })
 }
 

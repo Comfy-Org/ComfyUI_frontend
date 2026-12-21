@@ -27,7 +27,7 @@ function createTestDialogInstance(
 }
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => ({
@@ -270,7 +270,7 @@ describe('keybindingService - dialog gate', () => {
 
   it('reports a save shortcut blocked by a managed dialog', async () => {
     useDialogStore().dialogStack.push(
-      createTestDialogInstance('templates-dialog')
+      createTestDialogInstance('templates-dialog'),
     )
 
     const event = createKeyboardEvent('s', document.body, { ctrlKey: true })
@@ -282,7 +282,10 @@ describe('keybindingService - dialog gate', () => {
       level: 'warning',
       sentryMode: 'never',
       logToConsole: false,
-      tags: { command_id: 'Comfy.SaveWorkflow', modal_source: 'managed_dialog' }
+      tags: {
+        command_id: 'Comfy.SaveWorkflow',
+        modal_source: 'managed_dialog',
+      },
     })
   })
 
@@ -299,8 +302,11 @@ describe('keybindingService - dialog gate', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         expect.any(Error),
         expect.objectContaining({
-          tags: { command_id: 'Comfy.SaveWorkflow', modal_source: 'aria_modal' }
-        })
+          tags: {
+            command_id: 'Comfy.SaveWorkflow',
+            modal_source: 'aria_modal',
+          },
+        }),
       )
     } finally {
       document.body.removeChild(dialog)
@@ -309,7 +315,7 @@ describe('keybindingService - dialog gate', () => {
 
   it('does not report a blocked shortcut that is not a save', async () => {
     useDialogStore().dialogStack.push(
-      createTestDialogInstance('templates-dialog')
+      createTestDialogInstance('templates-dialog'),
     )
 
     await keybindingService.keybindHandler(createKeyboardEvent('w'))

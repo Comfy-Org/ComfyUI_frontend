@@ -89,7 +89,7 @@ export type ModalSource =
 /** Which kind of modal is open, or `null` when none is. `except` leaves out one dialog, such as the one that is closing. */
 export function openModalSource(
   managedDialogCount: number,
-  except?: Element
+  except?: Element,
 ): ModalSource | null {
   if (managedDialogCount > 0) return 'managed_dialog'
   if (hasVisibleAriaModal(except)) return 'aria_modal'
