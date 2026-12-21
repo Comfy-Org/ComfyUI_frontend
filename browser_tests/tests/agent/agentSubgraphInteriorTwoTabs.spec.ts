@@ -27,7 +27,7 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
-/** Interior node ids from the seed; any other interior node was added by a tab. */
+/** Document ids of the seed's interior nodes; any other interior node was added by a tab. */
 const SEED_INTERIOR_IDS = subgraphWorkflow.definitions.subgraphs[0].nodes.map(
   (node) => String(node.id),
 )
@@ -69,7 +69,8 @@ function documentShape(host: HostDoc): InteriorShape {
   }
 }
 
-function canvasShape(page: Page): Promise<InteriorShape> {
+/** `seedIds` are the tab's live ids for the seed's interior nodes (live ids can differ from document ids). */
+function canvasShape(page: Page, seedIds: string[]): Promise<InteriorShape> {
   return page.evaluate((seedIds) => {
     const graph = window.app!.canvas.graph!
     const labelOf = new Map<string, string>(
@@ -90,7 +91,7 @@ function canvasShape(page: Page): Promise<InteriorShape> {
         )
         .sort(),
     }
-  }, SEED_INTERIOR_IDS)
+  }, seedIds)
 }
 
 function rejectedHumanOps(tab: Tab) {
@@ -135,6 +136,7 @@ interface Tab {
   page: Page
   socket: AgentFollowerHostSocket
   nodes: VueNodeHelpers
+  seedIds: string[]
 }
 
 async function openTwoTabs(
@@ -182,7 +184,10 @@ async function openTwoTabs(
     await expect(nodes.getNodeLocator(HOST_ID)).toBeVisible()
     await nodes.enterSubgraph(HOST_ID)
     await expect(nodes.getNodeLocator(INTERIOR_ID)).toBeVisible()
-    tabs.push({ page, socket, nodes })
+    const seedIds = await page.evaluate(() =>
+      window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
+    )
+    tabs.push({ page, socket, nodes, seedIds })
   }
   return {
     tabs: [tabs[0], tabs[1]],
@@ -202,13 +207,13 @@ function drain(tab: Tab): WireOpEnvelope[] {
 
 /** Keeps judging both tabs, oldest tab first, until each canvas shows the document's interior. */
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
-  for (const { page } of tabs)
+  for (const { page, seedIds } of tabs)
     await expect
       .poll(
         async () => {
           for (const tab of tabs) drain(tab)
           const doc = documentShape(host)
-          const canvas = await canvasShape(page)
+          const canvas = await canvasShape(page, seedIds)
           return JSON.stringify(doc) === JSON.stringify(canvas)
             ? 'converged'
             : { doc, canvas }
