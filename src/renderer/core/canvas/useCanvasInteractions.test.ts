@@ -337,5 +337,68 @@ describe('useCanvasInteractions', () => {
 
       document.body.removeChild(captureElement)
     })
+
+    const alwaysScrollArea =
+      '<div data-capture-wheel="always"><div data-wheel-target></div></div>'
+
+    it.for([
+      {
+        name: 'keeps vertical wheel inside an unfocused "always" element',
+        markup: alwaysScrollArea,
+        ctrlKey: false,
+        deltaX: 0,
+        deltaY: 30,
+        forwarded: false,
+      },
+      {
+        name: 'forwards ctrl+wheel from an unfocused "always" element',
+        markup: alwaysScrollArea,
+        ctrlKey: true,
+        deltaX: 0,
+        deltaY: 30,
+        forwarded: true,
+      },
+      {
+        name: 'forwards horizontal-dominant wheel from an "always" element',
+        markup: alwaysScrollArea,
+        ctrlKey: false,
+        deltaX: 30,
+        deltaY: 5,
+        forwarded: true,
+      },
+      {
+        name: 'forwards wheel from an unfocused "true" element nested in an "always" element',
+        markup:
+          '<div data-capture-wheel="always"><div data-capture-wheel="true"><div data-wheel-target></div></div></div>',
+        ctrlKey: false,
+        deltaX: 0,
+        deltaY: 30,
+        forwarded: true,
+      },
+    ])('$name', ({ markup, ctrlKey, deltaX, deltaY, forwarded }) => {
+      const { get } = useSettingStore()
+      vi.mocked(get).mockReturnValue('legacy')
+
+      const captureElement = document.createElement('div')
+      captureElement.innerHTML = markup
+      document.body.appendChild(captureElement)
+
+      const { handleWheel } = useCanvasInteractions()
+      const mockEvent = createMockWheelEvent(ctrlKey, false, deltaX, deltaY)
+      Object.defineProperty(mockEvent, 'target', {
+        value: captureElement.querySelector('[data-wheel-target]'),
+      })
+
+      handleWheel(mockEvent)
+
+      expect(vi.mocked(mockEvent.preventDefault).mock.calls.length > 0).toBe(
+        forwarded,
+      )
+      expect(vi.mocked(canvasElement.dispatchEvent).mock.calls.length > 0).toBe(
+        forwarded,
+      )
+
+      document.body.removeChild(captureElement)
+    })
   })
 })
