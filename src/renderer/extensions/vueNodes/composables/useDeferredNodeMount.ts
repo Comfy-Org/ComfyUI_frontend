@@ -4,6 +4,7 @@ import type { Ref } from 'vue'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 interface DeferredNodeMountOptions {
+  graphKey: Ref<string | undefined>
   nodeIds: Ref<readonly NodeId[]>
   isLowQuality: Ref<boolean>
   keptNodeIds: Ref<ReadonlySet<NodeId>>
@@ -13,6 +14,7 @@ interface DeferredNodeMountOptions {
 
 /** Leaving low-quality rendering mounts only visible never-mounted nodes; the rest mount when they scroll into view. */
 export function useDeferredNodeMount({
+  graphKey,
   nodeIds,
   isLowQuality,
   keptNodeIds,
@@ -27,6 +29,15 @@ export function useDeferredNodeMount({
       ? keptNodeIds.value.has(nodeId)
       : !deferredNodeIds.has(nodeId)
   }
+
+  watch(
+    graphKey,
+    () => {
+      everMountedNodeIds = new Set()
+      deferredNodeIds.clear()
+    },
+    { flush: 'sync' }
+  )
 
   watch(
     isLowQuality,
@@ -49,7 +60,7 @@ export function useDeferredNodeMount({
   })
 
   watch(
-    [nodeIds, isLowQuality, () => deferredNodeIds.size, keptNodeIds],
+    [nodeIds, graphKey, isLowQuality, () => deferredNodeIds.size, keptNodeIds],
     ([ids]) => {
       const present = new Set(ids)
       for (const id of deferredNodeIds) {

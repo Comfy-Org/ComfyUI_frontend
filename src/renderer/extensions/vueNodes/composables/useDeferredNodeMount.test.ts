@@ -14,6 +14,7 @@ function setup({
   lowQuality: boolean
   inView: NodeId[]
 }) {
+  const graphKey = ref<string | undefined>('graph-a')
   const nodeIds = ref(ids('a', 'b', 'c'))
   const isLowQuality = ref(lowQuality)
   const view = ref(inView)
@@ -21,6 +22,7 @@ function setup({
   onTestFinished(() => scope.stop())
   const { isNodeMounted } = scope.run(() =>
     useDeferredNodeMount({
+      graphKey,
       nodeIds,
       isLowQuality,
       keptNodeIds: ref(new Set(ids('c'))),
@@ -29,7 +31,7 @@ function setup({
     })
   )!
   const mounted = () => nodeIds.value.filter(isNodeMounted)
-  return { nodeIds, isLowQuality, view, mounted }
+  return { graphKey, nodeIds, isLowQuality, view, mounted }
 }
 
 describe('useDeferredNodeMount', () => {
@@ -67,6 +69,38 @@ describe('useDeferredNodeMount', () => {
 
     isLowQuality.value = false
     expect(mounted()).toEqual(ids('a', 'c'))
+  })
+
+  it('does not carry mount history into another graph that reuses node ids', async () => {
+    const { graphKey, isLowQuality, view, mounted } = setup({
+      lowQuality: false,
+      inView: []
+    })
+    isLowQuality.value = true
+    await nextTick()
+
+    graphKey.value = 'graph-b'
+    await nextTick()
+    isLowQuality.value = false
+
+    expect(mounted()).toEqual(ids('c'))
+    view.value = ids('a')
+    await nextTick()
+    expect(mounted()).toEqual(ids('a', 'c'))
+  })
+
+  it('mounts every node of a graph switched to above the threshold', async () => {
+    const { graphKey, isLowQuality, mounted } = setup({
+      lowQuality: true,
+      inView: []
+    })
+    isLowQuality.value = false
+    expect(mounted()).toEqual(ids('c'))
+
+    graphKey.value = 'graph-b'
+    await nextTick()
+
+    expect(mounted()).toEqual(ids('a', 'b', 'c'))
   })
 
   it('mounts nodes added above the threshold immediately', async () => {

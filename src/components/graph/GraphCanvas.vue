@@ -460,6 +460,12 @@ function isNodeInView(nodeId: NodeId): boolean {
   })
 }
 const { isNodeMounted } = useDeferredNodeMount({
+  graphKey: computed(() => {
+    const { rootGraphId, currentGraph } = canvasStore
+    return rootGraphId && currentGraph
+      ? `${rootGraphId}:${currentGraph.id}`
+      : undefined
+  }),
   nodeIds: computed(() => allNodes.value.map(({ id }) => id)),
   isLowQuality,
   keptNodeIds: detailedNodeIds,
