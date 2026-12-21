@@ -209,6 +209,24 @@ export function agentSubgraphReuseFrames(): {
   return { initial, reuse }
 }
 
+export function agentSubgraphHideFrames(): {
+  initial: HostFrame[]
+  hide: HostFrame
+  show: HostFrame
+} {
+  const host = new HostDoc(
+    AGENT_SUBGRAPH_WORKFLOW_ID,
+    subgraphWorkflow,
+    catalog,
+  )
+  const initial = host.initialSync()
+  const hide = host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {
+    hiddenInputs: ['seed'],
+  })
+  const show = host.setDocumentNodeProperties(AGENT_SUBGRAPH_HOST_ID, {})
+  return { initial, hide, show }
+}
+
 export function agentOutOfOrderSubgraphFrames(): HostFrame[] {
   const inner = structuredClone(subgraphWorkflow.definitions.subgraphs[0])
   const innerHost = structuredClone(subgraphWorkflow.nodes[0])
