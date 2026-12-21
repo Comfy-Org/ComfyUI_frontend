@@ -21,6 +21,9 @@
     <LineageNote v-if="!sources.recorded">
       {{ t('assetLineage.help.notCaptured') }}
     </LineageNote>
+    <LineageNote v-else-if="sources.workflowGone && sources.rows.length > 0">
+      {{ t('assetLineage.help.workflowGone') }}
+    </LineageNote>
     <LineageNote v-else-if="sources.partial">
       {{ t('assetLineage.help.partial') }}
     </LineageNote>
@@ -34,29 +37,6 @@
       @open-file="emit('openFile', $event)"
       @open-copies="emit('openCopies', $event)"
     />
-
-    <div
-      v-if="sources.batch.length > 0"
-      role="group"
-      :aria-labelledby="batchLabelId"
-      class="flex flex-col gap-2 border-l border-white/12 pl-3"
-    >
-      <p :id="batchLabelId" class="m-0 text-xs">
-        {{
-          t(
-            'assetLineage.matchesOneOf',
-            { count: sources.batch.length },
-            sources.batch.length,
-          )
-        }}
-      </p>
-      <LineageNote>{{ t('assetLineage.help.batch') }}</LineageNote>
-      <LineageSourceList
-        :rows="sources.batch"
-        @open-file="emit('openFile', $event)"
-        @open-copies="emit('openCopies', $event)"
-      />
-    </div>
 
     <template v-if="sources.uncheckedCount > 0">
       <LineageMissingRow
@@ -78,7 +58,7 @@
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import Badge from '@comfyorg/design-system/badge/Badge'
 import type { LineageInput } from '@comfyorg/ingest-types'
-import { computed, useId } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LineageMissingRow from '@/platform/assets/lineage/LineageMissingRow.vue'
@@ -94,10 +74,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const batchLabelId = useId()
 
 const isEmpty = computed(
-  () =>
-    sources.rows.length + sources.batch.length + sources.uncheckedCount === 0,
+  () => sources.rows.length + sources.uncheckedCount === 0,
 )
 </script>

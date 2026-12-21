@@ -77,7 +77,6 @@ export function readAssetLineage(assetId: string, signal: AbortSignal) {
 
 interface SourcesPage {
   slotRef: string
-  /** Omit to start again from the first record. */
   cursor?: string
   limit: number
 }

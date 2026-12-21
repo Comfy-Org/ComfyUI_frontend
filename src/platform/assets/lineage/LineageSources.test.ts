@@ -5,7 +5,7 @@ import type {
   LineageInput,
 } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
-import { render, screen, within } from '@testing-library/vue'
+import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import type { AxiosResponse } from 'axios'
 import axios from 'axios'
@@ -196,24 +196,37 @@ describe('Sources', () => {
     expect(screen.getByText(help)).toBeInTheDocument()
   })
 
-  it('groups a batch and counts the inputs that were not checked', async () => {
+  it('lists every file of a run whose workflow is gone without claiming a match', async () => {
     renderSources(
       lineage(
         [
           input('a', { state: 'ok', asset_id: 'one', reason: 'graph_removed' }),
           input('b', { state: 'ok', asset_id: 'two', reason: 'graph_removed' }),
-          ...range(28).map((at) =>
-            input(`c${at}`, { reason: 'too_many_inputs' }),
-          ),
         ],
         { stored_graph: 'removed', inputs_complete: false },
       ),
     )
     await screen.findByRole('region', { name: 'Sources' })
-    const batch = screen.getByRole('group', { name: 'Matches 1 of 2 inputs' })
 
-    expect(await within(batch).findByText('one.png')).toBeInTheDocument()
-    expect(await within(batch).findByText('two.png')).toBeInTheDocument()
+    expect(await screen.findByText('one.png')).toBeInTheDocument()
+    expect(await screen.findByText('two.png')).toBeInTheDocument()
+    expect(
+      screen.getByText(/its workflow is gone, so we can't tell which/),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Matches 1 of|same content/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('counts the inputs that were not checked', async () => {
+    renderSources(
+      lineage(
+        range(28).map((at) => input(`c${at}`, { reason: 'too_many_inputs' })),
+        { inputs_complete: false },
+      ),
+    )
+    await screen.findByRole('region', { name: 'Sources' })
+
     expect(screen.getByText('Unavailable')).toBeInTheDocument()
     expect(screen.getByText('28 files')).toBeInTheDocument()
   })
