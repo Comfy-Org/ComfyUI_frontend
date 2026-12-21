@@ -6,7 +6,7 @@ import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promot
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { beginWidgetEdit } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
@@ -21,7 +21,7 @@ describe('useSetWidgetValue', () => {
     node.properties.bound = 20
     const callback = vi.fn()
     const steps = node.addWidget('number', 'steps', 20, callback, {
-      property: 'bound'
+      property: 'bound',
     })
     const onWidgetChanged = vi.fn()
     node.onWidgetChanged = onWidgetChanged
@@ -36,13 +36,13 @@ describe('useSetWidgetValue', () => {
       app.canvas,
       node,
       undefined,
-      undefined
+      undefined,
     )
     expect(onWidgetChanged).toHaveBeenCalledExactlyOnceWith(
       'steps',
       30,
       20,
-      steps
+      steps,
     )
     expect(graph._version).toBeGreaterThan(versionBefore)
     expect(node.properties.bound).toBe(30)
@@ -67,7 +67,7 @@ describe('useSetWidgetValue', () => {
       'prompt',
       'abc',
       'a',
-      prompt
+      prompt,
     )
   })
 
@@ -99,7 +99,7 @@ describe('useSetWidgetValue', () => {
     expect(onWidgetChanged.mock.calls[0].slice(0, 3)).toEqual([
       'text',
       'abc',
-      'a'
+      'a',
     ])
   })
 
@@ -127,7 +127,7 @@ describe('useSetWidgetValue', () => {
       'prompt',
       'abc',
       'a',
-      after
+      after,
     )
   })
 
@@ -135,7 +135,7 @@ describe('useSetWidgetValue', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Target')
     const steps = node.addWidget('number', 'steps', 20, () => {}, {
-      property: 'bound'
+      property: 'bound',
     })
     graph.add(node)
 
