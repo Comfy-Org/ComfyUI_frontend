@@ -2980,6 +2980,7 @@ export class LiveGraphApplier {
     try {
       this.setPromotedWidgetValue(node, widget, value)
     } catch (error) {
+      this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_graph_apply_failed',

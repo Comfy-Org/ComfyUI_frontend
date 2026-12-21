@@ -1,6 +1,6 @@
 import { OPAQUE_WIDGETS_KEY, nodesMap } from '@comfyorg/comfy-multi-player'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, vi } from 'vitest'
 import * as Y from 'yjs'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -133,6 +133,27 @@ describe('LiveGraphApplier host value array with an input only the document prom
     expect(hostValue(host, 'seed')).toBe(42)
     expect(hostValue(host, 'steps')).toBe(35)
     expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('counts a frame failure when a placed value is rolled back by its callback', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    const minted = mintHostDocWithExtraInput(host, [
+      'seed',
+      'noise_seed',
+      'steps',
+    ])
+    const steps = host.widgets.find((widget) => widget.name === 'steps')
+    assert.exists(steps)
+    steps.callback = () => {
+      throw new Error('steps callback failed')
+    }
+
+    const outcome = applyHostArray(graph, minted, [42, 7, 35])
+
+    expect(hostValue(host, 'seed')).toBe(42)
+    expect(hostValue(host, 'steps')).toBe(20)
+    expect(outcome).toMatchObject({ failureCount: 1 })
   })
 
   it('still refuses an array whose length matches neither the live nor the document names', () => {
