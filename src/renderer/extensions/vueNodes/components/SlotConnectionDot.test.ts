@@ -145,18 +145,15 @@ describe('SlotConnectionDot', () => {
       connected: true,
       fills: ['#f00'],
     },
-  ])(
-    '$case, as the canvas does',
-    ({ slotData, connected, hasError, fills }) => {
-      render(SlotConnectionDot, {
-        props: {
-          slotData: { ...defaultSlot, ...slotData },
-          connected,
-          hasError,
-        },
-      })
+  ])('$case', ({ slotData, connected, hasError, fills }) => {
+    render(SlotConnectionDot, {
+      props: {
+        slotData: { ...defaultSlot, ...slotData },
+        connected,
+        hasError,
+      },
+    })
 
-      expect(paintedFills()).toEqual(fills)
-    },
-  )
+    expect(paintedFills()).toEqual(fills)
+  })
 })
