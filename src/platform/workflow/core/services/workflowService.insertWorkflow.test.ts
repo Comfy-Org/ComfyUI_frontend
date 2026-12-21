@@ -97,7 +97,7 @@ function graphJson(id: UUID, widgetValue: number): SerializableGraph {
 
 function stubWorkflow(initialState: SerializableGraph): ComfyWorkflow {
   const loaded = fromPartial<LoadedComfyWorkflow>({
-    initialState: zComfyWorkflow1.parse(initialState),
+    insertionState: zComfyWorkflow1.parse(initialState),
   })
   return fromPartial<ComfyWorkflow>({
     load: vi.fn().mockResolvedValue(loaded),

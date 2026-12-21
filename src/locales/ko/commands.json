@@ -44,6 +44,9 @@
   "Comfy_BrowseTemplates": {
     "label": "템플릿 탐색"
   },
+  "Comfy_Canvas_ConvertSetGetNodesToNamedLinks": {
+    "label": "Set/Get 노드를 이름 있는 링크로 변환"
+  },
   "Comfy_Canvas_CopySelected": {
     "label": "복사"
   },

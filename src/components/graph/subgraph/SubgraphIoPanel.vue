@@ -15,7 +15,10 @@ import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  getSlotLinkOptions,
+  splitAroundSlotEntries,
+} from '@/composables/graph/slotLinkMenu'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
@@ -259,22 +262,23 @@ function portTarget(port: Port): SlotMenuTarget | undefined {
     return { node: outputNode, slot: output, direction: 'input' }
 }
 
-function portLinkItems(port: Port): MenuItem[] {
+function portLinkOptions(port: Port) {
   const { canvas } = canvasStore
   const target = portTarget(port)
   if (!canvas || !target) return []
-  return toMenuItems(
-    getSlotLinkOptions(canvas, ioNode.subgraph, target, {
-      goTo: goToSocketLinkDestination,
-    }),
-  )
+  return getSlotLinkOptions(canvas, ioNode.subgraph, target, {
+    goTo: goToSocketLinkDestination,
+  })
 }
 
 function portMenu(port: Port): MenuItem[] {
   if (!isEditable(port)) return []
+  const { leading, trailing } = splitAroundSlotEntries(portLinkOptions(port))
+  const trailingItems: MenuItem[] = trailing.length
+    ? [{ separator: true }, ...toMenuItems(trailing)]
+    : []
   return [
-    ...portLinkItems(port),
-    { separator: true },
+    ...toMenuItems(leading),
     { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
     { separator: true },
     {
@@ -282,6 +286,7 @@ function portMenu(port: Port): MenuItem[] {
       variant: 'destructive',
       command: () => editPort((node) => node.removeSlot(port)),
     },
+    ...trailingItems,
   ]
 }
 
