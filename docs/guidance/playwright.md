@@ -67,7 +67,7 @@ equivalent.
 ```typescript
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Node pinning', { tag: ['@canvas', '@node'] }, () => {
@@ -103,7 +103,7 @@ export const test = base.extend<{ assetHelper: AssetHelper }>({
     await helper.setup()
     await use(helper)
     await helper.cleanup()
-  }
+  },
 })
 ```
 
@@ -284,7 +284,7 @@ const test = comfyPageFixture.extend({
     } finally {
       await unroute()
     }
-  }
+  },
 })
 ```
 

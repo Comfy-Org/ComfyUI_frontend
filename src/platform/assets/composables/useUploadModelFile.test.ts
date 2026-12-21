@@ -1,3 +1,5 @@
+import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import type { App } from 'vue'
@@ -5,27 +7,24 @@ import { createI18n } from 'vue-i18n'
 
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useUploadModelFile } from '@/platform/assets/composables/useUploadModelFile'
+import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
 import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadApi'
 import type { ModelFileUploadResult } from '@/platform/assets/services/modelFileUploadApi'
-import type { AssetDownloadWsMessage } from '@comfyorg/api-client/executionTypes'
+import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import {
   TaskNotFoundError,
-  taskService
+  taskService,
 } from '@/platform/tasks/services/taskService'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { api } from '@/scripts/api'
-import { useAssetDownloadStore } from '@/platform/assets/stores/assetDownloadStore'
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
-  DeploymentModelUploadResult
+  DeploymentModelUploadResult,
 } from '@/platform/workspace/api/deploymentModelUploadApi'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
 import { app as comfyApp } from '@/scripts/app'
-
-import { useUploadModelFile } from '@/platform/assets/composables/useUploadModelFile'
-import type { UploadDestination } from '@/platform/assets/composables/useUploadModelFile'
 
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@/scripts/app'))
@@ -45,10 +44,10 @@ function setup(initialDestination?: UploadDestination) {
     setup() {
       upload = useUploadModelFile(initialDestination)
       return () => null
-    }
+    },
   })
   app.use(
-    createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } })
+    createI18n({ legacy: false, locale: 'en', messages: { en: enMessages } }),
   )
   app.mount(document.createElement('div'))
   mountedApps.push(app)
@@ -65,21 +64,21 @@ function pendingUpload() {
       return new Promise((resolve) => {
         finish = resolve
       })
-    }
+    },
   )
   return {
     options: () => {
       if (!options) throw new Error('upload not started')
       return options
     },
-    finish: (result: ModelFileUploadResult) => finish(result)
+    finish: (result: ModelFileUploadResult) => finish(result),
   }
 }
 
 function taskUpdate(
   status: AssetDownloadWsMessage['status'],
   error?: string,
-  taskId = TASK_ID
+  taskId = TASK_ID,
 ) {
   const listener = vi
     .mocked(api.addEventListener)
@@ -95,9 +94,9 @@ function taskUpdate(
         bytes_downloaded: lora.size,
         progress: 1,
         status,
-        error
-      }
-    })
+        error,
+      },
+    }),
   )
 }
 
@@ -120,7 +119,7 @@ describe('useUploadModelFile', () => {
 
     expect(upload.state.value).toEqual({
       status: 'idle',
-      error: 'Only .safetensors files can be uploaded.'
+      error: 'Only .safetensors files can be uploaded.',
     })
     upload.choose(new File(['x'], 'STYLE.SAFETENSORS'))
     expect(upload.state.value.status).toBe('chosen')
@@ -138,7 +137,7 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toMatchObject({
       status: 'uploading',
       file: lora,
-      sent: 4
+      sent: 4,
     })
 
     server.finish({ ok: true, taskId: TASK_ID })
@@ -146,7 +145,7 @@ describe('useUploadModelFile', () => {
       filename: lora.name,
       modelType: 'loras',
       taskId: TASK_ID,
-      status: 'processing'
+      status: 'processing',
     })
     expect(upload.state.value.status).toBe('saving')
 
@@ -155,12 +154,12 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toEqual({
       status: 'done',
       file: lora,
-      modelType: 'loras'
+      modelType: 'loras',
     })
     expect(useAssetDownloadStore().downloadList[0]?.source).toBe('upload')
     expect(useAssetDownloadStore().lastCompletedDownload).toMatchObject({
       taskId: TASK_ID,
-      modelType: 'loras'
+      modelType: 'loras',
     })
   })
 
@@ -176,13 +175,13 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toMatchObject({
       status: 'uploading',
       sent: 6,
-      bytesPerSecond: 6
+      bytesPerSecond: 6,
     })
     server.options().onReconnecting?.(true)
     expect(upload.state.value).toEqual({
       status: 'reconnecting',
       file: lora,
-      sent: 6
+      sent: 6,
     })
     server.options().onProgress(3)
     clock.mockReturnValue(61_000)
@@ -192,7 +191,7 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toMatchObject({
       status: 'uploading',
       sent: 7,
-      bytesPerSecond: 4
+      bytesPerSecond: 4,
     })
     server.finish({ ok: true, taskId: TASK_ID })
     await result
@@ -239,7 +238,7 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toEqual({
       status: 'failed',
       file: lora,
-      error: 'Upload canceled.'
+      error: 'Upload canceled.',
     })
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -256,11 +255,11 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toEqual({
       status: 'failed',
       file: lora,
-      error: 'Upload failed. Try again.'
+      error: 'Upload failed. Try again.',
     })
     expect(reportError).toHaveBeenCalledWith(
       'storage 403',
-      expect.objectContaining({ errorType: 'error_uploading_model_file' })
+      expect.objectContaining({ errorType: 'error_uploading_model_file' }),
     )
 
     const retry = pendingUpload()
@@ -279,13 +278,13 @@ describe('useUploadModelFile', () => {
     server.finish({
       ok: false,
       reason: 'tooLarge',
-      message: 'Files can be up to 2 GB.'
+      message: 'Files can be up to 2 GB.',
     })
 
     await result
     expect(upload.state.value).toMatchObject({
       status: 'failed',
-      error: 'Files can be up to 2 GB.'
+      error: 'Files can be up to 2 GB.',
     })
   })
 
@@ -300,7 +299,7 @@ describe('useUploadModelFile', () => {
     await result
     expect(upload.state.value).toMatchObject({
       status: 'failed',
-      error: "Cloud can't store this model type yet. Choose another type."
+      error: "Cloud can't store this model type yet. Choose another type.",
     })
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -309,7 +308,7 @@ describe('useUploadModelFile', () => {
     ['privateModelsDisabled', "Your plan doesn't include private models."],
     ['planUnavailable', "Couldn't check your plan. Try again."],
     ['unsupportedFile', 'Only .safetensors files can be uploaded.'],
-    ['sessionExpired', 'This upload expired. Try again to start a new upload.']
+    ['sessionExpired', 'This upload expired. Try again to start a new upload.'],
   ] as const)(
     'says what the server refused when it answers %s',
     async ([reason, copy]) => {
@@ -324,10 +323,10 @@ describe('useUploadModelFile', () => {
       expect(upload.state.value).toEqual({
         status: 'failed',
         file: lora,
-        error: copy
+        error: copy,
       })
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('offers only the folders the server accepts, LoRA first when listed', () => {
@@ -342,7 +341,7 @@ describe('useUploadModelFile', () => {
   it('starts on the first accepted folder when LoRA is not one of them', () => {
     vi.mocked(useFeatureFlags().flags).modelUploadFolders = [
       'checkpoints',
-      'vae'
+      'vae',
     ]
     const { upload } = setup()
 
@@ -386,7 +385,7 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: 'This file is not a valid .safetensors file.'
+      error: 'This file is not a valid .safetensors file.',
     })
   })
 
@@ -404,11 +403,11 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toEqual({
       status: 'done',
       file: lora,
-      modelType: 'loras'
+      modelType: 'loras',
     })
     expect(useAssetDownloadStore().lastCompletedDownload).toMatchObject({
       taskId: TASK_ID,
-      modelType: 'loras'
+      modelType: 'loras',
     })
   })
 
@@ -416,7 +415,7 @@ describe('useUploadModelFile', () => {
     vi.useFakeTimers({ shouldAdvanceTime: false })
     vi.spyOn(taskService, 'getTask').mockResolvedValue({
       ok: false,
-      error: new TaskNotFoundError(TASK_ID)
+      error: new TaskNotFoundError(TASK_ID),
     })
     const { upload } = setup()
     const server = pendingUpload()
@@ -432,7 +431,7 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: enMessages.progressToast.taskUnavailable
+      error: enMessages.progressToast.taskUnavailable,
     })
   })
 
@@ -451,7 +450,7 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: 'Upload canceled.'
+      error: 'Upload canceled.',
     })
   })
 
@@ -459,7 +458,7 @@ describe('useUploadModelFile', () => {
     vi.useFakeTimers({ shouldAdvanceTime: false })
     vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
       ok: true,
-      value: 'cancelling'
+      value: 'cancelling',
     })
     vi.spyOn(taskService, 'getTask').mockResolvedValue({
       ok: true,
@@ -470,8 +469,8 @@ describe('useUploadModelFile', () => {
         payload: {},
         status: 'running',
         create_time: new Date().toISOString(),
-        update_time: new Date().toISOString()
-      }
+        update_time: new Date().toISOString(),
+      },
     })
     const { upload } = setup()
     const server = pendingUpload()
@@ -490,7 +489,7 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: 'Upload canceled.'
+      error: 'Upload canceled.',
     })
 
     downloads.clearDismissibleDownloads()
@@ -500,7 +499,7 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toEqual({
       status: 'done',
       file: lora,
-      modelType: 'loras'
+      modelType: 'loras',
     })
   })
 
@@ -524,7 +523,7 @@ describe('useUploadModelFile', () => {
     const refused = new Error('Server returned 500')
     vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
       ok: false,
-      error: refused
+      error: refused,
     })
     const { upload } = setup()
     const server = pendingUpload()
@@ -541,21 +540,21 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: enMessages.assetBrowser.fileUpload.notStopped
+      error: enMessages.assetBrowser.fileUpload.notStopped,
     })
     expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledOnce()
     expect(reportError).toHaveBeenCalledWith(
       refused,
       expect.objectContaining({
-        errorType: 'asset_download_cancellation_failure'
-      })
+        errorType: 'asset_download_cancellation_failure',
+      }),
     )
   })
 
   it('sends nothing while the failed task is still running after its cancel is refused, and finishes when it completes', async () => {
     vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
       ok: true,
-      value: 'not-cancellable'
+      value: 'not-cancellable',
     })
     vi.spyOn(taskService, 'getTask').mockResolvedValue({
       ok: true,
@@ -566,8 +565,8 @@ describe('useUploadModelFile', () => {
         payload: {},
         status: 'running',
         create_time: new Date().toISOString(),
-        update_time: new Date().toISOString()
-      }
+        update_time: new Date().toISOString(),
+      },
     })
     const { upload } = setup()
     const server = pendingUpload()
@@ -585,14 +584,14 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: enMessages.assetBrowser.fileUpload.notStopped
+      error: enMessages.assetBrowser.fileUpload.notStopped,
     })
     taskUpdate('completed')
     await nextTick()
     expect(upload.state.value).toEqual({
       status: 'done',
       file: lora,
-      modelType: 'loras'
+      modelType: 'loras',
     })
   })
 
@@ -611,13 +610,13 @@ describe('useUploadModelFile', () => {
     const retried = upload.upload()
 
     await vi.waitFor(() =>
-      expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledTimes(2)
+      expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledTimes(2),
     )
     expect(cancelTask).not.toHaveBeenCalled()
     expect(upload.state.value).toEqual({
       status: 'uploading',
       file: lora,
-      sent: 0
+      sent: 0,
     })
     server.finish({ ok: false, reason: 'cancelled' })
     await expect(retried).resolves.toBeNull()
@@ -642,19 +641,19 @@ describe('useUploadModelFile', () => {
 
     await vi.waitFor(() => expect(cancelTask).toHaveBeenCalledWith(TASK_ID))
     await vi.waitFor(() =>
-      expect(downloads.downloadList[0]?.status).toBe('cancellation_pending')
+      expect(downloads.downloadList[0]?.status).toBe('cancellation_pending'),
     )
     expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledOnce()
     expect(upload.state.value).toEqual({ status: 'stopping', file: lora })
 
     taskUpdate('cancelled')
     await vi.waitFor(() =>
-      expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledTimes(2)
+      expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledTimes(2),
     )
     expect(upload.state.value).toEqual({
       status: 'uploading',
       file: lora,
-      sent: 0
+      sent: 0,
     })
     server.finish({ ok: false, reason: 'cancelled' })
     await expect(retried).resolves.toBeNull()
@@ -666,7 +665,7 @@ describe('useUploadModelFile', () => {
       () =>
         new Promise((resolve) => {
           answerCancel = (value) => resolve({ ok: true, value })
-        })
+        }),
     )
     const { upload } = setup()
     const server = pendingUpload()
@@ -687,7 +686,7 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: 'Upload canceled.'
+      error: 'Upload canceled.',
     })
     expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledOnce()
 
@@ -696,14 +695,14 @@ describe('useUploadModelFile', () => {
     expect(upload.state.value).toEqual({
       status: 'done',
       file: lora,
-      modelType: 'loras'
+      modelType: 'loras',
     })
   })
 
   it('stops Try again when Cancel is pressed while waiting for the earlier task to confirm its cancel', async () => {
     vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
       ok: true,
-      value: 'cancelling'
+      value: 'cancelling',
     })
     const { upload } = setup()
     const server = pendingUpload()
@@ -717,8 +716,8 @@ describe('useUploadModelFile', () => {
     const retry = upload.upload()
     await vi.waitFor(() =>
       expect(useAssetDownloadStore().downloadList[0]?.status).toBe(
-        'cancellation_pending'
-      )
+        'cancellation_pending',
+      ),
     )
     upload.cancel()
 
@@ -727,7 +726,7 @@ describe('useUploadModelFile', () => {
       status: 'failed',
       file: lora,
       taskId: TASK_ID,
-      error: 'Upload canceled.'
+      error: 'Upload canceled.',
     })
     expect(modelFileUploadApi.uploadModelFile).toHaveBeenCalledOnce()
   })
@@ -805,21 +804,21 @@ describe('useUploadModelFile', () => {
           release_id: 'release-1',
           status: 'ready',
           can_start: false,
-          created_at: '2026-10-01T00:00:00Z'
-        }
+          created_at: '2026-10-01T00:00:00Z',
+        },
       })
       Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
       vi.mocked(comfyApp.refreshComboInNodes).mockResolvedValue(true)
       vi.mocked(api.getModelFolders).mockResolvedValue([
         { name: 'loras', folders: [] },
-        { name: 'checkpoints', folders: [] }
+        { name: 'checkpoints', folders: [] },
       ])
     })
 
     async function setupOnDeployment() {
       const mounted = setup('deployment')
       await vi.waitFor(() =>
-        expect(mounted.upload.typeFolders.value).toContain('loras')
+        expect(mounted.upload.typeFolders.value).toContain('loras'),
       )
       return mounted
     }
@@ -842,7 +841,7 @@ describe('useUploadModelFile', () => {
           () =>
             new Promise((resolve) => {
               settle = resolve
-            })
+            }),
         )
       return {
         spy,
@@ -852,7 +851,8 @@ describe('useUploadModelFile', () => {
           return options
         },
         finish: (result: DeploymentModelUploadResult) => finish(result),
-        settle: (outcome: DeploymentModelOutcome | undefined) => settle(outcome)
+        settle: (outcome: DeploymentModelOutcome | undefined) =>
+          settle(outcome),
       }
     }
 
@@ -875,7 +875,7 @@ describe('useUploadModelFile', () => {
     it('sends nothing to the deployment while the failed library task cannot be confirmed stopped', async () => {
       vi.spyOn(taskService, 'cancelTask').mockResolvedValue({
         ok: false,
-        error: new Error('Server returned 500')
+        error: new Error('Server returned 500'),
       })
       const { upload } = setup()
       const library = pendingUpload()
@@ -895,14 +895,14 @@ describe('useUploadModelFile', () => {
         status: 'failed',
         file: lora,
         taskId: TASK_ID,
-        error: enMessages.assetBrowser.fileUpload.notStopped
+        error: enMessages.assetBrowser.fileUpload.notStopped,
       })
       taskUpdate('completed')
       await nextTick()
       expect(upload.state.value).toEqual({
         status: 'done',
         file: lora,
-        modelType: 'loras'
+        modelType: 'loras',
       })
     })
 
@@ -917,27 +917,27 @@ describe('useUploadModelFile', () => {
       expect(server.spy).toHaveBeenCalledWith(
         lora,
         { workspaceId: 'ws-1', deploymentId: 'dep-1' },
-        expect.objectContaining({ type: 'loras' })
+        expect.objectContaining({ type: 'loras' }),
       )
       server.options().onSending()
       server.options().onProgress(4)
       expect(upload.state.value).toMatchObject({
         status: 'uploading',
         file: lora,
-        sent: 4
+        sent: 4,
       })
 
       server.finish({ ok: true, modelId: 'model-1' })
       await expect(result).resolves.toEqual({
         filename: lora.name,
         modelType: 'loras',
-        status: 'processing'
+        status: 'processing',
       })
       expect(upload.state.value).toEqual({ status: 'adding', file: lora })
       expect(server.wait).toHaveBeenCalledWith(
         { workspaceId: 'ws-1', deploymentId: 'dep-1' },
         'model-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
 
       server.settle('ready')
@@ -946,8 +946,8 @@ describe('useUploadModelFile', () => {
           status: 'done',
           file: lora,
           modelType: 'loras',
-          onDeployment: true
-        })
+          onDeployment: true,
+        }),
       )
       expect(comfyApp.refreshComboInNodes).toHaveBeenCalledOnce()
       expect(library).not.toHaveBeenCalled()
@@ -972,11 +972,11 @@ describe('useUploadModelFile', () => {
             error:
               'my_style_v2.safetensors was not added to this deployment. Try again to replace it.',
             listedModelId: 'model-1',
-            freshUpload: true
-          })
+            freshUpload: true,
+          }),
         )
         expect(comfyApp.refreshComboInNodes).not.toHaveBeenCalled()
-      }
+      },
     )
 
     async function failedOnDeployment() {
@@ -988,7 +988,7 @@ describe('useUploadModelFile', () => {
       await first
       server.settle('failed')
       await vi.waitFor(() =>
-        expect(mounted.upload.state.value.status).toBe('failed')
+        expect(mounted.upload.state.value.status).toBe('failed'),
       )
       return { ...mounted, server }
     }
@@ -1002,7 +1002,7 @@ describe('useUploadModelFile', () => {
           () =>
             new Promise((resolve) => {
               answerClear = resolve
-            })
+            }),
         )
 
       const retry = upload.upload()
@@ -1010,7 +1010,7 @@ describe('useUploadModelFile', () => {
       expect(clear).toHaveBeenCalledWith(
         { workspaceId: 'ws-1', deploymentId: 'dep-1' },
         'model-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       expect(server.spy).toHaveBeenCalledOnce()
       answerClear(true)
@@ -1025,7 +1025,7 @@ describe('useUploadModelFile', () => {
       const { upload, server } = await failedOnDeployment()
       vi.spyOn(
         deploymentModelUploadApi,
-        'clearDeploymentModel'
+        'clearDeploymentModel',
       ).mockResolvedValue(false)
 
       await expect(upload.upload()).resolves.toBeNull()
@@ -1034,7 +1034,7 @@ describe('useUploadModelFile', () => {
         file: lora,
         error: "Couldn't remove the file. It's still listed on the deployment.",
         listedModelId: 'model-1',
-        freshUpload: true
+        freshUpload: true,
       })
       expect(server.spy).toHaveBeenCalledOnce()
     })
@@ -1043,7 +1043,7 @@ describe('useUploadModelFile', () => {
       const { upload, server } = await failedOnDeployment()
       vi.spyOn(
         deploymentModelUploadApi,
-        'clearDeploymentModel'
+        'clearDeploymentModel',
       ).mockResolvedValue(true)
       expect(server.options().freshUpload).toBeUndefined()
 
@@ -1059,7 +1059,7 @@ describe('useUploadModelFile', () => {
       const { upload, server } = await failedOnDeployment()
       vi.spyOn(
         deploymentModelUploadApi,
-        'clearDeploymentModel'
+        'clearDeploymentModel',
       ).mockResolvedValue(true)
 
       const retry = upload.upload()
@@ -1068,14 +1068,14 @@ describe('useUploadModelFile', () => {
       server.finish({
         ok: false,
         reason: 'failed',
-        cause: new TypeError('Failed to fetch')
+        cause: new TypeError('Failed to fetch'),
       })
       await expect(retry).resolves.toBeNull()
       expect(upload.state.value).toEqual({
         status: 'failed',
         file: lora,
         error: 'Upload failed. Try again.',
-        freshUpload: true
+        freshUpload: true,
       })
 
       const again = upload.upload()
@@ -1101,7 +1101,7 @@ describe('useUploadModelFile', () => {
         status: 'failed',
         file: lora,
         error:
-          'Upload canceled. The file may still be on the deployment, where you can remove it.'
+          'Upload canceled. The file may still be on the deployment, where you can remove it.',
       })
 
       void upload.upload()
@@ -1120,7 +1120,7 @@ describe('useUploadModelFile', () => {
         ok: false,
         reason: 'cancelled',
         modelId: 'model-1',
-        stillListed: true
+        stillListed: true,
       })
 
       await expect(result).resolves.toBeNull()
@@ -1128,7 +1128,7 @@ describe('useUploadModelFile', () => {
         status: 'failed',
         file: lora,
         error: "Couldn't remove the file. It's still listed on the deployment.",
-        listedModelId: 'model-1'
+        listedModelId: 'model-1',
       })
     })
 
@@ -1146,8 +1146,8 @@ describe('useUploadModelFile', () => {
           status: 'stillAdding',
           file: lora,
           modelType: 'loras',
-          modelId: 'model-1'
-        })
+          modelId: 'model-1',
+        }),
       )
 
       upload.checkAgain()
@@ -1156,12 +1156,12 @@ describe('useUploadModelFile', () => {
       expect(server.wait).toHaveBeenLastCalledWith(
         { workspaceId: 'ws-1', deploymentId: 'dep-1' },
         'model-1',
-        expect.any(AbortSignal)
+        expect.any(AbortSignal),
       )
       server.settle('ready')
 
       await vi.waitFor(() =>
-        expect(upload.state.value).toMatchObject({ status: 'done' })
+        expect(upload.state.value).toMatchObject({ status: 'done' }),
       )
       expect(server.spy).toHaveBeenCalledOnce()
     })
@@ -1180,7 +1180,7 @@ describe('useUploadModelFile', () => {
       expect(server.spy).toHaveBeenCalledWith(
         lora,
         { workspaceId: 'ws-1', deploymentId: 'dep-1' },
-        expect.objectContaining({ type: 'loras' })
+        expect.objectContaining({ type: 'loras' }),
       )
     })
 
@@ -1197,7 +1197,7 @@ describe('useUploadModelFile', () => {
       expect(upload.state.value).toEqual({
         status: 'failed',
         file: lora,
-        error: "Adding models to a deployment isn't on for this workspace yet."
+        error: "Adding models to a deployment isn't on for this workspace yet.",
       })
       expect(upload.destination.value).toBe('deployment')
     })
@@ -1215,7 +1215,7 @@ describe('useUploadModelFile', () => {
       expect(upload.state.value).toEqual({
         status: 'failed',
         file: lora,
-        error: message
+        error: message,
       })
       expect(upload.destination.value).toBe('deployment')
     })
@@ -1233,7 +1233,7 @@ describe('useUploadModelFile', () => {
         status: 'failed',
         file: lora,
         error: "Adding models to a deployment isn't on for this workspace yet.",
-        libraryOffered: true
+        libraryOffered: true,
       })
       expect(upload.destination.value).toBe('library')
 
@@ -1258,7 +1258,7 @@ describe('useUploadModelFile', () => {
       expect(upload.state.value).toEqual({
         status: 'failed',
         file: lora,
-        error: 'Upload canceled.'
+        error: 'Upload canceled.',
       })
     })
   })
@@ -1268,7 +1268,7 @@ describe('useUploadModelFile', () => {
     pendingUpload()
     const deployment = vi.spyOn(
       deploymentModelUploadApi,
-      'uploadModelToDeployment'
+      'uploadModelToDeployment',
     )
     upload.choose(lora)
 

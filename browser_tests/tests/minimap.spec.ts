@@ -1,15 +1,14 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   clientPointOnMinimapOverlay,
   MINIMAP_POINTER_OPTS,
-  readMainCanvasOffset
+  readMainCanvasOffset,
 } from '@e2e/fixtures/utils/minimapUtils'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 function hasCanvasContent(canvas: Locator): Promise<boolean> {
   return canvas.evaluate((el: HTMLCanvasElement) => {
@@ -30,12 +29,12 @@ function getMinimapLocators(comfyPage: ComfyPage) {
     canvas: comfyPage.page.getByTestId(TestIds.canvas.minimapCanvas),
     viewport: comfyPage.page.getByTestId(TestIds.canvas.minimapViewport),
     interactionOverlay: comfyPage.page.getByTestId(
-      TestIds.canvas.minimapInteractionOverlay
+      TestIds.canvas.minimapInteractionOverlay,
     ),
     toggleButton: comfyPage.page.getByTestId(
-      TestIds.canvas.toggleMinimapButton
+      TestIds.canvas.toggleMinimapButton,
     ),
-    closeButton: comfyPage.page.getByTestId(TestIds.canvas.closeMinimapButton)
+    closeButton: comfyPage.page.getByTestId(TestIds.canvas.closeMinimapButton),
   }
 }
 
@@ -43,12 +42,12 @@ async function clickMinimapAt(
   overlay: Locator,
   page: Page,
   relX: number,
-  relY: number
+  relY: number,
 ) {
   const { clientX, clientY } = await clientPointOnMinimapOverlay(
     overlay,
     relX,
-    relY
+    relY,
   )
   await page.mouse.click(clientX, clientY)
 }
@@ -57,8 +56,8 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
   test.use({
     initialSettings: {
       'Comfy.Minimap.Visible': true,
-      'Comfy.Graph.CanvasMenu': true
-    }
+      'Comfy.Graph.CanvasMenu': true,
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -117,7 +116,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
   })
 
   test('Close button hides minimap; toolbar toggle reopens it', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { container, viewport, toggleButton, closeButton } =
       getMinimapLocators(comfyPage)
@@ -129,7 +128,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
     await expect
       .poll(() =>
-        comfyPage.settings.getSetting<boolean>('Comfy.Minimap.Visible')
+        comfyPage.settings.getSetting<boolean>('Comfy.Minimap.Visible'),
       )
       .toBe(false)
 
@@ -141,7 +140,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
     await expect
       .poll(() =>
-        comfyPage.settings.getSetting<boolean>('Comfy.Minimap.Visible')
+        comfyPage.settings.getSetting<boolean>('Comfy.Minimap.Visible'),
       )
       .toBe(true)
   })
@@ -163,7 +162,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
         canvas.setDirty(true, true)
       })
       await expectElementScreenshot(container, 'minimap-after-pan.png')
-    }
+    },
   )
 
   test(
@@ -184,17 +183,17 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
       expect(viewportBox!.x + viewportBox!.width).toBeGreaterThan(minimapBox!.x)
       expect(viewportBox!.y + viewportBox!.height).toBeGreaterThan(
-        minimapBox!.y
+        minimapBox!.y,
       )
       expect(viewportBox!.x).toBeLessThan(minimapBox!.x + minimapBox!.width)
       expect(viewportBox!.y).toBeLessThan(minimapBox!.y + minimapBox!.height)
 
       await expectElementScreenshot(container, 'minimap-with-viewport.png')
-    }
+    },
   )
 
   test('Clicking on minimap pans the canvas to that position', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { container } = getMinimapLocators(comfyPage)
     await expect(container).toBeVisible()
@@ -208,7 +207,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     // becomes centered, meaning offset increases (moves right/down)
     await comfyPage.page.mouse.click(
       minimapBox!.x + minimapBox!.width * 0.2,
-      minimapBox!.y + minimapBox!.height * 0.2
+      minimapBox!.y + minimapBox!.height * 0.2,
     )
     await comfyPage.nextFrame()
 
@@ -218,11 +217,11 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
   })
 
   test('Clicking minimap center after FitView causes minimal canvas movement', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { container, viewport } = getMinimapLocators(comfyPage)
     const overlay = comfyPage.page.getByTestId(
-      TestIds.canvas.minimapInteractionOverlay
+      TestIds.canvas.minimapInteractionOverlay,
     )
     await expect(container).toBeVisible()
 
@@ -234,7 +233,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await comfyPage.nextFrame()
 
     const transformBefore = await viewport.evaluate(
-      (el: HTMLElement) => el.style.transform
+      (el: HTMLElement) => el.style.transform,
     )
 
     await comfyPage.page.evaluate(() => {
@@ -243,7 +242,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
     await expect
       .poll(() => viewport.evaluate((el: HTMLElement) => el.style.transform), {
-        timeout: 2000
+        timeout: 2000,
       })
       .not.toBe(transformBefore)
 
@@ -251,7 +250,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
     const before = await comfyPage.page.evaluate(() => ({
       x: window.app!.canvas.ds.offset[0],
-      y: window.app!.canvas.ds.offset[1]
+      y: window.app!.canvas.ds.offset[1],
     }))
 
     await clickMinimapAt(overlay, comfyPage.page, 0.5, 0.5)
@@ -259,26 +258,26 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
 
     const after = await comfyPage.page.evaluate(() => ({
       x: window.app!.canvas.ds.offset[0],
-      y: window.app!.canvas.ds.offset[1]
+      y: window.app!.canvas.ds.offset[1],
     }))
 
     // ~3px overlay error × ~15 canvas/minimap scale ≈ 45, rounded up
     const TOLERANCE = 50
     expect(
       Math.abs(after.x - before.x),
-      `offset.x changed by more than ${TOLERANCE} after clicking minimap center post-FitView`
+      `offset.x changed by more than ${TOLERANCE} after clicking minimap center post-FitView`,
     ).toBeLessThan(TOLERANCE)
     expect(
       Math.abs(after.y - before.y),
-      `offset.y changed by more than ${TOLERANCE} after clicking minimap center post-FitView`
+      `offset.y changed by more than ${TOLERANCE} after clicking minimap center post-FitView`,
     ).toBeLessThan(TOLERANCE)
   })
 
   test('Dragging on minimap pans the main canvas progressively', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const overlay = comfyPage.page.getByTestId(
-      TestIds.canvas.minimapInteractionOverlay
+      TestIds.canvas.minimapInteractionOverlay,
     )
     const initial = await readMainCanvasOffset(comfyPage.page)
 
@@ -286,7 +285,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await overlay.dispatchEvent('pointerdown', {
       ...MINIMAP_POINTER_OPTS,
       clientX: start.clientX,
-      clientY: start.clientY
+      clientY: start.clientY,
     })
     await comfyPage.nextFrame()
 
@@ -294,7 +293,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await overlay.dispatchEvent('pointermove', {
       ...MINIMAP_POINTER_OPTS,
       clientX: firstMove.clientX,
-      clientY: firstMove.clientY
+      clientY: firstMove.clientY,
     })
     await expect
       .poll(() => readMainCanvasOffset(comfyPage.page))
@@ -305,7 +304,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await overlay.dispatchEvent('pointermove', {
       ...MINIMAP_POINTER_OPTS,
       clientX: secondMove.clientX,
-      clientY: secondMove.clientY
+      clientY: secondMove.clientY,
     })
     await expect
       .poll(() => readMainCanvasOffset(comfyPage.page))
@@ -315,7 +314,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await overlay.dispatchEvent('pointerup', {
       ...MINIMAP_POINTER_OPTS,
       clientX: upPoint.clientX,
-      clientY: upPoint.clientY
+      clientY: upPoint.clientY,
     })
     await comfyPage.nextFrame()
 
@@ -324,28 +323,28 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
       Math.abs(final.x - initial.x) + Math.abs(final.y - initial.y)
     expect(
       panDistance,
-      'Expected drag from center toward lower-left on minimap to move the canvas meaningfully'
+      'Expected drag from center toward lower-left on minimap to move the canvas meaningfully',
     ).toBeGreaterThan(40)
   })
 
   test('Minimap viewport transform updates during overlay drag', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { container, viewport } = getMinimapLocators(comfyPage)
     const overlay = comfyPage.page.getByTestId(
-      TestIds.canvas.minimapInteractionOverlay
+      TestIds.canvas.minimapInteractionOverlay,
     )
     await expect(container).toBeVisible()
 
     const transformBefore = await viewport.evaluate(
-      (el: HTMLElement) => el.style.transform
+      (el: HTMLElement) => el.style.transform,
     )
 
     const start = await clientPointOnMinimapOverlay(overlay, 0.48, 0.5)
     await overlay.dispatchEvent('pointerdown', {
       ...MINIMAP_POINTER_OPTS,
       clientX: start.clientX,
-      clientY: start.clientY
+      clientY: start.clientY,
     })
     await comfyPage.nextFrame()
 
@@ -353,7 +352,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await overlay.dispatchEvent('pointermove', {
       ...MINIMAP_POINTER_OPTS,
       clientX: mid.clientX,
-      clientY: mid.clientY
+      clientY: mid.clientY,
     })
 
     await expect
@@ -361,14 +360,14 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
       .not.toBe(transformBefore)
 
     const transformMid = await viewport.evaluate(
-      (el: HTMLElement) => el.style.transform
+      (el: HTMLElement) => el.style.transform,
     )
 
     const later = await clientPointOnMinimapOverlay(overlay, 0.18, 0.55)
     await overlay.dispatchEvent('pointermove', {
       ...MINIMAP_POINTER_OPTS,
       clientX: later.clientX,
-      clientY: later.clientY
+      clientY: later.clientY,
     })
 
     await expect
@@ -379,12 +378,12 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
     await overlay.dispatchEvent('pointerup', {
       ...MINIMAP_POINTER_OPTS,
       clientX: upPoint.clientX,
-      clientY: upPoint.clientY
+      clientY: upPoint.clientY,
     })
   })
 
   test('Minimap viewport updates when canvas is zoomed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { container, viewport } = getMinimapLocators(comfyPage)
     await expect(container).toBeVisible()
@@ -411,7 +410,7 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
   })
 
   test('Minimap canvas is empty after all nodes are deleted', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { canvas } = getMinimapLocators(comfyPage)
     await expect(canvas).toBeVisible()
@@ -433,14 +432,14 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
   })
 
   test('Minimap re-renders after loading a different workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { canvas } = getMinimapLocators(comfyPage)
     await expect(canvas).toBeVisible()
 
     await expect.poll(() => hasCanvasContent(canvas)).toBe(true)
     const previousImage = await canvas.evaluate((el: HTMLCanvasElement) =>
-      el.toDataURL()
+      el.toDataURL(),
     )
 
     await comfyPage.workflow.loadWorkflow('large-graph-workflow')
@@ -451,13 +450,13 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
         hasContent: await hasCanvasContent(canvas),
         changed:
           (await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL())) !==
-          previousImage
+          previousImage,
       }))
       .toEqual({ hasContent: true, changed: true })
   })
 
   test('Minimap viewport position reflects canvas pan state', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { container, viewport } = getMinimapLocators(comfyPage)
     await expect(container).toBeVisible()
@@ -511,17 +510,17 @@ test.describe('Minimap', { tag: '@canvas' }, () => {
       await comfyPage.expectNodeCount(2)
       await expect.poll(() => comfyPage.vueNodes.getNodeCount()).toBe(2)
       await expect(
-        comfyPage.vueNodes.getNodeLocator(subgraphNodeId)
+        comfyPage.vueNodes.getNodeLocator(subgraphNodeId),
       ).toHaveCount(0)
-    }
+    },
   )
 })
 
 test.describe('Minimap mobile', { tag: ['@mobile', '@canvas'] }, () => {
   test.use({
     initialSettings: {
-      'Comfy.Graph.CanvasMenu': true
-    }
+      'Comfy.Graph.CanvasMenu': true,
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -530,26 +529,26 @@ test.describe('Minimap mobile', { tag: ['@mobile', '@canvas'] }, () => {
   })
 
   test('Minimap is hidden by default on small viewports', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const innerWidth = await comfyPage.page.evaluate(() => window.innerWidth)
     expect(
       innerWidth,
-      'Mobile project should use a viewport narrower than the lg breakpoint'
+      'Mobile project should use a viewport narrower than the lg breakpoint',
     ).toBeLessThan(1024)
 
     await expect
       .poll(() =>
-        comfyPage.settings.getSetting<boolean>('Comfy.Minimap.Visible')
+        comfyPage.settings.getSetting<boolean>('Comfy.Minimap.Visible'),
       )
       .toBe(false)
 
     await expect(
-      comfyPage.page.getByTestId(TestIds.canvas.minimapContainer)
+      comfyPage.page.getByTestId(TestIds.canvas.minimapContainer),
     ).toHaveCount(0)
 
     const toggle = comfyPage.page.getByTestId(
-      TestIds.canvas.toggleMinimapButton
+      TestIds.canvas.toggleMinimapButton,
     )
     await expect(toggle).toBeVisible()
   })

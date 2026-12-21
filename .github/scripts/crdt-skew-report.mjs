@@ -20,7 +20,7 @@ import {
   appendFileSync,
   existsSync,
   readFileSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 
 /**
@@ -47,7 +47,7 @@ function readVitestReport(reportPath) {
   } catch (error) {
     return {
       parsed: false,
-      error: `vitest report parse failed: ${error.message}`
+      error: `vitest report parse failed: ${error.message}`,
     }
   }
   const failing = []
@@ -60,7 +60,7 @@ function readVitestReport(reportPath) {
       failing.push({
         name: assertion.fullName || assertion.title || '(unnamed test)',
         file: file.name ?? null,
-        message: firstLines(assertion.failureMessages ?? [])
+        message: firstLines(assertion.failureMessages ?? []),
       })
     }
     // A file that failed to collect (import error, top-level throw) never runs a
@@ -73,7 +73,7 @@ function readVitestReport(reportPath) {
       failing.push({
         name: `${name} (failed to collect)`,
         file: file.name ?? null,
-        message: firstLines([file.message ?? ''])
+        message: firstLines([file.message ?? '']),
       })
     }
   }
@@ -86,7 +86,7 @@ function readVitestReport(reportPath) {
     suites_total: report.numTotalTestSuites ?? null,
     suites_failed: report.numFailedTestSuites ?? null,
     files_failed_to_collect: failedFiles,
-    failing_tests: failing
+    failing_tests: failing,
   }
 }
 
@@ -97,7 +97,7 @@ function firstLines(messages) {
 /**
  * `no-skew-signal` is only allowed once the suite provably ran to completion and every
  * test passed. A zero `numFailedTests` is not sufficient on its own: vitest also reports
- * zero failures for a suite that was cancelled, that collected no tests at all, or that
+ * zero failures for a suite that was canceled, that collected no tests at all, or that
  * skipped tests, and each of those would otherwise publish a cheerful all-clear about an
  * upstream revision nothing actually exercised.
  *
@@ -134,7 +134,7 @@ const result = {
   upstream_spec: process.env.CMP_SPEC ?? null,
   tests_outcome: process.env.TESTS_OUTCOME ?? null,
   tests,
-  verdict
+  verdict,
 }
 
 const json = `${JSON.stringify(result, null, 2)}\n`
@@ -156,7 +156,7 @@ const summary = [
   '',
   'This job is informational. It runs on a schedule and on manual dispatch only, so it',
   'never gates a pull request or the merge queue.',
-  ''
+  '',
 ]
 
 if (tests.failing_tests?.length) {
@@ -182,7 +182,7 @@ if (process.env.GITHUB_OUTPUT) {
       `passed=${tests.passed ?? ''}`,
       `failed=${tests.failed ?? ''}`,
       `files_failed_to_collect=${tests.files_failed_to_collect?.length ?? ''}`,
-      ''
-    ].join('\n')
+      '',
+    ].join('\n'),
   )
 }

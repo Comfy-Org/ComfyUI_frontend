@@ -78,50 +78,52 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import {
-  computed,
-  onMounted,
-  onUnmounted,
-  ref,
-  useTemplateRef,
-  watch
-} from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import ViewportWidgetShell from '@comfyorg/design-system/common/ViewportWidgetShell'
-import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
 import Button from '@comfyorg/design-system/button/Button'
+import ViewportWidgetShell from '@comfyorg/design-system/common/ViewportWidgetShell'
 import Select from '@comfyorg/design-system/select/Select'
 import SelectContent from '@comfyorg/design-system/select/SelectContent'
 import SelectItem from '@comfyorg/design-system/select/SelectItem'
 import SelectTrigger from '@comfyorg/design-system/select/SelectTrigger'
 import SelectValue from '@comfyorg/design-system/select/SelectValue'
-import { useCameraAngle } from '@/extensions/core/load3d/composables/useCameraAngle'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   DISTANCE_TERMS,
   HORIZONTAL_TERMS,
   VERTICAL_TERMS,
   distanceTerm,
   horizontalTerm,
-  verticalTerm
+  verticalTerm,
 } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
 import type { CameraAngleTerm } from '@comfyorg/viewport3d/cameraAngle/cameraAngleMath'
 import type {
   CameraAngleField,
-  CameraAngleViewMode
+  CameraAngleViewMode,
 } from '@comfyorg/viewport3d/cameraAngle/types'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useElementSize } from '@vueuse/core'
+import {
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
+import { actionClass } from '@/extensions/core/load3d/components/menubar/menuBarStyles'
+import { useCameraAngle } from '@/extensions/core/load3d/composables/useCameraAngle'
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { widgetNodeLocatorId } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useApp } from '@/scripts/appInstance'
 import type { ComponentWidget } from '@/types/domWidget'
 import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
-const { widget, widgetId } = defineProps<{
+const { widget, widgetId, nodeId } = defineProps<{
   widget?: ComponentWidget<string | object>
   widgetId?: WidgetId
+  nodeId?: NodeId
 }>()
 
 const node = useLiveGraphNode(resolveOwnerNode)
@@ -129,11 +131,11 @@ const node = useLiveGraphNode(resolveOwnerNode)
 const { t } = useI18n()
 const shell = useTemplateRef<InstanceType<typeof ViewportWidgetShell>>('shell')
 const { width: toolbarWidth } = useElementSize(
-  computed(() => shell.value?.toolbar ?? null)
+  computed(() => shell.value?.toolbar ?? null),
 )
 const compactWidthThreshold = 420
 const compact = computed(
-  () => toolbarWidth.value > 0 && toolbarWidth.value < compactWidthThreshold
+  () => toolbarWidth.value > 0 && toolbarWidth.value < compactWidthThreshold,
 )
 
 const {
@@ -147,21 +149,22 @@ const {
   state,
   viewMode,
   previewVisible,
-  prompt
+  prompt,
 } = useCameraAngle(node, {
+  renderedNodeId: () => nodeId,
   faceLabels: () => ({
     back: t('cameraAngle.faces.back'),
     left: t('cameraAngle.faces.left'),
     right: t('cameraAngle.faces.right'),
     top: t('cameraAngle.faces.top'),
-    bottom: t('cameraAngle.faces.bottom')
-  })
+    bottom: t('cameraAngle.faces.bottom'),
+  }),
 })
 
 const previewLabel = computed(() =>
   previewVisible.value
     ? t('cameraAngle.hidePreview')
-    : t('cameraAngle.showPreview')
+    : t('cameraAngle.showPreview'),
 )
 
 const viewModeOptions = computed<
@@ -176,14 +179,14 @@ const viewModeOptions = computed<
     value: 'camera',
     label: t('cameraAngle.cameraView'),
     tooltip: t('cameraAngle.cameraViewTooltip'),
-    icon: 'icon-[lucide--video]'
+    icon: 'icon-[lucide--video]',
   },
   {
     value: 'object',
     label: t('cameraAngle.objectView'),
     tooltip: t('cameraAngle.objectViewTooltip'),
-    icon: 'icon-[lucide--box]'
-  }
+    icon: 'icon-[lucide--box]',
+  },
 ])
 
 interface PresetGroup {
@@ -198,20 +201,20 @@ const presetGroups = computed<PresetGroup[]>(() => [
     field: 'horizontal',
     label: t('cameraAngle.horizontalLabel'),
     terms: HORIZONTAL_TERMS,
-    current: horizontalTerm(state.value.horizontal).key
+    current: horizontalTerm(state.value.horizontal).key,
   },
   {
     field: 'vertical',
     label: t('cameraAngle.verticalLabel'),
     terms: VERTICAL_TERMS,
-    current: verticalTerm(state.value.vertical).key
+    current: verticalTerm(state.value.vertical).key,
   },
   {
     field: 'zoom',
     label: t('cameraAngle.zoomLabel'),
     terms: DISTANCE_TERMS,
-    current: distanceTerm(state.value.zoom).key
-  }
+    current: distanceTerm(state.value.zoom).key,
+  },
 ])
 
 const openPreset = ref<CameraAngleField | null>(null)
@@ -243,11 +246,11 @@ onMounted(() => {
       if (current) initialize(container)
       else cleanup()
     },
-    { immediate: true }
+    { immediate: true },
   )
 })
 
-onUnmounted(() => {
+onBeforeUnmount(() => {
   cleanup()
 })
 </script>

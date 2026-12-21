@@ -81,7 +81,7 @@
       </section>
 
       <section
-        v-if="rows.length > 0"
+        v-if="rows.length > 0 || identityRows.length > 0"
         class="flex flex-col gap-2.5 px-5 py-3.5"
         :aria-label="$t('assetDetails.assetDetails')"
       >
@@ -97,6 +97,11 @@
               {{ row.value }}
             </dd>
           </div>
+          <AssetDetailsCopyRow
+            v-for="row in identityRows"
+            :key="`${row.label}:${row.value}`"
+            v-bind="row"
+          />
         </dl>
       </section>
     </div>
@@ -122,7 +127,7 @@ import {
   getAssetMetadataDimensions,
   getAssetSubfolder,
   getAssetType,
-  INPUT_TAG
+  INPUT_TAG,
 } from '@comfyorg/assets-core/metadata'
 import type { ImageDimensions } from '@comfyorg/assets-core/metadata'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
@@ -133,11 +138,14 @@ import { formatSize } from '@comfyorg/shared-frontend-utils/formatUtil'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import {
   getAssetType as getTagAssetType,
-  isGeneratedTempOutput
+  isGeneratedTempOutput,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import AssetDetailsActionsMenu from '@/platform/assets/components/details/AssetDetailsActionsMenu.vue'
+import AssetDetailsCopyRow from '@/platform/assets/components/details/AssetDetailsCopyRow.vue'
+import { useCloudAssetIdentity } from '@/platform/assets/composables/useCloudAssetIdentity'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 import type { AssetViewerKind } from '@/platform/assets/utils/assetViewer'
 import { resolveAssetViewer } from '@/platform/assets/utils/assetViewer'
@@ -151,7 +159,7 @@ const KIND_LABEL_KEYS: Record<AssetViewerKind, string> = {
   audio: 'assetDetails.kind.audio',
   text: 'assetDetails.kind.text',
   '3d': 'assetDetails.kind.model',
-  none: 'assetDetails.kind.file'
+  none: 'assetDetails.kind.file',
 }
 
 const SECTION_LABEL =
@@ -162,7 +170,7 @@ const HAS_TIME_ZONE = /(?:Z|[+-]\d{2}:?\d{2})$/i
 const {
   asset,
   loadedImageSize,
-  canDelete = false
+  canDelete = false,
 } = defineProps<{
   asset: AssetItem
   canDelete?: boolean
@@ -194,7 +202,7 @@ function formatClock(seconds: number) {
 const scroller = useTemplateRef<HTMLElement>('scroller')
 watch(
   () => asset.id,
-  () => scroller.value?.scrollTo({ top: 0 })
+  () => scroller.value?.scrollTo({ top: 0 }),
 )
 
 const kind = computed(() => resolveAssetViewer(asset))
@@ -238,7 +246,7 @@ function formatCreated() {
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    second: '2-digit'
+    second: '2-digit',
   }).format(createdAt.value)
 }
 
@@ -249,7 +257,7 @@ const subtitle = computed(() => {
   const created = t(
     'assetDetails.createdOn',
     { date },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
   return `${label} · ${created}`
 })
@@ -268,7 +276,7 @@ const facts = computed(() => {
   return [
     extension.value,
     dimensions && `${dimensions.width} × ${dimensions.height}`,
-    size && formatSize(size)
+    size && formatSize(size),
   ].filter((fact): fact is string => !!fact)
 })
 
@@ -277,21 +285,42 @@ const rows = computed(() => {
   const fps = positive(asset.metadata?.fps)
   const frames = positive(asset.metadata?.frame_count)
   const number = new Intl.NumberFormat(locale.value, {
-    maximumFractionDigits: 2
+    maximumFractionDigits: 2,
   })
   return [
     duration && {
       label: t('assetDetails.duration'),
-      value: formatClock(duration)
+      value: formatClock(duration),
     },
     fps && {
       label: t('assetDetails.frameRate'),
-      value: t('assetDetails.fps', { fps: number.format(fps) })
+      value: t('assetDetails.fps', { fps: number.format(fps) }),
     },
     frames && {
       label: t('assetDetails.frames'),
-      value: number.format(frames)
-    }
+      value: number.format(frames),
+    },
+  ].filter((row) => !!row)
+})
+
+const { flags } = useFeatureFlags()
+const identity = useCloudAssetIdentity(() =>
+  flags.lineagePanelEnabled ? asset : undefined,
+)
+
+const identityRows = computed(() => {
+  const { id, hash } = identity.value ?? {}
+  return [
+    id && {
+      label: t('assetDetails.assetId'),
+      copyLabel: t('assetDetails.copyAssetId'),
+      value: id,
+    },
+    hash && {
+      label: t('assetDetails.contentHash'),
+      copyLabel: t('assetDetails.copyContentHash'),
+      value: hash,
+    },
   ].filter((row) => !!row)
 })
 
@@ -300,7 +329,7 @@ type SavedInRoot = 'temp' | 'input' | 'output'
 const SOURCE_KEYS: Record<SavedInRoot, string> = {
   temp: 'sideToolbar.labels.generated',
   input: 'sideToolbar.labels.imported',
-  output: 'sideToolbar.labels.generated'
+  output: 'sideToolbar.labels.generated',
 }
 
 function isImported(item: AssetItem) {
@@ -323,7 +352,7 @@ const savedIn = computed(() => {
   const subfolder = getAssetSubfolder(asset) || loaderFolder(asset)
   return {
     folder: [root, subfolder].filter(Boolean).join('/'),
-    source: t(SOURCE_KEYS[root])
+    source: t(SOURCE_KEYS[root]),
   }
 })
 </script>

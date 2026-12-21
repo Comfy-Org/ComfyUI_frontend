@@ -103,7 +103,7 @@ export function dustWithChalk(pixels: Uint8ClampedArray) {
 
 function chalkGrain(
   ctx: CanvasRenderingContext2D,
-  color: string
+  color: string,
 ): CanvasPattern | null {
   const cached = chalkGrains.get(color)
   if (cached !== undefined) return cached
@@ -147,7 +147,7 @@ function pointOnCubic(
   p0: Point,
   p1: Point,
   p2: Point,
-  p3: Point
+  p3: Point,
 ): Point {
   const mt = 1 - t
   const mt2 = mt * mt
@@ -156,7 +156,7 @@ function pointOnCubic(
   const t3 = t2 * t
   return {
     x: mt3 * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t3 * p3.x,
-    y: mt3 * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y
+    y: mt3 * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y,
   }
 }
 
@@ -164,7 +164,7 @@ function pointOnCurve(
   start: Point,
   controls: Point[],
   end: Point,
-  t: number
+  t: number,
 ): Point {
   if (controls.length >= 2)
     return pointOnCubic(t, start, controls[0], controls[1], end)
@@ -173,18 +173,18 @@ function pointOnCurve(
     const [c1] = controls
     return {
       x: u * u * start.x + 2 * u * t * c1.x + t * t * end.x,
-      y: u * u * start.y + 2 * u * t * c1.y + t * t * end.y
+      y: u * u * start.y + 2 * u * t * c1.y + t * t * end.y,
     }
   }
   return {
     x: start.x + (end.x - start.x) * t,
-    y: start.y + (end.y - start.y) * t
+    y: start.y + (end.y - start.y) * t,
   }
 }
 
 function sampleCurve(start: Point, controls: Point[], end: Point): Point[] {
   return Array.from({ length: CURVE_SAMPLES + 1 }, (_, i) =>
-    pointOnCurve(start, controls, end, i / CURVE_SAMPLES)
+    pointOnCurve(start, controls, end, i / CURVE_SAMPLES),
   )
 }
 
@@ -196,7 +196,7 @@ export class CanvasPathRenderer {
   drawLink(
     ctx: CanvasRenderingContext2D,
     link: LinkRenderData,
-    context: RenderContext
+    context: RenderContext,
   ): Path2D {
     const path = new Path2D()
 
@@ -227,7 +227,7 @@ export class CanvasPathRenderer {
         link,
         context,
         context.style.connectionWidth * 1.2,
-        grain
+        grain,
       )
     } else if (context.style.borderWidth && !context.style.lowQuality) {
       this.drawLinkPath(
@@ -236,7 +236,7 @@ export class CanvasPathRenderer {
         link,
         context,
         context.style.connectionWidth + context.style.borderWidth,
-        'rgba(0,0,0,0.5)'
+        'rgba(0,0,0,0.5)',
       )
     }
 
@@ -247,7 +247,7 @@ export class CanvasPathRenderer {
         link,
         context,
         context.style.connectionWidth,
-        color
+        color,
       )
     }
 
@@ -278,7 +278,7 @@ export class CanvasPathRenderer {
   private determineLinkColor(
     link: LinkRenderData,
     context: RenderContext,
-    isHighlighted: boolean
+    isHighlighted: boolean,
   ): string {
     if (isHighlighted) {
       return context.colors.highlighted
@@ -298,7 +298,7 @@ export class CanvasPathRenderer {
     link: LinkRenderData,
     context: RenderContext,
     lineWidth: number,
-    color: string | CanvasPattern
+    color: string | CanvasPattern,
   ): void {
     ctx.strokeStyle = color
     ctx.lineWidth = lineWidth
@@ -310,12 +310,12 @@ export class CanvasPathRenderer {
     if (context.style.mode === 'linear') {
       this.buildPolylinePath(
         path,
-        this.linearPoints(start, end, link.startDirection, link.endDirection)
+        this.linearPoints(start, end, link.startDirection, link.endDirection),
       )
     } else if (context.style.mode === 'straight') {
       this.buildPolylinePath(
         path,
-        this.straightPoints(start, end, link.startDirection, link.endDirection)
+        this.straightPoints(start, end, link.startDirection, link.endDirection),
       )
     } else {
       this.buildSplinePath(
@@ -324,7 +324,7 @@ export class CanvasPathRenderer {
         end,
         link.startDirection,
         link.endDirection,
-        link.controlPoints
+        link.controlPoints,
       )
     }
 
@@ -335,7 +335,7 @@ export class CanvasPathRenderer {
     start: Point,
     end: Point,
     startDir: Direction,
-    endDir: Direction
+    endDir: Direction,
   ): Point[] {
     const innerA = offsetPoint(start, startDir, LINEAR_LINK_OFFSET)
     const innerB = offsetPoint(end, endDir, LINEAR_LINK_OFFSET)
@@ -346,7 +346,7 @@ export class CanvasPathRenderer {
     start: Point,
     end: Point,
     startDir: Direction,
-    endDir: Direction
+    endDir: Direction,
   ): Point[] {
     const innerA = offsetPoint(start, startDir, STRAIGHT_LINK_OFFSET)
     const innerB = offsetPoint(end, endDir, STRAIGHT_LINK_OFFSET)
@@ -357,7 +357,7 @@ export class CanvasPathRenderer {
       { x: midX, y: innerA.y },
       { x: midX, y: innerB.y },
       innerB,
-      end
+      end,
     ]
   }
 
@@ -374,14 +374,14 @@ export class CanvasPathRenderer {
         startPoint,
         endPoint,
         startDirection,
-        endDirection
+        endDirection,
       )
     if (mode === 'straight')
       return this.straightPoints(
         startPoint,
         endPoint,
         startDirection,
-        endDirection
+        endDirection,
       )
     const controls =
       link.controlPoints ||
@@ -389,7 +389,7 @@ export class CanvasPathRenderer {
         startPoint,
         endPoint,
         startDirection,
-        endDirection
+        endDirection,
       )
     return sampleCurve(startPoint, controls, endPoint)
   }
@@ -400,7 +400,7 @@ export class CanvasPathRenderer {
     end: Point,
     startDir: Direction,
     endDir: Direction,
-    controlPoints?: Point[]
+    controlPoints?: Point[],
   ): void {
     path.moveTo(start.x, start.y)
 
@@ -416,7 +416,7 @@ export class CanvasPathRenderer {
         controls[1].x,
         controls[1].y,
         end.x,
-        end.y
+        end.y,
       )
     } else if (controls.length === 1) {
       // Quadratic bezier
@@ -431,10 +431,10 @@ export class CanvasPathRenderer {
     start: Point,
     end: Point,
     startDir: Direction,
-    endDir: Direction
+    endDir: Direction,
   ): Point[] {
     const dist = Math.sqrt(
-      Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2)
+      Math.pow(end.x - start.x, 2) + Math.pow(end.y - start.y, 2),
     )
     const controlDist = Math.max(30, dist * 0.25)
 
@@ -444,7 +444,7 @@ export class CanvasPathRenderer {
 
     return [
       { x: start.x + startControl.x, y: start.y + startControl.y },
-      { x: end.x + endControl.x, y: end.y + endControl.y }
+      { x: end.x + endControl.x, y: end.y + endControl.y },
     ]
   }
 
@@ -456,7 +456,7 @@ export class CanvasPathRenderer {
     ctx: CanvasRenderingContext2D,
     link: LinkRenderData,
     context: RenderContext,
-    color: string | CanvasPattern
+    color: string | CanvasPattern,
   ): void {
     if (!context.style.showArrows) return
 
@@ -493,7 +493,7 @@ export class CanvasPathRenderer {
   private computeConnectionPoint(
     link: LinkRenderData,
     t: number,
-    _context: RenderContext
+    _context: RenderContext,
   ): Point {
     const { startPoint, endPoint, startDirection, endDirection } = link
 
@@ -501,7 +501,7 @@ export class CanvasPathRenderer {
     // regardless of render mode (for arrow position compatibility)
     const dist = Math.sqrt(
       Math.pow(endPoint.x - startPoint.x, 2) +
-        Math.pow(endPoint.y - startPoint.y, 2)
+        Math.pow(endPoint.y - startPoint.y, 2),
     )
     const factor = 0.25
 
@@ -552,7 +552,7 @@ export class CanvasPathRenderer {
 
     return {
       x: c1 * startPoint.x + c2 * pa.x + c3 * pb.x + c4 * endPoint.x,
-      y: c1 * startPoint.y + c2 * pa.y + c3 * pb.y + c4 * endPoint.y
+      y: c1 * startPoint.y + c2 * pa.y + c3 * pb.y + c4 * endPoint.y,
     }
   }
 
@@ -560,7 +560,7 @@ export class CanvasPathRenderer {
     ctx: CanvasRenderingContext2D,
     _path: Path2D,
     link: LinkRenderData,
-    context: RenderContext
+    context: RenderContext,
   ): void {
     if (!context.animation) return
 
@@ -594,7 +594,7 @@ export class CanvasPathRenderer {
     p0: Point,
     p1: Point,
     p2: Point,
-    p3: Point
+    p3: Point,
   ): Point {
     return pointOnCubic(t, p0, p1, p2, p3)
   }
@@ -606,7 +606,7 @@ export class CanvasPathRenderer {
   drawDraggingLink(
     ctx: CanvasRenderingContext2D,
     dragData: DragLinkData,
-    context: RenderContext
+    context: RenderContext,
   ): Path2D {
     // Create LinkRenderData from drag data
     // When dragging from input, swap the points/directions
@@ -621,7 +621,7 @@ export class CanvasPathRenderer {
           endDirection: dragData.fixedDirection,
           color: dragData.color,
           type: dragData.type,
-          disabled: dragData.disabled
+          disabled: dragData.disabled,
         }
       : {
           id: 'dragging',
@@ -633,7 +633,7 @@ export class CanvasPathRenderer {
             this.getOppositeDirection(dragData.fixedDirection),
           color: dragData.color,
           type: dragData.type,
-          disabled: dragData.disabled
+          disabled: dragData.disabled,
         }
 
     // Use standard link drawing
@@ -667,13 +667,13 @@ export class CanvasPathRenderer {
     // Could be enhanced to find actual curve midpoint
     return {
       x: (link.startPoint.x + link.endPoint.x) / 2,
-      y: (link.startPoint.y + link.endPoint.y) / 2
+      y: (link.startPoint.y + link.endPoint.y) / 2,
     }
   }
 
   private calculateCenterPoint(
     link: LinkRenderData,
-    context: RenderContext
+    context: RenderContext,
   ): void {
     const { startPoint, endPoint, controlPoints } = link
     const wantsAngle = context.style.centerMarkerShape === 'arrow'
@@ -688,7 +688,7 @@ export class CanvasPathRenderer {
         startPoint,
         controlPoints[0],
         controlPoints[1],
-        endPoint
+        endPoint,
       )
       link.centerPos = centerPos
 
@@ -698,27 +698,27 @@ export class CanvasPathRenderer {
           startPoint,
           controlPoints[0],
           controlPoints[1],
-          endPoint
+          endPoint,
         )
         link.centerAngle = Math.atan2(
           justPastCenter.y - centerPos.y,
-          justPastCenter.x - centerPos.x
+          justPastCenter.x - centerPos.x,
         )
       }
     } else if (context.style.mode === 'linear') {
       const innerA = offsetPoint(
         startPoint,
         link.startDirection,
-        LINEAR_LINK_OFFSET
+        LINEAR_LINK_OFFSET,
       )
       const innerB = offsetPoint(
         endPoint,
         link.endDirection,
-        LINEAR_LINK_OFFSET
+        LINEAR_LINK_OFFSET,
       )
       link.centerPos = {
         x: (innerA.x + innerB.x) * 0.5,
-        y: (innerA.y + innerB.y) * 0.5
+        y: (innerA.y + innerB.y) * 0.5,
       }
 
       if (wantsAngle) {
@@ -728,16 +728,16 @@ export class CanvasPathRenderer {
       const innerA = offsetPoint(
         startPoint,
         link.startDirection,
-        STRAIGHT_LINK_OFFSET
+        STRAIGHT_LINK_OFFSET,
       )
       const innerB = offsetPoint(
         endPoint,
         link.endDirection,
-        STRAIGHT_LINK_OFFSET
+        STRAIGHT_LINK_OFFSET,
       )
       link.centerPos = {
         x: (innerA.x + innerB.x) * 0.5,
-        y: (innerA.y + innerB.y) * 0.5
+        y: (innerA.y + innerB.y) * 0.5,
       }
 
       if (wantsAngle) {
@@ -755,7 +755,7 @@ export class CanvasPathRenderer {
       if (wantsAngle) {
         link.centerAngle = Math.atan2(
           endPoint.y - startPoint.y,
-          endPoint.x - startPoint.x
+          endPoint.x - startPoint.x,
         )
       }
     }
@@ -769,7 +769,7 @@ export class CanvasPathRenderer {
     ctx: CanvasRenderingContext2D,
     link: LinkRenderData,
     context: RenderContext,
-    color: string | CanvasPattern
+    color: string | CanvasPattern,
   ): void {
     if (!link.centerPos) return
 

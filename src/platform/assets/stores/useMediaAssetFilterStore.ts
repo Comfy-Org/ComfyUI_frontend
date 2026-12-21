@@ -1,7 +1,6 @@
+import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-
-import type { MediaAssetDateFilter } from '@comfyorg/assets-core/media'
 
 export const useMediaAssetFilterStore = defineStore('mediaAssetFilter', () => {
   const mediaTypeFilters = ref<string[]>([])
@@ -9,6 +8,6 @@ export const useMediaAssetFilterStore = defineStore('mediaAssetFilter', () => {
 
   return {
     mediaTypeFilters,
-    dateFilter
+    dateFilter,
   }
 })

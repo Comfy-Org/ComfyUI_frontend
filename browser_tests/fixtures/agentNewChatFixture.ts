@@ -1,16 +1,13 @@
+import type { AgentThreadListResponse } from '@comfyorg/ingest-types'
+import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
+import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
+import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expect } from '@playwright/test'
 import type { Page, Request, Response, Route } from '@playwright/test'
-import type {
-  AgentPostMessageRequest,
-  AgentThreadListResponse
-} from '@comfyorg/ingest-types'
-import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
 
 import type { AgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { zAgentTurnAccepted } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
-import { agentConversationTest } from '@e2e/fixtures/agentConversationFixture'
-import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 
 const NEW_CHAT_THREAD_ID = '4b8e2c6a-1d3f-4e57-9a80-2c7d5e9f1b33'
 const NEW_CHAT_TURN_ID = '9f1d3b5c-7a2e-4c68-8d41-6e0a2b4c8d55'
@@ -20,7 +17,7 @@ const SETTLE_PASSES = 10
 
 interface PostedTurn {
   threadId: string
-  body: AgentPostMessageRequest
+  body: ParsedAgentPostMessageRequest
 }
 
 interface AcceptedThread {
@@ -45,7 +42,7 @@ function isTurnAck(response: Response): boolean {
 }
 
 async function readAck(
-  response: Response
+  response: Response,
 ): Promise<{ thread: AcceptedThread } | { failure: string }> {
   let body: unknown
   try {
@@ -57,7 +54,7 @@ async function readAck(
   if (!accepted.success)
     return { failure: `${response.url()}: ${accepted.error.message}` }
   const posted = zAgentPostMessageRequest.safeParse(
-    tryPostDataJson(response.request())
+    tryPostDataJson(response.request()),
   )
   if (!posted.success)
     return { failure: `${response.url()}: ${posted.error.message}` }
@@ -65,8 +62,8 @@ async function readAck(
     thread: {
       id: accepted.data.thread_id,
       title: posted.data.content,
-      workflowId: accepted.data.workflow_id ?? posted.data.workflow_id ?? ''
-    }
+      workflowId: accepted.data.workflow_id ?? posted.data.workflow_id ?? '',
+    },
   }
 }
 
@@ -109,7 +106,7 @@ class AgentNewChatServer {
       await route.fulfill(jsonRoute(this.threadList()))
     })
     await this.page.route('**/api/agent/threads/*/messages', (route) =>
-      this.answerPost(route)
+      this.answerPost(route),
     )
   }
 
@@ -128,7 +125,7 @@ class AgentNewChatServer {
     }
     if (this.recording.size === 0) return
     throw new Error(
-      `Agent turn acks still recording after ${SETTLE_PASSES} passes`
+      `Agent turn acks still recording after ${SETTLE_PASSES} passes`,
     )
   }
 
@@ -147,14 +144,14 @@ class AgentNewChatServer {
     if (request.method() !== 'POST') return route.fallback()
     const turn: PostedTurn = {
       threadId: threadIdOf(request.url()),
-      body: zAgentPostMessageRequest.parse(request.postDataJSON())
+      body: zAgentPostMessageRequest.parse(request.postDataJSON()),
     }
     this.posted.push(turn)
     if (this.posted.length === 1) return route.fallback()
     const accepted: AgentTurnAccepted = {
       thread_id: NEW_CHAT_THREAD_ID,
       message_id: NEW_CHAT_TURN_ID,
-      workflow_id: turn.body.workflow_id ?? FRESH_WORKFLOW_ID
+      workflow_id: turn.body.workflow_id ?? FRESH_WORKFLOW_ID,
     }
     return route.fulfill({ ...jsonRoute(accepted), status: 202 })
   }
@@ -170,14 +167,14 @@ class AgentNewChatServer {
         message_count: 2,
         created_at: '2026-09-18T10:00:00Z',
         updated_at: '2026-09-18T10:00:00Z',
-        last_message_at: '2026-09-18T10:00:00Z'
+        last_message_at: '2026-09-18T10:00:00Z',
       })),
       pagination: {
         offset: 0,
         limit: 100,
         total: this.accepted.length,
-        has_more: false
-      }
+        has_more: false,
+      },
     }
   }
 }
@@ -193,5 +190,5 @@ export const agentNewChatTest = agentConversationTest.extend<{
     await use(server)
     await server.settled()
     expect(server.failedAcks()).toEqual([])
-  }
+  },
 })

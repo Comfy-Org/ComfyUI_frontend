@@ -13,7 +13,7 @@ const { filter, items } = defineProps<{
 
 const query = ref('')
 const results = computed(() =>
-  query.value.trim() ? filter.search(query.value) : undefined
+  query.value.trim() ? filter.search(query.value) : undefined,
 )
 
 const scroller = useTemplateRef('scroller')
@@ -23,13 +23,13 @@ const virtualizer = useVirtualizer({
   },
   estimateSize: () => 48,
   getScrollElement: () => scroller.value,
-  overscan: 8
+  overscan: 8,
 })
 const rows = computed(() =>
   virtualizer.value.getVirtualItems().flatMap(({ index, key, start }) => {
     const item = results.value?.[index]
     return item ? [{ item, index, key, start }] : []
-  })
+  }),
 )
 watch(results, () => virtualizer.value.scrollToOffset(0))
 
@@ -43,7 +43,7 @@ onMounted(() => {
 
 function highlightThroughRekaArrowNavigation() {
   filterInput()?.dispatchEvent(
-    new KeyboardEvent('keydown', { key: 'ArrowDown' })
+    new KeyboardEvent('keydown', { key: 'ArrowDown' }),
   )
 }
 watch(
@@ -51,7 +51,7 @@ watch(
   (onlyResult) => {
     if (onlyResult) highlightThroughRekaArrowNavigation()
   },
-  { flush: 'post' }
+  { flush: 'post' },
 )
 
 function measure(row: Element | ComponentPublicInstance | null) {

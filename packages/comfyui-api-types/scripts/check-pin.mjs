@@ -19,8 +19,8 @@ if (actual !== recorded) {
       'The spec is vendored from Comfy-Org/ComfyUI at a pinned commit and must stay',
       'byte-identical to it, so the hash can be checked against core. Either it was',
       'refreshed without updating the pin and the README, or a formatter reindented',
-      'it — that changes nothing in the generated types, so nothing else fails.'
-    ].join('\n')
+      'it — that changes nothing in the generated types, so nothing else fails.',
+    ].join('\n'),
   )
   process.exit(1)
 }

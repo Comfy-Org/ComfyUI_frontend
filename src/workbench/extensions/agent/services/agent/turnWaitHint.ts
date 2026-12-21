@@ -7,7 +7,7 @@ const OWN_LIMIT_WAIT_REASONS: ReadonlySet<string> = new Set([
   'user_inflight',
   'turn_queue_position',
   'queue_position',
-  'queue_full'
+  'queue_full',
 ])
 
 export function classifyTurnWaitReason(reason: string): TurnWaitKind {

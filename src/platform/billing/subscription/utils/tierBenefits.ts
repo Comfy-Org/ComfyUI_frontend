@@ -1,6 +1,6 @@
 import {
   getTierCredits,
-  getTierFeatures
+  getTierFeatures,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
 
@@ -16,7 +16,7 @@ export interface TierBenefit {
 export function getCommonTierBenefits(
   key: TierKey,
   t: (key: string, params?: Record<string, unknown>) => string,
-  n: (value: number) => string
+  n: (value: number) => string,
 ): TierBenefit[] {
   const benefits: TierBenefit[] = []
   const isFree = key === 'free'
@@ -28,7 +28,7 @@ export function getCommonTierBenefits(
         key: 'monthlyCredits',
         type: 'metric',
         value: n(credits),
-        label: t('subscription.monthlyCreditsLabel')
+        label: t('subscription.monthlyCreditsLabel'),
       })
     }
   }
@@ -37,20 +37,20 @@ export function getCommonTierBenefits(
     key: 'maxDuration',
     type: 'metric',
     value: t(`subscription.maxDuration.${key}`),
-    label: t('subscription.maxDurationLabel')
+    label: t('subscription.maxDurationLabel'),
   })
 
   benefits.push({
     key: 'gpu',
     type: 'feature',
-    label: t('subscription.gpuLabel')
+    label: t('subscription.gpuLabel'),
   })
 
   if (!isFree) {
     benefits.push({
       key: 'addCredits',
       type: 'feature',
-      label: t('subscription.addCreditsLabel')
+      label: t('subscription.addCreditsLabel'),
     })
   }
 
@@ -58,7 +58,7 @@ export function getCommonTierBenefits(
     benefits.push({
       key: 'customLoRAs',
       type: 'feature',
-      label: t('subscription.customLoRAsLabel')
+      label: t('subscription.customLoRAsLabel'),
     })
   }
 

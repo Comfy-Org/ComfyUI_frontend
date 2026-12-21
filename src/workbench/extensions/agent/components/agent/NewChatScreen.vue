@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { useTimeout } from '@vueuse/core'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { useTimeout } from '@vueuse/core'
 import { v4 as uuidv4 } from 'uuid'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 
@@ -24,7 +23,7 @@ const {
   landing = null,
   userName,
   hasSelection = false,
-  greeting
+  greeting,
 } = defineProps<{
   openingWorkflowName?: string
   landing?: FollowLanding | null
@@ -45,7 +44,7 @@ const { totalErrorCount, askAgentContext } = useErrorOverlayState()
 const fixableIssueCount = computed(() =>
   askAgentPort.canAskAgent.value && askAgentContext.value
     ? totalErrorCount.value
-    : 0
+    : 0,
 )
 const composerStore = useAgentComposerStore()
 function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
@@ -59,11 +58,11 @@ function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
     prompt_text_hash: prompt.promptTextHash,
     locale: prompt.locale,
     click_id: uuidv4(),
-    draft_was_empty: !composerStore.hasDraft
+    draft_was_empty: !composerStore.hasDraft,
   })
   void askAgentPort.askAgentAboutIssues({
     ...context,
-    entryPoint: 'workflow_issues'
+    entryPoint: 'workflow_issues',
   })
 }
 
@@ -73,12 +72,12 @@ const retryImmediate = ref(false)
 const {
   ready: loadingStateReady,
   start: startLoadingDelay,
-  stop: stopLoadingDelay
+  stop: stopLoadingDelay,
 } = useTimeout(LOADING_STATE_DELAY_MS, { controls: true, immediate: false })
 const showLandingLoading = computed(
   () =>
     landing?.status === 'loading' &&
-    (loadingStateReady.value || retryImmediate.value)
+    (loadingStateReady.value || retryImmediate.value),
 )
 watch(
   [openingTabChat, () => landing],
@@ -107,7 +106,7 @@ watch(
       startLoadingDelay()
     }
   },
-  { immediate: true, flush: 'sync' }
+  { immediate: true, flush: 'sync' },
 )
 </script>
 
@@ -165,7 +164,7 @@ watch(
       <span class="min-w-0 flex-1 text-destructive">
         {{
           t('agent.followedChatOpenFailed', {
-            workflowName: landing.workflowName
+            workflowName: landing.workflowName,
           })
         }}
       </span>

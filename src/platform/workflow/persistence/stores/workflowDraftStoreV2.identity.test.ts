@@ -18,14 +18,14 @@ describe('workflow draft identity scope', () => {
 
     store.saveDraft(path, '{"owner":"a"}', {
       name: 'private',
-      isTemporary: true
+      isTemporary: true,
     })
     store.setAuthSubject('account-b')
 
     expect(store.getDraft(path)).toBeNull()
     store.saveDraft(path, '{"owner":"b"}', {
       name: 'private',
-      isTemporary: true
+      isTemporary: true,
     })
 
     expect(store.getDraft(path)?.data).toBe('{"owner":"b"}')

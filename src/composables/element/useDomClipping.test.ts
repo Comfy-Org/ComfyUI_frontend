@@ -16,8 +16,8 @@ function createMockElement(rect: {
       y: rect.top,
       right: rect.left + rect.width,
       bottom: rect.top + rect.height,
-      toJSON: () => ({})
-    }))
+      toJSON: () => ({}),
+    })),
   })
 }
 
@@ -34,8 +34,8 @@ function createMockCanvas(rect: {
       y: rect.top,
       right: rect.left + rect.width,
       bottom: rect.top + rect.height,
-      toJSON: () => ({})
-    }))
+      toJSON: () => ({}),
+    })),
   })
 }
 
@@ -53,14 +53,14 @@ describe('useDomClipping', () => {
         const id = nextRafId++
         rafCallbacks.set(id, cb)
         return id
-      })
+      }),
     )
 
     vi.stubGlobal(
       'cancelAnimationFrame',
       vi.fn((id: number) => {
         rafCallbacks.delete(id)
-      })
+      }),
     )
   })
 
@@ -78,13 +78,13 @@ describe('useDomClipping', () => {
       left: 10,
       top: 10,
       width: 100,
-      height: 50
+      height: 50,
     })
     const canvas = createMockCanvas({
       left: 0,
       top: 0,
       width: 800,
-      height: 600
+      height: 600,
     })
 
     updateClipPath(element, canvas, true)
@@ -105,13 +105,13 @@ describe('useDomClipping', () => {
       left: 10,
       top: 10,
       width: 100,
-      height: 50
+      height: 50,
     })
     const canvas = createMockCanvas({
       left: 0,
       top: 0,
       width: 800,
-      height: 600
+      height: 600,
     })
 
     updateClipPath(element, canvas, true)
@@ -122,7 +122,7 @@ describe('useDomClipping', () => {
 
     expect(style.value).toEqual({
       clipPath: 'none',
-      willChange: 'clip-path'
+      willChange: 'clip-path',
     })
   })
 
@@ -132,19 +132,19 @@ describe('useDomClipping', () => {
       left: 10,
       top: 10,
       width: 100,
-      height: 50
+      height: 50,
     })
     const element2 = createMockElement({
       left: 20,
       top: 20,
       width: 200,
-      height: 100
+      height: 100,
     })
     const canvas = createMockCanvas({
       left: 0,
       top: 0,
       width: 800,
-      height: 600
+      height: 600,
     })
 
     updateClipPath(element1, canvas, true)
@@ -158,7 +158,7 @@ describe('useDomClipping', () => {
     expect(element2.getBoundingClientRect).toHaveBeenCalledTimes(1)
     expect(style.value).toEqual({
       clipPath: 'none',
-      willChange: 'clip-path'
+      willChange: 'clip-path',
     })
   })
 
@@ -168,13 +168,13 @@ describe('useDomClipping', () => {
       left: 50,
       top: 50,
       width: 100,
-      height: 100
+      height: 100,
     })
     const canvas = createMockCanvas({
       left: 0,
       top: 0,
       width: 800,
-      height: 600
+      height: 600,
     })
     const selectedArea = {
       x: 40,
@@ -182,7 +182,7 @@ describe('useDomClipping', () => {
       width: 200,
       height: 200,
       scale: 1,
-      offset: [0, 0] as [number, number]
+      offset: [0, 0] as [number, number],
     }
 
     updateClipPath(element, canvas, false, selectedArea)
@@ -198,13 +198,13 @@ describe('useDomClipping', () => {
       left: 0,
       top: 0,
       width: 50,
-      height: 50
+      height: 50,
     })
     const canvas = createMockCanvas({
       left: 0,
       top: 0,
       width: 800,
-      height: 600
+      height: 600,
     })
 
     updateClipPath(element, canvas, true)

@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   addNodeBesideAgentPanel,
   agentTest as test,
-  sentTurn
+  sentTurn,
 } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent tagged node selection payload',
@@ -17,7 +16,7 @@ test.describe(
     test('sends the node picked in node selection mode as the turn selection', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const node = await addNodeBesideAgentPanel(comfyPage, 'KSampler')
       const chip = agentPanel.root.getByTestId('node-reference-chip')
@@ -26,11 +25,11 @@ test.describe(
       await expect(chip).toHaveCount(0)
       const [{ x, y }, { width, height }] = await Promise.all([
         node.getPosition(),
-        node.getSize()
+        node.getSize(),
       ])
       await comfyPage.canvasOps.mouseClickAt({
         x: x + width / 2,
-        y: y + height / 2
+        y: y + height / 2,
       })
       await expect(chip).toBeVisible()
       await expect(chip).toContainText(`#${node.id}`)
@@ -42,17 +41,17 @@ test.describe(
 
       await expect.poll(() => postedMessages).toHaveLength(1)
       expect(sentTurn(postedMessages).selection?.node_ids).toEqual([
-        String(node.id)
+        String(node.id),
       ])
       expect(JSON.parse(postedMessages[0])).not.toHaveProperty(
-        'canvas_selection'
+        'canvas_selection',
       )
     })
 
     test('sends a node referenced from the @ mention picker as the turn selection', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const node = await addNodeBesideAgentPanel(comfyPage, 'KSampler')
       const panel = agentPanel.root
@@ -80,7 +79,7 @@ test.describe(
 
       await expect.poll(() => postedMessages).toHaveLength(1)
       expect(sentTurn(postedMessages).selection?.node_ids).toEqual([
-        String(node.id)
+        String(node.id),
       ])
       await expect(chip).toHaveCount(0)
     })
@@ -88,7 +87,7 @@ test.describe(
     test('sends an ordinary canvas selection as context, not as the turn selection', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const node = await addNodeBesideAgentPanel(comfyPage, 'KSampler')
 
@@ -98,7 +97,7 @@ test.describe(
         .poll(() => comfyPage.nodeOps.getSelectedNodeIds())
         .toEqual([node.id])
       await expect(
-        agentPanel.root.getByTestId('node-reference-chip')
+        agentPanel.root.getByTestId('node-reference-chip'),
       ).toHaveCount(0)
 
       await agentPanel.sendMessage('what node is selected')
@@ -106,8 +105,8 @@ test.describe(
       await expect.poll(() => postedMessages).toHaveLength(1)
       expect(sentTurn(postedMessages).selection).toBeUndefined()
       expect(JSON.parse(postedMessages[0])).toMatchObject({
-        canvas_selection: { node_ids: [String(node.id)] }
+        canvas_selection: { node_ids: [String(node.id)] },
       })
     })
-  }
+  },
 )

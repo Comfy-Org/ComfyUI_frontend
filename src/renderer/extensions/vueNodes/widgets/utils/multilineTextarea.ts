@@ -1,21 +1,22 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
 import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { INodeInputSlot, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { forwardMiddleButtonToCanvas } from '@/renderer/extensions/vueNodes/widgets/utils/forwardMiddleButtonToCanvas'
 import { useApp } from '@/scripts/appInstance'
 import { DOMWidgetImpl, isDOMWidget } from '@/scripts/domWidget'
-import type { BaseDOMWidget } from '@/types/domWidget'
 import { useDomWidgetStore } from '@/stores/domWidgetStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { BaseDOMWidget } from '@/types/domWidget'
 
 const TRACKPAD_DETECTION_THRESHOLD = 50
 
 /** Creates the `<textarea>` element backing a `customtext` multiline widget. */
 export function createMultilineInputElement(
   value: string,
-  placeholder: string
+  placeholder: string,
 ): HTMLTextAreaElement {
   const element = document.createElement('textarea')
   element.className = 'comfy-multiline-input'
@@ -28,11 +29,11 @@ export function createMultilineInputElement(
 
 function mirrorElementValueWrites(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ) {
   const native = Object.getOwnPropertyDescriptor(
     HTMLTextAreaElement.prototype,
-    'value'
+    'value',
   )
   const nativeGet = native?.get
   const nativeSet = native?.set
@@ -50,7 +51,7 @@ function mirrorElementValueWrites(
       } finally {
         mirroring = false
       }
-    }
+    },
   })
 }
 
@@ -60,7 +61,7 @@ function mirrorElementValueWrites(
  */
 export function bindMultilineTextareaWidget(
   widget: BaseDOMWidget<string>,
-  element: HTMLTextAreaElement
+  element: HTMLTextAreaElement,
 ): void {
   const controller = new AbortController()
   const { signal } = controller
@@ -73,7 +74,7 @@ export function bindMultilineTextareaWidget(
       widget.value = element.value
       widget.callback?.(widget.value)
     },
-    { signal }
+    { signal },
   )
 
   forwardMiddleButtonToCanvas(element, signal)
@@ -82,7 +83,7 @@ export function bindMultilineTextareaWidget(
     'wheel',
     (event: WheelEvent) => {
       const gesturesEnabled = useSettingStore().get(
-        'LiteGraph.Pointer.TrackpadGestures'
+        'LiteGraph.Pointer.TrackpadGestures',
       )
       const deltaX = event.deltaX
       const deltaY = event.deltaY
@@ -130,11 +131,22 @@ export function bindMultilineTextareaWidget(
       event.preventDefault()
       useApp().canvas.processMouseWheel(event)
     },
-    { signal }
+    { signal },
   )
 
   widget.onRemove = useChainCallback(widget.onRemove, () => {
     controller.abort()
+  })
+}
+
+function keepConnectionLocal(widget: IBaseWidget): void {
+  let connected = false
+  Object.defineProperty(widget, 'connectionSuppressed', {
+    get: () => connected,
+    set: (value: boolean | undefined) => {
+      connected = value === true
+    },
+    configurable: true,
   })
 }
 
@@ -151,7 +163,7 @@ interface PromotedMultilineWidgetContext {
  * Returns undefined to fall back to the store-backed projection.
  */
 export function createPromotedMultilineWidget(
-  context: PromotedMultilineWidgetContext
+  context: PromotedMultilineWidgetContext,
 ): IBaseWidget | undefined {
   const { subgraphNode, input, widgetId, sourceWidget } = context
 
@@ -170,7 +182,7 @@ export function createPromotedMultilineWidget(
 
   const element = createMultilineInputElement(
     readValue(),
-    input.label ?? input.name
+    input.label ?? input.name,
   )
 
   const widget = new DOMWidgetImpl<HTMLTextAreaElement, string>({
@@ -186,10 +198,15 @@ export function createPromotedMultilineWidget(
       setValue: (value: string) => {
         element.value = value
         widgetStore.setValue(widgetId, value)
-      }
-    }
+      },
+    },
   })
 
+  const visibility = widgetStore.getWidgetVisibility(widgetId)
+  if (visibility) {
+    widget.bindVisibility(visibility)
+    keepConnectionLocal(widget)
+  }
   bindMultilineTextareaWidget(widget, element)
   useDomWidgetStore().registerWidget(widget)
 

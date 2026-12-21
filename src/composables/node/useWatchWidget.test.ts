@@ -12,7 +12,7 @@ vi.mock<unknown>(import('@/composables/functional/useChainCallback'), () => ({
       original?.call(this, ...args)
       newCallback.call(this, ...args)
     }
-  })
+  }),
 }))
 
 describe('useComputedWithWidgetWatch', () => {
@@ -21,25 +21,25 @@ describe('useComputedWithWidgetWatch', () => {
       name: string
       value: unknown
       callback?: (...args: unknown[]) => void
-    }> = []
+    }> = [],
   ): LGraphNode => {
     const baseNode = createMockLGraphNode()
     return Object.assign(baseNode, {
       widgets: widgets.map((widget) => ({
         name: widget.name,
         value: widget.value,
-        callback: widget.callback
+        callback: widget.callback,
       })),
       graph: {
-        setDirtyCanvas: vi.fn()
-      }
+        setDirtyCanvas: vi.fn(),
+      },
     })
   }
 
   it('should create a reactive computed that responds to widget changes', async () => {
     const mockNode = createMockNode([
       { name: 'width', value: 100 },
-      { name: 'height', value: 200 }
+      { name: 'height', value: 200 },
     ])
 
     const computedWithWidgetWatch = useComputedWithWidgetWatch(mockNode)
@@ -74,11 +74,11 @@ describe('useComputedWithWidgetWatch', () => {
     const mockNode = createMockNode([
       { name: 'width', value: 100 },
       { name: 'height', value: 200 },
-      { name: 'depth', value: 50 }
+      { name: 'depth', value: 50 },
     ])
 
     const computedWithWidgetWatch = useComputedWithWidgetWatch(mockNode, {
-      widgetNames: ['width', 'height']
+      widgetNames: ['width', 'height'],
     })
 
     const computedValue = computedWithWidgetWatch(() => {
@@ -110,7 +110,7 @@ describe('useComputedWithWidgetWatch', () => {
     const mockNode = createMockNode([{ name: 'value', value: 10 }])
 
     const computedWithWidgetWatch = useComputedWithWidgetWatch(mockNode, {
-      triggerCanvasRedraw: true
+      triggerCanvasRedraw: true,
     })
 
     computedWithWidgetWatch(() => mockNode.widgets?.[0]?.value || 0)
@@ -132,7 +132,7 @@ describe('useComputedWithWidgetWatch', () => {
     const mockNode = createMockNode([{ name: 'value', value: 10 }])
 
     const computedWithWidgetWatch = useComputedWithWidgetWatch(mockNode, {
-      triggerCanvasRedraw: false
+      triggerCanvasRedraw: false,
     })
 
     computedWithWidgetWatch(() => mockNode.widgets?.[0]?.value || 0)
@@ -163,7 +163,7 @@ describe('useComputedWithWidgetWatch', () => {
   it('should chain with existing widget callbacks', async () => {
     const existingCallback = vi.fn()
     const mockNode = createMockNode([
-      { name: 'value', value: 10, callback: existingCallback }
+      { name: 'value', value: 10, callback: existingCallback },
     ])
 
     const computedWithWidgetWatch = useComputedWithWidgetWatch(mockNode)

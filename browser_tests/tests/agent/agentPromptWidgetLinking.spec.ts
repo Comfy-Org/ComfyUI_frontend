@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { expect } from '@playwright/test'
 
 // Three stories of qa/user-story-test-matrix.md (in-app-agent-program), all
 // about the same slot -- a prompt widget that also accepts a wire:
@@ -11,7 +10,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 //      -- regr-34 (PM-313, PM-949, PRs 16922 ...), slack-26. Pin: 18105,
 //      a draft WIP harness. Frozen area, so black-box only.
 //   51 "A text widget disappears when I connect an input to it"
-//      -- slack-27, linear-6. Expected: grey out. Actual: gone. Pin 18110.
+//      -- slack-27, linear-6. Expected: gray out. Actual: gone. Pin 18110.
 //      On a plain node the canvas replaces the control with the input slot
 //      row when a person wires it (subgraphPromotedWidgetExternalLink.spec),
 //      so an agent wire must land on that same row, not remove it.
@@ -27,7 +26,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 // ecsWidgets.spec.ts covers connect/disconnect on the legacy canvas by
 // reading `connectionSuppressed` and `computedDisabled` off the widget.
 // Story 51's symptom is that the row is not drawn at all, on Vue nodes, which
-// those internals cannot distinguish from a correctly greyed one.
+// those internals cannot distinguish from a correctly grayed one.
 
 const CASE = 'agent-rec-text-only-answer'
 
@@ -59,8 +58,8 @@ const ADD_STRING_SOURCE: RecordedGraphOperation = {
     inputs: [],
     outputs: [{ name: 'STRING', type: 'STRING', links: [] }],
     properties: {},
-    widgets_values: [STRING_SOURCE_TEXT]
-  }
+    widgets_values: [STRING_SOURCE_TEXT],
+  },
 }
 
 interface RenderedLink {
@@ -78,15 +77,15 @@ function renderedLinks(page: {
       fromNode: String(link.origin_id),
       fromSlot: link.origin_slot,
       toNode: String(link.target_id),
-      toSlot: link.target_slot
-    }))
+      toSlot: link.target_slot,
+    })),
   )
 }
 
 function liveInputSlot(
   page: { evaluate: <T, A>(fn: (arg: A) => T, arg: A) => Promise<T> },
   nodeId: string,
-  inputName: string
+  inputName: string,
 ): Promise<number> {
   return page.evaluate(
     ({ nodeId, inputName }) => {
@@ -97,7 +96,7 @@ function liveInputSlot(
       }
       return slot
     },
-    { nodeId, inputName }
+    { nodeId, inputName },
   )
 }
 
@@ -109,7 +108,7 @@ test.describe(
 
     test('stories 50 and 51: the wire lands and the prompt widget stays on the node, greyed', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -119,14 +118,14 @@ test.describe(
       const promptTextSlot = await liveInputSlot(
         page,
         PROMPT_NODE_ID,
-        PROMPT_WIDGET
+        PROMPT_WIDGET,
       )
 
       const promptNode =
         agentConversation.vueNodes.getNodeLocator(PROMPT_NODE_ID)
       const promptTextbox = promptNode.getByRole('textbox', {
         name: PROMPT_WIDGET,
-        exact: true
+        exact: true,
       })
 
       await test.step('before the wire, the prompt widget is on the node and editable', async () => {
@@ -144,14 +143,14 @@ test.describe(
             from_slot: 0,
             to_node: Number(PROMPT_NODE_ID),
             to_slot: PROMPT_TEXT_SLOT,
-            link_type: 'STRING'
-          }
+            link_type: 'STRING',
+          },
         ])
       })
 
       await test.step('story 50: the wire is drawn', async () => {
         await expect(
-          agentConversation.vueNodes.getNodeLocator(String(STRING_SOURCE_ID))
+          agentConversation.vueNodes.getNodeLocator(String(STRING_SOURCE_ID)),
         ).toBeVisible()
         await expect
           .poll(() => renderedLinks(page))
@@ -159,7 +158,7 @@ test.describe(
             fromNode: String(STRING_SOURCE_ID),
             fromSlot: 0,
             toNode: PROMPT_NODE_ID,
-            toSlot: promptTextSlot
+            toSlot: promptTextSlot,
           })
       })
 
@@ -168,18 +167,18 @@ test.describe(
         await expect(
           agentConversation.vueNodes.getInputSlotConnectionDot(
             PROMPT_NODE_ID,
-            promptTextSlot
-          )
+            promptTextSlot,
+          ),
         ).toBeVisible()
         await expect(
-          promptNode.getByText(PROMPT_WIDGET, { exact: true })
+          promptNode.getByText(PROMPT_WIDGET, { exact: true }),
         ).toBeVisible()
       })
     })
 
     test('story 52: an IMAGE output does not wire into the STRING prompt input', async ({
       agentConversation,
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
@@ -189,7 +188,7 @@ test.describe(
       const promptTextSlot = await liveInputSlot(
         page,
         PROMPT_NODE_ID,
-        PROMPT_WIDGET
+        PROMPT_WIDGET,
       )
 
       const before = await renderedLinks(page)
@@ -203,8 +202,8 @@ test.describe(
             from_slot: 0,
             to_node: Number(PROMPT_NODE_ID),
             to_slot: PROMPT_TEXT_SLOT,
-            link_type: 'IMAGE'
-          }
+            link_type: 'IMAGE',
+          },
         ])
       })
 
@@ -215,7 +214,7 @@ test.describe(
         agentConversation.waitForPendingFrames(
           PROMPT_NODE_ID,
           PROMPT_WIDGET,
-          'incompatible connect frame landed'
+          'incompatible connect frame landed',
         ))
 
       await test.step('no IMAGE wire reaches the prompt input', async () => {
@@ -223,9 +222,9 @@ test.describe(
         expect(
           after.filter(
             (link) =>
-              link.toNode === PROMPT_NODE_ID && link.toSlot === promptTextSlot
+              link.toNode === PROMPT_NODE_ID && link.toSlot === promptTextSlot,
           ),
-          'an IMAGE output must not land on a STRING prompt input'
+          'an IMAGE output must not land on a STRING prompt input',
         ).toEqual([])
         expect(after).toEqual(before)
       })
@@ -238,5 +237,5 @@ test.describe(
         await expect(promptWidget).toBeEditable()
       })
     })
-  }
+  },
 )
