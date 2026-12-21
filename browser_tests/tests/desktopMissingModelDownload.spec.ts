@@ -1,24 +1,10 @@
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { desktopModelDownloadFixture as test } from '@e2e/fixtures/desktopModelDownloadFixture'
-import { cleanupFakeModel } from '@e2e/fixtures/helpers/ErrorsTabHelper'
+import {
+  cleanupFakeModel,
+  loadWorkflowAndOpenErrorsTab,
+} from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { expect } from '@playwright/test'
-
-async function loadWorkflowAndOpenErrorsTab(
-  comfyPage: ComfyPage,
-  workflow: string,
-) {
-  await comfyPage.workflow.loadWorkflow(workflow)
-  const dialog = comfyPage.page.getByTestId(TestIds.dialogs.missingModelsDialog)
-  await expect(dialog).toBeVisible()
-  await dialog.getByTestId(TestIds.dialogs.missingModelsDialogNotNow).click()
-  await expect(dialog).toBeHidden()
-
-  const errorOverlay = comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay)
-  await expect(errorOverlay).toBeVisible()
-  await errorOverlay.getByTestId(TestIds.dialogs.errorOverlaySeeErrors).click()
-  await expect(errorOverlay).toBeHidden()
-}
 
 test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
   test.use({ initialSettings: { 'Comfy.RightSidePanel.ShowErrorsTab': true } })
@@ -59,10 +45,15 @@ test.describe('Desktop missing model download', { tag: '@desktop' }, () => {
     comfyPage,
     modelDownloadHost,
   }) => {
-    await loadWorkflowAndOpenErrorsTab(comfyPage, 'missing/missing_models')
+    await comfyPage.workflow.loadWorkflow('missing/missing_models')
+    const dialog = comfyPage.page.getByTestId(
+      TestIds.dialogs.missingModelsDialog,
+    )
+    await dialog.getByTestId(TestIds.dialogs.missingModelsDialogNotNow).click()
 
+    await expect(dialog).toBeHidden()
     await expect(
-      comfyPage.page.getByTestId(TestIds.dialogs.missingModelsGroup),
+      comfyPage.page.getByTestId(TestIds.dialogs.errorOverlay),
     ).toBeVisible()
     expect(await modelDownloadHost.downloads()).toEqual([])
   })

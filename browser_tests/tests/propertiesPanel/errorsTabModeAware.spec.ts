@@ -5,6 +5,7 @@ import {
   cleanupFakeModel,
   openErrorsTab,
   loadWorkflowAndOpenErrorsTab,
+  waitForErrorOverlay,
 } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
@@ -404,10 +405,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_media_multiple')
 
-      const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay,
-      )
-      await expect(errorOverlay).toBeVisible()
+      const errorOverlay = await waitForErrorOverlay(comfyPage)
       await errorOverlay
         .getByTestId(TestIds.dialogs.errorOverlayDismiss)
         .click()
@@ -710,10 +708,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         'missing/missing_models_in_subgraph',
       )
 
-      const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay,
-      )
-      await expect(errorOverlay).toBeVisible()
+      const errorOverlay = await waitForErrorOverlay(comfyPage)
       await errorOverlay
         .getByTestId(TestIds.dialogs.errorOverlayDismiss)
         .click()
@@ -751,10 +746,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         'missing/missing_models_in_subgraph',
       )
 
-      const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay,
-      )
-      await expect(errorOverlay).toBeVisible()
+      const errorOverlay = await waitForErrorOverlay(comfyPage)
       await errorOverlay
         .getByTestId(TestIds.dialogs.errorOverlayDismiss)
         .click()
@@ -782,10 +774,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes_in_subgraph')
 
-      const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay,
-      )
-      await expect(errorOverlay).toBeVisible()
+      const errorOverlay = await waitForErrorOverlay(comfyPage)
       await errorOverlay
         .getByTestId(TestIds.dialogs.errorOverlayDismiss)
         .click()
@@ -815,10 +804,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
         'missing/missing_models_in_subgraph',
       )
 
-      const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay,
-      )
-      await expect(errorOverlay).toBeVisible()
+      const errorOverlay = await waitForErrorOverlay(comfyPage)
       await errorOverlay
         .getByTestId(TestIds.dialogs.errorOverlayDismiss)
         .click()
@@ -911,10 +897,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     }) => {
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
 
-      const errorOverlay = comfyPage.page.getByTestId(
-        TestIds.dialogs.errorOverlay,
-      )
-      await expect(errorOverlay).toBeVisible()
+      const errorOverlay = await waitForErrorOverlay(comfyPage)
       await errorOverlay
         .getByTestId(TestIds.dialogs.errorOverlayDismiss)
         .click()
