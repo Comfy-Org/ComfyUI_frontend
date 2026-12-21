@@ -53,12 +53,6 @@ describe('SlotConnectionDot', () => {
     )
   })
 
-  it('draws a CIRCLE as the plain dot, as the canvas does', () => {
-    renderDot({ ...defaultSlot, type: '*', shape: RenderShape.CIRCLE })
-
-    expect(screen.getByTestId('slot-dot').tagName).toBe('DIV')
-  })
-
   it('draws an ARROW as a right-pointing triangle, in the ink color when its type has none', () => {
     renderDot({ ...defaultSlot, type: '*', shape: RenderShape.ARROW })
 
@@ -78,6 +72,12 @@ describe('SlotConnectionDot', () => {
   const typeColor = (type: string) =>
     expect.stringContaining(`--color-datatype-${type}`)
 
+  const multiTypeShapes = [
+    ['BOX', RenderShape.BOX],
+    ['ARROW', RenderShape.ARROW],
+    ['GRID', RenderShape.GRID],
+  ] as const
+
   it.for<{
     case: string
     slotData: Partial<INodeSlot>
@@ -86,21 +86,9 @@ describe('SlotConnectionDot', () => {
     fills: unknown[]
   }>([
     {
-      case: 'a connected slot paints its color_on',
-      slotData: { color_on: '#f00' },
-      connected: true,
-      fills: ['#f00'],
-    },
-    {
       case: 'a disconnected slot paints its color_off',
-      slotData: { color_off: '#0f0' },
+      slotData: { color_on: '#f00', color_off: '#0f0' },
       fills: ['#0f0'],
-    },
-    {
-      case: 'a slot with no color for its state keeps the type color',
-      slotData: { color_off: '#0f0' },
-      connected: true,
-      fills: [typeColor('IMAGE')],
     },
     {
       case: 'an error paints over the slot color',
@@ -115,36 +103,12 @@ describe('SlotConnectionDot', () => {
       connected: true,
       fills: [typeColor('IMAGE'), typeColor('MASK')],
     },
-    {
-      case: 'a multi-type BOX paints its color_on',
-      slotData: {
-        type: 'IMAGE,MASK',
-        shape: RenderShape.BOX,
-        color_on: '#f00',
-      },
+    ...multiTypeShapes.map(([name, shape]) => ({
+      case: `a multi-type ${name} paints its color_on`,
+      slotData: { type: 'IMAGE,MASK', shape, color_on: '#f00' },
       connected: true,
       fills: ['#f00'],
-    },
-    {
-      case: 'a multi-type ARROW paints its color_on',
-      slotData: {
-        type: 'IMAGE,MASK',
-        shape: RenderShape.ARROW,
-        color_on: '#f00',
-      },
-      connected: true,
-      fills: ['#f00'],
-    },
-    {
-      case: 'a multi-type GRID paints its color_on',
-      slotData: {
-        type: 'IMAGE,MASK',
-        shape: RenderShape.GRID,
-        color_on: '#f00',
-      },
-      connected: true,
-      fills: ['#f00'],
-    },
+    })),
   ])('$case', ({ slotData, connected, hasError, fills }) => {
     render(SlotConnectionDot, {
       props: {

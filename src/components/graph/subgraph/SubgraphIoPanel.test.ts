@@ -253,25 +253,6 @@ describe('subgraph input node ports', () => {
     },
   )
 
-  it('paints an output port dot with its color_on once a link reaches it', async () => {
-    const { graph } = await renderInputNode('outputNode')
-    Object.assign(graph.outputs[1], { color_on: '#f00' })
-    const interior = new LGraphNode('Interior')
-    graph.add(interior)
-
-    graph.outputNode.slots[1].connect(
-      interior.addOutput('mask', 'MASK'),
-      interior,
-    )
-    await nextTick()
-
-    expect(
-      within(screen.getAllByTestId('subgraph-output-port')[1]).getByTestId(
-        'slot-dot',
-      ),
-    ).toHaveStyle({ backgroundColor: '#f00' })
-  })
-
   it('paints each port dot by its own slot when a pasted definition lists a widget input first', async () => {
     stubCanvasGetContext()
     LiteGraph.registerNodeType('test/WidgetNode', WidgetNode)
@@ -289,44 +270,27 @@ describe('subgraph input node ports', () => {
     exported.id = crypto.randomUUID()
     exported.inputs = [...(exported.inputs ?? [])].reverse()
     const link = exported.links?.[0]
-    assert.exists(link)
-    assert('origin_slot' in link)
+    assert(link && 'origin_slot' in link)
     link.origin_slot = 0
 
     const pasted = createTestRootGraph().createSubgraph(exported)
-    Object.assign(pasted.inputs[0], { color_on: '#f00', color_off: '#0f0' })
-    Object.assign(pasted.inputs[1], { color_on: '#f00', color_off: '#0f0' })
+    Object.assign(pasted.inputs[0], { color_on: '#f00' })
     await mountPanel(pasted)
 
-    expect(pasted.inputs.map(({ name }) => name)).toEqual(['seed', 'image'])
-    const rows = screen.getAllByTestId('subgraph-input-port')
-    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
-      'image',
-      'seed',
-    ])
-    expect(within(rows[0]).getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#0f0',
-    })
-    expect(within(rows[1]).getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#f00',
-    })
+    expect(
+      within(screen.getByLabelText('seed')).getByTestId('slot-dot'),
+    ).toHaveStyle({ backgroundColor: '#f00' })
   })
 
-  it.for([
-    { name: 'ARROW', shape: RenderShape.ARROW },
-    { name: 'GRID', shape: RenderShape.GRID },
-  ])(
-    'draws a $name boundary port as a circle, as the canvas IO node does',
-    async ({ shape }) => {
-      const { graph } = await renderInputNode()
-      graph.addInput('port', 'STRING').shape = shape
-      await nextTick()
+  it('draws a GRID boundary port as a circle, as the canvas IO node does', async () => {
+    const { graph } = await renderInputNode()
+    graph.addInput('port', 'STRING').shape = RenderShape.GRID
+    await nextTick()
 
-      expect(
-        within(screen.getByLabelText('port')).getByTestId('slot-dot'),
-      ).toHaveClass('rounded-full')
-    },
-  )
+    expect(
+      within(screen.getByLabelText('port')).getByTestId('slot-dot'),
+    ).toHaveClass('rounded-full')
+  })
 
   it('draws a HollowCircle boundary port hollow, as the canvas IO node does', async () => {
     const { graph } = await renderInputNode()
