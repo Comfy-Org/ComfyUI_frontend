@@ -1,8 +1,6 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-
-import { describe, expect, it } from 'vitest'
-
 import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it } from 'vitest'
 
 import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
 
