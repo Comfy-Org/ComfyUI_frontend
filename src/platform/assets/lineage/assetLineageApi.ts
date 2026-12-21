@@ -1,4 +1,9 @@
-import type { AssetLineageResponse } from '@comfyorg/ingest-types'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
+import { assetItemSchema } from '@comfyorg/assets-core/schema'
+import type {
+  AssetLineageResponse,
+  AssetLineageSourcesResponse,
+} from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import axios from 'axios'
 
@@ -45,12 +50,14 @@ async function read<T>(
   route: string,
   operation: string,
   signal: AbortSignal,
+  params?: Record<string, string | number | undefined>,
 ): Promise<LineageRead<T>> {
   try {
     const auth = await requestAuth({ inSelectedProject: false })
     const response = await ingestApiClient.get<T>(ingestApiUrl(route), {
       ...auth,
       signal,
+      params,
     })
     return { status: 'ok', data: response.data }
   } catch (error) {
@@ -65,4 +72,44 @@ export function readAssetLineage(assetId: string, signal: AbortSignal) {
     'getAssetLineage',
     signal,
   )
+}
+
+interface SourcesPage {
+  slotRef: string
+  /** Omit to start again from the first record. */
+  cursor?: string
+  limit: number
+}
+
+export function readLineageSources(
+  assetId: string,
+  { slotRef, cursor, limit }: SourcesPage,
+  signal: AbortSignal,
+) {
+  return read<AssetLineageSourcesResponse>(
+    `/assets/${encodeURIComponent(assetId)}/lineage/sources`,
+    'getAssetLineageSources',
+    signal,
+    { slot_ref: slotRef, cursor, limit },
+  )
+}
+
+/** Reads a file another file's lineage names, which may sit in any project. */
+export async function readLineageFile(
+  assetId: string,
+  signal: AbortSignal,
+): Promise<LineageRead<AssetItem>> {
+  const answer = await read<unknown>(
+    `/assets/${encodeURIComponent(assetId)}`,
+    'getLineageFile',
+    signal,
+  )
+  if (answer.status !== 'ok') return answer
+  const parsed = assetItemSchema.safeParse(answer.data)
+  if (parsed.success) return { status: 'ok', data: parsed.data }
+  reportError(parsed.error, {
+    surface: 'assets',
+    errorType: 'failure_parsing_lineage_file',
+  })
+  return { status: 'failed' }
 }
