@@ -26,8 +26,8 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
             ctx.fillRect(-6, y - 6, 12, 12)
             ctx.fillRect(width - 6, y - 6, 12, 12)
           },
-          mouse(_event, pos) {
-            this.value = pos[0]
+          mouse(event) {
+            if (event.type === 'pointerdown') this.value += 1
             return true
           },
         })
@@ -61,7 +61,9 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
       .toEqual([magentaPixel, magentaPixel])
   })
 
-  await test.step('a click under the overdraw reaches the widget at row coordinates', async () => {
+  await test.step('only presses on the row, not on the overdraw above it, reach the widget', async () => {
+    const { x, y } = await requireBoundingBox(hitArea)
+    await comfyPage.page.mouse.click(x + 20, y - 4)
     await hitArea.click({ position: { x: 20, y: 10 } })
     await expect
       .poll(() =>
@@ -72,7 +74,7 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
           nodeId,
         ),
       )
-      .toBe(20)
+      .toBe(1)
   })
 
   await test.step('a sideways wheel does not scroll the App Mode inputs', async () => {
