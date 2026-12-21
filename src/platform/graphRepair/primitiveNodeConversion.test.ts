@@ -1,11 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 
+import { nextValueForLinkedTarget } from '@/core/graph/widgets/valueControl'
 import { addValueControlWidgets } from '@/core/graph/widgets/valueControlWidgets'
 import { customWidgetsExtension } from '@/extensions/core/customWidgets'
 import { primitiveComboExtension } from '@/extensions/core/primitiveCombo'
+import { widgetInputsExtension } from '@/extensions/core/widgetInputs'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { assetService } from '@/platform/assets/services/assetService'
 import { useApp } from '@/scripts/appInstance'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { ComfyWidgets } from '@/scripts/widgets'
@@ -176,6 +180,40 @@ describe('planPrimitiveNodeConversion', () => {
 
 const SAMPLERS = ['euler', 'heun', 'dpmpp_2m']
 
+function connectedLegacyCombo(assetPicker: boolean) {
+  const type = assetPicker ? 'CheckpointLoaderSimple' : 'KSampler'
+  const name = assetPicker ? 'ckpt_name' : 'sampler_name'
+  const values = assetPicker ? ['a.safetensors', 'b.safetensors'] : SAMPLERS
+  const config = { control_after_generate: !assetPicker }
+  useNodeDefStore().addNodeDef({
+    name: type,
+    display_name: type,
+    category: '',
+    python_module: 'nodes',
+    description: '',
+    input: { required: { [name]: [values, config] } },
+    output: [],
+    output_is_list: [],
+    output_name: [],
+    output_node: false
+  })
+  void widgetInputsExtension.registerCustomNodes?.(useApp())
+  void primitiveComboExtension.registerCustomNodes?.(useApp())
+  const graph = new LGraph()
+  const target = new LGraphNode(type, type)
+  target.comfyClass = type
+  target.addWidget('combo', name, values[0], () => {}, { values })
+  target.addInput(name, 'COMBO', {
+    widget: { name, [GET_CONFIG]: () => [values, config] }
+  })
+  const primitive = LiteGraph.createNode('PrimitiveNode')
+  if (!primitive) throw new Error('PrimitiveNode is not registered')
+  graph.add(target)
+  graph.add(primitive)
+  primitive.connect(0, target, 0)
+  return { graph, primitive, target }
+}
+
 function legacyCombo({
   value = 'heun',
   mode = 'randomize',
@@ -217,6 +255,7 @@ function legacyCombo({
     source,
     mode
   )
+  source.linkedWidgets = [control]
   filterWidget.value = filter
   graph.add(primitive)
   const targetNodes = targets.map(({ type, name, values }) => {
@@ -233,6 +272,57 @@ function legacyCombo({
 }
 
 describe('planPrimitiveNodeConversion for combos', () => {
+  it('keeps a legacy Primitive that uses the Cloud asset picker', () => {
+    vi.spyOn(assetService, 'shouldUseWidgetAssetPicker').mockImplementation(
+      (type, name) => type === 'CheckpointLoaderSimple' && name === 'ckpt_name'
+    )
+    const { graph, primitive, target } = connectedLegacyCombo(true)
+    expect(primitive.widgets?.[0]).toMatchObject({
+      type: 'asset',
+      value: 'a.safetensors'
+    })
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+
+    expect(plan.convertible).toEqual([])
+    expect(target.getInputNode(0)).toBe(primitive)
+  })
+
+  it('preserves a queue filter linked by the legacy COMBO constructor', () => {
+    const { graph, primitive } = connectedLegacyCombo(false)
+    const [source, control, filter] = primitive.widgets ?? []
+    assert.exists(source)
+    assert.exists(control)
+    assert.exists(filter)
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    source.value = 'heun'
+    control.value = 'randomize'
+    filter.value = '/^dpmpp_2m$/'
+    expect(
+      nextValueForLinkedTarget({
+        target: source,
+        linkedWidgets: source.linkedWidgets,
+        nodeId: primitive.id
+      })
+    ).toBe('dpmpp_2m')
+
+    const plan = planPrimitiveNodeConversion(graph, [primitive])
+    const converted = convertPrimitiveNodes(graph, plan.convertible).at(0)
+
+    expect(plan.skipped.map(({ reason }) => reason)).toEqual([])
+    assert.exists(converted)
+    expect(converted.type).toBe('PrimitiveCombo')
+    const value = converted.widgets?.at(0)
+    assert.exists(value)
+    expect(
+      nextValueForLinkedTarget({
+        target: value,
+        linkedWidgets: value.linkedWidgets,
+        nodeId: converted.id
+      })
+    ).toBe('dpmpp_2m')
+  })
+
   it('converts a combo driving matching inputs into a Combo primitive bound to the first input', () => {
     const { graph, primitive, targetNodes } = legacyCombo({
       targets: [

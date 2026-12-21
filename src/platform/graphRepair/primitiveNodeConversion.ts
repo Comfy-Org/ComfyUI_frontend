@@ -255,13 +255,24 @@ function comboMapping(
   ]
 }
 
-function filtersRandomControl(widgets: IBaseWidget[]): boolean {
-  const control = widgets.find(isValueControlWidget)
-  const filter = widgets.find(({ name }) => name === legacyComboFilter)
-  return (control?.value ?? 'fixed') !== 'fixed' && !!filter?.value
+function wouldActivateIgnoredFilter(
+  source: IBaseWidget,
+  controls: IBaseWidget[]
+): boolean {
+  const control = controls.find(isValueControlWidget)
+  const filter = controls.find(({ name }) => name === legacyComboFilter)
+  return (
+    (control?.value ?? 'fixed') !== 'fixed' &&
+    !!filter?.value &&
+    !source.linkedWidgets?.includes(filter)
+  )
 }
 
-function planCombo(graph: LGraph, node: LGraphNode): Planned {
+function planCombo(
+  graph: LGraph,
+  node: LGraphNode,
+  source: IBaseWidget
+): Planned {
   const driven = drivenWidgets(graph, node)
   if (typeof driven === 'string') return skip(driven)
   const widgets = node.widgets ?? []
@@ -270,15 +281,17 @@ function planCombo(graph: LGraph, node: LGraphNode): Planned {
     first && primitiveComboSourceOf(first.node, first.widget.name)
   const probe = comboSource && comboProbe(comboSource)
   if (!comboSource || !probe) return skip('comboSource')
+  if (source.type !== probe.value.type) return skip('unsupportedTarget')
   if (
     !driven.every(({ node, input }) =>
       probe.node.canConnectTo(node, input, probe.output)
     )
   )
     return skip('comboTargets')
-  if (!comboOptions(probe.value).includes(widgets.at(0)?.value))
+  if (!comboOptions(probe.value).includes(source.value))
     return skip('valueChanged')
-  if (filtersRandomControl(widgets.slice(1))) return skip('comboFilter')
+  if (wouldActivateIgnoredFilter(source, widgets.slice(1)))
+    return skip('comboFilter')
   return {
     ok: true,
     replacement: {
@@ -301,7 +314,7 @@ function planConversion(graph: LGraph, node: LGraphNode): Planned {
   if (!source || !outputLinks(graph, node.id, 0).length) return skip('noOutput')
   const drivenType = node.outputs[0]?.type
   if (typeof drivenType !== 'string') return skip('unsupportedType')
-  if (drivenType === 'COMBO') return planCombo(graph, node)
+  if (drivenType === 'COMBO') return planCombo(graph, node, source)
   const candidates = candidateTypes(drivenType, source)
   if (!candidates.length) return skip('unsupportedType')
 
