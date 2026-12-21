@@ -8922,12 +8922,15 @@ describe('ComfyApp', () => {
         const running = () => app.runningNodeId
         onTestFinished(watch(running, (id) => seen.push(id)))
         progressState('job-1', { '1': 'running' })
+        vi.advanceTimersToNextFrame()
         await nextTick()
-        progressState('job-1', { '1': 'finished' })
+        progressState('job-1', { '1': 'finished', '2': 'running' })
+        await nextTick()
+        progressState('job-1', { '2': 'finished' })
         vi.advanceTimersToNextFrame()
         await nextTick()
 
-        expect(seen).toEqual(['1', null])
+        expect(seen).toEqual(['1', '2', null])
       })
 
       it('applies a progress_state that arrives while its frame applies the one before', () => {

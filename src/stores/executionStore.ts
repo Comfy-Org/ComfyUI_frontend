@@ -584,8 +584,8 @@ export const useExecutionStore = defineStore('execution', () => {
   /**
    * Per job, running node ids in the order they started running. Updated as
    * each `progress_state` event arrives (before frame coalescing can drop an
-   * intermediate snapshot). Not reactive: readers also depend on the reactive
-   * progress states, which `applyProgressState` writes after this changes.
+   * intermediate snapshot). Not reactive: readers also depend on the pending
+   * or applied progress states, which are written after this changes.
    */
   const runningStartOrderByJob = new Map<JobId, string[]>()
   const _executingNodeProgress = computed<ProgressWsMessage | null>(() =>
