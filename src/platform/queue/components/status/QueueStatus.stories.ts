@@ -57,7 +57,11 @@ const PLANS = {
     scope: 'workspace',
     offer: { kind: 'contactSales' },
   },
-  Enterprise: { limit: 50, scope: 'workspace', offer: { kind: 'none' } },
+  Enterprise: {
+    limit: 50,
+    scope: 'workspace',
+    offer: { kind: 'contactSales' },
+  },
   'Partner nodes': { limit: 5, scope: 'partner', offer: { kind: 'none' } },
 } satisfies Record<string, Plan>
 
