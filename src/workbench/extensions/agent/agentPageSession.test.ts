@@ -1,23 +1,29 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, getCurrentScope, nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import type { SocketIdentity } from './agentPageSession'
 import {
   destroyAgentPageSession,
   needsReauthentication,
   toSocketIdentity,
-  useAgentPageSession
+  useAgentPageSession,
 } from './agentPageSession'
+import { createFakeAgentSocket } from './crdt/__fixtures__/agentSocket'
 import { createAgentEventSource } from './services/agent/agentEventSource'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
-import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type {
   AgentIdentityState,
-  ResolvedAgentIdentity
+  ResolvedAgentIdentity,
 } from './services/agent/agentIdentity'
+import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 
+const isCloudMock = vi.hoisted(() => vi.fn(() => false))
+vi.mock(import('@/platform/distribution/types'), () => ({
+  get isCloud() {
+    return isCloudMock()
+  },
+}))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('./services/agent/agentAuth'))
 vi.mock(import('./services/agent/agentEventSource'), { spy: true })
@@ -37,12 +43,12 @@ beforeEach(() => {
   vi.mocked(createAgentEventSource).mockReturnValue(agentSocket.socket)
   identityState = ref<AgentIdentityState>({
     status: 'resolved',
-    userId: 'account-a'
+    userId: 'account-a',
   })
   resolvedIdentity = {
     state: identityState,
     reset: vi.fn(),
-    stop: vi.fn()
+    stop: vi.fn(),
   }
   vi.mocked(resolveAgentIdentity).mockReturnValue(resolvedIdentity)
   destroyAgentPageSession()
@@ -77,7 +83,7 @@ describe('useAgentPageSession', () => {
     docTransport.addEventListener('doc_update', () => {})
     useAgentPageSession(readIdentity).docTransport.addEventListener(
       'doc_update',
-      () => {}
+      () => {},
     )
 
     expect(tap).toHaveBeenCalledTimes(1)
@@ -130,15 +136,15 @@ describe('useAgentPageSession', () => {
       useAgentPageSession(readIdentity).retainIdentity({
         getIdentity: vi.fn(),
         isRetryable: vi.fn(),
-        onFailure: vi.fn()
-      })
+        onFailure: vi.fn(),
+      }),
     )
 
     panelScope.stop()
     useAgentPageSession(readIdentity).retainIdentity({
       getIdentity: vi.fn(),
       isRetryable: vi.fn(),
-      onFailure: vi.fn()
+      onFailure: vi.fn(),
     })
 
     expect(resolvedIdentity.stop).not.toHaveBeenCalled()
@@ -152,8 +158,8 @@ describe('useAgentPageSession', () => {
       page.retainIdentity({
         getIdentity: vi.fn(),
         isRetryable: vi.fn(),
-        onFailure: vi.fn()
-      })
+        onFailure: vi.fn(),
+      }),
     )
     expect(page.userId.value).toBe('account-a')
 
@@ -169,15 +175,16 @@ describe('useAgentPageSession', () => {
     useAgentPageSession(readIdentity).retainIdentity({
       getIdentity: vi.fn(),
       isRetryable: vi.fn(),
-      onFailure: vi.fn()
+      onFailure: vi.fn(),
     })
 
     identity.value = ['account-b', null, null]
     expect(captureOutgoingCredentialForHandoff).toHaveBeenCalledOnce()
     expect(
-      vi.mocked(captureOutgoingCredentialForHandoff).mock.invocationCallOrder[0]
+      vi.mocked(captureOutgoingCredentialForHandoff).mock
+        .invocationCallOrder[0],
     ).toBeLessThan(
-      vi.mocked(resolvedIdentity.reset).mock.invocationCallOrder[0]
+      vi.mocked(resolvedIdentity.reset).mock.invocationCallOrder[0],
     )
     await nextTick()
 
@@ -189,7 +196,7 @@ describe('useAgentPageSession', () => {
     useAgentPageSession(readIdentity).retainIdentity({
       getIdentity: vi.fn(),
       isRetryable: vi.fn(),
-      onFailure: vi.fn()
+      onFailure: vi.fn(),
     })
 
     identity.value = [null, 'ws-a', null]
@@ -203,11 +210,89 @@ describe('useAgentPageSession', () => {
     expect(agentSocket.reconnect).toHaveBeenCalledOnce()
   })
 
+  it.for([
+    { isCloud: true, lookups: 0 },
+    { isCloud: false, lookups: 2 },
+  ])(
+    'counts user lookups after sign-out: $lookups (cloud: $isCloud)',
+    async ({ isCloud, lookups }) => {
+      isCloudMock.mockReturnValue(isCloud)
+      identity.value = ['account-a', 'ws-a', null]
+      vi.mocked(resolveAgentIdentity).mockReset()
+      const getIdentity = vi.fn(async () => ({ userId: 'agent-user' }))
+      useAgentPageSession(readIdentity).retainIdentity({
+        getIdentity,
+        isRetryable: vi.fn(),
+        onFailure: vi.fn(),
+      })
+      getIdentity.mockClear()
+      identity.value = [null, 'ws-a', null]
+      await nextTick()
+      identity.value = [null, null, null]
+      await nextTick()
+      expect(getIdentity).toHaveBeenCalledTimes(lookups)
+      getIdentity.mockClear()
+      identity.value = ['account-b', null, null]
+      await nextTick()
+      expect(getIdentity).toHaveBeenCalledOnce()
+    },
+  )
+
+  async function cloudSession(initialized = () => true) {
+    isCloudMock.mockReturnValue(true)
+    vi.mocked(resolveAgentIdentity).mockReset()
+    const session = useAgentPageSession(readIdentity, initialized)
+    const getIdentity = vi.fn(async () => ({
+      userId: identity.value[0] ?? 'boot',
+    }))
+    session.retainIdentity({
+      getIdentity,
+      isRetryable: vi.fn(),
+      onFailure: vi.fn(),
+    })
+    return { session, getIdentity }
+  }
+
+  it('invalidates A immediately and resolves B after workspace churn', async () => {
+    identity.value = ['a', 'one', null]
+    const { session, getIdentity } = await cloudSession()
+    expect(session.userId.value).toBe('a')
+    identity.value = [null, 'one', null]
+    expect(session.userId.value).toBeNull()
+    identity.value = [null, 'two', null]
+    identity.value = ['b', 'two', null]
+    await nextTick()
+    await nextTick()
+    expect(session.userId.value).toBe('b')
+    expect(getIdentity).toHaveBeenCalledTimes(2)
+  })
+
+  it('skips an initial sign-out and a transient account in the same tick', async () => {
+    const { session, getIdentity } = await cloudSession()
+    identity.value = [null, 'two', null]
+    await nextTick()
+    identity.value = ['a', 'two', null]
+    identity.value = [null, 'two', null]
+    await nextTick()
+    expect(getIdentity).not.toHaveBeenCalled()
+    expect(session.userId.value).toBeNull()
+  })
+
+  it('allows boot lookup until auth confirms sign-out', async () => {
+    const initialized = ref(false)
+    const { session, getIdentity } = await cloudSession(() => initialized.value)
+    expect(session.userId.value).toBe('boot')
+    initialized.value = true
+    expect(session.userId.value).toBeNull()
+    await nextTick()
+    expect(getIdentity).toHaveBeenCalledOnce()
+  })
+
   it('stops retained identity resolution on page teardown', () => {
     useAgentPageSession(readIdentity).retainIdentity({
       getIdentity: vi.fn(),
       isRetryable: vi.fn(),
-      onFailure: vi.fn()
+      onFailure: vi.fn(),
     })
 
     destroyAgentPageSession()
@@ -221,7 +306,7 @@ describe('toSocketIdentity', () => {
     expect(toSocketIdentity(null, 'key-user', 'ws', 'host-ws')).toEqual([
       'key-user',
       'ws',
-      'host-ws'
+      'host-ws',
     ])
   })
 
@@ -229,13 +314,13 @@ describe('toSocketIdentity', () => {
     expect(toSocketIdentity('account', 'key-user', null, null)).toEqual([
       'account',
       null,
-      null
+      null,
     ])
   })
 
   it('collapses undefined to null so "not loaded yet" is not a change', () => {
     expect(
-      toSocketIdentity(undefined, undefined, undefined, undefined)
+      toSocketIdentity(undefined, undefined, undefined, undefined),
     ).toEqual([null, null, null])
   })
 })
@@ -243,7 +328,7 @@ describe('toSocketIdentity', () => {
 describe('needsReauthentication', () => {
   it('is false when nothing moved', () => {
     expect(needsReauthentication(['a', 'ws', null], ['a', 'ws', null])).toBe(
-      false
+      false,
     )
   })
 
@@ -253,32 +338,32 @@ describe('needsReauthentication', () => {
     {
       change: 'the workspace',
       from: ['a', 'ws-a', null],
-      to: ['a', 'ws-b', null]
+      to: ['a', 'ws-b', null],
     },
     {
       change: 'the host workspace',
       from: ['a', null, 'host-a'],
-      to: ['a', null, 'host-b']
-    }
+      to: ['a', null, 'host-b'],
+    },
   ])('is true when $change changes', ({ from, to }) => {
     expect(needsReauthentication(to, from)).toBe(true)
   })
 
   it('ignores a workspace blanking during a workspace refresh, for an unchanged signed-in account', () => {
     expect(needsReauthentication(['a', null, null], ['a', 'ws', null])).toBe(
-      false
+      false,
     )
   })
 
   it('does not extend that exception to a signed-out account', () => {
     expect(needsReauthentication([null, null, null], ['a', 'ws', null])).toBe(
-      true
+      true,
     )
   })
 
   it('does not extend that exception while Desktop pins a workspace', () => {
     expect(
-      needsReauthentication(['a', null, 'host-a'], ['a', 'ws', 'host-a'])
+      needsReauthentication(['a', null, 'host-a'], ['a', 'ws', 'host-a']),
     ).toBe(true)
   })
 })

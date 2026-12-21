@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { computed } from 'vue'
 
 import {
   widgetControl,
-  widgetType
+  widgetType,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import WidgetInputNumberGradientSlider from './WidgetInputNumberGradientSlider.vue'
 import WidgetInputNumberInput from './WidgetInputNumberInput.vue'

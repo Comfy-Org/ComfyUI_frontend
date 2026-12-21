@@ -5,7 +5,7 @@ import { useKeyboard } from './useKeyboard'
 import { useMaskEditorStore } from './maskEditorStore'
 
 const dispatchKeyDown = (
-  init: KeyboardEventInit & { key: string }
+  init: KeyboardEventInit & { key: string },
 ): KeyboardEvent => {
   const event = new KeyboardEvent('keydown', { cancelable: true, ...init })
   document.dispatchEvent(event)
@@ -29,10 +29,10 @@ describe('useKeyboard', () => {
 
   beforeEach(() => {
     vi.spyOn(useMaskEditorStore().canvasHistory, 'undo').mockImplementation(
-      () => {}
+      () => {},
     )
     vi.spyOn(useMaskEditorStore().canvasHistory, 'redo').mockImplementation(
-      () => {}
+      () => {},
     )
     container = document.createElement('div')
     document.body.appendChild(container)
@@ -140,7 +140,7 @@ describe('useKeyboard', () => {
     it('should not throw when activeElement is null', () => {
       Object.defineProperty(document, 'activeElement', {
         value: null,
-        configurable: true
+        configurable: true,
       })
 
       try {

@@ -1,10 +1,7 @@
-import { expect, mergeTests } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   agentTest,
-  bootSubscribedAgentTab
+  bootSubscribedAgentTab,
 } from '@e2e/fixtures/agentPanelFixture'
 import {
   COLLIDING,
@@ -13,9 +10,11 @@ import {
   WORKFLOW_ID,
   addConnectedOutput,
   catalog,
-  seed
+  seed,
 } from '@e2e/fixtures/data/agentConnectedPlacement'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { expect, mergeTests } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 function readNodes(page: Page) {
   return page.evaluate(() =>
@@ -26,11 +25,11 @@ function readNodes(page: Page) {
           pos: [...node.pos],
           box: [...node.boundingRect],
           linkedFrom: String(
-            window.app!.graph.getLink(node.inputs[0]?.link)?.origin_id
-          )
-        }
-      ])
-    )
+            window.app!.graph.getLink(node.inputs[0]?.link)?.origin_id,
+          ),
+        },
+      ]),
+    ),
   )
 }
 
@@ -38,7 +37,7 @@ type Nodes = Awaited<ReturnType<typeof readNodes>>
 
 export function existingPositions(before: Nodes, after: Nodes) {
   return Object.fromEntries(
-    Object.keys(before).map((id) => [id, after[id]?.pos])
+    Object.keys(before).map((id) => [id, after[id]?.pos]),
   )
 }
 
@@ -52,9 +51,9 @@ export function collisionGeometry(nodes: Nodes) {
         ([
           ,
           {
-            box: [, , w, h]
-          }
-        ]) => !(w > 0 && h > 0)
+            box: [, , w, h],
+          },
+        ]) => !(w > 0 && h > 0),
       )
       .map(([id]) => id),
     overlapping: entries
@@ -62,17 +61,17 @@ export function collisionGeometry(nodes: Nodes) {
         ([
           id,
           {
-            box: [ox, oy, ow, oh]
-          }
+            box: [ox, oy, ow, oh],
+          },
         ]) =>
           id !== String(COLLIDING) &&
           x < ox + ow &&
           ox < x + width &&
           y < oy + oh &&
-          oy < y + height
+          oy < y + height,
       )
       .map(([id]) => id),
-    distance: Math.hypot(x - sx, y - sy)
+    distance: Math.hypot(x - sx, y - sy),
   }
 }
 
@@ -90,7 +89,7 @@ export const connectedPlacementTest = test.extend<{
       page,
       getAgentSocket,
       turn: TURN_IDS,
-      prompt: 'Add connected image outputs'
+      prompt: 'Add connected image outputs',
     })
 
     const host = new HostDoc(WORKFLOW_ID, seed, catalog)
@@ -103,9 +102,9 @@ export const connectedPlacementTest = test.extend<{
       readNodes: () => readNodes(page),
       addOutput: (id, position) => {
         socket.send(
-          JSON.stringify(host.apply(addConnectedOutput(id, position)))
+          JSON.stringify(host.apply(addConnectedOutput(id, position))),
         )
-      }
+      },
     })
-  }
+  },
 })

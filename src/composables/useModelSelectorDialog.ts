@@ -17,13 +17,13 @@ export const useModelSelectorDialog = () => {
       key: DIALOG_KEY,
       component: SampleModelSelector,
       props: {
-        onClose: hide
-      }
+        onClose: hide,
+      },
     })
   }
 
   return {
     show,
-    hide
+    hide,
   }
 }

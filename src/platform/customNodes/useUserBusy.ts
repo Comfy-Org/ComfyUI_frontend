@@ -19,7 +19,7 @@ export function useUserBusy(): ComputedRef<boolean> {
     () => {
       pointerHeld.value = true
     },
-    { capture: true }
+    { capture: true },
   )
   useEventListener(
     window,
@@ -27,7 +27,7 @@ export function useUserBusy(): ComputedRef<boolean> {
     () => {
       pointerHeld.value = false
     },
-    { capture: true }
+    { capture: true },
   )
   return computed(() => pointerHeld.value || isTextField(activeElement.value))
 }

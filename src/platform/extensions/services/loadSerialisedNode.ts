@@ -1,17 +1,18 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
 import { LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { snapPoint } from '@/lib/litegraph/src/measure'
 import { captureWidgetRestorationSlots } from '@/lib/litegraph/src/node/widgetsView'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { isModelFileName } from '@/platform/workflowErrors/missingModel/missingModelScan'
 
 export function createMissingNode(
   type: string,
   title = '',
-  serialization?: ISerialisedNode
+  serialization?: ISerialisedNode,
 ) {
   const node = new LGraphNode(title, type)
   node.has_errors = true
@@ -19,7 +20,7 @@ export function createMissingNode(
   return node
 }
 
-export function loadSerialisedNode(
+export function loadSerializedNode(
   graph: LGraph,
   info: ISerialisedNode | { configuredNode: LGraphNode },
   {
@@ -29,8 +30,8 @@ export function loadSerialisedNode(
       LiteGraph.createNode(info.type, info.title) ??
       createMissingNode(info.type, '', info),
     configure = (node: LGraphNode, info: ISerialisedNode) =>
-      node.configure(info)
-  } = {}
+      node.configure(info),
+  } = {},
 ): LGraphNode {
   const node = 'configuredNode' in info ? info.configuredNode : construct(info)
 
@@ -78,7 +79,7 @@ function migrateLegacyWidgetValue(node: LGraphNode, widget: IBaseWidget) {
 
 function resetInvalidComboValue(
   widget: IBaseWidget,
-  resetInvalidValues: boolean
+  resetInvalidValues: boolean,
 ) {
   if (widget.type !== 'combo') return
   const values = widget.options.values

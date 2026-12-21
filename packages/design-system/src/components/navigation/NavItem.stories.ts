@@ -8,25 +8,25 @@ const meta: Meta<typeof NavItem> = {
   argTypes: {
     icon: {
       control: 'select',
-      description: 'Icon component to display'
+      description: 'Icon component to display',
     },
     active: {
       control: 'boolean',
-      description: 'Active state of the nav item'
+      description: 'Active state of the nav item',
     },
     onClick: {
-      table: { disable: true }
+      table: { disable: true },
     },
     default: {
       control: 'text',
-      description: 'Text content for the nav item'
-    }
+      description: 'Text content for the nav item',
+    },
   },
   args: {
     active: false,
     onClick: () => {},
-    default: 'Navigation Item'
-  }
+    default: 'Navigation Item',
+  },
 }
 
 export default meta
@@ -50,7 +50,7 @@ export const InteractiveList: Story = {
     `,
     data() {
       return {
-        selectedId: 'downloads'
+        selectedId: 'downloads',
       }
     },
     setup() {
@@ -58,39 +58,39 @@ export const InteractiveList: Story = {
         {
           id: 'downloads',
           label: 'Downloads',
-          icon: 'icon-[lucide--download]'
+          icon: 'icon-[lucide--download]',
         },
         {
           id: 'models',
           label: 'Models',
-          icon: 'icon-[lucide--layers]'
+          icon: 'icon-[lucide--layers]',
         },
         {
           id: 'nodes',
           label: 'Nodes',
-          icon: 'icon-[lucide--grid-3x3]'
+          icon: 'icon-[lucide--grid-3x3]',
         },
         {
           id: 'tags',
           label: 'Tags',
-          icon: 'icon-[lucide--tag]'
+          icon: 'icon-[lucide--tag]',
         },
         {
           id: 'settings',
           label: 'Settings',
-          icon: 'icon-[lucide--wrench]'
+          icon: 'icon-[lucide--wrench]',
         },
         {
           id: 'default',
           label: 'Default Icon',
-          icon: 'icon-[lucide--folder]'
-        }
+          icon: 'icon-[lucide--folder]',
+        },
       ]
 
       return { items }
-    }
+    },
   }),
   parameters: {
-    controls: { disable: true }
-  }
+    controls: { disable: true },
+  },
 }

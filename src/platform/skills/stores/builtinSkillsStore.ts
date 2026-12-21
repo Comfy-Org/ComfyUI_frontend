@@ -1,13 +1,12 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
-
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { skillPacksReporting } from '@/platform/skills/api/skillPacksReporting'
+import { skillFetchReporting } from '@/platform/skills/api/skillPacksReporting'
 import {
   isLoopbackOnlyRefusal,
-  listBuiltinSkills
+  listBuiltinSkills,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { BuiltinSkill } from '@/platform/skills/types'
@@ -37,7 +36,7 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
       location.origin,
       api.apiURL('/agent/skills/builtin'),
       resolvedUserInfo.value?.id ?? null,
-      workspace.workspaceId ?? null
+      workspace.workspaceId ?? null,
     ])
   }
 
@@ -87,7 +86,7 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
         void ensureSkills()
       }
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   watch(
@@ -98,14 +97,14 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
         void ensureSkills()
       }
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
 
   function reportFetchFailure(error: unknown): void {
     reportError(error, {
       errorType: 'error_fetching_agent_builtin_skills',
       surface: 'agent',
-      ...skillPacksReporting(error)
+      ...skillFetchReporting(error),
     })
   }
 
@@ -212,6 +211,6 @@ export const useBuiltinSkillsStore = defineStore('builtinSkills', () => {
     catalogRequested,
     scope,
     refreshSkills,
-    ensureSkills
+    ensureSkills,
   }
 })

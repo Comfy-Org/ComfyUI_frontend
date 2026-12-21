@@ -1,24 +1,24 @@
 import type {
   WidgetCatalog,
   WorkflowJSON,
-  WorkflowNode
+  WorkflowNode,
 } from '@comfyorg/comfy-multi-player'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { loadSerialisedNode } from '@/platform/extensions/services/loadSerialisedNode'
-import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
-import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
-import { useApp } from '@/scripts/appInstance'
 import {
   PrimitiveNode,
-  widgetInputsExtension
+  widgetInputsExtension,
 } from '@/extensions/core/widgetInputs'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
+import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
+import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
+import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useApp } from '@/scripts/appInstance'
 
 import { followedDoc } from './__fixtures__/followedDoc'
 import { LiveGraphApplier } from './liveGraphApplier'
@@ -30,13 +30,13 @@ class KSampler extends LGraphNode {
     super('KSampler')
     this.serialize_widgets = true
     this.addWidget('combo', 'sampler_name', 'euler', () => {}, {
-      values: ['euler', 'heun']
+      values: ['euler', 'heun'],
     })
     this.addWidget('combo', 'control_after_generate', 'fixed', () => {}, {
-      values: ['fixed', 'randomize']
+      values: ['fixed', 'randomize'],
     })
     this.addWidget('combo', 'scheduler', 'normal', () => {}, {
-      values: ['normal', 'karras']
+      values: ['normal', 'karras'],
     })
     this.addInput('model', 'MODEL')
   }
@@ -64,7 +64,7 @@ class LifecycleSource extends LGraphNode {
 
   override onAfterGraphConfigured() {
     lifecycle.push(
-      `onAfterGraphConfigured links=${this.outputs[0].links?.length ?? 0}`
+      `onAfterGraphConfigured links=${this.outputs[0].links?.length ?? 0}`,
     )
   }
 }
@@ -72,18 +72,18 @@ class LifecycleSource extends LGraphNode {
 const CATALOG: WidgetCatalog = {
   types: {
     KSampler: {
-      widget_order: ['sampler_name', 'control_after_generate', 'scheduler']
+      widget_order: ['sampler_name', 'control_after_generate', 'scheduler'],
     },
     LifecycleSource: { widget_order: [] },
     Seeded: { widget_order: ['seed'] },
-    PrimitiveNode: { widget_order: ['value'] }
-  }
+    PrimitiveNode: { widget_order: ['value'] },
+  },
 }
 const CONTEXT = { actor: 'agent:test', opIds: ['op-1'] }
 
 function sampler(
   id: number,
-  widgets_values: (string | boolean)[]
+  widgets_values: (string | boolean)[],
 ): ISerialisedNode & WorkflowNode {
   return {
     id,
@@ -94,7 +94,7 @@ function sampler(
     order: 0,
     mode: 0,
     inputs: [{ name: 'model', type: 'MODEL', link: null }],
-    widgets_values
+    widgets_values,
   }
 }
 
@@ -103,7 +103,7 @@ function applyWorkflow(workflow: WorkflowJSON, graph = new LGraph()) {
   new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
     doc,
     collector.take(),
-    CONTEXT
+    CONTEXT,
   )
   return graph
 }
@@ -120,18 +120,18 @@ beforeEach(() => {
   LiteGraph.registerNodeType('LifecycleSource', LifecycleSource)
 })
 
-describe('LiveGraphApplier node creation through loadSerialisedNode', () => {
+describe('LiveGraphApplier node creation through loadSerializedNode', () => {
   it.for([
     {
       name: 'legacy sampler prefix and boolean control',
       document: ['sample_heun', true, 'karras'],
-      live: ['heun', 'randomize', 'karras']
+      live: ['heun', 'randomize', 'karras'],
     },
     {
       name: 'boolean false control',
       document: ['euler', false, 'normal'],
-      live: ['euler', 'fixed', 'normal']
-    }
+      live: ['euler', 'fixed', 'normal'],
+    },
   ])('migrates $name like a workflow load', ({ document, live }) => {
     const graph = applyWorkflow({ nodes: [sampler(7, document)], links: [] })
 
@@ -142,7 +142,7 @@ describe('LiveGraphApplier node creation through loadSerialisedNode', () => {
     const info = sampler(7, ['sample_heun', true, 'karras'])
     const graph = applyWorkflow({ nodes: [info], links: [] })
     const loaded = withGraphConfiguring(() =>
-      loadSerialisedNode(new LGraph(), structuredClone(info))
+      loadSerializedNode(new LGraph(), structuredClone(info)),
     )
 
     expect(liveNode(graph, 7).serialize()).toMatchObject(loaded.serialize())
@@ -152,7 +152,7 @@ describe('LiveGraphApplier node creation through loadSerialisedNode', () => {
     const loadedGraphNode = vi.fn()
     useExtensionStore().registerExtension({
       name: 'test.loadedGraphNode',
-      loadedGraphNode
+      loadedGraphNode,
     })
 
     const graph = applyWorkflow({ nodes: [sampler(7, [])], links: [] })
@@ -167,14 +167,14 @@ describe('LiveGraphApplier node creation through loadSerialisedNode', () => {
         type: 'LifecycleSource',
         pos: [0, 0],
         size: [100, 50],
-        outputs: [{ name: 'MODEL', type: 'MODEL', links: [1] }]
+        outputs: [{ name: 'MODEL', type: 'MODEL', links: [1] }],
       },
       {
         ...sampler(7, []),
-        inputs: [{ name: 'model', type: 'MODEL', link: 1 }]
-      }
+        inputs: [{ name: 'model', type: 'MODEL', link: 1 }],
+      },
     ],
-    links: [[1, 3, 0, 7, 0, 'MODEL']]
+    links: [[1, 3, 0, 7, 0, 'MODEL']],
   }
 
   it('configures and connects created nodes while configuring, around the graph-configured callbacks', () => {
@@ -184,7 +184,7 @@ describe('LiveGraphApplier node creation through loadSerialisedNode', () => {
       'configure configuring=true',
       'onGraphConfigured',
       'connect configuring=true',
-      'onAfterGraphConfigured links=1'
+      'onAfterGraphConfigured links=1',
     ])
   })
 
@@ -202,7 +202,7 @@ describe('LiveGraphApplier node creation through loadSerialisedNode', () => {
 })
 
 const SEEDED_DEF = fromPartial<ComfyNodeDef>({
-  input: { required: { seed: ['INT', {}] } }
+  input: { required: { seed: ['INT', {}] } },
 })
 
 class Seeded extends LGraphNode {
@@ -215,7 +215,7 @@ class Seeded extends LGraphNode {
     this.addInput('seed', 'INT')
     this.inputs[0].widget = {
       name: 'seed',
-      [GET_CONFIG]: () => ['INT', {}]
+      [GET_CONFIG]: () => ['INT', {}],
     }
   }
 }
@@ -225,7 +225,7 @@ describe('LiveGraphApplier PrimitiveNode links to created widget inputs', () => 
     await widgetInputsExtension.beforeRegisterNodeDef?.(
       Seeded,
       SEEDED_DEF,
-      useApp()
+      useApp(),
     )
     LiteGraph.registerNodeType('Seeded', Seeded)
     LiteGraph.registerNodeType('PrimitiveNode', PrimitiveNode)
@@ -238,7 +238,7 @@ describe('LiveGraphApplier PrimitiveNode links to created widget inputs', () => 
       pos: [id * 300, 0],
       size: [200, 100],
       inputs: [{ name: 'seed', type: 'INT', widget: { name: 'seed' }, link }],
-      widgets_values: [1]
+      widgets_values: [1],
     }
   }
 
@@ -250,15 +250,15 @@ describe('LiveGraphApplier PrimitiveNode links to created widget inputs', () => 
         pos: [0, 0],
         size: [200, 80],
         outputs: [{ name: 'INT', type: 'INT', links: [1, 2] }],
-        widgets_values: [5]
+        widgets_values: [5],
       },
       seeded(7, 1),
-      seeded(8, 2)
+      seeded(8, 2),
     ],
     links: [
       [1, 1, 0, 7, 0, 'INT'],
-      [2, 1, 0, 8, 0, 'INT']
-    ]
+      [2, 1, 0, 8, 0, 'INT'],
+    ],
   }
 
   it('connects a created primitive to every created widget input', () => {

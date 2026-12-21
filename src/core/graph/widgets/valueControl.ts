@@ -1,8 +1,10 @@
-import { isComboWidget } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget, IComboWidget } from '@comfyorg/graph-model/widgets'
-import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
-import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+
 import { sortFilenamesCaseInsensitive } from '@/core/graph/widgets/comboValueOrder'
+import type { ValueControlMode } from '@/core/graph/widgets/controlWidget'
+import { isComboWidget } from '@/lib/litegraph/src/litegraph'
+import { snapSteppedValue } from '@/lib/litegraph/src/utils/numericWidget'
+import { findComboValueIndex } from '@/lib/litegraph/src/utils/widget'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 import { IS_CONTROL_WIDGET } from './controlWidgetMarker'
@@ -19,7 +21,7 @@ export function nextValueForLinkedTarget(params: {
   if (!controlWidget) return undefined
 
   const comboFilter = linked.find(
-    (w) => w !== controlWidget && w.type === 'string'
+    (w) => w !== controlWidget && w.type === 'string',
   )
   const filterValue =
     typeof comboFilter?.value === 'string' ? comboFilter.value : undefined
@@ -27,7 +29,7 @@ export function nextValueForLinkedTarget(params: {
   const mode = controlWidget.value as ValueControlMode
   return computeNextControlledValue(params.target, mode, {
     comboFilter: filterValue,
-    nodeId: params.nodeId
+    nodeId: params.nodeId,
   })
 }
 
@@ -44,7 +46,7 @@ export function isValueControlWidget(widget: IBaseWidget): boolean {
 
 function buildComboFilter(
   filter: string | undefined,
-  nodeId?: unknown
+  nodeId?: unknown,
 ): ((item: string) => boolean) | undefined {
   if (!filter) return undefined
 
@@ -56,7 +58,7 @@ function buildComboFilter(
       console.error(
         'Error constructing RegExp filter for node ' + String(nodeId),
         filter,
-        error
+        error,
       )
     }
   }
@@ -68,7 +70,7 @@ function buildComboFilter(
 export function computeNextControlledValue(
   target: IBaseWidget,
   mode: ValueControlMode,
-  options: { comboFilter?: string; nodeId?: unknown } = {}
+  options: { comboFilter?: string; nodeId?: unknown } = {},
 ): IBaseWidget['value'] | undefined {
   if (mode === 'fixed') return undefined
 
@@ -82,7 +84,7 @@ export function computeNextControlledValue(
 function computeNextComboValue(
   target: IComboWidget,
   mode: ValueControlMode,
-  { comboFilter, nodeId }: { comboFilter?: string; nodeId?: unknown }
+  { comboFilter, nodeId }: { comboFilter?: string; nodeId?: unknown },
 ): IBaseWidget['value'] | undefined {
   const rawValues = target.options.values
   if (!Array.isArray(rawValues)) return undefined
@@ -90,8 +92,8 @@ function computeNextComboValue(
   const allValues = orderLikeComboWidget(
     rawValues.filter(
       (value): value is string | number =>
-        typeof value === 'string' || typeof value === 'number'
-    )
+        typeof value === 'string' || typeof value === 'number',
+    ),
   )
   const check = buildComboFilter(comboFilter, nodeId)
   const values = check
@@ -102,7 +104,7 @@ function computeNextComboValue(
     if (allValues.length) {
       console.warn(
         'Filter for node ' + String(nodeId) + ' has filtered out all items',
-        comboFilter
+        comboFilter,
       )
     }
     return undefined
@@ -141,7 +143,7 @@ function orderLikeComboWidget(values: (string | number)[]) {
 
 function computeNextNumberValue(
   target: IBaseWidget,
-  mode: ValueControlMode
+  mode: ValueControlMode,
 ): number | undefined {
   if (typeof target.value !== 'number') return undefined
 
@@ -164,5 +166,8 @@ function computeNextNumberValue(
       break
   }
 
-  return Math.min(Math.max(next, min), max)
+  return Math.min(
+    Math.max(snapSteppedValue(next, step2, target.options), min),
+    max,
+  )
 }

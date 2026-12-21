@@ -1,6 +1,6 @@
 import type {
   CreditsBreakdownCopy,
-  CreditsCardCopy
+  CreditsCardCopy,
 } from '#/billing/tab/creditsCardCopy'
 
 const ADD_CREDITS_REASONS: Record<string, string> = {
@@ -9,7 +9,7 @@ const ADD_CREDITS_REASONS: Record<string, string> = {
   'credits.addCreditsRefusal.paymentPastDue':
     'Update your payment method to add credits.',
   'credits.addCreditsRefusal.unavailable':
-    "Adding credits isn't available for this workspace right now."
+    "Adding credits isn't available for this workspace right now.",
 }
 
 export const creditsCardCopy: CreditsCardCopy = {
@@ -36,11 +36,11 @@ export const creditsCardCopy: CreditsCardCopy = {
   topUpTooltip: "Credits you added. They're used once plan credits run out.",
   inUse: 'In use now',
   addCredits: 'Add credits',
-  addCreditsReason: (reasonKey) => ADD_CREDITS_REASONS[reasonKey] ?? reasonKey
+  addCreditsReason: (reasonKey) => ADD_CREDITS_REASONS[reasonKey] ?? reasonKey,
 }
 
 export const creditsBreakdownCopy: CreditsBreakdownCopy = {
   ...creditsCardCopy,
   planCredits: 'Plan credits',
-  topUpCredits: 'Top-up credits'
+  topUpCredits: 'Top-up credits',
 }

@@ -1,9 +1,9 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LayoutSource } from '@/renderer/core/layout/types'
 import type { LayoutChange } from '@/renderer/core/layout/types'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createUuidv4 } from '@/utils/uuid'
 
 const GRAPH = createUuidv4()
@@ -19,10 +19,10 @@ function createNodeOp(id: string) {
       size: { width: 100, height: 60 },
       zIndex: 0,
       visible: true,
-      bounds: { x: 0, y: 0, width: 100, height: 60 }
+      bounds: { x: 0, y: 0, width: 100, height: 60 },
     },
     timestamp: Date.now(),
-    source: LayoutSource.Canvas
+    source: LayoutSource.Canvas,
   }
 }
 
@@ -56,7 +56,7 @@ describe('layoutStore.withActor', () => {
     expect(() =>
       layoutStore.withActor('agent-remote', () => {
         throw new Error('boom')
-      })
+      }),
     ).toThrow('boom')
 
     const changes = await deliveredChanges(() => {

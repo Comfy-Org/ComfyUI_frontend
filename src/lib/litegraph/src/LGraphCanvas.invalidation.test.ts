@@ -29,9 +29,9 @@ class InvalidationProbe {
           foreground,
           background: background ?? false,
           changedForeground: !wasForegroundDirty && canvas.dirty_canvas,
-          changedBackground: !wasBackgroundDirty && canvas.dirty_bgcanvas
+          changedBackground: !wasBackgroundDirty && canvas.dirty_bgcanvas,
         })
-      }
+      },
     )
 
     const drawForeground = canvas.drawFrontCanvas.bind(canvas)
@@ -40,7 +40,7 @@ class InvalidationProbe {
         this.foregroundDraw()
         this.drawSequence.push('foreground')
         drawForeground(nodesInFrameOrder, nodesGraph)
-      }
+      },
     )
 
     const drawBackground = canvas.drawBackCanvas.bind(canvas)
@@ -49,7 +49,7 @@ class InvalidationProbe {
         this.backgroundDraw()
         this.drawSequence.push('background')
         drawBackground(redrawFrontCanvas, nodesInFrameOrder, nodesGraph)
-      }
+      },
     )
   }
 
@@ -83,17 +83,17 @@ function createCanvas(): {
     height: 600,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
 
   const graph = new LGraph()
   const canvas = new LGraphCanvas(canvasElement, graph, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   const backgroundContext = createMockCanvasRenderingContext2D()
   Object.defineProperty(backgroundContext, 'canvas', {
-    value: canvas.bgcanvas
+    value: canvas.bgcanvas,
   })
   canvas.bgctx = backgroundContext
   return { canvas, graph }
@@ -127,7 +127,7 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
 
     expect(probe.requests).toHaveLength(100)
     expect(
-      probe.requests.filter((request) => request.changedForeground)
+      probe.requests.filter((request) => request.changedForeground),
     ).toHaveLength(1)
     expect(frames).toHaveLength(1)
     expect(probe.foregroundDraw).toHaveBeenCalledTimes(1)
@@ -158,7 +158,7 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
     const requests: [boolean, boolean][] = [
       [true, false],
       [false, true],
-      [true, true]
+      [true, true],
     ]
 
     for (const [foreground, background] of requests) {
@@ -169,13 +169,13 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
     expect(
       probe.requests.map(({ foreground, background }) => ({
         foreground,
-        background
-      }))
+        background,
+      })),
     ).toEqual(
       requests.map(([foreground, background]) => ({
         foreground,
-        background
-      }))
+        background,
+      })),
     )
     expect(probe.foregroundDraw).toHaveBeenCalledTimes(3)
     expect(probe.backgroundDraw).toHaveBeenCalledTimes(2)
@@ -298,14 +298,14 @@ describe('LGraphCanvas invalidation scheduling baseline', () => {
         foreground: false,
         background: true,
         changedForeground: false,
-        changedBackground: true
+        changedBackground: true,
       },
       {
         foreground: true,
         background: false,
         changedForeground: true,
-        changedBackground: false
-      }
+        changedBackground: false,
+      },
     ])
   })
 

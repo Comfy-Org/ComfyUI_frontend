@@ -1,121 +1,121 @@
+import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
 /**
  * Widget type registry and component mapping for Vue-based widgets
  */
 import { defineAsyncComponent } from 'vue'
 import type { Component } from 'vue'
-import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
 
 import WidgetLegacy from '@/renderer/extensions/vueNodes/widgets/components/WidgetLegacy.vue'
 
 const WidgetButton = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetButton.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetButton.vue'),
 )
 const WidgetInputText = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetInputText.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetInputText.vue'),
 )
 const WidgetInputNumber = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumber.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetInputNumber.vue'),
 )
 const WidgetToggleSwitch = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetToggleSwitch.vue'),
 )
 const WidgetSelect = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetSelect.vue'),
 )
 const WidgetColorPicker = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetColorPicker.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetColorPicker.vue'),
 )
 const WidgetTextarea = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetTextarea.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetTextarea.vue'),
 )
 const WidgetChart = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetChart.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetChart.vue'),
 )
 const WidgetImageCompare = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetImageCompare.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetImageCompare.vue'),
 )
 const WidgetGalleria = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetGalleria.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetGalleria.vue'),
 )
 const WidgetMarkdown = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetMarkdown.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetMarkdown.vue'),
 )
 const WidgetTextPreview = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetTextPreview.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetTextPreview.vue'),
 )
 const ChatWidget = defineAsyncComponent(
-  () => import('@/renderer/extensions/embeddedChat/ChatWidget.vue')
+  () => import('@/renderer/extensions/embeddedChat/ChatWidget.vue'),
 )
 const WidgetRecordAudio = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetRecordAudio.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetRecordAudio.vue'),
 )
 const AudioPreviewPlayer = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/audio/AudioPreviewPlayer.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/audio/AudioPreviewPlayer.vue'),
 )
 const Load3D = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3D.vue')
+  () => import('@/extensions/core/load3d/components/Load3D.vue'),
 )
 const Load3DAdvanced = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3DAdvanced.vue')
+  () => import('@/extensions/core/load3d/components/Load3DAdvanced.vue'),
 )
 const CameraInfo = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/cameraInfo/CameraInfo.vue')
+  () => import('@/extensions/core/load3d/components/cameraInfo/CameraInfo.vue'),
 )
 const CameraAngle = defineAsyncComponent(
   () =>
-    import('@/extensions/core/load3d/components/cameraAngle/CameraAngle.vue')
+    import('@/extensions/core/load3d/components/cameraAngle/CameraAngle.vue'),
 )
 const LightInfo = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/lightInfo/LightInfo.vue')
+  () => import('@/extensions/core/load3d/components/lightInfo/LightInfo.vue'),
 )
 const WidgetImageCrop = defineAsyncComponent(
-  () => import('@/components/imagecrop/WidgetImageCrop.vue')
+  () => import('@/components/imagecrop/WidgetImageCrop.vue'),
 )
 const WidgetBoundingBox = defineAsyncComponent(
-  () => import('@/components/boundingbox/WidgetBoundingBox.vue')
+  () => import('@/components/boundingbox/WidgetBoundingBox.vue'),
 )
 const WidgetCurve = defineAsyncComponent(
-  () => import('@/components/curve/WidgetCurve.vue')
+  () => import('@/components/curve/WidgetCurve.vue'),
 )
 const WidgetPainter = defineAsyncComponent(
-  () => import('@/renderer/extensions/painter/components/WidgetPainter.vue')
+  () => import('@/renderer/extensions/painter/components/WidgetPainter.vue'),
 )
 const WidgetCompositor = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/layerEditor/compositor/WidgetCompositor.vue')
+    import('@/renderer/extensions/layerEditor/compositor/WidgetCompositor.vue'),
 )
 const WidgetRange = defineAsyncComponent(
-  () => import('@/components/range/WidgetRange.vue')
+  () => import('@/components/range/WidgetRange.vue'),
 )
 const WidgetBoundingBoxes = defineAsyncComponent(
-  () => import('@/components/boundingBoxes/WidgetBoundingBoxes.vue')
+  () => import('@/components/boundingBoxes/WidgetBoundingBoxes.vue'),
 )
 const WidgetVideoEdit = defineAsyncComponent(
-  () => import('@/components/videoEdit/WidgetVideoEdit.vue')
+  () => import('@/components/videoEdit/WidgetVideoEdit.vue'),
 )
 const WidgetVideoConcat = defineAsyncComponent(
-  () => import('@/components/videoConcat/WidgetVideoConcat.vue')
+  () => import('@/components/videoConcat/WidgetVideoConcat.vue'),
 )
 const WidgetColors = defineAsyncComponent(
-  () => import('@/components/palette/WidgetColors.vue')
+  () => import('@/components/palette/WidgetColors.vue'),
 )
 const WidgetResolutionPreview = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/vueNodes/widgets/components/WidgetResolutionPreview.vue')
+    import('@/renderer/extensions/vueNodes/widgets/components/WidgetResolutionPreview.vue'),
 )
 
 export const FOR_TESTING = {
@@ -126,7 +126,7 @@ export const FOR_TESTING = {
   WidgetMarkdown,
   WidgetSelect,
   WidgetTextarea,
-  WidgetToggleSwitch
+  WidgetToggleSwitch,
 } as const
 
 interface WidgetDefinition {
@@ -141,23 +141,23 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
     {
       component: defineAsyncComponent(
         () =>
-          import('@/renderer/extensions/vueNodes/widgets/components/WidgetDynamicGroupRow.vue')
+          import('@/renderer/extensions/vueNodes/widgets/components/WidgetDynamicGroupRow.vue'),
       ),
       aliases: [],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'button',
-    { component: WidgetButton, aliases: ['BUTTON'], essential: false }
+    { component: WidgetButton, aliases: ['BUTTON'], essential: false },
   ],
   [
     'string',
     {
       component: WidgetInputText,
       aliases: ['STRING', 'text'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   ['int', { component: WidgetInputNumber, aliases: ['INT'], essential: true }],
   [
@@ -165,32 +165,32 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
     {
       component: WidgetInputNumber,
       aliases: ['FLOAT', 'number', 'slider', 'gradientslider'],
-      essential: true
-    }
+      essential: true,
+    },
   ],
   [
     'boolean',
     {
       component: WidgetToggleSwitch,
       aliases: ['BOOLEAN', 'toggle'],
-      essential: true
-    }
+      essential: true,
+    },
   ],
   [
     'combo',
-    { component: WidgetSelect, aliases: ['COMBO', 'asset'], essential: true }
+    { component: WidgetSelect, aliases: ['COMBO', 'asset'], essential: true },
   ],
   [
     'color',
-    { component: WidgetColorPicker, aliases: ['COLOR'], essential: false }
+    { component: WidgetColorPicker, aliases: ['COLOR'], essential: false },
   ],
   [
     'textarea',
     {
       component: WidgetTextarea,
       aliases: ['TEXTAREA', 'multiline', 'customtext'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   ['chart', { component: WidgetChart, aliases: ['CHART'], essential: false }],
   [
@@ -198,28 +198,28 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
     {
       component: WidgetImageCompare,
       aliases: ['IMAGECOMPARE'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'galleria',
-    { component: WidgetGalleria, aliases: ['GALLERIA'], essential: false }
+    { component: WidgetGalleria, aliases: ['GALLERIA'], essential: false },
   ],
   [
     'markdown',
     {
       component: WidgetMarkdown,
       aliases: ['MARKDOWN', 'progressText'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'textPreview',
     {
       component: WidgetTextPreview,
       aliases: ['TEXT_PREVIEW'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   ['chat', { component: ChatWidget, aliases: [], essential: false }],
   ['legacy', { component: WidgetLegacy, aliases: [], essential: true }],
@@ -228,16 +228,16 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
     {
       component: WidgetRecordAudio,
       aliases: ['AUDIO_RECORD', 'AUDIORECORD'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'audioUI',
     {
       component: AudioPreviewPlayer,
       aliases: ['AUDIOUI', 'AUDIO_UI'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   ['load3D', { component: Load3D, aliases: ['LOAD_3D'], essential: false }],
   [
@@ -245,121 +245,121 @@ const coreWidgetDefinitions: Array<[string, WidgetDefinition]> = [
     {
       component: Load3DAdvanced,
       aliases: ['LOAD_3D_ADVANCED'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'cameraInfo',
     {
       component: CameraInfo,
       aliases: ['CAMERA_INFO_STATE'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'cameraAngle',
     {
       component: CameraAngle,
       aliases: ['CAMERA_ANGLE_VIEW'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'lightinfo',
     {
       component: LightInfo,
       aliases: ['LIGHT_INFO_PREVIEW', 'lightInfo'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'imagecrop',
     {
       component: WidgetImageCrop,
       aliases: ['IMAGECROP'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'boundingbox',
     {
       component: WidgetBoundingBox,
       aliases: ['BOUNDING_BOX'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'curve',
     {
       component: WidgetCurve,
       aliases: ['CURVE'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'painter',
     {
       component: WidgetPainter,
       aliases: ['PAINTER'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'compositor',
     {
       component: WidgetCompositor,
       aliases: ['COMPOSITOR'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'range',
     {
       component: WidgetRange,
       aliases: ['RANGE'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'boundingboxes',
     {
       component: WidgetBoundingBoxes,
       aliases: ['BOUNDING_BOXES'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'videoedit',
     {
       component: WidgetVideoEdit,
       aliases: ['VIDEO_EDIT'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'videoconcat',
     {
       component: WidgetVideoConcat,
       aliases: ['VIDEO_CONCAT'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'colors',
     {
       component: WidgetColors,
       aliases: ['COLORS'],
-      essential: false
-    }
+      essential: false,
+    },
   ],
   [
     'resolutionpreview',
     {
       component: WidgetResolutionPreview,
       aliases: ['RESOLUTION_PREVIEW'],
-      essential: false
-    }
-  ]
+      essential: false,
+    },
+  ],
 ]
 
 // Build lookup maps
@@ -403,13 +403,13 @@ const EXPANDING_TYPES = [
   'range',
   'boundingboxes',
   'videoedit',
-  'videoconcat'
+  'videoconcat',
 ] as const
 
 export function shouldExpand(type: string, sizing?: WidgetSizing): boolean {
   if (sizing) return sizing.kind === 'growable'
   const canonicalType = getCanonicalType(type)
   return EXPANDING_TYPES.includes(
-    canonicalType as (typeof EXPANDING_TYPES)[number]
+    canonicalType as (typeof EXPANDING_TYPES)[number],
   )
 }

@@ -1,12 +1,12 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect } from '@playwright/test'
 import path from 'path'
 
 import type {
   TemplateInfo,
-  WorkflowTemplates
+  WorkflowTemplates,
 } from '@comfyorg/api-client/templateTypes'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 export class ComfyTemplates {
   readonly content: Locator
@@ -25,7 +25,7 @@ export class ComfyTemplates {
 
   async selectTemplate(id: string) {
     const templateCard = this.content.getByTestId(
-      TestIds.templates.workflowCard(id)
+      TestIds.templates.workflowCard(id),
     )
     await templateCard.scrollIntoViewIfNeeded()
     await templateCard.getByRole('img').click()
@@ -38,7 +38,7 @@ export class ComfyTemplates {
 
   async getAllTemplates(): Promise<TemplateInfo[]> {
     const templates: WorkflowTemplates[] = await this.page.evaluate(() =>
-      window.app!.api.getCoreWorkflowTemplates()
+      window.app!.api.getCoreWorkflowTemplates(),
     )
     return templates.flatMap((t) => t.templates)
   }

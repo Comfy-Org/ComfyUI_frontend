@@ -15,7 +15,7 @@ import type { usePanAndZoom } from './usePanAndZoom'
 export function useToolManager(
   keyboard: ReturnType<typeof useKeyboard>,
   panZoom: ReturnType<typeof usePanAndZoom>,
-  brushAdjustment?: Parameters<typeof useBrushDrawing>[0]
+  brushAdjustment?: Parameters<typeof useBrushDrawing>[0],
 ) {
   const store = useMaskEditorStore()
 
@@ -28,20 +28,20 @@ export function useToolManager(
 
   const toolSettings: Record<Tools, Partial<ToolInternalSettings>> = {
     [Tools.MaskPen]: {
-      newActiveLayerOnSet: 'mask'
+      newActiveLayerOnSet: 'mask',
     },
     [Tools.Eraser]: {},
     [Tools.PaintPen]: {
-      newActiveLayerOnSet: 'rgb'
+      newActiveLayerOnSet: 'rgb',
     },
     [Tools.MaskBucket]: {
       cursor: `url('${new URL('./assets/cursors/paintBucket.png', import.meta.url).href}') 30 25, auto`,
-      newActiveLayerOnSet: 'mask'
+      newActiveLayerOnSet: 'mask',
     },
     [Tools.MaskColorFill]: {
       cursor: `url('${new URL('./assets/cursors/colorSelect.png', import.meta.url).href}') 15 25, auto`,
-      newActiveLayerOnSet: 'mask'
-    }
+      newActiveLayerOnSet: 'mask',
+    },
   }
 
   const setActiveLayer = (layer: ImageLayer) => {
@@ -100,7 +100,7 @@ export function useToolManager(
       if (newTool !== Tools.MaskColorFill) {
         canvasTools.clearLastColorSelectPoint()
       }
-    }
+    },
   )
 
   const handlePointerDown = async (event: PointerEvent): Promise<void> => {
@@ -152,7 +152,7 @@ export function useToolManager(
     const isDrawingTool = [
       Tools.MaskPen,
       Tools.Eraser,
-      Tools.PaintPen
+      Tools.PaintPen,
     ].includes(store.currentTool)
 
     if ([0, 2].includes(event.button) && isDrawingTool) {
@@ -176,7 +176,7 @@ export function useToolManager(
     const isDrawingTool = [
       Tools.MaskPen,
       Tools.Eraser,
-      Tools.PaintPen
+      Tools.PaintPen,
     ].includes(store.currentTool)
     if (!isDrawingTool) return
 
@@ -233,6 +233,6 @@ export function useToolManager(
     handlePointerMove,
     handlePointerUp,
 
-    brushDrawing
+    brushDrawing,
   }
 }

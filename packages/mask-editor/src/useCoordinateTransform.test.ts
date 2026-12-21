@@ -7,7 +7,7 @@ let mockStore: ReturnType<typeof useMaskEditorStore>
 
 vi.mock(import('@vueuse/core'), () => ({
   createSharedComposable: <T extends (...args: unknown[]) => unknown>(fn: T) =>
-    fn
+    fn,
 }))
 
 const createElementWithRect = (rect: Partial<DOMRect>): HTMLElement => {
@@ -22,7 +22,7 @@ const createElementWithRect = (rect: Partial<DOMRect>): HTMLElement => {
     x: 0,
     y: 0,
     toJSON: () => ({}),
-    ...rect
+    ...rect,
   })
   return el
 }
@@ -30,7 +30,7 @@ const createElementWithRect = (rect: Partial<DOMRect>): HTMLElement => {
 const createCanvasWithRect = (
   rect: Partial<DOMRect>,
   width: number,
-  height: number
+  height: number,
 ): HTMLCanvasElement => {
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -45,7 +45,7 @@ const createCanvasWithRect = (
     x: 0,
     y: 0,
     toJSON: () => ({}),
-    ...rect
+    ...rect,
   })
   return canvas
 }
@@ -61,25 +61,25 @@ describe('useCoordinateTransform', () => {
         left: 100,
         top: 50,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 100,
         top: 50,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 100, top: 50, width: 200, height: 200 },
         200,
-        200
+        200,
       )
 
       const transform = useCoordinateTransform()
 
       expect(transform.screenToCanvas({ x: 50, y: 30 })).toEqual({
         x: 50,
-        y: 30
+        y: 30,
       })
     })
 
@@ -88,25 +88,25 @@ describe('useCoordinateTransform', () => {
         left: 0,
         top: 0,
         width: 100,
-        height: 100
+        height: 100,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 0,
         top: 0,
         width: 100,
-        height: 100
+        height: 100,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 0, top: 0, width: 100, height: 100 },
         400,
-        400
+        400,
       )
 
       const transform = useCoordinateTransform()
 
       expect(transform.screenToCanvas({ x: 25, y: 50 })).toEqual({
         x: 100,
-        y: 200
+        y: 200,
       })
     })
 
@@ -115,25 +115,25 @@ describe('useCoordinateTransform', () => {
         left: 200,
         top: 100,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 150,
         top: 80,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 150, top: 80, width: 200, height: 200 },
         200,
-        200
+        200,
       )
 
       const transform = useCoordinateTransform()
 
       expect(transform.screenToCanvas({ x: 0, y: 0 })).toEqual({
         x: 50,
-        y: 20
+        y: 20,
       })
     })
 
@@ -142,25 +142,25 @@ describe('useCoordinateTransform', () => {
         left: 0,
         top: 0,
         width: 100,
-        height: 50
+        height: 50,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 0,
         top: 0,
         width: 100,
-        height: 50
+        height: 50,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 0, top: 0, width: 100, height: 50 },
         200,
-        200
+        200,
       )
 
       const transform = useCoordinateTransform()
 
       expect(transform.screenToCanvas({ x: 10, y: 10 })).toEqual({
         x: 20,
-        y: 40
+        y: 40,
       })
     })
 
@@ -172,7 +172,7 @@ describe('useCoordinateTransform', () => {
 
       expect(transform.screenToCanvas({ x: 10, y: 20 })).toEqual({ x: 0, y: 0 })
       expect(console.warn).toHaveBeenCalledWith(
-        'screenToCanvas called before elements are available'
+        'screenToCanvas called before elements are available',
       )
     })
 
@@ -203,25 +203,25 @@ describe('useCoordinateTransform', () => {
         left: 100,
         top: 50,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 100,
         top: 50,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 100, top: 50, width: 200, height: 200 },
         200,
-        200
+        200,
       )
 
       const transform = useCoordinateTransform()
 
       expect(transform.canvasToScreen({ x: 50, y: 30 })).toEqual({
         x: 50,
-        y: 30
+        y: 30,
       })
     })
 
@@ -230,25 +230,25 @@ describe('useCoordinateTransform', () => {
         left: 0,
         top: 0,
         width: 100,
-        height: 100
+        height: 100,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 0,
         top: 0,
         width: 100,
-        height: 100
+        height: 100,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 0, top: 0, width: 100, height: 100 },
         400,
-        400
+        400,
       )
 
       const transform = useCoordinateTransform()
 
       expect(transform.canvasToScreen({ x: 100, y: 200 })).toEqual({
         x: 25,
-        y: 50
+        y: 50,
       })
     })
 
@@ -257,18 +257,18 @@ describe('useCoordinateTransform', () => {
         left: 200,
         top: 100,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 150,
         top: 80,
         width: 200,
-        height: 200
+        height: 200,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 150, top: 80, width: 200, height: 200 },
         200,
-        200
+        200,
       )
 
       const transform = useCoordinateTransform()
@@ -281,18 +281,18 @@ describe('useCoordinateTransform', () => {
         left: 50,
         top: 25,
         width: 300,
-        height: 300
+        height: 300,
       })
       mockStore.canvasContainer = createElementWithRect({
         left: 70,
         top: 40,
         width: 300,
-        height: 300
+        height: 300,
       })
       mockStore.maskCanvas = createCanvasWithRect(
         { left: 70, top: 40, width: 300, height: 300 },
         600,
-        600
+        600,
       )
 
       const transform = useCoordinateTransform()
@@ -313,7 +313,7 @@ describe('useCoordinateTransform', () => {
 
       expect(transform.canvasToScreen({ x: 10, y: 20 })).toEqual({ x: 0, y: 0 })
       expect(console.warn).toHaveBeenCalledWith(
-        'canvasToScreen called before elements are available'
+        'canvasToScreen called before elements are available',
       )
     })
 

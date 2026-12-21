@@ -1,13 +1,14 @@
 import fs from 'fs'
-import { describe, expect, it } from 'vitest'
 
+import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
 import {
   validateComfyWorkflow,
-  zClipboardItems
+  zClipboardItems,
 } from '@comfyorg/graph-model/workflowSchema'
-import { defaultGraph } from '@/scripts/defaultGraph'
+import { describe, expect, it } from 'vitest'
+
 import { createTestSubgraphData } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ISerialisedNode } from '@comfyorg/graph-model/serialisation'
+import { defaultGraph } from '@/scripts/defaultGraph'
 
 const WORKFLOW_DIR = 'src/platform/workflow/validation/schemas/__fixtures__'
 
@@ -17,7 +18,7 @@ describe('parseComfyWorkflow', () => {
       if (file.endsWith('.json')) {
         const data = fs.readFileSync(`${WORKFLOW_DIR}/${file}`, 'utf-8')
         await expect(
-          validateComfyWorkflow(JSON.parse(data))
+          validateComfyWorkflow(JSON.parse(data)),
         ).resolves.not.toBeNull()
       }
     }
@@ -67,7 +68,7 @@ describe('parseComfyWorkflow', () => {
     it('validates 2-tuple format (legacy)', async () => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
       workflow.extra = {
-        linearData: { inputs: [[1, 'prompt']], outputs: [1] }
+        linearData: { inputs: [[1, 'prompt']], outputs: [1] },
       }
       const result = await validateComfyWorkflow(workflow)
       expect(result).not.toBeNull()
@@ -77,21 +78,21 @@ describe('parseComfyWorkflow', () => {
     it('validates 3-tuple format with config', async () => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
       workflow.extra = {
-        linearData: { inputs: [[1, 'prompt', { height: 200 }]], outputs: [] }
+        linearData: { inputs: [[1, 'prompt', { height: 200 }]], outputs: [] },
       }
       const result = await validateComfyWorkflow(workflow)
       expect(result).not.toBeNull()
       expect(result!.extra!.linearData!.inputs![0]).toEqual([
         1,
         'prompt',
-        { height: 200 }
+        { height: 200 },
       ])
     })
 
     it('validates 3-tuple format with empty config', async () => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
       workflow.extra = {
-        linearData: { inputs: [[1, 'prompt', {}]], outputs: [] }
+        linearData: { inputs: [[1, 'prompt', {}]], outputs: [] },
       }
       const result = await validateComfyWorkflow(workflow)
       expect(result).not.toBeNull()
@@ -103,23 +104,23 @@ describe('parseComfyWorkflow', () => {
         linearData: {
           inputs: [
             [1, 'prompt'],
-            [2, 'seed', { height: 100 }]
+            [2, 'seed', { height: 100 }],
           ],
-          outputs: []
-        }
+          outputs: [],
+        },
       }
       const result = await validateComfyWorkflow(workflow)
       expect(result).not.toBeNull()
       expect(result!.extra!.linearData!.inputs).toEqual([
         [1, 'prompt'],
-        [2, 'seed', { height: 100 }]
+        [2, 'seed', { height: 100 }],
       ])
     })
 
     it('rejects invalid config shape', async () => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
       workflow.extra = {
-        linearData: { inputs: [[1, 'prompt', 'invalid']], outputs: [] }
+        linearData: { inputs: [[1, 'prompt', 'invalid']], outputs: [] },
       }
       const result = await validateComfyWorkflow(workflow)
       expect(result).toBeNull()
@@ -134,10 +135,10 @@ describe('parseComfyWorkflow', () => {
             [3, 'file'],
             [5, 'upscaler_model'],
             [5, 'upscaler_resolution'],
-            ['5', 'upscaler_creativity']
+            ['5', 'upscaler_creativity'],
           ],
-          outputs: [4]
-        }
+          outputs: [4],
+        },
       }
       const result = await validateComfyWorkflow(workflow)
       expect(result).not.toBeNull()
@@ -146,7 +147,7 @@ describe('parseComfyWorkflow', () => {
         [3, 'file'],
         [5, 'upscaler_model'],
         [5, 'upscaler_resolution'],
-        ['5', 'upscaler_creativity']
+        ['5', 'upscaler_creativity'],
       ])
     })
   })
@@ -182,7 +183,7 @@ describe('parseComfyWorkflow', () => {
       '6': 0,
       '7': 0,
       '8': 0,
-      '9': 0
+      '9': 0,
     }
     validatedWorkflow = await validateComfyWorkflow(workflow)
     expect(validatedWorkflow).not.toBeNull()
@@ -235,8 +236,8 @@ describe('parseComfyWorkflow', () => {
         '12', // Output slot# of source node
         '100:2', // Node id of destination node
         15, // Input slot# of destination node
-        'INT' // Data type
-      ]
+        'INT', // Data type
+      ],
     ]
     await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
   })
@@ -246,14 +247,14 @@ describe('parseComfyWorkflow', () => {
     workflow.extra = {
       ...workflow.extra,
       linkPresentation: {
-        '1': { hidden: true, label: 'Preview' }
-      }
+        '1': { hidden: true, label: 'Preview' },
+      },
     }
 
     const validated = await validateComfyWorkflow(workflow)
 
     expect(validated?.extra?.linkPresentation).toEqual({
-      '1': { hidden: true, label: 'Preview' }
+      '1': { hidden: true, label: 'Preview' },
     })
   })
 
@@ -262,11 +263,11 @@ describe('parseComfyWorkflow', () => {
     async (linkId) => {
       const workflow = {
         ...structuredClone(defaultGraph),
-        extra: { linkPresentation: { [linkId]: { hidden: true } } }
+        extra: { linkPresentation: { [linkId]: { hidden: true } } },
       }
 
       await expect(validateComfyWorkflow(workflow)).resolves.toBeNull()
-    }
+    },
   )
 
   it.for(['0', '9007199254740991', '-3'])(
@@ -274,11 +275,11 @@ describe('parseComfyWorkflow', () => {
     async (linkId) => {
       const workflow = {
         ...structuredClone(defaultGraph),
-        extra: { linkPresentation: { [linkId]: { hidden: true } } }
+        extra: { linkPresentation: { [linkId]: { hidden: true } } },
       }
 
       await expect(validateComfyWorkflow(workflow)).resolves.not.toBeNull()
-    }
+    },
   )
 
   it.for([
@@ -294,11 +295,11 @@ describe('parseComfyWorkflow', () => {
     { slot: '12abc', valid: true },
     { slot: 'abc', valid: false },
     { slot: '', valid: false },
-    { slot: '-', valid: false }
+    { slot: '-', valid: false },
   ])('text slot_index $slot is valid: $valid', async ({ slot, valid }) => {
     const workflow = JSON.parse(JSON.stringify(defaultGraph))
     workflow.nodes[0].outputs = [
-      { name: 'OUT', type: 'INT', links: [], slot_index: slot }
+      { name: 'OUT', type: 'INT', links: [], slot_index: slot },
     ]
 
     const validated = await validateComfyWorkflow(workflow, () => {})
@@ -313,7 +314,7 @@ describe('parseComfyWorkflow', () => {
         lastGroupId: 0,
         lastNodeId: 2,
         lastLinkId: 1,
-        lastRerouteId: 0
+        lastRerouteId: 0,
       },
       nodes: [],
       groups: [],
@@ -325,9 +326,9 @@ describe('parseComfyWorkflow', () => {
           target_id: 2,
           target_slot: 0,
           type: 'MODEL',
-          ...fields
-        }
-      ]
+          ...fields,
+        },
+      ],
     }
   }
 
@@ -338,7 +339,7 @@ describe('parseComfyWorkflow', () => {
 
     expect(validated?.links?.[0]).toMatchObject({
       hidden: true,
-      label: 'Preview'
+      label: 'Preview',
     })
   })
 
@@ -346,7 +347,7 @@ describe('parseComfyWorkflow', () => {
     const workflow = JSON.parse(JSON.stringify(defaultGraph))
     workflow.extra = {
       ...workflow.extra,
-      linkPresentation: { '1': { hidden: 'yes' } }
+      linkPresentation: { '1': { hidden: 'yes' } },
     }
 
     await expect(validateComfyWorkflow(workflow)).resolves.toBeNull()
@@ -361,7 +362,7 @@ describe('parseComfyWorkflow', () => {
   describe('workflow.nodes.properties.aux_id', () => {
     const validAuxIds = [
       'valid/valid',
-      'valid-username-with-dash/valid_github-repo-name-with-underscore'
+      'valid-username-with-dash/valid_github-repo-name-with-underscore',
     ]
     it.for(validAuxIds)('valid aux_id: %s', async (aux_id) => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
@@ -372,7 +373,7 @@ describe('parseComfyWorkflow', () => {
       'invalid spaces in username/repo',
       'invalid-chars-name-$/repo',
       'github-name/invalid spaces in repo',
-      'not-both-names-with-slash'
+      'not-both-names-with-slash',
     ]
     it.for(invalidAuxIds)('invalid aux_id: %s', async (aux_id) => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
@@ -410,7 +411,7 @@ describe('parseComfyWorkflow', () => {
       'unknown',
       // Git describe
       'v0.3.9-7-g1419dee',
-      'v0.3.9-7-g1419dee-dirty'
+      'v0.3.9-7-g1419dee-dirty',
     ]
     it.for(validVersionStrings)('valid version: %s', async (ver) => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
@@ -424,7 +425,7 @@ describe('parseComfyWorkflow', () => {
       '0. 1.0',
       '0.0.0.0',
       // Git hash
-      '080e6d4af809a46852d1c4b7ed85f06e8a3a72be-invalid'
+      '080e6d4af809a46852d1c4b7ed85f06e8a3a72be-invalid',
     ]
     it.for(invalidVersionStrings)('invalid version: %s', async (ver) => {
       const workflow = JSON.parse(JSON.stringify(defaultGraph))
@@ -443,26 +444,26 @@ describe('zClipboardItems', () => {
       size: [140, 80],
       flags: {},
       order: 0,
-      mode: 0
+      mode: 0,
     } satisfies ISerialisedNode
     const nested = createTestSubgraphData({ nodes: [node] })
     const subgraph = createTestSubgraphData({
       nodes: [node, { ...node, id: 99, properties: { retained: 7 } }],
-      definitions: { subgraphs: [nested] }
+      definitions: { subgraphs: [nested] },
     })
 
     const items = zClipboardItems.parse({
       nodes: [node],
-      subgraphs: [subgraph]
+      subgraphs: [subgraph],
     })
 
     expect(items.nodes?.[0].properties).toEqual({})
     expect(items.subgraphs?.[0].nodes?.map((node) => node.properties)).toEqual([
       {},
-      { retained: 7 }
+      { retained: 7 },
     ])
     expect(
-      items.subgraphs?.[0].definitions?.subgraphs?.[0].nodes?.[0].properties
+      items.subgraphs?.[0].definitions?.subgraphs?.[0].nodes?.[0].properties,
     ).toEqual({})
     expect(node).not.toHaveProperty('properties')
   })
@@ -471,7 +472,7 @@ describe('zClipboardItems', () => {
     const node = {
       ...structuredClone(defaultGraph.nodes[0]),
       inputs: [{ name: 'input', type: ['IMAGE', 'MASK'] }],
-      widgets_values: { 0: 'first', 1: 2, length: 2 }
+      widgets_values: { 0: 'first', 1: 2, length: 2 },
     }
 
     const result = zClipboardItems.safeParse({ nodes: [node] })
@@ -485,7 +486,7 @@ describe('zClipboardItems', () => {
   it('preserves indices when normalizing sparse widget values', () => {
     const node = {
       ...structuredClone(defaultGraph.nodes[0]),
-      widgets_values: { 0: 'first', 2: 'third', length: 3 }
+      widgets_values: { 0: 'first', 2: 'third', length: 3 },
     }
 
     const result = zClipboardItems.safeParse({ nodes: [node] })
@@ -501,25 +502,25 @@ describe('zClipboardItems', () => {
 
   test.for([
     { length: 10_000, accepted: true },
-    { length: 10_001, accepted: false }
+    { length: 10_001, accepted: false },
   ])(
     'accepts sparse widget lengths through the exact limit: $length',
     ({ length, accepted }) => {
       const node = {
         ...structuredClone(defaultGraph.nodes[0]),
-        widgets_values: { 0: 'first', length }
+        widgets_values: { 0: 'first', length },
       }
 
       expect(zClipboardItems.safeParse({ nodes: [node] }).success).toBe(
-        accepted
+        accepted,
       )
-    }
+    },
   )
 
   it('keeps named-record widget values for custom nodes that read them back', () => {
     const node = {
       ...structuredClone(defaultGraph.nodes[0]),
-      widgets_values: { seed: 42, steps: 20 }
+      widgets_values: { seed: 42, steps: 20 },
     }
 
     const result = zClipboardItems.safeParse({ nodes: [node] })
@@ -528,18 +529,18 @@ describe('zClipboardItems', () => {
     if (!result.success) throw result.error
     expect(result.data.nodes?.[0].widgets_values).toEqual({
       seed: 42,
-      steps: 20
+      steps: 20,
     })
     expect(result.data.nodes?.[0].widgets_values_named).toEqual({
       seed: 42,
-      steps: 20
+      steps: 20,
     })
   })
 
   it('defaults omitted legacy group and reroute fields', () => {
     const result = zClipboardItems.safeParse({
       groups: [{ title: 'Legacy group', bounding: [0, 0, 100, 100] }],
-      reroutes: [{ id: 4, pos: [10, 20] }]
+      reroutes: [{ id: 4, pos: [10, 20] }],
     })
 
     expect(result.success).toBe(true)

@@ -8,7 +8,7 @@ import type { OrbitHandleType } from '#/cameraInfo/handles/OrbitHandles'
 import {
   pointToDistance,
   pointToPitchAngle,
-  pointToYawAngle
+  pointToYawAngle,
 } from '#/cameraInfo/handles/orbitDragMath'
 
 import {
@@ -20,7 +20,7 @@ import {
   MIN_LENS_ZOOM,
   ORBIT_SPHERE_RADIUS,
   SUBJECT_CENTER,
-  SUBJECT_DISTANCE
+  SUBJECT_DISTANCE,
 } from './types'
 import type { CameraAngleState } from './types'
 
@@ -42,21 +42,21 @@ export const HORIZONTAL_TERMS: readonly CameraAngleTerm[] = [
   { key: 'back', prompt: 'back view', preset: 180 },
   { key: 'backLeft', prompt: 'back-left quarter view', preset: 225 },
   { key: 'left', prompt: 'left side view', preset: 270 },
-  { key: 'frontLeft', prompt: 'front-left quarter view', preset: 315 }
+  { key: 'frontLeft', prompt: 'front-left quarter view', preset: 315 },
 ]
 
 export const VERTICAL_TERMS: readonly CameraAngleTerm[] = [
   { key: 'lowAngle', prompt: 'low-angle shot', preset: -20 },
   { key: 'eyeLevel', prompt: 'eye-level shot', preset: 0 },
   { key: 'elevated', prompt: 'elevated shot', preset: 30 },
-  { key: 'highAngle', prompt: 'high-angle shot', preset: 55 }
+  { key: 'highAngle', prompt: 'high-angle shot', preset: 55 },
 ]
 const VERTICAL_UPPER_BOUNDS = [-15, 15, 45]
 
 export const DISTANCE_TERMS: readonly CameraAngleTerm[] = [
   { key: 'wide', prompt: 'wide shot', preset: 1 },
   { key: 'medium', prompt: 'medium shot', preset: 5 },
-  { key: 'closeUp', prompt: 'close-up', preset: 8 }
+  { key: 'closeUp', prompt: 'close-up', preset: 8 },
 ]
 const DISTANCE_UPPER_BOUNDS = [2, 6]
 
@@ -69,18 +69,18 @@ export function clampState(state: CameraAngleState): CameraAngleState {
     horizontal: clamp(
       state.horizontal,
       CAMERA_ANGLE_LIMITS.horizontal.min,
-      CAMERA_ANGLE_LIMITS.horizontal.max
+      CAMERA_ANGLE_LIMITS.horizontal.max,
     ),
     vertical: clamp(
       state.vertical,
       CAMERA_ANGLE_LIMITS.vertical.min,
-      CAMERA_ANGLE_LIMITS.vertical.max
+      CAMERA_ANGLE_LIMITS.vertical.max,
     ),
     zoom: clamp(
       state.zoom,
       CAMERA_ANGLE_LIMITS.zoom.min,
-      CAMERA_ANGLE_LIMITS.zoom.max
-    )
+      CAMERA_ANGLE_LIMITS.zoom.max,
+    ),
   }
 }
 
@@ -89,14 +89,14 @@ export function roundState(state: CameraAngleState): CameraAngleState {
   return clampState({
     horizontal: Math.round(state.horizontal),
     vertical: Math.round(state.vertical),
-    zoom: Math.round(state.zoom * zoomScale) / zoomScale
+    zoom: Math.round(state.zoom * zoomScale) / zoomScale,
   })
 }
 
 function bucket(
   value: number,
   upperBounds: readonly number[],
-  terms: readonly CameraAngleTerm[]
+  terms: readonly CameraAngleTerm[],
 ): CameraAngleTerm {
   const index = upperBounds.findIndex((upper) => value < upper)
   return terms[index === -1 ? terms.length - 1 : index]
@@ -121,7 +121,7 @@ export function describeCameraAngle(state: CameraAngleState): string {
   return [
     horizontalTerm(state.horizontal).prompt,
     verticalTerm(state.vertical).prompt,
-    distanceTerm(state.zoom).prompt
+    distanceTerm(state.zoom).prompt,
   ].join(' ')
 }
 
@@ -151,7 +151,7 @@ export function displayDistanceToZoom(distance: number): number {
 function orbitState(
   state: CameraAngleState,
   distance: number,
-  zoom = DEFAULT_CAMERA_INFO_STATE.zoom
+  zoom = DEFAULT_CAMERA_INFO_STATE.zoom,
 ): CameraInfoState {
   return {
     ...DEFAULT_CAMERA_INFO_STATE,
@@ -159,12 +159,12 @@ function orbitState(
     target: { ...SUBJECT_CENTER },
     fov: CAMERA_ANGLE_FOV,
     zoom,
-    orbit: { yaw: state.horizontal, pitch: state.vertical, distance }
+    orbit: { yaw: state.horizontal, pitch: state.vertical, distance },
   }
 }
 
 export function toOrbitCameraInfoState(
-  state: CameraAngleState
+  state: CameraAngleState,
 ): CameraInfoState {
   return orbitState(state, SUBJECT_DISTANCE, zoomToLensZoom(state.zoom))
 }
@@ -187,48 +187,48 @@ export function overviewDistance(aspect: number, fovDegrees: number): number {
 export function rotateByDrag(
   state: CameraAngleState,
   dx: number,
-  dy: number
+  dy: number,
 ): CameraAngleState {
   return clampState({
     ...state,
     horizontal: normalizeHorizontal(
-      state.horizontal - dx * DRAG_DEGREES_PER_PIXEL
+      state.horizontal - dx * DRAG_DEGREES_PER_PIXEL,
     ),
-    vertical: state.vertical + dy * DRAG_DEGREES_PER_PIXEL
+    vertical: state.vertical + dy * DRAG_DEGREES_PER_PIXEL,
   })
 }
 
 export function dollyByWheel(
   state: CameraAngleState,
-  deltaY: number
+  deltaY: number,
 ): CameraAngleState {
   return clampState({
     ...state,
-    zoom: state.zoom - deltaY * WHEEL_ZOOM_PER_PIXEL
+    zoom: state.zoom - deltaY * WHEEL_ZOOM_PER_PIXEL,
   })
 }
 
 export function stateFromHandleDrag(
   type: OrbitHandleType,
   state: CameraAngleState,
-  point: Vector3Like
+  point: Vector3Like,
 ): CameraAngleState {
   if (type === 'yaw') {
     return clampState({
       ...state,
-      horizontal: normalizeHorizontal(pointToYawAngle(point, SUBJECT_CENTER))
+      horizontal: normalizeHorizontal(pointToYawAngle(point, SUBJECT_CENTER)),
     })
   }
   if (type === 'pitch') {
     return clampState({
       ...state,
-      vertical: pointToPitchAngle(point, SUBJECT_CENTER, state.horizontal)
+      vertical: pointToPitchAngle(point, SUBJECT_CENTER, state.horizontal),
     })
   }
   return clampState({
     ...state,
     zoom: displayDistanceToZoom(
-      pointToDistance(point, SUBJECT_CENTER, state.horizontal, state.vertical)
-    )
+      pointToDistance(point, SUBJECT_CENTER, state.horizontal, state.vertical),
+    ),
   })
 }

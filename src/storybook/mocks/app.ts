@@ -8,7 +8,7 @@ export function registerStorybookApp(rootGraph?: LGraph) {
   registerApp(
     fromPartial<Parameters<typeof registerApp>[0]>({
       isGraphReady: !!rootGraph,
-      rootGraph
-    })
+      rootGraph,
+    }),
   )
 }

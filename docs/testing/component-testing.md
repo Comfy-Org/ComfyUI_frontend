@@ -13,16 +13,15 @@ Pass props, attributes, and slots to `render`. Query the rendered component by
 its accessible role and name.
 
 ```typescript
+import Button from '@comfyorg/design-system/button/Button'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 describe('Button', () => {
   it('renders its label and disabled state', () => {
     render(Button, {
       props: { disabled: true },
-      slots: { default: 'Submit' }
+      slots: { default: 'Submit' },
     })
 
     expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
@@ -39,8 +38,8 @@ Create a `userEvent` instance in each interactive test. Pass event listeners
 through `attrs` or `props`, then assert the behavior visible to the caller.
 
 ```typescript
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import Switch from '@/components/ui/switch/Switch.vue'
@@ -53,9 +52,9 @@ describe('Switch', () => {
     render(Switch, {
       props: {
         modelValue: false,
-        'onUpdate:modelValue': onUpdate
+        'onUpdate:modelValue': onUpdate,
       },
-      attrs: { 'aria-label': 'Notifications' }
+      attrs: { 'aria-label': 'Notifications' },
     })
 
     const control = screen.getByRole('switch', { name: 'Notifications' })
@@ -96,13 +95,13 @@ const i18n = createI18n({
   locale: 'en',
   messages: {
     en: {
-      g: { clear: 'Clear' }
-    }
-  }
+      g: { clear: 'Clear' },
+    },
+  },
 })
 
 render(SearchInput, {
-  global: { plugins: [i18n] }
+  global: { plugins: [i18n] },
 })
 ```
 

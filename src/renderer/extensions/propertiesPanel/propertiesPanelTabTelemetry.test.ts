@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { useTelemetry } from '@comfyorg/telemetry'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@comfyorg/telemetry'))
 
@@ -11,10 +10,10 @@ describe('trackPropertiesPanelTabOpened', () => {
     trackPropertiesPanelTabOpened('settings')
 
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'right_side_panel_settings_tab_opened',
-      element_group: 'right_side_panel'
+      element_group: 'right_side_panel',
     })
   })
 
@@ -22,10 +21,10 @@ describe('trackPropertiesPanelTabOpened', () => {
     trackPropertiesPanelTabOpened('info')
 
     expect(
-      useTelemetry()?.trackUiButtonClicked
+      useTelemetry()?.trackUiButtonClicked,
     ).toHaveBeenCalledExactlyOnceWith({
       button_id: 'right_side_panel_info_tab_opened',
-      element_group: 'right_side_panel'
+      element_group: 'right_side_panel',
     })
   })
 
@@ -35,6 +34,6 @@ describe('trackPropertiesPanelTabOpened', () => {
       trackPropertiesPanelTabOpened(tab)
 
       expect(useTelemetry()?.trackUiButtonClicked).not.toHaveBeenCalled()
-    }
+    },
   )
 })

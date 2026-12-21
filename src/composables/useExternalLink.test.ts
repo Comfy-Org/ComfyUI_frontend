@@ -5,22 +5,22 @@ const mockData = vi.hoisted(() => ({ isDesktop: false }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isDesktop() {
     return mockData.isDesktop
-  }
+  },
 }))
 
 vi.mock(import('@/utils/envUtil'), () => ({
-  electronAPI: vi.fn()
+  electronAPI: vi.fn(),
 }))
 
 const i18n = vi.hoisted(() => ({
   global: {
     locale: {
-      value: 'en'
-    }
-  }
+      value: 'en',
+    },
+  },
 }))
 vi.mock<unknown>(import('@/i18n'), () => ({
-  i18n
+  i18n,
 }))
 
 import { useExternalLink } from '@/composables/useExternalLink'
@@ -39,13 +39,13 @@ describe('useExternalLink', () => {
       expect(staticUrls.discord).toBe('https://discord.com/invite/comfyorg')
       expect(staticUrls.github).toBe('https://github.com/Comfy-Org/ComfyUI')
       expect(staticUrls.githubIssues).toBe(
-        'https://github.com/Comfy-Org/ComfyUI/issues'
+        'https://github.com/Comfy-Org/ComfyUI/issues',
       )
       expect(staticUrls.githubFrontend).toBe(
-        'https://github.com/Comfy-Org/ComfyUI_frontend'
+        'https://github.com/Comfy-Org/ComfyUI_frontend',
       )
       expect(staticUrls.githubElectron).toBe(
-        'https://github.com/Comfy-Org/electron'
+        'https://github.com/Comfy-Org/electron',
       )
       expect(staticUrls.forum).toBe('https://forum.comfy.org/')
     })
@@ -56,12 +56,12 @@ describe('useExternalLink', () => {
       const { buildDocsUrl } = useExternalLink()
 
       const { searchParams } = new URL(
-        buildDocsUrl('/changelog', { campaign: 'release_notes' })
+        buildDocsUrl('/changelog', { campaign: 'release_notes' }),
       )
       expect(Object.fromEntries(searchParams)).toEqual({
         utm_source: 'comfyui_local',
         utm_medium: 'product',
-        utm_campaign: 'release_notes'
+        utm_campaign: 'release_notes',
       })
     })
 
@@ -70,7 +70,7 @@ describe('useExternalLink', () => {
       const { buildDocsUrl } = useExternalLink()
 
       const url = buildDocsUrl('/changelog', {
-        campaign: 'help_center'
+        campaign: 'help_center',
       })
       expect(url.split('?')[0]).toBe('https://docs.comfy.org/changelog')
     })
@@ -81,7 +81,7 @@ describe('useExternalLink', () => {
 
       const url = buildDocsUrl('/changelog', {
         campaign: 'help_center',
-        includeLocale: true
+        includeLocale: true,
       })
       expect(url.split('?')[0]).toBe('https://docs.comfy.org/zh/changelog')
     })
@@ -92,7 +92,7 @@ describe('useExternalLink', () => {
 
       const url = buildDocsUrl('/changelog', {
         campaign: 'help_center',
-        includeLocale: true
+        includeLocale: true,
       })
       expect(url.split('?')[0]).toBe('https://docs.comfy.org/zh/changelog')
     })
@@ -103,7 +103,7 @@ describe('useExternalLink', () => {
 
       const url = buildDocsUrl('/changelog', {
         campaign: 'help_center',
-        includeLocale: true
+        includeLocale: true,
       })
       expect(url.split('?')[0]).toBe('https://docs.comfy.org/changelog')
     })
@@ -112,7 +112,7 @@ describe('useExternalLink', () => {
       const { buildDocsUrl } = useExternalLink()
 
       const url = buildDocsUrl('changelog', {
-        campaign: 'help_center'
+        campaign: 'help_center',
       })
       expect(url.split('?')[0]).toBe('https://docs.comfy.org/changelog')
     })
@@ -121,16 +121,16 @@ describe('useExternalLink', () => {
       i18n.global.locale.value = 'en'
       mockData.isDesktop = true
       vi.mocked(electronAPI).mockReturnValue({
-        getPlatform: () => 'darwin'
+        getPlatform: () => 'darwin',
       } as ReturnType<typeof electronAPI>)
 
       const { buildDocsUrl } = useExternalLink()
       const url = buildDocsUrl('/installation/desktop', {
         campaign: 'help_center',
-        platform: true
+        platform: true,
       })
       expect(url.split('?')[0]).toBe(
-        'https://docs.comfy.org/installation/desktop/macos'
+        'https://docs.comfy.org/installation/desktop/macos',
       )
     })
 
@@ -138,16 +138,16 @@ describe('useExternalLink', () => {
       i18n.global.locale.value = 'en'
       mockData.isDesktop = true
       vi.mocked(electronAPI).mockReturnValue({
-        getPlatform: () => 'win32'
+        getPlatform: () => 'win32',
       } as ReturnType<typeof electronAPI>)
 
       const { buildDocsUrl } = useExternalLink()
       const url = buildDocsUrl('/installation/desktop/', {
         campaign: 'help_center',
-        platform: true
+        platform: true,
       })
       expect(url.split('?')[0]).toBe(
-        'https://docs.comfy.org/installation/desktop/windows'
+        'https://docs.comfy.org/installation/desktop/windows',
       )
     })
 
@@ -155,17 +155,17 @@ describe('useExternalLink', () => {
       i18n.global.locale.value = 'zh'
       mockData.isDesktop = true
       vi.mocked(electronAPI).mockReturnValue({
-        getPlatform: () => 'darwin'
+        getPlatform: () => 'darwin',
       } as ReturnType<typeof electronAPI>)
 
       const { buildDocsUrl } = useExternalLink()
       const url = buildDocsUrl('/installation/desktop', {
         campaign: 'help_center',
         includeLocale: true,
-        platform: true
+        platform: true,
       })
       expect(url.split('?')[0]).toBe(
-        'https://docs.comfy.org/zh/installation/desktop/macos'
+        'https://docs.comfy.org/zh/installation/desktop/macos',
       )
     })
 
@@ -176,10 +176,10 @@ describe('useExternalLink', () => {
       const { buildDocsUrl } = useExternalLink()
       const url = buildDocsUrl('/installation/desktop', {
         campaign: 'help_center',
-        platform: true
+        platform: true,
       })
       expect(url.split('?')[0]).toBe(
-        'https://docs.comfy.org/installation/desktop'
+        'https://docs.comfy.org/installation/desktop',
       )
     })
   })

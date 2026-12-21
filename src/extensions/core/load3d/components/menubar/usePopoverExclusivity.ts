@@ -24,7 +24,7 @@ export function usePopoverExclusivity() {
       set: (open) => {
         if (open) openPopover.value = id
         else if (openPopover.value === id) openPopover.value = null
-      }
+      },
     })
   }
 }

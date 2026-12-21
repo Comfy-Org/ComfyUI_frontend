@@ -1,33 +1,33 @@
 import type { BillingTelemetryFailure } from '@comfyorg/account-core/billing'
+import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { DowngradeToPersonalResult } from '@/platform/billing/composables/types'
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
 import { t } from '@/i18n'
-import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { toTierKey } from '@/platform/billing/subscription/constants/tierPricing'
-import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
-import type { PreviewSubscribeResponse } from '@comfyorg/billing-core'
+import { openBillingUrl } from '@/platform/billing/billingTab'
+import type { DowngradeToPersonalResult } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useSubscriptionRail } from '@/platform/billing/composables/useSubscriptionRail'
 import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
 import {
   SettledOperationError,
-  billingClientOf
+  billingClientOf,
 } from '@/platform/billing/sdk/subscriptionOperationView'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { useSubscriptionRail } from '@/platform/billing/composables/useSubscriptionRail'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
 import { useBillingOperationStore } from '@/platform/billing/stores/billingOperationStore'
+import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
+import { toTierKey } from '@/platform/billing/subscription/constants/tierPricing'
+import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceMembership } from '@/platform/workspace/ports/workspaceMembership'
-import { openBillingUrl } from '@/platform/billing/billingTab'
 
 export interface DowngradePreview {
   preview: PreviewSubscribeResponse
-  /** Cancelled subscription + a real plan change: the BE requires
+  /** Canceled subscription + a real plan change: the BE requires
    *  `confirm_reactivation` on the subscribe call or it rejects the change. */
   requiresReactivationConfirmation: boolean
 }
@@ -68,7 +68,7 @@ export class ReactivationAmountChangedError extends Error {
  * work; until then the frontend orchestrates the two steps non-atomically.
  */
 export function useDowngradeToPersonal({
-  paymentIntentSource
+  paymentIntentSource,
 }: { paymentIntentSource?: PaymentIntentSource } = {}) {
   const workspaceStore = useWorkspaceMembership()
   const members = computed(() => workspaceStore.members)
@@ -81,7 +81,7 @@ export function useDowngradeToPersonal({
   let activeTelemetryAttempt: DowngradeTelemetryAttempt | undefined
 
   const removableMembers = computed(() =>
-    members.value.filter((m) => !m.isOriginalOwner)
+    members.value.filter((m) => !m.isOriginalOwner),
   )
 
   const hasOtherMembers = computed(() => removableMembers.value.length > 0)
@@ -122,11 +122,11 @@ export function useDowngradeToPersonal({
   }
 
   function requiresReactivationConfirmation(
-    preview: PreviewSubscribeResponse
+    preview: PreviewSubscribeResponse,
   ): boolean {
     if (preview.transition_type === 'new_subscription') return false
     // subscription is null exactly until status has loaded at least once, so
-    // a null read means "cancelled or not" is unknown, not "not cancelled" —
+    // a null read means "canceled or not" is unknown, not "not canceled" —
     // fail closed. Gate on status readiness rather than aggregate
     // isInitialized (status + balance + plans): a balance/plans failure must
     // not permanently force reactivation onto an otherwise-valid, active
@@ -144,13 +144,13 @@ export function useDowngradeToPersonal({
     }
     ensureCanDowngrade()
     // `subscription` is a cached snapshot from the last billing-context load,
-    // which can predate a cancellation; refresh it before reading isCancelled
+    // which can predate a cancellation; refresh it before reading isCanceled
     // so this decision reflects the current server state, not a stale one.
     await fetchStatus()
     return {
       preview,
       requiresReactivationConfirmation:
-        requiresReactivationConfirmation(preview)
+        requiresReactivationConfirmation(preview),
     }
   }
 
@@ -160,7 +160,7 @@ export function useDowngradeToPersonal({
     /** The `cost_today_cents` the caller displayed and got consent for.
      *  Compared against this call's own fresh preview so a price change
      *  between that consent and this charge can't slip through unnoticed. */
-    confirmedChargeCents?: number
+    confirmedChargeCents?: number,
   ): Promise<DowngradeToPersonalResult | null> {
     ensureCanDowngrade()
     ensureOriginalOwnerListed()
@@ -169,7 +169,7 @@ export function useDowngradeToPersonal({
     const telemetryAttempt = activeTelemetryAttempt ?? {
       startedAt: Date.now(),
       memberRemovalCount: membersToRemove.length,
-      memberRemovalFailures: 0
+      memberRemovalFailures: 0,
     }
     let telemetryFailure: BillingTelemetryFailure | undefined
 
@@ -181,7 +181,7 @@ export function useDowngradeToPersonal({
         outcome: 'pending',
         member_removal_count: telemetryAttempt.memberRemovalCount,
         member_removal_failures: 0,
-        payment_intent_source: paymentIntentSource
+        payment_intent_source: paymentIntentSource,
       })
     }
 
@@ -195,7 +195,7 @@ export function useDowngradeToPersonal({
         member_removal_failures: telemetryAttempt.memberRemovalFailures,
         target_tier: telemetryAttempt.targetTier,
         payment_intent_source: paymentIntentSource,
-        duration_ms: now - telemetryAttempt.startedAt
+        duration_ms: now - telemetryAttempt.startedAt,
       })
       if (telemetryAttempt.checkoutStartedAt === undefined) return
       telemetry?.trackBillingEvent({
@@ -206,7 +206,7 @@ export function useDowngradeToPersonal({
         cycle: telemetryAttempt.targetCycle,
         checkout_type: 'change',
         payment_intent_source: paymentIntentSource,
-        duration_ms: now - telemetryAttempt.checkoutStartedAt
+        duration_ms: now - telemetryAttempt.checkoutStartedAt,
       })
       if (operationObserved) return
       telemetry?.trackBillingEvent({
@@ -219,7 +219,7 @@ export function useDowngradeToPersonal({
         cycle: telemetryAttempt.targetCycle,
         checkout_type: 'change',
         payment_intent_source: paymentIntentSource,
-        duration_ms: now - telemetryAttempt.checkoutStartedAt
+        duration_ms: now - telemetryAttempt.checkoutStartedAt,
       })
     }
 
@@ -228,10 +228,10 @@ export function useDowngradeToPersonal({
       if (!preview?.allowed) {
         telemetryFailure = {
           failure_category: 'validation',
-          error_code: 'downgrade_not_allowed'
+          error_code: 'downgrade_not_allowed',
         }
         throw new Error(
-          preview?.reason || t('subscription.downgrade.notAllowed')
+          preview?.reason || t('subscription.downgrade.notAllowed'),
         )
       }
       ensureCanDowngrade()
@@ -270,13 +270,13 @@ export function useDowngradeToPersonal({
           telemetryAttempt.memberRemovalFailures += 1
           telemetryFailure = {
             failure_category: categorizeBillingApiError(error),
-            error_code: 'member_removal_failed'
+            error_code: 'member_removal_failed',
           }
           throw new Error(
             t('subscription.downgrade.memberRemovalFailed', {
-              email: member.email
+              email: member.email,
             }),
-            { cause: error }
+            { cause: error },
           )
         }
       }
@@ -291,7 +291,7 @@ export function useDowngradeToPersonal({
           tier: telemetryAttempt.targetTier,
           cycle: telemetryAttempt.targetCycle,
           checkout_type: 'change',
-          payment_intent_source: paymentIntentSource
+          payment_intent_source: paymentIntentSource,
         })
         telemetry?.trackBillingEvent({
           operation: 'operation',
@@ -302,7 +302,7 @@ export function useDowngradeToPersonal({
           tier: telemetryAttempt.targetTier,
           cycle: telemetryAttempt.targetCycle,
           checkout_type: 'change',
-          payment_intent_source: paymentIntentSource
+          payment_intent_source: paymentIntentSource,
         })
       }
       let response: SettledSubscribeResponse | void
@@ -312,7 +312,7 @@ export function useDowngradeToPersonal({
           cancelUrl: `${getComfyPlatformBaseUrl()}/payment/failed`,
           confirmReactivation,
           ...(preview.proration_at && { prorationAt: preview.proration_at }),
-          attemptStartedAt: telemetryAttempt.checkoutStartedAt
+          attemptStartedAt: telemetryAttempt.checkoutStartedAt,
         })
       } catch (error) {
         if (
@@ -326,12 +326,12 @@ export function useDowngradeToPersonal({
       if (!response) {
         telemetryFailure = {
           failure_category: 'unknown',
-          error_code: 'missing_checkout_response'
+          error_code: 'missing_checkout_response',
         }
         throw new Error(
           telemetryAttempt.memberRemovalCount > 0
             ? t('subscription.downgrade.failedAfterMemberRemoval')
-            : t('subscription.downgrade.failed')
+            : t('subscription.downgrade.failed'),
         )
       }
 
@@ -339,14 +339,14 @@ export function useDowngradeToPersonal({
         if (!response.payment_method_url) {
           telemetryFailure = {
             failure_category: 'redirect',
-            error_code: 'missing_payment_method_url'
+            error_code: 'missing_payment_method_url',
           }
           throw new Error(t('subscription.downgrade.paymentMethodRequired'))
         }
         if (!openBillingUrl(response.payment_method_url)) {
           telemetryFailure = {
             failure_category: 'redirect',
-            error_code: 'payment_popup_blocked'
+            error_code: 'payment_popup_blocked',
           }
           throw new Error(t('subscription.downgrade.paymentPageBlocked'))
         }
@@ -362,10 +362,10 @@ export function useDowngradeToPersonal({
               memberRemovalCount: telemetryAttempt.memberRemovalCount,
               memberRemovalFailures: telemetryAttempt.memberRemovalFailures,
               targetTier: telemetryAttempt.targetTier,
-              startedAt: telemetryAttempt.startedAt
+              startedAt: telemetryAttempt.startedAt,
             },
-            attemptStartedAt: telemetryAttempt.checkoutStartedAt
-          }
+            attemptStartedAt: telemetryAttempt.checkoutStartedAt,
+          },
         )
         activeTelemetryAttempt = undefined
         return null
@@ -384,10 +384,10 @@ export function useDowngradeToPersonal({
               memberRemovalCount: telemetryAttempt.memberRemovalCount,
               memberRemovalFailures: telemetryAttempt.memberRemovalFailures,
               targetTier: telemetryAttempt.targetTier,
-              startedAt: telemetryAttempt.startedAt
+              startedAt: telemetryAttempt.startedAt,
             },
-            attemptStartedAt: telemetryAttempt.checkoutStartedAt
-          }
+            attemptStartedAt: telemetryAttempt.checkoutStartedAt,
+          },
         )
         activeTelemetryAttempt = undefined
         return null
@@ -404,7 +404,7 @@ export function useDowngradeToPersonal({
         throw error
       }
       const failure = telemetryFailure ?? {
-        failure_category: categorizeBillingApiError(error)
+        failure_category: categorizeBillingApiError(error),
       }
       const now = Date.now()
       telemetry?.trackBillingEvent({
@@ -416,7 +416,7 @@ export function useDowngradeToPersonal({
         target_tier: telemetryAttempt.targetTier,
         payment_intent_source: paymentIntentSource,
         ...failure,
-        duration_ms: now - telemetryAttempt.startedAt
+        duration_ms: now - telemetryAttempt.startedAt,
       })
       if (telemetryAttempt.checkoutStartedAt !== undefined) {
         telemetry?.trackBillingEvent({
@@ -428,7 +428,7 @@ export function useDowngradeToPersonal({
           checkout_type: 'change',
           payment_intent_source: paymentIntentSource,
           ...failure,
-          duration_ms: now - telemetryAttempt.checkoutStartedAt
+          duration_ms: now - telemetryAttempt.checkoutStartedAt,
         })
         if (!(error instanceof SettledOperationError)) {
           telemetry?.trackBillingEvent({
@@ -442,7 +442,7 @@ export function useDowngradeToPersonal({
             checkout_type: 'change',
             payment_intent_source: paymentIntentSource,
             ...failure,
-            duration_ms: now - telemetryAttempt.checkoutStartedAt
+            duration_ms: now - telemetryAttempt.checkoutStartedAt,
           })
         }
       }
@@ -456,6 +456,6 @@ export function useDowngradeToPersonal({
     hasOtherMembers,
     refreshMembers,
     previewDowngrade,
-    downgradeToPersonal
+    downgradeToPersonal,
   }
 }
