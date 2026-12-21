@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
 test.describe('Keybindings', { tag: '@keyboard' }, () => {
   test('Should not trigger non-modifier keybinding when typing in input fields', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const commandId = await comfyPage.command.registerKeybinding({ key: 'k' })
     await comfyPage.command.mockCommand(commandId)
@@ -19,11 +18,11 @@ test.describe('Keybindings', { tag: '@keyboard' }, () => {
   })
 
   test('Should not trigger modifier keybinding when typing in input fields', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const commandId = await comfyPage.command.registerKeybinding({
       key: 'k',
-      ctrl: true
+      ctrl: true,
     })
     await comfyPage.command.mockCommand(commandId)
 
@@ -38,10 +37,10 @@ test.describe('Keybindings', { tag: '@keyboard' }, () => {
   })
 
   test('Should not trigger keybinding reserved by text input when typing in input fields', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const commandId = await comfyPage.command.registerKeybinding({
-      key: 'Ctrl+v'
+      key: 'Ctrl+v',
     })
     await comfyPage.command.mockCommand(commandId)
 

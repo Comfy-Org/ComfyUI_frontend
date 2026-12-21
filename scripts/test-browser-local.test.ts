@@ -1,7 +1,7 @@
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { spawnSync } from 'node:child_process'
 
 import { describe, expect, it } from 'vitest'
 
@@ -12,7 +12,7 @@ const script = join(import.meta.dirname, 'test-browser-local.ts')
 
 function runLauncher(
   testUrl?: string,
-  forwardedArgs = ['widget.spec.ts', '--workers=1']
+  forwardedArgs = ['widget.spec.ts', '--workers=1'],
 ) {
   const fixture = mkdtempSync(join(tmpdir(), 'test-browser-local-'))
   const capture = join(fixture, 'capture.json')
@@ -25,14 +25,14 @@ writeFileSync(process.env.CAPTURE, JSON.stringify({
   local: process.env.PLAYWRIGHT_LOCAL,
   url: process.env.PLAYWRIGHT_TEST_URL
 }))
-`
+`,
   )
 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     CAPTURE: capture,
     npm_execpath: pnpmEntry,
-    PLAYWRIGHT_LOCAL: '1'
+    PLAYWRIGHT_LOCAL: '1',
   }
   if (testUrl === undefined) delete env.PLAYWRIGHT_TEST_URL
   else env.PLAYWRIGHT_TEST_URL = testUrl
@@ -44,8 +44,8 @@ writeFileSync(process.env.CAPTURE, JSON.stringify({
       cwd: root,
       env,
       encoding: 'utf8',
-      timeout: 10_000
-    }
+      timeout: 10_000,
+    },
   )
 
   try {
@@ -65,11 +65,11 @@ describe('local browser test launcher', () => {
   it('runs a native package manager without interpreting it as JavaScript', () => {
     const invocation = getPnpmInvocation(
       ['--eval', 'process.stdout.write("native launcher")'],
-      process.execPath
+      process.execPath,
     )
     const result = spawnSync(invocation.command, invocation.args, {
       encoding: 'utf8',
-      timeout: 10_000
+      timeout: 10_000,
     })
 
     expect(result.status).toBe(0)
@@ -80,8 +80,8 @@ describe('local browser test launcher', () => {
     expect(getPnpmInvocation(['test:browser', 'spec.ts'], '/pnpm.mjs')).toEqual(
       {
         command: process.execPath,
-        args: ['/pnpm.mjs', 'test:browser', 'spec.ts']
-      }
+        args: ['/pnpm.mjs', 'test:browser', 'spec.ts'],
+      },
     )
   })
 
@@ -89,17 +89,17 @@ describe('local browser test launcher', () => {
     expect(runLauncher('http://127.0.0.1:6201')).toEqual({
       args: ['test:browser', 'widget.spec.ts', '--workers=1'],
       local: '1',
-      url: 'http://127.0.0.1:6201'
+      url: 'http://127.0.0.1:6201',
     })
   })
 
   it('preserves percent expressions and embedded shell metacharacters', () => {
     expect(
-      runLauncher('http://127.0.0.1:6201', ['%OS%', 'a" & b', 'x|y'])
+      runLauncher('http://127.0.0.1:6201', ['%OS%', 'a" & b', 'x|y']),
     ).toEqual({
       args: ['test:browser', '%OS%', 'a" & b', 'x|y'],
       local: '1',
-      url: 'http://127.0.0.1:6201'
+      url: 'http://127.0.0.1:6201',
     })
   })
 
@@ -107,7 +107,7 @@ describe('local browser test launcher', () => {
     expect(runLauncher()).toEqual({
       args: ['test:browser', 'widget.spec.ts', '--workers=1'],
       local: '1',
-      url: 'http://localhost:5173'
+      url: 'http://localhost:5173',
     })
   })
 
@@ -117,8 +117,8 @@ describe('local browser test launcher', () => {
       expect(runLauncher(testUrl)).toEqual({
         args: ['test:browser', 'widget.spec.ts', '--workers=1'],
         local: '1',
-        url: 'http://localhost:5173'
+        url: 'http://localhost:5173',
       })
-    }
+    },
   )
 })

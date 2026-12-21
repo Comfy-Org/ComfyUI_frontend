@@ -8,7 +8,7 @@ const zVideoMetadata = z.object({
   duration: z.number().nonnegative().finite().nullable(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
-  size: z.number().nonnegative().finite().nullable()
+  size: z.number().nonnegative().finite().nullable(),
 })
 
 export type VideoMetadata = z.infer<typeof zVideoMetadata>
@@ -23,7 +23,7 @@ const STANDARD_FRAME_RATES = [
   50,
   60_000 / 1_001,
   60,
-  120
+  120,
 ]
 
 const FRAME_RATE_SNAP_TOLERANCE = 0.01
@@ -32,7 +32,7 @@ const PACKET_STATS_SAMPLE_SIZE = 100
 
 export function snapToStandardFrameRate(fps: number): number {
   const standard = STANDARD_FRAME_RATES.find(
-    (candidate) => Math.abs(fps - candidate) <= FRAME_RATE_SNAP_TOLERANCE
+    (candidate) => Math.abs(fps - candidate) <= FRAME_RATE_SNAP_TOLERANCE,
   )
   return standard ?? fps
 }
@@ -87,13 +87,13 @@ function viewCacheKey(url: URL): string {
     url.pathname,
     params.get('filename') ?? '',
     params.get('subfolder') ?? '',
-    params.get('type') ?? ''
+    params.get('type') ?? '',
   ])
 }
 
 function raceWithAbort<T>(
   promise: Promise<T>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<T | undefined> {
   if (!signal) return promise
   if (signal.aborted) return Promise.resolve(undefined)
@@ -123,7 +123,7 @@ function rememberMetadata(key: string, metadata: VideoMetadata): void {
 
 export async function extractVideoMetadata(
   source: Source,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<VideoMetadata | undefined> {
   if (signal?.aborted) return undefined
 
@@ -143,7 +143,7 @@ export async function extractVideoMetadata(
         videoTrack.computePacketStats(PACKET_STATS_SAMPLE_SIZE),
         source.getSizeOrNull(),
         videoTrack.getDisplayWidth(),
-        videoTrack.getDisplayHeight()
+        videoTrack.getDisplayHeight(),
       ])
 
       const fps = packetStats.averagePacketRate
@@ -153,7 +153,7 @@ export async function extractVideoMetadata(
         duration: Number.isFinite(duration) && duration >= 0 ? duration : null,
         width,
         height,
-        size
+        size,
       })
       return parsed.success ? parsed.data : undefined
     } finally {
@@ -166,7 +166,7 @@ export async function extractVideoMetadata(
 }
 
 async function probeVideoUrl(
-  videoUrl: string
+  videoUrl: string,
 ): Promise<VideoMetadata | undefined> {
   try {
     const { UrlSource } = await loadMediabunny()
@@ -179,7 +179,7 @@ async function probeVideoUrl(
 
 export async function fetchVideoMetadata(
   videoUrl: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<VideoMetadata | undefined> {
   const url = parseProbeableViewUrl(videoUrl)
   if (!url) return undefined

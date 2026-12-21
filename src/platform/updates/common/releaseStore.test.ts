@@ -1,26 +1,26 @@
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { createSharedComposable, until, useStorage } from '@vueuse/core'
-import { useTelemetry } from '@comfyorg/telemetry'
 import type { User } from 'firebase/auth'
 import { compare, valid } from 'semver'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import type { Ref } from 'vue'
 
-import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
-import type { ReleaseNote } from '@/platform/updates/common/releaseService'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { useReleaseStore } from '@/platform/updates/common/releaseStore'
-import { useReleaseService } from '@/platform/updates/common/releaseService'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { useOnboardingOverlayStore } from '@/platform/onboarding/onboardingOverlayStore'
+import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import type { ReleaseNote } from '@/platform/updates/common/releaseService'
+import { useReleaseService } from '@/platform/updates/common/releaseService'
+import { useReleaseStore } from '@/platform/updates/common/releaseStore'
 import { useSystemStatsStore } from '@/stores/systemStatsStore'
 
 // Mock the dependencies
 vi.mock(import('semver'), () => ({
   compare: vi.fn(),
-  valid: vi.fn(() => '1.0.0')
+  valid: vi.fn(() => '1.0.0'),
 }))
 
 const mockData = vi.hoisted(() => ({ isDesktop: true, isCloud: false }))
@@ -31,14 +31,14 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isCloud() {
     return mockData.isCloud
-  }
+  },
 }))
 
 vi.mock(import('@comfyorg/telemetry'))
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 // getReleases is shared so tests can stub it, while each service instance
@@ -50,8 +50,8 @@ vi.mock(import('@/platform/updates/common/releaseService'), () => {
     useReleaseService: () => ({
       getReleases,
       isLoading,
-      error: ref<string | null>(null)
-    })
+      error: ref<string | null>(null),
+    }),
   }
 })
 
@@ -86,12 +86,12 @@ beforeEach(() => {
   vi.mocked(useReleaseService().getReleases).mockResolvedValue(null)
   const getFormFactor = vi.fn(() => 'git-windows')
   useSystemStatsStore().systemStats = fromPartial({
-    system: { comfyui_version: '1.0.0', argv: [] }
+    system: { comfyui_version: '1.0.0', argv: [] },
   })
   useSystemStatsStore().isInitialized = true
   vi.mocked(useSystemStatsStore().refetchSystemStats).mockResolvedValue(null)
   vi.mocked(useSystemStatsStore().getFormFactor).mockImplementation(
-    getFormFactor
+    getFormFactor,
   )
 })
 
@@ -104,18 +104,18 @@ describe('useReleaseStore', () => {
     version: '1.2.0',
     content: 'New features and improvements',
     published_at: '2023-12-01T00:00:00Z',
-    attention: 'high' as const
+    attention: 'high' as const,
   }
 
   beforeEach(() => {
     mockData.isCloud = false
     activeTour = ref(null)
     vi.spyOn(useOnboardingTourStore(), 'activeTour', 'get').mockImplementation(
-      () => activeTour.value
+      () => activeTour.value,
     )
     overlayActive = ref(false)
     vi.spyOn(useOnboardingOverlayStore(), 'active', 'get').mockImplementation(
-      () => overlayActive.value
+      () => overlayActive.value,
     )
   })
 
@@ -135,7 +135,7 @@ describe('useReleaseStore', () => {
         ...mockRelease,
         id: 2,
         version: '1.1.0',
-        published_at: '2023-11-01T00:00:00Z'
+        published_at: '2023-11-01T00:00:00Z',
       }
 
       store.releases = [mockRelease, olderRelease]
@@ -148,7 +148,7 @@ describe('useReleaseStore', () => {
         mockRelease,
         { ...mockRelease, id: 2, version: '1.1.0' },
         { ...mockRelease, id: 3, version: '1.0.0' },
-        { ...mockRelease, id: 4, version: '0.9.0' }
+        { ...mockRelease, id: 4, version: '0.9.0' },
       ]
 
       store.releases = releases
@@ -196,7 +196,7 @@ describe('useReleaseStore', () => {
 
         const lowAttentionRelease = {
           ...mockRelease,
-          attention: 'low' as const
+          attention: 'low' as const,
         }
 
         store.releases = [lowAttentionRelease]
@@ -235,9 +235,9 @@ describe('useReleaseStore', () => {
             project: 'comfyui',
             current_version: '1.0.0',
             form_factor: 'git-windows',
-            locale: 'en'
+            locale: 'en',
           },
-          { deployEnvironment: undefined }
+          { deployEnvironment: undefined },
         )
       })
     })
@@ -310,9 +310,9 @@ describe('useReleaseStore', () => {
           project: 'comfyui',
           current_version: '1.0.0',
           form_factor: 'git-windows',
-          locale: 'en'
+          locale: 'en',
         },
-        { deployEnvironment: undefined }
+        { deployEnvironment: undefined },
       )
       expect(store.releases).toEqual([mockRelease])
     })
@@ -331,9 +331,9 @@ describe('useReleaseStore', () => {
           project: 'comfyui',
           current_version: '1.0.0',
           form_factor: 'desktop-mac',
-          locale: 'en'
+          locale: 'en',
         },
-        { deployEnvironment: undefined }
+        { deployEnvironment: undefined },
       )
     })
 
@@ -348,7 +348,7 @@ describe('useReleaseStore', () => {
 
       expect(releaseService.getReleases).toHaveBeenCalledWith(
         expect.anything(),
-        { deployEnvironment: 'local-desktop' }
+        { deployEnvironment: 'local-desktop' },
       )
     })
 
@@ -372,7 +372,7 @@ describe('useReleaseStore', () => {
         '--port',
         '8080',
         '--disable-api-nodes',
-        '--verbose'
+        '--verbose',
       ]
 
       await store.initialize()
@@ -388,7 +388,7 @@ describe('useReleaseStore', () => {
       systemStatsStore.systemStats!.system.argv = [
         '--port',
         '8080',
-        '--verbose'
+        '--verbose',
       ]
       vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
 
@@ -416,7 +416,7 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
       vi.mocked(releaseService.getReleases).mockImplementation(
-        failWith('API Error')
+        failWith('API Error'),
       )
 
       await store.initialize()
@@ -517,7 +517,7 @@ describe('useReleaseStore', () => {
         '--port',
         '8080',
         '--disable-api-nodes',
-        '--verbose'
+        '--verbose',
       ]
 
       await store.fetchReleases()
@@ -533,7 +533,7 @@ describe('useReleaseStore', () => {
       systemStatsStore.systemStats!.system.argv = [
         '--port',
         '8080',
-        '--verbose'
+        '--verbose',
       ]
       vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
 
@@ -579,7 +579,7 @@ describe('useReleaseStore', () => {
       expect(settingStore.setMany).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': 'skipped',
-        'Comfy.Release.Timestamp': expect.any(Number)
+        'Comfy.Release.Timestamp': expect.any(Number),
       })
     })
 
@@ -592,7 +592,7 @@ describe('useReleaseStore', () => {
       expect(settingStore.setMany).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': 'changelog seen',
-        'Comfy.Release.Timestamp': expect.any(Number)
+        'Comfy.Release.Timestamp': expect.any(Number),
       })
     })
 
@@ -605,7 +605,7 @@ describe('useReleaseStore', () => {
       expect(settingStore.setMany).toHaveBeenCalledWith({
         'Comfy.Release.Version': '1.2.0',
         'Comfy.Release.Status': "what's new seen",
-        'Comfy.Release.Timestamp': expect.any(Number)
+        'Comfy.Release.Timestamp': expect.any(Number),
       })
     })
 
@@ -625,7 +625,7 @@ describe('useReleaseStore', () => {
       const saved = vi.mocked(settingStore.setMany).mock.calls[0][0]
       expect(saved['Comfy.Release.SeenNoteIds']).toEqual([
         ...earlier.filter((id) => id !== 'doc-3'),
-        'doc-3'
+        'doc-3',
       ])
     })
   })
@@ -635,13 +635,13 @@ describe('useReleaseStore', () => {
       ...mockRelease,
       id: 3760,
       document_id: 'doc-general',
-      targeted: false
+      targeted: false,
     }
     const targeted = {
       ...mockRelease,
       id: 3761,
       document_id: 'doc-targeted',
-      targeted: true
+      targeted: true,
     }
 
     function seen(settings: {
@@ -699,7 +699,7 @@ describe('useReleaseStore', () => {
       seen({
         version: '1.2.0',
         status: "what's new seen",
-        noteIds: ['doc-general', 'doc-targeted']
+        noteIds: ['doc-general', 'doc-targeted'],
       })
       const store = useReleaseStore()
       store.releases = [general]
@@ -715,7 +715,7 @@ describe('useReleaseStore', () => {
       await store.handleWhatsNewSeen('1.2.0')
 
       expect(useSettingStore().setMany).toHaveBeenCalledWith({
-        'Comfy.Release.SeenNoteIds': ['doc-targeted']
+        'Comfy.Release.SeenNoteIds': ['doc-targeted'],
       })
     })
 
@@ -729,7 +729,7 @@ describe('useReleaseStore', () => {
 
     it.for([
       ['missing', undefined],
-      ['blank', '  ']
+      ['blank', '  '],
     ] as const)(
       'skips a targeted note with a %s document ID and lets the general note be dismissed',
       async ([, documentId]) => {
@@ -737,7 +737,7 @@ describe('useReleaseStore', () => {
         const store = useReleaseStore()
         vi.mocked(useReleaseService().getReleases).mockResolvedValue([
           { ...targeted, document_id: documentId },
-          general
+          general,
         ])
 
         await store.fetchReleases()
@@ -748,10 +748,10 @@ describe('useReleaseStore', () => {
         await store.handleWhatsNewSeen('1.2.0')
         expect(useSettingStore().setMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            'Comfy.Release.SeenNoteIds': ['doc-general']
-          })
+            'Comfy.Release.SeenNoteIds': ['doc-general'],
+          }),
         )
-      }
+      },
     )
 
     it('falls back to the version when the API sends no document ID', () => {
@@ -845,8 +845,8 @@ describe('useReleaseStore', () => {
       vi.mocked(releaseService.getReleases).mockImplementation(
         () =>
           new Promise((resolve) =>
-            setTimeout(() => resolve([mockRelease]), 100)
-          )
+            setTimeout(() => resolve([mockRelease]), 100),
+          ),
       )
 
       // Start two concurrent calls
@@ -870,7 +870,7 @@ describe('useReleaseStore', () => {
       const store = useReleaseStore()
       const releaseService = useReleaseService()
       vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
-        Authorization: 'Bearer token'
+        Authorization: 'Bearer token',
       })
       vi.mocked(releaseService.getReleases).mockResolvedValue([mockRelease])
 
@@ -880,8 +880,8 @@ describe('useReleaseStore', () => {
         expect.objectContaining({ project: 'cloud' }),
         {
           deployEnvironment: undefined,
-          authHeader: { Authorization: 'Bearer token' }
-        }
+          authHeader: { Authorization: 'Bearer token' },
+        },
       )
     })
 
@@ -896,15 +896,15 @@ describe('useReleaseStore', () => {
 
       expect(releaseService.getReleases).toHaveBeenCalledWith(
         expect.objectContaining({ project: 'cloud' }),
-        { deployEnvironment: undefined }
+        { deployEnvironment: undefined },
       )
       expect(mockReportError).toHaveBeenCalledWith(
         cause,
         expect.objectContaining({
           errorType: 'release_notes_auth_header_failed',
           surface: 'auth',
-          sentryMode: 'once_per_page'
-        })
+          sentryMode: 'once_per_page',
+        }),
       )
     })
 
@@ -920,13 +920,13 @@ describe('useReleaseStore', () => {
         const store = useReleaseStore()
         const releaseService = useReleaseService()
         vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
-          userARelease
+          userARelease,
         ])
         await store.initialize()
         expect(store.releases).toEqual([userARelease])
 
         vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
-          userBRelease
+          userBRelease,
         ])
         signIn('user-b')
         await nextTick()
@@ -940,7 +940,7 @@ describe('useReleaseStore', () => {
         const store = useReleaseStore()
         const releaseService = useReleaseService()
         vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
-          userARelease
+          userARelease,
         ])
         await store.initialize()
 
@@ -950,7 +950,7 @@ describe('useReleaseStore', () => {
 
         expect(store.releases).toEqual([])
         await vi.waitFor(() =>
-          expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(2),
         )
         expect(store.releases).toEqual([])
       })
@@ -963,13 +963,13 @@ describe('useReleaseStore', () => {
           .mockReturnValueOnce(
             new Promise((resolve) => {
               resolveUserA = resolve
-            })
+            }),
           )
           .mockResolvedValueOnce([userBRelease])
 
         const userAFetch = store.fetchReleases()
         await vi.waitFor(() =>
-          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1),
         )
 
         signIn('user-b')
@@ -986,19 +986,19 @@ describe('useReleaseStore', () => {
       it('refetches when the token account changes but the session user does not', async () => {
         useCloudWebSessionStore().state = fromPartial({
           phase: 'signed_in',
-          session: { user: { id: 'session-user' } }
+          session: { user: { id: 'session-user' } },
         })
         expect(useAuthStore().userId).toBe('session-user')
         const store = useReleaseStore()
         const releaseService = useReleaseService()
         vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
-          userARelease
+          userARelease,
         ])
         await store.initialize()
         expect(store.releases).toEqual([userARelease])
 
         vi.mocked(releaseService.getReleases).mockResolvedValueOnce([
-          userBRelease
+          userBRelease,
         ])
         signIn('user-b')
         await nextTick()
@@ -1024,7 +1024,7 @@ describe('useReleaseStore', () => {
 
         const userAFetch = store.fetchReleases()
         await vi.waitFor(() =>
-          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1),
         )
 
         signIn('user-b')
@@ -1032,7 +1032,7 @@ describe('useReleaseStore', () => {
         failUserA()
         await userAFetch
         await vi.waitFor(() =>
-          expect(releaseService.getReleases).toHaveBeenCalledTimes(2)
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(2),
         )
         await vi.waitFor(() => expect(store.isLoading).toBe(false))
 
@@ -1057,7 +1057,7 @@ describe('useReleaseStore', () => {
 
         const userAFetch = store.fetchReleases()
         await vi.waitFor(() =>
-          expect(releaseService.getReleases).toHaveBeenCalledTimes(1)
+          expect(releaseService.getReleases).toHaveBeenCalledTimes(1),
         )
 
         signIn('user-b')
@@ -1077,7 +1077,7 @@ describe('useReleaseStore', () => {
         await store.initialize()
 
         vi.mocked(useAuthStore().getAuthHeader).mockResolvedValue({
-          Authorization: 'Bearer token'
+          Authorization: 'Bearer token',
         })
         signIn('user-a')
         await nextTick()
@@ -1087,9 +1087,9 @@ describe('useReleaseStore', () => {
             expect.objectContaining({ project: 'cloud' }),
             {
               deployEnvironment: undefined,
-              authHeader: { Authorization: 'Bearer token' }
-            }
-          )
+              authHeader: { Authorization: 'Bearer token' },
+            },
+          ),
         )
       })
     })
@@ -1109,9 +1109,9 @@ describe('useReleaseStore', () => {
           project: 'cloud',
           current_version: '0.27.1',
           form_factor: 'git-windows',
-          locale: 'en'
+          locale: 'en',
         },
-        { deployEnvironment: undefined }
+        { deployEnvironment: undefined },
       )
     })
   })
@@ -1182,7 +1182,7 @@ describe('useReleaseStore', () => {
         const systemStatsStore = useSystemStatsStore()
         systemStatsStore.systemStats!.system.comfyui_version = 'deadbeef'
         vi.mocked(valid).mockImplementation((v) =>
-          v === 'deadbeef' ? null : '1.0.0'
+          v === 'deadbeef' ? null : '1.0.0',
         )
       })
 
@@ -1214,7 +1214,7 @@ describe('useReleaseStore', () => {
     describe('when the release version is not semver', () => {
       beforeEach(() => {
         vi.mocked(valid).mockImplementation((v) =>
-          v === 'nightly' ? null : '1.0.0'
+          v === 'nightly' ? null : '1.0.0',
         )
       })
 
@@ -1245,7 +1245,7 @@ describe('useReleaseStore', () => {
         store.releases = [{ ...mockRelease, attention }]
 
         expect(store.shouldShowToast).toBe(false)
-      }
+      },
     )
   })
 
@@ -1260,15 +1260,15 @@ describe('useReleaseStore', () => {
       store.reportSurfaceShown('red_dot', mockRelease.version)
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceShown
+        telemetryOf().trackVersionUpdateSurfaceShown,
       ).toHaveBeenCalledTimes(1)
       expect(
-        telemetryOf().trackVersionUpdateSurfaceShown
+        telemetryOf().trackVersionUpdateSurfaceShown,
       ).toHaveBeenCalledExactlyOnceWith({
         surface: 'red_dot',
         release_version: mockRelease.version,
         current_version: '1.0.0',
-        attention: 'high'
+        attention: 'high',
       })
     })
 
@@ -1282,7 +1282,7 @@ describe('useReleaseStore', () => {
       store.reportSurfaceShown('red_dot', '9.9.9')
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceShown
+        telemetryOf().trackVersionUpdateSurfaceShown,
       ).toHaveBeenCalledTimes(3)
     })
 
@@ -1294,11 +1294,11 @@ describe('useReleaseStore', () => {
       await store.handleSkipRelease(mockRelease.version)
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceResolved
+        telemetryOf().trackVersionUpdateSurfaceResolved,
       ).toHaveBeenCalledWith({
         surface: 'release_toast',
         release_version: mockRelease.version,
-        action: 'skipped'
+        action: 'skipped',
       })
     })
 
@@ -1310,11 +1310,11 @@ describe('useReleaseStore', () => {
       await store.handleShowChangelog(mockRelease.version, 'red_dot')
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceResolved
+        telemetryOf().trackVersionUpdateSurfaceResolved,
       ).toHaveBeenCalledWith({
         surface: 'red_dot',
         release_version: mockRelease.version,
-        action: 'changelog_opened'
+        action: 'changelog_opened',
       })
     })
 
@@ -1326,11 +1326,11 @@ describe('useReleaseStore', () => {
       await store.handleWhatsNewSeen(mockRelease.version)
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceResolved
+        telemetryOf().trackVersionUpdateSurfaceResolved,
       ).toHaveBeenCalledWith({
         surface: 'whats_new_popup',
         release_version: mockRelease.version,
-        action: 'whats_new_seen'
+        action: 'whats_new_seen',
       })
     })
 
@@ -1342,11 +1342,11 @@ describe('useReleaseStore', () => {
       store.handleUpdateClicked(mockRelease.version)
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceResolved
+        telemetryOf().trackVersionUpdateSurfaceResolved,
       ).toHaveBeenCalledWith({
         surface: 'release_toast',
         release_version: mockRelease.version,
-        action: 'update_clicked'
+        action: 'update_clicked',
       })
     })
 
@@ -1357,7 +1357,7 @@ describe('useReleaseStore', () => {
       store.handleUpdateClicked(mockRelease.version)
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceResolved
+        telemetryOf().trackVersionUpdateSurfaceResolved,
       ).not.toHaveBeenCalled()
     })
 
@@ -1370,7 +1370,7 @@ describe('useReleaseStore', () => {
       await store.handleSkipRelease(mockRelease.version)
 
       expect(
-        telemetryOf().trackVersionUpdateSurfaceResolved
+        telemetryOf().trackVersionUpdateSurfaceResolved,
       ).toHaveBeenCalledTimes(1)
     })
   })

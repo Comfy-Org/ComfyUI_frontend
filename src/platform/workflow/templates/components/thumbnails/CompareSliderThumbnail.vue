@@ -23,14 +23,14 @@
             : 'max-w-full max-h-64 object-contain'
         "
         :image-style="{
-          clipPath: `inset(0 ${100 - sliderPosition}% 0 0)`
+          clipPath: `inset(0 ${100 - sliderPosition}% 0 0)`,
         }"
       />
       <div
         data-testid="compare-slider-divider"
         class="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-white/30 backdrop-blur-sm"
         :style="{
-          left: `${sliderPosition}%`
+          left: `${sliderPosition}%`,
         }"
       />
     </div>

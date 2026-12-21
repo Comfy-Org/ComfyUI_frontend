@@ -6,7 +6,7 @@ const NODE_TYPE = 'DevToolsNodeWithPreAttachLegacyWidgets'
 const WIDGET_FILLS = [
   ['pre_attach_first', '#ff0000'],
   ['pre_attach_second', '#00ff00'],
-  ['pre_attach_third', '#0000ff']
+  ['pre_attach_third', '#0000ff'],
 ]
 
 function foreignLegacyWidget(name, value, fillStyle) {
@@ -21,7 +21,7 @@ function foreignLegacyWidget(name, value, fillStyle) {
       ctx.fillStyle = fillStyle
       ctx.fillRect(15, y, widgetWidth - 15 * 2, height)
       ctx.restore()
-    }
+    },
   }
 }
 
@@ -35,17 +35,17 @@ app.registerExtension({
       onNodeCreated?.apply(this, args)
 
       const created = WIDGET_FILLS.map(([name, fillStyle], index) =>
-        this.addCustomWidget(foreignLegacyWidget(name, index, fillStyle))
+        this.addCustomWidget(foreignLegacyWidget(name, index, fillStyle)),
       )
 
       const moved = created.at(-1)
       const index = this.widgets.indexOf(moved)
       if (index === -1)
         throw new Error(
-          'addCustomWidget did not leave its return value in node.widgets, so reordering would silently drop a different widget'
+          'addCustomWidget did not leave its return value in node.widgets, so reordering would silently drop a different widget',
         )
       this.widgets.splice(index, 1)
       this.widgets.unshift(moved)
     }
-  }
+  },
 })

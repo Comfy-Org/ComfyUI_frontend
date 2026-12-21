@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import TagRemoveButton from '@comfyorg/design-system/chip/TagRemoveButton'
 import type { TagsInputItemDeleteProps } from 'reka-ui'
 import { TagsInputItemDelete, useForwardProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
-
-import TagRemoveButton from '@comfyorg/design-system/chip/TagRemoveButton'
 
 const { class: className, ...restProps } = defineProps<
   TagsInputItemDeleteProps & {

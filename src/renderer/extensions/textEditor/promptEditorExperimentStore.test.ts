@@ -1,8 +1,7 @@
-import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
-
 import { useTelemetry } from '@comfyorg/telemetry'
 import type { PromptEditorSurfaceVariant } from '@comfyorg/telemetry/types'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { usePromptEditorExperimentStore } from '@/renderer/extensions/textEditor/promptEditorExperimentStore'
@@ -15,10 +14,10 @@ const trackPromptEditorExposure = vi.mocked(telemetry.trackPromptEditorExposure)
 
 function serve(
   variant: string | undefined,
-  { authenticated = true }: { authenticated?: boolean } = {}
+  { authenticated = true }: { authenticated?: boolean } = {},
 ) {
   const servedConfig: Record<string, unknown> = {
-    'prompt-editor-surface': variant
+    'prompt-editor-surface': variant,
   }
   useRemoteConfigStore().acceptConfig(servedConfig, authenticated)
 }
@@ -34,14 +33,14 @@ describe('usePromptEditorExperimentStore', () => {
     { served: 'control', authenticated: true, assignment: 'control' },
     { served: 'panel', authenticated: false, assignment: 'control' },
     { served: 'sidebar', authenticated: true, assignment: 'control' },
-    { served: undefined, authenticated: true, assignment: 'control' }
+    { served: undefined, authenticated: true, assignment: 'control' },
   ])(
     'assigns $assignment when $served is served (authenticated: $authenticated)',
     ({ served, authenticated, assignment }) => {
       serve(served, { authenticated })
 
       expect(usePromptEditorExperimentStore().assignment).toBe(assignment)
-    }
+    },
   )
 
   it.for<{
@@ -54,47 +53,47 @@ describe('usePromptEditorExperimentStore', () => {
       served: 'panel',
       rendered: 'panel',
       authenticated: true,
-      attributed: true
+      attributed: true,
     },
     {
       served: 'control',
       rendered: 'control',
       authenticated: true,
-      attributed: true
+      attributed: true,
     },
     {
       served: 'panel',
       rendered: 'control',
       authenticated: true,
-      attributed: false
+      attributed: false,
     },
     {
       served: 'panel',
       rendered: 'panel',
       authenticated: false,
-      attributed: false
+      attributed: false,
     },
     {
       served: 'sidebar',
       rendered: 'control',
       authenticated: true,
-      attributed: false
+      attributed: false,
     },
     {
       served: undefined,
       rendered: 'control',
       authenticated: true,
-      attributed: false
-    }
+      attributed: false,
+    },
   ])(
     'attributes a $rendered session when $served is served (authenticated: $authenticated): $attributed',
     ({ served, rendered, authenticated, attributed }) => {
       serve(served, { authenticated })
 
       expect(
-        usePromptEditorExperimentStore().experimentPropertiesFor(rendered)
+        usePromptEditorExperimentStore().experimentPropertiesFor(rendered),
       ).toEqual(attributed ? { '$feature/prompt-editor-surface': served } : {})
-    }
+    },
   )
 
   it('reports exposure once, for the arm that rendered', () => {
@@ -108,7 +107,7 @@ describe('usePromptEditorExperimentStore', () => {
     expect(trackPromptEditorExposure).toHaveBeenCalledOnce()
     expect(trackPromptEditorExposure).toHaveBeenCalledWith({
       variant: 'panel',
-      '$feature/prompt-editor-surface': 'panel'
+      '$feature/prompt-editor-surface': 'panel',
     })
   })
 
@@ -123,7 +122,7 @@ describe('usePromptEditorExperimentStore', () => {
 
     expect(trackPromptEditorExposure.mock.calls).toEqual([
       [{ variant: 'panel', '$feature/prompt-editor-surface': 'panel' }],
-      [{ variant: 'control', '$feature/prompt-editor-surface': 'control' }]
+      [{ variant: 'control', '$feature/prompt-editor-surface': 'control' }],
     ])
   })
 
@@ -141,13 +140,13 @@ describe('usePromptEditorExperimentStore', () => {
   it.for([
     {
       failure: 'a network error',
-      fail: () => useRemoteConfigStore().failLoad(true, { reason: 'network' })
+      fail: () => useRemoteConfigStore().failLoad(true, { reason: 'network' }),
     },
     {
       failure: 'an auth rejection that clears the config',
       fail: () =>
-        useRemoteConfigStore().failLoad(true, { reason: 'http', status: 401 })
-    }
+        useRemoteConfigStore().failLoad(true, { reason: 'http', status: 401 }),
+    },
   ])(
     'keeps the served arm when a refresh ends in $failure',
     async ({ fail }) => {
@@ -159,9 +158,9 @@ describe('usePromptEditorExperimentStore', () => {
 
       expect(experiment.assignment).toBe('panel')
       expect(experiment.experimentPropertiesFor('panel')).toEqual({
-        '$feature/prompt-editor-surface': 'panel'
+        '$feature/prompt-editor-surface': 'panel',
       })
-    }
+    },
   )
 
   it('reports exposure again for the next account on the same tab', () => {

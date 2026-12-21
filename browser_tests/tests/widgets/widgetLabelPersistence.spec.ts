@@ -1,13 +1,13 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import {
   RENAMED_LABEL,
   countNodesWithRenamedLabel,
   labelForNode,
   nodeExists,
-  renameFirstTextWidget
+  renameFirstTextWidget,
 } from '@e2e/fixtures/utils/widgetLabelTestUtils'
 import type { WorkspaceStore } from '@e2e/types/globals'
 
