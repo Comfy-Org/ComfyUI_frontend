@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   RENDERERS,
@@ -11,7 +11,7 @@ import {
   nodeProperty,
   showKSamplerAtZoomOne,
   widgetRow,
-  widgetValue
+  widgetValue,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 
 for (const renderer of RENDERERS) {
@@ -37,7 +37,7 @@ for (const renderer of RENDERERS) {
       }
 
       test('the first input and output sockets are centered 14 px below the body top', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const offsets = await firstSocketOffsets(comfyPage)
@@ -47,7 +47,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('input sockets sit 10 px inside the left edge of the node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
 
@@ -55,7 +55,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('output sockets sit 9 px inside the right edge of the node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
 
@@ -63,7 +63,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('a value change notifies the node, bumps the graph version and syncs the bound property', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await addKSamplerWidget(comfyPage, {
@@ -75,12 +75,12 @@ for (const renderer of RENDERERS) {
             max: 10,
             step2: 0.01,
             precision: 2,
-            property: 'acceptance_property'
-          }
+            property: 'acceptance_property',
+          },
         })
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           node.properties.acceptance_property = 1.5
           node.properties.acceptance_changes = 0
@@ -90,7 +90,7 @@ for (const renderer of RENDERERS) {
           }
         })
         const versionBefore = await comfyPage.page.evaluate(
-          () => window.app!.graph._version
+          () => window.app!.graph._version,
         )
 
         if (comfyPage.isVueNodes) {
@@ -104,7 +104,7 @@ for (const renderer of RENDERERS) {
           const row = await widgetRow(comfyPage, 'acceptance_number')
           await comfyPage.page.mouse.click(
             row.x + row.width - 5,
-            row.y + row.height / 2
+            row.y + row.height / 2,
           )
         }
 
@@ -113,12 +113,12 @@ for (const renderer of RENDERERS) {
           .toBeCloseTo(1.51, 5)
         const after = await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           return {
             changes: node.properties.acceptance_changes,
             property: node.properties.acceptance_property,
-            version: window.app!.graph._version
+            version: window.app!.graph._version,
           }
         })
         expect(after.changes, 'onWidgetChanged calls').toBe(1)
@@ -127,12 +127,12 @@ for (const renderer of RENDERERS) {
       })
 
       test('dragging a number moves it one step per screen pixel', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           node.widgets!.find((w) => w.name === 'seed')!.value = 1_000_000_000
           window.app!.canvas.setDirty(true, true)
@@ -142,33 +142,33 @@ for (const renderer of RENDERERS) {
         await dragHorizontally(
           comfyPage,
           center(await widgetRow(comfyPage, 'seed')),
-          50
+          50,
         )
 
         const moved = Number(await widgetValue(comfyPage, 'seed')) - 1e9
         expect(
           moved,
-          '50 px at zoom 1 from seed 1e9, allowing one pixel of coordinate rounding'
+          '50 px at zoom 1 from seed 1e9, allowing one pixel of coordinate rounding',
         ).toBeGreaterThanOrEqual(49)
         expect(
           moved,
-          '50 px at zoom 1 from seed 1e9, allowing one pixel of coordinate rounding'
+          '50 px at zoom 1 from seed 1e9, allowing one pixel of coordinate rounding',
         ).toBeLessThanOrEqual(51)
       })
 
       test('a read-only slider ignores the drag that moves an editable one', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         for (const [name, read_only] of [
           ['acceptance_slider', true],
-          ['acceptance_slider_editable', false]
+          ['acceptance_slider_editable', false],
         ] as const)
           await addKSamplerWidget(comfyPage, {
             type: 'slider',
             name,
             value: 5,
-            options: { min: 0, max: 10, step2: 0.5, read_only }
+            options: { min: 0, max: 10, step2: 0.5, read_only },
           })
         async function drag(name: string) {
           const start = comfyPage.isVueNodes
@@ -177,7 +177,7 @@ for (const renderer of RENDERERS) {
                   .getWidgetRowByLabel('KSampler', name)
                   .first()
                   .getByRole('slider')
-                  .boundingBox())!
+                  .boundingBox())!,
               )
             : center(await widgetRow(comfyPage, name))
           await dragHorizontally(comfyPage, start, 40)
@@ -193,18 +193,18 @@ for (const renderer of RENDERERS) {
       })
 
       test('single-line text notifies the node once, on commit', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await addKSamplerWidget(comfyPage, {
           type: 'text',
           name: 'acceptance_text',
           value: '',
-          options: { property: 'acceptance_text_property' }
+          options: { property: 'acceptance_text_property' },
         })
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           node.properties.acceptance_text_property = ''
           const changes: [string, unknown, unknown, boolean][] = []
@@ -214,19 +214,19 @@ for (const renderer of RENDERERS) {
               name,
               value,
               oldValue,
-              widget === node.widgets!.find((w) => w.name === name)
+              widget === node.widgets!.find((w) => w.name === name),
             ])
           }
         })
         const notified = () =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (n) => n.type === 'KSampler'
+              (n) => n.type === 'KSampler',
             )!
             return {
               changes: node.properties.acceptance_text_changes,
               property: node.properties.acceptance_text_property,
-              version: window.app!.graph._version
+              version: window.app!.graph._version,
             }
           })
 
@@ -240,7 +240,7 @@ for (const renderer of RENDERERS) {
           const row = await widgetRow(comfyPage, 'acceptance_text')
           await comfyPage.page.mouse.click(center(row).x, center(row).y)
           await expect(
-            comfyPage.page.locator('.graphdialog input')
+            comfyPage.page.locator('.graphdialog input'),
           ).toBeFocused()
         }
         const before = await notified()
@@ -249,7 +249,7 @@ for (const renderer of RENDERERS) {
 
         expect(
           await notified(),
-          'no onWidgetChanged, graph version bump or bound-property write before Enter'
+          'no onWidgetChanged, graph version bump or bound-property write before Enter',
         ).toEqual(before)
 
         await comfyPage.page.keyboard.press('Enter')
@@ -259,11 +259,11 @@ for (const renderer of RENDERERS) {
           .toBe('hello')
         await expect
           .poll(notified, {
-            message: 'one onWidgetChanged call and the bound property'
+            message: 'one onWidgetChanged call and the bound property',
           })
           .toMatchObject({
             changes: [['acceptance_text', 'hello', '', true]],
-            property: 'hello'
+            property: 'hello',
           })
         const after = await notified()
         expect(after.version, 'graph version').toBeGreaterThan(before.version)
@@ -271,7 +271,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('a disabled toggle with on/off labels ignores the click that turns an enabled one on', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         for (const name of ['acceptance_toggle', 'acceptance_toggle_enabled'])
@@ -279,11 +279,11 @@ for (const renderer of RENDERERS) {
             type: 'toggle',
             name,
             value: false,
-            options: { on: 'yes', off: 'no' }
+            options: { on: 'yes', off: 'no' },
           })
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           node.widgets!.find((w) => w.name === 'acceptance_toggle')!.disabled =
             true
@@ -317,12 +317,12 @@ for (const renderer of RENDERERS) {
       })
 
       test('a button keeps its value and passes the click position and event to its callback', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           node.properties.acceptance_button_args = ''
           node.addWidget(
@@ -333,10 +333,10 @@ for (const renderer of RENDERERS) {
               node.properties.acceptance_button_args = JSON.stringify({
                 count: args.length,
                 hasPosition: Array.isArray(args[3]),
-                hasEvent: args[4] instanceof Event
+                hasEvent: args[4] instanceof Event,
               })
             },
-            {}
+            {},
           )
           window.app!.canvas.setDirty(true, true)
         })
@@ -356,22 +356,22 @@ for (const renderer of RENDERERS) {
           .poll(() => nodeProperty(comfyPage, 'acceptance_button_args'))
           .not.toBe('')
         const args = JSON.parse(
-          String(await nodeProperty(comfyPage, 'acceptance_button_args'))
+          String(await nodeProperty(comfyPage, 'acceptance_button_args')),
         )
         expect(await widgetValue(comfyPage, 'acceptance_button')).toBe(
-          'initial'
+          'initial',
         )
         expect(args.hasPosition, 'callback position argument').toBe(true)
         expect(args.hasEvent, 'callback event argument').toBe(true)
       })
 
       test('stepping back from an invalid combo value selects the first option', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const firstOption = await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           const widget = node.widgets!.find((w) => w.name === 'sampler_name')!
           widget.value = 'not-a-sampler'
@@ -396,6 +396,6 @@ for (const renderer of RENDERERS) {
           .poll(() => widgetValue(comfyPage, 'sampler_name'))
           .toBe(firstOption)
       })
-    }
+    },
   )
 }

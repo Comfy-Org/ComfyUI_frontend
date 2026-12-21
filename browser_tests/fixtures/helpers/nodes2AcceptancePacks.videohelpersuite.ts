@@ -1,7 +1,8 @@
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 
@@ -23,7 +24,7 @@ export async function videoWidgetValue(comfyPage: ComfyPage, nodeId: NodeId) {
       window
         .app!.graph.getNodeById(id)!
         .widgets!.find((w) => w.name === 'video')!.value,
-    nodeId
+    nodeId,
   )
 }
 
@@ -31,14 +32,14 @@ export function previewVideo(comfyPage: ComfyPage, nodeId: NodeId) {
   return comfyPage.page.locator(
     comfyPage.isVueNodes
       ? `[data-node-id="${nodeId}"] .vhs_preview video`
-      : '.vhs_preview video'
+      : '.vhs_preview video',
   )
 }
 
 export async function loadVideoIntoNode(
   comfyPage: ComfyPage,
   comfyFiles: ComfyFiles,
-  nodeId: NodeId
+  nodeId: NodeId,
 ) {
   const image = videoUploadPayload(comfyFiles)
   const filename = image.name
@@ -48,9 +49,9 @@ export async function loadVideoIntoNode(
       multipart: {
         image,
         overwrite: 'true',
-        type: 'input'
-      }
-    }
+        type: 'input',
+      },
+    },
   )
   expect(response.ok(), 'video upload').toBe(true)
   await comfyPage.page.evaluate(
@@ -61,13 +62,13 @@ export async function loadVideoIntoNode(
       widget.value = filename
       widget.callback?.(filename)
     },
-    { id: nodeId, filename }
+    { id: nodeId, filename },
   )
   await expect
     .poll(() =>
       previewVideo(comfyPage, nodeId).evaluate(
-        (video: HTMLVideoElement) => video.videoWidth
-      )
+        (video: HTMLVideoElement) => video.videoWidth,
+      ),
     )
     .toBe(128)
 }

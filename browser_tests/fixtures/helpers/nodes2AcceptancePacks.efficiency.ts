@@ -1,7 +1,7 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   boundsToEdges,
-  clipRectToBounds
+  clipRectToBounds,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
@@ -9,7 +9,7 @@ import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   GREEN,
   countColor,
-  uploadSolidImage
+  uploadSolidImage,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -19,7 +19,7 @@ export const SEED_BUTTON = '🎲 Randomize / ♻️ Last Queued Seed'
 
 export async function visibleLoraNameRows(
   comfyPage: ComfyPage,
-  nodeId: NodeId
+  nodeId: NodeId,
 ) {
   if (comfyPage.isVueNodes)
     return comfyPage.vueNodes
@@ -34,16 +34,16 @@ export async function visibleLoraNameRows(
           (w) =>
             w.name.startsWith('lora_name_') &&
             !w.type.startsWith('tschide') &&
-            !w.hidden
+            !w.hidden,
         ).length,
-    nodeId
+    nodeId,
   )
 }
 
 export async function setLoraCount(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  count: number
+  count: number,
 ) {
   await comfyPage.page.evaluate(
     ({ id, count }) => {
@@ -51,7 +51,7 @@ export async function setLoraCount(
       node.widgets!.find((w) => w.name === 'lora_count')!.value = count
       window.app!.canvas.setDirty(true, true)
     },
-    { id: nodeId, count }
+    { id: nodeId, count },
   )
 }
 
@@ -61,26 +61,26 @@ const HALF_THE_SENT_PIXELS = (PREVIEW_SIZE[0] * PREVIEW_SIZE[1]) / 2
 
 export function uploadPreviewImage(
   comfyPage: ComfyPage,
-  comfyFiles: ComfyFiles
+  comfyFiles: ComfyFiles,
 ) {
   return uploadSolidImage(
     comfyPage,
     comfyFiles,
     'n2a_eff_preview.png',
     GREEN,
-    PREVIEW_SIZE
+    PREVIEW_SIZE,
   )
 }
 
 async function visibleOnCanvas(
   comfyPage: ComfyPage,
-  rect: ClientRect
+  rect: ClientRect,
 ): Promise<ClientRect> {
   const canvas = await comfyPage.canvas.boundingBox()
   if (!canvas) throw new Error('the canvas has no box')
   const { left, top, right, bottom } = clipRectToBounds(
     boundsToEdges(rect),
-    boundsToEdges(canvas)
+    boundsToEdges(canvas),
   )
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
@@ -88,7 +88,7 @@ async function visibleOnCanvas(
 async function vuePreviewBox(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  filename: string
+  filename: string,
 ): Promise<ClientRect> {
   const image = comfyPage.vueNodes
     .getNodeLocator(nodeId)
@@ -106,7 +106,7 @@ async function vuePreviewBox(
 async function classicPreviewBox(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  filename: string
+  filename: string,
 ): Promise<ClientRect> {
   const layout = await comfyPage.page.evaluate(
     ({ id, filename }) => {
@@ -118,15 +118,15 @@ async function classicPreviewBox(
         return { missing: `the node shows ${image.src}` }
       if (!image.complete) return { missing: 'the image is still loading' }
       const preview = node.widgets?.find(
-        (w) => w.name === '$$canvas-image-preview'
+        (w) => w.name === '$$canvas-image-preview',
       )
       if (!preview)
         return {
-          missing: `no preview widget among ${node.widgets?.map((w) => w.name).join(', ')}`
+          missing: `no preview widget among ${node.widgets?.map((w) => w.name).join(', ')}`,
         }
       if (!preview.computedHeight)
         return {
-          missing: `the preview widget has no height in a node ${node.size[1]} tall`
+          missing: `the preview widget has no height in a node ${node.size[1]} tall`,
         }
       const top = node.pos[1] + preview.y
       return {
@@ -134,12 +134,12 @@ async function classicPreviewBox(
           window.app!.canvasPosToClientPos([node.pos[0], top]),
           window.app!.canvasPosToClientPos([
             node.pos[0] + node.size[0],
-            top + preview.computedHeight
-          ])
-        ]
+            top + preview.computedHeight,
+          ]),
+        ],
       }
     },
-    { id: nodeId, filename }
+    { id: nodeId, filename },
   )
   if (!layout.corners) throw new Error(layout.missing)
   const [[left, top], [right, bottom]] = layout.corners
@@ -153,7 +153,7 @@ async function classicPreviewBox(
 export async function drawnPreviewBox(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  filename: string
+  filename: string,
 ): Promise<ClientRect> {
   const box = comfyPage.isVueNodes
     ? await vuePreviewBox(comfyPage, nodeId, filename)
@@ -161,7 +161,7 @@ export async function drawnPreviewBox(
   const green = await countColor(
     comfyPage,
     await visibleOnCanvas(comfyPage, box),
-    GREEN
+    GREEN,
   )
   if (green <= HALF_THE_SENT_PIXELS)
     throw new Error(`only ${green} pixels of the sent green image are drawn`)
@@ -171,7 +171,7 @@ export async function drawnPreviewBox(
 export async function waitForDrawnPreview(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  filename: string
+  filename: string,
 ): Promise<ClientRect> {
   let box: ClientRect | undefined
   await expect(async () => {

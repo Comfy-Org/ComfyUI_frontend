@@ -3,16 +3,16 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
+import { acceptCompatibilityOffer } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 import {
   MAGENTA,
   countColor,
   graphToClient,
-  nodeBodyPoint
+  nodeBodyPoint,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
-import { acceptCompatibilityOffer } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 type MxNode = 'mxSlider' | 'mxSlider2D' | 'mxSeed' | 'mxStop' | 'mxReroute'
 
@@ -33,7 +33,7 @@ export const test = comfyPageFixture.extend<{
       await comfyPage.nextFrame()
       return toNodeId('1')
     })
-  }
+  },
 })
 
 export async function paintKnobMagenta(comfyPage: ComfyPage) {
@@ -55,9 +55,9 @@ export async function widgetValues(comfyPage: ComfyPage, id: NodeId) {
       Object.fromEntries(
         window
           .app!.graph.getNodeById(nodeId)!
-          .widgets!.map((widget) => [widget.name, widget.value])
+          .widgets!.map((widget) => [widget.name, widget.value]),
       ),
-    id
+    id,
   )
 }
 
@@ -71,7 +71,7 @@ async function titleButtonRect(comfyPage: ComfyPage, id: NodeId) {
       node.size[0] - buttonWidth - 6,
       2 - titleHeight,
       buttonWidth,
-      titleHeight - 4
+      titleHeight - 4,
     ] as const
   }, id)
   return nodeLocalRect(comfyPage, id, rect)
@@ -80,7 +80,7 @@ async function titleButtonRect(comfyPage: ComfyPage, id: NodeId) {
 async function usesTitleButtonApi(comfyPage: ComfyPage, id: NodeId) {
   return comfyPage.page.evaluate(
     (nodeId) => window.app!.graph.getNodeById(nodeId)!.title_buttons.length > 0,
-    id
+    id,
   )
 }
 
@@ -95,7 +95,7 @@ async function titleButtonApiArea(comfyPage: ComfyPage, id: NodeId) {
 async function clickTitleButtonApi(
   comfyPage: ComfyPage,
   id: NodeId,
-  label: string
+  label: string,
 ) {
   if (comfyPage.isVueNodes) {
     await comfyPage.vueNodes
@@ -113,14 +113,14 @@ async function clickTitleButtonApi(
 export async function clickTitleButton(
   comfyPage: ComfyPage,
   id: NodeId,
-  label: string
+  label: string,
 ) {
   if (await usesTitleButtonApi(comfyPage, id))
     return clickTitleButtonApi(comfyPage, id, label)
   const button = await titleButtonRect(comfyPage, id)
   await comfyPage.page.mouse.click(
     button.x + button.width / 2,
-    button.y + button.height / 2
+    button.y + button.height / 2,
   )
 }
 
@@ -133,7 +133,7 @@ async function titleButtonIconPixels(comfyPage: ComfyPage, id: NodeId) {
     comfyPage,
     await titleButtonRect(comfyPage, id),
     MAGENTA,
-    30
+    30,
   )
 }
 
@@ -143,32 +143,34 @@ export async function clickCanvasBelow(comfyPage: ComfyPage, id: NodeId) {
   const canvas = await comfyPage.canvas.boundingBox()
   if (!canvas) throw new Error('the canvas has no box')
   await comfyPage.canvas.click({
-    position: { x: point.x - canvas.x, y: point.y - canvas.y }
+    position: { x: point.x - canvas.x, y: point.y - canvas.y },
   })
 }
 
 export async function expectTitleButtonDrawn(
   comfyPage: ComfyPage,
   id: NodeId,
-  label: string
+  label: string,
 ) {
   if (!(await usesTitleButtonApi(comfyPage, id))) {
     await expect
       .poll(() => titleButtonIconPixels(comfyPage, id), {
-        message: `${label} button drawn in the title bar`
+        message: `${label} button drawn in the title bar`,
       })
       .toBeGreaterThan(30)
     return
   }
   if (comfyPage.isVueNodes) {
     await expect(
-      comfyPage.vueNodes.getNodeLocator(id).getByRole('button', { name: label })
+      comfyPage.vueNodes
+        .getNodeLocator(id)
+        .getByRole('button', { name: label }),
     ).toBeVisible()
     return
   }
   await expect
     .poll(async () => (await titleButtonApiArea(comfyPage, id))[2], {
-      message: `${label} button drawn in the title bar`
+      message: `${label} button drawn in the title bar`,
     })
     .toBeGreaterThan(0)
 }

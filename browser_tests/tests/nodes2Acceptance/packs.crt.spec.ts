@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   PACK_RENDERERS,
@@ -13,11 +13,11 @@ import {
   legacyWidgetPoint,
   redrawCanvas,
   showEmptyGraphAtZoomOne,
-  widgetState
+  widgetState,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   expectPointOnCanvasOrNode,
-  uploadToneWav
+  uploadToneWav,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 
 const MAGIC_LORA = 'Magic LoRA Loader'
@@ -36,13 +36,13 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Magic LoRA Loader Dry / Wet steps up when its + arrow is clicked', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           MAGIC_LORA,
           [150, 100],
-          [460, 300]
+          [460, 300],
         )
         await expect
           .poll(async () => {
@@ -51,24 +51,24 @@ for (const renderer of PACK_RENDERERS) {
               'hitAreas',
               'inc',
               'bounds',
-              '1'
+              '1',
             ])
           })
           .toBeGreaterThan(0)
         expect(await widgetState(comfyPage, id, WET, ['value', 'value'])).toBe(
-          1
+          1,
         )
         const [x, width] = (await widgetState(comfyPage, id, WET, [
           'hitAreas',
           'inc',
-          'bounds'
+          'bounds',
         ])) as number[]
         const increment = await legacyWidgetPoint(
           comfyPage,
           id,
           WET,
           x + width / 2,
-          10
+          10,
         )
         await expectPointOnCanvasOrNode(comfyPage, increment, id)
 
@@ -84,12 +84,12 @@ for (const renderer of PACK_RENDERERS) {
 
       test('YuE Music Generator loads its run output (delivered by an `executed` message)', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const audio = await uploadToneWav(
           comfyPage,
           comfyFiles,
-          'n2a_crt_tone.wav'
+          'n2a_crt_tone.wav',
         )
         const id = await addPackNode(comfyPage, YUE, [100, 50], [900, 900])
         const peak = comfyPage.page.locator('.yue-metric-val[data-id="peak"]')
@@ -99,14 +99,14 @@ for (const renderer of PACK_RENDERERS) {
           audio: [inputImage(audio)],
           metrics: [{ peak: '-3.2', rms: '-12.5' }],
           style: ['n2a style'],
-          lyrics: ['n2a lyrics']
+          lyrics: ['n2a lyrics'],
         })
 
         await expect(peak).toHaveText('-3.2 dB')
         await expect(comfyPage.page.locator('.yue-gen-text')).toHaveText(
-          'Generate Again'
+          'Generate Again',
         )
       })
-    }
+    },
   )
 }

@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest'
-
 import type { RunEntry } from '@e2e/reporters/nodes2Acceptance/runIndex'
 import { renderRunIndex } from '@e2e/reporters/nodes2Acceptance/runIndex'
+import { describe, expect, it } from 'vitest'
 
 function run(name: string, overrides: Partial<RunEntry> = {}): RunEntry {
   return {
@@ -12,10 +11,10 @@ function run(name: string, overrides: Partial<RunEntry> = {}): RunEntry {
         folder: `${name}/main`,
         report: true,
         gallery: false,
-        builds: ['main abc']
-      }
+        builds: ['main abc'],
+      },
     ],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -23,11 +22,11 @@ describe('renderRunIndex', () => {
   it('lists runs newest first', () => {
     const html = renderRunIndex([
       run('2026-11-20_171106'),
-      run('2026-11-23_132840')
+      run('2026-11-23_132840'),
     ])
 
     expect(html.indexOf('2026-11-23_132840')).toBeLessThan(
-      html.indexOf('2026-11-20_171106')
+      html.indexOf('2026-11-20_171106'),
     )
   })
 
@@ -40,10 +39,10 @@ describe('renderRunIndex', () => {
             folder: '2026-11-23_132840/inflight',
             report: false,
             gallery: true,
-            builds: ['inflight 93a4b936e4']
-          }
-        ]
-      })
+            builds: ['inflight 93a4b936e4'],
+          },
+        ],
+      }),
     ])
 
     expect(html).toContain('href="2026-11-23_132840/inflight/layout.html"')
@@ -60,10 +59,10 @@ describe('renderRunIndex', () => {
             folder: '2026-11-23_111700',
             report: false,
             gallery: false,
-            builds: []
-          }
-        ]
-      })
+            builds: [],
+          },
+        ],
+      }),
     ])
 
     expect(html).not.toContain('2026-11-23_111700')
@@ -77,16 +76,16 @@ describe('renderRunIndex', () => {
             folder: '2026-11-20_171106',
             report: true,
             gallery: false,
-            builds: []
+            builds: [],
           },
           {
             folder: '2026-11-20_171106/data',
             report: false,
             gallery: false,
-            builds: []
-          }
-        ]
-      })
+            builds: [],
+          },
+        ],
+      }),
     ])
 
     expect(html).not.toContain('2026-11-20_171106/data')

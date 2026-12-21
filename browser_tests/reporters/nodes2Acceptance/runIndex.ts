@@ -29,7 +29,7 @@ function pageItem({ folder, report, gallery, acceptance, builds }: RunPage) {
       : []),
     ...(gallery
       ? [`<a href="${escapeHtml(folder)}/layout.html">layout gallery</a>`]
-      : [])
+      : []),
   ]
   const tested = builds.length ? ` · ${escapeHtml(builds.join(', '))}` : ''
   return `<li><b>${escapeHtml(folder)}</b>: ${links.join(' · ')}${tested}</li>`

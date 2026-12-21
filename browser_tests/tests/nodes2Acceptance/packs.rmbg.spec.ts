@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   BLUE,
@@ -20,7 +20,7 @@ import {
   nodeValue,
   nodeGeometry,
   showEmptyGraphAtZoomOne,
-  uploadSolidImage
+  uploadSolidImage,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 const COMPARE_VIEW = 'AILab_ImageCompareView'
@@ -38,21 +38,21 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Image Compare View shows both run images (`executed` message) and moves the split to the pointer', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const imageA = await uploadSolidImage(
           comfyPage,
           comfyFiles,
           'n2a_rmbg_a.png',
           RED,
-          [512, 128]
+          [512, 128],
         )
         const imageB = await uploadSolidImage(
           comfyPage,
           comfyFiles,
           'n2a_rmbg_b.png',
           BLUE,
-          [512, 128]
+          [512, 128],
         )
         const id = await addPackNode(comfyPage, COMPARE_VIEW, [100, 80])
 
@@ -63,15 +63,15 @@ for (const renderer of PACK_RENDERERS) {
                 filename: imageA,
                 subfolder: '',
                 type: 'input',
-                slot: 1
+                slot: 1,
               },
               {
                 filename: imageB,
                 subfolder: '',
                 type: 'input',
-                slot: 2
-              }
-            ]
+                slot: 2,
+              },
+            ],
           }))
 
         const area = await nodeScreenRect(comfyPage, id)
@@ -79,11 +79,11 @@ for (const renderer of PACK_RENDERERS) {
         await expect(async () => {
           expect(
             await countColor(comfyPage, area, RED),
-            'image 1'
+            'image 1',
           ).toBeGreaterThan(5_000)
           expect(
             await countColor(comfyPage, area, BLUE),
-            'image 2'
+            'image 2',
           ).toBeGreaterThan(5_000)
         }).toPass({ timeout: 10_000 })
 
@@ -92,27 +92,27 @@ for (const renderer of PACK_RENDERERS) {
 
         await expect(async () => {
           const split = (await nodeValue(comfyPage, id, [
-            '_cmpSplitX'
+            '_cmpSplitX',
           ])) as number
           expect(split, 'split follows the pointer').toBeLessThan(0.4)
           const red = await countColor(comfyPage, area, RED)
           const blue = await countColor(comfyPage, area, BLUE)
           expect(red / (red + blue), 'share of image 1').toBeLessThan(0.4)
           expect(red, 'image 1 still shown left of the split').toBeGreaterThan(
-            500
+            500,
           )
         }).toPass({ timeout: 10_000 })
         await expectSplitColors(comfyPage, hover, RED, BLUE)
       })
 
       test('COLORCODE swatch shows its color and opens the color picker on click', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'AILab_ColorToMask',
           [100, 100],
-          [320, 180]
+          [320, 180],
         )
         await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
@@ -122,24 +122,24 @@ for (const renderer of PACK_RENDERERS) {
         const area = await nodeScreenRect(comfyPage, id)
         await expect
           .poll(() => countColor(comfyPage, area, MAGENTA, 30), {
-            message: 'swatch pixels'
+            message: 'swatch pixels',
           })
           .toBeGreaterThan(1_500)
 
         const {
-          size: [width]
+          size: [width],
         } = await nodeGeometry(comfyPage, id)
         const swatch = await legacyWidgetPoint(
           comfyPage,
           id,
           'mask_color',
           width / 2,
-          11
+          11,
         )
         await comfyPage.page.mouse.click(swatch.x, swatch.y)
 
         await expect(comfyPage.page.locator('.ailab-cp-panel')).toBeVisible()
       })
-    }
+    },
   )
 }

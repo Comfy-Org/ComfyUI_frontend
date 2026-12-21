@@ -8,11 +8,11 @@ import {
   fetchHistoryPage,
   fetchJobAssets,
   fetchJobDetail,
-  fetchQueue
+  fetchQueue,
 } from './fetchJobs'
 import {
   clearJobsAuthBackoff,
-  JobsAuthSuppressedError
+  JobsAuthSuppressedError,
 } from './jobsAuthBackoff'
 import type { RawJobListItem, JobsListResponse } from './jobTypes'
 
@@ -25,20 +25,20 @@ function loggedText(spy: { mock: { calls: unknown[][] } }): string {
 function createMockJob(
   id: string,
   status: RawJobListItem['status'] = 'completed',
-  overrides: Partial<RawJobListItem> = {}
+  overrides: Partial<RawJobListItem> = {},
 ): RawJobListItem {
   return {
     id,
     status,
     create_time: Date.now(),
-    ...overrides
+    ...overrides,
   }
 }
 
 function createMockResponse(
   jobs: RawJobListItem[],
   total: number = jobs.length,
-  pagination: Partial<JobsListResponse['pagination']> = {}
+  pagination: Partial<JobsListResponse['pagination']> = {},
 ): JobsListResponse {
   return {
     jobs,
@@ -46,8 +46,8 @@ function createMockResponse(
       offset: pagination.offset ?? 0,
       limit: pagination.limit ?? 200,
       total,
-      has_more: pagination.has_more ?? false
-    }
+      has_more: pagination.has_more ?? false,
+    },
   }
 }
 
@@ -66,8 +66,8 @@ describe('fetchJobs', () => {
           status,
           text: () =>
             Promise.resolve(
-              JSON.stringify({ message: 'workspace membership not found' })
-            )
+              JSON.stringify({ message: 'workspace membership not found' }),
+            ),
         })
 
         for (let i = 0; i < 4; i++) await fetchHistory(mockFetch)
@@ -76,7 +76,7 @@ describe('fetchJobs', () => {
         expect(errorSpy).toHaveBeenCalledTimes(1)
         expect(loggedText(errorSpy)).toContain(String(status))
         expect(loggedText(errorSpy)).toContain('workspace membership not found')
-      }
+      },
     )
 
     it('logs the raw text (truncated at 200 chars) when the body is not JSON', async () => {
@@ -87,7 +87,7 @@ describe('fetchJobs', () => {
         ok: false,
         status: 403,
         statusText: 'Forbidden',
-        text: () => Promise.resolve(head + sentinel)
+        text: () => Promise.resolve(head + sentinel),
       })
 
       await fetchHistory(mockFetch)
@@ -103,7 +103,7 @@ describe('fetchJobs', () => {
         ok: false,
         status: 401,
         statusText: 'Unauthorized',
-        text: () => Promise.resolve('')
+        text: () => Promise.resolve(''),
       })
 
       await fetchHistory(mockFetch)
@@ -115,14 +115,15 @@ describe('fetchJobs', () => {
       const failing = vi.fn().mockResolvedValue({
         ok: false,
         status: 401,
-        text: () => Promise.resolve('')
+        text: () => Promise.resolve(''),
       })
       await fetchHistory(failing)
       clearJobsAuthBackoff()
 
       const ok = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(createMockResponse([createMockJob('job1')]))
+        json: () =>
+          Promise.resolve(createMockResponse([createMockJob('job1')])),
       })
       const result = await fetchHistory(ok)
 
@@ -133,7 +134,7 @@ describe('fetchJobs', () => {
     const serverError = {
       ok: false,
       status: 500,
-      text: () => Promise.resolve('boom')
+      text: () => Promise.resolve('boom'),
     }
     const networkError = new TypeError('Failed to fetch')
 
@@ -141,7 +142,7 @@ describe('fetchJobs', () => {
       { status: 401, failure: '5xx' },
       { status: 401, failure: 'network error' },
       { status: 403, failure: '5xx' },
-      { status: 403, failure: 'network error' }
+      { status: 403, failure: 'network error' },
     ] as const)(
       'ends an auth $status episode when a probe hits a $failure, logging every later failure',
       async ({ status, failure }) => {
@@ -149,7 +150,7 @@ describe('fetchJobs', () => {
         const authFailure = {
           ok: false,
           status,
-          text: () => Promise.resolve('')
+          text: () => Promise.resolve(''),
         }
         const mockFetch = vi.fn().mockResolvedValueOnce(authFailure)
         if (failure === '5xx') mockFetch.mockResolvedValue(serverError)
@@ -162,7 +163,7 @@ describe('fetchJobs', () => {
         for (let i = 0; i < 3; i++) await fetchHistory(mockFetch)
         expect(mockFetch).toHaveBeenCalledTimes(5)
         expect(errorSpy).toHaveBeenCalledTimes(5)
-      }
+      },
     )
   })
 
@@ -171,12 +172,12 @@ describe('fetchJobs', () => {
       vi.fn().mockResolvedValue({
         ok: false,
         status: 401,
-        text: () => Promise.resolve('')
+        text: () => Promise.resolve(''),
       })
 
     it('rejects the opening auth failure with its status', async () => {
       await expect(
-        fetchQueue(unauthorized(), { throwOnError: true })
+        fetchQueue(unauthorized(), { throwOnError: true }),
       ).rejects.toThrow('401')
     })
 
@@ -186,10 +187,10 @@ describe('fetchJobs', () => {
       await fetchQueue(mockFetch, { throwOnError: true }).catch(() => {})
 
       await expect(
-        fetchHistory(mockFetch, 64, 0, { throwOnError: true })
+        fetchHistory(mockFetch, 64, 0, { throwOnError: true }),
       ).rejects.toBeInstanceOf(JobsAuthSuppressedError)
       await expect(fetchHeldJobs(mockFetch)).rejects.toBeInstanceOf(
-        JobsAuthSuppressedError
+        JobsAuthSuppressedError,
       )
       expect(mockFetch).toHaveBeenCalledOnce()
       expect(errorSpy).not.toHaveBeenCalled()
@@ -200,7 +201,7 @@ describe('fetchJobs', () => {
 
       const results = await Promise.allSettled([
         fetchQueue(mockFetch, { throwOnError: true }),
-        fetchHistory(mockFetch, 64, 0, { throwOnError: true })
+        fetchHistory(mockFetch, 64, 0, { throwOnError: true }),
       ])
 
       expect(mockFetch).toHaveBeenCalledTimes(2)
@@ -208,8 +209,8 @@ describe('fetchJobs', () => {
         results.map(
           (r) =>
             r.status === 'rejected' &&
-            r.reason instanceof JobsAuthSuppressedError
-        )
+            r.reason instanceof JobsAuthSuppressedError,
+        ),
       ).toEqual([false, true])
     })
   })
@@ -220,7 +221,7 @@ describe('fetchJobs', () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 500,
-        text: () => Promise.resolve('internal error')
+        text: () => Promise.resolve('internal error'),
       })
 
       const first = await fetchHistory(mockFetch)
@@ -253,15 +254,15 @@ describe('fetchJobs', () => {
           Promise.resolve(
             createMockResponse([
               createMockJob('job1', 'completed'),
-              createMockJob('job2', 'completed')
-            ])
-          )
+              createMockJob('job2', 'completed'),
+            ]),
+          ),
       })
 
       const result = await fetchHistory(mockFetch)
 
       expect(mockFetch).toHaveBeenCalledWith(
-        '/jobs?status=completed,failed,cancelled&limit=200&offset=0'
+        '/jobs?status=completed,failed,cancelled&limit=200&offset=0',
       )
       expect(result).toHaveLength(2)
       expect(result[0].id).toBe('job1')
@@ -277,11 +278,11 @@ describe('fetchJobs', () => {
               [
                 createMockJob('job1', 'completed'),
                 createMockJob('job2', 'completed'),
-                createMockJob('job3', 'completed')
+                createMockJob('job3', 'completed'),
               ],
-              3
-            )
-          )
+              3,
+            ),
+          ),
       })
 
       const result = await fetchHistory(mockFetch)
@@ -300,19 +301,19 @@ describe('fetchJobs', () => {
             createMockResponse(
               [
                 createMockJob('job4', 'completed'),
-                createMockJob('job5', 'completed')
+                createMockJob('job5', 'completed'),
               ],
               10, // total of 10 jobs
-              { offset: 5 }
-            )
-          )
+              { offset: 5 },
+            ),
+          ),
       })
 
       // Fetch page 2 (offset=5)
       const result = await fetchHistory(mockFetch, 200, 5)
 
       expect(mockFetch).toHaveBeenCalledWith(
-        '/jobs?status=completed,failed,cancelled&limit=200&offset=5'
+        '/jobs?status=completed,failed,cancelled&limit=200&offset=5',
       )
       // Priority base is total - offset = 10 - 5 = 5
       expect(result[0].priority).toBe(5) // (total - offset) - 0
@@ -325,9 +326,9 @@ describe('fetchJobs', () => {
         json: () =>
           Promise.resolve(
             createMockResponse([
-              createMockJob('job1', 'completed', { priority: 999 })
-            ])
-          )
+              createMockJob('job1', 'completed', { priority: 999 }),
+            ]),
+          ),
       })
 
       const result = await fetchHistory(mockFetch)
@@ -346,7 +347,7 @@ describe('fetchJobs', () => {
     it('returns empty array on non-ok response', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: false,
-        status: 500
+        status: 500,
       })
 
       const result = await fetchHistory(mockFetch)
@@ -366,19 +367,19 @@ describe('fetchJobs', () => {
                   subfolder: '',
                   type: 'output',
                   nodeId: '1',
-                  mediaType: 'images'
-                }
+                  mediaType: 'images',
+                },
               }),
               createMockJob('text-job', 'completed', {
                 preview_output: {
                   content: 'some generated text',
                   nodeId: '5',
-                  mediaType: 'text'
-                }
+                  mediaType: 'text',
+                },
               }),
-              createMockJob('no-preview-job', 'completed')
-            ])
-          )
+              createMockJob('no-preview-job', 'completed'),
+            ]),
+          ),
       })
 
       const result = await fetchHistory(mockFetch)
@@ -400,11 +401,11 @@ describe('fetchJobs', () => {
             details: 'ckpt_name: missing.safetensors',
             extra_info: {
               input_name: 'ckpt_name',
-              received_value: 'missing.safetensors'
-            }
-          }
-        ]
-      }
+              received_value: 'missing.safetensors',
+            },
+          },
+        ],
+      },
     }
     const rawComfyNodeErrors = {
       '4': {
@@ -415,22 +416,22 @@ describe('fetchJobs', () => {
             type: 'value_not_in_list',
             message: 'Value not in list',
             details: 'image',
-            extra_info: { input_name: 'image', received_value: ['a.png'] }
-          }
-        ]
-      }
+            extra_info: { input_name: 'image', received_value: ['a.png'] },
+          },
+        ],
+      },
     }
 
     it.for([
       {
         name: 'keeps node errors in the contract shape',
         nodeErrors: contractNodeErrors,
-        expected: contractNodeErrors
+        expected: contractNodeErrors,
       },
       {
         name: 'keeps a node whose errors are outside the contract shape, without those errors',
         nodeErrors: rawComfyNodeErrors,
-        expected: { '4': { ...rawComfyNodeErrors['4'], errors: [] } }
+        expected: { '4': { ...rawComfyNodeErrors['4'], errors: [] } },
       },
       {
         name: 'keeps a malformed node with its parts outside the contract emptied',
@@ -438,25 +439,25 @@ describe('fetchJobs', () => {
           ...contractNodeErrors,
           '7': {
             class_type: 'LoadImage',
-            errors: contractNodeErrors['4'].errors
+            errors: contractNodeErrors['4'].errors,
           },
-          '8': null
+          '8': null,
         },
         expected: {
           ...contractNodeErrors,
           '7': {
             class_type: 'LoadImage',
             dependent_outputs: [],
-            errors: contractNodeErrors['4'].errors
+            errors: contractNodeErrors['4'].errors,
           },
-          '8': { class_type: '', dependent_outputs: [], errors: [] }
-        }
+          '8': { class_type: '', dependent_outputs: [], errors: [] },
+        },
       },
       {
         name: 'drops node errors that are not a node map and keeps the job',
         nodeErrors: ['not', 'a', 'map'],
-        expected: undefined
-      }
+        expected: undefined,
+      },
     ])('$name', async ({ nodeErrors, expected }) => {
       const failedJob = {
         ...createMockJob('job1', 'failed'),
@@ -466,14 +467,14 @@ describe('fetchJobs', () => {
           exception_message: 'Prompt outputs failed validation',
           exception_type: 'ValidationError',
           traceback: [],
-          node_errors: nodeErrors
-        }
+          node_errors: nodeErrors,
+        },
       }
       const mockFetch = vi.fn<JobsFetchApi>().mockResolvedValue(
         Response.json({
           ...createMockResponse([createMockJob('job2', 'completed')]),
-          jobs: [failedJob, createMockJob('job2', 'completed')]
-        })
+          jobs: [failedJob, createMockJob('job2', 'completed')],
+        }),
       )
 
       const result = await fetchHistory(mockFetch)
@@ -481,7 +482,7 @@ describe('fetchJobs', () => {
       expect(result.map((job) => job.id)).toEqual(['job1', 'job2'])
       expect(result[0].execution_error).toMatchObject({
         exception_type: 'ValidationError',
-        exception_message: 'Prompt outputs failed validation'
+        exception_message: 'Prompt outputs failed validation',
       })
       expect(result[0].execution_error?.node_errors).toEqual(expected)
     })
@@ -494,18 +495,18 @@ describe('fetchJobs', () => {
             createMockResponse(
               [
                 createMockJob('job4', 'completed'),
-                createMockJob('job5', 'completed')
+                createMockJob('job5', 'completed'),
               ],
               10,
-              { offset: 5, limit: 2, has_more: true }
-            )
-          )
+              { offset: 5, limit: 2, has_more: true },
+            ),
+          ),
       })
 
       const result = await fetchHistoryPage(mockFetch, 2, 5)
 
       expect(mockFetch).toHaveBeenCalledWith(
-        '/jobs?status=completed,failed,cancelled&limit=2&offset=5'
+        '/jobs?status=completed,failed,cancelled&limit=2&offset=5',
       )
       expect(result.jobs).toHaveLength(2)
       expect(result.offset).toBe(5)
@@ -523,26 +524,26 @@ describe('fetchJobs', () => {
         list: 'history',
         fetchList: (fetchApi: JobsFetchApi) =>
           fetchHistory(fetchApi, 200, 0, { cappedTotal: true }),
-        url: '/jobs?status=completed,failed,cancelled&limit=200&offset=0&capped_total=true'
+        url: '/jobs?status=completed,failed,cancelled&limit=200&offset=0&capped_total=true',
       },
       {
         list: 'queue',
         fetchList: (fetchApi: JobsFetchApi) =>
           fetchQueue(fetchApi, { cappedTotal: true }),
-        url: '/jobs?status=in_progress,pending&limit=200&offset=0&capped_total=true'
-      }
+        url: '/jobs?status=in_progress,pending&limit=200&offset=0&capped_total=true',
+      },
     ])(
       'asks for a capped total on the $list list',
       async ({ fetchList, url }) => {
         const mockFetch = vi.fn().mockResolvedValue({
           ok: true,
-          json: () => Promise.resolve(createMockResponse([]))
+          json: () => Promise.resolve(createMockResponse([])),
         })
 
         await fetchList(mockFetch)
 
         expect(mockFetch).toHaveBeenCalledWith(url)
-      }
+      },
     )
 
     it('keeps history pages in order when the total is capped', async () => {
@@ -555,9 +556,9 @@ describe('fetchJobs', () => {
               createMockResponse(
                 [createMockJob('newest'), createMockJob('second')],
                 10_000,
-                { offset: 0, limit: 2, has_more: true }
-              )
-            )
+                { offset: 0, limit: 2, has_more: true },
+              ),
+            ),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -566,20 +567,20 @@ describe('fetchJobs', () => {
               createMockResponse(
                 [createMockJob('third'), createMockJob('fourth')],
                 10_000,
-                { offset: 2, limit: 2, has_more: true }
-              )
-            )
+                { offset: 2, limit: 2, has_more: true },
+              ),
+            ),
         })
 
       const firstPage = await fetchHistoryPage(mockFetch, 2, 0, {
-        cappedTotal: true
+        cappedTotal: true,
       })
       const secondPage = await fetchHistoryPage(mockFetch, 2, 2, {
-        cappedTotal: true
+        cappedTotal: true,
       })
 
       expect(
-        [...firstPage.jobs, ...secondPage.jobs].map((job) => job.priority)
+        [...firstPage.jobs, ...secondPage.jobs].map((job) => job.priority),
       ).toEqual([10_000, 9_999, 9_998, 9_997])
       expect(secondPage.hasMore).toBe(true)
     })
@@ -592,29 +593,29 @@ describe('fetchJobs', () => {
         budget: {
           scope_kind: 'workspace',
           resets_at: '2026-12-31T00:00:00Z',
-          set_by: 'owner'
+          set_by: 'owner',
         },
-        can_resume: true
+        can_resume: true,
       }
       const heldJobs = Array.from({ length: 150 }, (_, index) =>
         createMockJob(`held${index}`, 'held_budget', {
-          budget_hold: budgetHold
-        })
+          budget_hold: budgetHold,
+        }),
       )
       const mockFetch = vi.fn(() =>
         Promise.resolve(
-          new Response(JSON.stringify(createMockResponse(heldJobs)))
-        )
+          new Response(JSON.stringify(createMockResponse(heldJobs))),
+        ),
       )
 
       const result = await fetchHeldJobs(mockFetch)
 
       expect(mockFetch.mock.calls).toEqual([
-        ['/jobs?status=held_budget&limit=200&offset=0']
+        ['/jobs?status=held_budget&limit=200&offset=0'],
       ])
       expect(result).toHaveLength(150)
       expect(result[0]).toEqual(
-        expect.objectContaining({ id: 'held0', budget_hold: budgetHold })
+        expect.objectContaining({ id: 'held0', budget_hold: budgetHold }),
       )
     })
 
@@ -634,15 +635,15 @@ describe('fetchJobs', () => {
             createMockResponse([
               createMockJob('running1', 'in_progress'),
               createMockJob('pending1', 'pending'),
-              createMockJob('pending2', 'pending')
-            ])
-          )
+              createMockJob('pending2', 'pending'),
+            ]),
+          ),
       })
 
       const result = await fetchQueue(mockFetch)
 
       expect(mockFetch).toHaveBeenCalledWith(
-        '/jobs?status=in_progress,pending&limit=200&offset=0'
+        '/jobs?status=in_progress,pending&limit=200&offset=0',
       )
       expect(result.Running).toHaveLength(1)
       expect(result.Pending).toHaveLength(2)
@@ -657,9 +658,9 @@ describe('fetchJobs', () => {
           Promise.resolve(
             createMockResponse([
               createMockJob('running1', 'in_progress'),
-              createMockJob('pending1', 'pending')
-            ])
-          )
+              createMockJob('pending1', 'pending'),
+            ]),
+          ),
       })
 
       const result = await fetchQueue(mockFetch)
@@ -669,7 +670,7 @@ describe('fetchJobs', () => {
       expect(result.Pending[0].priority).toBeGreaterThan(1_000_000)
       // Pending should have higher priority than running
       expect(result.Pending[0].priority).toBeGreaterThan(
-        result.Running[0].priority
+        result.Running[0].priority,
       )
     })
 
@@ -678,14 +679,14 @@ describe('fetchJobs', () => {
         ok: true,
         json: () =>
           Promise.resolve(
-            createMockResponse([createMockJob('pending1', 'pending')])
-          )
+            createMockResponse([createMockJob('pending1', 'pending')]),
+          ),
       })
 
       await fetchQueue(mockFetch)
 
       expect(mockFetch.mock.calls).toEqual([
-        ['/jobs?status=in_progress,pending&limit=200&offset=0']
+        ['/jobs?status=in_progress,pending&limit=200&offset=0'],
       ])
     })
 
@@ -701,7 +702,7 @@ describe('fetchJobs', () => {
       const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 500 })
 
       await expect(
-        fetchQueue(mockFetch, { throwOnError: true })
+        fetchQueue(mockFetch, { throwOnError: true }),
       ).rejects.toThrow('Failed to fetch jobs: 500')
     })
 
@@ -710,14 +711,14 @@ describe('fetchJobs', () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: false,
         status: 401,
-        text: () => Promise.resolve('workspace membership not found')
+        text: () => Promise.resolve('workspace membership not found'),
       })
 
       const first = fetchQueue(mockFetch, { throwOnError: true })
       await expect(first).rejects.toThrow('workspace membership not found')
       await expect(first).rejects.not.toBeInstanceOf(JobsAuthSuppressedError)
       await expect(
-        fetchQueue(mockFetch, { throwOnError: true })
+        fetchQueue(mockFetch, { throwOnError: true }),
       ).rejects.toBeInstanceOf(JobsAuthSuppressedError)
 
       expect(mockFetch).toHaveBeenCalledTimes(1)
@@ -732,19 +733,19 @@ describe('fetchJobs', () => {
         workflow: { extra_data: { extra_pnginfo: { workflow: {} } } },
         outputs: {
           '1': {
-            images: [{ filename: 'test.png', subfolder: '', type: 'output' }]
-          }
-        }
+            images: [{ filename: 'test.png', subfolder: '', type: 'output' }],
+          },
+        },
       }
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(jobDetail)
+        json: () => Promise.resolve(jobDetail),
       })
 
       const result = await fetchJobDetail(mockFetch, 'job1')
 
       expect(mockFetch).toHaveBeenCalledWith('/jobs/job1', {
-        signal: undefined
+        signal: undefined,
       })
       expect(result?.id).toBe('job1')
       expect(result?.outputs).toBeDefined()
@@ -753,14 +754,14 @@ describe('fetchJobs', () => {
     it('passes the abort signal to the request', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(createMockJob('job1', 'completed'))
+        json: () => Promise.resolve(createMockJob('job1', 'completed')),
       })
       const controller = new AbortController()
 
       await fetchJobDetail(mockFetch, 'job1', controller.signal)
 
       expect(mockFetch).toHaveBeenCalledWith('/jobs/job1', {
-        signal: controller.signal
+        signal: controller.signal,
       })
     })
 
@@ -772,26 +773,26 @@ describe('fetchJobs', () => {
           node_type: 'KSampler',
           exception_message: 'boom',
           exception_type: 'RuntimeError',
-          traceback: null
-        }
+          traceback: null,
+        },
       }
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(jobDetail)
+        json: () => Promise.resolve(jobDetail),
       })
 
       const result = await fetchJobDetail(mockFetch, 'job1')
 
       expect(result?.execution_error).toMatchObject({
         exception_message: 'boom',
-        traceback: null
+        traceback: null,
       })
     })
 
     it('returns undefined for non-ok response', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: false,
-        status: 404
+        status: 404,
       })
 
       const result = await fetchJobDetail(mockFetch, 'nonexistent')
@@ -825,7 +826,7 @@ describe('fetchJobs', () => {
       last_node_id: 1,
       last_link_id: 0,
       nodes: [],
-      links: []
+      links: [],
     }
 
     it('extracts and validates workflow from nested structure', async () => {
@@ -834,10 +835,10 @@ describe('fetchJobs', () => {
         workflow: {
           extra_data: {
             extra_pnginfo: {
-              workflow: validWorkflow
-            }
-          }
-        }
+              workflow: validWorkflow,
+            },
+          },
+        },
       }
 
       const workflow = await extractWorkflow(jobDetail)
@@ -865,10 +866,10 @@ describe('fetchJobs', () => {
         workflow: {
           extra_data: {
             extra_pnginfo: {
-              workflow: { invalid: 'data' }
-            }
-          }
-        }
+              workflow: { invalid: 'data' },
+            },
+          },
+        },
       }
 
       const workflow = await extractWorkflow(jobDetail)
@@ -876,20 +877,20 @@ describe('fetchJobs', () => {
       expect(workflow).toBeUndefined()
       expect(console.warn).toHaveBeenCalledWith(
         '[extractWorkflow] Workflow validation failed:',
-        expect.any(String)
+        expect.any(String),
       )
     })
   })
 
   describe('extractApiPrompt', () => {
     const apiPrompt = {
-      '1': { class_type: 'KSampler', inputs: { seed: 1 } }
+      '1': { class_type: 'KSampler', inputs: { seed: 1 } },
     }
 
     it('extracts the stored API graph when no workflow is embedded', () => {
       const jobDetail = {
         ...createMockJob('job1', 'completed'),
-        workflow: { prompt: apiPrompt }
+        workflow: { prompt: apiPrompt },
       }
 
       expect(extractApiPrompt(jobDetail)).toEqual(apiPrompt)
@@ -907,11 +908,11 @@ describe('fetchJobs', () => {
                 last_node_id: 1,
                 last_link_id: 0,
                 nodes: [],
-                links: []
-              }
-            }
-          }
-        }
+                links: [],
+              },
+            },
+          },
+        },
       }
 
       expect(extractApiPrompt(jobDetail)).toBeUndefined()
@@ -922,8 +923,8 @@ describe('fetchJobs', () => {
         ...createMockJob('job1', 'completed'),
         workflow: {
           prompt: apiPrompt,
-          extra_data: { extra_pnginfo: { workflow: '' } }
-        }
+          extra_data: { extra_pnginfo: { workflow: '' } },
+        },
       }
 
       expect(extractApiPrompt(jobDetail)).toBeUndefined()
@@ -944,16 +945,16 @@ describe('fetchJobs', () => {
         ...createMockJob('job1', 'completed'),
         workflow: {
           prompt: apiPrompt,
-          extra_data: { extra_pnginfo: null }
-        }
+          extra_data: { extra_pnginfo: null },
+        },
       }
 
       expect(extractApiPrompt(jobDetail)).toEqual(apiPrompt)
       expect(
         extractApiPrompt({
           ...createMockJob('job2', 'completed'),
-          workflow: { prompt: apiPrompt, extra_data: null }
-        })
+          workflow: { prompt: apiPrompt, extra_data: null },
+        }),
       ).toEqual(apiPrompt)
     })
   })
@@ -963,7 +964,7 @@ describe('fetchJobs', () => {
       '1': {
         class_type: 'CheckpointLoaderSimple',
         inputs: { ckpt_name: 'v1-5-pruned-emaonly.ckpt' },
-        _meta: { title: 'Load Checkpoint' }
+        _meta: { title: 'Load Checkpoint' },
       },
       '2': {
         class_type: 'KSampler',
@@ -977,15 +978,15 @@ describe('fetchJobs', () => {
           model: ['1', 0],
           positive: ['1', 1],
           negative: ['1', 1],
-          latent_image: ['1', 2]
+          latent_image: ['1', 2],
         },
-        _meta: { title: 'KSampler' }
+        _meta: { title: 'KSampler' },
       },
       '3': {
         class_type: 'SaveImage',
         inputs: { filename_prefix: 'ComfyUI', images: ['2', 0] },
-        _meta: { title: 'Save Image' }
-      }
+        _meta: { title: 'Save Image' },
+      },
     }
 
     function pm1150JobDetailJson() {
@@ -998,20 +999,20 @@ describe('fetchJobs', () => {
               {
                 filename: 'agent_job_output.png',
                 subfolder: '',
-                type: 'output'
-              }
-            ]
-          }
+                type: 'output',
+              },
+            ],
+          },
         },
         // No `extra_data` key at all — the fallback path this fixture covers.
-        workflow: { prompt: PM_1150_API_PROMPT }
+        workflow: { prompt: PM_1150_API_PROMPT },
       }
     }
 
     it('parses workflow.prompt through the real zJobDetail schema and extracts it', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(pm1150JobDetailJson())
+        json: () => Promise.resolve(pm1150JobDetailJson()),
       })
 
       const jobDetail = await fetchJobDetail(mockFetch, PM_1150_JOB_ID)
@@ -1025,7 +1026,7 @@ describe('fetchJobs', () => {
       jobId: string,
       assets: Record<string, unknown>[],
       hasMore = false,
-      offset = 0
+      offset = 0,
     ) {
       return {
         job_id: jobId,
@@ -1034,8 +1035,8 @@ describe('fetchJobs', () => {
           offset,
           limit: 500,
           total: assets.length,
-          has_more: hasMore
-        }
+          has_more: hasMore,
+        },
       }
     }
 
@@ -1055,16 +1056,16 @@ describe('fetchJobs', () => {
                 node_id: '9',
                 output_key: 'images',
                 output_index: 0,
-                created_at: '2025-01-01T00:00:00.000Z'
-              }
-            ])
-          )
+                created_at: '2025-01-01T00:00:00.000Z',
+              },
+            ]),
+          ),
       })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
 
       expect(mockFetch).toHaveBeenCalledWith(
-        '/jobs/job1/assets?limit=500&offset=0'
+        '/jobs/job1/assets?limit=500&offset=0',
       )
       expect(assets).toHaveLength(1)
       expect(assets[0].id).toBe('asset-1')
@@ -1085,10 +1086,10 @@ describe('fetchJobs', () => {
                 node_id: null,
                 output_key: null,
                 output_index: null,
-                created_at: '2025-01-01T00:00:00.000Z'
-              }
-            ])
-          )
+                created_at: '2025-01-01T00:00:00.000Z',
+              },
+            ]),
+          ),
       })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
@@ -1111,10 +1112,10 @@ describe('fetchJobs', () => {
                 preview_url: null,
                 mime_type: null,
                 size: null,
-                created_at: null
-              }
-            ])
-          )
+                created_at: null,
+              },
+            ]),
+          ),
       })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
@@ -1135,9 +1136,9 @@ describe('fetchJobs', () => {
                 'job1',
                 [{ id: 'a1', name: 'a.png', created_at: 't' }],
                 true,
-                0
-              )
-            )
+                0,
+              ),
+            ),
         })
         .mockResolvedValueOnce({
           ok: true,
@@ -1147,9 +1148,9 @@ describe('fetchJobs', () => {
                 'job1',
                 [{ id: 'a2', name: 'b.png', created_at: 't' }],
                 false,
-                1
-              )
-            )
+                1,
+              ),
+            ),
         })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
@@ -1157,7 +1158,7 @@ describe('fetchJobs', () => {
       expect(mockFetch).toHaveBeenCalledTimes(2)
       expect(mockFetch).toHaveBeenNthCalledWith(
         2,
-        '/jobs/job1/assets?limit=500&offset=1'
+        '/jobs/job1/assets?limit=500&offset=1',
       )
       expect(assets.map((a) => a.id)).toEqual(['a1', 'a2'])
       expect(complete).toBe(true)
@@ -1179,8 +1180,8 @@ describe('fetchJobs', () => {
         json: () =>
           Promise.resolve({
             assets: [{ id: 'asset-1', name: 'a.png' }],
-            pagination: { total: 1, has_more: false }
-          })
+            pagination: { total: 1, has_more: false },
+          }),
       })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
@@ -1194,8 +1195,8 @@ describe('fetchJobs', () => {
         ok: true,
         json: () =>
           Promise.resolve({
-            assets: [{ id: 'asset-1', name: 'a.png', created_at: 't' }]
-          })
+            assets: [{ id: 'asset-1', name: 'a.png', created_at: 't' }],
+          }),
       })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
@@ -1217,7 +1218,7 @@ describe('fetchJobs', () => {
     it('stops at the page cap when the server always reports has_more', async () => {
       const mockFetch = vi.fn().mockImplementation((url: string) => {
         const offset = Number(
-          new URL(url, 'http://x').searchParams.get('offset')
+          new URL(url, 'http://x').searchParams.get('offset'),
         )
         return Promise.resolve({
           ok: true,
@@ -1227,9 +1228,9 @@ describe('fetchJobs', () => {
                 'job1',
                 [{ id: `a${offset}`, name: `${offset}.png`, created_at: 't' }],
                 true,
-                offset
-              )
-            )
+                offset,
+              ),
+            ),
         })
       })
 
@@ -1239,7 +1240,7 @@ describe('fetchJobs', () => {
       expect(assets).toHaveLength(20)
       expect(complete).toBe(false)
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('20-page cap')
+        expect.stringContaining('20-page cap'),
       )
     })
 
@@ -1254,9 +1255,9 @@ describe('fetchJobs', () => {
                 'job1',
                 [{ id: 'a1', name: 'a.png', created_at: 't' }],
                 true,
-                0
-              )
-            )
+                0,
+              ),
+            ),
         })
         .mockResolvedValueOnce({ ok: false, status: 503 })
 
@@ -1269,7 +1270,7 @@ describe('fetchJobs', () => {
     it('warns when has_more is true but the page is empty', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
-        json: () => Promise.resolve(createAssetsResponse('job1', [], true, 0))
+        json: () => Promise.resolve(createAssetsResponse('job1', [], true, 0)),
       })
 
       const { assets, complete } = await fetchJobAssets(mockFetch, 'job1')
@@ -1278,7 +1279,7 @@ describe('fetchJobs', () => {
       expect(complete).toBe(false)
       expect(mockFetch).toHaveBeenCalledTimes(1)
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('has_more with an empty page')
+        expect.stringContaining('has_more with an empty page'),
       )
     })
   })

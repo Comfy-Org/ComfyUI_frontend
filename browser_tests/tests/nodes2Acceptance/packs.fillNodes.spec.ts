@@ -1,9 +1,9 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { COMPAT_PACK_INSTALLED } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 import type { Rgb } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   BLUE,
@@ -20,11 +20,11 @@ import {
   showEmptyGraphAtZoomOne,
   tetrisPiecePixels,
   uploadSolidImage,
-  widgetState
+  widgetState,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   clickButtonWidget,
-  nodeLocalRect
+  nodeLocalRect,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 import {
   BLACK,
@@ -39,9 +39,8 @@ import {
   gradientStops,
   imageAdjusterInputs,
   moveHueSlider,
-  runImageAdjusters
+  runImageAdjusters,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.fillNodes'
-import { COMPAT_PACK_INSTALLED } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 for (const renderer of PACK_RENDERERS) {
   test.describe(
@@ -55,14 +54,14 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Gradient Image Generator draws its gradient preview', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'FL_GradGenerator', [200, 160])
         const bar = await gradientBarRect(comfyPage, id)
 
         await expect
           .poll(() => countColor(comfyPage, bar, RED, 60), {
-            message: 'red end of the gradient'
+            message: 'red end of the gradient',
           })
           .toBeGreaterThan(350)
         expect(await countColor(comfyPage, bar, GREEN, 60)).toBeGreaterThan(700)
@@ -70,7 +69,7 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Gradient Image Generator adds a stop on click and drops a picked stop on release', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'FL_GradGenerator', [200, 160])
         expect(await gradientStops(comfyPage, id)).toEqual([0, 0.5, 1])
@@ -79,7 +78,7 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.page.mouse.click(quarter.x, quarter.y)
         await expect
           .poll(() => gradientStops(comfyPage, id), {
-            message: 'click on the bar adds a stop'
+            message: 'click on the bar adds a stop',
           })
           .toEqual([0, 0.25, 0.5, 1])
 
@@ -90,85 +89,85 @@ for (const renderer of PACK_RENDERERS) {
 
         expect(
           await gradientStops(comfyPage, id),
-          'released stop stays where it was dropped'
+          'released stop stays where it was dropped',
         ).toEqual([0, 0.25, 0.5, 1])
       })
 
       test('Bullet Hell draws its game field with the ship and enemies', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'FL_BulletHellGame',
           [150, 200],
-          [600, 400]
+          [600, 400],
         )
         await comfyPage.canvasOps.moveMouseToEmptyArea()
         const field = await nodeLocalRect(comfyPage, id, [23, 53, 554, 324])
 
         await expect
           .poll(() => countColor(comfyPage, field, BLACK, 8), {
-            message: 'black game field'
+            message: 'black game field',
           })
           .toBeGreaterThan(60_000)
         await expect
           .poll(() => countColor(comfyPage, field, RED, 40), {
-            message: 'red enemies'
+            message: 'red enemies',
           })
           .toBeGreaterThan(70)
         await expect
           .poll(() => countColor(comfyPage, field, [0, 255, 0], 40), {
-            message: 'lime ship'
+            message: 'lime ship',
           })
           .toBeGreaterThan(9)
       })
 
       test('Tetris draws its playfield with a falling piece', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'FL_TetrisGame',
           [300, 170],
-          [290, 450]
+          [290, 450],
         )
         const board = await nodeLocalRect(comfyPage, id, [10, 40, 204, 404])
         const interior = await nodeLocalRect(comfyPage, id, [14, 44, 196, 396])
         await expect
           .poll(() => tetrisPiecePixels(comfyPage, interior), {
-            message: 'colored falling piece inside the playfield'
+            message: 'colored falling piece inside the playfield',
           })
           .toBeGreaterThan(100)
 
         await expect
           .poll(() => countColor(comfyPage, board, BLACK, 8), {
-            message: 'black playfield'
+            message: 'black playfield',
           })
           .toBeGreaterThan(25_000)
         await expect
           .poll(
             async () =>
               (await countColor(comfyPage, board, [255, 255, 255], 8)) > 800,
-            { message: 'white board border' }
+            { message: 'white board border' },
           )
           .toBe(true)
       })
 
       test('Image Adjuster hides its original inputs', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'FL_ImageAdjuster',
           [200, 160],
-          [300, 420]
+          [300, 420],
         )
         await expectImageAdjusterInputsHidden(comfyPage, id)
       })
 
       test('Image Adjuster shows its adjusted output as the node preview', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const previewPixels = 10_000
         const hueRedToGreen = 85
@@ -177,29 +176,29 @@ for (const renderer of PACK_RENDERERS) {
           comfyFiles,
           'fl_image_adjuster.png',
           RED,
-          [128, 128]
+          [128, 128],
         )
         const loadId = await addPackNode(comfyPage, 'LoadImage', [-200, 160])
         const id = await addPackNode(
           comfyPage,
           'FL_ImageAdjuster',
           [200, 160],
-          [300, 420]
+          [300, 420],
         )
         expect(
           await countColor(
             comfyPage,
             await nodeScreenRect(comfyPage, id),
-            GREEN
+            GREEN,
           ),
-          'no green preview before the run'
+          'no green preview before the run',
         ).toBeLessThan(previewPixels)
 
         await runImageAdjusters(
           comfyPage,
           loadId,
           filename,
-          new Map([[id, hueRedToGreen]])
+          new Map([[id, hueRedToGreen]]),
         )
 
         await expect
@@ -208,8 +207,8 @@ for (const renderer of PACK_RENDERERS) {
               countColor(comfyPage, await nodeScreenRect(comfyPage, id), GREEN),
             {
               message: 'the red input shown hue-shifted to green',
-              timeout: 60_000
-            }
+              timeout: 60_000,
+            },
           )
           .toBeGreaterThan(previewPixels)
       })
@@ -221,31 +220,31 @@ for (const renderer of PACK_RENDERERS) {
 
           test('each adjuster shows the image it made, not the last one that ran', async ({
             comfyPage,
-            comfyFiles
+            comfyFiles,
           }) => {
             const filename = await uploadSolidImage(
               comfyPage,
               comfyFiles,
               'fl_image_adjuster_pair.png',
               RED,
-              [128, 128]
+              [128, 128],
             )
             const loadId = await addPackNode(
               comfyPage,
               'LoadImage',
-              [-200, 160]
+              [-200, 160],
             )
             const greenId = await addPackNode(
               comfyPage,
               IMAGE_ADJUSTER_STAND_IN,
               [200, 60],
-              [300, 420]
+              [300, 420],
             )
             const redId = await addPackNode(
               comfyPage,
               IMAGE_ADJUSTER_STAND_IN,
               [560, 60],
-              [300, 420]
+              [300, 420],
             )
 
             await runImageAdjusters(
@@ -254,8 +253,8 @@ for (const renderer of PACK_RENDERERS) {
               filename,
               new Map([
                 [greenId, hueRedToGreen],
-                [redId, 0]
-              ])
+                [redId, 0],
+              ]),
             )
 
             const pixels = async (id: NodeId, rgb: Rgb) =>
@@ -263,12 +262,12 @@ for (const renderer of PACK_RENDERERS) {
             await expect
               .poll(() => pixels(greenId, GREEN), {
                 message: 'the hue-shifted adjuster shows green',
-                timeout: 60_000
+                timeout: 60_000,
               })
               .toBeGreaterThan(previewPixels)
             await expect
               .poll(() => pixels(redId, RED), {
-                message: 'the unshifted adjuster shows red'
+                message: 'the unshifted adjuster shows red',
               })
               .toBeGreaterThan(previewPixels)
             expect(await pixels(greenId, RED)).toBeLessThan(previewPixels)
@@ -276,11 +275,11 @@ for (const renderer of PACK_RENDERERS) {
           })
 
           test('preview listeners live only while an adjuster is in the graph', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const liveListeners = await countLiveListeners(
               comfyPage,
-              IMAGE_ADJUSTER_PREVIEW_EVENT
+              IMAGE_ADJUSTER_PREVIEW_EVENT,
             )
             await comfyPage.page.evaluate((type) => {
               if (!window.LiteGraph!.createNode(type))
@@ -292,7 +291,7 @@ for (const renderer of PACK_RENDERERS) {
               comfyPage,
               IMAGE_ADJUSTER_STAND_IN,
               [200, 160],
-              [300, 420]
+              [300, 420],
             )
             expect(await liveListeners()).toBe(1)
 
@@ -304,13 +303,13 @@ for (const renderer of PACK_RENDERERS) {
           })
 
           test('the Hue slider sets the hidden hue input and Reset clears every input', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const id = await addPackNode(
               comfyPage,
               IMAGE_ADJUSTER_STAND_IN,
               [200, 160],
-              [300, 420]
+              [300, 420],
             )
 
             await moveHueSlider(comfyPage, id)
@@ -318,7 +317,7 @@ for (const renderer of PACK_RENDERERS) {
               .poll(async () => (await imageAdjusterInputs(comfyPage, id)).hue)
               .not.toBe(0)
             expect(await widgetState(comfyPage, id, 'Hue', ['value'])).toBe(
-              (await imageAdjusterInputs(comfyPage, id)).hue
+              (await imageAdjusterInputs(comfyPage, id)).hue,
             )
 
             await clickButtonWidget(comfyPage, id, 'Reset')
@@ -329,22 +328,22 @@ for (const renderer of PACK_RENDERERS) {
                 saturation: 0,
                 brightness: 0,
                 contrast: 0,
-                sharpness: 0
+                sharpness: 0,
               })
           })
         })
 
       test('Save Images shows its folder tree and removes the folder picked in it', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'FL_SaveImages', [200, 120])
         await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
           node.widgets!.find(
-            (widget) => widget.name === 'folder_structure'
+            (widget) => widget.name === 'folder_structure',
           )!.value = JSON.stringify([
             { name: 'aaa', children: [] },
-            { name: 'bbb', children: [] }
+            { name: 'bbb', children: [] },
           ])
         }, id)
         await clickButtonWidget(comfyPage, id, 'Refresh Folder Structure')
@@ -353,7 +352,7 @@ for (const renderer of PACK_RENDERERS) {
 
         await expect
           .poll(() => countColor(comfyPage, panel, FOLDER_PANEL_GRAY, 3), {
-            message: 'folder tree panel drawn'
+            message: 'folder tree panel drawn',
           })
           .toBeGreaterThan(9_000)
 
@@ -365,6 +364,6 @@ for (const renderer of PACK_RENDERERS) {
           .poll(() => widgetState(comfyPage, id, 'folder_structure', ['value']))
           .toBe(JSON.stringify([{ name: 'aaa', children: [] }]))
       })
-    }
+    },
   )
 }

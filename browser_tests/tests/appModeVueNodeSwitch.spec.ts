@@ -1,7 +1,7 @@
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 
 async function enterBuilderExpectVueNodeSwitchPopup(comfyPage: ComfyPage) {
@@ -13,7 +13,7 @@ async function enterBuilderExpectVueNodeSwitchPopup(comfyPage: ComfyPage) {
 async function expectVueNodesEnabled(comfyPage: ComfyPage) {
   await expect
     .poll(() =>
-      comfyPage.settings.getSetting<boolean>('Comfy.VueNodes.Enabled')
+      comfyPage.settings.getSetting<boolean>('Comfy.VueNodes.Enabled'),
     )
     .toBe(true)
 }
@@ -27,7 +27,7 @@ test.describe(
     })
 
     test('Popup appears when entering builder; dismiss closes without persisting and shows again on a later entry', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { appMode } = comfyPage
 
@@ -40,8 +40,8 @@ test.describe(
       await expect
         .poll(() =>
           comfyPage.settings.getSetting<boolean>(
-            'Comfy.AppBuilder.VueNodeSwitchDismissed'
-          )
+            'Comfy.AppBuilder.VueNodeSwitchDismissed',
+          ),
         )
         .toBe(false)
 
@@ -55,7 +55,7 @@ test.describe(
     })
 
     test('"Don\'t show again" persists the dismissal and suppresses future popups', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const { appMode } = comfyPage
 
@@ -70,8 +70,8 @@ test.describe(
       await expect
         .poll(() =>
           comfyPage.settings.getSetting<boolean>(
-            'Comfy.AppBuilder.VueNodeSwitchDismissed'
-          )
+            'Comfy.AppBuilder.VueNodeSwitchDismissed',
+          ),
         )
         .toBe(true)
 
@@ -83,5 +83,5 @@ test.describe(
       await expectVueNodesEnabled(comfyPage)
       await expect(appMode.vueNodeSwitchPopup).toBeHidden()
     })
-  }
+  },
 )

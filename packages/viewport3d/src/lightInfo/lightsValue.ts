@@ -21,7 +21,7 @@ function toVec3(value: unknown, fallback: Vec3): Vec3 {
   return {
     x: num(v?.x, fallback.x),
     y: num(v?.y, fallback.y),
-    z: num(v?.z, fallback.z)
+    z: num(v?.z, fallback.z),
   }
 }
 
@@ -37,32 +37,32 @@ function toColor(value: unknown, fallback: string): string {
 
 function coneAngles(
   raw: Record<string, unknown>,
-  defaults: LightInfoEntry
+  defaults: LightInfoEntry,
 ): Pick<LightInfoEntry, 'innerConeAngle' | 'outerConeAngle'> {
   const outer = clamp(
     toFinite(raw.outerConeAngle, defaults.outerConeAngle ?? 45),
     MIN_OUTER_CONE_ANGLE,
-    MAX_CONE_ANGLE
+    MAX_CONE_ANGLE,
   )
   const inner = clamp(
     toFinite(raw.innerConeAngle, defaults.innerConeAngle ?? 30),
     0,
-    outer
+    outer,
   )
   return { innerConeAngle: inner, outerConeAngle: outer }
 }
 
 function typeSpecificFields(
   raw: Record<string, unknown>,
-  defaults: LightInfoEntry
+  defaults: LightInfoEntry,
 ): Partial<LightInfoEntry> {
   const range = toFinite(raw.range, 0)
   return {
     ...(defaults.type !== 'point' && {
-      target: toVec3(raw.target, defaults.target ?? { x: 0, y: 0, z: 0 })
+      target: toVec3(raw.target, defaults.target ?? { x: 0, y: 0, z: 0 }),
     }),
     ...(defaults.type !== 'directional' && range > 0 && { range }),
-    ...(defaults.type === 'spot' && coneAngles(raw, defaults))
+    ...(defaults.type === 'spot' && coneAngles(raw, defaults)),
   }
 }
 
@@ -78,7 +78,7 @@ function normalizeLight(value: unknown): LightInfoEntry | null {
     position: toVec3(raw.position, defaults.position),
     ...typeSpecificFields(raw, defaults),
     radius: Math.max(0, toFinite(raw.radius, defaults.radius ?? 0)),
-    ...(raw.castShadow === false && { castShadow: false })
+    ...(raw.castShadow === false && { castShadow: false }),
   }
 }
 

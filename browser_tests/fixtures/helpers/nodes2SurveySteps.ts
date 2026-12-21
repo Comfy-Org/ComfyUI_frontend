@@ -5,11 +5,11 @@ import type {
   NodeMeasure,
   ProbeOutcome,
   ProbeTarget,
-  WidgetMeasure
+  WidgetMeasure,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   MIN_DRAWN_PIXELS,
-  NODE_BODY
+  NODE_BODY,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 
 const ROW_POINTS = [0.1, 0.3, 0.5, 0.7, 0.9] as const
@@ -19,7 +19,7 @@ const BODY_POINTS = [
   [0.8, 0.25],
   [0.2, 0.65],
   [0.5, 0.65],
-  [0.8, 0.65]
+  [0.8, 0.65],
 ] as const
 
 /**
@@ -30,7 +30,7 @@ const BODY_POINTS = [
  */
 export function probeTargets(
   measure: NodeMeasure,
-  maxWidgets: number
+  maxWidgets: number,
 ): ProbeTarget[] {
   const drawsOwnBody =
     (measure.drawing?.pixels ?? 0) >= MIN_DRAWN_PIXELS ||
@@ -45,9 +45,9 @@ export function probeTargets(
             target: widget.name,
             control,
             x: 0.5,
-            y: 0.5
+            y: 0.5,
           }))
-        : ROW_POINTS.map((x) => ({ target: widget.name, x, y: 0.5 }))
+        : ROW_POINTS.map((x) => ({ target: widget.name, x, y: 0.5 })),
     )
   const bodyTargets = drawsOwnBody
     ? BODY_POINTS.map(([x, y]) => ({ target: NODE_BODY, x, y }))
@@ -73,7 +73,7 @@ const contains = (rect: ClientBox, { x, y }: Point) =>
 
 const clampInto = (rect: ClientBox, { x, y }: Point): Point => ({
   x: Math.min(Math.max(x, rect.x), rect.x + rect.width - 1),
-  y: Math.min(Math.max(y, rect.y), rect.y + rect.height - 1)
+  y: Math.min(Math.max(y, rect.y), rect.y + rect.height - 1),
 })
 
 /**
@@ -86,10 +86,10 @@ const clampInto = (rect: ClientBox, { x, y }: Point): Point => ({
 export function bodyClickPoint(
   widgets: readonly WidgetMeasure[],
   point: Point,
-  canvasDrawn: Readonly<Record<string, ClientBox | null>>
+  canvasDrawn: Readonly<Record<string, ClientBox | null>>,
 ): Point | null {
   const row = widgets.find(
-    ({ visible, rect }) => visible && rect !== null && contains(rect, point)
+    ({ visible, rect }) => visible && rect !== null && contains(rect, point),
   )
   if (!row) return point
   if (!(row.name in canvasDrawn)) return null
@@ -103,7 +103,7 @@ const PIXEL_TOLERANCE = 24
 export function viewportClip(
   rect: ClientBox,
   viewport: Viewport,
-  padding = 0
+  padding = 0,
 ): ClientBox | null {
   const x = Math.max(0, Math.floor(rect.x - padding))
   const y = Math.max(0, Math.floor(rect.y - padding))
@@ -136,7 +136,7 @@ export function differingPixels(before: DecodedImage, after: DecodedImage) {
 export async function timed<T>(
   elapsedMs: ElapsedMs | undefined,
   phase: keyof ElapsedMs,
-  run: () => Promise<T>
+  run: () => Promise<T>,
 ): Promise<T> {
   const started = performance.now()
   try {
@@ -148,14 +148,14 @@ export async function timed<T>(
 
 export function unavailableProbe(
   target: ProbeTarget,
-  reason: string
+  reason: string,
 ): ProbeOutcome {
   return {
     ...target,
     changed: [],
     popup: false,
     pixels: 0,
-    unavailable: reason
+    unavailable: reason,
   }
 }
 
@@ -166,7 +166,7 @@ export function unavailableProbe(
 export async function probeEachTarget(
   targets: ProbeTarget[],
   errors: string[],
-  probe: (target: ProbeTarget, index: number) => Promise<ProbeOutcome>
+  probe: (target: ProbeTarget, index: number) => Promise<ProbeOutcome>,
 ): Promise<ProbeOutcome[]> {
   const probes: ProbeOutcome[] = []
   for (const [index, target] of targets.entries()) {
@@ -190,7 +190,7 @@ export async function surveyUntilRemoved(
   errors: string[],
   startCollecting: () => () => void,
   survey: () => Promise<void>,
-  removeNode: () => Promise<void>
+  removeNode: () => Promise<void>,
 ) {
   const stopCollecting = startCollecting()
   try {
@@ -199,11 +199,13 @@ export async function surveyUntilRemoved(
       (error: unknown) => {
         errors.push(String(error))
         return false
-      }
+      },
     )
     await removeNode().catch((error: unknown) => {
       errors.push(
-        surveyed ? String(error) : `Removal after the failure: ${String(error)}`
+        surveyed
+          ? String(error)
+          : `Removal after the failure: ${String(error)}`,
       )
     })
   } finally {

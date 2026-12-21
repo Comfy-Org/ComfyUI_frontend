@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
 
 const PACKAGE_JSON = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
-  'package.json'
+  'package.json',
 )
 
 /** Published from this repo alongside the core, so npm can resolve them. */
@@ -21,7 +22,7 @@ interface Specifiers {
 
 const readSpecifiers = (): Required<Specifiers> => {
   const { dependencies = {}, peerDependencies = {} }: Specifiers = JSON.parse(
-    readFileSync(PACKAGE_JSON, 'utf8')
+    readFileSync(PACKAGE_JSON, 'utf8'),
   )
   return { dependencies, peerDependencies }
 }
@@ -42,7 +43,7 @@ describe('publish boundary', () => {
     const { dependencies, peerDependencies } = readSpecifiers()
 
     const privatelyOwned = INSTANCE_SHARED_WITH_CONSUMER.filter(
-      (name) => name in dependencies || !(name in peerDependencies)
+      (name) => name in dependencies || !(name in peerDependencies),
     )
 
     expect(privatelyOwned).toEqual([])

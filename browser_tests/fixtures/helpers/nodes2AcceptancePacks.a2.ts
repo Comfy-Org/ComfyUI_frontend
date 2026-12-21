@@ -1,28 +1,27 @@
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { randomUUID } from 'node:crypto'
 
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import {
   decodePng,
   matchingPixels,
-  nearColor
+  nearColor,
 } from '@e2e/fixtures/helpers/decodedImage'
-import { randomUUID } from 'node:crypto'
-
-import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type {
   ClientRect,
-  Rgb
+  Rgb,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export async function countColorInImage(
   comfyPage: ComfyPage,
   image: Buffer,
   rgb: Rgb,
-  tolerance = 8
+  tolerance = 8,
 ): Promise<number> {
   return matchingPixels(
     await decodePng(comfyPage, image),
-    nearColor(rgb, tolerance)
+    nearColor(rgb, tolerance),
   ).length
 }
 
@@ -45,7 +44,7 @@ function sineWav(seconds: number, sampleRate = 8000): Buffer {
   for (let i = 0; i < samples; i++)
     data.writeInt16LE(
       Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 16000),
-      i * 2
+      i * 2,
     )
   return Buffer.concat([header, data])
 }
@@ -53,7 +52,7 @@ function sineWav(seconds: number, sampleRate = 8000): Buffer {
 export async function uploadToneWav(
   comfyPage: ComfyPage,
   comfyFiles: ComfyFiles,
-  originalName: string
+  originalName: string,
 ) {
   const name = `${randomUUID()}-${originalName}`
   comfyFiles.deleteAfterTest({ filename: name, type: 'input' })
@@ -63,9 +62,9 @@ export async function uploadToneWav(
       multipart: {
         image: { name, mimeType: 'audio/wav', buffer: sineWav(0.5) },
         overwrite: 'true',
-        type: 'input'
-      }
-    }
+        type: 'input',
+      },
+    },
   )
   if (!response.ok()) throw new Error(`upload of ${name} failed`)
   return name
@@ -74,7 +73,7 @@ export async function uploadToneWav(
 export async function expectPointOnCanvasOrNode(
   comfyPage: ComfyPage,
   point: { x: number; y: number },
-  nodeId?: NodeId
+  nodeId?: NodeId,
 ) {
   const hit = await comfyPage.page.evaluate(
     ({ point, nodeId }) => {
@@ -86,17 +85,17 @@ export async function expectPointOnCanvasOrNode(
         return 'node'
       return element.outerHTML.slice(0, 120)
     },
-    { point, nodeId }
+    { point, nodeId },
   )
   expect(['canvas', 'node'], `element under ${point.x},${point.y}`).toContain(
-    hit
+    hit,
   )
 }
 
 export async function panCanvasBy(
   comfyPage: ComfyPage,
   dx: number,
-  dy: number
+  dy: number,
 ) {
   await comfyPage.page.evaluate(
     ({ dx, dy }) => {
@@ -105,7 +104,7 @@ export async function panCanvasBy(
       canvas.ds.offset[1] += dy
       canvas.setDirty(true, true)
     },
-    { dx, dy }
+    { dx, dy },
   )
   await comfyPage.nextFrame()
 }

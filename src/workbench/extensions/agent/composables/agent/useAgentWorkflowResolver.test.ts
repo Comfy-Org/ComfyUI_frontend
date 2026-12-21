@@ -1,11 +1,10 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { effectScope, reactive } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
-
 import type { CloudWorkflowEntry } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import { AgentApiError } from '@/workbench/extensions/agent/services/agent/agentRestClient'
 import type { CloudWorkflowListing } from '@/workbench/extensions/agent/services/agent/agentRestClient'
@@ -16,52 +15,52 @@ import { useAgentWorkflowResolver } from './useAgentWorkflowResolver'
 function workflow(
   path: string,
   filename: string,
-  overrides: Partial<ComfyWorkflow> = {}
+  overrides: Partial<ComfyWorkflow> = {},
 ) {
   return fromPartial<ComfyWorkflow>({
     path,
     filename,
     suffix: 'json',
     isTemporary: false,
-    ...overrides
+    ...overrides,
   })
 }
 
 function setup(
   open: ComfyWorkflow[],
   cloud: CloudWorkflowEntry[] = [],
-  closed: ComfyWorkflow[] = []
+  closed: ComfyWorkflow[] = [],
 ) {
   const workflows = reactive({
     openWorkflows: open,
     workflows: [...open, ...closed],
     getWorkflowByPath(path: string): ComfyWorkflow | null {
       return this.workflows.find((candidate) => candidate.path === path) ?? null
-    }
+    },
   })
   const bindings = useAgentWorkflowTabBindingStore()
   const listCloudWorkflows = vi.fn(
     async (_options?: {
       signal?: AbortSignal
       name?: string
-    }): Promise<CloudWorkflowListing> => listing(cloud)
+    }): Promise<CloudWorkflowListing> => listing(cloud),
   )
   const getCloudWorkflow = vi.fn(
     async (workflowId: string): Promise<WorkflowResponse> =>
-      cloudRow(workflowId)
+      cloudRow(workflowId),
   )
   const getWorkflowSidebarFile = vi.fn(async (workflowId: string) => ({
-    path: `workflows/${workflowId}.json`
+    path: `workflows/${workflowId}.json`,
   }))
   const getWorkflowDraft = vi.fn(
     async (_workflowId: string): Promise<Record<string, unknown>> => {
       throw new AgentApiError('no draft', 404, undefined)
-    }
+    },
   )
   const getWorkflowContent = vi.fn(
     async (_workflowId: string): Promise<Record<string, unknown>> => {
       throw new AgentApiError('no version', 404, undefined)
-    }
+    },
   )
   const resolver = useAgentWorkflowResolver({
     workflows,
@@ -70,7 +69,7 @@ function setup(
     getCloudWorkflow,
     getWorkflowDraft,
     getWorkflowContent,
-    getWorkflowSidebarFile
+    getWorkflowSidebarFile,
   })
   return {
     workflows,
@@ -80,13 +79,13 @@ function setup(
     getWorkflowSidebarFile,
     getWorkflowDraft,
     getWorkflowContent,
-    resolver
+    resolver,
   }
 }
 
 function listing(
   entries: CloudWorkflowEntry[],
-  complete = true
+  complete = true,
 ): CloudWorkflowListing {
   return { entries, complete }
 }
@@ -97,7 +96,7 @@ function cloudRow(id: string): WorkflowResponse {
     latest_version: 0,
     created_by: 'user-1',
     created_at: '2026-09-11T10:00:00Z',
-    updated_at: '2026-09-11T10:00:00Z'
+    updated_at: '2026-09-11T10:00:00Z',
   }
 }
 
@@ -112,13 +111,13 @@ describe('Agent workflow resolution', () => {
       const target = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, bindings, workflows } = setup(
         [target],
-        [{ id: 'cloud-portrait', name: 'Portrait' }]
+        [{ id: 'cloud-portrait', name: 'Portrait' }],
       )
       bindings.bind('cloud-portrait', target.path)
       if (state !== 'cold') {
         await resolver.refreshCloudWorkflowIds()
         expect(resolver.cachedOpenWorkflowFor('cloud-portrait')).toBe(
-          workflows.openWorkflows[0]
+          workflows.openWorkflows[0],
         )
       }
       if (state === 'closed') workflows.openWorkflows = []
@@ -126,25 +125,25 @@ describe('Agent workflow resolution', () => {
         resolver.forgetCloudWorkflowId('cloud-portrait')
 
       expect(resolver.cachedOpenWorkflowFor('cloud-portrait')).toBeNull()
-    }
+    },
   )
 
   it('does not resolve a new temporary tab through a reused persisted path', () => {
     const { resolver, bindings, workflows } = setup([
-      workflow('workflows/scratch.json', 'Scratch', { isTemporary: true })
+      workflow('workflows/scratch.json', 'Scratch', { isTemporary: true }),
     ])
     bindings.bind('stale-cloud-id', 'workflows/scratch.json')
     expect(resolver.cloudIdFor(workflows.openWorkflows[0])).toBeUndefined()
     expect(resolver.boundOrOpenWorkflowFor('stale-cloud-id')).toBeNull()
     expect(resolver.availableWorkflowReferences.value).toEqual([
-      { tabPath: 'workflows/scratch.json', name: 'Scratch' }
+      { tabPath: 'workflows/scratch.json', name: 'Scratch' },
     ])
   })
 
   it('uses unique saved names ahead of old bindings and re-evaluates renamed workflows', async () => {
     const { resolver, workflows, bindings } = setup(
       [workflow('workflows/local.json', 'Portrait')],
-      [{ id: 'cloud-portrait', name: 'Portrait' }]
+      [{ id: 'cloud-portrait', name: 'Portrait' }],
     )
     const tab = workflows.openWorkflows[0]
     bindings.bind('old-binding', tab.path)
@@ -154,7 +153,7 @@ describe('Agent workflow resolution', () => {
     expect(resolver.cloudIdFor(tab)).toBe('old-binding')
     expect(resolver.availableWorkflowReferences.value).toEqual([
       { id: 'old-binding', name: 'Renamed' },
-      { id: 'cloud-portrait', name: 'Portrait' }
+      { id: 'cloud-portrait', name: 'Portrait' },
     ])
     expect(bindings.workflowIdFor(tab.path)).toBe('old-binding')
   })
@@ -165,22 +164,22 @@ describe('Agent workflow resolution', () => {
         workflow('a/shared.json', 'Shared'),
         workflow('b/shared.json', 'Shared'),
         workflow('workflows/ambiguous.json', 'Ambiguous'),
-        workflow('workflows/scratch.json', 'Scratch', { isTemporary: true })
+        workflow('workflows/scratch.json', 'Scratch', { isTemporary: true }),
       ],
       [
         { id: 'cloud-shared', name: 'Shared' },
         { id: 'cloud-ambiguous-1', name: 'Ambiguous' },
         { id: 'cloud-ambiguous-2', name: 'Ambiguous' },
         { id: 'cloud-scratch', name: 'Scratch' },
-        { id: 'cloud-nameless' }
-      ]
+        { id: 'cloud-nameless' },
+      ],
     )
     await resolver.refreshCloudWorkflowIds()
     expect(workflows.openWorkflows.map(resolver.cloudIdFor)).toEqual([
       undefined,
       undefined,
       undefined,
-      undefined
+      undefined,
     ])
     bindings.bind('explicit-shared', workflows.openWorkflows[0].path)
     expect(resolver.availableWorkflowReferences.value).toEqual([
@@ -189,7 +188,7 @@ describe('Agent workflow resolution', () => {
       { id: 'cloud-ambiguous-1', name: 'Ambiguous' },
       { id: 'cloud-ambiguous-2', name: 'Ambiguous' },
       { id: 'cloud-scratch', name: 'Scratch' },
-      { id: 'cloud-shared', name: 'Shared' }
+      { id: 'cloud-shared', name: 'Shared' },
     ])
     expect(resolver.storedWorkflowFor('cloud-shared')).toBeNull()
     expect(resolver.boundOrOpenWorkflowFor('cloud-ambiguous-1')).toBeNull()
@@ -202,15 +201,15 @@ describe('Agent workflow resolution', () => {
     const closedShared = workflow('b/shared.json', 'Shared')
     const closedUnique = workflow('workflows/unique.json', 'Unique')
     const scratch = workflow('workflows/scratch.json', 'Unique', {
-      isTemporary: true
+      isTemporary: true,
     })
     const { resolver, bindings } = setup(
       [openShared, scratch],
       [
         { id: 'cloud-shared', name: 'Shared' },
-        { id: 'cloud-unique', name: 'Unique' }
+        { id: 'cloud-unique', name: 'Unique' },
       ],
-      [closedShared, closedUnique]
+      [closedShared, closedUnique],
     )
     await resolver.refreshCloudWorkflowIds()
 
@@ -230,16 +229,16 @@ describe('Agent workflow resolution', () => {
     const { resolver, bindings, listCloudWorkflows } = setup(
       [portrait],
       [],
-      [other]
+      [other],
     )
     listCloudWorkflows.mockResolvedValueOnce(
       listing(
         [
           { id: 'cloud-portrait-other', name: 'Portrait' },
-          { id: 'cloud-other', name: 'Other' }
+          { id: 'cloud-other', name: 'Other' },
         ],
-        false
-      )
+        false,
+      ),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
 
@@ -252,8 +251,8 @@ describe('Agent workflow resolution', () => {
     listCloudWorkflows.mockResolvedValueOnce(
       listing([
         { id: 'cloud-portrait-other', name: 'Portrait' },
-        { id: 'cloud-other', name: 'Other' }
-      ])
+        { id: 'cloud-other', name: 'Other' },
+      ]),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
     expect(resolver.persistedCloudIdFor(other)).toBe('cloud-other')
@@ -263,7 +262,7 @@ describe('Agent workflow resolution', () => {
     const portrait = workflow('workflows/portrait.json', 'Portrait')
     const { resolver, bindings, listCloudWorkflows } = setup([portrait])
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false)
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
 
@@ -275,7 +274,7 @@ describe('Agent workflow resolution', () => {
     expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait-b')
 
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }])
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }]),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
     expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait-a')
@@ -285,7 +284,7 @@ describe('Agent workflow resolution', () => {
     const portrait = workflow('workflows/portrait.json', 'Portrait')
     const { resolver, listCloudWorkflows } = setup([portrait])
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false)
+      listing([{ id: 'cloud-portrait-a', name: 'Portrait' }], false),
     )
     await resolver.refreshCloudWorkflowListing()
 
@@ -299,15 +298,15 @@ describe('Agent workflow resolution', () => {
     const portrait = workflow('workflows/portrait.json', 'Portrait')
     const { resolver, listCloudWorkflows } = setup([portrait])
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-other', name: 'Other' }], false)
+      listing([{ id: 'cloud-other', name: 'Other' }], false),
     )
     await resolver.refreshCloudWorkflowListing()
 
     expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
     expect(
       resolver.cloudIdAmbiguous(
-        workflow('workflows/new.json', 'New', { isTemporary: true })
-      )
+        workflow('workflows/new.json', 'New', { isTemporary: true }),
+      ),
     ).toBe(false)
   })
 
@@ -317,18 +316,18 @@ describe('Agent workflow resolution', () => {
       [portrait],
       [
         { id: 'cloud-portrait', name: 'Portrait' },
-        { id: 'cloud-other', name: 'Other' }
-      ]
+        { id: 'cloud-other', name: 'Other' },
+      ],
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-other', name: 'Other' }], false)
+      listing([{ id: 'cloud-other', name: 'Other' }], false),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
 
     expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
     expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')?.path).toBe(
-      portrait.path
+      portrait.path,
     )
     expect(resolver.cloudIdAmbiguous(portrait)).toBe(false)
   })
@@ -336,19 +335,19 @@ describe('Agent workflow resolution', () => {
   it.for([
     {
       title: 'a second id under the confirmed name',
-      entries: [{ id: 'cloud-portrait-b', name: 'Portrait' }]
+      entries: [{ id: 'cloud-portrait-b', name: 'Portrait' }],
     },
     {
       title: 'the confirmed id under another name',
-      entries: [{ id: 'cloud-portrait', name: 'Renamed' }]
-    }
+      entries: [{ id: 'cloud-portrait', name: 'Renamed' }],
+    },
   ])(
     'withdraws a confirmed name when a partial listing shows $title',
     async ({ entries }) => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup(
         [portrait],
-        [{ id: 'cloud-portrait', name: 'Portrait' }]
+        [{ id: 'cloud-portrait', name: 'Portrait' }],
       )
       await resolver.refreshCloudWorkflowListing()
       listCloudWorkflows.mockResolvedValueOnce(listing(entries, false))
@@ -357,7 +356,7 @@ describe('Agent workflow resolution', () => {
       expect(resolver.cloudIdFor(portrait)).toBeUndefined()
       expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBeNull()
       expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
-    }
+    },
   )
 
   describe('looking up a saved tab by name', () => {
@@ -369,13 +368,13 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows.mockResolvedValueOnce(
         listing([
           { id: 'cloud-portrait', name: 'Portrait' },
-          { id: 'cloud-portrait-2', name: 'Portrait 2' }
-        ])
+          { id: 'cloud-portrait-2', name: 'Portrait 2' },
+        ]),
       )
 
       expect(await resolver.lookUpSavedCloudId(portrait)).toBe('cloud-portrait')
       expect(listCloudWorkflows).toHaveBeenLastCalledWith(
-        expect.objectContaining({ name: 'Portrait' })
+        expect.objectContaining({ name: 'Portrait' }),
       )
     })
 
@@ -384,13 +383,13 @@ describe('Agent workflow resolution', () => {
         title: 'two exact matches',
         result: listing([
           { id: 'cloud-portrait-a', name: 'Portrait' },
-          { id: 'cloud-portrait-b', name: 'Portrait' }
-        ])
+          { id: 'cloud-portrait-b', name: 'Portrait' },
+        ]),
       },
       {
         title: 'an incomplete search',
-        result: listing([{ id: 'cloud-portrait', name: 'Portrait' }], false)
-      }
+        result: listing([{ id: 'cloud-portrait', name: 'Portrait' }], false),
+      },
     ])('finds nothing for $title', async ({ result }) => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup([portrait])
@@ -405,19 +404,19 @@ describe('Agent workflow resolution', () => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup(
         [portrait],
-        [{ id: 'cloud-portrait', name: 'Portrait' }]
+        [{ id: 'cloud-portrait', name: 'Portrait' }],
       )
       await resolver.refreshCloudWorkflowListing()
       listCloudWorkflows.mockResolvedValueOnce(listing([], false))
       await resolver.refreshCloudWorkflowListing()
       listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'cloud-portrait', name: 'Portrait' }], false)
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }], false),
       )
 
       expect(await resolver.lookUpSavedCloudId(portrait)).toBeUndefined()
       expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
       expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBe(
-        resolver.openWorkflowFor('cloud-portrait')
+        resolver.openWorkflowFor('cloud-portrait'),
       )
     })
 
@@ -429,7 +428,7 @@ describe('Agent workflow resolution', () => {
       setupResult.listCloudWorkflows.mockReturnValueOnce(
         new Promise<CloudWorkflowListing>((resolve) => {
           deliver = resolve
-        })
+        }),
       )
       const lookup = setupResult.resolver.lookUpSavedCloudId(portrait)
       return { ...setupResult, lookup, deliver }
@@ -442,8 +441,8 @@ describe('Agent workflow resolution', () => {
       deliver(
         listing([
           { id: 'cloud-old-name', name: 'Portrait' },
-          { id: 'cloud-landscape', name: 'Landscape' }
-        ])
+          { id: 'cloud-landscape', name: 'Landscape' },
+        ]),
       )
 
       expect(await lookup).toBeUndefined()
@@ -475,11 +474,11 @@ describe('Agent workflow resolution', () => {
       await setupResult.resolver.refreshCloudWorkflowListing()
       setupResult.bindings.bind('cloud-portrait', other.path)
       setupResult.listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }]),
       )
 
       expect(
-        await setupResult.resolver.lookUpSavedCloudId(portrait)
+        await setupResult.resolver.lookUpSavedCloudId(portrait),
       ).toBeUndefined()
     })
 
@@ -488,7 +487,7 @@ describe('Agent workflow resolution', () => {
       const { resolver, listCloudWorkflows, lookup, deliver } =
         await heldLookup(portrait)
       listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'cloud-walked', name: 'Portrait' }])
+        listing([{ id: 'cloud-walked', name: 'Portrait' }]),
       )
       await resolver.refreshCloudWorkflowListing()
       deliver(listing([{ id: 'cloud-looked-up', name: 'Portrait' }]))
@@ -502,7 +501,7 @@ describe('Agent workflow resolution', () => {
       const { resolver, listCloudWorkflows, lookup, deliver } =
         await heldLookup(portrait)
       listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'cloud-x', name: 'Landscape' }])
+        listing([{ id: 'cloud-x', name: 'Landscape' }]),
       )
       await resolver.refreshCloudWorkflowListing()
       deliver(listing([{ id: 'cloud-x', name: 'Portrait' }]))
@@ -531,7 +530,7 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows.mockReturnValueOnce(
         new Promise((resolve) => {
           settleListing = resolve
-        })
+        }),
       )
       const refresh = resolver.refreshCloudWorkflowListing()
       try {
@@ -556,7 +555,7 @@ describe('Agent workflow resolution', () => {
           new Promise((_, reject) => {
             signal = options?.signal
             signal?.addEventListener('abort', () => reject(signal?.reason))
-          })
+          }),
       )
       const lookup = setupResult.resolver.lookUpSavedCloudId(portrait)
       scope.stop()
@@ -572,7 +571,7 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows.mockResolvedValueOnce(listing([], false))
       await resolver.refreshCloudWorkflowListing()
       listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }]),
       )
 
       await resolver.lookUpSavedCloudId(portrait)
@@ -596,11 +595,11 @@ describe('Agent workflow resolution', () => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup(
         [portrait],
-        [{ id: 'cloud-portrait', name: 'Portrait' }]
+        [{ id: 'cloud-portrait', name: 'Portrait' }],
       )
       await resolver.refreshCloudWorkflowListing()
       listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'cloud-portrait' }], false)
+        listing([{ id: 'cloud-portrait' }], false),
       )
       await resolver.refreshCloudWorkflowListing()
 
@@ -622,9 +621,9 @@ describe('Agent workflow resolution', () => {
       [workflow('workflows/a.json', 'A')],
       [
         { id: 'cloud-a', name: 'A' },
-        { id: 'cloud-b', name: 'B' }
+        { id: 'cloud-b', name: 'B' },
       ],
-      [workflow('workflows/b.json', 'B')]
+      [workflow('workflows/b.json', 'B')],
     )
     await resolver.refreshCloudWorkflowIds()
     expect(resolver.openWorkflowFor('cloud-a')).toBe(workflows.openWorkflows[0])
@@ -633,7 +632,7 @@ describe('Agent workflow resolution', () => {
     expect(resolver.storedWorkflowFor('cloud-b')).toBe(workflows.workflows[1])
     bindings.bind('cloud-b', 'workflows/b.json')
     expect(resolver.boundOrOpenWorkflowFor('cloud-b')).toBe(
-      workflows.workflows[1]
+      workflows.workflows[1],
     )
     expect(resolver.openWorkflowFor('cloud-b')).toBeNull()
   })
@@ -643,33 +642,33 @@ describe('Agent workflow resolution', () => {
       [
         workflow('workflows/app.app.json', 'Portrait', { suffix: 'app.json' }),
         workflow('workflows/plain.json', 'Portrait'),
-        workflow('workflows/unknown.json', 'Unknown')
+        workflow('workflows/unknown.json', 'Unknown'),
       ],
       [
         { id: 'cloud-app', name: 'Portrait.app' },
-        { id: 'cloud-graph', name: 'Portrait' }
-      ]
+        { id: 'cloud-graph', name: 'Portrait' },
+      ],
     )
     await resolver.refreshCloudWorkflowIds()
     expect(resolver.openTabsSnapshot()).toEqual({
       open_tabs: [
         { workflow_id: 'cloud-app', name: 'Portrait.app' },
-        { workflow_id: 'cloud-graph', name: 'Portrait' }
-      ]
+        { workflow_id: 'cloud-graph', name: 'Portrait' },
+      ],
     })
     expect(resolver.availableWorkflowReferences.value).toEqual([
       { id: 'cloud-graph', name: 'Portrait' },
-      { id: 'cloud-app', name: 'Portrait.app' }
+      { id: 'cloud-app', name: 'Portrait.app' },
     ])
     workflows.openWorkflows.reverse()
     expect(
-      resolver.openTabsSnapshot()?.open_tabs?.map((tab) => tab.workflow_id)
+      resolver.openTabsSnapshot()?.open_tabs?.map((tab) => tab.workflow_id),
     ).toEqual(['cloud-graph', 'cloud-app'])
     workflows.openWorkflows = []
     expect(resolver.openTabsSnapshot()).toBeUndefined()
     expect(resolver.availableWorkflowReferences.value).toEqual([
       { id: 'cloud-graph', name: 'Portrait' },
-      { id: 'cloud-app', name: 'Portrait.app' }
+      { id: 'cloud-app', name: 'Portrait.app' },
     ])
   })
 
@@ -677,15 +676,15 @@ describe('Agent workflow resolution', () => {
     const { resolver } = setup(
       [
         workflow('workflows/old.json', 'Old'),
-        workflow('workflows/new.json', 'New')
+        workflow('workflows/new.json', 'New'),
       ],
-      [{ id: 'cloud-renamed', name: 'New' }]
+      [{ id: 'cloud-renamed', name: 'New' }],
     )
     const bindings = useAgentWorkflowTabBindingStore()
     bindings.bind('cloud-renamed', 'workflows/old.json')
     await resolver.refreshCloudWorkflowIds()
     expect(resolver.availableWorkflowReferences.value).toEqual([
-      { id: 'cloud-renamed', name: 'Old' }
+      { id: 'cloud-renamed', name: 'Old' },
     ])
     expect(resolver.openTabsSnapshot()?.open_tabs).toHaveLength(2)
   })
@@ -694,39 +693,39 @@ describe('Agent workflow resolution', () => {
     const { resolver } = setup(
       [
         workflow('workflows/z.json', 'Z'),
-        workflow('workflows/draft.json', 'Draft', { isTemporary: true })
+        workflow('workflows/draft.json', 'Draft', { isTemporary: true }),
       ],
       [
         { id: 'a', name: 'A' },
         { id: 'z', name: 'Z' },
-        { id: 'a', name: 'A' }
-      ]
+        { id: 'a', name: 'A' },
+      ],
     )
     await resolver.refreshCloudWorkflowIds()
     expect(resolver.availableWorkflowReferences.value).toEqual([
       { tabPath: 'workflows/draft.json', name: 'Draft' },
       { id: 'z', name: 'Z' },
-      { id: 'a', name: 'A' }
+      { id: 'a', name: 'A' },
     ])
     expect(resolver.openTabsSnapshot()).toEqual({
-      open_tabs: [{ workflow_id: 'z', name: 'Z' }]
+      open_tabs: [{ workflow_id: 'z', name: 'Z' }],
     })
   })
 
   it('chooses a save name against local and Cloud collisions with app suffixes', async () => {
     const scratch = workflow('scratch/Draft.app.json', 'Draft', {
       isTemporary: true,
-      initialMode: 'app'
+      initialMode: 'app',
     })
     const { resolver } = setup(
       [scratch],
       [{ id: 'cloud-draft', name: 'Draft.app' }],
       [
         workflow('workflows/Draft (2).app.json', 'Draft (2)', {
-          suffix: 'app.json'
+          suffix: 'app.json',
         }),
-        workflow('workflows/Draft (3).json', 'Draft (3)')
-      ]
+        workflow('workflows/Draft (3).json', 'Draft (3)'),
+      ],
     )
     await resolver.refreshCloudWorkflowIds()
     expect(resolver.nextSaveFilename(scratch)).toBe('Draft (3)')
@@ -736,7 +735,7 @@ describe('Agent workflow resolution', () => {
     'ignores a superseded refresh outcome: %s',
     async (outcome) => {
       const { resolver, listCloudWorkflows } = setup([
-        workflow('workflows/current.json', 'Current')
+        workflow('workflows/current.json', 'Current'),
       ])
       let resolveFirst: (listed: CloudWorkflowListing) => void = () => {}
       let rejectFirst: (error: Error) => void = () => {}
@@ -744,10 +743,10 @@ describe('Agent workflow resolution', () => {
         new Promise((resolve, reject) => {
           resolveFirst = resolve
           rejectFirst = reject
-        })
+        }),
       )
       listCloudWorkflows.mockResolvedValueOnce(
-        listing([{ id: 'latest', name: 'Current' }])
+        listing([{ id: 'latest', name: 'Current' }]),
       )
       const first = resolver.refreshCloudWorkflowIds()
       expect(await resolver.refreshCloudWorkflowIds()).toBe(true)
@@ -756,24 +755,24 @@ describe('Agent workflow resolution', () => {
       else rejectFirst(new Error('Stale failure'))
       expect(await first).toBe(true)
       expect(resolver.availableWorkflowReferences.value).toEqual([
-        { id: 'latest', name: 'Current' }
+        { id: 'latest', name: 'Current' },
       ])
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('returns the newer refresh listing outcome to a superseded refreshCloudWorkflowListing caller', async () => {
     const { resolver, listCloudWorkflows } = setup([
-      workflow('workflows/current.json', 'Current')
+      workflow('workflows/current.json', 'Current'),
     ])
     let resolveFirst: (listed: CloudWorkflowListing) => void = () => {}
     listCloudWorkflows.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveFirst = resolve
-      })
+      }),
     )
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'latest', name: 'Current' }], true)
+      listing([{ id: 'latest', name: 'Current' }], true),
     )
 
     const first = resolver.refreshCloudWorkflowListing()
@@ -785,7 +784,7 @@ describe('Agent workflow resolution', () => {
 
   it('aborts the page walk of a refresh a newer refresh supersedes', async () => {
     const { resolver, listCloudWorkflows } = setup([
-      workflow('workflows/current.json', 'Current')
+      workflow('workflows/current.json', 'Current'),
     ])
     const signals: (AbortSignal | undefined)[] = []
     listCloudWorkflows.mockImplementation(async (options) => {
@@ -802,10 +801,10 @@ describe('Agent workflow resolution', () => {
 
   describe('looking up the send target after a partial walk', () => {
     function nameCalls(
-      listCloudWorkflows: ReturnType<typeof setup>['listCloudWorkflows']
+      listCloudWorkflows: ReturnType<typeof setup>['listCloudWorkflows'],
     ) {
       return listCloudWorkflows.mock.calls.flatMap(([options]) =>
-        options?.name === undefined ? [] : [options.name]
+        options?.name === undefined ? [] : [options.name],
       )
     }
 
@@ -815,11 +814,11 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows
         .mockResolvedValueOnce(listing([], false))
         .mockResolvedValueOnce(
-          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }]),
         )
 
       expect(await resolver.cloudWorkflowListingForSend(portrait)).toBe(
-        'incomplete'
+        'incomplete',
       )
       expect(nameCalls(listCloudWorkflows)).toEqual(['Portrait'])
       expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
@@ -831,7 +830,7 @@ describe('Agent workflow resolution', () => {
       const { resolver, listCloudWorkflows } = setup([portrait])
 
       expect(await resolver.cloudWorkflowListingForSend(portrait)).toBe(
-        'complete'
+        'complete',
       )
       expect(nameCalls(listCloudWorkflows)).toEqual([])
     })
@@ -842,7 +841,7 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows.mockRejectedValueOnce(new Error('first page failed'))
 
       expect(await resolver.cloudWorkflowListingForSend(portrait)).toBe(
-        'failed'
+        'failed',
       )
       expect(nameCalls(listCloudWorkflows)).toEqual([])
       expect(resolver.cloudIdFor(portrait)).toBeUndefined()
@@ -854,14 +853,14 @@ describe('Agent workflow resolution', () => {
         'two same-named workflows',
         listing([
           { id: 'cloud-a', name: 'Portrait' },
-          { id: 'cloud-b', name: 'Portrait' }
-        ])
+          { id: 'cloud-b', name: 'Portrait' },
+        ]),
       ],
       [
         'an incomplete lookup',
-        listing([{ id: 'cloud-portrait', name: 'Portrait' }], false)
+        listing([{ id: 'cloud-portrait', name: 'Portrait' }], false),
       ],
-      ['no match', listing([{ id: 'cloud-other', name: 'Portrait copy' }])]
+      ['no match', listing([{ id: 'cloud-other', name: 'Portrait copy' }])],
     ] as const)('refuses the send after %s', async ([, found]) => {
       const portrait = workflow('workflows/portrait.json', 'Portrait')
       const { resolver, listCloudWorkflows } = setup([portrait])
@@ -923,7 +922,7 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows
         .mockResolvedValueOnce(listing([], false))
         .mockResolvedValueOnce(
-          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }]),
         )
 
       await resolver.cloudWorkflowListingForSend(portrait)
@@ -940,7 +939,7 @@ describe('Agent workflow resolution', () => {
         .mockResolvedValueOnce(listing([], false))
         .mockImplementationOnce(async () => {
           listCloudWorkflows.mockResolvedValueOnce(
-            listing([{ id: 'cloud-portrait', name: 'Landscape' }], false)
+            listing([{ id: 'cloud-portrait', name: 'Landscape' }], false),
           )
           await resolver.refreshCloudWorkflowListing()
           return listing([{ id: 'cloud-portrait', name: 'Portrait' }])
@@ -961,8 +960,8 @@ describe('Agent workflow resolution', () => {
         [
           { id: 'x', name: 'Landscape' },
           { id: 'z', name: 'Portrait' },
-          { id: 'y', name: 'Other' }
-        ]
+          { id: 'y', name: 'Other' },
+        ],
       )
       await resolver.refreshCloudWorkflowListing()
       listCloudWorkflows
@@ -988,7 +987,7 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows
         .mockResolvedValueOnce(listing([], false))
         .mockResolvedValueOnce(
-          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }]),
         )
         .mockResolvedValueOnce(listing([{ id: 'cloud-a', name: 'A' }], false))
         .mockResolvedValueOnce(listing([{ id: 'cloud-b', name: 'B' }], false))
@@ -1010,10 +1009,10 @@ describe('Agent workflow resolution', () => {
       listCloudWorkflows
         .mockResolvedValueOnce(listing([], false))
         .mockResolvedValueOnce(
-          listing([{ id: 'cloud-portrait', name: 'Portrait' }])
+          listing([{ id: 'cloud-portrait', name: 'Portrait' }]),
         )
         .mockResolvedValueOnce(
-          listing([{ id: 'cloud-portrait', name: 'Landscape' }], false)
+          listing([{ id: 'cloud-portrait', name: 'Landscape' }], false),
         )
         .mockResolvedValueOnce(listing([]))
       await resolver.cloudWorkflowListingForSend(portrait)
@@ -1028,7 +1027,7 @@ describe('Agent workflow resolution', () => {
 
   describe('listing for a send', () => {
     function holdNextWalk(
-      listCloudWorkflows: ReturnType<typeof setup>['listCloudWorkflows']
+      listCloudWorkflows: ReturnType<typeof setup>['listCloudWorkflows'],
     ) {
       const walk: {
         signal?: AbortSignal
@@ -1039,14 +1038,14 @@ describe('Agent workflow resolution', () => {
         (options) =>
           new Promise<CloudWorkflowListing>((resolve, reject) => {
             Object.assign(walk, { signal: options?.signal, resolve, reject })
-          })
+          }),
       )
       return walk
     }
 
     it('waits for the walk already in flight instead of restarting it', async () => {
       const { resolver, listCloudWorkflows, workflows } = setup([
-        workflow('workflows/current.json', 'Current')
+        workflow('workflows/current.json', 'Current'),
       ])
       const walk = holdNextWalk(listCloudWorkflows)
       const earlier = resolver.refreshCloudWorkflowListing()
@@ -1067,7 +1066,7 @@ describe('Agent workflow resolution', () => {
         vi.useFakeTimers()
         onTestFinished(() => void vi.useRealTimers())
         const { resolver, listCloudWorkflows, workflows } = setup([
-          workflow('workflows/current.json', 'Current')
+          workflow('workflows/current.json', 'Current'),
         ])
         const walk = holdNextWalk(listCloudWorkflows)
         void resolver.refreshCloudWorkflowListing()
@@ -1083,12 +1082,12 @@ describe('Agent workflow resolution', () => {
 
         expect(walk.signal?.aborted).toBe(true)
         expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
-      }
+      },
     )
 
     it('lists again when a refusal lands on a walk that replaced the awaited one', async () => {
       const { resolver, listCloudWorkflows } = setup([
-        workflow('workflows/current.json', 'Current')
+        workflow('workflows/current.json', 'Current'),
       ])
       const first = holdNextWalk(listCloudWorkflows)
       void resolver.refreshCloudWorkflowListing()
@@ -1123,13 +1122,13 @@ describe('Agent workflow resolution', () => {
 
     it('joins a walk another caller started instead of aborting it', async () => {
       const { resolver, listCloudWorkflows } = setup([
-        workflow('workflows/current.json', 'Current')
+        workflow('workflows/current.json', 'Current'),
       ])
       const failing = holdNextWalk(listCloudWorkflows)
       void resolver.refreshCloudWorkflowListing()
       const sends = [
         resolver.cloudWorkflowListingForSend(),
-        resolver.cloudWorkflowListingForSend()
+        resolver.cloudWorkflowListingForSend(),
       ]
 
       failing.reject(new Error('Walk failed'))
@@ -1140,18 +1139,18 @@ describe('Agent workflow resolution', () => {
 
     it('lists again when an id is refused during a shared retry', async () => {
       const { resolver, listCloudWorkflows } = setup([
-        workflow('workflows/current.json', 'Current')
+        workflow('workflows/current.json', 'Current'),
       ])
       const failing = holdNextWalk(listCloudWorkflows)
       void resolver.refreshCloudWorkflowListing()
       const retry = holdNextWalk(listCloudWorkflows)
       const sends = [
         resolver.cloudWorkflowListingForSend(),
-        resolver.cloudWorkflowListingForSend()
+        resolver.cloudWorkflowListingForSend(),
       ]
       failing.reject(new Error('Walk failed'))
       await vi.waitFor(() =>
-        expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
+        expect(listCloudWorkflows).toHaveBeenCalledTimes(2),
       )
 
       resolver.forgetCloudWorkflowId('refused')
@@ -1163,7 +1162,7 @@ describe('Agent workflow resolution', () => {
 
     it('lists again once the earlier walk has finished', async () => {
       const { resolver, listCloudWorkflows } = setup([
-        workflow('workflows/current.json', 'Current')
+        workflow('workflows/current.json', 'Current'),
       ])
       await resolver.refreshCloudWorkflowListing()
 
@@ -1177,7 +1176,7 @@ describe('Agent workflow resolution', () => {
       async (when) => {
         const { resolver, listCloudWorkflows, workflows } = setup(
           [workflow('workflows/current.json', 'Current')],
-          [{ id: 'saved', name: 'Later' }]
+          [{ id: 'saved', name: 'Later' }],
         )
         const walk = holdNextWalk(listCloudWorkflows)
         void resolver.refreshCloudWorkflowListing()
@@ -1194,14 +1193,14 @@ describe('Agent workflow resolution', () => {
 
         expect(await forSend).toBe('complete')
         expect(resolver.cloudIdFor(later)).toBe('saved')
-      }
+      },
     )
 
     it.for(['before', 'during'])(
       'lists again when the server refused an id %s the wait',
       async (when) => {
         const { resolver, listCloudWorkflows } = setup([
-          workflow('workflows/current.json', 'Current')
+          workflow('workflows/current.json', 'Current'),
         ])
         const walk = holdNextWalk(listCloudWorkflows)
         void resolver.refreshCloudWorkflowListing()
@@ -1213,14 +1212,14 @@ describe('Agent workflow resolution', () => {
 
         expect(await forSend).toBe('complete')
         expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
-      }
+      },
     )
 
     it.for(['fails', 'stops early'])(
       'lists again when the walk it waited for %s',
       async (ending) => {
         const { resolver, listCloudWorkflows } = setup([
-          workflow('workflows/current.json', 'Current')
+          workflow('workflows/current.json', 'Current'),
         ])
         const walk = holdNextWalk(listCloudWorkflows)
         void resolver.refreshCloudWorkflowListing()
@@ -1231,7 +1230,7 @@ describe('Agent workflow resolution', () => {
 
         expect(await forSend).toBe('complete')
         expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
-      }
+      },
     )
   })
 
@@ -1240,8 +1239,8 @@ describe('Agent workflow resolution', () => {
     const { resolver, listCloudWorkflows } = scope.run(() =>
       setup(
         [workflow('workflows/current.json', 'Current')],
-        [{ id: 'known', name: 'Current' }]
-      )
+        [{ id: 'known', name: 'Current' }],
+      ),
     )!
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
     let signal: AbortSignal | undefined
@@ -1254,7 +1253,7 @@ describe('Agent workflow resolution', () => {
             signal?.aborted
               ? reject(signal.reason)
               : resolve(listing([{ id: 'late', name: 'Current' }]))
-        })
+        }),
     )
     const inFlight = resolver.refreshCloudWorkflowListing()
     scope.stop()
@@ -1264,7 +1263,7 @@ describe('Agent workflow resolution', () => {
     expect(await inFlight).toBe('incomplete')
     expect(reportError).not.toHaveBeenCalled()
     expect(resolver.availableWorkflowReferences.value).toEqual([
-      { id: 'known', name: 'Current' }
+      { id: 'known', name: 'Current' },
     ])
     expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
     expect(listCloudWorkflows).toHaveBeenCalledTimes(2)
@@ -1273,11 +1272,11 @@ describe('Agent workflow resolution', () => {
   it('settles a superseded refresh that is still waiting when its scope is disposed', async () => {
     const scope = effectScope()
     const { resolver, listCloudWorkflows } = scope.run(() =>
-      setup([workflow('workflows/current.json', 'Current')])
+      setup([workflow('workflows/current.json', 'Current')]),
     )!
     const pending: ((value: CloudWorkflowListing) => void)[] = []
     listCloudWorkflows.mockImplementation(
-      () => new Promise((resolve) => pending.push(resolve))
+      () => new Promise((resolve) => pending.push(resolve)),
     )
     const first = resolver.refreshCloudWorkflowListing()
     const second = resolver.refreshCloudWorkflowListing()
@@ -1288,7 +1287,7 @@ describe('Agent workflow resolution', () => {
 
     expect(await Promise.all([first, second])).toEqual([
       'incomplete',
-      'incomplete'
+      'incomplete',
     ])
     expect(resolver.availableWorkflowReferences.value).toEqual([])
   })
@@ -1296,10 +1295,10 @@ describe('Agent workflow resolution', () => {
   it('lists again from a fresh resolver after the panel reopens', async () => {
     const closed = effectScope()
     const first = closed.run(() =>
-      setup([workflow('workflows/current.json', 'Current')])
+      setup([workflow('workflows/current.json', 'Current')]),
     )!
     first.listCloudWorkflows.mockImplementationOnce(
-      () => new Promise<CloudWorkflowListing>(() => {})
+      () => new Promise<CloudWorkflowListing>(() => {}),
     )
     void first.resolver.refreshCloudWorkflowListing()
     closed.stop()
@@ -1308,12 +1307,12 @@ describe('Agent workflow resolution', () => {
     const second = reopened.run(() =>
       setup(
         [workflow('workflows/current.json', 'Current')],
-        [{ id: 'reopened', name: 'Current' }]
-      )
+        [{ id: 'reopened', name: 'Current' }],
+      ),
     )!
     expect(await second.resolver.refreshCloudWorkflowListing()).toBe('complete')
     expect(
-      second.resolver.cloudIdFor(workflow('workflows/current.json', 'Current'))
+      second.resolver.cloudIdFor(workflow('workflows/current.json', 'Current')),
     ).toBe('reopened')
     expect(first.listCloudWorkflows).toHaveBeenCalledTimes(1)
     reopened.stop()
@@ -1321,14 +1320,14 @@ describe('Agent workflow resolution', () => {
 
   it('reports a rate-limited listing to Datadog only', async () => {
     const { resolver, listCloudWorkflows } = setup([
-      workflow('workflows/current.json', 'Current')
+      workflow('workflows/current.json', 'Current'),
     ])
     const error = new AgentApiError(
       '',
       429,
       {},
       undefined,
-      'list_cloud_workflows'
+      'list_cloud_workflows',
     )
     listCloudWorkflows.mockRejectedValueOnce(error)
 
@@ -1336,32 +1335,32 @@ describe('Agent workflow resolution', () => {
     expect(reportError).toHaveBeenCalledWith(error, {
       surface: 'agent',
       errorType: 'agent_cloud_workflow_ids_refresh_failed',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
   it('preserves known identities on refresh failure and recovers on retry', async () => {
     const { resolver, listCloudWorkflows } = setup(
       [workflow('workflows/current.json', 'Current')],
-      [{ id: 'known', name: 'Current' }]
+      [{ id: 'known', name: 'Current' }],
     )
     await resolver.refreshCloudWorkflowIds()
     const error = new Error('Unavailable')
     listCloudWorkflows.mockRejectedValueOnce(error)
     expect(await resolver.refreshCloudWorkflowIds()).toBe(false)
     expect(resolver.availableWorkflowReferences.value).toEqual([
-      { id: 'known', name: 'Current' }
+      { id: 'known', name: 'Current' },
     ])
     expect(reportError).toHaveBeenCalledWith(error, {
       surface: 'agent',
-      errorType: 'agent_cloud_workflow_ids_refresh_failed'
+      errorType: 'agent_cloud_workflow_ids_refresh_failed',
     })
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'updated', name: 'Current' }])
+      listing([{ id: 'updated', name: 'Current' }]),
     )
     expect(await resolver.refreshCloudWorkflowIds()).toBe(true)
     expect(resolver.availableWorkflowReferences.value).toEqual([
-      { id: 'updated', name: 'Current' }
+      { id: 'updated', name: 'Current' },
     ])
   })
 
@@ -1375,8 +1374,8 @@ describe('Agent workflow resolution', () => {
       [portrait],
       [
         { id: 'cloud-portrait', name: 'Portrait' },
-        { id: 'cloud-other', name: 'Other' }
-      ]
+        { id: 'cloud-other', name: 'Other' },
+      ],
     )
     await resolver.refreshCloudWorkflowIds()
     expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
@@ -1389,7 +1388,7 @@ describe('Agent workflow resolution', () => {
     expect(resolver.cloudIdFor(portrait)).toBeUndefined()
     expect(resolver.openTabsSnapshot()).toBeUndefined()
     expect(resolver.availableWorkflowReferences.value).toEqual([
-      { id: 'cloud-other', name: 'Other' }
+      { id: 'cloud-other', name: 'Other' },
     ])
   })
 
@@ -1399,8 +1398,8 @@ describe('Agent workflow resolution', () => {
       [portrait],
       [
         { id: 'cloud-zimage', name: 'image_z_image_turbo' },
-        { id: 'cloud-portrait', name: 'Portrait' }
-      ]
+        { id: 'cloud-portrait', name: 'Portrait' },
+      ],
     )
     bindings.bind('cloud-zimage', 'workflows/portrait.json')
     await resolver.refreshCloudWorkflowIds()
@@ -1409,19 +1408,19 @@ describe('Agent workflow resolution', () => {
     expect(resolver.storedWorkflowFor('cloud-zimage')).toBeNull()
     expect(resolver.openWorkflowFor('cloud-zimage')).toBeNull()
     expect(resolver.boundOrOpenWorkflowFor('cloud-portrait')).toBe(
-      workflows.openWorkflows[0]
+      workflows.openWorkflows[0],
     )
     expect(bindings.tabPathFor('cloud-zimage')).toBeUndefined()
     expect(resolver.availableWorkflowReferences.value).toEqual([
       { id: 'cloud-portrait', name: 'Portrait' },
-      { id: 'cloud-zimage', name: 'image_z_image_turbo' }
+      { id: 'cloud-zimage', name: 'image_z_image_turbo' },
     ])
   })
 
   it.for([
     'boundOrOpenWorkflowFor',
     'storedWorkflowFor',
-    'cachedOpenWorkflowFor'
+    'cachedOpenWorkflowFor',
   ] as const)(
     'rejects a stale %s binding when the target name is duplicated in the cloud index',
     async (resolve) => {
@@ -1431,8 +1430,8 @@ describe('Agent workflow resolution', () => {
         [
           { id: 'cloud-zimage', name: 'image_z_image_turbo' },
           { id: 'cloud-zimage-copy', name: 'image_z_image_turbo' },
-          { id: 'cloud-portrait', name: 'Portrait' }
-        ]
+          { id: 'cloud-portrait', name: 'Portrait' },
+        ],
       )
       bindings.bind('cloud-zimage', portrait.path)
       await resolver.refreshCloudWorkflowIds()
@@ -1440,13 +1439,13 @@ describe('Agent workflow resolution', () => {
       expect(resolver.cloudIdFor(portrait)).toBe('cloud-portrait')
       expect(resolver[resolve]('cloud-zimage')).toBeNull()
       expect(bindings.tabPathFor('cloud-zimage')).toBeUndefined()
-    }
+    },
   )
 
   it.for([
     'boundOrOpenWorkflowFor',
     'storedWorkflowFor',
-    'cachedOpenWorkflowFor'
+    'cachedOpenWorkflowFor',
   ] as const)(
     'rejects a stale %s binding when the bound name is duplicated in the cloud index',
     async (resolve) => {
@@ -1456,8 +1455,8 @@ describe('Agent workflow resolution', () => {
         [
           { id: 'cloud-zimage', name: 'image_z_image_turbo' },
           { id: 'cloud-portrait', name: 'Portrait' },
-          { id: 'cloud-portrait-copy', name: 'Portrait' }
-        ]
+          { id: 'cloud-portrait-copy', name: 'Portrait' },
+        ],
       )
       bindings.bind('cloud-zimage', portrait.path)
       await resolver.refreshCloudWorkflowIds()
@@ -1465,7 +1464,7 @@ describe('Agent workflow resolution', () => {
       expect(resolver[resolve]('cloud-zimage')).toBeNull()
       expect(resolver.cloudIdFor(portrait)).toBeUndefined()
       expect(bindings.tabPathFor('cloud-zimage')).toBeUndefined()
-    }
+    },
   )
 })
 
@@ -1479,11 +1478,11 @@ describe('Cloud listing completeness', () => {
 
   it.for([
     { walk: 'reached the last page', complete: true },
-    { walk: 'gave up early', complete: false }
+    { walk: 'gave up early', complete: false },
   ])('carries that the listing $walk', async ({ complete }) => {
     const { resolver, listCloudWorkflows } = setup([])
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-a', name: 'A' }], complete)
+      listing([{ id: 'cloud-a', name: 'A' }], complete),
     )
 
     expect(await resolver.refreshCloudWorkflowIds()).toBe(true)
@@ -1494,18 +1493,18 @@ describe('Cloud listing completeness', () => {
 
   it.for([
     { walk: 'reached the last page', complete: true, outcome: 'complete' },
-    { walk: 'gave up early', complete: false, outcome: 'incomplete' }
+    { walk: 'gave up early', complete: false, outcome: 'incomplete' },
   ])(
     'LK-02 LK-06: reports a listing that $walk as $outcome, while the id refresh still counts it as an answer',
     async ({ complete, outcome }) => {
       const { resolver, listCloudWorkflows } = setup([])
       listCloudWorkflows.mockResolvedValue(
-        listing([{ id: 'cloud-a', name: 'A' }], complete)
+        listing([{ id: 'cloud-a', name: 'A' }], complete),
       )
 
       expect(await resolver.refreshCloudWorkflowListing()).toBe(outcome)
       expect(await resolver.refreshCloudWorkflowIds()).toBe(true)
-    }
+    },
   )
 
   it('LK-04: reports a failed request as failed', async () => {
@@ -1522,7 +1521,7 @@ describe('Cloud listing completeness', () => {
     expect(resolver.cloudListingOmits('cloud-a')).toBe(false)
 
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-a', name: 'A' }])
+      listing([{ id: 'cloud-a', name: 'A' }]),
     )
     await resolver.refreshCloudWorkflowIds()
 
@@ -1546,7 +1545,7 @@ describe('Cloud listing completeness', () => {
     const { resolver, bindings, listCloudWorkflows } = setup([portrait, bound])
     bindings.bind('cloud-bound', bound.path)
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-portrait-other', name: 'Portrait' }], false)
+      listing([{ id: 'cloud-portrait-other', name: 'Portrait' }], false),
     )
 
     expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
@@ -1554,7 +1553,7 @@ describe('Cloud listing completeness', () => {
     expect(resolver.authoritativeCloudIdFor(bound)).toBe('cloud-bound')
 
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'cloud-portrait', name: 'Portrait' }], true)
+      listing([{ id: 'cloud-portrait', name: 'Portrait' }], true),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
     expect(resolver.authoritativeCloudIdFor(portrait)).toBe('cloud-portrait')
@@ -1568,7 +1567,7 @@ describe('Cloud workflow lifecycle', () => {
     const { resolver, getCloudWorkflow } = setup([])
     getCloudWorkflow.mockResolvedValueOnce({
       ...cloudRow('cloud-a'),
-      latest_version: 3
+      latest_version: 3,
     })
 
     expect(await resolver.cloudWorkflowLifecycle('cloud-a')).toBe('live')
@@ -1584,7 +1583,7 @@ describe('Cloud workflow lifecycle', () => {
   it('reads a 404 as gone without reporting it as an error', async () => {
     const { resolver, getCloudWorkflow } = setup([])
     getCloudWorkflow.mockRejectedValueOnce(
-      new AgentApiError('workflow not found', 404, undefined)
+      new AgentApiError('workflow not found', 404, undefined),
     )
 
     expect(await resolver.cloudWorkflowLifecycle('cloud-gone')).toBe('gone')
@@ -1603,9 +1602,9 @@ describe('Cloud workflow lifecycle', () => {
 
       expect(reportError).toHaveBeenCalledWith(error, {
         surface: 'agent',
-        errorType: 'failure_reading_agent_cloud_workflow'
+        errorType: 'failure_reading_agent_cloud_workflow',
       })
-    }
+    },
   )
 
   it('leaves an unreachable server inconclusive', async () => {
@@ -1629,8 +1628,8 @@ describe('Server copy of a workflow', () => {
     expect(
       await resolver.serverWorkflowContent({
         ...cloudRow('cloud-a'),
-        latest_version: 2
-      })
+        latest_version: 2,
+      }),
     ).toEqual({ outcome: 'found', content: draft })
 
     expect(getWorkflowContent).not.toHaveBeenCalled()
@@ -1643,8 +1642,8 @@ describe('Server copy of a workflow', () => {
     expect(
       await resolver.serverWorkflowContent({
         ...cloudRow('cloud-a'),
-        latest_version: 2
-      })
+        latest_version: 2,
+      }),
     ).toEqual({ outcome: 'found', content: saved })
 
     expect(reportError).not.toHaveBeenCalled()
@@ -1654,7 +1653,7 @@ describe('Server copy of a workflow', () => {
     const { resolver, getWorkflowContent } = setup([])
 
     expect(await resolver.serverWorkflowContent(cloudRow('cloud-a'))).toEqual({
-      outcome: 'none'
+      outcome: 'none',
     })
 
     expect(getWorkflowContent).not.toHaveBeenCalled()
@@ -1670,13 +1669,13 @@ describe('Server copy of a workflow', () => {
     expect(
       await resolver.serverWorkflowContent({
         ...cloudRow('cloud-a'),
-        latest_version: 1
-      })
+        latest_version: 1,
+      }),
     ).toEqual({ outcome: 'found', content: saved })
 
     expect(reportError).toHaveBeenCalledWith(error, {
       surface: 'agent',
-      errorType: 'failure_reading_agent_workflow_draft'
+      errorType: 'failure_reading_agent_workflow_draft',
     })
   })
 
@@ -1687,7 +1686,7 @@ describe('Server copy of a workflow', () => {
 
     expect(await resolver.serverWorkflowContent(cloudRow('cloud-a'))).toEqual({
       outcome: 'failed',
-      cause: error
+      cause: error,
     })
   })
 
@@ -1699,13 +1698,13 @@ describe('Server copy of a workflow', () => {
     expect(
       await resolver.serverWorkflowContent({
         ...cloudRow('cloud-a'),
-        latest_version: 1
-      })
+        latest_version: 1,
+      }),
     ).toEqual({ outcome: 'failed', cause: error })
 
     expect(reportError).toHaveBeenCalledWith(error, {
       surface: 'agent',
-      errorType: 'failure_reading_agent_workflow_content'
+      errorType: 'failure_reading_agent_workflow_content',
     })
   })
 
@@ -1715,8 +1714,8 @@ describe('Server copy of a workflow', () => {
       [portrait],
       [
         { id: 'wf-portrait-1', name: 'Portrait' },
-        { id: 'wf-portrait-2', name: 'Portrait' }
-      ]
+        { id: 'wf-portrait-2', name: 'Portrait' },
+      ],
     )
 
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
@@ -1732,7 +1731,7 @@ describe('Server copy of a workflow', () => {
     bindings.unbind(portrait.path)
 
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'wf-portrait-2', name: 'Portrait' }], false)
+      listing([{ id: 'wf-portrait-2', name: 'Portrait' }], false),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('incomplete')
     expect(resolver.authoritativeCloudIdFor(portrait)).toBeUndefined()
@@ -1740,7 +1739,7 @@ describe('Server copy of a workflow', () => {
     expect(resolver.cloudIdAmbiguous(portrait)).toBe(true)
 
     listCloudWorkflows.mockResolvedValueOnce(
-      listing([{ id: 'wf-portrait-2', name: 'Portrait' }])
+      listing([{ id: 'wf-portrait-2', name: 'Portrait' }]),
     )
     expect(await resolver.refreshCloudWorkflowListing()).toBe('complete')
     expect(resolver.authoritativeCloudIdFor(portrait)).toBe('wf-portrait-2')

@@ -8,7 +8,7 @@ interface MissingModelMetadataStore {
 export async function fetchAndStoreModelMetadata(
   url: string,
   store: MissingModelMetadataStore,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<void> {
   const metadata = await fetchModelMetadata(url)
   if (!signal?.aborted && metadata.fileSize !== null) {

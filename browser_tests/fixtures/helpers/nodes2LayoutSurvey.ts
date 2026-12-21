@@ -1,18 +1,13 @@
-import type { Page, Request } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
 
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { zComfyNodeDef } from '@comfyorg/object-info-parser/schemas/nodeDefSchema'
-import { mapValues } from 'es-toolkit'
-import { z } from 'zod'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { decodePngBuffer } from '@e2e/fixtures/helpers/decodedImage'
 import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
 import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
-import { TestIds } from '@e2e/fixtures/selectors'
 import {
   bodyClickPoint,
   differingPixels,
@@ -21,8 +16,9 @@ import {
   surveyUntilRemoved,
   timed,
   unavailableProbe,
-  viewportClip
+  viewportClip,
 } from '@e2e/fixtures/helpers/nodes2SurveySteps'
+import { TestIds } from '@e2e/fixtures/selectors'
 import type {
   ClientBox,
   ElapsedMs,
@@ -30,14 +26,17 @@ import type {
   NodeMeasure,
   ProbeOutcome,
   ProbeTarget,
-  WidgetMeasure
+  WidgetMeasure,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   BODY_POINT_SKIPPED,
-  NODE_BODY
+  NODE_BODY,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import { REPORT_DIR } from '@e2e/reporters/nodes2Acceptance/reportDir'
 import { writeReportFile } from '@e2e/reporters/nodes2Acceptance/reportFiles'
+import type { Page, Request } from '@playwright/test'
+import { mapValues } from 'es-toolkit'
+import { z } from 'zod'
 
 export type SurveyRenderer = 'classic' | 'nodes2'
 
@@ -53,23 +52,23 @@ const POPUP_SELECTOR = [
   'dialog[open]',
   '[role="dialog"]',
   '[role="menu"]',
-  '[role="listbox"]'
+  '[role="listbox"]',
 ].join(',')
 
 type NodeState = Record<string, string>
 
 const surveyUsesVueNodes = (comfyPage: ComfyPage) =>
   comfyPage.page.evaluate(() =>
-    Boolean(window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled'))
+    Boolean(window.app!.extensionManager.setting.get('Comfy.VueNodes.Enabled')),
   )
 
 export async function packNodeTypes(
   comfyPage: ComfyPage,
   directory: string,
-  frontendNodeTypes: readonly string[]
+  frontendNodeTypes: readonly string[],
 ): Promise<string[]> {
   const response = await comfyPage.request.get(
-    `${comfyPage.url}/api/object_info`
+    `${comfyPage.url}/api/object_info`,
   )
   const objectInfo = z
     .record(z.string(), zComfyNodeDef.pick({ python_module: true }))
@@ -79,14 +78,14 @@ export async function packNodeTypes(
     .filter(
       ([, info]) =>
         info.python_module === module ||
-        info.python_module.startsWith(`${module}.`)
+        info.python_module.startsWith(`${module}.`),
     )
     .map(([type]) => type)
   const candidates = [...new Set([...serverTypes, ...frontendNodeTypes])]
   return comfyPage.page.evaluate(
     (types) =>
       types.filter((type) => type in window.LiteGraph!.registered_node_types),
-    candidates
+    candidates,
   )
 }
 
@@ -111,7 +110,7 @@ const pagePopups = (comfyPage: ComfyPage, removeLayers: boolean) =>
           element.getAttribute('role') &&
             `role=${element.getAttribute('role')}`,
           element.className && `class="${element.className.slice(0, 60)}"`,
-          `"${element.innerText.replace(/\s+/g, ' ').trim().slice(0, 80)}"`
+          `"${element.innerText.replace(/\s+/g, ' ').trim().slice(0, 80)}"`,
         ]
           .filter(Boolean)
           .join(' ')
@@ -119,7 +118,7 @@ const pagePopups = (comfyPage: ComfyPage, removeLayers: boolean) =>
       const area = window.innerWidth * window.innerHeight
       for (const element of document.elementsFromPoint(
         window.innerWidth / 2,
-        window.innerHeight / 2
+        window.innerHeight / 2,
       )) {
         if (!(element instanceof HTMLElement)) continue
         if (element.parentElement !== document.body) continue
@@ -137,17 +136,17 @@ const pagePopups = (comfyPage: ComfyPage, removeLayers: boolean) =>
           covering.add(element)
       }
       const layers = [...covering].map(
-        (element) => `layer ${describe(element)}`
+        (element) => `layer ${describe(element)}`,
       )
       if (removeLayers) for (const element of covering) element.remove()
       return [
         ...layers,
         ...[...document.querySelectorAll<HTMLElement>(selector)]
           .filter((element) => element.checkVisibility())
-          .map(describe)
+          .map(describe),
       ]
     },
-    { selector: POPUP_SELECTOR, removeLayers }
+    { selector: POPUP_SELECTOR, removeLayers },
   )
 
 const SETTLE_TIMEOUT_MS = 5_000
@@ -176,7 +175,7 @@ function trackRequests(page: Page): () => Promise<string[]> {
       }),
       new Promise((resolve) => {
         timer = setTimeout(resolve, SETTLE_TIMEOUT_MS)
-      })
+      }),
     ])
     clearTimeout(timer)
     page.off('requestfinished', end)
@@ -203,12 +202,12 @@ async function settlePlacement(
   comfyPage: ComfyPage,
   type: string,
   settleRequests: () => Promise<string[]>,
-  onSettleCapped?: (urls: string[]) => void
+  onSettleCapped?: (urls: string[]) => void,
 ) {
   const pending = await settleRequests()
   if (pending.length > 0) {
     console.warn(
-      `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`
+      `layout survey ${type}: requests still open after ${SETTLE_TIMEOUT_MS} ms: ${pending.join(', ')}`,
     )
     onSettleCapped?.(pending)
   }
@@ -219,24 +218,24 @@ async function settlePlacement(
 export async function placeSurveyNode(
   comfyPage: ComfyPage,
   type: string,
-  { onSettleCapped, elapsedMs }: PlacementNotes = {}
+  { onSettleCapped, elapsedMs }: PlacementNotes = {},
 ): Promise<NodeId | null> {
   await timed(elapsedMs, 'create', () => clearBeforePlacement(comfyPage))
   const settleRequests = trackRequests(comfyPage.page)
   try {
     return await timed(elapsedMs, 'create', () =>
-      addSurveyNode(comfyPage, type)
+      addSurveyNode(comfyPage, type),
     )
   } finally {
     await timed(elapsedMs, 'settle', () =>
-      settlePlacement(comfyPage, type, settleRequests, onSettleCapped)
+      settlePlacement(comfyPage, type, settleRequests, onSettleCapped),
     )
   }
 }
 
 async function addSurveyNode(
   comfyPage: ComfyPage,
-  type: string
+  type: string,
 ): Promise<NodeId | null> {
   const id = await comfyPage.page.evaluate(
     async ({ type, origin, setupTimerMs, settleTimeoutMs }) => {
@@ -287,7 +286,7 @@ async function addSurveyNode(
         window.setTimeout = schedule
         await Promise.race([
           Promise.all(pending),
-          new Promise((resolve) => schedule(resolve, settleTimeoutMs))
+          new Promise((resolve) => schedule(resolve, settleTimeoutMs)),
         ])
         window.clearTimeout = cancel
       }
@@ -296,8 +295,8 @@ async function addSurveyNode(
       type,
       origin: NODE_ORIGIN,
       setupTimerMs: SETUP_TIMER_MAX_DELAY_MS,
-      settleTimeoutMs: SETTLE_TIMEOUT_MS
-    }
+      settleTimeoutMs: SETTLE_TIMEOUT_MS,
+    },
   )
   if (id === null) return null
   const nodeId = toNodeId(id)
@@ -316,7 +315,7 @@ type PageMeasure = Pick<
 
 async function measureInPage(
   comfyPage: ComfyPage,
-  id: NodeId
+  id: NodeId,
 ): Promise<PageMeasure> {
   return comfyPage.page.evaluate(
     ({ id, vue }) => {
@@ -329,7 +328,7 @@ async function measureInPage(
           rect: null,
           widgets: [],
           overflow: 0,
-          bodyInteractive: false
+          bodyInteractive: false,
         }
       const boxOf = (element: Element) => {
         const { x, y, width, height } = element.getBoundingClientRect()
@@ -339,7 +338,7 @@ async function measureInPage(
         left: number,
         top: number,
         width: number,
-        height: number
+        height: number,
       ) => {
         const [x, y] = app.canvasPosToClientPos([left, top])
         return { x, y, width, height }
@@ -353,7 +352,7 @@ async function measureInPage(
             node.pos[0],
             node.pos[1] - LiteGraph.NODE_TITLE_HEIGHT,
             node.size[0],
-            node.size[1] + LiteGraph.NODE_TITLE_HEIGHT
+            node.size[1] + LiteGraph.NODE_TITLE_HEIGHT,
           )
       const inViewport = (x: number, y: number) =>
         x >= 0 && y >= 0 && x < window.innerWidth && y < window.innerHeight
@@ -366,14 +365,14 @@ async function measureInPage(
           (typeof packName === 'string' && packName.startsWith('$$')) ||
           (node.widgets ?? []).some(
             (owner) =>
-              owner !== widget && !!owner.linkedWidgets?.includes(widget)
+              owner !== widget && !!owner.linkedWidgets?.includes(widget),
           )
         const base = {
           name: widget.name,
           type: widget.type,
           custom,
           shownInOwner,
-          coveredBy: null
+          coveredBy: null,
         }
         if (!vue) {
           const height =
@@ -393,11 +392,11 @@ async function measureInPage(
             rect: visible
               ? clientBox(node.pos[0], node.pos[1] + top, node.size[0], height)
               : null,
-            clippedPixels: 0
+            clippedPixels: 0,
           }
         }
         const row = nodeElement?.querySelector(
-          `[data-widget-name="${CSS.escape(widget.name)}"]`
+          `[data-widget-name="${CSS.escape(widget.name)}"]`,
         )
         if (!row)
           return {
@@ -405,7 +404,7 @@ async function measureInPage(
             visible: false,
             reachable: null,
             rect: null,
-            clippedPixels: 0
+            clippedPixels: 0,
           }
         const box = boxOf(row)
         const centerX = box.x + box.width / 2
@@ -418,7 +417,7 @@ async function measureInPage(
         const visible =
           row.checkVisibility({
             opacityProperty: true,
-            visibilityProperty: true
+            visibilityProperty: true,
           }) &&
           box.width >= 4 &&
           box.height >= 4 &&
@@ -440,7 +439,7 @@ async function measureInPage(
           reachable,
           coveredBy: reachable === false && hit ? describe(hit) : null,
           rect: box,
-          clippedPixels: 0
+          clippedPixels: 0,
         }
       })
       const overflow = Math.max(
@@ -449,20 +448,20 @@ async function measureInPage(
           vue && row
             ? [
                 row.y + row.height - (rect.y + rect.height),
-                row.x + row.width - (rect.x + rect.width)
+                row.x + row.width - (rect.x + rect.width),
               ]
-            : []
-        )
+            : [],
+        ),
       )
       return {
         rendered: true,
         rect,
         widgets,
         overflow,
-        bodyInteractive: typeof node.onMouseDown === 'function'
+        bodyInteractive: typeof node.onMouseDown === 'function',
       }
     },
-    { id, vue: await surveyUsesVueNodes(comfyPage) }
+    { id, vue: await surveyUsesVueNodes(comfyPage) },
   )
 }
 
@@ -476,7 +475,7 @@ const CONTROL_SELECTOR = [
   '[role="checkbox"]',
   '[role="switch"]',
   '[role="tab"]',
-  '[contenteditable="true"]'
+  '[contenteditable="true"]',
 ].join(',')
 
 /**
@@ -490,7 +489,7 @@ const domWidgetControls = async (comfyPage: ComfyPage, id: NodeId) =>
     ({ id, selector, vue }) => {
       const node = window.app!.graph.getNodeById(id)
       const nodeElement = document.querySelector(
-        `[data-node-id="${CSS.escape(String(id))}"]`
+        `[data-node-id="${CSS.escape(String(id))}"]`,
       )
       const controls: Record<string, { control: string; rect: ClientBox }[]> =
         {}
@@ -510,19 +509,19 @@ const domWidgetControls = async (comfyPage: ComfyPage, id: NodeId) =>
         if (!(element instanceof HTMLElement)) continue
         const root = vue
           ? nodeElement?.querySelector(
-              `[data-widget-name="${CSS.escape(widget.name)}"]`
+              `[data-widget-name="${CSS.escape(widget.name)}"]`,
             )
           : element
         if (!root) continue
         const named = new Map<string, number>()
         controls[widget.name] = [
-          ...root.querySelectorAll<HTMLElement>(selector)
+          ...root.querySelectorAll<HTMLElement>(selector),
         ].flatMap((control) => {
           const { x, y, width, height } = control.getBoundingClientRect()
           const visible =
             control.checkVisibility({
               opacityProperty: true,
-              visibilityProperty: true
+              visibilityProperty: true,
             }) &&
             width >= 4 &&
             height >= 4
@@ -534,8 +533,8 @@ const domWidgetControls = async (comfyPage: ComfyPage, id: NodeId) =>
           return [
             {
               control: count > 1 ? `${name} (${count})` : name,
-              rect: { x, y, width, height }
-            }
+              rect: { x, y, width, height },
+            },
           ]
         })
       }
@@ -544,8 +543,8 @@ const domWidgetControls = async (comfyPage: ComfyPage, id: NodeId) =>
     {
       id,
       selector: CONTROL_SELECTOR,
-      vue: await surveyUsesVueNodes(comfyPage)
-    }
+      vue: await surveyUsesVueNodes(comfyPage),
+    },
   )
 
 async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
@@ -553,7 +552,7 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
     ({ id, testIds }) => {
       const node = window.app!.graph.getNodeById(id)
       const nodeElement = document.querySelector(
-        `[data-node-id="${CSS.escape(String(id))}"]`
+        `[data-node-id="${CSS.escape(String(id))}"]`,
       )
       const padding = 400
       const result: Record<string, number> = {}
@@ -562,10 +561,10 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
         const draw = widget.draw
         const row = `[data-widget-name="${CSS.escape(widget.name)}"]`
         const strip = nodeElement?.querySelector<HTMLCanvasElement>(
-          `${row} canvas[data-testid="${testIds.legacyCanvas}"]`
+          `${row} canvas[data-testid="${testIds.legacyCanvas}"]`,
         )
         const hitArea = nodeElement?.querySelector<HTMLElement>(
-          `${row} [data-testid="${testIds.legacyHitArea}"]`
+          `${row} [data-testid="${testIds.legacyHitArea}"]`,
         )
         if (typeof draw !== 'function' || !strip || !widget.triggerDraw)
           continue
@@ -578,7 +577,7 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
           widget.triggerDraw()
         } catch (error) {
           errors.push(
-            `Widget ${widget.name} redraw unavailable: ${String(error)}`
+            `Widget ${widget.name} redraw unavailable: ${String(error)}`,
           )
           continue
         } finally {
@@ -596,7 +595,7 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
           draw.call(widget, context, owner, width, y, height)
         } catch (error) {
           errors.push(
-            `Widget ${widget.name} clipping unavailable: ${String(error)}`
+            `Widget ${widget.name} clipping unavailable: ${String(error)}`,
           )
           continue
         }
@@ -604,7 +603,7 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
           0,
           0,
           probe.width,
-          probe.height
+          probe.height,
         ).data
         const spill = 2
         const shownX = spill + (hitArea ? -strip.offsetLeft : 0)
@@ -625,14 +624,14 @@ async function clippedPixelsByWidget(comfyPage: ComfyPage, id: NodeId) {
       }
       return { pixels: result, errors }
     },
-    { id, testIds: TestIds.widgets }
+    { id, testIds: TestIds.widgets },
   )
 }
 
 async function setDrawHooksEnabled(
   comfyPage: ComfyPage,
   id: NodeId,
-  enabled: boolean
+  enabled: boolean,
 ) {
   await comfyPage.page.evaluate(
     ({ id, hooks, enabled }) => {
@@ -643,7 +642,7 @@ async function setDrawHooksEnabled(
         Reflect.set(
           node,
           saved,
-          hooks.map((hook) => Object.getOwnPropertyDescriptor(node, hook))
+          hooks.map((hook) => Object.getOwnPropertyDescriptor(node, hook)),
         )
         for (const hook of hooks) Reflect.set(node, hook, () => undefined)
       } else {
@@ -658,7 +657,7 @@ async function setDrawHooksEnabled(
       }
       window.app!.canvas.setDirty(true, true)
     },
-    { id, hooks: DRAW_HOOKS, enabled }
+    { id, hooks: DRAW_HOOKS, enabled },
   )
   await comfyPage.nextFrame()
   await comfyPage.nextFrame()
@@ -668,7 +667,7 @@ const nodeInClip = (rect: ClientBox, clip: ClientBox): ClientBox => ({
   x: rect.x - clip.x,
   y: rect.y - clip.y,
   width: rect.width,
-  height: rect.height
+  height: rect.height,
 })
 
 async function classicHookDrawing(
@@ -676,7 +675,7 @@ async function classicHookDrawing(
   id: NodeId,
   rect: ClientBox,
   clip: ClientBox,
-  withHooks: Buffer
+  withHooks: Buffer,
 ) {
   await setDrawHooksEnabled(comfyPage, id, false)
   const withoutHooks = await comfyPage.page.screenshot({ clip })
@@ -684,7 +683,7 @@ async function classicHookDrawing(
   return hookDrawing(
     decodePngBuffer(withHooks),
     decodePngBuffer(withoutHooks),
-    nodeInClip(rect, clip)
+    nodeInClip(rect, clip),
   )
 }
 
@@ -720,7 +719,7 @@ async function hookCallsDuringRedraw(comfyPage: ComfyPage, id: NodeId) {
           set(target, key, value) {
             drew = true
             return Reflect.set(target, key, value)
-          }
+          },
         })
         try {
           const draw: unknown = Reflect.get(node, hook)
@@ -746,7 +745,7 @@ async function hookCallsDuringRedraw(comfyPage: ComfyPage, id: NodeId) {
       window.app!.canvas.setDirty(true, true)
       return wrappedAny
     },
-    { id, hooks: DRAW_HOOKS }
+    { id, hooks: DRAW_HOOKS },
   )
   if (!wrapped) return null
   await comfyPage.nextFrame()
@@ -779,7 +778,7 @@ const NOT_RENDERED: NodeMeasure = {
   drawCalls: null,
   bodyInteractive: false,
   errors: [],
-  image: null
+  image: null,
 }
 
 export async function measureSurveyNode(
@@ -787,7 +786,7 @@ export async function measureSurveyNode(
   id: NodeId,
   imagePath: string,
   errors: string[],
-  classic?: NodeMeasure
+  classic?: NodeMeasure,
 ): Promise<NodeMeasure> {
   const measure = await measureInPage(comfyPage, id)
   const clip = measure.rect && imageClip(comfyPage, measure.rect)
@@ -802,8 +801,8 @@ export async function measureSurveyNode(
     ...widget,
     clippedPixels: clipped.pixels[widget.name] ?? 0,
     ...(controls[widget.name]?.length && {
-      controls: controls[widget.name].map(({ control }) => control)
-    })
+      controls: controls[widget.name].map(({ control }) => control),
+    }),
   }))
   const screenshot = await comfyPage.page.screenshot({ clip })
   const drawing = vue
@@ -818,12 +817,12 @@ export async function measureSurveyNode(
         ? drawingFound(
             decodePngBuffer(screenshot),
             nodeInClip(measure.rect, clip),
-            classic.drawing
+            classic.drawing,
           )
         : null,
     drawCalls: vue ? await hookCallsDuringRedraw(comfyPage, id) : null,
     errors: [...errors, ...clipped.errors],
-    image: saveImage(screenshot, imagePath)
+    image: saveImage(screenshot, imagePath),
   }
 }
 
@@ -846,20 +845,20 @@ async function nodeState(comfyPage: ComfyPage, id: NodeId): Promise<NodeState> {
       ...Object.fromEntries(
         (node.widgets ?? []).map((widget) => [
           `widget ${widget.name}`,
-          text(widget.value)
-        ])
+          text(widget.value),
+        ]),
       ),
       ...Object.fromEntries(
         Object.entries(node.properties).map(([key, value]) => [
           `property ${key}`,
-          text(value)
-        ])
+          text(value),
+        ]),
       ),
       mode: String(node.mode),
       title: node.title,
       'input count': String(node.inputs.length),
       'output count': String(node.outputs.length),
-      'widget count': String(node.widgets?.length ?? 0)
+      'widget count': String(node.widgets?.length ?? 0),
     }
   }, id)
 }
@@ -870,7 +869,7 @@ const openPopups = async (comfyPage: ComfyPage) => [
     .pages()
     .filter((page) => page !== comfyPage.page)
     .map((page) => `page ${page.url()}`),
-  ...(await pagePopups(comfyPage, false))
+  ...(await pagePopups(comfyPage, false)),
 ]
 
 function opened(before: readonly string[], after: readonly string[]) {
@@ -886,35 +885,35 @@ function opened(before: readonly string[], after: readonly string[]) {
 async function bodyRect(
   comfyPage: ComfyPage,
   id: NodeId,
-  rect: ClientBox
+  rect: ClientBox,
 ): Promise<ClientBox> {
   const titleHeight = await comfyPage.page.evaluate(
     ({ id, vue }) => {
       if (!vue) return window.LiteGraph!.NODE_TITLE_HEIGHT
       const header = document.querySelector(
-        `[data-testid="node-header-${CSS.escape(String(id))}"]`
+        `[data-testid="node-header-${CSS.escape(String(id))}"]`,
       )
       return header ? header.getBoundingClientRect().height : 0
     },
-    { id, vue: await surveyUsesVueNodes(comfyPage) }
+    { id, vue: await surveyUsesVueNodes(comfyPage) },
   )
   return {
     x: rect.x,
     y: rect.y + titleHeight,
     width: rect.width,
-    height: rect.height - titleHeight
+    height: rect.height - titleHeight,
   }
 }
 
 async function targetRect(
   comfyPage: ComfyPage,
   id: NodeId,
-  { target: widget, control }: ProbeTarget
+  { target: widget, control }: ProbeTarget,
 ): Promise<ClientBox | null> {
   if (control)
     return (
       (await domWidgetControls(comfyPage, id))[widget]?.find(
-        (candidate) => candidate.control === control
+        (candidate) => candidate.control === control,
       )?.rect ?? null
     )
   const measure = await measureInPage(comfyPage, id)
@@ -937,7 +936,7 @@ const canvasDrawnWidgets = async (comfyPage: ComfyPage, id: NodeId) =>
     ({ id, hitAreaTestId, vue }) => {
       const node = window.app!.graph.getNodeById(id)
       const nodeElement = document.querySelector(
-        `[data-node-id="${CSS.escape(String(id))}"]`
+        `[data-node-id="${CSS.escape(String(id))}"]`,
       )
       const drawn: Record<string, ClientBox | null> = {}
       for (const widget of node?.widgets ?? []) {
@@ -948,7 +947,7 @@ const canvasDrawnWidgets = async (comfyPage: ComfyPage, id: NodeId) =>
           continue
         const hitArea = vue
           ? nodeElement?.querySelector(
-              `[data-widget-name="${CSS.escape(widget.name)}"] [data-testid="${hitAreaTestId}"]`
+              `[data-widget-name="${CSS.escape(widget.name)}"] [data-testid="${hitAreaTestId}"]`,
             )
           : null
         if (!hitArea) {
@@ -963,8 +962,8 @@ const canvasDrawnWidgets = async (comfyPage: ComfyPage, id: NodeId) =>
     {
       id,
       hitAreaTestId: TestIds.widgets.legacyHitArea,
-      vue: await surveyUsesVueNodes(comfyPage)
-    }
+      vue: await surveyUsesVueNodes(comfyPage),
+    },
   )
 
 const selectNode = (comfyPage: ComfyPage, id: NodeId) =>
@@ -979,7 +978,7 @@ export async function probeNode(
   type: string,
   probe: ProbeTarget,
   popupImagePath: string,
-  notes?: PlacementNotes
+  notes?: PlacementNotes,
 ): Promise<ProbeOutcome> {
   const id = await placeSurveyNode(comfyPage, type, notes)
   if (id === null) return unavailableProbe(probe, 'Node could not be placed')
@@ -1007,7 +1006,7 @@ export async function probeNode(
       ? bodyClickPoint(
           placed.widgets,
           { x, y },
-          await canvasDrawnWidgets(comfyPage, id)
+          await canvasDrawnWidgets(comfyPage, id),
         )
       : { x, y }
   if (!point) return unavailableProbe(probe, BODY_POINT_SKIPPED)
@@ -1016,7 +1015,7 @@ export async function probeNode(
   const [stateBefore, popupsBefore, imageBefore] = [
     await nodeState(comfyPage, id),
     await openPopups(comfyPage),
-    await comfyPage.page.screenshot({ clip })
+    await comfyPage.page.screenshot({ clip }),
   ]
   await comfyPage.page.mouse.down()
   await comfyPage.page.mouse.up()
@@ -1025,7 +1024,7 @@ export async function probeNode(
   const [stateAfter, popupsAfter, imageAfter] = [
     await nodeState(comfyPage, id),
     await openPopups(comfyPage),
-    await comfyPage.page.screenshot({ clip })
+    await comfyPage.page.screenshot({ clip }),
   ]
   const popup = popupsAfter.length > popupsBefore.length
   return {
@@ -1034,18 +1033,18 @@ export async function probeNode(
     transitions: Object.fromEntries(
       changedKeys(stateBefore, stateAfter).map((key) => [
         key,
-        { before: stateBefore[key] ?? null, after: stateAfter[key] ?? null }
-      ])
+        { before: stateBefore[key] ?? null, after: stateAfter[key] ?? null },
+      ]),
     ),
     popup,
     ...(popup && {
       popups: opened(popupsBefore, popupsAfter),
-      popupImage: saveImage(await comfyPage.page.screenshot(), popupImagePath)
+      popupImage: saveImage(await comfyPage.page.screenshot(), popupImagePath),
     }),
     pixels: differingPixels(
       decodePngBuffer(imageBefore),
-      decodePngBuffer(imageAfter)
-    )
+      decodePngBuffer(imageAfter),
+    ),
   }
 }
 
@@ -1061,7 +1060,7 @@ async function removeSurveyNodes(comfyPage: ComfyPage) {
       window.app!.graph.nodes.length === 0 &&
       !document.querySelector('[data-node-id], .dom-widget'),
     undefined,
-    { timeout: SETTLE_TIMEOUT_MS }
+    { timeout: SETTLE_TIMEOUT_MS },
   )
 }
 
@@ -1081,7 +1080,7 @@ function recordingNotes() {
     elapsedMs,
     onSettleCapped(urls: string[]) {
       for (const url of urls) settleCapped.add(url)
-    }
+    },
   }
 }
 
@@ -1094,7 +1093,7 @@ async function collectSurveyType(
   type: string,
   imagePath: string,
   targetsFor: (measure: NodeMeasure) => ProbeTarget[],
-  classic?: NodeMeasure
+  classic?: NodeMeasure,
 ) {
   const errors: string[] = []
   const notes = recordingNotes()
@@ -1108,7 +1107,7 @@ async function collectSurveyType(
       const id = await placeSurveyNode(comfyPage, type, notes)
       if (id !== null)
         measure = await timed(elapsedMs, 'measure', () =>
-          measureSurveyNode(comfyPage, id, imagePath, [], classic)
+          measureSurveyNode(comfyPage, id, imagePath, [], classic),
         )
       probes = await timed(elapsedMs, 'probes', () =>
         probeEachTarget(targetsFor(measure), errors, (target, index) =>
@@ -1117,21 +1116,21 @@ async function collectSurveyType(
             type,
             target,
             probeImagePath(imagePath, index),
-            notes
-          )
-        )
+            notes,
+          ),
+        ),
       )
     },
-    () => removeSurveyNodes(comfyPage)
+    () => removeSurveyNodes(comfyPage),
   )
   return {
     measure: {
       ...measure,
       errors: [...measure.errors, ...errors],
       ...(settleCapped.size > 0 && { settleCapped: [...settleCapped] }),
-      elapsedMs: mapValues(elapsedMs, Math.round)
+      elapsedMs: mapValues(elapsedMs, Math.round),
     },
-    probes
+    probes,
   }
 }
 
@@ -1141,7 +1140,7 @@ export async function surveyRenderer(
   types: string[],
   renderer: SurveyRenderer,
   targetsFor: (index: number, measure: NodeMeasure) => ProbeTarget[],
-  classicFor: (index: number) => NodeMeasure | undefined = () => undefined
+  classicFor: (index: number) => NodeMeasure | undefined = () => undefined,
 ) {
   await comfyPage.vueNodes.setEnabled(renderer === 'nodes2')
   const timingFile = surveyTimingFile(pack)
@@ -1153,12 +1152,12 @@ export async function surveyRenderer(
       type,
       `layout/img/${pack}/${index}.${renderer}.png`,
       (measure) => targetsFor(index, measure),
-      classicFor(index)
+      classicFor(index),
     )
     const timing: SurveyTiming = {
       type,
       renderer,
-      elapsedMs: pass.measure.elapsedMs
+      elapsedMs: pass.measure.elapsedMs,
     }
     fs.appendFileSync(timingFile, `${JSON.stringify(timing)}\n`)
     passes.push(pass)

@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import packData from '@e2e/fixtures/data/nodes2AcceptancePacks.json' with { type: 'json' }
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
+import { typesOnNodes2 } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
+import { keepMixlabOffNodeDrawHooks } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   measureSurveyNode,
   packNodeTypes,
@@ -10,22 +12,20 @@ import {
   probeNode,
   surveyRenderer,
   surveyTimingFile,
-  writeLayoutData
+  writeLayoutData,
 } from '@e2e/fixtures/helpers/nodes2LayoutSurvey'
-import { probeTargets } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import {
   SURVEY_WIDGET,
   failSurveyWidgetRedraw,
-  installSurveyProbeWidget
+  installSurveyProbeWidget,
 } from '@e2e/fixtures/helpers/nodes2SurveyProbeFixture'
 import {
   cloudUsersByType,
   packScriptStrings,
-  selectSurveyTypes
+  selectSurveyTypes,
 } from '@e2e/fixtures/helpers/nodes2SurveySelection'
 import type { SelectedType } from '@e2e/fixtures/helpers/nodes2SurveySelection'
-import { typesOnNodes2 } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
-import { keepMixlabOffNodeDrawHooks } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import { probeTargets } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import { layoutSurveyTest as test } from '@e2e/fixtures/nodes2LayoutSurveyFixture'
 import { runModeFrom } from '@e2e/reporters/nodes2Acceptance/runMode'
 
@@ -34,19 +34,19 @@ const MAX_PROBED_WIDGETS = 6
 function typesToSurvey(
   directory: string,
   types: string[],
-  frontendOnly: readonly string[]
+  frontendOnly: readonly string[],
 ): SelectedType[] {
   if (process.env.NODES2_LAYOUT_ALL_TYPES === '1')
     return types.map((type) => ({
       type,
       reasons: ['sample'],
-      cloudUsers: cloudUsersByType.get(type) ?? 0
+      cloudUsers: cloudUsersByType.get(type) ?? 0,
     }))
   const { strings, hasScripts } = packScriptStrings(directory)
   const knownBroken = new Set(
     layoutBaseline.entries
       .filter((entry) => entry.pack === directory && entry.status === 'broken')
-      .map((entry) => entry.type)
+      .map((entry) => entry.type),
   )
   return selectSurveyTypes({
     types,
@@ -54,11 +54,11 @@ function typesToSurvey(
     scriptStrings: strings,
     cloudUsers: cloudUsersByType,
     hasScripts,
-    knownBroken
+    knownBroken,
   })
 }
 const surveyedPacks = packData.packs.filter(
-  (pack) => pack.directory !== 'ComfyUI_devtools'
+  (pack) => pack.directory !== 'ComfyUI_devtools',
 )
 
 test.describe(
@@ -66,7 +66,7 @@ test.describe(
   { tag: ['@nodes2-acceptance', '@acceptance-layout', '@vue-nodes'] },
   () => {
     test('retains a widget redraw failure and continues collecting nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await installSurveyProbeWidget(comfyPage)
       const id = await placeSurveyNode(comfyPage, 'Note')
@@ -77,25 +77,25 @@ test.describe(
         comfyPage,
         id,
         'layout/img/probe/redraw.png',
-        []
+        [],
       )
       const following = await surveyRenderer(
         comfyPage,
         'probe',
         ['Note'],
         'nodes2',
-        () => []
+        () => [],
       )
 
       expect(measure).toMatchObject({
         rendered: true,
-        errors: [expect.stringContaining('Survey redraw failure')]
+        errors: [expect.stringContaining('Survey redraw failure')],
       })
       expect(following.map((pass) => pass.measure.rendered)).toEqual([true])
     })
 
     test('measures a node whose widget has no name yet', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await installSurveyProbeWidget(comfyPage, { unnamed: true })
 
@@ -104,14 +104,14 @@ test.describe(
         'probe',
         ['Note'],
         'classic',
-        () => []
+        () => [],
       )
 
       expect(pass.measure).toMatchObject({ rendered: true, errors: [] })
     })
 
     test('probes quoted widget names and records page errors from the click', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await installSurveyProbeWidget(comfyPage, { throwOnClick: true })
 
@@ -120,13 +120,13 @@ test.describe(
         'probe',
         ['Note'],
         'nodes2',
-        () => [{ target: SURVEY_WIDGET, x: 0.5, y: 0.5 }]
+        () => [{ target: SURVEY_WIDGET, x: 0.5, y: 0.5 }],
       )
 
       expect(passes[0].probes[0]).toMatchObject({
         transitions: {
-          [`widget ${SURVEY_WIDGET}`]: { before: '0', after: '1' }
-        }
+          [`widget ${SURVEY_WIDGET}`]: { before: '0', after: '1' },
+        },
       })
       expect(passes[0].measure.errors).toContain('Survey probe click error')
       expect(passes[0].measure.elapsedMs?.probes).toBeGreaterThan(0)
@@ -138,38 +138,38 @@ test.describe(
       expect(timings).toContainEqual({
         type: 'Note',
         renderer: 'nodes2',
-        elapsedMs: passes[0].measure.elapsedMs
+        elapsedMs: passes[0].measure.elapsedMs,
       })
     })
 
     test('records offscreen probe points as unavailable instead of clicking', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await installSurveyProbeWidget(comfyPage, {
         name: 'tall widget',
-        height: 3000
+        height: 3000,
       })
 
       const outcome = await probeNode(
         comfyPage,
         'Note',
         { target: 'tall widget', x: 0.5, y: 0.9 },
-        'layout/img/survey-probe/offscreen.popup.png'
+        'layout/img/survey-probe/offscreen.popup.png',
       )
 
       expect(outcome).toMatchObject({
         unavailable: 'Probe point is outside the viewport',
         changed: [],
-        pixels: 0
+        pixels: 0,
       })
     })
 
     test('collects registered candidates on classic before switching back to Nodes 2.0', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const types = await packNodeTypes(comfyPage, '__survey_probe__', [
         'Note',
-        'Unavailable survey node'
+        'Unavailable survey node',
       ])
       expect(types).toEqual(['Note'])
       const classic = await surveyRenderer(
@@ -177,11 +177,11 @@ test.describe(
         'probe',
         types,
         'classic',
-        () => []
+        () => [],
       )
       await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
       expect(
-        await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled')
+        await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled'),
       ).toBe(false)
 
       const nodes2 = await surveyRenderer(
@@ -189,18 +189,18 @@ test.describe(
         'probe',
         types,
         'nodes2',
-        () => []
+        () => [],
       )
 
       await expect(comfyPage.vueNodes.nodes).toHaveCount(0)
       expect(
-        await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled')
+        await comfyPage.settings.getSetting('Comfy.VueNodes.Enabled'),
       ).toBe(true)
       expect([classic[0].measure.rendered, nodes2[0].measure.rendered]).toEqual(
-        [true, true]
+        [true, true],
       )
     })
-  }
+  },
 )
 
 test.describe(
@@ -209,22 +209,22 @@ test.describe(
   () => {
     for (const pack of surveyedPacks) {
       test(`${pack.directory} collects layout and response comparisons`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         await keepMixlabOffNodeDrawHooks(comfyPage)
         const allTypes = await packNodeTypes(
           comfyPage,
           pack.directory,
-          pack.frontendNodeTypes
+          pack.frontendNodeTypes,
         )
         expect(
           allTypes,
-          `${pack.directory} has node types LiteGraph can create`
+          `${pack.directory} has node types LiteGraph can create`,
         ).not.toHaveLength(0)
         const selected = typesToSurvey(
           pack.directory,
           allTypes,
-          pack.frontendNodeTypes
+          pack.frontendNodeTypes,
         )
         const types = selected.map((entry) => entry.type)
         const nodes2Types = await typesOnNodes2(comfyPage, types)
@@ -233,7 +233,7 @@ test.describe(
           pack.directory,
           types,
           'classic',
-          (_, measure) => probeTargets(measure, MAX_PROBED_WIDGETS)
+          (_, measure) => probeTargets(measure, MAX_PROBED_WIDGETS),
         )
         const nodes2 = await surveyRenderer(
           comfyPage,
@@ -241,7 +241,7 @@ test.describe(
           nodes2Types,
           'nodes2',
           (index) => probeTargets(classic[index].measure, MAX_PROBED_WIDGETS),
-          (index) => classic[index].measure
+          (index) => classic[index].measure,
         )
         writeLayoutData({
           pack: pack.directory,
@@ -252,7 +252,7 @@ test.describe(
           nodes: selected.map(({ type, reasons, cloudUsers }, index) => ({
             type,
             ...(nodes2Types[index] !== type && {
-              nodes2Type: nodes2Types[index]
+              nodes2Type: nodes2Types[index],
             }),
             reasons,
             cloudUsers,
@@ -260,11 +260,11 @@ test.describe(
             nodes2: nodes2[index].measure,
             probes: {
               classic: classic[index].probes,
-              nodes2: nodes2[index].probes
-            }
-          }))
+              nodes2: nodes2[index].probes,
+            },
+          })),
         })
       })
     }
-  }
+  },
 )

@@ -1,42 +1,41 @@
-import { describe, expect, it } from 'vitest'
-
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
 import type {
   LayoutData,
-  SurveyedNode
+  SurveyedNode,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import {
   hasOpenProblem,
   readBaseline,
   surveyTotals,
-  triageNode
+  triageNode,
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
 import {
   hookDrawingOf,
   probe,
-  surveyed
+  surveyed,
 } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
+import { describe, expect, it } from 'vitest'
 
 const PACK = 'some-pack'
 
 const hiddenOnNodes2 = (users: number): SurveyedNode => ({
   ...surveyed({}, { rendered: false }),
   type: 'Broken Node',
-  cloudUsers: users
+  cloudUsers: users,
 })
 
 const unavailableOnClassic = (users: number): SurveyedNode => ({
   ...surveyed({ rendered: false, errors: ['Construction failed'] }),
   type: 'Unavailable Classic',
-  cloudUsers: users
+  cloudUsers: users,
 })
 
 const healthy = (users: number): SurveyedNode => ({
   ...surveyed(),
   type: 'Healthy Node',
-  cloudUsers: users
+  cloudUsers: users,
 })
 
 function entry(overrides: Partial<BaselineEntry> = {}): BaselineEntry {
@@ -47,7 +46,7 @@ function entry(overrides: Partial<BaselineEntry> = {}): BaselineEntry {
     status: 'broken',
     summary: 'the node never appears',
     ticket: 'FRONT-1',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -56,7 +55,7 @@ const data = (nodes: SurveyedNode[]): LayoutData => ({
   commit: 'main abc',
   finishedAt: '2026-11-30T00:00:00Z',
   typeCount: 10,
-  nodes
+  nodes,
 })
 
 describe('triageNode', () => {
@@ -66,8 +65,8 @@ describe('triageNode', () => {
     [
       'a difference accepted as intended',
       [entry({ status: 'by-design' })],
-      'byDesign'
-    ]
+      'byDesign',
+    ],
   ] as const)('marks %s', ([, baseline, status]) => {
     const triaged = triageNode(PACK, hiddenOnNodes2(5), baseline)
 
@@ -76,7 +75,7 @@ describe('triageNode', () => {
 
   it('reports a known breakage that no longer shows as fixed', () => {
     const triaged = triageNode(PACK, { ...healthy(5), type: 'Broken Node' }, [
-      entry()
+      entry(),
     ])
 
     expect(triaged.fixed).toEqual([entry()])
@@ -87,7 +86,7 @@ describe('triageNode', () => {
     const drawingHook = entry({ kind: 'drawingMissing' })
     const unmeasurable = {
       ...surveyed({ drawing: hookDrawingOf(0) }, { drawCalls: 0 }),
-      type: 'Broken Node'
+      type: 'Broken Node',
     }
 
     const triaged = triageNode(PACK, unmeasurable, [drawingHook])
@@ -99,7 +98,7 @@ describe('triageNode', () => {
 
   it.for([
     ['has no draw hook left', { drawCalls: null }, 'fixed'],
-    ['was not rendered', { rendered: false, drawCalls: null }, 'unmeasured']
+    ['was not rendered', { rendered: false, drawCalls: null }, 'unmeasured'],
   ] as const)(
     'reports a drawing breakage as %s when the node %s',
     ([, nodes2, outcome]) => {
@@ -109,7 +108,7 @@ describe('triageNode', () => {
       const triaged = triageNode(PACK, patched, [drawingHook])
 
       expect(triaged[outcome]).toEqual([drawingHook])
-    }
+    },
   )
 
   it.for(['classic', 'nodes2'] as const)(
@@ -119,9 +118,9 @@ describe('triageNode', () => {
       const raced = {
         ...surveyed(
           renderer === 'classic' ? capped : {},
-          renderer === 'nodes2' ? capped : {}
+          renderer === 'nodes2' ? capped : {},
         ),
-        type: 'Broken Node'
+        type: 'Broken Node',
       }
 
       const triaged = triageNode(PACK, raced, [entry()])
@@ -129,9 +128,9 @@ describe('triageNode', () => {
       expect(triaged.fixed).toEqual([])
       expect(triaged.unmeasured).toEqual([entry()])
       expect(triaged.findings.map((item) => item.status)).toEqual([
-        'unavailable'
+        'unavailable',
       ])
-    }
+    },
   )
 
   it('does not report a click breakage as fixed when Nodes 2.0 could not make the click', () => {
@@ -143,11 +142,11 @@ describe('triageNode', () => {
         {
           classic: [probe({ changed: ['widget slider'], pixels: 300 })],
           nodes2: [
-            probe({ unavailable: 'Probe point is outside the viewport' })
-          ]
-        }
+            probe({ unavailable: 'Probe point is outside the viewport' }),
+          ],
+        },
       ),
-      type: 'Broken Node'
+      type: 'Broken Node',
     }
 
     const triaged = triageNode(PACK, skipped, [clicks])
@@ -167,17 +166,17 @@ describe('triageNode', () => {
           { rendered: false },
           {
             classic: [click],
-            nodes2: [click]
-          }
+            nodes2: [click],
+          },
         ),
-        type: 'Broken Node'
+        type: 'Broken Node',
       }
 
       const triaged = triageNode(PACK, missing, [known])
 
       expect(triaged.fixed).toEqual([])
       expect(triaged.unmeasured).toEqual([known])
-    }
+    },
   )
 
   it.for([
@@ -185,44 +184,44 @@ describe('triageNode', () => {
       'one of its clicks went unmade on Nodes 2.0',
       [
         probe({ changed: ['widget slider'], pixels: 300 }),
-        probe({ x: 0.2, changed: ['widget slider'], pixels: 300 })
+        probe({ x: 0.2, changed: ['widget slider'], pixels: 300 }),
       ],
-      [probe({ changed: ['widget slider'], pixels: 300 })]
+      [probe({ changed: ['widget slider'], pixels: 300 })],
     ],
-    ['classic made no clicks', [], []]
+    ['classic made no clicks', [], []],
   ] as const)(
     'does not report a click breakage as fixed when %s',
     ([, classic, nodes2]) => {
       const clicks = entry({ kind: 'noResponse' })
       const partial = {
         ...surveyed({}, {}, { classic: [...classic], nodes2: [...nodes2] }),
-        type: 'Broken Node'
+        type: 'Broken Node',
       }
 
       const triaged = triageNode(PACK, partial, [clicks])
 
       expect(triaged.fixed).toEqual([])
       expect(triaged.unmeasured).toEqual([clicks])
-    }
+    },
   )
 
   it.for([
     ['the original', undefined, 'new'],
-    ['its stand-in', 'Broken Node (Compat)', 'byDesign']
+    ['its stand-in', 'Broken Node (Compat)', 'byDesign'],
   ] as const)(
     "applies a stand-in's entry only when Nodes 2.0 measured %s",
     ([, nodes2Type, status]) => {
       const standInEntry = entry({
         type: 'Broken Node (Compat)',
-        status: 'by-design'
+        status: 'by-design',
       })
 
       const triaged = triageNode(PACK, { ...hiddenOnNodes2(5), nodes2Type }, [
-        standInEntry
+        standInEntry,
       ])
 
       expect(triaged.findings.map((item) => item.status)).toEqual([status])
-    }
+    },
   )
 
   it('ignores baseline entries for other nodes', () => {
@@ -235,7 +234,7 @@ describe('triageNode', () => {
 describe('readBaseline', () => {
   it('accepts every entry of the committed baseline', () => {
     expect(readBaseline(layoutBaseline)).toHaveLength(
-      layoutBaseline.entries.length
+      layoutBaseline.entries.length,
     )
   })
 
@@ -245,16 +244,16 @@ describe('readBaseline', () => {
 
   it('rejects an entry with an unknown kind or status', () => {
     expect(() =>
-      readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] })
+      readBaseline({ entries: [{ ...entry(), kind: 'wobbly' }] }),
     ).toThrow('Invalid baseline entries')
   })
 
   it.for([
     "WON'T FIX: minor (Ben, 1 Dec)",
-    'KIJAI WILL FIX: kijai ships the fix (Ben, 10 Dec)'
+    'KIJAI WILL FIX: kijai ships the fix (Ben, 10 Dec)',
   ] as const)('accepts the skip %s', (punted) => {
     expect(readBaseline({ entries: [entry({ punted })] })).toEqual([
-      entry({ punted })
+      entry({ punted }),
     ])
   })
 
@@ -262,9 +261,9 @@ describe('readBaseline', () => {
     'rejects the skip %s, which is neither label',
     (punted) => {
       expect(() => readBaseline({ entries: [{ ...entry(), punted }] })).toThrow(
-        'Invalid baseline entries'
+        'Invalid baseline entries',
       )
-    }
+    },
   )
 })
 
@@ -278,7 +277,7 @@ describe('surveyTotals', () => {
       typeCount: 10,
       newProblems: 1,
       cloudUsers: 100,
-      cloudUsersWithoutProblems: 75
+      cloudUsersWithoutProblems: 75,
     })
   })
 
@@ -292,14 +291,14 @@ describe('surveyTotals', () => {
       classicUnavailable: 1,
       unavailableComparisons: 1,
       cloudUsers: 100,
-      cloudUsersWithoutProblems: 100
+      cloudUsersWithoutProblems: 100,
     })
   })
 
   it('does not count a by-design difference as a problem', () => {
     const packs = [data([hiddenOnNodes2(25)])]
     const triaged = packs[0].nodes.map((node) =>
-      triageNode(PACK, node, [entry({ status: 'by-design' })])
+      triageNode(PACK, node, [entry({ status: 'by-design' })]),
     )
 
     expect(surveyTotals(packs, triaged).cloudUsersWithoutProblems).toBe(25)
@@ -318,21 +317,21 @@ describe('renderLayoutGallery', () => {
 
   it('lists nodes it could not compare apart from the problems', () => {
     const html = renderLayoutGallery([
-      data([unavailableOnClassic(5), healthy(5)])
+      data([unavailableOnClassic(5), healthy(5)]),
     ])
 
     expect(html).toContain(
-      'Measured pairs: 1 · Classic controls unavailable: 1'
+      'Measured pairs: 1 · Classic controls unavailable: 1',
     )
     expect(html).not.toContain('New problems, need triage')
     expect(html).toMatch(
-      /Could not compare \(1\)[\s\S]*?Classic control unavailable: Construction failed/
+      /Could not compare \(1\)[\s\S]*?Classic control unavailable: Construction failed/,
     )
   })
 
   it('names the stand-in a node was measured as on Nodes 2.0', () => {
     const html = renderLayoutGallery([
-      data([{ ...hiddenOnNodes2(5), nodes2Type: 'Node (Compat)' }])
+      data([{ ...hiddenOnNodes2(5), nodes2Type: 'Node (Compat)' }]),
     ])
 
     expect(html).toContain('(Nodes 2.0: Node (Compat))')
@@ -341,7 +340,7 @@ describe('renderLayoutGallery', () => {
   it('lists fixed breakages with their tickets', () => {
     const html = renderLayoutGallery(
       [data([{ ...healthy(5), type: 'Broken Node' }])],
-      [entry()]
+      [entry()],
     )
 
     expect(html).toContain('Fixed since the baseline (1)')

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   PACK_RENDERERS,
@@ -15,11 +15,11 @@ import {
   nodeScreenRect,
   nodeGeometry,
   padRect,
-  showEmptyGraphAtZoomOne
+  showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   contains,
-  panCanvasBy
+  panCanvasBy,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
   KSAMPLER,
@@ -28,7 +28,7 @@ import {
   setLoraCount,
   drawnPreviewBox,
   uploadPreviewImage,
-  waitForDrawnPreview
+  waitForDrawnPreview,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.efficiency'
 
 for (const renderer of PACK_RENDERERS) {
@@ -43,7 +43,7 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('LoRA Stacker shows as many LoRA rows as lora_count', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'LoRA Stacker', [100, 80])
 
@@ -51,14 +51,14 @@ for (const renderer of PACK_RENDERERS) {
           await setLoraCount(comfyPage, id, count)
           await expect
             .poll(() => visibleLoraNameRows(comfyPage, id), {
-              message: `visible lora_name rows for lora_count ${count}`
+              message: `visible lora_name rows for lora_count ${count}`,
             })
             .toBe(count)
         }
       })
 
       test('KSampler (Efficient) seed button sets the seed to -1', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
         await comfyPage.page.evaluate((nodeId) => {
@@ -73,14 +73,14 @@ for (const renderer of PACK_RENDERERS) {
             .click()
         } else {
           const {
-            size: [width]
+            size: [width],
           } = await nodeGeometry(comfyPage, id)
           const button = await legacyWidgetPoint(
             comfyPage,
             id,
             SEED_BUTTON,
             width / 2,
-            10
+            10,
           )
           await comfyPage.page.mouse.click(button.x, button.y)
         }
@@ -92,22 +92,22 @@ for (const renderer of PACK_RENDERERS) {
                 window
                   .app!.graph.getNodeById(nodeId)!
                   .widgets!.find((w) => w.name === 'seed')!.value,
-              id
-            )
+              id,
+            ),
           )
           .toBe(-1)
       })
 
       test('KSampler (Efficient) sampler preview image sits inside the node and follows a pan', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const filename = await uploadPreviewImage(comfyPage, comfyFiles)
         const id = await addPackNode(comfyPage, KSAMPLER, [100, 80], [360, 500])
 
         await test.step('deliver the sampler preview image through an `executed` message, then end the job as the server does', async () => {
           await dispatchExecuted(comfyPage, id, {
-            images: [inputImage(filename)]
+            images: [inputImage(filename)],
           })
           await dispatchJobEnd(comfyPage)
         })
@@ -115,7 +115,7 @@ for (const renderer of PACK_RENDERERS) {
         const preview = await waitForDrawnPreview(comfyPage, id, filename)
         const node = await nodeScreenRect(comfyPage, id)
         expect(contains(padRect(node, 2), preview), 'preview inside node').toBe(
-          true
+          true,
         )
 
         await panCanvasBy(comfyPage, 250, -60)
@@ -124,18 +124,18 @@ for (const renderer of PACK_RENDERERS) {
           const moved = await drawnPreviewBox(comfyPage, id, filename)
           expect(
             contains(padRect(await nodeScreenRect(comfyPage, id), 2), moved),
-            'panned preview inside node'
+            'panned preview inside node',
           ).toBe(true)
           expect(
             moved.x - preview.x,
-            'preview follows the pan in x'
+            'preview follows the pan in x',
           ).toBeCloseTo(250, -1)
           expect(
             moved.y - preview.y,
-            'preview follows the pan in y'
+            'preview follows the pan in y',
           ).toBeCloseTo(-60, -1)
         }).toPass({ timeout: 10_000 })
       })
-    }
+    },
   )
 }

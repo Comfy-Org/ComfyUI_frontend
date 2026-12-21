@@ -2,14 +2,14 @@ import {
   breakpointsTailwind,
   createSharedComposable,
   useBreakpoints,
-  useEventListener
+  useEventListener,
 } from '@vueuse/core'
 import { delay } from 'es-toolkit'
 import { computed, readonly, ref, shallowRef, watch } from 'vue'
 
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { registerTour } from '@/platform/onboarding/onboardingTours'
+import { useOnboardingTourStore } from '@/platform/onboarding/onboardingTourStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
@@ -20,7 +20,7 @@ import { useExecutionStore } from '@/stores/executionStore'
 
 import {
   firstRunTourSteps,
-  releaseFirstRunTargets
+  releaseFirstRunTargets,
 } from './firstRunTourDefinition'
 import type { RunState } from './firstRunTourDefinition'
 
@@ -76,7 +76,7 @@ function useFirstRunTourControllerInternal() {
    * there. Split out so it can also serve as the precondition for opening one.
    */
   const canvasContextHolds = computed(
-    () => desktopLayout.value && !canvasStore.linearMode
+    () => desktopLayout.value && !canvasStore.linearMode,
   )
 
   // The tour's node ids are graph-local, so they only describe the workflow it
@@ -84,14 +84,14 @@ function useFirstRunTourControllerInternal() {
   const tourContextHolds = computed(
     () =>
       canvasContextHolds.value &&
-      workflowStore.activeWorkflow === tourWorkflow.value
+      workflowStore.activeWorkflow === tourWorkflow.value,
   )
 
   const onRunStep = computed(
     () =>
       engine.activeTour === 'firstRun' &&
       engine.step?.kind === 'spotlight' &&
-      engine.step.selfAdvancing === true
+      engine.step.selfAdvancing === true,
   )
 
   function runWasRefused() {
@@ -108,7 +108,7 @@ function useFirstRunTourControllerInternal() {
   watch(
     () => [
       executionStore.getWorkflowStatus(tourWorkflow.value),
-      runWasRefused()
+      runWasRefused(),
     ],
     ([status, refused], previous) => {
       if (status !== undefined) stopAcceptDeadline()
@@ -130,7 +130,7 @@ function useFirstRunTourControllerInternal() {
         runState.value = 'failed'
       else if (status === undefined && previous[0] === 'running')
         runState.value = 'failed'
-    }
+    },
   )
 
   /**
@@ -146,8 +146,8 @@ function useFirstRunTourControllerInternal() {
    */
   const tourRunAccepted = computed(() =>
     Object.values(executionStore.queuedJobs).some(
-      (job) => job.workflow === tourWorkflow.value
-    )
+      (job) => job.workflow === tourWorkflow.value,
+    ),
   )
 
   /**
@@ -237,7 +237,7 @@ function useFirstRunTourControllerInternal() {
       startAcceptDeadline()
       engine.next()
     },
-    { capture: true }
+    { capture: true },
   )
 
   watch(
@@ -255,7 +255,7 @@ function useFirstRunTourControllerInternal() {
       releaseFirstRunTargets()
       tourWorkflow.value = null
       runState.value = 'idle'
-    }
+    },
   )
 
   function dismissNudge() {
@@ -275,14 +275,14 @@ function useFirstRunTourControllerInternal() {
   async function writeRenderer(
     ownership: symbol,
     enabled: boolean,
-    restoreRenderer: boolean
+    restoreRenderer: boolean,
   ): Promise<void> {
     const write = settingStore.set('Comfy.VueNodes.Enabled', enabled)
     const writingState: TourStartState = {
       phase: 'writingRenderer',
       ownership,
       restoreRenderer,
-      write
+      write,
     }
     tourStart = writingState
     try {
@@ -296,7 +296,7 @@ function useFirstRunTourControllerInternal() {
 
   async function cleanUpFailedTourStart(
     ownership: symbol,
-    shouldCancel: () => boolean
+    shouldCancel: () => boolean,
   ) {
     const currentStart = tourStart
     if (currentStart.phase === 'idle' || currentStart.ownership !== ownership)
@@ -317,7 +317,7 @@ function useFirstRunTourControllerInternal() {
   async function enableRendererForTourStart(
     ownership: symbol,
     restoreRenderer: boolean,
-    shouldCancel: () => boolean
+    shouldCancel: () => boolean,
   ): Promise<void> {
     let enabled = false
     try {
@@ -376,7 +376,7 @@ function useFirstRunTourControllerInternal() {
 
   async function beginTour(
     templateId?: string,
-    shouldCancel: () => boolean = () => false
+    shouldCancel: () => boolean = () => false,
   ): Promise<boolean> {
     const ownership = Symbol('first-run-tour-start')
     if (!canBeginTour(shouldCancel)) return false
@@ -407,7 +407,7 @@ function useFirstRunTourControllerInternal() {
     registerTour(
       'firstRun',
       () => firstRunTourSteps(templateId, runState),
-      tourContextHolds
+      tourContextHolds,
     )
     let settled = false
     try {
@@ -434,10 +434,10 @@ function useFirstRunTourControllerInternal() {
     cancelPendingStart,
     nudgeArmed: readonly(nudgeArmed),
     tourWasCompleted: readonly(tourWasCompleted),
-    dismissNudge
+    dismissNudge,
   }
 }
 
 export const useFirstRunTourController = createSharedComposable(
-  useFirstRunTourControllerInternal
+  useFirstRunTourControllerInternal,
 )

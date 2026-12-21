@@ -10,39 +10,39 @@ import {
   legacyWidgetPoint,
   redrawCanvas,
   uploadSolidImage,
-  widgetState
+  widgetState,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export async function widgetValue(
   comfyPage: ComfyPage,
   id: NodeId,
-  name: string
+  name: string,
 ) {
   return widgetState(comfyPage, id, name, ['value'])
 }
 
 export async function addImageCompareWithRunOutput(
   comfyPage: ComfyPage,
-  comfyFiles: ComfyFiles
+  comfyFiles: ComfyFiles,
 ) {
   const imageA = await uploadSolidImage(
     comfyPage,
     comfyFiles,
     'n2a_deno_a.png',
     RED,
-    [512, 256]
+    [512, 256],
   )
   const imageB = await uploadSolidImage(
     comfyPage,
     comfyFiles,
     'n2a_deno_b.png',
     BLUE,
-    [512, 256]
+    [512, 256],
   )
   const id = await addPackNode(comfyPage, 'DenoImageCompare', [150, 110])
   await dispatchExecuted(comfyPage, id, {
     a_images: [inputImage(imageA)],
-    b_images: [inputImage(imageB)]
+    b_images: [inputImage(imageB)],
   })
   await expect
     .poll(() =>
@@ -51,7 +51,7 @@ export async function addImageCompareWithRunOutput(
         const images: Record<'a' | 'b', { loaded: boolean } | null> =
           Reflect.get(node, '__denoImageCompareImages') ?? {}
         return Boolean(images.a?.loaded && images.b?.loaded)
-      }, id)
+      }, id),
     )
     .toBe(true)
   return id
@@ -60,7 +60,7 @@ export async function addImageCompareWithRunOutput(
 export async function comparePanelWidth(comfyPage: ComfyPage, id: NodeId) {
   const nodeWidth = await comfyPage.page.evaluate(
     (nodeId) => window.app!.graph.getNodeById(nodeId)!.size[0],
-    id
+    id,
   )
   return Math.max(nodeWidth - 28, 532)
 }
@@ -68,7 +68,7 @@ export async function comparePanelWidth(comfyPage: ComfyPage, id: NodeId) {
 export async function previewPoint(
   comfyPage: ComfyPage,
   id: NodeId,
-  fx: number
+  fx: number,
 ) {
   const panelWidth = await comparePanelWidth(comfyPage, id)
   return legacyWidgetPoint(
@@ -76,14 +76,14 @@ export async function previewPoint(
     id,
     'deno_image_compare_canvas',
     26 + (panelWidth - 24) * fx,
-    246
+    246,
   )
 }
 
 export async function toggleBounds(
   comfyPage: ComfyPage,
   id: NodeId,
-  row: string
+  row: string,
 ) {
   await expect
     .poll(async () => {
@@ -92,14 +92,14 @@ export async function toggleBounds(
         'hitAreas',
         'toggle',
         'bounds',
-        '1'
+        '1',
       ])
     })
     .toBeGreaterThan(0)
   const bounds = await widgetState(comfyPage, id, row, [
     'hitAreas',
     'toggle',
-    'bounds'
+    'bounds',
   ])
   if (!Array.isArray(bounds)) throw new Error('toggle bounds missing')
   return bounds.map(Number)

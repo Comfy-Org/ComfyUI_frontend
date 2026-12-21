@@ -8,7 +8,7 @@ export const NEW_LABEL = 'positive'
 export async function renameFirstInput(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  currentLabel: string
+  currentLabel: string,
 ) {
   const { page } = comfyPage
   if (comfyPage.isVueNodes) {

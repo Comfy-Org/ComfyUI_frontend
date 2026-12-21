@@ -3,7 +3,7 @@ import type { NodeId } from '@comfyorg/graph-model/nodeId'
 /** Runs in the page: the node's height with and without the named widgets, leaving its widgets as they were. */
 export function nodeHeightsWithoutWidgets({
   nodeId,
-  names
+  names,
 }: {
   nodeId: NodeId
   names: readonly string[]

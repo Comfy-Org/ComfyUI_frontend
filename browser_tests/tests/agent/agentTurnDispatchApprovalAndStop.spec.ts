@@ -1,14 +1,13 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import {
   APPROVAL_RUN_OPTION_ID,
   RUN_APPROVAL_EVENT,
-  agentTurnLockTest
+  agentTurnLockTest,
 } from '@e2e/fixtures/agentTurnLockFixture'
 import {
   capturedProperties,
-  hostTelemetryFixture
+  hostTelemetryFixture,
 } from '@e2e/fixtures/hostTelemetryFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const test = mergeTests(agentTurnLockTest, hostTelemetryFixture)
 
@@ -19,7 +18,7 @@ const APPROVAL_RESOLVED = 'app:agent_run_approval_resolved'
 test.describe.configure({ timeout: 120_000 })
 test.use({
   connectWebSocketToServer: false,
-  turnLockFeatures: { enable_telemetry: true }
+  turnLockFeatures: { enable_telemetry: true },
 })
 
 test.describe(
@@ -29,7 +28,7 @@ test.describe(
     test('sends once, records the Run decision once, and stops the running turn', async ({
       page,
       turnLock,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
     }) => {
       const telemetry = (event: string) =>
         capturedProperties(hostTelemetryWithoutBuildStamp, event)
@@ -62,7 +61,7 @@ test.describe(
 
       await test.step('stop the running turn', async () => {
         const cancel = page.waitForRequest(
-          '**/api/agent/threads/*/messages/*/cancel'
+          '**/api/agent/threads/*/messages/*/cancel',
         )
         await turnLock.stopButton.click()
         expect((await cancel).method()).toBe('POST')
@@ -72,5 +71,5 @@ test.describe(
       expect(telemetry(APPROVAL_SHOWN)).toHaveLength(1)
       expect(telemetry(APPROVAL_RESOLVED)).toHaveLength(1)
     })
-  }
+  },
 )

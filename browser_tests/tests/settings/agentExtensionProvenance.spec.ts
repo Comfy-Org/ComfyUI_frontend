@@ -1,5 +1,4 @@
 import type { GetExtensionsResponse } from '@comfyorg/ingest-types'
-
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { extensionTest as test } from '@e2e/fixtures/extensionFixture'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
@@ -12,7 +11,7 @@ test.describe(
     test(
       'shows agent attribution and filters the extension list',
       {
-        tag: '@screenshot'
+        tag: '@screenshot',
       },
       async ({ comfyPage, extensions, page }) => {
         await extensions.register(
@@ -21,9 +20,9 @@ test.describe(
             name: 'agent.cushions.toolbar',
             provenance: {
               createdBy: 'comfy-agent',
-              summary: 'Adds cushion controls'
-            }
-          }
+              summary: 'Adds cushion controls',
+            },
+          },
         )
 
         await test.step('Open Extensions and see agent attribution', async () => {
@@ -32,22 +31,22 @@ test.describe(
           await expect(page.getByText('Created by agent')).toBeVisible()
           await expect(
             comfyPage.settingDialog.contentArea.getByText(
-              /Adds cushion controls/
-            )
+              /Adds cushion controls/,
+            ),
           ).toBeVisible()
         })
 
         await test.step('Show only agent-created extensions', async () => {
           await page.getByRole('button', { name: 'Agent-created' }).click()
           await expect(
-            page.getByRole('switch', { name: 'agent.cushions.toolbar' })
+            page.getByRole('switch', { name: 'agent.cushions.toolbar' }),
           ).toBeVisible()
           await expect(
-            page.getByRole('switch', { name: 'Manual.Toolbar' })
+            page.getByRole('switch', { name: 'Manual.Toolbar' }),
           ).toBeHidden()
           await expectElementScreenshot(
             comfyPage.settingDialog.contentArea,
-            'agent-extensions-filtered.png'
+            'agent-extensions-filtered.png',
           )
         })
 
@@ -58,76 +57,78 @@ test.describe(
             .menuItem('Disable all agent-created')
             .click()
           await expect(
-            dialog.root.getByRole('switch', { name: 'agent.cushions.toolbar' })
+            dialog.root.getByRole('switch', { name: 'agent.cushions.toolbar' }),
           ).not.toBeChecked()
           await expect(
-            dialog.root.getByRole('button', { name: 'Reload to apply changes' })
+            dialog.root.getByRole('button', {
+              name: 'Reload to apply changes',
+            }),
           ).toBeVisible()
           await expect
             .poll(() =>
               comfyPage.settings.getPersistedSetting<string[]>(
-                'Comfy.Extension.Disabled'
-              )
+                'Comfy.Extension.Disabled',
+              ),
             )
             .toContain('agent.cushions.toolbar')
           await dialog.root.getByRole('button', { name: 'All' }).click()
           await expect(
-            dialog.root.getByRole('switch', { name: 'Manual.Toolbar' })
+            dialog.root.getByRole('switch', { name: 'Manual.Toolbar' }),
           ).toBeChecked()
         })
-      }
+      },
     )
 
     test('disables the bulk action when every agent extension is read-only', async ({
       comfyPage,
-      extensions
+      extensions,
     }) => {
       await extensions.register({
         name: 'pysssss.Locking',
-        provenance: { createdBy: 'comfy-agent' }
+        provenance: { createdBy: 'comfy-agent' },
       })
 
       await comfyPage.settingDialog.open()
       await comfyPage.settingDialog.category('Extension').click()
       await comfyPage.settingDialog.openExtensionActions()
       await expect(
-        comfyPage.contextMenu.menuItem('Disable all agent-created')
+        comfyPage.contextMenu.menuItem('Disable all agent-created'),
       ).toBeDisabled()
     })
 
     test('announces a newly registered agent extension with both actions', async ({
       comfyPage,
-      extensions
+      extensions,
     }) => {
       await extensions.register({
         name: 'agent.cushions.notices',
         provenance: {
           createdBy: 'comfy-agent',
-          summary: 'Adds cushion controls'
-        }
+          summary: 'Adds cushion controls',
+        },
       })
 
       const notice = comfyPage.toast.withText(
-        'Your agent added agent.cushions.notices'
+        'Your agent added agent.cushions.notices',
       )
       await expect(notice).toBeVisible()
       await expect(notice).toContainText('Adds cushion controls')
       await expect(
-        notice.getByRole('button', { name: 'Disable extension' })
+        notice.getByRole('button', { name: 'Disable extension' }),
       ).toBeVisible()
 
       await notice.getByRole('button', { name: 'Manage extensions' }).click()
       await expect(comfyPage.settingDialog.root).toBeVisible()
       await expect(
         comfyPage.settingDialog.contentArea.getByRole('switch', {
-          name: 'agent.cushions.notices'
-        })
+          name: 'agent.cushions.notices',
+        }),
       ).toBeVisible()
       await expect
         .poll(() =>
           comfyPage.settings.getPersistedSetting<string[]>(
-            'Comfy.Extension.SeenAgentExtensions'
-          )
+            'Comfy.Extension.SeenAgentExtensions',
+          ),
         )
         .toContain('agent.cushions.notices')
     })
@@ -135,7 +136,7 @@ test.describe(
     test('routes an already-open Settings dialog to the extension controls', async ({
       comfyPage,
       extensions,
-      page
+      page,
     }) => {
       await test.step('Open Settings on another panel first', async () => {
         await comfyPage.settingDialog.open()
@@ -146,19 +147,19 @@ test.describe(
         name: 'agent.cushions.routing',
         provenance: {
           createdBy: 'comfy-agent',
-          summary: 'Adds cushion controls'
-        }
+          summary: 'Adds cushion controls',
+        },
       })
 
       const notice = comfyPage.toast.withText(
-        'Your agent added agent.cushions.routing'
+        'Your agent added agent.cushions.routing',
       )
       await notice.getByRole('button', { name: 'Manage extensions' }).click()
 
       await expect(
         comfyPage.settingDialog.contentArea.getByRole('switch', {
-          name: 'agent.cushions.routing'
-        })
+          name: 'agent.cushions.routing',
+        }),
       ).toBeVisible()
       await expect(page.locator('.about-container')).toBeHidden()
 
@@ -168,7 +169,7 @@ test.describe(
 
         await extensions.register({
           name: 'agent.cushions.rerouting',
-          provenance: { createdBy: 'comfy-agent' }
+          provenance: { createdBy: 'comfy-agent' },
         })
         await comfyPage.toast
           .withText('Your agent added agent.cushions.rerouting')
@@ -177,8 +178,8 @@ test.describe(
 
         await expect(
           comfyPage.settingDialog.contentArea.getByRole('switch', {
-            name: 'agent.cushions.rerouting'
-          })
+            name: 'agent.cushions.rerouting',
+          }),
         ).toBeVisible()
         await expect(page.locator('.about-container')).toBeHidden()
       })
@@ -186,7 +187,7 @@ test.describe(
 
     test('badges an attributed sidebar tab without covering its count', async ({
       comfyPage,
-      page
+      page,
     }) => {
       await page.evaluate(() => {
         const name = 'agent.cushions.sidebar'
@@ -199,10 +200,10 @@ test.describe(
             iconBadge: '123',
             title: 'Agent cushions',
             type: 'vue',
-            component: {}
+            component: {},
           },
           undefined,
-          name
+          name,
         )
       })
 
@@ -220,7 +221,7 @@ test.describe(
             count!.x + count!.width <= provenance!.x ||
               provenance!.x + provenance!.width <= count!.x ||
               count!.y + count!.height <= provenance!.y ||
-              provenance!.y + provenance!.height <= count!.y
+              provenance!.y + provenance!.height <= count!.y,
           ).toBe(true)
         }).toPass({ timeout: 5_000 })
       })
@@ -236,7 +237,7 @@ test.describe(
             count!.x + count!.width <= provenance!.x ||
               provenance!.x + provenance!.width <= count!.x ||
               count!.y + count!.height <= provenance!.y ||
-              provenance!.y + provenance!.height <= count!.y
+              provenance!.y + provenance!.height <= count!.y,
           ).toBe(true)
         }).toPass({ timeout: 5_000 })
       })
@@ -245,14 +246,14 @@ test.describe(
         await page.route('**/api/settings/Comfy.Extension.Disabled', (route) =>
           route.request().method() === 'POST'
             ? route.fulfill({ status: 403 })
-            : route.fallback()
+            : route.fallback(),
         )
         await comfyPage.contextMenu.openFor(tab)
         await expect(
-          comfyPage.contextMenu.menuItem('Manage extensions')
+          comfyPage.contextMenu.menuItem('Manage extensions'),
         ).toBeVisible()
         await expect(
-          comfyPage.contextMenu.menuItem('Disable extension')
+          comfyPage.contextMenu.menuItem('Disable extension'),
         ).toBeVisible()
       })
 
@@ -260,7 +261,9 @@ test.describe(
         await comfyPage.contextMenu.menuItem('Disable extension').click()
         await expect(tab).toBeVisible()
         await expect(
-          comfyPage.toast.withText("Couldn't disable the extension. Try again.")
+          comfyPage.toast.withText(
+            "Couldn't disable the extension. Try again.",
+          ),
         ).toBeVisible()
       })
     })
@@ -270,7 +273,9 @@ test.describe(
 
       test.beforeEach(async ({ page }) => {
         await page.route('**/extensions', (route) =>
-          route.fulfill({ json: [PACK_SCRIPT] satisfies GetExtensionsResponse })
+          route.fulfill({
+            json: [PACK_SCRIPT] satisfies GetExtensionsResponse,
+          }),
         )
         await page.route(`**${PACK_SCRIPT}*`, (route) =>
           route.fulfill({
@@ -289,27 +294,27 @@ app.registerExtension({
       render: (el) => { el.textContent = 'Imported cushions' }
     })
   }
-})`
-          })
+})`,
+          }),
         )
       })
 
       test('badges the tab and offers the agent extension menu', async ({
         comfyPage,
-        page
+        page,
       }) => {
         const tab = page.getByTestId('agent-cushions-imported-tab-button')
 
         await expect(tab).toHaveAccessibleName(
-          'Imported cushions (Agent-created)'
+          'Imported cushions (Agent-created)',
         )
         await expect(tab.getByText('AI')).toBeVisible()
 
         await comfyPage.contextMenu.openFor(tab)
         await expect(
-          comfyPage.contextMenu.menuItem('Manage extensions')
+          comfyPage.contextMenu.menuItem('Manage extensions'),
         ).toBeVisible()
       })
     })
-  }
+  },
 )

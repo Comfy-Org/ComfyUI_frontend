@@ -1,5 +1,4 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { openErrorsTab } from '@e2e/fixtures/helpers/ErrorsTabHelper'
@@ -14,7 +13,7 @@ function swapsInThisRun(comfyPage: ComfyPage) {
 async function standIns(comfyPage: ComfyPage): Promise<Map<string, string>> {
   const replacements = await comfyPage.page.evaluate(async () => {
     const response = await window.app!.api.fetchApi(
-      '/node_replacements?kinds=compatibility'
+      '/node_replacements?kinds=compatibility',
     )
     return (await response.json()) as Record<
       string,
@@ -26,12 +25,12 @@ async function standIns(comfyPage: ComfyPage): Promise<Map<string, string>> {
       entries
         .filter((entry) => entry.kind === 'compatibility')
         .slice(0, 1)
-        .map((entry) => [original, entry.new_node_id] as const)
-    )
+        .map((entry) => [original, entry.new_node_id] as const),
+    ),
   )
   expect(
     standInFor.size,
-    'Run A: ComfyCompatibilityNodes registered no stand-ins, so the original packs would be measured as stand-ins'
+    'Run A: ComfyCompatibilityNodes registered no stand-ins, so the original packs would be measured as stand-ins',
   ).toBeGreaterThan(0)
   return standInFor
 }
@@ -43,7 +42,7 @@ async function nodesWithStandIns(comfyPage: ComfyPage): Promise<NodeId[]> {
       window
         .app!.graph.nodes.filter((node) => types.includes(node.type))
         .map((node) => node.id),
-    originals
+    originals,
   )
 }
 
@@ -54,11 +53,11 @@ async function expectStandIns(comfyPage: ComfyPage, ids: readonly NodeId[]) {
         comfyPage.page.evaluate(
           (nodeIds) =>
             nodeIds.map(
-              (id) => window.app!.graph.getNodeById(id)?.type ?? 'removed'
+              (id) => window.app!.graph.getNodeById(id)?.type ?? 'removed',
             ),
-          ids
+          ids,
         ),
-      { message: 'nodes swapped for their compatible replacements' }
+      { message: 'nodes swapped for their compatible replacements' },
     )
     .toEqual(ids.map(() => expect.stringMatching(/ \(Compat\)$/)))
   await comfyPage.page.evaluate(() => window.app!.canvas.deselectAll())
@@ -67,7 +66,7 @@ async function expectStandIns(comfyPage: ComfyPage, ids: readonly NodeId[]) {
 /** Run A: the type a Nodes 2.0 user ends up with, which is the stand-in once the offer is accepted. */
 export async function typesOnNodes2(
   comfyPage: ComfyPage,
-  types: readonly string[]
+  types: readonly string[],
 ): Promise<string[]> {
   if (!COMPAT_PACK_INSTALLED) return [...types]
   const standInFor = await standIns(comfyPage)
@@ -95,12 +94,12 @@ export async function acceptCompatibilityOffer(comfyPage: ComfyPage) {
 /** Run A: swaps a node added after the workflow loaded through its Repair menu. */
 export async function swapForCompatibleReplacement(
   comfyPage: ComfyPage,
-  nodeId: NodeId
+  nodeId: NodeId,
 ) {
   if (!swapsInThisRun(comfyPage)) return
   if (!(await nodesWithStandIns(comfyPage)).includes(nodeId)) return
   await comfyPage.contextMenu.openForVueNode(
-    comfyPage.vueNodes.getNodeLocator(nodeId).locator('.lg-node-header')
+    comfyPage.vueNodes.getNodeLocator(nodeId).locator('.lg-node-header'),
   )
   await comfyPage.contextMenu.clickMenuItemExact('Use Compatible Replacement')
   await expectStandIns(comfyPage, [nodeId])

@@ -1,23 +1,22 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   acceptanceItems,
-  renderAcceptance
+  renderAcceptance,
 } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
+import { BODY_POINT_SKIPPED } from '@e2e/reporters/nodes2Acceptance/layout'
 import type { BaselineEntry } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { triageNode } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
-import { BODY_POINT_SKIPPED } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   hookDrawingOf,
   probe,
-  surveyed
+  surveyed,
 } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
 import type {
   Nodes2Status,
   Row,
-  Section
+  Section,
 } from '@e2e/reporters/nodes2Acceptance/report'
 import type { Requirement } from '@e2e/reporters/nodes2Acceptance/requirements'
+import { describe, expect, it } from 'vitest'
 
 const INPUTS = 'Node inputs'
 const PACKS = 'Popular node packs'
@@ -27,7 +26,7 @@ function row(nodes2: Nodes2Status, requirement: Partial<Requirement>): Row {
   const full: Requirement = {
     group: 'Group',
     text: 'A criterion',
-    ...requirement
+    ...requirement,
   }
   return {
     requirement: full,
@@ -35,7 +34,7 @@ function row(nodes2: Nodes2Status, requirement: Partial<Requirement>): Row {
     description: full.text,
     result: nodes2 === 'pass' ? 'Meets the requirement' : 'Differs',
     litegraph: 'pass',
-    nodes2
+    nodes2,
   }
 }
 
@@ -46,7 +45,7 @@ const section = (title: string, rows: Row[]): Section => ({
   finishedAt: '',
   historical: false,
   rows,
-  leftOut: []
+  leftOut: [],
 })
 
 function broken(overrides: Partial<BaselineEntry> = {}): BaselineEntry {
@@ -57,7 +56,7 @@ function broken(overrides: Partial<BaselineEntry> = {}): BaselineEntry {
     status: 'broken',
     summary: 'The node never appears.',
     ticket: 'FRONT-1',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -66,20 +65,20 @@ const nodeRun = (stillBroken: boolean, baseline: BaselineEntry[]) =>
     PACK,
     {
       ...surveyed({}, stillBroken ? { rendered: false } : {}),
-      type: 'Broken Node'
+      type: 'Broken Node',
     },
-    baseline
+    baseline,
   )
 
 const outcomes = (
   sections: Section[],
   triaged = [nodeRun(false, [])],
-  baseline: BaselineEntry[] = []
+  baseline: BaselineEntry[] = [],
 ) =>
   acceptanceItems(sections, triaged, baseline).map((item) => [
     item.text,
     item.outcome,
-    item.blocks
+    item.blocks,
   ])
 
 describe('acceptanceItems', () => {
@@ -91,13 +90,13 @@ describe('acceptanceItems', () => {
           row('fail', { text: 'required fail', priority: 'SHOULD' }),
           row('pass', { text: 'nice pass', priority: 'NICE' }),
           row('fail', { text: 'nice fail', priority: 'NICE' }),
-          row('fail', { text: 'exempt', priority: 'MUST', notGating: 'GTM' })
-        ])
-      ])
+          row('fail', { text: 'exempt', priority: 'MUST', notGating: 'GTM' }),
+        ]),
+      ]),
     ).toEqual([
       ['required pass', 'PASS', false],
       ['required fail', 'FAIL', true],
-      ['nice fail', 'FAIL', false]
+      ['nice fail', 'FAIL', false],
     ])
   })
 
@@ -110,14 +109,14 @@ describe('acceptanceItems', () => {
           row('fail', {
             text: 'accepted',
             priority: 'NICE',
-            punted: "WON'T FIX: minor"
-          })
-        ])
-      ])
+            punted: "WON'T FIX: minor",
+          }),
+        ]),
+      ]),
     ).toEqual([
       ['fixed', 'PASS', false],
       ['broken', 'FAIL', true],
-      ['accepted', 'SKIP', false]
+      ['accepted', 'SKIP', false],
     ])
   })
 
@@ -125,7 +124,7 @@ describe('acceptanceItems', () => {
     [PACKS, 'fail', 'SKIP', false],
     [PACKS, 'testFailed', 'NO RESULT', true],
     [PACKS, 'notTested', 'NO RESULT', true],
-    [INPUTS, 'fail', 'SKIP', false]
+    [INPUTS, 'fail', 'SKIP', false],
   ] as const)(
     'shows a punted %s test whose Nodes 2.0 result is %s as %s',
     ([title, nodes2, outcome, blocks]) => {
@@ -135,17 +134,17 @@ describe('acceptanceItems', () => {
             row(nodes2, {
               text: 'punted',
               priority: 'MUST',
-              punted: "WON'T FIX: minor"
-            })
-          ])
-        ])
+              punted: "WON'T FIX: minor",
+            }),
+          ]),
+        ]),
       ).toEqual([['punted', outcome, blocks]])
-    }
+    },
   )
 
   it.for([
     ['punted', 'SKIP', false, "WON'T FIX: minor"],
-    ['non-punted', 'NO RESULT', true, undefined]
+    ['non-punted', 'NO RESULT', true, undefined],
   ] as const)(
     'shows a %s pack test that failed only through timeouts or setup as %s',
     ([text, outcome, blocks, punted]) => {
@@ -154,12 +153,12 @@ describe('acceptanceItems', () => {
           section(PACKS, [
             {
               ...row('testFailed', { text, priority: 'MUST', punted }),
-              noVerdict: true
-            }
-          ])
-        ])
+              noVerdict: true,
+            },
+          ]),
+        ]),
       ).toEqual([[text, outcome, blocks]])
-    }
+    },
   )
 
   it('says which mode runs a row this run skipped', () => {
@@ -169,21 +168,21 @@ describe('acceptanceItems', () => {
           {
             ...row('notTested', {
               priority: 'MUST',
-              otherRun: 'Runs only with the upstream patches applied.'
+              otherRun: 'Runs only with the upstream patches applied.',
             }),
-            result: 'Runs only with the upstream patches applied.'
-          }
-        ])
+            result: 'Runs only with the upstream patches applied.',
+          },
+        ]),
       ],
       [],
-      []
+      [],
     )
 
     expect(item).toMatchObject({
       outcome: 'SKIP',
       skippedAs: 'NOT RUN IN THIS MODE',
       detail:
-        'Not run in this mode: Runs only with the upstream patches applied.'
+        'Not run in this mode: Runs only with the upstream patches applied.',
     })
   })
 
@@ -194,25 +193,25 @@ describe('acceptanceItems', () => {
           row('notTested', {
             text: 'other run only',
             priority: 'MUST',
-            otherRun: 'Runs only with the upstream patches applied.'
+            otherRun: 'Runs only with the upstream patches applied.',
           }),
           row('notTested', {
             text: 'no test yet',
             priority: 'MUST',
-            notTested: 'No test yet.'
+            notTested: 'No test yet.',
           }),
           row('notTested', {
             text: 'optional, no test yet',
             priority: 'NICE',
-            notTested: 'No test yet.'
+            notTested: 'No test yet.',
           }),
-          row('notTested', { text: 'no result', priority: 'NICE' })
-        ])
-      ])
+          row('notTested', { text: 'no result', priority: 'NICE' }),
+        ]),
+      ]),
     ).toEqual([
       ['other run only', 'SKIP', false],
       ['no test yet', 'NO RESULT', true],
-      ['no result', 'NO RESULT', true]
+      ['no result', 'NO RESULT', true],
     ])
   })
 
@@ -224,22 +223,22 @@ describe('acceptanceItems', () => {
       true,
       broken({ punted: "WON'T FIX: minor" }),
       'SKIP',
-      false
+      false,
     ],
     [
       'left for kijai to fix',
       true,
       broken({ punted: 'KIJAI WILL FIX: kijai ships it' }),
       'SKIP',
-      false
-    ]
+      false,
+    ],
   ] as const)(
     'keeps a known broken node on the page when it is %s',
     ([, stillBroken, entry, outcome, blocks]) => {
       expect(outcomes([], [nodeRun(stillBroken, [entry])], [entry])).toEqual([
-        ['Broken Node', outcome, blocks]
+        ['Broken Node', outcome, blocks],
       ])
-    }
+    },
   )
 
   it('lists a pack once, its feature tests followed by its broken node types, even when the names are spelt differently', () => {
@@ -250,17 +249,17 @@ describe('acceptanceItems', () => {
           row('fail', {
             group: 'comfy-some-pack',
             text: 'feature',
-            priority: 'MUST'
-          })
-        ])
+            priority: 'MUST',
+          }),
+        ]),
       ],
       [],
-      [entry]
+      [entry],
     )
 
     expect(items.map((item) => [item.group, item.text])).toEqual([
       ['comfy-some-pack', 'feature'],
-      ['comfy-some-pack', 'Broken Node']
+      ['comfy-some-pack', 'Broken Node'],
     ])
   })
 
@@ -271,28 +270,28 @@ describe('acceptanceItems', () => {
           row('fail', {
             group: 'Events, states and menus',
             text: 'event',
-            priority: 'MUST'
+            priority: 'MUST',
           }),
           row('fail', {
             group: 'Size and layout',
             text: 'size',
-            priority: 'TBD'
+            priority: 'TBD',
           }),
           row('fail', {
             group: 'Value behavior',
             text: 'value',
-            priority: 'MUST'
-          })
-        ])
+            priority: 'MUST',
+          }),
+        ]),
       ],
       [],
-      []
+      [],
     )
 
     expect(items.map((item) => [item.category, item.text])).toEqual([
       ['Node inputs: size and layout', 'size'],
       ['Node inputs: value behavior', 'value'],
-      ['Node inputs: events, states and menus', 'event']
+      ['Node inputs: events, states and menus', 'event'],
     ])
   })
 
@@ -302,13 +301,13 @@ describe('acceptanceItems', () => {
       PACK,
       {
         ...surveyed({ drawing: hookDrawingOf(0) }, { drawCalls: 0 }),
-        type: 'Broken Node'
+        type: 'Broken Node',
       },
-      [entry]
+      [entry],
     )
 
     expect(outcomes([], [unmeasured], [entry])).toEqual([
-      ['Broken Node', 'NO RESULT', true]
+      ['Broken Node', 'NO RESULT', true],
     ])
   })
 
@@ -318,14 +317,14 @@ describe('acceptanceItems', () => {
       PACK,
       {
         ...surveyed({}, { rect: { x: 0, y: 0, width: 200, height: 300 } }),
-        type: 'Broken Node'
+        type: 'Broken Node',
       },
-      [entry]
+      [entry],
     )
 
     expect(outcomes([], [grown], [entry])).toEqual([
       ['Broken Node', 'PASS', false],
-      ['Broken Node', 'NO RESULT', true]
+      ['Broken Node', 'NO RESULT', true],
     ])
   })
 
@@ -337,19 +336,19 @@ describe('acceptanceItems', () => {
         {
           ...surveyed({}, rendered ? {} : { rendered: false }),
           type: 'Broken Node',
-          nodes2Type: 'Broken Node (Compat)'
+          nodes2Type: 'Broken Node (Compat)',
         },
-        [entry]
+        [entry],
       )
 
     expect(outcomes([], [standIn(false)], [entry])).toEqual([
-      ['Broken Node (Compat)', 'FAIL', true]
+      ['Broken Node (Compat)', 'FAIL', true],
     ])
     expect(outcomes([], [standIn(true)], [entry])).toEqual([
-      ['Broken Node (Compat)', 'PASS', false]
+      ['Broken Node (Compat)', 'PASS', false],
     ])
     expect(
-      renderAcceptance([], [standIn(false)], [entry], ['main abc'], 'now')
+      renderAcceptance([], [standIn(false)], [entry], ['main abc'], 'now'),
     ).toContain('layout/img/pack/0.nodes2.png')
   })
 
@@ -360,16 +359,16 @@ describe('acceptanceItems', () => {
       {
         ...surveyed({ rendered: false, errors: ['Construction failed'] }),
         type: 'Broken Node',
-        nodes2Type: 'Broken Node (Compat)'
+        nodes2Type: 'Broken Node (Compat)',
       },
-      [entry]
+      [entry],
     )
 
     expect(outcomes([], [uncompared], [entry])).toEqual([
-      ['Broken Node (Compat)', 'NO RESULT', true]
+      ['Broken Node (Compat)', 'NO RESULT', true],
     ])
     expect(
-      renderAcceptance([], [uncompared], [entry], ['main abc'], 'now')
+      renderAcceptance([], [uncompared], [entry], ['main abc'], 'now'),
     ).toContain('probe points that could not be compared: 1.')
   })
 
@@ -384,39 +383,39 @@ describe('acceptanceItems', () => {
         [
           node('No Classic', {
             rendered: false,
-            errors: ['Construction failed']
+            errors: ['Construction failed'],
           }),
           node('Lost Click', {}, { classic: [clicked], nodes2: [] }),
           node(
             'Skipped Point',
             {},
-            { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] }
+            { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] },
           ),
           triageNode(
             PACK,
             {
               ...surveyed({}, { settleCapped: ['http://pack/never-finishes'] }),
-              type: 'Still Loading'
+              type: 'Still Loading',
             },
-            []
+            [],
           ),
           triageNode(
             PACK,
             {
               ...surveyed(
                 { drawing: hookDrawingOf(400) },
-                { drawCalls: 0, drawingFound: null }
+                { drawCalls: 0, drawingFound: null },
               ),
-              type: 'Drawing Unread'
+              type: 'Drawing Unread',
             },
-            []
-          )
-        ]
-      )
+            [],
+          ),
+        ],
+      ),
     ).toEqual([
       ['Drawing Unread', 'NO RESULT', true],
       ['No Classic', 'NO RESULT', true],
-      ['Still Loading', 'NO RESULT', true]
+      ['Still Loading', 'NO RESULT', true],
     ])
   })
 
@@ -431,16 +430,16 @@ describe('acceptanceItems', () => {
           {},
           {
             classic: [clicked, probe({ unavailable: BODY_POINT_SKIPPED })],
-            nodes2: [clicked]
-          }
+            nodes2: [clicked],
+          },
         ),
-        type: 'Broken Node'
+        type: 'Broken Node',
       },
-      [entry]
+      [entry],
     )
 
     expect(outcomes([], [fixed], [entry])).toEqual([
-      ['Broken Node', 'PASS', false]
+      ['Broken Node', 'PASS', false],
     ])
   })
 
@@ -454,16 +453,16 @@ describe('acceptanceItems', () => {
           {},
           {
             classic: [probe(), probe({ unavailable: BODY_POINT_SKIPPED })],
-            nodes2: [probe()]
-          }
+            nodes2: [probe()],
+          },
         ),
-        type: 'Broken Node'
+        type: 'Broken Node',
       },
-      [entry]
+      [entry],
     )
 
     expect(outcomes([], [unanswered], [entry])).toEqual([
-      ['Broken Node', 'NO RESULT', true]
+      ['Broken Node', 'NO RESULT', true],
     ])
   })
 
@@ -472,17 +471,17 @@ describe('acceptanceItems', () => {
     const uncompared = triageNode(
       PACK,
       { ...surveyed({ rendered: false }), type: 'Broken Node' },
-      [entry]
+      [entry],
     )
 
     expect(outcomes([], [uncompared], [entry])).toEqual([
-      ['Broken Node', 'NO RESULT', true]
+      ['Broken Node', 'NO RESULT', true],
     ])
   })
 
   it('shows a known broken node the survey did not reach as having no result', () => {
     expect(outcomes([], [], [broken()])).toEqual([
-      ['Broken Node', 'NO RESULT', true]
+      ['Broken Node', 'NO RESULT', true],
     ])
   })
 })
@@ -496,7 +495,7 @@ describe('renderAcceptance', () => {
       [entry],
       ['main abc'],
       'now',
-      (path) => `data:image/png;base64,${path.length}`
+      (path) => `data:image/png;base64,${path.length}`,
     )
 
     expect(html).toContain('src="data:image/png;base64,')
@@ -510,11 +509,11 @@ describe('renderAcceptance', () => {
       [nodeRun(true, [entry])],
       [entry],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toContain(
-      '<h1>Nodes 2.0 acceptance: <span class="fail">FAIL</span>'
+      '<h1>Nodes 2.0 acceptance: <span class="fail">FAIL</span>',
     )
     expect(html).toContain('To ship, fix the 2 red rows.')
     expect(html).toContain('src="layout/img/pack/0.classic.png"')
@@ -528,23 +527,23 @@ describe('renderAcceptance', () => {
           row('fail', {
             text: 'drag release',
             priority: 'NICE',
-            causes: ['NC-02']
+            causes: ['NC-02'],
           }),
           row('pass', {
             text: 'key shortcut',
             priority: 'MUST',
-            causes: ['NC-03']
-          })
-        ])
+            causes: ['NC-03'],
+          }),
+        ]),
       ],
       [],
       [],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toMatch(
-      /<tr id="NC-02" class="failing">[\s\S]*?FAIL[\s\S]*?drag release/
+      /<tr id="NC-02" class="failing">[\s\S]*?FAIL[\s\S]*?drag release/,
     )
     expect(html).toMatch(/<tr id="NC-03" class="">[\s\S]*?PASS/)
     expect(html).toContain('Cause: <a href="#NC-02">NC-02</a>')
@@ -559,20 +558,20 @@ describe('renderAcceptance', () => {
               text: 'other mode',
               priority: 'NICE',
               causes: ['NC-03'],
-              otherRun: 'Runs only with the upstream patches applied.'
+              otherRun: 'Runs only with the upstream patches applied.',
             }),
-            result: 'Runs only with the upstream patches applied.'
-          }
-        ])
+            result: 'Runs only with the upstream patches applied.',
+          },
+        ]),
       ],
       [],
       [],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toMatch(
-      /<tr id="NC-03" class="">[\s\S]*?SKIP[\s\S]*?None of the 1 custom node tests that depend on it ran in this mode/
+      /<tr id="NC-03" class="">[\s\S]*?SKIP[\s\S]*?None of the 1 custom node tests that depend on it ran in this mode/,
     )
   })
 
@@ -583,18 +582,18 @@ describe('renderAcceptance', () => {
           row('fail', {
             text: 'drawn badge',
             priority: 'NICE',
-            causes: ['NC-01']
-          })
-        ])
+            causes: ['NC-01'],
+          }),
+        ]),
       ],
       [],
       [],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toMatch(
-      /<tr id="NC-01" class="">[\s\S]*?SKIP[\s\S]*?WON'T FIX[\s\S]*?drawn badge/
+      /<tr id="NC-01" class="">[\s\S]*?SKIP[\s\S]*?WON'T FIX[\s\S]*?drawn badge/,
     )
     expect(html).toContain('0 of 18 breaking custom nodes')
   })
@@ -607,22 +606,22 @@ describe('renderAcceptance', () => {
           row('fail', { text: 'won’t fix', punted: "WON'T FIX: minor" }),
           row('fail', {
             text: 'kijai will fix',
-            punted: 'KIJAI WILL FIX: kijai ships it'
+            punted: 'KIJAI WILL FIX: kijai ships it',
           }),
-          row('fail', { text: 'still to do', priority: 'NICE' })
-        ])
+          row('fail', { text: 'still to do', priority: 'NICE' }),
+        ]),
       ],
       [nodeRun(true, [entry])],
       [entry],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toContain(
-      "Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX, 0 NOT RUN IN THIS MODE."
+      "Skipped: 1 WON'T FIX, 2 KIJAI WILL FIX, 0 NOT RUN IN THIS MODE.",
     )
     expect(html).toMatch(
-      /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/
+      /<tr class="overall"><td>All tests<\/td><td>4<\/td><td class="pass">0<\/td><td class="fail">1<\/td><td>0<\/td><td>3<\/td>/,
     )
   })
 
@@ -630,17 +629,21 @@ describe('renderAcceptance', () => {
     const html = renderAcceptance(
       [
         section(INPUTS, [
-          row('fail', { group: 'Other tests', text: 'other', priority: 'MUST' })
-        ])
+          row('fail', {
+            group: 'Other tests',
+            text: 'other',
+            priority: 'MUST',
+          }),
+        ]),
       ],
       [],
       [],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toContain(
-      '<tr><td>Node inputs: value behavior</td><td>1</td><td class="pass">0</td><td class="fail">1</td>'
+      '<tr><td>Node inputs: value behavior</td><td>1</td><td class="pass">0</td><td class="fail">1</td>',
     )
   })
 
@@ -651,11 +654,11 @@ describe('renderAcceptance', () => {
         ...surveyed(
           {},
           {},
-          { classic: [probe({ changed: ['widget slider'], pixels: 300 })] }
+          { classic: [probe({ changed: ['widget slider'], pixels: 300 })] },
         ),
-        type: 'Lost Click'
+        type: 'Lost Click',
       },
-      []
+      [],
     )
     const skippedPoint = triageNode(
       PACK,
@@ -663,23 +666,23 @@ describe('renderAcceptance', () => {
         ...surveyed(
           {},
           {},
-          { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] }
+          { classic: [probe({ unavailable: BODY_POINT_SKIPPED })] },
         ),
-        type: 'Skipped Point'
+        type: 'Skipped Point',
       },
-      []
+      [],
     )
     const html = renderAcceptance(
       [],
       [lostClick, skippedPoint],
       [],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toContain('Nothing blocks shipping.')
     expect(html).toContain(
-      'Surveyed node types with probe points that could not be compared: 1.'
+      'Surveyed node types with probe points that could not be compared: 1.',
     )
   })
 
@@ -692,29 +695,31 @@ describe('renderAcceptance', () => {
         ...surveyed(
           { drawing: hookDrawingOf(400) },
           { drawCalls: 0, drawingFound: null },
-          { classic: [clicked], nodes2: [clicked] }
+          { classic: [clicked], nodes2: [clicked] },
         ),
-        type: 'Broken Node'
+        type: 'Broken Node',
       },
-      [entry]
+      [entry],
     )
     const html = renderAcceptance(
       [],
       [fixedButUnread],
       [entry],
       ['main abc'],
-      'now'
+      'now',
     )
 
     expect(html).toContain(
-      'Surveyed node types with probe points that could not be compared: 1.'
+      'Surveyed node types with probe points that could not be compared: 1.',
     )
   })
 
   it('leaves a category marked unreliable out of the totals and the verdict, and says why', () => {
     const html = renderAcceptance(
       [
-        section('Performance', [row('fail', { text: 'pan', priority: 'MUST' })])
+        section('Performance', [
+          row('fail', { text: 'pan', priority: 'MUST' }),
+        ]),
       ],
       [],
       [],
@@ -722,12 +727,12 @@ describe('renderAcceptance', () => {
       'now',
       (path) => path,
       new Map([
-        ['Performance comparable to Litegraph', 'The machine was under load.']
-      ])
+        ['Performance comparable to Litegraph', 'The machine was under load.'],
+      ]),
     )
 
     expect(html).toContain(
-      '<h1>Nodes 2.0 acceptance: <span class="pass">PASS</span>'
+      '<h1>Nodes 2.0 acceptance: <span class="pass">PASS</span>',
     )
     expect(html).toContain('Not counted: unreliable this run')
     expect(html).toContain('The machine was under load.')

@@ -1,6 +1,6 @@
 import {
   comfyPageFixture as test,
-  comfyExpect as expect
+  comfyExpect as expect,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { AudioPreview, getWav } from '@e2e/fixtures/components/AudioPreview'
@@ -26,12 +26,12 @@ async function addLoaderNodeWithFile(
   nodeTitle: string,
   widgetName: string,
   file: { name?: string; path?: string; mimeType?: string; buffer?: Buffer },
-  expectedFilenameSubstring: string
+  expectedFilenameSubstring: string,
 ) {
   const nodeRef = await comfyPage.nodeOps.addNode(
     nodeType,
     undefined,
-    NODE_POSITION
+    NODE_POSITION,
   )
   await nodeRef.centerOnNode()
 
@@ -43,14 +43,14 @@ async function addLoaderNodeWithFile(
     await fileInput.setInputFiles({
       name: file.name!,
       mimeType: file.mimeType!,
-      buffer: file.buffer!
+      buffer: file.buffer!,
     })
   }
 
   const widget = await nodeRef.getWidgetByName(widgetName)
   await expect
     .poll(() => widget.getValue(), {
-      message: `${nodeType} widget "${widgetName}" should hold the uploaded filename`
+      message: `${nodeType} widget "${widgetName}" should hold the uploaded filename`,
     })
     .toContain(expectedFilenameSubstring)
   const filename = (await widget.getValue()) as string
@@ -68,7 +68,7 @@ test.describe(
 
     test('Load Video shows an inline video preview, matching the normal editor', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       const { nodeRef, filename } = await addLoaderNodeWithFile(
         comfyPage,
@@ -76,17 +76,17 @@ test.describe(
         'Load Video',
         'file',
         { path: assetPath('video/video-preview-square.webm') },
-        'video-preview-square'
+        'video-preview-square',
       )
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
 
       await comfyPage.appMode.enterAppModeWithInputs([
-        [String(nodeRef.id), 'file']
+        [String(nodeRef.id), 'file'],
       ])
       await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
       const widgetItem = comfyPage.appMode.widgets.getWidgetItem(
-        `${nodeRef.id}:file`
+        `${nodeRef.id}:file`,
       )
       const video = widgetItem.locator('video')
       await expect(video).toBeVisible()
@@ -96,7 +96,7 @@ test.describe(
 
     test('Load Audio shows an inline audio preview, matching the normal editor', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       const uploadName = `app-mode-audio-${Date.now()}.wav`
       const { nodeRef, filename } = await addLoaderNodeWithFile(
@@ -105,17 +105,17 @@ test.describe(
         'Load Audio',
         'audio',
         { name: uploadName, mimeType: 'audio/x-wav', buffer: getWav() },
-        uploadName
+        uploadName,
       )
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
 
       await comfyPage.appMode.enterAppModeWithInputs([
-        [String(nodeRef.id), 'audio']
+        [String(nodeRef.id), 'audio'],
       ])
       await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
       const widgetItem = comfyPage.appMode.widgets.getWidgetItem(
-        `${nodeRef.id}:audio`
+        `${nodeRef.id}:audio`,
       )
       const audioPreview = new AudioPreview(widgetItem)
       await expect(audioPreview.play).toBeVisible()
@@ -130,7 +130,7 @@ test.describe(
 
     test('Load Image keeps its inline image preview (regression guard)', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       const { nodeRef, filename } = await addLoaderNodeWithFile(
         comfyPage,
@@ -138,17 +138,17 @@ test.describe(
         'Load Image',
         'image',
         { path: assetPath('test_upload_image.png') },
-        'test_upload_image'
+        'test_upload_image',
       )
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
 
       await comfyPage.appMode.enterAppModeWithInputs([
-        [String(nodeRef.id), 'image']
+        [String(nodeRef.id), 'image'],
       ])
       await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
       const widgetItem = comfyPage.appMode.widgets.getWidgetItem(
-        `${nodeRef.id}:image`
+        `${nodeRef.id}:image`,
       )
       const img = widgetItem.locator('img')
       await expect(img).toBeVisible()
@@ -156,12 +156,12 @@ test.describe(
     })
 
     test('Load Video with no file selected shows the click-to-browse placeholder, not a broken preview', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeRef = await comfyPage.nodeOps.addNode(
         'LoadVideo',
         undefined,
-        NODE_POSITION
+        NODE_POSITION,
       )
       // Force an empty selection regardless of what the server's file list
       // happens to default the combo widget to.
@@ -172,22 +172,22 @@ test.describe(
       }, nodeRef.id)
 
       await comfyPage.appMode.enterAppModeWithInputs([
-        [String(nodeRef.id), 'file']
+        [String(nodeRef.id), 'file'],
       ])
       await expect(comfyPage.appMode.linearWidgets).toBeVisible()
 
       const widgetItem = comfyPage.appMode.widgets.getWidgetItem(
-        `${nodeRef.id}:file`
+        `${nodeRef.id}:file`,
       )
       await expect(widgetItem.locator('video')).toHaveCount(0)
       await expect(
-        widgetItem.getByText('Click to browse or drag a video')
+        widgetItem.getByText('Click to browse or drag a video'),
       ).toBeVisible()
     })
 
     test('Video preview survives toggling between App mode and the graph editor', async ({
       comfyPage,
-      comfyFiles
+      comfyFiles,
     }) => {
       const { nodeRef, filename } = await addLoaderNodeWithFile(
         comfyPage,
@@ -195,15 +195,15 @@ test.describe(
         'Load Video',
         'file',
         { path: assetPath('video/video-preview-square.webm') },
-        'video-preview-square'
+        'video-preview-square',
       )
       comfyFiles.deleteAfterTest({ filename, type: 'input' })
 
       await comfyPage.appMode.enterAppModeWithInputs([
-        [String(nodeRef.id), 'file']
+        [String(nodeRef.id), 'file'],
       ])
       const widgetItem = comfyPage.appMode.widgets.getWidgetItem(
-        `${nodeRef.id}:file`
+        `${nodeRef.id}:file`,
       )
       await expect(widgetItem.locator('video')).toBeVisible()
 
@@ -217,5 +217,5 @@ test.describe(
         .poll(() => widgetItem.locator('video').getAttribute('src'))
         .toContain(filename)
     })
-  }
+  },
 )

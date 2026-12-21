@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   BLUE,
@@ -17,7 +17,7 @@ import {
   nodeScreenRect,
   nodeValue,
   showEmptyGraphAtZoomOne,
-  uploadSolidImage
+  uploadSolidImage,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { nodeLocalPoint } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 
@@ -38,29 +38,29 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Images Compare (run output delivered by an `executed` message) splits the two images where it is clicked', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const imageA = await uploadSolidImage(
           comfyPage,
           comfyFiles,
           'n2a_bjornulf_a.png',
-          RED
+          RED,
         )
         const imageB = await uploadSolidImage(
           comfyPage,
           comfyFiles,
           'n2a_bjornulf_b.png',
-          BLUE
+          BLUE,
         )
         const id = await addPackNode(
           comfyPage,
           IMAGES_COMPARE,
           [150, 120],
-          [400, 490]
+          [400, 490],
         )
         await dispatchExecuted(comfyPage, id, {
           images_1: [inputImage(imageA)],
-          images_2: [inputImage(imageB)]
+          images_2: [inputImage(imageB)],
         })
         await expect
           .poll(async () => {
@@ -75,7 +75,7 @@ for (const renderer of PACK_RENDERERS) {
 
         const target = await nodeLocalPoint(comfyPage, id, [
           sliderX,
-          IMAGE_TOP + 110
+          IMAGE_TOP + 110,
         ])
         await comfyPage.page.mouse.click(target.x, target.y)
         await comfyPage.canvasOps.moveMouseToEmptyArea()
@@ -94,6 +94,6 @@ for (const renderer of PACK_RENDERERS) {
         }).toPass({ timeout: 10_000 })
         await expectSplitColors(comfyPage, target, RED, BLUE)
       })
-    }
+    },
   )
 }

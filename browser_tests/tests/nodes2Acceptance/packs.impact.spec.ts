@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   PACK_RENDERERS,
@@ -10,13 +10,13 @@ import {
   dispatchPackEvent,
   expectPackLoaded,
   keepMixlabOffNodeDrawHooks,
-  showEmptyGraphAtZoomOne
+  showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   PROGRESS_GREEN,
   STATUS_TEXT,
   zonePixels,
-  areaAboveNode
+  areaAboveNode,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.impact'
 
 for (const renderer of PACK_RENDERERS) {
@@ -31,12 +31,12 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Mask Rect Area preview draws the area and follows the width widget', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'MaskRectArea', [200, 150])
         await expect
           .poll(() => zonePixels(comfyPage, id), {
-            message: 'area zone drawn at 50% width'
+            message: 'area zone drawn at 50% width',
           })
           .toBeGreaterThan(2_000)
         const halfWidth = await zonePixels(comfyPage, id)
@@ -57,25 +57,25 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Iterative upscale shows a progress badge (status from an `impact/update_status` message)', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'IterativeLatentUpscale',
           [200, 200],
-          [360, 200]
+          [360, 200],
         )
         const greenBefore = await countColor(
           comfyPage,
           await areaAboveNode(comfyPage, id),
           PROGRESS_GREEN,
-          20
+          20,
         )
 
         await dispatchPackEvent(comfyPage, 'impact/update_status', {
           node: id,
           progress: 0.5,
-          text: STATUS_TEXT
+          text: STATUS_TEXT,
         })
 
         await expect
@@ -85,12 +85,12 @@ for (const renderer of PACK_RENDERERS) {
                 comfyPage,
                 await areaAboveNode(comfyPage, id),
                 PROGRESS_GREEN,
-                20
+                20,
               )) - greenBefore,
-            { message: 'progress badge shown on the node' }
+            { message: 'progress badge shown on the node' },
           )
           .toBeGreaterThan(210)
       })
-    }
+    },
   )
 }

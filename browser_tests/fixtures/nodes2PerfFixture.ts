@@ -12,5 +12,5 @@ export const nodes2PerfFixture = comfyPageFixture.extend<{
     const helper = new Nodes2PerfHelper(comfyPage, previewImage)
     await helper.uploadPreviewImage()
     await use(helper)
-  }
+  },
 })

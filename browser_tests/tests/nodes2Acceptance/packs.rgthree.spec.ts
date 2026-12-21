@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   BLUE,
@@ -19,7 +19,7 @@ import {
   paddedNodeRect,
   redrawCanvas,
   showEmptyGraphAtZoomOne,
-  widgetState
+  widgetState,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   REROUTE,
@@ -33,7 +33,7 @@ import {
   addImageComparerWithRunOutput,
   deliverComparerImages,
   grayLabelPixels,
-  expectGroupToggledFromFastGroupsNode
+  expectGroupToggledFromFastGroupsNode,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.rgthree'
 
 for (const renderer of PACK_RENDERERS) {
@@ -49,7 +49,7 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Image Comparer (run output delivered by an `executed` message) shows image B left of the hovered point', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const id = await addImageComparerWithRunOutput(comfyPage)
         await deliverComparerImages(comfyPage, comfyFiles, id)
@@ -57,7 +57,7 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.canvasOps.moveMouseToEmptyArea()
         await expect
           .poll(() => countColor(comfyPage, area, RED), {
-            message: 'image A drawn'
+            message: 'image A drawn',
           })
           .toBeGreaterThan(20_000)
         expect(await countColor(comfyPage, area, BLUE), 'idle image B').toBe(0)
@@ -77,7 +77,7 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Image Comparer in Click mode (comparer_mode property) shows image B while the button is held', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const id = await addImageComparerWithRunOutput(comfyPage)
         await comfyPage.page.evaluate((nodeId) => {
@@ -88,7 +88,7 @@ for (const renderer of PACK_RENDERERS) {
         const area = await nodeScreenRect(comfyPage, id)
         await expect
           .poll(() => countColor(comfyPage, area, RED), {
-            message: 'image A drawn'
+            message: 'image A drawn',
           })
           .toBeGreaterThan(20_000)
 
@@ -97,20 +97,20 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.page.mouse.down()
         await expect
           .poll(() => countColor(comfyPage, area, BLUE), {
-            message: 'image B while held'
+            message: 'image B while held',
           })
           .toBeGreaterThan(20_000)
         await comfyPage.page.mouse.up()
         await expect
           .poll(() => countColor(comfyPage, area, BLUE), {
-            message: 'image B after release'
+            message: 'image B after release',
           })
           .toBe(0)
         expect(await countColor(comfyPage, area, RED)).toBeGreaterThan(20_000)
       })
 
       test('Reroute moves with the pointer while Shift+Z is held', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, REROUTE, [400, 300])
         const start = await nodeBodyPoint(comfyPage, id, 0.5, 0.5)
@@ -120,10 +120,10 @@ for (const renderer of PACK_RENDERERS) {
             comfyPage.page.evaluate(
               (nodeId) =>
                 window.app!.canvas.selectedItems.has(
-                  window.app!.graph.getNodeById(nodeId)!
+                  window.app!.graph.getNodeById(nodeId)!,
                 ),
-              id
-            )
+              id,
+            ),
           )
           .toBe(true)
         const { pos: before } = await nodeGeometry(comfyPage, id)
@@ -140,17 +140,17 @@ for (const renderer of PACK_RENDERERS) {
           const { pos } = await nodeGeometry(comfyPage, id)
           expect(
             pos[0] - before[0],
-            'x moved with the pointer'
+            'x moved with the pointer',
           ).toBeGreaterThan(60)
           expect(
             pos[1] - before[1],
-            'y moved with the pointer'
+            'y moved with the pointer',
           ).toBeGreaterThan(40)
         }).toPass({ timeout: 10_000 })
       })
 
       test('Reroute draws its title as a label when showLabel is set', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, REROUTE, [300, 300], [160, 30])
         await comfyPage.page.evaluate((nodeId) => {
@@ -167,14 +167,14 @@ for (const renderer of PACK_RENDERERS) {
           .poll(
             async () => (await grayLabelPixels(comfyPage, id)) - withoutLabel,
             {
-              message: 'label pixels added by showLabel'
-            }
+              message: 'label pixels added by showLabel',
+            },
           )
           .toBeGreaterThan(30)
       })
 
       test('Mute / Bypass Relay draws its mode mapping when it differs from the default', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, RELAY, [300, 300], [360, 80])
         const statusColor = await comfyPage.page.evaluate(() => {
@@ -186,7 +186,7 @@ for (const renderer of PACK_RENDERERS) {
           comfyPage,
           area,
           statusColor,
-          30
+          30,
         )
         await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
@@ -201,15 +201,15 @@ for (const renderer of PACK_RENDERERS) {
                 comfyPage,
                 await paddedNodeRect(comfyPage, id),
                 statusColor,
-                30
+                30,
               )) - defaultMapping,
-            { message: 'status text pixels' }
+            { message: 'status text pixels' },
           )
           .toBeGreaterThan(40)
       })
 
       test('Label opens its properties panel on double-click', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, LABEL, [300, 200], [300, 80])
         await comfyPage.page.evaluate((nodeId) => {
@@ -224,19 +224,19 @@ for (const renderer of PACK_RENDERERS) {
 
         await expect(
           comfyPage.page.locator('.litegraph.dialog .dialog-title', {
-            hasText: 'LABEL TEXT'
-          })
+            hasText: 'LABEL TEXT',
+          }),
         ).toBeVisible()
       })
 
       test('Power Lora Loader row toggles off and steps strength up when clicked', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           POWER_LORA,
           [100, 100],
-          [420, 220]
+          [420, 220],
         )
         const widgetName = await comfyPage.page.evaluate((nodeId) => {
           const node = window.app!.graph.getNodeById(nodeId)!
@@ -258,14 +258,14 @@ for (const renderer of PACK_RENDERERS) {
                 'hitAreas',
                 area,
                 'bounds',
-                '1'
+                '1',
               ])
             })
             .toBeGreaterThan(0)
           const [x, width] = (await widgetState(comfyPage, id, row, [
             'hitAreas',
             area,
-            'bounds'
+            'bounds',
           ])) as number[]
           return legacyWidgetPoint(comfyPage, id, row, x + width / 2, 10)
         }
@@ -281,24 +281,24 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Fast Groups Bypasser bypasses the nodes of a group when its toggle is clicked', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await expectGroupToggledFromFastGroupsNode(
           comfyPage,
           FAST_GROUPS_BYPASSER,
-          BYPASS_MODE
+          BYPASS_MODE,
         )
       })
 
       test('Fast Groups Muter mutes the nodes of a group when its toggle is clicked', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await expectGroupToggledFromFastGroupsNode(
           comfyPage,
           FAST_GROUPS_MUTER,
-          MUTE_MODE
+          MUTE_MODE,
         )
       })
-    }
+    },
   )
 }

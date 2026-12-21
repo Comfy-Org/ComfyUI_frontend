@@ -1,7 +1,8 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import { COMPAT_PACK_INSTALLED } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 import {
   BLUE,
   PACK_RENDERERS,
@@ -13,7 +14,7 @@ import {
   colorCenter,
   countColor,
   nodeScreenRect,
-  showEmptyGraphAtZoomOne
+  showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   CHOOSER,
@@ -23,9 +24,8 @@ import {
   clickConfirm,
   countChooseListeners,
   pauseWithTwoImages,
-  selectedImages
+  selectedImages,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.easyuse'
-import { COMPAT_PACK_INSTALLED } from '@e2e/fixtures/helpers/nodes2AcceptanceCompat'
 
 for (const renderer of PACK_RENDERERS) {
   test.describe(
@@ -40,7 +40,7 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Image Chooser paused in Always Pause (`easyuse-image-choose` event) lets the user pick an image and confirm it', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const id = await addPackNode(comfyPage, CHOOSER, [100, 60], [400, 500])
         await pauseWithTwoImages(comfyPage, comfyFiles, id)
@@ -48,11 +48,11 @@ for (const renderer of PACK_RENDERERS) {
         await expect(async () => {
           expect(
             await countColor(comfyPage, area, RED),
-            'image 1 shown'
+            'image 1 shown',
           ).toBeGreaterThan(5_000)
           expect(
             await countColor(comfyPage, area, BLUE),
-            'image 2 shown'
+            'image 2 shown',
           ).toBeGreaterThan(5_000)
         }).toPass({ timeout: 10_000 })
 
@@ -63,33 +63,33 @@ for (const renderer of PACK_RENDERERS) {
         const posted = comfyPage.page.waitForRequest(
           (request) =>
             request.url().includes('/easyuse/image_chooser_message') &&
-            request.method() === 'POST'
+            request.method() === 'POST',
         )
         await clickConfirm(comfyPage, id)
 
         expect((await posted).postDataJSON()).toMatchObject({
           node_id: id,
           action: 'select',
-          selected: [0]
+          selected: [0],
         })
       })
 
       if (COMPAT_PACK_INSTALLED)
         test.describe('Image Chooser stand-in (Run A)', () => {
           test('an event for one chooser touches only that chooser, and the other still works after the first is removed', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const first = await addPackNode(
               comfyPage,
               CHOOSER_STAND_IN,
               [100, 60],
-              [400, 300]
+              [400, 300],
             )
             const second = await addPackNode(
               comfyPage,
               CHOOSER_STAND_IN,
               [600, 60],
-              [400, 300]
+              [400, 300],
             )
 
             await chooseImages(comfyPage, first, ['n2a_0.png', 'n2a_1.png'])
@@ -105,7 +105,7 @@ for (const renderer of PACK_RENDERERS) {
             await chooseImages(comfyPage, second, [
               'n2a_0.png',
               'n2a_1.png',
-              'n2a_2.png'
+              'n2a_2.png',
             ])
             await expect
               .poll(async () => (await chooserState(comfyPage, second))?.images)
@@ -113,7 +113,7 @@ for (const renderer of PACK_RENDERERS) {
           })
 
           test('chooser listeners live only while a chooser is in the graph', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const liveListeners = await countChooseListeners(comfyPage)
             await comfyPage.page.evaluate((type) => {
@@ -125,7 +125,7 @@ for (const renderer of PACK_RENDERERS) {
               comfyPage,
               CHOOSER_STAND_IN,
               [100, 60],
-              [400, 300]
+              [400, 300],
             )
             expect(await liveListeners()).toBe(1)
 
@@ -137,13 +137,13 @@ for (const renderer of PACK_RENDERERS) {
           })
 
           test('the saved mode follows the mode widget', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const id = await addPackNode(
               comfyPage,
               CHOOSER_STAND_IN,
               [100, 60],
-              [400, 300]
+              [400, 300],
             )
             await comfyPage.page.evaluate((id) => {
               const node = window.app!.graph.getNodeById(id)!
@@ -151,10 +151,10 @@ for (const renderer of PACK_RENDERERS) {
                 'Keep Last Selection'
             }, id)
             expect((await chooserState(comfyPage, id))?.savedMode).toBe(
-              'Keep Last Selection'
+              'Keep Last Selection',
             )
           })
         })
-    }
+    },
   )
 }

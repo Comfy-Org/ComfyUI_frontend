@@ -1,11 +1,11 @@
 import type {
   LayoutData,
   LayoutFinding,
-  SurveyedNode
+  SurveyedNode,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   couldDetect,
-  layoutFindings
+  layoutFindings,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import { isPunted } from '@e2e/reporters/nodes2Acceptance/requirements'
 import type { Punted } from '@e2e/reporters/nodes2Acceptance/requirements'
@@ -25,7 +25,7 @@ export type FindingStatus = 'new' | 'stillBroken' | 'byDesign' | 'unavailable'
 
 const UNAVAILABLE_KINDS: ReadonlySet<LayoutFinding['kind']> = new Set([
   'classicUnavailable',
-  'comparisonUnavailable'
+  'comparisonUnavailable',
 ])
 
 export interface TriagedNode {
@@ -51,7 +51,7 @@ const FINDING_KINDS: ReadonlySet<string> = new Set<LayoutFinding['kind']>([
   'drawingMissing',
   'error',
   'noResponse',
-  'differentResponse'
+  'differentResponse',
 ])
 
 function isBaselineEntry(value: unknown): value is BaselineEntry {
@@ -84,13 +84,13 @@ export function readBaseline(json: {
 export const entryMatches = (
   entry: BaselineEntry,
   pack: string,
-  { type, nodes2Type }: SurveyedNode
+  { type, nodes2Type }: SurveyedNode,
 ) => entry.pack === pack && (entry.type === type || entry.type === nodes2Type)
 
 export function triageNode(
   pack: string,
   node: SurveyedNode,
-  baseline: readonly BaselineEntry[]
+  baseline: readonly BaselineEntry[],
 ): TriagedNode {
   const entries = baseline.filter((entry) => entryMatches(entry, pack, node))
   const findings = layoutFindings(node).map((finding) => {
@@ -106,14 +106,14 @@ export function triageNode(
   })
   const kinds = new Set(findings.map(({ finding }) => finding.kind))
   const absent = entries.filter(
-    (entry) => entry.status === 'broken' && !kinds.has(entry.kind)
+    (entry) => entry.status === 'broken' && !kinds.has(entry.kind),
   )
   return {
     pack,
     node,
     findings,
     fixed: absent.filter((entry) => couldDetect(entry.kind, node)),
-    unmeasured: absent.filter((entry) => !couldDetect(entry.kind, node))
+    unmeasured: absent.filter((entry) => !couldDetect(entry.kind, node)),
   }
 }
 
@@ -147,13 +147,13 @@ export interface SurveyTotals {
 
 export function surveyTotals(
   packs: readonly LayoutData[],
-  triaged: readonly TriagedNode[]
+  triaged: readonly TriagedNode[],
 ): SurveyTotals {
   const count = (status: FindingStatus) =>
     triaged.reduce(
       (sum, entry) =>
         sum + entry.findings.filter((item) => item.status === status).length,
-      0
+      0,
     )
   const users = (entries: readonly TriagedNode[]) =>
     entries.reduce((sum, entry) => sum + (entry.node.cloudUsers ?? 0), 0)
@@ -163,14 +163,14 @@ export function surveyTotals(
     surveyed: triaged.length,
     typeCount: packs.reduce(
       (sum, data) => sum + (data.typeCount ?? data.nodes.length),
-      0
+      0,
     ),
     newProblems: count('new'),
     stillBroken: count('stillBroken'),
     fixed: triaged.reduce((sum, entry) => sum + entry.fixed.length, 0),
     unmeasured: triaged.reduce(
       (sum, entry) => sum + entry.unmeasured.length,
-      0
+      0,
     ),
     byDesign: count('byDesign'),
     measuredPairs: triaged.filter(({ node }) => isMeasuredPair(node)).length,
@@ -178,7 +178,7 @@ export function surveyTotals(
     unavailableComparisons: count('unavailable'),
     cloudUsers: users(comparable),
     cloudUsersWithoutProblems: users(
-      comparable.filter((entry) => !hasOpenProblem(entry))
-    )
+      comparable.filter((entry) => !hasOpenProblem(entry)),
+    ),
   }
 }

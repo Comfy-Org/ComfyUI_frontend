@@ -1,7 +1,7 @@
 import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
 import type {
   ClientBox,
-  HookDrawing
+  HookDrawing,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 
 const CHANNEL_TOLERANCE = 24
@@ -25,7 +25,7 @@ function differs(a: Buffer, b: Buffer, offset: number) {
 function countColors(
   image: DecodedImage,
   box: ClientBox,
-  include: (offset: number) => boolean = () => true
+  include: (offset: number) => boolean = () => true,
 ) {
   const counts = new Map<number, number>()
   const left = Math.max(0, Math.floor(box.x))
@@ -51,7 +51,7 @@ function changedBox(withHooks: DecodedImage, withoutHooks: DecodedImage) {
         !differs(
           withHooks.rgba,
           withoutHooks.rgba,
-          (y * withHooks.width + x) * 4
+          (y * withHooks.width + x) * 4,
         )
       )
         continue
@@ -64,7 +64,7 @@ function changedBox(withHooks: DecodedImage, withoutHooks: DecodedImage) {
   return pixels
     ? {
         pixels,
-        box: { x: left, y: top, width: right - left, height: bottom - top }
+        box: { x: left, y: top, width: right - left, height: bottom - top },
       }
     : null
 }
@@ -73,13 +73,13 @@ const pad = (box: ClientBox, amount: number): ClientBox => ({
   x: box.x - amount,
   y: box.y - amount,
   width: box.width + amount * 2,
-  height: box.height + amount * 2
+  height: box.height + amount * 2,
 })
 
 export function hookDrawing(
   withHooks: DecodedImage,
   withoutHooks: DecodedImage,
-  node: ClientBox
+  node: ClientBox,
 ): HookDrawing | null {
   if (
     withHooks.width !== withoutHooks.width ||
@@ -89,14 +89,14 @@ export function hookDrawing(
   const changed = changedBox(withHooks, withoutHooks)
   if (!changed) return null
   const drawn = countColors(withHooks, changed.box, (offset) =>
-    differs(withHooks.rgba, withoutHooks.rgba, offset)
+    differs(withHooks.rgba, withoutHooks.rgba, offset),
   )
   const baseline = countColors(withoutHooks, pad(changed.box, 8))
   const colors = [...drawn]
     .filter(
       ([key, count]) =>
         count >= MIN_COLOR_PIXELS &&
-        (baseline.get(key) ?? 0) <= count * BASELINE_SHARE
+        (baseline.get(key) ?? 0) <= count * BASELINE_SHARE,
     )
     .map(([key]) => key)
   const wanted = new Set(colors)
@@ -120,9 +120,9 @@ export function hookDrawing(
       x: changed.box.x - node.x,
       y: changed.box.y - node.y,
       width: changed.box.width,
-      height: changed.box.height
+      height: changed.box.height,
     },
-    nodeSize: { width: node.width, height: node.height }
+    nodeSize: { width: node.width, height: node.height },
   }
 }
 
@@ -131,7 +131,7 @@ function anchoredStart(
   length: number,
   classicSize: number,
   start: number,
-  size: number
+  size: number,
 ) {
   return offset + length / 2 <= classicSize / 2
     ? start + offset
@@ -141,7 +141,7 @@ function anchoredStart(
 export function drawingFound(
   image: DecodedImage,
   node: ClientBox,
-  drawing: HookDrawing
+  drawing: HookDrawing,
 ) {
   if (!drawing.samples?.length) return null
   const { box, nodeSize } = drawing
@@ -150,14 +150,14 @@ export function drawingFound(
     box.width,
     nodeSize.width,
     node.x,
-    node.width
+    node.width,
   )
   const top = anchoredStart(
     box.y,
     box.height,
     nodeSize.height,
     node.y,
-    node.height
+    node.height,
   )
   let best = 0
   for (let dy = -2; dy <= 2; dy++)

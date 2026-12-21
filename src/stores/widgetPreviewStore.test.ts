@@ -1,7 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useWidgetPreviewStore } from './widgetPreviewStore'
 import { useWidgetValueStore } from './widgetValueStore'
@@ -19,7 +18,7 @@ describe('widgetPreviewStore', () => {
     const ids = {
       removed: widgetId(graph, toNodeId(1), 'mask'),
       sibling: widgetId(graph, toNodeId(2), 'mask'),
-      sameIdElsewhere: widgetId(otherGraph, toNodeId(1), 'mask')
+      sameIdElsewhere: widgetId(otherGraph, toNodeId(1), 'mask'),
     }
     for (const [name, id] of Object.entries(ids))
       store.setImageUrl(id, `blob:${name}`)

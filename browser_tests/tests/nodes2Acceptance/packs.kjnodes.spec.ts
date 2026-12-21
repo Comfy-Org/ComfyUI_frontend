@@ -1,8 +1,7 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-
 import {
   PACK_RENDERERS,
   PACK_TAGS,
@@ -13,7 +12,7 @@ import {
   graphToClient,
   nodeValue,
   nodeGeometry,
-  showEmptyGraphAtZoomOne
+  showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   SET_NAME,
@@ -23,7 +22,7 @@ import {
   editorCanvasCenter,
   shiftClick,
   pointsStore,
-  helpButtonCenter
+  helpButtonCenter,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.kjnodes'
 
 for (const renderer of PACK_RENDERERS) {
@@ -38,7 +37,7 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Get node takes the name, title and type of a Set node picked from its combo', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await addNamedSetNode(comfyPage)
         const getId = await addPackNode(comfyPage, 'GetNode', [420, 400])
@@ -49,15 +48,15 @@ for (const renderer of PACK_RENDERERS) {
           .poll(() => nodeValue(comfyPage, getId, ['widgets', '0', 'value']))
           .toBe(SET_NAME)
         expect(await nodeValue(comfyPage, getId, ['title'])).toBe(
-          `Get_${SET_NAME}`
+          `Get_${SET_NAME}`,
         )
         expect(
-          await nodeValue(comfyPage, getId, ['outputs', '0', 'type'])
+          await nodeValue(comfyPage, getId, ['outputs', '0', 'type']),
         ).toBe('MODEL')
       })
 
       test('Set node with Show connections (drawConnection) draws a virtual link to its Get node', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const setId = await addNamedSetNode(comfyPage)
         const getId = await addPackNode(comfyPage, 'GetNode', [900, 500])
@@ -70,10 +69,10 @@ for (const renderer of PACK_RENDERERS) {
             return String(
               Object.hasOwn(byType, 'MODEL')
                 ? byType.MODEL
-                : window.LiteGraph!.LGraphCanvas.link_type_colors.MODEL
+                : window.LiteGraph!.LGraphCanvas.link_type_colors.MODEL,
             )
           },
-          { getId, name: SET_NAME }
+          { getId, name: SET_NAME },
         )
         const linkColor = hexToRgb(linkHex)
         const topLeft = await graphToClient(comfyPage, [700, 220])
@@ -82,7 +81,7 @@ for (const renderer of PACK_RENDERERS) {
           x: topLeft.x,
           y: topLeft.y,
           width: bottomRight.x - topLeft.x,
-          height: bottomRight.y - topLeft.y
+          height: bottomRight.y - topLeft.y,
         }
         const hidden = await countColor(comfyPage, between, linkColor, 12)
 
@@ -90,7 +89,7 @@ for (const renderer of PACK_RENDERERS) {
           Reflect.set(
             window.app!.graph.getNodeById(id)!,
             'drawConnection',
-            true
+            true,
           )
         }, setId)
 
@@ -98,13 +97,13 @@ for (const renderer of PACK_RENDERERS) {
           .poll(
             async () =>
               (await countColor(comfyPage, between, linkColor, 12)) - hidden,
-            { message: 'virtual link pixels between Set and Get' }
+            { message: 'virtual link pixels between Set and Get' },
           )
           .toBeGreaterThan(100)
       })
 
       test('Spline Editor adds a control point on Shift+click', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'SplineEditor', [100, 20])
         const countPoints = async () => {
@@ -121,12 +120,12 @@ for (const renderer of PACK_RENDERERS) {
         await expect.poll(countPoints).toBe(before + 1)
         expect(
           (await nodeGeometry(comfyPage, id)).pos[0],
-          'node stays put'
+          'node stays put',
         ).toBe(100)
       })
 
       test('Points Editor adds a positive point on Shift+click', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, 'PointsEditor', [100, 20])
         const positives = async () =>
@@ -141,13 +140,13 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('clicking the center of the help "?" opens the node description', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'BlockifyMask',
           [200, 200],
-          [320, 120]
+          [320, 120],
         )
         const target = comfyPage.isVueNodes
           ? await helpButtonCenter(comfyPage, id)
@@ -156,7 +155,7 @@ for (const renderer of PACK_RENDERERS) {
                 const node = window.app!.graph.getNodeById(nodeId)!
                 return [
                   node.pos[0] + node.size[0] - 11,
-                  node.pos[1] - 13
+                  node.pos[1] - 13,
                 ] as const
               }, id)
               .then((point) => graphToClient(comfyPage, point))
@@ -164,9 +163,9 @@ for (const renderer of PACK_RENDERERS) {
         await comfyPage.page.mouse.click(target.x, target.y)
 
         await expect(
-          comfyPage.page.locator('.kj-documentation-popup')
+          comfyPage.page.locator('.kj-documentation-popup'),
         ).toBeVisible()
       })
-    }
+    },
   )
 }

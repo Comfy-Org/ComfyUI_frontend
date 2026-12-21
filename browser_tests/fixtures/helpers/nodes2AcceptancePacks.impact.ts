@@ -3,7 +3,7 @@ import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   countColor,
   paddedNodeRect,
-  nodeScreenRect
+  nodeScreenRect,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 const ZONE_RED = [162, 58, 58] as const
@@ -17,7 +17,7 @@ export async function zonePixels(comfyPage: ComfyPage, nodeId: NodeId) {
     comfyPage,
     await paddedNodeRect(comfyPage, nodeId),
     ZONE_RED,
-    6
+    6,
   )
 }
 

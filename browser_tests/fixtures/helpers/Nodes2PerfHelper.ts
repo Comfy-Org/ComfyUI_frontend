@@ -1,19 +1,17 @@
-import type { CDPSession } from '@playwright/test'
-import { expect } from '@playwright/test'
-
-import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createLargePng } from '@e2e/fixtures/data/largePng'
 import { NODES2_ACCEPTANCE_SETTINGS } from '@e2e/fixtures/data/nodes2AcceptanceSettings'
 import { realisticPipelineGraph } from '@e2e/fixtures/data/realisticPipelineGraph'
+import { networkIsolationFixture as test } from '@e2e/fixtures/networkIsolationFixture'
 import {
   EVENT_TIMING_STEP_MS,
   KEY_TIMING_THRESHOLD_MS,
   keyLatencyPercentile,
   median,
-  round
+  round,
 } from '@e2e/fixtures/utils/nodes2PerfStats'
+import type { CDPSession } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 interface FrameProbe {
   costs: number[]
@@ -51,7 +49,7 @@ export interface PerfRenderer {
 
 export const PERF_RENDERERS: readonly PerfRenderer[] = [
   { name: 'classic', vueNodes: false },
-  { name: 'Nodes 2.0', vueNodes: true }
+  { name: 'Nodes 2.0', vueNodes: true },
 ]
 
 export const PERF_VIEWPORT = { width: 1920, height: 1080 }
@@ -73,27 +71,27 @@ function spread(values: readonly number[]) {
     median: round(median(values), 2),
     min: round(Math.min(...values), 2),
     max: round(Math.max(...values), 2),
-    values: values.map((value) => round(value, 2))
+    values: values.map((value) => round(value, 2)),
   }
 }
 
 function compareRenderers<T>(
   samples: Record<RendererName, T[]>,
-  value: (sample: T) => number
+  value: (sample: T) => number,
 ) {
   const classic = samples.classic.map(value)
   const nodes2 = samples['Nodes 2.0'].map(value)
   return {
     classic: spread(classic),
     nodes2: spread(nodes2),
-    ratio: round(median(nodes2) / median(classic), 3)
+    ratio: round(median(nodes2) / median(classic), 3),
   }
 }
 
 export function annotatePerf(data: object) {
   test.info().annotations.push({
     type: 'perf',
-    description: JSON.stringify(data)
+    description: JSON.stringify(data),
   })
 }
 
@@ -102,7 +100,7 @@ export class Nodes2PerfHelper {
 
   constructor(
     private readonly comfyPage: ComfyPage,
-    private readonly previewImage: string
+    private readonly previewImage: string,
   ) {}
 
   private get page() {
@@ -125,22 +123,22 @@ export class Nodes2PerfHelper {
           image: {
             name: this.previewImage,
             mimeType: 'image/png',
-            buffer: createLargePng(1024, 1024, 7)
+            buffer: createLargePng(1024, 1024, 7),
           },
-          type: 'input'
-        }
-      }
+          type: 'input',
+        },
+      },
     )
     expect(response.ok(), 'preview image upload').toBe(true)
   }
 
   async interleave<T>(
     repetitions: number,
-    measure: (renderer: PerfRenderer) => Promise<T>
+    measure: (renderer: PerfRenderer) => Promise<T>,
   ): Promise<Record<RendererName, T[]>> {
     const samples: Record<RendererName, T[]> = {
       classic: [],
-      'Nodes 2.0': []
+      'Nodes 2.0': [],
     }
     for (let repetition = 0; repetition < repetitions; repetition++) {
       const order =
@@ -155,18 +153,18 @@ export class Nodes2PerfHelper {
 
   async compareLoad(nodeCount: number, repetitions: number) {
     const samples = await this.interleave(repetitions, (renderer) =>
-      this.loadGraph(renderer, nodeCount)
+      this.loadGraph(renderer, nodeCount),
     )
     return {
       time: compareRenderers(samples, (sample) => sample.timeToInteractiveMs),
-      heap: compareRenderers(samples, (sample) => sample.heapMB)
+      heap: compareRenderers(samples, (sample) => sample.heapMB),
     }
   }
 
   async compareIdle({
     nodeCount,
     repetitions,
-    frames
+    frames,
   }: {
     nodeCount: number
     repetitions: number
@@ -183,7 +181,7 @@ export class Nodes2PerfHelper {
   async compareTyping({
     nodeCount,
     repetitions,
-    keys
+    keys,
   }: {
     nodeCount: number
     repetitions: number
@@ -195,14 +193,14 @@ export class Nodes2PerfHelper {
       return {
         p90: keyLatencyPercentile(reported, keys, 90),
         slowest: Math.max(KEY_TIMING_THRESHOLD_MS, ...reported),
-        measured: reported.length
+        measured: reported.length,
       }
     })
     const latencyText = (ms: number) =>
       ms <= KEY_TIMING_THRESHOLD_MS ? `≤${KEY_TIMING_THRESHOLD_MS}` : `${ms}`
     const perRun = (
       field: 'p90' | 'slowest' | 'measured',
-      format: (value: number) => string = String
+      format: (value: number) => string = String,
     ) =>
       `Litegraph ${samples.classic.map((sample) => format(sample[field])).join(', ')}; Nodes 2.0 ${samples['Nodes 2.0'].map((sample) => format(sample[field])).join(', ')}`
     return {
@@ -211,8 +209,8 @@ export class Nodes2PerfHelper {
       note: [
         `p90 ms per run, from Event Timing durations rounded to ${EVENT_TIMING_STEP_MS} ms; differences within one ${EVENT_TIMING_STEP_MS} ms Event Timing step count as equal: ${perRun('p90', latencyText)}`,
         `slowest key ms per run: ${perRun('slowest', latencyText)}`,
-        `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: ${perRun('measured')}`
-      ].join('; ')
+        `keys measured at ${KEY_TIMING_THRESHOLD_MS} ms or more, of ${keys} per run: ${perRun('measured')}`,
+      ].join('; '),
     }
   }
 
@@ -224,7 +222,7 @@ export class Nodes2PerfHelper {
     })
     return {
       viewports: samples.classic[0].viewports,
-      heap: compareRenderers(samples, (sample) => sample.heapMB)
+      heap: compareRenderers(samples, (sample) => sample.heapMB),
     }
   }
 
@@ -235,8 +233,8 @@ export class Nodes2PerfHelper {
       userId: this.comfyPage.id,
       settings: {
         ...NODES2_ACCEPTANCE_SETTINGS,
-        'Comfy.VueNodes.Enabled': renderer.vueNodes
-      }
+        'Comfy.VueNodes.Enabled': renderer.vueNodes,
+      },
     })
     await this.comfyPage.setup()
     await this.prepare(renderer)
@@ -245,7 +243,7 @@ export class Nodes2PerfHelper {
   async prepare(renderer: PerfRenderer) {
     expect(
       await this.comfyPage.settings.getSetting('Comfy.VueNodes.Enabled'),
-      `the page must run ${renderer.name}`
+      `the page must run ${renderer.name}`,
     ).toBe(renderer.vueNodes)
     await this.installProbe()
   }
@@ -263,7 +261,7 @@ export class Nodes2PerfHelper {
           frameTimestamp = -1
           frameStart = 0
           inputStart = 0
-        }
+        },
       }
       window.__nodes2Perf = probe
       const nativeRequestFrame = window.requestAnimationFrame.bind(window)
@@ -295,7 +293,7 @@ export class Nodes2PerfHelper {
       for (const type of ['pointermove', 'pointerdown', 'wheel', 'keydown'])
         window.addEventListener(type, markInput, {
           capture: true,
-          passive: true
+          passive: true,
         })
       const recordKeys = (entries: PerformanceEntryList) => {
         for (const entry of entries)
@@ -303,7 +301,7 @@ export class Nodes2PerfHelper {
             probe.keyLatencies.push(entry.duration)
       }
       const keyObserver = new PerformanceObserver((list) =>
-        recordKeys(list.getEntries())
+        recordKeys(list.getEntries()),
       )
       const eventTimingOptions = { type: 'event', durationThreshold: 16 }
       keyObserver.observe(eventTimingOptions)
@@ -319,7 +317,7 @@ export class Nodes2PerfHelper {
     return {
       taskSeconds: read('TaskDuration'),
       timestampSeconds: read('Timestamp'),
-      heapBytes: read('JSHeapUsedSize')
+      heapBytes: read('JSHeapUsedSize'),
     }
   }
 
@@ -360,14 +358,14 @@ export class Nodes2PerfHelper {
       {
         quietFrames: QUIET_FRAMES,
         slowFrameMs: SLOW_FRAME_MS,
-        capMs: SETTLE_CAP_MS
-      }
+        capMs: SETTLE_CAP_MS,
+      },
     )
   }
 
   async loadGraph(
     renderer: PerfRenderer,
-    nodeCount: number
+    nodeCount: number,
   ): Promise<LoadSample> {
     const workflow = realisticPipelineGraph(nodeCount, this.previewImage)
     const callMs = await this.page.evaluate(async (graph) => {
@@ -378,20 +376,20 @@ export class Nodes2PerfHelper {
     const settledMs = await this.settle()
     const state = await this.page.evaluate(() => ({
       graphNodes: window.app!.graph.nodes.length,
-      vueNodeElements: document.querySelectorAll('[data-node-id]').length
+      vueNodeElements: document.querySelectorAll('[data-node-id]').length,
     }))
     expect(state.graphNodes, 'every generated node must load').toBe(nodeCount)
     if (renderer.vueNodes)
       expect(
         state.vueNodeElements,
-        'Nodes 2.0 must render node elements'
+        'Nodes 2.0 must render node elements',
       ).toBeGreaterThan(0)
     else
       expect(state.vueNodeElements, 'classic must not mount Vue nodes').toBe(0)
     return {
       timeToInteractiveMs: round(callMs + settledMs, 0),
       heapMB: await this.heapAfterGcMB(),
-      vueNodeElements: state.vueNodeElements
+      vueNodeElements: state.vueNodeElements,
     }
   }
 
@@ -401,7 +399,7 @@ export class Nodes2PerfHelper {
         minX: Infinity,
         minY: Infinity,
         maxX: -Infinity,
-        maxY: -Infinity
+        maxY: -Infinity,
       }
       for (const node of window.app!.graph.nodes) {
         bounds.minX = Math.min(bounds.minX, node.pos[0])
@@ -429,9 +427,9 @@ export class Nodes2PerfHelper {
         scale,
         center: center ?? {
           x: (bounds.minX + bounds.maxX) / 2,
-          y: (bounds.minY + bounds.maxY) / 2
-        }
-      }
+          y: (bounds.minY + bounds.maxY) / 2,
+        },
+      },
     )
     await this.settle()
   }
@@ -442,7 +440,7 @@ export class Nodes2PerfHelper {
       const canvas = window.app!.canvas
       return Math.min(
         canvas.canvas.clientWidth / (bounds.maxX - bounds.minX + 200),
-        canvas.canvas.clientHeight / (bounds.maxY - bounds.minY + 200)
+        canvas.canvas.clientHeight / (bounds.maxY - bounds.minY + 200),
       )
     }, bounds)
     await this.showAt(scale)
@@ -476,21 +474,21 @@ export class Nodes2PerfHelper {
           x: node.pos[0],
           y: node.pos[1],
           width: node.size[0],
-          height: node.size[1]
+          height: node.size[1],
         }
       },
       {
         type,
         cx: (bounds.minX + bounds.maxX) / 2,
-        cy: (bounds.minY + bounds.maxY) / 2
-      }
+        cy: (bounds.minY + bounds.maxY) / 2,
+      },
     )
   }
 
   async titlePoint(nodeId: string): Promise<ScreenPoint> {
     return this.page.evaluate((nodeId) => {
       const header = document.querySelector(
-        `[data-node-id="${nodeId}"] [data-testid^="node-header-"]`
+        `[data-node-id="${nodeId}"] [data-testid^="node-header-"]`,
       )
       if (header) {
         const rect = header.getBoundingClientRect()
@@ -498,18 +496,18 @@ export class Nodes2PerfHelper {
           x:
             rect.left +
             Math.min(rect.width / 3, 40 * window.app!.canvas.ds.scale),
-          y: rect.top + rect.height / 2
+          y: rect.top + rect.height / 2,
         }
       }
       const canvas = window.app!.canvas
       const node = window.app!.graph.nodes.find(
-        (candidate) => String(candidate.id) === nodeId
+        (candidate) => String(candidate.id) === nodeId,
       )
       if (!node) throw new Error(`node ${nodeId} is missing`)
       const rect = canvas.canvas.getBoundingClientRect()
       const [x, y] = canvas.ds.convertOffsetToCanvas([
         node.pos[0] + Math.min(node.size[0] / 3, 40),
-        node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT / 2
+        node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT / 2,
       ])
       return { x: rect.left + x, y: rect.top + y }
     }, nodeId)
@@ -547,13 +545,13 @@ export class Nodes2PerfHelper {
               resolve({
                 costs: probe.costs.slice(),
                 intervals: probe.intervals.slice(),
-                keyLatencies: probe.keyLatencies.slice()
+                keyLatencies: probe.keyLatencies.slice(),
               })
             }
             requestAnimationFrame(tick)
-          }
+          },
         ),
-      tailFrames
+      tailFrames,
     )
   }
 
@@ -561,7 +559,7 @@ export class Nodes2PerfHelper {
     from: ScreenPoint,
     to: ScreenPoint,
     steps: number,
-    button: 'left' | 'middle'
+    button: 'left' | 'middle',
   ) {
     const mouse = this.page.mouse
     await mouse.move(from.x, from.y)
@@ -569,7 +567,7 @@ export class Nodes2PerfHelper {
     for (let i = 1; i <= steps; i++) {
       await mouse.move(
         from.x + ((to.x - from.x) * i) / steps,
-        from.y + ((to.y - from.y) * i) / steps
+        from.y + ((to.y - from.y) * i) / steps,
       )
     }
     await mouse.up({ button })
@@ -588,7 +586,7 @@ export class Nodes2PerfHelper {
     const { costs, intervals } = await this.stopFrames(12)
     expect(
       Math.abs(midway.x - before.x) * midway.scale,
-      'the middle-button drag must pan the canvas'
+      'the middle-button drag must pan the canvas',
     ).toBeGreaterThan(box.width * fraction * 0.9)
     return { steps: stepsPerStroke * 2, frames: costs, intervals }
   }
@@ -607,11 +605,11 @@ export class Nodes2PerfHelper {
     const { costs, intervals } = await this.stopFrames(48)
     expect(
       lowest,
-      'the sweep must cross the low-quality zoom threshold'
+      'the sweep must cross the low-quality zoom threshold',
     ).toBeLessThan(LOW_QUALITY_ZOOM)
     expect(
       (await this.viewState()).scale,
-      'the sweep must return above the threshold'
+      'the sweep must return above the threshold',
     ).toBeGreaterThan(LOW_QUALITY_ZOOM)
     return { steps: 44, frames: costs, intervals }
   }
@@ -621,12 +619,12 @@ export class Nodes2PerfHelper {
       (ids) =>
         ids.map((id) => {
           const node = window.app!.graph.nodes.find(
-            (candidate) => String(candidate.id) === id
+            (candidate) => String(candidate.id) === id,
           )
           if (!node) throw new Error(`node ${id} is missing`)
           return [node.pos[0], node.pos[1]] as const
         }),
-      ids
+      ids,
     )
   }
 
@@ -645,7 +643,7 @@ export class Nodes2PerfHelper {
         window.app!.canvas.setDirty(true, true)
         return nearest.map((n) => String(n.id))
       },
-      { nodeId, count }
+      { nodeId, count },
     )
     await this.settle()
     return ids
@@ -662,17 +660,17 @@ export class Nodes2PerfHelper {
     for (let i = 0; i < steps; i++) {
       await mouse.move(
         start.x + Math.sin(i / 5) * 150 + 5,
-        start.y + Math.cos(i / 5) * 100 - 95
+        start.y + Math.cos(i / 5) * 100 - 95,
       )
     }
     const during = await this.nodePositions(movedIds)
     await mouse.up()
     const { costs, intervals } = await this.stopFrames(12)
     const moved = during.filter(
-      ([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1]) > 1
+      ([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1]) > 1,
     ).length
     expect(moved, 'every selected node must follow the drag').toBe(
-      movedIds.length
+      movedIds.length,
     )
     return { steps, frames: costs, intervals }
   }
@@ -689,27 +687,27 @@ export class Nodes2PerfHelper {
           }
           requestAnimationFrame(tick)
         }),
-      frames
+      frames,
     )
     const after = await this.metrics()
     return round(
       ((after.taskSeconds - before.taskSeconds) * 100) /
         (after.timestampSeconds - before.timestampSeconds),
-      2
+      2,
     )
   }
 
   async measureTyping(keys: number) {
     expect(
       await this.page.evaluate(() =>
-        PerformanceObserver.supportedEntryTypes.includes('event')
+        PerformanceObserver.supportedEntryTypes.includes('event'),
       ),
-      'the browser must support Event Timing'
+      'the browser must support Event Timing',
     ).toBe(true)
     const node = await this.centralNode('CLIPTextEncode')
     await this.showAt(1, {
       x: node.x + node.width / 2,
-      y: node.y + node.height / 2
+      y: node.y + node.height / 2,
     })
     const box = await this.canvasBox()
     await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
@@ -730,11 +728,11 @@ export class Nodes2PerfHelper {
       return active instanceof HTMLTextAreaElement ? active.value : null
     })
     expect(value, 'every key must reach the textarea').toBe(
-      `${initial}${typed}`
+      `${initial}${typed}`,
     )
     expect(
       keyLatencies.length,
-      'no more reported keys than typed'
+      'no more reported keys than typed',
     ).toBeLessThanOrEqual(keys)
     return keyLatencies
   }

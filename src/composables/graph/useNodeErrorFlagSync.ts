@@ -1,9 +1,9 @@
+import type { NodeError } from '@comfyorg/api-client/types'
+import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { computed, watch } from 'vue'
 
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { NodeError } from '@comfyorg/api-client/types'
-import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
 import { hasErrorForSlot } from '@/utils/executionErrorUtil'
 import { forEachNode, getNodeByExecutionId } from '@/utils/graphTraversalUtil'
 
@@ -16,7 +16,7 @@ function setNodeHasErrors(node: LGraphNode, hasErrors: boolean): void {
     nodeId: node.id,
     property: 'has_errors',
     oldValue,
-    newValue: hasErrors
+    newValue: hasErrors,
   })
 }
 
@@ -32,7 +32,7 @@ function reconcileNodeErrorFlags(
   nodeErrors: Record<string, NodeError> | null,
   missingModelExecIds: Set<string>,
   missingMediaExecIds: Set<string> = new Set(),
-  missingNodeExecIds: Set<string> = new Set()
+  missingNodeExecIds: Set<string> = new Set(),
 ): void {
   // Collect nodes and slot info that should be flagged
   // Includes both error-owning nodes and their ancestor containers
@@ -47,7 +47,7 @@ function reconcileNodeErrorFlags(
       flaggedNodes.add(node)
       errorsByNode.set(node, [
         ...(errorsByNode.get(node) ?? []),
-        ...nodeError.errors
+        ...nodeError.errors,
       ])
 
       for (const parentId of getParentExecutionIds(executionId)) {
@@ -91,11 +91,11 @@ interface NodeErrorFlagSources {
 
 export function useNodeErrorFlagSync(
   rootGraph: LGraph,
-  sources: () => NodeErrorFlagSources
+  sources: () => NodeErrorFlagSources,
 ): () => void {
   const settingStore = useSettingStore()
   const showErrorsTab = computed(() =>
-    settingStore.get('Comfy.RightSidePanel.ShowErrorsTab')
+    settingStore.get('Comfy.RightSidePanel.ShowErrorsTab'),
   )
 
   return watch(
@@ -106,9 +106,9 @@ export function useNodeErrorFlagSync(
         current.nodeErrors,
         showsErrorsTab ? current.missingModelExecutionIds : new Set(),
         showsErrorsTab ? current.missingMediaExecutionIds : new Set(),
-        current.missingNodeExecutionIds
+        current.missingNodeExecutionIds,
       )
     },
-    { flush: 'post', immediate: true }
+    { flush: 'post', immediate: true },
   )
 }

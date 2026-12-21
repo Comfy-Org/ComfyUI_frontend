@@ -1,13 +1,13 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   RENDERERS,
   addKSamplerWidget,
   ksamplerBodyRect,
   showKSamplerAtZoomOne,
-  widgetRow
+  widgetRow,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 
 for (const renderer of RENDERERS) {
@@ -16,12 +16,12 @@ for (const renderer of RENDERERS) {
     { tag: ['@widget', '@node', '@nodes2-acceptance', ...renderer.tags] },
     () => {
       test('consecutive link-only input sockets are 20 px apart', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const pitch = await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           const [first, second] = node.inputs
             .map((input, index) => ({ input, index }))
@@ -35,19 +35,19 @@ for (const renderer of RENDERERS) {
 
       if (renderer.name === 'Nodes 2.0') {
         test('single-line text and labeled toggle rows are 20 px tall, 24 px apart', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await showKSamplerAtZoomOne(comfyPage)
           await addKSamplerWidget(comfyPage, {
             type: 'text',
             name: 'acceptance_text',
-            value: 'text'
+            value: 'text',
           })
           await addKSamplerWidget(comfyPage, {
             type: 'toggle',
             name: 'acceptance_toggle',
             value: false,
-            options: { on: 'yes', off: 'no' }
+            options: { on: 'yes', off: 'no' },
           })
 
           const text = await widgetRow(comfyPage, 'acceptance_text')
@@ -70,7 +70,7 @@ for (const renderer of RENDERERS) {
         })
 
         test('a node is drawn exactly as tall as its saved size', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await showKSamplerAtZoomOne(comfyPage)
           const saved = await ksamplerBodyRect(comfyPage)
@@ -87,19 +87,19 @@ for (const renderer of RENDERERS) {
         })
 
         test('widget.last_y is the top of the drawn widget row', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await showKSamplerAtZoomOne(comfyPage)
           const row = await widgetRow(comfyPage, 'cfg')
           const reported = await comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (n) => n.type === 'KSampler'
+              (n) => n.type === 'KSampler',
             )!
             const widget = node.widgets!.find((w) => w.name === 'cfg')!
             if (widget.last_y === undefined) return undefined
             return window.app!.canvasPosToClientPos([
               node.pos[0],
-              node.pos[1] + widget.last_y
+              node.pos[1] + widget.last_y,
             ])[1]
           })
 
@@ -107,6 +107,6 @@ for (const renderer of RENDERERS) {
           expect(reported!).toBeCloseTo(row.y, 0)
         })
       }
-    }
+    },
   )
 }

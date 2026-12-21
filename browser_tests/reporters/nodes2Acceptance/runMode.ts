@@ -3,7 +3,7 @@ export type RunMode = 'plain' | 'Run A' | 'Run B'
 const RUN_MODE_TEXT: Record<RunMode, string> = {
   plain: 'plain run',
   'Run A': 'Run A: ComfyCompatibilityNodes stand-ins',
-  'Run B': 'Run B: upstream patches applied'
+  'Run B': 'Run B: upstream patches applied',
 }
 
 /** Run A installs ComfyCompatibilityNodes beside the packs; Run B applies its upstream patches to them. */

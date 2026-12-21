@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   PACK_RENDERERS,
@@ -11,13 +11,12 @@ import {
   graphToClient,
   nodeValue,
   paddedNodeRect,
-  showEmptyGraphAtZoomOne
+  showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   contains,
-  expectPointOnCanvasOrNode
+  expectPointOnCanvasOrNode,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
-
 import {
   HEARD,
   SPEECH_SETTING,
@@ -26,7 +25,7 @@ import {
   promptText,
   setPromptText,
   spokenTexts,
-  stubSpeech
+  stubSpeech,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.alekpet'
 
 for (const renderer of PACK_RENDERERS) {
@@ -42,7 +41,7 @@ for (const renderer of PACK_RENDERERS) {
         })
 
         test('IDE node UPDATE toggle switches off when clicked', async ({
-          comfyPage
+          comfyPage,
         }) => {
           const id = await addIdeNode(comfyPage)
           expect(await nodeValue(comfyPage, id, ['toggleEnabled'])).toBe(true)
@@ -50,7 +49,7 @@ for (const renderer of PACK_RENDERERS) {
             const node = window.app!.graph.getNodeById(nodeId)!
             return [
               node.pos[0] + node.size[0] - 50 + 18,
-              node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT + 6 + 9
+              node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT + 6 + 9,
             ] as const
           }, id)
           const target = await graphToClient(comfyPage, toggleCenter)
@@ -64,7 +63,7 @@ for (const renderer of PACK_RENDERERS) {
         })
 
         test('IDE node labels its slots with their types', async ({
-          comfyPage
+          comfyPage,
         }) => {
           const id = await addIdeNode(comfyPage)
           const withoutImageInput = await imageTypeLabelPixels(comfyPage, id)
@@ -78,7 +77,7 @@ for (const renderer of PACK_RENDERERS) {
             .poll(
               async () =>
                 (await imageTypeLabelPixels(comfyPage, id)) - withoutImageInput,
-              { message: '[image] type label pixels' }
+              { message: '[image] type label pixels' },
             )
             .toBeGreaterThan(32)
         })
@@ -99,14 +98,14 @@ for (const renderer of PACK_RENDERERS) {
           })
 
           test('Speech and recognition buttons on the CLIP Text Encode prompt speak it and write what is heard (enabled by its setting)', async ({
-            comfyPage
+            comfyPage,
           }) => {
             const { page } = comfyPage
             const id = await addPackNode(
               comfyPage,
               'CLIPTextEncode',
               [300, 150],
-              [400, 220]
+              [400, 220],
             )
             await setPromptText(comfyPage, id, 'a quiet cat')
             const speak = page
@@ -124,7 +123,7 @@ for (const renderer of PACK_RENDERERS) {
               expect(box, 'speak button has a box').not.toBeNull()
               expect(
                 contains(await paddedNodeRect(comfyPage, id), box!),
-                'speak button inside the node'
+                'speak button inside the node',
               ).toBe(true)
             }).toPass({ timeout: 10_000 })
 
@@ -136,12 +135,12 @@ for (const renderer of PACK_RENDERERS) {
             await recognize.click()
             await expect
               .poll(() => promptText(comfyPage, id), {
-                message: 'heard text written into the prompt'
+                message: 'heard text written into the prompt',
               })
               .toContain(HEARD)
           })
         })
       })
-    }
+    },
   )
 }

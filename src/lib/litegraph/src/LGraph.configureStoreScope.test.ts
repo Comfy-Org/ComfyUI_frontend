@@ -1,10 +1,10 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { beforeEach, describe, expect, test } from 'vitest'
 
 import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { renameWidget } from '@/utils/widgetUtil'
 
 class LabeledWidgetNode extends LGraphNode {
@@ -48,7 +48,7 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
 
     const payload = serializeToJson(graph)
     const droppedData = payload.nodes.find(
-      (n) => String(n.id) === String(dropped.id)
+      (n) => String(n.id) === String(dropped.id),
     )!
     delete droppedData.inputs![0].label
 
@@ -59,8 +59,8 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
         type: 'text',
         value: 'a cat',
         options: {},
-        label: 'Dropped Label'
-      }
+        label: 'Dropped Label',
+      },
     )
     graph.configure(payload)
 
@@ -78,7 +78,7 @@ describe('LGraph.configure clears graph-scoped stores for the incoming id', () =
 
     graph.clear()
     store.setExposures(incomingId, '99', [
-      { sourceNodeId: '1', sourcePreviewName: 'preview', name: 'preview' }
+      { sourceNodeId: '1', sourcePreviewName: 'preview', name: 'preview' },
     ])
     graph.configure(payload)
 

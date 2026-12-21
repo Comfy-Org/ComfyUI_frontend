@@ -1,7 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import type { Locator } from '@playwright/test'
-
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
@@ -12,16 +10,17 @@ import {
   ksamplerBodyRect,
   readScreenPixels,
   uploadInputImage,
-  widgetRow
+  widgetRow,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator } from '@playwright/test'
 
 const SOLID_IMAGE_SIZE = 512
 
 export async function boxOf(
   locator: Locator,
-  what: string
+  what: string,
 ): Promise<ClientRect> {
   await expect(locator, `${what} is shown`).toBeVisible()
   const box = await locator.boundingBox()
@@ -31,7 +30,7 @@ export async function boxOf(
 
 export async function classicSocketDiameter(
   comfyPage: ComfyPage,
-  input: string
+  input: string,
 ) {
   const [x, y] = await comfyPage.page.evaluate((name) => {
     const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
@@ -42,7 +41,7 @@ export async function classicSocketDiameter(
     x: Math.round(x) - 8,
     y: Math.round(y) - 8,
     width: 16,
-    height: 16
+    height: 16,
   }
   const pixels = await readScreenPixels(comfyPage, rect)
   const background = pixels.rgb(0, 0)
@@ -54,7 +53,7 @@ export async function classicSocketDiameter(
     for (let column = 0; column < pixels.width; column++)
       covered += Math.min(
         1,
-        colorDistance(pixels.rgb(column, row), background) / contrast
+        colorDistance(pixels.rgb(column, row), background) / contrast,
       )
   return 2 * Math.sqrt(covered / Math.PI)
 }
@@ -66,24 +65,24 @@ export async function classicWidgetInsets(comfyPage: ComfyPage, name: string) {
     x: Math.floor(node.x),
     y: Math.floor(center(row).y),
     width: Math.ceil(node.x + node.width) - Math.floor(node.x),
-    height: 1
+    height: 1,
   }
   const pixels = await readScreenPixels(comfyPage, strip)
   const firstDrawn = (columns: number[]) => {
     const background = pixels.rgb(columns[0], 0)
     const column = columns.find(
-      (x) => colorDistance(pixels.rgb(x, 0), background) > 30
+      (x) => colorDistance(pixels.rgb(x, 0), background) > 30,
     )
     if (column === undefined) throw new Error(`${name} row is not drawn`)
     return strip.x + column + 0.5
   }
   const inside = Array.from(
     { length: pixels.width - 6 },
-    (_, index) => index + 3
+    (_, index) => index + 3,
   )
   return {
     left: firstDrawn(inside) - node.x,
-    right: node.x + node.width - firstDrawn(inside.toReversed())
+    right: node.x + node.width - firstDrawn(inside.toReversed()),
   }
 }
 
@@ -91,17 +90,17 @@ export async function vueWidgetInsets(comfyPage: ComfyPage, name: string) {
   const vueNode = comfyPage.vueNodes.getNodeByTitle('KSampler')
   const node = await boxOf(
     vueNode.getByTestId(TestIds.node.innerWrapper),
-    'KSampler node'
+    'KSampler node',
   )
   const control = await boxOf(
     vueNode
       .locator(`[data-widget-name="${name}"]`)
       .getByTestId(TestIds.widgets.numberRow),
-    `${name} control`
+    `${name} control`,
   )
   return {
     left: control.x - node.x,
-    right: node.x + node.width - (control.x + control.width)
+    right: node.x + node.width - (control.x + control.width),
   }
 }
 
@@ -112,7 +111,7 @@ export async function widgetRowTop(comfyPage: ComfyPage, name: string) {
         comfyPage.vueNodes
           .getNodeByTitle('KSampler')
           .locator(`[data-widget-name="${name}"]`),
-        `${name} row`
+        `${name} row`,
       )
     ).y
   return (await widgetRow(comfyPage, name)).y
@@ -145,7 +144,7 @@ export async function settledSavedSize(comfyPage: ComfyPage, id: NodeId) {
 export async function expectImageShown(
   comfyPage: ComfyPage,
   id: NodeId,
-  vueNodes: boolean
+  vueNodes: boolean,
 ) {
   if (vueNodes) {
     const image = comfyPage.vueNodes
@@ -155,8 +154,8 @@ export async function expectImageShown(
     await expect
       .poll(() =>
         image.evaluate((img: HTMLImageElement) =>
-          img.complete ? img.naturalWidth : 0
-        )
+          img.complete ? img.naturalWidth : 0,
+        ),
       )
       .toBe(SOLID_IMAGE_SIZE)
     return
@@ -169,11 +168,11 @@ export async function expectImageShown(
           window.app!.canvas.setDirty(true, true)
           const loaded = node.imgs?.[0]?.naturalWidth ?? 0
           const previewed = node.widgets?.some(
-            (widget) => widget.name === '$$canvas-image-preview'
+            (widget) => widget.name === '$$canvas-image-preview',
           )
           return previewed ? loaded : 0
         }, id),
-      { message: 'Load Image preview is drawn' }
+      { message: 'Load Image preview is drawn' },
     )
     .toBe(SOLID_IMAGE_SIZE)
 }
@@ -181,12 +180,12 @@ export async function expectImageShown(
 export async function addLoadImageShowing(
   comfyPage: ComfyPage,
   vueNodes: boolean,
-  filename: string
+  filename: string,
 ) {
   const loadImage = await comfyPage.nodeOps.addNode(
     'LoadImage',
     {},
-    { x: 300, y: 500 }
+    { x: 300, y: 500 },
   )
   await comfyPage.page.evaluate(
     ([id, name]) => {
@@ -196,7 +195,7 @@ export async function addLoadImageShowing(
       widget.callback?.(name)
       window.app!.canvas.ds.scale = 1
     },
-    [loadImage.id, filename] as const
+    [loadImage.id, filename] as const,
   )
   await loadImage.centerOnNode()
   await expectImageShown(comfyPage, loadImage.id, vueNodes)
@@ -205,7 +204,7 @@ export async function addLoadImageShowing(
 
 export async function classicLoadImageHeight(
   comfyPage: ComfyPage,
-  filename: string
+  filename: string,
 ) {
   if (comfyPage.isVueNodes)
     await comfyPage.menu.topbar.setVueNodesEnabled(false)
@@ -222,14 +221,14 @@ export async function uploadInputSolidImage(
   comfyPage: ComfyPage,
   comfyFiles: {
     deleteAfterTest: (file: { filename: string; type: string }) => void
-  }
+  },
 ) {
   const filename = `nodes2_acceptance_solid_${randomUUID()}.png`
   comfyFiles.deleteAfterTest({ filename, type: 'input' })
   await uploadInputImage(
     comfyPage,
     filename,
-    createSolidPng(SOLID_IMAGE_SIZE, SOLID_IMAGE_SIZE, [200, 40, 40])
+    createSolidPng(SOLID_IMAGE_SIZE, SOLID_IMAGE_SIZE, [200, 40, 40]),
   )
   return filename
 }
@@ -256,7 +255,7 @@ export async function stepsSocketShown(comfyPage: ComfyPage) {
     x: Math.round(x) - 5,
     y: Math.round(y) - 5,
     width: 9,
-    height: 9
+    height: 9,
   })
   const background = pixels.rgb(0, 0)
   let drawn = 0

@@ -1,7 +1,7 @@
+import { nodeHeightsWithoutWidgets } from '@e2e/fixtures/helpers/nodeHeightsWithoutWidgets'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { nodeHeightsWithoutWidgets } from '@e2e/fixtures/helpers/nodeHeightsWithoutWidgets'
 
 describe('nodeHeightsWithoutWidgets', () => {
   it('measures the node without the named widgets, then gives it all of them back', () => {
@@ -12,7 +12,7 @@ describe('nodeHeightsWithoutWidgets', () => {
 
     const [withWidgets, withoutWidgets] = nodeHeightsWithoutWidgets({
       nodeId: node.id,
-      names: ['hue', 'saturation']
+      names: ['hue', 'saturation'],
     })
 
     expect(withoutWidgets).toBeLessThan(withWidgets)
@@ -20,7 +20,7 @@ describe('nodeHeightsWithoutWidgets', () => {
       'Hue',
       'hue',
       'saturation',
-      'Reset'
+      'Reset',
     ])
   })
 })

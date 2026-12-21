@@ -1,18 +1,17 @@
-import { getActivePinia } from 'pinia'
-import { render, screen } from '@testing-library/vue'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
+import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
-import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
-
 vi.mock(import('@/platform/workspace/composables/useWorkspaceSwitch'), () => ({
-  useWorkspaceSwitch: () => ({ switchWorkspace: vi.fn() })
+  useWorkspaceSwitch: () => ({ switchWorkspace: vi.fn() }),
 }))
 
 vi.mock(import('@/platform/billing/composables/useBillingContext'))
@@ -49,23 +48,23 @@ const i18n = createI18n({
         searchPlaceholder: 'Search workspace...',
         noResults: 'No workspaces match “{query}”.',
         loadFailed: 'Couldn’t load your workspaces.',
-        tryAgain: 'Try again'
+        tryAgain: 'Try again',
       },
       profileMenu: {
         planStatus: {
           noPlan: 'No plan',
           paused: 'Paused',
           paymentDue: 'Payment due',
-          ended: 'Plan ended'
-        }
+          ended: 'Plan ended',
+        },
       },
       subscription: {
         tiers: {
-          pro: { name: 'Pro' }
-        }
-      }
-    }
-  }
+          pro: { name: 'Pro' },
+        },
+      },
+    },
+  },
 })
 
 type WorkspaceState = ReturnType<
@@ -74,7 +73,7 @@ type WorkspaceState = ReturnType<
 
 function createWorkspaceState(
   overrides: Pick<WorkspaceState, 'id' | 'name' | 'type' | 'role'> &
-    Partial<WorkspaceState>
+    Partial<WorkspaceState>,
 ): WorkspaceState {
   return {
     created_at: '2026-01-01T00:00:00Z',
@@ -83,7 +82,7 @@ function createWorkspaceState(
     pendingInvites: [],
     membersLoaded: true,
     pendingInvitesLoaded: true,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -91,7 +90,7 @@ function renderComponent(
   overrides: {
     activeWorkspaceId?: string
     workspaces?: WorkspaceState[]
-  } = {}
+  } = {},
 ) {
   const store: ReturnType<typeof useTeamWorkspaceStore> & {
     activeWorkspaceId: string | null
@@ -104,23 +103,23 @@ function renderComponent(
         id: 'ws-personal',
         name: 'Personal Workspace',
         type: 'personal',
-        role: 'owner'
+        role: 'owner',
       }),
       createWorkspaceState({
         id: 'ws-team-long',
         name: LONG_WORKSPACE_NAME,
         type: 'team',
-        role: 'member'
-      })
-    ]
+        role: 'member',
+      }),
+    ],
   })
   return render(WorkspaceSwitcherFlyout, {
     global: {
       plugins: [getActivePinia()!, i18n],
       stubs: {
-        WorkspaceProfilePic: true
-      }
-    }
+        WorkspaceProfilePic: true,
+      },
+    },
   })
 }
 
@@ -138,8 +137,8 @@ describe('WorkspaceSwitcherFlyout', () => {
         id: `ws-${i}`,
         name: `Team ${i}`,
         type: 'team',
-        role: 'member'
-      })
+        role: 'member',
+      }),
     )
   }
 
@@ -153,35 +152,35 @@ describe('WorkspaceSwitcherFlyout', () => {
           type: 'personal',
           role: 'owner',
           subscription_tier: 'PRO',
-          plan_summary: { status: 'no_plan', plan_name: null }
+          plan_summary: { status: 'no_plan', plan_name: null },
         }),
         createWorkspaceState({
           id: 'ws-b',
           name: 'Team A',
           type: 'team',
           role: 'owner',
-          plan_summary: { status: 'active', plan_name: 'Enterprise' }
+          plan_summary: { status: 'active', plan_name: 'Enterprise' },
         }),
         createWorkspaceState({
           id: 'ws-c',
           name: 'Team B',
           type: 'team',
           role: 'member',
-          plan_summary: { status: 'payment_due', plan_name: 'Pro' }
+          plan_summary: { status: 'payment_due', plan_name: 'Pro' },
         }),
         createWorkspaceState({
           id: 'ws-d',
           name: 'Team C',
           type: 'team',
-          role: 'member'
-        })
-      ]
+          role: 'member',
+        }),
+      ],
     })
 
     expect(
       screen
         .getAllByTestId('workspace-row-plan-line')
-        .map((el) => el.textContent.trim())
+        .map((el) => el.textContent.trim()),
     ).toEqual(['No plan', 'Enterprise', 'Payment due'])
     expect(screen.queryByText('Owner')).toBeNull()
     expect(screen.queryByText('Member')).toBeNull()
@@ -193,10 +192,10 @@ describe('WorkspaceSwitcherFlyout', () => {
     const current = screen.getAllByRole('button', { current: true })
     expect(current).toHaveLength(1)
     expect(current[0]).toHaveAccessibleName(
-      expect.stringContaining(LONG_WORKSPACE_NAME)
+      expect.stringContaining(LONG_WORKSPACE_NAME),
     )
     expect(
-      screen.getByRole('button', { name: /Personal Workspace/ })
+      screen.getByRole('button', { name: /Personal Workspace/ }),
     ).not.toHaveAttribute('aria-current')
   })
 
@@ -211,7 +210,7 @@ describe('WorkspaceSwitcherFlyout', () => {
 
     await userEvent.type(
       screen.getByTestId('workspace-switcher-search'),
-      'team 3'
+      'team 3',
     )
 
     expect(screen.getByText('Team 3')).toBeInTheDocument()
@@ -223,11 +222,11 @@ describe('WorkspaceSwitcherFlyout', () => {
 
     await userEvent.type(
       screen.getByTestId('workspace-switcher-search'),
-      'marketing'
+      'marketing',
     )
 
     expect(
-      screen.getByText('No workspaces match “marketing”.')
+      screen.getByText('No workspaces match “marketing”.'),
     ).toBeInTheDocument()
     expect(screen.queryByText('Team 0')).toBeNull()
   })
@@ -241,7 +240,7 @@ describe('WorkspaceSwitcherFlyout', () => {
     renderComponent({ workspaces: [] })
 
     expect(
-      screen.getByText('Couldn’t load your workspaces.')
+      screen.getByText('Couldn’t load your workspaces.'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('workspace-switcher-create')).toBeEnabled()
 
@@ -255,7 +254,7 @@ describe('WorkspaceSwitcherFlyout', () => {
     useTeamWorkspaceStore().$patch({
       serverRefusesCreation: true,
       creationDeniedReason: 'owned_workspace_limit',
-      maxOwnedWorkspaces: 10
+      maxOwnedWorkspaces: 10,
     })
     const { emitted } = renderComponent()
 

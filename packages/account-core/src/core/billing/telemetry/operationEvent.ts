@@ -1,10 +1,11 @@
 import type { BillingPresentation } from '#/core/billing/operationState'
+
 import type { BillingOperationTerminal, BillingStarted } from './stages'
 import type {
   BillingCycle,
   PaymentIntentSource,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from './vocabulary'
 
 export type BillingOperationBillingEvent = {

@@ -1,10 +1,9 @@
-import { describe, expect, it } from 'vitest'
-
 import {
   gestureFrameStats,
   keyLatencyPercentile,
-  typingWithinRatio
+  typingWithinRatio,
 } from '@e2e/fixtures/utils/nodes2PerfStats'
+import { describe, expect, it } from 'vitest'
 
 describe('keyLatencyPercentile', () => {
   it('reads the slow keys when more than a tenth of them were reported', () => {
@@ -23,12 +22,12 @@ describe('typingWithinRatio', () => {
     [40, 48, true],
     [24, 40, false],
     [32, 80, false],
-    [80, 96, true]
+    [80, 96, true],
   ] as const)(
     'judges classic %i ms against Nodes 2.0 %i ms as within 1.2x: %s',
     ([classic, nodes2, within]) => {
       expect(typingWithinRatio(classic, nodes2, 1.2)).toBe(within)
-    }
+    },
   )
 })
 
@@ -37,7 +36,7 @@ describe('gesture frame evidence', () => {
     const stats = gestureFrameStats({
       steps: 1,
       frames: [1],
-      intervals: [16.67]
+      intervals: [16.67],
     })
 
     expect(stats.mainThreadP95).toBe(1)
@@ -46,10 +45,10 @@ describe('gesture frame evidence', () => {
 
   it.for([
     { frames: [], intervals: [16] },
-    { frames: [1], intervals: [] }
+    { frames: [1], intervals: [] },
   ])('rejects missing evidence: %o', (sample) => {
     expect(() => gestureFrameStats({ steps: 1, ...sample })).toThrow(
-      'the gesture produced no measurable frames'
+      'the gesture produced no measurable frames',
     )
   })
 
@@ -59,11 +58,11 @@ describe('gesture frame evidence', () => {
       const stats = gestureFrameStats({
         steps: 1,
         frames: [3],
-        intervals: [duration]
+        intervals: [duration],
       })
 
       expect(stats.p95).toBe(duration)
       expect(stats.max).toBe(duration)
-    }
+    },
   )
 })

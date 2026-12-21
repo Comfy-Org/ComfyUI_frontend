@@ -36,7 +36,7 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
     const entry = chosen.get(type) ?? {
       type,
       reasons: [],
-      cloudUsers: input.cloudUsers.get(type) ?? 0
+      cloudUsers: input.cloudUsers.get(type) ?? 0,
     }
     if (!entry.reasons.includes(reason)) entry.reasons.push(reason)
     chosen.set(type, entry)
@@ -44,7 +44,7 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
   const byUsage = [...input.types].sort(
     (a, b) =>
       (input.cloudUsers.get(b) ?? 0) - (input.cloudUsers.get(a) ?? 0) ||
-      a.localeCompare(b)
+      a.localeCompare(b),
   )
   for (const type of input.types)
     if (input.knownBroken?.has(type)) add(type, 'known broken on Nodes 2.0')
@@ -60,8 +60,8 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
         entry.reasons.every(
           (reason) =>
             reason === 'most used on Cloud' ||
-            reason === 'known broken on Nodes 2.0'
-        )
+            reason === 'known broken on Nodes 2.0',
+        ),
       )
     : chosen.size === 0
   if (wantsSample)
@@ -71,7 +71,7 @@ export function selectSurveyTypes(input: SelectionInput): SelectedType[] {
 }
 export function stringLiterals(source: string): string[] {
   return [...source.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g)].map(
-    ([, , text]) => text
+    ([, , text]) => text,
   )
 }
 
@@ -96,10 +96,10 @@ export function packScriptStrings(directory: string): {
     ? scriptFiles(path.join(backend, 'custom_nodes', directory))
     : []
   const strings = new Set(
-    files.flatMap((file) => stringLiterals(fs.readFileSync(file, 'utf8')))
+    files.flatMap((file) => stringLiterals(fs.readFileSync(file, 'utf8'))),
   )
   return { strings, hasScripts: files.length > 0 }
 }
 export const cloudUsersByType = new Map(
-  cloudUsage.nodeTypes.map((entry) => [entry.classType, entry.users])
+  cloudUsage.nodeTypes.map((entry) => [entry.classType, entry.users]),
 )

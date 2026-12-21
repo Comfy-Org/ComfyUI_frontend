@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   RENDERERS,
@@ -15,7 +15,7 @@ import {
   showKSamplerAtZoomOne,
   stepCombo,
   typeIntoNumber,
-  widgetValue
+  widgetValue,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -25,7 +25,7 @@ for (const renderer of RENDERERS) {
     { tag: ['@widget', '@node', '@nodes2-acceptance', ...renderer.tags] },
     () => {
       test('clicking away from a number being typed keeps the old value', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await setKSamplerWidgetValue(comfyPage, 'steps', 20)
@@ -37,7 +37,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('typing a number above its maximum stores the maximum', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
 
@@ -48,7 +48,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('typing a comma in English reads it as a group separator', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await setKSamplerWidgetValue(comfyPage, 'cfg', 8)
@@ -60,14 +60,14 @@ for (const renderer of RENDERERS) {
       })
 
       test('a number shows the value it was given beyond its precision', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await addKSamplerWidget(comfyPage, {
           type: 'number',
           name: 'acceptance_precise',
           value: 1.005,
-          options: { min: 0, max: 10, step2: 0.01, precision: 2 }
+          options: { min: 0, max: 10, step2: 0.01, precision: 2 },
         })
 
         const shown = comfyPage.isVueNodes
@@ -78,10 +78,10 @@ for (const renderer of RENDERERS) {
               .inputValue()
           : await comfyPage.page.evaluate(() => {
               const node = window.app!.graph.nodes.find(
-                (n) => n.type === 'KSampler'
+                (n) => n.type === 'KSampler',
               )!
               const widget = node.widgets!.find(
-                (w) => w.name === 'acceptance_precise'
+                (w) => w.name === 'acceptance_precise',
               )!
               return '_displayValue' in widget
                 ? String(widget._displayValue)
@@ -97,11 +97,11 @@ for (const renderer of RENDERERS) {
           type: 'knob',
           name: 'acceptance_knob',
           value: 5,
-          options: { min: 0, max: 10, step2: 0.1 }
+          options: { min: 0, max: 10, step2: 0.1 },
         })
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler'
+            (n) => n.type === 'KSampler',
           )!
           node.setSize(node.computeSize())
           window.app!.canvas.setDirty(true, true)
@@ -119,18 +119,18 @@ for (const renderer of RENDERERS) {
               x: body.x + 15,
               y: body.y + body.height - 64,
               width: body.width - 30,
-              height: 64
+              height: 64,
             }
 
         expect(knobArea, 'knob area exists').not.toBeNull()
         expect(
           await saturatedPixels(comfyPage, knobArea!),
-          'colored knob pixels'
+          'colored knob pixels',
         ).toBeGreaterThan(200)
       })
 
       test('the next arrow on the last combo option keeps the last option', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const [beforeLast, last] = (await samplerOptions(comfyPage)).slice(-2)
@@ -146,7 +146,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('the previous arrow on the first combo option keeps the first option', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const [first, second] = await samplerOptions(comfyPage)
@@ -162,14 +162,14 @@ for (const renderer of RENDERERS) {
       })
 
       test('arrow down from the last option of an open combo list wraps to the first', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const options = await samplerOptions(comfyPage)
         await setKSamplerWidgetValue(comfyPage, 'sampler_name', options.at(-1)!)
 
         await openKSamplerComboList(comfyPage, 'sampler_name', {
-          hasSearch: true
+          hasSearch: true,
         })
         await expectComboOptionHighlighted(comfyPage, options.at(-1)!)
         await comfyPage.page.keyboard.press('ArrowDown')
@@ -182,14 +182,14 @@ for (const renderer of RENDERERS) {
       })
 
       test('arrow up from the first option of an open combo list wraps to the last', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         const options = await samplerOptions(comfyPage)
         await setKSamplerWidgetValue(comfyPage, 'sampler_name', options[0])
 
         await openKSamplerComboList(comfyPage, 'sampler_name', {
-          hasSearch: true
+          hasSearch: true,
         })
         await expectComboOptionHighlighted(comfyPage, options[0])
         await comfyPage.page.keyboard.press('ArrowUp')
@@ -202,7 +202,7 @@ for (const renderer of RENDERERS) {
       })
 
       test('a combo whose values are an object lists their labels', async ({
-        comfyPage
+        comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
         await addKSamplerWidget(comfyPage, {
@@ -210,29 +210,29 @@ for (const renderer of RENDERERS) {
           name: 'acceptance_object_combo',
           value: 'k1',
           options: {
-            values: { k1: 'Label one', k2: 'Label two', k3: 'Label three' }
-          }
+            values: { k1: 'Label one', k2: 'Label two', k3: 'Label three' },
+          },
         })
 
         await openKSamplerComboList(comfyPage, 'acceptance_object_combo', {
-          hasSearch: false
+          hasSearch: false,
         })
 
         await expect(
           comfyPage.page
             .locator('.litemenu-entry')
             .or(comfyPage.page.getByRole('option'))
-            .filter({ hasText: 'Label two' })
+            .filter({ hasText: 'Label two' }),
         ).toBeVisible()
       })
 
       test('Load Image steps to the next file with its next arrow', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const loadImage = await comfyPage.nodeOps.addNode(
           'LoadImage',
           {},
-          { x: -900, y: 200 }
+          { x: -900, y: 200 },
         )
         await comfyPage.page.evaluate((id) => {
           const node = window.app!.graph.getNodeById(id)!
@@ -259,7 +259,7 @@ for (const renderer of RENDERERS) {
                 return window
                   .app!.graph.getNodeById(id)!
                   .widgets!.find((w) => w.name === 'image')!.last_y
-              }, loadImage.id)
+              }, loadImage.id),
             )
             .toBeDefined()
           const point = await comfyPage.page.evaluate((id) => {
@@ -269,7 +269,7 @@ for (const renderer of RENDERERS) {
               node.pos[0] + node.size[0] - 20,
               node.pos[1] +
                 widget.last_y! +
-                window.LiteGraph!.NODE_WIDGET_HEIGHT / 2
+                window.LiteGraph!.NODE_WIDGET_HEIGHT / 2,
             ])
           }, loadImage.id)
           await comfyPage.page.mouse.click(point[0], point[1])
@@ -282,11 +282,11 @@ for (const renderer of RENDERERS) {
                 window
                   .app!.graph.getNodeById(id)!
                   .widgets!.find((w) => w.name === 'image')!.value,
-              loadImage.id
-            )
+              loadImage.id,
+            ),
           )
           .toBe('acceptance_b.png')
       })
-    }
+    },
   )
 }

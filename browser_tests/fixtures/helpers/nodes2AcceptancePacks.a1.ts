@@ -1,11 +1,10 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   graphToClient,
-  redrawCanvas
+  redrawCanvas,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 declare global {
@@ -17,14 +16,14 @@ declare global {
 export async function nodeLocalPoint(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  local: readonly [number, number]
+  local: readonly [number, number],
 ) {
   const point = await comfyPage.page.evaluate(
     ({ nodeId, local }) => {
       const node = window.app!.graph.getNodeById(nodeId)!
       return [node.pos[0] + local[0], node.pos[1] + local[1]] as const
     },
-    { nodeId, local }
+    { nodeId, local },
   )
   return graphToClient(comfyPage, point)
 }
@@ -32,18 +31,18 @@ export async function nodeLocalPoint(
 export async function nodeLocalRect(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  rect: readonly [number, number, number, number]
+  rect: readonly [number, number, number, number],
 ): Promise<ClientRect> {
   const topLeft = await nodeLocalPoint(comfyPage, nodeId, [rect[0], rect[1]])
   const bottomRight = await nodeLocalPoint(comfyPage, nodeId, [
     rect[0] + rect[2],
-    rect[1] + rect[3]
+    rect[1] + rect[3],
   ])
   return {
     x: topLeft.x,
     y: topLeft.y,
     width: bottomRight.x - topLeft.x,
-    height: bottomRight.y - topLeft.y
+    height: bottomRight.y - topLeft.y,
   }
 }
 
@@ -64,14 +63,14 @@ export async function countQueueCalls(comfyPage: ComfyPage) {
 
 export async function queueCalls(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(
-    () => window.__nodes2QueueCalls ?? { queuePrompt: 0, interrupt: 0 }
+    () => window.__nodes2QueueCalls ?? { queuePrompt: 0, interrupt: 0 },
   )
 }
 
 export async function clickButtonWidget(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  name: string
+  name: string,
 ) {
   if (comfyPage.isVueNodes) {
     await comfyPage.vueNodes
@@ -87,10 +86,10 @@ export async function clickButtonWidget(
       const widget = node.widgets!.find((w) => w.name === name)!
       return [
         node.size[0] / 2,
-        (widget.last_y ?? 0) + window.LiteGraph!.NODE_WIDGET_HEIGHT / 2
+        (widget.last_y ?? 0) + window.LiteGraph!.NODE_WIDGET_HEIGHT / 2,
       ] as const
     },
-    { nodeId, name }
+    { nodeId, name },
   )
   const point = await nodeLocalPoint(comfyPage, nodeId, center)
   await comfyPage.page.mouse.click(point.x, point.y)
@@ -99,7 +98,7 @@ export async function clickButtonWidget(
 export async function widgetClientTop(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  name: string
+  name: string,
 ) {
   if (comfyPage.isVueNodes) {
     const box = await comfyPage.vueNodes
@@ -117,7 +116,7 @@ export async function widgetClientTop(
           window
             .app!.graph.getNodeById(nodeId)!
             .widgets!.find((w) => w.name === name)?.last_y,
-        { nodeId, name }
+        { nodeId, name },
       )
     })
     .toBeGreaterThan(0)
@@ -126,7 +125,7 @@ export async function widgetClientTop(
       window
         .app!.graph.getNodeById(nodeId)!
         .widgets!.find((w) => w.name === name)!.last_y!,
-    { nodeId, name }
+    { nodeId, name },
   )
   return (await nodeLocalPoint(comfyPage, nodeId, [0, lastY])).y
 }
@@ -134,7 +133,7 @@ export async function widgetClientTop(
 export async function panCanvasY(
   comfyPage: ComfyPage,
   clientY: number,
-  targetY: number
+  targetY: number,
 ) {
   await comfyPage.page.evaluate((delta) => {
     const canvas = window.app!.canvas
@@ -147,7 +146,7 @@ export async function panCanvasY(
 export async function selectedNodeIds(comfyPage: ComfyPage) {
   return comfyPage.page.evaluate(() =>
     [...window.app!.canvas.selectedItems].flatMap((item) =>
-      'id' in item ? [String(item.id)] : []
-    )
+      'id' in item ? [String(item.id)] : [],
+    ),
   )
 }
