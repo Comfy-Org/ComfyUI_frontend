@@ -339,12 +339,12 @@ export function registerAgentPanelExtension(): void {
       }
 
       function prepareStartupPanel(): boolean {
-        if (!hostAllowsAgentAutoOpen()) {
-          reportOfferExit('host_declined', 'startup')
+        if (!introductionOwed()) {
           dropHold()
           return false
         }
-        if (!introductionOwed()) {
+        if (!hostAllowsAgentAutoOpen()) {
+          reportOfferExit('host_declined', 'startup')
           dropHold()
           return false
         }

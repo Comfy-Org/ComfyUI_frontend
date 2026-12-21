@@ -1621,6 +1621,17 @@ describe('AgentPanel extension flag gate', () => {
         retry_armed: false,
       })
     })
+
+    it('reports nothing once the introduction is already answered', async () => {
+      useAgentConsentIntroductionStore().markResponded()
+
+      await loadEntryAndSetup()
+      await flush()
+
+      expect(agentStore.open).not.toHaveBeenCalled()
+      expect(useAgentConsent().withConsent).not.toHaveBeenCalled()
+      expect(await offerExited()).not.toHaveBeenCalled()
+    })
   })
 
   describe('reports why the automatic offer stayed silent', () => {
