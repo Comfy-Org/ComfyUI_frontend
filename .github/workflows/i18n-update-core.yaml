@@ -94,13 +94,13 @@ jobs:
 
   push-locales:
     needs: update-locales
-    if: ${{ !cancelled() && needs.update-locales.outputs.locales-artifact != '' }}
+    if: ${{ !cancelled() && needs.update-locales.outputs.locales-artifact != '' && needs.update-locales.outputs.locales-base == (github.event.pull_request.head.sha || github.sha) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout translated commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.update-locales.outputs.locales-base }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           token: ${{ secrets.PR_GH_TOKEN }}
 
       - name: Download locale patch
@@ -112,7 +112,7 @@ jobs:
       - name: Commit and push updated locales
         env:
           TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
-          BASE_SHA: ${{ needs.update-locales.outputs.locales-base }}
+          BASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/locales.patch"

@@ -144,7 +144,7 @@ jobs:
 
   push-autofix:
     needs: lint
-    if: ${{ !cancelled() && needs.lint.outputs.autofix-artifact != '' }}
+    if: ${{ !cancelled() && needs.lint.outputs.autofix-artifact != '' && needs.lint.outputs.autofix-base == github.event.pull_request.head.sha }}
     permissions:
       contents: write
       pull-requests: write
@@ -153,7 +153,7 @@ jobs:
       - name: Checkout linted commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.lint.outputs.autofix-base }}
+          ref: ${{ github.event.pull_request.head.sha }}
           token: ${{ secrets.PR_GH_TOKEN || github.token }}
 
       - name: Download auto-fix patch
@@ -165,7 +165,7 @@ jobs:
       - name: Commit and push auto-fixes
         env:
           TARGET_BRANCH: ${{ github.head_ref }}
-          BASE_SHA: ${{ needs.lint.outputs.autofix-base }}
+          BASE_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           git apply --index "$RUNNER_TEMP/autofix.patch"
