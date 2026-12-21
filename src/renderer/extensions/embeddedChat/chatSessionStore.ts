@@ -44,6 +44,7 @@ import {
   zChatHistoryMessage,
   zChatInputClosed,
   zChatMessage,
+  zChatMetadata,
   zChatWaiter,
   zSavedChatState,
 } from './chatSchema'
@@ -66,7 +67,7 @@ type ChatRun =
       promptId: string
       nodeId: NodeExecutionId
       filename: string
-      filenamePrefix: string
+      metadata: string
       generatorId: string
       thinking: boolean
       submission: 'pending' | 'unknown' | 'accepted'
@@ -85,6 +86,10 @@ type ChatSession = {
 }
 
 type Turn = Extract<ChatRun, { phase: 'turn' }>
+type ChatSnapshot = {
+  filename: string
+  metadata: z.infer<typeof zChatMetadata>
+}
 const zJobState = zJobDetail.pick({ status: true, outputs: true })
 
 export type ChatController = ReturnType<typeof createChatSession>['controller']
@@ -351,36 +356,6 @@ function postChat(path: string, body: object) {
   })
 }
 
-function chatPrefix(name: string) {
-  const encoded = encodeURIComponent(name)
-    .replace(
-      /[.!'()*~]/g,
-      (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-    )
-    .replaceAll('%', '~')
-  return `chat/${encoded}`
-}
-
-function chatName(prefix: string) {
-  const name = prefix.replace(/^chat\//, '')
-  try {
-    return decodeURIComponent(name.replaceAll('~', '%'))
-  } catch {
-    return name
-  }
-}
-
-function chatSnapshot(filename: string) {
-  const match = /^(.*)_(\d+)_\.safetensors(?: \[(?:input|output)\])?$/.exec(
-    filename,
-  )
-  return {
-    filename,
-    prefix: match?.[1] ?? chatPrefix(filename),
-    index: Number(match?.[2] ?? 0),
-  }
-}
-
 function createChatSession(
   root: LGraph,
   nodeId: NodeId,
@@ -398,8 +373,8 @@ function createChatSession(
   const links = useLinkStore()
   const widgets = useWidgetValueStore()
   const filenameId = widgetId(rootId, nodeId, 'filename')
-  const filenamePrefixId = widgetId(rootId, nodeId, 'filename_prefix')
-  const files = shallowRef<ReturnType<typeof chatSnapshot>[]>([])
+  const metadataId = widgetId(rootId, nodeId, 'metadata')
+  const files = shallowRef<ChatSnapshot[]>([])
   let filesRequest = 0
   const session = shallowReactive<ChatSession>({
     messages: [],
@@ -454,21 +429,29 @@ function createChatSession(
     return typeof value === 'string' ? value : ''
   }
 
-  function filenamePrefix() {
-    const value = widgets.getWidget(filenamePrefixId)?.value
-    return typeof value === 'string' ? value : 'chat/chat-001'
+  function metadataText() {
+    const value = widgets.getWidget(metadataId)?.value
+    return typeof value === 'string' ? value : '{}'
   }
-  const conversationName = computed(() => chatName(filenamePrefix()))
+  const conversationMetadata = computed(() => {
+    try {
+      const result = zChatMetadata.safeParse(JSON.parse(metadataText()))
+      return result.success ? result.data : undefined
+    } catch {
+      return undefined
+    }
+  })
+  const conversationName = computed(
+    () => conversationMetadata.value?.conversation_name ?? 'chat-001',
+  )
   const conversations = computed(() => {
-    const latest = new Map<string, ReturnType<typeof chatSnapshot>>()
+    const latest = new Map<string, ChatSnapshot>()
     for (const snapshot of files.value) {
-      const name = chatName(snapshot.prefix)
+      const name = snapshot.metadata.conversation_name
       const previous = latest.get(name)
       if (
         !previous ||
-        snapshot.index > previous.index ||
-        (snapshot.index === previous.index &&
-          snapshot.filename > previous.filename)
+        snapshot.metadata.message_index > previous.metadata.message_index
       )
         latest.set(name, snapshot)
     }
@@ -486,9 +469,9 @@ function createChatSession(
     return `chat-${String(Math.max(0, ...counters) + 1).padStart(3, '0')}`
   })
 
-  function selectSnapshot(filename: string, prefix: string) {
+  function selectSnapshot({ filename, metadata }: ChatSnapshot) {
     root.beforeChange()
-    widgets.setValue(filenamePrefixId, prefix)
+    widgets.setValue(metadataId, JSON.stringify(metadata))
     widgets.setValue(filenameId, filename)
     root.afterChange()
   }
@@ -497,18 +480,21 @@ function createChatSession(
     if (detached || run.value.phase !== 'idle') return
     const snapshot = conversations.value.get(name)
     if (!snapshot) return
-    selectSnapshot(snapshot.filename, snapshot.prefix)
+    selectSnapshot(snapshot)
     draft.value = ''
   }
 
   async function refreshFiles() {
     const request = ++filesRequest
-    const result = await chatRequest('/chat/files', async (response) =>
-      z
-        .array(z.string())
+    const result = await chatRequest('/chat/files', async (response) => {
+      const entries = z
+        .array(z.tuple([z.string(), z.unknown()]))
         .parse(await response.json())
-        .map(chatSnapshot),
-    )
+      return entries.flatMap(([filename, metadata]) => {
+        const parsed = zChatMetadata.safeParse(metadata)
+        return parsed.success ? [{ filename, metadata: parsed.data }] : []
+      })
+    })
     if (detached || request !== filesRequest) return
     if (!result.ok) {
       reportFailure(
@@ -519,6 +505,10 @@ function createChatSession(
       return
     }
     files.value = result.data
+    if (!conversationMetadata.value && canLoadHistory() && filename()) {
+      const snapshot = files.value.find((file) => file.filename === filename())
+      if (snapshot) selectSnapshot(snapshot)
+    }
   }
 
   function createChat(name: string) {
@@ -527,7 +517,10 @@ function createChatSession(
       error.value = t('chat.nameExists')
       return
     }
-    selectSnapshot('', chatPrefix(name))
+    selectSnapshot({
+      filename: '',
+      metadata: { conversation_name: name, message_index: 0 },
+    })
     historyRequest++
     restoreHistory('', [])
     draft.value = ''
@@ -648,15 +641,16 @@ function createChatSession(
       !saved ||
       detached ||
       filename() !== current.filename ||
-      filenamePrefix() !== current.filenamePrefix
+      metadataText() !== current.metadata
     )
       return
-    const snapshot = chatSnapshot(
-      `${saved.subfolder ? `${saved.subfolder}/` : ''}${saved.filename} [${saved.type}]`,
-    )
+    const snapshot = {
+      metadata: saved.metadata,
+      filename: `${saved.subfolder ? `${saved.subfolder}/` : ''}${saved.filename} [${saved.type}]`,
+    }
     filesRequest++
     files.value = [...files.value, snapshot]
-    selectSnapshot(snapshot.filename, current.filenamePrefix)
+    selectSnapshot(snapshot)
   }
 
   function confirmUserEcho(message: ChatMessage) {
@@ -719,7 +713,7 @@ function createChatSession(
     const graph = root
     const generation = getGraphLoadGeneration(graph)
     const name = filename()
-    const prefix = filenamePrefix()
+    const metadata = metadataText()
     const promptId = createUuidv4()
     const canPrepare = () =>
       app.rootGraph === graph &&
@@ -745,7 +739,7 @@ function createChatSession(
                   if (
                     !canPrepare() ||
                     name !== filename() ||
-                    prefix !== filenamePrefix()
+                    metadata !== metadataText()
                   )
                     return
                   const turn = chatTurn(output, nodeId)
@@ -762,7 +756,7 @@ function createChatSession(
                     promptId,
                     nodeId,
                     filename: name,
-                    filenamePrefix: prefix,
+                    metadata,
                     generatorId: turn.generatorId,
                     thinking: thinking(turn.generatorId),
                     submission: 'pending',
@@ -773,7 +767,22 @@ function createChatSession(
                     receivedReply: false,
                   }
                   prompts.claim(promptId)
-                  return turn.output
+                  return {
+                    ...turn.output,
+                    [nodeId]: {
+                      ...turn.output[nodeId],
+                      inputs: {
+                        ...turn.output[nodeId].inputs,
+                        metadata: JSON.stringify({
+                          ...conversationMetadata.value,
+                          conversation_name: conversationName.value,
+                          message_index:
+                            (conversationMetadata.value?.message_index ?? 0) +
+                            1,
+                        }),
+                      },
+                    },
+                  }
                 },
                 settle: resolve,
               },
@@ -970,7 +979,14 @@ function createChatSession(
 
   function reset() {
     if (detached || run.value.phase !== 'idle') return
-    selectSnapshot('', filenamePrefix())
+    selectSnapshot({
+      filename: '',
+      metadata: {
+        ...conversationMetadata.value,
+        conversation_name: conversationName.value,
+        message_index: conversationMetadata.value?.message_index ?? 0,
+      },
+    })
     historyRequest++
     restoreHistory('', [])
     draft.value = ''
