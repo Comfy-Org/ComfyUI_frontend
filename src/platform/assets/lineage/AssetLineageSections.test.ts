@@ -142,10 +142,36 @@ describe('AssetLineageSections', () => {
   })
 
   it.for<[string, NonNullable<LineageCapture>, string[]]>([
+    ['a matching version', SAVED_WORKFLOW, ['Harbor scene', 'v3']],
     [
-      'no checked version',
+      'a workflow edited after saving',
+      { ...SAVED_WORKFLOW, pin: 'mismatch' },
+      ['Harbor scene', 'v3', 'Edited'],
+    ],
+    [
+      'a workflow too large to compare',
+      { ...SAVED_WORKFLOW, pin: 'none' },
+      ['Harbor scene', 'v3'],
+    ],
+    [
+      'an unchecked workflow without a version',
       { ...SAVED_WORKFLOW, workflow_version_id: null, pin: 'none' },
       ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'an unchecked version it cannot read',
+      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone', pin: 'none' },
+      ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'a matching version it cannot read',
+      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone' },
+      ['Harbor scene', 'Unavailable'],
+    ],
+    [
+      'an unsaved workflow',
+      { ...NO_CAPTURED_WORKFLOW, pin: 'none' },
+      ['Unsaved workflow'],
     ],
     ['nothing readable', NO_CAPTURED_WORKFLOW, ['Unavailable']],
     [
@@ -154,24 +180,25 @@ describe('AssetLineageSections', () => {
       ['Harbor scene', 'Unavailable'],
     ],
     [
-      'an unreadable version',
-      { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone' },
-      ['Harbor scene', 'Unavailable'],
+      'an unknown pin without a workflow',
+      { ...NO_CAPTURED_WORKFLOW, pin: 'later' },
+      ['Unavailable'],
     ],
-  ])(
-    'keeps the name and claims no version for %s',
-    async ([, capture, shown]) => {
-      answers.set('/assets/a-1/lineage', lineage('a-1', { capture }))
-      renderSections({ assetId: 'a-1' })
-      await screen.findByText('Unavailable')
+  ])('names the workflow and version for %s', async ([, capture, shown]) => {
+    answers.set('/assets/a-1/lineage', lineage('a-1', { capture }))
+    renderSections({ assetId: 'a-1' })
+    await screen.findByText('Workflow')
 
+    await vi.waitFor(() =>
       expect(
         screen
-          .getAllByText(/^(Harbor scene|Unavailable|v\d+)$/)
+          .queryAllByText(
+            /^(Harbor scene|Unavailable|Unsaved workflow|Edited|v\d+)$/,
+          )
           .map((part) => part.textContent.trim()),
-      ).toEqual(shown)
-    },
-  )
+      ).toEqual(shown),
+    )
+  })
 
   it('leaves the workflow out when the run recorded no capture', async () => {
     answers.set('/assets/a-1/lineage', lineage('a-1', { capture: null }))
