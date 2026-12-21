@@ -1327,6 +1327,7 @@ export class LiveGraphApplier {
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
   >()
+  private readonly mappedFailureHosts = new WeakSet<LGraphNode>()
   private readonly unappliedRegrownRows = new WeakMap<
     LGraphNode,
     ReadonlySet<string>
@@ -2852,12 +2853,17 @@ export class LiveGraphApplier {
     }
     const keysAtEntry = promotedInputKeys(node)
     if (this.refusesRebuiltHostArray(node, widgets, keysAtEntry, mode)) return
+    const countFailure = mappedByDocName || this.mappedFailureHosts.has(node)
+    const failuresBefore = this.frameFailures.at(-1)?.count ?? 0
     for (const [name, value] of entries) {
       if (!isWidgetValue(value)) continue
       if (this.holdsLocalWrite(node, name, value)) continue
       this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
-      this.applyHostWidget(node, name, value, mappedByDocName)
+      this.applyHostWidget(node, name, value, countFailure)
     }
+    const failed = (this.frameFailures.at(-1)?.count ?? 0) > failuresBefore
+    if (countFailure && failed) this.mappedFailureHosts.add(node)
+    else this.mappedFailureHosts.delete(node)
   }
 
   private docPromotedNames(node: LGraphNode): readonly string[] | null {

@@ -20,7 +20,7 @@ vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
 
 const HOST_ID = 68
 
-function buildHost() {
+function buildHost(interiorOnly: readonly string[] = []) {
   const graph = new LGraph()
   const subgraph = createTestSubgraph({
     rootGraph: graph,
@@ -33,6 +33,7 @@ function buildHost() {
   for (const [name, value] of [
     ['seed', 1],
     ['steps', 20],
+    ...interiorOnly.map((name) => [name, 0] as const),
   ] as const) {
     const input = interior.addInput(name, 'INT')
     input.widget = { name }
@@ -47,7 +48,7 @@ function buildHost() {
   }
   const host = createTestSubgraphNode(subgraph, { id: HOST_ID })
   graph.add(host)
-  return { graph, host }
+  return { graph, host, interior }
 }
 
 function mintHostDocWithExtraInput(host: SubgraphNode, docNames: string[]) {
@@ -84,6 +85,37 @@ function mintHostDocWithExtraInput(host: SubgraphNode, docNames: string[]) {
     },
     { types: {} },
   )
+}
+
+function writeHostArray(
+  minted: ReturnType<typeof mintHostDocWithExtraInput>,
+  values: number[],
+) {
+  const { doc, collector } = minted
+  collector.take()
+  const docNode = nodesMap(doc).get(String(HOST_ID))
+  if (!docNode) throw new Error('host was not seeded')
+  const stored = docNode.get(OPAQUE_WIDGETS_KEY)
+  const next = stored instanceof Y.Array ? Y.Array.from(values) : values
+  doc.transact(() => docNode.set(OPAQUE_WIDGETS_KEY, next))
+  return collector.take()
+}
+
+/** A widget callback that promotes `name` on its first call, then always throws. */
+function promoteOnceThenThrow(
+  host: SubgraphNode,
+  interior: LGraphNode,
+  name: string,
+) {
+  return () => {
+    if (!host.subgraph.inputs.some((input) => input.name === name)) {
+      const slot = host.subgraph.addInput(name, 'INT')
+      const target = interior.inputs.find((input) => input.name === name)
+      if (!target) throw new Error(`fixture lacks ${name}`)
+      slot.connect(target, interior)
+    }
+    throw new Error('steps callback failed')
+  }
 }
 
 function applyHostArray(
@@ -153,6 +185,52 @@ describe('LiveGraphApplier host value array with an input only the document prom
       expect.objectContaining({ message: 'steps callback failed' }),
       expect.objectContaining({ errorType: 'agent_graph_apply_failed' }),
     )
+  })
+
+  it('keeps an equal-length rolled-back write out of the frame failure count', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host } = buildHost()
+    const minted = mintHostDocWithExtraInput(host, ['seed', 'steps'])
+    const steps = host.widgets.find((widget) => widget.name === 'steps')
+    assert.exists(steps)
+    steps.callback = () => {
+      throw new Error('steps callback failed')
+    }
+
+    const outcome = applyHostArray(graph, minted, [42, 35])
+
+    expect(hostValue(host, 'seed')).toBe(42)
+    expect(hostValue(host, 'steps')).toBe(20)
+    expect(outcome).toMatchObject({ failureCount: 0 })
+    expect(reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'steps callback failed' }),
+      expect.objectContaining({ errorType: 'agent_graph_apply_failed' }),
+    )
+  })
+
+  it('keeps counting the failure on retry when the failing callback promoted the document-only input', () => {
+    vi.mocked(reportError).mockClear()
+    const { graph, host, interior } = buildHost(['noise_seed'])
+    const minted = mintHostDocWithExtraInput(host, [
+      'seed',
+      'noise_seed',
+      'steps',
+    ])
+    const steps = host.widgets.find((widget) => widget.name === 'steps')
+    assert.exists(steps)
+    steps.callback = promoteOnceThenThrow(host, interior, 'noise_seed')
+    const changes = writeHostArray(minted, [42, 7, 35])
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+    const context = { actor: 'agent:test', opIds: ['op-1'] }
+
+    const first = applier.applyChanges(minted.doc, changes, context)
+    expect(first).toMatchObject({ failureCount: 1 })
+    expect(host.inputs.map((input) => input.name)).toContain('noise_seed')
+
+    const retry = applier.applyChanges(minted.doc, changes, context)
+
+    expect(retry.failureCount).toBeGreaterThan(0)
+    expect(hostValue(host, 'steps')).toBe(20)
   })
 
   it('still refuses an array whose length matches neither the live nor the document names', () => {
