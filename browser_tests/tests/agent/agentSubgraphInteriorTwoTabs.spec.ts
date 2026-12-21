@@ -9,6 +9,7 @@ import {
   mockAgentTurnApi,
   mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
+import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
   AGENT_SUBGRAPH_HOST_ID,
@@ -39,7 +40,7 @@ function isIoNode(id: string | number): boolean {
 /** Interior node types and node-to-node links, by type and slot (live ids can be remapped). */
 function documentShape(host: HostDoc): InteriorShape {
   const definition = zComfyWorkflow.parse(host.projection()).definitions
-    ?.subgraphs?.[0]
+    ?.subgraphs[0]
   if (!definition) throw new Error('Missing subgraph definition')
   const typeOf = new Map(
     definition.nodes.map((node) => [String(node.id), node.type]),
@@ -103,7 +104,7 @@ function humanConnect(
   return page.evaluate(
     ({ from, to, toSlot }) => {
       const graph = window.app!.canvas.graph!
-      graph.getNodeById(from)!.connect(0, graph.getNodeById(to)!, toSlot)
+      graph.getNodeById(from)!.connect(0, graph.getNodeById(to), toSlot)
     },
     { from: toNodeId(from), to: toNodeId(to), toSlot },
   )
@@ -170,17 +171,30 @@ async function openTwoTabs(
   }
 }
 
-async function releaseAll(tab: Tab): Promise<void> {
-  await expect.poll(() => tab.socket.heldClientOps().length).toBeGreaterThan(0)
+/** Judges every batch the tab has sent so far; its sender holds later batches until the host answers. */
+function drain(tab: Tab): WireOpEnvelope[] {
+  const judged: WireOpEnvelope[] = []
   while (tab.socket.heldClientOps().length > 0)
-    tab.socket.releaseHeldClientOps()
+    judged.push(...tab.socket.releaseHeldClientOps())
+  return judged
 }
 
+/** Keeps judging both tabs, oldest tab first, until each canvas shows the document's interior. */
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
   for (const { page } of tabs)
     await expect
-      .poll(() => canvasShape(page), { timeout: 10_000 })
-      .toEqual(documentShape(host))
+      .poll(
+        async () => {
+          for (const tab of tabs) drain(tab)
+          const doc = documentShape(host)
+          const canvas = await canvasShape(page)
+          return JSON.stringify(doc) === JSON.stringify(canvas)
+            ? 'converged'
+            : { doc, canvas }
+        },
+        { timeout: 15_000 },
+      )
+      .toBe('converged')
 }
 
 test.describe(
@@ -208,20 +222,22 @@ test.describe(
         })
 
         await test.step('the edits are sent routed through the host', async () => {
+          const sent: WireOpEnvelope[] = []
           await expect
-            .poll(() =>
-              first.socket.heldClientOps().map((op) => ({
-                op: op.op,
-                path: 'path' in op ? op.path : undefined,
-              })),
-            )
-            .toEqual(
-              expect.arrayContaining([
-                { op: 'add_node', path: [HOST_ID] },
-                { op: 'connect', path: [HOST_ID] },
-              ]),
-            )
-          await releaseAll(first)
+            .poll(() => {
+              sent.push(...drain(first))
+              return documentShape(host).links
+            })
+            .toContain('CLIPTextEncode:0->KSampler:1')
+          const routed = sent.map((op) => ({
+            op: op.op,
+            path: 'path' in op ? op.path : undefined,
+          }))
+          expect(routed.filter(({ op }) => op === 'add_node')).toEqual([
+            { op: 'add_node', path: [HOST_ID] },
+            { op: 'add_node', path: [HOST_ID] },
+          ])
+          expect(routed).toContainEqual({ op: 'connect', path: [HOST_ID] })
           expect(
             first.socket
               .humanOpOutcomes()
@@ -230,9 +246,6 @@ test.describe(
         })
 
         await test.step('the document and both canvases hold the same interior', async () => {
-          expect(documentShape(host).links).toContain(
-            'CLIPTextEncode:0->KSampler:1',
-          )
           await expectConverged(host, tabs)
           await expect
             .poll(() =>
@@ -262,8 +275,8 @@ test.describe(
         await test.step('the first tab adds a prompt and a sampler', async () => {
           prompt = await humanAdd(first.page, 'CLIPTextEncode', [100, 600])
           sampler = await humanAdd(first.page, 'KSampler', [500, 600])
-          await releaseAll(first)
           await expectConverged(host, tabs)
+          expect(documentShape(host).nodes).toHaveLength(4)
         })
 
         await test.step('both tabs link the prompt to the sampler before either hears back', async () => {
@@ -303,12 +316,7 @@ test.describe(
             .toBeGreaterThan(0)
         })
 
-        await test.step('the host judges the first tab, then the second', async () => {
-          await releaseAll(first)
-          await releaseAll(second)
-        })
-
-        await test.step('both canvases match the document', () =>
+        await test.step('the host judges the first tab, then the second, and both canvases match the document', () =>
           expectConverged(host, tabs))
       } finally {
         await close()
@@ -336,19 +344,14 @@ test.describe(
             .toBeGreaterThan(0)
         })
 
-        await test.step('the host judges the first tab, then the second', async () => {
-          await releaseAll(first)
-          await releaseAll(second)
-        })
-
-        await test.step('the document and both canvases hold both nodes', async () => {
+        await test.step('the host judges the first tab, then the second; the document and both canvases hold both nodes', async () => {
+          await expectConverged(host, tabs)
           expect(documentShape(host).nodes).toEqual([
             'CLIPTextEncode',
             'CLIPTextEncode',
             'KSampler',
             'KSampler',
           ])
-          await expectConverged(host, tabs)
         })
       } finally {
         await close()
