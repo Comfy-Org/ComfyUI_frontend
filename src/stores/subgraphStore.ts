@@ -81,33 +81,35 @@ function toPublishedState(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
   } as ComfyWorkflowJSON
 }
 
+function restoreNodeHiddenInputs<T extends HasProperties & { id?: unknown }>(
+  nodes: T[] | undefined,
+  liveNodes: T[] | undefined,
+) {
+  return nodes?.map((node) => {
+    const hidden = (
+      liveNodes?.find((n) => n.id === node.id)?.properties as
+        | Record<string, unknown>
+        | undefined
+    )?.[HIDDEN_INPUTS_PROPERTY]
+    if (hidden === undefined) return node
+    return {
+      ...node,
+      properties: { ...node.properties, [HIDDEN_INPUTS_PROPERTY]: hidden },
+    }
+  })
+}
+
 function withLiveHiddenInputs(
   published: ComfyWorkflowJSON,
   live: ComfyWorkflowJSON,
 ): ComfyWorkflowJSON {
-  const restore = <T extends HasProperties & { id?: unknown }>(
-    nodes: T[] | undefined,
-    liveNodes: T[] | undefined,
-  ) =>
-    nodes?.map((node) => {
-      const hidden = (
-        liveNodes?.find((n) => n.id === node.id)?.properties as
-          | Record<string, unknown>
-          | undefined
-      )?.[HIDDEN_INPUTS_PROPERTY]
-      if (hidden === undefined) return node
-      return {
-        ...node,
-        properties: { ...node.properties, [HIDDEN_INPUTS_PROPERTY]: hidden },
-      }
-    })
   function restoreDefinition<T extends BlueprintDefinition>(
     definition: T,
     source?: BlueprintDefinition,
   ): T {
     const copy = {
       ...definition,
-      nodes: restore(definition.nodes, source?.nodes),
+      nodes: restoreNodeHiddenInputs(definition.nodes, source?.nodes),
     }
     if (definition.definitions) {
       copy.definitions = {
