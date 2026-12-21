@@ -26,7 +26,7 @@ import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { LiteGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
@@ -293,6 +293,15 @@ describe('useSubgraphStore', () => {
       ...hiddenNode,
       id: 999,
     })
+    vi.mocked(api.getUserData).mockImplementation(async () =>
+      Response.json(
+        JSON.parse(String(vi.mocked(api.storeUserData).mock.calls[0][1])),
+      ),
+    )
+    const outer = workflow.activeState.definitions!.subgraphs[0]
+    Object.assign(outer, {
+      definitions: { subgraphs: [{ ...outer, id: crypto.randomUUID() }] },
+    })
     vi.mocked(api.storeUserData).mockClear()
     vi.mocked(api.storeUserData).mockImplementation(async () =>
       Response.json({
@@ -326,6 +335,15 @@ describe('useSubgraphStore', () => {
 
     const tracker = workflow.changeTracker
     assert(tracker?.activeState)
+    const deepNodes = (state: ComfyWorkflowJSON) =>
+      JSON.parse(JSON.stringify(state))
+        .definitions.subgraphs[0].definitions.subgraphs[0].nodes.filter(
+          (node: ComfyNode) => node.id === 999,
+        )
+        .map((node: ComfyNode) => node.properties.hiddenInputs)
+    expect(deepNodes(saved)).toEqual([undefined])
+    expect(deepNodes(tracker.activeState)).toEqual([['seed']])
+    expect(deepNodes(tracker.initialState)).toEqual([['seed']])
     const hiddenOn = (state: typeof tracker.activeState) =>
       [
         ...state.nodes,
@@ -472,6 +490,41 @@ describe('useSubgraphStore', () => {
     await mockFetch({ 'test.json': mockGraph })
     expect(userBlueprintNames()).toEqual(['SubgraphBlueprint.test'])
   })
+  function makeSeedBlueprint(recursive: boolean) {
+    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
+    const graph = subgraphNode.graph!
+    const middle = graph.createSubgraph(createTestSubgraph().asSerialisable())
+    const inner = graph.createSubgraph(createTestSubgraph().asSerialisable())
+    class SeedSource extends LGraphNode {
+      constructor() {
+        super('Source')
+        const input = this.addInput('seed', 'INT')
+        const widget = this.addWidget('number', 'seed', 1, () => {})
+        input.widget = { name: widget.name }
+      }
+    }
+    LiteGraph.registerNodeType('test/SeedSource', SeedSource)
+    const source = LiteGraph.createNode('test/SeedSource')!
+    inner.add(source)
+    const input = source.inputs[0]
+    inner.addInput('seed', 'INT')
+    inner.inputNode.slots[0].connect(input, source)
+    const nested = createTestSubgraphNode(inner, { parentGraph: middle })
+    middle.add(nested)
+    hideInput(nested, 'seed')
+    subgraph.add(createTestSubgraphNode(middle, { parentGraph: subgraph }))
+    const data = graph.serialize()
+    const definitions = data.definitions!.subgraphs
+    assert.exists(definitions)
+    const outer = definitions.find((entry) => entry.id === subgraph.id)!
+    const children = definitions.filter((entry) => entry.id !== subgraph.id)
+    if (recursive) {
+      Object.assign(outer, { definitions: { subgraphs: children } })
+      data.definitions = { subgraphs: [outer] }
+    }
+    return { data, nested }
+  }
+
   it.for([false, true])(
     'loads blueprint boundary inputs when object info is trusted: %s',
     async (isTrusted) => {
@@ -534,6 +587,38 @@ describe('useSubgraphStore', () => {
     expect(graph.nodes).toEqual([inserted])
     expect(inserted.title).toBe('test')
   })
+  it.for([false, true])(
+    'clears instance Hide on insertion (recursive definitions %s)',
+    async (recursive) => {
+      const { data, nested } = makeSeedBlueprint(recursive)
+      await mockFetch({ 'test.json': data })
+      const target = selectSubgraphNodeToPublish().subgraphNode
+      const destination = target.graph!
+      destination.remove(target)
+      const nodeDef = useNodeDefStore().nodeDefs.find(
+        (definition) => definition.name === 'SubgraphBlueprint.test',
+      )
+      assert.exists(nodeDef)
+      const inserted = useLitegraphService().addNodeOnGraph(nodeDef)
+      assert.exists(inserted)
+      const copy = destination.serialize()
+      const copies = copy.definitions!.subgraphs
+      assert.exists(copies)
+      expect(copies).toHaveLength(3)
+      const root = copies.find((entry) => entry.id === copy.nodes[0].type)
+      assert.exists(root)
+      assert.exists(root.nodes)
+      const middleId = root.nodes[0].type
+      const published = copies.find((entry) => entry.id === middleId)
+      assert.exists(published)
+      assert.exists(published.nodes)
+      const fresh = destination.subgraphs.get(published.id)!.nodes[0]
+      expect(fresh.inputs[0].name).toBe('seed')
+      expect(isInputHidden(fresh, 'seed')).toBe(false)
+      expect(isInputHidden(nested, 'seed')).toBe(true)
+      expect(published.nodes[0].properties).not.toHaveProperty('hiddenInputs')
+    },
+  )
   it('should return a deep copy from getBlueprint so mutations do not corrupt the cache', async () => {
     await mockFetch({ 'test.json': mockGraph })
     const first = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'test')

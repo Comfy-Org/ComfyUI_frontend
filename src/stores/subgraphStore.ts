@@ -49,10 +49,25 @@ function withoutHiddenInputs<T extends HasProperties>(node: T): T {
   return { ...node, properties }
 }
 
-function toPublishedDefinition<T extends { nodes?: HasProperties[] }>(
+interface BlueprintDefinition {
+  nodes?: (HasProperties & { id?: unknown })[]
+  definitions?: { subgraphs?: BlueprintDefinition[] }
+}
+
+function toPublishedDefinition<T extends BlueprintDefinition>(
   definition: T,
 ): T {
-  return { ...definition, nodes: definition.nodes?.map(withoutHiddenInputs) }
+  const copy = {
+    ...definition,
+    nodes: definition.nodes?.map(withoutHiddenInputs),
+  }
+  if (definition.definitions) {
+    copy.definitions = {
+      ...definition.definitions,
+      subgraphs: definition.definitions.subgraphs?.map(toPublishedDefinition),
+    }
+  }
+  return copy
 }
 
 function toPublishedState(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
@@ -65,8 +80,6 @@ function toPublishedState(state: ComfyWorkflowJSON): ComfyWorkflowJSON {
     },
   } as ComfyWorkflowJSON
 }
-
-type WithNodes = { nodes?: (HasProperties & { id?: unknown })[] }
 
 function withLiveHiddenInputs(
   published: ComfyWorkflowJSON,
@@ -88,20 +101,25 @@ function withLiveHiddenInputs(
         properties: { ...node.properties, [HIDDEN_INPUTS_PROPERTY]: hidden },
       }
     })
-  return {
-    ...published,
-    nodes: restore(published.nodes, live.nodes),
-    definitions: published.definitions && {
-      ...published.definitions,
-      subgraphs: published.definitions.subgraphs.map((definition, i) => {
-        const { nodes } = definition as WithNodes
-        const liveDefinition = live.definitions?.subgraphs[i] as
-          | WithNodes
-          | undefined
-        return { ...definition, nodes: restore(nodes, liveDefinition?.nodes) }
-      }),
-    },
-  } as ComfyWorkflowJSON
+  function restoreDefinition<T extends BlueprintDefinition>(
+    definition: T,
+    source?: BlueprintDefinition,
+  ): T {
+    const copy = {
+      ...definition,
+      nodes: restore(definition.nodes, source?.nodes),
+    }
+    if (definition.definitions) {
+      copy.definitions = {
+        ...definition.definitions,
+        subgraphs: definition.definitions.subgraphs?.map((child, index) =>
+          restoreDefinition(child, source?.definitions?.subgraphs?.[index]),
+        ),
+      }
+    }
+    return copy
+  }
+  return restoreDefinition(published, live)
 }
 
 async function confirmOverwrite(name: string): Promise<boolean | null> {
