@@ -1,5 +1,6 @@
 import type { AssetLineageResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import type { AxiosRequestConfig } from 'axios'
 import axios from 'axios'
 
 import {
@@ -45,11 +46,13 @@ async function read<T>(
   route: string,
   operation: string,
   signal: AbortSignal,
+  options: Pick<AxiosRequestConfig, '__skipStatusRetry'>,
 ): Promise<LineageRead<T>> {
   try {
     const auth = await requestAuth({ inSelectedProject: false })
     const response = await ingestApiClient.get<T>(ingestApiUrl(route), {
       ...auth,
+      ...options,
       signal,
     })
     return { status: 'ok', data: response.data }
@@ -64,5 +67,6 @@ export function readAssetLineage(assetId: string, signal: AbortSignal) {
     `/assets/${encodeURIComponent(assetId)}/lineage`,
     'getAssetLineage',
     signal,
+    { __skipStatusRetry: true },
   )
 }
