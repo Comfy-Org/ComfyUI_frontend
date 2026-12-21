@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict'
+
 import { expect, mergeTests } from '@playwright/test'
 
 import { webSocketFixture } from '@e2e/fixtures/ws'
@@ -21,8 +23,10 @@ test(
     const socket = await getAgentSocket()
     await agentPanel.sendMessage('Edit two widgets')
     await expect.poll(() => postedMessages.length).toBe(1)
-    if (TOOL_CALL_EVENT.type !== 'agent_tool_call')
-      throw new Error('Expected tool call')
+    assert(
+      TOOL_CALL_EVENT.type === 'agent_tool_call',
+      'Expected the fixture tool-call event'
+    )
     pushAgentEvent(socket, {
       type: 'agent_tool_call',
       data: {
