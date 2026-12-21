@@ -211,6 +211,15 @@ interface INodePropertyInfo {
   values?: string[] | Record<string, TWidgetValue>
 }
 
+function replaceKeepingHoles<T>(target: T[], source: readonly T[]) {
+  const next = source.slice()
+  target.length = 0
+  next.forEach((item, index) => {
+    target[index] = item
+  })
+  target.length = next.length
+}
+
 function isNodePropertyInfo(value: unknown): value is INodePropertyInfo {
   return typeof value === 'object' && value !== null
 }
@@ -521,7 +530,7 @@ export class LGraphNode
   }
 
   set inputs(value: INodeInputSlot[] | null | undefined) {
-    this._inputs.splice(0, this._inputs.length, ...(value ?? []))
+    replaceKeepingHoles(this._inputs, value ?? [])
   }
 
   /** @see {@link inputs} */
@@ -530,7 +539,7 @@ export class LGraphNode
   }
 
   set outputs(value: INodeOutputSlot[] | null | undefined) {
-    this._outputs.splice(0, this._outputs.length, ...(value ?? []))
+    replaceKeepingHoles(this._outputs, value ?? [])
   }
 
   private readonly _inputs: INodeInputSlot[]
