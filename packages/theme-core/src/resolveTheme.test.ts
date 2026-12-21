@@ -78,18 +78,6 @@ describe('theme resolution', () => {
     }).toEqual({ background, node, colorScheme, nodeLightness })
   })
 
-  it('gives custom light themes a switch drawn in their own colors', () => {
-    const { cssTokens } = resolveTheme({
-      id: 'custom-light',
-      name: 'Custom light',
-      light_theme: true,
-      colors: { node_slot: {}, litegraph_base: {}, comfy_base: {} },
-    })
-
-    expect(cssTokens.control).toBe('var(--border)')
-    expect(cssTokens['control-foreground']).toBe('var(--background)')
-  })
-
   it('fills a missing secondary surface without changing the authored file', () => {
     const preset: ThemePreset = {
       id: 'immutable',

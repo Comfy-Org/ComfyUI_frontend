@@ -54,11 +54,9 @@ plugins, stacking layers, text sizes, shadows and scrollbar utilities, and
 registers the compiled component sources for Tailwind. Override only the
 variables that differ: `--background`, `--foreground`, `--card`, `--popover`,
 `--primary`, `--secondary`, `--muted`, `--muted-foreground`, `--accent`,
-`--destructive`, `--border`, `--input`, `--control`, `--control-foreground`,
-`--ring`, `--warning` and `--shadow-color`. A light host sets `--control` to
-`var(--border)` and `--control-foreground` to `var(--background)`, so an off
-switch keeps a light knob. The host provides fonts. Published consumers still
-import `components.css`, as described under [Vue components](#vue-components).
+`--destructive`, `--border`, `--input`, `--ring`, `--warning` and
+`--shadow-color`. The host provides fonts. Published consumers still import
+`components.css`, as described under [Vue components](#vue-components).
 
 ## Exports
 

@@ -81,8 +81,6 @@
       "accent": "#e1e1e1",
       "destructive": "#f75951",
       "border": "#b4b4b4",
-      "control": "var(--border)",
-      "control-foreground": "var(--background)",
       "ring": "#8a8a8a",
       "node-foreground": "#606060",
       "warning": "#c77700",
