@@ -32,6 +32,7 @@ import {
 } from '@/platform/customNodes/lateLoading/lateNodeTypes'
 import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
 import { useExtensionService } from '@/platform/extensions/services/extensionService'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { currentProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
@@ -1141,7 +1142,9 @@ export const useWorkflowService = () => {
         })
       }
       const sessionEnded =
-        error instanceof UserDataStoreError && error.status === 401
+        (error instanceof UserDataStoreError && error.status === 401) ||
+        (error instanceof WorkspaceApiError &&
+          (error.status === 401 || error.code === 'NOT_AUTHENTICATED'))
       toast.error(t('g.error'), {
         description: sessionEnded
           ? t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded')

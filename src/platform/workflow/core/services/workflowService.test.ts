@@ -40,6 +40,7 @@ import {
 import { showPlaceholdersAsWaiting } from '@/platform/customNodes/lateLoading/waitingNodes'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useRunOnCloudHandoff } from '@/platform/openOnCloud/useRunOnCloudHandoff'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   bindCanvasTracker,
@@ -4923,6 +4924,25 @@ describe('useWorkflowService', () => {
         })
         // storeUserData already reported it; the close path must not add a second event.
         expect(reportErrorMock).not.toHaveBeenCalled()
+      })
+
+      it('tells the user the session ended when a project save gets a 401', async () => {
+        const workflow = modifiedWritableWorkflow('workflows/project-401.json')
+        const refused = new WorkspaceApiError('Unauthorized', 401)
+        vi.spyOn(workflowStore, 'saveWorkflow').mockRejectedValue(refused)
+
+        const closed = await service.closeWorkflow(workflow)
+
+        expect(closed).toBe(false)
+        expect(workflowStore.closeWorkflow).not.toHaveBeenCalled()
+        expect(useToast().error).toHaveBeenCalledWith(t('g.error'), {
+          description: t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded'),
+        })
+        // The project save path does not report its own failures.
+        expect(reportErrorMock).toHaveBeenCalledWith(
+          refused,
+          expect.objectContaining({ errorType: 'workflow_close_save_failure' }),
+        )
       })
 
       it('keeps the tab open and names the workflow on other save failures', async () => {
