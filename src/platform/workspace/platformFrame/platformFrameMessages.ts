@@ -4,6 +4,8 @@ export type FrameMessage =
   | { type: 'token-wanted'; userId: string }
   | { type: 'step-shown'; step: 'models' }
   | { type: 'content-height'; height: number | null }
+  | { type: 'limit-shown'; shown: boolean }
+  | { type: 'dismiss' }
   | {
       type: 'build-started'
       kind: 'new' | 'update'
@@ -13,6 +15,7 @@ export type FrameMessage =
       deploymentId: string
       deploymentName: string
       buildName?: string
+      models?: string[]
     }
   | {
       type: 'build-progress'
@@ -52,7 +55,7 @@ function strings(data: Fields, ...keys: string[]): boolean {
 
 function counts(data: Fields, ...keys: string[]): boolean {
   return keys.every(
-    (key) => typeof data[key] === 'number' && Number.isFinite(data[key])
+    (key) => typeof data[key] === 'number' && Number.isFinite(data[key]),
   )
 }
 
@@ -67,6 +70,19 @@ function readReady(data: Fields): FrameMessage | null {
 function namedBuild(buildName: unknown): { buildName?: string } {
   const trimmed = typeof buildName === 'string' ? buildName.trim() : ''
   return trimmed ? { buildName: trimmed } : {}
+}
+
+function namedModels(models: unknown): { models?: string[] } {
+  if (!Array.isArray(models)) return {}
+  const names = [
+    ...new Set(
+      models
+        .filter((name): name is string => typeof name === 'string')
+        .map((name) => name.trim())
+        .filter(Boolean),
+    ),
+  ]
+  return names.length > 0 ? { models: names } : {}
 }
 
 function readBuildStarted(data: Fields): FrameMessage | null {
@@ -85,7 +101,8 @@ function readBuildStarted(data: Fields): FrameMessage | null {
     version: Number(data.version),
     deploymentId: String(data.deploymentId),
     deploymentName: String(data.deploymentName),
-    ...namedBuild(data.buildName)
+    ...namedBuild(data.buildName),
+    ...namedModels(data.models),
   }
 }
 
@@ -104,7 +121,7 @@ function readBuildProgress(data: Fields): FrameMessage | null {
     releaseId: String(data.releaseId),
     step: Number(data.step),
     of: Number(data.of),
-    label: String(data.label)
+    label: String(data.label),
   }
 }
 
@@ -115,7 +132,7 @@ function readRelease(data: Fields): FrameMessage | null {
     return {
       type,
       releaseId: String(data.releaseId),
-      reason: String(data.reason)
+      reason: String(data.reason),
     }
   }
   if (!strings(data, 'releaseId', 'deploymentId')) return null
@@ -145,6 +162,12 @@ export function readFrameMessage(data: unknown): FrameMessage | null {
         : null
     case 'content-height':
       return readContentHeight(data)
+    case 'limit-shown':
+      return typeof data.shown === 'boolean'
+        ? { type: 'limit-shown', shown: data.shown }
+        : null
+    case 'dismiss':
+      return { type: 'dismiss' }
     case 'build-started':
       return readBuildStarted(data)
     case 'build-progress':

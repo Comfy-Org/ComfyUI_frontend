@@ -2,7 +2,7 @@ import { isEmpty, isNil } from 'es-toolkit/compat'
 
 import type {
   RegistryAccelerator,
-  RegistryOS
+  RegistryOS,
 } from '@/platform/customNodes/manager/types/compatibility.types'
 import type { ConflictDetail } from '@/platform/customNodes/manager/types/conflictDetectionTypes'
 
@@ -23,20 +23,18 @@ function getRegistryOS(systemOS?: string): RegistryOS | undefined {
   return undefined
 }
 
-/**
- * Maps device type to Registry accelerator format
- * @param deviceType Raw device type from system stats ('cuda', 'mps', 'rocm', 'cpu', etc)
- * @returns Registry accelerator
- */
-function getRegistryAccelerator(deviceType?: string): RegistryAccelerator {
-  if (!deviceType) return 'CPU'
+function getRegistryAccelerator(
+  deviceType?: string,
+): RegistryAccelerator | undefined {
+  if (!deviceType) return undefined
 
   const lower = deviceType.toLowerCase()
   if (lower === 'cuda') return 'CUDA'
   if (lower === 'mps') return 'Metal'
   if (lower === 'rocm') return 'ROCm'
+  if (lower === 'cpu') return 'CPU'
 
-  return 'CPU'
+  return undefined
 }
 
 /**
@@ -47,7 +45,7 @@ function getRegistryAccelerator(deviceType?: string): RegistryAccelerator {
  */
 export function checkOSCompatibility(
   supported?: RegistryOS[] | null,
-  current?: string
+  current?: string,
 ): ConflictDetail | null {
   // null/undefined/empty = all OS supported
   if (isNil(supported) || isEmpty(supported)) return null
@@ -57,7 +55,7 @@ export function checkOSCompatibility(
     return {
       type: 'os',
       current_value: 'Unknown',
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
@@ -65,33 +63,33 @@ export function checkOSCompatibility(
     return {
       type: 'os',
       current_value: currentOS,
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
   return null
 }
 
-/**
- * Checks accelerator compatibility
- * @param supported Supported accelerators from Registry (null/undefined = all accelerators supported)
- * @param current Current device type
- * @returns ConflictDetail if incompatible, null if compatible
- */
 export function checkAcceleratorCompatibility(
   supported?: RegistryAccelerator[] | null,
-  current?: string
+  current?: string,
 ): ConflictDetail | null {
-  // null/undefined/empty = all accelerator supported
   if (isNil(supported) || isEmpty(supported)) return null
 
   const currentAcc = getRegistryAccelerator(current)
+  if (!currentAcc) {
+    return {
+      type: 'accelerator',
+      current_value: 'Unknown',
+      required_value: supported.join(', '),
+    }
+  }
 
   if (!supported.includes(currentAcc)) {
     return {
       type: 'accelerator',
       current_value: currentAcc,
-      required_value: supported.join(', ')
+      required_value: supported.join(', '),
     }
   }
 
@@ -104,7 +102,7 @@ export function checkAcceleratorCompatibility(
  * @returns undefined if all OS supported, otherwise filtered valid OS list
  */
 export function normalizeOSList(
-  osValues?: string[] | null
+  osValues?: string[] | null,
 ): RegistryOS[] | undefined {
   if (isNil(osValues) || isEmpty(osValues)) return undefined
 

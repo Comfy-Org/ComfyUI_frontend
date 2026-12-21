@@ -11,18 +11,15 @@ import type {
   EventManagerInterface,
   MaterialMode,
   ModelManagerInterface,
-  UpDirection
+  UpDirection,
 } from './interfaces'
+import { materialTextures } from './materialTextures'
 import { QuadWireframeManager } from './quadWireframe/QuadWireframeManager'
-import {
-  faceSizesFor,
-  registerFaceSizes
-} from './quadWireframe/faceSizesRegistry'
 
 type ResourceRenderable = THREE.Mesh | THREE.Points | THREE.Line
 
 function isResourceRenderable(
-  object: THREE.Object3D
+  object: THREE.Object3D,
 ): object is ResourceRenderable {
   return (
     object instanceof THREE.Mesh ||
@@ -31,68 +28,66 @@ function isResourceRenderable(
   )
 }
 
+type SharedResource = THREE.BufferGeometry | THREE.Texture
+
+const extraHolders = new WeakMap<SharedResource, number>()
+
+function materialsOf(renderable: ResourceRenderable): THREE.Material[] {
+  return Array.isArray(renderable.material)
+    ? renderable.material
+    : [renderable.material]
+}
+
+function releaseOrDispose(resource: SharedResource): void {
+  const holders = extraHolders.get(resource) ?? 0
+  if (holders === 0) resource.dispose()
+  else if (holders === 1) extraHolders.delete(resource)
+  else extraHolders.set(resource, holders - 1)
+}
+
 export function disposeObject3D(
   object: THREE.Object3D,
   preservedMaterials: THREE.Material | ReadonlySet<THREE.Material>,
-  preservedTextures: ReadonlySet<THREE.Texture> = new Set()
+  preservedTextures: ReadonlySet<THREE.Texture> = new Set(),
 ): void {
   const preserved =
     preservedMaterials instanceof THREE.Material
       ? new Set([preservedMaterials])
       : preservedMaterials
+  const resources = new Set<SharedResource>()
   object.traverse((child) => {
     if (!isResourceRenderable(child)) return
     if (child instanceof THREE.SkinnedMesh) child.skeleton.dispose()
     if (child instanceof THREE.InstancedMesh) child.dispose()
-    child.geometry.dispose()
-    const materials = Array.isArray(child.material)
-      ? child.material
-      : [child.material]
-    for (const material of materials) {
+    resources.add(child.geometry)
+    for (const material of materialsOf(child)) {
       if (preserved.has(material)) continue
       for (const [, texture] of materialTextures(material)) {
-        if (!preservedTextures.has(texture)) {
-          texture.dispose()
-        }
+        if (!preservedTextures.has(texture)) resources.add(texture)
       }
       material.dispose()
     }
   })
+  for (const resource of resources) releaseOrDispose(resource)
 }
 
-function materialTextures(
-  material: THREE.Material
-): Array<[property: string, texture: THREE.Texture]> {
-  return Object.entries(material).filter(
-    (entry): entry is [string, THREE.Texture] =>
-      entry[1] instanceof THREE.Texture
-  )
-}
-
-function cloneMaterialResources(material: THREE.Material): THREE.Material {
-  const clone = material.clone()
-  for (const [property, texture] of materialTextures(clone)) {
-    // Material subclasses expose texture slots dynamically; Reflect.set keeps
-    // that boundary runtime-checked without pretending every slot is indexed.
-    if (!Reflect.set(clone, property, texture.clone())) {
-      throw new TypeError(`Unable to clone material resource ${property}`)
-    }
-  }
-  return clone
-}
-
-/** Give a cloned renderable graph independent ownership of GPU resources. */
-export function cloneObject3DResources(object: THREE.Object3D): void {
+export function shareObject3DResources(object: THREE.Object3D): void {
+  const resources = new Set<SharedResource>()
   object.traverse((child) => {
     if (!isResourceRenderable(child)) return
-    const geometry = child.geometry.clone()
-    const faceSizes = faceSizesFor(child.geometry)
-    if (faceSizes) registerFaceSizes(geometry, faceSizes)
-    child.geometry = geometry
+    resources.add(child.geometry)
     child.material = Array.isArray(child.material)
-      ? child.material.map(cloneMaterialResources)
-      : cloneMaterialResources(child.material)
+      ? child.material.map((material) => material.clone())
+      : child.material.clone()
+    for (const material of materialsOf(child)) {
+      for (const [, texture] of materialTextures(material)) {
+        resources.add(texture)
+      }
+    }
   })
+  for (const resource of resources) {
+    extraHolders.set(resource, (extraHolders.get(resource) ?? 0) + 1)
+  }
 }
 
 export class SceneModelManager implements ModelManagerInterface {
@@ -144,7 +139,7 @@ export class SceneModelManager implements ModelManagerInterface {
       this.wireframeMaterial,
       this.depthMaterial,
       this.clayMaterial,
-      this.occluderMaterial
+      this.occluderMaterial,
     ])
   }
 
@@ -163,7 +158,7 @@ export class SceneModelManager implements ModelManagerInterface {
     getDefaultCameraPose: () => {
       size: THREE.Vector3
       center: THREE.Vector3
-    } | null = () => null
+    } | null = () => null,
   ) {
     this.scene = scene
     this.viewState = viewState
@@ -182,14 +177,14 @@ export class SceneModelManager implements ModelManagerInterface {
       side: THREE.DoubleSide,
       normalScale: new THREE.Vector2(1, 1),
       transparent: false,
-      opacity: 1.0
+      opacity: 1.0,
     })
 
     this.wireframeMaterial = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       wireframe: true,
       transparent: false,
-      opacity: 1.0
+      opacity: 1.0,
     })
 
     this.occluderMaterial = new THREE.MeshBasicMaterial({
@@ -197,16 +192,17 @@ export class SceneModelManager implements ModelManagerInterface {
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1
+      polygonOffsetUnits: 1,
     })
 
     this.depthMaterial = new THREE.MeshDepthMaterial({
       depthPacking: THREE.BasicDepthPacking,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
     this.depthMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.cameraType = {
-        value: this.activeCamera instanceof THREE.OrthographicCamera ? 1.0 : 0.0
+        value:
+          this.activeCamera instanceof THREE.OrthographicCamera ? 1.0 : 0.0,
       }
 
       shader.fragmentShader = `
@@ -224,7 +220,7 @@ export class SceneModelManager implements ModelManagerInterface {
                     depth = pow(depth, 0.6);
                   }
                   gl_FragColor = vec4(vec3(depth), opacity);
-                `
+                `,
       )
     }
     this.depthMaterial.customProgramCacheKey = () => {
@@ -240,7 +236,7 @@ export class SceneModelManager implements ModelManagerInterface {
       metalness: 0.0,
       roughness: 0.9,
       flatShading: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
   }
 
@@ -263,7 +259,7 @@ export class SceneModelManager implements ModelManagerInterface {
       metalness: 0.1,
       roughness: 0.8,
       flatShading: false,
-      side: THREE.DoubleSide
+      side: THREE.DoubleSide,
     })
   }
 
@@ -289,7 +285,7 @@ export class SceneModelManager implements ModelManagerInterface {
       disposeObject3D(
         oldModel,
         this.preservedMaterials,
-        this.appliedTexturesToPreserve()
+        this.appliedTexturesToPreserve(),
       )
       this.disposeModelViaAdapter(oldModel)
       this.scene.remove(oldModel)
@@ -322,7 +318,7 @@ export class SceneModelManager implements ModelManagerInterface {
       this.originalModel,
       mode,
       this.standardMaterial,
-      this.originalMaterials
+      this.originalMaterials,
     )
     newModel.name = 'MainModel'
 
@@ -405,7 +401,7 @@ export class SceneModelManager implements ModelManagerInterface {
                   map: this.appliedTexture,
                   metalness: 0.1,
                   roughness: 0.8,
-                  side: THREE.DoubleSide
+                  side: THREE.DoubleSide,
                 })
               } else {
                 child.material = this.standardMaterial
@@ -488,7 +484,7 @@ export class SceneModelManager implements ModelManagerInterface {
       disposeObject3D(
         obj,
         this.preservedMaterials,
-        this.appliedTexturesToPreserve()
+        this.appliedTexturesToPreserve(),
       )
       this.disposeModelViaAdapter(obj)
     })

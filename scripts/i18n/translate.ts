@@ -2,7 +2,7 @@ import OpenAI from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
 import type {
   Response,
-  ResponseUsage
+  ResponseUsage,
 } from 'openai/resources/responses/responses'
 import { z } from 'zod'
 
@@ -24,7 +24,7 @@ type PromptConfig = Pick<
 
 export type TranslateBatch = (
   locale: OutputLocale,
-  items: TranslationItem[]
+  items: TranslationItem[],
 ) => Promise<Record<string, string>>
 
 const defaultRequestTimeoutMs = 120_000
@@ -38,9 +38,9 @@ const responseUsageSchema = z.object({
   total_tokens: tokenCountSchema,
   input_tokens_details: z.object({
     cached_tokens: tokenCountSchema,
-    cache_write_tokens: tokenCountSchema.default(0)
+    cache_write_tokens: tokenCountSchema.default(0),
   }),
-  output_tokens_details: z.object({ reasoning_tokens: tokenCountSchema })
+  output_tokens_details: z.object({ reasoning_tokens: tokenCountSchema }),
 }) satisfies z.ZodType<ResponseUsage>
 
 const usageEnvelopeSchema = z.object({ usage: responseUsageSchema.nullish() })
@@ -52,7 +52,7 @@ const responseMetadataSchema = z.object({
       'in_progress',
       'cancelled',
       'queued',
-      'incomplete'
+      'incomplete',
     ])
     .optional(),
   error: z
@@ -77,16 +77,16 @@ const responseMetadataSchema = z.object({
         'unsupported_image_media_type',
         'empty_image_file',
         'failed_to_download_image',
-        'image_file_not_found'
+        'image_file_not_found',
       ]),
-      message: z.string()
+      message: z.string(),
     })
     .nullable(),
   incomplete_details: z
     .object({
-      reason: z.enum(['max_output_tokens', 'content_filter']).optional()
+      reason: z.enum(['max_output_tokens', 'content_filter']).optional(),
     })
-    .nullable()
+    .nullable(),
 }) satisfies z.ZodType<
   Pick<Response, 'status' | 'error' | 'incomplete_details'>
 >
@@ -99,12 +99,12 @@ const responseEnvelopeSchema = responseMetadataSchema.extend({
         content: z.array(
           z.discriminatedUnion('type', [
             z.object({ type: z.literal('output_text'), text: z.string() }),
-            z.object({ type: z.literal('refusal') })
-          ])
-        )
-      })
-    ])
-  )
+            z.object({ type: z.literal('refusal') }),
+          ]),
+        ),
+      }),
+    ]),
+  ),
 })
 
 // Unlike es-toolkit's mapAsync, which dispatches every item up front, this
@@ -114,7 +114,7 @@ const responseEnvelopeSchema = responseMetadataSchema.extend({
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   concurrency: number,
-  task: (item: T) => Promise<R>
+  task: (item: T) => Promise<R>,
 ): Promise<R[]> {
   const results: R[] = []
   let next = 0
@@ -130,7 +130,7 @@ export async function mapWithConcurrency<T, R>(
           firstFailure ??= { reason: error }
         }
       }
-    }
+    },
   )
   await Promise.all(workers)
   if (firstFailure) throw firstFailure.reason
@@ -140,7 +140,7 @@ export async function mapWithConcurrency<T, R>(
 export function chunkItems(
   items: readonly TranslationItem[],
   maxItems: number,
-  maxSourceChars: number
+  maxSourceChars: number,
 ): TranslationItem[][] {
   const chunks: TranslationItem[][] = []
   let chunk: TranslationItem[] = []
@@ -164,7 +164,7 @@ export function chunkItems(
 
 export function buildSystemPrompt(
   locale: OutputLocale,
-  { translationContext, glossary, strictProtectedTokens }: PromptConfig
+  { translationContext, glossary, strictProtectedTokens }: PromptConfig,
 ): string {
   const structureRules = strictProtectedTokens
     ? `Keep the number and order of | separated plural forms, or collapse them
@@ -197,7 +197,7 @@ export interface RequestCounter {
 }
 
 export function createRequestCounter(
-  fetchFn: typeof fetch = globalThis.fetch
+  fetchFn: typeof fetch = globalThis.fetch,
 ): RequestCounter {
   let requests = 0
   const countingFetch: typeof fetch = async (input, init) => {
@@ -212,7 +212,7 @@ function splitTruncatedBatch(items: TranslationItem[]): TranslationItem[][] {
   return chunkItems(
     items,
     Math.ceil(items.length / 2),
-    Math.ceil(totalChars / 2)
+    Math.ceil(totalChars / 2),
   )
 }
 
@@ -222,7 +222,7 @@ type TranslationAttempt =
   | { status: 'retry' | 'defer'; reason: string }
 
 function classifyResponseStatus(
-  response: z.infer<typeof responseEnvelopeSchema>
+  response: z.infer<typeof responseEnvelopeSchema>,
 ): TranslationAttempt | undefined {
   if (
     response.status === 'incomplete' &&
@@ -236,14 +236,14 @@ function classifyResponseStatus(
         response.status === 'failed' && response.error?.code === 'server_error'
           ? 'retry'
           : 'defer',
-      reason: `response status ${response.status}: ${JSON.stringify({ error: response.error, incomplete_details: response.incomplete_details })}`
+      reason: `response status ${response.status}: ${JSON.stringify({ error: response.error, incomplete_details: response.incomplete_details })}`,
     }
   }
 }
 
 function parseTranslationResponse(
   body: unknown,
-  schema: z.ZodType<Record<string, string>>
+  schema: z.ZodType<Record<string, string>>,
 ): TranslationAttempt {
   const response = responseEnvelopeSchema.safeParse(body)
   if (!response.success) {
@@ -252,7 +252,7 @@ function parseTranslationResponse(
   const status = classifyResponseStatus(response.data)
   if (status) return status
   const content = response.data.output.flatMap((item) =>
-    item.type === 'message' ? item.content : []
+    item.type === 'message' ? item.content : [],
   )
   if (content.some((item) => item.type === 'refusal')) {
     return { status: 'defer', reason: 'the model refused the translation' }
@@ -265,7 +265,7 @@ function parseTranslationResponse(
 
 function parseTranslationOutput(
   text: string,
-  schema: z.ZodType<Record<string, string>>
+  schema: z.ZodType<Record<string, string>>,
 ): TranslationAttempt {
   let output: unknown
   try {
@@ -291,19 +291,19 @@ interface OpenAiTranslatorOptions extends PromptConfig {
 }
 
 export function createOpenAiTranslator(
-  options: OpenAiTranslatorOptions
+  options: OpenAiTranslatorOptions,
 ): TranslateBatch {
   const client = new OpenAI({
     apiKey: options.apiKey,
     fetch: options.fetchFn,
     timeout: options.requestTimeoutMs ?? defaultRequestTimeoutMs,
-    maxRetries: maxNetworkRetries
+    maxRetries: maxNetworkRetries,
   })
 
   async function requestTranslation(
     locale: OutputLocale,
     items: TranslationItem[],
-    schema: z.ZodType<Record<string, string>>
+    schema: z.ZodType<Record<string, string>>,
   ): Promise<TranslationAttempt> {
     const request = client.responses.create({
       model: options.model,
@@ -311,7 +311,7 @@ export function createOpenAiTranslator(
       store: false,
       text: { format: zodTextFormat(schema, 'translations') },
       instructions: buildSystemPrompt(locale, options),
-      input: JSON.stringify({ items })
+      input: JSON.stringify({ items }),
     })
     let body: unknown
     try {
@@ -324,7 +324,7 @@ export function createOpenAiTranslator(
     }
     const usage = usageEnvelopeSchema.safeParse(body)
     options.onUsage?.(
-      usage.success ? (usage.data.usage ?? undefined) : undefined
+      usage.success ? (usage.data.usage ?? undefined) : undefined,
     )
     if (!usage.success) {
       return { status: 'retry', reason: 'invalid token usage' }
@@ -335,7 +335,7 @@ export function createOpenAiTranslator(
   async function translateBatch(
     locale: OutputLocale,
     items: TranslationItem[],
-    splitDepth: number
+    splitDepth: number,
   ): Promise<Record<string, string>> {
     if (items.length === 0) return {}
     const schema = z
@@ -360,18 +360,18 @@ export function createOpenAiTranslator(
       }
       const settled = await Promise.allSettled(
         splitTruncatedBatch(items).map((chunk) =>
-          translateBatch(locale, chunk, splitDepth + 1)
-        )
+          translateBatch(locale, chunk, splitDepth + 1),
+        ),
       )
       return Object.fromEntries(
         settled.flatMap((result) => {
           if (result.status === 'rejected') throw result.reason
           return Object.entries(result.value)
-        })
+        }),
       )
     }
     console.warn(
-      `${locale.code}: deferring ${items.length} strings for retry: ${deferralReason}`
+      `${locale.code}: deferring ${items.length} strings for retry: ${deferralReason}`,
     )
     return {}
   }
@@ -390,7 +390,7 @@ export async function translateLocaleItems(
     | 'requestConcurrency'
     | 'maxTranslationRounds'
     | 'strictProtectedTokens'
-  >
+  >,
 ): Promise<Map<string, string>> {
   const results = new Map<string, string>()
   let remaining = [...items]
@@ -403,7 +403,7 @@ export async function translateLocaleItems(
     const chunks = chunkItems(
       remaining,
       config.maxItemsPerRequest,
-      config.maxSourceCharsPerRequest
+      config.maxSourceCharsPerRequest,
     )
     const responses = await mapWithConcurrency(
       chunks,
@@ -412,7 +412,7 @@ export async function translateLocaleItems(
         const requested = new Set(chunk.map((item) => item.id))
         const response = await translateBatch(locale, chunk)
         return Object.entries(response).filter(([id]) => requested.has(id))
-      }
+      },
     )
     const translated = new Map(responses.flat())
 
@@ -425,14 +425,14 @@ export async function translateLocaleItems(
           : value.trim().length === 0
             ? ['empty translation']
             : tokenErrors(item.source, value, {
-                strict: config.strictProtectedTokens
+                strict: config.strictProtectedTokens,
               })
       if (value !== undefined && errors.length === 0) {
         results.set(item.id, value)
       } else {
         failed.push({
           ...item,
-          retryNote: `A previous attempt was rejected (${errors.join('; ')}). Reproduce every "preserve" substring exactly as written.`
+          retryNote: `A previous attempt was rejected (${errors.join('; ')}). Reproduce every "preserve" substring exactly as written.`,
         })
       }
     }
@@ -445,7 +445,7 @@ export async function translateLocaleItems(
       .slice(0, 20)
       .join('\n')
     throw new Error(
-      `Translation into ${locale.code} failed for ${remaining.length} strings after ${config.maxTranslationRounds} attempts:\n${details}`
+      `Translation into ${locale.code} failed for ${remaining.length} strings after ${config.maxTranslationRounds} attempts:\n${details}`,
     )
   }
   return results

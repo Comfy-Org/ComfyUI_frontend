@@ -1,11 +1,7 @@
 import * as THREE from 'three'
 
 import { MeshModelAdapter } from '#/load3d/MeshModelAdapter'
-import {
-  fetchModelData,
-  isNotFoundError,
-  ModelTooLargeError
-} from '#/load3d/ModelAdapter'
+import { fetchModelData, isNotFoundError } from '#/load3d/ModelAdapter'
 import type { ModelLoadContext } from '#/load3d/ModelAdapter'
 import type { Load3dHost } from '#/load3d/interfaces'
 
@@ -26,7 +22,7 @@ export interface SubjectModel {
 
 function forEachVertex(
   object: THREE.Object3D,
-  visit: (vertex: THREE.Vector3) => void
+  visit: (vertex: THREE.Vector3) => void,
 ): void {
   const local = new THREE.Vector3()
   const vertex = new THREE.Vector3()
@@ -80,20 +76,20 @@ function createLoadContext(): ModelLoadContext {
     setOriginalModel: () => {},
     registerOriginalMaterial: () => {},
     standardMaterial: new THREE.MeshStandardMaterial(),
-    materialMode: 'original'
+    materialMode: 'original',
   }
 }
 
 export type SubjectModelLoad =
   | { status: 'loaded'; object: THREE.Object3D }
-  | { status: 'unsupported' | 'empty' | 'not-found' | 'too-large' }
+  | { status: 'unsupported' | 'empty' | 'not-found' }
   | { status: 'cancelled' }
   | { status: 'failed'; cause: unknown }
 
 export async function loadSubjectModel(
   host: Load3dHost,
   source: SubjectModelSource,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<SubjectModelLoad> {
   const adapter = new MeshModelAdapter()
   const supported: readonly string[] = adapter.extensions
@@ -115,14 +111,14 @@ export async function loadSubjectModel(
       createLoadContext(),
       path,
       source.filename,
-      fetchBytes
+      fetchBytes,
+      extension,
     )
     return result
       ? { status: 'loaded', object: result.object }
       : { status: 'empty' }
   } catch (cause) {
     if (signal?.aborted) return { status: 'cancelled' }
-    if (cause instanceof ModelTooLargeError) return { status: 'too-large' }
     if (isNotFoundError(cause)) return { status: 'not-found' }
     return { status: 'failed', cause }
   }

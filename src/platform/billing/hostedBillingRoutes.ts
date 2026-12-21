@@ -20,18 +20,18 @@ import type {
   BillingEntryInput,
   BillingEnvironment,
   BillingIntent,
-  ReturnTarget
+  ReturnTarget,
 } from '@comfyorg/billing-contract'
 import {
   buildBillingEntryUrl,
-  resolveReturnTarget
+  resolveReturnTarget,
 } from '@comfyorg/billing-contract'
 import type { DeployEnv } from '@comfyorg/shared-frontend-utils/telemetry'
+import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 
+import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import type { HostedBillingDestination } from '@/platform/billing/billingWeb'
 import { getBillingWebUrl } from '@/platform/billing/billingWeb'
-import { getComfyCloudBaseUrl } from '@/config/comfyApi'
-import { resolveDeployEnv } from '@comfyorg/telemetry/rumContext'
 
 export type HostedBillingRoute =
   | { readonly kind: 'billing_web'; readonly url: URL }
@@ -61,7 +61,7 @@ const BILLING_ENVIRONMENT_BY_DEPLOY_ENV: Readonly<
 > = {
   'prod-v2': 'production',
   'stg-v2': 'staging',
-  'test-v2': 'test'
+  'test-v2': 'test',
 }
 
 function hostnameOf(url: string): string | undefined {
@@ -80,7 +80,7 @@ function hostnameOf(url: string): string | undefined {
  * other unresolved environment rather than throwing through the caller.
  */
 export function hostBillingEnvironment(
-  cloudBaseUrl = getComfyCloudBaseUrl()
+  cloudBaseUrl = getComfyCloudBaseUrl(),
 ): BillingEnvironment | undefined {
   const hostname = hostnameOf(cloudBaseUrl)
   if (hostname === undefined) return undefined
@@ -107,7 +107,7 @@ export function hostedBillingRoute(
   intent: BillingIntent,
   fields: HostedBillingRouteFields = {},
   billingWebBase: URL | null = getBillingWebUrl(),
-  environment: BillingEnvironment | undefined = hostBillingEnvironment()
+  environment: BillingEnvironment | undefined = hostBillingEnvironment(),
 ): HostedBillingRoute {
   if (destination !== 'billing_web' || !billingWebBase) return PROVIDER
   if (!environment || !resolveReturnTarget(RETURN_TO, environment)) {
@@ -119,7 +119,7 @@ export function hostedBillingRoute(
     billingOrigin: billingWebBase,
     intent,
     product: PRODUCT,
-    returnTo: RETURN_TO
+    returnTo: RETURN_TO,
   })
   return entry.status === 'ok'
     ? { kind: 'billing_web', url: underBase(billingWebBase, entry.url) }

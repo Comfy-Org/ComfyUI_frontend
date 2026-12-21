@@ -1,18 +1,24 @@
+import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
+import type { UserCredential } from 'firebase/auth'
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
-import { isEmbeddedWebView } from '@comfyorg/account-core/webviewDetection'
-
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { confirmedCloudSignIn } from '@/platform/auth/session/cloudIdentityBoot'
 import { useSessionCookie } from '@/platform/auth/session/useSessionCookie'
+import {
+  needsWorkspaceAccountChoice,
+  resolveWorkspaceAccountChoice,
+} from '@/platform/auth/session/workspaceSignInHandoff'
 import { useSocialSignIn } from '@/platform/auth/social/useSocialSignIn'
+import { SSO_ENTRY_OPEN_QUERY } from '@/platform/auth/sso/ssoEntryQuery'
 import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
 import { useSsoRequiredInlineHost } from '@/platform/auth/sso/ssoRequiredInline'
-import { resolveSsoReturnTo } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { usePostAuthRedirect } from '@/platform/cloud/onboarding/composables/usePostAuthRedirect'
-import { SSO_ENTRY_OPEN_QUERY } from '@/platform/cloud/onboarding/sso/ssoEntryQuery'
-import { useAuthStore } from '@/stores/authStore'
+import { resolveSsoReturnTo } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 
 type AuthMode = 'social' | 'email' | 'sso'
 
@@ -26,45 +32,53 @@ export function useCloudAuthPage(options: {
   successSummary: string
   defaultRedirect: () => RouteLocationRaw
 }) {
+  const { t } = useI18n()
   const route = useRoute()
   const router = useRouter()
   const { flags } = useFeatureFlags()
   const { notice: ssoRequiredNotice } = useSsoRequiredInlineHost(
-    options.isNewUser ? 'cloud_signup' : 'cloud_login'
+    options.isNewUser ? 'cloud_signup' : 'cloud_login',
   )
   const authError = ref('')
   const authMode = ref<AuthMode>(
     flags.ssoEnabled && route.query.sso === SSO_ENTRY_OPEN_QUERY.sso
       ? 'sso'
-      : 'social'
+      : 'social',
   )
 
   const { onAuthSuccess: redirectAfterAuth } = usePostAuthRedirect({
     authError,
     successSummary: options.successSummary,
-    defaultRedirect: options.defaultRedirect
+    defaultRedirect: options.defaultRedirect,
   })
 
   /**
    * Firebase accepts an account an SSO organization holds; ingest refuses its
    * session. That account is signed out again and sent to SSO.
    */
-  async function onAuthSuccess() {
+  async function onAuthSuccess(credential: UserCredential) {
     if (flags.ssoEnabled && (await useSessionCookie().sessionRequiresSso())) {
       const authStore = useAuthStore()
       presentSsoRequired('firebase_sign_in', {
         email: authStore.userEmail ?? undefined,
-        returnTo: resolveSsoReturnTo(route, router)
+        returnTo: resolveSsoReturnTo(route, router),
       })
       await authStore.logout()
       return
+    }
+    if (needsWorkspaceAccountChoice()) {
+      if (!(await confirmedCloudSignIn(credential.user.uid))) {
+        authError.value = t('oauth.consent.sessionError')
+        return
+      }
+      resolveWorkspaceAccountChoice()
     }
     await redirectAfterAuth()
   }
 
   const social = useSocialSignIn({
     isNewUser: () => options.isNewUser,
-    onSignedIn: onAuthSuccess
+    onSignedIn: onAuthSuccess,
   })
 
   return {
@@ -91,6 +105,6 @@ export function useCloudAuthPage(options: {
     signInWithGithub: () => {
       authError.value = ''
       return social.signInWithGithub()
-    }
+    },
   }
 }

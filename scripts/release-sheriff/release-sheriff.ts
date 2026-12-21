@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { isGitHubLogin, isRecord, resolveReleaseSheriff } from './datadog.ts'
+
 export interface PullRequestSummary {
   number: number
   title: string
@@ -22,100 +24,36 @@ function warn(message: string) {
   process.stderr.write(`::warning::${message}\n`)
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-// Who the sheriff is, declared in a reviewed file in this repo rather than read
-// off the Datadog on-call rota: on-call pages for incidents and hands over
-// weekly, the sheriff shepherds releases. Details in docs/release-process.md.
 const SHERIFF_CONFIG_PATH = '.github/release-sheriff.json'
 
-// GitHub's own username rule: alphanumeric with single internal hyphens, 39
-// max. Syntax only — a well-formed login belonging to nobody still passes, and
-// is caught at run time by assigneeAccepted instead.
-const GITHUB_LOGIN = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/
-
-export interface SheriffConfig {
-  sheriff: string
-  backupReviewer: string
+export function loadBackupReviewer() {
+  const raw = readFileSync(
+    new URL(`../../${SHERIFF_CONFIG_PATH}`, import.meta.url),
+    'utf8',
+  )
+  const config: unknown = JSON.parse(raw)
+  const backup =
+    isRecord(config) && typeof config.backupReviewer === 'string'
+      ? config.backupReviewer.trim()
+      : undefined
+  if (!isGitHubLogin(backup)) {
+    throw new Error(`${SHERIFF_CONFIG_PATH} must name a valid backupReviewer.`)
+  }
+  return backup
 }
 
-export interface SheriffConfigParse {
-  config: SheriffConfig | null
-  error: string | null
-}
-
-// Returns an error rather than falling back to someone: an unreadable sheriff
-// declaration is a fault a human must fix, and assigning *somebody* while the
-// file is wrong is how the previous placeholder config survived for weeks.
-export function parseSheriffConfig(raw: string): SheriffConfigParse {
-  const invalid = (reason: string): SheriffConfigParse => ({
-    config: null,
-    error: `${SHERIFF_CONFIG_PATH} ${reason}.`
-  })
-
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    return invalid('is not valid JSON')
+export function selectBackupReviewer(
+  sheriff: string,
+  backup: string,
+  nextSheriff: string | undefined,
+) {
+  if (backup.toLowerCase() !== sheriff.toLowerCase()) return backup
+  if (nextSheriff && nextSheriff.toLowerCase() !== sheriff.toLowerCase()) {
+    return nextSheriff
   }
-  if (!isRecord(parsed) || Array.isArray(parsed)) {
-    return invalid('is not a JSON object')
-  }
-
-  const usable = (value: unknown): value is string =>
-    typeof value === 'string' && value.trim() !== ''
-  const { sheriff, backupReviewer } = parsed
-  if (!usable(sheriff)) return invalid('has no usable "sheriff" login')
-  if (!usable(backupReviewer)) {
-    return invalid('has no usable "backupReviewer" login')
-  }
-  for (const [field, login] of [
-    ['sheriff', sheriff.trim()],
-    ['backupReviewer', backupReviewer.trim()]
-  ] as const) {
-    if (!GITHUB_LOGIN.test(login)) {
-      return invalid(
-        `has no usable "${field}" login: "${login}" is not a GitHub username`
-      )
-    }
-  }
-  // GitHub rejects a self-review request, so a backup who is the sheriff leaves
-  // sheriff-authored backports with nobody asked to review, waiting forever on
-  // the approval backport-auto-merge.yaml gates the merge on. Fail the PR that
-  // writes it rather than discovering it on a stalled release.
-  if (sheriff.trim().toLowerCase() === backupReviewer.trim().toLowerCase()) {
-    return invalid(
-      'names the same login as both "sheriff" and "backupReviewer"'
-    )
-  }
-
-  return {
-    config: { sheriff: sheriff.trim(), backupReviewer: backupReviewer.trim() },
-    error: null
-  }
-}
-
-// Neither outcome assigns anyone; the two are separated only so the operator
-// reading Slack is told whether the file is absent or merely unreadable.
-export function loadSheriffConfig(): SheriffConfigParse {
-  let raw: string
-  try {
-    raw = readFileSync(
-      new URL(`../../${SHERIFF_CONFIG_PATH}`, import.meta.url),
-      'utf8'
-    )
-  } catch (cause) {
-    const code = (cause as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') return { config: null, error: null }
-    return {
-      config: null,
-      error: `${SHERIFF_CONFIG_PATH} could not be read (${code ?? 'unknown error'}).`
-    }
-  }
-  return parseSheriffConfig(raw)
+  throw new Error(
+    'Set a different backupReviewer or add a mapped next responder to the Datadog schedule.',
+  )
 }
 
 // The version number is required: a bare version-bump- prefix also matches
@@ -131,7 +69,7 @@ const BACKPORT_TITLE = '[backport'
 const AUTOMATION_AUTHORS = [
   'app/dependabot',
   'app/cloud-code-bot',
-  'comfy-pr-bot'
+  'comfy-pr-bot',
 ]
 
 export function isSheriffPr(pr: PullRequestSummary): boolean {
@@ -157,7 +95,7 @@ export interface SheriffAction {
 export function planActions(
   prs: PullRequestSummary[],
   sheriffLogin: string,
-  standby: string | null = null
+  standby: string | null = null,
 ): SheriffAction[] {
   const normalized = sheriffLogin.toLowerCase()
 
@@ -174,7 +112,7 @@ export function planActions(
       pr.reviewDecision !== 'APPROVED' &&
       pr.author?.login.toLowerCase() !== normalizedReviewer &&
       !pr.latestReviews.some(
-        (review) => review.author?.login.toLowerCase() === normalizedReviewer
+        (review) => review.author?.login.toLowerCase() === normalizedReviewer,
       )
 
     return assign || requestReview
@@ -202,7 +140,7 @@ function ghWithRetry(args: string[], retries = 3): string {
       if (attempt === retries) throw err
       const delayMs = 2000 * attempt
       warn(
-        `gh command failed (attempt ${attempt}/${retries}), retrying in ${delayMs}ms: ${String(err)}`
+        `gh command failed (attempt ${attempt}/${retries}), retrying in ${delayMs}ms: ${String(err)}`,
       )
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs)
     }
@@ -218,14 +156,14 @@ function ghPrList(selector: string[]): PullRequestSummary[] {
     'open',
     '--limit',
     String(QUERY_LIMIT),
-    '--json'
+    '--json',
   ]
   const prs = JSON.parse(
-    ghWithRetry([...fixed, PR_FIELDS, ...selector])
+    ghWithRetry([...fixed, PR_FIELDS, ...selector]),
   ) as PullRequestSummary[]
   if (prs.length === QUERY_LIMIT) {
     warn(
-      `Candidate query "${selector.join(' ')}" returned ${QUERY_LIMIT} results and may be truncated.`
+      `Candidate query "${selector.join(' ')}" returned ${QUERY_LIMIT} results and may be truncated.`,
     )
   }
   return prs
@@ -240,8 +178,8 @@ function collectCandidatePrs(): PullRequestSummary[] {
     ...ghPrList(['--search', 'backport in:title']),
     ...ghPrList(['--search', 'head:version-bump-']),
     ...AUTOMATION_AUTHORS.flatMap((author) =>
-      ghPrList(['--search', `author:${author}`])
-    )
+      ghPrList(['--search', `author:${author}`]),
+    ),
   ]
   const byNumber = new Map(found.map((pr) => [pr.number, pr]))
   return [...byNumber.values()]
@@ -284,7 +222,7 @@ function ghPost(path: string, field: string): boolean {
   try {
     ghWithRetry(
       ['api', '--method', 'POST', path, '-f', field, '--silent'],
-      MUTATION_ATTEMPTS
+      MUTATION_ATTEMPTS,
     )
     return true
   } catch {
@@ -302,7 +240,7 @@ export function assigneeAccepted(response: unknown, login: string): boolean {
     (assignee) =>
       isRecord(assignee) &&
       typeof assignee.login === 'string' &&
-      assignee.login.toLowerCase() === login.toLowerCase()
+      assignee.login.toLowerCase() === login.toLowerCase(),
   )
 }
 
@@ -313,8 +251,8 @@ function ghAssign(path: string, login: string): boolean {
     const response: unknown = JSON.parse(
       ghWithRetry(
         ['api', '--method', 'POST', path, '-f', `assignees[]=${login}`],
-        MUTATION_ATTEMPTS
-      )
+        MUTATION_ATTEMPTS,
+      ),
     )
     return assigneeAccepted(response, login)
   } catch {
@@ -325,7 +263,7 @@ function ghAssign(path: string, login: string): boolean {
 function assignSheriff(
   repo: string,
   { number }: SheriffAction,
-  sheriff: string
+  sheriff: string,
 ): boolean {
   const path = `repos/${repo}/issues/${number}/assignees`
   if (ghAssign(path, sheriff)) {
@@ -339,7 +277,7 @@ function assignSheriff(
 function requestReviewFrom(
   repo: string,
   { number }: SheriffAction,
-  reviewer: string
+  reviewer: string,
 ): boolean {
   const path = `repos/${repo}/pulls/${number}/requested_reviewers`
   if (ghPost(path, `reviewers[]=${reviewer}`)) {
@@ -358,17 +296,14 @@ export function reportUnhandled(unhandled: string[]) {
     'degraded',
     `${unhandled.join('; ')}. Cause not established: GitHub drops an assignee ` +
       'without push access and rejects a non-collaborator reviewer, but a ' +
-      'failed or unreadable API call is indistinguishable here.'
+      'failed or unreadable API call is indistinguishable here.',
   )
   process.exitCode = 1
 }
 
-// standby is `string`, not `string | null`: parseSheriffConfig has already
-// proven backupReviewer non-empty and distinct from the sheriff, so unlike the
-// old rotation lookup this one cannot come back empty-handed.
 export function runAssignment(repo: string, sheriff: string, standby: string) {
   const actions = planActions(collectCandidatePrs(), sheriff, standby)
-  summary(`### Release sheriff: \`${sheriff}\` (via ${SHERIFF_CONFIG_PATH})`)
+  summary(`### Release sheriff: \`${sheriff}\` (via Datadog)`)
   if (actions.length === 0) {
     summary('Nothing to do — every candidate PR already has an owner.')
     return
@@ -380,13 +315,13 @@ export function runAssignment(repo: string, sheriff: string, standby: string) {
     const failures: string[] = []
     if (action.assign && !assignSheriff(repo, action, sheriff)) {
       failures.push(
-        `#${action.number} is not confirmed assigned to \`${sheriff}\``
+        `#${action.number} is not confirmed assigned to \`${sheriff}\``,
       )
     }
     const reviewer = action.requestReview ? action.reviewer : null
     if (reviewer && !requestReviewFrom(repo, action, reviewer)) {
       failures.push(
-        `#${action.number} has no confirmed review request for \`${reviewer}\``
+        `#${action.number} has no confirmed review request for \`${reviewer}\``,
       )
     }
     return failures
@@ -394,25 +329,30 @@ export function runAssignment(repo: string, sheriff: string, standby: string) {
   reportUnhandled(unhandled)
 }
 
-function main() {
-  const repo = process.env.GH_REPO
-  if (!repo) throw new Error('GH_REPO is required')
-
-  const { config, error } = loadSheriffConfig()
-  // No fallback: there is no sensible person to guess at, and a bad
-  // declaration should not have reached main in the first place -- the unit
-  // suite parses the shipped file on every PR that touches it.
-  if (!config) {
-    const message = error ?? `${SHERIFF_CONFIG_PATH} is missing.`
-    warn(message)
+async function main() {
+  try {
+    const { sheriff, nextSheriff } = await resolveReleaseSheriff(process.env)
+    if (process.argv[2] === '--login') {
+      process.stdout.write(`${sheriff}\n`)
+      return
+    }
+    const repo = process.env.GH_REPO
+    if (!repo) throw new Error('GH_REPO is required.')
+    const backup = selectBackupReviewer(
+      sheriff,
+      loadBackupReviewer(),
+      nextSheriff,
+    )
+    runAssignment(repo, sheriff, backup)
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Release sheriff lookup failed.'
+    warn(singleLine(message))
     output('degraded', message)
     process.exitCode = 1
-    return
   }
-
-  runAssignment(repo, config.sheriff, config.backupReviewer)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  main()
+  await main()
 }

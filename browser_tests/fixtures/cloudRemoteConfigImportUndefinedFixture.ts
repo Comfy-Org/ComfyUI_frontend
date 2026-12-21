@@ -1,9 +1,7 @@
-import { mergeTests } from '@playwright/test'
-
 import { REPORTED_ERROR_PREFIX } from '@comfyorg/shared-frontend-utils/telemetry'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { mergeTests } from '@playwright/test'
 
 const CLOUD_REMOTE_CONFIG_CHUNK =
   /\/assets\/cloudRemoteConfig-[\w-]+\.js(?:\?.*)?$/
@@ -22,7 +20,7 @@ const failedCloudRemoteConfigImportTest = base.extend<{
     async ({ page }, use) => {
       const failure: FailedCloudRemoteConfigImport = {
         requests: 0,
-        reports: []
+        reports: [],
       }
       page.on('console', (message) => {
         if (message.type() !== 'error') return
@@ -35,11 +33,11 @@ const failedCloudRemoteConfigImportTest = base.extend<{
       })
       await use(failure)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 export const cloudRemoteConfigImportUndefinedTest = mergeTests(
   agentTest,
-  failedCloudRemoteConfigImportTest
+  failedCloudRemoteConfigImportTest,
 )

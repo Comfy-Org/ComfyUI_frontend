@@ -10,7 +10,7 @@ import { HDRIManager } from './HDRIManager'
 
 const { mockFromEquirectangular, mockDisposePMREM } = vi.hoisted(() => ({
   mockFromEquirectangular: vi.fn(),
-  mockDisposePMREM: vi.fn()
+  mockDisposePMREM: vi.fn(),
 }))
 
 vi.mock(import('three'), { spy: true })
@@ -20,7 +20,7 @@ beforeEach(() => {
     return fromPartial<THREE.PMREMGenerator>({
       compileEquirectangularShader: vi.fn(),
       fromEquirectangular: mockFromEquirectangular,
-      dispose: mockDisposePMREM
+      dispose: mockDisposePMREM,
     })
   })
 })
@@ -31,7 +31,7 @@ vi.mock(import('three/examples/jsm/loaders/EXRLoader'), () => {
       _url: string,
       resolve: (t: THREE.Texture) => void,
       _onProgress: undefined,
-      _reject: (e: unknown) => void
+      _reject: (e: unknown) => void,
     ) {
       resolve(new THREE.DataTexture(new Uint8Array(4), 1, 1))
     }
@@ -45,7 +45,7 @@ vi.mock(import('three/examples/jsm/loaders/RGBELoader'), () => {
       _url: string,
       resolve: (t: THREE.Texture) => void,
       _onProgress: undefined,
-      _reject: (e: unknown) => void
+      _reject: (e: unknown) => void,
     ) {
       resolve(new THREE.DataTexture(new Uint8Array(4), 1, 1))
     }
@@ -57,7 +57,7 @@ function makeMockEventManager() {
   return {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
-    emitEvent: vi.fn()
+    emitEvent: vi.fn(),
   }
 }
 
@@ -72,14 +72,14 @@ describe('HDRIManager', () => {
 
     mockFromEquirectangular.mockReturnValue({
       texture: new THREE.Texture(),
-      dispose: vi.fn()
+      dispose: vi.fn(),
     })
 
     manager = new HDRIManager(
       scene,
       fromAny<THREE.WebGLRenderer, unknown>({}),
       createRendererViewState(),
-      eventManager
+      eventManager,
     )
   })
 
@@ -96,7 +96,7 @@ describe('HDRIManager', () => {
       { url: 'http://example.com/env.exr', exr: 1, hdr: 0 },
       { url: 'http://example.com/env.hdr', exr: 0, hdr: 1 },
       { url: '/api/view?filename=env.exr&type=input', exr: 1, hdr: 0 },
-      { url: '/api/view?filename=env.HDR&rand=0.5', exr: 0, hdr: 1 }
+      { url: '/api/view?filename=env.HDR&rand=0.5', exr: 0, hdr: 1 },
     ])(
       'picks the loader for $url by its file extension',
       async ({ url, exr, hdr }) => {
@@ -107,9 +107,9 @@ describe('HDRIManager', () => {
 
         expect({
           exr: exrLoad.mock.calls.length,
-          hdr: hdrLoad.mock.calls.length
+          hdr: hdrLoad.mock.calls.length,
         }).toEqual({ exr, hdr })
-      }
+      },
     )
 
     it('applies to scene immediately when already enabled', async () => {
@@ -148,7 +148,7 @@ describe('HDRIManager', () => {
       expect(scene.environment).not.toBeNull()
       expect(eventManager.emitEvent).toHaveBeenCalledWith('hdriChange', {
         enabled: true,
-        showAsBackground: false
+        showAsBackground: false,
       })
     })
 
@@ -161,7 +161,7 @@ describe('HDRIManager', () => {
       expect(scene.environment).toBeNull()
       expect(eventManager.emitEvent).toHaveBeenLastCalledWith('hdriChange', {
         enabled: false,
-        showAsBackground: false
+        showAsBackground: false,
       })
     })
   })

@@ -1,33 +1,34 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useFullscreen, usePointerSwipe } from '@vueuse/core'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import CurrentUserButton from '@/platform/account/components/CurrentUserButton.vue'
 import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
-import CurrentUserButton from '@/components/topbar/CurrentUserButton.vue'
-import Button from '@comfyorg/design-system/button/Button'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import MenuRadioGroup from '@comfyorg/design-system/menu/MenuRadioGroup'
-import { useCurrentUser } from '@/composables/auth/useCurrentUser'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { APP_MODE_FEEDBACK_FORM_URL } from '@/platform/surveys/appModeFeedback'
+import { useThemeService } from '@/platform/theme/themeService'
+import { useThemeStore } from '@/platform/theme/themeStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import LinearControls from '@/renderer/extensions/linearMode/LinearControls.vue'
 import LinearPreview from '@/renderer/extensions/linearMode/LinearPreview.vue'
 import MobileError from '@/renderer/extensions/linearMode/MobileError.vue'
-import { useThemeService } from '@/platform/theme/themeService'
-import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-import { useQueueStore } from '@/stores/queueStore'
-import { useMenuItemStore } from '@/stores/menuItemStore'
-import { useThemeStore } from '@/platform/theme/themeStore'
-import { cn } from '@comfyorg/tailwind-utils'
+import { isSeparatorVisible, useMenuItemStore } from '@/stores/menuItemStore'
 
 const tabs = [
   ['linearMode.mobileControls', 'icon-[lucide--play]', 'control'],
   ['nodeHelpPage.outputs', 'icon-[comfy--image-ai-edit]', 'preview'],
-  ['sideToolbar.assets', 'icon-[lucide--images]', 'output']
+  ['sideToolbar.assets', 'icon-[lucide--images]', 'output'],
 ]
 
 const canvasStore = useCanvasStore()
@@ -41,7 +42,7 @@ const queueStore = useQueueStore()
 const workflowService = useWorkflowService()
 const workflowStore = useWorkflowStore()
 const { toggle: toggleFullscreen } = useFullscreen(undefined, {
-  autoExit: true
+  autoExit: true,
 })
 
 const activeIndex = ref(1)
@@ -59,7 +60,7 @@ const { distanceX, isSwiping } = usePointerSwipe(sliderPaneRef, {
     if (distanceX.value < 0)
       activeIndex.value = Math.max(activeIndex.value - 1, 0)
     else activeIndex.value = Math.min(activeIndex.value + 1, tabs.length - 1)
-  }
+  },
 })
 
 const translate = computed(() => {
@@ -82,8 +83,8 @@ const workflowOptions = computed(() =>
     label: workflow.filename,
     icon: workflow.activeState?.extra?.linearMode
       ? 'icon-[lucide--panels-top-left]'
-      : undefined
-  }))
+      : undefined,
+  })),
 )
 const activeWorkflowPath = computed({
   get: () => workflowStore.activeWorkflow?.path ?? '',
@@ -91,28 +92,39 @@ const activeWorkflowPath = computed({
     const workflow = workflowStore.getWorkflowByPath(path)
     if (workflow)
       void workflowService.openWorkflow(workflow, { initiator: 'user' })
+  },
+})
+
+const fileMenuItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = [
+    commandIdToMenuItem('Comfy.RenameWorkflow'),
+    commandIdToMenuItem('Comfy.DuplicateWorkflow'),
+    { separator: true },
+    commandIdToMenuItem('Comfy.SaveWorkflow'),
+    commandIdToMenuItem('Comfy.SaveWorkflowAs'),
+    { separator: true },
+    commandIdToMenuItem('Comfy.ExportWorkflow'),
+    commandIdToMenuItem('Comfy.ExportWorkflowAPI'),
+  ]
+  for (const item of items) {
+    if (item.separator) {
+      item.visible = () =>
+        !useProjectsStore().available || isSeparatorVisible(items, item)
+    }
   }
+  return items
 })
 
 const menuEntries = computed<MenuItem[]>(() => [
   {
     ...commandIdToMenuItem('Comfy.BrowseTemplates'),
     label: t('sideToolbar.templates'),
-    icon: 'icon-[comfy--template]'
+    icon: 'icon-[comfy--template]',
   },
   { separator: true },
   {
     label: t('icon.file'),
-    items: [
-      commandIdToMenuItem('Comfy.RenameWorkflow'),
-      commandIdToMenuItem('Comfy.DuplicateWorkflow'),
-      { separator: true },
-      commandIdToMenuItem('Comfy.SaveWorkflow'),
-      commandIdToMenuItem('Comfy.SaveWorkflowAs'),
-      { separator: true },
-      commandIdToMenuItem('Comfy.ExportWorkflow'),
-      commandIdToMenuItem('Comfy.ExportWorkflowAPI')
-    ]
+    items: fileMenuItems.value,
   },
   {
     label: t('g.edit'),
@@ -122,14 +134,14 @@ const menuEntries = computed<MenuItem[]>(() => [
       { separator: true },
       commandIdToMenuItem('Comfy.RefreshNodeDefinitions'),
       commandIdToMenuItem('Comfy.Memory.UnloadModels'),
-      commandIdToMenuItem('Comfy.Memory.UnloadModelsAndExecutionCache')
-    ]
+      commandIdToMenuItem('Comfy.Memory.UnloadModelsAndExecutionCache'),
+    ],
   },
   {
     label: t('linearMode.enterNodeGraph'),
     icon: 'icon-[comfy--workflow]',
     badge: t('contextMenu.new'),
-    command: () => (canvasStore.linearMode = false)
+    command: () => (canvasStore.linearMode = false),
   },
   { separator: true },
   {
@@ -138,25 +150,25 @@ const menuEntries = computed<MenuItem[]>(() => [
       label: palette.name,
       icon:
         themeStore.activePresetId === palette.id ? 'icon-[lucide--check]' : '',
-      command: () => themeService.setActiveTheme(palette.id)
-    }))
+      command: () => themeService.setActiveTheme(palette.id),
+    })),
   },
   { separator: true },
   {
     ...commandIdToMenuItem('Comfy.ShowSettingsDialog'),
-    label: t('menu.settings')
+    label: t('menu.settings'),
   },
   {
     label: t('linearMode.giveFeedback'),
     icon: 'icon-[lucide--megaphone] size-4',
     command: () =>
-      window.open(APP_MODE_FEEDBACK_FORM_URL, '_blank', 'noopener,noreferrer')
+      window.open(APP_MODE_FEEDBACK_FORM_URL, '_blank', 'noopener,noreferrer'),
   },
   {
     label: t('menu.fullscreen'),
     icon: 'icon-[lucide--fullscreen]',
-    command: toggleFullscreen
-  }
+    command: toggleFullscreen,
+  },
 ])
 </script>
 <template>

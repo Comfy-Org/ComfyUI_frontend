@@ -33,21 +33,21 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0, 0),
       camera,
       [handle],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBe('yaw')
   })
 
   it('picks a handle within the screen-space tolerance on a near miss', () => {
     const handle = makeHandle('pitch', new THREE.Vector3(0, 0, 0))
-    // ~10px off centre: outside the 0.08-radius sphere but inside tolerance.
+    // ~10px off center: outside the 0.08-radius sphere but inside tolerance.
     const nearMissNdc = new THREE.Vector2(10 / (CANVAS.clientWidth / 2), 0)
     const picked = pickHandleAtPointer(
       raycaster,
       nearMissNdc,
       camera,
       [handle],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBe('pitch')
   })
@@ -59,14 +59,14 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0.5, 0.5),
       camera,
       [handle],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBeNull()
   })
 
   it('prefers the nearest handle when several are within tolerance', () => {
     // The pointer misses both spheres (no direct raycast hit) but sits inside
-    // the screen-space tolerance of each centre; the nearer centre wins.
+    // the screen-space tolerance of each center; the nearer center wins.
     const near = makeHandle('yaw', new THREE.Vector3(0.05, 0, 5))
     const far = makeHandle('pitch', new THREE.Vector3(-0.05, 0, 5))
     const picked = pickHandleAtPointer(
@@ -74,7 +74,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0.01, -0.04),
       camera,
       [far, near],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBe('yaw')
   })
@@ -86,7 +86,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0, 0),
       camera,
       [behind],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBeNull()
   })
@@ -97,7 +97,7 @@ describe('pickHandleAtPointer', () => {
       new THREE.Vector2(0, 0),
       camera,
       [],
-      CANVAS
+      CANVAS,
     )
     expect(picked).toBeNull()
   })

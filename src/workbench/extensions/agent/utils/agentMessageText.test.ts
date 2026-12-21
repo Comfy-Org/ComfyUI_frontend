@@ -9,13 +9,13 @@ describe('readable agent message', () => {
         text: 'Compare  with .',
         workflowReferences: [
           { id: 'a', name: 'Portrait', textOffset: 8 },
-          { id: 'b', name: 'Landscape', textOffset: 14 }
+          { id: 'b', name: 'Landscape', textOffset: 14 },
         ],
         tags: ['KSampler #12'],
-        attachments: [{ name: 'reference.png' }, { name: 'notes.txt' }]
-      })
+        attachments: [{ name: 'reference.png' }, { name: 'notes.txt' }],
+      }),
     ).toBe(
-      'Compare @[Workflow: Portrait] with @[Workflow: Landscape].\n@[Node: KSampler #12]\n@[Image: reference.png]\n@[File: notes.txt]'
+      'Compare @[Workflow: Portrait] with @[Workflow: Landscape].\n@[Node: KSampler #12]\n@[Image: reference.png]\n@[File: notes.txt]',
     )
   })
 
@@ -31,8 +31,8 @@ describe('readable agent message', () => {
     expect(
       agentMessageText({
         text: 'upscale this',
-        attachments: [{ name: bareDigest, ref: bareDigest, kind: 'image' }]
-      })
+        attachments: [{ name: bareDigest, ref: bareDigest, kind: 'image' }],
+      }),
     ).toBe(`upscale this\n@[Image: ${bareDigest}]`)
   })
 
@@ -42,17 +42,17 @@ describe('readable agent message', () => {
       agentMessageText({
         text,
         tags: ['KSampler #12'],
-        attachments: [{ name: 'reference.png' }]
-      })
+        attachments: [{ name: 'reference.png' }],
+      }),
     ).toBe(text)
   })
 
   it('copies context-only messages and preserves ordinary prompt whitespace', () => {
     expect(agentMessageText({ text: '', tags: ['Load Image #2'] })).toBe(
-      '@[Node: Load Image #2]'
+      '@[Node: Load Image #2]',
     )
     expect(agentMessageText({ text: '  first\nsecond  ' })).toBe(
-      '  first\nsecond  '
+      '  first\nsecond  ',
     )
   })
 })

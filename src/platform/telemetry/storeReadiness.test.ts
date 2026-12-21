@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   markStoresPending,
   markStoresReady,
-  whenStoresReady
+  whenStoresReady,
 } from './storeReadiness'
 
 afterEach(() => {

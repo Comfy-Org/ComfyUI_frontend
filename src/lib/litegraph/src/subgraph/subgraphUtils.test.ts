@@ -1,20 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   LGraph,
   LGraphNode,
   findUsedSubgraphIds,
-  getDirectSubgraphIds
+  getDirectSubgraphIds,
 } from '@/lib/litegraph/src/litegraph'
-import type { UUID } from '@/lib/litegraph/src/litegraph'
+import type {
+  Subgraph,
+  SubgraphNode,
+  UUID,
+} from '@/lib/litegraph/src/litegraph'
 import { useLinkStore } from '@/stores/linkStore'
 
-import { reorderSubgraphInputs, reorderSubgraphOutputs } from './subgraphUtils'
 import {
   createTestSubgraph,
   createTestSubgraphNode,
-  resetSubgraphFixtureState
+  resetSubgraphFixtureState,
 } from './__fixtures__/subgraphHelpers'
+import type { SubgraphInput } from './SubgraphInput'
+import { reorderSubgraphInputs, reorderSubgraphOutputs } from './subgraphUtils'
 
 describe('subgraphUtils', () => {
   beforeEach(() => {
@@ -27,8 +32,8 @@ describe('subgraphUtils', () => {
         inputs: [
           { name: 'first', type: 'STRING' },
           { name: 'second', type: 'INT' },
-          { name: 'third', type: 'FLOAT' }
-        ]
+          { name: 'third', type: 'FLOAT' },
+        ],
       })
       const interior = new LGraphNode('Interior')
       interior.addInput('in', 'FLOAT')
@@ -52,13 +57,13 @@ describe('subgraphUtils', () => {
         linkedHost: linkedHost.inputs.map(({ name }) => name),
         otherHost: otherHost.inputs.map(({ name }) => name),
         innerOriginSlot: innerLink?.origin_slot,
-        outerTargetSlot: outerLink?.target_slot
+        outerTargetSlot: outerLink?.target_slot,
       }).toEqual({
         subgraph: order,
         linkedHost: order,
         otherHost: order,
         innerOriginSlot: 0,
-        outerTargetSlot: 0
+        outerTargetSlot: 0,
       })
     })
 
@@ -66,8 +71,8 @@ describe('subgraphUtils', () => {
       const subgraph = createTestSubgraph({
         inputs: [
           { name: 'first', type: 'STRING' },
-          { name: 'second', type: 'STRING' }
-        ]
+          { name: 'second', type: 'STRING' },
+        ],
       })
       const host = createTestSubgraphNode(subgraph)
       host.inputs.pop()
@@ -77,7 +82,7 @@ describe('subgraphUtils', () => {
       expect(host.inputs.map(({ name }) => name)).toEqual(['first'])
       expect(console.error).toHaveBeenCalledWith(
         'followSubgraphInputOrder: host inputs differ',
-        { hostInputs: 1, subgraphInputs: 2 }
+        { hostInputs: 1, subgraphInputs: 2 },
       )
     })
 
@@ -86,8 +91,8 @@ describe('subgraphUtils', () => {
       const subgraph = createTestSubgraph({
         inputs: [
           { name: 'first', type: 'STRING' },
-          { name: 'second', type: 'STRING' }
-        ]
+          { name: 'second', type: 'STRING' },
+        ],
       })
       const host = createTestSubgraphNode(subgraph)
       graph.add(host)
@@ -97,7 +102,7 @@ describe('subgraphUtils', () => {
       const link = source.connect(0, host, 0)!
       vi.spyOn(useLinkStore(), 'updateEndpoints').mockReturnValue({
         ok: false,
-        error: { code: 'occupied-target', message: 'Target is occupied' }
+        error: { code: 'occupied-target', message: 'Target is occupied' },
       })
       const invalidatePromotedViews = vi.spyOn(host, 'invalidatePromotedViews')
 
@@ -112,16 +117,102 @@ describe('subgraphUtils', () => {
       const subgraph = createTestSubgraph({
         inputs: [
           { name: 'first', type: 'STRING' },
-          { name: 'second', type: 'STRING' }
-        ]
+          { name: 'second', type: 'STRING' },
+        ],
       })
       const host = createTestSubgraphNode(subgraph)
 
       expect(reorderSubgraphInputs(subgraph, [1, 1])).toBe(false)
       expect({
         subgraph: subgraph.inputs.map(({ name }) => name),
-        host: host.inputs.map(({ name }) => name)
+        host: host.inputs.map(({ name }) => name),
       }).toEqual({ subgraph: ['first', 'second'], host: ['first', 'second'] })
+    })
+  })
+
+  describe('widgetless-first input order', () => {
+    function connectWidget(subgraph: Subgraph, input: SubgraphInput) {
+      const interior = new LGraphNode(`Interior ${input.name}`)
+      const slot = interior.addInput('text', 'STRING')
+      slot.widget = {
+        name: interior.addWidget('text', 'text', '', () => {}).name,
+      }
+      subgraph.add(interior)
+      const link = input.connect(slot, interior)
+      assert.exists(link)
+      return link
+    }
+
+    function createSubgraphWithWidgetInputs() {
+      const subgraph = createTestSubgraph({
+        inputs: ['image', 'seed', 'mask', 'steps'].map((name) => ({
+          name,
+          type: 'STRING',
+        })),
+      })
+      const [image, seed, mask, steps] = subgraph.inputs
+      connectWidget(subgraph, seed)
+      const stepsLink = connectWidget(subgraph, steps)
+      const host = createTestSubgraphNode(subgraph)
+      subgraph.rootGraph.add(host)
+      return { subgraph, host, image, mask, steps, stepsLink }
+    }
+
+    function orders(subgraph: Subgraph, host: SubgraphNode) {
+      return {
+        subgraph: subgraph.inputs.map(({ name }) => name),
+        host: host.inputs.map(({ name }) => name),
+      }
+    }
+
+    it('moves an input that gains a widget to the end of the widget inputs', () => {
+      const { subgraph, host, image } = createSubgraphWithWidgetInputs()
+      const source = new LGraphNode('Source')
+      source.addOutput('out', 'STRING')
+      subgraph.rootGraph.add(source)
+      const outerLink = source.connect(0, host, 0)
+
+      connectWidget(subgraph, image)
+
+      const order = ['mask', 'seed', 'steps', 'image']
+      expect(orders(subgraph, host)).toEqual({ subgraph: order, host: order })
+      expect(outerLink?.target_slot).toBe(3)
+    })
+
+    it('moves an input that loses its widget to the end of the widgetless inputs', () => {
+      const { subgraph, host, stepsLink } = createSubgraphWithWidgetInputs()
+
+      subgraph.removeLink(stepsLink.id)
+
+      const order = ['image', 'mask', 'steps', 'seed']
+      expect(orders(subgraph, host)).toEqual({ subgraph: order, host: order })
+    })
+
+    it('keeps each kind of input in the requested order when a reorder mixes them', () => {
+      const { subgraph, host } = createSubgraphWithWidgetInputs()
+
+      reorderSubgraphInputs(subgraph, [3, 1, 2, 0])
+
+      const order = ['mask', 'image', 'steps', 'seed']
+      expect(orders(subgraph, host)).toEqual({ subgraph: order, host: order })
+    })
+
+    it('adds a new unconnected input before the widget inputs', () => {
+      const { subgraph, host } = createSubgraphWithWidgetInputs()
+
+      subgraph.addInput('latent', 'LATENT')
+
+      const order = ['image', 'mask', 'latent', 'seed', 'steps']
+      expect(orders(subgraph, host)).toEqual({ subgraph: order, host: order })
+    })
+
+    it('removes a widget input that follows another widget input', () => {
+      const { subgraph, host, steps } = createSubgraphWithWidgetInputs()
+
+      subgraph.removeInput(steps)
+
+      const order = ['image', 'mask', 'seed']
+      expect(orders(subgraph, host)).toEqual({ subgraph: order, host: order })
     })
   })
 
@@ -131,8 +222,8 @@ describe('subgraphUtils', () => {
         outputs: [
           { name: 'image', type: 'IMAGE' },
           { name: 'mask', type: 'MASK' },
-          { name: 'count', type: 'INT' }
-        ]
+          { name: 'count', type: 'INT' },
+        ],
       })
       const interior = new LGraphNode('Interior')
       interior.addOutput('image', 'IMAGE')
@@ -140,7 +231,7 @@ describe('subgraphUtils', () => {
       interior.addOutput('count', 'INT')
       subgraph.add(interior)
       const innerLinks = subgraph.outputs.map((output, slot) =>
-        output.connect(interior.outputs[slot], interior)
+        output.connect(interior.outputs[slot], interior),
       )
       const graph = subgraph.rootGraph
       const linkedHost = createTestSubgraphNode(subgraph)
@@ -162,13 +253,13 @@ describe('subgraphUtils', () => {
         linkedHost: linkedHost.outputs.map(({ name }) => name),
         otherHost: otherHost.outputs.map(({ name }) => name),
         innerTargetSlots: innerLinks.map((link) => link?.target_slot),
-        outerOriginSlots: [maskLink?.origin_slot, countLink?.origin_slot]
+        outerOriginSlots: [maskLink?.origin_slot, countLink?.origin_slot],
       }).toEqual({
         subgraph: order,
         linkedHost: order,
         otherHost: order,
         innerTargetSlots: [1, 2, 0],
-        outerOriginSlots: [2, 0]
+        outerOriginSlots: [2, 0],
       })
     })
 
@@ -176,15 +267,15 @@ describe('subgraphUtils', () => {
       const subgraph = createTestSubgraph({
         outputs: [
           { name: 'image', type: 'IMAGE' },
-          { name: 'mask', type: 'MASK' }
-        ]
+          { name: 'mask', type: 'MASK' },
+        ],
       })
       const host = createTestSubgraphNode(subgraph)
 
       expect(reorderSubgraphOutputs(subgraph, [0])).toBe(false)
       expect({
         subgraph: subgraph.outputs.map(({ name }) => name),
-        host: host.outputs.map(({ name }) => name)
+        host: host.outputs.map(({ name }) => name),
       }).toEqual({ subgraph: ['image', 'mask'], host: ['image', 'mask'] })
     })
   })
@@ -263,7 +354,7 @@ describe('subgraphUtils', () => {
 
       const registry = new Map<UUID, LGraph>([
         [subgraph1.id, subgraph1],
-        [subgraph2.id, subgraph2]
+        [subgraph2.id, subgraph2],
       ])
 
       const result = findUsedSubgraphIds(rootGraph, registry)

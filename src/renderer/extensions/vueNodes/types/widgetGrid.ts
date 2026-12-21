@@ -1,11 +1,10 @@
-import type { Component } from 'vue'
-
 import type { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetSizing } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type { Component } from 'vue'
 
 export interface WidgetSlotMetadata {
   index: number
@@ -27,7 +26,6 @@ export interface WidgetGridItem {
   spec?: InputSpecV2
   visible: boolean
   vueComponent?: Component
-  inputRole?: 'socket' | 'autogrowGroup'
   handleContextMenu?: (e: PointerEvent) => void
   hasError?: boolean
   readonly sizing?: WidgetSizing

@@ -8,10 +8,10 @@ export const tabsListVariants = cva({
       default: '',
       bordered: 'gap-1 border-b',
       panel: 'border-b border-solid bg-transparent py-2',
-      flush: 'gap-0'
-    }
+      flush: 'gap-0',
+    },
   },
-  defaultVariants: { variant: 'default' }
+  defaultVariants: { variant: 'default' },
 })
 
 export const tabsTriggerVariants = cva({
@@ -21,10 +21,10 @@ export const tabsTriggerVariants = cva({
       default: '',
       panel: 'm-1 mx-2 p-3',
       flush:
-        'h-auto rounded-none px-4 py-2 font-medium data-[state=active]:bg-transparent'
-    }
+        'h-auto rounded-none px-4 py-2 font-medium data-[state=active]:bg-transparent',
+    },
   },
-  defaultVariants: { variant: 'default' }
+  defaultVariants: { variant: 'default' },
 })
 
 export type TabsListVariants = VariantProps<typeof tabsListVariants>
