@@ -22,7 +22,7 @@ hover, selected or disabled shades of a handful of colors.
 ## Decision
 
 A palette is the only thing that changes the theme. Its `colors.theme` accepts
-19 values. Ten are the core a theme author should set:
+a small set of values. Ten are the core a theme author should set:
 
 | Group    | Tokens                                               |
 | -------- | ---------------------------------------------------- |
@@ -38,6 +38,8 @@ The others fall back when a palette leaves them out:
 | `popover`              | `background`       |
 | `input`                | `accent`           |
 | `ring`                 | `muted-foreground` |
+| `control`              | the base theme     |
+| `control-foreground`   | the base theme     |
 | `node`                 | `card`             |
 | `node-foreground`      | `muted-foreground` |
 | `node-header`          | `secondary`        |
@@ -65,6 +67,9 @@ nodes sit on the canvas and need their own contrast.
 - Interaction states use a core token with opacity (`secondary/80`,
   `primary/90`, `border/50`) or `accent` and `muted`. They do not get tokens of
   their own.
+- `control` and `control-foreground` are the track and knob of a switch that is
+  off. The knob is `foreground` in dark themes and `background` in light ones,
+  so it reads on both.
 - `error` and `danger-*` fold into `destructive`.
 - Shadows come from one scale. Tailwind's `shadow-2xs` to `shadow-2xl` and
   `drop-shadow-xs` to `drop-shadow-lg` all draw in `shadow-color`, so a

@@ -54,6 +54,8 @@
   --ring: var(--muted-foreground);
   --popover: var(--background);
   --input: var(--accent);
+  --control: color-mix(in oklab, var(--foreground) 20%, transparent);
+  --control-foreground: var(--foreground);
 
   --warning: var(--color-gold-600);
   --success: var(--color-jade-600);
@@ -78,6 +80,8 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-control: var(--control);
+  --color-control-foreground: var(--control-foreground);
   --color-ring: var(--ring);
   --color-warning: var(--warning);
   --color-success: var(--success);

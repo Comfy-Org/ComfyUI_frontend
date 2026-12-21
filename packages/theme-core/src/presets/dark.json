@@ -77,6 +77,8 @@
       "accent": "#313235",
       "destructive": "#b33a3a",
       "border": "#494a50",
+      "control": "color-mix(in oklab, var(--foreground) 20%, transparent)",
+      "control-foreground": "var(--foreground)",
       "node-foreground": "#a0a0a0",
       "node-header": "#202121",
       "node-border": "#55565e",

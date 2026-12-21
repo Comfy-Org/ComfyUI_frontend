@@ -112,6 +112,8 @@ export const themeSchema = z
     destructive: z.string(),
     border: z.string(),
     input: z.string(),
+    control: z.string(),
+    ['control-foreground']: z.string(),
     ring: z.string(),
     node: z.string(),
     ['node-foreground']: z.string(),
