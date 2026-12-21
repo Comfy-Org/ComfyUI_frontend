@@ -15,6 +15,7 @@ test.beforeEach(async ({ comfyPage }) => {
     const node = window.app?.graph.getNodeById(id)
     if (!canvas || !node) throw new Error('Load Checkpoint (node 4) is missing')
     const handle = document.createElement('div')
+    handle.setAttribute('aria-label', 'drag-handle')
     node.addDOMWidget('drag-handle', 'preview', handle, {
       serialize: false,
       getMinHeight: () => 60,
