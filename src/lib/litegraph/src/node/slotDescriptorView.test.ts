@@ -188,6 +188,33 @@ describe('slot identity', () => {
     ).toEqual(['first', 'last', 'second'])
   })
 
+  it('keeps holes when a sparse array replaces the inputs', () => {
+    const node = new LGraphNode('Node')
+    node.addInput('replaced', 'INT')
+    const kept = new LGraphNode('Source').addInput('kept', 'FLOAT')
+    const sparse: INodeInputSlot[] = []
+    sparse[1] = kept
+
+    node.inputs = sparse
+
+    expect(node.inputs).toHaveLength(2)
+    expect(0 in node.inputs).toBe(false)
+    expect(node.inputs[1].name).toBe('kept')
+  })
+
+  it('keeps holes when a sparse outputs view is reassigned to itself', () => {
+    const node = new LGraphNode('Node')
+    node.addOutput('removed', 'INT')
+    const kept = node.addOutput('kept', 'FLOAT')
+    delete node.outputs[0]
+
+    node.outputs = node.outputs
+
+    expect(node.outputs).toHaveLength(2)
+    expect(0 in node.outputs).toBe(false)
+    expect(node.outputs[1]).toBe(kept)
+  })
+
   it('projects indexed reflection and rejects pinning a projected value', () => {
     const node = new LGraphNode('Node')
     const input = node.addInput('input', 'INT')
