@@ -1,5 +1,5 @@
-import { computed } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { computed } from 'vue'
 
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
