@@ -4,7 +4,10 @@ import {
   zAgentSkillListResponse,
 } from '@comfyorg/ingest-types/zod'
 
-import { parseErrorResponse } from '@/platform/remote/comfyui/errors'
+import {
+  parseErrorResponse,
+  UNKNOWN_ERROR_CODE,
+} from '@/platform/remote/comfyui/errors'
 import type {
   BuiltinSkill,
   SkillPack,
@@ -14,6 +17,8 @@ import { MAX_NAME_LENGTH, PACK_NAME_PATTERN } from '@/platform/skills/types'
 import { api } from '@/scripts/api'
 
 const LOOPBACK_ONLY_CODE = 'agent_loopback_only'
+const ORIGIN_NOT_ALLOWED_CODE = 'origin_not_allowed'
+const CLIENT_HEADER = 'X-Comfy-Client'
 
 export class SkillPacksApiError extends Error {
   constructor(
@@ -47,7 +52,9 @@ async function toApiError(response: Response): Promise<SkillPacksApiError> {
     return new SkillPacksApiError(body.error, response.status, code)
   }
   const errorData = await parseErrorResponse(response)
-  return new SkillPacksApiError(errorData.message, response.status)
+  const code =
+    errorData.code === UNKNOWN_ERROR_CODE ? undefined : errorData.code
+  return new SkillPacksApiError(errorData.message, response.status, code)
 }
 
 export function isLoopbackOnlyRefusal(
@@ -57,6 +64,23 @@ export function isLoopbackOnlyRefusal(
     error instanceof SkillPacksApiError &&
     error.status === 403 &&
     error.code === LOOPBACK_ONLY_CODE
+  )
+}
+
+/**
+ * Ingest refuses a cookie-only request (no bearer token, no client header)
+ * with this 403. The tab sends one only while a sign-in or sign-out is
+ * still settling, so it is not a broken session. It shares its code with
+ * real Origin refusals, so the message must name the header too.
+ */
+export function isClientHeaderMissingRefusal(
+  error: unknown,
+): error is SkillPacksApiError {
+  return (
+    error instanceof SkillPacksApiError &&
+    error.status === 403 &&
+    error.code === ORIGIN_NOT_ALLOWED_CODE &&
+    error.message.includes(CLIENT_HEADER)
   )
 }
 
