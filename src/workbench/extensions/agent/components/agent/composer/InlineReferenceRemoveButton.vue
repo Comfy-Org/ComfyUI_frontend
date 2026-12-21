@@ -4,7 +4,7 @@ import Button from '@comfyorg/design-system/button/Button'
 import {
   inlineReferenceRemoveAnchorClass,
   inlineReferenceRemoveBadgeClass,
-  inlineReferenceRemoveButtonClass
+  inlineReferenceRemoveButtonClass,
 } from './inlineReferenceChipStyles'
 
 const { label } = defineProps<{ label: string }>()

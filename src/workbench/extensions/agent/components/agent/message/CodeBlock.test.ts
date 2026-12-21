@@ -9,8 +9,8 @@ import CodeBlock from './CodeBlock.vue'
 vi.mock(import('@/composables/useCopyToClipboard'), () => ({
   useCopyToClipboard: () => ({
     copied: ref(false),
-    copyToClipboard: vi.fn()
-  })
+    copyToClipboard: vi.fn(),
+  }),
 }))
 
 vi.mock(import('shiki'), () => ({

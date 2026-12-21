@@ -1,12 +1,12 @@
-import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, within } from 'storybook/test'
-import { ref } from 'vue'
-
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogContent from '@comfyorg/design-system/dialog/DialogContent'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import type { Meta, StoryObj } from '@storybook/vue3-vite'
+import { expect, userEvent, within } from 'storybook/test'
+import { ref } from 'vue'
+
 import { FREE_USE_VARIANTS } from '@/workbench/extensions/agent/experiments/freeUsePlacement'
 import { toTurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
@@ -87,7 +87,7 @@ export const InDialog: Story = {
       DialogContent,
       DialogOverlay,
       DialogPortal,
-      DialogTitle
+      DialogTitle,
     },
     setup() {
       const open = ref(true)
@@ -103,38 +103,38 @@ export const InDialog: Story = {
           </DialogContent>
         </DialogPortal>
       </Dialog>
-    `
-  })
+    `,
+  }),
 }
 
 export const LongWorkflowList: Story = {
   args: {
     availableWorkflows: Array.from({ length: 30 }, (_, index) => ({
       id: `workflow-${index + 1}`,
-      name: `Workflow ${String(index + 1).padStart(2, '0')}`
-    }))
+      name: `Workflow ${String(index + 1).padStart(2, '0')}`,
+    })),
   },
   play: async () => {
     const body = within(document.body)
     await userEvent.click(body.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(body.getByRole('menuitem', { name: 'Workflows' }))
     const lastWorkflow = await body.findByRole('menuitem', {
-      name: 'Workflow 30'
+      name: 'Workflow 30',
     })
     const workflowMenu = body.getByRole('menu', { name: 'Workflows' })
 
     lastWorkflow.scrollIntoView({ block: 'nearest' })
 
     await expect(workflowMenu.scrollHeight).toBeGreaterThan(
-      workflowMenu.clientHeight
+      workflowMenu.clientHeight,
     )
     await expect(workflowMenu.scrollTop).toBeGreaterThan(0)
     const lastWorkflowRect = lastWorkflow.getBoundingClientRect()
     await expect(lastWorkflowRect.top).toBeGreaterThanOrEqual(10)
     await expect(lastWorkflowRect.bottom).toBeLessThanOrEqual(
-      window.innerHeight - 10
+      window.innerHeight - 10,
     )
-  }
+  },
 }
 
 export const ChipStates: Story = {

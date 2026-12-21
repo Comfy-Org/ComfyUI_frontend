@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import {
   CollapsibleContent,
   CollapsibleRoot,
@@ -7,7 +8,6 @@ import {
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { ActivityPart } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { isUnconfirmedCanvasWrite } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 import { toolCanMutateCanvas } from '@/workbench/extensions/agent/services/agent/agentToolClassification'

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import InlineReferenceRemoveButton from './InlineReferenceRemoveButton.vue'
 import { inlineReferenceChipClass } from './inlineReferenceChipStyles'
+import InlineReferenceRemoveButton from './InlineReferenceRemoveButton.vue'
 
 const { title, nodeId, removeLabel } = defineProps<{
   title: string

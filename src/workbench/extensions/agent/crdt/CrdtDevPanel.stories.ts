@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import CrdtDevPanel from './CrdtDevPanel.vue'
 import type { AgentCrdtStatus } from './agentCrdtStatus'
+import CrdtDevPanel from './CrdtDevPanel.vue'
 
 const status: AgentCrdtStatus = {
   enabled: true,
@@ -20,8 +20,8 @@ const status: AgentCrdtStatus = {
     errored: 0,
     gap: 1,
     reset: 0,
-    dropped: 0
-  }
+    dropped: 0,
+  },
 }
 
 const meta = {
@@ -32,9 +32,9 @@ const meta = {
   decorators: [
     () => ({
       template:
-        '<div class="flex h-[720px] w-[420px] flex-col justify-end bg-background py-4"><story /></div>'
-    })
-  ]
+        '<div class="flex h-[720px] w-[420px] flex-col justify-end bg-background py-4"><story /></div>',
+    }),
+  ],
 } satisfies Meta<typeof CrdtDevPanel>
 
 export default meta
@@ -45,7 +45,7 @@ function withPanelPreferences(open: boolean) {
     const keys = [
       'Comfy.Agent.CrdtDevPanel.open',
       'Comfy.Agent.CrdtDevPanel.hidden',
-      'Comfy.Agent.CrdtDevPanel.note'
+      'Comfy.Agent.CrdtDevPanel.note',
     ]
     const previous = keys.map((key) => localStorage.getItem(key))
     localStorage.setItem(keys[0], String(open))
