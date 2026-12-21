@@ -193,11 +193,8 @@ test('@vue-nodes In App Mode, widget width updates with panel size', async ({
   })
 
   const getRenderedWidth = async () =>
-    (
-      await comfyPage.appMode.linearWidgets
-        .getByTestId(TestIds.widgets.legacyHitArea)
-        .boundingBox()
-    )?.width ?? 0
+    (await comfyPage.appMode.linearWidgets.locator('canvas').boundingBox())
+      ?.width ?? 0
   const getWidgetWidth = () =>
     comfyPage.page.evaluate((nodeId) => {
       const widget = window
@@ -206,10 +203,20 @@ test('@vue-nodes In App Mode, widget width updates with panel size', async ({
       return widget?.width ?? 0
     }, legacyNodeId)
 
+  const legacyWidget = comfyPage.appMode.linearWidgets.getByTestId(
+    TestIds.widgets.legacyHitArea,
+  )
+
+  await test.step('A sideways wheel does not scroll the inputs', async () => {
+    await legacyWidget.hover()
+    await comfyPage.page.mouse.wheel(40, 0)
+    await comfyPage.nextFrame()
+    expect(
+      await comfyPage.appMode.linearWidgets.evaluate((el) => el.scrollLeft),
+    ).toBe(0)
+  })
+
   await test.step('Mouse clicks resolve to button regions', async () => {
-    const legacyWidget = comfyPage.appMode.linearWidgets.getByTestId(
-      TestIds.widgets.legacyHitArea,
-    )
     await expect(legacyWidget).toBeVisible()
     const { width, height } = await requireBoundingBox(legacyWidget)
 
@@ -239,30 +246,4 @@ test('@vue-nodes In App Mode, widget width updates with panel size', async ({
     await expect.poll(getRenderedWidth).toBeLessThan(intermediateRenderedWidth)
     await expect.poll(getWidgetWidth).toBeLessThan(intermediateWidgetWidth)
   })
-})
-
-test('@vue-nodes In App Mode, a legacy widget does not scroll the inputs sideways', async ({
-  comfyPage,
-}) => {
-  const legacyNode = await comfyPage.nodeOps.addNode(
-    'DevToolsNodeWithLegacyWidget',
-    undefined,
-    { x: 0, y: 0 },
-  )
-  await comfyPage.appMode.enterAppModeWithInputs([
-    [String(legacyNode.id), 'legacy_widget'],
-  ])
-  const widgetRow = comfyPage.appMode.linearWidgets
-    .getByTestId(TestIds.widgets.widget)
-    .first()
-  await expect(widgetRow).toBeVisible()
-  await widgetRow.hover()
-  await comfyPage.nextFrame()
-
-  await comfyPage.page.mouse.wheel(40, 0)
-  await comfyPage.nextFrame()
-
-  expect(
-    await comfyPage.appMode.linearWidgets.evaluate((el) => el.scrollLeft),
-  ).toBe(0)
 })

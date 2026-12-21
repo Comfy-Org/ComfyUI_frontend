@@ -76,15 +76,10 @@ export function createMockCanvasRenderingContext2D(
   return partial as CanvasRenderingContext2D
 }
 
-export function stubCanvasGetContext(
-  context:
-    | CanvasRenderingContext2D
-    | ((canvas: HTMLCanvasElement) => CanvasRenderingContext2D) = (canvas) =>
-    createMockCanvasRenderingContext2D({ canvas }),
-): void {
+export function stubCanvasGetContext(context?: CanvasRenderingContext2D): void {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     function (this: HTMLCanvasElement, _contextId) {
-      return typeof context === 'function' ? context(this) : context
+      return context ?? createMockCanvasRenderingContext2D({ canvas: this })
     } as HTMLCanvasElement['getContext'],
   )
 }

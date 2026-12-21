@@ -155,7 +155,8 @@ describe('WidgetLegacy canvas sizing', () => {
     await nextTick()
 
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(364)
-    stubCanvasGetContext()
+    const ctx = createMockCanvasRenderingContext2D()
+    stubCanvasGetContext(ctx)
     render(WidgetLegacy, {
       props: {
         nodeId: node.id,
@@ -166,6 +167,7 @@ describe('WidgetLegacy canvas sizing', () => {
     const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
     expect(canvas.height).toBe(764)
     expect(draws.at(-1)).toEqual({ y: 56, height: 20 })
+    expect(ctx.translate).toHaveBeenLastCalledWith(8, 8 + 1 - 56)
   })
 })
 
@@ -209,59 +211,6 @@ describe('WidgetLegacy canvas width', () => {
 
     expect(widget.width).toBe(layoutWidth)
     expect(canvases.at(-1)?.width).toBe((layoutWidth + 16) * 2)
-  })
-})
-
-describe('WidgetLegacy bleed', () => {
-  it('draws in the unchanged row coordinate space inset by an 8px bleed on every side', async () => {
-    const graph = app.rootGraph
-    const node = new LGraphNode('Legacy')
-    const widget = node.addWidget('text', 'curve', '', () => {})
-    graph.add(node)
-    widget.computedHeight = undefined
-    widget.computeSize = () => [0, 30]
-    const draws: {
-      width: number
-      y: number
-      height: number
-      origin: number[]
-    }[] = []
-    widget.draw = (ctx, _node, width, y, height) => {
-      const { e, f } = ctx.getTransform()
-      draws.push({ width, y, height, origin: [e, f] })
-    }
-    useCanvasStore().canvas = fromPartial({ graph })
-    await nextTick()
-
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200)
-    stubCanvasGetContext((canvas) => {
-      let transform = new DOMMatrix()
-      return createMockCanvasRenderingContext2D({
-        canvas,
-        scale: (x, y) => {
-          transform = transform.scale(x, y)
-        },
-        translate: (x, y) => {
-          transform = transform.translate(x, y)
-        },
-        getTransform: () => transform,
-      })
-    })
-    render(WidgetLegacy, {
-      props: {
-        nodeId: node.id,
-        widgetId: widgetId(app.rootGraph.id, node.id, 'curve'),
-      },
-    })
-
-    const canvas = screen.getByTestId<HTMLCanvasElement>('legacy-widget-canvas')
-    expect({
-      backingStore: [canvas.width, canvas.height],
-      draw: draws.at(-1),
-    }).toEqual({
-      backingStore: [432, 96],
-      draw: { width: 200, y: 1, height: 30, origin: [16, 16] },
-    })
   })
 })
 
@@ -533,20 +482,15 @@ describe('WidgetLegacy pointer events', () => {
     expect(mouse.mock.calls.map(([, pos]) => pos)).toEqual(expectedPositions)
   })
 
-  it('captures a drag on the row rect, not on the larger canvas', async () => {
+  it('makes the row rect, not the larger canvas, the canvas surface that captures a drag', async () => {
     const hitArea = await renderToggle(() => true)
     await userEvent.pointer({ keys: '[MouseLeft>]', target: hitArea, coords })
 
     expect({
+      surface: 'canvasSurface' in hitArea.dataset,
       hitArea: hitArea.hasPointerCapture(1),
       canvas: screen.getByTestId('legacy-widget-canvas').hasPointerCapture(1),
-    }).toEqual({ hitArea: true, canvas: false })
-  })
-
-  it('marks the row rect as a canvas surface, so a touch long press shows node hints', async () => {
-    const hitArea = await renderToggle(() => true)
-
-    expect(hitArea).toHaveAttribute('data-canvas-surface')
+    }).toEqual({ surface: true, hitArea: true, canvas: false })
   })
 })
 
