@@ -243,6 +243,7 @@
         v-if="!isRerouteNode"
         :is-subgraph="!!lgraphNode?.isSubgraphNode()"
         :error-severity="errorSeverity"
+        :needs-only-missing-input="hasOnlyMissingInput"
         :show-errors-tab-enabled="showErrorsTabEnabled"
         :show-advanced-inputs-button="showAdvancedInputsButton"
         :show-advanced-state="!!nodeData.showAdvanced"
@@ -368,7 +369,10 @@ import {
   isAdvancedSocketInput,
   nonWidgetedInputs,
 } from '@/renderer/extensions/vueNodes/utils/nodeDataUtils'
-import { getNodeErrorSeverity } from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
+import {
+  getNodeErrorSeverity,
+  needsOnlyMissingInput,
+} from '@/renderer/extensions/vueNodes/utils/nodeErrorState'
 import { shapeVariantClass } from '@/renderer/extensions/vueNodes/utils/nodeStyleUtils'
 import { shouldExpand } from '@/renderer/extensions/vueNodes/widgets/registry/widgetRegistry'
 import { useGLSLPreview } from '@/renderer/glsl/useGLSLPreview'
@@ -431,6 +435,14 @@ const nodeLocatorId = computed(
 const { executing, progress } = useNodeExecutionState(nodeLocatorId)
 const errorSeverity = computed(() =>
   getNodeErrorSeverity(
+    nodeData,
+    executionErrorStore.viewedDiagnostics,
+    lgraphNode.value,
+  ),
+)
+
+const hasOnlyMissingInput = computed(() =>
+  needsOnlyMissingInput(
     nodeData,
     executionErrorStore.viewedDiagnostics,
     lgraphNode.value,

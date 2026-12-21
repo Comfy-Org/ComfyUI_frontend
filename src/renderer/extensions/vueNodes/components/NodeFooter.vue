@@ -18,7 +18,7 @@
       @click.stop="emitIfNotDragged('openErrors')"
     >
       <span class="truncate">{{ errorLabel }}</span>
-      <i class="icon-[lucide--info]" />
+      <i :class="errorIconClass" />
     </Button>
 
     <Button
@@ -64,7 +64,7 @@
       @click.stop="emitIfNotDragged('openErrors')"
     >
       <span class="truncate">{{ errorLabel }}</span>
-      <i class="icon-[lucide--info]" />
+      <i :class="errorIconClass" />
     </Button>
 
     <Button
@@ -114,7 +114,7 @@
     @click.stop="emitIfNotDragged('openErrors')"
   >
     <span class="truncate">{{ errorLabel }}</span>
-    <i class="icon-[lucide--info]" />
+    <i :class="errorIconClass" />
   </Button>
 
   <Button
@@ -189,6 +189,7 @@ const { t } = useI18n()
 interface Props {
   isSubgraph: boolean
   errorSeverity: NodeErrorSeverity
+  needsOnlyMissingInput?: boolean
   showErrorsTabEnabled: boolean
   showAdvancedInputsButton?: boolean
   showAdvancedState?: boolean
@@ -199,6 +200,7 @@ interface Props {
 const {
   isSubgraph,
   errorSeverity,
+  needsOnlyMissingInput = false,
   showErrorsTabEnabled,
   showAdvancedInputsButton,
   showAdvancedState,
@@ -213,8 +215,12 @@ const emit = defineEmits<{
 }>()
 
 const hasAnyError = computed(() => errorSeverity !== 'none')
-const errorLabel = computed(() =>
-  t(errorSeverity === 'error' ? 'g.error' : 'rightSidePanel.errors'),
+const errorLabel = computed(() => {
+  if (needsOnlyMissingInput) return t('rightSidePanel.missingInput')
+  return t(errorSeverity === 'error' ? 'g.error' : 'rightSidePanel.errors')
+})
+const errorIconClass = computed(() =>
+  needsOnlyMissingInput ? 'icon-[lucide--file-plus]' : 'icon-[lucide--info]',
 )
 const errorColorClass = computed(() =>
   errorSeverity !== 'error'

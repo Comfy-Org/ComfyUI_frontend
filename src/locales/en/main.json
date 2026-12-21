@@ -6162,6 +6162,7 @@
     "hideAdvancedInputsButton": "Hide advanced inputs",
     "hideAdvancedShort": "Hide advanced",
     "errors": "Issues",
+    "missingInput": "Missing input",
     "missingResourcesWarning": "Missing resources",
     "nodeWarningsTitle": "Node warning | Node warnings",
     "noErrors": "No issues",

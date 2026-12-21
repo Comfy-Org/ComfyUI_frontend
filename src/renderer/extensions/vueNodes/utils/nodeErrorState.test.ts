@@ -27,7 +27,7 @@ import {
   validationError,
 } from '@/utils/__tests__/nodeErrorHelpers'
 
-import { getNodeErrorSeverity } from './nodeErrorState'
+import { getNodeErrorSeverity, needsOnlyMissingInput } from './nodeErrorState'
 
 describe('Vue node error severity', () => {
   let rootGraph: LGraph
@@ -85,6 +85,59 @@ describe('Vue node error severity', () => {
   ])('shows a missing $kind as a warning', ({ seed }) => {
     seed()
     expect(getNodeErrorSeverity(node._state, diagnostics, node)).toBe('missing')
+  })
+
+  describe('needs only a missing input', () => {
+    function missInput() {
+      useMissingMediaStore().setMissingMedia(rootId, [
+        createMissingMediaCandidate([toNodeId(1)], { isMissing: true }),
+      ])
+    }
+
+    function missModel() {
+      useMissingModelStore().setMissingModels(rootId, [
+        {
+          nodeId: createNodeExecutionId([1]),
+          nodeType: 'Loader',
+          widgetName: 'ckpt_name',
+          name: 'missing.safetensors',
+          directory: 'checkpoints',
+          isAssetSupported: false,
+          isMissing: true,
+        },
+      ])
+    }
+
+    it.for([
+      { name: 'no issue', seed: () => {}, expected: false },
+      { name: 'a missing input', seed: missInput, expected: true },
+      { name: 'a missing model', seed: missModel, expected: false },
+      {
+        name: 'a missing input and a missing model',
+        seed: () => {
+          missInput()
+          missModel()
+        },
+        expected: false,
+      },
+      {
+        name: 'a missing input and a blocking error',
+        seed: () => {
+          missInput()
+          useExecutionErrorStore().recordNodeErrors(rootId, {
+            '1': nodeError([
+              validationError('required_input_missing', 'positive'),
+            ]),
+          })
+        },
+        expected: false,
+      },
+    ])('is $expected with $name', ({ seed, expected }) => {
+      seed()
+      expect(needsOnlyMissingInput(node._state, diagnostics, node)).toBe(
+        expected,
+      )
+    })
   })
 
   it('flags only the node in the root graph that recorded the error', () => {
