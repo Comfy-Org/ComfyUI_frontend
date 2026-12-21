@@ -4,7 +4,7 @@ import {
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { requireBoundingBox } from '@e2e/fixtures/utils/locatorBox'
-import { screenPixelAt } from '@e2e/fixtures/utils/screenPixel'
+import { magentaPixel, screenPixelAt } from '@e2e/fixtures/utils/screenPixel'
 
 test('@vue-nodes @widget a widget that asks for overdraw shows it past its row corners, and App Mode does not scroll sideways', async ({
   comfyPage,
@@ -48,10 +48,7 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
           screenPixelAt(comfyPage.page, { x: x + width + 2, y: y - 2 }),
         ])
       })
-      .toEqual([
-        [255, 0, 255, 255],
-        [255, 0, 255, 255],
-      ])
+      .toEqual([magentaPixel, magentaPixel])
   })
 
   await test.step('a sideways wheel does not scroll the App Mode inputs', async () => {

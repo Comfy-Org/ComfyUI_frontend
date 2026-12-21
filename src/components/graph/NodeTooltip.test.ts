@@ -254,9 +254,8 @@ describe('NodeTooltip', () => {
     vi.mocked(mockIsOverNodeInput).mockReturnValue(0)
     vi.mocked(mockCanvas.graph.getNodeOnPos).mockReturnValue(createSam3Node())
     render(NodeTooltip)
-    const hitArea = document.createElement('div')
+    const hitArea = document.body.appendChild(document.createElement('div'))
     hitArea.dataset.canvasSurface = ''
-    document.body.appendChild(hitArea)
 
     await user.pointer({ keys: '[TouchA>]', target: hitArea })
     await vi.advanceTimersByTimeAsync(appTooltipProviderDefaults.delayDuration)

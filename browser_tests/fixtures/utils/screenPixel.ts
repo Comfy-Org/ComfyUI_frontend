@@ -1,5 +1,13 @@
 import type { Position } from '@e2e/fixtures/types'
 import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
+export const magentaPixel = [
+  expect.closeTo(255, -1),
+  expect.closeTo(0, -1),
+  expect.closeTo(255, -1),
+  255,
+]
 
 export async function screenPixelAt(
   page: Page,
