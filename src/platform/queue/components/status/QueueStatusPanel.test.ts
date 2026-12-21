@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
+import { render, screen, within } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -231,6 +231,74 @@ describe('QueueStatusPanel', () => {
       expect(screen.getByText('third is now number 2 of 3')).toBeInTheDocument()
     })
 
+    it('says which repeat moved', async () => {
+      const user = userEvent.setup()
+      renderPanel({
+        rows: [
+          { ...run('shot', 'queued'), id: '1', runNumber: 1 },
+          { ...run('shot', 'queued'), id: '2', runNumber: 2 },
+        ],
+        management,
+      })
+      screen.getByRole('button', { name: 'Reorder shot, run 2' }).focus()
+      await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+      expect(
+        screen.getByText('shot, run 2 is now number 1 of 2'),
+      ).toBeInTheDocument()
+    })
+
+    it('renumbers the runs and hides the actions of the dragged one', async () => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(48)
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(
+        function (this: HTMLElement) {
+          return screen.getAllByTestId('queue-status-row').indexOf(this) * 54
+        },
+      )
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, 0, 300, 48),
+      )
+      const user = userEvent.setup()
+      const subtitleAt = (index: number) => `place ${index + 1}`
+      renderPanel({
+        rows: rows.map((row) => ({ ...row, subtitleAt })),
+        management,
+      })
+      const [first, second, third] = screen
+        .getAllByTestId('queue-status-row')
+        .slice(1)
+      await user.pointer([
+        {
+          keys: '[MouseLeft>]',
+          target: handles()[2],
+          coords: { clientY: 200 },
+        },
+        { target: handles()[2], coords: { clientY: 140 } },
+      ])
+
+      expect(third).toHaveTextContent('place 2')
+      expect(second).toHaveTextContent('place 3')
+      expect(first).toHaveTextContent('place 1')
+      expect(within(third).queryByTestId('queue-status-row-cancel')).toBeNull()
+      expect(
+        within(third).queryByTestId('queue-status-row-run-next'),
+      ).toBeNull()
+      expect(
+        within(second).getByTestId('queue-status-row-cancel'),
+      ).toBeVisible()
+    })
+
+    it.for([
+      { device: 'Macintosh', key: 'Option' },
+      { device: 'Windows NT 10.0', key: 'Alt' },
+    ])('names the $key key on $device', async ({ device, key }) => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(device)
+      renderPanel({ rows, management })
+      await userEvent.hover(handles()[0])
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        `Drag or press ${key} + arrow keys to reorder`,
+      )
+    })
+
     it('keeps the first run first', async () => {
       const user = userEvent.setup()
       const { emitted } = renderPanel({ rows, management })
@@ -265,6 +333,25 @@ describe('QueueStatusPanel', () => {
       },
     )
 
+    it('moves Resume queue next to the run just added to a restored queue', () => {
+      renderPanel({
+        rows,
+        management: {
+          ...management,
+          paused: true,
+          recovery: { kind: 'restored', count: 2 },
+        },
+        added: true,
+      })
+      expect(screen.getByText('Your queue is back')).toBeVisible()
+      expect(
+        within(screen.getByTestId('queue-status-queue-bar')).getByRole(
+          'button',
+          { name: 'Resume queue' },
+        ),
+      ).toBe(screen.getByRole('button', { name: 'Resume queue' }))
+    })
+
     it.for(['row', 'note'] as const)(
       'tells about a run that was not put back as a %s',
       async (notPutBackAs) => {
@@ -283,6 +370,10 @@ describe('QueueStatusPanel', () => {
         await userEvent.click(
           screen.getByRole('button', { name: 'Dismiss crashed' }),
         )
+        const openWorkflow = screen.getByText('Open workflow in new tab')
+        expect(openWorkflow).toBeVisible()
+        await userEvent.click(openWorkflow)
+        expect(emitted('openWorkflow')).toEqual([['crashed']])
         expect(emitted('dismiss')).toEqual([['crashed']])
       },
     )

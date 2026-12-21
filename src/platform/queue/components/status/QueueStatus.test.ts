@@ -99,6 +99,59 @@ describe('QueueStatus', () => {
     expect(chip()).not.toHaveTextContent('in use')
   })
 
+  it('opens to say that a run joined the paused queue', async () => {
+    const management = { paused: true, canPause: true, canReorder: true }
+    const { emitted, rerender } = renderStatus({
+      rows: [run('a', 'queued')],
+      management,
+    })
+    expect(screen.queryByTestId('queue-status-panel')).toBeNull()
+    await rerender({
+      rows: [run('a', 'queued'), run('b', 'queued')],
+      management: { ...management, addedWhilePaused: 1 },
+    })
+    expect(screen.getByTestId('queue-status-queue-bar')).toHaveTextContent(
+      'Added to the paused queue',
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Resume queue' }))
+    expect(emitted('resume')).toHaveLength(1)
+  })
+
+  it.for([
+    { paused: true, name: 'stays open for Run on a paused queue' },
+    { paused: false, name: 'closes for Run on a queue that runs' },
+  ])('$name', async ({ paused }) => {
+    const runButton = document.createElement('button')
+    runButton.className = 'queue-button-group'
+    document.body.append(runButton)
+    renderStatus({
+      rows: [run('a', 'queued')],
+      management: { paused, canPause: true, canReorder: true },
+      startOpen: true,
+    })
+    await userEvent.click(runButton)
+    runButton.remove()
+    await waitFor(() =>
+      expect(screen.queryAllByTestId('queue-status-panel')).toHaveLength(
+        paused ? 1 : 0,
+      ),
+    )
+  })
+
+  it('counts a new run apart from the runs to recover', () => {
+    renderStatus({
+      rows: [run('new', 'queued')],
+      management: {
+        paused: true,
+        canPause: true,
+        canReorder: true,
+        recovery: { kind: 'offered', count: 4 },
+      },
+    })
+    expect(chip()).toHaveTextContent('4 to recover')
+    expect(chip()).toHaveTextContent('1 paused')
+  })
+
   it('only counts the runs while no limit is reported', () => {
     renderStatus({
       rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],

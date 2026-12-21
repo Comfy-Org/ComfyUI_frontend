@@ -46,6 +46,7 @@
           :above
           :align-start
           :management
+          :added="added && paused"
           :style="{ maxHeight: `${availableHeight}px` }"
           @cancel="emit('cancel', $event)"
           @clear-queue="emit('clearQueue')"
@@ -157,6 +158,7 @@ const { t } = useI18n()
 /** A click keeps the card open; hovering only fans it out for a look. */
 const pinned = ref(startOpen)
 const hovered = ref(false)
+const added = ref(false)
 const idleOpen = ref(false)
 const { start: scheduleCloseFan, stop: cancelCloseFan } = useTimeoutFn(
   () => {
@@ -174,6 +176,7 @@ function openFan(event: PointerEvent) {
 function close() {
   pinned.value = false
   hovered.value = false
+  added.value = false
 }
 
 const running = computed(() => rows.filter((run) => run.status === 'running'))
@@ -214,7 +217,15 @@ const availableHeight = computed(
 
 /** Upgrade opens the plans over the card, which stays to show the result. */
 const OVERLAYS = ['[role=dialog]', '[role=tooltip]', '[role=menu]']
-onClickOutside(root, close, { ignore: OVERLAYS })
+onClickOutside(root, onOutsideClick, { ignore: OVERLAYS })
+
+/** Run on a paused queue adds to the card, so the card stays. */
+function onOutsideClick({ target }: Event) {
+  const isRun =
+    target instanceof Element && target.closest('.queue-button-group')
+  if (!(management?.paused && isRun)) close()
+}
+
 onKeyStroke('Escape', ({ target }) => {
   if (!panelOpen.value) return
   if (target instanceof Element && target.closest(OVERLAYS.join())) return
@@ -225,6 +236,20 @@ onKeyStroke('Escape', ({ target }) => {
 
 /** Dragging the run bar moves the chip without resizing it. */
 watch(panelOpen, measure, { flush: 'sync' })
+
+/** Run on a paused queue starts nothing, so the card opens to say why. */
+watch(
+  () => management?.addedWhilePaused ?? 0,
+  (count, previous) => {
+    added.value = count > previous
+    if (added.value) pinned.value = true
+  },
+)
+
+watch(
+  () => management?.recovery?.kind,
+  () => (added.value = false),
+)
 
 watch(isActive, (active) => {
   if (!active) close()
@@ -277,8 +302,9 @@ const pillLabel = computed(() => {
   return queuedLabel.value
 })
 const pillBadge = computed(() => {
-  const labelCountsRuns = running.value.length > 0 || gaugeCapacity.value
-  if (!labelCountsRuns || queued.value.length === 0) return undefined
+  const labelCountsOthers =
+    running.value.length > 0 || gaugeCapacity.value || offeredCount.value > 0
+  if (!labelCountsOthers || queued.value.length === 0) return undefined
   return queuedLabel.value
 })
 const idleLabel = computed(() =>

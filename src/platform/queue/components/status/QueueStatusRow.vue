@@ -15,7 +15,14 @@
     :data-status="run.held ? 'held' : run.status"
     data-testid="queue-status-row"
   >
-    <span class="flex size-4 shrink-0 items-center justify-center">
+    <span
+      :class="
+        cn(
+          'flex size-4 shrink-0 items-center justify-center',
+          isNotPutBack && 'mt-0.5 self-start',
+        )
+      "
+    >
       <QueueStatusRowHandle
         v-if="handle"
         :id="run.id"
@@ -51,6 +58,17 @@
       >
         {{ run.subtitle }}
       </span>
+      <Button
+        v-if="isNotPutBack"
+        variant="secondary"
+        size="sm"
+        class="mt-2 mb-1 self-start"
+        :aria-label="`${t('queueStatus.openWorkflowTooltip')}, ${name}`"
+        data-testid="queue-status-row-open-workflow"
+        @click="emit('openWorkflow')"
+      >
+        {{ t('queueStatus.openWorkflowTooltip') }}
+      </Button>
     </div>
 
     <TextTooltip
@@ -70,12 +88,22 @@
       </Button>
     </TextTooltip>
 
-    <QueueStatusRowNotPutBackActions
+    <TextTooltip
       v-if="isNotPutBack"
-      :name
-      @open-workflow="emit('openWorkflow')"
-      @dismiss="emit('dismiss')"
-    />
+      :text="t('queue.held.dismiss')"
+      side="left"
+    >
+      <Button
+        variant="muted-textonly"
+        size="icon"
+        class="shrink-0 self-start hover:bg-background/80 hover:text-foreground"
+        :aria-label="t('queueStatus.dismissRun', { title: name })"
+        data-testid="queue-status-row-dismiss"
+        @click="emit('dismiss')"
+      >
+        <i class="icon-[lucide--x]" aria-hidden />
+      </Button>
+    </TextTooltip>
     <Button
       v-else-if="isFailed"
       variant="muted-textonly"
@@ -113,8 +141,8 @@ import { useI18n } from 'vue-i18n'
 import QueueStatusRowCancel from './QueueStatusRowCancel.vue'
 import QueueStatusRowHandle from './QueueStatusRowHandle.vue'
 import QueueStatusRowIcon from './QueueStatusRowIcon.vue'
-import QueueStatusRowNotPutBackActions from './QueueStatusRowNotPutBackActions.vue'
 import type { RunRow } from './queueStatusTypes'
+import { runName } from './runName'
 
 const { run, canCancel = true } = defineProps<{
   run: RunRow
@@ -139,11 +167,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
-const name = computed(() =>
-  run.runNumber
-    ? `${run.title}, ${t('queueStatus.repeatedRun', { number: run.runNumber })}`
-    : run.title,
-)
+const name = computed(() => runName(run, t))
 const isNotPutBack = computed(() => run.status === 'notPutBack')
 
 const isRunning = computed(() => run.status === 'running')

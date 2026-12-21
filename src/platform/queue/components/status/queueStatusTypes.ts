@@ -5,6 +5,8 @@ export type RunRow = {
   id: string
   title: string
   subtitle: string
+  /** The subtitle for another place in the queue, from 0, while runs are dragged. */
+  subtitleAt?: (index: number) => string
   /** Tells runs of the same workflow apart, in the order they were added. */
   runNumber?: number
   /**
@@ -22,6 +24,8 @@ export type QueueManagement = {
   canReorder: boolean
   canPause: boolean
   paused: boolean
+  /** Runs added since the queue was paused. A new one opens the card to say so. */
+  addedWhilePaused?: number
   /** The queue came back paused after a restart, or waits for a yes first. */
   recovery?:
     | { kind: 'restored'; count: number }

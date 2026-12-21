@@ -1,5 +1,8 @@
 <template>
-  <TextTooltip :text="t('queueStatus.reorderRunHint')" side="left">
+  <TextTooltip
+    :text="t('queueStatus.reorderRunHint', { key: ALT_KEY })"
+    side="left"
+  >
     <Button
       variant="muted-textonly"
       size="icon"
@@ -13,12 +16,19 @@
     >
       <span
         v-if="variant === 'number'"
-        class="text-xs font-normal tabular-nums group-focus-within:hidden group-hover:hidden pointer-coarse:hidden"
+        :class="
+          cn(
+            'text-xs font-normal tabular-nums',
+            !dragging &&
+              'group-focus-within:hidden group-hover:hidden pointer-coarse:hidden',
+          )
+        "
         aria-hidden
       >
         {{ position }}
       </span>
       <i
+        v-if="variant === 'grip' || !dragging"
         :class="
           cn(
             'icon-[lucide--grip-vertical] size-3.5',
@@ -50,6 +60,8 @@ const emit = defineEmits<{
   grab: [event: PointerEvent]
   step: [event: KeyboardEvent]
 }>()
+
+const ALT_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? 'Option' : 'Alt'
 
 const { t } = useI18n()
 </script>

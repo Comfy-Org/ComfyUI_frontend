@@ -166,7 +166,7 @@ const liveness = computed(() => (progress === undefined ? 'polite' : 'off'))
 
 const STANDSTILL_ICON = {
   paused: 'icon-[lucide--pause] text-foreground',
-  notPutBack: 'icon-[lucide--circle-alert] text-destructive',
+  notPutBack: 'icon-[lucide--triangle-alert] text-warning',
 }
 
 const TERMINAL_ICON: Record<BatchOutcome, string> = {

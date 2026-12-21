@@ -17,6 +17,7 @@
     <QueueStatusNotes
       :recovery
       :not-put-back="notedRuns"
+      :added
       @resume="emit('resume')"
       @recover="emit('recover')"
       @discard="emit('discard')"
@@ -30,6 +31,7 @@
       :queued-rows
       :can-cancel
       :management
+      :added
       @cancel="emit('cancel', $event)"
       @details="emit('details', $event)"
       @open-workflow="emit('openWorkflow', $event)"
@@ -101,7 +103,7 @@
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { partition } from 'es-toolkit'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
@@ -110,6 +112,7 @@ import RunCapacityPanel from '@/platform/queue/components/capacity/RunCapacityPa
 import QueueStatusNotes from './QueueStatusNotes.vue'
 import QueueStatusRows from './QueueStatusRows.vue'
 import type { QueueManagement, RunRow } from './queueStatusTypes'
+import { runName } from './runName'
 
 const {
   rows,
@@ -118,6 +121,7 @@ const {
   above = false,
   alignStart = false,
   management,
+  added = false,
 } = defineProps<{
   rows: RunRow[]
   capacity?: RunCapacity | null
@@ -126,6 +130,8 @@ const {
   alignStart?: boolean
   /** Reorder, pause and recovery; without it the card only lists the runs. */
   management?: QueueManagement
+  /** A run just joined the paused queue. */
+  added?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -174,10 +180,17 @@ const canCancelMoreThanQueue = computed(
 const footerButtonClass = 'gap-1.5 hover:text-foreground'
 
 const announcement = ref('')
+watch(
+  () => added,
+  () => {
+    announcement.value = added ? t('queueStatus.addedWhilePaused') : ''
+  },
+  { immediate: true },
+)
 
 function reorder(run: RunRow, index: number) {
   announcement.value = t('queueStatus.movedTo', {
-    title: run.title,
+    title: runName(run, t),
     position: index + 1,
     total: queuedCount.value,
   })

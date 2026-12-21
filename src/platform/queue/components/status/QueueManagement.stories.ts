@@ -23,6 +23,8 @@ type Run = {
   runNumber?: number
   /** It was running when ComfyUI closed, so it starts over. */
   wasRunning?: boolean
+  /** It comes from before the restart. */
+  recovered?: boolean
 }
 
 type Args = {
@@ -55,10 +57,15 @@ function useSimulatedQueue(args: Args) {
   const runs = ref<Run[]>([])
   const paused = ref(false)
   const recovery = ref<Args['recovery']>('none')
+  const addedWhilePaused = ref(0)
   let count = 0
 
   const inState = (state: Run['state']) =>
     runs.value.filter((run) => run.state === state)
+  const recoveredRuns = () => inState('waiting').filter((run) => run.recovered)
+  const isOffered = (run: Run) =>
+    recovery.value === 'offered' && run.state === 'waiting' && !!run.recovered
+  const queuedRuns = () => inState('waiting').filter((run) => !isOffered(run))
 
   function createRuns(names: string[], state: Run['state']): Run[] {
     return names.map((name) => ({
@@ -86,19 +93,21 @@ function useSimulatedQueue(args: Args) {
       ...createRuns(args.waiting, 'waiting'),
     ]
     inState('running').forEach((run, index) => (run.progress = 34 + index * 21))
+    inState('waiting').forEach((run) => (run.recovered = isRecovered))
     if (isRecovered && args.notPutBack.length === 0) {
       const [first] = inState('waiting')
       first.wasRunning = true
     }
     recovery.value = args.recovery
     paused.value = args.paused || isRecovered
+    addedWhilePaused.value = 0
     numberRepeats()
   }
 
   function startNext() {
     if (paused.value) return
     const free = (args.planLimit ?? 1) - inState('running').length
-    inState('waiting')
+    queuedRuns()
       .slice(0, Math.max(0, free))
       .forEach((run) => (run.state = 'running'))
   }
@@ -111,6 +120,7 @@ function useSimulatedQueue(args: Args) {
 
   function add(name: string) {
     runs.value.push(...createRuns([name], 'waiting'))
+    if (paused.value) addedWhilePaused.value++
     numberRepeats()
     startNext()
   }
@@ -118,9 +128,9 @@ function useSimulatedQueue(args: Args) {
   function reorder(id: string, index: number) {
     const moved = runs.value.find((run) => run.id === id)
     if (!moved) return
-    const others = inState('waiting').filter((run) => run.id !== id)
+    const others = queuedRuns().filter((run) => run.id !== id)
     runs.value = [
-      ...runs.value.filter((run) => run.state !== 'waiting'),
+      ...runs.value.filter((run) => run.state !== 'waiting' || isOffered(run)),
       ...others.slice(0, index),
       moved,
       ...others.slice(index),
@@ -128,15 +138,26 @@ function useSimulatedQueue(args: Args) {
   }
 
   function resume() {
-    recovery.value = 'none'
+    if (recovery.value === 'restored') recovery.value = 'none'
     paused.value = false
+    addedWhilePaused.value = 0
     startNext()
   }
 
   function remove(shouldRemove: (run: Run) => boolean) {
     runs.value = runs.value.filter((run) => !shouldRemove(run))
-    if (inState('waiting').length === 0) recovery.value = 'none'
+    if (recoveredRuns().length === 0) recovery.value = 'none'
     startNext()
+  }
+
+  function recover() {
+    recovery.value = 'restored'
+    paused.value = true
+  }
+
+  function discard() {
+    remove(isOffered)
+    if (queuedRuns().length === 0) paused.value = false
   }
 
   function waitingReason(run: Run) {
@@ -172,7 +193,6 @@ function useSimulatedQueue(args: Args) {
       runNumber: run.runNumber,
       progress: run.progress,
     })
-    const waiting = recovery.value === 'offered' ? [] : inState('waiting')
     return [
       ...inState('running').map((run): RunRow => ({
         ...base(run),
@@ -184,11 +204,12 @@ function useSimulatedQueue(args: Args) {
         status: 'notPutBack',
         subtitle: t('queueStatus.notPutBackRow'),
       })),
-      ...waiting.map((run, index): RunRow => ({
+      ...queuedRuns().map((run, index): RunRow => ({
         ...base(run),
         status: 'queued',
         held: args.planLimit !== null,
         subtitle: waitingSubtitle(run, index),
+        subtitleAt: (place) => waitingSubtitle(run, place),
       })),
     ]
   })
@@ -197,10 +218,11 @@ function useSimulatedQueue(args: Args) {
     canReorder: args.canReorder,
     canPause: args.canPause,
     paused: paused.value,
+    addedWhilePaused: addedWhilePaused.value,
     recovery:
       recovery.value === 'none'
         ? undefined
-        : { kind: recovery.value, count: inState('waiting').length },
+        : { kind: recovery.value, count: recoveredRuns().length },
     handle: args.handle,
     notPutBackAs: args.notPutBackAs,
   }))
@@ -210,7 +232,7 @@ function useSimulatedQueue(args: Args) {
       ? {
           limit: args.planLimit,
           running: inState('running').length,
-          waiting: inState('waiting').length,
+          waiting: queuedRuns().length,
           scope: 'plan',
           offer: { kind: 'none' },
         }
@@ -221,9 +243,11 @@ function useSimulatedQueue(args: Args) {
     add,
     advance,
     capacity,
+    discard,
+    isOffered,
     management,
     paused,
-    recovery,
+    recover,
     remove,
     reorder,
     reset,
@@ -280,8 +304,14 @@ const meta: Meta<Args> = {
       return {
         ...queue,
         workflowCanvas,
-        cancelAll: () => queue.remove(({ state }) => state !== 'notPutBack'),
-        clearQueue: () => queue.remove(({ state }) => state === 'waiting'),
+        cancelAll: () =>
+          queue.remove(
+            (run) => run.state !== 'notPutBack' && !queue.isOffered(run),
+          ),
+        clearQueue: () =>
+          queue.remove(
+            (run) => run.state === 'waiting' && !queue.isOffered(run),
+          ),
         removeOne: (id: string) => queue.remove((run) => run.id === id),
       }
     },
@@ -303,8 +333,8 @@ const meta: Meta<Args> = {
           @reorder="reorder"
           @pause="paused = true"
           @resume="resume"
-          @recover="recovery = 'restored'"
-          @discard="clearQueue"
+          @recover="recover"
+          @discard="discard"
           @dismiss-run="removeOne"
         />
       </div>

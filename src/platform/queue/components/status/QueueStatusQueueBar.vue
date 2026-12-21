@@ -3,12 +3,17 @@
     class="sticky top-0 z-1 flex h-8 items-center justify-between gap-2 bg-background pr-1 pl-3"
     data-testid="queue-status-queue-bar"
   >
-    <span class="truncate text-xs/4 text-muted-foreground tabular-nums">
-      {{
-        t(paused ? 'queueStatus.pausedBadge' : 'queueStatus.waitingBadge', {
-          count,
-        })
-      }}
+    <span
+      :class="
+        cn(
+          'text-xs/4 tabular-nums',
+          paused && added
+            ? 'text-foreground'
+            : 'truncate text-muted-foreground',
+        )
+      "
+    >
+      {{ label }}
     </span>
     <Button
       v-if="paused"
@@ -38,11 +43,25 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { count, paused } = defineProps<{ count: number; paused: boolean }>()
+const { count, paused, added } = defineProps<{
+  count: number
+  paused: boolean
+  /** A run just joined the paused queue, so say why it does not start. */
+  added: boolean
+}>()
 
 const emit = defineEmits<{ pause: []; resume: [] }>()
 
 const { t } = useI18n()
+
+const label = computed(() => {
+  if (!paused) return t('queueStatus.waitingBadge', { count })
+  return added
+    ? t('queueStatus.addedWhilePaused')
+    : t('queueStatus.pausedBadge', { count })
+})
 </script>

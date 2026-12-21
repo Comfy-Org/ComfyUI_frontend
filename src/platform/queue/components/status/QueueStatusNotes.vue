@@ -8,7 +8,7 @@
       t('queueStatus.restoredBody', { count: recovery.count }, recovery.count)
     "
   >
-    <template #actions>
+    <template v-if="!added" #actions>
       <Button
         variant="secondary"
         size="sm"
@@ -79,9 +79,11 @@ import { useI18n } from 'vue-i18n'
 import QueueStatusNote from './QueueStatusNote.vue'
 import type { QueueManagement, RunRow } from './queueStatusTypes'
 
-const { recovery, notPutBack } = defineProps<{
+const { recovery, notPutBack, added } = defineProps<{
   recovery?: QueueManagement['recovery']
   notPutBack: RunRow[]
+  /** The queue bar offers Resume queue instead, next to the run just added. */
+  added: boolean
 }>()
 
 const emit = defineEmits<{

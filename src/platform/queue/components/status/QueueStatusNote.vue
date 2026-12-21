@@ -17,7 +17,7 @@
         {{ title }}
       </p>
       <p class="m-0 text-xs/4 text-muted-foreground">{{ body }}</p>
-      <div class="mt-2 flex flex-wrap items-center gap-2">
+      <div v-if="$slots.actions" class="mt-2 flex flex-wrap items-center gap-2">
         <slot name="actions" />
       </div>
     </div>

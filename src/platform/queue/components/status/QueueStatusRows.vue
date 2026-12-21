@@ -17,10 +17,13 @@
     />
     <QueueStatusQueueBar
       v-if="
-        management?.canPause && !management.recovery && queuedRows.length > 0
+        management?.canPause &&
+        (added || management.recovery?.kind !== 'restored') &&
+        queuedRows.length > 0
       "
       :count="queuedRows.length"
       :paused="management.paused"
+      :added
       @pause="emit('pause')"
       @resume="emit('resume')"
     />
@@ -28,11 +31,11 @@
       v-for="(run, index) in queuedRows"
       :key="run.id"
       data-queued-row
-      :run
-      :can-cancel
+      :run="rowAt(run, placeOf(index))"
+      :can-cancel="canCancel && rowMotion(index) !== 'dragged'"
       :handle="canReorder ? (management?.handle ?? 'grip') : undefined"
-      :position="index + 1"
-      :can-run-next="canReorder && index > 0"
+      :position="placeOf(index) + 1"
+      :can-run-next="canReorder && index > 0 && rowMotion(index) !== 'dragged'"
       :motion="rowMotion(index)"
       :style="rowStyle(index)"
       :delay-ms="Math.min(settledRows.length + index, 3) * 20"
@@ -54,12 +57,20 @@ import QueueStatusQueueBar from './QueueStatusQueueBar.vue'
 import QueueStatusRow from './QueueStatusRow.vue'
 import type { QueueManagement, RunRow } from './queueStatusTypes'
 
-const { settledRows, queuedRows, canCancel, management } = defineProps<{
+const {
+  settledRows,
+  queuedRows,
+  canCancel,
+  management,
+  added = false,
+} = defineProps<{
   /** Running and ended runs, which keep their place. */
   settledRows: RunRow[]
   queuedRows: RunRow[]
   canCancel: boolean
   management?: QueueManagement
+  /** A run just joined the paused queue. */
+  added?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -82,17 +93,29 @@ function move(from: number, to: number) {
   emit('reorder', queuedRows[from], to)
 }
 
-const { draggingIndex, rowStyle, startDrag, stepWithKeyboard, cancelDrag } =
-  useSubgraphIoReorder(
-    () => [
-      ...(list.value?.querySelectorAll<HTMLElement>('[data-queued-row]') ?? []),
-    ],
-    list,
-    () => ({ first: 0, last: queuedRows.length - 1 }),
-    move,
-  )
+const {
+  draggingIndex,
+  placeOf,
+  rowStyle,
+  startDrag,
+  stepWithKeyboard,
+  cancelDrag,
+} = useSubgraphIoReorder(
+  () => [
+    ...(list.value?.querySelectorAll<HTMLElement>('[data-queued-row]') ?? []),
+  ],
+  list,
+  () => ({ first: 0, last: queuedRows.length - 1 }),
+  move,
+  list,
+)
 
 watch(() => queuedRows.map((run) => run.id).join(), cancelDrag)
+
+function rowAt(run: RunRow, index: number): RunRow {
+  if (draggingIndex.value === undefined || !run.subtitleAt) return run
+  return { ...run, subtitle: run.subtitleAt(index) }
+}
 
 function rowMotion(index: number) {
   if (draggingIndex.value === undefined) return undefined

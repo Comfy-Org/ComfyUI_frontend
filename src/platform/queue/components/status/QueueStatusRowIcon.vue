@@ -11,7 +11,13 @@
     aria-hidden
   />
   <i
-    v-else-if="run.status === 'failed' || run.status === 'notPutBack'"
+    v-else-if="run.status === 'notPutBack'"
+    class="icon-[lucide--triangle-alert] text-warning"
+    data-testid="queue-status-row-not-put-back-icon"
+    aria-hidden
+  />
+  <i
+    v-else-if="run.status === 'failed'"
     class="icon-[lucide--circle-alert] text-destructive"
     aria-hidden
   />
