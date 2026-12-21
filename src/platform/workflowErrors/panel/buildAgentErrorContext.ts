@@ -1,6 +1,5 @@
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
+
 import type {
   AgentErrorCategory,
   AgentErrorContext,
@@ -8,9 +7,11 @@ import type {
   AgentErrorContextSeverity,
   AgentErrorProblem,
 } from '@/platform/workflowErrors/agentErrorContext'
+import type { MissingMediaGroup } from '@/platform/workflowErrors/missingMedia/types'
+import type { MissingModelGroup } from '@/platform/workflowErrors/missingModel/types'
 
-import type { MissingPackGroup, SwapNodeGroup } from './useErrorGroups'
 import type { ErrorGroup, ErrorItem } from './types'
+import type { MissingPackGroup, SwapNodeGroup } from './useErrorGroups'
 
 export interface MissingGroupContext {
   missingPackGroups: MissingPackGroup[]

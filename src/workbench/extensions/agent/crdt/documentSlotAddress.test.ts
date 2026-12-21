@@ -4,6 +4,10 @@ import type {
   WidgetCatalog,
   WorkflowJSON,
 } from '@comfyorg/comfy-multi-player'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   afterEach,
   assert,
@@ -19,11 +23,7 @@ import { z } from 'zod'
 
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
-import type { ISerialisedGraph } from '@comfyorg/graph-model/serialisation'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { useLitegraphService } from '@/services/litegraphService'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { DocChangeCollector } from './docChangeCollector'
 import {

@@ -1,3 +1,7 @@
+import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
 import { createSharedComposable, usePreferredReducedMotion } from '@vueuse/core'
 import log from 'loglevel'
 
@@ -7,12 +11,8 @@ import {
   selectSocketLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { LinkArrival } from '@/lib/litegraph/src/canvas/linkSelection'
-import type { ReadOnlyRect } from '@comfyorg/shared-frontend-utils/geometry'
-import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 const ARRIVAL_TOOLBOX_CLEARANCE = 64
 

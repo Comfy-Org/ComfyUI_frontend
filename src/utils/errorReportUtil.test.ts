@@ -1,15 +1,15 @@
 import { spawnSync } from 'node:child_process'
 
+import type { SystemStats } from '@comfyorg/api-client/types'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
 import {
   REDACTED,
   sanitizeDiagnosticText,
   sanitizeSecrets,
 } from '@/platform/telemetry/redact'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ISerialisedGraph } from '@/lib/litegraph/src/litegraph'
-import type { SystemStats } from '@comfyorg/api-client/types'
 
 import type { ErrorReportData } from './errorReportUtil'
 import { generateErrorReport } from './errorReportUtil'

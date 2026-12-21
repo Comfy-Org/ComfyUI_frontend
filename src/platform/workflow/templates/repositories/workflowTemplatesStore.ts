@@ -1,12 +1,27 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { zLogoIndex } from '@comfyorg/api-client/templateSchema'
+import type { LogoIndex } from '@comfyorg/api-client/templateSchema'
+import type {
+  TemplateGroup,
+  TemplateInfo,
+  WorkflowTemplates,
+} from '@comfyorg/api-client/templateTypes'
+import type {
+  NavGroupData,
+  NavItemData,
+} from '@comfyorg/design-system/lib/navigation/types'
+import {
+  filterTemplatesByCategoryKey,
+  templateCategoryFilters,
+  templateCategoryKey,
+} from '@comfyorg/shared-frontend-utils/templateCategories'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { TemplateMetadata } from '@comfyorg/telemetry/types'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import { i18n, st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
-import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
 import {
   fetchCatalogTemplateIndex,
@@ -21,31 +36,15 @@ import type {
   CatalogListOrigin,
   CatalogTemplatesPage,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
-import type { TemplateMetadata } from '@comfyorg/telemetry/types'
+import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import {
   toCatalogTemplateInfo,
   toWorkflowTemplates,
 } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
-import type {
-  NavGroupData,
-  NavItemData,
-} from '@comfyorg/design-system/lib/navigation/types'
+import { api } from '@/scripts/api'
 import { getCategoryIcon } from '@/utils/categoryUtil'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-
-import {
-  filterTemplatesByCategoryKey,
-  templateCategoryFilters,
-  templateCategoryKey,
-} from '@comfyorg/shared-frontend-utils/templateCategories'
-import { zLogoIndex } from '@comfyorg/api-client/templateSchema'
-import type { LogoIndex } from '@comfyorg/api-client/templateSchema'
-import type {
-  TemplateGroup,
-  TemplateInfo,
-  WorkflowTemplates,
-} from '@comfyorg/api-client/templateTypes'
 
 type CoreIndexResult =
   | {

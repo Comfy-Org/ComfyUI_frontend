@@ -1,12 +1,11 @@
-import { useResizeObserver } from '@vueuse/core'
-import { computed, onScopeDispose, shallowRef, watch } from 'vue'
-import type { Ref } from 'vue'
-
 import type {
   Bounds,
   PointTuple,
   Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { useResizeObserver } from '@vueuse/core'
+import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import type { Ref } from 'vue'
 
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { onCanvasFrame } from '@/lib/litegraph/src/canvas/canvasFrame'

@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type {
   BillingTelemetryEvent,
   SubscriptionCommandResult,
 } from '@comfyorg/account-core/billing'
 import { getBillingWebTelemetryEventPayload } from '@comfyorg/account-core/billing'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createResubscribeTelemetry } from '@/telemetry/resubscribeTelemetry'
 import { failedOperation, succeededOperation } from '@/test/fakeBillingClient'

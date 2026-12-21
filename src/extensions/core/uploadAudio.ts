@@ -1,5 +1,12 @@
+import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
+import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { MediaRecorder as ExtendableMediaRecorder } from 'extendable-media-recorder'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { useNodeDragAndDrop } from '@/composables/node/useNodeDragAndDrop'
 import { useNodeFileInput } from '@/composables/node/useNodeFileInput'
 import { useNodePaste } from '@/composables/node/useNodePaste'
@@ -7,27 +14,19 @@ import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { resolveNodeRootGraphId } from '@/lib/litegraph/src/litegraph'
 import { nodeDefinition } from '@/lib/litegraph/src/nodeConstruction'
-import type { IBaseWidget, IStringWidget } from '@comfyorg/graph-model/widgets'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useToast } from '@/components/ui/toast/toastStore'
 import {
   getResourceURL,
   splitFilePath,
 } from '@/renderer/extensions/vueNodes/widgets/utils/audioUtils'
-import type { NodeExecutionOutput } from '@comfyorg/api-client/executionTypes'
-import type { ComfyNodeDef, InputSpec } from '@comfyorg/object-info-parser'
-import type { DOMWidget } from '@/types/domWidget'
-import { useAudioService } from '@/services/audioService'
-import type { NodeLocatorId } from '@/types'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
-import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
-import { uploadTimeoutMs } from '@/utils/uploadTimeout'
-
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
+import { useAudioService } from '@/services/audioService'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { NodeLocatorId } from '@/types'
 import type { ComfyExtension } from '@/types/comfy'
+import type { DOMWidget } from '@/types/domWidget'
+import { getNodeByLocatorId } from '@/utils/graphTraversalUtil'
+import { uploadTimeoutMs } from '@/utils/uploadTimeout'
 
 function updateUIWidget(
   audioUIWidget: DOMWidget<HTMLAudioElement, string>,

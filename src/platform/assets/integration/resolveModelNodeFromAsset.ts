@@ -1,14 +1,15 @@
 import {
-  assetItemSchema,
-  assetFilenameSchema,
-} from '@comfyorg/assets-core/schema'
-import type { ModelBrowserAsset } from '@comfyorg/assets-core/schema'
-import {
   MISSING_TAG,
   MODELS_TAG,
   getAssetFilename,
   getAssetNodeCategoryCandidates,
 } from '@comfyorg/assets-core/metadata'
+import {
+  assetItemSchema,
+  assetFilenameSchema,
+} from '@comfyorg/assets-core/schema'
+import type { ModelBrowserAsset } from '@comfyorg/assets-core/schema'
+
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import type { ModelNodeProvider } from '@/stores/modelToNodeStore'

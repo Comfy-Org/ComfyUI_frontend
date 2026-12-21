@@ -3,6 +3,9 @@ import {
   parseLayerState,
   resolveInitialLayerState,
 } from '@comfyorg/layer-editor/persistence/compositorLayerState'
+import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
+
+import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { imageRefViewQuery } from '@/renderer/extensions/layerEditor/compositor/compositorPaths'
 import { getCompositorWidgetValue } from '@/renderer/extensions/layerEditor/compositor/compositorWidgets'
 import {
@@ -11,8 +14,6 @@ import {
   getCompositorInputsFingerprint,
   getCompositorLayers,
 } from '@/renderer/extensions/layerEditor/compositor/useCompositorLayers'
-import type { LayerEditorSession } from '@comfyorg/layer-editor/vue'
-import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 

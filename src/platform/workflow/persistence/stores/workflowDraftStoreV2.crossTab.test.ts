@@ -1,13 +1,11 @@
 import type { MockInstance } from 'vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { api } from '@/scripts/api'
-
-import type { DraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import {
   moveEntry,
   upsertEntry,
 } from '@/platform/workflow/persistence/base/draftCacheV2'
+import type { DraftIndexV2 } from '@/platform/workflow/persistence/base/draftTypes'
 import { hashPath } from '@/platform/workflow/persistence/base/hashUtil'
 import {
   readIndex,
@@ -17,6 +15,8 @@ import {
   writePayload,
 } from '@/platform/workflow/persistence/base/storageIO'
 import { StorageKeys } from '@/platform/workflow/persistence/base/storageKeys'
+import { api } from '@/scripts/api'
+
 import { useWorkflowDraftStoreV2 } from './workflowDraftStoreV2'
 
 vi.mock(import('@/scripts/api'))

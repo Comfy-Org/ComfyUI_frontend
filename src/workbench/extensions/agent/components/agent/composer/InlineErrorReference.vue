@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { ENTRY_POINTS } from '@/workbench/extensions/agent/utils/agentEntryPoints'

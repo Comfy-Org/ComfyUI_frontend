@@ -1,16 +1,17 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
 import { downloadBlob } from '@/base/common/downloadUtil'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { t } from '@/i18n'
 import type { Distribution } from '@/platform/distribution/types'
 import { DISTRIBUTION } from '@/platform/distribution/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
+import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import {
   buildAgentHandoffDocument,
   handoffFileName,
 } from '@/platform/workflow/deploy/utils/agentHandoff'
-import { openAgentApp } from '@/platform/workflow/deploy/utils/agentApps'
-import type { AgentApp } from '@/platform/workflow/deploy/utils/agentApps'
 import { deriveBuildInputs } from '@/platform/workflow/deploy/utils/buildInputs'
 import type { BuildInputs } from '@/platform/workflow/deploy/utils/buildInputs'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'

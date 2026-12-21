@@ -1,3 +1,9 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import {
+  safeLocalStorage,
+  safeSessionStorage,
+} from '@/base/storage/safeStorage'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
 import { startDesktopHostSession } from '@/platform/auth/desktopHost/desktopHostSession'
@@ -7,11 +13,6 @@ import type {
 } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createLocalWebAuthBridge } from '@/platform/auth/localWeb/localWebAuthBridge'
 import { createStorageTokenStore } from '@/platform/auth/localWeb/localWebTokenStore'
-import {
-  safeLocalStorage,
-  safeSessionStorage,
-} from '@/base/storage/safeStorage'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 /**
  * Hosts whose origin Cloud allows to read `/oauth/token` responses. `[::1]` is

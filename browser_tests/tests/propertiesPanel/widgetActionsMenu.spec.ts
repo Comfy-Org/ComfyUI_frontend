@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { expect } from '@playwright/test'
 
 test.describe('Properties panel - Widget actions menu', { tag: '@ui' }, () => {
   let panel: PropertiesPanel

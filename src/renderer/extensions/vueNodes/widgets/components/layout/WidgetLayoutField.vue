@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { useWidgetBorderStyle } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { useHideLayoutField, useWidgetHeight } from '@/types/widgetTypes'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { cn } from '@comfyorg/tailwind-utils'
+
+import { useWidgetBorderStyle } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
+import { useHideLayoutField, useWidgetHeight } from '@/types/widgetTypes'
 
 import WidgetLayoutFieldLabel from './WidgetLayoutFieldLabel.vue'
 

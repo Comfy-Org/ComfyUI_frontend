@@ -61,30 +61,30 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import {
   centsToCredits,
   formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
-import { computed, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useLongDate } from '@/platform/billing/composables/useLongDate'
-
-import Button from '@comfyorg/design-system/button/Button'
-import BillingAutoTopUpBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpBanner.vue'
-import { useAutoTopUpBannerKind } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { isCloud } from '@/platform/distribution/types'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { isMemberTopUpDenial } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
-import { deriveLocalCreditBanner } from '@/platform/billing/legacy160/platform/billing/composables/deriveLocalCreditBanner'
+import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { useLongDate } from '@/platform/billing/composables/useLongDate'
 import {
   isTopUpDeniedPastDue,
   usePaymentRecoveryDialog,
 } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
-import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
+import { isMemberTopUpDenial } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
+import BillingAutoTopUpBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingAutoTopUpBanner.vue'
+import { deriveLocalCreditBanner } from '@/platform/billing/legacy160/platform/billing/composables/deriveLocalCreditBanner'
+import { useAutoTopUpBannerKind } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind'
+import { isCloud } from '@/platform/distribution/types'
 
 type BannerAction = 'addCredits' | 'updatePayment'
 

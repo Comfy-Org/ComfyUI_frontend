@@ -4,12 +4,6 @@ import type {
   ExchangeTokenRequest,
   ListMembersResponse,
 } from '@comfyorg/ingest-types'
-import type { Page } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
-
 import { agentTest, bootAgentApp } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
@@ -24,6 +18,11 @@ import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockWebSessionServer } from '@e2e/fixtures/utils/webSessionMocks'
 import { mockWorkspaceList } from '@e2e/fixtures/utils/workspaceMocks'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { Page } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
+
+import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/workspaceAuthStore'
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 interface AgentIdentityRead {
   workspaceId: string

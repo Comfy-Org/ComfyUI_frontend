@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { waitForCloudApp } from '@e2e/fixtures/cloudAppFixture'
 import {
   AGENT_NO_FUNDS_ERROR,
   NEVER_SUBSCRIBED_BILLING_STATUS,
 } from '@e2e/fixtures/data/agent/agentPaywallPlanNote'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 agentTest.describe(
   'Agent paywall for an account without a plan',

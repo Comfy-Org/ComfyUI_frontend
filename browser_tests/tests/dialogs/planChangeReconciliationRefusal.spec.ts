@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import {
   cloudAppExpect,
   cloudAppFixture as test,
@@ -9,6 +7,7 @@ import { BILLING_RECONCILIATION_REQUIRED } from '@e2e/fixtures/data/planChangeRe
 import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { setupRefusedPlanChange } from '@e2e/fixtures/utils/planChangeRefusalMocks'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Plan change refused until billing is reconciled',

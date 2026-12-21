@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { computed } from 'vue'
 
 import {
@@ -6,7 +7,6 @@ import {
   widgetName,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useHideLayoutField } from '@/types/widgetTypes'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 const { widgetId, displayLabel, inputId } = defineProps<{
   widgetId: WidgetId

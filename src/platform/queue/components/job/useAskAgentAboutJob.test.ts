@@ -1,16 +1,16 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type {
   ComfyWorkflow,
   LoadedComfyWorkflow,
 } from '@/platform/workflow/management/stores/comfyWorkflow'
-import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useDialogService } from '@/services/dialogService'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import type { AskAgentOptions } from '@/platform/workflowErrors/askAgentPort'
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useDialogService } from '@/services/dialogService'
 
 import { useAskAgentAboutJob } from './useAskAgentAboutJob'
 

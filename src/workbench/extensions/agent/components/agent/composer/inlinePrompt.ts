@@ -1,8 +1,8 @@
+import { zMediaKindSchema } from '@comfyorg/assets-core/media'
+import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import { Schema } from '@tiptap/pm/model'
 import type { Node } from '@tiptap/pm/model'
 
-import { zMediaKindSchema } from '@comfyorg/assets-core/media'
-import { isNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
 import {
   MAX_DESCRIPTION_CODE_POINTS,
   MAX_NAME_LENGTH,

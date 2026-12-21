@@ -1,9 +1,9 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, effectScope, shallowRef, watch } from 'vue'
 import type { Ref } from 'vue'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
-import { api } from '@/scripts/api'
 import { assert } from '@/base/assert'
+import { api } from '@/scripts/api'
 
 import { destroyAgentPageOpMinters } from './agentPageOpMinter'
 import type { AgentDocFrameTransport } from './crdt/agentDocFrameTransport'
@@ -12,12 +12,12 @@ import { destroyAgentFollowerSessions } from './crdt/useAgentCrdtFollower'
 import { agentSocketAuthParams } from './services/agent/agentAuth'
 import type { AgentEventSocket } from './services/agent/agentEventSource'
 import { createAgentEventSource } from './services/agent/agentEventSource'
-import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 import type {
   AgentIdentityDeps,
   ResolvedAgentIdentity,
 } from './services/agent/agentIdentity'
 import { resolveAgentIdentity } from './services/agent/agentIdentity'
+import { captureOutgoingCredentialForHandoff } from './services/agent/agentOwnerHandoff'
 
 /** Agent transport resources whose lifetime is the page, not the Agent panel. */
 export interface AgentPageSession {

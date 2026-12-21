@@ -1,11 +1,10 @@
+import HoverCard from '@comfyorg/design-system/hover-card/HoverCard'
+import HoverCardContent from '@comfyorg/design-system/hover-card/HoverCardContent'
+import HoverCardTrigger from '@comfyorg/design-system/hover-card/HoverCardTrigger'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 import { h } from 'vue'
-
-import HoverCard from '@comfyorg/design-system/hover-card/HoverCard'
-import HoverCardContent from '@comfyorg/design-system/hover-card/HoverCardContent'
-import HoverCardTrigger from '@comfyorg/design-system/hover-card/HoverCardTrigger'
 
 async function hoverOpen() {
   const user = userEvent.setup()
