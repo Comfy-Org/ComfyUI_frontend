@@ -91,6 +91,12 @@ describe('SlotConnectionDot', () => {
       fills: ['#0f0'],
     },
     {
+      case: 'a slot with no color for its state keeps the type color',
+      slotData: { color_off: '#0f0' },
+      connected: true,
+      fills: [typeColor('IMAGE')],
+    },
+    {
       case: 'an error paints over the slot color',
       slotData: { color_on: '#f00' },
       connected: true,

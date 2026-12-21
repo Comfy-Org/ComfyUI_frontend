@@ -275,10 +275,33 @@ describe('subgraph input node ports', () => {
 
     const pasted = createTestRootGraph().createSubgraph(exported)
     Object.assign(pasted.inputs[0], { color_on: '#f00' })
+    Object.assign(pasted.inputs[1], { color_off: '#0f0' })
     await mountPanel(pasted)
 
     expect(
       within(screen.getByLabelText('seed')).getByTestId('slot-dot'),
+    ).toHaveStyle({ backgroundColor: '#f00' })
+    expect(
+      within(screen.getByLabelText('image')).getByTestId('slot-dot'),
+    ).toHaveStyle({ backgroundColor: '#0f0' })
+  })
+
+  it('paints an output port dot with its color_on once a link reaches it', async () => {
+    const { graph } = await renderInputNode('outputNode')
+    Object.assign(graph.outputs[1], { color_on: '#f00' })
+    const interior = new LGraphNode('Interior')
+    graph.add(interior)
+
+    graph.outputNode.slots[1].connect(
+      interior.addOutput('mask', 'MASK'),
+      interior,
+    )
+    await nextTick()
+
+    expect(
+      within(screen.getAllByTestId('subgraph-output-port')[1]).getByTestId(
+        'slot-dot',
+      ),
     ).toHaveStyle({ backgroundColor: '#f00' })
   })
 
