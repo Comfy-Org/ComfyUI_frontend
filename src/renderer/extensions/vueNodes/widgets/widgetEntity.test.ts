@@ -316,9 +316,10 @@ describe('widgetEntity', () => {
 
   it('holds a text edit’s report until each commit of each editor, then reports writes directly', () => {
     const callback = vi.fn()
-    const { id, reported } = registerLiveWidget(app, (node) =>
+    const { graph, id, reported } = registerLiveWidget(app, (node) =>
       node.addWidget('text', 'prompt', 'a', callback),
     )
+    const versionBefore = graph._version
 
     const commitInline = beginWidgetValueEdit(id)
     const commitDialog = beginWidgetValueEdit(id)
@@ -326,6 +327,7 @@ describe('widgetEntity', () => {
     setWidgetValue(id, 'a')
     commitDialog()
     commitDialog()
+    expect(graph._version).toBe(versionBefore)
     setWidgetValue(id, 'ab')
     setWidgetValue(id, 'abc')
     commitInline({ keepEditing: true })
