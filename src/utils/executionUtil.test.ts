@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-import { graphToPrompt, watchVirtualNodeFailure } from './executionUtil'
+import { graphToPrompt } from './executionUtil'
 
 function makeNode(title: string, comfyClass: string, virtual = false) {
   const node = new LGraphNode(title)
@@ -209,28 +209,6 @@ describe('graphToPrompt', () => {
     expect(Object.keys(output)).toHaveLength(2)
     expect(output[String(node1.id)].class_type).toBe('KSampler')
     expect(output[String(node2.id)].class_type).toBe('SaveImage')
-  })
-
-  it('rejects with the error its virtual node threw and names that node only while one build ran since the watch began', async () => {
-    const thrown = new Error('preset missing')
-    const node = makeNode('Preset Text', 'PresetText', true)
-    node.type = 'PresetText|pysssss'
-    Object.assign(node, {
-      applyToGraph() {
-        throw thrown
-      },
-    })
-
-    const graph = buildGraph(node)
-    const takeFailure = watchVirtualNodeFailure(graph)
-    await expect(graphToPrompt(graph)).rejects.toBe(thrown)
-
-    expect(takeFailure(thrown)).toStrictEqual({
-      id: node.id,
-      type: 'PresetText|pysssss',
-    })
-    await expect(graphToPrompt(graph)).rejects.toBe(thrown)
-    expect(takeFailure(thrown)).toBeUndefined()
   })
 })
 

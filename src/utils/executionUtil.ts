@@ -5,6 +5,10 @@ import type {
 } from '@comfyorg/graph-model/workflowSchema'
 import { zNodePackMetadata } from '@comfyorg/graph-model/workflowSchema'
 
+import {
+  beginPromptBuild,
+  recordVirtualNodeFailure,
+} from '@/core/graph/promptBuildState'
 import type {
   ExecutableLGraphNode,
   ExecutionId,
@@ -48,40 +52,21 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
   return value
 }
 
-export type VirtualNodeFailure = Pick<ExecutableLGraphNode, 'id' | 'type'>
-
-interface GraphBuilds {
-  started: number
-  failure?: { error: object; node: VirtualNodeFailure }
-}
-
-const graphBuilds = new WeakMap<LGraph, GraphBuilds>()
-
 /**
- * Starts watching one attempt to build `graph`. The returned function names the
- * virtual node that threw `error` only if exactly one build of `graph` ran since.
- */
-export function watchVirtualNodeFailure(graph: LGraph) {
-  const startedBefore = graphBuilds.get(graph)?.started ?? 0
-  return (error: unknown): VirtualNodeFailure | undefined => {
-    const builds = graphBuilds.get(graph)
-    const failure =
-      builds?.started === startedBefore + 1 ? builds.failure : undefined
-    return failure && failure.error === error ? failure.node : undefined
-  }
-}
-
-/**
- * Serializes `graph` for the API. Rejects with the error that a virtual
- * node's `applyToGraph` threw.
+ * Converts the current graph workflow for sending to the API.
+ * @note Node widgets are updated before serialization to prepare queueing.
+ *
+ * @param graph The graph to convert.
+ * @param options The options for the conversion.
+ *  - `sortNodes`: Whether to sort the nodes by execution order.
+ * @returns The workflow and node links
  */
 export const graphToPrompt = async (
   graph: LGraph,
   options: { sortNodes?: boolean } = {},
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
-  const started = (graphBuilds.get(graph)?.started ?? 0) + 1
-  graphBuilds.set(graph, { started })
+  const build = beginPromptBuild(graph)
 
   for (const node of graph.computeExecutionOrder(false)) {
     const innerNodes = node.getInnerNodes
@@ -92,18 +77,7 @@ export const graphToPrompt = async (
       try {
         innerNode.applyToGraph?.()
       } catch (error) {
-        if (
-          typeof error === 'object' &&
-          error !== null &&
-          graphBuilds.get(graph)?.started === started
-        )
-          graphBuilds.set(graph, {
-            started,
-            failure: {
-              error,
-              node: { id: innerNode.id, type: innerNode.type },
-            },
-          })
+        recordVirtualNodeFailure(graph, build, error, innerNode)
         return Promise.reject(error)
       }
     }

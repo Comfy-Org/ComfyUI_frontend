@@ -23,6 +23,11 @@ import {
   getGraphLoadGeneration,
   isGraphLoading,
 } from '@/core/graph/graphLoadState'
+import {
+  getPromptBuildCount,
+  virtualNodeFailureSince,
+} from '@/core/graph/promptBuildState'
+import type { VirtualNodeFailure } from '@/core/graph/promptBuildState'
 import { applyPromotedWidgetControl } from '@/core/graph/subgraph/promotedWidgetControl'
 import { t } from '@/i18n'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
@@ -90,8 +95,6 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { watchVirtualNodeFailure } from '@/utils/executionUtil'
-import type { VirtualNodeFailure } from '@/utils/executionUtil'
 import {
   collectAllNodes,
   getExecutionIdByNode,
@@ -537,9 +540,8 @@ export class QueueSubmission {
             queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
-          const takeOwnVirtualNodeFailure =
-            watchVirtualNodeFailure(queueingGraph)
-          const builtPrompt = await this.app
+          const promptBuildsBefore = getPromptBuildCount(queueingGraph)
+          const p = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
               telemetry?.trackExecutionOutcome({
@@ -555,7 +557,11 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false,
               })
-              const failedNode = takeOwnVirtualNodeFailure(error)
+              const failedNode = virtualNodeFailureSince(
+                queueingGraph,
+                promptBuildsBefore,
+                error,
+              )
               if (
                 failedNode &&
                 queueingGraphKeepsId() &&
@@ -584,7 +590,7 @@ export class QueueSubmission {
           let workflowContext: WorkflowExecutionContext | undefined
           if (executionContext) {
             workflowContext = toWorkflowExecutionContext(executionContext, {
-              executableNodeCount: Object.keys(builtPrompt.output).length,
+              executableNodeCount: Object.keys(p.output).length,
               executionScope: isPartialExecution ? 'partial' : 'full',
               viewMode: queuedMode,
             })
@@ -607,10 +613,10 @@ export class QueueSubmission {
           }
           const ordinaryRun = submission
             ? undefined
-            : ordinaryRunWithoutChat(builtPrompt.output, queueNodeIds)
+            : ordinaryRunWithoutChat(p.output, queueNodeIds)
           const output = submission
-            ? submission.prepare(builtPrompt.output)
-            : (ordinaryRun?.output ?? builtPrompt.output)
+            ? submission.prepare(p.output)
+            : (ordinaryRun?.output ?? p.output)
           if (!output) break
           const targets = ordinaryRun?.targets
           if (
@@ -649,7 +655,7 @@ export class QueueSubmission {
             )
             const res = await api.queuePrompt(
               number,
-              { ...builtPrompt, output },
+              { ...p, output },
               {
                 partialExecutionTargets: ordinaryRun ? targets : queueNodeIds,
                 previewMethod,
