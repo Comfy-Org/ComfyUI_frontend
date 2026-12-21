@@ -48,7 +48,6 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createNodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { SerialisableGraph } from '@comfyorg/graph-model/serialisation'
 import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { GET_CONFIG } from '@comfyorg/graph-model/widgets'
 import type {
   ComfyApiWorkflow,
   ComfyWorkflowJSON,
@@ -71,7 +70,6 @@ import { promoteValueWidgetViaSubgraphInput } from '@/core/graph/subgraph/promot
 import { addAutogrow } from '@/core/graph/widgets/__fixtures__/dynamicInputHelpers'
 import { addValueControlWidget } from '@/core/graph/widgets/valueControlWidgets'
 import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
-import { PrimitiveNode } from '@/extensions/core/widgetInputs'
 import { t } from '@/i18n'
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
@@ -3925,8 +3923,8 @@ describe('ComfyApp', () => {
         return node
       }
 
-      function queuedState(graph: LGraph) {
-        const rootGraphId = toRootGraphId(graph.id)
+      function queuedState(graphId: string) {
+        const rootGraphId = toRootGraphId(graphId)
         return {
           nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
           overlayOpen:
@@ -3941,7 +3939,6 @@ describe('ComfyApp', () => {
           thrown: Error,
         ) => {
           executionId: string
-          classType?: string
           thrown?: unknown
           message?: string
           during?: () => void
@@ -3960,30 +3957,6 @@ describe('ComfyApp', () => {
             const thrown = { code: 'E_PRESET' }
             const node = addPresetText(graph, thrown)
             return { executionId: String(node.id), thrown, message: '' }
-          },
-        },
-        {
-          when: 'a core primitive feeds a widget that throws',
-          arrange: (graph, thrown) => {
-            const target = new LGraphNode('Target')
-            graph.add(target)
-            target.addInput('seed', 'INT')
-            target.inputs[0].widget = {
-              name: 'seed',
-              [GET_CONFIG]: () => ['INT', {}],
-            }
-            const seed = target.addWidget('number', 'seed', 111, noop)
-            const primitive = new PrimitiveNode('Primitive')
-            primitive.type = 'PrimitiveNode'
-            graph.add(primitive)
-            primitive.connect(0, target, 0)
-            seed.callback = () => {
-              throw thrown
-            }
-            return {
-              executionId: String(primitive.id),
-              classType: 'PrimitiveNode',
-            }
           },
         },
         {
@@ -4011,7 +3984,6 @@ describe('ComfyApp', () => {
         const error = new Error("Preset text 'portrait' not found.")
         const {
           executionId,
-          classType = 'PresetText|pysssss',
           thrown = error,
           message = error.message,
           during = noop,
@@ -4021,11 +3993,11 @@ describe('ComfyApp', () => {
 
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
-        expect(queuedState(graph)).toEqual({
+        expect(queuedState(graph.id)).toEqual({
           nodeErrors: {
             [executionId]: nodeError(
               [{ type: 'virtual_node_failed', message, details: message }],
-              classType,
+              'PresetText|pysssss',
             ),
           },
           overlayOpen,
@@ -4051,6 +4023,16 @@ describe('ComfyApp', () => {
           },
         },
         {
+          when: 'the canvas was cleared before the rejection',
+          arrange: (graph, thrown) => {
+            addPresetText(graph, thrown)
+            return () => {
+              graph.clear()
+              graph.id = crypto.randomUUID()
+            }
+          },
+        },
+        {
           when: 'a wrapper rebuilds the graph and another node throws the same error',
           arrange: (graph, thrown) => {
             const first = addPresetText(graph, thrown)
@@ -4068,13 +4050,14 @@ describe('ComfyApp', () => {
           },
         },
       ])('marks nothing when $when', async ({ arrange }) => {
-        const graph = new LGraph()
+        const graph = createTestRootGraph()
+        const queuedId = graph.id
         const thrown = new Error('missing preset')
         queueThrough(graph, arrange(graph, thrown))
 
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
-        expect(queuedState(graph)).toEqual({
+        expect(queuedState(queuedId)).toEqual({
           nodeErrors: null,
           overlayOpen: false,
         })

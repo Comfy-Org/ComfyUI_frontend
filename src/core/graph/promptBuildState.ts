@@ -12,7 +12,7 @@ interface PromptBuilds {
 
 const promptBuilds = new WeakMap<LGraph, PromptBuilds>()
 
-/** Increments each time a prompt build of `graph` begins. */
+/** Number of prompt builds of `graph` begun so far. */
 export function getPromptBuildCount(graph: LGraph): number {
   return promptBuilds.get(graph)?.count ?? 0
 }
