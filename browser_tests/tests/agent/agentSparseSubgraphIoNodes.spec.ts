@@ -1,0 +1,77 @@
+import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import {
+  NESTED_OUTER_ID,
+  agentNestedSubgraphDefinition,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import { expect } from '@playwright/test'
+import { omit } from 'es-toolkit'
+
+const CASE = 'agent-rec-text-only-answer'
+
+const OMISSIONS = [
+  ['inputNode'],
+  ['outputNode'],
+  ['inputNode', 'outputNode'],
+] as const
+
+test.describe(
+  'Subgraph definitions the Agent writes without IO nodes',
+  { tag: ['@cloud', '@agent', '@canvas', '@node', '@subgraph', '@vue-nodes'] },
+  () => {
+    test.use({ conversationCase: CASE, humanOpsHost: 'apply' })
+
+    for (const omitted of OMISSIONS) {
+      test(`registers a definition written without ${omitted.join(' and ')}`, async ({
+        agentConversation,
+        page,
+      }) => {
+        test.setTimeout(90_000)
+
+        await test.step('replay the recorded turn', () =>
+          agentConversation.runTurns())
+
+        await test.step('the host seeds the definition without its IO nodes', () =>
+          agentConversation.pushNestedDefinition(
+            omit(agentNestedSubgraphDefinition(), [...omitted]),
+          ))
+
+        await test.step('the definition registers with IO nodes beside its interior', async () => {
+          await expect
+            .poll(
+              () =>
+                page.evaluate((outerId) => {
+                  const subgraph = window.app!.graph.subgraphs.get(outerId)
+                  if (!subgraph) return null
+                  const [inputX, , inputWidth] = subgraph.inputNode.boundingRect
+                  const [outputX, , outputWidth] =
+                    subgraph.outputNode.boundingRect
+                  return {
+                    interiors: subgraph.nodes.length,
+                    ioVisible: inputWidth > 0 && outputWidth > 0,
+                    inputLeftOfOutput: inputX < outputX,
+                  }
+                }, NESTED_OUTER_ID),
+              { timeout: 15_000 },
+            )
+            .toEqual({
+              interiors: 1,
+              ioVisible: true,
+              inputLeftOfOutput: true,
+            })
+        })
+
+        await test.step('an instance renders as a usable canvas node', async () => {
+          const nodeId = await agentConversation.addNodeOfType(
+            NESTED_OUTER_ID,
+            [300, 300],
+          )
+          const renderedNode = agentConversation.vueNodes.getNodeLocator(nodeId)
+          await expect(renderedNode).toBeVisible()
+          await expect(renderedNode.getByTestId('node-title')).toHaveText(
+            'nested definition',
+          )
+        })
+      })
+    }
+  },
+)

@@ -19,7 +19,10 @@ import type {
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { DocSubscribedData, DocUpdateData } from '@comfyorg/ingest-types'
 import type { WireOpEnvelope } from '@e2e/fixtures/agentWireFrame'
-import type { TupleLinkSubgraph } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import type {
+  SparseIoSubgraph,
+  TupleLinkSubgraph,
+} from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import * as Y from 'yjs'
 
@@ -195,7 +198,9 @@ export class HostDoc {
     )
   }
 
-  seedDefinition(definition: ExportedSubgraph | TupleLinkSubgraph): HostFrame {
+  seedDefinition(
+    definition: ExportedSubgraph | TupleLinkSubgraph | SparseIoSubgraph,
+  ): HostFrame {
     const before = Y.encodeStateVector(this.doc)
     const minted = mint(
       { nodes: [], links: [], definitions: { subgraphs: [definition] } },

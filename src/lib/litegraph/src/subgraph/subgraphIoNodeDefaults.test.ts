@@ -48,4 +48,33 @@ describe('subgraphIoNodes', () => {
       outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [100, 0, 75, 100] },
     })
   })
+
+  it('keeps a record that has no usable bounds and places it beside the interior', () => {
+    const { inputNode, outputNode } = subgraphIoNodes({
+      inputNode: { id: SUBGRAPH_INPUT_ID, pinned: true },
+      outputNode: { id: SUBGRAPH_OUTPUT_ID, bounding: [1, Number.NaN, 2, 3] },
+      nodes,
+    })
+
+    expect(inputNode).toEqual({
+      id: SUBGRAPH_INPUT_ID,
+      bounding: [-75, 20, 75, 100],
+      pinned: true,
+    })
+    expect(outputNode).toEqual({
+      id: SUBGRAPH_OUTPUT_ID,
+      bounding: [600, 20, 75, 100],
+    })
+  })
+
+  it('ignores interior geometry that is not a finite number', () => {
+    const { outputNode } = subgraphIoNodes({
+      nodes: [
+        { pos: [100, 20], size: ['bad', 80] },
+        { pos: ['x', 0], size: [100, 80] },
+      ],
+    })
+
+    expect(outputNode.bounding).toEqual([200, 20, 75, 100])
+  })
 })

@@ -1,3 +1,4 @@
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
 import type { ExportedSubgraphIONode } from '@comfyorg/graph-model/serialisation'
 
 import {
@@ -9,23 +10,49 @@ const IO_NODE_WIDTH = 75
 const IO_NODE_HEIGHT = 100
 const IO_NODE_GAP = 100
 
+type Bounding = ExportedSubgraphIONode['bounding']
+
 interface PlacedNode {
-  pos?: ArrayLike<number>
-  size?: ArrayLike<number>
+  pos?: ArrayLike<unknown>
+  size?: ArrayLike<unknown>
+}
+
+interface IoNodeRecord {
+  id?: SerializedNodeId
+  bounding?: ArrayLike<unknown>
+  pinned?: boolean
 }
 
 interface IoNodeSource {
-  inputNode?: ExportedSubgraphIONode
-  outputNode?: ExportedSubgraphIONode
+  inputNode?: IoNodeRecord | null
+  outputNode?: IoNodeRecord | null
   nodes?: readonly PlacedNode[]
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isBounding(values: unknown[]): values is Bounding {
+  return values.length === 4 && values.every(isFiniteNumber)
+}
+
+function finiteBounding(
+  bounding: ArrayLike<unknown> | undefined,
+): Bounding | undefined {
+  if (!bounding) return undefined
+  const values = Array.from(bounding)
+  return isBounding(values) ? values : undefined
+}
+
 function interiorBounds(nodes: readonly PlacedNode[] = []) {
-  const placed = nodes.flatMap(({ pos, size }) =>
-    pos && pos.length >= 2
-      ? [{ x: pos[0], y: pos[1], right: pos[0] + (size?.[0] ?? 0) }]
-      : [],
-  )
+  const placed = nodes.flatMap(({ pos, size }) => {
+    const x = pos?.[0]
+    const y = pos?.[1]
+    if (!isFiniteNumber(x) || !isFiniteNumber(y)) return []
+    const width = size?.[0]
+    return [{ x, y, right: x + (isFiniteNumber(width) ? width : 0) }]
+  })
   if (placed.length === 0) return { left: 0, top: 0, right: 0 }
   return {
     left: Math.min(...placed.map(({ x }) => x)),
@@ -34,31 +61,41 @@ function interiorBounds(nodes: readonly PlacedNode[] = []) {
   }
 }
 
+function ioNode(
+  record: IoNodeRecord | null | undefined,
+  id: SerializedNodeId,
+  fallback: () => Bounding,
+): ExportedSubgraphIONode {
+  return {
+    id: record?.id ?? id,
+    bounding: finiteBounding(record?.bounding) ?? fallback(),
+    ...(record?.pinned === undefined ? {} : { pinned: record.pinned }),
+  }
+}
+
 /**
- * A document-minted definition may omit its input or output node. Place a
- * missing one beside the interior nodes instead of refusing the definition.
+ * A document-minted definition may omit its input or output node, or its
+ * bounds. Place a missing one beside the interior nodes instead of refusing
+ * the definition.
  */
 export function subgraphIoNodes(data: IoNodeSource): {
   inputNode: ExportedSubgraphIONode
   outputNode: ExportedSubgraphIONode
 } {
-  if (data.inputNode && data.outputNode) {
-    return { inputNode: data.inputNode, outputNode: data.outputNode }
-  }
-  const { left, top, right } = interiorBounds(data.nodes)
+  const bounds = () => interiorBounds(data.nodes)
   return {
-    inputNode: data.inputNode ?? {
-      id: SUBGRAPH_INPUT_ID,
-      bounding: [
+    inputNode: ioNode(data.inputNode, SUBGRAPH_INPUT_ID, () => {
+      const { left, top } = bounds()
+      return [
         left - IO_NODE_GAP - IO_NODE_WIDTH,
         top,
         IO_NODE_WIDTH,
         IO_NODE_HEIGHT,
-      ],
-    },
-    outputNode: data.outputNode ?? {
-      id: SUBGRAPH_OUTPUT_ID,
-      bounding: [right + IO_NODE_GAP, top, IO_NODE_WIDTH, IO_NODE_HEIGHT],
-    },
+      ]
+    }),
+    outputNode: ioNode(data.outputNode, SUBGRAPH_OUTPUT_ID, () => {
+      const { right, top } = bounds()
+      return [right + IO_NODE_GAP, top, IO_NODE_WIDTH, IO_NODE_HEIGHT]
+    }),
   }
 }
