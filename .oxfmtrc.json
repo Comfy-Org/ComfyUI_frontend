@@ -3,8 +3,9 @@
   "singleQuote": true,
   "tabWidth": 2,
   "semi": false,
-  "trailingComma": "none",
+  "trailingComma": "all",
   "printWidth": 80,
+  "sortImports": true,
   "ignorePatterns": [
     "eslint-suppressions.json",
     "oxlint-suppressions.json",

@@ -55,7 +55,7 @@
         t(
           isCanceling
             ? 'subscription.signupPaymentRecovery.cancelingPayment'
-            : 'subscription.signupPaymentRecovery.cancelPayment'
+            : 'subscription.signupPaymentRecovery.cancelPayment',
         )
       }}
     </button>
@@ -84,7 +84,7 @@ const {
   isOpeningPayment,
   finishPayment,
   cancelPayment,
-  refreshOnVerificationReturn
+  refreshOnVerificationReturn,
 } = recovery
 
 const body = computed(() => {
@@ -106,13 +106,13 @@ const paymentLink = computed(() => {
   if (signupRetryUrl.value)
     return {
       href: signupRetryUrl.value,
-      label: t('subscription.signupPaymentRecovery.tryAnotherPaymentMethod')
+      label: t('subscription.signupPaymentRecovery.tryAnotherPaymentMethod'),
     }
   const page = recoveryPaymentPage.value
   if (page.kind === 'clientSecretOnly')
     return {
       href: page.checkoutUrl,
-      label: t('subscription.signupPaymentRecovery.completeVerification')
+      label: t('subscription.signupPaymentRecovery.completeVerification'),
     }
   return undefined
 })

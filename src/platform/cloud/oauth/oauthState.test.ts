@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   captureOAuthRequestId,
   clearOAuthRequestId,
-  getOAuthRequestId
+  getOAuthRequestId,
 } from '@/platform/cloud/oauth/oauthState'
 
 describe('oauthState', () => {
@@ -14,12 +14,12 @@ describe('oauthState', () => {
   it('captures a valid oauth_request_id only', () => {
     captureOAuthRequestId({
       oauth_request_id: '550e8400-e29b-41d4-a716-446655440000',
-      client_id: 'must-not-be-stored'
+      client_id: 'must-not-be-stored',
     })
 
     expect(getOAuthRequestId()).toBe('550e8400-e29b-41d4-a716-446655440000')
     expect(sessionStorage.getItem('Comfy.OAuthRequestId')).toBe(
-      '550e8400-e29b-41d4-a716-446655440000'
+      '550e8400-e29b-41d4-a716-446655440000',
     )
   })
 
@@ -41,7 +41,7 @@ describe('oauthState', () => {
     // The previously-captured id MUST survive that hop.
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
-      '550e8400-e29b-41d4-a716-446655440000'
+      '550e8400-e29b-41d4-a716-446655440000',
     )
 
     captureOAuthRequestId({ code: 'oauth-provider-code', state: 'xyz' })
@@ -54,7 +54,7 @@ describe('oauthState', () => {
     // it steer later flows into an expired consent request.
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
-      '550e8400-e29b-41d4-a716-446655440000'
+      '550e8400-e29b-41d4-a716-446655440000',
     )
 
     captureOAuthRequestId({ oauth_request_id: 'not-a-uuid' })
@@ -66,7 +66,7 @@ describe('oauthState', () => {
   it('clears a stored id when the query has a repeated oauth_request_id', () => {
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
-      '550e8400-e29b-41d4-a716-446655440000'
+      '550e8400-e29b-41d4-a716-446655440000',
     )
 
     captureOAuthRequestId({ oauth_request_id: ['a', 'b'] })
@@ -77,7 +77,7 @@ describe('oauthState', () => {
   it('hydrates from session storage and clears after completion', () => {
     sessionStorage.setItem(
       'Comfy.OAuthRequestId',
-      '550e8400-e29b-41d4-a716-446655440000'
+      '550e8400-e29b-41d4-a716-446655440000',
     )
 
     expect(getOAuthRequestId()).toBe('550e8400-e29b-41d4-a716-446655440000')

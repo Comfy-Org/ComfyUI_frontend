@@ -1,6 +1,7 @@
 import type { SubscribeResponse } from '@comfyorg/ingest-types'
 
 import type { BillingDeclineReason } from '#/core/billing/operationState'
+
 import type {
   BillingCheckoutReceived,
   BillingFailed,
@@ -8,13 +9,13 @@ import type {
   BillingRecoveredSucceeded,
   BillingRequestSent,
   BillingStarted,
-  BillingTimedOut
+  BillingTimedOut,
 } from './stages'
 import type {
   BillingCycle,
   PaymentIntentSource,
   SubscriptionCheckoutTier,
-  SubscriptionCheckoutType
+  SubscriptionCheckoutType,
 } from './vocabulary'
 
 /** The two checkouts billing web serves; the cloud app's events name neither. */

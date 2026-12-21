@@ -10,7 +10,7 @@ import type { ConflictDetail } from '@/platform/customNodes/manager/types/confli
  */
 export function getConflictMessage(
   conflict: ConflictDetail,
-  t: (key: string, params?: Record<string, unknown>) => string
+  t: (key: string, params?: Record<string, unknown>) => string,
 ): string {
   const messageKey = `manager.conflicts.conflictMessages.${conflict.type}`
 
@@ -23,7 +23,7 @@ export function getConflictMessage(
   ) {
     return t(messageKey, {
       current: conflict.current_value,
-      required: conflict.required_value
+      required: conflict.required_value,
     })
   }
 
@@ -35,7 +35,7 @@ export function getConflictMessage(
   // Fallback to generic message with interpolation
   return t('manager.conflicts.conflictMessages.generic', {
     current: conflict.current_value,
-    required: conflict.required_value
+    required: conflict.required_value,
   })
 }
 
@@ -50,7 +50,7 @@ export function getConflictMessage(
 export function getJoinedConflictMessages(
   conflicts: ConflictDetail[],
   t: (key: string, params?: Record<string, unknown>) => string,
-  separator = '; '
+  separator = '; ',
 ): string {
   return conflicts
     .map((conflict) => getConflictMessage(conflict, t))

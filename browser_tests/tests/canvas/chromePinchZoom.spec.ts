@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
@@ -16,7 +16,7 @@ test.describe('Pinching over editor chrome', { tag: '@canvas' }, () => {
       clientX: 400,
       clientY: 300,
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
     await comfyPage.nextFrame()
 
@@ -26,7 +26,7 @@ test.describe('Pinching over editor chrome', { tag: '@canvas' }, () => {
   })
 
   test('leaves the graph unchanged over a modal backdrop', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settingDialog.open()
     const backdrop = comfyPage.page.getByTestId('dialog-overlay')
@@ -39,7 +39,7 @@ test.describe('Pinching over editor chrome', { tag: '@canvas' }, () => {
       clientX: 400,
       clientY: 300,
       bubbles: true,
-      cancelable: true
+      cancelable: true,
     })
     await comfyPage.nextFrame()
 
@@ -48,7 +48,7 @@ test.describe('Pinching over editor chrome', { tag: '@canvas' }, () => {
 
   test.describe('Litegraph legacy node search', () => {
     test.use({
-      initialSettings: { 'Comfy.NodeSearchBoxImpl': 'litegraph (legacy)' }
+      initialSettings: { 'Comfy.NodeSearchBoxImpl': 'litegraph (legacy)' },
     })
 
     test('leaves the graph unchanged over search', async ({ comfyPage }) => {
@@ -63,7 +63,7 @@ test.describe('Pinching over editor chrome', { tag: '@canvas' }, () => {
         clientX: 400,
         clientY: 300,
         bubbles: true,
-        cancelable: true
+        cancelable: true,
       })
       await comfyPage.nextFrame()
 

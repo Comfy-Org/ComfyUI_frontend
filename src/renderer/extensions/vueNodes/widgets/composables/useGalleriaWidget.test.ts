@@ -1,9 +1,9 @@
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useGalleriaWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useGalleriaWidget'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
 
 function createMockNode(): {
   node: LGraphNode
@@ -18,7 +18,7 @@ function createMockNode(): {
         name,
         value,
         options: typeof options === 'string' ? { property: options } : options,
-        y: 0
+        y: 0,
       } as IBaseWidget
       node.widgets ??= []
       node.widgets.push(widget)
@@ -43,7 +43,7 @@ describe('useGalleriaWidget', () => {
       'gallery',
       images,
       expect.any(Function),
-      { serialize: true }
+      { serialize: true },
     )
     expect(widget.value).toBe(images)
   })
@@ -54,7 +54,7 @@ describe('useGalleriaWidget', () => {
     const inputSpec = {
       type: 'GALLERIA',
       name: 'gallery',
-      options: { images }
+      options: { images },
     } as InputSpec
 
     const widget = useGalleriaWidget()(node, inputSpec)
@@ -72,7 +72,7 @@ describe('useGalleriaWidget', () => {
       'gallery',
       [],
       expect.any(Function),
-      { serialize: true }
+      { serialize: true },
     )
     expect(widget.type).toBe('galleria')
   })

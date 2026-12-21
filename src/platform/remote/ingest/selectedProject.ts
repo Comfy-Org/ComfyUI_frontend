@@ -41,7 +41,7 @@ export function setSelectedProjectId(projectId: string | undefined): void {
 }
 
 export function onProjectNotFound(
-  listener: (projectId: string) => void
+  listener: (projectId: string) => void,
 ): () => void {
   notFoundListeners.add(listener)
   return () => {

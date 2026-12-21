@@ -7,7 +7,7 @@ import { openFeedbackDialog } from '@/platform/support/feedbackDialog'
 import { feedbackButtonExtension } from './cloudFeedbackTopbarButton'
 
 vi.mock(import('@/platform/support/feedbackDialog'), () => ({
-  openFeedbackDialog: vi.fn()
+  openFeedbackDialog: vi.fn(),
 }))
 
 describe('cloudFeedbackTopbarButton', () => {
@@ -29,17 +29,17 @@ describe('cloudFeedbackTopbarButton', () => {
       i18n.global.locale.value = initialLocale
     })
     i18n.global.mergeLocaleMessage('fr', {
-      actionbar: { feedback: 'Avis', feedbackTooltip: 'Donner votre avis' }
+      actionbar: { feedback: 'Avis', feedbackTooltip: 'Donner votre avis' },
     })
 
     expect(feedbackButtonExtension.actionBarButtons?.[0]).toMatchObject({
       label: 'Feedback',
-      tooltip: 'Feedback'
+      tooltip: 'Feedback',
     })
     i18n.global.locale.value = 'fr'
     expect(feedbackButtonExtension.actionBarButtons?.[0]).toMatchObject({
       label: 'Avis',
-      tooltip: 'Donner votre avis'
+      tooltip: 'Donner votre avis',
     })
   })
 

@@ -11,7 +11,7 @@ export type DeploymentNotPermittedRefusal =
   | { kind: 'deployment'; deploymentId: string }
 
 export function deploymentNotPermittedRefusal(
-  error: unknown
+  error: unknown,
 ): DeploymentNotPermittedRefusal | null {
   if (!(error instanceof PromptExecutionError) || error.status !== 400) {
     return null
@@ -33,7 +33,7 @@ export function deploymentNotPermittedRefusal(
 /** Handles a 400 deployment_not_permitted run refusal by refreshing the project's deployments and opening the Run on menu when on screen. */
 export function handledDeploymentNotPermitted(
   error: unknown,
-  submittedProjectId: string | undefined
+  submittedProjectId: string | undefined,
 ): boolean {
   if (!isCloud || !useProjectsStore().available) return false
   if (submittedProjectId !== currentProjectId()) return false
@@ -48,7 +48,7 @@ export function handledDeploymentNotPermitted(
     return false
   }
   store.notePickNotPermitted({
-    sharedCloudRefused: refusal.kind === 'shared_cloud'
+    sharedCloudRefused: refusal.kind === 'shared_cloud',
   })
   void store.load()
   if (

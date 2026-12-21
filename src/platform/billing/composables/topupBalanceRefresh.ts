@@ -31,7 +31,7 @@ interface TopupBalanceSource {
 export function watchForTopupBalanceUpdate({
   source,
   canVerifyReceipt,
-  onBalanceIncreased
+  onBalanceIncreased,
 }: {
   source: TopupBalanceSource
   canVerifyReceipt?: () => boolean

@@ -1,11 +1,11 @@
-import { computed, onScopeDispose, ref, watch } from 'vue'
-import type { Ref } from 'vue'
-
 import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import {
   createTemplateSearchIndex,
-  searchTemplates
+  searchTemplates,
 } from '@comfyorg/shared-frontend-utils/templateSearch'
+import { computed, onScopeDispose, ref, watch } from 'vue'
+import type { Ref } from 'vue'
+
 import { isTemplateVisibleForDistributions } from '@/platform/workflow/templates/composables/useTemplateFiltering'
 import { useWorkflowTemplatesStore } from '@/platform/workflow/templates/repositories/workflowTemplatesStore'
 import { templateDistributions } from '@/platform/workflow/templates/utils/templateDistributions'
@@ -19,7 +19,7 @@ import {
   NO_RESULTS,
   RECENT_RESULT_ROWS,
   groupStartScreenResults,
-  sameTarget
+  sameTarget,
 } from './startScreenResults'
 
 const LOADING_DELAY_MS = 150
@@ -29,7 +29,7 @@ const POPULAR_ROWS = 15
 /** A loading flag that skips quick loads and, once shown, stays up long enough not to flash. */
 export function useSteadyLoading(
   isLoading: Readonly<Ref<boolean>>,
-  { delayMs, minVisibleMs }: { delayMs: number; minVisibleMs: number }
+  { delayMs, minVisibleMs }: { delayMs: number; minVisibleMs: number },
 ): Readonly<Ref<boolean>> {
   const shown = ref(false)
   let shownAt = 0
@@ -55,7 +55,7 @@ export function useSteadyLoading(
       const remaining = minVisibleMs - (Date.now() - shownAt)
       schedule(() => (shown.value = false), Math.max(remaining, 0))
     },
-    { immediate: true }
+    { immediate: true },
   )
   onScopeDispose(() => clearTimeout(timer))
 
@@ -68,12 +68,12 @@ export function useStartScreenSearch(
   {
     recentRows,
     canAskAgent,
-    active
+    active,
   }: {
     recentRows: Readonly<Ref<readonly RecentRow[]>>
     canAskAgent: Readonly<Ref<boolean>>
     active: Readonly<Ref<boolean>>
-  }
+  },
 ) {
   const templatesStore = useWorkflowTemplatesStore()
   const systemStatsStore = useSystemStatsStore()
@@ -89,28 +89,28 @@ export function useStartScreenSearch(
         .loadWorkflowTemplates()
         .finally(() => (isFetchingCatalog.value = false))
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   const trimmed = computed(() => query.value.trim())
   const isPending = useSteadyLoading(isFetchingCatalog, {
     delayMs: LOADING_DELAY_MS,
-    minVisibleMs: LOADING_MIN_VISIBLE_MS
+    minVisibleMs: LOADING_MIN_VISIBLE_MS,
   })
   const isShown = computed(
-    () => trimmed.value !== '' && (isPending.value || !isFetchingCatalog.value)
+    () => trimmed.value !== '' && (isPending.value || !isFetchingCatalog.value),
   )
 
   const openable = computed(() => {
     const distributions = templateDistributions(
-      () => systemStatsStore.systemStats?.system.os
+      () => systemStatsStore.systemStats?.system.os,
     )
     const canOpen = (template: TemplateInfo) =>
       !template.isApp &&
       isTemplateVisibleForDistributions(template, distributions)
     return {
       canOpen,
-      templates: templatesStore.enhancedTemplates.filter(canOpen)
+      templates: templatesStore.enhancedTemplates.filter(canOpen),
     }
   })
 
@@ -123,14 +123,14 @@ export function useStartScreenSearch(
             ? template
             : undefined
         },
-        enhancedTemplates: openable.value.templates
+        enhancedTemplates: openable.value.templates,
       },
-      POPULAR_ROWS
-    )
+      POPULAR_ROWS,
+    ),
   )
 
   const searchIndex = computed(() =>
-    createTemplateSearchIndex(openable.value.templates)
+    createTemplateSearchIndex(openable.value.templates),
   )
 
   const results = computed(() => {
@@ -139,21 +139,21 @@ export function useStartScreenSearch(
       recent: matchRecentWorkflows(
         recentRows.value,
         trimmed.value,
-        RECENT_RESULT_ROWS
+        RECENT_RESULT_ROWS,
       ),
       templates: searchTemplates(searchIndex.value, trimmed.value, {
-        everyTerm: true
+        everyTerm: true,
       })
         .map((name) => templatesStore.getTemplateByName(name))
         .filter((template) => template !== undefined),
-      canAskAgent: canAskAgent.value
+      canAskAgent: canAskAgent.value,
     })
   })
 
   const activeIndex = ref(0)
   watch(results, () => (activeIndex.value = 0))
   const activeTarget = computed<StartScreenTarget | null>(
-    () => results.value.targets.at(activeIndex.value) ?? null
+    () => results.value.targets.at(activeIndex.value) ?? null,
   )
 
   function move(step: 1 | -1): void {
@@ -174,6 +174,6 @@ export function useStartScreenSearch(
     isShown,
     activeTarget,
     move,
-    highlight
+    highlight,
   }
 }

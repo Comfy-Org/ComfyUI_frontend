@@ -6,7 +6,7 @@ export function runTags(): void {
 
   for (const { tag, hint, description } of TAG_REGISTRY) {
     console.log(
-      `  ${tag.padEnd(tagWidth)}  ${hint.padEnd(hintWidth)}  ${description}`
+      `  ${tag.padEnd(tagWidth)}  ${hint.padEnd(hintWidth)}  ${description}`,
     )
   }
 }

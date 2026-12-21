@@ -14,7 +14,7 @@ vi.mock(import('@/platform/billing/api/billingApi'))
 vi.mock(import('@/platform/workspace/ports/workspaceIdentity'))
 beforeEach(() => {
   vi.mocked(useWorkspaceIdentity).mockReturnValue(
-    fromPartial({ workspaceTransitionGeneration: 0, activeWorkspaceId: 'w-1' })
+    fromPartial({ workspaceTransitionGeneration: 0, activeWorkspaceId: 'w-1' }),
   )
 })
 
@@ -26,13 +26,13 @@ async function readTwice(first: unknown, second: unknown) {
   const scope = effectScope()
   scope.run(() => useTopupCheckoutBanner(enabled))
   await vi.waitFor(() =>
-    expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce()
+    expect(billingApi.listTopupCheckouts).toHaveBeenCalledOnce(),
   )
   enabled.value = false
   await nextTick()
   enabled.value = true
   await vi.waitFor(() =>
-    expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2)
+    expect(billingApi.listTopupCheckouts).toHaveBeenCalledTimes(2),
   )
   await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
   await new Promise((resolve) => setTimeout(resolve))
@@ -47,7 +47,7 @@ describe('useTopupCheckoutBanner failure reporting', () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(timeout, {
       errorType: 'topup_checkout_read_failed',
       surface: 'billing',
-      sentryMode: 'never'
+      sentryMode: 'never',
     })
   })
 
@@ -56,14 +56,14 @@ describe('useTopupCheckoutBanner failure reporting', () => {
     const gateway = new WorkspaceApiError(
       'REQUEST_FAILED',
       502,
-      'REQUEST_FAILED'
+      'REQUEST_FAILED',
     )
     await readTwice(dropped, gateway)
 
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(reportError).toHaveBeenLastCalledWith(gateway, {
       errorType: 'topup_checkout_read_failed',
-      surface: 'billing'
+      surface: 'billing',
     })
   })
 })

@@ -77,40 +77,40 @@
 </template>
 
 <script setup lang="ts">
+import { is3DResult } from '@comfyorg/api-client/results/resultItem'
+import Button from '@comfyorg/design-system/button/Button'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import Tab from '@comfyorg/design-system/tab/Tab'
+import TabList from '@comfyorg/design-system/tab/TabList'
 import { computed, defineAsyncComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
+import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
+import { useErrorHandling } from '@/composables/useErrorHandling'
 import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
-import JobFilterActions from '@/platform/queue/components/job/JobFilterActions.vue'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
 import JobAssetsList from '@/platform/queue/components/job/JobAssetsList.vue'
+import JobFilterActions from '@/platform/queue/components/job/JobFilterActions.vue'
 import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
-import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
-import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import {
   getVisibleJobTabs,
-  jobTabLabelKeys
+  jobTabLabelKeys,
 } from '@/platform/queue/composables/jobTabs'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import { useJobList } from '@/platform/queue/composables/useJobList'
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
+import { useJobMenu } from '@/platform/queue/composables/useJobMenu'
 import { useQueueClearHistoryDialog } from '@/platform/queue/composables/useQueueClearHistoryDialog'
 import { useResultGallery } from '@/platform/queue/composables/useResultGallery'
-import { useErrorHandling } from '@/composables/useErrorHandling'
-import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue'
-import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
-import Tab from '@comfyorg/design-system/tab/Tab'
-import TabList from '@comfyorg/design-system/tab/TabList'
-import Button from '@comfyorg/design-system/button/Button'
-import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useDialogStore } from '@/stores/dialogStore'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { is3DResult } from '@comfyorg/api-client/results/resultItem'
+import { useSurveyFeatureTracking } from '@/platform/surveys/useSurveyFeatureTracking'
+import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const Load3dViewerContent = defineAsyncComponent(
-  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue')
+  () => import('@/extensions/core/load3d/components/Load3dViewerContent.vue'),
 )
 
 const { t, n } = useI18n()
@@ -138,11 +138,11 @@ const {
   searchQuery,
   hasFailedJobs,
   filteredTasks,
-  groupedJobItems
+  groupedJobItems,
 } = useJobList()
 
 const visibleJobTabs = computed(() =>
-  getVisibleJobTabs({ hasFailedJobs: hasFailedJobs.value })
+  getVisibleJobTabs({ hasFailedJobs: hasFailedJobs.value }),
 )
 
 const displayedJobGroups = computed(() => groupedJobItems.value)
@@ -151,13 +151,13 @@ const queuedCount = computed(() => queueStore.pendingTasks.length)
 
 const runningJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.runningJobsLabel', {
-    count: n(runningCount.value)
-  })
+    count: n(runningCount.value),
+  }),
 )
 const queuedJobsLabel = computed(() =>
   t('sideToolbar.queueProgressOverlay.queuedJobsLabel', {
-    count: n(queuedCount.value)
-  })
+    count: n(queuedCount.value),
+  }),
 )
 const activeQueueSummary = computed(() => {
   if (runningCount.value === 0 && queuedCount.value === 0) {
@@ -171,7 +171,7 @@ const activeQueueSummary = computed(() => {
   }
   return t('sideToolbar.queueProgressOverlay.runningQueuedSummary', {
     running: runningJobsLabel.value,
-    queued: queuedJobsLabel.value
+    queued: queuedJobsLabel.value,
   })
 })
 
@@ -183,7 +183,7 @@ const clearQueuedWorkflows = wrapWithErrorHandlingAsync(async () => {
 const {
   galleryActiveIndex,
   galleryItems,
-  onViewItem: openResultGallery
+  onViewItem: openResultGallery,
 } = useResultGallery(() => filteredTasks.value)
 
 const onViewItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
@@ -196,9 +196,9 @@ const onViewItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
       title: item.title,
       component: Load3dViewerContent,
       props: {
-        modelUrl: previewOutput.url || ''
+        modelUrl: previewOutput.url || '',
       },
-      dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS
+      dialogComponentProps: LOAD3D_VIEWER_DIALOG_PROPS,
     })
     return
   }
@@ -214,12 +214,12 @@ const currentMenuItem = ref<JobListItem | null>(null)
 const {
   menuProps: jobMenuProps,
   show: showJobMenu,
-  toggle: toggleJobMenu
+  toggle: toggleJobMenu,
 } = usePointMenu()
 
 const { jobMenuEntries, cancelJob } = useJobMenu(
   () => currentMenuItem.value,
-  onInspectAsset
+  onInspectAsset,
 )
 const onCancelItem = wrapWithErrorHandlingAsync(async (item: JobListItem) => {
   trackFeatureUsed()

@@ -1,7 +1,7 @@
+import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { storeToRefs } from 'pinia'
 import { computed, ref, toRaw } from 'vue'
 
-import type { TemplateInfo } from '@comfyorg/api-client/templateTypes'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useNewTabStartStore } from '@/platform/workflow/management/stores/newTabStartStore'
@@ -12,7 +12,7 @@ import { useWorkflowTemplateSelectorDialog } from '@/platform/workflow/templates
 import {
   needsTemplateAssetSetup,
   offersTemplateAssetChoice,
-  resolvePreparedInputAssets
+  resolvePreparedInputAssets,
 } from '@/platform/workflow/templates/utils/templateAssetSetup'
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import { useApp } from '@/scripts/appInstance'
@@ -26,7 +26,7 @@ import { hasAgentPromptDraftContent } from '@/workbench/extensions/agent/types/a
 import type { RecentRow } from './search/recentWorkflows'
 import {
   fitWhenSidePanelReturns,
-  holdSidePanelWhileLoading
+  holdSidePanelWhileLoading,
 } from './useStartScreenSidePanel'
 
 /** Actions invoked by the new-tab start screen. */
@@ -42,7 +42,7 @@ export function useStartScreenActions() {
     prepareWorkflowTemplate,
     openPreparedWorkflowTemplate,
     discardPreparedWorkflowTemplate,
-    loadingTemplateId
+    loadingTemplateId,
   } = useTemplateWorkflows()
   const { resolveAvailability } = useTemplateModelAvailability()
 
@@ -51,7 +51,7 @@ export function useStartScreenActions() {
   }
 
   async function closeIfReplaced(
-    startTab: ComfyWorkflow | null
+    startTab: ComfyWorkflow | null,
   ): Promise<void> {
     if (
       !startTab ||
@@ -62,7 +62,7 @@ export function useStartScreenActions() {
     )
       return
     await useWorkflowService().closeWorkflow(startTab, {
-      warnIfUnsaved: false
+      warnIfUnsaved: false,
     })
   }
 
@@ -73,7 +73,7 @@ export function useStartScreenActions() {
     const opened = await agentPanel.open(
       trimmed,
       () => toRaw(workflowStore.activeWorkflow) === toRaw(startTab),
-      'send'
+      'send',
     )
     if (opened) startStore.dismiss(startTab)
     return opened
@@ -85,7 +85,7 @@ export function useStartScreenActions() {
 
   function showTemplateDialog(
     startTab: ComfyWorkflow | null,
-    initialTemplate?: string
+    initialTemplate?: string,
   ): void {
     fitWhenSidePanelReturns(true)
     templateDialog.show('new_tab', {
@@ -94,7 +94,7 @@ export function useStartScreenActions() {
         if (toRaw(workflowStore.activeWorkflow) === toRaw(startTab))
           fitWhenSidePanelReturns(false)
         void closeIfReplaced(startTab)
-      }
+      },
     })
   }
 
@@ -109,7 +109,7 @@ export function useStartScreenActions() {
     const startTab = workflowStore.activeWorkflow
     try {
       const outcome = await holdSidePanelWhileLoading(() =>
-        app.handleFile(file, 'file_button', { initiator: 'user' })
+        app.handleFile(file, 'file_button', { initiator: 'user' }),
       )
       if (outcome !== false) await closeIfReplaced(startTab)
     } catch (error) {
@@ -119,7 +119,7 @@ export function useStartScreenActions() {
 
   const checkingTemplateId = ref<string | null>(null)
   const busyTemplateId = computed(
-    () => loadingTemplateId.value ?? checkingTemplateId.value
+    () => loadingTemplateId.value ?? checkingTemplateId.value,
   )
 
   async function openTemplate(template: TemplateInfo): Promise<void> {
@@ -128,7 +128,7 @@ export function useStartScreenActions() {
     const sourceModule = template.sourceModule ?? 'default'
     if (!offersTemplateAssetChoice()) {
       const result = await holdSidePanelWhileLoading(() =>
-        loadWorkflowTemplate(template.name, sourceModule)
+        loadWorkflowTemplate(template.name, sourceModule),
       )
       if (result === 'loaded') await closeIfReplaced(startTab)
       return
@@ -140,14 +140,14 @@ export function useStartScreenActions() {
       prepared = await prepareWorkflowTemplate(template.name, sourceModule)
       if (!prepared) return
       const models = extractTemplateModelRequirementDetails(
-        prepared.data.json
+        prepared.data.json,
       ).map(({ model }) => model)
       needsSetup = await Promise.all([
         resolveAvailability(models),
-        resolvePreparedInputAssets(prepared)
+        resolvePreparedInputAssets(prepared),
       ])
         .then(([availability, inputAssets]) =>
-          needsTemplateAssetSetup(prepared!, availability, inputAssets)
+          needsTemplateAssetSetup(prepared!, availability, inputAssets),
         )
         .catch(() => true)
       if (needsSetup) discardPreparedWorkflowTemplate(prepared)
@@ -159,7 +159,7 @@ export function useStartScreenActions() {
       return
     }
     const result = await holdSidePanelWhileLoading(() =>
-      openPreparedWorkflowTemplate(prepared, { downloadAssets: false })
+      openPreparedWorkflowTemplate(prepared, { downloadAssets: false }),
     )
     if (result === 'loaded') await closeIfReplaced(startTab)
   }
@@ -178,6 +178,6 @@ export function useStartScreenActions() {
     browseTemplates: () => showTemplateDialog(workflowStore.activeWorkflow),
     openRecent,
     openFile,
-    openTemplate
+    openTemplate,
   }
 }

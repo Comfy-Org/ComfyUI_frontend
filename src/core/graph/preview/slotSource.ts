@@ -1,18 +1,18 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { ISlotType } from '@comfyorg/graph-model/interfaces'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed } from 'vue'
 import type { ComputedRef } from 'vue'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { LGraphNode, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { bypassInputIndex } from '@/lib/litegraph/src/node/bypassInputIndex'
 import { useLinkStore } from '@/stores/linkStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { ISlotType } from '@comfyorg/graph-model/interfaces'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 
 /** A named slot of a node, entered through `hosts` (outermost first); resolution stops at an unknown host. */
 export interface InstanceSlot {
@@ -31,7 +31,7 @@ function instanceSlotKey({ node, hosts, name, type }: TypedInput): string {
 
 function sameHosts(
   a: readonly SubgraphNode[],
-  b: readonly SubgraphNode[]
+  b: readonly SubgraphNode[],
 ): boolean {
   return a.length === b.length && a.every((host, index) => host === b[index])
 }
@@ -43,7 +43,7 @@ interface CachedSlot<T> {
 
 /** Caches `evaluate` per instance slot in a `computed`; a slot re-entered while evaluating yields `undefined`. */
 export function memoizeBySlot<T, S extends TypedInput = InstanceSlot>(
-  evaluate: (slot: S) => T | undefined
+  evaluate: (slot: S) => T | undefined,
 ): (slot: S) => T | undefined {
   const cache = new WeakMap<LGraphNode, Map<string, CachedSlot<T>>>()
   const evaluating = new Set<string>()
@@ -83,10 +83,10 @@ function linkInto(node: LGraphNode, slot: number): LinkTopology | undefined {
 /** Whether the input that carries the widget named `widgetName` is linked. */
 export function widgetInputLinked(
   node: LGraphNode,
-  widgetName: string
+  widgetName: string,
 ): boolean {
   const index = node.inputs.findIndex(
-    (input) => input.widget?.name === widgetName
+    (input) => input.widget?.name === widgetName,
   )
   return index !== -1 && linkInto(node, index) !== undefined
 }
@@ -94,7 +94,7 @@ export function widgetInputLinked(
 function inputNamed(
   node: LGraphNode,
   hosts: readonly SubgraphNode[],
-  index: number
+  index: number,
 ): InstanceSlot | undefined {
   const name = node.inputs.at(index)?.name
   return name === undefined ? undefined : { node, hosts, name }
@@ -102,7 +102,7 @@ function inputNamed(
 
 function enclosingHost(
   node: LGraphNode,
-  hosts: readonly SubgraphNode[]
+  hosts: readonly SubgraphNode[],
 ): SubgraphNode | undefined {
   const host = hosts.at(-1)
   return host?.subgraph === node.graph ? host : undefined
@@ -111,11 +111,11 @@ function enclosingHost(
 function hostsEnclosing(
   graph: LGraphNode['graph'],
   node: LGraphNode,
-  hosts: readonly SubgraphNode[]
+  hosts: readonly SubgraphNode[],
 ): readonly SubgraphNode[] | undefined {
   const graphs = [
     hosts[0]?.graph ?? node.graph,
-    ...hosts.map((host) => host.subgraph)
+    ...hosts.map((host) => host.subgraph),
   ]
   const depth = graphs.indexOf(graph)
   return depth === -1 ? undefined : hosts.slice(0, depth)
@@ -130,7 +130,7 @@ interface OutputStep {
 function originOutput(
   graph: LGraphNode['graph'],
   hosts: readonly SubgraphNode[],
-  link: LinkTopology
+  link: LinkTopology,
 ): OutputStep | undefined {
   const node = graph?.getNodeById(link.originNodeId)
   return node ? { node, hosts, index: link.originSlot } : undefined
@@ -140,13 +140,13 @@ function stepIntoSubgraph(
   host: SubgraphNode,
   { hosts, index }: OutputStep,
   type: ISlotType,
-  visited: ReadonlySet<string>
+  visited: ReadonlySet<string>,
 ): InstanceSlot | undefined {
   if (hosts.some((outer) => outer.subgraph === host.subgraph)) return undefined
   const link = useLinkStore().getInputSlotLink(
     graphScopeOf(host.subgraph),
     SUBGRAPH_OUTPUT_ID,
-    index
+    index,
   )
   if (!link) return undefined
 
@@ -160,7 +160,7 @@ function stepIntoSubgraph(
 function stepThroughVirtualNode(
   step: OutputStep,
   type: ISlotType,
-  visited: ReadonlySet<string>
+  visited: ReadonlySet<string>,
 ): InstanceSlot | undefined {
   const { node, hosts, index } = step
   const forwarded = virtualOutputOf(node, index)
@@ -172,10 +172,10 @@ function stepThroughVirtualNode(
           {
             node: forwarded.node,
             hosts: forwardedHosts,
-            index: forwarded.slot
+            index: forwarded.slot,
           },
           type,
-          visited
+          visited,
         )
       : undefined
   }
@@ -186,7 +186,7 @@ function stepThroughVirtualNode(
 
 function virtualOutputOf(
   node: LGraphNode,
-  index: number
+  index: number,
 ): { node: LGraphNode; slot: number } | undefined | null {
   try {
     return node.resolveVirtualOutput?.(index)
@@ -196,7 +196,7 @@ function virtualOutputOf(
       surface: 'graph',
       level: 'warning',
       sentryMode: 'once_per_page',
-      tags: { nodeType: node.type }
+      tags: { nodeType: node.type },
     })
     return null
   }
@@ -205,7 +205,7 @@ function virtualOutputOf(
 function outputSource(
   step: OutputStep,
   type: ISlotType,
-  visited: ReadonlySet<string> = new Set()
+  visited: ReadonlySet<string> = new Set(),
 ): InstanceSlot | undefined {
   const { node, hosts, index } = step
   const name = node.outputs.at(index)?.name
@@ -233,7 +233,7 @@ function resolveInput({
   node,
   hosts,
   name,
-  type
+  type,
 }: TypedInput): InstanceSlot | undefined {
   const index = node.findInputSlot(name)
   if (index < 0) return undefined
@@ -245,7 +245,7 @@ function resolveInput({
     return host
       ? typedSourceOf(
           inputNamed(host, hosts.slice(0, -1), link.originSlot),
-          type
+          type,
         )
       : undefined
   }
@@ -258,14 +258,14 @@ const memoizedSourceOf = memoizeBySlot(resolveInput)
 
 function typedSourceOf(
   input: InstanceSlot | undefined,
-  type: ISlotType | undefined
+  type: ISlotType | undefined,
 ): InstanceSlot | undefined {
   return input && memoizedSourceOf({ ...input, type })
 }
 
 /** The output slot that supplies `input`, following subgraphs, bypass, and virtual nodes as execution does. */
 export function sourceOf(
-  input: InstanceSlot | undefined
+  input: InstanceSlot | undefined,
 ): InstanceSlot | undefined {
   return typedSourceOf(input, undefined)
 }
