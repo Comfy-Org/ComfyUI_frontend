@@ -211,7 +211,13 @@ describe('sentryBeforeSend', () => {
 
   function eventWithFrames(
     value: string,
-    frames: { abs_path?: string; filename?: string; function?: string }[],
+    frames: {
+      abs_path?: string
+      filename?: string
+      function?: string
+      lineno?: number
+      colno?: number
+    }[],
   ): ErrorEvent {
     return {
       type: undefined,
@@ -317,14 +323,21 @@ describe('sentryBeforeSend', () => {
   it.for([
     {
       case: 'a single anonymous frame',
-      frames: [{ filename: '<anonymous>', abs_path: '<anonymous>' }],
+      frames: [
+        {
+          filename: '<anonymous>',
+          abs_path: '<anonymous>',
+          lineno: 1,
+          colno: 1,
+        },
+      ],
     },
     {
       case: 'anonymous and native frames only',
       frames: [
-        { abs_path: '<anonymous>', function: 'Ze' },
+        { abs_path: '<anonymous>', function: 'Ze', lineno: 1, colno: 444 },
         { filename: '[native code]' },
-        { abs_path: '<anonymous>' },
+        { abs_path: '<anonymous>', lineno: 1, colno: 1 },
       ],
     },
   ])('tags an error thrown only from evaluated code: $case', ({ frames }) => {
@@ -333,10 +346,21 @@ describe('sentryBeforeSend', () => {
     ).toMatchObject({ tags: { error_origin: 'third_party' } })
   })
 
+  it('leaves an engine builtin frame without a line number untagged', () => {
+    const result = sentryBeforeSend(
+      eventWithFrames('Cannot convert undefined or null to object', [
+        { filename: '<anonymous>', function: 'entries' },
+      ]),
+      {},
+    )
+    expect(result).not.toBeNull()
+    expect(result?.tags?.error_origin).toBeUndefined()
+  })
+
   it('keeps an app frame above anonymous frames first-party', () => {
     const result = sentryBeforeSend(
       eventWithFrames('x is undefined', [
-        { abs_path: '<anonymous>' },
+        { abs_path: '<anonymous>', lineno: 1, colno: 1 },
         { abs_path: APP_CHUNK, function: 'loadWorkflow' },
       ]),
       {},

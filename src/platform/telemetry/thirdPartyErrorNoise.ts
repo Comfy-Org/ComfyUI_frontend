@@ -157,15 +157,13 @@ function locatedFrameOrigin(
   return origin
 }
 
-/**
- * A stack with no located frame but at least one `<anonymous>` frame is
- * third-party: app code always runs from a bundled script URL and never
- * evaluates code, so it comes from a console, extension or injected script.
- */
 function stackOrigin(frames: StackFrame[]): TelemetryErrorOrigin | undefined {
   return (
     locatedFrameOrigin(frames) ??
-    (frames.some((frame) => framePath(frame) === '<anonymous>')
+    (frames.some(
+      (frame) =>
+        framePath(frame) === '<anonymous>' && frame.lineno !== undefined,
+    )
       ? { origin: 'third_party' }
       : undefined)
   )
