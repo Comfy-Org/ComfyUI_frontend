@@ -6,29 +6,29 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
+import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import type {
   DesktopHostAuthBridge,
-  DesktopHostAuthState
+  DesktopHostAuthState,
 } from '@/platform/auth/desktopHost/desktopHostAuthBridge'
 import {
   desktopHostWorkspaceToken,
   startDesktopHostSession,
-  stopDesktopHostSession
+  stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import {
   offersAutoTopUpAtLocalCheckout,
-  showsCloudBillingNewUxOnLocal
+  showsCloudBillingNewUxOnLocal,
 } from '@/platform/billing/localBillingWebEnabled'
 import { useLocalBillingWebFlagStore as defineFlagStore } from '@/platform/billing/stores/localBillingWebFlagStore'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
-import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 
@@ -42,7 +42,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   },
   get isDesktop() {
     return distribution.isDesktop
-  }
+  },
 }))
 
 const FEATURES = /\/api\/features$/
@@ -58,16 +58,16 @@ function fakeBridge(initial: DesktopHostAuthState) {
     getState: vi.fn(async () => initial),
     getWorkspaceToken: vi.fn(
       async (workspaceId: string): Promise<string | null> =>
-        `token-${workspaceId}`
+        `token-${workspaceId}`,
     ),
     requestSignIn: vi.fn(async () => initial),
     signOut: vi.fn(async (): Promise<DesktopHostAuthState> => ({
-      status: 'signed_out'
+      status: 'signed_out',
     })),
     onChanged: vi.fn((callback: (state: DesktopHostAuthState) => void) => {
       listeners.add(callback)
       return () => listeners.delete(callback)
-    })
+    }),
   } satisfies DesktopHostAuthBridge
   const push = (state: DesktopHostAuthState) =>
     listeners.forEach((listener) => listener(state))
@@ -128,7 +128,7 @@ describe('useLocalBillingWebFlagStore', () => {
 
   it.for([
     { override: 'false', served: true, expected: false },
-    { override: 'true', served: false, expected: true }
+    { override: 'true', served: false, expected: true },
   ])(
     'follows a development override of $override over the served $served',
     async ({ override, served, expected }) => {
@@ -140,7 +140,7 @@ describe('useLocalBillingWebFlagStore', () => {
 
       expect(store.enabled).toBe(expected)
       expect(fetchRequests(FEATURES)).toHaveLength(0)
-    }
+    },
   )
 
   it('exposes only its two flags from a Cloud document with other keys', async () => {
@@ -149,7 +149,7 @@ describe('useLocalBillingWebFlagStore', () => {
       local_billing_web: true,
       unified_billing_settings: true,
       hosted_billing_destination: 'billing_web',
-      billing_web_url: 'https://billing.example'
+      billing_web_url: 'https://billing.example',
     })
 
     const { store } = await signInAndRead()
@@ -171,12 +171,12 @@ describe('useLocalBillingWebFlagStore', () => {
     { served: 'absent', document: { local_billing_web: true } },
     {
       served: 'false',
-      document: { local_billing_web: true, billing_new_ux_enabled: false }
+      document: { local_billing_web: true, billing_new_ux_enabled: false },
     },
     {
       served: 'a string',
-      document: { local_billing_web: true, billing_new_ux_enabled: 'true' }
-    }
+      document: { local_billing_web: true, billing_new_ux_enabled: 'true' },
+    },
   ])(
     'keeps the handoff on and the new billing UX off when it is served $served',
     async ({ document }) => {
@@ -186,26 +186,26 @@ describe('useLocalBillingWebFlagStore', () => {
 
       expect(store.enabled).toBe(true)
       expect(showsCloudBillingNewUxOnLocal()).toBe(false)
-    }
+    },
   )
 
   it.for([
     { served: true, expected: true },
     { served: false, expected: false },
-    { served: 'true', expected: false }
+    { served: 'true', expected: false },
   ])(
     'reads auto top-up at checkout as $expected when served $served from the same request as the handoff flag',
     async ({ served, expected }) => {
       serveFlags({
         local_billing_web: true,
-        billing_auto_top_up_at_checkout_enabled: served
+        billing_auto_top_up_at_checkout_enabled: served,
       })
 
       await signInAndRead()
 
       expect(offersAutoTopUpAtLocalCheckout()).toBe(expected)
       expect(fetchRequests(FEATURES)).toHaveLength(1)
-    }
+    },
   )
 
   it('turns the new billing UX off on sign-out', async () => {
@@ -235,20 +235,20 @@ describe('useLocalBillingWebFlagStore', () => {
       host: 'a browser',
       desktop2: false,
       desktopBuild: false,
-      surface: 'local_web'
+      surface: 'local_web',
     },
     {
       host: 'Desktop',
       desktop2: true,
       desktopBuild: false,
-      surface: 'desktop'
+      surface: 'desktop',
     },
     {
       host: 'a Desktop build',
       desktop2: false,
       desktopBuild: true,
-      surface: 'desktop'
-    }
+      surface: 'desktop',
+    },
   ])(
     'names the $surface surface when served to $host',
     async ({ desktop2, desktopBuild, surface }) => {
@@ -259,29 +259,30 @@ describe('useLocalBillingWebFlagStore', () => {
       await signInAndRead()
 
       expect(fetchRequests(FEATURES)[0].headers.get('X-Comfy-Surface')).toBe(
-        surface
+        surface,
       )
-    }
+    },
   )
 
   it.for([
     {
       failure: 'a network error',
-      respond: () => Promise.reject(new TypeError('offline'))
+      respond: () => Promise.reject(new TypeError('offline')),
     },
     {
       failure: 'a non-2xx status',
-      respond: () => Response.json({ local_billing_web: true }, { status: 500 })
+      respond: () =>
+        Response.json({ local_billing_web: true }, { status: 500 }),
     },
     { failure: 'a malformed body', respond: () => new Response('not json') },
     {
       failure: 'a missing key',
-      respond: () => Response.json({ unified_billing_settings: true })
+      respond: () => Response.json({ unified_billing_settings: true }),
     },
     {
       failure: 'a non-boolean value',
-      respond: () => Response.json({ local_billing_web: 'true' })
-    }
+      respond: () => Response.json({ local_billing_web: 'true' }),
+    },
   ])('is false after $failure', async ({ respond }) => {
     respondToFetch(FEATURES, respond)
 
@@ -321,21 +322,21 @@ describe('useLocalBillingWebFlagStore', () => {
   it.for([
     {
       failure: 'a network error',
-      respond: () => Promise.reject(new TypeError('offline'))
+      respond: () => Promise.reject(new TypeError('offline')),
     },
     {
       failure: 'a non-2xx status',
       respond: () =>
-        Response.json({ local_billing_web: false }, { status: 500 })
+        Response.json({ local_billing_web: false }, { status: 500 }),
     },
-    { failure: 'a malformed body', respond: () => new Response('not json') }
+    { failure: 'a malformed body', respond: () => new Response('not json') },
   ])(
     'keeps the last answer when a ten-minute re-read ends in $failure',
     async ({ respond }) => {
       serveFlags({
         local_billing_web: true,
         billing_new_ux_enabled: true,
-        billing_auto_top_up_at_checkout_enabled: true
+        billing_auto_top_up_at_checkout_enabled: true,
       })
       const { store } = await signInAndRead()
       respondToFetch(FEATURES, respond)
@@ -346,12 +347,12 @@ describe('useLocalBillingWebFlagStore', () => {
       expect(store.enabled).toBe(true)
       expect(showsCloudBillingNewUxOnLocal()).toBe(true)
       expect(offersAutoTopUpAtLocalCheckout()).toBe(true)
-    }
+    },
   )
 
   it.for([
     { served: 'false', document: { local_billing_web: false } },
-    { served: 'without the key', document: { unified_billing_settings: true } }
+    { served: 'without the key', document: { unified_billing_settings: true } },
   ])(
     'turns off when a ten-minute re-read is served $served',
     async ({ document }) => {
@@ -363,7 +364,7 @@ describe('useLocalBillingWebFlagStore', () => {
 
       expect(store.enabled).toBe(false)
       expect(showsCloudBillingNewUxOnLocal()).toBe(false)
-    }
+    },
   )
 
   it('drops a read a disposed store started once a new store is created', async () => {
@@ -394,13 +395,13 @@ describe('useLocalBillingWebFlagStore', () => {
     await settle()
     expect(store.enabled).toBe(true)
     expect(fetchRequests(FEATURES).at(-1)?.headers.get('Authorization')).toBe(
-      'Bearer token-ws-2'
+      'Bearer token-ws-2',
     )
   })
 
   it.for([
     { change: 'sign-out', next: { status: 'signed_out' } as const },
-    { change: 'an account change', next: signedIn('user-2', 'ws-1') }
+    { change: 'an account change', next: signedIn('user-2', 'ws-1') },
   ])('clears the value on $change', async ({ next }) => {
     serveFlags({ local_billing_web: true })
     const { store, push } = await signInAndRead()
@@ -465,7 +466,7 @@ describe('useLocalBillingWebFlagStore', () => {
     await settle()
 
     expect(fetchRequests(FEATURES)[0].headers.get('Authorization')).toBe(
-      'Bearer cached-token'
+      'Bearer cached-token',
     )
     expect(mint).not.toHaveBeenCalled()
   })
@@ -488,7 +489,7 @@ describe('useLocalBillingWebFlagStore', () => {
     Object.assign(authStore, { userId: 'firebase-user' })
     vi.mocked(authStore.getIdToken).mockResolvedValue(undefined)
     vi.mocked(useApiKeyAuthStore().getAuthHeader).mockReturnValue({
-      'X-API-KEY': 'stored-key'
+      'X-API-KEY': 'stored-key',
     })
     serveFlags({ local_billing_web: true })
 

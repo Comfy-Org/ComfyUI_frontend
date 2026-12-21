@@ -1,10 +1,9 @@
-﻿/* oxlint-disable testing-library/prefer-user-event -- crop dragging needs low-level pointer events */
+﻿import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
+/* oxlint-disable testing-library/prefer-user-event -- crop dragging needs low-level pointer events */
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import type { Bounds } from '@comfyorg/shared-frontend-utils/geometry'
 
 import VideoCropOverlay from './VideoCropOverlay.vue'
 
@@ -14,16 +13,16 @@ const i18n = createI18n({
   messages: {
     en: {
       videoEdit: {
-        adjustCrop: 'Adjust crop region'
-      }
-    }
-  }
+        adjustCrop: 'Adjust crop region',
+      },
+    },
+  },
 })
 
 function renderOverlay({
   bounds = { x: 100, y: 100, width: 200, height: 200 },
   disabled = false,
-  lockedRatio = null as number | null
+  lockedRatio = null as number | null,
 } = {}) {
   const model = ref<Bounds>(bounds)
   render(VideoCropOverlay, {
@@ -35,11 +34,11 @@ function renderOverlay({
       lockedRatio,
       'onUpdate:modelValue': (value: Bounds) => {
         model.value = value
-      }
+      },
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   const root = screen.getByTestId('video-crop-overlay')
@@ -52,7 +51,7 @@ function renderOverlay({
     bottom: 100,
     x: 0,
     y: 0,
-    toJSON: () => ({})
+    toJSON: () => ({}),
   })
 
   return { model }
@@ -112,12 +111,12 @@ describe('VideoCropOverlay', () => {
       clientX: 0,
       clientY: 0,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerMove(handle, {
       clientX: 10,
       clientY: 5,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(handle, { pointerId: 1 })
 
@@ -134,12 +133,12 @@ describe('VideoCropOverlay', () => {
       clientX: 0,
       clientY: 0,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerMove(box, {
       clientX: 5,
       clientY: 7,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(box, { pointerId: 1 })
 
@@ -156,12 +155,12 @@ describe('VideoCropOverlay', () => {
       clientX: 0,
       clientY: 0,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerMove(handle, {
       clientX: 10,
       clientY: 5,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerUp(handle, { pointerId: 1 })
 
@@ -178,7 +177,7 @@ describe('VideoCropOverlay', () => {
       clientX: 0,
       clientY: 0,
       button: 0,
-      pointerId: 1
+      pointerId: 1,
     })
     await fireEvent.pointerMove(box, { clientX: 5, clientY: 5, pointerId: 1 })
 

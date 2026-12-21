@@ -1,19 +1,19 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { until, useAsyncState } from '@vueuse/core'
 import axios from 'axios'
 import { defineStore, storeToRefs } from 'pinia'
 
 import { bootCloudIdentity } from '@/platform/auth/session/cloudIdentityBoot'
 import { needsWorkspaceAccountChoice } from '@/platform/auth/session/workspaceSignInHandoff'
-import { isCloud } from '@/platform/distribution/types'
-import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
-import { api } from '@/scripts/api'
 import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
 import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isSignedOutPreview } from '@/platform/cloud/signedOutPreview/signedOutPreview'
+import { isCloud } from '@/platform/distribution/types'
 import { useUserStore } from '@/platform/localUsers/userStore'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { bootstrapTracer } from '@/platform/telemetry/perf/bootstrapTracer'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { api } from '@/scripts/api'
 
 /**
  * The browser aborts in-flight XHRs when the page unloads or redirects (e.g.
@@ -45,7 +45,7 @@ function isTransientFailure(error: unknown): boolean {
  * An aborted request (page unload/redirect) is likewise treated as none.
  */
 async function fetchCustomNodesI18n(
-  retriesLeft = 1
+  retriesLeft = 1,
 ): Promise<Awaited<ReturnType<typeof api.getCustomNodesI18n>> | undefined> {
   try {
     return await api.getCustomNodesI18n()
@@ -57,8 +57,8 @@ async function fetchCustomNodesI18n(
       return Promise.race([
         fetchCustomNodesI18n(retriesLeft - 1),
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(error), I18N_RETRY_TIMEOUT_MS)
-        )
+          setTimeout(() => reject(error), I18N_RETRY_TIMEOUT_MS),
+        ),
       ])
     }
     throw error
@@ -89,7 +89,7 @@ async function waitForCloudAuth(): Promise<void> {
   const waitForResolution = () =>
     until(isInitialized).toBe(true, {
       timeout: AUTH_WAIT_TIMEOUT_MS,
-      throwOnTimeout: true
+      throwOnTimeout: true,
     })
 
   try {
@@ -97,17 +97,17 @@ async function waitForCloudAuth(): Promise<void> {
   } catch (error) {
     console.warn(
       '[bootstrapStore] Auth did not resolve in time, retrying once',
-      error
+      error,
     )
     await new Promise((resolve) =>
-      setTimeout(resolve, AUTH_WAIT_RETRY_DELAY_MS)
+      setTimeout(resolve, AUTH_WAIT_RETRY_DELAY_MS),
     )
     try {
       await waitForResolution()
     } catch (retryError) {
       reportError(retryError, {
         surface: 'platform',
-        errorType: 'bootstrap_auth_wait_timeout'
+        errorType: 'bootstrap_auth_wait_timeout',
       })
     }
   }
@@ -120,7 +120,7 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
   const {
     isReady: isI18nReady,
     error: i18nError,
-    execute: loadI18n
+    execute: loadI18n,
   } = useAsyncState(
     () =>
       bootstrapTracer.settle('bootstrap/i18n', async () => {
@@ -129,7 +129,7 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
         if (i18nData) mergeCustomNodesI18n(i18nData)
       }),
     undefined,
-    { immediate: false }
+    { immediate: false },
   )
 
   let storesLoaded = false
@@ -141,8 +141,8 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
     return [
       bootstrapTracer.settle('bootstrap/settings', () => settingStore.load()),
       bootstrapTracer.settle('bootstrap/workflows', () =>
-        workflowStore.loadWorkflows()
-      )
+        workflowStore.loadWorkflows(),
+      ),
     ]
   }
 
@@ -161,19 +161,19 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
             !needsWorkspaceAccountChoice() &&
             (authStore.isAuthenticated ||
               apiKeyAuthStore.isAuthenticated ||
-              isSignedOutPreview())
-        ).toBe(true)
+              isSignedOutPreview()),
+        ).toBe(true),
       )
     }
 
     const userStore = useUserStore()
     await bootstrapTracer.settle('auth-gate/user-store', () =>
-      userStore.initialize()
+      userStore.initialize(),
     )
 
     const { needsLogin } = storeToRefs(userStore)
     await bootstrapTracer.settle('auth-gate/needs-login', () =>
-      until(needsLogin).toBe(false)
+      until(needsLogin).toBe(false),
     )
 
     if (!isCloud) {
@@ -188,6 +188,6 @@ export const useBootstrapStore = defineStore('bootstrap', () => {
   return {
     isI18nReady,
     i18nError,
-    startStoreBootstrap
+    startStoreBootstrap,
   }
 })

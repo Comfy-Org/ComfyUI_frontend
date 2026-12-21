@@ -29,7 +29,7 @@ export type BillingAddressCorrectionEvent =
 function statusRead(
   state: BillingAddressCorrection,
   workspaceId: string,
-  status: BillingAddressStatus
+  status: BillingAddressStatus,
 ): BillingAddressCorrection {
   switch (status) {
     case 'unavailable':
@@ -49,7 +49,7 @@ function statusRead(
 
 function launchStep(
   state: BillingAddressCorrection,
-  type: 'launchStarted' | 'launchOpened' | 'launchFailed'
+  type: 'launchStarted' | 'launchOpened' | 'launchFailed',
 ): BillingAddressCorrection {
   if (state.kind !== 'required') return state
   if (type === 'launchStarted')
@@ -61,7 +61,7 @@ function launchStep(
 /** Applies one event; anything about a workspace other than the current one leaves the state untouched. */
 export function reduceBillingAddressCorrection(
   state: BillingAddressCorrection,
-  event: BillingAddressCorrectionEvent
+  event: BillingAddressCorrectionEvent,
 ): BillingAddressCorrection {
   if (event.type === 'workspaceChanged')
     return event.workspaceId === state.workspaceId

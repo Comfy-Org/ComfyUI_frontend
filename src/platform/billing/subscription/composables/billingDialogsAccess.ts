@@ -1,6 +1,6 @@
 import type {
   SubscriptionDialogOptions,
-  TopUpCreditsDialogOptions
+  TopUpCreditsDialogOptions,
 } from '@/platform/billing/composables/types'
 import type { ExtensionDialogService } from '@/services/dialogServiceTypes'
 
@@ -9,7 +9,7 @@ type BillingDialogsAccess = Pick<
   'showDowngradeToPersonalDialog'
 > & {
   showSubscriptionRequiredDialog(
-    options?: SubscriptionDialogOptions
+    options?: SubscriptionDialogOptions,
   ): Promise<boolean>
   showTopUpCreditsDialog(options?: TopUpCreditsDialogOptions): Promise<unknown>
 }
@@ -19,7 +19,7 @@ export let useBillingDialogsAccess: () => BillingDialogsAccess
 
 /** Called by `useBillingDialogs` when it loads. */
 export function provideBillingDialogs(
-  useDialogs: () => BillingDialogsAccess
+  useDialogs: () => BillingDialogsAccess,
 ): void {
   useBillingDialogsAccess = useDialogs
 }

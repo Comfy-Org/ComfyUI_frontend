@@ -1,8 +1,9 @@
-import { useChainCallback } from '@/composables/functional/useChainCallback'
+import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { partition } from 'es-toolkit'
+
+import { useChainCallback } from '@/composables/functional/useChainCallback'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { parseAssetInfo } from '@/platform/assets/integration/assetDrop'
-import type { ResultItem } from '@comfyorg/api-client/executionTypes'
 import { withHdrImageType } from '@/utils/eventUtils'
 import { getPathDetails } from '@/utils/formatUtil'
 import { parseUrl } from '@/utils/urlSafety'
@@ -15,7 +16,7 @@ function getLowercaseSuffix(filename: string): string | undefined {
 
 function getFetchedAssetFileName({
   filename,
-  display_name
+  display_name,
 }: ResultItem): string | undefined {
   if (!filename || !display_name) return filename
   const label = getPathDetails(display_name).fullFilename
@@ -36,7 +37,7 @@ interface DragAndDropOptions<T> {
   onDrop: DropHandler<T>
   onResultItemDrop?: (
     item: ResultItem,
-    uploadFromUri: () => Promise<boolean>
+    uploadFromUri: () => Promise<boolean>,
   ) => void | Promise<void>
   fileFilter?: (file: File) => boolean
   onReject?: (files: File[]) => boolean
@@ -48,7 +49,7 @@ interface DragAndDropOptions<T> {
  */
 export const useNodeDragAndDrop = <T>(
   node: LGraphNode,
-  options: DragAndDropOptions<T>
+  options: DragAndDropOptions<T>,
 ) => {
   const { onDragOver, onDrop, fileFilter = () => true } = options
 

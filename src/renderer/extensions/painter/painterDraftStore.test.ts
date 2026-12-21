@@ -1,12 +1,12 @@
-import { assert, describe, expect, it, vi } from 'vitest'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
+import { assert, describe, expect, it, vi } from 'vitest'
+
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
 
 import { usePainterDraftStore } from './painterDraftStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { createMockChangeTracker } from '@/utils/__tests__/litegraphTestUtils'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 vi.mock(import('@/scripts/api'))
 
@@ -25,7 +25,7 @@ describe('painterDraftStore', () => {
     store.saveDraft(mask, 'painter/base.png [input]', image)
     expect(store.getDraft(mask)).toEqual({
       mask: 'painter/base.png [input]',
-      image
+      image,
     })
 
     store.discardDraft(mask)
@@ -35,12 +35,12 @@ describe('painterDraftStore', () => {
   it.for([
     {
       reset: 'clearGraph',
-      clear: () => useWidgetValueStore().clearGraph(graph)
+      clear: () => useWidgetValueStore().clearGraph(graph),
     },
     {
       reset: 'clearNode',
-      clear: () => useWidgetValueStore().clearNode(graph, toNodeId(1))
-    }
+      clear: () => useWidgetValueStore().clearNode(graph, toNodeId(1)),
+    },
   ])(
     'keeps the drawing when the widget values are reset by $reset',
     ({ clear }) => {
@@ -51,7 +51,7 @@ describe('painterDraftStore', () => {
       clear()
 
       expect(store.getDraft(mask)).toEqual({ mask: '', image })
-    }
+    },
   )
 
   it('forgets the drawings of a closed workflow and keeps the others', async () => {
@@ -72,8 +72,8 @@ describe('painterDraftStore', () => {
         links: [],
         groups: [],
         config: {},
-        version: 0.4
-      }
+        version: 0.4,
+      },
     })
 
     await workflows.closeWorkflow(workflow)
@@ -105,7 +105,7 @@ describe('painterDraftStore', () => {
 
     expect(store.getDraft(mask)).toEqual({
       mask: 'painter/uploaded.png',
-      image: newer
+      image: newer,
     })
   })
 

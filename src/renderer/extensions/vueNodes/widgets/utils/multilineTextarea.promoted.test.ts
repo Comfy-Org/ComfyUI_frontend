@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock(import('@/scripts/app'))
 
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import type { DOMWidget } from '@/types/domWidget'
-import { useDomWidgetStore } from '@/stores/domWidgetStore'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { widgetId as makeWidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useDomWidgetStore } from '@/stores/domWidgetStore'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { DOMWidget } from '@/types/domWidget'
 
 import { createPromotedMultilineWidget } from './multilineTextarea'
 
@@ -21,8 +22,8 @@ function subgraphNode(): LGraphNode {
     graph: {
       rootGraph: { id: 'graph-1' },
       getNodeById: (id: unknown) =>
-        id === toNodeId('node-1') ? node : undefined
-    }
+        id === toNodeId('node-1') ? node : undefined,
+    },
   })
   return node
 }
@@ -31,18 +32,18 @@ function textareaSource(): IBaseWidget {
   return fromAny<IBaseWidget, unknown>({
     name: 'prompt',
     type: 'customtext',
-    element: document.createElement('textarea')
+    element: document.createElement('textarea'),
   })
 }
 
 function promote(
-  source: IBaseWidget = textareaSource()
+  source: IBaseWidget = textareaSource(),
 ): IBaseWidget | undefined {
   return createPromotedMultilineWidget({
     subgraphNode: subgraphNode(),
     input: fromAny({ name: 'prompt', widgetId: WIDGET_ID }),
     widgetId: WIDGET_ID,
-    sourceWidget: source
+    sourceWidget: source,
   })
 }
 
@@ -51,7 +52,7 @@ describe('createPromotedMultilineWidget', () => {
     useWidgetValueStore().registerWidget(WIDGET_ID, {
       type: 'customtext',
       value: 'hello',
-      options: {}
+      options: {},
     })
   })
 
@@ -92,14 +93,14 @@ describe('createPromotedMultilineWidget', () => {
   it('defers materialization while the host node is not settled in its graph', () => {
     const unsettled = fromAny<LGraphNode, unknown>({
       id: 'node-1',
-      graph: { rootGraph: { id: 'graph-1' }, getNodeById: () => undefined }
+      graph: { rootGraph: { id: 'graph-1' }, getNodeById: () => undefined },
     })
 
     const widget = createPromotedMultilineWidget({
       subgraphNode: unsettled,
       input: fromAny({ name: 'prompt', widgetId: WIDGET_ID }),
       widgetId: WIDGET_ID,
-      sourceWidget: textareaSource()
+      sourceWidget: textareaSource(),
     })
 
     expect(widget).toBeUndefined()

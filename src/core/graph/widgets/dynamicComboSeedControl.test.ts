@@ -1,9 +1,9 @@
+import type { InputSpec } from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { assert, describe, expect, test } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useLitegraphService } from '@/services/litegraphService'
-import type { InputSpec } from '@comfyorg/object-info-parser'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 
 function optionalSeedCombo(): InputSpec {
   return [
@@ -14,11 +14,11 @@ function optionalSeedCombo(): InputSpec {
         {
           key: 'seeded',
           inputs: {
-            required: { seed: ['INT', { control_after_generate: true }] }
-          }
-        }
-      ]
-    }
+            required: { seed: ['INT', { control_after_generate: true }] },
+          },
+        },
+      ],
+    },
   ]
 }
 
@@ -47,13 +47,13 @@ function seedComboNode() {
         { key: 'a', inputs: { required: { prompt: ['STRING', {}], seed } } },
         { key: 'nested', inputs: { required: { inner: optionalSeedCombo() } } },
         { key: 'b', inputs: { required: { seed } } },
-        { key: 'empty', inputs: { required: { prompt: ['STRING', {}] } } }
-      ]
-    }
+        { key: 'empty', inputs: { required: { prompt: ['STRING', {}] } } },
+      ],
+    },
   ]
   useLitegraphService().addNodeInput(
     node,
-    transformInputSpecV1ToV2(spec, { name: 'model', isOptional: false })
+    transformInputSpecV1ToV2(spec, { name: 'model', isOptional: false }),
   )
   return node
 }
@@ -92,7 +92,7 @@ describe('seed control inside a dynamic combo', () => {
       'model',
       'model.prompt',
       'model.seed',
-      'control_after_generate'
+      'control_after_generate',
     ])
   })
 
@@ -103,7 +103,7 @@ describe('seed control inside a dynamic combo', () => {
     node.widgets[0].value = 'a'
 
     expect(names(node).filter(isControlName)).toEqual([
-      'control_after_generate'
+      'control_after_generate',
     ])
   })
 
@@ -132,8 +132,8 @@ describe('seed control inside a dynamic combo', () => {
       node,
       transformInputSpecV1ToV2(optionalSeedCombo(), {
         name: 'other',
-        isOptional: false
-      })
+        isOptional: false,
+      }),
     )
     widget(node, 'other').value = 'seeded'
     expect(linkedControl(node, 'other.seed').name).toBe(original.name)

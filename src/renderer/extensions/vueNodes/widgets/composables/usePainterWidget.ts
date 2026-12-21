@@ -1,13 +1,14 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  getNodeWidgetValue,
-  setNodeWidgetValue
-} from '@/core/graph/widgets/nodeWidgetValues'
-import { uploadPainterDrawing } from '@/renderer/extensions/painter/uploadPainterDrawing'
-import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
 import { widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
+import {
+  getNodeWidgetValue,
+  setNodeWidgetValue,
+} from '@/core/graph/widgets/nodeWidgetValues'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
+import { uploadPainterDrawing } from '@/renderer/extensions/painter/uploadPainterDrawing'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 function canvasSize(node: LGraphNode, name: string): number {
@@ -24,7 +25,7 @@ function transparentImage(node: LGraphNode): Promise<Blob | null> {
 
 async function serializePainterValue(
   node: LGraphNode,
-  name: string
+  name: string,
 ): Promise<string> {
   const stored = getNodeWidgetValue(node, name)
   const value = typeof stored === 'string' ? stored : ''
@@ -58,7 +59,7 @@ export const usePainterWidget = (): ComfyWidgetConstructorV2 => {
       inputSpec.name,
       inputSpec.default,
       null,
-      { hideInPanel: true }
+      { hideInPanel: true },
     )
     widget.serializeValue = () => serializePainterValue(node, widget.name)
     return widget

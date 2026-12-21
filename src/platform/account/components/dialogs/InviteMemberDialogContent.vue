@@ -7,7 +7,7 @@
           $t(
             'workspacePanel.inviteLinks.sentTitle',
             { count: invitedEmails.length },
-            invitedEmails.length
+            invitedEmails.length,
           )
         }} </template
       ><template v-else>
@@ -57,7 +57,7 @@
               : $t(
                   'workspacePanel.inviteMemberDialog.invitedMessage',
                   { emails: invitedEmails.join(', ') },
-                  invitedEmails.length
+                  invitedEmails.length,
                 )
           }}
         </p>
@@ -76,7 +76,7 @@
               : $t(
                   'workspacePanel.inviteLinks.copyAll',
                   { count: copyableRows.length },
-                  copyableRows.length
+                  copyableRows.length,
                 )
           }}
         </Button>
@@ -89,22 +89,22 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
+import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { refAutoReset } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import Button from '@comfyorg/design-system/button/Button'
-import InviteMembersForm from '@/platform/workspace/components/InviteMembersForm.vue'
 import InviteLinkList from '@/platform/workspace/components/dialogs/InviteLinkList.vue'
 import type { InviteLinkRow } from '@/platform/workspace/components/dialogs/InviteLinkList.vue'
+import InviteMembersForm from '@/platform/workspace/components/InviteMembersForm.vue'
 import type { WorkspacePendingInvite } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import {
   buildInviteLink,
   copyTextSilently,
-  formatInviteLinksForCopy
+  formatInviteLinksForCopy,
 } from '@/platform/workspace/utils/inviteLinks'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -126,7 +126,7 @@ const canSubmit = computed(
   () =>
     maxSeats.value !== null &&
     occupiedSeats.value !== null &&
-    (inviteForm.value?.canSubmit ?? false)
+    (inviteForm.value?.canSubmit ?? false),
 )
 const loading = computed(() => inviteForm.value?.loading ?? false)
 
@@ -136,15 +136,15 @@ const inviteRows = computed<InviteLinkRow[]>(() =>
     return {
       id: invite.id,
       email: invite.email,
-      url: token ? buildInviteLink(token) : undefined
+      url: token ? buildInviteLink(token) : undefined,
     }
-  })
+  }),
 )
 
 const copyableRows = computed(() =>
   inviteRows.value.flatMap((row) =>
-    row.url ? [{ email: row.email, url: row.url }] : []
-  )
+    row.url ? [{ email: row.email, url: row.url }] : [],
+  ),
 )
 
 function onClose() {
@@ -160,8 +160,8 @@ function refreshBillingStatus() {
   void fetchStatus().catch((error: unknown) =>
     reportError(error, {
       errorType: 'error_refreshing_billing_after_invite',
-      surface: 'billing'
-    })
+      surface: 'billing',
+    }),
   )
 }
 
@@ -181,8 +181,8 @@ async function loadInviteTokens() {
     const invites = await workspaceStore.fetchPendingInvites()
     inviteTokensById.value = new Map(
       invites.flatMap((invite) =>
-        invite.token ? [[invite.id, invite.token] as const] : []
-      )
+        invite.token ? [[invite.id, invite.token] as const] : [],
+      ),
     )
   } catch (error) {
     console.error('Failed to load invite links', error)

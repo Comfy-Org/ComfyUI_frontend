@@ -8,7 +8,7 @@ import type {
   CleanExtensionDrawContext,
   CleanExtensionHost,
   CleanExtensionMode,
-  CleanExtensionScheduler
+  CleanExtensionScheduler,
 } from '@/lib/litegraph/test/fixtures/cleanExtensionCompatFixture'
 
 class ManualScheduler implements CleanExtensionScheduler {
@@ -64,7 +64,7 @@ function createMatrixSetup(): MatrixSetup {
   const host: CleanExtensionHost = {
     drawNode: coreDraws,
     setDirty: dirtyRequests,
-    events: new EventTarget()
+    events: new EventTarget(),
   }
   return {
     graph,
@@ -76,7 +76,7 @@ function createMatrixSetup(): MatrixSetup {
     scheduler: new ManualScheduler(),
     coreDraws,
     dirtyRequests,
-    measurements
+    measurements,
   }
 }
 
@@ -90,7 +90,7 @@ function runMode(mode: CleanExtensionMode) {
   const fixture = installCleanExtensionFixture(
     setup.host,
     setup.scheduler,
-    mode
+    mode,
   )
   for (const node of setup.nodes) setup.host.drawNode(node, setup.context)
   fixture.sweepLegacyFacades(setup.nodes, setup.graph)
@@ -117,28 +117,28 @@ describe('clean extension compatibility fixture', () => {
   it.for([
     {
       mode: 'loaded-inactive',
-      expected: { labelHookCalls: 0, rerouteHookCalls: 0, dirtyTimerTicks: 0 }
+      expected: { labelHookCalls: 0, rerouteHookCalls: 0, dirtyTimerTicks: 0 },
     },
     {
       mode: 'label',
-      expected: { labelHookCalls: 1, rerouteHookCalls: 0, dirtyTimerTicks: 0 }
+      expected: { labelHookCalls: 1, rerouteHookCalls: 0, dirtyTimerTicks: 0 },
     },
     {
       mode: 'reroute',
-      expected: { labelHookCalls: 0, rerouteHookCalls: 1, dirtyTimerTicks: 0 }
+      expected: { labelHookCalls: 0, rerouteHookCalls: 1, dirtyTimerTicks: 0 },
     },
     {
       mode: 'dirty-timer',
-      expected: { labelHookCalls: 0, rerouteHookCalls: 0, dirtyTimerTicks: 1 }
+      expected: { labelHookCalls: 0, rerouteHookCalls: 0, dirtyTimerTicks: 1 },
     },
     {
       mode: 'legacy-facade',
-      expected: { labelHookCalls: 0, rerouteHookCalls: 0, dirtyTimerTicks: 0 }
+      expected: { labelHookCalls: 0, rerouteHookCalls: 0, dirtyTimerTicks: 0 },
     },
     {
       mode: 'combined',
-      expected: { labelHookCalls: 1, rerouteHookCalls: 1, dirtyTimerTicks: 1 }
-    }
+      expected: { labelHookCalls: 1, rerouteHookCalls: 1, dirtyTimerTicks: 1 },
+    },
   ] satisfies {
     mode: CleanExtensionMode
     expected: Partial<CleanExtensionCounters>
@@ -152,7 +152,7 @@ describe('clean extension compatibility fixture', () => {
         wrapperCalls: result.nodes.length,
         forwardedCoreDraws: result.nodes.length,
         listenerCalls: 1,
-        ...expected
+        ...expected,
       })
       expect(result.coreDraws).toHaveBeenCalledTimes(result.nodes.length)
       expect(result.after).toEqual(result.before)
@@ -161,7 +161,7 @@ describe('clean extension compatibility fixture', () => {
           labelMeasurements: 0,
           inputLinkReads: 0,
           outputLinksReads: 0,
-          dirtyRequests: 0
+          dirtyRequests: 0,
         })
       }
       if (mode === 'label' || mode === 'combined') {
@@ -170,7 +170,7 @@ describe('clean extension compatibility fixture', () => {
       if (mode === 'dirty-timer' || mode === 'combined') {
         expect(result.dirtyRequests).toHaveBeenCalledExactlyOnceWith(true, true)
       }
-    }
+    },
   )
 
   it('counts facade accesses, stable views, and graph resolution separately', () => {
@@ -178,7 +178,7 @@ describe('clean extension compatibility fixture', () => {
     const result = runMode('legacy-facade')
     const { counters } = result.fixture
     const indexedLinkReads = linkFacadeReads.mock.calls.filter(
-      ([, property]) => typeof property === 'string' && /^\d+$/.test(property)
+      ([, property]) => typeof property === 'string' && /^\d+$/.test(property),
     )
 
     expect(counters).toMatchObject({
@@ -187,7 +187,7 @@ describe('clean extension compatibility fixture', () => {
       outputLinkViewAllocations: 1,
       graphLinkReads: 4,
       positionComponentReads: 8,
-      sizeComponentReads: 8
+      sizeComponentReads: 8,
     })
     expect(indexedLinkReads).toHaveLength(counters.graphLinkReads)
 
@@ -203,12 +203,12 @@ describe('clean extension compatibility fixture', () => {
     const first = installCleanExtensionFixture(
       setup.host,
       setup.scheduler,
-      'combined'
+      'combined',
     )
     const reload = installCleanExtensionFixture(
       setup.host,
       setup.scheduler,
-      'combined'
+      'combined',
     )
 
     expect(reload).toBe(first)
@@ -228,13 +228,13 @@ describe('clean extension compatibility fixture', () => {
     expect(first.counters.wrapperCalls).toBe(0)
     expect(setup.coreDraws).toHaveBeenCalledExactlyOnceWith(
       setup.label,
-      setup.context
+      setup.context,
     )
 
     const reinstalled = installCleanExtensionFixture(
       setup.host,
       setup.scheduler,
-      'loaded-inactive'
+      'loaded-inactive',
     )
     expect(reinstalled).not.toBe(first)
     expect(reinstalled.counters.registrations).toBe(1)
@@ -246,7 +246,7 @@ describe('clean extension compatibility fixture', () => {
     const fixture = installCleanExtensionFixture(
       setup.host,
       setup.scheduler,
-      'combined'
+      'combined',
     )
     const fixtureWrapper = setup.host.drawNode
     const competingCalls = vi.fn()
@@ -262,11 +262,11 @@ describe('clean extension compatibility fixture', () => {
     expect(setup.host.drawNode).toBe(competingWrapper)
     expect(competingCalls).toHaveBeenCalledExactlyOnceWith(
       setup.label,
-      setup.context
+      setup.context,
     )
     expect(setup.coreDraws).toHaveBeenCalledExactlyOnceWith(
       setup.label,
-      setup.context
+      setup.context,
     )
     expect(fixture.counters.labelHookCalls).toBe(0)
   })

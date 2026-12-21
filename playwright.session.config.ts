@@ -16,25 +16,25 @@ export default defineConfig<CrossOriginSessionOptions>({
   expect: { timeout: 30_000 },
   reporter: [
     ['list'],
-    ['html', { outputFolder: 'playwright-report/session', open: 'never' }]
+    ['html', { outputFolder: 'playwright-report/session', open: 'never' }],
   ],
   use: {
     ...devices['Desktop Chrome'],
     locale: 'en-US',
     trace: 'retain-on-failure',
     video: 'off',
-    screenshot: 'only-on-failure'
+    screenshot: 'only-on-failure',
   },
   projects: [
     {
       name: 'session-flag-off',
       grep: /@flag-off/,
-      use: { unifiedWebSession: false }
+      use: { unifiedWebSession: false },
     },
     {
       name: 'session-flag-on',
       grep: /@flag-on/,
-      use: { unifiedWebSession: true }
-    }
-  ]
+      use: { unifiedWebSession: true },
+    },
+  ],
 })

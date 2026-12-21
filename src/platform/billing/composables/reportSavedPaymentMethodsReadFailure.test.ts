@@ -12,7 +12,7 @@ describe('reportSavedPaymentMethodsReadFailure', () => {
       reportSavedPaymentMethodsReadFailure(code, 'read_failed')
 
       expect(reportError).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for(['REQUEST_FAILED', 'ACCESS_DENIED', 'MALFORMED_RESPONSE'] as const)(
@@ -22,8 +22,8 @@ describe('reportSavedPaymentMethodsReadFailure', () => {
 
       expect(reportError).toHaveBeenCalledExactlyOnceWith(
         new Error(`Saved payment methods read failed: ${code}`),
-        { errorType: 'read_failed', surface: 'billing' }
+        { errorType: 'read_failed', surface: 'billing' },
       )
-    }
+    },
   )
 })

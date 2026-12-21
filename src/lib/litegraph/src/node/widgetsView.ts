@@ -1,22 +1,20 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-import { shallowReactive } from 'vue'
-
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
-
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import type { RefusedWidget } from '@comfyorg/graph-model/widgetId'
 import {
   dropUnrenamableDuplicateWidgets,
   isWidgetNameUnreadable,
-  widgetId
+  widgetId,
 } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { shallowReactive } from 'vue'
 
 import { createArrayMutationView } from '@/lib/litegraph/src/infrastructure/createMutationView'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
 import { isNodeBindable } from '@/lib/litegraph/src/utils/type'
 import { getWidgetIds } from '@/lib/litegraph/src/utils/widget'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
+import { toConcreteWidget } from '@/lib/litegraph/src/widgets/widgetMap'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 
 export type WidgetRefusalReport =
   | { kind: 'refusal'; finding: RefusedWidget<IBaseWidget> }
@@ -49,7 +47,7 @@ const widgetsViewGetters = new WeakSet<() => IBaseWidget[] | undefined>()
 function inputBindsWidget(
   input: INodeInputSlot,
   widget: IBaseWidget,
-  name: string | undefined
+  name: string | undefined,
 ): boolean {
   if (input._widget === widget) return true
   return name !== undefined && input.widget?.name === name
@@ -58,7 +56,7 @@ function inputBindsWidget(
 function clearRefusedSlotBindings(
   node: LGraphNode,
   widget: IBaseWidget,
-  name: string | undefined
+  name: string | undefined,
 ): void {
   for (const input of node.inputs) {
     if (!inputBindsWidget(input, widget, name)) continue
@@ -72,7 +70,7 @@ function releaseRefusedWidget(
   node: LGraphNode,
   widget: IBaseWidget | undefined,
   name: string | undefined,
-  report: WidgetRefusalReporter
+  report: WidgetRefusalReporter,
 ): void {
   if (!widget) return
 
@@ -98,7 +96,7 @@ function releaseRefusedWidget(
 function refuseAmbiguousWidgets(
   node: LGraphNode,
   widgets: IBaseWidget[],
-  report = states.get(node)?.reporter ?? ignoreWidgetRefusal
+  report = states.get(node)?.reporter ?? ignoreWidgetRefusal,
 ): ReadonlySet<IBaseWidget> {
   const graphId = node.graph?.rootGraph.id
   const store = useWidgetValueStore()
@@ -106,14 +104,14 @@ function refuseAmbiguousWidgets(
     widgets,
     (name) =>
       graphId !== undefined &&
-      store.getWidget(widgetId(graphId, node.id, name)) !== undefined
+      store.getWidget(widgetId(graphId, node.id, name)) !== undefined,
   )
 
   const previouslyUnresolved = reportedUnresolved.get(node)
   const unresolved = new Set(
     refused
       .filter(({ cause }) => cause === 'unresolved-duplicate')
-      .map(({ widget }) => widget)
+      .map(({ widget }) => widget),
   )
   if (unresolved.size) reportedUnresolved.set(node, unresolved)
   else reportedUnresolved.delete(node)
@@ -144,7 +142,7 @@ function commitsThroughWidgetsView(node: LGraphNode): boolean {
 
 export function wasWidgetRefused(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): boolean {
   return commitsThroughWidgetsView(node) && !node.widgets?.includes(widget)
 }
@@ -159,7 +157,7 @@ export function captureWidgetRestorationSlots(node: LGraphNode): void {
   restorationSlots.set(node, {
     slots,
     count: position,
-    refusalChangedOrder: false
+    refusalChangedOrder: false,
   })
 }
 
@@ -167,7 +165,7 @@ export function getWidgetRestorationSlot(
   node: LGraphNode,
   widget: IBaseWidget,
   fallback: number,
-  savedSlotCount: number
+  savedSlotCount: number,
 ): number {
   const captured = restorationSlots.get(node)
   if (!captured?.refusalChangedOrder || captured.count !== savedSlotCount)
@@ -181,7 +179,7 @@ export function clearWidgetRestorationSlots(node: LGraphNode): void {
 
 export function refuseAmbiguousNodeWidgets(
   node: LGraphNode,
-  report: WidgetRefusalReporter
+  report: WidgetRefusalReporter,
 ): void {
   if (!commitsThroughWidgetsView(node)) return
   const state = states.get(node)
@@ -222,7 +220,7 @@ function syncWidgetOrder(node: LGraphNode, widgets: IBaseWidget[]): void {
   useWidgetValueStore().replaceNodeWidgetOrder(
     graphId,
     node.id,
-    getWidgetIds(widgets)
+    getWidgetIds(widgets),
   )
 }
 
@@ -244,7 +242,7 @@ function defineWidgetsView(node: LGraphNode, state: WidgetsViewState): void {
       state.view.splice(0, state.view.length, ...value)
     },
     configurable: true,
-    enumerable: true
+    enumerable: true,
   })
 }
 
@@ -255,7 +253,7 @@ export function initializeWidgetsView(node: LGraphNode): void {
     target,
     view: createArrayMutationView(target, () => commit(target)),
     present: false,
-    commit
+    commit,
   }
   states.set(node, state)
   defineWidgetsView(node, state)

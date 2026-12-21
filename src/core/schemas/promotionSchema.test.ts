@@ -6,33 +6,33 @@ describe(parseProxyWidgets, () => {
   it('parses 2-tuple arrays', () => {
     const input = [
       ['10', 'seed'],
-      ['11', 'steps']
+      ['11', 'steps'],
     ]
     expect(parseProxyWidgets(input)).toEqual([
       ['10', 'seed'],
-      ['11', 'steps']
+      ['11', 'steps'],
     ])
   })
 
   it('parses 3-tuple arrays', () => {
     const input = [
       ['3', 'text', '1'],
-      ['3', 'text', '2']
+      ['3', 'text', '2'],
     ]
     expect(parseProxyWidgets(input)).toEqual([
       ['3', 'text', '1'],
-      ['3', 'text', '2']
+      ['3', 'text', '2'],
     ])
   })
 
   it('parses mixed 2-tuple and 3-tuple arrays', () => {
     const input = [
       ['10', 'seed'],
-      ['3', 'text', '1']
+      ['3', 'text', '1'],
     ]
     expect(parseProxyWidgets(input)).toEqual([
       ['10', 'seed'],
-      ['3', 'text', '1']
+      ['3', 'text', '1'],
     ])
   })
 

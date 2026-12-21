@@ -20,7 +20,7 @@ describe('normalizeLightsValue', () => {
       { type: 'laser' },
       null,
       'junk',
-      createDefaultLight('point')
+      createDefaultLight('point'),
     ])
     expect(result).toHaveLength(1)
     expect(result[0].type).toBe('point')
@@ -39,8 +39,8 @@ describe('normalizeLightsValue', () => {
         type: 'directional',
         color: 'red',
         intensity: Number.NaN,
-        position: { x: Number.POSITIVE_INFINITY, y: 1, z: 2 }
-      }
+        position: { x: Number.POSITIVE_INFINITY, y: 1, z: 2 },
+      },
     ])
     expect(light.color).toBe('#ffffff')
     expect(light.intensity).toBe(1.5)
@@ -51,7 +51,7 @@ describe('normalizeLightsValue', () => {
   it('strips target from point lights and range from directional lights', () => {
     const [point, directional] = normalizeLightsValue([
       { type: 'point', target: { x: 1, y: 1, z: 1 }, range: 5 },
-      { type: 'directional', range: 5 }
+      { type: 'directional', range: 5 },
     ])
     expect(point.target).toBeUndefined()
     expect(point.range).toBe(5)
@@ -68,28 +68,28 @@ describe('normalizeLightsValue', () => {
     { inner: 60, outer: 45, expected: [45, 45] },
     { inner: -5, outer: 45, expected: [0, 45] },
     { inner: 10, outer: -1, expected: [1, 1] },
-    { inner: 30, outer: 120, expected: [30, 90] }
+    { inner: 30, outer: 120, expected: [30, 90] },
   ])(
     'normalizes spot cones inner=$inner outer=$outer',
     ({ inner, outer, expected }) => {
       const [light] = normalizeLightsValue([
-        { type: 'spot', innerConeAngle: inner, outerConeAngle: outer }
+        { type: 'spot', innerConeAngle: inner, outerConeAngle: outer },
       ])
       expect([light.innerConeAngle, light.outerConeAngle]).toEqual(expected)
-    }
+    },
   )
 
   it.for([
     { label: 'a missing radius', radius: undefined, expected: 0.1 },
     { label: 'a zero radius', radius: 0, expected: 0 },
     { label: 'a negative radius', radius: -2, expected: 0 },
-    { label: 'a positive radius', radius: 0.4, expected: 0.4 }
+    { label: 'a positive radius', radius: 0.4, expected: 0.4 },
   ])(
     'normalizes $label on a point light to $expected',
     ({ radius, expected }) => {
       const [light] = normalizeLightsValue([{ type: 'point', radius }])
       expect(light.radius).toBe(expected)
-    }
+    },
   )
 
   it('keeps a hard-shadow point light hard across repeated normalization', () => {
@@ -105,7 +105,7 @@ describe('normalizeLightsValue', () => {
     { color: '#12345', expected: '#ffffff' },
     { color: '#1234567', expected: '#ffffff' },
     { color: '#12345678', expected: '#ffffff' },
-    { color: '#ggg', expected: '#ffffff' }
+    { color: '#ggg', expected: '#ffffff' },
   ])('normalizes color $color to $expected', ({ color, expected }) => {
     const [light] = normalizeLightsValue([{ type: 'point', color }])
     expect(light.color).toBe(expected)
@@ -115,7 +115,7 @@ describe('normalizeLightsValue', () => {
     const [off, on, absent] = normalizeLightsValue([
       { type: 'directional', castShadow: false },
       { type: 'directional', castShadow: true },
-      { type: 'directional' }
+      { type: 'directional' },
     ])
     expect(off.castShadow).toBe(false)
     expect(on.castShadow).toBeUndefined()
@@ -124,7 +124,7 @@ describe('normalizeLightsValue', () => {
 
   it('clamps negative intensity to zero', () => {
     const [light] = normalizeLightsValue([
-      { type: 'directional', intensity: -2 }
+      { type: 'directional', intensity: -2 },
     ])
     expect(light.intensity).toBe(0)
   })
