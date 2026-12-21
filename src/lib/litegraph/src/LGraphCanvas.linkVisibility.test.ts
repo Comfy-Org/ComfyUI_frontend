@@ -198,14 +198,16 @@ describe('LGraphCanvas link visibility interactions', () => {
     it.for([
       {
         name: 'opens on the link entries when the slot has no original entries',
+        nameLocked: true,
         removable: false,
-        extraItems: [],
+        getExtraSlotMenuOptions: undefined,
         expected: ['Connect to Named Output'],
       },
       {
         name: 'opens on Remove Slot when an unlinked slot has no Rename entry',
+        nameLocked: true,
         removable: true,
-        extraItems: [{ content: 'Extension item' }],
+        getExtraSlotMenuOptions: () => [{ content: 'Extension item' }],
         expected: [
           'Remove Slot',
           'Extension item',
@@ -213,28 +215,44 @@ describe('LGraphCanvas link visibility interactions', () => {
           'Connect to Named Output',
         ],
       },
-    ])('$name', ({ removable, extraItems, expected }) => {
-      const { graph, canvas, menu } = createFanOut()
-      const lone = new LGraphNode('Lone target')
-      lone.addInput('in', 'MODEL')
-      lone.inputs[0].nameLocked = true
-      lone.inputs[0].removable = removable
-      lone.getExtraSlotMenuOptions = () => extraItems
-      graph.add(lone)
-      vi.spyOn(lone, 'getSlotInPosition').mockReturnValue({
-        slot: 0,
-        input: lone.inputs[0],
-        link_pos: [0, 0],
-      })
+      {
+        name: 'separates Remove Slot from the Rename entry above it',
+        nameLocked: false,
+        removable: true,
+        getExtraSlotMenuOptions: undefined,
+        expected: [
+          'Rename Slot',
+          null,
+          'Remove Slot',
+          null,
+          'Connect to Named Output',
+        ],
+      },
+    ])(
+      '$name',
+      ({ nameLocked, removable, getExtraSlotMenuOptions, expected }) => {
+        const { graph, canvas, menu } = createFanOut()
+        const lone = new LGraphNode('Lone target')
+        lone.addInput('in', 'MODEL')
+        lone.inputs[0].nameLocked = nameLocked
+        lone.inputs[0].removable = removable
+        lone.getExtraSlotMenuOptions = getExtraSlotMenuOptions
+        graph.add(lone)
+        vi.spyOn(lone, 'getSlotInPosition').mockReturnValue({
+          slot: 0,
+          input: lone.inputs[0],
+          link_pos: [0, 0],
+        })
 
-      canvas.processContextMenu(lone, event)
+        canvas.processContextMenu(lone, event)
 
-      expect(
-        menu.mock.lastCall?.[0].map((option) =>
-          typeof option === 'object' && option ? option.content : option,
-        ),
-      ).toEqual(expected)
-    })
+        expect(
+          menu.mock.lastCall?.[0].map((option) =>
+            typeof option === 'object' && option ? option.content : option,
+          ),
+        ).toEqual(expected)
+      },
+    )
 
     it('hides every link leaving an output slot', () => {
       const { canvas, source, link, sibling, menu, hiddenIds } = createFanOut()
