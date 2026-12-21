@@ -72,6 +72,22 @@ describe('useProjectsStore load', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
+  it('does not report a load refused because the account is scheduled for deletion', async () => {
+    const store = useProjectsStore()
+    await store.load()
+    vi.mocked(projectsApi.list).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+
+    await expect(store.load()).resolves.toBe('failed')
+
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
   it('reports a failed load and keeps the previous list', async () => {
     const store = useProjectsStore()
     await store.load()
@@ -295,6 +311,22 @@ describe('useProjectsStore create', () => {
 
     expect(outcome).toEqual({ ok: false, failure: { kind: 'name_taken' } })
     expect(projectsApi.list).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not report a save refused because the account is scheduled for deletion', async () => {
+    vi.mocked(projectsApi.create).mockRejectedValueOnce(
+      new WorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      ),
+    )
+    const store = await availableStore()
+
+    const outcome = await store.create({ name: 'Brand' })
+
+    expect(outcome.ok).toBe(false)
     expect(reportError).not.toHaveBeenCalled()
   })
 
