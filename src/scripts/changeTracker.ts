@@ -33,6 +33,7 @@ import type {
 } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { reportWorkflowStateAnomaly } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
 import { LAYER_EDITOR_DIALOG_KEY } from '@/renderer/extensions/layerEditor/layerEditorDialogKey'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
 import { TEXT_EDITOR_DIALOG_KEY } from '@/renderer/extensions/textEditor/textEditorDialogKey'
@@ -894,7 +895,7 @@ export class ChangeTracker implements WorkflowChangeTracker {
     const processMouseUp = LGraphCanvas.prototype.processMouseUp
     LGraphCanvas.prototype.processMouseUp = function (e) {
       const v = processMouseUp.apply(this, [e])
-      captureState()
+      if (!layoutStore.isDraggingVueNodes.value) captureState()
       return v
     }
 
