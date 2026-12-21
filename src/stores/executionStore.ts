@@ -36,7 +36,7 @@ import type {
 } from '@comfyorg/telemetry/types'
 import { createEventHook } from '@vueuse/core'
 import { defineStore } from 'pinia'
-import { computed, ref, shallowReactive, shallowRef, toRaw, watch } from 'vue'
+import { computed, ref, shallowReactive, shallowRef, watch } from 'vue'
 import type { z } from 'zod'
 
 import { useAppMode } from '@/composables/useAppMode'
@@ -1081,7 +1081,7 @@ export const useExecutionStore = defineStore('execution', () => {
       if (runningStartOrderByJob.size <= MAX_RUNNING_START_ORDER_JOBS) break
       runningStartOrderByJob.delete(staleJobId)
     }
-    toRaw(pendingProgressStatesByJob).delete(jobId)
+    pendingProgressStatesByJob.delete(jobId)
     pendingProgressStatesByJob.set(jobId, e.detail)
     progressStateCoalescer.push(null)
   }

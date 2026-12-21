@@ -9012,32 +9012,53 @@ describe('ComfyApp', () => {
         expect(seen).toEqual(['1', null])
       })
 
-      it('shows a synchronous watcher only the nodes the frames show', () => {
+      it('applies a progress_state that arrives while its frame applies the one before', () => {
         showWorkflow()
-        const seen: (string | number | null)[] = []
+        const executionStore = useExecutionStore()
         const scope = effectScope()
         onTestFinished(() => scope.stop())
         scope.run(() =>
           watch(
-            () => app.runningNodeId,
-            (nodeId) => seen.push(nodeId),
-            { flush: 'sync' },
+            () => executionStore.executingNodeId,
+            () =>
+              progressState('job-1', shownGraphId, {
+                '1': 'finished',
+                '2': 'running',
+              }),
+            { flush: 'sync', once: true },
           ),
         )
         progressState('job-1', shownGraphId, { '1': 'running' })
         vi.advanceTimersToNextFrame()
-        progressState('job-1', shownGraphId, {
-          '1': 'finished',
-          '2': 'running',
-        })
-        progressState('job-1', shownGraphId, {
-          '1': 'finished',
-          '2': 'finished',
-          '3': 'running',
-        })
         vi.advanceTimersToNextFrame()
 
-        expect(seen).toEqual(['1', '2', '3'])
+        expect([executionStore.executingNodeId, app.runningNodeId]).toEqual([
+          '2',
+          '2',
+        ])
+      })
+
+      it('skips the progress_state of a job forgotten while its frame applies another job', () => {
+        showWorkflow()
+        const executionStore = useExecutionStore()
+        const scope = effectScope()
+        onTestFinished(() => scope.stop())
+        scope.run(() =>
+          watch(
+            () => executionStore.executingNodeId,
+            () =>
+              api.dispatchCustomEvent('execution_success', {
+                prompt_id: 'job-2',
+                timestamp: 0,
+              }),
+            { flush: 'sync', once: true },
+          ),
+        )
+        progressState('job-1', shownGraphId, { '1': 'running' })
+        progressState('job-2', shownGraphId, { '7': 'running' })
+        vi.advanceTimersToNextFrame()
+
+        expect(executionStore.runningJobIds).toEqual(['job-1'])
       })
 
       it.for([
