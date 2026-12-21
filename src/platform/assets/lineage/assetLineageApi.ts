@@ -11,7 +11,6 @@ import {
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 
-/** `hidden` covers both a workspace without lineage and an asset the caller cannot read. */
 type LineageRead<T> =
   | { status: 'ok'; data: T }
   | { status: 'hidden' }
