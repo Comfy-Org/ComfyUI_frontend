@@ -1,9 +1,8 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
 
@@ -28,19 +27,19 @@ function paintMarkers(comfyPage: ComfyPage, painter: NodeId, target: NodeId) {
           other.pos[0] - node.pos[0] + other.size[0] / 2 - 10,
           other.pos[1] - node.pos[1] + other.size[1] / 2 - 10,
           20,
-          20
+          20,
         )
       }
       window.app!.canvas.setDirty(true, true)
     },
-    { painter, target }
+    { painter, target },
   )
 }
 
 function overlayPixelAt(
   comfyPage: ComfyPage,
   nodeId: NodeId,
-  where: 'corner' | 'center'
+  where: 'corner' | 'center',
 ) {
   return comfyPage.page.evaluate(
     ({ nodeId, where }) => {
@@ -58,7 +57,7 @@ function overlayPixelAt(
         .getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1)
       return Array.from(data).join(',')
     },
-    { nodeId, where }
+    { nodeId, where },
   )
 }
 
@@ -72,7 +71,7 @@ test.describe(
     })
 
     test('draws above its node and hides under nodes stacked above', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
       const target = await nodeIdOfType(comfyPage, 'KSampler')
@@ -102,7 +101,7 @@ test.describe(
     })
 
     test('a throwing hook does not stop other nodes drawing', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const painter = await nodeIdOfType(comfyPage, 'EmptyLatentImage')
       const broken = await nodeIdOfType(comfyPage, 'KSampler')
@@ -136,5 +135,5 @@ test.describe(
           .toBe(CLEAR)
       })
     })
-  }
+  },
 )

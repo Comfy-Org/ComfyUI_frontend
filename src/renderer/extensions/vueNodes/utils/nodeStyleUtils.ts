@@ -27,7 +27,7 @@ export function shapeVariantClass(
 /** Opacity of a Vue node: the global node opacity, reduced for ghost, bypassed and muted nodes. */
 export function vueNodeOpacity(
   { mode, ghost }: { mode?: LGraphEventMode; ghost?: boolean },
-  globalOpacity: number
+  globalOpacity: number,
 ): number {
   if (ghost) return globalOpacity * 0.6
   if (mode === LGraphEventMode.BYPASS || mode === LGraphEventMode.NEVER)

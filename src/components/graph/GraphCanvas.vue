@@ -533,7 +533,7 @@ watch(
     LiteGraph.nodeOpacity = opacity
     canvas?.setDirty(true)
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 watchEffect(() => {

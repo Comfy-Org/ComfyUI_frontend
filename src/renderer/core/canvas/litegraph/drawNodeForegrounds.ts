@@ -1,6 +1,6 @@
 import type {
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
@@ -25,25 +25,25 @@ function inStackingOrder(canvas: LGraphCanvas): LGraphNode[] {
       node,
       (rootGraphId &&
         layoutStore.getNodeLayout(rootGraphId, node.id)?.zIndex) ||
-        0
-    ])
+        0,
+    ]),
   )
   return [...canvas.visible_nodes].sort(
-    (a, b) => (zIndex.get(a) ?? 0) - (zIndex.get(b) ?? 0)
+    (a, b) => (zIndex.get(a) ?? 0) - (zIndex.get(b) ?? 0),
   )
 }
 
 function renderedOpacity(node: LGraphNode, style: ForegroundStyle) {
   return vueNodeOpacity(
     { mode: node.mode, ghost: node.flags.ghost },
-    style.nodeOpacity
+    style.nodeOpacity,
   )
 }
 
 function hideBehind(
   ctx: CanvasRenderingContext2D,
   node: LGraphNode,
-  style: ForegroundStyle
+  style: ForegroundStyle,
 ) {
   const [x, y, width, height] = node.boundingRect
   ctx.globalCompositeOperation = 'destination-out'
@@ -57,7 +57,7 @@ function drawForeground(
   ctx: CanvasRenderingContext2D,
   canvas: LGraphCanvas,
   node: LGraphNode,
-  style: ForegroundStyle
+  style: ForegroundStyle,
 ) {
   ctx.save()
   ctx.translate(node.pos[0], node.pos[1])
@@ -82,7 +82,7 @@ function drawForeground(
     reportError(error, {
       surface: 'graph',
       errorType: 'failure_drawing_node_foreground',
-      tags: { node_type: node.type }
+      tags: { node_type: node.type },
     })
   } finally {
     ctx.save = save
@@ -96,7 +96,7 @@ function drawForeground(
 export function drawNodeForegrounds(
   ctx: CanvasRenderingContext2D,
   canvas: LGraphCanvas,
-  style: ForegroundStyle
+  style: ForegroundStyle,
 ): void {
   if (!canvas.visible_nodes.some(hasForeground)) return
 
