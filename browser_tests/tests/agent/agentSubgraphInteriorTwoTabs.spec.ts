@@ -44,7 +44,6 @@ function nodeLabel(id: string, type: string): string {
   return SEED_INTERIOR_IDS.includes(id) ? type : `new ${type}`
 }
 
-/** Interior node labels and node-to-node links, by label and slot. */
 function documentShape(host: HostDoc): InteriorShape {
   const definition = zComfyWorkflow.parse(host.projection()).definitions
     ?.subgraphs[0]
@@ -97,7 +96,6 @@ function rejectedHumanOps(tab: Tab) {
     .filter(({ outcome }) => outcome === 'rejected')
 }
 
-/** Adds a node of `type` inside the open subgraph the way a person would, and returns its live id. */
 function humanAdd(
   page: Page,
   type: string,
@@ -194,7 +192,6 @@ async function openTwoTabs(
   }
 }
 
-/** Judges every batch the tab has sent so far; its sender holds later batches until the host answers. */
 function drain(tab: Tab): WireOpEnvelope[] {
   const judged: WireOpEnvelope[] = []
   while (tab.socket.heldClientOps().length > 0)
@@ -202,7 +199,6 @@ function drain(tab: Tab): WireOpEnvelope[] {
   return judged
 }
 
-/** Keeps judging both tabs, oldest tab first, until each canvas shows the document's interior. */
 async function expectConverged(host: HostDoc, tabs: Tab[]): Promise<void> {
   for (const { page, seedIds } of tabs)
     await expect
