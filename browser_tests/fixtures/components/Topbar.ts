@@ -8,6 +8,7 @@ export class Topbar {
   private readonly menuTrigger: Locator
   readonly newWorkflowButton: Locator
   readonly workflowTabs: Locator
+  readonly tabBarDivider: Locator
   readonly tabStrip: Locator
   readonly tabs: Locator
   readonly integratedTabBarActions: Locator
@@ -21,6 +22,7 @@ export class Topbar {
     this.menuTrigger = page.getByTestId('comfy-menu-button')
     this.newWorkflowButton = page.locator('.new-blank-workflow-button')
     this.workflowTabs = page.getByTestId(TestIds.topbar.workflowTabs)
+    this.tabBarDivider = page.getByTestId(TestIds.topbar.tabBarDivider)
     this.tabStrip = this.workflowTabs.getByTestId(
       TestIds.topbar.workflowTabStrip,
     )

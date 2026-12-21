@@ -85,10 +85,8 @@ import {
 import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
 import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import {
-  isHiddenAutogrowGroupInput,
-  setSubgraphInputDragType,
-} from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
 import {
   applyLogicalCanvasStyle,
   applyViewport,
@@ -2836,7 +2834,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3107,7 +3105,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(

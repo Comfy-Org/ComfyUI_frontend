@@ -171,6 +171,26 @@ describe('ensureFresh', () => {
     },
   )
 
+  it('marks a refusal for an account scheduled for deletion', async () => {
+    const { client } = makeClient({
+      fetchImpl: vi.fn<typeof fetch>(async () =>
+        jsonResponse(403, {
+          code: 'FORBIDDEN',
+          message: 'Account has been scheduled for deletion',
+        }),
+      ),
+    })
+
+    const result = await client.ensureFresh(testUser(), {})
+
+    expect(result).toStrictEqual({
+      status: 'error',
+      code: 'ACCESS_DENIED',
+      accountScheduledForDeletion: true,
+      httpStatus: 403,
+    })
+  })
+
   it('carries the organization an sso_required refusal names', async () => {
     const { client } = makeClient({
       fetchImpl: vi.fn<typeof fetch>(async () =>
