@@ -21,20 +21,22 @@ node, and some catch the error and throw their own.
 
 ## Decision
 
-`executionUtil` keeps, per graph in a module `WeakMap`, a count of builds
-started and the failure of the latest one. `graphToPrompt(graph)` counts its
-build and clears the failure when it starts, and wraps the `applyToGraph` call
-in `try/catch`. When the thrown value is an object, it records that object with
-the node's `{ id, type }`, then returns `Promise.reject(error)`.
+`core/graph/promptBuildState` keeps, per graph in a module `WeakMap`, a count
+of builds begun and the failure of the latest one. `graphToPrompt(graph)` calls
+`beginPromptBuild(graph)`, which counts the build and clears the failure, and
+wraps the `applyToGraph` call in `try/catch`. It passes what was thrown to
+`recordVirtualNodeFailure`, which keeps an object with the node's `{ id, type }`
+unless a later build of the graph has begun, and then returns
+`Promise.reject(error)`.
 
-Queue submission calls `watchVirtualNodeFailure(queueingGraph)` just before it
-calls `app.graphToPrompt(queueingGraph)`. That call notes the count and returns
-the attempt's take function. The existing `.catch` passes the rejection to it,
-and it returns the node only when exactly one build of the graph started since
-the watch began and that build's recorded object is the rejection. Any other
-count means the queue cannot tell which build threw, so nothing is marked. The
-queue then records one `virtual_node_failed` node error under the queued root graph ID
-only when the lookup finds an entry, the queueing graph still has that ID, and
+Queue submission reads `getPromptBuildCount(queueingGraph)` just before it
+calls `app.graphToPrompt(queueingGraph)`. Its existing `.catch` passes that
+count and the rejection to `virtualNodeFailureSince`, which returns the node
+only when exactly one build of the graph began since and that build's recorded
+object is the rejection. Any other count means the queue cannot tell which
+build threw, so nothing is marked. The queue then records one
+`virtual_node_failed` node error under the queued root graph ID only when
+the lookup finds an entry, the queueing graph still has that ID, and
 it has not been reloaded in place since the queue started. These are the
 guards the queue's other node-error writes use. The rejection then propagates
 as before, so the Run command's toast is unchanged.
