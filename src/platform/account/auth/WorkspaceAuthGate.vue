@@ -180,6 +180,7 @@ const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
 syncWorkspaceTelemetryContext()
 let signingOut = false
+let accountDeleted = false
 let initializationGeneration = 0
 let initializationController: AbortController | null = null
 let backgroundInitialization: Promise<void> | null = null
@@ -369,6 +370,7 @@ async function retryInitialization(): Promise<void> {
 async function signOutDeletedAccount(): Promise<void> {
   if (signingOut) return
   signingOut = true
+  accountDeleted = true
   cancelInitialization()
   try {
     const signedOut = await useAuthActions().logout({
@@ -387,6 +389,7 @@ async function signOutDeletedAccount(): Promise<void> {
 }
 
 async function handleSignOut(): Promise<void> {
+  if (accountDeleted) return signOutDeletedAccount()
   if (signingOut) return
   signingOut = true
   cancelInitialization()

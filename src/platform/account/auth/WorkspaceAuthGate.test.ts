@@ -1202,6 +1202,28 @@ describe('WorkspaceAuthGate', () => {
       expect(mockReportError).not.toHaveBeenCalled()
     })
 
+    it('keeps the account-deleted destination when Log Out is pressed after an unfinished sign-out', async () => {
+      const user = userEvent.setup()
+      vi.mocked(useAuthActions().logout).mockResolvedValue(false)
+      vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
+        new WorkspaceApiError(
+          'Account has been scheduled for deletion',
+          403,
+          'FORBIDDEN',
+        ),
+      )
+
+      mountComponent()
+      await flushPromises()
+      await user.click(screen.getByRole('button', { name: 'Log Out' }))
+
+      expect(useAuthActions().logout).toHaveBeenCalledTimes(2)
+      expect(useAuthActions().logout).toHaveBeenLastCalledWith({
+        signInPath: '/cloud/account-deleted',
+        continueToSignInOnError: true,
+      })
+    })
+
     it('signs out from the no-workspace screen', async () => {
       const user = userEvent.setup()
       vi.mocked(useFeatureFlags().flags).ssoEnabled = true

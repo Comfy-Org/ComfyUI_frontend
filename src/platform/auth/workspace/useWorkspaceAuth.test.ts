@@ -2697,6 +2697,68 @@ describe('useWorkspaceAuthStore', () => {
       expect(mockReload).toHaveBeenCalledOnce()
     })
 
+    it('remintUnifiedOnce ends the session quietly when the account is scheduled for deletion', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'FORBIDDEN',
+            message: 'Account has been scheduled for deletion',
+          },
+          { status: 403 },
+        ),
+      )
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json(personalTokenResponse),
+      )
+
+      const store = useWorkspaceAuthStore()
+      const { unifiedToken } = storeToRefs(store)
+      await store.mintAtLogin()
+
+      const result = await store.remintUnifiedOnce('unified-token-1')
+
+      expect(result).toBeNull()
+      expect(useToast().error).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+      expect(unifiedToken.value).toBeNull()
+      expect(mockReload).toHaveBeenCalledOnce()
+    })
+
+    it('ends the session quietly when a scheduled refresh finds the account scheduled for deletion', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      const expiresInMs = 3600 * 1000
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'FORBIDDEN',
+            message: 'Account has been scheduled for deletion',
+          },
+          { status: 403 },
+        ),
+      )
+      vi.mocked(fetch).mockResolvedValueOnce(
+        Response.json({
+          ...personalTokenResponse,
+          expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        }),
+      )
+
+      const store = useWorkspaceAuthStore()
+      const { unifiedToken } = storeToRefs(store)
+      await store.mintAtLogin()
+
+      await vi.advanceTimersByTimeAsync(expiresInMs - 5 * 60 * 1000)
+
+      expect(useToast().error).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+      expect(unifiedToken.value).toBeNull()
+    })
+
     it('remintUnifiedOnce does not toast or clear the slot on a transient re-mint failure', async () => {
       vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
         'firebase-token-xyz',
