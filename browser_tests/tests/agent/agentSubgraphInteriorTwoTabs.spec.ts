@@ -27,7 +27,6 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
-/** Document ids of the seed's interior nodes; any other interior node was added by a tab. */
 const SEED_INTERIOR_IDS = subgraphWorkflow.definitions.subgraphs[0].nodes.map(
   (node) => String(node.id),
 )
@@ -41,7 +40,6 @@ function isIoNode(id: string | number): boolean {
   return Number(id) < 0
 }
 
-/** `KSampler` for a seed node, `new KSampler` for one a tab added (added live ids can be remapped). */
 function nodeLabel(id: string, type: string): string {
   return SEED_INTERIOR_IDS.includes(id) ? type : `new ${type}`
 }
@@ -69,7 +67,6 @@ function documentShape(host: HostDoc): InteriorShape {
   }
 }
 
-/** `seedIds` are the tab's live ids for the seed's interior nodes (live ids can differ from document ids). */
 function canvasShape(page: Page, seedIds: string[]): Promise<InteriorShape> {
   return page.evaluate((seedIds) => {
     const graph = window.app!.canvas.graph!

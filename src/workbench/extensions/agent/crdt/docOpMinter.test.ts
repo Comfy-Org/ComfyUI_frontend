@@ -386,6 +386,9 @@ describe('attachDocOpMinter', () => {
   let docInteriorInputNames: NonNullable<
     DocOpMinterDeps['docInteriorInputNames']
   >
+  let docFeedsInteriorInputFromIo: NonNullable<
+    DocOpMinterDeps['docFeedsInteriorInputFromIo']
+  >
   let graphAvailable: boolean
   let unbound: boolean
   let refusals: Array<[string, string]>
@@ -422,6 +425,7 @@ describe('attachDocOpMinter', () => {
     docAddsInterior = () => false
     unechoedInterior = () => false
     docInteriorInputNames = () => null
+    docFeedsInteriorInputFromIo = () => false
     graphAvailable = true
     unbound = false
     refusals = []
@@ -473,6 +477,8 @@ describe('attachDocOpMinter', () => {
       docAddsInteriorThroughHost: (address) => docAddsInterior(address),
       unechoedInteriorAdd: (address, take) => unechoedInterior(address, take),
       docInteriorInputNames: (address) => docInteriorInputNames(address),
+      docFeedsInteriorInputFromIo: (address, targetSlot) =>
+        docFeedsInteriorInputFromIo(address, targetSlot),
       boundDoc: () => boundDoc,
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName]),
@@ -4896,6 +4902,28 @@ describe('attachDocOpMinter', () => {
           path: [String(host.id)],
           to_slot: 0,
         }),
+      ])
+    })
+
+    it('keeps local a link onto an input the document feeds from the subgraph input', async () => {
+      const { subgraph } = seedRoutableDefinition()
+      const source = new TestSource()
+      const sink = new TestSink()
+      withGraphIntentSource('load', () => {
+        subgraph.add(source)
+        subgraph.add(sink)
+      })
+      docRoutesInterior = () => true
+      docInteriorInputNames = () => ['image']
+      docFeedsInteriorInputFromIo = ({ interiorNodeId }, targetSlot) =>
+        interiorNodeId === sink.id && targetSlot === 0
+
+      source.connect(0, sink, 0)
+      await afterFlush()
+
+      expect(minted).toEqual([])
+      expect(reportedErrorTypes()).toEqual([
+        'agent_crdt_unrepresentable_subgraph_connect',
       ])
     })
 

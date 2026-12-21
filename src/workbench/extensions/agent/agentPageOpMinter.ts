@@ -152,6 +152,10 @@ export function retainDocOpMinterForPage(
     boundDoc: () => session()?.boundDoc() ?? null,
     docInteriorInputNames: (address: InteriorNodeAddress) =>
       session()?.docInteriorInputNames(address) ?? null,
+    docFeedsInteriorInputFromIo: (
+      address: InteriorNodeAddress,
+      targetSlot: number,
+    ) => session()?.docFeedsInteriorInputFromIo(address, targetSlot) ?? true,
     onWidgetWriteRefused: (nodeId: NodeId, widgetName: string) =>
       session()?.notifyWidgetWriteRefused(nodeId, widgetName),
     onDeferredLinkIntentEnded: (input) => session()?.replayHeldLinks(input),

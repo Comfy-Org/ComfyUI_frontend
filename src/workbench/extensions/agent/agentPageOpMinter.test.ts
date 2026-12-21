@@ -137,6 +137,7 @@ describe('retainDocOpMinterForPage', () => {
       docAddsInteriorThroughHost: () => true,
       docRoutesInteriorThroughHost: () => true,
       docInteriorInputNames: () => ['image'],
+      docFeedsInteriorInputFromIo: () => false,
       unechoedInteriorAdd: () => false,
     }
     retainDocOpMinterForPage(transport, panelInputs())
