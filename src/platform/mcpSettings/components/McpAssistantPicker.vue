@@ -1,13 +1,10 @@
 <template>
   <section class="flex flex-col gap-4" data-testid="mcp-assistant-picker">
-    <slot name="before-assistants" />
+    <h3 id="mcp-assistant-label" class="m-0 text-lg font-semibold">
+      {{ $t('mcpSettings.cloud.chooseAssistant') }}
+    </h3>
 
-    <div class="border-t" role="separator" />
-
-    <div class="@container flex flex-col gap-2">
-      <span id="mcp-assistant-label" class="text-sm text-muted-foreground">
-        {{ $t('mcpSettings.cloud.chooseAssistant') }}
-      </span>
+    <div class="@container">
       <ToggleGroup
         v-model="selectedId"
         type="single"
@@ -40,18 +37,30 @@
       class="flex flex-col gap-4 p-4"
       data-testid="mcp-assistant-detail"
     >
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h4 class="m-0 text-sm font-semibold">
-          {{
-            $t('mcpSettings.cloud.addTo', {
-              assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
-            })
-          }}
-        </h4>
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex min-w-0 flex-col gap-1">
+          <h4 class="m-0 text-sm font-semibold">
+            {{
+              $t('mcpSettings.cloud.addTo', {
+                assistant: $t(`mcpSettings.assistants.${selectedId}.askName`),
+              })
+            }}
+          </h4>
+          <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
+            {{ $t(plan.noteKey) }}
+          </p>
+          <p
+            v-if="targets !== 'cloud' && !needsInstall && plan.blocks.length"
+            class="m-0 text-sm text-muted-foreground"
+          >
+            {{ $t('mcpSettings.local.steps.desktopInstalled') }}
+          </p>
+        </div>
         <Button
           v-if="plan.action?.kind === 'link'"
           as="a"
           variant="primary"
+          class="-my-1.5 shrink-0"
           :href="plan.action.href"
           target="_blank"
           rel="noopener noreferrer"
@@ -63,6 +72,7 @@
         <Button
           v-else-if="plan.action?.kind === 'copy'"
           variant="primary"
+          class="-my-1.5 shrink-0"
           data-testid="mcp-assistant-action"
           @click="copy(plan.action.text)"
         >
@@ -70,17 +80,6 @@
           {{ $t(plan.action.labelKey) }}
         </Button>
       </div>
-
-      <p v-if="plan.noteKey" class="m-0 text-sm text-muted-foreground">
-        {{ $t(plan.noteKey) }}
-      </p>
-
-      <p
-        v-if="targets !== 'cloud' && !needsInstall"
-        class="m-0 text-sm text-muted-foreground"
-      >
-        {{ $t('mcpSettings.local.steps.desktopInstalled') }}
-      </p>
 
       <div
         v-if="needsInstall && targets !== 'cloud'"

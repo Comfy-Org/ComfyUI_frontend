@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col gap-6 pb-6" data-testid="mcp-settings-panel">
+  <div class="flex flex-col gap-4 pb-6" data-testid="mcp-settings-panel">
     <div class="flex flex-col gap-1">
       <h2 class="m-0 text-2xl font-semibold">
         {{ $t('mcpSettings.title') }}
@@ -11,91 +11,85 @@
 
     <div class="border-t" role="separator" />
 
-    <div
-      v-if="view.showLocal"
-      class="flex flex-col gap-4"
-      data-testid="mcp-local-settings"
-    >
-      <FieldSwitch
-        id="mcp-local-enabled"
-        v-model="localEnabled"
-        :label="$t('mcpSettings.local.toggle')"
-      />
-      <LayoutField singleline :label="$t('mcpSettings.local.statusLabel')">
-        <span
-          role="status"
-          class="flex min-w-0 items-center gap-2 text-sm"
-          :data-testid="`mcp-local-status-${status}`"
-        >
-          <i
-            :class="cn(STATUS_ICONS[status], 'size-4 shrink-0')"
-            aria-hidden="true"
-          />
-          <span class="truncate">
-            {{ $t(`mcpSettings.local.status.${status}`) }}
+    <section class="flex flex-col gap-4" data-testid="mcp-permissions">
+      <h3 class="m-0 text-lg font-semibold">
+        {{ $t('mcpSettings.permissionsHeading') }}
+      </h3>
+      <template v-if="view.showLocal">
+        <FieldSwitch
+          id="mcp-local-enabled"
+          v-model="localEnabled"
+          :label="$t('mcpSettings.local.toggle')"
+        />
+        <LayoutField singleline :label="$t('mcpSettings.local.statusLabel')">
+          <span
+            role="status"
+            class="flex min-w-0 items-center gap-2 text-sm"
+            :data-testid="`mcp-local-status-${status}`"
+          >
+            <i
+              :class="cn(STATUS_ICONS[status], 'size-4 shrink-0')"
+              aria-hidden="true"
+            />
+            <span class="truncate">
+              {{ $t(`mcpSettings.local.status.${status}`) }}
+            </span>
           </span>
-        </span>
-      </LayoutField>
-      <div class="flex items-center justify-between gap-2">
-        <span
-          class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
-        >
-          <span class="truncate">{{
-            $t('mcpSettings.local.targetsLabel')
-          }}</span>
-          <Button
-            variant="muted-textonly"
-            size="icon-sm"
-            :tooltip="$t('mcpSettings.local.targetsHint')"
-            :aria-label="$t('mcpSettings.local.targetsInfo')"
-            data-testid="mcp-targets-info"
+        </LayoutField>
+        <div class="flex items-center justify-between gap-2">
+          <span
+            class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
           >
-            <i class="icon-[lucide--info] size-3.5" aria-hidden="true" />
-          </Button>
-        </span>
-        <Select v-model="targets" :disabled="!localEnabled">
-          <SelectTrigger
-            size="md"
-            class="w-auto min-w-64 gap-3"
-            data-testid="mcp-targets-trigger"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem
-              v-for="option in MCP_TARGETS"
-              :key="option"
-              :value="option"
-              :data-testid="`mcp-targets-${option}`"
+            <span class="truncate">{{
+              $t('mcpSettings.local.targetsLabel')
+            }}</span>
+            <Button
+              variant="muted-textonly"
+              size="icon-sm"
+              :tooltip="$t('mcpSettings.local.targetsHint')"
+              :aria-label="$t('mcpSettings.local.targetsInfo')"
+              data-testid="mcp-targets-info"
             >
-              {{ $t(`mcpSettings.local.targets.${option}`) }}
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+              <i class="icon-[lucide--info] size-3.5" aria-hidden="true" />
+            </Button>
+          </span>
+          <Select v-model="targets" :disabled="!localEnabled">
+            <SelectTrigger
+              size="md"
+              class="w-auto min-w-64 gap-3"
+              data-testid="mcp-targets-trigger"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem
+                v-for="option in MCP_TARGETS"
+                :key="option"
+                :value="option"
+                :data-testid="`mcp-targets-${option}`"
+              >
+                {{ $t(`mcpSettings.local.targets.${option}`) }}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </template>
       <FieldSwitch
         id="mcp-ask-partner-nodes"
         v-model="askBeforePartnerNodes"
         :label="$t('mcpSettings.askBeforePartnerNodes')"
         data-testid="mcp-ask-partner-nodes"
       />
-    </div>
+    </section>
+
+    <div class="border-t" role="separator" />
 
     <McpAssistantPicker
       :targets="pickerTargets"
       :address
       :tools="tools ?? undefined"
       :needs-install="needsInstall"
-    >
-      <template v-if="!view.showLocal" #before-assistants>
-        <FieldSwitch
-          id="mcp-ask-partner-nodes"
-          v-model="askBeforePartnerNodes"
-          :label="$t('mcpSettings.askBeforePartnerNodes')"
-          data-testid="mcp-ask-partner-nodes"
-        />
-      </template>
-    </McpAssistantPicker>
+    />
   </div>
 </template>
 
