@@ -442,14 +442,7 @@ describe('useSubgraphStore', () => {
   })
 
   it('leaves the destination draft alone when the scope changes during the save', async () => {
-    const { subgraph, subgraphNode } = selectSubgraphNodeToPublish()
-    const source = new LGraphNode('Source')
-    subgraph.add(source)
-    const input = source.addInput('seed', 'INT')
-    const widget = source.addWidget('number', 'seed', 1, () => {})
-    input.widget = { name: widget.name }
-    subgraph.addInput('seed', 'INT')
-    subgraph.inputNode.slots[0].connect(input, source)
+    selectSubgraphNodeToPublish()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
     vi.mocked(api.getUserData).mockImplementation(async () =>
       Response.json(mockGraph),
@@ -460,14 +453,6 @@ describe('useSubgraphStore', () => {
       'subgraphs/testname.json',
     )
     assert(workflow?.activeState)
-    hideInput(subgraphNode, 'seed')
-    const hiddenNode = subgraphNode.serialize()
-    workflow.activeState.nodes = [
-      {
-        ...workflow.activeState.nodes[0],
-        properties: hiddenNode.properties as ComfyNode['properties'],
-      },
-    ]
     const drafts = useWorkflowDraftStoreV2()
     const key = projectWorkflowDraftKey(workflow)
     vi.mocked(api.storeUserData).mockImplementation(async () => {
