@@ -221,6 +221,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   const deniedWorkspaceId = shallowRef<string | null>(null)
   const isLoading = ref(false)
   const error = ref<Error | null>(null)
+  const accountScheduledForDeletion = ref(false)
 
   // Unified Cloud-JWT slot. Kept separate from
   // workspaceToken so the legacy and unified refresh lifecycles cannot collide.
@@ -495,30 +496,27 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     }
     trackUnifiedRefresh('permanent_failure')
     const code = report.failure.code
-    // Terminal: the session is being torn down. The user sees a toast, but
-    // nothing reached the error tracker, so a spike in permanent auth failures
-    // was only visible to whoever happened to open the RUM explorer.
-    reportError(
-      new Error(`Unified token refresh failed permanently: ${code}`),
-      {
-        surface: 'auth',
-        errorType: 'failure_refreshing_unified_auth_permanent',
-        tags: { failure_code: code, retry_count: unifiedScheduledRetryCount },
-        // `surfaceUnifiedPermanentFailure` below already writes the console
-        // line via `surfacePermanentAuthError`; without this the same failure
-        // prints twice.
-        logToConsole: false,
-      },
-    )
-    // No stage: the `failure_refreshing_unified_auth_permanent` report above is
-    // this failure's one report. Same reason as `logToConsole: false` there.
-    surfaceUnifiedPermanentFailure(code)
-    endWorkspaceSession(
-      isWorkspaceSelectionDenied(code)
-        ? (currentWorkspace.value?.id ?? undefined)
-        : undefined,
-      code,
-    )
+    if (!report.failure.accountScheduledForDeletion) {
+      // Terminal: the session is being torn down. The user sees a toast, but
+      // nothing reached the error tracker, so a spike in permanent auth failures
+      // was only visible to whoever happened to open the RUM explorer.
+      reportError(
+        new Error(`Unified token refresh failed permanently: ${code}`),
+        {
+          surface: 'auth',
+          errorType: 'failure_refreshing_unified_auth_permanent',
+          tags: { failure_code: code, retry_count: unifiedScheduledRetryCount },
+          // `surfaceUnifiedPermanentFailure` below already writes the console
+          // line via `surfacePermanentAuthError`; without this the same failure
+          // prints twice.
+          logToConsole: false,
+        },
+      )
+      // No stage: the `failure_refreshing_unified_auth_permanent` report above is
+      // this failure's one report. Same reason as `logToConsole: false` there.
+      surfaceUnifiedPermanentFailure(code)
+    }
+    endRefusedSession(code, report.failure.accountScheduledForDeletion)
   }
 
   // One tab per (uid, workspace) proactively refreshes; the rest adopt its
@@ -564,6 +562,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       unifiedToken.value = snapshot.session.token
       unifiedTokenOwnerUid.value = snapshot.session.uid
       unifiedPermanentFailureSurfaced = false
+      accountScheduledForDeletion.value = false
       // Any successful mint re-arms the scheduler with a fresh retry budget;
       // this telemetry mirror must follow it or retry_count inflates.
       unifiedScheduledRetryCount = 0
@@ -630,6 +629,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   function clearUnifiedContext(): void {
     unifiedScheduledRetryCount = 0
     unifiedPermanentFailureSurfaced = false
+    accountScheduledForDeletion.value = false
     issuedUnifiedTokenContexts.clear()
     unifiedTarget = null
     // Fails closed through the client: drops its credential, cancels
@@ -704,6 +704,10 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       return true
     }
     if (result?.status === 'error') {
+      if (result.accountScheduledForDeletion) {
+        accountScheduledForDeletion.value = true
+        return false
+      }
       if (isPermanentSessionError(result.code)) {
         // The transient branch below reports; this one reported nothing.
         surfaceUnifiedPermanentFailure(result.code, 'unified_login_refused')
@@ -757,13 +761,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       return getUnifiedToken() ?? null
     }
     if (result?.status === 'error' && isPermanentSessionError(result.code)) {
-      surfaceUnifiedPermanentFailure(result.code, 'unified_remint_refused')
-      endWorkspaceSession(
-        isWorkspaceSelectionDenied(result.code)
-          ? (currentWorkspace.value?.id ?? undefined)
-          : undefined,
-        result.code,
-      )
+      refuseRemintedSession(result.code, result.accountScheduledForDeletion)
     } else if (result?.status === 'error') {
       console.warn('Unified reactive re-mint failed:', result.code)
     }
@@ -785,6 +783,28 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     error.value = null
     clearSessionStorage()
     clearUnifiedContext()
+  }
+
+  function endRefusedSession(
+    code: SessionErrorCode,
+    accountScheduledForDeletion?: boolean,
+  ): void {
+    endWorkspaceSession(
+      isWorkspaceSelectionDenied(code) && !accountScheduledForDeletion
+        ? (currentWorkspace.value?.id ?? undefined)
+        : undefined,
+      code,
+    )
+  }
+
+  function refuseRemintedSession(
+    code: SessionErrorCode,
+    accountScheduledForDeletion?: boolean,
+  ): void {
+    if (!accountScheduledForDeletion) {
+      surfaceUnifiedPermanentFailure(code, 'unified_remint_refused')
+    }
+    endRefusedSession(code, accountScheduledForDeletion)
   }
 
   function endWorkspaceSession(
@@ -827,6 +847,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     bootTabWorkspaceId,
     currentWorkspace,
     deniedWorkspaceId,
+    accountScheduledForDeletion,
     workspaceToken,
     unifiedToken,
     isLoading,

@@ -37,7 +37,7 @@
       type="button"
       :class="primaryActionClass(ui)"
       :disabled="!view.canContinue"
-      :aria-busy="view.opening || undefined"
+      :aria-busy="view.opening || footer.loading || undefined"
       data-testid="add-credits-continue"
       @click="emit('continue')"
     >
