@@ -44,13 +44,6 @@ describe('QueueStatusRow', () => {
     expect(screen.getByText('40% · 0:52')).toBeInTheDocument()
   })
 
-  it('marks a running job with a static ring, not a spinner', () => {
-    renderRow(run('running', { progress: 40 }))
-    const icon = screen.getByTestId('queue-status-row-running-icon')
-    expect(icon).toHaveClass('icon-[lucide--circle]')
-    expect(icon).not.toHaveClass('animate-spin')
-  })
-
   it('stops a running job with the square', async () => {
     const { emitted } = renderRow(run('running', { progress: 40 }))
     const action = screen.getByRole('button', {
@@ -89,7 +82,10 @@ describe('QueueStatusRow', () => {
     const row = screen.getByTestId('queue-status-row')
     expect(row).toHaveClass('bg-secondary/60')
     expect(row.className).not.toContain('bg-destructive')
-    expect(screen.getByText('Failed')).toHaveClass('text-muted-foreground')
+    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getByTestId('queue-status-row-failed-icon')).toHaveClass(
+      'text-destructive',
+    )
   })
 
   it('swaps the action for details on a failed job', async () => {

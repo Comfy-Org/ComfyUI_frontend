@@ -101,23 +101,4 @@ describe('QueueStatusPill', () => {
         .every((peek) => peek.className.includes('opacity-0')),
     ).toBe(true)
   })
-
-  it('shows the slots in use instead of the spinner when a limit is known', () => {
-    renderPill({
-      label: '2 of 3 running',
-      capacity: {
-        limit: 3,
-        running: 2,
-        waiting: 0,
-        scope: 'plan',
-        offer: { kind: 'none' },
-      },
-    })
-    expect(screen.queryByTestId('queue-status-spinner')).toBeNull()
-    expect(
-      screen
-        .getAllByTestId('run-capacity-segment')
-        .map((slot) => slot.dataset.filled),
-    ).toEqual(['true', 'true', 'false'])
-  })
 })

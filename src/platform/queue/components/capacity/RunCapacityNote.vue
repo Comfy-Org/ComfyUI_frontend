@@ -5,7 +5,7 @@
     :class="
       cn(
         'relative flex w-full gap-3 rounded-lg border p-3',
-        sells
+        action === 'upgrade'
           ? 'border-credit/40 bg-credit/10'
           : 'border-border/50 bg-secondary/50',
       )
@@ -90,7 +90,7 @@ const ICON_CLASS: Record<NonNullable<typeof state.value>, string> = {
   partnerInfo: 'icon-[lucide--plug-zap] text-muted-foreground',
   upgrade: 'icon-[lucide--gauge] text-credit',
   askOwner: 'icon-[lucide--gauge] text-muted-foreground',
-  contactSales: 'icon-[lucide--gauge] text-credit',
+  contactSales: 'icon-[lucide--gauge] text-muted-foreground',
 }
 const iconClass = computed(() => (state.value ? ICON_CLASS[state.value] : ''))
 
@@ -147,11 +147,15 @@ const action = computed(() => {
   }
 })
 
-/** Yellow marks a limit the reader can pay to raise. */
+/** A limit the reader can raise, by upgrading or through sales. */
 const sells = computed(
   () => action.value === 'upgrade' || action.value === 'contactSales',
 )
-const actionVariant = computed(() => (sells.value ? 'subscribe' : 'secondary'))
+/** Yellow is for plans the reader can buy here; sales is a conversation. */
+const actionVariant = computed(() => {
+  if (action.value === 'upgrade') return 'subscribe'
+  return action.value === 'contactSales' ? 'inverted' : 'secondary'
+})
 
 const actionLabel = computed(() => {
   switch (action.value) {

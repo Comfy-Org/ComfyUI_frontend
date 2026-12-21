@@ -54,6 +54,7 @@ describe('QueueStatus', () => {
       capacity: capacity(2, 2),
     })
     expect(chip()).toHaveTextContent('2 of 2 running')
+    expect(screen.queryByTestId('run-capacity-segment')).toBeNull()
     expect(chip()).toHaveTextContent('1 waiting')
   })
 
@@ -81,7 +82,6 @@ describe('QueueStatus', () => {
     })
     expect(chip()).toHaveTextContent('2 running')
     expect(chip()).toHaveTextContent('1 waiting')
-    expect(screen.queryByTestId('run-capacity-segment')).toBeNull()
   })
 
   it('shows the progress of the only run when the plan runs one at a time', () => {

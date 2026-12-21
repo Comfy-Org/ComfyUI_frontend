@@ -5,36 +5,18 @@
     :data-status="run.held ? 'held' : run.status"
     data-testid="queue-status-row"
   >
-    <span class="flex size-4 shrink-0 items-center justify-center">
-      <i
-        v-if="isRunning"
-        class="icon-[lucide--circle] size-3.5 text-muted-foreground"
-        data-testid="queue-status-row-running-icon"
-        aria-hidden
-      />
-      <i
-        v-else-if="run.held"
-        class="icon-[lucide--hourglass] size-3.5 text-muted-foreground"
-        aria-hidden
-      />
-      <i
-        v-else-if="isFailed"
-        class="icon-[lucide--circle-alert] text-destructive"
-        aria-hidden
-      />
-      <span
-        v-else
-        class="size-1.5 rounded-full bg-muted-foreground"
-        aria-hidden
-      />
-    </span>
-
     <div class="flex min-w-0 flex-1 flex-col">
       <span class="truncate text-sm/5 text-foreground" :title="run.title">
         {{ run.title }}
       </span>
-      <span class="truncate text-xs/4 text-muted-foreground">
-        {{ run.subtitle }}
+      <span class="flex items-center gap-1 text-xs/4 text-muted-foreground">
+        <i
+          v-if="isFailed"
+          class="icon-[lucide--circle-alert] size-3 text-destructive"
+          data-testid="queue-status-row-failed-icon"
+          aria-hidden
+        />
+        <span class="truncate">{{ run.subtitle }}</span>
       </span>
     </div>
 

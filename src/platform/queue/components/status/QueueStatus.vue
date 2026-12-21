@@ -18,7 +18,6 @@
       <QueueStatusPill
         :label="pillLabel"
         :badge="pillBadge"
-        :capacity="gaugeCapacity"
         :progress="soleProgress"
         :expanded="panelOpen"
         :outcome="isActive ? null : outcome"
@@ -194,21 +193,21 @@ const peekDepth = computed(() =>
 )
 
 /** With one slot there is nothing to count, so the run's own progress shows. */
-const gaugeCapacity = computed(() =>
+const countedCapacity = computed(() =>
   capacity && capacity.limit > 1 && capacity.running > 0 ? capacity : null,
 )
 const soleProgress = computed(() =>
-  running.value.length === 1 && !gaugeCapacity.value
+  running.value.length === 1 && !countedCapacity.value
     ? running.value[0].progress
     : undefined,
 )
 
 const pillLabel = computed(() => {
   if (!isActive.value && outcome) return t(`queueStatus.${outcome}`)
-  if (gaugeCapacity.value)
-    return t(capacityCountKey(gaugeCapacity.value), {
-      running: gaugeCapacity.value.running,
-      limit: gaugeCapacity.value.limit,
+  if (countedCapacity.value)
+    return t(capacityCountKey(countedCapacity.value), {
+      running: countedCapacity.value.running,
+      limit: countedCapacity.value.limit,
     })
   if (running.value.length > 1)
     return t('queueStatus.runningCount', { count: running.value.length })
@@ -217,7 +216,7 @@ const pillLabel = computed(() => {
   return t('queueStatus.waitingBadge', { count: queued.value.length })
 })
 const pillBadge = computed(() => {
-  const labelCountsRuns = running.value.length > 0 || gaugeCapacity.value
+  const labelCountsRuns = running.value.length > 0 || countedCapacity.value
   if (!labelCountsRuns || queued.value.length === 0) return undefined
   return t('queueStatus.waitingBadge', {
     count: queued.value.length,

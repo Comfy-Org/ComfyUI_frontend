@@ -30,7 +30,6 @@
           class="size-7 shrink-0 rounded-md object-cover"
           data-testid="queue-status-thumb"
         />
-        <RunCapacityGauge v-else-if="!outcome && capacity" :capacity />
         <span
           v-else
           class="relative flex size-4 shrink-0 items-center justify-center"
@@ -87,15 +86,11 @@ import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
-import RunCapacityGauge from '@/platform/queue/components/capacity/RunCapacityGauge.vue'
-
 import type { BatchOutcome } from './queueStatusTypes'
 
 const {
   label,
   badge,
-  capacity = null,
   progress,
   expanded = false,
   outcome = null,
@@ -104,8 +99,6 @@ const {
 } = defineProps<{
   label: string
   badge?: string
-  /** Shows the slots in use in place of the spinner. */
-  capacity?: RunCapacity | null
   /** Percent for the hairline under the pill; omitted while terminal. */
   progress?: number
   expanded?: boolean
