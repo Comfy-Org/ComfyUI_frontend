@@ -220,8 +220,9 @@ function writeKeepingHoles<T>(target: T[], next: readonly T[]): boolean {
 
 function replaceKeepingHoles<T>(target: T[], source: readonly T[]) {
   const previous = target.slice()
+  const next = source.slice()
   try {
-    if (writeKeepingHoles(target, source.slice())) return
+    if (writeKeepingHoles(target, next)) return
   } catch (error) {
     writeKeepingHoles(target, previous)
     throw error
@@ -272,6 +273,10 @@ function serialiseWidgetValues(widgets: IBaseWidget[]) {
   return { widgets_values: positional, widgets_values_named: named }
 }
 
+function isSlotListField(key: NodeCanonicalField): boolean {
+  return key === 'inputs' || key === 'outputs'
+}
+
 function configureCanonicalField(
   target: Partial<Record<NodeCanonicalField, unknown>>,
   key: NodeCanonicalField,
@@ -293,7 +298,11 @@ function configureCanonicalField(
   } else {
     target[key] = LiteGraph.cloneObject(
       incoming,
-      typeof current === 'object' && current !== null ? current : undefined
+      isSlotListField(key) && Array.isArray(current)
+        ? current.slice()
+        : typeof current === 'object' && current !== null
+          ? current
+          : undefined
     )
   }
 }

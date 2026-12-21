@@ -308,20 +308,41 @@ describe('indexed slot descriptor assignment', () => {
   it('keeps the existing outputs when building a replacement slot throws', () => {
     const node = new LGraphNode('Node')
     const first = node.addOutput('first', 'INT')
+    const unreadable = new RangeError('unreadable name')
 
     expect(() => {
       node.outputs = [
         fromPartial({
           type: 'INT',
           get name(): string {
-            throw new RangeError('unreadable name')
+            throw unreadable
           }
         })
       ]
-    }).toThrow('unreadable name')
+    }).toThrow(expect.toSatisfy((error: unknown) => error === unreadable))
 
     expect(node.outputs).toHaveLength(1)
     expect(node.outputs[0]).toBe(first)
+  })
+
+  it('keeps the existing outputs when configure meets an invalid descriptor', () => {
+    const node = new LGraphNode('Node')
+    const first = node.addOutput('first', 'INT')
+    const second = node.addOutput('second', 'FLOAT')
+
+    expect(() =>
+      node.configure(
+        fromPartial({
+          outputs: [{ name: 'renamed', type: 'STRING' }, { name: 'invalid' }]
+        })
+      )
+    ).toThrow(TypeError)
+
+    const outputs = [...node.outputs]
+    expect(outputs).toHaveLength(2)
+    expect(outputs[0]).toBe(first)
+    expect(outputs[1]).toBe(second)
+    expect(outputs.map((output) => output.type)).toEqual(['INT', 'FLOAT'])
   })
 
   it('reserializes a nameless configured output with an empty name', () => {
