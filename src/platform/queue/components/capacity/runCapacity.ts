@@ -17,11 +17,7 @@ export interface RunCapacity {
   offer: CapacityOffer
 }
 
-type CapacityNoteKind =
-  | 'upgrade'
-  | 'askOwner'
-  | 'contactSales'
-  | 'partnerInfo'
+type CapacityNoteKind = 'upgrade' | 'askOwner' | 'contactSales' | 'partnerInfo'
 
 type RunButtonHint = 'none' | 'addsRun' | 'willWait'
 
