@@ -13,15 +13,24 @@ import { jobFailureAgentContext } from './jobFailureAgentContext'
 /** Opens the job workflow, returning undefined when no editable graph could be loaded. */
 export async function openJobWorkflowInNewTab(
   jobId: string,
-  failure?: { reason?: OpenWorkflowFailure },
+  options: {
+    failure?: { reason?: OpenWorkflowFailure }
+    isCurrent?: () => boolean
+  } = {},
 ): Promise<boolean | undefined> {
+  const { failure, isCurrent } = options
   const data = await getJobWorkflow(jobId)
   if (!data) return undefined
+  if (isCurrent?.() === false) {
+    if (failure) failure.reason = 'superseded'
+    return false
+  }
   const temp = useWorkflowStore().createTemporary(`Job ${jobId}.json`, data)
   return useWorkflowService().openWorkflow(temp, {
     initiator: 'user',
     opening: 'brought_in',
     failure,
+    isCurrent,
   })
 }
 
@@ -38,6 +47,8 @@ export function useAskAgentAboutJob() {
   const workflowService = useWorkflowService()
   const askAgentPort = useAskAgentPort()
 
+  const isCurrent = () => askAgentPort.canAskAgent.value
+
   async function showJobWorkflow(
     task: TaskItemImpl,
     failure: { reason?: OpenWorkflowFailure },
@@ -49,16 +60,21 @@ export function useAskAgentAboutJob() {
       const open = workflowStore.openWorkflows.find(
         (workflow) => workflow.activeState?.id === workflowId,
       )
-      if (open) return workflowService.openWorkflow(open, { failure })
+      if (open)
+        return workflowService.openWorkflow(open, { failure, isCurrent })
     }
-    return (await openJobWorkflowInNewTab(task.jobId, failure)) === true
+    return (
+      (await openJobWorkflowInNewTab(task.jobId, { failure, isCurrent })) ===
+      true
+    )
   }
 
   async function switchToJobWorkflow(task: TaskItemImpl): Promise<boolean> {
     try {
       const failure: { reason?: OpenWorkflowFailure } = {}
       if (await showJobWorkflow(task, failure)) return true
-      if (failure.reason === 'load_failed') return false
+      if (failure.reason === 'load_failed' || failure.reason === 'superseded')
+        return false
       showOpenFailed(new Error(t('errorDialog.jobWorkflowUnavailableForAgent')))
     } catch (error) {
       showOpenFailed(error)

@@ -50,6 +50,7 @@ const attached: AgentErrorContext[] = []
 
 describe('useAskAgentAboutJob', () => {
   beforeEach(() => {
+    port.canAskAgent.value = true
     consent.granted = true
     attached.length = 0
     port.askAgentAboutIssues.mockImplementation(
@@ -247,6 +248,28 @@ describe('useAskAgentAboutJob', () => {
 
     await useAskAgentAboutJob().ask(task, 'Failed job')
 
+    expect(useDialogService().showErrorDialog).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
+  })
+
+  it('leaves the person on their tab when the agent turns off while the job workflow loads', async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open'),
+    })
+    getJobWorkflowMock.mockImplementation(async () => {
+      port.canAskAgent.value = false
+      return { nodes: [] }
+    })
+
+    await useAskAgentAboutJob().ask(
+      fromPartial<TaskItemImpl>({ jobId: 'job-5', errorMessage: 'boom' }),
+      'Failed job',
+    )
+
+    expect(store.createTemporary).not.toHaveBeenCalled()
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(useDialogService().showErrorDialog).not.toHaveBeenCalled()
     expect(attached).toHaveLength(0)
   })
