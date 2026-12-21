@@ -286,6 +286,22 @@ describe('indexed slot descriptor assignment', () => {
     expect(node.outputs).toHaveLength(0)
   })
 
+  it('keeps the existing outputs when a replacement has an invalid entry', () => {
+    const node = new LGraphNode('Node')
+    const first = node.addOutput('first', 'INT')
+    const second = node.addOutput('second', 'FLOAT')
+    const replacement = new LGraphNode('Source').addOutput('valid', 'INT')
+
+    expect(() => {
+      node.outputs = [replacement, fromPartial({ name: 'invalid' })]
+    }).toThrow(TypeError)
+
+    expect([...node.outputs]).toEqual([first, second])
+    expect(
+      getOutputSlotRecords(node._state.slots).map((output) => output.name)
+    ).toEqual(['first', 'second'])
+  })
+
   it('reserializes a nameless configured output with an empty name', () => {
     const graph = new LGraph()
     const node = new LGraphNode('Node')

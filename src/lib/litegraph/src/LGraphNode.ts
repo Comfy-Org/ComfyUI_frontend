@@ -211,13 +211,18 @@ interface INodePropertyInfo {
   values?: string[] | Record<string, TWidgetValue>
 }
 
-function replaceKeepingHoles<T>(target: T[], source: readonly T[]) {
-  const next = source.slice()
+function writeKeepingHoles<T>(target: T[], next: readonly T[]): boolean {
   target.length = 0
-  next.forEach((item, index) => {
-    target[index] = item
-  })
-  target.length = next.length
+  const accepted = next.every((item, index) => Reflect.set(target, index, item))
+  target.length = accepted ? next.length : 0
+  return accepted
+}
+
+function replaceKeepingHoles<T>(target: T[], source: readonly T[]) {
+  const previous = target.slice()
+  if (writeKeepingHoles(target, source.slice())) return
+  writeKeepingHoles(target, previous)
+  throw new TypeError('Slot array replacement refused an entry')
 }
 
 function isNodePropertyInfo(value: unknown): value is INodePropertyInfo {
