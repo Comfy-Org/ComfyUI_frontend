@@ -1,9 +1,15 @@
-import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
-import { assert, describe, expect, it, vi } from 'vitest'
+import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { parse } from 'yaml'
 import { z } from 'zod'
 
@@ -48,12 +54,179 @@ function shellCommands(run: string): string[] {
     .filter((line) => line !== '')
 }
 
+const SHELL_CONTROL = /[;&|`<>]|\$\(/
+
+function withoutQuotedText(command: string): string {
+  return command
+    .replace(/'[^']*'/g, "''")
+    .replace(/"(?:[^"\\$`]|\\.|\$(?!\())*"/g, '""')
+    .replace(/\s\d?>&\d$/, '')
+}
+
 function runsUnlistedCode(step: WorkflowStep): boolean {
   if (step.uses !== undefined) return !CREDENTIALED_ACTION.test(step.uses)
   return shellCommands(step.run ?? '').some(
-    (command) => !CREDENTIALED_COMMANDS.has(command.split(/\s+/)[0]),
+    (command) =>
+      SHELL_CONTROL.test(withoutQuotedText(command)) ||
+      !CREDENTIALED_COMMANDS.has(command.split(/\s+/)[0]),
   )
 }
+
+const PUSH_JOBS = [
+  {
+    path: '.github/workflows/ci-lint-format.yaml',
+    job: 'push-autofix',
+    patch: 'autofix.patch',
+    allowedFile: 'src/app.ts',
+    blockedFile: '.github/workflows/ci.yaml',
+    sha: '${{ github.event.pull_request.head.sha }}',
+    branch: '${{ github.head_ref }}',
+  },
+  {
+    path: '.github/workflows/i18n-update-core.yaml',
+    job: 'push-locales',
+    patch: 'locales.patch',
+    allowedFile: 'src/locales/en.json',
+    blockedFile: 'src/app.ts',
+    sha: '${{ github.event.pull_request.head.sha || github.sha }}',
+    branch: '${{ github.head_ref || github.ref_name }}',
+  },
+] as const
+
+type PushJob = (typeof PUSH_JOBS)[number]
+type RemoteChange = 'none' | 'moved' | 'deleted'
+
+function pushJobSteps({ path, job }: PushJob) {
+  const { steps } = loadWorkflow(path).jobs[job]
+  const checkout = steps.find((step) =>
+    step.uses?.startsWith('actions/checkout@'),
+  )
+  const push = steps.find((step) => step.run?.includes('git push'))
+  assert.isDefined(checkout)
+  assert.isDefined(push)
+  return { checkout, push }
+}
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync(
+    'git',
+    ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  ).trim()
+}
+
+function writeFiles(root: string, files: Record<string, string>): void {
+  Object.entries(files).forEach(([file, contents]) => {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    writeFileSync(join(root, file), contents)
+  })
+}
+
+function runPushStep(
+  pushJob: PushJob,
+  patchedFile: string,
+  remoteChange: RemoteChange,
+) {
+  const root = mkdtempSync(join(tmpdir(), 'push-step-'))
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+  const [remote, seed, work, temp] = ['remote.git', 'seed', 'work', 'temp'].map(
+    (name) => join(root, name),
+  )
+  mkdirSync(seed)
+  mkdirSync(temp)
+  git(root, 'init', '-q', '--bare', remote)
+  git(seed, 'init', '-q')
+  writeFiles(seed, {
+    'src/app.ts': 'export {}\n',
+    'src/locales/en.json': '{}\n',
+    '.github/workflows/ci.yaml': 'on: push\n',
+  })
+  git(seed, 'add', '-A')
+  git(seed, 'commit', '-qm', 'base')
+  git(seed, 'push', '-q', remote, 'HEAD:refs/heads/feature')
+  const base = git(seed, 'rev-parse', 'HEAD')
+
+  writeFiles(seed, { [patchedFile]: 'changed\n' })
+  git(seed, 'add', '-A')
+  writeFileSync(
+    join(temp, pushJob.patch),
+    git(seed, 'diff', '--cached', '--binary') + '\n',
+  )
+  git(seed, 'reset', '-q', '--hard')
+  git(root, 'clone', '-q', remote, work)
+  git(work, 'checkout', '-q', '--detach', base)
+
+  const remoteMoves: Record<RemoteChange, () => void> = {
+    none: () => {},
+    moved: () => {
+      git(seed, 'commit', '-q', '--allow-empty', '-m', 'moved')
+      git(seed, 'push', '-q', remote, 'HEAD:refs/heads/feature')
+    },
+    deleted: () => git(seed, 'push', '-q', remote, ':refs/heads/feature'),
+  }
+  remoteMoves[remoteChange]()
+  const moved = git(seed, 'rev-parse', 'HEAD')
+
+  const result = spawnSync('bash', ['-c', pushJobSteps(pushJob).push.run!], {
+    cwd: work,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      HOME: root,
+      RUNNER_TEMP: temp,
+      TARGET_BRANCH: 'feature',
+      BASE_SHA: base,
+    },
+  })
+
+  const head = git(
+    remote,
+    'for-each-ref',
+    '--format=%(objectname)',
+    'refs/heads/feature',
+  )
+  const parent = head === '' ? '' : git(remote, 'rev-parse', `${head}^@`)
+  const states: Record<string, string> = {
+    '': 'absent',
+    [base]: 'base',
+    [moved]: moved === base ? 'base' : 'moved',
+  }
+  return {
+    pushed: result.status === 0,
+    remote: states[head] ?? (parent === base ? 'patched' : 'unexpected'),
+  }
+}
+
+const PUSH_SCENARIOS = PUSH_JOBS.flatMap((pushJob) => [
+  {
+    pushJob,
+    label: 'pushes a patch inside its paths',
+    file: pushJob.allowedFile,
+    remoteChange: 'none' as const,
+    expected: { pushed: true, remote: 'patched' },
+  },
+  {
+    pushJob,
+    label: `refuses a patch touching ${pushJob.blockedFile}`,
+    file: pushJob.blockedFile,
+    remoteChange: 'none' as const,
+    expected: { pushed: false, remote: 'base' },
+  },
+  {
+    pushJob,
+    label: 'refuses to overwrite a branch that moved',
+    file: pushJob.allowedFile,
+    remoteChange: 'moved' as const,
+    expected: { pushed: false, remote: 'moved' },
+  },
+  {
+    pushJob,
+    label: 'refuses to recreate a deleted branch',
+    file: pushJob.allowedFile,
+    remoteChange: 'deleted' as const,
+    expected: { pushed: false, remote: 'absent' },
+  },
+])
 
 describe('PR_GH_TOKEN isolation from PR code', () => {
   it.for([
@@ -85,6 +258,38 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
               step.with?.['persist-credentials'] !== false,
           ),
       ).toEqual([])
+    },
+  )
+  it.for([
+    'git status && pnpm lint:fix',
+    'git status; pnpm lint:fix',
+    'git status || pnpm lint:fix',
+    'git diff | sh',
+    'git log $(pnpm lint:fix)',
+    'echo "$(pnpm lint:fix)"',
+    'git log `pnpm lint:fix`',
+    'git apply < /dev/stdin',
+    'pnpm lint:fix',
+  ])('treats `%s` as running unlisted code', (run) => {
+    expect(runsUnlistedCode({ run })).toBe(true)
+  })
+
+  it.for(PUSH_JOBS)(
+    '$job checks out and leases the event SHA on the PR branch',
+    (pushJob) => {
+      const { checkout, push } = pushJobSteps(pushJob)
+      expect(checkout.with?.ref).toBe(pushJob.sha)
+      expect(push.env).toMatchObject({
+        BASE_SHA: pushJob.sha,
+        TARGET_BRANCH: pushJob.branch,
+      })
+    },
+  )
+
+  it.for(PUSH_SCENARIOS)(
+    '$pushJob.job $label',
+    ({ pushJob, file, remoteChange, expected }) => {
+      expect(runPushStep(pushJob, file, remoteChange)).toEqual(expected)
     },
   )
 })
@@ -141,7 +346,7 @@ describe('release-version-bump stale PR closer', () => {
         head: { ref: 'version-bump-core-1-60' },
         base: { ref: 'core/1.60' },
         user: { login: 'comfy-pr-bot' },
-        labels: [],
+        labels: [{ name: 'nightly-bump' }],
       },
       {
         number: 105,
@@ -275,5 +480,20 @@ describe('release-version-bump input preparation', () => {
     },
   ])('labels only $label as nightly', ({ env, expected }) => {
     expect(prepareInputs(env)).toMatchObject(expected)
+  })
+
+  it('opens the bump PR with the prepared labels, branch and base', () => {
+    const createPr = loadWorkflow(
+      '.github/workflows/release-version-bump.yaml',
+    ).jobs['bump-version'].steps.find((step) =>
+      step.uses?.startsWith('peter-evans/create-pull-request@'),
+    )
+    expect(createPr?.with).toMatchObject({
+      labels: '${{ steps.prepared-inputs.outputs.labels }}',
+      base: '${{ steps.prepared-inputs.outputs.branch }}',
+      branch: expect.stringMatching(
+        /^version-bump-\$\{\{ steps\.prepared-inputs\.outputs\.branch_slug \}\}-/,
+      ),
+    })
   })
 })

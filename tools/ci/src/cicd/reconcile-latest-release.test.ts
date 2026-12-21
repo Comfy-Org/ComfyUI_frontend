@@ -202,6 +202,7 @@ describe('reconcile-latest-release.sh', () => {
       { tagName: 'v1.48.0', isLatest: true },
       { tagName: 'v2.0.0', isDraft: true },
       { tagName: 'v1.49.0-rc.1', isPrerelease: true },
+      { tagName: 'v1.49.0', isPrerelease: true },
       { tagName: 'design-system@3.1.0' },
       { tagName: 'desktop-ui@1.0.0' },
       { tagName: '1.99.0' },
@@ -209,7 +210,6 @@ describe('reconcile-latest-release.sh', () => {
     ])
 
     expect(status).toBe(0)
-    // Highest *stable frontend* semver is v1.48.1, not the draft v2.0.0.
     expect(edits).toEqual([
       'release edit v1.48.1 --repo Comfy-Org/ComfyUI_frontend --latest',
     ])

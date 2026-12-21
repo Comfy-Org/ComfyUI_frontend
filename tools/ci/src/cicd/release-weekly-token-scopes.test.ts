@@ -6,6 +6,8 @@ import { parse } from 'yaml'
 interface WorkflowStep {
   name?: string
   if?: string
+  uses?: string
+  'continue-on-error'?: boolean | string
   run?: string
   env?: Record<string, string>
 }
@@ -77,6 +79,27 @@ describe('weekly ComfyUI release bump PR leaves draft', () => {
   it('runs under PR_GH_TOKEN', () => {
     expect(stepNamed('Mark the bump PR ready for review').env.GH_TOKEN).toBe(
       '${{ secrets.PR_GH_TOKEN }}',
+    )
+  })
+})
+
+describe('weekly PyPI publication', () => {
+  it('fails the publish job until the uploaded version is installable', () => {
+    const workflow = parse(readFileSync(WORKFLOW, 'utf8')) as Workflow
+    const steps = workflow.jobs?.['publish-pypi']?.steps ?? []
+    const upload = steps.findIndex((step) =>
+      step.uses?.startsWith('pypa/gh-action-pypi-publish@'),
+    )
+    const wait = steps.findIndex(
+      (step) => step.run === '$RUNNER_TEMP/cicd/wait-for-pypi-version.sh',
+    )
+
+    expect(upload).toBeGreaterThanOrEqual(0)
+    expect(wait).toBeGreaterThan(upload)
+    expect(steps[wait]).not.toHaveProperty('continue-on-error')
+    expect(steps[wait]).not.toHaveProperty('if')
+    expect(workflow.jobs?.['publish-pypi']).not.toHaveProperty(
+      'continue-on-error',
     )
   })
 })
