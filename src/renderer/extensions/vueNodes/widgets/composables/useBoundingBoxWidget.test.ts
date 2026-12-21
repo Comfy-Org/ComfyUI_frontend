@@ -10,7 +10,7 @@ function setup() {
   const node = new LGraphNode('test')
   const widget = useBoundingBoxWidget()(node, {
     type: 'BOUNDING_BOX',
-    name: 'bbox'
+    name: 'bbox',
   })
   if (!(widget instanceof BoundingBoxWidget))
     throw new Error('expected a BoundingBoxWidget')
@@ -33,7 +33,7 @@ describe('useBoundingBoxWidget', () => {
   it('parses a box value written as JSON text into an object', () => {
     const { node, widget, sub } = setup()
     widget.setValue('{"x":920,"y":0,"width":580,"height":580}' as never, {
-      node
+      node,
     })
     expect(widget.value).toEqual({ x: 920, y: 0, width: 580, height: 580 })
     expect(sub('x').value).toBe(920)
