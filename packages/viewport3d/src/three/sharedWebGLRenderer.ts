@@ -4,7 +4,7 @@ import type { FxaaResolve } from './highPrecisionOutput'
 import {
   createFxaaResolve,
   createHighPrecisionTarget,
-  ensureTargetSize
+  ensureTargetSize,
 } from './highPrecisionOutput'
 
 export type RendererViewState = {
@@ -21,13 +21,13 @@ export function createRendererViewState(): RendererViewState {
     toneMappingExposure: 1.0,
     outputColorSpace: THREE.SRGBColorSpace,
     clearColor: new THREE.Color(0x000000),
-    clearAlpha: 0
+    clearAlpha: 0,
   }
 }
 
 export function applyRendererViewState(
   renderer: THREE.WebGLRenderer,
-  state: RendererViewState
+  state: RendererViewState,
 ): void {
   renderer.toneMapping = state.toneMapping
   renderer.toneMappingExposure = state.toneMappingExposure
@@ -73,17 +73,17 @@ export function acquireSharedRenderer(): SharedRendererHandle {
       sharedFxaaResolve = null
       renderer.forceContextLoss()
       renderer.domElement.dispatchEvent(
-        new Event('webglcontextlost', { bubbles: true, cancelable: true })
+        new Event('webglcontextlost', { bubbles: true, cancelable: true }),
       )
       renderer.dispose()
-    }
+    },
   }
 }
 
 export function ensureRendererSize(
   renderer: THREE.WebGLRenderer,
   width: number,
-  height: number
+  height: number,
 ): void {
   const size = renderer.getSize(new THREE.Vector2())
   if (size.width >= width && size.height >= height) return
@@ -92,7 +92,7 @@ export function ensureRendererSize(
 
 export function ensureSharedHighPrecisionTarget(
   width: number,
-  height: number
+  height: number,
 ): THREE.WebGLRenderTarget {
   sharedHighPrecisionTarget ??= createHighPrecisionTarget()
   ensureTargetSize(sharedHighPrecisionTarget, width, height)
@@ -103,7 +103,7 @@ export function resolveHighPrecisionTarget(
   renderer: THREE.WebGLRenderer,
   source: THREE.WebGLRenderTarget,
   width: number,
-  height: number
+  height: number,
 ): void {
   sharedFxaaResolve ??= createFxaaResolve()
   sharedFxaaResolve.render(renderer, source, width, height)

@@ -11,8 +11,8 @@ export const CORE_MENU_COMMANDS = [
       'Comfy.SaveWorkflowAs',
       'Comfy.ExportWorkflow',
       'Comfy.ExportWorkflowAPI',
-      'Comfy.ExportWorkflowImage'
-    ]
+      'Comfy.ExportWorkflowImage',
+    ],
   ],
   [['Edit'], ['Comfy.Undo', 'Comfy.Redo']],
   [
@@ -20,8 +20,8 @@ export const CORE_MENU_COMMANDS = [
     [
       'Comfy.Canvas.CopySelected',
       'Comfy.Canvas.PasteFromClipboard',
-      'Comfy.Canvas.SelectAll'
-    ]
+      'Comfy.Canvas.SelectAll',
+    ],
   ],
   [['Edit'], ['Comfy.ClearWorkflow']],
   [['Edit'], ['Comfy.OpenClipspace']],
@@ -33,9 +33,9 @@ export const CORE_MENU_COMMANDS = [
         ? []
         : [
             'Comfy.Memory.UnloadModels',
-            'Comfy.Memory.UnloadModelsAndExecutionCache'
-          ])
-    ]
+            'Comfy.Memory.UnloadModelsAndExecutionCache',
+          ]),
+    ],
   ],
   [['View'], []],
   [
@@ -44,8 +44,8 @@ export const CORE_MENU_COMMANDS = [
       'Comfy.Help.OpenComfyUIIssues',
       'Comfy.Help.OpenComfyUIDocs',
       'Comfy.Help.OpenComfyOrgDiscord',
-      'Comfy.Help.OpenComfyUIForum'
-    ]
+      'Comfy.Help.OpenComfyUIForum',
+    ],
   ],
-  [['Help'], ['Comfy.Help.AboutComfyUI', 'Comfy.ContactSupport']]
+  [['Help'], ['Comfy.Help.AboutComfyUI', 'Comfy.ContactSupport']],
 ]

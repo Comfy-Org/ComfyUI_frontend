@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   captureSafeExtensionBoot,
   isSafeExtensionBoot,
-  isSafeExtensionBootActive
+  isSafeExtensionBootActive,
 } from './safeExtensionBoot'
 
 describe('isSafeExtensionBoot', () => {
@@ -13,7 +13,7 @@ describe('isSafeExtensionBoot', () => {
     { search: '?safe=true', expected: true },
     { search: '?safe=0', expected: false },
     { search: '?safe=false', expected: false },
-    { search: '', expected: false }
+    { search: '', expected: false },
   ])('reads $search as $expected', ({ search, expected }) => {
     expect(isSafeExtensionBoot(search)).toBe(expected)
   })

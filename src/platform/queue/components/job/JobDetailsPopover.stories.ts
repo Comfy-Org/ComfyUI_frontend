@@ -1,9 +1,9 @@
+import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 
-import type { JobListItem, JobStatus } from '@comfyorg/api-client/jobs/jobTypes'
-import { useExecutionStore } from '@/stores/executionStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
+import { useExecutionStore } from '@/stores/executionStore'
 
 import JobDetailsPopover from './JobDetailsPopover.vue'
 
@@ -11,17 +11,17 @@ const meta: Meta<typeof JobDetailsPopover> = {
   title: 'Queue/JobDetailsPopover',
   component: JobDetailsPopover,
   args: {
-    workflowId: 'WF-1234'
+    workflowId: 'WF-1234',
   },
   parameters: {
     layout: 'padded',
     backgrounds: {
-      default: 'dark'
-    }
+      default: 'dark',
+    },
   },
   globals: {
-    theme: 'dark'
-  }
+    theme: 'dark',
+  },
 }
 
 export default meta
@@ -41,14 +41,14 @@ function resetStores() {
 function makeTask(
   id: string,
   priority: number,
-  fields: Partial<JobListItem> & { status: JobStatus; create_time: number }
+  fields: Partial<JobListItem> & { status: JobStatus; create_time: number },
 ): TaskItemImpl {
   const job: JobListItem = {
     id,
     priority,
     last_state_update: null,
     update_time: fields.create_time,
-    ...fields
+    ...fields,
   }
   return new TaskItemImpl(job)
 }
@@ -56,35 +56,35 @@ function makeTask(
 function makePendingTask(
   id: string,
   priority: number,
-  createTimeMs: number
+  createTimeMs: number,
 ): TaskItemImpl {
   return makeTask(id, priority, {
     status: 'pending',
-    create_time: createTimeMs
+    create_time: createTimeMs,
   })
 }
 
 function makeRunningTask(
   id: string,
   priority: number,
-  createTimeMs: number
+  createTimeMs: number,
 ): TaskItemImpl {
   return makeTask(id, priority, {
     status: 'in_progress',
-    create_time: createTimeMs
+    create_time: createTimeMs,
   })
 }
 
 function makeRunningTaskWithStart(
   id: string,
   priority: number,
-  startedSecondsAgo: number
+  startedSecondsAgo: number,
 ): TaskItemImpl {
   const start = Date.now() - startedSecondsAgo * 1000
   return makeTask(id, priority, {
     status: 'in_progress',
     create_time: start - 5000,
-    update_time: start
+    update_time: start,
   })
 }
 
@@ -93,7 +93,7 @@ function makeHistoryTask(
   priority: number,
   durationSec: number,
   ok: boolean,
-  errorMessage?: string
+  errorMessage?: string,
 ): TaskItemImpl {
   const now = Date.now()
   const executionEndTime = now
@@ -114,9 +114,9 @@ function makeHistoryTask(
           exception_type: 'RuntimeError',
           traceback: [],
           current_inputs: {},
-          current_outputs: {}
+          current_outputs: {},
         }
-      : undefined
+      : undefined,
   })
 }
 
@@ -133,14 +133,14 @@ export const Queued: Story = {
 
       // Current job in pending
       queue.pendingTasks = [
-        makePendingTask(jobId, priority, Date.now() - 90_000)
+        makePendingTask(jobId, priority, Date.now() - 90_000),
       ]
       // Add some other pending jobs to give context
       queue.pendingTasks.push(
-        makePendingTask('job-older-1', 100, Date.now() - 60_000)
+        makePendingTask('job-older-1', 100, Date.now() - 60_000),
       )
       queue.pendingTasks.push(
-        makePendingTask('job-older-2', 101, Date.now() - 30_000)
+        makePendingTask('job-older-2', 101, Date.now() - 30_000),
       )
 
       // Queued at (in metadata on job tuple)
@@ -153,9 +153,9 @@ export const Queued: Story = {
             max: 1,
             state: 'running',
             node_id: '1',
-            prompt_id: 'p1'
-          }
-        }
+            prompt_id: 'p1',
+          },
+        },
       }
 
       return { args: { ...args, jobId } }
@@ -164,8 +164,8 @@ export const Queued: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const QueuedParallel: Story = {
@@ -183,7 +183,7 @@ export const QueuedParallel: Story = {
       queue.pendingTasks = [
         makePendingTask('job-ahead-1', 200, Date.now() - 180_000),
         makePendingTask('job-ahead-2', 205, Date.now() - 150_000),
-        makePendingTask(jobId, priority, Date.now() - 120_000)
+        makePendingTask(jobId, priority, Date.now() - 120_000),
       ]
 
       // Seen 2 minutes ago - set via prompt metadata above
@@ -192,7 +192,7 @@ export const QueuedParallel: Story = {
       queue.historyTasks = [
         makeHistoryTask('hist-1', 150, 25, true),
         makeHistoryTask('hist-2', 151, 40, true),
-        makeHistoryTask('hist-3', 152, 60, true)
+        makeHistoryTask('hist-3', 152, 60, true),
       ]
 
       // Two parallel workflows running
@@ -203,8 +203,8 @@ export const QueuedParallel: Story = {
             max: 2,
             state: 'running',
             node_id: '1',
-            prompt_id: 'p1'
-          }
+            prompt_id: 'p1',
+          },
         },
         p2: {
           '2': {
@@ -212,9 +212,9 @@ export const QueuedParallel: Story = {
             max: 2,
             state: 'running',
             node_id: '2',
-            prompt_id: 'p2'
-          }
-        }
+            prompt_id: 'p2',
+          },
+        },
       }
 
       return { args: { ...args, jobId } }
@@ -223,8 +223,8 @@ export const QueuedParallel: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Running: Story = {
@@ -238,12 +238,12 @@ export const Running: Story = {
       const jobId = 'job-running-1'
       const priority = 300
       queue.runningTasks = [
-        makeRunningTask(jobId, priority, Date.now() - 65_000)
+        makeRunningTask(jobId, priority, Date.now() - 65_000),
       ]
       queue.historyTasks = [
         makeHistoryTask('hist-r1', 250, 30, true),
         makeHistoryTask('hist-r2', 251, 45, true),
-        makeHistoryTask('hist-r3', 252, 60, true)
+        makeHistoryTask('hist-r3', 252, 60, true),
       ]
 
       exec.nodeProgressStatesByJob = {
@@ -253,9 +253,9 @@ export const Running: Story = {
             max: 10,
             state: 'running',
             node_id: '1',
-            prompt_id: 'p1'
-          }
-        }
+            prompt_id: 'p1',
+          },
+        },
       }
 
       return { args: { ...args, jobId } }
@@ -264,8 +264,8 @@ export const Running: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const QueuedZeroAheadSingleRunning: Story = {
@@ -280,13 +280,13 @@ export const QueuedZeroAheadSingleRunning: Story = {
       const priority = 510
 
       queue.pendingTasks = [
-        makePendingTask(jobId, priority, Date.now() - 45_000)
+        makePendingTask(jobId, priority, Date.now() - 45_000),
       ]
 
       queue.historyTasks = [
         makeHistoryTask('hist-s1', 480, 30, true),
         makeHistoryTask('hist-s2', 481, 50, true),
-        makeHistoryTask('hist-s3', 482, 80, true)
+        makeHistoryTask('hist-s3', 482, 80, true),
       ]
 
       queue.runningTasks = [makeRunningTaskWithStart('running-1', 505, 20)]
@@ -298,9 +298,9 @@ export const QueuedZeroAheadSingleRunning: Story = {
             max: 3,
             state: 'running',
             node_id: '1',
-            prompt_id: 'p1'
-          }
-        }
+            prompt_id: 'p1',
+          },
+        },
       }
 
       return { args: { ...args, jobId } }
@@ -309,8 +309,8 @@ export const QueuedZeroAheadSingleRunning: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const QueuedZeroAheadMultiRunning: Story = {
@@ -325,18 +325,18 @@ export const QueuedZeroAheadMultiRunning: Story = {
       const priority = 520
 
       queue.pendingTasks = [
-        makePendingTask(jobId, priority, Date.now() - 20_000)
+        makePendingTask(jobId, priority, Date.now() - 20_000),
       ]
 
       queue.historyTasks = [
         makeHistoryTask('hist-m1', 490, 40, true),
         makeHistoryTask('hist-m2', 491, 55, true),
-        makeHistoryTask('hist-m3', 492, 70, true)
+        makeHistoryTask('hist-m3', 492, 70, true),
       ]
 
       queue.runningTasks = [
         makeRunningTaskWithStart('running-a', 506, 35),
-        makeRunningTaskWithStart('running-b', 507, 10)
+        makeRunningTaskWithStart('running-b', 507, 10),
       ]
 
       exec.nodeProgressStatesByJob = {
@@ -346,8 +346,8 @@ export const QueuedZeroAheadMultiRunning: Story = {
             max: 5,
             state: 'running',
             node_id: '1',
-            prompt_id: 'p1'
-          }
+            prompt_id: 'p1',
+          },
         },
         p2: {
           '2': {
@@ -355,9 +355,9 @@ export const QueuedZeroAheadMultiRunning: Story = {
             max: 5,
             state: 'running',
             node_id: '2',
-            prompt_id: 'p2'
-          }
-        }
+            prompt_id: 'p2',
+          },
+        },
       }
 
       return { args: { ...args, jobId } }
@@ -366,8 +366,8 @@ export const QueuedZeroAheadMultiRunning: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Completed: Story = {
@@ -387,8 +387,8 @@ export const Completed: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const Failed: Story = {
@@ -406,8 +406,8 @@ export const Failed: Story = {
           priority,
           12,
           false,
-          'Example error: invalid inputs for node X'
-        )
+          'Example error: invalid inputs for node X',
+        ),
       ]
       // Show a queued-at time for the failed job via history extra_data (2 minutes ago)
       // Already set by makeHistoryTask using its start timestamp
@@ -418,8 +418,8 @@ export const Failed: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const FailedWithLongError: Story = {
@@ -450,7 +450,7 @@ export const FailedWithLongError: Story = {
         `'ltx-2-3-22b-dev-fp8.safetensors', 'ltx-2-3-22b-distilled-fp8.safetensors', ` +
         `'moodyDesireMix_v10.safetensors', 'perfectionSuperModelILXL_20.safetensors']"}]}}}`
       queue.historyTasks = [
-        makeHistoryTask(jobId, priority, 12, false, longError)
+        makeHistoryTask(jobId, priority, 12, false, longError),
       ]
 
       return { args: { ...args, jobId } }
@@ -459,6 +459,6 @@ export const FailedWithLongError: Story = {
       <div style="padding: 12px; background: var(--color-charcoal-700); display:inline-block;">
         <JobDetailsPopover v-bind="args" />
       </div>
-    `
-  })
+    `,
+  }),
 }

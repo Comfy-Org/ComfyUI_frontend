@@ -2,7 +2,7 @@ import { createSharedObjectUrl } from '@/utils/objectUrlUtil'
 
 export function createVideoThumbnail(
   source: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<string | undefined> {
   if (signal.aborted) return Promise.resolve(undefined)
   const video = document.createElement('video')
@@ -33,7 +33,7 @@ export function createVideoThumbnail(
         const scale = Math.min(
           320 / video.videoWidth,
           320 / video.videoHeight,
-          1
+          1,
         )
         canvas.width = Math.max(1, Math.round(video.videoWidth * scale))
         canvas.height = Math.max(1, Math.round(video.videoHeight * scale))
@@ -45,7 +45,7 @@ export function createVideoThumbnail(
             if (!settled) finish(blob ? createSharedObjectUrl(blob) : undefined)
           },
           'image/jpeg',
-          0.8
+          0.8,
         )
       } catch {
         finish()

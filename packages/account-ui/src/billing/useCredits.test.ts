@@ -1,11 +1,10 @@
+import type {
+  BillingHttpResponse,
+  BillingResult,
+} from '@comfyorg/account-core/billing'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
-
-import type {
-  BillingHttpResponse,
-  BillingResult
-} from '@comfyorg/account-core/billing'
 
 import {
   BASELINE_MICROS,
@@ -13,7 +12,7 @@ import {
   NOW,
   balance,
   createBillingHarness,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingHarness'
 import { provideBillingClient } from './billingClient'
 import { useCredits } from './useCredits'
@@ -36,7 +35,7 @@ function deferred<T>() {
 describe('useCredits', () => {
   it('reads the balance on setup and keeps the last one through a failed refresh', async () => {
     const { client, answer } = createBillingHarness({
-      balances: [BASELINE_MICROS]
+      balances: [BASELINE_MICROS],
     })
 
     const credits = useCredits({ client })
@@ -49,14 +48,14 @@ describe('useCredits', () => {
     await expect(credits.refresh()).resolves.toEqual(NO_RESPONSE)
     expect(
       credits.balance.value,
-      'an unreachable backend is not a zero balance'
+      'an unreachable backend is not a zero balance',
     ).toEqual(balance(BASELINE_MICROS))
     expect(credits.failure.value).toEqual(NO_RESPONSE)
   })
 
   it('drops the balance without reporting a failure when the host changes workspace', async () => {
     const { client, moveToWorkspace } = createBillingHarness({
-      balances: [BASELINE_MICROS]
+      balances: [BASELINE_MICROS],
     })
 
     const credits = useCredits({ client })
@@ -67,16 +66,16 @@ describe('useCredits', () => {
     moveToWorkspace('ws-2')
     await expect(superseded).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
 
     expect(
       credits.balance.value,
-      'these credits belong to the workspace the host left'
+      'these credits belong to the workspace the host left',
     ).toBeUndefined()
     expect(
       credits.failure.value,
-      'the user did not cause the switch and has nothing to retry'
+      'the user did not cause the switch and has nothing to retry',
     ).toBeUndefined()
   })
 
@@ -87,7 +86,7 @@ describe('useCredits', () => {
       'GET',
       '/billing/balance',
       held.promise,
-      httpOk(balance(SWITCHED_MICROS))
+      httpOk(balance(SWITCHED_MICROS)),
     )
 
     const credits = useCredits({ client, immediate: false })
@@ -100,12 +99,12 @@ describe('useCredits', () => {
     held.resolve(httpOk(balance(BASELINE_MICROS)))
     await expect(superseded).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
 
     expect(
       credits.balance.value,
-      'the switch that superseded the slower read is the one already on screen'
+      'the switch that superseded the slower read is the one already on screen',
     ).toEqual(balance(SWITCHED_MICROS))
     expect(credits.failure.value).toBeUndefined()
   })
@@ -116,13 +115,13 @@ describe('useCredits', () => {
       setup() {
         const { balance: current } = useCredits()
         return () => h('output', current.value?.amount_micros ?? 'none')
-      }
+      },
     })
     const Parent = defineComponent({
       setup() {
         provideBillingClient(client)
         return () => h(Child)
-      }
+      },
     })
 
     render(Parent)

@@ -5,7 +5,7 @@
       cn(
         dark
           ? 'bg-neutral-900 text-neutral-300'
-          : 'bg-neutral-300 text-neutral-900'
+          : 'bg-neutral-300 text-neutral-900',
       )
     "
   >
@@ -25,8 +25,8 @@
 import { cn } from '@comfyorg/tailwind-utils'
 import { nextTick, onMounted, ref } from 'vue'
 
-import { electronAPI, isNativeWindow } from '@/utils/envUtil'
 import { isDesktop } from '@/platform/distribution/types'
+import { electronAPI, isNativeWindow } from '@/utils/envUtil'
 
 const { dark = false } = defineProps<{
   dark?: boolean
@@ -34,12 +34,12 @@ const { dark = false } = defineProps<{
 
 const darkTheme = {
   color: 'rgba(0, 0, 0, 0)',
-  symbolColor: '#d4d4d4'
+  symbolColor: '#d4d4d4',
 }
 
 const lightTheme = {
   color: 'rgba(0, 0, 0, 0)',
-  symbolColor: '#171717'
+  symbolColor: '#171717',
 }
 
 const topMenuRef = ref<HTMLDivElement | null>(null)
@@ -49,7 +49,7 @@ onMounted(async () => {
 
     electronAPI().changeTheme({
       ...(dark ? darkTheme : lightTheme),
-      height: topMenuRef.value?.getBoundingClientRect().height ?? 0
+      height: topMenuRef.value?.getBoundingClientRect().height ?? 0,
     })
   }
 })

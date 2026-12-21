@@ -1,5 +1,5 @@
-import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 const SHARE_AUTH_STORAGE_KEY = 'Comfy.PreservedQuery.share_auth'
@@ -16,7 +16,7 @@ const SETTINGS_STORAGE_KEY = 'Comfy.PreservedQuery.settings'
  */
 test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
   test('cloud build redirects unauthenticated users to login', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     // Cloud build has an auth guard that redirects to /cloud/login.
@@ -26,7 +26,7 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
   })
 
   test('preserves share auth attribution before redirecting logged-out users', async ({
-    page
+    page,
   }) => {
     await page.goto(new URL('/?share=abc', APP_URL).toString())
 
@@ -35,14 +35,14 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
       .poll(() =>
         page.evaluate(
           (key) => sessionStorage.getItem(key),
-          SHARE_AUTH_STORAGE_KEY
-        )
+          SHARE_AUTH_STORAGE_KEY,
+        ),
       )
       .toBe(JSON.stringify({ share: 'abc' }))
   })
 
   test('preserves the settings deep link before redirecting logged-out users', async ({
-    page
+    page,
   }) => {
     await page.goto(new URL('/?settings=plan-credits', APP_URL).toString())
 
@@ -51,8 +51,8 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
       .poll(() =>
         page.evaluate(
           (key) => sessionStorage.getItem(key),
-          SETTINGS_STORAGE_KEY
-        )
+          SETTINGS_STORAGE_KEY,
+        ),
       )
       .toBe(JSON.stringify({ settings: 'plan-credits' }))
   })
@@ -65,7 +65,7 @@ test.describe('Cloud distribution UI', { tag: '@cloud' }, () => {
   })
 
   test('unknown paths redirect to cloud login instead of hanging on splash screen', async ({
-    page
+    page,
   }) => {
     // Load the SPA at root (the backend serves index.html for /).
     // Then push an unknown path client-side so Vue Router handles it.

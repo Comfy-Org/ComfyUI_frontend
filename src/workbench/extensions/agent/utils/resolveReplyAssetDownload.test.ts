@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   findOutputAsset,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { api } from '@/scripts/api'
 
@@ -16,7 +16,7 @@ const generatedAsset: ReplyAsset = {
   url: '/api/view?filename=ComfyUI_00001_.png&type=output',
   filename: 'ComfyUI_00001_.png',
   kind: 'image',
-  label: 'Generated asset'
+  label: 'Generated asset',
 }
 
 function asset(url: string): ReplyAsset {
@@ -26,7 +26,7 @@ function asset(url: string): ReplyAsset {
 describe('resolveReplyAssetDownload', () => {
   beforeEach(() => {
     vi.mocked(api.apiURL).mockImplementation(
-      (route) => `${window.location.origin}/api${route}`
+      (route) => `${window.location.origin}/api${route}`,
     )
     vi.mocked(api.fetchApi).mockResolvedValue(new Response())
     vi.mocked(fetch).mockResolvedValue(new Response())
@@ -34,7 +34,7 @@ describe('resolveReplyAssetDownload', () => {
 
   it.for([
     { name: 'preview support is disabled', previewSupported: false },
-    { name: 'the asset lookup misses', previewSupported: true }
+    { name: 'the asset lookup misses', previewSupported: true },
   ])(
     'preserves the source extension when $name',
     async ({ previewSupported }) => {
@@ -44,14 +44,14 @@ describe('resolveReplyAssetDownload', () => {
       const download = await resolveReplyAssetDownload(generatedAsset)
 
       expect(download.filename).toBe('Generated asset.png')
-    }
+    },
   )
 
   it('uses the asset basename and preserves the source extension', async () => {
     vi.mocked(isAssetPreviewSupported).mockReturnValue(true)
     vi.mocked(findOutputAsset).mockResolvedValue({
       id: 'a1',
-      name: 'output/Final render'
+      name: 'output/Final render',
     })
 
     const download = await resolveReplyAssetDownload(generatedAsset)
@@ -61,14 +61,14 @@ describe('resolveReplyAssetDownload', () => {
 
   it('authenticates a media route on this API through fetchApi', async () => {
     const resolved = await resolveReplyAssetDownload(
-      asset(`${window.location.origin}/api/assets/asset-1/content`)
+      asset(`${window.location.origin}/api/assets/asset-1/content`),
     )
 
     expect(resolved.url).toBe('/assets/asset-1/content')
     const onAuthCredential = vi.fn()
     await resolved.fetch?.(resolved.url, onAuthCredential)
     expect(api.fetchApi).toHaveBeenCalledWith('/assets/asset-1/content', {
-      onAuthCredential
+      onAuthCredential,
     })
     expect(fetch).not.toHaveBeenCalled()
   })

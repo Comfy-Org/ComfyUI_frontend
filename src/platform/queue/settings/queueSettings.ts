@@ -10,7 +10,7 @@ export const QUEUE_SETTINGS: SettingParams[] = [
       'The maximum number of tasks added to the queue at one button click',
     type: 'number',
     defaultValue: 100,
-    versionAdded: '1.3.5'
+    versionAdded: '1.3.5',
   },
   {
     id: 'Comfy.Queue.MaxHistoryItems',
@@ -20,17 +20,17 @@ export const QUEUE_SETTINGS: SettingParams[] = [
     attrs: {
       min: 2,
       max: 256,
-      step: 2
+      step: 2,
     },
     defaultValue: 64,
-    versionAdded: '1.4.12'
+    versionAdded: '1.4.12',
   },
   {
     id: 'Comfy.Queue.History.Expanded',
     name: 'Queue history expanded',
     type: 'hidden',
     defaultValue: false,
-    versionAdded: '1.37.0'
+    versionAdded: '1.37.0',
   },
   {
     id: 'Comfy.Execution.PreviewMethod',
@@ -41,7 +41,7 @@ export const QUEUE_SETTINGS: SettingParams[] = [
     type: 'combo',
     options: ['default', 'none', 'auto', 'latent2rgb', 'taesd'],
     defaultValue: 'default',
-    versionAdded: '1.36.0'
+    versionAdded: '1.36.0',
   },
   {
     id: 'Comfy.Queue.QPOV2',
@@ -51,13 +51,13 @@ export const QUEUE_SETTINGS: SettingParams[] = [
     tooltip:
       'Replaces the floating job queue panel with an equivalent job queue embedded in the job history side panel. You can disable this to return to the floating panel layout.',
     defaultValue: isNightly,
-    experimental: true
+    experimental: true,
   },
   {
     id: 'Comfy.Queue.ShowRunProgressBar',
     name: 'Show run progress bar',
     type: 'hidden',
     defaultValue: true,
-    versionAdded: '1.41.3'
-  }
+    versionAdded: '1.41.3',
+  },
 ]

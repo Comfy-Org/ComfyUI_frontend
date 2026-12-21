@@ -1,6 +1,7 @@
-import type { Size2D as ImageDimensions } from '@comfyorg/shared-frontend-utils/geometry'
-import type { AssetItem, ModelBrowserAsset } from './schema'
 import { isCivitaiUrl } from '@comfyorg/shared-frontend-utils/formatUtil'
+import type { Size2D as ImageDimensions } from '@comfyorg/shared-frontend-utils/geometry'
+
+import type { AssetItem, ModelBrowserAsset } from './schema'
 export const MODELS_TAG = 'models'
 export const MISSING_TAG = 'missing'
 export const INPUT_TAG = 'input'
@@ -40,7 +41,7 @@ export function getAssetSourceUrl(asset: AssetItem): string | null {
     asset.metadata?.source_arn ?? asset.user_metadata?.source_arn
   if (typeof sourceArn !== 'string') return null
   const civitaiMatch = sourceArn.match(
-    /^civitai:model:(\d+):version:(\d+)(?::file:\d+)?$/
+    /^civitai:model:(\d+):version:(\d+)(?::file:\d+)?$/,
   )
   if (civitaiMatch) {
     const [, modelId, versionId] = civitaiMatch
@@ -79,7 +80,8 @@ export function getSourceName(url: string): string {
 export const MODEL_TYPE_TAG_PREFIX = 'model_type:'
 export function getAssetModelType(asset: AssetItem): string | null {
   const typeTag = asset.tags.find(
-    (tag) => tag && tag !== MODELS_TAG && !tag.startsWith(MODEL_TYPE_TAG_PREFIX)
+    (tag) =>
+      tag && tag !== MODELS_TAG && !tag.startsWith(MODEL_TYPE_TAG_PREFIX),
   )
   return typeTag ?? null
 }
@@ -101,7 +103,7 @@ function getPrimaryModelType(asset: AssetItem): string | undefined {
 }
 export function getEditableModelType(
   asset: AssetItem,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string | null {
   if (modelTypeMode) {
     const primary = getPrimaryModelType(asset)
@@ -112,7 +114,7 @@ export function getEditableModelType(
 export function buildModelTypeTagUpdate(
   asset: AssetItem,
   newFolderName: string,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string[] {
   if (!modelTypeMode) {
     const currentType = getAssetModelType(asset)
@@ -132,7 +134,7 @@ export function resolveModelTypeTagUpdate(
   asset: AssetItem,
   newFolderName: string,
   isEditable: boolean,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string[] | null {
   if (!isEditable) return null
   if (getEditableModelType(asset, modelTypeMode) === newFolderName) return null
@@ -145,27 +147,27 @@ function getBareTagCategories(asset: AssetItem): string[] {
 }
 export function getAssetCategories(
   asset: ModelBrowserAsset,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string[] {
   if (asset.browserCategories) return asset.browserCategories
   if (modelTypeMode) {
     const modelTypes = getModelTypeTagValues(asset)
     if (modelTypes.length > 0) return modelTypes
     return getBareTagCategories(asset).filter(
-      (category) => !category.startsWith(MODEL_TYPE_TAG_PREFIX)
+      (category) => !category.startsWith(MODEL_TYPE_TAG_PREFIX),
     )
   }
   return getBareTagCategories(asset)
 }
 export function getPrimaryCategoryTag(
   asset: AssetItem,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string | undefined {
   if (modelTypeMode) {
     const primary = getPrimaryModelType(asset)
     if (primary !== undefined) return primary
     return asset.tags.find(
-      (tag) => tag !== MODELS_TAG && !tag.startsWith(MODEL_TYPE_TAG_PREFIX)
+      (tag) => tag !== MODELS_TAG && !tag.startsWith(MODEL_TYPE_TAG_PREFIX),
     )
   }
   return asset.tags.find((tag) => tag !== MODELS_TAG)
@@ -180,7 +182,7 @@ export function stripModelTypePrefix(tag: string): string {
 }
 export function getAssetTypeBadges(
   asset: ModelBrowserAsset,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string[] {
   if (asset.browserCategories) return asset.browserCategories
   if (modelTypeMode) {
@@ -190,21 +192,21 @@ export function getAssetTypeBadges(
   const typeTag = asset.tags.find(
     (tag) =>
       tag !== MODELS_TAG &&
-      !(modelTypeMode && tag.startsWith(MODEL_TYPE_TAG_PREFIX))
+      !(modelTypeMode && tag.startsWith(MODEL_TYPE_TAG_PREFIX)),
   )
   if (!typeTag) return []
   return [
-    typeTag.includes('/') ? typeTag.slice(typeTag.indexOf('/') + 1) : typeTag
+    typeTag.includes('/') ? typeTag.slice(typeTag.indexOf('/') + 1) : typeTag,
   ]
 }
 export function getAssetNodeCategoryCandidates(
   asset: ModelBrowserAsset,
-  modelTypeMode: boolean
+  modelTypeMode: boolean,
 ): string[] {
   if (asset.browserCategories) return asset.browserCategories
   if (!modelTypeMode) {
     const legacy = asset.tags.find(
-      (tag) => tag !== MODELS_TAG && tag !== MISSING_TAG
+      (tag) => tag !== MODELS_TAG && tag !== MISSING_TAG,
     )
     return legacy ? [legacy] : []
   }
@@ -212,7 +214,7 @@ export function getAssetNodeCategoryCandidates(
     (tag) =>
       tag !== MODELS_TAG &&
       tag !== MISSING_TAG &&
-      !tag.startsWith(MODEL_TYPE_TAG_PREFIX)
+      !tag.startsWith(MODEL_TYPE_TAG_PREFIX),
   )
   const byDepthDesc = (a: string, b: string) => pathDepth(b) - pathDepth(a)
   const modelTypes = getModelTypeTagValues(asset)
@@ -221,9 +223,9 @@ export function getAssetNodeCategoryCandidates(
     modelTypes.some((type) => tag === type || tag.startsWith(`${type}/`))
   return [
     ...[...new Set([...modelTypes, ...bareTags.filter(isRelated)])].sort(
-      byDepthDesc
+      byDepthDesc,
     ),
-    ...bareTags.filter((tag) => !isRelated(tag)).sort(byDepthDesc)
+    ...bareTags.filter((tag) => !isRelated(tag)).sort(byDepthDesc),
   ]
 }
 export function getAssetUserDescription(asset: AssetItem): string {
@@ -249,7 +251,7 @@ function isValidDimension(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value > 0
 }
 export function getAssetMetadataDimensions(
-  asset: AssetItem | undefined
+  asset: AssetItem | undefined,
 ): ImageDimensions | undefined {
   const w = asset?.metadata?.width
   const h = asset?.metadata?.height
@@ -260,7 +262,7 @@ export function getAssetMetadataDimensions(
 }
 export function resolveDisplayImageDimensions(
   asset: AssetItem | undefined,
-  renderedNaturalSize: ImageDimensions | undefined
+  renderedNaturalSize: ImageDimensions | undefined,
 ): ImageDimensions | undefined {
   const fromMetadata = getAssetMetadataDimensions(asset)
   if (fromMetadata) return fromMetadata
@@ -269,7 +271,7 @@ export function resolveDisplayImageDimensions(
   return renderedNaturalSize
 }
 export function getOutputSubfolder(
-  asset: Pick<AssetItem, 'hash' | 'loader_path' | 'user_metadata'>
+  asset: Pick<AssetItem, 'hash' | 'loader_path' | 'user_metadata'>,
 ): string | undefined {
   const subfolder = asset.user_metadata?.subfolder
   if (typeof subfolder === 'string') return subfolder
@@ -282,19 +284,19 @@ export function getOutputSubfolder(
 
 export function getAssetType(
   asset: Pick<AssetItem, 'preview_url' | 'tags'>,
-  defaultType: 'input' | 'output' = 'output'
+  defaultType: 'input' | 'output' = 'output',
 ): string {
   const urlType = new URLSearchParams(
-    (asset.preview_url ?? '').split('?')[1] ?? ''
+    (asset.preview_url ?? '').split('?')[1] ?? '',
   ).get('type')
   return urlType || asset.tags[0] || defaultType
 }
 
 export function getAssetSubfolder(
-  asset: Pick<AssetItem, 'preview_url' | 'user_metadata'>
+  asset: Pick<AssetItem, 'preview_url' | 'user_metadata'>,
 ): string {
   const previewSubfolder = new URLSearchParams(
-    (asset.preview_url ?? '').split('?')[1] ?? ''
+    (asset.preview_url ?? '').split('?')[1] ?? '',
   ).get('subfolder')
   if (previewSubfolder) return previewSubfolder
   const { subfolder } = asset.user_metadata ?? {}

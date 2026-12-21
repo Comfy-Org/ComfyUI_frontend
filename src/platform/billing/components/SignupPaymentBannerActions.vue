@@ -25,7 +25,7 @@
         t(
           recovery.isCanceling.value
             ? 'subscription.signupPaymentRecovery.cancelingPayment'
-            : 'subscription.signupPaymentRecovery.cancelPayment'
+            : 'subscription.signupPaymentRecovery.cancelPayment',
         )
       }}
     </Button>
@@ -43,9 +43,9 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import type { useSubscriptionPaymentRecovery } from '@/platform/billing/composables/useSubscriptionPaymentRecovery'
 
 defineProps<{ recovery?: ReturnType<typeof useSubscriptionPaymentRecovery> }>()

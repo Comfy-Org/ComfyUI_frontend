@@ -1,14 +1,9 @@
-import { expect } from '@playwright/test'
-import type { Page, Request } from '@playwright/test'
 import type {
   BillingOpStatusResponse,
   BillingStatusResponse,
   PreviewSubscribeResponse,
-  SavedPaymentMethod
+  SavedPaymentMethod,
 } from '@comfyorg/ingest-types'
-
-import type { RemoteConfig } from '@/platform/remoteConfig/types'
-
 import { cloudAppFixture as test } from '@e2e/fixtures/cloudAppFixture'
 import { createWorkspaceBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
 import { createPlan } from '@e2e/fixtures/data/billingPlans'
@@ -19,6 +14,10 @@ import { APP_URL, setupCloudApp } from '@e2e/fixtures/utils/cloudAppSetup'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
 import { member, workspace } from '@e2e/fixtures/utils/workspaceMocks'
+import { expect } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+
+import type { RemoteConfig } from '@/platform/remoteConfig/types'
 
 /**
  * A subscription operation this tab reattached to after a reload has no
@@ -37,7 +36,7 @@ const AWAITING_VERIFICATION = {
   status: 'pending',
   phase: 'awaiting_invoice_payment',
   authentication_state: 'requires_action',
-  action_url: HOSTED_URL
+  action_url: HOSTED_URL,
 } satisfies BillingOpStatusResponse
 
 /** The bank accepted the challenge; the provider has not settled yet. */
@@ -46,14 +45,14 @@ const VERIFIED_PROCESSING = {
   started_at: STARTED_AT,
   status: 'pending',
   phase: 'in_progress',
-  authentication_state: 'processing'
+  authentication_state: 'processing',
 } satisfies BillingOpStatusResponse
 
 const SUCCEEDED = {
   id: OPERATION_ID,
   started_at: STARTED_AT,
   status: 'succeeded',
-  completed_at: '2026-09-20T00:01:00Z'
+  completed_at: '2026-09-20T00:01:00Z',
 } satisfies BillingOpStatusResponse
 
 const CREATOR_ANNUAL_PLAN = createPlan({
@@ -61,7 +60,7 @@ const CREATOR_ANNUAL_PLAN = createPlan({
   tier: 'CREATOR',
   duration: 'ANNUAL',
   priceCents: 33_600,
-  monthlyCredits: 7_400
+  monthlyCredits: 7_400,
 })
 
 const UPGRADE_TO_CREATOR = {
@@ -73,7 +72,7 @@ const UPGRADE_TO_CREATOR = {
   cost_next_period_cents: 33_600,
   credits_today_cents: CREATOR_ANNUAL_PLAN.credits_cents,
   credits_next_period_cents: CREATOR_ANNUAL_PLAN.credits_cents,
-  new_plan: CREATOR_ANNUAL_PLAN
+  new_plan: CREATOR_ANNUAL_PLAN,
 } satisfies PreviewSubscribeResponse
 
 const ACTIVE_STANDARD = {
@@ -90,7 +89,7 @@ const ACTIVE_STANDARD = {
   ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
-  next_charge: null
+  next_charge: null,
 } satisfies BillingStatusResponse
 
 const SAVED_CARD = {
@@ -98,7 +97,7 @@ const SAVED_CARD = {
   type: 'card',
   brand: 'visa',
   last4: '4242',
-  is_default: true
+  is_default: true,
 } satisfies SavedPaymentMethod
 
 interface ResumeRoutes {
@@ -132,29 +131,29 @@ async function setupResume(page: Page): Promise<ResumeRoutes> {
       member({
         email: CLOUD_SELF_EMAIL,
         role: 'owner',
-        is_original_owner: true
-      })
+        is_original_owner: true,
+      }),
     ],
     features: FEATURES,
-    billingCapabilities: createWorkspaceBillingCapabilities(ws)
+    billingCapabilities: createWorkspaceBillingCapabilities(ws),
   })
   await page.route('**/api/settings', (route) =>
-    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true }))
+    route.fulfill(jsonRoute({ 'Comfy.TutorialCompleted': true })),
   )
 
   await page.route('**/api/billing/payment-methods', (route) =>
-    route.fulfill(jsonRoute([SAVED_CARD]))
+    route.fulfill(jsonRoute([SAVED_CARD])),
   )
   await page.route('**/api/billing/plans', (route) =>
     route.fulfill(
       jsonRoute({
         current_plan_slug: 'standard-annual',
-        plans: [CREATOR_ANNUAL_PLAN]
-      })
-    )
+        plans: [CREATOR_ANNUAL_PLAN],
+      }),
+    ),
   )
   await page.route('**/api/billing/preview-subscribe', (route) =>
-    route.fulfill(jsonRoute(UPGRADE_TO_CREATOR))
+    route.fulfill(jsonRoute(UPGRADE_TO_CREATOR)),
   )
   await page.route('**/api/billing/status', (route) => {
     statusRequests.push(route.request())
@@ -164,10 +163,10 @@ async function setupResume(page: Page): Promise<ResumeRoutes> {
           ? {
               ...ACTIVE_STANDARD,
               pending_billing_op_id: OPERATION_ID,
-              pending_billing_op_type: 'subscription'
+              pending_billing_op_type: 'subscription',
             }
-          : ACTIVE_STANDARD
-      )
+          : ACTIVE_STANDARD,
+      ),
     )
   })
   await page.route('**/api/billing/subscribe', (route) => {
@@ -177,8 +176,8 @@ async function setupResume(page: Page): Promise<ResumeRoutes> {
       jsonRoute({
         billing_op_id: OPERATION_ID,
         status: 'needs_payment_method',
-        payment_method_url: HOSTED_URL
-      })
+        payment_method_url: HOSTED_URL,
+      }),
     )
   })
   await page.route(`**/api/billing/ops/${OPERATION_ID}`, (route) => {
@@ -195,8 +194,8 @@ async function setupResume(page: Page): Promise<ResumeRoutes> {
     },
     hostedOpens: () =>
       page.evaluate(() => [
-        ...(window as unknown as { __hostedOpens: string[] }).__hostedOpens
-      ])
+        ...(window as unknown as { __hostedOpens: string[] }).__hostedOpens,
+      ]),
   }
 }
 
@@ -217,7 +216,7 @@ async function expectResumedSubscribeSettles(page: Page, toast: ToastHelper) {
   const routes = await setupResume(page)
   await page.goto(`${APP_URL}/?pricing=creator&cycle=yearly`)
   await expect(
-    page.getByRole('heading', { name: 'Confirm your upgrade' })
+    page.getByRole('heading', { name: 'Confirm your upgrade' }),
   ).toBeVisible({ timeout: 45_000 })
   await page.getByRole('button', { name: 'Confirm upgrade' }).click()
   await expect.poll(() => routes.hostedOpens()).toEqual([HOSTED_URL])
@@ -231,18 +230,18 @@ async function expectResumedSubscribeSettles(page: Page, toast: ToastHelper) {
 
   await expect(
     toast.toastSuccesses.filter({
-      hasText: 'Subscription updated successfully'
-    })
+      hasText: 'Subscription updated successfully',
+    }),
   ).toBeVisible({ timeout: 45_000 })
   const statusReadsAfterSettle = routes.statusRequests.slice(
-    statusReadsBeforeSettle
+    statusReadsBeforeSettle,
   )
   expect(statusReadsAfterSettle.length).toBeGreaterThan(0)
   expect(new Set(statusReadsAfterSettle.map(billingClient))).toEqual(
-    new Set(['sdk'])
+    new Set(['sdk']),
   )
   expect(new Set(routes.pollRequests.map(billingClient))).toEqual(
-    new Set(['sdk'])
+    new Set(['sdk']),
   )
   expect(routes.subscribeRequests).toHaveLength(1)
 }
@@ -252,7 +251,7 @@ test.describe('Resumed subscription settle', { tag: '@cloud' }, () => {
 
   test('reports a subscribe that settles after a reload on the SDK rail', async ({
     page,
-    toast
+    toast,
   }) => {
     test.setTimeout(120_000)
     await expectResumedSubscribeSettles(page, toast)

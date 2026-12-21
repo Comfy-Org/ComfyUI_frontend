@@ -20,7 +20,7 @@ export function pairExpectationKeys(groups: PairExpectationGroup[]): string[] {
 }
 
 export function pairExpectationNodeTypes(
-  groups: PairExpectationGroup[]
+  groups: PairExpectationGroup[],
 ): string[] {
   const nodeTypes = new Set<string>()
   for (const key of pairExpectationKeys(groups)) {
@@ -52,17 +52,17 @@ export const pairEndpointPacks: Readonly<Record<string, string>> = {
   'MathExpression|pysssss': 'ComfyUI-Custom-Scripts',
   MultiImageLoader: 'WhatDreamsCost-ComfyUI',
   VHS_SelectLatest: 'comfyui-videohelpersuite',
-  Vewd: 'vewd'
+  Vewd: 'vewd',
 }
 
 export function pairEndpointOwnershipIssues(
   requiredNodeTypes: string[],
   nodes: Array<{ type: string; pack: string }>,
   installedPacks: ReadonlySet<string>,
-  endpointPacks: Readonly<Record<string, string>> = pairEndpointPacks
+  endpointPacks: Readonly<Record<string, string>> = pairEndpointPacks,
 ): string[] {
   const installed = new Set(
-    [...installedPacks].map((pack) => pack.toLowerCase())
+    [...installedPacks].map((pack) => pack.toLowerCase()),
   )
   return requiredNodeTypes.flatMap((nodeType) => {
     const expectedPack = endpointPacks[nodeType]
@@ -83,13 +83,13 @@ export const connectivityExpectations: ConnectivityExpectations = {
     FL_CodeNode: {
       pack: 'ComfyUI_Fill-Nodes',
       reason:
-        'its deferred dynamic-slot cleanup is context-sensitive after repeated same-page graph resets'
+        'its deferred dynamic-slot cleanup is context-sensitive after repeated same-page graph resets',
     },
     TimerNodeKJ: {
       pack: 'ComfyUI-KJNodes',
       reason:
-        'an earlier KJNodes creation race can corrupt shared editor state before this node mounts'
-    }
+        'an earlier KJNodes creation race can corrupt shared editor state before this node mounts',
+    },
   },
   connectRejected: [
     {
@@ -99,7 +99,7 @@ export const connectivityExpectations: ConnectivityExpectations = {
       reason:
         'MathExpression rejects this materialized STRING connection despite matching object_info types',
       restore:
-        'fix the MathExpression connection veto and remove this entry when the pair connects'
+        'fix the MathExpression connection veto and remove this entry when the pair connects',
     },
     {
       id: 'fill-node-loader-trigger-veto',
@@ -107,13 +107,13 @@ export const connectivityExpectations: ConnectivityExpectations = {
       pairs: [
         'FL_NodeLoader.TRIGGER -> FL_NodeLoader.trigger',
         'FL_NodeLoader.TRIGGER -> FL_NodePackLoader.trigger',
-        'FL_NodePackLoader.TRIGGER -> FL_NodeLoader.trigger'
+        'FL_NodePackLoader.TRIGGER -> FL_NodeLoader.trigger',
       ],
       reason:
         'the Fill loader nodes reject their own declared TRIGGER connections',
       restore:
-        'fix the loader connection vetoes and remove this entry when all three pairs connect'
-    }
+        'fix the loader connection vetoes and remove this entry when all three pairs connect',
+    },
   ],
   deterministicSlotContractMismatch: [
     {
@@ -122,12 +122,12 @@ export const connectivityExpectations: ConnectivityExpectations = {
       pairs: Array.from(
         { length: 50 },
         (_, index) =>
-          `MultiImageLoader.image_${index + 1} -> ADE_AnimateDiffCombine.images`
+          `MultiImageLoader.image_${index + 1} -> ADE_AnimateDiffCombine.images`,
       ),
       reason:
         'MultiImageLoader trims its 50 declared image outputs to the loaded count',
       restore:
-        'make object_info describe only materialized outputs and remove this entry'
+        'make object_info describe only materialized outputs and remove this entry',
     },
     {
       id: 'video-batch-splitter-trimmed-outputs',
@@ -135,13 +135,13 @@ export const connectivityExpectations: ConnectivityExpectations = {
       pairs: Array.from(
         { length: 16 },
         (_, index) =>
-          `FL_VideoBatchSplitter.batch_${index + 5} -> AdjustBrightness.images`
+          `FL_VideoBatchSplitter.batch_${index + 5} -> AdjustBrightness.images`,
       ),
       reason:
         'FL_VideoBatchSplitter exposes only the default 4 of 20 declared outputs',
       restore:
-        'make object_info describe only materialized outputs and remove this entry'
-    }
+        'make object_info describe only materialized outputs and remove this entry',
+    },
   ],
   dynamicSlotCleanupStalled: [
     {
@@ -149,13 +149,13 @@ export const connectivityExpectations: ConnectivityExpectations = {
       pack: 'ComfyUI_Fill-Nodes',
       pairs: [
         'Basic data handling: Boolean And.BOOLEAN -> FL_CodeNode.use_file',
-        'Basic data handling: Boolean And.BOOLEAN -> FL_CodeNode.run_always'
+        'Basic data handling: Boolean And.BOOLEAN -> FL_CodeNode.run_always',
       ],
       reason:
         'FL_CodeNode enters a synchronous loop when its 25ms dynamic-slot cleanup repeatedly removes the fixed use_file or run_always index',
       restore:
-        'advance or remove the current dynamic slot during cleanup and remove this entry when both pairs complete'
-    }
+        'advance or remove the current dynamic slot during cleanup and remove this entry when both pairs complete',
+    },
   ],
   roundtripLost: [
     {
@@ -165,11 +165,11 @@ export const connectivityExpectations: ConnectivityExpectations = {
         'AddTextPrefix.texts -> Vewd.folder',
         'AddTextPrefix.texts -> Vewd.filename_prefix',
         'AddTextPrefix.texts -> Vewd.selected_media',
-        'ADE_ValueScheduling.INT -> Vewd.max_frames'
+        'ADE_ValueScheduling.INT -> Vewd.max_frames',
       ],
       reason: 'Vewd rebuilds its dynamic inputs during configure',
       restore:
-        'preserve these four links during configure and remove this entry'
+        'preserve these four links during configure and remove this entry',
     },
     {
       id: 'vhs-select-latest-dynamic-reload',
@@ -178,23 +178,23 @@ export const connectivityExpectations: ConnectivityExpectations = {
         'VHS_SelectLatest.Filename -> AddTextPrefix.texts',
         'AddTextPrefix.texts -> VHS_SelectLatest.filename_prefix',
         'AddTextPrefix.texts -> VHS_SelectLatest.filename_postfix',
-        'VHS_SelectLatest.Filename -> AddLabel.font_color'
+        'VHS_SelectLatest.Filename -> AddLabel.font_color',
       ],
       reason: 'VHS_SelectLatest rebuilds its dynamic slots during configure',
       restore:
-        'preserve these four links during configure and remove this entry'
+        'preserve these four links during configure and remove this entry',
     },
     {
       id: 'advanced-controlnet-motion-link-reload',
       pack: 'comfyui-advanced-controlnet',
       pairs: [
-        'CompositorTools3.tools -> ACN_SparseCtrlLoaderAdvanced.use_motion'
+        'CompositorTools3.tools -> ACN_SparseCtrlLoaderAdvanced.use_motion',
       ],
       reason:
         'ACN_SparseCtrlLoaderAdvanced drops its optional motion link during configure',
       restore:
-        'preserve the use_motion link during configure and remove this entry'
-    }
+        'preserve the use_motion link during configure and remove this entry',
+    },
   ],
   // Packs too small to wire to themselves: the drag sweep needs a producer and
   // a consumer inside one pack, and these register one or two nodes. The count
@@ -204,6 +204,6 @@ export const connectivityExpectations: ConnectivityExpectations = {
     'comfyui-impact-subpack': 1,
     'comfyui-qwenmultiangle': 1,
     'comfyui-string-converter': 2,
-    'comfyui-workflow-prettier': 1
-  }
+    'comfyui-workflow-prettier': 1,
+  },
 }

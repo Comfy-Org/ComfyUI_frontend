@@ -17,8 +17,8 @@ describe(serializeRootGraph, () => {
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(TypeError),
       expect.objectContaining({
-        errorType: 'failure_serializing_open_on_cloud_graph'
-      })
+        errorType: 'failure_serializing_open_on_cloud_graph',
+      }),
     )
   })
 })

@@ -1,6 +1,6 @@
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access -- hidden color/file inputs have no role/label, queried by selector */
 import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -13,9 +13,9 @@ vi.mock<unknown>(
     default: {
       name: 'PopupSliderStub',
       props: ['tooltipText', 'modelValue'],
-      template: '<div data-testid="fov-popup-slider">{{ tooltipText }}</div>'
-    }
-  })
+      template: '<div data-testid="fov-popup-slider">{{ tooltipText }}</div>',
+    },
+  }),
 )
 
 const i18n = createI18n({
@@ -29,10 +29,10 @@ const i18n = createI18n({
         uploadBackgroundImage: 'Upload background image',
         panoramaMode: 'Panorama mode',
         removeBackgroundImage: 'Remove background image',
-        fov: 'FOV'
-      }
-    }
-  }
+        fov: 'FOV',
+      },
+    },
+  },
 })
 
 type RenderOpts = {
@@ -50,7 +50,7 @@ function renderComponent(opts: RenderOpts = {}) {
   const backgroundColor = ref<string>(opts.backgroundColor ?? '#000000')
   const backgroundImage = ref<string>(opts.backgroundImage ?? '')
   const backgroundRenderMode = ref<'tiled' | 'panorama'>(
-    opts.backgroundRenderMode ?? 'tiled'
+    opts.backgroundRenderMode ?? 'tiled',
   )
   const fov = ref<number>(opts.fov ?? 75)
 
@@ -70,7 +70,7 @@ function renderComponent(opts: RenderOpts = {}) {
       },
       backgroundRenderMode: backgroundRenderMode.value,
       'onUpdate:backgroundRenderMode': (
-        v: 'tiled' | 'panorama' | undefined
+        v: 'tiled' | 'panorama' | undefined,
       ) => {
         if (v) backgroundRenderMode.value = v
       },
@@ -79,11 +79,11 @@ function renderComponent(opts: RenderOpts = {}) {
         if (v !== undefined) fov.value = v
       },
       hdriActive: opts.hdriActive ?? false,
-      onUpdateBackgroundImage: opts.onUpdateBackgroundImage
+      onUpdateBackgroundImage: opts.onUpdateBackgroundImage,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return {
@@ -91,7 +91,7 @@ function renderComponent(opts: RenderOpts = {}) {
     showGrid,
     backgroundColor,
     backgroundRenderMode,
-    user: userEvent.setup()
+    user: userEvent.setup(),
   }
 }
 
@@ -111,10 +111,10 @@ describe('SceneControls', () => {
       renderComponent({ hdriActive: true, backgroundImage: '' })
 
       expect(
-        screen.queryByRole('button', { name: 'Background color' })
+        screen.queryByRole('button', { name: 'Background color' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Upload background image' })
+        screen.queryByRole('button', { name: 'Upload background image' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -124,10 +124,10 @@ describe('SceneControls', () => {
       renderComponent({ backgroundImage: '' })
 
       expect(
-        screen.getByRole('button', { name: 'Background color' })
+        screen.getByRole('button', { name: 'Background color' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Upload background image' })
+        screen.getByRole('button', { name: 'Upload background image' }),
       ).toBeInTheDocument()
     })
 
@@ -135,10 +135,10 @@ describe('SceneControls', () => {
       renderComponent({ backgroundImage: '' })
 
       expect(
-        screen.queryByRole('button', { name: 'Panorama mode' })
+        screen.queryByRole('button', { name: 'Panorama mode' }),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Remove background image' })
+        screen.queryByRole('button', { name: 'Remove background image' }),
       ).not.toBeInTheDocument()
       expect(screen.queryByTestId('fov-popup-slider')).not.toBeInTheDocument()
     })
@@ -146,11 +146,11 @@ describe('SceneControls', () => {
     it('updates backgroundColor v-model from the hidden color picker', async () => {
       const { backgroundColor, container } = renderComponent({
         backgroundImage: '',
-        backgroundColor: '#000000'
+        backgroundColor: '#000000',
       })
 
       const colorInput = container.querySelector(
-        'input[type="color"]'
+        'input[type="color"]',
       ) as HTMLInputElement
       colorInput.value = '#ff0000'
       colorInput.dispatchEvent(new Event('input', { bubbles: true }))
@@ -162,11 +162,11 @@ describe('SceneControls', () => {
       const onUpdateBackgroundImage = vi.fn()
       const { container } = renderComponent({
         backgroundImage: '',
-        onUpdateBackgroundImage
+        onUpdateBackgroundImage,
       })
 
       const fileInput = container.querySelector(
-        'input[type="file"]'
+        'input[type="file"]',
       ) as HTMLInputElement
       const file = new File(['data'], 'bg.png', { type: 'image/png' })
       Object.defineProperty(fileInput, 'files', { value: [file] })
@@ -181,17 +181,17 @@ describe('SceneControls', () => {
       renderComponent({ backgroundImage: 'bg.png' })
 
       expect(
-        screen.getByRole('button', { name: 'Panorama mode' })
+        screen.getByRole('button', { name: 'Panorama mode' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Remove background image' })
+        screen.getByRole('button', { name: 'Remove background image' }),
       ).toBeInTheDocument()
     })
 
     it('toggles backgroundRenderMode between tiled and panorama on the panorama button', async () => {
       const { user, backgroundRenderMode } = renderComponent({
         backgroundImage: 'bg.png',
-        backgroundRenderMode: 'tiled'
+        backgroundRenderMode: 'tiled',
       })
 
       await user.click(screen.getByRole('button', { name: 'Panorama mode' }))
@@ -201,7 +201,7 @@ describe('SceneControls', () => {
     it('hides the FOV PopupSlider in tiled mode', () => {
       renderComponent({
         backgroundImage: 'bg.png',
-        backgroundRenderMode: 'tiled'
+        backgroundRenderMode: 'tiled',
       })
 
       expect(screen.queryByTestId('fov-popup-slider')).not.toBeInTheDocument()
@@ -210,7 +210,7 @@ describe('SceneControls', () => {
     it('shows the FOV PopupSlider in panorama mode', () => {
       renderComponent({
         backgroundImage: 'bg.png',
-        backgroundRenderMode: 'panorama'
+        backgroundRenderMode: 'panorama',
       })
 
       expect(screen.getByTestId('fov-popup-slider')).toBeInTheDocument()
@@ -220,11 +220,11 @@ describe('SceneControls', () => {
       const onUpdateBackgroundImage = vi.fn()
       const { user } = renderComponent({
         backgroundImage: 'bg.png',
-        onUpdateBackgroundImage
+        onUpdateBackgroundImage,
       })
 
       await user.click(
-        screen.getByRole('button', { name: 'Remove background image' })
+        screen.getByRole('button', { name: 'Remove background image' }),
       )
 
       expect(onUpdateBackgroundImage).toHaveBeenCalledWith(null)

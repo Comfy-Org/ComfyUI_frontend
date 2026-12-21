@@ -1,11 +1,11 @@
+import { FOR_STORIES } from '@comfyorg/design-system/button.variants'
 import type {
   Meta,
   StoryObj,
-  ComponentPropsAndSlots
+  ComponentPropsAndSlots,
 } from '@storybook/vue3-vite'
 
 import Button from './Button.vue'
-import { FOR_STORIES } from '@comfyorg/design-system/button.variants'
 
 interface ButtonPropsAndStoryArgs extends ComponentPropsAndSlots<
   typeof Button
@@ -22,30 +22,30 @@ const meta: Meta<ButtonPropsAndStoryArgs> = {
     size: {
       control: { type: 'select' },
       options: sizes,
-      defaultValue: 'md'
+      defaultValue: 'md',
     },
     variant: {
       control: { type: 'select' },
       options: variants,
-      defaultValue: 'primary'
+      defaultValue: 'primary',
     },
     as: { defaultValue: 'button' },
     asChild: { defaultValue: false },
     default: {
       control: { type: 'text' },
-      defaultValue: 'Button'
+      defaultValue: 'Button',
     },
     icon: {
       control: { type: 'select' },
-      options: [undefined, 'left', 'right']
-    }
+      options: [undefined, 'left', 'right'],
+    },
   },
   args: {
     variant: 'secondary',
     size: 'md',
     default: 'Button',
-    icon: undefined
-  }
+    icon: undefined,
+  },
 }
 
 export default meta
@@ -62,8 +62,8 @@ export const SingleButton: Story = {
       <i v-if="args.icon === 'left'" class="icon-[lucide--settings]" />
       {{args.default}}
       <i v-if="args.icon === 'right'" class="icon-[lucide--settings]" />
-    </Button>`
-  })
+    </Button>`,
+  }),
 }
 
 function generateVariants() {
@@ -77,7 +77,7 @@ function generateVariants() {
               size.startsWith('icon')
                 ? `<i class="icon-[lucide--settings]" />`
                 : variant
-            }</Button>`
+            }</Button>`,
       )
     }
   }
@@ -93,6 +93,6 @@ export const AllVariants: Story = {
       ${generateVariants().join('\n')}
         
       </div>
-    `
-  })
+    `,
+  }),
 }

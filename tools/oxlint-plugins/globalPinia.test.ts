@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+
 import { RuleTester } from 'oxlint/plugins-dev'
 import { afterAll, describe, expect, it } from 'vitest'
 
@@ -16,74 +17,74 @@ writeFileSync(
   path.join(directory, 'src/store.ts'),
   `import { defineStore as define } from 'pinia'
 export const useExampleStore = define('example', () => ({}))
-export function helper() {}`
+export function helper() {}`,
 )
 writeFileSync(
   path.join(directory, 'src/namespaceStore.ts'),
   `import * as pinia from 'pinia'
-export const useOtherStore = pinia.defineStore('other', () => ({}))`
+export const useOtherStore = pinia.defineStore('other', () => ({}))`,
 )
 writeFileSync(
   path.join(directory, 'src/barrel.ts'),
-  `export { useExampleStore } from './store'`
+  `export { useExampleStore } from './store'`,
 )
 writeFileSync(
   path.join(directory, 'src/namespaceBarrel.ts'),
-  `export * as stores from './store'`
+  `export * as stores from './store'`,
 )
 writeFileSync(
   path.join(directory, 'src/layoutStore.ts'),
-  `export const layoutStore = new Map()`
+  `export const layoutStore = new Map()`,
 )
 writeFileSync(
   path.join(directory, 'src/notStore.ts'),
-  `const example = "defineStore('example', () => ({}))"`
+  `const example = "defineStore('example', () => ({}))"`,
 )
 writeFileSync(
   path.join(directory, 'src/types.ts'),
-  `export type { Store } from 'pinia'`
+  `export type { Store } from 'pinia'`,
 )
 writeFileSync(
   path.join(directory, 'src/inlineTypes.ts'),
   `export { type Store } from 'pinia'
-export function formatName() { return 'name' }`
+export function formatName() { return 'name' }`,
 )
 writeFileSync(
   path.join(directory, 'src/mixedExports.ts'),
-  `export { type Store, defineStore } from 'pinia'`
+  `export { type Store, defineStore } from 'pinia'`,
 )
 const cachedStore = path.join(directory, 'src/cachedStore.ts')
 writeFileSync(
   cachedStore,
   `import { defineStore } from 'pinia'
-export const useCachedStore = defineStore('cached', () => ({}))`
+export const useCachedStore = defineStore('cached', () => ({}))`,
 )
 writeFileSync(
   path.join(directory, 'src/cachedBarrel.ts'),
-  `export * from './cachedStore'`
+  `export * from './cachedStore'`,
 )
 const deletedStore = path.join(directory, 'src/deletedStore.ts')
 writeFileSync(
   deletedStore,
   `import { defineStore } from 'pinia'
-export const useDeletedStore = defineStore('deleted', () => ({}))`
+export const useDeletedStore = defineStore('deleted', () => ({}))`,
 )
 const createdStore = path.join(directory, 'src/createdStore.ts')
 const restoredStore = path.join(directory, 'src/restoredStore.ts')
 writeFileSync(
   path.join(directory, 'src/restoredBarrel.ts'),
-  `export * from './restoredStore'`
+  `export * from './restoredStore'`,
 )
 afterAll(() => rmSync(directory, { recursive: true, force: true }))
 
 const ruleTester = new RuleTester({
-  languageOptions: { parserOptions: { lang: 'ts' } }
+  languageOptions: { parserOptions: { lang: 'ts' } },
 })
 const filename = path.join(directory, 'src/example.test.ts')
 const invalid = (code: string, message: RegExp) => ({
   code,
   filename,
-  errors: [{ message }]
+  errors: [{ message }],
 })
 
 ruleTester.run('use-global-pinia', useGlobalPinia, {
@@ -93,56 +94,56 @@ const store = defineStore('fixture', () => ({}))(getActivePinia())`,
     {
       filename,
       code: `import { useExampleStore } from './store'
-vi.mocked(useExampleStore().save).mockResolvedValue()`
+vi.mocked(useExampleStore().save).mockResolvedValue()`,
     },
     {
       filename,
-      code: `vi.mock(import('./layoutStore'), () => ({}))`
+      code: `vi.mock(import('./layoutStore'), () => ({}))`,
     },
     {
       filename,
-      code: `vi.mock('./notStore', () => ({}))`
+      code: `vi.mock('./notStore', () => ({}))`,
     },
     {
       filename,
-      code: `vi.mock('./types', () => ({}))`
+      code: `vi.mock('./types', () => ({}))`,
     },
     {
       filename,
-      code: `vi.mock('./inlineTypes', () => ({ formatName: () => 'mock' }))`
+      code: `vi.mock('./inlineTypes', () => ({ formatName: () => 'mock' }))`,
     },
     {
       filename,
-      code: `function local(vi) { vi.mock('./store') }`
+      code: `function local(vi) { vi.mock('./store') }`,
     },
     {
       filename,
       code: `import * as stores from './store'
-vi.spyOn(stores, 'helper')`
+vi.spyOn(stores, 'helper')`,
     },
     `const pinia = { createPinia() {} }; pinia.createPinia()`,
-    `const example = "vi.mock('pinia')"`
+    `const example = "vi.mock('pinia')"`,
   ],
   invalid: [
     invalid(`import { createPinia } from 'pinia'`, /global testing Pinia/),
     invalid(
       `import { createTestingPinia as create } from '@pinia/testing'`,
-      /global testing Pinia/
+      /global testing Pinia/,
     ),
     invalid(
       `import * as pinia from 'pinia'; pinia['createPinia']()`,
-      /global testing Pinia/
+      /global testing Pinia/,
     ),
     invalid(
       `const { createTestingPinia } = await import('@pinia/testing')`,
-      /global testing Pinia/
+      /global testing Pinia/,
     ),
     invalid(`vi.mock('pinia')`, /Do not mock Pinia/),
     invalid(`vi.doMock(import('@pinia/testing'))`, /Do not mock Pinia/),
     invalid(`vi.mock(import('./store'), () => ({}))`, /Do not mock Pinia/),
     invalid(
       `vi.mock(import('@/platform/settings/settingStore'))`,
-      /Do not mock Pinia/
+      /Do not mock Pinia/,
     ),
     invalid(`vi.doMock('./namespaceStore', () => ({}))`, /Do not mock Pinia/),
     invalid(`vi.mock('./barrel', () => ({}))`, /Do not mock Pinia/),
@@ -151,54 +152,54 @@ vi.spyOn(stores, 'helper')`
     invalid(
       `import { vi as testDouble } from 'vitest'
 testDouble.mock('./store')`,
-      /Do not mock Pinia/
+      /Do not mock Pinia/,
     ),
     invalid(
       `import * as vitest from 'vitest'
 vitest.vi.doMock(import('./store'))`,
-      /Do not mock Pinia/
+      /Do not mock Pinia/,
     ),
     invalid(
       `import { vitest } from 'vitest'
 vitest.mock('pinia')`,
-      /Do not mock Pinia/
+      /Do not mock Pinia/,
     ),
     invalid(`vitest.mock('pinia')`, /Do not mock Pinia/),
     invalid(
       `import * as stores from './store'
 vi.spyOn(stores, 'useExampleStore')`,
-      /Do not mock Pinia/
+      /Do not mock Pinia/,
     ),
     invalid(
       `import { useExampleStore as useStore } from './store'
 vi.mocked(useStore).mockReturnValue({})`,
-      /Do not mock Pinia/
+      /Do not mock Pinia/,
     ),
     invalid(
       `import * as pinia from 'pinia'
 vi.spyOn(pinia, 'defineStore')`,
-      /Do not mock Pinia/
-    )
-  ]
+      /Do not mock Pinia/,
+    ),
+  ],
 })
 
 describe('failed module resolution freshness', { concurrent: false }, () => {
   ruleTester.run('caches a failed module resolution', useGlobalPinia, {
     valid: [{ filename, code: `vi.mock('./createdStore')` }],
-    invalid: []
+    invalid: [],
   })
 
   it('creates the unresolved module', () => {
     writeFileSync(
       createdStore,
       `import { defineStore } from 'pinia'
-export const useCreatedStore = defineStore('created', () => ({}))`
+export const useCreatedStore = defineStore('created', () => ({}))`,
     )
   })
 
   ruleTester.run('refreshes a failed module resolution', useGlobalPinia, {
     valid: [],
-    invalid: [invalid(`vi.mock('./createdStore')`, /Do not mock Pinia/)]
+    invalid: [invalid(`vi.mock('./createdStore')`, /Do not mock Pinia/)],
   })
 })
 
@@ -211,23 +212,23 @@ describe(
       useGlobalPinia,
       {
         valid: [{ filename, code: `vi.mock('./restoredBarrel')` }],
-        invalid: []
-      }
+        invalid: [],
+      },
     )
 
     it('restores the missing dependency', () => {
       writeFileSync(
         restoredStore,
         `import { defineStore } from 'pinia'
-export const useRestoredStore = defineStore('restored', () => ({}))`
+export const useRestoredStore = defineStore('restored', () => ({}))`,
       )
     })
 
     ruleTester.run('refreshes the unchanged barrel', useGlobalPinia, {
       valid: [],
-      invalid: [invalid(`vi.mock('./restoredBarrel')`, /Do not mock Pinia/)]
+      invalid: [invalid(`vi.mock('./restoredBarrel')`, /Do not mock Pinia/)],
     })
-  }
+  },
 )
 
 describe('module cache freshness', { concurrent: false }, () => {
@@ -235,8 +236,8 @@ describe('module cache freshness', { concurrent: false }, () => {
     valid: [],
     invalid: [
       invalid(`vi.mock('./cachedBarrel')`, /Do not mock Pinia/),
-      invalid(`vi.mock('./deletedStore')`, /Do not mock Pinia/)
-    ]
+      invalid(`vi.mock('./deletedStore')`, /Do not mock Pinia/),
+    ],
   })
 
   it('changes resolved modules', () => {
@@ -247,9 +248,9 @@ describe('module cache freshness', { concurrent: false }, () => {
   ruleTester.run('refreshes module caches', useGlobalPinia, {
     valid: [
       { filename, code: `vi.mock('./cachedBarrel')` },
-      { filename, code: `vi.mock('./deletedStore')` }
+      { filename, code: `vi.mock('./deletedStore')` },
     ],
-    invalid: []
+    invalid: [],
   })
 })
 
@@ -259,13 +260,13 @@ createPinia()
 vi.mock('pinia')`
   const testPaths = [
     path.join(directory, 'src/example.test.ts'),
-    path.join(directory, 'src/scripts/nested.test.ts')
+    path.join(directory, 'src/scripts/nested.test.ts'),
   ]
   const appPath = path.join(directory, 'src/example.ts')
   const helperPaths = [
     path.join(directory, 'src/__test__/testUtils.ts'),
     path.join(directory, 'src/__tests__/helpers.ts'),
-    path.join(directory, 'src/__fixtures__/fixture.ts')
+    path.join(directory, 'src/__fixtures__/fixture.ts'),
   ]
   for (const file of [...testPaths, appPath, ...helperPaths]) {
     mkdirSync(path.dirname(file), { recursive: true })
@@ -281,9 +282,9 @@ vi.mock('pinia')`
       path.resolve('.oxlintrc.json'),
       ...testPaths,
       appPath,
-      ...helperPaths
+      ...helperPaths,
     ],
-    { encoding: 'utf8', windowsHide: true }
+    { encoding: 'utf8', windowsHide: true },
   )
   expect(result.error).toBeUndefined()
   expect(result.status).toBe(1)

@@ -82,12 +82,12 @@ const surveyUrl = computed(() => {
 })
 
 const parsedSurveyUrl = computed(() =>
-  surveyUrl.value ? new URL(surveyUrl.value) : undefined
+  surveyUrl.value ? new URL(surveyUrl.value) : undefined,
 )
 const surveyOrigin = computed(() => parsedSurveyUrl.value?.origin)
 // filter(Boolean) tolerates a trailing slash in the configured URL.
 const surveyId = computed(() =>
-  parsedSurveyUrl.value?.pathname.split('/').filter(Boolean).pop()
+  parsedSurveyUrl.value?.pathname.split('/').filter(Boolean).pop(),
 )
 
 const status = ref<'loading' | 'ready' | 'error'>('loading')
@@ -98,7 +98,7 @@ const { start: startLoadTimeout, stop: stopLoadTimeout } = useTimeoutFn(
     if (status.value === 'loading') status.value = 'error'
   },
   SURVEY_LOAD_TIMEOUT_MS,
-  { immediate: false }
+  { immediate: false },
 )
 
 // Re-derive load state whenever the survey URL changes — e.g. cloud config or
@@ -115,7 +115,7 @@ watch(
     status.value = 'loading'
     startLoadTimeout()
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 const onIframeLoad = () => {

@@ -5,31 +5,32 @@ import {
   expect,
   expectTypeOf,
   it,
-  vi
+  vi,
 } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
-import { sessionBillingScopeSource } from './billingScope'
+
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
 import type { CapabilitiesReader } from './capabilities'
 import { driveEmbeddedChallenge } from './challengeDriver'
 import type { CreditsReader } from './credits'
 import {
   createBillingOperationLifecycle,
-  operationRoute
+  operationRoute,
 } from './operationLifecycle'
 import { OPERATION_POLL_BUDGET, OPERATION_POLL_TIMING } from './operationPolicy'
 import type { BillingOpStatus } from './operationState'
 import type {
   BillingStatusData,
   BillingStatusReader,
-  BillingStatusSnapshot
+  BillingStatusSnapshot,
 } from './status'
 import type { SubscriptionPreview } from './subscriptionCommands'
 import {
@@ -39,7 +40,7 @@ import {
   RESUBSCRIBE_ROUTE,
   SUBSCRIBE_ROUTE,
   cancelOperationRoute,
-  createBillingCommands
+  createBillingCommands,
 } from './subscriptionCommands'
 
 const NOW = 1_000_000
@@ -48,7 +49,7 @@ const PLAN = { plan_slug: 'pro-monthly' }
 const SERVER_TEXT = 'Stripe: card_declined (do_not_honor) for cus_123'
 
 function credential(
-  overrides: Partial<AccountCredential> = {}
+  overrides: Partial<AccountCredential> = {},
 ): AccountCredential {
   return {
     token: 'workspace-jwt',
@@ -57,7 +58,7 @@ function credential(
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
     permissions: ['workspace:read'],
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -65,7 +66,7 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   return {
     phase: 'authenticated',
     user: { uid: session.uid, getIdToken: async () => 'id-token' },
-    session
+    session,
   }
 }
 
@@ -77,14 +78,14 @@ function fakeSession() {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
     moveTo(next: SessionSnapshot) {
       snapshot = next
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -96,32 +97,32 @@ const BASE_STATUS: BillingStatusData = {
   occupied_seats: 1,
   ended_at: null,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 const FREE: Partial<BillingStatusData> = { subscription_tier: 'FREE' }
 const PRO_ACTIVE: Partial<BillingStatusData> = {
   is_active: true,
   subscription_tier: 'PRO',
-  subscription_status: 'active'
+  subscription_status: 'active',
 }
 const PRO_CANCELED: Partial<BillingStatusData> = {
   is_active: true,
   subscription_tier: 'PRO',
   subscription_status: 'canceled',
-  cancel_at: '2026-10-01T00:00:00.000Z'
+  cancel_at: '2026-10-01T00:00:00.000Z',
 }
 
 function statusSnapshot(
-  overrides: Partial<BillingStatusData>
+  overrides: Partial<BillingStatusData>,
 ): BillingResult<BillingStatusSnapshot> {
   return {
     status: 'ok',
     value: {
       status: { ...BASE_STATUS, ...overrides },
       scope: SCOPE,
-      readAt: NOW
-    }
+      readAt: NOW,
+    },
   }
 }
 
@@ -131,14 +132,14 @@ function fakeStatusReader(initial: BillingResult<BillingStatusSnapshot>) {
   const reader: BillingStatusReader = {
     read,
     getSnapshot: () => undefined,
-    dispose: () => {}
+    dispose: () => {},
   }
   return {
     reader,
     read,
     answer(next: BillingResult<BillingStatusSnapshot>) {
       answer = next
-    }
+    },
   }
 }
 
@@ -147,18 +148,18 @@ function opStatus(overrides: Partial<BillingOpStatus> = {}): BillingOpStatus {
     id: 'op-1',
     status: 'pending',
     started_at: '2026-09-14T00:00:00.000Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 function http(
   httpStatus: number,
   body: unknown = {},
-  extra: Pick<BillingHttpResponse, 'authenticationRetrySkipped'> = {}
+  extra: Pick<BillingHttpResponse, 'authenticationRetrySkipped'> = {},
 ): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus, body, header: () => null, ...extra }
+    value: { httpStatus, body, header: () => null, ...extra },
   }
 }
 
@@ -197,23 +198,23 @@ function harness(options: {
     transport,
     scopeSource: session.scopeSource,
     statusReader: status.reader,
-    embeddedCheckoutAvailable: () => options.embedded === true
+    embeddedCheckoutAvailable: () => options.embedded === true,
   })
   const invalidate = vi.fn()
   const capabilities: CapabilitiesReader = {
     read: vi.fn(),
     getSnapshot: () => undefined,
     invalidate,
-    dispose: () => {}
+    dispose: () => {},
   }
   const readCredits = vi.fn(async (): Promise<BillingResult<never>> => ({
     status: 'error',
-    code: 'REQUEST_FAILED'
+    code: 'REQUEST_FAILED',
   }))
   const credits: CreditsReader = {
     read: readCredits,
     getSnapshot: () => undefined,
-    dispose: () => {}
+    dispose: () => {},
   }
   const keys = ['key-1', 'key-2', 'key-3']
   const commands = createBillingCommands({
@@ -222,7 +223,7 @@ function harness(options: {
     statusReader: status.reader,
     capabilities,
     credits,
-    idempotencyKey: () => keys.shift() ?? 'key-n'
+    idempotencyKey: () => keys.shift() ?? 'key-n',
   })
   const posts = () => calls.filter((call) => call.method === 'POST')
   return {
@@ -233,7 +234,7 @@ function harness(options: {
     calls,
     posts,
     invalidate,
-    readCredits
+    readCredits,
   }
 }
 
@@ -248,7 +249,7 @@ const POST_CANCEL_OP = `POST ${cancelOperationRoute('op-1')}`
 const subscribed = http(200, { billing_op_id: 'op-1', status: 'subscribed' })
 const pendingPayment = http(200, {
   billing_op_id: 'op-1',
-  status: 'pending_payment'
+  status: 'pending_payment',
 })
 const settledOk = [http(200, opStatus({ status: 'succeeded' }))]
 
@@ -264,21 +265,21 @@ describe('createBillingCommands', () => {
     it('FREE: subscribe issues the checkout and settles the operation', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk }
+        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk },
       })
 
       const result = await h.commands.subscribe(PLAN)
 
       expect(result).toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded', operation: { id: 'op-1' } }
+        value: { phase: 'succeeded', operation: { id: 'op-1' } },
       })
       expect(h.posts()).toEqual([
         expect.objectContaining({
           route: SUBSCRIBE_ROUTE,
           body: { plan_slug: 'pro-monthly', idempotency_key: 'key-1' },
-          idempotencyKey: 'key-1'
-        })
+          idempotencyKey: 'key-1',
+        }),
       ])
       expect(h.invalidate).toHaveBeenCalledOnce()
       expect(h.readCredits).toHaveBeenCalledOnce()
@@ -288,15 +289,15 @@ describe('createBillingCommands', () => {
       const h = harness({
         status: FREE,
         script: {
-          [POST_RESUBSCRIBE]: [serverError(400, 'NO_ACTIVE_SUBSCRIPTION')]
-        }
+          [POST_RESUBSCRIBE]: [serverError(400, 'NO_ACTIVE_SUBSCRIPTION')],
+        },
       })
 
       const result = await h.commands.resubscribe()
 
       expect(result).toEqual({
         status: 'error',
-        code: 'NO_ACTIVE_SUBSCRIPTION'
+        code: 'NO_ACTIVE_SUBSCRIPTION',
       })
       expect(h.invalidate).not.toHaveBeenCalled()
     })
@@ -304,12 +305,12 @@ describe('createBillingCommands', () => {
     it('FREE: cancel surfaces NO_ACTIVE_SUBSCRIPTION as a coded error', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_CANCEL]: [serverError(400, 'NO_ACTIVE_SUBSCRIPTION')] }
+        script: { [POST_CANCEL]: [serverError(400, 'NO_ACTIVE_SUBSCRIPTION')] },
       })
 
       await expect(h.commands.cancelSubscription()).resolves.toEqual({
         status: 'error',
-        code: 'NO_ACTIVE_SUBSCRIPTION'
+        code: 'NO_ACTIVE_SUBSCRIPTION',
       })
       expect(h.lifecycle.getSnapshot()).toEqual([])
     })
@@ -320,22 +321,22 @@ describe('createBillingCommands', () => {
           name: 'cancel',
           route: POST_CANCEL,
           run: (h: ReturnType<typeof harness>) =>
-            h.commands.cancelSubscription()
+            h.commands.cancelSubscription(),
         },
         {
           name: 'resubscribe',
           route: POST_RESUBSCRIBE,
-          run: (h: ReturnType<typeof harness>) => h.commands.resubscribe()
+          run: (h: ReturnType<typeof harness>) => h.commands.resubscribe(),
         },
         {
           name: 'subscribe',
           route: POST_SUBSCRIBE,
-          run: (h: ReturnType<typeof harness>) => h.commands.subscribe(PLAN)
-        }
+          run: (h: ReturnType<typeof harness>) => h.commands.subscribe(PLAN),
+        },
       ].flatMap((command) => [
         { ...command, httpStatus: 400, expected: 'OPERATION_ALREADY_PENDING' },
-        { ...command, httpStatus: 503, expected: 'REQUEST_FAILED' }
-      ])
+        { ...command, httpStatus: 503, expected: 'REQUEST_FAILED' },
+      ]),
     )(
       'PRO active: $name answered $httpStatus SUBSCRIPTION_CHANGE_IN_PROGRESS is $expected',
       async ({ route, run, httpStatus, expected }) => {
@@ -343,36 +344,36 @@ describe('createBillingCommands', () => {
           status: PRO_ACTIVE,
           script: {
             [route]: [
-              serverError(httpStatus, 'SUBSCRIPTION_CHANGE_IN_PROGRESS')
-            ]
-          }
+              serverError(httpStatus, 'SUBSCRIPTION_CHANGE_IN_PROGRESS'),
+            ],
+          },
         })
 
         await expect(run(h)).resolves.toMatchObject({
           status: 'error',
-          code: expected
+          code: expected,
         })
         expect(h.invalidate).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('PRO active: subscribe issues the plan change the server has to price', async () => {
       const h = harness({
         status: PRO_ACTIVE,
-        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk }
+        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk },
       })
 
       const result = await h.commands.subscribe({ plan_slug: 'pro-yearly' })
 
       expect(result).toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded', operation: { id: 'op-1' } }
+        value: { phase: 'succeeded', operation: { id: 'op-1' } },
       })
       expect(h.posts()).toEqual([
         expect.objectContaining({
           route: SUBSCRIBE_ROUTE,
-          body: { plan_slug: 'pro-yearly', idempotency_key: 'key-1' }
-        })
+          body: { plan_slug: 'pro-yearly', idempotency_key: 'key-1' },
+        }),
       ])
       expect(h.invalidate).toHaveBeenCalledOnce()
     })
@@ -381,8 +382,8 @@ describe('createBillingCommands', () => {
       const h = harness({
         status: PRO_ACTIVE,
         script: {
-          [POST_SUBSCRIBE]: [serverError(409, 'TRANSITION_NOT_ALLOWED')]
-        }
+          [POST_SUBSCRIBE]: [serverError(409, 'TRANSITION_NOT_ALLOWED')],
+        },
       })
 
       const result = await h.commands.subscribe(PLAN)
@@ -390,7 +391,7 @@ describe('createBillingCommands', () => {
       expect(result).toMatchObject({
         status: 'error',
         serverCode: 'TRANSITION_NOT_ALLOWED',
-        httpStatus: 409
+        httpStatus: 409,
       })
       expect(h.posts().map((call) => call.route)).toEqual([SUBSCRIBE_ROUTE])
     })
@@ -400,9 +401,9 @@ describe('createBillingCommands', () => {
         status: PRO_ACTIVE,
         script: {
           [POST_RESUBSCRIBE]: [
-            serverError(400, 'NOT_SCHEDULED_FOR_CANCELLATION')
-          ]
-        }
+            serverError(400, 'NOT_SCHEDULED_FOR_CANCELLATION'),
+          ],
+        },
       })
 
       const result = await h.commands.resubscribe()
@@ -421,22 +422,25 @@ describe('createBillingCommands', () => {
           [POST_CANCEL]: [
             http(200, {
               billing_op_id: 'op-1',
-              cancel_at: '2026-10-01T00:00:00.000Z'
-            })
+              cancel_at: '2026-10-01T00:00:00.000Z',
+            }),
           ],
-          [GET_OP]: settledOk
-        }
+          [GET_OP]: settledOk,
+        },
       })
 
       const result = await h.commands.cancelSubscription()
 
       expect(result).toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded', operation: { id: 'op-1', kind: 'cancel' } }
+        value: {
+          phase: 'succeeded',
+          operation: { id: 'op-1', kind: 'cancel' },
+        },
       })
       expect(h.posts()[0]).toMatchObject({
         body: { idempotency_key: 'key-1' },
-        idempotencyKey: 'key-1'
+        idempotencyKey: 'key-1',
       })
       expect(h.status.read).toHaveBeenCalledTimes(2)
       expect(h.invalidate).toHaveBeenCalledOnce()
@@ -445,17 +449,17 @@ describe('createBillingCommands', () => {
     it('PRO canceled: subscribe carries the requested plan to the subscribe route', async () => {
       const h = harness({
         status: PRO_CANCELED,
-        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk }
+        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk },
       })
 
       const result = await h.commands.subscribe({
         plan_slug: 'pro-yearly',
-        confirm_reactivation: true
+        confirm_reactivation: true,
       })
 
       expect(result).toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded', operation: { id: 'op-1' } }
+        value: { phase: 'succeeded', operation: { id: 'op-1' } },
       })
       expect(h.posts()).toEqual([
         expect.objectContaining({
@@ -463,9 +467,9 @@ describe('createBillingCommands', () => {
           body: {
             plan_slug: 'pro-yearly',
             confirm_reactivation: true,
-            idempotency_key: 'key-1'
-          }
-        })
+            idempotency_key: 'key-1',
+          },
+        }),
       ])
     })
 
@@ -474,16 +478,16 @@ describe('createBillingCommands', () => {
         status: PRO_CANCELED,
         script: {
           [POST_SUBSCRIBE]: [
-            serverError(409, 'REACTIVATION_CONFIRMATION_REQUIRED')
-          ]
-        }
+            serverError(409, 'REACTIVATION_CONFIRMATION_REQUIRED'),
+          ],
+        },
       })
 
       const result = await h.commands.subscribe(PLAN)
 
       expect(result).toEqual({
         status: 'error',
-        code: 'REACTIVATION_CONFIRMATION_REQUIRED'
+        code: 'REACTIVATION_CONFIRMATION_REQUIRED',
       })
       expect(h.posts().map((call) => call.route)).toEqual([SUBSCRIBE_ROUTE])
     })
@@ -496,11 +500,11 @@ describe('createBillingCommands', () => {
             http(200, {
               billing_op_id: 'op-1',
               status: 'pending',
-              message: SERVER_TEXT
-            })
+              message: SERVER_TEXT,
+            }),
           ],
-          [GET_OP]: [http(200, opStatus()), ...settledOk]
-        }
+          [GET_OP]: [http(200, opStatus()), ...settledOk],
+        },
       })
 
       const result = h.commands.resubscribe()
@@ -511,7 +515,7 @@ describe('createBillingCommands', () => {
       const settled = await result
       expect(settled).toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded' }
+        value: { phase: 'succeeded' },
       })
       expect(JSON.stringify(settled)).not.toContain('Stripe')
     })
@@ -519,7 +523,7 @@ describe('createBillingCommands', () => {
     it('PRO canceled: cancel already holds and re-reads status', async () => {
       const h = harness({
         status: PRO_CANCELED,
-        script: { [POST_CANCEL]: [serverError(409, 'ALREADY_CANCELED')] }
+        script: { [POST_CANCEL]: [serverError(409, 'ALREADY_CANCELED')] },
       })
 
       const result = await h.commands.cancelSubscription()
@@ -532,7 +536,7 @@ describe('createBillingCommands', () => {
     it.for([
       { name: 'FREE', status: FREE },
       { name: 'PRO active', status: PRO_ACTIVE },
-      { name: 'PRO canceled', status: PRO_CANCELED }
+      { name: 'PRO canceled', status: PRO_CANCELED },
     ])(
       '$name: the payment portal returns the server URL for the host to open',
       async ({ status }) => {
@@ -540,42 +544,42 @@ describe('createBillingCommands', () => {
           status,
           script: {
             [POST_PORTAL]: [
-              http(200, { url: 'https://billing.example/portal' })
-            ]
-          }
+              http(200, { url: 'https://billing.example/portal' }),
+            ],
+          },
         })
 
         const result = await h.commands.openPaymentPortal({
-          returnUrl: 'https://app.example/return'
+          returnUrl: 'https://app.example/return',
         })
 
         expect(result).toEqual({
           status: 'ok',
-          value: { url: 'https://billing.example/portal' }
+          value: { url: 'https://billing.example/portal' },
         })
         expect(h.posts()).toEqual([
           expect.objectContaining({
             route: PAYMENT_PORTAL_ROUTE,
-            body: { return_url: 'https://app.example/return' }
-          })
+            body: { return_url: 'https://app.example/return' },
+          }),
         ])
         expect(h.posts()[0]?.idempotencyKey).toBeUndefined()
         expect(h.invalidate).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('reports a 401 the transport could not replay as transient, not as a denial', async () => {
       const h = harness({
         status: PRO_ACTIVE,
         script: {
-          [POST_PORTAL]: [http(401, {}, { authenticationRetrySkipped: true })]
-        }
+          [POST_PORTAL]: [http(401, {}, { authenticationRetrySkipped: true })],
+        },
       })
 
       await expect(h.commands.openPaymentPortal({})).resolves.toEqual({
         status: 'error',
         code: 'REQUEST_FAILED',
-        httpStatus: 401
+        httpStatus: 401,
       })
     })
 
@@ -583,14 +587,14 @@ describe('createBillingCommands', () => {
       const h = harness({
         status: PRO_ACTIVE,
         script: {
-          [POST_PORTAL]: [http(200, { url: 'javascript:alert(1)' })]
-        }
+          [POST_PORTAL]: [http(200, { url: 'javascript:alert(1)' })],
+        },
       })
 
       await expect(h.commands.openPaymentPortal({})).resolves.toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
     })
   })
@@ -603,10 +607,10 @@ describe('createBillingCommands', () => {
       seat_summary: {
         seat_count: 1,
         total_cost_cents: 2000,
-        total_credits_cents: 2000
+        total_credits_cents: 2000,
       },
       slug: 'pro-monthly',
-      tier: 'PRO'
+      tier: 'PRO',
     }
     const QUOTE_BODY = {
       allowed: true,
@@ -617,7 +621,7 @@ describe('createBillingCommands', () => {
       effective_at: '2026-09-15T00:00:00.000Z',
       is_immediate: true,
       new_plan: PREVIEW_PLAN,
-      transition_type: 'upgrade'
+      transition_type: 'upgrade',
     }
     const quote = http(200, QUOTE_BODY)
 
@@ -628,7 +632,7 @@ describe('createBillingCommands', () => {
         planSlug: 'pro-monthly',
         promotionCode: 'LAUNCH',
         teamCreditStopId: 'stop-1',
-        checkoutAttemptId: 'attempt-1'
+        checkoutAttemptId: 'attempt-1',
       })
 
       expect(result).toMatchObject({
@@ -637,8 +641,8 @@ describe('createBillingCommands', () => {
           allowed: true,
           cost_today_cents: 1500,
           new_plan: { slug: 'pro-monthly', price_cents: 2000 },
-          transition_type: 'upgrade'
-        }
+          transition_type: 'upgrade',
+        },
       })
       expect(h.posts()).toEqual([
         expect.objectContaining({
@@ -647,11 +651,49 @@ describe('createBillingCommands', () => {
             plan_slug: 'pro-monthly',
             promotion_code: 'LAUNCH',
             team_credit_stop_id: 'stop-1',
-            checkout_attempt_id: 'attempt-1'
-          }
-        })
+            checkout_attempt_id: 'attempt-1',
+          },
+        }),
       ])
       expect(h.posts()[0]?.idempotencyKey).toBeUndefined()
+    })
+
+    it('quotes Standard by plan and address and keeps the tax and total from Cloud', async () => {
+      const billingAddress = {
+        line1: '123 Market Street',
+        city: 'San Francisco',
+        state: 'CA',
+        postal_code: '94105',
+        country: 'US',
+      }
+      const taxed = http(200, {
+        ...QUOTE_BODY,
+        transition_type: 'new_subscription',
+        new_plan: {
+          ...PREVIEW_PLAN,
+          slug: 'standard-monthly',
+          tier: 'STANDARD',
+        },
+        cost_today_cents: 2173,
+        automatic_tax: true,
+        tax_cents: 173,
+        amount_due_cents: 2173,
+      })
+      const h = harness({ status: FREE, script: { [POST_PREVIEW]: [taxed] } })
+
+      const result = await h.commands.previewSubscribe({
+        planSlug: 'standard-monthly',
+        billingAddress,
+      })
+
+      expect(h.posts()[0]?.body).toEqual({
+        plan_slug: 'standard-monthly',
+        billing_address: billingAddress,
+      })
+      expect(result).toMatchObject({
+        status: 'ok',
+        value: { automatic_tax: true, tax_cents: 173, amount_due_cents: 2173 },
+      })
     })
 
     it("keeps the server's credit counts, which converting the cents can miss by one", async () => {
@@ -660,17 +702,17 @@ describe('createBillingCommands', () => {
         credits_today_cents: 1991,
         credits_next_period_cents: 1991,
         credits_today: 4200,
-        credits_next_period: 4200
+        credits_next_period: 4200,
       })
       const h = harness({ status: FREE, script: { [POST_PREVIEW]: [granted] } })
 
       const result = await h.commands.previewSubscribe({
-        planSlug: 'pro-monthly'
+        planSlug: 'pro-monthly',
       })
 
       expect(result).toMatchObject({
         status: 'ok',
-        value: { credits_today: 4200, credits_next_period: 4200 }
+        value: { credits_today: 4200, credits_next_period: 4200 },
       })
     })
 
@@ -678,21 +720,21 @@ describe('createBillingCommands', () => {
       ['a fraction of a credit', 'credits_today', 4200.5],
       ['a fraction of a credit', 'credits_next_period', 4200.5],
       ['a negative count', 'credits_today', -1],
-      ['a negative count', 'credits_next_period', -1]
+      ['a negative count', 'credits_next_period', -1],
     ] as const)('refuses %s at %s', async ([, field, count]) => {
       const h = harness({
         status: FREE,
         script: {
-          [POST_PREVIEW]: [http(200, { ...QUOTE_BODY, [field]: count })]
-        }
+          [POST_PREVIEW]: [http(200, { ...QUOTE_BODY, [field]: count })],
+        },
       })
 
       await expect(
-        h.commands.previewSubscribe({ planSlug: 'pro-monthly' })
+        h.commands.previewSubscribe({ planSlug: 'pro-monthly' }),
       ).resolves.toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
     })
 
@@ -704,20 +746,20 @@ describe('createBillingCommands', () => {
             amount_off_cents: 500,
             code: 'LAUNCH',
             kind: 'promotion',
-            name: 'Launch offer'
+            name: 'Launch offer',
           },
-          { code: 'pro-annual-bundle', kind: 'plan' }
+          { code: 'pro-annual-bundle', kind: 'plan' },
         ],
-        promotion_code: 'LAUNCH'
+        promotion_code: 'LAUNCH',
       })
       const h = harness({
         status: FREE,
-        script: { [POST_PREVIEW]: [discounted] }
+        script: { [POST_PREVIEW]: [discounted] },
       })
 
       const result = await h.commands.previewSubscribe({
         planSlug: 'pro-monthly',
-        promotionCode: 'LAUNCH'
+        promotionCode: 'LAUNCH',
       })
 
       expect(result).toEqual({
@@ -728,12 +770,12 @@ describe('createBillingCommands', () => {
               amount_off_cents: 500,
               code: 'LAUNCH',
               kind: 'promotion',
-              name: 'Launch offer'
+              name: 'Launch offer',
             },
-            { code: 'pro-annual-bundle', kind: 'plan' }
+            { code: 'pro-annual-bundle', kind: 'plan' },
           ],
-          promotion_code: 'LAUNCH'
-        })
+          promotion_code: 'LAUNCH',
+        }),
       })
     })
 
@@ -749,17 +791,17 @@ describe('createBillingCommands', () => {
             code: 'LAUNCH',
             kind: 'promotion',
             duration: 'repeating',
-            duration_in_months: 3
-          }
-        ]
+            duration_in_months: 3,
+          },
+        ],
       })
       const h = harness({
         status: FREE,
-        script: { [POST_PREVIEW]: [itemized] }
+        script: { [POST_PREVIEW]: [itemized] },
       })
 
       const result = await h.commands.previewSubscribe({
-        planSlug: 'pro-monthly'
+        planSlug: 'pro-monthly',
       })
 
       expect(result).toEqual({
@@ -774,10 +816,10 @@ describe('createBillingCommands', () => {
               code: 'LAUNCH',
               kind: 'promotion',
               duration: 'repeating',
-              duration_in_months: 3
-            }
-          ]
-        })
+              duration_in_months: 3,
+            },
+          ],
+        }),
       })
     })
 
@@ -807,58 +849,58 @@ describe('createBillingCommands', () => {
         name: 'a 401 the transport could not replay is transient',
         answer: http(401, {}, { authenticationRetrySkipped: true }),
         httpStatus: 401,
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       },
       {
         name: 'a 401 it did replay is a denial',
         answer: http(401),
         httpStatus: 401,
-        code: 'ACCESS_DENIED'
+        code: 'ACCESS_DENIED',
       },
       {
         name: 'a 403 is a denial',
         answer: http(403),
         httpStatus: 403,
-        code: 'ACCESS_DENIED'
+        code: 'ACCESS_DENIED',
       },
       {
         name: 'a 404 is not found',
         answer: http(404),
         httpStatus: 404,
-        code: 'NOT_FOUND'
+        code: 'NOT_FOUND',
       },
       {
         name: 'a 409 is a conflict',
         answer: http(409),
         httpStatus: 409,
-        code: 'CONFLICT'
+        code: 'CONFLICT',
       },
       {
         name: 'a 5xx is transient',
         answer: http(500),
         httpStatus: 500,
-        code: 'REQUEST_FAILED'
-      }
+        code: 'REQUEST_FAILED',
+      },
     ])('$name', async ({ answer, httpStatus, code }) => {
       const h = harness({ status: FREE, script: { [POST_PREVIEW]: [answer] } })
 
       await expect(
-        h.commands.previewSubscribe({ planSlug: 'pro-monthly' })
+        h.commands.previewSubscribe({ planSlug: 'pro-monthly' }),
       ).resolves.toEqual({ status: 'error', code, httpStatus })
     })
 
     it('reports a 2xx outside the generated contract as MALFORMED_RESPONSE', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_PREVIEW]: [http(200, { allowed: true })] }
+        script: { [POST_PREVIEW]: [http(200, { allowed: true })] },
       })
 
       await expect(
-        h.commands.previewSubscribe({ planSlug: 'pro-monthly' })
+        h.commands.previewSubscribe({ planSlug: 'pro-monthly' }),
       ).resolves.toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
     })
 
@@ -870,9 +912,10 @@ describe('createBillingCommands', () => {
       'credits_today_cents',
       'renewal_amount_cents',
       'subtotal_cents',
+      'tax_cents',
       'balance_applied_cents',
       'proration_remaining_cents',
-      'proration_unused_cents'
+      'proration_unused_cents',
     ] as const satisfies readonly (keyof SubscriptionPreview)[]
 
     const PLAN_CENT_FIELDS = [
@@ -880,19 +923,19 @@ describe('createBillingCommands', () => {
       'price_cents',
       'list_price_cents',
       'monthly_list_price_cents',
-      'monthly_price_cents'
+      'monthly_price_cents',
     ] as const satisfies readonly (keyof SubscriptionPreview['new_plan'])[]
 
     const SEAT_CENT_FIELDS = [
       'total_cost_cents',
-      'total_credits_cents'
+      'total_credits_cents',
     ] as const satisfies readonly (keyof SubscriptionPreview['new_plan']['seat_summary'])[]
 
     type PreviewDiscount = NonNullable<SubscriptionPreview['discounts']>[number]
 
     const DISCOUNT_CENT_FIELDS = [
       'amount_off_cents',
-      'duration_in_months'
+      'duration_in_months',
     ] as const satisfies readonly (keyof PreviewDiscount)[]
 
     // Compile-time pins: an amount a regen adds fails the package typecheck
@@ -916,38 +959,38 @@ describe('createBillingCommands', () => {
     const rejectsQuote = async (patch: object) => {
       const h = harness({
         status: FREE,
-        script: { [POST_PREVIEW]: [http(200, { ...QUOTE_BODY, ...patch })] }
+        script: { [POST_PREVIEW]: [http(200, { ...QUOTE_BODY, ...patch })] },
       })
 
       await expect(
-        h.commands.previewSubscribe({ planSlug: 'pro-monthly' })
+        h.commands.previewSubscribe({ planSlug: 'pro-monthly' }),
       ).resolves.toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
     }
 
     const FRACTION_OF_A_CENT = 1500.5
 
     it.for(QUOTE_CENT_FIELDS)('refuses a fraction of a cent at %s', (field) =>
-      rejectsQuote({ [field]: FRACTION_OF_A_CENT })
+      rejectsQuote({ [field]: FRACTION_OF_A_CENT }),
     )
 
     it.for(PLAN_CENT_FIELDS)(
       'refuses a fraction of a cent at new_plan.%s',
       (field) =>
         rejectsQuote({
-          new_plan: { ...PREVIEW_PLAN, [field]: FRACTION_OF_A_CENT }
-        })
+          new_plan: { ...PREVIEW_PLAN, [field]: FRACTION_OF_A_CENT },
+        }),
     )
 
     it.for(PLAN_CENT_FIELDS)(
       'refuses a fraction of a cent at current_plan.%s',
       (field) =>
         rejectsQuote({
-          current_plan: { ...PREVIEW_PLAN, [field]: FRACTION_OF_A_CENT }
-        })
+          current_plan: { ...PREVIEW_PLAN, [field]: FRACTION_OF_A_CENT },
+        }),
     )
 
     it.for(SEAT_CENT_FIELDS)(
@@ -958,10 +1001,10 @@ describe('createBillingCommands', () => {
             ...PREVIEW_PLAN,
             seat_summary: {
               ...PREVIEW_PLAN.seat_summary,
-              [field]: FRACTION_OF_A_CENT
-            }
-          }
-        })
+              [field]: FRACTION_OF_A_CENT,
+            },
+          },
+        }),
     )
 
     it.for(DISCOUNT_CENT_FIELDS)(
@@ -973,17 +1016,17 @@ describe('createBillingCommands', () => {
               code: 'LAUNCH',
               kind: 'promotion',
               name: 'Launch offer',
-              [field]: FRACTION_OF_A_CENT
-            }
-          ]
-        })
+              [field]: FRACTION_OF_A_CENT,
+            },
+          ],
+        }),
     )
 
     it.for([
       ['past the safe integers', Number.MAX_SAFE_INTEGER + 2],
-      ['with no finite value at all', Number.POSITIVE_INFINITY]
+      ['with no finite value at all', Number.POSITIVE_INFINITY],
     ] as const)('refuses an amount %s', ([, cents]) =>
-      rejectsQuote({ cost_today_cents: cents })
+      rejectsQuote({ cost_today_cents: cents }),
     )
 
     it('forwards the caller signal and timeout, releasing an abandoned read as transient', async () => {
@@ -991,20 +1034,20 @@ describe('createBillingCommands', () => {
       const h = harness({
         status: FREE,
         script: {
-          [POST_PREVIEW]: [{ status: 'error', code: 'REQUEST_FAILED' }]
-        }
+          [POST_PREVIEW]: [{ status: 'error', code: 'REQUEST_FAILED' }],
+        },
       })
       controller.abort()
 
       await expect(
         h.commands.previewSubscribe(
           { planSlug: 'pro-monthly' },
-          { signal: controller.signal, timeoutMs: 5_000 }
-        )
+          { signal: controller.signal, timeoutMs: 5_000 },
+        ),
       ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
       expect(h.posts()[0]).toMatchObject({
         signal: controller.signal,
-        timeoutMs: 5_000
+        timeoutMs: 5_000,
       })
     })
   })
@@ -1013,38 +1056,38 @@ describe('createBillingCommands', () => {
     it('sends the saved payment method alone and drops an empty confirmation token', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk }
+        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk },
       })
 
       await h.commands.subscribe({
         ...PLAN,
         saved_payment_method_id: 'pm_123',
-        confirmation_token: ''
+        confirmation_token: '',
       })
 
       expect(h.posts()[0]?.body).toEqual({
         plan_slug: 'pro-monthly',
         saved_payment_method_id: 'pm_123',
-        idempotency_key: 'key-1'
+        idempotency_key: 'key-1',
       })
     })
 
     it('sends the confirmation token alone and drops an empty saved payment method', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk }
+        script: { [POST_SUBSCRIBE]: [subscribed], [GET_OP]: settledOk },
       })
 
       await h.commands.subscribe({
         ...PLAN,
         saved_payment_method_id: '',
-        confirmation_token: 'ctoken_123'
+        confirmation_token: 'ctoken_123',
       })
 
       expect(h.posts()[0]?.body).toEqual({
         plan_slug: 'pro-monthly',
         confirmation_token: 'ctoken_123',
-        idempotency_key: 'key-1'
+        idempotency_key: 'key-1',
       })
     })
 
@@ -1054,12 +1097,12 @@ describe('createBillingCommands', () => {
       const result = await h.commands.subscribe({
         ...PLAN,
         saved_payment_method_id: 'pm_123',
-        confirmation_token: 'ctoken_123'
+        confirmation_token: 'ctoken_123',
       })
 
       expect(result).toEqual({
         status: 'error',
-        code: 'CONFLICTING_PAYMENT_METHOD'
+        code: 'CONFLICTING_PAYMENT_METHOD',
       })
       expect(h.calls).toEqual([])
       expect(h.status.read).not.toHaveBeenCalled()
@@ -1070,7 +1113,7 @@ describe('createBillingCommands', () => {
 
       const result = await h.commands.subscribe({
         ...PLAN,
-        saved_payment_method_id: 'card_123'
+        saved_payment_method_id: 'card_123',
       })
 
       expect(result).toEqual({ status: 'error', code: 'INVALID_REQUEST' })
@@ -1090,35 +1133,35 @@ describe('createBillingCommands', () => {
               200,
               opStatus({
                 authentication_state: 'requires_action',
-                payment_intent_client_secret: 'pi_secret'
-              })
+                payment_intent_client_secret: 'pi_secret',
+              }),
             ),
-            ...settledOk
-          ]
-        }
+            ...settledOk,
+          ],
+        },
       })
       const handleNextAction = vi.fn(async () => ({
-        paymentIntent: { status: 'processing' }
+        paymentIntent: { status: 'processing' },
       }))
 
       const result = h.commands.subscribe({
         ...PLAN,
-        confirmation_token: 'ctoken_123'
+        confirmation_token: 'ctoken_123',
       })
       await flush()
       expect(h.lifecycle.get('op-1')).toMatchObject({
         presentation: 'embedded',
-        challenge: { clientSecret: 'pi_secret', status: 'required' }
+        challenge: { clientSecret: 'pi_secret', status: 'required' },
       })
 
       await expect(
-        driveEmbeddedChallenge(h.lifecycle, 'op-1', { handleNextAction })
+        driveEmbeddedChallenge(h.lifecycle, 'op-1', { handleNextAction }),
       ).resolves.toBe('completed')
       expect(handleNextAction).toHaveBeenCalledWith('pi_secret')
 
       await expect(result).resolves.toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded' }
+        value: { phase: 'succeeded' },
       })
       expect(h.calls.filter((call) => call.method === 'GET')).toHaveLength(2)
     })
@@ -1131,14 +1174,14 @@ describe('createBillingCommands', () => {
             http(200, {
               billing_op_id: 'op-1',
               status: 'needs_payment_method',
-              payment_method_url: 'https://checkout.example/pay'
-            })
+              payment_method_url: 'https://checkout.example/pay',
+            }),
           ],
           [GET_OP]: [
             http(200, opStatus({ action_url: 'https://checkout.example/pay' })),
-            ...settledOk
-          ]
-        }
+            ...settledOk,
+          ],
+        },
       })
 
       const result = h.commands.subscribe(PLAN)
@@ -1147,13 +1190,13 @@ describe('createBillingCommands', () => {
         phase: 'pending',
         presentation: 'hosted',
         actionUrl: 'https://checkout.example/pay',
-        customerActionSeen: true
+        customerActionSeen: true,
       })
 
       await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.parkedMs)
       await expect(result).resolves.toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded' }
+        value: { phase: 'succeeded' },
       })
     })
 
@@ -1165,15 +1208,15 @@ describe('createBillingCommands', () => {
         http(200, {
           billing_op_id: 'op-1',
           status: 'needs_payment_method',
-          payment_method_url: 'https://checkout.example/pay'
-        })
-      ]
+          payment_method_url: 'https://checkout.example/pay',
+        }),
+      ],
     ] as const)(
       'settles a %s subscribe under the status the server issued it with',
       async ([issuedStatus, response]) => {
         const h = harness({
           status: FREE,
-          script: { [POST_SUBSCRIBE]: [response], [GET_OP]: settledOk }
+          script: { [POST_SUBSCRIBE]: [response], [GET_OP]: settledOk },
         })
 
         const result = h.commands.subscribe(PLAN)
@@ -1182,9 +1225,9 @@ describe('createBillingCommands', () => {
 
         await expect(result).resolves.toMatchObject({
           status: 'ok',
-          value: { phase: 'succeeded', issuedStatus }
+          value: { phase: 'succeeded', issuedStatus },
         })
-      }
+      },
     )
 
     it('leaves a cancel without an issued subscribe status', async () => {
@@ -1194,11 +1237,11 @@ describe('createBillingCommands', () => {
           [POST_CANCEL]: [
             http(200, {
               billing_op_id: 'op-1',
-              cancel_at: '2026-10-01T00:00:00.000Z'
-            })
+              cancel_at: '2026-10-01T00:00:00.000Z',
+            }),
           ],
-          [GET_OP]: settledOk
-        }
+          [GET_OP]: settledOk,
+        },
       })
 
       const result = await h.commands.cancelSubscription()
@@ -1212,14 +1255,17 @@ describe('createBillingCommands', () => {
         status: FREE,
         script: {
           [POST_SUBSCRIBE]: [
-            http(200, { billing_op_id: 'op-1', status: 'needs_payment_method' })
-          ]
-        }
+            http(200, {
+              billing_op_id: 'op-1',
+              status: 'needs_payment_method',
+            }),
+          ],
+        },
       })
 
       await expect(h.commands.subscribe(PLAN)).resolves.toEqual({
         status: 'error',
-        code: 'MISSING_PAYMENT_METHOD_URL'
+        code: 'MISSING_PAYMENT_METHOD_URL',
       })
       expect(h.lifecycle.get('op-1')).toBeUndefined()
     })
@@ -1238,11 +1284,11 @@ describe('createBillingCommands', () => {
                 status: 'failed',
                 decline_reason: 'insufficient_funds',
                 recovery_action: 'replace_payment_method',
-                error_message: SERVER_TEXT
-              })
-            )
-          ]
-        }
+                error_message: SERVER_TEXT,
+              }),
+            ),
+          ],
+        },
       })
 
       const result = await h.commands.subscribe(PLAN)
@@ -1253,9 +1299,9 @@ describe('createBillingCommands', () => {
           phase: 'failed',
           operation: {
             declineReason: 'insufficient_funds',
-            recoveryAction: 'replace_payment_method'
-          }
-        }
+            recoveryAction: 'replace_payment_method',
+          },
+        },
       })
       expect(JSON.stringify(result)).not.toContain('Stripe')
       expect(h.invalidate).not.toHaveBeenCalled()
@@ -1264,7 +1310,7 @@ describe('createBillingCommands', () => {
 
     it.for([
       { httpStatus: 400, expected: 'QUOTE_STALE' },
-      { httpStatus: 503, expected: 'REQUEST_FAILED' }
+      { httpStatus: 503, expected: 'REQUEST_FAILED' },
     ])(
       'a subscribe answered $httpStatus SUBSCRIPTION_QUOTE_STALE is $expected',
       async ({ httpStatus, expected }) => {
@@ -1272,16 +1318,16 @@ describe('createBillingCommands', () => {
           status: FREE,
           script: {
             [POST_SUBSCRIBE]: [
-              serverError(httpStatus, 'SUBSCRIPTION_QUOTE_STALE')
-            ]
-          }
+              serverError(httpStatus, 'SUBSCRIPTION_QUOTE_STALE'),
+            ],
+          },
         })
 
         await expect(h.commands.subscribe(PLAN)).resolves.toMatchObject({
           status: 'error',
-          code: expected
+          code: expected,
         })
-      }
+      },
     )
 
     it('surfaces REACTIVATION_CONFIRMATION_REQUIRED for the host to re-preview', async () => {
@@ -1289,16 +1335,16 @@ describe('createBillingCommands', () => {
         status: FREE,
         script: {
           [POST_SUBSCRIBE]: [
-            serverError(409, 'REACTIVATION_CONFIRMATION_REQUIRED')
-          ]
-        }
+            serverError(409, 'REACTIVATION_CONFIRMATION_REQUIRED'),
+          ],
+        },
       })
 
       const result = await h.commands.subscribe(PLAN)
 
       expect(result).toEqual({
         status: 'error',
-        code: 'REACTIVATION_CONFIRMATION_REQUIRED'
+        code: 'REACTIVATION_CONFIRMATION_REQUIRED',
       })
       expect(JSON.stringify(result)).not.toContain('Stripe')
     })
@@ -1310,24 +1356,24 @@ describe('createBillingCommands', () => {
         status: PRO_ACTIVE,
         script: {
           [POST_CANCEL]: [
-            http(200, { billing_op_id: 'op-1', status: 'pending' })
+            http(200, { billing_op_id: 'op-1', status: 'pending' }),
           ],
-          [GET_OP]: [http(200, opStatus()), ...settledOk]
-        }
+          [GET_OP]: [http(200, opStatus()), ...settledOk],
+        },
       })
 
       const result = h.commands.cancelSubscription()
       await flush()
       expect(h.lifecycle.get('op-1')).toMatchObject({
         kind: 'cancel',
-        phase: 'pending'
+        phase: 'pending',
       })
       h.status.answer(statusSnapshot(PRO_CANCELED))
       await vi.advanceTimersByTimeAsync(OPERATION_POLL_TIMING.initialMs * 1.5)
 
       await expect(result).resolves.toMatchObject({
         status: 'ok',
-        value: { phase: 'succeeded' }
+        value: { phase: 'succeeded' },
       })
       expect(h.status.read).toHaveBeenLastCalledWith()
       expect(h.status.read).toHaveBeenCalledTimes(2)
@@ -1336,7 +1382,7 @@ describe('createBillingCommands', () => {
     it('does not treat a 5xx echoing ALREADY_CANCELED as already canceled', async () => {
       const h = harness({
         status: PRO_ACTIVE,
-        script: { [POST_CANCEL]: [serverError(502, 'ALREADY_CANCELED')] }
+        script: { [POST_CANCEL]: [serverError(502, 'ALREADY_CANCELED')] },
       })
 
       await expect(h.commands.cancelSubscription()).resolves.toEqual({
@@ -1344,7 +1390,7 @@ describe('createBillingCommands', () => {
         code: 'REQUEST_FAILED',
         httpStatus: 502,
         serverCode: 'ALREADY_CANCELED',
-        serverMessage: SERVER_TEXT
+        serverMessage: SERVER_TEXT,
       })
       expect(h.invalidate).not.toHaveBeenCalled()
     })
@@ -1354,50 +1400,50 @@ describe('createBillingCommands', () => {
     it.for([
       {
         answer: http(200, { billing_op_id: 'op-1', status: 'canceled' }),
-        result: { status: 'canceled' }
+        result: { status: 'canceled' },
       },
       {
         answer: http(202, {
           billing_op_id: 'op-1',
-          status: 'cancel_requested'
+          status: 'cancel_requested',
         }),
-        result: { status: 'cancel_requested' }
+        result: { status: 'cancel_requested' },
       },
       {
         answer: serverError(409, 'NOT_CANCELABLE'),
-        result: { status: 'not_canceled', code: 'NOT_CANCELABLE' }
+        result: { status: 'not_canceled', code: 'NOT_CANCELABLE' },
       },
       {
         answer: serverError(409, 'PAYMENT_IN_FLIGHT'),
-        result: { status: 'not_canceled', code: 'PAYMENT_IN_FLIGHT' }
+        result: { status: 'not_canceled', code: 'PAYMENT_IN_FLIGHT' },
       },
       {
         answer: serverError(404, 'NOT_FOUND'),
-        result: { status: 'error', code: 'NOT_FOUND', httpStatus: 404 }
+        result: { status: 'error', code: 'NOT_FOUND', httpStatus: 404 },
       },
       {
         answer: serverError(502, 'PAYMENT_IN_FLIGHT'),
-        result: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 502 }
+        result: { status: 'error', code: 'REQUEST_FAILED', httpStatus: 502 },
       },
       {
         answer: http(200, { billing_op_id: 'op-1', status: 'charged' }),
-        result: { status: 'error', code: 'MALFORMED_RESPONSE' }
-      }
+        result: { status: 'error', code: 'MALFORMED_RESPONSE' },
+      },
     ])(
       'answers $result.status ($result.code) for a $answer.value.httpStatus',
       async ({ answer, result }) => {
         const h = harness({
           status: PRO_ACTIVE,
-          script: { [POST_CANCEL_OP]: [answer] }
+          script: { [POST_CANCEL_OP]: [answer] },
         })
 
         await expect(h.commands.cancelOperation('op-1')).resolves.toMatchObject(
-          result
+          result,
         )
         expect(h.posts()).toEqual([
-          expect.objectContaining({ route: cancelOperationRoute('op-1') })
+          expect.objectContaining({ route: cancelOperationRoute('op-1') }),
         ])
-      }
+      },
     )
 
     it('reads the followed operation back at once after the server cancels it', async () => {
@@ -1406,7 +1452,7 @@ describe('createBillingCommands', () => {
         script: {
           [POST_SUBSCRIBE]: [pendingPayment],
           [POST_CANCEL_OP]: [
-            http(200, { billing_op_id: 'op-1', status: 'canceled' })
+            http(200, { billing_op_id: 'op-1', status: 'canceled' }),
           ],
           [GET_OP]: [
             http(200, opStatus({ authentication_state: 'requires_action' })),
@@ -1414,11 +1460,11 @@ describe('createBillingCommands', () => {
               200,
               opStatus({
                 status: 'failed',
-                decline_reason: 'authentication_failed'
-              })
-            )
-          ]
-        }
+                decline_reason: 'authentication_failed',
+              }),
+            ),
+          ],
+        },
       })
       const subscribed = h.commands.subscribe(PLAN)
       await flush()
@@ -1430,7 +1476,7 @@ describe('createBillingCommands', () => {
       expect(h.lifecycle.get('op-1')).toMatchObject({ phase: 'failed' })
       await expect(subscribed).resolves.toMatchObject({
         status: 'ok',
-        value: { phase: 'failed' }
+        value: { phase: 'failed' },
       })
     })
   })
@@ -1440,13 +1486,13 @@ describe('createBillingCommands', () => {
       const h = harness({
         status: FREE,
         script: {
-          [POST_SUBSCRIBE]: [{ status: 'error', code: 'REQUEST_FAILED' }]
-        }
+          [POST_SUBSCRIBE]: [{ status: 'error', code: 'REQUEST_FAILED' }],
+        },
       })
 
       await expect(h.commands.subscribe(PLAN)).resolves.toEqual({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
       expect(h.lifecycle.getSnapshot()).toEqual([])
     })
@@ -1454,20 +1500,20 @@ describe('createBillingCommands', () => {
     it('reports a 2xx outside the generated contract as MALFORMED_RESPONSE', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_SUBSCRIBE]: [http(200, { status: 'subscribed' })] }
+        script: { [POST_SUBSCRIBE]: [http(200, { status: 'subscribed' })] },
       })
 
       await expect(h.commands.subscribe(PLAN)).resolves.toEqual({
         status: 'error',
         code: 'MALFORMED_RESPONSE',
-        httpStatus: 200
+        httpStatus: 200,
       })
     })
 
     it('reports a 5xx as REQUEST_FAILED with the server code and message', async () => {
       const h = harness({
         status: PRO_CANCELED,
-        script: { [POST_RESUBSCRIBE]: [serverError(500, 'INTERNAL')] }
+        script: { [POST_RESUBSCRIBE]: [serverError(500, 'INTERNAL')] },
       })
 
       const result = await h.commands.resubscribe()
@@ -1477,7 +1523,7 @@ describe('createBillingCommands', () => {
         code: 'REQUEST_FAILED',
         httpStatus: 500,
         serverCode: 'INTERNAL',
-        serverMessage: SERVER_TEXT
+        serverMessage: SERVER_TEXT,
       })
     })
 
@@ -1487,7 +1533,7 @@ describe('createBillingCommands', () => {
 
       await expect(h.commands.subscribe(PLAN)).resolves.toEqual({
         status: 'error',
-        code: 'ACCESS_DENIED'
+        code: 'ACCESS_DENIED',
       })
       expect(h.calls).toEqual([])
     })
@@ -1497,7 +1543,7 @@ describe('createBillingCommands', () => {
     it('settles as reconciliation_needed when the server cannot find the operation', async () => {
       const h = harness({
         status: FREE,
-        script: { [POST_SUBSCRIBE]: [pendingPayment], [GET_OP]: [http(404)] }
+        script: { [POST_SUBSCRIBE]: [pendingPayment], [GET_OP]: [http(404)] },
       })
 
       const result = await h.commands.subscribe(PLAN)
@@ -1506,8 +1552,8 @@ describe('createBillingCommands', () => {
         status: 'ok',
         value: {
           phase: 'reconciliation_needed',
-          operation: { id: 'op-1', phase: 'reconciliation_needed' }
-        }
+          operation: { id: 'op-1', phase: 'reconciliation_needed' },
+        },
       })
       expect(h.invalidate).not.toHaveBeenCalled()
     })
@@ -1518,7 +1564,7 @@ describe('createBillingCommands', () => {
     // the caller never asked for and report it as this subscribe's success.
     it.for([
       ['offering a hosted action', 'https://checkout.example/pay'],
-      ['offering none yet', undefined]
+      ['offering none yet', undefined],
     ] as const)(
       'refuses a subscribe over a pending operation it did not issue, %s',
       async ([, actionUrl]) => {
@@ -1527,42 +1573,42 @@ describe('createBillingCommands', () => {
             ...FREE,
             pending_billing_op_id: 'op-1',
             pending_billing_op_type: 'subscription',
-            ...(actionUrl === undefined ? {} : { action_url: actionUrl })
+            ...(actionUrl === undefined ? {} : { action_url: actionUrl }),
           },
-          script: { [GET_OP]: settledOk }
+          script: { [GET_OP]: settledOk },
         })
 
         const result = await h.commands.subscribe(PLAN)
 
         expect(result).toEqual({
           status: 'error',
-          code: 'OPERATION_ALREADY_PENDING'
+          code: 'OPERATION_ALREADY_PENDING',
         })
         expect(h.posts()).toEqual([])
         expect(h.invalidate).not.toHaveBeenCalled()
-      }
+      },
     )
 
     describe('over a checkout this tab recovered parked on the server', () => {
       const PARKED = {
         ...FREE,
         pending_billing_op_id: 'op-1',
-        pending_billing_op_type: 'subscription'
+        pending_billing_op_type: 'subscription',
       } as const
 
       async function recoveredAt(
         phase: BillingOpStatus['phase'],
-        subscribeAnswer: BillingResult<BillingHttpResponse>
+        subscribeAnswer: BillingResult<BillingHttpResponse>,
       ) {
         const h = harness({
           status: PARKED,
           script: {
             [GET_OP]: [http(200, opStatus({ phase }))],
             [`GET ${operationRoute('op-2')}`]: [
-              http(200, opStatus({ id: 'op-2' }))
+              http(200, opStatus({ id: 'op-2' })),
             ],
-            [POST_SUBSCRIBE]: [subscribeAnswer]
-          }
+            [POST_SUBSCRIBE]: [subscribeAnswer],
+          },
         })
         await h.lifecycle.recover()
         await flush()
@@ -1575,8 +1621,8 @@ describe('createBillingCommands', () => {
           http(200, {
             billing_op_id: 'op-1',
             status: 'needs_payment_method',
-            payment_method_url: 'https://checkout.example/resumed'
-          })
+            payment_method_url: 'https://checkout.example/resumed',
+          }),
         )
 
         void h.commands.subscribe(PLAN)
@@ -1585,7 +1631,7 @@ describe('createBillingCommands', () => {
         expect(h.posts()).toHaveLength(1)
         expect(h.lifecycle.get('op-1')).toMatchObject({
           phase: 'pending',
-          actionUrl: 'https://checkout.example/resumed'
+          actionUrl: 'https://checkout.example/resumed',
         })
       })
 
@@ -1595,16 +1641,16 @@ describe('createBillingCommands', () => {
           script: {
             [GET_OP]: [
               new Promise<never>(() => {}),
-              http(200, opStatus({ phase: 'awaiting_payment_method' }))
+              http(200, opStatus({ phase: 'awaiting_payment_method' })),
             ],
             [POST_SUBSCRIBE]: [
               http(200, {
                 billing_op_id: 'op-1',
                 status: 'needs_payment_method',
-                payment_method_url: 'https://checkout.example/resumed'
-              })
-            ]
-          }
+                payment_method_url: 'https://checkout.example/resumed',
+              }),
+            ],
+          },
         })
         await h.lifecycle.recover()
 
@@ -1617,7 +1663,7 @@ describe('createBillingCommands', () => {
       it('stops watching the checkout the server replaced with a new one', async () => {
         const h = await recoveredAt(
           'awaiting_payment_method',
-          http(200, { billing_op_id: 'op-2', status: 'pending_payment' })
+          http(200, { billing_op_id: 'op-2', status: 'pending_payment' }),
         )
 
         void h.commands.subscribe(PLAN)
@@ -1630,12 +1676,12 @@ describe('createBillingCommands', () => {
       it('still refuses over an invoice waiting on the customer', async () => {
         const h = await recoveredAt(
           'awaiting_invoice_payment',
-          http(200, { billing_op_id: 'op-2', status: 'pending_payment' })
+          http(200, { billing_op_id: 'op-2', status: 'pending_payment' }),
         )
 
         await expect(h.commands.subscribe(PLAN)).resolves.toEqual({
           status: 'error',
-          code: 'OPERATION_ALREADY_PENDING'
+          code: 'OPERATION_ALREADY_PENDING',
         })
         expect(h.posts()).toEqual([])
       })
@@ -1646,19 +1692,19 @@ describe('createBillingCommands', () => {
         status: FREE,
         script: {
           [POST_SUBSCRIBE]: [pendingPayment],
-          [GET_OP]: [http(200, opStatus())]
-        }
+          [GET_OP]: [http(200, opStatus())],
+        },
       })
 
       const result = h.commands.subscribe(PLAN)
       await vi.advanceTimersByTimeAsync(
         OPERATION_POLL_BUDGET.subscriptionDiscoveryMs +
-          OPERATION_POLL_TIMING.maxMs
+          OPERATION_POLL_TIMING.maxMs,
       )
 
       await expect(result).resolves.toMatchObject({
         status: 'ok',
-        value: { phase: 'timed_out' }
+        value: { phase: 'timed_out' },
       })
       expect(h.invalidate).not.toHaveBeenCalled()
     })
@@ -1668,8 +1714,8 @@ describe('createBillingCommands', () => {
         status: FREE,
         script: {
           [POST_SUBSCRIBE]: [pendingPayment],
-          [GET_OP]: [http(200, opStatus())]
-        }
+          [GET_OP]: [http(200, opStatus())],
+        },
       })
 
       const result = h.commands.subscribe(PLAN)
@@ -1677,14 +1723,14 @@ describe('createBillingCommands', () => {
       h.session.moveTo(
         authenticated(
           credential({
-            workspace: { id: 'ws-2', name: 'Team', type: 'team' }
-          })
-        )
+            workspace: { id: 'ws-2', name: 'Team', type: 'team' },
+          }),
+        ),
       )
 
       await expect(result).resolves.toMatchObject({
         status: 'ok',
-        value: { phase: 'superseded' }
+        value: { phase: 'superseded' },
       })
       expect(h.invalidate).not.toHaveBeenCalled()
     })

@@ -45,10 +45,10 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 const { heldJobIds, canResumeAll, result } = defineProps<{
@@ -67,13 +67,13 @@ const { t } = useI18n()
 
 const dismissedHeldJobIds = useSafeLocalStorage<string[]>(
   'Comfy.Queue.DismissedHeldJobIds',
-  []
+  [],
 )
 
 const visible = computed(
   () =>
     result !== null ||
-    heldJobIds.some((id) => !dismissedHeldJobIds.value.includes(id))
+    heldJobIds.some((id) => !dismissedHeldJobIds.value.includes(id)),
 )
 
 watch(
@@ -81,7 +81,7 @@ watch(
   (shown) => {
     if (shown) emit('shown')
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 function dismiss() {

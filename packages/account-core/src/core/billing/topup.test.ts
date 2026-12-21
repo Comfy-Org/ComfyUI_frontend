@@ -1,21 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionClient, SessionSnapshot } from '#/core/session'
 import type { AccountCredential } from '#/core/sessionContracts'
+
 import { createBalanceWatch } from './balanceWatch'
-import { sessionBillingScopeSource } from './billingScope'
 import type {
   BillingHttpResponse,
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
+import { sessionBillingScopeSource } from './billingScope'
 import { createCapabilitiesReader } from './capabilities'
 import { driveEmbeddedChallenge } from './challengeDriver'
 import { createCreditsReader } from './credits'
 import {
   createBillingOperationLifecycle,
-  operationRoute
+  operationRoute,
 } from './operationLifecycle'
 import { OPERATION_POLL_TIMING } from './operationPolicy'
 import type { BillingOpStatus } from './operationState'
@@ -28,7 +29,7 @@ import {
   TOPUP_PURCHASES_ROUTE,
   TOPUP_QUOTE_ROUTE,
   TOPUP_ROUTE,
-  createTopupCommand
+  createTopupCommand,
 } from './topup'
 
 const NOW = 1_000_000
@@ -40,7 +41,7 @@ function credential(): AccountCredential {
     uid: 'uid-1',
     workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
     role: 'owner',
-    permissions: ['workspace:read']
+    permissions: ['workspace:read'],
   }
 }
 
@@ -48,14 +49,14 @@ function authenticated(session: AccountCredential): SessionSnapshot {
   return {
     phase: 'authenticated',
     user: { uid: session.uid, getIdToken: async () => 'id-token' },
-    session
+    session,
   }
 }
 
 const SIGNED_OUT: SessionSnapshot = {
   phase: 'signed-out',
   user: null,
-  session: undefined
+  session: undefined,
 }
 
 type SessionFake = Pick<SessionClient, 'getSnapshot' | 'subscribe'>
@@ -68,14 +69,14 @@ function fakeSession() {
     subscribe: (listener) => {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    }
+    },
   }
   return {
     scopeSource: sessionBillingScopeSource(fake),
     moveTo(next: SessionSnapshot) {
       snapshot = next
       for (const listener of Array.from(listeners)) listener(snapshot)
-    }
+    },
   }
 }
 
@@ -87,7 +88,7 @@ const STATUS_DATA: BillingStatusData = {
   occupied_seats: 1,
   ended_at: null,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 const CAPABILITIES = {
@@ -117,7 +118,7 @@ const CAPABILITIES = {
   can_set_hard_caps: false,
   can_upgrade: false,
   can_subscribe_self_serve: false,
-  can_top_up: true
+  can_top_up: true,
 }
 
 function capabilitiesBody(overrides: Record<string, unknown> = {}) {
@@ -129,9 +130,9 @@ function capabilitiesBody(overrides: Record<string, unknown> = {}) {
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
+      can_top_up: false,
     },
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -148,7 +149,7 @@ function topupResponse(overrides: Record<string, unknown> = {}) {
     billing_op_id: 'op-1',
     status: 'pending',
     topup_id: 'topup-1',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -157,30 +158,30 @@ function opStatus(overrides: Partial<BillingOpStatus> = {}): BillingOpStatus {
     id: 'op-1',
     status: 'pending',
     started_at: '2026-09-14T00:00:00.000Z',
-    ...overrides
+    ...overrides,
   }
 }
 
 function httpOk(body: unknown): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus: 200, body, header: () => null }
+    value: { httpStatus: 200, body, header: () => null },
   }
 }
 
 function httpStatus(
   status: number,
-  body: unknown = {}
+  body: unknown = {},
 ): BillingResult<BillingHttpResponse> {
   return {
     status: 'ok',
-    value: { httpStatus: status, body, header: () => null }
+    value: { httpStatus: status, body, header: () => null },
   }
 }
 
 const NO_RESPONSE: BillingResult<BillingHttpResponse> = {
   status: 'error',
-  code: 'REQUEST_FAILED'
+  code: 'REQUEST_FAILED',
 }
 
 type Answer = BillingResult<BillingHttpResponse>
@@ -205,7 +206,7 @@ function fakeTransport() {
     answer(method: 'GET' | 'POST', route: string, ...answers: Answer[]) {
       queues.set(keyOf(method, route), answers)
     },
-    routes: () => calls.map((call) => `${call.method} ${call.route}`)
+    routes: () => calls.map((call) => `${call.method} ${call.route}`),
   }
 }
 
@@ -214,7 +215,7 @@ function harness(
     embedded?: boolean
     capabilities?: Record<string, unknown>
     balances?: number[]
-  } = {}
+  } = {},
 ) {
   const session = fakeSession()
   const { transport, calls, answer, routes } = fakeTransport()
@@ -225,7 +226,7 @@ function harness(
     transport,
     scopeSource: session.scopeSource,
     statusReader: createBillingStatusReader(readerOptions),
-    embeddedCheckoutAvailable: () => options.embedded === true
+    embeddedCheckoutAvailable: () => options.embedded === true,
   })
   let attempts = 0
   const command = createTopupCommand({
@@ -233,21 +234,21 @@ function harness(
     lifecycle,
     capabilities,
     credits,
-    idempotencyKey: () => `key-${++attempts}`
+    idempotencyKey: () => `key-${++attempts}`,
   })
 
   answer(
     'GET',
     '/billing/capabilities',
-    httpOk(capabilitiesBody(options.capabilities))
+    httpOk(capabilitiesBody(options.capabilities)),
   )
   answer('GET', '/billing/status', httpOk(STATUS_DATA))
   answer(
     'GET',
     '/billing/balance',
     ...(options.balances ?? [BASELINE_MICROS, TOPPED_UP_MICROS]).map((micros) =>
-      httpOk(balance(micros))
-    )
+      httpOk(balance(micros)),
+    ),
   )
   answer('POST', TOPUP_ROUTE, httpOk(topupResponse()))
   answer('POST', TOPUP_CHECKOUT_ROUTE, httpOk(checkoutResponse()))
@@ -255,7 +256,7 @@ function harness(
   answer(
     'GET',
     operationRoute('op-1'),
-    httpOk(opStatus({ status: 'succeeded' }))
+    httpOk(opStatus({ status: 'succeeded' })),
   )
 
   return {
@@ -272,8 +273,8 @@ function harness(
     hosted: () =>
       command.createHostedTopupCheckout({
         amountCents: 1000,
-        returnUrl: RETURN_URL
-      })
+        returnUrl: RETURN_URL,
+      }),
   }
 }
 
@@ -306,14 +307,14 @@ describe('createTopupCommand', () => {
     const { topup, routes } = harness({
       capabilities: {
         capabilities: { ...CAPABILITIES, can_top_up: false },
-        denied_reasons: { can_top_up: 'tier_not_self_serve' }
-      }
+        denied_reasons: { can_top_up: 'tier_not_self_serve' },
+      },
     })
 
     await expect(settle(topup())).resolves.toEqual({
       status: 'error',
       code: 'ACCESS_DENIED',
-      denial: 'tier_not_self_serve'
+      denial: 'tier_not_self_serve',
     })
     expect(routes()).toEqual(['GET /billing/capabilities'])
   })
@@ -326,9 +327,9 @@ describe('createTopupCommand', () => {
       operation: expect.objectContaining({
         id: 'op-1',
         kind: 'topup',
-        phase: 'succeeded'
+        phase: 'succeeded',
       }),
-      creditsReconciled: true
+      creditsReconciled: true,
     })
     expect(routes()).toEqual([
       'GET /billing/capabilities',
@@ -336,7 +337,7 @@ describe('createTopupCommand', () => {
       'GET /billing/status',
       `POST ${TOPUP_ROUTE}`,
       `GET ${operationRoute('op-1')}`,
-      'GET /billing/balance'
+      'GET /billing/balance',
     ])
   })
 
@@ -348,13 +349,13 @@ describe('createTopupCommand', () => {
       httpOk(
         opStatus({
           authentication_state: 'requires_action',
-          payment_intent_client_secret: 'pi_secret'
-        })
+          payment_intent_client_secret: 'pi_secret',
+        }),
       ),
-      httpOk(opStatus({ status: 'succeeded' }))
+      httpOk(opStatus({ status: 'succeeded' })),
     )
     const handleNextAction = vi.fn(async () => ({
-      paymentIntent: { status: 'processing' }
+      paymentIntent: { status: 'processing' },
     }))
 
     const result = topup()
@@ -362,16 +363,16 @@ describe('createTopupCommand', () => {
     expect(lifecycle.get('op-1')).toMatchObject({
       phase: 'pending',
       presentation: 'embedded',
-      challenge: { clientSecret: 'pi_secret', status: 'required' }
+      challenge: { clientSecret: 'pi_secret', status: 'required' },
     })
 
     await expect(
-      driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction })
+      driveEmbeddedChallenge(lifecycle, 'op-1', { handleNextAction }),
     ).resolves.toBe('completed')
     expect(handleNextAction).toHaveBeenCalledWith('pi_secret')
     await expect(settle(result)).resolves.toMatchObject({
       status: 'ok',
-      operation: { phase: 'succeeded' }
+      operation: { phase: 'succeeded' },
     })
   })
 
@@ -382,8 +383,8 @@ describe('createTopupCommand', () => {
       TOPUP_ROUTE,
       httpStatus(402, {
         code: 'NO_PAYMENT_METHOD',
-        message: 'Stripe customer cus_123 has no default payment method'
-      })
+        message: 'Stripe customer cus_123 has no default payment method',
+      }),
     )
 
     const result = await settle(topup())
@@ -391,7 +392,7 @@ describe('createTopupCommand', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'NO_PAYMENT_METHOD',
-      recoveryAction: 'replace_payment_method'
+      recoveryAction: 'replace_payment_method',
     })
     expect(JSON.stringify(result)).not.toContain('Stripe')
     expect(routes()).not.toContain(`GET ${operationRoute('op-1')}`)
@@ -408,9 +409,9 @@ describe('createTopupCommand', () => {
           decline_reason: 'card_declined',
           recovery_action: 'replace_payment_method',
           retryable: true,
-          error_message: 'Your card was declined by Stripe.'
-        })
-      )
+          error_message: 'Your card was declined by Stripe.',
+        }),
+      ),
     )
 
     const result = await settle(topup())
@@ -422,23 +423,23 @@ describe('createTopupCommand', () => {
         phase: 'failed',
         declineReason: 'card_declined',
         recoveryAction: 'replace_payment_method',
-        retryable: true
-      })
+        retryable: true,
+      }),
     })
     expect(JSON.stringify(result)).not.toContain('Stripe')
 
     await capabilities.read()
     expect(
-      routes().filter((route) => route === 'GET /billing/capabilities')
+      routes().filter((route) => route === 'GET /billing/capabilities'),
     ).toHaveLength(1)
     expect(
-      routes().filter((route) => route === 'GET /billing/balance')
+      routes().filter((route) => route === 'GET /billing/balance'),
     ).toHaveLength(1)
   })
 
   it.for([
     ['a 5xx', httpStatus(500)],
-    ['no response', NO_RESPONSE]
+    ['no response', NO_RESPONSE],
   ] as const)(
     'reports %s on the POST as the transient failure',
     async ([, answerToPost]) => {
@@ -447,9 +448,9 @@ describe('createTopupCommand', () => {
 
       await expect(settle(topup())).resolves.toMatchObject({
         status: 'error',
-        code: 'REQUEST_FAILED'
+        code: 'REQUEST_FAILED',
       })
-    }
+    },
   )
 
   it('reports payment received with credits pending when the balance has not moved', async () => {
@@ -458,7 +459,7 @@ describe('createTopupCommand', () => {
     await expect(settle(topup())).resolves.toMatchObject({
       status: 'ok',
       operation: { phase: 'succeeded' },
-      creditsReconciled: false
+      creditsReconciled: false,
     })
   })
 
@@ -467,7 +468,7 @@ describe('createTopupCommand', () => {
     notDeployed.answer('POST', TOPUP_ROUTE, httpStatus(404))
     await expect(settle(notDeployed.topup())).resolves.toEqual({
       status: 'error',
-      code: 'NOT_AVAILABLE'
+      code: 'NOT_AVAILABLE',
     })
 
     const lost = harness()
@@ -476,8 +477,8 @@ describe('createTopupCommand', () => {
       status: 'unsettled',
       operation: expect.objectContaining({
         id: 'op-1',
-        phase: 'reconciliation_needed'
-      })
+        phase: 'reconciliation_needed',
+      }),
     })
   })
 
@@ -486,7 +487,7 @@ describe('createTopupCommand', () => {
     answer('POST', TOPUP_ROUTE, httpStatus(503), httpOk(topupResponse()))
 
     await expect(settle(topup())).resolves.toMatchObject({
-      code: 'REQUEST_FAILED'
+      code: 'REQUEST_FAILED',
     })
     await expect(settle(topup())).resolves.toMatchObject({ status: 'ok' })
 
@@ -494,12 +495,12 @@ describe('createTopupCommand', () => {
     expect(posts).toEqual([
       {
         body: { amount_cents: 1000, idempotency_key: 'key-1' },
-        idempotencyKey: 'key-1'
+        idempotencyKey: 'key-1',
       },
       {
         body: { amount_cents: 1000, idempotency_key: 'key-2' },
-        idempotencyKey: 'key-2'
-      }
+        idempotencyKey: 'key-2',
+      },
     ])
     expect(() => JSON.stringify(posts[0].body)).not.toThrow()
   })
@@ -508,7 +509,7 @@ describe('createTopupCommand', () => {
     const { command, calls } = harness()
 
     await expect(
-      command.createTopupCheckout({ amountCents: 100 })
+      command.createTopupCheckout({ amountCents: 100 }),
     ).resolves.toEqual({ status: 'error', code: 'INVALID_AMOUNT' })
     expect(calls).toHaveLength(0)
   })
@@ -518,13 +519,13 @@ describe('createTopupCommand', () => {
     answer(
       'POST',
       TOPUP_ROUTE,
-      httpOk({ ...topupResponse(), status: 'queued' })
+      httpOk({ ...topupResponse(), status: 'queued' }),
     )
 
     await expect(settle(topup())).resolves.toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
     expect(routes()).not.toContain(`GET ${operationRoute('op-1')}`)
   })
@@ -536,10 +537,10 @@ describe('createTopupCommand', () => {
     await capabilities.read()
 
     expect(
-      routes().filter((route) => route === 'GET /billing/capabilities')
+      routes().filter((route) => route === 'GET /billing/capabilities'),
     ).toHaveLength(2)
     expect(
-      routes().filter((route) => route === 'GET /billing/balance')
+      routes().filter((route) => route === 'GET /billing/balance'),
     ).toHaveLength(2)
   })
 
@@ -553,37 +554,37 @@ describe('createTopupCommand', () => {
 
     await expect(settle(result)).resolves.toEqual({
       status: 'error',
-      code: 'SUPERSEDED'
+      code: 'SUPERSEDED',
     })
     expect(
-      routes().filter((route) => route === 'GET /billing/balance')
+      routes().filter((route) => route === 'GET /billing/balance'),
     ).toHaveLength(1)
   })
 
   it('falls back to a balance watch when no billing_op_id can be observed, inventing none', async () => {
     const { topup, credits, answer, routes } = harness({
-      balances: [BASELINE_MICROS, BASELINE_MICROS, TOPPED_UP_MICROS]
+      balances: [BASELINE_MICROS, BASELINE_MICROS, TOPPED_UP_MICROS],
     })
     const { billing_op_id: _omitted, ...withoutId } = topupResponse()
     answer('POST', TOPUP_ROUTE, httpOk(withoutId))
 
     await expect(settle(topup())).resolves.toMatchObject({
-      code: 'MALFORMED_RESPONSE'
+      code: 'MALFORMED_RESPONSE',
     })
     expect(routes().some((route) => route.includes('/billing/ops/'))).toBe(
-      false
+      false,
     )
 
     const watch = createBalanceWatch({
       credits,
-      baselineMicros: credits.getSnapshot()?.balance.amount_micros
+      baselineMicros: credits.getSnapshot()?.balance.amount_micros,
     })
     watch.wake()
     await vi.advanceTimersByTimeAsync(2_000)
 
     await expect(watch.outcome).resolves.toBe('reconciled')
     expect(
-      routes().filter((route) => route === 'GET /billing/balance')
+      routes().filter((route) => route === 'GET /billing/balance'),
     ).toHaveLength(3)
   })
 })
@@ -591,7 +592,7 @@ describe('createTopupCommand', () => {
 describe('createInteractiveTopup', () => {
   const NEW_CARD = {
     confirmationToken: 'ctoken_1',
-    returnUrl: 'https://billing.comfy.org/v1/top-up?amount_cents=1000'
+    returnUrl: 'https://billing.comfy.org/v1/top-up?amount_cents=1000',
   }
 
   it.for([
@@ -600,13 +601,13 @@ describe('createInteractiveTopup', () => {
       payment: NEW_CARD,
       sent: {
         confirmation_token: 'ctoken_1',
-        return_url: NEW_CARD.returnUrl
-      }
+        return_url: NEW_CARD.returnUrl,
+      },
     },
     {
       name: 'only the saved card the customer chose',
       payment: { savedPaymentMethodId: 'pm_chosen' },
-      sent: { saved_payment_method_id: 'pm_chosen' }
+      sent: { saved_payment_method_id: 'pm_chosen' },
     },
     {
       name: 'a saved card and the auto top-up it turns on',
@@ -614,9 +615,9 @@ describe('createInteractiveTopup', () => {
       autoTopUp: { threshold_credits: 1000, target_credits: 5000 },
       sent: {
         saved_payment_method_id: 'pm_chosen',
-        auto_top_up: { threshold_credits: 1000, target_credits: 5000 }
-      }
-    }
+        auto_top_up: { threshold_credits: 1000, target_credits: 5000 },
+      },
+    },
   ])(
     'pays once with $name under the caller key, never asking to save or default',
     async ({ payment, sent, autoTopUp }) => {
@@ -628,9 +629,9 @@ describe('createInteractiveTopup', () => {
             amountCents: 1000,
             payment,
             idempotencyKey: 'attempt-key',
-            ...(autoTopUp === undefined ? {} : { autoTopUp })
-          })
-        )
+            ...(autoTopUp === undefined ? {} : { autoTopUp }),
+          }),
+        ),
       ).resolves.toMatchObject({ status: 'ok', creditsReconciled: true })
 
       expect(postedBodies(calls)).toEqual([
@@ -638,13 +639,13 @@ describe('createInteractiveTopup', () => {
           body: {
             amount_cents: 1000,
             idempotency_key: 'attempt-key',
-            ...sent
+            ...sent,
           },
-          idempotencyKey: 'attempt-key'
-        }
+          idempotencyKey: 'attempt-key',
+        },
       ])
       expect(routes()).not.toContain(`POST ${TOPUP_ROUTE}`)
-    }
+    },
   )
 
   it('resends the same key it was given after an unknown outcome', async () => {
@@ -653,23 +654,23 @@ describe('createInteractiveTopup', () => {
       'POST',
       INTERACTIVE_TOPUP_ROUTE,
       httpStatus(503),
-      httpOk(topupResponse())
+      httpOk(topupResponse()),
     )
     const pay = () =>
       command.createInteractiveTopup({
         amountCents: 1000,
         payment: { savedPaymentMethodId: 'pm_chosen' },
-        idempotencyKey: 'attempt-key'
+        idempotencyKey: 'attempt-key',
       })
 
     await expect(settle(pay())).resolves.toMatchObject({
       code: 'REQUEST_FAILED',
-      httpStatus: 503
+      httpStatus: 503,
     })
     await expect(settle(pay())).resolves.toMatchObject({ status: 'ok' })
 
     expect(
-      postedBodies(calls).map(({ idempotencyKey }) => idempotencyKey)
+      postedBodies(calls).map(({ idempotencyKey }) => idempotencyKey),
     ).toEqual(['attempt-key', 'attempt-key'])
   })
 
@@ -682,9 +683,9 @@ describe('createInteractiveTopup', () => {
         command.createInteractiveTopup({
           amountCents: 1000,
           payment: NEW_CARD,
-          idempotencyKey: 'attempt-key'
-        })
-      )
+          idempotencyKey: 'attempt-key',
+        }),
+      ),
     ).resolves.toEqual({ status: 'error', code: 'NOT_AVAILABLE' })
     expect(routes()).not.toContain(`POST ${TOPUP_ROUTE}`)
   })
@@ -692,8 +693,8 @@ describe('createInteractiveTopup', () => {
   it('refuses when the server resolved can_top_up false, without a POST', async () => {
     const { command, routes } = harness({
       capabilities: {
-        capabilities: { ...CAPABILITIES, can_top_up: false }
-      }
+        capabilities: { ...CAPABILITIES, can_top_up: false },
+      },
     })
 
     await expect(
@@ -701,9 +702,9 @@ describe('createInteractiveTopup', () => {
         command.createInteractiveTopup({
           amountCents: 1000,
           payment: NEW_CARD,
-          idempotencyKey: 'attempt-key'
-        })
-      )
+          idempotencyKey: 'attempt-key',
+        }),
+      ),
     ).resolves.toMatchObject({ status: 'error', code: 'ACCESS_DENIED' })
     expect(routes()).toEqual(['GET /billing/capabilities'])
   })
@@ -715,8 +716,8 @@ describe('createInteractiveTopup', () => {
       command.createInteractiveTopup({
         amountCents: 499,
         payment: NEW_CARD,
-        idempotencyKey: 'attempt-key'
-      })
+        idempotencyKey: 'attempt-key',
+      }),
     ).resolves.toEqual({ status: 'error', code: 'INVALID_AMOUNT' })
     expect(calls).toEqual([])
   })
@@ -725,30 +726,30 @@ describe('createInteractiveTopup', () => {
 describe('createHostedTopupCheckout', () => {
   it.for([
     { name: 'the served maximum', maxTopupCents: 500_000 },
-    { name: 'an absent maximum', maxTopupCents: undefined }
+    { name: 'an absent maximum', maxTopupCents: undefined },
   ])('sends 500000 cents with $name', async ({ maxTopupCents }) => {
     const { command, answer, calls } = harness()
     answer(
       'GET',
       '/billing/balance',
-      httpOk({ ...balance(BASELINE_MICROS), max_topup_cents: maxTopupCents })
+      httpOk({ ...balance(BASELINE_MICROS), max_topup_cents: maxTopupCents }),
     )
 
     await expect(
       command.createHostedTopupCheckout({
         amountCents: 500_000,
-        returnUrl: RETURN_URL
-      })
+        returnUrl: RETURN_URL,
+      }),
     ).resolves.toMatchObject({ status: 'ok', url: CHECKOUT_URL })
     expect(postedBodies(calls)).toEqual([
       {
         body: {
           amount_cents: 500_000,
           return_url: RETURN_URL,
-          idempotency_key: 'key-1'
+          idempotency_key: 'key-1',
         },
-        idempotencyKey: 'key-1'
-      }
+        idempotencyKey: 'key-1',
+      },
     ])
   })
 
@@ -757,18 +758,18 @@ describe('createHostedTopupCheckout', () => {
     answer(
       'GET',
       '/billing/balance',
-      httpOk({ ...balance(BASELINE_MICROS), max_topup_cents: 500_000 })
+      httpOk({ ...balance(BASELINE_MICROS), max_topup_cents: 500_000 }),
     )
 
     await expect(
       command.createHostedTopupCheckout({
         amountCents: 500_100,
-        returnUrl: RETURN_URL
-      })
+        returnUrl: RETURN_URL,
+      }),
     ).resolves.toEqual({
       status: 'error',
       code: 'INVALID_AMOUNT',
-      details: { reason: 'above_max' }
+      details: { reason: 'above_max' },
     })
     expect(postedBodies(calls)).toEqual([])
   })
@@ -780,12 +781,12 @@ describe('createHostedTopupCheckout', () => {
       status: 'ok',
       url: CHECKOUT_URL,
       sessionId: 'cs_test_123',
-      baselineMicros: BASELINE_MICROS
+      baselineMicros: BASELINE_MICROS,
     })
     expect(routes()).toEqual([
       'GET /billing/capabilities',
       'GET /billing/balance',
-      `POST ${TOPUP_CHECKOUT_ROUTE}`
+      `POST ${TOPUP_CHECKOUT_ROUTE}`,
     ])
     expect(lifecycle.getSnapshot()).toEqual([])
     expect(postedBodies(calls)).toEqual([
@@ -793,10 +794,10 @@ describe('createHostedTopupCheckout', () => {
         body: {
           amount_cents: 1000,
           return_url: RETURN_URL,
-          idempotency_key: 'key-1'
+          idempotency_key: 'key-1',
         },
-        idempotencyKey: 'key-1'
-      }
+        idempotencyKey: 'key-1',
+      },
     ])
   })
 
@@ -805,20 +806,20 @@ describe('createHostedTopupCheckout', () => {
     const autoTopUp = {
       threshold_credits: 1000,
       target_credits: 5000,
-      monthly_budget_cents: null
+      monthly_budget_cents: null,
     }
 
     await command.createHostedTopupCheckout({
       amountCents: 1000,
       returnUrl: RETURN_URL,
-      autoTopUp
+      autoTopUp,
     })
 
     expect(postedBodies(calls)[0].body).toEqual({
       amount_cents: 1000,
       return_url: RETURN_URL,
       auto_top_up: autoTopUp,
-      idempotency_key: 'key-1'
+      idempotency_key: 'key-1',
     })
   })
 
@@ -826,14 +827,14 @@ describe('createHostedTopupCheckout', () => {
     const { hosted, routes } = harness({
       capabilities: {
         capabilities: { ...CAPABILITIES, can_top_up: false },
-        denied_reasons: { can_top_up: 'tier_not_self_serve' }
-      }
+        denied_reasons: { can_top_up: 'tier_not_self_serve' },
+      },
     })
 
     await expect(hosted()).resolves.toEqual({
       status: 'error',
       code: 'ACCESS_DENIED',
-      denial: 'tier_not_self_serve'
+      denial: 'tier_not_self_serve',
     })
     expect(routes()).toEqual(['GET /billing/capabilities'])
   })
@@ -851,10 +852,128 @@ describe('createHostedTopupCheckout', () => {
       command.createHostedTopupCheckout({
         amountCents: 1000,
         returnUrl: RETURN_URL,
-        signal: scope.signal
-      })
+        signal: scope.signal,
+      }),
     ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
     expect(routes()).not.toContain(`POST ${TOPUP_CHECKOUT_ROUTE}`)
+  })
+
+  it('posts only to the purchase route even if an older server rejects it', async () => {
+    const { command, answer, calls, routes } = harness()
+    const route = '/billing/topup/checkout/purchase'
+    answer('POST', route, httpStatus(404))
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 2000,
+        returnUrl: RETURN_URL,
+        purchaseId: 'tpp_original',
+      }),
+    ).resolves.toEqual({ status: 'error', code: 'NOT_AVAILABLE' })
+
+    expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+      'POST /billing/topup/checkout/purchase',
+    ])
+    expect(postedBodies(calls)[0].body).toEqual({
+      amount_cents: 2000,
+      return_url: RETURN_URL,
+      purchase_id: 'tpp_original',
+    })
+  })
+
+  const enrollment = { threshold_credits: 1055, target_credits: 5275 }
+  const token = 'consent-v1'
+  const purchase = { purchaseId: 'tpp_1' }
+  it.for([
+    { name: 'missing consent', input: { ...purchase, autoTopUp: enrollment } },
+    {
+      name: 'missing settings',
+      input: { ...purchase, autoTopUpConsentToken: token },
+    },
+    {
+      name: 'empty consent',
+      input: { ...purchase, autoTopUp: enrollment, autoTopUpConsentToken: ' ' },
+    },
+    {
+      name: 'absent purchase',
+      input: { autoTopUp: enrollment, autoTopUpConsentToken: token },
+    },
+    {
+      name: 'recovery',
+      input: {
+        carriedBalance: { ...purchase, expectedBillingOpId: 'op_1' },
+        autoTopUp: enrollment,
+        autoTopUpConsentToken: token,
+      },
+    },
+    {
+      name: 'invalid budget',
+      input: {
+        ...purchase,
+        autoTopUp: { ...enrollment, monthly_budget_cents: 0 },
+        autoTopUpConsentToken: token,
+      },
+    },
+  ])(
+    'rejects hosted enrollment with $name before network reads',
+    async ({ input }) => {
+      const { command, calls } = harness()
+      await expect(
+        command.createHostedTopupCheckout({
+          amountCents: 2500,
+          returnUrl: RETURN_URL,
+          ...input,
+        }),
+      ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+      expect(calls).toHaveLength(0)
+    },
+  )
+
+  it.for([
+    { name: 'omitted', settings: enrollment },
+    { name: 'null', settings: { ...enrollment, monthly_budget_cents: null } },
+  ])(
+    'keeps consent bound to one purchase on replay when the owner budget is $name',
+    async ({ settings }) => {
+      const { command, answer, calls, routes } = harness()
+      const route = '/billing/topup/checkout/purchase'
+      answer('POST', route, httpOk(checkoutResponse()))
+      const input = {
+        ...purchase,
+        amountCents: 2500,
+        returnUrl: RETURN_URL,
+        autoTopUp: settings,
+        autoTopUpConsentToken: token,
+      }
+      await command.createHostedTopupCheckout(input)
+      await command.createHostedTopupCheckout(input)
+      expect(routes().filter((request) => request.startsWith('POST'))).toEqual([
+        'POST ' + route,
+        'POST ' + route,
+      ])
+      const body = {
+        amount_cents: 2500,
+        return_url: RETURN_URL,
+        purchase_id: 'tpp_1',
+        auto_top_up: settings,
+        auto_top_up_consent_token: token,
+      }
+      expect(postedBodies(calls).map((request) => request.body)).toStrictEqual([
+        body,
+        body,
+      ])
+    },
+  )
+
+  it('rejects an empty hosted purchase binding before network reads', async () => {
+    const { command, calls } = harness()
+    await expect(
+      command.createHostedTopupCheckout({
+        amountCents: 2000,
+        returnUrl: RETURN_URL,
+        purchaseId: '',
+      }),
+    ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
+    expect(calls).toHaveLength(0)
   })
 
   it('rejects an amount or return URL outside the generated contract without sending anything', async () => {
@@ -863,21 +982,21 @@ describe('createHostedTopupCheckout', () => {
     await expect(
       command.createHostedTopupCheckout({
         amountCents: 100,
-        returnUrl: RETURN_URL
-      })
+        returnUrl: RETURN_URL,
+      }),
     ).resolves.toEqual({ status: 'error', code: 'INVALID_AMOUNT' })
     await expect(
       command.createHostedTopupCheckout({
         amountCents: 1000,
-        returnUrl: 'models?topup=1'
-      })
+        returnUrl: 'models?topup=1',
+      }),
     ).resolves.toEqual({ status: 'error', code: 'INVALID_RETURN_URL' })
     expect(calls).toHaveLength(0)
   })
 
   it.for([
     { purchaseId: '', expectedBillingOpId: 'op-topup' },
-    { purchaseId: 'purchase-1', expectedBillingOpId: '' }
+    { purchaseId: 'purchase-1', expectedBillingOpId: '' },
   ])(
     'rejects an empty recovery binding before network reads',
     async (carriedBalance) => {
@@ -886,11 +1005,11 @@ describe('createHostedTopupCheckout', () => {
         command.createHostedTopupCheckout({
           amountCents: 2500,
           returnUrl: RETURN_URL,
-          carriedBalance
-        })
+          carriedBalance,
+        }),
       ).resolves.toEqual({ status: 'error', code: 'REQUEST_FAILED' })
       expect(calls).toHaveLength(0)
-    }
+    },
   )
 
   it('maps a 404 to NOT_AVAILABLE so a host keeps its legacy path', async () => {
@@ -899,7 +1018,7 @@ describe('createHostedTopupCheckout', () => {
 
     await expect(hosted()).resolves.toEqual({
       status: 'error',
-      code: 'NOT_AVAILABLE'
+      code: 'NOT_AVAILABLE',
     })
   })
 
@@ -910,18 +1029,20 @@ describe('createHostedTopupCheckout', () => {
     await expect(hosted()).resolves.toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
 
     answer(
       'POST',
       TOPUP_CHECKOUT_ROUTE,
-      httpOk(checkoutResponse({ checkout_url: 'http://checkout.stripe.com/c' }))
+      httpOk(
+        checkoutResponse({ checkout_url: 'http://checkout.stripe.com/c' }),
+      ),
     )
     await expect(hosted()).resolves.toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
   })
 
@@ -933,27 +1054,27 @@ describe('createHostedTopupCheckout', () => {
 
     await expect(hosted()).resolves.toEqual({
       status: 'ok',
-      url: CHECKOUT_URL
+      url: CHECKOUT_URL,
     })
   })
 
   it('hands the baseline to a balance watch that settles once the host returns', async () => {
     const { hosted, credits, routes } = harness({
-      balances: [BASELINE_MICROS, TOPPED_UP_MICROS]
+      balances: [BASELINE_MICROS, TOPPED_UP_MICROS],
     })
     const session = await hosted()
-    if (session.status !== 'ok') throw new Error(session.code)
+    assert(session.status === 'ok', JSON.stringify(session))
 
     const watch = createBalanceWatch({
       credits,
-      baselineMicros: session.baselineMicros
+      baselineMicros: session.baselineMicros,
     })
     watch.wake()
     await vi.advanceTimersByTimeAsync(0)
 
     await expect(watch.outcome).resolves.toBe('reconciled')
     expect(
-      routes().filter((route) => route === 'GET /billing/balance')
+      routes().filter((route) => route === 'GET /billing/balance'),
     ).toHaveLength(2)
   })
 
@@ -964,8 +1085,8 @@ describe('createHostedTopupCheckout', () => {
       TOPUP_CHECKOUT_ROUTE,
       httpStatus(400, {
         code: 'INVALID_RETURN_URL',
-        message: 'stripe: return_url origin not allowlisted'
-      })
+        message: 'stripe: return_url origin not allowlisted',
+      }),
     )
 
     const result: HostedTopupCheckoutResult = await hosted()
@@ -975,7 +1096,7 @@ describe('createHostedTopupCheckout', () => {
       code: 'REQUEST_FAILED',
       httpStatus: 400,
       serverCode: 'INVALID_RETURN_URL',
-      serverMessage: 'stripe: return_url origin not allowlisted'
+      serverMessage: 'stripe: return_url origin not allowlisted',
     })
   })
 })
@@ -987,7 +1108,7 @@ describe('server-owned top-up purchases', () => {
     amount_cents: 2500,
     expires_at: '2027-09-30T12:00:00.000Z',
     billing_op_id: 'op-1',
-    billing_op_status: 'pending'
+    billing_op_status: 'pending',
   }
 
   it('opens a purchase with the amount and auto top-up, and reads its latest attempt back', async () => {
@@ -995,32 +1116,125 @@ describe('server-owned top-up purchases', () => {
     answer(
       'POST',
       TOPUP_PURCHASES_ROUTE,
-      httpOk({ ...PURCHASE, status: 'open' })
+      httpOk({ ...PURCHASE, status: 'open' }),
     )
     answer('GET', `${TOPUP_PURCHASES_ROUTE}/tpp_1`, httpOk(PURCHASE))
 
     await expect(
       command.createTopupPurchase({
         amountCents: 2500,
-        autoTopUp: { threshold_credits: 1000, target_credits: 5000 }
-      })
+        autoTopUp: { threshold_credits: 1000, target_credits: 5000 },
+      }),
     ).resolves.toEqual({
       status: 'ok',
-      value: { purchaseId: 'tpp_1', status: 'open', billingOpId: 'op-1' }
+      value: {
+        purchaseId: 'tpp_1',
+        amountCents: 2500,
+        status: 'open',
+        billingOpId: 'op-1',
+      },
     })
     await expect(command.readTopupPurchase('tpp_1')).resolves.toEqual({
       status: 'ok',
-      value: { purchaseId: 'tpp_1', status: 'processing', billingOpId: 'op-1' }
+      value: {
+        purchaseId: 'tpp_1',
+        amountCents: 2500,
+        status: 'processing',
+        billingOpId: 'op-1',
+      },
     })
     expect(postedBodies(calls)).toEqual([
       {
         body: {
           amount_cents: 2500,
-          auto_top_up: { threshold_credits: 1000, target_credits: 5000 }
+          auto_top_up: { threshold_credits: 1000, target_credits: 5000 },
         },
-        idempotencyKey: undefined
-      }
+        idempotencyKey: undefined,
+      },
     ])
+  })
+
+  it('reads the same numeric enrollment terms on purchase creation and retrieval', async () => {
+    const { command, answer } = harness()
+    const settings = {
+      threshold_credits: 1000,
+      target_credits: 5000,
+      monthly_budget_cents: 7500,
+    }
+    const offer = {
+      purchase_id: 'tpp_1',
+      status: 'open',
+      amount_cents: 2500,
+      expires_at: PURCHASE.expires_at,
+      auto_top_up: settings,
+      effective_monthly_budget_cents: 7500,
+      auto_top_up_consent_token: 'consent-1',
+      auto_top_up_save_card: false,
+    }
+    answer('POST', TOPUP_PURCHASES_ROUTE, httpOk(offer))
+    answer('GET', `${TOPUP_PURCHASES_ROUTE}/tpp_1`, httpOk(offer))
+    const expected = {
+      status: 'ok',
+      value: {
+        purchaseId: 'tpp_1',
+        autoTopUp: settings,
+        effectiveMonthlyBudgetCents: 7500,
+        autoTopUpConsentToken: 'consent-1',
+        autoTopUpSaveCard: false,
+      },
+    }
+    await expect(
+      command.createTopupPurchase({ amountCents: 2500, autoTopUp: settings }),
+    ).resolves.toMatchObject(expected)
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject(
+      expected,
+    )
+  })
+
+  it('keeps a paid purchase readable when the activation reason is newer than the client', async () => {
+    const { command, answer } = harness()
+    answer(
+      'GET',
+      `${TOPUP_PURCHASES_ROUTE}/tpp_1`,
+      httpOk({
+        ...PURCHASE,
+        status: 'paid',
+        billing_op_status: 'succeeded',
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'future_reason',
+      }),
+    )
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: undefined,
+      },
+    })
+  })
+
+  it('preserves the reason that a paid purchase left auto top-up unchanged', async () => {
+    const { command, answer } = harness()
+    answer(
+      'GET',
+      `${TOPUP_PURCHASES_ROUTE}/tpp_1`,
+      httpOk({
+        ...PURCHASE,
+        status: 'paid',
+        billing_op_status: 'succeeded',
+        auto_top_up_activation: 'failed',
+        auto_top_up_activation_reason: 'consent_changed',
+      }),
+    )
+    await expect(command.readTopupPurchase('tpp_1')).resolves.toMatchObject({
+      status: 'ok',
+      value: {
+        status: 'paid',
+        autoTopUpActivation: 'failed',
+        autoTopUpActivationReason: 'consent_changed',
+      },
+    })
   })
 
   it('sends the purchase with a Pay, and keeps a refusal of another account’s purchase apart from a missing route', async () => {
@@ -1028,7 +1242,7 @@ describe('server-owned top-up purchases', () => {
     answer(
       'POST',
       INTERACTIVE_TOPUP_ROUTE,
-      httpStatus(404, { code: 'PURCHASE_NOT_FOUND', message: 'not yours' })
+      httpStatus(404, { code: 'PURCHASE_NOT_FOUND', message: 'not yours' }),
     )
 
     await expect(
@@ -1037,13 +1251,13 @@ describe('server-owned top-up purchases', () => {
           amountCents: 1000,
           payment: { savedPaymentMethodId: 'pm_chosen' },
           idempotencyKey: 'attempt-key',
-          purchaseId: 'tpp_1'
-        })
-      )
+          purchaseId: 'tpp_1',
+        }),
+      ),
     ).resolves.toMatchObject({
       status: 'error',
       httpStatus: 404,
-      serverCode: 'PURCHASE_NOT_FOUND'
+      serverCode: 'PURCHASE_NOT_FOUND',
     })
     expect(postedBodies(calls)[0].body).toMatchObject({ purchase_id: 'tpp_1' })
   })
@@ -1053,23 +1267,23 @@ describe('above-limit top-up refusals', () => {
   it.for([
     {
       name: 'a below-minimum refusal',
-      body: { code: 'INVALID_AMOUNT', message: 'Amount is below minimum.' }
+      body: { code: 'INVALID_AMOUNT', message: 'Amount is below minimum.' },
     },
     {
       name: 'a part-dollar refusal',
       body: {
         code: 'TOPUP_CHECKOUT_REJECTED',
-        message: 'Amount must be whole dollars.'
-      }
+        message: 'Amount must be whole dollars.',
+      },
     },
     {
       name: 'an unrelated refusal with the same detail',
       body: {
         code: 'INVALID_RETURN_URL',
         message: 'Return origin is not allowed.',
-        details: { reason: 'above_max' }
-      }
-    }
+        details: { reason: 'above_max' },
+      },
+    },
   ])('keeps $name distinct from above-max', async ({ body }) => {
     const { hosted, answer } = harness()
     answer('POST', TOPUP_CHECKOUT_ROUTE, httpStatus(400, body))
@@ -1078,7 +1292,7 @@ describe('above-limit top-up refusals', () => {
       status: 'error',
       code: 'REQUEST_FAILED',
       serverCode: body.code,
-      serverMessage: body.message
+      serverMessage: body.message,
     })
   })
 
@@ -1089,14 +1303,14 @@ describe('above-limit top-up refusals', () => {
       run: (command: ReturnType<typeof createTopupCommand>) =>
         command.createHostedTopupCheckout({
           amountCents: 5000,
-          returnUrl: RETURN_URL
-        })
+          returnUrl: RETURN_URL,
+        }),
     },
     {
       name: 'saved-card checkout',
       route: TOPUP_ROUTE,
       run: (command: ReturnType<typeof createTopupCommand>) =>
-        command.createTopupCheckout({ amountCents: 5000 })
+        command.createTopupCheckout({ amountCents: 5000 }),
     },
     {
       name: 'interactive Pay',
@@ -1105,21 +1319,21 @@ describe('above-limit top-up refusals', () => {
         command.createInteractiveTopup({
           amountCents: 5000,
           payment: { savedPaymentMethodId: 'pm-1' },
-          idempotencyKey: 'pay-1'
-        })
+          idempotencyKey: 'pay-1',
+        }),
     },
     {
       name: 'purchase creation',
       route: TOPUP_PURCHASES_ROUTE,
       run: (command: ReturnType<typeof createTopupCommand>) =>
-        command.createTopupPurchase({ amountCents: 5000 })
+        command.createTopupPurchase({ amountCents: 5000 }),
     },
     {
       name: 'quote',
       route: TOPUP_QUOTE_ROUTE,
       run: (command: ReturnType<typeof createTopupCommand>) =>
-        command.quoteTopup({ amountCents: 5000 })
-    }
+        command.quoteTopup({ amountCents: 5000 }),
+    },
   ])('maps $name to the above-max result', async ({ route, run }) => {
     const { command, answer } = harness()
     answer(
@@ -1128,14 +1342,14 @@ describe('above-limit top-up refusals', () => {
       httpStatus(400, {
         code: 'INVALID_AMOUNT',
         message: 'Amount is above this workspace limit.',
-        details: { reason: 'above_max' }
-      })
+        details: { reason: 'above_max' },
+      }),
     )
 
     await expect(run(command)).resolves.toMatchObject({
       status: 'error',
       code: 'INVALID_AMOUNT',
-      details: { reason: 'above_max' }
+      details: { reason: 'above_max' },
     })
   })
 })
@@ -1150,11 +1364,11 @@ describe('quoteTopup', () => {
 
     await expect(command.quoteTopup({ amountCents: 2500 })).resolves.toEqual({
       status: 'ok',
-      value: { amountCents: 2500, credits: 5275, expiresAt: EXPIRES_AT }
+      value: { amountCents: 2500, credits: 5275, expiresAt: EXPIRES_AT },
     })
     expect(routes()).toEqual([`POST ${TOPUP_QUOTE_ROUTE}`])
     expect(postedBodies(calls)).toEqual([
-      { body: { amount_cents: 2500 }, idempotencyKey: undefined }
+      { body: { amount_cents: 2500 }, idempotencyKey: undefined },
     ])
   })
 
@@ -1164,26 +1378,44 @@ describe('quoteTopup', () => {
       name: 'the server refusing the amount',
       answer: httpStatus(400, {
         code: 'INVALID_AMOUNT',
-        message: 'amount below minimum'
+        message: 'amount below minimum',
       }),
-      code: 'INVALID_AMOUNT'
-    }
+      code: 'INVALID_AMOUNT',
+    },
   ])('maps $name to $code', async ({ answer: reply, code }) => {
     const { command, answer } = harness()
     answer('POST', TOPUP_QUOTE_ROUTE, reply)
 
     await expect(command.quoteTopup({ amountCents: 2500 })).resolves.toEqual({
       status: 'error',
-      code
+      code,
     })
   })
+
+  it.for([true, false])(
+    'preserves hosted checkout required = %s',
+    async (required) => {
+      const { command, answer } = harness()
+      answer(
+        'POST',
+        TOPUP_QUOTE_ROUTE,
+        httpOk({ ...QUOTE, hosted_checkout_required: required }),
+      )
+      await expect(
+        command.quoteTopup({ amountCents: 2500 }),
+      ).resolves.toMatchObject({
+        status: 'ok',
+        value: { hostedCheckoutRequired: required },
+      })
+    },
+  )
 
   it('carries the payment configuration the server quotes for a pay-once card form', async () => {
     const { command, answer } = harness()
     answer(
       'POST',
       TOPUP_QUOTE_ROUTE,
-      httpOk({ ...QUOTE, payment_method_configuration_id: 'pmc_topup' })
+      httpOk({ ...QUOTE, payment_method_configuration_id: 'pmc_topup' }),
     )
 
     await expect(command.quoteTopup({ amountCents: 2500 })).resolves.toEqual({
@@ -1192,8 +1424,8 @@ describe('quoteTopup', () => {
         amountCents: 2500,
         credits: 5275,
         expiresAt: EXPIRES_AT,
-        paymentMethodConfigurationId: 'pmc_topup'
-      }
+        paymentMethodConfigurationId: 'pmc_topup',
+      },
     })
   })
 
@@ -1201,13 +1433,13 @@ describe('quoteTopup', () => {
     {
       name: 'a balance that runs reopen at',
       fields: { balance_after_credits: 2325, runs_paused_after: false },
-      balanceAfter: { credits: 2325, runsPaused: false }
+      balanceAfter: { credits: 2325, runsPaused: false },
     },
     {
       name: 'a balance that keeps runs paused',
       fields: { balance_after_credits: -840, runs_paused_after: true },
-      balanceAfter: { credits: -840, runsPaused: true }
-    }
+      balanceAfter: { credits: -840, runsPaused: true },
+    },
   ])(
     'carries $name after the top-up as the server quotes it',
     async ({ fields, balanceAfter }) => {
@@ -1220,10 +1452,10 @@ describe('quoteTopup', () => {
           amountCents: 2500,
           credits: 5275,
           expiresAt: EXPIRES_AT,
-          balanceAfter
-        }
+          balanceAfter,
+        },
       })
-    }
+    },
   )
 
   it('reports a quote outside the generated contract as MALFORMED_RESPONSE', async () => {
@@ -1233,7 +1465,7 @@ describe('quoteTopup', () => {
     await expect(command.quoteTopup({ amountCents: 2500 })).resolves.toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
   })
 
@@ -1244,10 +1476,10 @@ describe('quoteTopup', () => {
 
       await expect(command.quoteTopup({ amountCents })).resolves.toEqual({
         status: 'error',
-        code: 'INVALID_AMOUNT'
+        code: 'INVALID_AMOUNT',
       })
       expect(calls).toHaveLength(0)
-    }
+    },
   )
 })
 
@@ -1259,8 +1491,8 @@ describe('TopupResult', () => {
       TOPUP_ROUTE,
       httpStatus(500, {
         code: 'INTERNAL',
-        message: 'stripe: idempotency clash'
-      })
+        message: 'stripe: idempotency clash',
+      }),
     )
 
     const result: TopupResult = await settle(topup())
@@ -1270,7 +1502,7 @@ describe('TopupResult', () => {
       code: 'REQUEST_FAILED',
       httpStatus: 500,
       serverCode: 'INTERNAL',
-      serverMessage: 'stripe: idempotency clash'
+      serverMessage: 'stripe: idempotency clash',
     })
   })
 })

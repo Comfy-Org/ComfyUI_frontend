@@ -13,7 +13,7 @@
               stepClasses,
               activeStep === step.id
                 ? 'bg-ocean-600/40'
-                : 'bg-transparent hover:bg-secondary'
+                : 'bg-transparent hover:bg-secondary',
             )
           "
           :aria-current="activeStep === step.id ? 'step' : undefined"
@@ -34,9 +34,8 @@
 </template>
 
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-
 import { cn } from '@comfyorg/tailwind-utils'
+import { useI18n } from 'vue-i18n'
 
 import StepBadge from './StepBadge.vue'
 import StepLabel from './StepLabel.vue'
@@ -54,21 +53,21 @@ const selectInputsStep: BuilderToolbarStep<BuilderStepId> = {
   id: 'builder:inputs',
   title: t('builderToolbar.inputs'),
   subtitle: t('builderToolbar.inputsDescription'),
-  icon: 'icon-[lucide--mouse-pointer-click]'
+  icon: 'icon-[lucide--mouse-pointer-click]',
 }
 
 const selectOutputsStep: BuilderToolbarStep<BuilderStepId> = {
   id: 'builder:outputs',
   title: t('builderToolbar.outputs'),
   subtitle: t('builderToolbar.outputsDescription'),
-  icon: 'icon-[lucide--mouse-pointer-click]'
+  icon: 'icon-[lucide--mouse-pointer-click]',
 }
 
 const arrangeStep: BuilderToolbarStep<BuilderStepId> = {
   id: 'builder:arrange',
   title: t('builderToolbar.arrange'),
   subtitle: t('builderToolbar.arrangeDescription'),
-  icon: 'icon-[lucide--layout-panel-left]'
+  icon: 'icon-[lucide--layout-panel-left]',
 }
 
 const steps = [selectInputsStep, selectOutputsStep, arrangeStep]

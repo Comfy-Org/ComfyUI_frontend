@@ -1,6 +1,6 @@
 import type {
   Bounds as ClientRect,
-  Point2D as RelativeOffset
+  Point2D as RelativeOffset,
 } from '@comfyorg/shared-frontend-utils/geometry'
 import { expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
@@ -19,25 +19,25 @@ interface CanvasTransform {
 // useCanvasPositionConversion, so it can't tautologically agree with prod.
 function toCanvasSpace(
   rect: ClientRect,
-  transform: CanvasTransform
+  transform: CanvasTransform,
 ): ClientRect {
   return {
     x: (rect.x - transform.rectLeft) / transform.scale - transform.offsetX,
     y: (rect.y - transform.rectTop) / transform.scale - transform.offsetY,
     width: rect.width / transform.scale,
-    height: rect.height / transform.scale
+    height: rect.height / transform.scale,
   }
 }
 
 function toClientSpace(
   rect: ClientRect,
-  transform: CanvasTransform
+  transform: CanvasTransform,
 ): ClientRect {
   return {
     x: (rect.x + transform.offsetX) * transform.scale + transform.rectLeft,
     y: (rect.y + transform.offsetY) * transform.scale + transform.rectTop,
     width: rect.width * transform.scale,
-    height: rect.height * transform.scale
+    height: rect.height * transform.scale,
   }
 }
 
@@ -46,7 +46,7 @@ function maxRectDeviation(a: ClientRect, b: ClientRect): number {
     Math.abs(a.x - b.x),
     Math.abs(a.y - b.y),
     Math.abs(a.width - b.width),
-    Math.abs(a.height - b.height)
+    Math.abs(a.height - b.height),
   )
 }
 
@@ -55,11 +55,11 @@ function maxRectDeviation(a: ClientRect, b: ClientRect): number {
 function predictClientRect(
   previousClientRect: ClientRect,
   previousTransform: CanvasTransform,
-  currentTransform: CanvasTransform
+  currentTransform: CanvasTransform,
 ): ClientRect {
   return toClientSpace(
     toCanvasSpace(previousClientRect, previousTransform),
-    currentTransform
+    currentTransform,
   )
 }
 
@@ -70,7 +70,7 @@ interface DomWidgetSnapshot {
 
 export async function snapshotDomWidget(
   page: Page,
-  widgetLocator: Locator
+  widgetLocator: Locator,
 ): Promise<DomWidgetSnapshot> {
   const widgetHandle = await widgetLocator.elementHandle()
   // Single evaluate() call so both reads land in the same frame -- two
@@ -85,15 +85,15 @@ export async function snapshotDomWidget(
         x: rect.x,
         y: rect.y,
         width: rect.width,
-        height: rect.height
+        height: rect.height,
       },
       transform: {
         rectLeft: canvasRect.left,
         rectTop: canvasRect.top,
         offsetX: offset[0],
         offsetY: offset[1],
-        scale
-      }
+        scale,
+      },
     }
   }, widgetHandle)
 }
@@ -106,7 +106,7 @@ export async function expectDomWidgetAlignedAfterTransformChange(
   page: Page,
   widgetLocator: Locator,
   before: DomWidgetSnapshot,
-  tolerancePx: number = DEFAULT_ALIGNMENT_TOLERANCE_PX
+  tolerancePx: number = DEFAULT_ALIGNMENT_TOLERANCE_PX,
 ): Promise<void> {
   await expect
     .poll(
@@ -115,14 +115,14 @@ export async function expectDomWidgetAlignedAfterTransformChange(
         const expectedRect = predictClientRect(
           before.clientRect,
           before.transform,
-          after.transform
+          after.transform,
         )
         return maxRectDeviation(after.clientRect, expectedRect)
       },
       {
         message:
-          'DOM widget overlay drifted from the client rect its node position projects to'
-      }
+          'DOM widget overlay drifted from the client rect its node position projects to',
+      },
     )
     .toBeLessThanOrEqual(tolerancePx)
 }
@@ -131,7 +131,7 @@ export async function expectDomWidgetAlignedAfterTransformChange(
 // canvas-position overlay), so CSS keeps them attached on resize for free.
 async function relativeOffset(
   nodeLocator: Locator,
-  widgetLocator: Locator
+  widgetLocator: Locator,
 ): Promise<RelativeOffset> {
   const nodeHandle = await nodeLocator.elementHandle()
   // Read both rects in a single evaluate() call -- see the comment in
@@ -145,7 +145,7 @@ async function relativeOffset(
 
 export async function snapshotRelativeOffset(
   nodeLocator: Locator,
-  widgetLocator: Locator
+  widgetLocator: Locator,
 ): Promise<RelativeOffset> {
   return relativeOffset(nodeLocator, widgetLocator)
 }
@@ -156,7 +156,7 @@ export async function expectRelativeOffsetUnchanged(
   nodeLocator: Locator,
   widgetLocator: Locator,
   before: RelativeOffset,
-  tolerancePx: number = DEFAULT_ALIGNMENT_TOLERANCE_PX
+  tolerancePx: number = DEFAULT_ALIGNMENT_TOLERANCE_PX,
 ): Promise<void> {
   await expect
     .poll(
@@ -164,13 +164,13 @@ export async function expectRelativeOffsetUnchanged(
         const after = await relativeOffset(nodeLocator, widgetLocator)
         return Math.max(
           Math.abs(after.x - before.x),
-          Math.abs(after.y - before.y)
+          Math.abs(after.y - before.y),
         )
       },
       {
         message:
-          "Vue Nodes widget's position relative to its parent node drifted after resize"
-      }
+          "Vue Nodes widget's position relative to its parent node drifted after resize",
+      },
     )
     .toBeLessThanOrEqual(tolerancePx)
 }
