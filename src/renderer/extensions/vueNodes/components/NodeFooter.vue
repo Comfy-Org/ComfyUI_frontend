@@ -220,7 +220,9 @@ const errorLabel = computed(() => {
   return t(errorSeverity === 'error' ? 'g.error' : 'rightSidePanel.errors')
 })
 const errorIconClass = computed(() =>
-  needsOnlyMissingInput ? 'icon-[lucide--file-plus]' : 'icon-[lucide--info]',
+  needsOnlyMissingInput
+    ? 'icon-[lucide--file-question-mark]'
+    : 'icon-[lucide--info]',
 )
 const errorColorClass = computed(() =>
   errorSeverity !== 'error'
