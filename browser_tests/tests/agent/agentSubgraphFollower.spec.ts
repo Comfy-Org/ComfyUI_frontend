@@ -723,7 +723,7 @@ test.describe(
     })
 
     test(
-      'places host values by name when the document promotes an extra input',
+      'places host values by name when an edit carries an input only the document promotes',
       { tag: ['@vue-nodes'] },
       async ({ page, getAgentSocket }) => {
         await page.setViewportSize({ width: 1920, height: 1280 })
@@ -760,10 +760,8 @@ test.describe(
           .poll(() => outboundFrames, { timeout: 15_000 })
           .toContainEqual(expect.stringContaining('doc_subscribe'))
 
-        const [subscriptionFrame, catchUpFrame] =
-          agentSubgraphDocOnlyInputFrames()
-        socket.send(JSON.stringify(subscriptionFrame))
-        socket.send(JSON.stringify(catchUpFrame))
+        const { initial, valuesEdit } = agentSubgraphDocOnlyInputFrames()
+        pushHostFrames(socket, initial)
 
         await expect
           .poll(() => page.evaluate(() => window.app?.graph.nodes.length))
@@ -772,6 +770,12 @@ test.describe(
           .getByRole('button', { name: 'Fit View (.)', exact: true })
           .click()
         const node = new VueNodeHelpers(page).getNodeByTitle('New Subgraph')
+        await expect(node.getByRole('textbox')).toHaveValue(
+          AGENT_SUBGRAPH_INITIAL_TEXT,
+        )
+
+        pushHostFrames(socket, [valuesEdit])
+
         await expect(node.getByRole('textbox')).toHaveValue(
           AGENT_SUBGRAPH_DOC_ONLY_TEXT,
         )

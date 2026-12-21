@@ -346,8 +346,14 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
 export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
 export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
 
-/** Document definition promotes `[text, noise_seed, seed]`; the canvas keeps its own. */
-export function agentSubgraphDocOnlyInputFrames(): HostFrame[] {
+/**
+ * Document definition promotes `[text, noise_seed, seed]`; the canvas keeps its
+ * own. `valuesEdit` rewrites the host's array on the already-created host.
+ */
+export function agentSubgraphDocOnlyInputFrames(): {
+  initial: HostFrame[]
+  valuesEdit: HostFrame
+} {
   const workflow = structuredClone(subgraphWorkflow)
   const definition = workflow.definitions.subgraphs[0]
   const seedInput = definition.inputs.find((input) => input.name === 'seed')
@@ -366,15 +372,22 @@ export function agentSubgraphDocOnlyInputFrames(): HostFrame[] {
     widget: { name: 'noise_seed' },
   })
   host.widgets_values = [
-    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+    AGENT_SUBGRAPH_INITIAL_TEXT,
     7,
-    AGENT_SUBGRAPH_DOC_ONLY_SEED,
+    AGENT_SUBGRAPH_INITIAL_SEED,
   ]
-  return new HostDoc(
+  const hostDoc = new HostDoc(
     AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
     workflow,
     catalog,
-  ).initialSync()
+  )
+  const initial = hostDoc.initialSync()
+  const valuesEdit = hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
+    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+    7,
+    AGENT_SUBGRAPH_DOC_ONLY_SEED,
+  ])
+  return { initial, valuesEdit }
 }
 
 export const AGENT_STALE_ROOT_SOURCE_ID = 40
