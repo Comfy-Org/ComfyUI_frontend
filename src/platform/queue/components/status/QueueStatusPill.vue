@@ -8,7 +8,7 @@
       aria-hidden
     />
     <div
-      class="relative z-2 flex h-9 overflow-hidden rounded-lg border border-foreground/10 bg-background shadow-md"
+      class="relative z-2 flex h-9 overflow-hidden rounded-lg border border-foreground/10 bg-background shadow-md has-focus-visible:border-ring"
     >
       <Button
         variant="base"
@@ -18,7 +18,7 @@
         data-testid="queue-status-toast"
         :class="
           cn(
-            'relative h-full items-center justify-start gap-2 rounded-none bg-transparent p-0 text-left font-normal hover:bg-secondary/80 focus-visible:ring-inset',
+            'relative h-full items-center justify-start gap-2 rounded-none bg-transparent p-0 text-left font-normal hover:bg-secondary/80 focus-visible:ring-0',
             outcome ? (thumbSrc ? 'pr-3 pl-1' : 'px-3') : 'pr-2.5 pl-2.5',
           )
         "
