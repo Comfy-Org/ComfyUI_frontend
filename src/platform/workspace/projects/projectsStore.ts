@@ -230,7 +230,7 @@ export const useProjectsStore = defineStore('projects', () => {
       return { ok: true, project: await request }
     } catch (cause) {
       const failure = projectFailureFrom(cause)
-      if (failure.kind === 'unknown') {
+      if (failure.kind === 'unknown' && !isAccountScheduledForDeletion(cause)) {
         reportError(cause, {
           errorType: 'failure_saving_project',
           surface: 'workspace',

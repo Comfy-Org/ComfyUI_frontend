@@ -255,6 +255,10 @@ async function initialize(): Promise<void> {
     if (needsUnifiedToken) {
       const authenticated = await workspaceAuthStore.mintAtLogin()
       if (generation !== initializationGeneration) return
+      if (!authenticated && workspaceAuthStore.accountScheduledForDeletion) {
+        await signOutDeletedAccount()
+        return
+      }
       if (await missingUnifiedToken(authenticated)) {
         throw new Error('Failed to initialize unified cloud auth')
       }
@@ -367,10 +371,16 @@ async function signOutDeletedAccount(): Promise<void> {
   signingOut = true
   cancelInitialization()
   try {
-    await useAuthActions().logout({
+    const signedOut = await useAuthActions().logout({
       signInPath: router.resolve({ name: 'cloud-account-deleted' }).href,
       continueToSignInOnError: true,
     })
+    if (signedOut === true) return
+    initializationRetryable.value = false
+    initializationState.value = 'error'
+    document.getElementById('splash-loader')?.remove()
+    await nextTick()
+    errorPanel.value?.focus()
   } finally {
     signingOut = false
   }

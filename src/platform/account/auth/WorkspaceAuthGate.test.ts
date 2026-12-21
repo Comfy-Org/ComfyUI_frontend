@@ -1153,6 +1153,55 @@ describe('WorkspaceAuthGate', () => {
       })
     })
 
+    it('signs out to the account-deleted page when the login mint is refused for deletion', async () => {
+      vi.mocked(useWorkspaceAuthStore().getUnifiedToken).mockReturnValue(
+        undefined,
+      )
+      vi.mocked(useWorkspaceAuthStore().mintAtLogin).mockImplementation(
+        async () => {
+          Object.assign(useWorkspaceAuthStore(), {
+            accountScheduledForDeletion: true,
+          })
+          return false
+        },
+      )
+
+      mountComponent()
+      await flushPromises()
+
+      expect(mockReportError).not.toHaveBeenCalled()
+      expect(useTeamWorkspaceStore().initialize).not.toHaveBeenCalled()
+      expect(useAuthActions().logout).toHaveBeenCalledExactlyOnceWith({
+        signInPath: '/cloud/account-deleted',
+        continueToSignInOnError: true,
+      })
+    })
+
+    it('shows the sign-out panel when signing a deleted account out does not finish', async () => {
+      vi.mocked(useAuthActions().logout).mockResolvedValue(false)
+      vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValue(
+        new WorkspaceApiError(
+          'Account has been scheduled for deletion',
+          403,
+          'FORBIDDEN',
+        ),
+      )
+      const splashLoader = document.createElement('div')
+      splashLoader.id = 'splash-loader'
+      document.body.append(splashLoader)
+
+      mountComponent()
+      await flushPromises()
+
+      expect(splashLoader).not.toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveFocus()
+      expect(
+        screen.queryByRole('button', { name: 'Try again' }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Log Out' })).toBeVisible()
+      expect(mockReportError).not.toHaveBeenCalled()
+    })
+
     it('signs out from the no-workspace screen', async () => {
       const user = userEvent.setup()
       vi.mocked(useFeatureFlags().flags).ssoEnabled = true

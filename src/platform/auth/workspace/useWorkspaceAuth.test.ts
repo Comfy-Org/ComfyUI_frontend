@@ -2267,6 +2267,28 @@ describe('useWorkspaceAuthStore', () => {
       },
     )
 
+    it('refuses quietly, without a toast or a report, when the account is scheduled for deletion', async () => {
+      vi.mocked(useAuthStore().getIdToken).mockResolvedValue(
+        'firebase-token-xyz',
+      )
+      respondToFetch(TOKEN_URL, () =>
+        Response.json(
+          {
+            code: 'FORBIDDEN',
+            message: 'Account has been scheduled for deletion',
+          },
+          { status: 403 },
+        ),
+      )
+
+      const store = useWorkspaceAuthStore()
+
+      await expect(store.mintAtLogin()).resolves.toBe(false)
+      expect(store.accountScheduledForDeletion).toBe(true)
+      expect(reportError).not.toHaveBeenCalled()
+      expect(useToast().toasts).toEqual([])
+    })
+
     it('retires a saved legacy token when a unified mint enters the rail', async () => {
       const futureExpiry = Date.now() + 3600 * 1000
       sessionStorage.setItem(

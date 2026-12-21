@@ -221,6 +221,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   const deniedWorkspaceId = shallowRef<string | null>(null)
   const isLoading = ref(false)
   const error = ref<Error | null>(null)
+  const accountScheduledForDeletion = ref(false)
 
   // Unified Cloud-JWT slot. Kept separate from
   // workspaceToken so the legacy and unified refresh lifecycles cannot collide.
@@ -564,6 +565,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       unifiedToken.value = snapshot.session.token
       unifiedTokenOwnerUid.value = snapshot.session.uid
       unifiedPermanentFailureSurfaced = false
+      accountScheduledForDeletion.value = false
       // Any successful mint re-arms the scheduler with a fresh retry budget;
       // this telemetry mirror must follow it or retry_count inflates.
       unifiedScheduledRetryCount = 0
@@ -630,6 +632,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   function clearUnifiedContext(): void {
     unifiedScheduledRetryCount = 0
     unifiedPermanentFailureSurfaced = false
+    accountScheduledForDeletion.value = false
     issuedUnifiedTokenContexts.clear()
     unifiedTarget = null
     // Fails closed through the client: drops its credential, cancels
@@ -704,6 +707,10 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       return true
     }
     if (result?.status === 'error') {
+      if (result.accountScheduledForDeletion) {
+        accountScheduledForDeletion.value = true
+        return false
+      }
       if (isPermanentSessionError(result.code)) {
         // The transient branch below reports; this one reported nothing.
         surfaceUnifiedPermanentFailure(result.code, 'unified_login_refused')
@@ -827,6 +834,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     bootTabWorkspaceId,
     currentWorkspace,
     deniedWorkspaceId,
+    accountScheduledForDeletion,
     workspaceToken,
     unifiedToken,
     isLoading,
