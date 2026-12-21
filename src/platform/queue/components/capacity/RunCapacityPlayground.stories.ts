@@ -614,7 +614,7 @@ function playground() {
 
       function addRuns(count: number) {
         for (let i = 0; i < count; i++) {
-          jobs.value.push(makeJob(wait('plan'), jobs.value.length))
+          jobs.value.push(makeJob(wait(account.value.scope), jobs.value.length))
         }
         note(count === 1 ? 'Added a run' : `Added ${count} runs`)
         startNext()
@@ -677,6 +677,18 @@ function playground() {
         note('Closed the plans dialog')
       }
 
+      function isAccountId(value: string): value is AccountId {
+        return value in ACCOUNTS
+      }
+
+      function selectAccount(event: Event) {
+        const { value } = event.target as HTMLSelectElement
+        if (!isAccountId(value)) return
+        accountId.value = value
+        upgradedTo.value = undefined
+        startNext()
+      }
+
       function dismissNote() {
         dismissed.value = true
         upgradedTo.value = undefined
@@ -732,6 +744,7 @@ function playground() {
         confirmUpgrade,
         closeDialog,
         dismissNote,
+        selectAccount,
         resetNote,
         note,
       }
@@ -764,7 +777,7 @@ function playground() {
           <section class="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Tweaks">
             <div class="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">Tweaks</div>
             <label class="flex items-center gap-2 text-muted-foreground">Account
-              <select v-model="accountId" class="h-7 rounded-md bg-foreground/10 px-2 text-base-foreground" data-testid="tweak-account">
+              <select :value="accountId" class="h-7 rounded-md bg-foreground/10 px-2 text-base-foreground" data-testid="tweak-account" @change="selectAccount">
                 <option v-for="(a, id) in ACCOUNTS" :key="id" :value="id">{{ a.label }} · {{ a.limit }}</option>
               </select>
             </label>

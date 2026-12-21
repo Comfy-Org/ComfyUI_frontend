@@ -40,6 +40,10 @@ describe('runsStartedByUpgrade', () => {
     },
   )
 
+  it('starts nothing when runs already fill the offered slots', () => {
+    expect(runsStartedByUpgrade(capacity({ running: 5, waiting: 2 }))).toBe(0)
+  })
+
   it('starts nothing when the offer is not an upgrade', () => {
     expect(
       runsStartedByUpgrade(capacity({ offer: { kind: 'contactSales' } })),

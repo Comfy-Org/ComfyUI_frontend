@@ -5,9 +5,9 @@ import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
 import type { RunCapacity } from './runCapacity'
 
-type CapacityLimit = Pick<RunCapacity, 'limit' | 'scope' | 'offer'>
+type CapacityLimit = Pick<RunCapacity, 'limit' | 'scope' | 'offer' | 'waiting'>
 
-/** The caller's parallel-run capacity, or null until Cloud reports a limit. */
+/** Parallel-run capacity, with limit-held runs counted by Cloud, or null until it reports them. */
 export function useRunCapacity() {
   const queueStore = useQueueStore()
   const reported = pendingServerFact<'run_capacity', CapacityLimit[]>(
@@ -21,7 +21,6 @@ export function useRunCapacity() {
     return {
       ...limit,
       running: queueStore.runningTasks.length,
-      waiting: queueStore.pendingTasks.length,
     }
   })
 }

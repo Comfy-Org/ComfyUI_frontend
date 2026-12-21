@@ -29,9 +29,10 @@ export function isAtCapacity({ running, limit }: RunCapacity): boolean {
 
 /** Waiting runs that the offered plan would start at once. */
 export function runsStartedByUpgrade(capacity: RunCapacity): number {
-  const { offer, limit, waiting } = capacity
+  const { offer, limit, running, waiting } = capacity
   if (offer.kind !== 'upgrade') return 0
-  return Math.max(0, Math.min(waiting, offer.limit - limit))
+  const freedSlots = offer.limit - Math.max(running, limit)
+  return Math.max(0, Math.min(waiting, freedSlots))
 }
 
 /** The note to show under a full limit, or null when nothing is held back. */
