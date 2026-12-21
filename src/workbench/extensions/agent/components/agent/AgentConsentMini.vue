@@ -113,15 +113,15 @@ onKeyStroke('Escape', (event) => {
               plays-inline
               class="aspect-4/3 w-full rounded-lg object-cover"
             />
+            <CreditBadge
+              data-testid="agent-consent-paid-badge"
+              class="absolute top-3.5 left-2 text-foreground shadow-sm"
+              :text="$t('agent.consent.paidBadge')"
+            />
           </div>
           <div
             class="pointer-events-none relative flex min-w-0 flex-col gap-0.5 px-1"
           >
-            <CreditBadge
-              data-testid="agent-consent-paid-badge"
-              class="mb-1.5 w-fit text-foreground"
-              :text="$t('agent.consent.paidBadge')"
-            />
             <p class="my-0 text-sm/5 font-medium text-foreground">
               {{ offer.props.title }}
             </p>
