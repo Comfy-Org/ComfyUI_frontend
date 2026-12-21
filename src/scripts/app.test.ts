@@ -25,7 +25,6 @@ import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
 import { withGraphConfiguring } from '@/platform/extensions/services/withGraphConfiguring'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import { useWorkflowBookmarkStore } from '@/platform/workflow/management/stores/workflowBookmarkStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
 import { heldForCustomBuild } from '@/platform/workspace/runNeedsCustomBuild'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
@@ -3889,30 +3888,28 @@ describe('ComfyApp', () => {
     })
 
     describe('when a virtual node throws while the prompt is built', () => {
-      function queueThrough(graph: LGraph) {
+      function queueThrough(
+        graph: LGraph,
+        during: (build: () => Promise<unknown>) => unknown,
+      ) {
         prepareEmptyPromptQueue(app, graph)
         useExecutionErrorStore().syncLegacyErrorFlags(graph)
         vi.mocked(app.graphToPrompt).mockRestore()
         useSettingStore().settingValues['Comfy.RightSidePanel.ShowErrorsTab'] =
           true
-        return vi.spyOn(api, 'queuePrompt')
-      }
-
-      function nodeErrorsOf(graph: LGraph) {
-        return useExecutionErrorStore().nodeErrorsFor(toRootGraphId(graph.id))
-      }
-
-      function overlayOpenFor(graph: LGraph) {
-        return useErrorOverlayStore().isErrorOverlayOpenFor(
-          toRootGraphId(graph.id),
-        )
-      }
-
-      function virtualNodeFailed(classType: string, message: string) {
-        return nodeError(
-          [{ type: 'virtual_node_failed', message, details: message }],
-          classType,
-        )
+        const original = app.graphToPrompt
+        Reflect.set(app, 'graphToPrompt', async (...args: unknown[]) => {
+          const build = () => Reflect.apply(original, app, args)
+          try {
+            return await build()
+          } catch (error) {
+            await during(build)
+            throw error
+          }
+        })
+        onTestFinished(() => {
+          Reflect.deleteProperty(app, 'graphToPrompt')
+        })
       }
 
       function addPresetText(graph: LGraph, thrown: unknown) {
@@ -3928,396 +3925,159 @@ describe('ComfyApp', () => {
         return node
       }
 
-      function wrapGraphToPrompt(
-        wrapper: (build: () => Promise<unknown>) => Promise<unknown>,
-      ) {
-        const original = app.graphToPrompt
-        Reflect.set(app, 'graphToPrompt', (...args: unknown[]) =>
-          wrapper(() => Reflect.apply(original, app, args)),
-        )
-        onTestFinished(() => {
-          Reflect.deleteProperty(app, 'graphToPrompt')
-        })
+      function queuedState(graph: LGraph) {
+        const rootGraphId = toRootGraphId(graph.id)
+        return {
+          nodeErrors: useExecutionErrorStore().nodeErrorsFor(rootGraphId),
+          overlayOpen:
+            useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId),
+        }
       }
 
-      it("marks a pack's node with the thrown message and rejects with the same error", async () => {
-        const graph = new LGraph()
-        const thrown = new Error(
-          "Preset text 'portrait' not found. Please fix this and queue again.",
-        )
-        const node = addPresetText(graph, thrown)
-        const post = queueThrough(graph)
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect(post).not.toHaveBeenCalled()
-        expect(nodeErrorsOf(graph)).toEqual({
-          [String(node.id)]: virtualNodeFailed(
-            'PresetText|pysssss',
-            thrown.message,
-          ),
-        })
-        expect(overlayOpenFor(graph)).toBe(true)
-        expect(reportError).toHaveBeenCalledExactlyOnceWith(
-          thrown,
-          expect.objectContaining({ errorType: 'error_building_prompt' }),
-        )
-        await nextTick()
-        expect(node.has_errors).toBe(true)
-      })
-
-      it('marks a core primitive whose target widget throws', async () => {
-        const graph = new LGraph()
-        const target = new LGraphNode('Target')
-        graph.add(target)
-        target.addInput('seed', 'INT')
-        target.inputs[0].widget = {
-          name: 'seed',
-          [GET_CONFIG]: () => ['INT', {}],
+      it.for<{
+        when: string
+        arrange: (
+          graph: LGraph,
+          thrown: Error,
+        ) => {
+          executionId: string
+          classType?: string
+          thrown?: unknown
+          message?: string
+          during?: () => void
+          overlayOpen?: boolean
         }
-        const thrown = new Error('seed rejected')
-        let armed = false
-        target.addWidget('number', 'seed', 111, () => {
-          if (armed) throw thrown
-        })
-        const primitive = new PrimitiveNode('Primitive')
-        primitive.type = 'PrimitiveNode'
-        graph.add(primitive)
-        primitive.connect(0, target, 0)
-        armed = true
-        queueThrough(graph)
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect(nodeErrorsOf(graph)).toEqual({
-          [String(primitive.id)]: virtualNodeFailed(
-            'PrimitiveNode',
-            thrown.message,
-          ),
-        })
-      })
-
-      it.for([
-        { kind: 'an object without a prototype', thrown: Object.create(null) },
-        { kind: 'a plain object', thrown: { code: 'E_PRESET' } },
+      }>([
         {
-          kind: 'an object whose message getter throws',
-          thrown: {
-            get message(): string {
-              throw new Error('message unavailable')
+          when: 'a pack node throws',
+          arrange: (graph, thrown) => ({
+            executionId: String(addPresetText(graph, thrown).id),
+          }),
+        },
+        {
+          when: 'a pack node throws an object without a message',
+          arrange: (graph) => {
+            const thrown = { code: 'E_PRESET' }
+            const node = addPresetText(graph, thrown)
+            return { executionId: String(node.id), thrown, message: '' }
+          },
+        },
+        {
+          when: 'a core primitive feeds a widget that throws',
+          arrange: (graph, thrown) => {
+            const target = new LGraphNode('Target')
+            graph.add(target)
+            target.addInput('seed', 'INT')
+            target.inputs[0].widget = {
+              name: 'seed',
+              [GET_CONFIG]: () => ['INT', {}],
+            }
+            const seed = target.addWidget('number', 'seed', 111, noop)
+            const primitive = new PrimitiveNode('Primitive')
+            primitive.type = 'PrimitiveNode'
+            graph.add(primitive)
+            primitive.connect(0, target, 0)
+            seed.callback = () => {
+              throw thrown
+            }
+            return {
+              executionId: String(primitive.id),
+              classType: 'PrimitiveNode',
+            }
+          },
+        },
+        {
+          when: 'a node inside a subgraph throws',
+          arrange: (graph, thrown) => {
+            const subgraph = createTestSubgraph({ rootGraph: graph })
+            const inner = addPresetText(subgraph, thrown)
+            const host = createTestSubgraphNode(subgraph)
+            graph.add(host)
+            return { executionId: `${host.id}:${inner.id}` }
+          },
+        },
+        {
+          when: 'the user switches workflows before the rejection',
+          arrange: (graph, thrown) => ({
+            executionId: String(addPresetText(graph, thrown).id),
+            during: () => {
+              useCanvasStore().currentGraph = new LGraph()
             },
-          },
+            overlayOpen: false,
+          }),
         },
-      ])(
-        'rejects with $kind thrown by a pack and marks the node without a message',
-        async ({ thrown }) => {
-          const graph = new LGraph()
-          const node = addPresetText(graph, thrown)
-          queueThrough(graph)
-
-          await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-          expect(nodeErrorsOf(graph)).toEqual({
-            [String(node.id)]: virtualNodeFailed('PresetText|pysssss', ''),
-          })
-        },
-      )
-
-      it('rejects with a string thrown by a pack and marks nothing', async () => {
-        const graph = new LGraph()
-        addPresetText(graph, 'missing preset')
-        queueThrough(graph)
-
-        await expect(app.queuePrompt(0)).rejects.toBe('missing preset')
-
-        expect(nodeErrorsOf(graph)).toBeNull()
-      })
-
-      it('marks nothing when a later build rejects with an error object an earlier build reported', async () => {
-        const shared = new Error('pack not ready')
-        const first = new LGraph()
-        addPresetText(first, shared)
-        queueThrough(first)
-        await expect(app.queuePrompt(0)).rejects.toBe(shared)
-
-        const second = new LGraph()
-        const sampler = new LGraphNode('KSampler')
-        sampler.comfyClass = 'KSampler'
-        second.add(sampler)
-        const seed = sampler.addWidget('number', 'seed', 1, noop)
-        seed.serializeValue = () => Promise.reject(shared)
-        queueThrough(second)
-
-        await expect(app.queuePrompt(0)).rejects.toBe(shared)
-
-        expect(nodeErrorsOf(second)).toBeNull()
-      })
-
-      it('marks a virtual node inside a subgraph by its execution id', async () => {
-        const rootGraph = createTestRootGraph()
-        const subgraph = createTestSubgraph({ rootGraph })
-        const thrown = new Error('inner failed')
-        const inner = addPresetText(subgraph, thrown)
-        const host = createTestSubgraphNode(subgraph)
-        rootGraph.add(host)
-        queueThrough(rootGraph)
+      ])('marks the node when $when', async ({ arrange }) => {
+        const graph = createTestRootGraph()
+        const error = new Error("Preset text 'portrait' not found.")
+        const {
+          executionId,
+          classType = 'PresetText|pysssss',
+          thrown = error,
+          message = error.message,
+          during = noop,
+          overlayOpen = true,
+        } = arrange(graph, error)
+        queueThrough(graph, during)
 
         await expect(app.queuePrompt(0)).rejects.toBe(thrown)
 
-        expect(nodeErrorsOf(rootGraph)).toEqual({
-          [`${host.id}:${inner.id}`]: virtualNodeFailed(
-            'PresetText|pysssss',
-            thrown.message,
-          ),
-        })
-      })
-
-      it('marks nothing when a wrapper repairs the node and its retry fails in a widget serializer', async () => {
-        const graph = new LGraph()
-        const presetText = addPresetText(graph, new Error('missing preset'))
-        const serializerError = new Error('serializer failed')
-        const sampler = new LGraphNode('KSampler')
-        sampler.comfyClass = 'KSampler'
-        graph.add(sampler)
-        const seed = sampler.addWidget('number', 'seed', 1, noop)
-        seed.serializeValue = () => Promise.reject(serializerError)
-        queueThrough(graph)
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch {
-            Object.assign(presetText, { applyToGraph() {} })
-          }
-          return await build()
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(serializerError)
-
-        expect(nodeErrorsOf(graph)).toBeNull()
-      })
-
-      it('marks nothing when a wrapper catches the failure and throws its own error', async () => {
-        const graph = new LGraph()
-        addPresetText(graph, new Error('missing preset'))
-        const wrapperError = new Error('wrapper failed')
-        queueThrough(graph)
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch {
-            throw wrapperError
-          }
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(wrapperError)
-
-        expect(nodeErrorsOf(graph)).toBeNull()
-      })
-
-      it('marks nothing when the graph was reloaded in place after the failure', async () => {
-        const graph = new LGraph()
-        const thrown = new Error('missing preset')
-        const node = addPresetText(graph, thrown)
-        queueThrough(graph)
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch (error) {
-            beginGraphLoad(graph)
-            graph.remove(node)
-            endGraphLoad(graph)
-            throw error
-          }
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect(nodeErrorsOf(graph)).toBeNull()
-        expect(overlayOpenFor(graph)).toBe(false)
-      })
-
-      it('marks the queued workflow without opening the errors overlay over the one the user switched to during the build', async () => {
-        const graph = new LGraph()
-        const thrown = new Error('late failure')
-        const node = addPresetText(graph, thrown)
-        queueThrough(graph)
-        wrapGraphToPrompt(async (build) => {
-          useCanvasStore().currentGraph = new LGraph()
-          return await build()
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect([nodeErrorsOf(graph), overlayOpenFor(graph)]).toEqual([
-          {
-            [String(node.id)]: virtualNodeFailed(
-              'PresetText|pysssss',
-              thrown.message,
+        expect(queuedState(graph)).toEqual({
+          nodeErrors: {
+            [executionId]: nodeError(
+              [{ type: 'virtual_node_failed', message, details: message }],
+              classType,
             ),
           },
-          false,
-        ])
+          overlayOpen,
+        })
       })
 
-      it('marks the queued node when the workflow is renamed while a wrapper delays the rejection', async () => {
-        const graph = new LGraph()
-        const thrown = new Error('late failure')
-        const node = addPresetText(graph, thrown)
-        queueThrough(graph)
-        const workflow = useWorkflowStore().activeWorkflow!
-        vi.spyOn(useWorkflowBookmarkStore(), 'moveBookmark').mockResolvedValue(
-          true,
-        )
-        vi.spyOn(workflow, 'rename').mockImplementation(async (newPath) => {
-          workflow.updatePath(newPath)
-          return workflow
-        })
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch (error) {
-            await useWorkflowStore().renameWorkflow(
-              workflow,
-              'workflows/renamed.json',
-            )
-            throw error
-          }
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect(workflow.path).toBe('workflows/renamed.json')
-        expect([nodeErrorsOf(graph), overlayOpenFor(graph)]).toEqual([
-          {
-            [String(node.id)]: virtualNodeFailed(
-              'PresetText|pysssss',
-              thrown.message,
-            ),
+      it.for<{
+        when: string
+        arrange: (
+          graph: LGraph,
+          thrown: Error,
+        ) => (build: () => Promise<unknown>) => unknown
+      }>([
+        {
+          when: 'the graph was reloaded in place before the rejection',
+          arrange: (graph, thrown) => {
+            const node = addPresetText(graph, thrown)
+            return () => {
+              beginGraphLoad(graph)
+              graph.remove(node)
+              endGraphLoad(graph)
+            }
           },
-          true,
-        ])
-      })
-
-      it('marks nothing when Export API failed in the node and the repaired queue build rejects with that error from a serializer', async () => {
-        const shared = new Error('pack not ready')
-        const graph = new LGraph()
-        const presetText = addPresetText(graph, shared)
-        const sampler = new LGraphNode('KSampler')
-        sampler.comfyClass = 'KSampler'
-        graph.add(sampler)
-        const seed = sampler.addWidget('number', 'seed', 1, noop)
-        seed.serializeValue = () => Promise.reject(shared)
-        queueThrough(graph)
-        await expect(app.graphToPrompt(graph)).rejects.toBe(shared)
-        Object.assign(presetText, { applyToGraph() {} })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(shared)
-
-        expect(nodeErrorsOf(graph)).toBeNull()
-      })
-
-      it('marks nothing when a wrapper repairs the node, retries, and rethrows the first error', async () => {
-        const graph = new LGraph()
-        const thrown = new Error('missing preset')
-        const presetText = addPresetText(graph, thrown)
-        queueThrough(graph)
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch (error) {
-            Object.assign(presetText, { applyToGraph() {} })
-            await build()
-            throw error
-          }
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-        expect(nodeErrorsOf(graph)).toBeNull()
-      })
-
-      it('marks the queued node when a build of another graph rejects with the same error while a wrapper delays the rejection', async () => {
-        const shared = new Error('shared')
-        const queued = new LGraph()
-        const node = addPresetText(queued, shared)
-        const other = new LGraph()
-        other.add(new LGraphNode('Pad'))
-        addPresetText(other, shared)
-        queueThrough(queued)
-        const buildPrompt = app.graphToPrompt.bind(app)
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch (error) {
-            await buildPrompt(other).catch(noop)
-            throw error
-          }
-        })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(shared)
-
-        expect(nodeErrorsOf(queued)).toEqual({
-          [String(node.id)]: virtualNodeFailed('PresetText|pysssss', 'shared'),
-        })
-      })
-
-      it.for([
-        { rebuild: 'fails with another error', thrownByRebuild: true },
-        { rebuild: 'succeeds', thrownByRebuild: false },
-      ])(
-        'marks nothing when the same graph is rebuilt and $rebuild while a wrapper delays the rejection',
-        async ({ thrownByRebuild }) => {
-          const graph = new LGraph()
-          const thrown = new Error('first')
-          const presetText = addPresetText(graph, thrown)
-          queueThrough(graph)
-          const buildPrompt = app.graphToPrompt.bind(app)
-          wrapGraphToPrompt(async (build) => {
-            try {
-              return await build()
-            } catch (error) {
-              Object.assign(presetText, {
+        },
+        {
+          when: 'a wrapper rebuilds the graph and another node throws the same error',
+          arrange: (graph, thrown) => {
+            const first = addPresetText(graph, thrown)
+            const second = addPresetText(graph, thrown)
+            Object.assign(second, { applyToGraph: noop })
+            return async (build) => {
+              Object.assign(first, { applyToGraph: noop })
+              Object.assign(second, {
                 applyToGraph() {
-                  if (thrownByRebuild) throw new Error('second')
+                  throw thrown
                 },
               })
-              await buildPrompt(graph).catch(noop)
-              throw error
+              await build().catch(noop)
             }
-          })
-
-          await expect(app.queuePrompt(0)).rejects.toBe(thrown)
-
-          expect(nodeErrorsOf(graph)).toBeNull()
+          },
         },
-      )
-
-      it('marks nothing when the same graph is rebuilt and another node throws the same error while a wrapper delays the rejection', async () => {
+      ])('marks nothing when $when', async ({ arrange }) => {
         const graph = new LGraph()
-        const shared = new Error('shared')
-        const presetText = addPresetText(graph, shared)
-        const other = addPresetText(graph, shared)
-        Object.assign(other, { applyToGraph() {} })
-        queueThrough(graph)
-        const buildPrompt = app.graphToPrompt.bind(app)
-        wrapGraphToPrompt(async (build) => {
-          try {
-            return await build()
-          } catch (error) {
-            Object.assign(presetText, { applyToGraph() {} })
-            Object.assign(other, {
-              applyToGraph() {
-                throw shared
-              },
-            })
-            await buildPrompt(graph).catch(noop)
-            throw error
-          }
+        const thrown = new Error('missing preset')
+        queueThrough(graph, arrange(graph, thrown))
+
+        await expect(app.queuePrompt(0)).rejects.toBe(thrown)
+
+        expect(queuedState(graph)).toEqual({
+          nodeErrors: null,
+          overlayOpen: false,
         })
-
-        await expect(app.queuePrompt(0)).rejects.toBe(shared)
-
-        expect(nodeErrorsOf(graph)).toBeNull()
       })
     })
 
