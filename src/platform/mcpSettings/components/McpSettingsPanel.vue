@@ -9,6 +9,8 @@
       </p>
     </div>
 
+    <div class="border-t" role="separator" />
+
     <section
       v-if="view.showLocal"
       class="flex flex-col gap-4"
@@ -55,6 +57,8 @@
       </LayoutField>
     </section>
 
+    <div v-if="view.showLocal" class="border-t" role="separator" />
+
     <CloudMcpSection :show-heading="view.showLocal" />
   </div>
 </template>
@@ -89,7 +93,6 @@ const STATUS_ICONS: Record<LocalStatusView, string> = {
 
 const view = getMcpSettingsView()
 const localMcpStore = useLocalMcpStore()
-// Prototype: no backend switch yet, so the choice only lives in this browser.
 const localEnabled = useSafeLocalStorage('Comfy.Mcp.LocalEnabled', true)
 
 const status = computed<LocalStatusView>(() => {
@@ -98,7 +101,6 @@ const status = computed<LocalStatusView>(() => {
   return localMcpStore.connected ? 'connected' : 'notSetUp'
 })
 
-/** Reuses the "Connect your AI agent" sidebar steps instead of copying them here. */
 function openSetupSteps() {
   const sidebarTabStore = useSidebarTabStore()
   const registered = sidebarTabStore.sidebarTabs.some(

@@ -16,16 +16,13 @@ const PREVIEWS: Record<string, McpSettingsView> = {
   'desktop-unreachable': { showLocal: true, previewStatus: 'unreachable' },
 }
 
-/**
- * Dev-only: `?mcpPreview=cloud|desktop-setup|desktop-connected|desktop-unreachable`
- * forces a state for screenshots. Read once, before any router cleanup.
- */
 const preview = import.meta.env.DEV
   ? PREVIEWS[
       new URLSearchParams(window.location.search).get('mcpPreview') ?? ''
     ]
   : undefined
 
+/** In dev, `?mcpPreview=cloud|desktop-setup|desktop-connected|desktop-unreachable` forces a state. */
 export function getMcpSettingsView(): McpSettingsView {
   return preview ?? { showLocal: !isCloud }
 }
