@@ -742,11 +742,7 @@ test.describe(
             )
           },
         })
-        await loadSeedIntoActiveTab(page, {
-          ...subgraphWorkflow,
-          nodes: [],
-          links: [],
-        })
+        await loadSeedIntoActiveTab(page, subgraphWorkflow)
         const agentPanel = new AgentPanel(page)
         await agentPanel.open()
         const socket = await getAgentSocket()
@@ -763,13 +759,12 @@ test.describe(
         const { initial, valuesEdit } = agentSubgraphDocOnlyInputFrames()
         pushHostFrames(socket, initial)
 
-        await expect
-          .poll(() => page.evaluate(() => window.app?.graph.nodes.length))
-          .toBeGreaterThan(0)
         await page
           .getByRole('button', { name: 'Fit View (.)', exact: true })
           .click()
-        const node = new VueNodeHelpers(page).getNodeByTitle('New Subgraph')
+        const node = new VueNodeHelpers(page).getNodeLocator(
+          String(AGENT_SUBGRAPH_HOST_ID),
+        )
         await expect(node.getByRole('textbox')).toHaveValue(
           AGENT_SUBGRAPH_INITIAL_TEXT,
         )

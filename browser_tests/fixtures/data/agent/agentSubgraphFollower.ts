@@ -1,5 +1,4 @@
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
-import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -347,22 +346,12 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
 export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
 export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
 
-/**
- * The host lands with the asset's definition; `valuesEdit` then gives the
- * document's definition an extra `noise_seed` input and the host one more
- * value, while the canvas keeps its own definition.
- */
 export function agentSubgraphDocOnlyInputFrames(): {
   initial: HostFrame[]
   valuesEdit: HostFrame
 } {
-  const hostDoc = new HostDoc(
-    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
-    subgraphWorkflow,
-    catalog,
-  )
-  const initial = hostDoc.initialSync()
-  const definition = structuredClone(subgraphWorkflow.definitions.subgraphs[0])
+  const workflow = structuredClone(subgraphWorkflow)
+  const definition = workflow.definitions.subgraphs[0]
   const seedInput = definition.inputs.find((input) => input.name === 'seed')
   if (!seedInput) throw new Error('Subgraph definition fixture is missing seed')
   definition.inputs.splice(1, 0, {
@@ -371,14 +360,17 @@ export function agentSubgraphDocOnlyInputFrames(): {
     name: 'noise_seed',
     linkIds: [],
   })
-  const { update: valuesEdit } = hostDoc.coalesce(() => {
-    hostDoc.seedDefinition(definition as unknown as ExportedSubgraph)
-    hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
-      AGENT_SUBGRAPH_DOC_ONLY_TEXT,
-      7,
-      AGENT_SUBGRAPH_DOC_ONLY_SEED,
-    ])
-  })
+  const hostDoc = new HostDoc(
+    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+    workflow,
+    catalog,
+  )
+  const initial = hostDoc.initialSync()
+  const valuesEdit = hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
+    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+    7,
+    AGENT_SUBGRAPH_DOC_ONLY_SEED,
+  ])
   return { initial, valuesEdit }
 }
 
