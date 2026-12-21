@@ -8058,7 +8058,8 @@
         "cursorKey": "Create a Comfy Cloud API key and set it as COMFY_API_KEY.",
         "createKey": "Create an API key"
       },
-      "targetsHint": "New, or using ChatGPT or Claude on the web? Comfy Cloud is simplest. Already run ComfyUI or use a coding tool? Local works well."
+      "targetsHint": "New, or using ChatGPT or Claude on the web? Comfy Cloud is simplest. Already run ComfyUI or use a coding tool? Local works well.",
+      "targetsInfo": "Which should I pick?"
     },
     "cloud": {
       "description": "Runs on Comfy Cloud and uses your credits. Your assistant asks you to sign in with Comfy.",

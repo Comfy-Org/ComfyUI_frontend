@@ -36,7 +36,23 @@
           </span>
         </span>
       </LayoutField>
-      <LayoutField singleline :label="$t('mcpSettings.local.targetsLabel')">
+      <div class="flex items-center justify-between gap-2">
+        <span
+          class="flex min-w-0 items-center gap-1 text-sm text-muted-foreground"
+        >
+          <span class="truncate">{{
+            $t('mcpSettings.local.targetsLabel')
+          }}</span>
+          <Button
+            variant="muted-textonly"
+            size="icon-sm"
+            :tooltip="$t('mcpSettings.local.targetsHint')"
+            :aria-label="$t('mcpSettings.local.targetsInfo')"
+            data-testid="mcp-targets-info"
+          >
+            <i class="icon-[lucide--info] size-3.5" aria-hidden="true" />
+          </Button>
+        </span>
         <Select v-model="targets" :disabled="!localEnabled">
           <SelectTrigger
             size="md"
@@ -56,13 +72,7 @@
             </SelectItem>
           </SelectContent>
         </Select>
-      </LayoutField>
-      <p
-        class="-mt-2 mb-0 text-xs text-muted-foreground"
-        data-testid="mcp-targets-hint"
-      >
-        {{ $t('mcpSettings.local.targetsHint') }}
-      </p>
+      </div>
     </div>
 
     <McpAssistantPicker
@@ -75,6 +85,7 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import FieldSwitch from '@comfyorg/design-system/field/FieldSwitch'
 import LayoutField from '@comfyorg/design-system/field/LayoutField'
 import Select from '@comfyorg/design-system/select/Select'
