@@ -343,6 +343,45 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
   ).initialSync()
 }
 
+export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
+export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
+
+/**
+ * The document's copy of the definition promotes `noise_seed` between `text`
+ * and `seed`, and stores one value per document input. The canvas keeps the
+ * definition it already has, as when the Agent converted a template's legacy
+ * proxy entry into a new subgraph input.
+ */
+export function agentSubgraphDocOnlyInputFrames(): HostFrame[] {
+  const workflow = structuredClone(subgraphWorkflow)
+  const definition = workflow.definitions.subgraphs[0]
+  const seedInput = definition.inputs.find((input) => input.name === 'seed')
+  const host = workflow.nodes.find((node) => node.id === AGENT_SUBGRAPH_HOST_ID)
+  if (!seedInput || !host) throw new Error('Subgraph host fixture is missing')
+  definition.inputs.splice(1, 0, {
+    ...seedInput,
+    id: 'c3e1d0a4-6f2b-4b8e-9a51-0d6f3b7e2a19',
+    name: 'noise_seed',
+    linkIds: [],
+  })
+  host.inputs.push({
+    ...structuredClone(host.inputs[host.inputs.length - 1]),
+    name: 'noise_seed',
+    link: null,
+    widget: { name: 'noise_seed' },
+  })
+  host.widgets_values = [
+    AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+    7,
+    AGENT_SUBGRAPH_DOC_ONLY_SEED,
+  ]
+  return new HostDoc(
+    AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+    workflow,
+    catalog,
+  ).initialSync()
+}
+
 export const AGENT_STALE_ROOT_SOURCE_ID = 40
 
 /**
