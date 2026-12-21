@@ -13,7 +13,7 @@ const OVERLAY_SELECTOR = [
   '[data-slot="dialog-overlay"]',
   '.comfy-modal',
   '.graphdialog',
-  '.litecontextmenu'
+  '.litecontextmenu',
 ].join(',')
 
 function isInsideOverlay(target: EventTarget | null): boolean {
@@ -34,7 +34,7 @@ export function useChromeZoomForwarding() {
     if (isInsideOverlay(event.target)) return
 
     const hasOpenModal = Array.from(
-      document.querySelectorAll('[aria-modal="true"]')
+      document.querySelectorAll('[aria-modal="true"]'),
     ).some(isRendered)
     if (hasOpenModal) return
 

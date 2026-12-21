@@ -1,13 +1,12 @@
+import { TestIds } from '@e2e/fixtures/selectors'
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
-import { TestIds } from '@e2e/fixtures/selectors'
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
-
 test.describe('Linear Agent UX scenarios', { tag: '@cloud' }, () => {
   test('PM-1373 shows fewer cold-start suggestions below the compact panel breakpoint', async ({
-    agentPanel
+    agentPanel,
   }) => {
     const compactCount = 3
     await agentPanel.open()
@@ -16,7 +15,7 @@ test.describe('Linear Agent UX scenarios', { tag: '@cloud' }, () => {
     const total = await suggestions.count()
     expect(
       total,
-      'Starter prompt count must exceed the compact limit'
+      'Starter prompt count must exceed the compact limit',
     ).toBeGreaterThan(compactCount)
 
     await test.step('Resize to 459px, just below the breakpoint', async () => {
@@ -25,7 +24,7 @@ test.describe('Linear Agent UX scenarios', { tag: '@cloud' }, () => {
         .poll(() => agentPanel.suggestedPromptVisibility())
         .toEqual([
           ...Array.from({ length: compactCount }, () => true),
-          ...Array.from({ length: total - compactCount }, () => false)
+          ...Array.from({ length: total - compactCount }, () => false),
         ])
     })
 
@@ -40,7 +39,7 @@ test.describe('Linear Agent UX scenarios', { tag: '@cloud' }, () => {
   for (const width of [480, 640]) {
     test(`X-01 / PM-672 keeps controls usable at ${width}px panel width`, async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       const page = comfyPage.page
       await agentPanel.open()
@@ -65,40 +64,40 @@ test.describe('Agent panel neighbor layout', { tag: ['@cloud', '@ui'] }, () => {
     propertiesSide,
     background,
     borderWidth,
-    gutterWidth
+    gutterWidth,
   } of [
     {
       sidebarLocation: 'left',
       propertiesSide: 'right',
       background: 'rgb(23, 23, 24)',
       borderWidth: '1px',
-      gutterWidth: '8px'
+      gutterWidth: '8px',
     },
     {
       sidebarLocation: 'right',
       propertiesSide: 'left',
       background: 'rgba(0, 0, 0, 0)',
       borderWidth: '0px',
-      gutterWidth: '0px'
-    }
+      gutterWidth: '0px',
+    },
   ]) {
     test.describe(`properties on the ${propertiesSide}`, () => {
       test.use({
         initialSettings: {
           'Comfy.ColorPalette': 'dark',
           'Comfy.Sidebar.Location': sidebarLocation,
-          'Comfy.RightSidePanel.IsOpen': false
-        }
+          'Comfy.RightSidePanel.IsOpen': false,
+        },
       })
 
       test('uses an opaque Agent surface and graph gutter only for adjacent properties', async ({
         comfyPage,
-        agentPanel
+        agentPanel,
       }) => {
         const shell = comfyPage.page.getByTestId('docked-agent-panel-shell')
         const gutter = comfyPage.page.getByTestId('graph-canvas-gutter')
         const properties = comfyPage.page.getByTestId(
-          TestIds.propertiesPanel.root
+          TestIds.propertiesPanel.root,
         )
 
         await agentPanel.open()
@@ -130,13 +129,13 @@ test.describe('Agent panel neighbor layout', { tag: ['@cloud', '@ui'] }, () => {
         'Comfy.ColorPalette': 'dark',
         'Comfy.Sidebar.Location': 'right',
         'Comfy.NodeLibrary.NewDesign': false,
-        'Comfy.RightSidePanel.IsOpen': false
-      }
+        'Comfy.RightSidePanel.IsOpen': false,
+      },
     })
 
     test('restores the opaque Agent surface and graph gutter while the sidebar is open', async ({
       comfyPage,
-      agentPanel
+      agentPanel,
     }) => {
       const shell = comfyPage.page.getByTestId('docked-agent-panel-shell')
       const gutter = comfyPage.page.getByTestId('graph-canvas-gutter')

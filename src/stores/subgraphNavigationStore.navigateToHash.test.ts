@@ -1,30 +1,29 @@
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
-
 import type * as VueRouter from 'vue-router'
 
 import type { LGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/workflowStore'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import {
   provideWorkflowService,
-  useSubgraphNavigationStore
+  useSubgraphNavigationStore,
 } from '@/stores/subgraphNavigationStore'
 
 const ids = vi.hoisted(() => ({
   root: '00000000-0000-4000-8000-000000000000',
   validSubgraph: '11111111-1111-4111-8111-111111111111',
-  deletedSubgraph: '22222222-2222-4222-8222-222222222222'
+  deletedSubgraph: '22222222-2222-4222-8222-222222222222',
 }))
 
 const routerMocks = vi.hoisted(() => ({
   push: vi.fn().mockResolvedValue(undefined),
   replace: vi.fn().mockResolvedValue(undefined),
-  history: { state: {} }
+  history: { state: {} },
 }))
 
 const routeHashRef = ref('')
@@ -34,12 +33,12 @@ vi.mock<unknown>(import('vue-router'), () => ({
   isNavigationFailure: vi.fn(() => false),
   useRouter: () => ({
     ...routerMocks,
-    options: { history: routerMocks.history }
-  })
+    options: { history: routerMocks.history },
+  }),
 }))
 
 vi.mock(import('@vueuse/router'), () => ({
-  useRouteHash: () => routeHashRef
+  useRouteHash: () => routeHashRef,
 }))
 
 vi.mock<unknown>(import('@/scripts/app'), () => {
@@ -51,8 +50,8 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     ds: {
       scale: 1,
       offset: [0, 0],
-      state: { scale: 1, offset: [0, 0] }
-    }
+      state: { scale: 1, offset: [0, 0] },
+    },
   }
 
   const mockRoot = {
@@ -63,7 +62,7 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
     getNodeById: vi.fn(),
     get rootGraph() {
       return mockRoot
-    }
+    },
   }
 
   return {
@@ -72,22 +71,22 @@ vi.mock<unknown>(import('@/scripts/app'), () => {
       rootGraph: mockRoot,
       rootGraphOrUndefined: mockRoot,
       canvas: mockCanvas,
-      canvasOrUndefined: mockCanvas
-    }
+      canvasOrUndefined: mockCanvas,
+    },
   }
 })
 
 vi.mock(import('@/services/litegraphService'))
 
 const workflowServiceMocks = vi.hoisted(() => ({
-  openWorkflow: vi.fn().mockResolvedValue(undefined)
+  openWorkflow: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock<unknown>(
   import('@/platform/workflow/core/services/workflowService'),
   () => ({
-    useWorkflowService: () => workflowServiceMocks
-  })
+    useWorkflowService: () => workflowServiceMocks,
+  }),
 )
 
 provideWorkflowService(() => workflowServiceMocks)
@@ -98,7 +97,7 @@ function makeSubgraph(id: string): Subgraph {
     isRootGraph: false,
     rootGraph: app.rootGraph,
     _nodes: [],
-    nodes: []
+    nodes: [],
   })
 }
 
@@ -156,8 +155,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     routeHashRef.value = `#${ids.deletedSubgraph}`
     await vi.waitFor(() =>
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
-      )
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
+      ),
     )
   })
 
@@ -167,8 +166,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     routeHashRef.value = '#not-a-valid-uuid'
     await vi.waitFor(() =>
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
-      )
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
+      ),
     )
     expect(app.canvas.setGraph).not.toHaveBeenCalled()
   })
@@ -192,8 +191,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     routeHashRef.value = '#some-other-slug'
     await vi.waitFor(() =>
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
-      )
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
+      ),
     )
   })
 
@@ -230,7 +229,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     routeHashRef.value = `#${ids.deletedSubgraph}`
     await vi.waitFor(() => {
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
       )
       expect(app.canvas.setGraph).toHaveBeenCalledWith(app.rootGraph)
     })
@@ -243,7 +242,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     routeHashRef.value = `#${ids.deletedSubgraph}`
     await vi.waitFor(() =>
-      expect(app.canvas.setGraph).toHaveBeenCalledWith(app.rootGraph)
+      expect(app.canvas.setGraph).toHaveBeenCalledWith(app.rootGraph),
     )
   })
 
@@ -271,7 +270,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() => {
       expect(routeHashRef.value).toBe(`#${newRootId}`)
       expect(routerMocks.push).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${newRootId}` })
+        expect.objectContaining({ hash: `#${newRootId}` }),
       )
     })
   })
@@ -283,10 +282,10 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
           path: 'phantom-workflow.json',
           activeState: {
             id: ids.deletedSubgraph,
-            definitions: { subgraphs: [] }
-          }
-        })
-      ]
+            definitions: { subgraphs: [] },
+          },
+        }),
+      ],
     })
     useSubgraphNavigationStore()
 
@@ -294,17 +293,17 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() => {
       expect(workflowServiceMocks.openWorkflow).toHaveBeenCalled()
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
       )
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('subgraph not found after workflow load')
+        expect.stringContaining('subgraph not found after workflow load'),
       )
     })
   })
 
   it('redirects when openWorkflow rejects during recovery', async () => {
     workflowServiceMocks.openWorkflow.mockRejectedValueOnce(
-      new Error('load failed')
+      new Error('load failed'),
     )
     Object.assign(useWorkflowStore(), {
       openWorkflows: [
@@ -312,26 +311,26 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
           path: 'broken-workflow.json',
           activeState: {
             id: ids.deletedSubgraph,
-            definitions: { subgraphs: [] }
-          }
-        })
-      ]
+            definitions: { subgraphs: [] },
+          },
+        }),
+      ],
     })
     useSubgraphNavigationStore()
 
     routeHashRef.value = `#${ids.deletedSubgraph}`
     await vi.waitFor(() => {
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
       )
       expect(console.warn).toHaveBeenCalledWith(
-        expect.stringContaining('workflow load failed')
+        expect.stringContaining('workflow load failed'),
       )
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'graph',
         errorType: 'workflow_navigation_failure',
         level: 'warning',
-        context: { stage: 'recovery' }
+        context: { stage: 'recovery' },
       })
     })
   })
@@ -346,9 +345,9 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       openWorkflows: [
         fromPartial<ComfyWorkflow>({
           path: 'first-workflow.json',
-          activeState: { id: firstId, definitions: { subgraphs: [] } }
-        })
-      ]
+          activeState: { id: firstId, definitions: { subgraphs: [] } },
+        }),
+      ],
     })
     workflowServiceMocks.openWorkflow.mockImplementation(
       () =>
@@ -358,19 +357,19 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
             app.rootGraph.subgraphs.set(secondId, secondGraph)
             resolve()
           }
-        })
+        }),
     )
     useSubgraphNavigationStore()
 
     routeHashRef.value = `#${firstId}`
     await vi.waitFor(() =>
-      expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledOnce()
+      expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledOnce(),
     )
     routeHashRef.value = `#${secondId}`
     resolveOpen?.()
 
     await vi.waitFor(() =>
-      expect(app.canvas.setGraph).toHaveBeenLastCalledWith(secondGraph)
+      expect(app.canvas.setGraph).toHaveBeenLastCalledWith(secondGraph),
     )
     expect(routeHashRef.value).toBe(`#${secondId}`)
   })
@@ -385,9 +384,9 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       openWorkflows: [
         fromPartial<ComfyWorkflow>({
           path: 'first-workflow.json',
-          activeState: { id: firstId, definitions: { subgraphs: [] } }
-        })
-      ]
+          activeState: { id: firstId, definitions: { subgraphs: [] } },
+        }),
+      ],
     })
     workflowServiceMocks.openWorkflow.mockImplementation(
       () =>
@@ -399,7 +398,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
             useCanvasStore().currentGraph = app.rootGraph
             resolve()
           }
-        })
+        }),
     )
     vi.mocked(app.canvas.setGraph).mockImplementation((graph) => {
       app.canvas.graph = graph
@@ -412,7 +411,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     routeHashRef.value = `#${firstId}`
     await vi.waitFor(() =>
-      expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledOnce()
+      expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledOnce(),
     )
     app.canvas.graph = secondGraph
     useCanvasStore().currentGraph = secondGraph
@@ -434,9 +433,9 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       openWorkflows: [
         fromPartial<ComfyWorkflow>({
           path: 'target-workflow.json',
-          activeState: { id: targetId, definitions: { subgraphs: [] } }
-        })
-      ]
+          activeState: { id: targetId, definitions: { subgraphs: [] } },
+        }),
+      ],
     })
     workflowServiceMocks.openWorkflow.mockImplementation(
       () =>
@@ -445,7 +444,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
             app.rootGraph.id = targetId
             resolve()
           }
-        })
+        }),
     )
     vi.mocked(app.canvas.setGraph).mockImplementation((graph) => {
       app.canvas.graph = graph
@@ -457,7 +456,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     routeHashRef.value = `#${targetId}`
     await vi.waitFor(() =>
-      expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledOnce()
+      expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledOnce(),
     )
     navigationStore.saveCurrentViewport()
     app.canvas.setGraph(app.rootGraph)
@@ -489,7 +488,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
   it('opens the workflow of a restored page hash without calling it a user change', async () => {
     const workflow = fromPartial<ComfyWorkflow>({
       path: 'restored-workflow.json',
-      activeState: { id: ids.deletedSubgraph, definitions: { subgraphs: [] } }
+      activeState: { id: ids.deletedSubgraph, definitions: { subgraphs: [] } },
     })
     useWorkflowStore().attachWorkflow(workflow, 0)
     routeHashRef.value = `#${ids.deletedSubgraph}`
@@ -498,7 +497,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledExactlyOnceWith(
       workflow,
-      { navigationIntentId: expect.any(Number) }
+      { navigationIntentId: expect.any(Number) },
     )
   })
 
@@ -512,7 +511,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await flushHashWatcher()
 
     expect(routerMocks.push).toHaveBeenCalledWith(
-      expect.objectContaining({ hash: `#${subgraph.id}` })
+      expect.objectContaining({ hash: `#${subgraph.id}` }),
     )
   })
 
@@ -523,8 +522,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       path: 'target-workflow.json',
       activeState: {
         id: targetRootId,
-        definitions: { subgraphs: [{ id: targetSubgraph.id }] }
-      }
+        definitions: { subgraphs: [{ id: targetSubgraph.id }] },
+      },
     })
     Object.assign(useWorkflowStore(), { openWorkflows: [targetWorkflow] })
     vi.mocked(app.canvas.setGraph).mockImplementation((graph) => {
@@ -535,7 +534,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     workflowServiceMocks.openWorkflow.mockImplementation(
       async (
         _workflow: ComfyWorkflow,
-        options: { navigationIntentId?: number }
+        options: { navigationIntentId?: number },
       ) => {
         navigationStore.saveCurrentViewport()
         app.rootGraph.id = targetRootId
@@ -543,9 +542,9 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
         app.canvas.setGraph(app.rootGraph)
         await navigationStore.updateHash(
           'workflow-load',
-          options.navigationIntentId
+          options.navigationIntentId,
         )
-      }
+      },
     )
 
     routeHashRef.value = `#${targetSubgraph.id}`
@@ -556,7 +555,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     })
     expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledWith(
       targetWorkflow,
-      { navigationIntentId: expect.any(Number), initiator: 'user' }
+      { navigationIntentId: expect.any(Number), initiator: 'user' },
     )
   })
 
@@ -568,8 +567,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
       path: 'original-workflow.json',
       activeState: {
         id: originalRootId,
-        definitions: { subgraphs: [{ id: targetSubgraph.id }] }
-      }
+        definitions: { subgraphs: [{ id: targetSubgraph.id }] },
+      },
     })
     Object.assign(useWorkflowStore(), { openWorkflows: [originalWorkflow] })
     app.rootGraph.subgraphs.set(targetSubgraph.id, targetSubgraph)
@@ -592,7 +591,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     workflowServiceMocks.openWorkflow.mockImplementation(
       async (
         _workflow: ComfyWorkflow,
-        options: { navigationIntentId?: number }
+        options: { navigationIntentId?: number },
       ) => {
         navigationStore.saveCurrentViewport()
         app.rootGraph.id = originalRootId
@@ -600,9 +599,9 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
         app.canvas.setGraph(app.rootGraph)
         await navigationStore.updateHash(
           'workflow-load',
-          options.navigationIntentId
+          options.navigationIntentId,
         )
-      }
+      },
     )
 
     await navigationStore.updateHash('workflow-load', staleWorkflowNavigationId)
@@ -611,7 +610,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     expect(routeHashRef.value).toBe(`#${targetSubgraph.id}`)
     expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledWith(
       originalWorkflow,
-      { navigationIntentId: expect.any(Number), initiator: 'user' }
+      { navigationIntentId: expect.any(Number), initiator: 'user' },
     )
   })
 
@@ -634,8 +633,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     await vi.waitFor(() =>
       expect(routerMocks.push).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
-      )
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
+      ),
     )
     expect(routeHashRef.value).toBe(`#${app.rootGraph.id}`)
   })
@@ -658,8 +657,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     await vi.waitFor(() =>
       expect(routerMocks.push).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
-      )
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
+      ),
     )
     expect(routeHashRef.value).toBe(`#${app.rootGraph.id}`)
   })
@@ -672,7 +671,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const secondGraph = makeSubgraph(secondId)
     const routeWorkflow = fromPartial<ComfyWorkflow>({
       path: 'route-workflow.json',
-      activeState: { id: routeId, definitions: { subgraphs: [] } }
+      activeState: { id: routeId, definitions: { subgraphs: [] } },
     })
     let resolveFirstPush: (() => void) | undefined
 
@@ -699,8 +698,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     useCanvasStore().currentGraph = firstGraph
     await vi.waitFor(() =>
       expect(routerMocks.push).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${firstId}` })
-      )
+        expect.objectContaining({ hash: `#${firstId}` }),
+      ),
     )
     app.canvas.graph = secondGraph
     useCanvasStore().currentGraph = secondGraph
@@ -709,8 +708,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() =>
       expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledWith(
         routeWorkflow,
-        { navigationIntentId: expect.any(Number), initiator: 'user' }
-      )
+        { navigationIntentId: expect.any(Number), initiator: 'user' },
+      ),
     )
     resolveFirstPush?.()
     await vi.waitFor(() => expect(app.canvas.graph).toBe(app.rootGraph))
@@ -724,17 +723,17 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const secondId = ids.validSubgraph
     const firstWorkflow = fromPartial<ComfyWorkflow>({
       path: 'first-workflow.json',
-      activeState: { id: firstId, definitions: { subgraphs: [] } }
+      activeState: { id: firstId, definitions: { subgraphs: [] } },
     })
     const secondWorkflow = fromPartial<ComfyWorkflow>({
       path: 'second-workflow.json',
-      activeState: { id: secondId, definitions: { subgraphs: [] } }
+      activeState: { id: secondId, definitions: { subgraphs: [] } },
     })
     const secondRoot = fromPartial<LGraph>({ id: secondId })
     let resolveFirstOpen: (() => void) | undefined
 
     Object.assign(useWorkflowStore(), {
-      openWorkflows: [firstWorkflow, secondWorkflow]
+      openWorkflows: [firstWorkflow, secondWorkflow],
     })
     workflowServiceMocks.openWorkflow.mockImplementation((workflow) => {
       if (workflow === firstWorkflow) {
@@ -761,8 +760,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() =>
       expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledWith(
         firstWorkflow,
-        { navigationIntentId: expect.any(Number), initiator: 'user' }
-      )
+        { navigationIntentId: expect.any(Number), initiator: 'user' },
+      ),
     )
     app.canvas.graph = secondRoot
     useCanvasStore().currentGraph = secondRoot
@@ -771,7 +770,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() => {
       expect(workflowServiceMocks.openWorkflow).toHaveBeenLastCalledWith(
         secondWorkflow,
-        { navigationIntentId: expect.any(Number) }
+        { navigationIntentId: expect.any(Number) },
       )
       expect(app.canvas.graph?.id).toBe(secondId)
       expect(routeHashRef.value).toBe(`#${secondId}`)
@@ -783,16 +782,16 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const secondId = ids.validSubgraph
     const firstWorkflow = fromPartial<ComfyWorkflow>({
       path: 'first-workflow.json',
-      activeState: { id: firstId, definitions: { subgraphs: [] } }
+      activeState: { id: firstId, definitions: { subgraphs: [] } },
     })
     const secondWorkflow = fromPartial<ComfyWorkflow>({
       path: 'second-workflow.json',
-      activeState: { id: secondId, definitions: { subgraphs: [] } }
+      activeState: { id: secondId, definitions: { subgraphs: [] } },
     })
     let rejectFirstOpen: ((error: Error) => void) | undefined
 
     Object.assign(useWorkflowStore(), {
-      openWorkflows: [firstWorkflow, secondWorkflow]
+      openWorkflows: [firstWorkflow, secondWorkflow],
     })
     workflowServiceMocks.openWorkflow.mockImplementation((workflow) => {
       if (workflow === firstWorkflow) {
@@ -811,8 +810,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() =>
       expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledWith(
         firstWorkflow,
-        { navigationIntentId: expect.any(Number), initiator: 'user' }
-      )
+        { navigationIntentId: expect.any(Number), initiator: 'user' },
+      ),
     )
     routeHashRef.value = `#${secondId}`
     rejectFirstOpen?.(new Error('first route failed'))
@@ -820,7 +819,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() => {
       expect(workflowServiceMocks.openWorkflow).toHaveBeenLastCalledWith(
         secondWorkflow,
-        { navigationIntentId: expect.any(Number), initiator: 'user' }
+        { navigationIntentId: expect.any(Number), initiator: 'user' },
       )
       expect(app.canvas.graph?.id).toBe(secondId)
     })
@@ -833,16 +832,16 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     const secondId = ids.validSubgraph
     const firstWorkflow = fromPartial<ComfyWorkflow>({
       path: 'first-workflow.json',
-      activeState: { id: firstId, definitions: { subgraphs: [] } }
+      activeState: { id: firstId, definitions: { subgraphs: [] } },
     })
     const secondWorkflow = fromPartial<ComfyWorkflow>({
       path: 'second-workflow.json',
-      activeState: { id: secondId, definitions: { subgraphs: [] } }
+      activeState: { id: secondId, definitions: { subgraphs: [] } },
     })
     let resolveFirstOpen: (() => void) | undefined
 
     Object.assign(useWorkflowStore(), {
-      openWorkflows: [firstWorkflow, secondWorkflow]
+      openWorkflows: [firstWorkflow, secondWorkflow],
     })
     workflowServiceMocks.openWorkflow.mockImplementation((workflow) => {
       if (workflow === firstWorkflow) {
@@ -861,8 +860,8 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() =>
       expect(workflowServiceMocks.openWorkflow).toHaveBeenCalledWith(
         firstWorkflow,
-        { navigationIntentId: expect.any(Number), initiator: 'user' }
-      )
+        { navigationIntentId: expect.any(Number), initiator: 'user' },
+      ),
     )
     routeHashRef.value = `#${secondId}`
     // The stale navigation completes SUCCESSFULLY (not rejected) while a
@@ -873,7 +872,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     await vi.waitFor(() => {
       expect(workflowServiceMocks.openWorkflow).toHaveBeenLastCalledWith(
         secondWorkflow,
-        { navigationIntentId: expect.any(Number), initiator: 'user' }
+        { navigationIntentId: expect.any(Number), initiator: 'user' },
       )
       expect(app.canvas.graph?.id).toBe(secondId)
     })
@@ -891,7 +890,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     useCanvasStore().currentGraph = subgraph
     await vi.waitFor(() => {
       expect(routerMocks.push).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${ids.validSubgraph}` })
+        expect.objectContaining({ hash: `#${ids.validSubgraph}` }),
       )
     })
     vi.mocked(app.canvas.setGraph).mockClear()
@@ -923,7 +922,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
 
     await vi.waitFor(() => {
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${ids.root}` })
+        expect.objectContaining({ hash: `#${ids.root}` }),
       )
     })
   })
@@ -958,7 +957,7 @@ describe('useSubgraphNavigationStore - navigateToHash validation', () => {
     routeHashRef.value = `#${ids.deletedSubgraph}`
     await vi.waitFor(() => {
       expect(routerMocks.replace).toHaveBeenCalledWith(
-        expect.objectContaining({ hash: `#${app.rootGraph.id}` })
+        expect.objectContaining({ hash: `#${app.rootGraph.id}` }),
       )
     })
 

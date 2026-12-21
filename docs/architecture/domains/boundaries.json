@@ -402,6 +402,7 @@
           "src/workbench/extensions/agent/crdt/liveGraphApplier.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.changeTracker.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.demotedHostInput.test.ts",
+          "src/workbench/extensions/agent/crdt/liveGraphApplier.docOnlyHostInput.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.malformedNode.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.primitiveIntControl.test.ts",
           "src/workbench/extensions/agent/crdt/liveGraphApplier.removedSeedControl.test.ts",
@@ -2004,6 +2005,7 @@
         "name": "ingest-api",
         "patterns": [
           "src/platform/remote/ingest/ingestApiError.ts",
+          "src/platform/remote/ingest/ingestApiError.test.ts",
           "src/platform/remote/ingest/ingestApiUrl.ts",
           "src/platform/remote/ingest/webSessionAdapter.ts",
           "src/platform/remote/ingest/capabilityRevision.ts",

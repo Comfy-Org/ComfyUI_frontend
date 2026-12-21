@@ -2,7 +2,7 @@ import type { SearchQuery } from 'algoliasearch/dist/lite/browser'
 
 import type {
   SearchAttribute,
-  SearchNodePacksParams
+  SearchNodePacksParams,
 } from '@/types/algoliaTypes'
 
 const RETRIEVE_ATTRIBUTES: SearchAttribute[] = [
@@ -26,13 +26,13 @@ const RETRIEVE_ATTRIBUTES: SearchAttribute[] = [
   'supported_comfyui_version',
   'supported_comfyui_frontend_version',
   'supported_accelerators',
-  'banner_url'
+  'banner_url',
 ]
 
 /** The nodes_index request for one pack search query. */
 export function buildPackSearchRequest(
   query: string,
-  params: SearchNodePacksParams
+  params: SearchNodePacksParams,
 ): SearchQuery {
   const { pageSize, pageNumber, ...rest } = params
   return {
@@ -41,6 +41,6 @@ export function buildPackSearchRequest(
     attributesToRetrieve: RETRIEVE_ATTRIBUTES,
     ...rest,
     hitsPerPage: pageSize,
-    page: pageNumber
+    page: pageNumber,
   }
 }

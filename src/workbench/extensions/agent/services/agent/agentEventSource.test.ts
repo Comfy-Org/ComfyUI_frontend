@@ -24,7 +24,7 @@ class FakeSocket extends EventTarget {
 
   receive(frame: unknown): void {
     this.dispatchEvent(
-      new MessageEvent('message', { data: JSON.stringify(frame) })
+      new MessageEvent('message', { data: JSON.stringify(frame) }),
     )
   }
 
@@ -64,13 +64,13 @@ function createSource(
     random?: () => number
     maxReconnectDelayMs?: number
     reportFailure?: (error: unknown, failure: AgentSocketFailure) => void
-  } = {}
+  } = {},
 ) {
   return createAgentEventSource({
     endpoint: '/api/agent/events',
     getAuthParams: async () => new URLSearchParams(),
     random: () => 1,
-    ...options
+    ...options,
   })
 }
 
@@ -87,7 +87,7 @@ beforeEach(() => {
 describe('createAgentEventSource', () => {
   it.for([
     ['http://agent.test/api/agent/events', 'ws:'],
-    ['https://agent.test/api/agent/events', 'wss:']
+    ['https://agent.test/api/agent/events', 'wss:'],
   ])(
     'transforms %s into a %s socket endpoint',
     async ([endpoint, protocol]) => {
@@ -100,7 +100,7 @@ describe('createAgentEventSource', () => {
       expect(socketUrl.protocol).toBe(protocol)
       expect(socketUrl.host).toBe('agent.test')
       expect(socketUrl.pathname).toBe('/api/agent/events')
-    }
+    },
   )
 
   it('delivers JSON frames', async () => {
@@ -114,7 +114,7 @@ describe('createAgentEventSource', () => {
 
     expect(seen).toHaveBeenCalledWith({
       type: 'agent_message_delta',
-      data: { delta: 'hi' }
+      data: { delta: 'hi' },
     })
   })
 
@@ -179,7 +179,7 @@ describe('createAgentEventSource', () => {
       false,
       true,
       false,
-      true
+      true,
     ])
   })
 
@@ -197,11 +197,11 @@ describe('createAgentEventSource', () => {
     sockets()[1].open()
     sockets()[0].receive({
       type: 'agent_message_delta',
-      data: { delta: 'old' }
+      data: { delta: 'old' },
     })
     sockets()[1].receive({
       type: 'agent_message_delta',
-      data: { delta: 'new' }
+      data: { delta: 'new' },
     })
 
     expect(sockets()).toHaveLength(2)
@@ -209,7 +209,7 @@ describe('createAgentEventSource', () => {
     expect(second).toHaveBeenCalledTimes(1)
     expect(second).toHaveBeenCalledWith({
       type: 'agent_message_delta',
-      data: { delta: 'new' }
+      data: { delta: 'new' },
     })
   })
 
@@ -286,9 +286,9 @@ describe('createAgentEventSource reconnect backoff', () => {
         {
           CONNECTING: FakeSocket.CONNECTING,
           OPEN: FakeSocket.OPEN,
-          CLOSED: FakeSocket.CLOSED
-        }
-      )
+          CLOSED: FakeSocket.CLOSED,
+        },
+      ),
     )
     const source = createSource()
     const status = vi.fn()
@@ -353,7 +353,7 @@ describe('createAgentEventSource reconnect', () => {
   it('drops the open socket and connects again with a freshly read credential', async () => {
     const tokens = ['account-a', 'account-b']
     const source = createSource({
-      getAuthParams: async () => tokenParams(tokens.shift() ?? '')
+      getAuthParams: async () => tokenParams(tokens.shift() ?? ''),
     })
     source.subscribe(vi.fn())
     await connected()
@@ -365,7 +365,7 @@ describe('createAgentEventSource reconnect', () => {
     expect(sockets()[0].readyState).toBe(FakeSocket.CLOSED)
     expect(sockets()).toHaveLength(2)
     expect(new URL(sockets()[1].url).searchParams.get('token')).toBe(
-      'account-b'
+      'account-b',
     )
   })
 
@@ -374,8 +374,8 @@ describe('createAgentEventSource reconnect', () => {
     const source = createSource({
       getAuthParams: () =>
         new Promise((resolve) =>
-          pending.push((token) => resolve(tokenParams(token)))
-        )
+          pending.push((token) => resolve(tokenParams(token))),
+        ),
     })
 
     source.subscribe(vi.fn())
@@ -386,7 +386,7 @@ describe('createAgentEventSource reconnect', () => {
     await connected()
 
     expect(
-      sockets().map((socket) => new URL(socket.url).searchParams.get('token'))
+      sockets().map((socket) => new URL(socket.url).searchParams.get('token')),
     ).toEqual(['account-b'])
   })
 
@@ -404,7 +404,7 @@ describe('createAgentEventSource token', () => {
   it('presents the caller credential as ?token=, read afresh on every connect', async () => {
     const tokens = ['first', 'second']
     const source = createSource({
-      getAuthParams: async () => tokenParams(tokens.shift() ?? '')
+      getAuthParams: async () => tokenParams(tokens.shift() ?? ''),
     })
 
     source.subscribe(vi.fn())
@@ -419,7 +419,7 @@ describe('createAgentEventSource token', () => {
 
   it('connects without a token when the read returns no credential', async () => {
     const source = createSource({
-      getAuthParams: async () => new URLSearchParams()
+      getAuthParams: async () => new URLSearchParams(),
     })
 
     source.subscribe(vi.fn())
@@ -447,10 +447,10 @@ describe('createAgentEventSource token', () => {
       async () => {
         throw new Error('token refresh failed')
       },
-      async () => tokenParams('recovered')
+      async () => tokenParams('recovered'),
     ]
     const source = createSource({
-      getAuthParams: () => reads.shift()?.() ?? Promise.resolve(null)
+      getAuthParams: () => reads.shift()?.() ?? Promise.resolve(null),
     })
     const status = vi.fn()
     source.onStatus(status)
@@ -463,7 +463,7 @@ describe('createAgentEventSource token', () => {
     sockets()[0].open()
 
     expect(
-      sockets().map((socket) => new URL(socket.url).searchParams.get('token'))
+      sockets().map((socket) => new URL(socket.url).searchParams.get('token')),
     ).toEqual(['recovered'])
     expect(status.mock.calls).toEqual([[false], [false], [true]])
   })
@@ -480,10 +480,10 @@ describe('createAgentEventSource token', () => {
   it('opens the socket once a later read supplies the missing credential', async () => {
     const reads: (() => Promise<URLSearchParams | null>)[] = [
       async () => null,
-      async () => tokenParams('signed-in')
+      async () => tokenParams('signed-in'),
     ]
     const source = createSource({
-      getAuthParams: () => reads.shift()?.() ?? Promise.resolve(null)
+      getAuthParams: () => reads.shift()?.() ?? Promise.resolve(null),
     })
 
     source.subscribe(vi.fn())
@@ -493,17 +493,17 @@ describe('createAgentEventSource token', () => {
     await vi.advanceTimersByTimeAsync(1000)
 
     expect(
-      sockets().map((socket) => new URL(socket.url).searchParams.get('token'))
+      sockets().map((socket) => new URL(socket.url).searchParams.get('token')),
     ).toEqual(['signed-in'])
   })
 
   it('reconnects after an auth read that never settles', async () => {
     const reads: (() => Promise<URLSearchParams | null>)[] = [
       () => new Promise<URLSearchParams | null>(() => {}),
-      async () => tokenParams('recovered')
+      async () => tokenParams('recovered'),
     ]
     const source = createSource({
-      getAuthParams: () => reads.shift()?.() ?? Promise.resolve(null)
+      getAuthParams: () => reads.shift()?.() ?? Promise.resolve(null),
     })
 
     source.subscribe(vi.fn())
@@ -514,14 +514,14 @@ describe('createAgentEventSource token', () => {
     await connected()
 
     expect(
-      sockets().map((socket) => new URL(socket.url).searchParams.get('token'))
+      sockets().map((socket) => new URL(socket.url).searchParams.get('token')),
     ).toEqual(['recovered'])
   })
 
   it('carries every auth param onto the socket URL', async () => {
     const source = createAgentEventSource({
       endpoint: '/api/agent/events',
-      getAuthParams: async () => new URLSearchParams({ workspace_id: 'ws-1' })
+      getAuthParams: async () => new URLSearchParams({ workspace_id: 'ws-1' }),
     })
 
     source.subscribe(vi.fn())
@@ -580,7 +580,7 @@ describe('createAgentEventSource send', () => {
     const pending: Array<(params: URLSearchParams) => void> = []
     const source = createSource({
       getAuthParams: () =>
-        new Promise<URLSearchParams>((resolve) => pending.push(resolve))
+        new Promise<URLSearchParams>((resolve) => pending.push(resolve)),
     })
 
     source.subscribe(() => {})
@@ -614,7 +614,7 @@ describe('createAgentEventSource send', () => {
     const pending: Array<(params: URLSearchParams) => void> = []
     const source = createSource({
       getAuthParams: () =>
-        new Promise<URLSearchParams>((resolve) => pending.push(resolve))
+        new Promise<URLSearchParams>((resolve) => pending.push(resolve)),
     })
 
     source.subscribe(() => {})
@@ -635,7 +635,7 @@ describe('createAgentEventSource send', () => {
     const reportFailure = vi.fn()
     const source = createSource({
       getAuthParams: () => Promise.reject(failure),
-      reportFailure
+      reportFailure,
     })
 
     source.subscribe(() => {})
@@ -648,7 +648,7 @@ describe('createAgentEventSource send', () => {
   it('reports a refused socket by name, without the credentialed URL', async () => {
     const reportFailure = vi.fn()
     const refusal = new SyntaxError(
-      "The URL 'ws://host/api/agent/events?token=secret-value' is invalid."
+      "The URL 'ws://host/api/agent/events?token=secret-value' is invalid.",
     )
     const RealSocket = globalThis.WebSocket
     vi.stubGlobal(
@@ -657,12 +657,12 @@ describe('createAgentEventSource send', () => {
         constructor() {
           throw refusal
         }
-      }
+      },
     )
     try {
       const source = createSource({
         reportFailure,
-        getAuthParams: async () => tokenParams('secret-value')
+        getAuthParams: async () => tokenParams('secret-value'),
       })
       source.subscribe(() => {})
       await connected()
@@ -713,7 +713,7 @@ describe('createAgentEventSource send', () => {
         constructor() {
           throw new SyntaxError('refused')
         }
-      }
+      },
     )
     try {
       const source = createSource({
@@ -722,7 +722,7 @@ describe('createAgentEventSource send', () => {
           refuse = !refuse
           if (refuse) throw authFailure
           return tokenParams('ok')
-        }
+        },
       })
       source.subscribe(() => {})
       await connected()
@@ -730,7 +730,7 @@ describe('createAgentEventSource send', () => {
 
       const kinds = reportFailure.mock.calls.map(([, failure]) => failure)
       expect(kinds).toEqual(
-        expect.arrayContaining(['auth_read', 'socket_construct'])
+        expect.arrayContaining(['auth_read', 'socket_construct']),
       )
       expect(kinds).toHaveLength(2)
     } finally {
@@ -748,7 +748,7 @@ describe('createAgentEventSource send', () => {
         new Promise<URLSearchParams>((resolve, reject) => {
           pending.push(resolve)
           rejecters.push(reject)
-        })
+        }),
     })
 
     source.subscribe(() => {})
@@ -770,7 +770,7 @@ describe('createAgentEventSource send', () => {
     const reportFailure = vi.fn()
     const source = createSource({
       reportFailure,
-      getAuthParams: () => Promise.reject(failure)
+      getAuthParams: () => Promise.reject(failure),
     })
 
     source.subscribe(() => {})
@@ -792,7 +792,7 @@ describe('createAgentEventSource send', () => {
       getAuthParams,
       reportFailure: () => {
         throw new Error('reporter exploded')
-      }
+      },
     })
 
     source.subscribe(() => {})

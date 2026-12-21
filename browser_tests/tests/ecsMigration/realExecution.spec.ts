@@ -1,12 +1,12 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { UserDataHelper } from '@e2e/fixtures/helpers/UserDataHelper'
 import { collectConsoleErrors } from '@e2e/fixtures/utils/consoleErrorCollector'
 import {
   expectNoVisibleErrors,
-  trackVisibleErrors
+  trackVisibleErrors,
 } from '@e2e/fixtures/utils/errorSurfaces'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
 import {
@@ -15,7 +15,7 @@ import {
   getSanitySnapshot,
   isPromptPostResponse,
   queueAndReadPng,
-  setMiddleNodeMode
+  setMiddleNodeMode,
 } from '@e2e/fixtures/utils/realExecution'
 import { openMoreOptions } from '@e2e/fixtures/utils/selectionToolbox'
 
@@ -26,24 +26,24 @@ test.describe(
     test.describe.configure({ timeout: 90_000 })
     test.use({
       initialSettings: {
-        'Comfy.Workflow.Persist': true
-      }
+        'Comfy.Workflow.Persist': true,
+      },
     })
     for (const renderer of [
       { name: 'LiteGraph', tag: [] },
-      { name: 'Vue', tag: ['@vue-nodes'] }
+      { name: 'Vue', tag: ['@vue-nodes'] },
     ]) {
       test.describe(renderer.name, { tag: renderer.tag }, () => {
         test('normal, mute, bypass and restore use backend semantics', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await test.step('execute the normal scaled workflow', async () => {
             await comfyPage.workflow.loadWorkflow(
-              'ecsMigration/model_free_execution'
+              'ecsMigration/model_free_execution',
             )
             expect(await queueAndReadPng(comfyPage)).toMatchObject({
               width: 128,
-              height: 96
+              height: 96,
             })
           })
 
@@ -55,7 +55,7 @@ test.describe(
             const rejected = await mutedResponse
             expect(rejected.status()).toBe(400)
             expect(await rejected.text()).toContain(
-              'Required input is missing: images'
+              'Required input is missing: images',
             )
             await comfyPage.keyboard.press('Escape')
             await setMiddleNodeMode(comfyPage, 0)
@@ -83,16 +83,16 @@ test.describe(
         })
 
         test('five UI disconnect/reconnect cycles survive saved-workflow reload', async ({
-          comfyPage
+          comfyPage,
         }) => {
           test.slow()
           test.setTimeout(180_000)
           await comfyPage.workflow.loadWorkflow(
-            'ecsMigration/model_free_execution'
+            'ecsMigration/model_free_execution',
           )
           const sources = [
             await comfyPage.nodeOps.getNodeRefById('1'),
-            await comfyPage.nodeOps.getNodeRefById('2')
+            await comfyPage.nodeOps.getNodeRefById('2'),
           ]
           const target = await comfyPage.nodeOps.getNodeRefById('3')
           const input = await target.getInput(0)
@@ -127,23 +127,23 @@ test.describe(
           await test.step('execute the restored scaled workflow', async () => {
             expect(await queueAndReadPng(comfyPage)).toMatchObject({
               width: 128,
-              height: 96
+              height: 96,
             })
           })
         })
 
         test('malformed conflicting origins retain the visibly chosen endpoint after save/reload', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await test.step('load the conflicting origins and check the chosen endpoint', async () => {
             await comfyPage.workflow.loadWorkflow(
-              'ecsMigration/conflicting_origins_execution'
+              'ecsMigration/conflicting_origins_execution',
             )
             await expectEndpoint({ comfyPage, targetId: '3', originId: '2' })
             await expectRenderedEndpoint({
               comfyPage,
               targetId: '3',
-              originId: '2'
+              originId: '2',
             })
           })
 
@@ -158,14 +158,14 @@ test.describe(
             await expectRenderedEndpoint({
               comfyPage,
               targetId: '3',
-              originId: '2'
+              originId: '2',
             })
           })
 
           await test.step('execute the workflow from the retained origin', async () => {
             expect(await queueAndReadPng(comfyPage)).toMatchObject({
               width: 128,
-              height: 96
+              height: 96,
             })
           })
         })
@@ -177,18 +177,18 @@ test.describe(
         initialSettings: {
           'Comfy.Workflow.Persist': true,
           'Comfy.Canvas.LeftMouseClickBehavior': 'select',
-          'Comfy.Canvas.SelectionToolbox': true
-        }
+          'Comfy.Canvas.SelectionToolbox': true,
+        },
       })
 
       test('sanity operations end with a real artifact and no console, page or toast errors', async ({
         comfyPage,
-        comfyMouse
+        comfyMouse,
       }) => {
         const userData = new UserDataHelper(
           comfyPage.request,
           comfyPage.id,
-          comfyPage.url
+          comfyPage.url,
         )
         await userData.write('comfy.templates.json', '[]')
         await comfyPage.workflow.setupWorkflowsDirectory({})
@@ -201,18 +201,18 @@ test.describe(
           await test.step('create and connect an EmptyImage and a SaveImage', async () => {
             await comfyPage.command.executeCommand('Comfy.NewBlankWorkflow')
             await comfyPage.searchBoxV2.addNode('Empty Im', {
-              position: { x: 220, y: 220 }
+              position: { x: 220, y: 220 },
             })
             await comfyPage.searchBoxV2.addNode('Save Image', {
-              position: { x: 650, y: 220 }
+              position: { x: 650, y: 220 },
             })
             await comfyPage.page.evaluate(() => {
               const graph = window.app!.graph
               const source = graph.nodes.find(
-                (node) => node.type === 'EmptyImage'
+                (node) => node.type === 'EmptyImage',
               )!
               const target = graph.nodes.find(
-                (node) => node.type === 'SaveImage'
+                (node) => node.type === 'SaveImage',
               )!
               source.widgets![0].value = 64
               source.widgets![1].value = 48
@@ -259,29 +259,29 @@ test.describe(
           expect(
             new Set(
               (await comfyPage.nodeOps.getNodeRefsByType('EmptyImage')).map(
-                ({ id }) => id
-              )
-            )
+                ({ id }) => id,
+              ),
+            ),
           ).toEqual(new Set([source.id]))
           await expect
             .poll(() =>
               comfyPage.page.evaluate(() => {
                 const graph = window.app!.graph
                 const target = graph.nodes.find(
-                  (node) => node.type === 'SaveImage'
+                  (node) => node.type === 'SaveImage',
                 )!
                 const link = graph.links.get(target.inputs[0].link!)
                 return {
                   linkCount: graph.links.size,
                   originId: String(link?.origin_id),
-                  targetId: String(link?.target_id)
+                  targetId: String(link?.target_id),
                 }
-              })
+              }),
             )
             .toEqual({
               linkCount: 1,
               originId: String(source.id),
-              targetId: String(target.id)
+              targetId: String(target.id),
             })
         })
 
@@ -290,7 +290,7 @@ test.describe(
           await comfyPage.nodeOps.boxSelectNodes(sourceIds)
           await expect
             .poll(async () =>
-              (await comfyPage.nodeOps.getSelectedNodeIds()).map(String).sort()
+              (await comfyPage.nodeOps.getSelectedNodeIds()).map(String).sort(),
             )
             .toEqual([...sourceIds].sort())
           await comfyPage.clipboard.copy()
@@ -305,25 +305,25 @@ test.describe(
           const pastedByType = new Map(
             afterCopy.nodes
               .filter(({ id }) => pastedIds.includes(id))
-              .map((node) => [node.type, node])
+              .map((node) => [node.type, node]),
           )
           expect(
-            beforeCopy.nodes.map(({ type }) => pastedByType.get(type)?.widgets)
+            beforeCopy.nodes.map(({ type }) => pastedByType.get(type)?.widgets),
           ).toEqual(beforeCopy.nodes.map(({ widgets }) => widgets))
           const pastedSource = pastedByType.get('EmptyImage')!
           const pastedTarget = pastedByType.get('SaveImage')!
           expect(
             afterCopy.links.filter(
               ({ originId, targetId }) =>
-                pastedIds.includes(originId) || pastedIds.includes(targetId)
-            )
+                pastedIds.includes(originId) || pastedIds.includes(targetId),
+            ),
           ).toEqual([
             {
               originId: pastedSource.id,
               originSlot: 0,
               targetId: pastedTarget.id,
-              targetSlot: 0
-            }
+              targetSlot: 0,
+            },
           ])
           await comfyPage.keyboard.delete()
           await comfyPage.expectNodeCount(2)
@@ -333,7 +333,7 @@ test.describe(
           const beforeOffset = await comfyPage.canvasOps.getOffset()
           await comfyMouse.middleDrag({ x: 900, y: 650 }, { x: 973, y: 691 })
           expect(await comfyPage.canvasOps.getOffset()).not.toEqual(
-            beforeOffset
+            beforeOffset,
           )
           const pannedScale = await comfyPage.canvasOps.getScale()
           await comfyPage.page.mouse.move(900, 650)
@@ -345,34 +345,34 @@ test.describe(
           await source.dragBy({ x: 111, y: 69 })
           const afterDrag = await getSanitySnapshot(comfyPage)
           const sourceBefore = beforeDrag.nodes.find(
-            ({ id }) => id === sourceIds[0]
+            ({ id }) => id === sourceIds[0],
           )!
           const sourceAfter = afterDrag.nodes.find(
-            ({ id }) => id === sourceIds[0]
+            ({ id }) => id === sourceIds[0],
           )!
           const dragDelta = [
             sourceAfter.position[0] - sourceBefore.position[0],
-            sourceAfter.position[1] - sourceBefore.position[1]
+            sourceAfter.position[1] - sourceBefore.position[1],
           ]
           expect(dragDelta[0]).not.toBe(0)
           expect(dragDelta[1]).not.toBe(0)
           const targetBefore = beforeDrag.nodes.find(
-            (node) => node.id === sourceIds[1]
+            (node) => node.id === sourceIds[1],
           )!
           const targetAfter = afterDrag.nodes.find(
-            (node) => node.id === sourceIds[1]
+            (node) => node.id === sourceIds[1],
           )!
           expect(
-            targetAfter.position[0] - targetBefore.position[0]
+            targetAfter.position[0] - targetBefore.position[0],
           ).toBeCloseTo(dragDelta[0], 8)
           expect(
-            targetAfter.position[1] - targetBefore.position[1]
+            targetAfter.position[1] - targetBefore.position[1],
           ).toBeCloseTo(dragDelta[1], 8)
           expect(afterDrag.links).toEqual(beforeDrag.links)
           await expectRenderedEndpoint({
             comfyPage,
             targetId: String(target.id),
-            originId: String(source.id)
+            originId: String(source.id),
           })
         })
 
@@ -387,7 +387,7 @@ test.describe(
           await comfyPage.nodeOps.promptDialogInput.press('Enter')
           const renamedTitle = await getGroupTitlePosition(
             comfyPage,
-            'Sanity Pair'
+            'Sanity Pair',
           )
           await comfyPage.page.mouse.click(renamedTitle.x, renamedTitle.y)
           const renamedMenu = await openMoreOptions(comfyPage)
@@ -397,48 +397,48 @@ test.describe(
             .click()
           const groupBefore = await comfyPage.page.evaluate(() => {
             const group = window.app!.graph.groups.find(
-              ({ title }) => title === 'Sanity Pair'
+              ({ title }) => title === 'Sanity Pair',
             )!
             return { color: group.color, position: [...group.pos] }
           })
           const expectedColor = await comfyPage.page.evaluate(
-            () => window.LGraphCanvas!.node_colors.red.groupcolor
+            () => window.LGraphCanvas!.node_colors.red.groupcolor,
           )
           expect(groupBefore.color).toBe(expectedColor)
           const membersBefore = await getSanitySnapshot(comfyPage)
           await comfyPage.canvasOps.dragGroup({
             name: 'Sanity Pair',
             deltaX: 110,
-            deltaY: 70
+            deltaY: 70,
           })
           const membersAfter = await getSanitySnapshot(comfyPage)
           const groupAfter = await comfyPage.page.evaluate(() => {
             const group = window.app!.graph.groups.find(
-              ({ title }) => title === 'Sanity Pair'
+              ({ title }) => title === 'Sanity Pair',
             )!
             return [...group.pos]
           })
           const groupDelta = [
             groupAfter[0] - groupBefore.position[0],
-            groupAfter[1] - groupBefore.position[1]
+            groupAfter[1] - groupBefore.position[1],
           ]
           expect(groupDelta[0]).not.toBe(0)
           expect(groupDelta[1]).not.toBe(0)
           expect(
             sourceIds.map(
               (id) =>
-                membersAfter.nodes.find((node) => node.id === id)!.position
-            )
+                membersAfter.nodes.find((node) => node.id === id)!.position,
+            ),
           ).toEqual(
             sourceIds.map((id) => {
               const { position } = membersBefore.nodes.find(
-                (node) => node.id === id
+                (node) => node.id === id,
               )!
               return [
                 expect.closeTo(position[0] + groupDelta[0], 8),
-                expect.closeTo(position[1] + groupDelta[1], 8)
+                expect.closeTo(position[1] + groupDelta[1], 8),
               ]
-            })
+            }),
           )
         })
 
@@ -447,19 +447,19 @@ test.describe(
           await source.toggleCollapse()
           await expect(source).toBeCollapsed()
           await comfyPage.workflow.waitForDraftIndexUpdatedSince(
-            draftSaveStartedAt
+            draftSaveStartedAt,
           )
           const beforeReload = await getSanitySnapshot(comfyPage)
           await expectNoVisibleErrors(
             comfyPage.page,
-            'before sanity draft reload'
+            'before sanity draft reload',
           )
           await comfyPage.workflow.reloadAndWaitForApp()
           expect(await getSanitySnapshot(comfyPage)).toEqual(beforeReload)
           await expectRenderedEndpoint({
             comfyPage,
             targetId: String(target.id),
-            originId: String(source.id)
+            originId: String(source.id),
           })
         })
 
@@ -473,10 +473,10 @@ test.describe(
           expect(runtimeErrors.errors).toEqual([])
           await expectNoVisibleErrors(
             comfyPage.page,
-            'after sanity operations and real Queue'
+            'after sanity operations and real Queue',
           )
         })
       })
     })
-  }
+  },
 )

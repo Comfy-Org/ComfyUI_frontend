@@ -96,17 +96,18 @@
 </template>
 
 <script setup lang="ts">
+import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
+import Message from '@comfyorg/design-system/message/Message'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 
-import { useRegionGate } from '@comfyorg/account-ui/auth/regionGate'
-
-import SignUpForm from '@/platform/auth/signin/forms/SignUpForm.vue'
-import Message from '@comfyorg/design-system/message/Message'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import SignUpForm from '@/platform/auth/signin/forms/SignUpForm.vue'
+import type { SignUpData } from '@/platform/auth/signin/signInSchema'
 import CloudSocialAuthButtons from '@/platform/cloud/onboarding/components/CloudSocialAuthButtons.vue'
 import CloudSsoRequiredNotice from '@/platform/cloud/onboarding/components/CloudSsoRequiredNotice.vue'
 import { useCloudAuthPage } from '@/platform/cloud/onboarding/composables/useCloudAuthPage'
@@ -114,10 +115,8 @@ import { useFreeTierOnboarding } from '@/platform/cloud/onboarding/composables/u
 import { useSsoSignIn } from '@/platform/cloud/onboarding/composables/useSsoSignIn'
 import {
   CLOUD_AUTH_FIELD_CLASS,
-  CLOUD_AUTH_LINK_BUTTON_CLASS
+  CLOUD_AUTH_LINK_BUTTON_CLASS,
 } from '@/platform/cloud/onboarding/constants/authClasses'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { SignUpData } from '@/platform/auth/signin/signInSchema'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -139,11 +138,11 @@ const {
   switchToEmailForm,
   switchToSocialLogin,
   signInWithGoogle,
-  signInWithGithub
+  signInWithGithub,
 } = useCloudAuthPage({
   isNewUser: true,
   successSummary: 'Sign up Completed',
-  defaultRedirect: () => ({ path: '/', query: route.query })
+  defaultRedirect: () => ({ path: '/', query: route.query }),
 })
 
 const signUpForm = ref<InstanceType<typeof SignUpForm> | null>(null)
@@ -154,7 +153,7 @@ const signUpWithEmail = async (values: SignUpData, turnstileToken?: string) => {
   const credential = await authActions.signUpWithEmail(
     values.email,
     values.password,
-    turnstileToken
+    turnstileToken,
   )
   if (credential) {
     await onAuthSuccess(credential)

@@ -3,26 +3,26 @@ import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
+import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
+import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
 import { collapseRenamedLinkBadgeStack } from '@/lib/litegraph/src/canvas/linkBadges'
 import {
   clearLinkSelection,
-  selectSocketLinks
+  selectSocketLinks,
 } from '@/lib/litegraph/src/canvas/linkSelection'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
-import { useNameFieldStore } from '@/core/graph/namedOutputs/nameFieldStore'
-import type { NameFieldTarget } from '@/core/graph/namedOutputs/nameFieldStore'
 import {
   isSubgraphInputNode,
-  sourceNodeById
+  sourceNodeById,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useLinkSelectionStore } from '@/stores/linkSelectionStore'
 
 import {
   defaultOutputLabel,
   getOutputLabels,
   renameNamedLinks,
-  setOutputName
+  setOutputName,
 } from './namedOutputs'
 import type { NameTakeover, SourceRef } from './namedOutputs'
 
@@ -44,7 +44,7 @@ function openAtOutput(
   host: NameFieldHost,
   graph: LGraph,
   output: { nodeId: NodeId; slot: number },
-  target: NameFieldTarget
+  target: NameFieldTarget,
 ): void {
   const releasesSocket = !isSelectedOutput(output)
   host.deselectAll()
@@ -63,13 +63,13 @@ export function closeNameField(host: LinkMutationHost): void {
 export function openOutputNameField(
   host: NameFieldHost,
   graph: LGraph,
-  { node, slot }: SourceRef
+  { node, slot }: SourceRef,
 ): void {
   const output = { nodeId: node.id, slot }
   openAtOutput(host, graph, output, {
     kind: 'output',
     ...output,
-    inputId: isSubgraphInputNode(node) ? node.slots[slot].id : undefined
+    inputId: isSubgraphInputNode(node) ? node.slots[slot].id : undefined,
   })
 }
 
@@ -78,7 +78,7 @@ export function openLinkNameField(
   host: NameFieldHost,
   graph: LGraph,
   linkIds: readonly LinkId[],
-  stackKey?: string
+  stackKey?: string,
 ): void {
   const link = linkIds.length ? graph.getLink(linkIds[0]) : undefined
   if (!link) return
@@ -86,13 +86,13 @@ export function openLinkNameField(
     host,
     graph,
     { nodeId: link.origin_id, slot: link.origin_slot },
-    { kind: 'links', linkIds, stackKey }
+    { kind: 'links', linkIds, stackKey },
   )
 }
 
 function resolveOutput(
   graph: LGraph,
-  target: Extract<NameFieldTarget, { kind: 'output' }>
+  target: Extract<NameFieldTarget, { kind: 'output' }>,
 ): SourceRef | undefined {
   const node = sourceNodeById(graph, target.nodeId)
   if (!node) return
@@ -109,7 +109,7 @@ export function nameFieldValue(graph: LGraph, target: NameFieldTarget): string {
     return (
       useLinkPresentationStore().getPresentation(
         graphScopeOf(graph),
-        target.linkIds[0]
+        target.linkIds[0],
       )?.label ?? ''
     )
   const output = resolveOutput(graph, target)
@@ -124,7 +124,7 @@ export function submitNameField(
   host: LinkMutationHost,
   graph: LGraph,
   target: NameFieldTarget,
-  value: string
+  value: string,
 ): NameTakeover {
   const renamed: NameTakeover = { ok: true, disconnected: [] }
   if (target.kind === 'links') {

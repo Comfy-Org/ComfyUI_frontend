@@ -1,6 +1,6 @@
 import type {
   zSubscriptionPaymentRecovery,
-  zSubscriptionTier
+  zSubscriptionTier,
 } from '@comfyorg/ingest-types/zod'
 import type { z } from 'zod'
 
@@ -32,7 +32,7 @@ export function planNotStartedBannerFor({
   isCloud,
   recovery,
   planTier,
-  paymentPage
+  paymentPage,
 }: PlanNotStartedFacts): PlanNotStartedBanner | null {
   if (!isCloud || !recovery || paymentPage.kind === 'loading') return null
   return { planTier, paymentPage }

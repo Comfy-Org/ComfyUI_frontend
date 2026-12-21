@@ -1,19 +1,19 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 
-import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
+import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 const trackFeatureUsed = vi.hoisted(() => vi.fn())
 
 vi.mock<unknown>(import('./useSurveyFeatureTracking'), () => ({
   useSurveyFeatureTracking: () => ({
     trackFeatureUsed,
-    useCount: ref(0)
-  })
+    useCount: ref(0),
+  }),
 }))
 
 import { useErrorSurveyTracking } from './useErrorSurveyTracking'
@@ -21,7 +21,7 @@ import { useErrorSurveyTracking } from './useErrorSurveyTracking'
 const promptFailure = {
   type: 'prompt_outputs_failed_validation',
   message: 'Prompt outputs failed validation',
-  details: ''
+  details: '',
 }
 
 describe('useErrorSurveyTracking', () => {

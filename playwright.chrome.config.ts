@@ -8,5 +8,5 @@ import base from './playwright.config'
 // off since the trace already carries screenshots + DOM snapshots and video is
 // the heavier artifact.
 export default defineConfig(base, {
-  use: { channel: 'chrome', video: 'off', trace: 'retain-on-failure' }
+  use: { channel: 'chrome', video: 'off', trace: 'retain-on-failure' },
 })

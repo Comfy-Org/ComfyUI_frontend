@@ -1,8 +1,9 @@
 import type {
   BillingOperationKind,
   BillingPresentation,
-  HostedBillingDestination
+  HostedBillingDestination,
 } from '#/core/billing/operationState'
+
 import type { CheckoutMethodKind } from './checkoutJourney'
 
 /** What the hosted page asks of the customer, from what the server waits on. */

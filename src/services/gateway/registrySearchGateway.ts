@@ -1,12 +1,13 @@
+import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
+
 import { useAlgoliaSearchProvider } from '@/services/providers/algoliaSearchProvider'
 import { useComfyRegistrySearchProvider } from '@/services/providers/registrySearchProvider'
 import type { SearchNodePacksParams } from '@/types/algoliaTypes'
 import type {
   NodePackSearchProvider,
-  SearchPacksOutcome
+  SearchPacksOutcome,
 } from '@/types/searchServiceTypes'
 import { paramsToCacheKey } from '@/utils/formatUtil'
-import { toError } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 interface ProviderState {
   provider: NodePackSearchProvider
@@ -32,7 +33,7 @@ const CIRCUIT_BREAKER_TIMEOUT_MS = 60_000
 
 const toListKey = (
   query: string,
-  { pageSize, restrictSearchableAttributes }: SearchNodePacksParams
+  { pageSize, restrictSearchableAttributes }: SearchNodePacksParams,
 ) => paramsToCacheKey({ query, pageSize, restrictSearchableAttributes })
 
 /**
@@ -49,7 +50,7 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
       provider: useAlgoliaSearchProvider(),
       name: 'Algolia',
       isHealthy: true,
-      consecutiveFailures: 0
+      consecutiveFailures: 0,
     })
   } catch (error) {
     console.warn('Failed to initialize Algolia provider:', error)
@@ -59,7 +60,7 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
     provider: useComfyRegistrySearchProvider(),
     name: 'ComfyRegistry',
     isHealthy: true,
-    consecutiveFailures: 0
+    consecutiveFailures: 0,
   })
 
   const isCircuitClosed = (providerState: ProviderState): boolean => {
@@ -92,13 +93,13 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
     if (providerState.consecutiveFailures >= CIRCUIT_BREAKER_THRESHOLD) {
       providerState.isHealthy = false
       console.warn(
-        `${providerState.name} provider circuit breaker opened after ${providerState.consecutiveFailures} failures`
+        `${providerState.name} provider circuit breaker opened after ${providerState.consecutiveFailures} failures`,
       )
     }
   }
 
   const findUntriedProvider = (
-    skipped: ReadonlySet<ProviderState>
+    skipped: ReadonlySet<ProviderState>,
   ): ProviderState | undefined => {
     const isAvailable = (providerState: ProviderState) =>
       !skipped.has(providerState) && isCircuitClosed(providerState)
@@ -119,20 +120,20 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
 
   const providersOtherThanListProvider = (
     listKey: string,
-    pageNumber: number
+    pageNumber: number,
   ): Set<ProviderState> => {
     const listProvider =
       pageNumber > 0 && firstPageProvider?.listKey === listKey
         ? firstPageProvider.providerState
         : undefined
     return new Set(
-      listProvider ? providers.filter((p) => p !== listProvider) : []
+      listProvider ? providers.filter((p) => p !== listProvider) : [],
     )
   }
 
   const searchPacks = async (
     query: string,
-    params: SearchNodePacksParams
+    params: SearchNodePacksParams,
   ): Promise<SearchPacksOutcome> => {
     const providerErrors: Error[] = []
     const listKey = toListKey(query, params)
@@ -157,7 +158,7 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
       recordFailure(providerState, error)
       console.warn(
         `${providerState.name} search provider failed (${providerState.consecutiveFailures} failures):`,
-        outcome.cause
+        outcome.cause,
       )
       updateActiveProviderOnFailure()
     }
@@ -169,8 +170,8 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
         providerErrors,
         lastError
           ? `All search providers failed. Last error: ${lastError.message}`
-          : 'No available search providers'
-      )
+          : 'No available search providers',
+      ),
     }
   }
 
@@ -186,7 +187,7 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
       } catch (error) {
         console.warn(
           `Failed to clear cache for ${providerState.name} provider:`,
-          error
+          error,
         )
       }
     }
@@ -195,6 +196,6 @@ export const useRegistrySearchGateway = (): RegistrySearchGateway => {
   return {
     searchPacks,
     clearSearchCache,
-    resetCircuits
+    resetCircuits,
   }
 }

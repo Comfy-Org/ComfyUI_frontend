@@ -1,18 +1,18 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import {
   CANVAS_CLIPBOARD_ID_KEY,
-  CANVAS_CLIPBOARD_KEY
+  CANVAS_CLIPBOARD_KEY,
 } from '@/core/graph/clipboard/clipboardStorage'
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { createTestRootGraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import { safeLocalStorage } from '@/base/storage/safeStorage'
+import { useSelectionOperations } from '@/renderer/extensions/graphContextMenu/useSelectionOperations'
 import { app } from '@/scripts/app'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/scripts/app'))
@@ -35,7 +35,7 @@ function blockStorage() {
   const spies = methods.map((method) =>
     vi.spyOn(window.localStorage, method).mockImplementation(() => {
       throw new DOMException('Storage blocked', 'SecurityError')
-    })
+    }),
   )
   onTestFinished(() => {
     for (const spy of spies) spy.mockRestore()
@@ -60,7 +60,7 @@ describe('selection clipboard commands', () => {
     useSelectionOperations().copySelection()
 
     expect(
-      JSON.parse(localStorage.getItem(CANVAS_CLIPBOARD_KEY) ?? 'null')
+      JSON.parse(localStorage.getItem(CANVAS_CLIPBOARD_KEY) ?? 'null'),
     ).toMatchObject({ nodes: [{ id: Number(node.id), type: node.type }] })
     expect(useToast().toasts).toMatchObject([{ kind: 'success' }])
   })
@@ -75,10 +75,10 @@ describe('selection clipboard commands', () => {
     useSelectionOperations().duplicateSelection()
 
     expect(
-      graph.nodes.map((item) => ({ id: item.id, pos: [...item.pos] }))
+      graph.nodes.map((item) => ({ id: item.id, pos: [...item.pos] })),
     ).toEqual([
       { id: '1', pos: [40, 80] },
-      { id: '2', pos: [235, 410] }
+      { id: '2', pos: [235, 410] },
     ])
     expect([...canvas.selectedItems]).toEqual([graph.nodes[1]])
     expect(useToast().toasts).toEqual([])
@@ -95,10 +95,10 @@ describe('selection clipboard commands', () => {
     expect(localStorage.getItem(CANVAS_CLIPBOARD_KEY)).toBe('{"nodes":[]}')
     expect(localStorage.getItem(CANVAS_CLIPBOARD_ID_KEY)).toBe('previous-copy')
     expect(
-      graph.nodes.map((item) => ({ id: item.id, title: item.title }))
+      graph.nodes.map((item) => ({ id: item.id, title: item.title })),
     ).toEqual([
       { id: '1', title: 'Current selection' },
-      { id: '2', title: 'Current selection' }
+      { id: '2', title: 'Current selection' },
     ])
     expect([...canvas.selectedItems]).toEqual([graph.nodes[1]])
   })

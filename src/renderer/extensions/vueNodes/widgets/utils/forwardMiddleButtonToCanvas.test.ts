@@ -17,7 +17,7 @@ describe('forwardMiddleButtonToCanvas', () => {
 
   it('uses event-specific middle-button semantics', () => {
     inputEl.dispatchEvent(
-      new PointerEvent('pointerdown', { button: 0, buttons: 5 })
+      new PointerEvent('pointerdown', { button: 0, buttons: 5 }),
     )
     inputEl.dispatchEvent(new PointerEvent('pointermove', { buttons: 5 }))
     inputEl.dispatchEvent(new PointerEvent('pointerup', { button: 1 }))

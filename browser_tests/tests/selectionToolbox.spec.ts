@@ -1,13 +1,14 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import {
   expectRegionScreenshot,
-  screenshotRegion
+  screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const test = comfyPageFixture
 
@@ -16,7 +17,7 @@ const RED_COLOR = 'rgb(85, 51, 51)'
 
 async function selectionTargets(comfyPage: ComfyPage, nodeTitles: string[]) {
   const nodes = await Promise.all(
-    nodeTitles.map((title) => comfyPage.nodeOps.getNodeRefsByTitle(title))
+    nodeTitles.map((title) => comfyPage.nodeOps.getNodeRefsByTitle(title)),
   )
   return [...nodes.flat(), comfyPage.selectionToolbox]
 }
@@ -29,15 +30,15 @@ const getColorPickerCurrentColor = (comfyPage: { page: Page }) =>
 
 const getColorPickerGroup = (comfyPage: { page: Page }) =>
   comfyPage.page.getByRole('group').filter({
-    has: comfyPage.page.getByTestId(TestIds.selectionToolbox.colorBlue)
+    has: comfyPage.page.getByTestId(TestIds.selectionToolbox.colorBlue),
   })
 
 test.describe('Connections beside gap handles', () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      'Comfy.Canvas.SelectionToolbox': true
-    }
+      'Comfy.Canvas.SelectionToolbox': true,
+    },
   })
 
   for (const renderer of ['classic', 'vue'] as const) {
@@ -47,7 +48,7 @@ test.describe('Connections beside gap handles', () => {
       async ({ comfyPage, comfyMouse }) => {
         const { page } = comfyPage
         await comfyPage.workflow.loadWorkflow('default', {
-          nodes: { 8: { pos: [180, 100] }, 9: { pos: [420, 100] } }
+          nodes: { 8: { pos: [180, 100] }, 9: { pos: [420, 100] } },
         })
         const from = await comfyPage.nodeOps.getNodeRefByTitle('VAE Decode')
         const to = await comfyPage.nodeOps.getNodeRefByTitle('Save Image')
@@ -59,16 +60,16 @@ test.describe('Connections beside gap handles', () => {
         const slider = page.getByRole('slider', { name: 'Gap between nodes' })
         await slider.press('Home')
         const handle = page.getByRole('spinbutton', {
-          name: 'Gap between nodes'
+          name: 'Gap between nodes',
         })
         await handle.press('Shift+ArrowRight')
         await expect(handle).toHaveAttribute('aria-valuenow', '10')
         const bounds = await handle.boundingBox()
-        if (!bounds) throw new Error('Gap handle is not visible')
+        assert(bounds, 'Gap handle is not visible')
         await handle.hover()
         await comfyMouse.drag({
           x: bounds.x + bounds.width / 2 + 25,
-          y: bounds.y + bounds.height / 2
+          y: bounds.y + bounds.height / 2,
         })
         await expect(handle).not.toHaveAttribute('aria-valuenow', '10')
         await page.keyboard.press('Escape')
@@ -80,20 +81,20 @@ test.describe('Connections beside gap handles', () => {
         if (renderer === 'vue') {
           const outputDot = comfyPage.vueNodes.getOutputSlotConnectionDot(
             '8',
-            0
+            0,
           )
           const inputDot = comfyPage.vueNodes.getInputSlotConnectionDot('9', 0)
           await outputDot.dragTo(inputDot, { timeout: 5000 })
         } else {
           await comfyMouse.dragAndDrop(
             await output.getPosition(),
-            await input.getPosition()
+            await input.getPosition(),
           )
         }
 
         await input.expectLinkCount(1)
         await output.expectLinkCount(1)
-      }
+      },
     )
   }
 })
@@ -102,23 +103,23 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      'Comfy.Canvas.SelectionToolbox': true
-    }
+      'Comfy.Canvas.SelectionToolbox': true,
+    },
   })
 
   test('moves enclosed reroutes with tidy and restores them on cancel and Undo', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     const { page } = comfyPage
     await comfyPage.workflow.loadWorkflow('reroute/native_reroute', {
-      nodes: { 4: { pos: [100, 200] }, 19: { pos: [610, 200] } }
+      nodes: { 4: { pos: [100, 200] }, 19: { pos: [610, 200] } },
     })
     const positions = () =>
       page.evaluate(() =>
         [...window.app!.graph.reroutes.values()]
           .sort((a, b) => a.id - b.id)
-          .map(({ pos }) => [...pos])
+          .map(({ pos }) => [...pos]),
       )
     const before = await positions()
     expect(before).toHaveLength(2)
@@ -135,7 +136,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     await handle.hover()
     await comfyMouse.drag({
       x: bounds!.x + bounds!.width / 2 + 35,
-      y: bounds!.y + bounds!.height / 2
+      y: bounds!.y + bounds!.height / 2,
     })
     await expect.poll(positions).not.toEqual(tidied)
     await page.keyboard.press('Escape')
@@ -148,7 +149,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
 
   test('releases a slider preview that returns to its starting gap', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     const { page } = comfyPage
     await comfyPage.workflow.loadWorkflow('nodes/note_nodes')
@@ -165,10 +166,10 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     const before = await position()
 
     const bounds = await slider.boundingBox()
-    if (!bounds) throw new Error('Gap slider is not visible')
+    assert(bounds, 'Gap slider is not visible')
     const origin = {
       x: bounds.x + bounds.width / 2,
-      y: bounds.y + bounds.height / 2
+      y: bounds.y + bounds.height / 2,
     }
     await slider.hover()
     await comfyMouse.drag({ x: origin.x + 30, y: origin.y })
@@ -184,7 +185,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
   })
 
   test('cancels gap previews and undoes a held nudge as one edit', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { page } = comfyPage
     await comfyPage.workflow.loadWorkflow('nodes/note_nodes')
@@ -198,7 +199,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     await test.step('open the slider and gap handles', async () => {
       await page.getByRole('button', { name: 'Tidy up', exact: true }).click()
       await expect(
-        page.getByRole('slider', { name: 'Gap between nodes' })
+        page.getByRole('slider', { name: 'Gap between nodes' }),
       ).toBeVisible()
       await expect(handle).toBeVisible()
     })
@@ -210,7 +211,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
         const bounds = element.getBoundingClientRect()
         return {
           x: bounds.x + bounds.width / 2,
-          y: bounds.y + bounds.height / 2
+          y: bounds.y + bounds.height / 2,
         }
       })
       await handle.hover()
@@ -238,11 +239,11 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       await handle.hover()
       await page.mouse.down()
       const bounds = await handle.boundingBox()
-      if (!bounds) throw new Error('Gap handle is not visible')
+      assert(bounds, 'Gap handle is not visible')
       await page.mouse.move(
         bounds.x + bounds.width / 2,
         bounds.y + bounds.height / 2 + 25,
-        { steps: 5 }
+        { steps: 5 },
       )
       await expect.poll(position).not.toEqual(after)
       await comfyPage.keyboard.undo()
@@ -259,18 +260,18 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       const beforeDrag = await position()
       await page.mouse.down()
       const bounds = await handle.boundingBox()
-      if (!bounds) throw new Error('Gap handle is not visible')
+      assert(bounds, 'Gap handle is not visible')
       await page.mouse.move(
         bounds.x + bounds.width / 2,
         bounds.y + bounds.height / 2 + 25,
-        { steps: 5 }
+        { steps: 5 },
       )
       await expect.poll(position).not.toEqual(beforeDrag)
       await comfyPage.keyboard.redo()
       await expect.poll(position).toEqual(beforeDrag)
       await page.keyboard.press('Escape')
       await expect(
-        page.getByRole('slider', { name: 'Gap between nodes' })
+        page.getByRole('slider', { name: 'Gap between nodes' }),
       ).toBeHidden()
       await page.mouse.up()
     })
@@ -287,12 +288,12 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       comfyPage.page,
       await selectionTargets(comfyPage, selectedTitles),
       'selection-toolbox-multiple-nodes-border.png',
-      { maxDiffPixels: 100 }
+      { maxDiffPixels: 100 },
     )
   })
 
   test('shows at correct position when node is pasted', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await comfyPage.nodeOps.selectNodes(['KSampler'])
@@ -320,7 +321,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
   })
 
   test('hide when select and drag happen at the same time', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     const node = (await comfyPage.nodeOps.getNodeRefsByTitle('KSampler'))[0]
@@ -342,34 +343,34 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       comfyPage.page,
       await selectionTargets(comfyPage, [
         'KSampler',
-        'CLIP Text Encode (Prompt)'
-      ])
+        'CLIP Text Encode (Prompt)',
+      ]),
     )
     await region.expectScreenshot('selection-toolbox-single-node-no-border.png')
 
     await comfyPage.nodeOps.selectNodes([
       'KSampler',
-      'CLIP Text Encode (Prompt)'
+      'CLIP Text Encode (Prompt)',
     ])
 
     await region.expectScreenshot(
-      'selection-toolbox-multiple-selections-border.png'
+      'selection-toolbox-multiple-selections-border.png',
     )
 
     await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
 
     await region.expectScreenshot(
-      'selection-toolbox-single-selection-no-border.png'
+      'selection-toolbox-single-selection-no-border.png',
     )
   })
 
   test('displays bypass button in toolbox when nodes are selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groups/single_group')
     const bypass = comfyPage.selectionToolbox.getByRole('button', {
       name: 'Bypass/Unbypass Selected Nodes',
-      exact: true
+      exact: true,
     })
 
     await comfyPage.canvas.focus()
@@ -384,7 +385,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
 
   test.describe('Color Picker', () => {
     test('displays color picker button and allows color selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Select a node
       await comfyPage.nodeOps.selectNodes(['KSampler'])
@@ -402,7 +403,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
 
       // Select a color (e.g., blue)
       const blueColorOption = colorPickerGroup.getByTestId(
-        TestIds.selectionToolbox.colorBlue
+        TestIds.selectionToolbox.colorBlue,
       )
       await blueColorOption.click()
 
@@ -418,11 +419,11 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     })
 
     test('color picker shows current color of selected nodes', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.selectNodes([
         'KSampler',
-        'CLIP Text Encode (Prompt)'
+        'CLIP Text Encode (Prompt)',
       ])
 
       const colorPickerButton = getColorPickerButton(comfyPage)
@@ -434,7 +435,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
 
       await colorPickerButton.click()
       const redColorOption = getColorPickerGroup(comfyPage).getByTestId(
-        TestIds.selectionToolbox.colorRed
+        TestIds.selectionToolbox.colorRed,
       )
       await redColorOption.click()
 
@@ -442,7 +443,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     })
 
     test('color picker shows mixed state for differently colored selections', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Select first node and color it
       await comfyPage.nodeOps.selectNodes(['KSampler'])
@@ -462,7 +463,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
       // Select both nodes
       await comfyPage.nodeOps.selectNodes([
         'KSampler',
-        'CLIP Text Encode (Prompt)'
+        'CLIP Text Encode (Prompt)',
       ])
 
       // Color picker should show null/mixed state
@@ -471,7 +472,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     })
 
     test('color picker shows correct color when selecting pre-colored node', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // First color a node
       await comfyPage.nodeOps.selectNodes(['KSampler'])
@@ -492,7 +493,7 @@ test.describe('Selection Toolbox', { tag: ['@screenshot', '@ui'] }, () => {
     })
 
     test('colorization via color picker can be undone', async ({
-      comfyPage
+      comfyPage,
     }) => {
       // Select a node and color it
       await comfyPage.nodeOps.selectNodes(['KSampler'])

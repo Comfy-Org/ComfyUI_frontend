@@ -1,4 +1,3 @@
-import { expect } from '@playwright/test'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import {
@@ -9,10 +8,10 @@ import {
   IMAGE_3_NAME,
   SOURCE_A_ID,
   SOURCE_AGENT_ID,
-  SOURCE_HAND_ID
+  SOURCE_HAND_ID,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
-
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
 
 const connected = /lg-slot--connected/
 
@@ -21,14 +20,14 @@ function slots({ vueNodes, gptNodeId }: AutogrowHandWiredLinkContext) {
     original: vueNodes.getOutputSlotRow(String(SOURCE_HAND_ID), 0),
     replacement: vueNodes.getOutputSlotRow(String(SOURCE_AGENT_ID), 0),
     image2: vueNodes.getInputSlotRow(gptNodeId, 2),
-    image3: vueNodes.getInputSlotRow(gptNodeId, 3)
+    image3: vueNodes.getInputSlotRow(gptNodeId, 3),
   }
 }
 
 async function connectImage(
   ctx: AutogrowHandWiredLinkContext,
   source: number,
-  name: string
+  name: string,
 ) {
   await ctx.page.evaluate(
     ({ source, target, name }) => {
@@ -37,10 +36,10 @@ async function connectImage(
       graph.getNodeById(source)!.connect(
         0,
         node,
-        node.inputs.findIndex((slot) => slot.name === name)
+        node.inputs.findIndex((slot) => slot.name === name),
       )
     },
-    { source: toNodeId(source), target: toNodeId(GPT_NODE_ID), name }
+    { source: toNodeId(source), target: toNodeId(GPT_NODE_ID), name },
   )
   await nextFrame(ctx.page)
 }
@@ -55,21 +54,21 @@ async function disconnectImage2(ctx: AutogrowHandWiredLinkContext) {
       const node = window.app!.graph.getNodeById(target)!
       node.disconnectInput(node.inputs.findIndex((slot) => slot.name === name))
     },
-    { target: toNodeId(GPT_NODE_ID), name: IMAGE_2_NAME }
+    { target: toNodeId(GPT_NODE_ID), name: IMAGE_2_NAME },
   )
   await nextFrame(ctx.page)
 }
 
 function hostImageSources(
   ctx: AutogrowHandWiredLinkContext,
-  slot: number
+  slot: number,
 ): string[] {
   return Object.values(ctx.host.graph().links).flatMap((link) =>
     Array.isArray(link) &&
     String(link[3]) === String(GPT_NODE_ID) &&
     link[4] === slot
       ? [String(link[1])]
-      : []
+      : [],
   )
 }
 
@@ -86,7 +85,7 @@ function docOpsBatches(ctx: AutogrowHandWiredLinkContext): number {
 async function crossStaleProbe(
   ctx: AutogrowHandWiredLinkContext,
   delayed: boolean,
-  expectedSource: number | null
+  expectedSource: number | null,
 ) {
   if (!delayed) return
   await expect
@@ -135,7 +134,7 @@ for (const delayed of [false, true]) {
         await checkCanvas()
         await exportAndReopen(ctx)
         await checkCanvas()
-      }
+      },
     )
 
     test(
@@ -152,13 +151,13 @@ for (const delayed of [false, true]) {
           await expect(original).not.toHaveClass(connected)
           await expect(replacement).not.toHaveClass(connected)
           await expect(
-            ctx.vueNodes.getOutputSlotRow(String(SOURCE_A_ID), 0)
+            ctx.vueNodes.getOutputSlotRow(String(SOURCE_A_ID), 0),
           ).toHaveClass(connected)
         }
         await checkCanvas()
         await exportAndReopen(ctx)
         await checkCanvas()
-      }
+      },
     )
   })
 }
@@ -186,9 +185,9 @@ test.describe('Delayed image echo', () => {
             from_slot: 0,
             to_node: GPT_NODE_ID,
             to_slot: 1,
-            link_type: 'IMAGE'
-          }
-        ])
+            link_type: 'IMAGE',
+          },
+        ]),
       )
       await expect(replacement).not.toHaveClass(connected)
       await expect(image2).toHaveClass(connected)
@@ -196,9 +195,9 @@ test.describe('Delayed image echo', () => {
         .poll(() => ctx.readImageInputs())
         .toContainEqual({
           name: IMAGE_2_NAME,
-          originNodeId: String(SOURCE_A_ID)
+          originNodeId: String(SOURCE_A_ID),
         })
-    }
+    },
   )
 })
 
@@ -239,13 +238,13 @@ for (const delayed of [false, true]) {
             .poll(() => ctx.readImageInputs())
             .toContainEqual({
               name: IMAGE_2_NAME,
-              originNodeId: String(SOURCE_HAND_ID)
+              originNodeId: String(SOURCE_HAND_ID),
             })
         }
         await checkCanvas()
         await exportAndReopen(ctx)
         await checkCanvas()
-      }
+      },
     )
   })
 }
@@ -271,9 +270,9 @@ test.describe('Delayed image echo with an agent edit during the wait', () => {
             from_slot: 0,
             to_node: GPT_NODE_ID,
             to_slot: 1,
-            link_type: 'IMAGE'
-          }
-        ])
+            link_type: 'IMAGE',
+          },
+        ]),
       )
       await crossStaleProbe(ctx, true, null)
 
@@ -284,13 +283,13 @@ test.describe('Delayed image echo with an agent edit during the wait', () => {
           .poll(() => ctx.readImageInputs())
           .not.toContainEqual({
             name: IMAGE_2_NAME,
-            originNodeId: String(SOURCE_A_ID)
+            originNodeId: String(SOURCE_A_ID),
           })
       }
       await checkCanvas()
       await exportAndReopen(ctx)
       await checkCanvas()
-    }
+    },
   )
 })
 
@@ -367,7 +366,7 @@ test.describe('Delayed image echo, workflow switch before release', () => {
           .poll(() => ctx.readImageInputs())
           .toContainEqual({
             name: IMAGE_2_NAME,
-            originNodeId: String(SOURCE_HAND_ID)
+            originNodeId: String(SOURCE_HAND_ID),
           })
       }
 
@@ -379,7 +378,7 @@ test.describe('Delayed image echo, workflow switch before release', () => {
         expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
         expect(sentDocOps(ctx)).toEqual(opsBefore)
       })
-    }
+    },
   )
 })
 
@@ -393,7 +392,7 @@ async function armHeldRejection(ctx: AutogrowHandWiredLinkContext) {
 
 async function releaseRejection(
   ctx: AutogrowHandWiredLinkContext,
-  batchesBefore: number
+  batchesBefore: number,
 ) {
   ctx.hostSocket.releaseRejections()
   await expect
@@ -403,7 +402,7 @@ async function releaseRejection(
 
 async function catchUpAndReopen(
   ctx: AutogrowHandWiredLinkContext,
-  checkCanvas: () => Promise<void>
+  checkCanvas: () => Promise<void>,
 ) {
   await test.step('the canvas shows the host links', checkCanvas)
 
@@ -457,11 +456,11 @@ test.describe('Image edit made while an earlier one awaits rejection', () => {
           .poll(() => ctx.readImageInputs())
           .toContainEqual({
             name: IMAGE_2_NAME,
-            originNodeId: String(SOURCE_A_ID)
+            originNodeId: String(SOURCE_A_ID),
           })
         expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_A_ID)])
       })
-    }
+    },
   )
 
   test(
@@ -482,7 +481,7 @@ test.describe('Image edit made while an earlier one awaits rejection', () => {
           .poll(() => ctx.readImageInputs())
           .toContainEqual({
             name: IMAGE_1_NAME,
-            originNodeId: String(SOURCE_AGENT_ID)
+            originNodeId: String(SOURCE_AGENT_ID),
           })
       })
 
@@ -500,16 +499,16 @@ test.describe('Image edit made while an earlier one awaits rejection', () => {
           .toEqual(
             expect.arrayContaining([
               { name: IMAGE_1_NAME, originNodeId: String(SOURCE_AGENT_ID) },
-              { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) }
-            ])
+              { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) },
+            ]),
           )
         expect(await ctx.readImageInputs()).not.toContainEqual({
           name: IMAGE_3_NAME,
-          originNodeId: String(SOURCE_A_ID)
+          originNodeId: String(SOURCE_A_ID),
         })
         expect(hostImageSources(ctx, 0)).toEqual([String(SOURCE_AGENT_ID)])
         expect(hostImage2Sources(ctx)).toEqual([String(SOURCE_HAND_ID)])
       })
-    }
+    },
   )
 })

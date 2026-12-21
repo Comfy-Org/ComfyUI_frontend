@@ -1,7 +1,7 @@
 import type { PlanNotStartedBanner } from '@comfyorg/account-core/billing'
 import type {
   BillingBannerCopy,
-  BillingBannerView
+  BillingBannerView,
 } from '@comfyorg/account-ui/billing'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -15,7 +15,7 @@ const bs = 'workspacePanel.billingStatus'
 const tc = 'workspacePanel.billingTab.topupCheckout'
 const CONTACT_SUPPORT_URL = productLink(
   'https://comfy.org/contact/',
-  'billing_banner'
+  'billing_banner',
 )
 
 /** The Billing tab banner strings in the app locale, with the paused, parked and plan-not-started views. */
@@ -30,8 +30,8 @@ export function useBillingBannerCopy() {
       numberOptions: {
         style: 'currency',
         currency: 'USD',
-        minimumFractionDigits: cents % 100 === 0 ? 0 : 2
-      }
+        minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+      },
     })
   }
 
@@ -48,17 +48,17 @@ export function useBillingBannerCopy() {
       finishPayment: t('subscription.signupPaymentRecovery.finishPayment'),
       viewPlans: t(`${bs}.planNotStarted.viewPlans`),
       changeMonthlyLimit: t(`${bs}.autoTopUpSkipped.changeMonthlyLimit`),
-      updateBillingAddress: t(`${bs}.billingAddress.action`)
+      updateBillingAddress: t(`${bs}.billingAddress.action`),
     },
     planCheckout: {
       verifyPayment: {
         title: t(`${bs}.planCheckout.verifyPayment.title`),
-        body: t(`${bs}.planCheckout.verifyPayment.body`)
+        body: t(`${bs}.planCheckout.verifyPayment.body`),
       },
       paymentReceived: {
         title: t(`${bs}.planCheckout.paymentReceived.title`),
-        body: t(`${bs}.planCheckout.paymentReceived.body`)
-      }
+        body: t(`${bs}.planCheckout.paymentReceived.body`),
+      },
     },
     topupCheckout: {
       failedTitle: (cents) =>
@@ -68,23 +68,23 @@ export function useBillingBannerCopy() {
       failedBody: t(`${tc}.failed.body`),
       creditsApplying: {
         title: t(`${tc}.creditsApplying.title`),
-        body: t(`${tc}.creditsApplying.body`)
+        body: t(`${tc}.creditsApplying.body`),
       },
       processing: {
         title: t(`${tc}.processing.title`),
-        body: t(`${tc}.processing.body`)
-      }
-    }
+        body: t(`${tc}.processing.body`),
+      },
+    },
   }))
 
   const topupCopy = computed<BillingBannerCopy>(() => ({
     ...copy.value,
-    dismiss: t(`${tc}.dismiss`)
+    dismiss: t(`${tc}.dismiss`),
   }))
 
   function pausedView(
     canManageBilling: boolean,
-    payInvoiceAmount: string | null
+    payInvoiceAmount: string | null,
   ): BillingBannerView {
     const shown = pausedBannerCopy(canManageBilling)
     const amount = shown.action ? payInvoiceAmount : null
@@ -95,7 +95,7 @@ export function useBillingBannerCopy() {
         ? t(`${bs}.paused.invoiceBody`, { amount })
         : t(shown.bodyKey),
       muted: shown.muted,
-      action: shown.action
+      action: shown.action,
     }
   }
 
@@ -104,12 +104,12 @@ export function useBillingBannerCopy() {
     title: t(`${bs}.parked.title`),
     body: t(`${bs}.parked.body`),
     action: 'contactSupport',
-    href: CONTACT_SUPPORT_URL
+    href: CONTACT_SUPPORT_URL,
   }))
 
   function planNotStartedView(
     { planTier, paymentPage }: PlanNotStartedBanner,
-    canOpenPlans: boolean
+    canOpenPlans: boolean,
   ): BillingBannerView {
     const plan = formatTierName(planTier, false)
     const title = plan
@@ -122,7 +122,7 @@ export function useBillingBannerCopy() {
           title,
           body: t(`${bs}.planNotStarted.body`),
           action: 'finishPayment',
-          href: null
+          href: null,
         }
       case 'clientSecretOnly':
         return {
@@ -130,7 +130,7 @@ export function useBillingBannerCopy() {
           title,
           body: t(`${bs}.planNotStarted.body`),
           action: 'verifyPayment',
-          href: paymentPage.checkoutUrl
+          href: paymentPage.checkoutUrl,
         }
       case 'unavailable':
         return {
@@ -138,7 +138,7 @@ export function useBillingBannerCopy() {
           title,
           body: t(`${bs}.planNotStarted.bodyUnavailable`),
           action: canOpenPlans ? 'viewPlans' : null,
-          href: null
+          href: null,
         }
     }
   }

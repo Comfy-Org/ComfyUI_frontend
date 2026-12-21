@@ -594,6 +594,7 @@
     "infoPanelEmpty": "Click an item to see the info",
     "applyChanges": "Apply Changes",
     "restartToApplyChanges": "To apply changes, please restart ComfyUI",
+    "someTasksFailed": "{count} task failed | {count} tasks failed",
     "clickToFinishSetup": "Click",
     "toFinishSetup": "to finish setup",
     "restartingBackend": "Restarting backend to apply changes...",
@@ -7971,6 +7972,8 @@
     "step3Hint": "Restart your client, then ask it to confirm your local ComfyUI is running and run a workflow. This panel shows Connected after the first run.",
     "copyConfig": "Copy",
     "copyInstall": "Copy command",
+    "desktopInstalling": "Installing Comfy MCP into this app…",
+    "desktopInstalled": "Comfy MCP is installed in this app. Nothing else to install.",
     "openDocs": "Full setup guide",
     "clients": {
       "claudeCode": "Claude Code",

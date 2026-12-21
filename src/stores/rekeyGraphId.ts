@@ -13,7 +13,7 @@ export function isRootGraphIdHeld(id: UUID): boolean {
 export function rekeyGraphId(
   previousId: UUID,
   nextId: UUID,
-  owner: GraphIdOwner
+  owner: GraphIdOwner,
 ): boolean {
   if (previousId === nextId) return true
 
