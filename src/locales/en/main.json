@@ -8032,14 +8032,14 @@
       },
       "targetsLabel": "Assistants can use",
       "targets": {
-        "both": "This computer (Local) and Comfy Cloud",
-        "local": "This computer (Local) only",
+        "both": "This computer (local) and Comfy Cloud",
+        "local": "This computer (local) only",
         "cloud": "Comfy Cloud only"
       },
       "steps": {
         "copyConfig": "Copy config",
         "copyCommands": "Copy commands",
-        "installFirst": "First, install Comfy MCP on this computer (Local):",
+        "installFirst": "First, install Comfy MCP on this computer (local):",
         "claudePaste": "In Claude, open Settings > Developer > Edit config and paste it.",
         "claudeRestart": "Restart Claude.",
         "claudeCloud": "For Comfy Cloud, connect it in Claude and sign in with Comfy. No API key needed.",
@@ -8050,8 +8050,8 @@
         "otherPaste": "Add these servers in your assistant's MCP settings.",
         "restart": "Restart your assistant.",
         "signIn": "Sign in with your Comfy account when asked. No API key needed.",
-        "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not this computer (Local).",
-        "chatgptNoLocal": "ChatGPT can't use this computer (Local). Choose Comfy Cloud above, or another assistant."
+        "chatgptCloudOnly": "ChatGPT can only use Comfy Cloud, not this computer (local).",
+        "chatgptNoLocal": "ChatGPT can't use this computer (local). Choose Comfy Cloud above, or another assistant."
       }
     },
     "cloud": {
