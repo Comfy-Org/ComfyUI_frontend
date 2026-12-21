@@ -496,6 +496,41 @@ test.describe('Workflow tabs', () => {
         .toContain('Unsaved Workflow')
     })
 
+    for (const { status, toastText } of [
+      { status: 401, toastText: 'Your session ended' },
+      { status: 500, toastText: "Couldn't save" },
+    ]) {
+      test(`a ${status} on Save keeps the tab open and says why`, async ({
+        comfyPage,
+      }) => {
+        const { page } = comfyPage
+        const topbar = comfyPage.menu.topbar
+
+        await topbar.newWorkflowButton.click()
+        await expect.poll(() => topbar.getTabNames()).toHaveLength(2)
+        await modifyActiveWorkflow(page, topbar.getActiveTab())
+
+        await page.route('**/api/userdata/workflows%2F*', (route) =>
+          route.request().method() === 'POST'
+            ? route.fulfill({ status, body: '' })
+            : route.fallback(),
+        )
+        await topbar.closeWorkflowTab('Unsaved Workflow (2)')
+        await page
+          .getByRole('dialog', { name: 'Save Changes?', exact: true })
+          .getByRole('button', { name: 'Save' })
+          .click()
+        const nameInput = page.getByRole('dialog').getByRole('textbox')
+        await expect(nameInput).toBeVisible()
+        await nameInput.press('Enter')
+
+        await expect(
+          comfyPage.toast.toastErrors.filter({ hasText: toastText }),
+        ).toBeVisible()
+        await expect.poll(() => topbar.getTabNames()).toHaveLength(2)
+      })
+    }
+
     test('dismissing the dialog keeps the modified tab open', async ({
       comfyPage,
     }) => {
