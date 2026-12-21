@@ -157,7 +157,7 @@ describe('Optional dynamic combo on workflow load', () => {
     )
     expect({
       widgets: widgetValues(node),
-      maskLinked: node.isInputConnected(maskSlot),
+      maskLinkId: node.getInputLink(maskSlot)?.id,
     }).toEqual({
       widgets: {
         seed: 42,
@@ -165,7 +165,7 @@ describe('Optional dynamic combo on workflow load', () => {
         mask_count: '1',
         'mask_count.frame_1': 7,
       },
-      maskLinked: true,
+      maskLinkId: toLinkId(2),
     })
   })
 
@@ -177,23 +177,33 @@ describe('Optional dynamic combo on workflow load', () => {
     const selector = created.widgets?.find((w) => w.name === 'mask_count')
     assert.ok(selector, 'mask_count selector widget')
     expect(selector.value).toBe('0')
+    const seed = created.widgets?.find((w) => w.name === 'seed')
+    assert.ok(seed, 'seed widget')
+    seed.value = 1234
 
     selector.value = '1'
     const afterOne = reopen(graph)
     const one = afterOne.nodes[0]
-    expect(widgetValues(one)).toMatchObject({
-      seed: 42,
+    expect(widgetValues(one)).toEqual({
+      seed: 1234,
+      control_after_generate: 'randomize',
       mask_count: '1',
       'mask_count.frame_1': 0,
     })
-    expect(one.inputs.map((input) => input.name)).toContain('mask_count.mask_1')
+    expect(one.inputs.map((input) => input.name)).toEqual([
+      'video',
+      'seed',
+      'mask_count',
+      'mask_count.mask_1',
+      'mask_count.frame_1',
+    ])
 
     const oneSelector = one.widgets?.find((w) => w.name === 'mask_count')
     assert.ok(oneSelector, 'reopened selector')
     oneSelector.value = '0'
     const afterZero = reopen(afterOne).nodes[0]
     expect(widgetValues(afterZero)).toEqual({
-      seed: 42,
+      seed: 1234,
       control_after_generate: 'randomize',
       mask_count: '0',
     })
