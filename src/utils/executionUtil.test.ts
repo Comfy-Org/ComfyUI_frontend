@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 
-import { graphToPrompt, takeVirtualNodeFailure } from './executionUtil'
+import { graphToPrompt, watchVirtualNodeFailure } from './executionUtil'
 
 function makeNode(title: string, comfyClass: string, virtual = false) {
   const node = new LGraphNode(title)
@@ -211,7 +211,7 @@ describe('graphToPrompt', () => {
     expect(output[String(node2.id)].class_type).toBe('SaveImage')
   })
 
-  it('rejects with the error its virtual node threw and records that node against it once', async () => {
+  it('rejects with the error its virtual node threw and names that node only while one build ran since the watch began', async () => {
     const thrown = new Error('preset missing')
     const node = makeNode('Preset Text', 'PresetText', true)
     node.type = 'PresetText|pysssss'
@@ -222,13 +222,15 @@ describe('graphToPrompt', () => {
     })
 
     const graph = buildGraph(node)
+    const takeFailure = watchVirtualNodeFailure(graph)
     await expect(graphToPrompt(graph)).rejects.toBe(thrown)
 
-    expect(takeVirtualNodeFailure(graph, thrown)).toStrictEqual({
+    expect(takeFailure(thrown)).toStrictEqual({
       id: node.id,
       type: 'PresetText|pysssss',
     })
-    expect(takeVirtualNodeFailure(graph, thrown)).toBeUndefined()
+    await expect(graphToPrompt(graph)).rejects.toBe(thrown)
+    expect(takeFailure(thrown)).toBeUndefined()
   })
 })
 

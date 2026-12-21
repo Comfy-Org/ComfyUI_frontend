@@ -90,7 +90,7 @@ import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWorkspaceStore } from '@/stores/workspaceStore'
 import type { ComfyApp, QueuePromptOptions } from '@/types/comfy'
 import { normalizePromptError } from '@/utils/executionErrorUtil'
-import { takeVirtualNodeFailure } from '@/utils/executionUtil'
+import { watchVirtualNodeFailure } from '@/utils/executionUtil'
 import type { VirtualNodeFailure } from '@/utils/executionUtil'
 import {
   collectAllNodes,
@@ -537,6 +537,8 @@ export class QueueSubmission {
             queueingGraph.id === queuedRootGraphId
           const queuedMode = getWorkflowMode(queuedWorkflow)
           const startTime = performance.now()
+          const takeOwnVirtualNodeFailure =
+            watchVirtualNodeFailure(queueingGraph)
           const builtPrompt = await this.app
             .graphToPrompt(queueingGraph)
             .catch((error: unknown) => {
@@ -553,7 +555,7 @@ export class QueueSubmission {
                 fingerprint: promptBuildErrorFingerprint(error),
                 logToConsole: false,
               })
-              const failedNode = takeVirtualNodeFailure(queueingGraph, error)
+              const failedNode = takeOwnVirtualNodeFailure(error)
               if (
                 failedNode &&
                 queueingGraphKeepsId() &&

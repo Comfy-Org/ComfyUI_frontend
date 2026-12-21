@@ -4241,8 +4241,7 @@ describe('ComfyApp', () => {
         const node = addPresetText(queued, shared)
         const other = new LGraph()
         other.add(new LGraphNode('Pad'))
-        const otherNode = addPresetText(other, shared)
-        expect(otherNode.id).not.toBe(node.id)
+        addPresetText(other, shared)
         queueThrough(queued)
         const buildPrompt = app.graphToPrompt.bind(app)
         wrapGraphToPrompt(async (build) => {
@@ -4291,6 +4290,34 @@ describe('ComfyApp', () => {
           expect(nodeErrorsOf(graph)).toBeNull()
         },
       )
+
+      it('marks nothing when the same graph is rebuilt and another node throws the same error while a wrapper delays the rejection', async () => {
+        const graph = new LGraph()
+        const shared = new Error('shared')
+        const presetText = addPresetText(graph, shared)
+        const other = addPresetText(graph, shared)
+        Object.assign(other, { applyToGraph() {} })
+        queueThrough(graph)
+        const buildPrompt = app.graphToPrompt.bind(app)
+        wrapGraphToPrompt(async (build) => {
+          try {
+            return await build()
+          } catch (error) {
+            Object.assign(presetText, { applyToGraph() {} })
+            Object.assign(other, {
+              applyToGraph() {
+                throw shared
+              },
+            })
+            await buildPrompt(graph).catch(() => {})
+            throw error
+          }
+        })
+
+        await expect(app.queuePrompt(0)).rejects.toBe(shared)
+
+        expect(nodeErrorsOf(graph)).toBeNull()
+      })
     })
 
     it('only runs independent outputs when the workflow also contains Chat', async () => {

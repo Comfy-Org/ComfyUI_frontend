@@ -50,22 +50,25 @@ export function unwrapExportedWidgetValue(value: unknown): unknown {
 
 export type VirtualNodeFailure = Pick<ExecutableLGraphNode, 'id' | 'type'>
 
-const virtualNodeFailures = new WeakMap<
-  LGraph,
-  { error: object; failure: VirtualNodeFailure }
->()
+interface GraphBuilds {
+  started: number
+  failure?: { error: object; node: VirtualNodeFailure }
+}
+
+const graphBuilds = new WeakMap<LGraph, GraphBuilds>()
 
 /**
- * Takes, once, the virtual node whose `applyToGraph` threw `error` in the
- * latest build of `graph`.
+ * Starts watching one attempt to build `graph`. The returned function names the
+ * virtual node that threw `error` only if exactly one build of `graph` ran since.
  */
-export function takeVirtualNodeFailure(
-  graph: LGraph,
-  error: unknown,
-): VirtualNodeFailure | undefined {
-  const entry = virtualNodeFailures.get(graph)
-  virtualNodeFailures.delete(graph)
-  return entry && entry.error === error ? entry.failure : undefined
+export function watchVirtualNodeFailure(graph: LGraph) {
+  const startedBefore = graphBuilds.get(graph)?.started ?? 0
+  return (error: unknown): VirtualNodeFailure | undefined => {
+    const builds = graphBuilds.get(graph)
+    const failure =
+      builds?.started === startedBefore + 1 ? builds.failure : undefined
+    return failure && failure.error === error ? failure.node : undefined
+  }
 }
 
 /**
@@ -77,7 +80,8 @@ export const graphToPrompt = async (
   options: { sortNodes?: boolean } = {},
 ): Promise<{ workflow: ComfyWorkflowJSON; output: ComfyApiWorkflow }> => {
   const { sortNodes = false } = options
-  virtualNodeFailures.delete(graph)
+  const started = (graphBuilds.get(graph)?.started ?? 0) + 1
+  graphBuilds.set(graph, { started })
 
   for (const node of graph.computeExecutionOrder(false)) {
     const innerNodes = node.getInnerNodes
@@ -89,9 +93,12 @@ export const graphToPrompt = async (
         innerNode.applyToGraph?.()
       } catch (error) {
         if (typeof error === 'object' && error !== null)
-          virtualNodeFailures.set(graph, {
-            error,
-            failure: { id: innerNode.id, type: innerNode.type },
+          graphBuilds.set(graph, {
+            started,
+            failure: {
+              error,
+              node: { id: innerNode.id, type: innerNode.type },
+            },
           })
         return Promise.reject(error)
       }
