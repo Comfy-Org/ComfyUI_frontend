@@ -6,6 +6,7 @@ import type { EditorView } from '@tiptap/pm/view'
  * but `EditorView.focus()` pauses it and only resumes it on success.
  */
 interface DomChangeTracker {
+  forceFlush(): void
   flush(): void
   start(): void
 }
@@ -15,6 +16,7 @@ function domChangeTracker(view: EditorView): DomChangeTracker | undefined {
   if (
     typeof tracker === 'object' &&
     tracker !== null &&
+    typeof Reflect.get(tracker, 'forceFlush') === 'function' &&
     typeof Reflect.get(tracker, 'flush') === 'function' &&
     typeof Reflect.get(tracker, 'start') === 'function'
   )
@@ -29,8 +31,11 @@ function isCaretOutOfRange(error: unknown): boolean {
 function focusAfterRejectedCaret(view: EditorView): boolean {
   const tracker = domChangeTracker(view)
   if (!tracker) return false
-  tracker.flush()
   try {
+    // A read ProseMirror already scheduled (Android Backspace) blocks
+    // flush(), so run it now; flush() then reads anything still queued.
+    tracker.forceFlush()
+    tracker.flush()
     view.focus()
     return true
   } catch {
