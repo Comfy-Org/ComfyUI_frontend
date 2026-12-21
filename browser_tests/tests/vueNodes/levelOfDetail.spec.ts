@@ -138,5 +138,66 @@ test.describe(
         )
         .toBe(true)
     })
+
+    test('paints a kept node above the box of a node overlapping it', async ({
+      comfyPage
+    }) => {
+      const [keptId, overlappingId] = await Promise.all(
+        [0, 1].map((index) =>
+          comfyPage.vueNodes.nodes.nth(index).getAttribute('data-node-id')
+        )
+      )
+      if (!keptId || !overlappingId) throw new Error('Expected two Vue nodes')
+      const keptNode = await comfyPage.nodeOps.getNodeRefById(keptId)
+      const overlappingNode =
+        await comfyPage.nodeOps.getNodeRefById(overlappingId)
+      const keptCenter = async () => {
+        const { x, y, width, height } = await keptNode.getClientBounding()
+        return { x: x + width / 2, y: y + height / 2 }
+      }
+      const target = await keptCenter()
+      const title = await comfyPage.canvasOps.toAbsolute(
+        await overlappingNode.getTitlePosition()
+      )
+      await overlappingNode.dragBy({
+        x: target.x - title.x,
+        y: target.y - title.y
+      })
+      await comfyPage.vueNodes.getNodeLocator(keptId).focus()
+
+      await comfyPage.canvasOps.setScale(0.4)
+      const overlay = comfyPage.page.getByTestId('node-box-overlay')
+      await expect(overlay).toBeVisible()
+      await expect(
+        comfyPage.vueNodes.getNodeLocator(overlappingId)
+      ).toHaveCount(0)
+      const center = await keptCenter()
+      await expect
+        .poll(() =>
+          overlay.evaluate((element: HTMLCanvasElement, { x, y }) => {
+            const { left, top } = element.getBoundingClientRect()
+            const scale = element.width / element.clientWidth
+            return element
+              .getContext('2d')!
+              .getImageData(
+                Math.round((x - left) * scale),
+                Math.round((y - top) * scale),
+                1,
+                1
+              ).data[3]
+          }, center)
+        )
+        .toBe(255)
+      const topmostNodeId = await overlay.evaluate(
+        (element: HTMLCanvasElement, { x, y }) => {
+          element.style.pointerEvents = 'auto'
+          const hit = document.elementFromPoint(x, y)
+          element.style.pointerEvents = ''
+          return hit?.closest('[data-node-id]')?.getAttribute('data-node-id')
+        },
+        center
+      )
+      expect(topmostNodeId).toBe(keptId)
+    })
   }
 )

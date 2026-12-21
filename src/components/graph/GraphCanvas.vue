@@ -6,6 +6,11 @@
       tabindex="1"
       class="absolute inset-0 size-full touch-none bg-(image:--bg-img) bg-cover bg-center bg-no-repeat"
     />
+    <NodeBoxOverlay
+      v-if="shouldRenderVueNodes && comfyAppReady && isLowQuality"
+      :get-boxes="getNodeBoxes"
+      :content-version="boxContentVersion"
+    />
     <TransformPane
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       ref="transformPaneRef"
@@ -25,11 +30,6 @@
         />
       </KeepAlive>
     </TransformPane>
-    <NodeBoxOverlay
-      v-if="shouldRenderVueNodes && comfyAppReady && isLowQuality"
-      :get-boxes="getNodeBoxes"
-      :content-version="boxContentVersion"
-    />
     <LinkOverlayCanvas
       v-if="shouldRenderVueNodes && comfyApp.canvas && comfyAppReady"
       :canvas="comfyApp.canvas"
