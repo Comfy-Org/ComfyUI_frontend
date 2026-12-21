@@ -16,6 +16,9 @@ export const chatExtension: ComfyExtension = {
   nodeCreated(node) {
     if (node.comfyClass !== 'Chat' || !isEmbeddedChatNode(node.comfyClass))
       return
+    for (const widget of node.widgets ?? [])
+      if (widget.name === 'filename' || widget.name === 'filename_prefix')
+        widget.options.hidden = true
     const widget = new ComponentWidgetImpl({
       type: 'chat',
       node,
