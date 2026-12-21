@@ -58,7 +58,7 @@ describe('keybindingService - dialog gate', () => {
   function createKeyboardEvent(
     key: string,
     target: HTMLElement = document.body,
-    modifiers: { ctrlKey?: boolean; metaKey?: boolean } = {},
+    modifiers: { ctrlKey?: boolean; metaKey?: boolean; repeat?: boolean } = {},
   ): KeyboardEvent {
     const event = new KeyboardEvent('keydown', {
       key,
@@ -328,6 +328,37 @@ describe('keybindingService - dialog gate', () => {
     await keybindingService.keybindHandler(event)
 
     expect(useCommandStore().execute).toHaveBeenCalledWith('Comfy.SaveWorkflow')
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports a blocked save once per command and modal source', async () => {
+    useDialogStore().dialogStack.push(
+      createTestDialogInstance('templates-dialog'),
+    )
+
+    const press = () =>
+      keybindingService.keybindHandler(
+        createKeyboardEvent('s', document.body, { ctrlKey: true }),
+      )
+    await press()
+    await press()
+    await press()
+
+    expect(reportError).toHaveBeenCalledOnce()
+  })
+
+  it('does not report a held-down save shortcut', async () => {
+    useDialogStore().dialogStack.push(
+      createTestDialogInstance('templates-dialog'),
+    )
+
+    const event = createKeyboardEvent('s', document.body, {
+      ctrlKey: true,
+      repeat: true,
+    })
+    await keybindingService.keybindHandler(event)
+
+    expect(event.defaultPrevented).toBe(true)
     expect(reportError).not.toHaveBeenCalled()
   })
 })

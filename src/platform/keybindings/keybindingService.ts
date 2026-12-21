@@ -48,6 +48,7 @@ const SAVE_COMMAND_IDS = new Set([
 /**
  * A save shortcut swallowed by the modal gate looks exactly like a save that
  * worked, so a false-positive gate (FRONT-1587) is invisible without this.
+ * Goes to Datadog and, when the host opts in, desktop telemetry; never Sentry.
  */
 function reportBlockedSave(commandId: string, source: ModalSource) {
   reportError(new Error('Save shortcut blocked by an open modal'), {
@@ -72,6 +73,21 @@ export function useKeybindingService() {
   const commandStore = useCommandStore()
   const settingStore = useSettingStore()
   const dialogStore = useDialogStore()
+  // One report per command and modal source is enough to see the gate fire;
+  // a held or mashed Ctrl+S must not flood RUM.
+  const reportedBlockedSaves = new Set<string>()
+
+  function reportBlockedSaveOnce(
+    event: KeyboardEvent,
+    commandId: string,
+    source: ModalSource,
+  ) {
+    if (event.repeat || !SAVE_COMMAND_IDS.has(commandId)) return
+    const key = `${commandId}:${source}`
+    if (reportedBlockedSaves.has(key)) return
+    reportedBlockedSaves.add(key)
+    reportBlockedSave(commandId, source)
+  }
 
   function getExecutableKeybinding(keyCombo: KeyComboImpl) {
     const keybinding = keybindingStore.getKeybinding(keyCombo)
@@ -136,9 +152,7 @@ export function useKeybindingService() {
         if (keyCombo.ctrl) {
           event.preventDefault()
         }
-        if (SAVE_COMMAND_IDS.has(keybinding.commandId)) {
-          reportBlockedSave(keybinding.commandId, modalSource)
-        }
+        reportBlockedSaveOnce(event, keybinding.commandId, modalSource)
         return
       }
 
