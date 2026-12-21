@@ -165,23 +165,8 @@
       "count": 1
     }
   },
-  "browser_tests/fixtures/helpers/nodeHeightsWithoutWidgets.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
   "browser_tests/fixtures/utils/crossOriginSessionConfig.test.ts": {
     "comfy/prefer-array-containing": {
-      "count": 1
-    }
-  },
-  "browser_tests/reporters/nodes2Acceptance/layoutGallery.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 2
-    }
-  },
-  "browser_tests/reporters/nodes2Acceptance/report.test.ts": {
-    "comfy/no-conditional-test-logic": {
       "count": 1
     }
   },
@@ -656,26 +641,6 @@
     }
   },
   "browser_tests/tests/nodeReplacement.spec.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "browser_tests/tests/nodes2Acceptance/inputs.core.spec.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 6
-    }
-  },
-  "browser_tests/tests/nodes2Acceptance/inputs.coverage.spec.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 7
-    }
-  },
-  "browser_tests/tests/nodes2Acceptance/inputs.values.spec.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 3
-    }
-  },
-  "browser_tests/tests/nodes2Acceptance/layout.survey.spec.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }
@@ -1458,11 +1423,6 @@
     }
   },
   "scripts/check-follower-invariants.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 1
-    }
-  },
-  "scripts/nodes2-acceptance/runner.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
     }

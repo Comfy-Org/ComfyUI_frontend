@@ -111,17 +111,15 @@ describe('triageNode', () => {
     },
   )
 
-  it.for(['classic', 'nodes2'] as const)(
-    'does not report a breakage as fixed when %s was measured with requests still open',
-    (renderer) => {
-      const capped = { settleCapped: ['http://pack/never-finishes'] }
-      const raced = {
-        ...surveyed(
-          renderer === 'classic' ? capped : {},
-          renderer === 'nodes2' ? capped : {},
-        ),
-        type: 'Broken Node',
-      }
+  const capped = { settleCapped: ['http://pack/never-finishes'] }
+
+  it.for([
+    { renderer: 'classic', classic: capped, nodes2: {} },
+    { renderer: 'nodes2', classic: {}, nodes2: capped },
+  ] as const)(
+    'does not report a breakage as fixed when $renderer was measured with requests still open',
+    ({ classic, nodes2 }) => {
+      const raced = { ...surveyed(classic, nodes2), type: 'Broken Node' }
 
       const triaged = triageNode(PACK, raced, [entry()])
 

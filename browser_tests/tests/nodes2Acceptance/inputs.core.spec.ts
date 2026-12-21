@@ -2,6 +2,7 @@ import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { PerRenderer } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import {
   RENDERERS,
   addKSamplerWidget,
@@ -13,6 +14,64 @@ import {
   widgetRow,
   widgetValue,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
+
+const stepNumberUp = {
+  classic: async (comfyPage) => {
+    const row = await widgetRow(comfyPage, 'acceptance_number')
+    await comfyPage.page.mouse.click(
+      row.x + row.width - 5,
+      row.y + row.height / 2,
+    )
+  },
+  'Nodes 2.0': async (comfyPage) => {
+    const row = comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'acceptance_number')
+      .first()
+    await comfyPage.vueNodes.getInputNumberControls(row).incrementButton.click()
+  },
+} satisfies PerRenderer
+
+const startEditingText = {
+  classic: async (comfyPage) => {
+    const row = await widgetRow(comfyPage, 'acceptance_text')
+    await comfyPage.page.mouse.click(center(row).x, center(row).y)
+    await expect(comfyPage.page.locator('.graphdialog input')).toBeFocused()
+  },
+  'Nodes 2.0': async (comfyPage) => {
+    await comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'acceptance_text')
+      .first()
+      .getByRole('textbox')
+      .click()
+  },
+} satisfies PerRenderer
+
+const clickButton = {
+  classic: async (comfyPage) => {
+    const row = await widgetRow(comfyPage, 'acceptance_button')
+    await comfyPage.page.mouse.click(center(row).x, center(row).y)
+  },
+  'Nodes 2.0': async (comfyPage) => {
+    await comfyPage.vueNodes
+      .getNodeByTitle('KSampler')
+      .getByRole('button', { name: 'acceptance_button' })
+      .click()
+  },
+} satisfies PerRenderer
+
+const stepSamplerBack = {
+  classic: async (comfyPage) => {
+    const row = await widgetRow(comfyPage, 'sampler_name')
+    await comfyPage.page.mouse.click(row.x + 5, row.y + row.height / 2)
+  },
+  'Nodes 2.0': async (comfyPage) => {
+    await comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'sampler_name')
+      .first()
+      .getByRole('button', { name: /previous/i })
+      .click()
+  },
+} satisfies PerRenderer
 
 for (const renderer of RENDERERS) {
   test.describe(
@@ -93,20 +152,7 @@ for (const renderer of RENDERERS) {
           () => window.app!.graph._version,
         )
 
-        if (comfyPage.isVueNodes) {
-          const row = comfyPage.vueNodes
-            .getWidgetRowByLabel('KSampler', 'acceptance_number')
-            .first()
-          await comfyPage.vueNodes
-            .getInputNumberControls(row)
-            .incrementButton.click()
-        } else {
-          const row = await widgetRow(comfyPage, 'acceptance_number')
-          await comfyPage.page.mouse.click(
-            row.x + row.width - 5,
-            row.y + row.height / 2,
-          )
-        }
+        await stepNumberUp[renderer.name](comfyPage)
 
         await expect
           .poll(() => widgetValue(comfyPage, 'acceptance_number'))
@@ -160,16 +206,18 @@ for (const renderer of RENDERERS) {
         comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
-        for (const [name, read_only] of [
-          ['acceptance_slider', true],
-          ['acceptance_slider_editable', false],
-        ] as const)
-          await addKSamplerWidget(comfyPage, {
-            type: 'slider',
-            name,
-            value: 5,
-            options: { min: 0, max: 10, step2: 0.5, read_only },
-          })
+        await addKSamplerWidget(comfyPage, {
+          type: 'slider',
+          name: 'acceptance_slider',
+          value: 5,
+          options: { min: 0, max: 10, step2: 0.5, read_only: true },
+        })
+        await addKSamplerWidget(comfyPage, {
+          type: 'slider',
+          name: 'acceptance_slider_editable',
+          value: 5,
+          options: { min: 0, max: 10, step2: 0.5, read_only: false },
+        })
         async function drag(name: string) {
           const start = comfyPage.isVueNodes
             ? center(
@@ -230,19 +278,7 @@ for (const renderer of RENDERERS) {
             }
           })
 
-        if (comfyPage.isVueNodes) {
-          await comfyPage.vueNodes
-            .getWidgetRowByLabel('KSampler', 'acceptance_text')
-            .first()
-            .getByRole('textbox')
-            .click()
-        } else {
-          const row = await widgetRow(comfyPage, 'acceptance_text')
-          await comfyPage.page.mouse.click(center(row).x, center(row).y)
-          await expect(
-            comfyPage.page.locator('.graphdialog input'),
-          ).toBeFocused()
-        }
+        await startEditingText[renderer.name](comfyPage)
         const before = await notified()
         await comfyPage.page.keyboard.type('hello')
         await comfyPage.nextFrame()
@@ -274,13 +310,18 @@ for (const renderer of RENDERERS) {
         comfyPage,
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
-        for (const name of ['acceptance_toggle', 'acceptance_toggle_enabled'])
-          await addKSamplerWidget(comfyPage, {
-            type: 'toggle',
-            name,
-            value: false,
-            options: { on: 'yes', off: 'no' },
-          })
+        await addKSamplerWidget(comfyPage, {
+          type: 'toggle',
+          name: 'acceptance_toggle',
+          value: false,
+          options: { on: 'yes', off: 'no' },
+        })
+        await addKSamplerWidget(comfyPage, {
+          type: 'toggle',
+          name: 'acceptance_toggle_enabled',
+          value: false,
+          options: { on: 'yes', off: 'no' },
+        })
         await comfyPage.page.evaluate(() => {
           const node = window.app!.graph.nodes.find(
             (n) => n.type === 'KSampler',
@@ -342,15 +383,7 @@ for (const renderer of RENDERERS) {
         })
         await comfyPage.nextFrame()
 
-        if (comfyPage.isVueNodes) {
-          await comfyPage.vueNodes
-            .getNodeByTitle('KSampler')
-            .getByRole('button', { name: 'acceptance_button' })
-            .click()
-        } else {
-          const row = await widgetRow(comfyPage, 'acceptance_button')
-          await comfyPage.page.mouse.click(center(row).x, center(row).y)
-        }
+        await clickButton[renderer.name](comfyPage)
 
         await expect
           .poll(() => nodeProperty(comfyPage, 'acceptance_button_args'))
@@ -381,16 +414,7 @@ for (const renderer of RENDERERS) {
         })
         await comfyPage.nextFrame()
 
-        if (comfyPage.isVueNodes) {
-          await comfyPage.vueNodes
-            .getWidgetRowByLabel('KSampler', 'sampler_name')
-            .first()
-            .getByRole('button', { name: /previous/i })
-            .click()
-        } else {
-          const row = await widgetRow(comfyPage, 'sampler_name')
-          await comfyPage.page.mouse.click(row.x + 5, row.y + row.height / 2)
-        }
+        await stepSamplerBack[renderer.name](comfyPage)
 
         await expect
           .poll(() => widgetValue(comfyPage, 'sampler_name'))

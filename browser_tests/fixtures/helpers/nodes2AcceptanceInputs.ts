@@ -19,6 +19,14 @@ export const RENDERERS = [
   { name: 'Nodes 2.0', tags: ['@vue-nodes'] },
 ] as const
 
+type RendererName = (typeof RENDERERS)[number]['name']
+
+/** One step a test takes differently on each renderer. */
+export type PerRenderer<Args extends unknown[] = []> = Record<
+  RendererName,
+  (comfyPage: ComfyPage, ...args: Args) => Promise<unknown>
+>
+
 export async function showKSamplerAtZoomOne(comfyPage: ComfyPage) {
   const [node] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
   await comfyPage.page.evaluate(() => {

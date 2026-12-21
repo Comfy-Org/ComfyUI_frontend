@@ -170,9 +170,12 @@ describe('buildSection', () => {
     },
   )
 
-  it.for(['before', 'after'] as const)(
-    'fails a row on its test failure when a setup failure retried %s it',
-    (order) => {
+  it.for([
+    { order: 'before', attempts: ['setup', 'test'] },
+    { order: 'after', attempts: ['test', 'setup'] },
+  ] as const)(
+    'fails a row on its test failure when a setup failure retried $order it',
+    ({ attempts }) => {
       const setupFailure = recorded({
         renderer: 'nodes2',
         status: 'failed',
@@ -185,12 +188,9 @@ describe('buildSection', () => {
         error: 'Expected: 20',
         failedInSetup: false,
       })
+      const failures = { setup: setupFailure, test: testFailure }
       const row = rowNamed(
-        rows(
-          order === 'before'
-            ? [setupFailure, testFailure]
-            : [testFailure, setupFailure],
-        ),
+        rows(attempts.map((kind) => failures[kind])),
         ROW_HEIGHT_REQUIREMENT,
       )
 

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
@@ -66,7 +67,7 @@ test.describe(
     }) => {
       await installSurveyProbeWidget(comfyPage)
       const id = await placeSurveyNode(comfyPage, 'Note')
-      if (id === null) throw new Error('Note was not placed')
+      assert(id !== null, 'Note was not placed')
       await failSurveyWidgetRedraw(comfyPage, id)
 
       const measure = await measureSurveyNode(

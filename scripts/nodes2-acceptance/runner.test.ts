@@ -13,7 +13,7 @@ import { createServer } from 'node:http'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-import { describe, expect, it, onTestFinished } from 'vitest'
+import { assert, describe, expect, it, onTestFinished } from 'vitest'
 
 const execute = promisify(execFile)
 const source = resolve(
@@ -336,8 +336,7 @@ describe('acceptance startup', () => {
     )
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const address = server.address()
-    if (!address || typeof address === 'string')
-      throw new Error('Missing test listener')
+    assert(address && typeof address !== 'string', 'Missing test listener')
     const run = await result(
       `${f.scripts}/serve.sh`,
       [String(address.port), `${f.root}/backend`, `${f.root}/build`],

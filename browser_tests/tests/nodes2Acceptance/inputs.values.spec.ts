@@ -1,7 +1,12 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import {
   comfyExpect as expect,
   comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type {
+  ClientRect,
+  PerRenderer,
+} from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import {
   RENDERERS,
   addKSamplerWidget,
@@ -18,6 +23,70 @@ import {
   widgetValue,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import { TestIds } from '@e2e/fixtures/selectors'
+
+const preciseNumberShown = {
+  classic: (comfyPage) =>
+    comfyPage.page.evaluate(() => {
+      const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
+      const widget = node.widgets!.find((w) => w.name === 'acceptance_precise')!
+      return '_displayValue' in widget
+        ? String(widget._displayValue)
+        : undefined
+    }),
+  'Nodes 2.0': (comfyPage) =>
+    comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'acceptance_precise')
+      .first()
+      .locator('input')
+      .inputValue(),
+} satisfies PerRenderer
+
+const knobWidgetArea = {
+  classic: async (_comfyPage, body) => ({
+    x: body.x + 15,
+    y: body.y + body.height - 64,
+    width: body.width - 30,
+    height: 64,
+  }),
+  'Nodes 2.0': (comfyPage) =>
+    comfyPage.vueNodes
+      .getNodeByTitle('KSampler')
+      .locator('[data-widget-name="acceptance_knob"]')
+      .getByTestId(TestIds.widgets.legacyCanvas)
+      .boundingBox(),
+} satisfies PerRenderer<[body: ClientRect]>
+
+const clickNextImage = {
+  classic: async (comfyPage, nodeId) => {
+    await expect
+      .poll(() =>
+        comfyPage.page.evaluate((id) => {
+          window.app!.canvas.setDirty(true, true)
+          return window
+            .app!.graph.getNodeById(id)!
+            .widgets!.find((w) => w.name === 'image')!.last_y
+        }, nodeId),
+      )
+      .toBeDefined()
+    const point = await comfyPage.page.evaluate((id) => {
+      const node = window.app!.graph.getNodeById(id)!
+      const widget = node.widgets!.find((w) => w.name === 'image')!
+      return window.app!.canvasPosToClientPos([
+        node.pos[0] + node.size[0] - 20,
+        node.pos[1] + widget.last_y! + window.LiteGraph!.NODE_WIDGET_HEIGHT / 2,
+      ])
+    }, nodeId)
+    await comfyPage.page.mouse.click(point[0], point[1])
+  },
+  'Nodes 2.0': async (comfyPage) => {
+    const next = comfyPage.vueNodes
+      .getWidgetRowByLabel('Load Image', 'image')
+      .first()
+      .getByRole('button', { name: /next/i })
+    await expect(next, 'next arrow').toHaveCount(1)
+    await next.click()
+  },
+} satisfies PerRenderer<[nodeId: NodeId]>
 
 for (const renderer of RENDERERS) {
   test.describe(
@@ -70,23 +139,7 @@ for (const renderer of RENDERERS) {
           options: { min: 0, max: 10, step2: 0.01, precision: 2 },
         })
 
-        const shown = comfyPage.isVueNodes
-          ? await comfyPage.vueNodes
-              .getWidgetRowByLabel('KSampler', 'acceptance_precise')
-              .first()
-              .locator('input')
-              .inputValue()
-          : await comfyPage.page.evaluate(() => {
-              const node = window.app!.graph.nodes.find(
-                (n) => n.type === 'KSampler',
-              )!
-              const widget = node.widgets!.find(
-                (w) => w.name === 'acceptance_precise',
-              )!
-              return '_displayValue' in widget
-                ? String(widget._displayValue)
-                : undefined
-            })
+        const shown = await preciseNumberShown[renderer.name](comfyPage)
 
         expect(shown).toBe('1.005')
       })
@@ -109,18 +162,7 @@ for (const renderer of RENDERERS) {
         await comfyPage.nextFrame()
 
         const body = await ksamplerBodyRect(comfyPage)
-        const knobArea = comfyPage.isVueNodes
-          ? await comfyPage.vueNodes
-              .getNodeByTitle('KSampler')
-              .locator('[data-widget-name="acceptance_knob"]')
-              .getByTestId(TestIds.widgets.legacyCanvas)
-              .boundingBox()
-          : {
-              x: body.x + 15,
-              y: body.y + body.height - 64,
-              width: body.width - 30,
-              height: 64,
-            }
+        const knobArea = await knobWidgetArea[renderer.name](comfyPage, body)
 
         expect(knobArea, 'knob area exists').not.toBeNull()
         expect(
@@ -244,36 +286,7 @@ for (const renderer of RENDERERS) {
         }, loadImage.id)
         await loadImage.centerOnNode()
 
-        if (comfyPage.isVueNodes) {
-          const next = comfyPage.vueNodes
-            .getWidgetRowByLabel('Load Image', 'image')
-            .first()
-            .getByRole('button', { name: /next/i })
-          await expect(next, 'next arrow').toHaveCount(1)
-          await next.click()
-        } else {
-          await expect
-            .poll(() =>
-              comfyPage.page.evaluate((id) => {
-                window.app!.canvas.setDirty(true, true)
-                return window
-                  .app!.graph.getNodeById(id)!
-                  .widgets!.find((w) => w.name === 'image')!.last_y
-              }, loadImage.id),
-            )
-            .toBeDefined()
-          const point = await comfyPage.page.evaluate((id) => {
-            const node = window.app!.graph.getNodeById(id)!
-            const widget = node.widgets!.find((w) => w.name === 'image')!
-            return window.app!.canvasPosToClientPos([
-              node.pos[0] + node.size[0] - 20,
-              node.pos[1] +
-                widget.last_y! +
-                window.LiteGraph!.NODE_WIDGET_HEIGHT / 2,
-            ])
-          }, loadImage.id)
-          await comfyPage.page.mouse.click(point[0], point[1])
-        }
+        await clickNextImage[renderer.name](comfyPage, loadImage.id)
 
         await expect
           .poll(() =>

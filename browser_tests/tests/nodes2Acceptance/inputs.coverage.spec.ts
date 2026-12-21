@@ -15,6 +15,10 @@ import {
   vueWidgetInsets,
   widgetRowTop,
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputLayout'
+import type {
+  ClientRect,
+  PerRenderer,
+} from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import {
   RENDERERS,
   addKSamplerWidget,
@@ -30,6 +34,94 @@ import {
 } from '@e2e/fixtures/helpers/nodes2AcceptanceInputs'
 import { TestIds } from '@e2e/fixtures/selectors'
 
+const socketDotDiameter = {
+  classic: (comfyPage) => classicSocketDiameter(comfyPage, 'model'),
+  'Nodes 2.0': async (comfyPage, nodeId) =>
+    (
+      await boxOf(
+        comfyPage.vueNodes
+          .getInputSlotConnectionDot(nodeId, 0)
+          .getByTestId('slot-dot'),
+        'model socket dot',
+      )
+    ).width,
+} satisfies PerRenderer<[nodeId: string]>
+
+const cfgWidgetInsets = {
+  classic: (comfyPage) => classicWidgetInsets(comfyPage, 'cfg'),
+  'Nodes 2.0': (comfyPage) => vueWidgetInsets(comfyPage, 'cfg'),
+} satisfies PerRenderer
+
+const resizeCorner = {
+  classic: async (_comfyPage, node) => ({
+    x: node.x + node.width - 4,
+    y: node.y + node.height - 4,
+  }),
+  'Nodes 2.0': async (comfyPage) =>
+    center(
+      await boxOf(
+        (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).resize
+          .bottomRight,
+        'bottom-right resize handle',
+      ),
+    ),
+} satisfies PerRenderer<[node: ClientRect]>
+
+const waitForNodeShown = {
+  classic: async () => {},
+  'Nodes 2.0': async (comfyPage, nodeId) => {
+    await expect(comfyPage.vueNodes.getNodeLocator(nodeId)).toBeVisible()
+  },
+} satisfies PerRenderer<[nodeId: string]>
+
+const sliderTrack = {
+  classic: (comfyPage) => widgetRow(comfyPage, 'acceptance_slider'),
+  'Nodes 2.0': (comfyPage) =>
+    boxOf(
+      comfyPage.vueNodes
+        .getWidgetRowByLabel('KSampler', 'acceptance_slider')
+        .first()
+        .locator('[data-slot="slider-track"]'),
+      'slider track',
+    ),
+} satisfies PerRenderer
+
+const intOutputSocket = {
+  classic: async (_comfyPage, _nodeId, drawn) => drawn,
+  'Nodes 2.0': async (comfyPage, nodeId) =>
+    center(
+      await boxOf(
+        comfyPage.vueNodes
+          .getOutputSlotConnectionDot(nodeId, 0)
+          .getByTestId('slot-dot'),
+        'Int output socket',
+      ),
+    ),
+} satisfies PerRenderer<[nodeId: string, drawn: { x: number; y: number }]>
+
+const expectIncrementWrapShown = {
+  classic: async (comfyPage) => {
+    const shown = await comfyPage.page.evaluate(() => {
+      const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
+      const widget = node.widgets!.find(
+        (w) => w.name === 'control_after_generate',
+      )!
+      return '_displayValue' in widget
+        ? String(widget._displayValue)
+        : undefined
+    })
+    expect(shown).toBe('increment-wrap')
+  },
+  'Nodes 2.0': async (comfyPage) => {
+    const control = comfyPage.vueNodes
+      .getWidgetRowByLabel('KSampler', 'seed')
+      .first()
+      .getByTestId(TestIds.widgets.valueControl)
+    await expect(control).toBeVisible()
+    await expect(control).not.toHaveAccessibleName('Randomize Value')
+  },
+} satisfies PerRenderer
+
 for (const renderer of RENDERERS) {
   test.describe(
     `Node input coverage acceptance: ${renderer.name}`,
@@ -38,16 +130,10 @@ for (const renderer of RENDERERS) {
       test('a socket dot is 8 px across', async ({ comfyPage }) => {
         const node = await showKSamplerAtZoomOne(comfyPage)
 
-        const diameter = comfyPage.isVueNodes
-          ? (
-              await boxOf(
-                comfyPage.vueNodes
-                  .getInputSlotConnectionDot(String(node.id), 0)
-                  .getByTestId('slot-dot'),
-                'model socket dot',
-              )
-            ).width
-          : await classicSocketDiameter(comfyPage, 'model')
+        const diameter = await socketDotDiameter[renderer.name](
+          comfyPage,
+          String(node.id),
+        )
 
         expect(diameter).toBeCloseTo(8, 0)
       })
@@ -95,9 +181,7 @@ for (const renderer of RENDERERS) {
       }) => {
         await showKSamplerAtZoomOne(comfyPage)
 
-        const insets = comfyPage.isVueNodes
-          ? await vueWidgetInsets(comfyPage, 'cfg')
-          : await classicWidgetInsets(comfyPage, 'cfg')
+        const insets = await cfgWidgetInsets[renderer.name](comfyPage)
 
         expect(insets.left, 'left inset').toBeCloseTo(15, 0)
         expect(insets.right, 'right inset').toBeCloseTo(15, 0)
@@ -109,15 +193,7 @@ for (const renderer of RENDERERS) {
         await showKSamplerAtZoomOne(comfyPage)
         const { mouse } = comfyPage.page
         const node = await ksamplerBodyRect(comfyPage)
-        const corner = comfyPage.isVueNodes
-          ? center(
-              await boxOf(
-                (await comfyPage.vueNodes.getFixtureByTitle('KSampler')).resize
-                  .bottomRight,
-                'bottom-right resize handle',
-              ),
-            )
-          : { x: node.x + node.width - 4, y: node.y + node.height - 4 }
+        const corner = await resizeCorner[renderer.name](comfyPage, node)
 
         await mouse.move(corner.x, corner.y)
         await mouse.down()
@@ -162,10 +238,7 @@ for (const renderer of RENDERERS) {
           { x: 300, y: 500 },
         )
         await clip.centerOnNode()
-        if (comfyPage.isVueNodes)
-          await expect(
-            comfyPage.vueNodes.getNodeLocator(String(clip.id)),
-          ).toBeVisible()
+        await waitForNodeShown[renderer.name](comfyPage, String(clip.id))
 
         const [width, height] = await settledSavedSize(comfyPage, clip.id)
 
@@ -217,15 +290,7 @@ for (const renderer of RENDERERS) {
           options: { min: 0, max: 10, step2: 0.5 },
         })
 
-        const track = comfyPage.isVueNodes
-          ? await boxOf(
-              comfyPage.vueNodes
-                .getWidgetRowByLabel('KSampler', 'acceptance_slider')
-                .first()
-                .locator('[data-slot="slider-track"]'),
-              'slider track',
-            )
-          : await widgetRow(comfyPage, 'acceptance_slider')
+        const track = await sliderTrack[renderer.name](comfyPage)
         await comfyPage.page.mouse.click(
           track.x + track.width * 0.37,
           center(track).y,
@@ -265,27 +330,8 @@ for (const renderer of RENDERERS) {
           'increment-wrap',
         )
 
-        if (comfyPage.isVueNodes) {
-          const control = comfyPage.vueNodes
-            .getWidgetRowByLabel('KSampler', 'seed')
-            .first()
-            .getByTestId(TestIds.widgets.valueControl)
-          await expect(control).toBeVisible()
-          await expect(control).not.toHaveAccessibleName('Randomize Value')
-          return
-        }
-        const shown = await comfyPage.page.evaluate(() => {
-          const node = window.app!.graph.nodes.find(
-            (n) => n.type === 'KSampler',
-          )!
-          const widget = node.widgets!.find(
-            (w) => w.name === 'control_after_generate',
-          )!
-          return '_displayValue' in widget
-            ? String(widget._displayValue)
-            : undefined
-        })
-        expect(shown).toBe('increment-wrap')
+        const expectShown = expectIncrementWrapShown[renderer.name]
+        await expectShown(comfyPage)
       })
 
       if (renderer.name === 'Nodes 2.0') {
@@ -348,16 +394,11 @@ for (const renderer of RENDERERS) {
             title: { x: titleX, y: titleY },
           }
         }, primitive.id)
-        const output = comfyPage.isVueNodes
-          ? center(
-              await boxOf(
-                comfyPage.vueNodes
-                  .getOutputSlotConnectionDot(String(primitive.id), 0)
-                  .getByTestId('slot-dot'),
-                'Int output socket',
-              ),
-            )
-          : geometry.output
+        const output = await intOutputSocket[renderer.name](
+          comfyPage,
+          String(primitive.id),
+          geometry.output,
+        )
         expect(
           await stepsSocketShown(comfyPage),
           'steps socket hidden before the drag',

@@ -6,8 +6,10 @@ import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 describe('nodeHeightsWithoutWidgets', () => {
   it('measures the node without the named widgets, then gives it all of them back', () => {
     const node = new LGraphNode('Image Adjuster')
-    for (const name of ['Hue', 'hue', 'saturation', 'Reset'])
-      node.addWidget('number', name, 0, () => {})
+    node.addWidget('number', 'Hue', 0, () => {})
+    node.addWidget('number', 'hue', 0, () => {})
+    node.addWidget('number', 'saturation', 0, () => {})
+    node.addWidget('number', 'Reset', 0, () => {})
     vi.stubGlobal('app', { graph: { getNodeById: () => node } })
 
     const [withWidgets, withoutWidgets] = nodeHeightsWithoutWidgets({
