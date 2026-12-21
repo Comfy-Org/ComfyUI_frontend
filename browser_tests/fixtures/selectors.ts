@@ -123,6 +123,7 @@ export const TestIds = {
     loginButtonPopover: 'login-button-popover',
     loginButtonPopoverLearnMore: 'login-button-popover-learn-more',
     workflowTabs: 'topbar-workflow-tabs',
+    tabBarDivider: 'topbar-tab-bar-divider',
     workflowTabStrip: 'workflow-tab-strip',
     workflowTab: 'workflow-tab',
     workflowTabStatus: 'workflow-tab-status',

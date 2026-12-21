@@ -16,6 +16,7 @@ import type {
   ModelFile,
   PostAssetsFromWorkflowResponse,
   PromptOutputsSkippedData,
+  PromptRequest,
 } from '@comfyorg/ingest-types'
 import {
   zGetEmbeddingsResponse,
@@ -119,6 +120,7 @@ interface QueuePromptRequestBody {
   workflow_metadata?: Pick<PromptWorkflowMetadata, 'workflow_id'>
   workflow_id?: string
   workflow_version_id?: string
+  workflow_path?: PromptRequest['workflow_path']
   extra_data: {
     extra_pnginfo: {
       workflow: ComfyWorkflowJSON
@@ -200,6 +202,7 @@ interface QueuePromptOptions {
   previewMethod?: PreviewMethod
   /** Cloud workflow entity and version the run was queued from. */
   cloudWorkflow?: { workflowId: string; workflowVersionId?: string }
+  workflowPath?: string
 }
 
 /** Dictionary of Frontend-generated API calls */
@@ -1633,6 +1636,7 @@ export class ComfyApi extends EventTarget {
           workflow_version_id: options.cloudWorkflow.workflowVersionId,
         }),
       }),
+      ...(options?.workflowPath && { workflow_path: options.workflowPath }),
       extra_data: {
         auth_token_comfy_org: this.authToken,
         api_key_comfy_org: this.apiKey,

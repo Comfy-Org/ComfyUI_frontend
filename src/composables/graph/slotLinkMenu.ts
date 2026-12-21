@@ -44,7 +44,10 @@ import {
   showLinks,
 } from '@/lib/litegraph/src/canvas/linkVisibility'
 import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
+import type {
+  SlotMenuSections,
+  SlotMenuTarget,
+} from '@/lib/litegraph/src/canvas/slotMenuSource'
 import {
   inputHasLink,
   slotLinkIds,
@@ -473,12 +476,24 @@ function toCanvasMenu(
   })
 }
 
+/** Splits a slot link section around a slot menu's Rename and Remove entries: Disconnect Links stays above them, the newer entries go below. */
+export function splitAroundSlotEntries(options: MenuOption[]) {
+  const [leading, trailing] = partition(
+    options,
+    ({ id }) => id === 'disconnectSlotLinks',
+  )
+  return { leading, trailing }
+}
+
 /** The slot link section as classic canvas menu entries. */
 export function getSlotLinkCanvasMenu(
   canvas: NameFieldHost,
   graph: LGraph,
   slot: SlotMenuTarget,
   goTo: SlotLinkOptionsHost['goTo'],
-): IContextMenuValue[] {
-  return toCanvasMenu(getSlotLinkOptions(canvas, graph, slot, { goTo }))
+): SlotMenuSections {
+  const { leading, trailing } = splitAroundSlotEntries(
+    getSlotLinkOptions(canvas, graph, slot, { goTo }),
+  )
+  return { leading: toCanvasMenu(leading), trailing: toCanvasMenu(trailing) }
 }

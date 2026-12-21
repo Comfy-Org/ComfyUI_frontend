@@ -143,3 +143,33 @@ describe('api queuePrompt loaded release', () => {
     expect(await postedHeaders()).not.toHaveProperty('Comfy-Loaded-Release')
   })
 })
+
+describe('api queuePrompt workflow_path', () => {
+  let fetchApiSpy: MockInstance<typeof api.fetchApi>
+
+  beforeEach(() => {
+    fetchApiSpy = vi.spyOn(api, 'fetchApi').mockResolvedValue(promptResponse())
+  })
+
+  async function postedBody(workflowPath: string | undefined) {
+    await api.queuePrompt(
+      0,
+      { output: {}, workflow: workflowWithId('w-1') },
+      { workflowPath },
+    )
+    const [, init] = fetchApiSpy.mock.calls[0]
+    if (typeof init?.body !== 'string')
+      throw new Error('Expected JSON request body')
+    return JSON.parse(init.body)
+  }
+
+  it('sends the saved file path at the top level', async () => {
+    expect(await postedBody('workflows/sub/a.json')).toMatchObject({
+      workflow_path: 'workflows/sub/a.json',
+    })
+  })
+
+  it('omits workflow_path when there is no path to report', async () => {
+    expect(await postedBody(undefined)).not.toHaveProperty('workflow_path')
+  })
+})

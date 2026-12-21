@@ -8,7 +8,7 @@
         : $t('projects.limit.messageNoCount')
     "
     :action-label="$t('projects.limit.upgrade')"
-    @action="openPlans"
+    @action="openPlans('limit_notice')"
   />
 </template>
 

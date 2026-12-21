@@ -38,6 +38,7 @@ import {
 import { useAccountPreconditionDialog } from '@/platform/billing/subscription/composables/useAccountPreconditionDialog'
 import { useFreeTierQuota } from '@/platform/billing/subscription/composables/useFreeTierQuota'
 import { isCloud } from '@/platform/distribution/types'
+import { lineageWorkflowPath } from '@/platform/queue/submission/lineageWorkflowPath'
 import {
   currentProjectId,
   isAbortError,
@@ -516,6 +517,9 @@ export class QueueSubmission {
           const queuedWorkflow = useWorkspaceStore().workflow
             .activeWorkflow as ComfyWorkflow
           const queuedCloudWorkflow = projectWorkflowRunIds(queuedWorkflow)
+          const queuedWorkflowPath = isCloud
+            ? lineageWorkflowPath(queuedWorkflow)
+            : undefined
           const queuedRootGraphId = toRootGraphId(queueingGraph.id)
           const queueingGraphKeepsId = () =>
             queueingGraph.id === queuedRootGraphId
@@ -622,6 +626,7 @@ export class QueueSubmission {
                 previewMethod,
                 promptId: submission?.promptId,
                 cloudWorkflow: queuedCloudWorkflow,
+                workflowPath: queuedWorkflowPath,
               },
             )
             const responseReceivedAt = performance.now()
