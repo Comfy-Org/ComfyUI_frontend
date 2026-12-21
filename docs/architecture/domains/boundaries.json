@@ -2004,6 +2004,7 @@
         "name": "ingest-api",
         "patterns": [
           "src/platform/remote/ingest/ingestApiError.ts",
+          "src/platform/remote/ingest/ingestApiError.test.ts",
           "src/platform/remote/ingest/ingestApiUrl.ts",
           "src/platform/remote/ingest/webSessionAdapter.ts",
           "src/platform/remote/ingest/capabilityRevision.ts",
