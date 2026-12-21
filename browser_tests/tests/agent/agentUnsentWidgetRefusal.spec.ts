@@ -1,13 +1,13 @@
-import { expect } from '@playwright/test'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import {
   NESTED_INNER_ID,
-  agentNestedSubgraphDefinition
+  agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import { expect } from '@playwright/test'
 
 test.use({
   conversationCase: 'agent-rec-text-only-answer',
-  humanOpsHost: 'apply'
+  humanOpsHost: 'apply',
 })
 
 test(
@@ -31,8 +31,8 @@ test(
       .poll(() =>
         page.evaluate(
           (id) => window.app!.graph.subgraphs.has(id),
-          NESTED_INNER_ID
-        )
+          NESTED_INNER_ID,
+        ),
       )
       .toBe(true)
 
@@ -68,7 +68,7 @@ test(
     await shared.fill(refused)
     await shared.press('Tab')
     await expect(
-      comfyPage.toast.withText(/Widget edit was rejected and was not saved/)
+      comfyPage.toast.withText(/Widget edit was rejected and was not saved/),
     ).toBeVisible()
     expect(outcomes()).toHaveLength(3)
     await expect(shared).toHaveValue(kept)
@@ -95,5 +95,5 @@ test(
       await expect(await open(id)).toHaveValue(kept)
       await comfyPage.subgraph.exitViaBreadcrumb()
     }
-  }
+  },
 )

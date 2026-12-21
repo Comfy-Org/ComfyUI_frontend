@@ -1,8 +1,7 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { load3dTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
 import { expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-
-import { load3dTest as test } from '@e2e/fixtures/helpers/Load3DFixtures'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 const getGizmoConfig = (page: Page) =>
   page.evaluate((nodeId) => {
@@ -21,7 +20,7 @@ test.describe('Load3D Gizmo Controls', { tag: '@vue-nodes' }, () => {
       await load3d.openMenu()
 
       await expect(load3d.getMenuCategory('Gizmo')).toBeVisible()
-    }
+    },
   )
 
   test(
@@ -32,7 +31,7 @@ test.describe('Load3D Gizmo Controls', { tag: '@vue-nodes' }, () => {
 
       await expect(load3d.gizmoToggleButton).toBeVisible()
       await expect(load3d.gizmoModeMenuButton).toBeHidden()
-    }
+    },
   )
 
   test(
@@ -52,7 +51,7 @@ test.describe('Load3D Gizmo Controls', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => getGizmoConfig(comfyPage.page).then((g) => g?.enabled))
         .toBe(false)
-    }
+    },
   )
 
   test(
@@ -76,6 +75,6 @@ test.describe('Load3D Gizmo Controls', { tag: '@vue-nodes' }, () => {
       await expect
         .poll(() => getGizmoConfig(comfyPage.page).then((g) => g?.mode))
         .toBe('translate')
-    }
+    },
   )
 })

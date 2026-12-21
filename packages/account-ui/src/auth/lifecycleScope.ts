@@ -38,6 +38,6 @@ export function createLifecycleScope(): LifecycleScope {
     stop() {
       scope?.stop()
       scope = undefined
-    }
+    },
   }
 }

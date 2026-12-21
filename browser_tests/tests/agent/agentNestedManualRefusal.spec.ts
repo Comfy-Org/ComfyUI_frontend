@@ -1,12 +1,11 @@
-import { expect } from '@playwright/test'
-
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { AgentConversationHarness } from '@e2e/fixtures/agentConversationFixture'
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   NESTED_OUTER_ID,
-  agentNestedSubgraphDefinition
+  agentNestedSubgraphDefinition,
 } from '@e2e/fixtures/data/agent/agentHumanAddBlueprints'
+import { expect } from '@playwright/test'
 
 const CASE = 'agent-rec-text-only-answer'
 const ROOT_TEXT_NODE_ID = '6'
@@ -31,7 +30,7 @@ function nestedDefinition(): ReturnType<typeof agentNestedSubgraphDefinition> {
   if (!inner) throw new Error('the nested definition has no inner definition')
   for (const [graph, id] of [
     [outer, INNER_HOST_ID],
-    [inner, INNER_TEXT_NODE_ID]
+    [inner, INNER_TEXT_NODE_ID],
   ] as const) {
     const node = graph.nodes?.at(0)
     if (!node) throw new Error('the nested definition has no interior node')
@@ -48,8 +47,8 @@ async function expectSoleNode(comfyPage: ComfyPage, id: number): Promise<void> {
   await expect
     .poll(() =>
       comfyPage.page.evaluate(() =>
-        window.app!.canvas.graph!.nodes.map((node) => String(node.id))
-      )
+        window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
+      ),
     )
     .toEqual([String(id)])
   await expect(comfyPage.vueNodes.getNodeLocator(String(id))).toBeVisible()
@@ -58,7 +57,7 @@ async function expectSoleNode(comfyPage: ComfyPage, id: number): Promise<void> {
 async function openDeepText(
   agentConversation: AgentConversationHarness,
   comfyPage: ComfyPage,
-  instanceId: string
+  instanceId: string,
 ): Promise<DeepText> {
   const { vueNodes } = agentConversation
   await vueNodes.enterSubgraph(instanceId)
@@ -83,7 +82,7 @@ async function soleNodeId(comfyPage: ComfyPage): Promise<string> {
   await expect
     .poll(async () => {
       ids = await comfyPage.page.evaluate(() =>
-        window.app!.canvas.graph!.nodes.map((node) => String(node.id))
+        window.app!.canvas.graph!.nodes.map((node) => String(node.id)),
       )
       return ids.length
     })
@@ -94,7 +93,7 @@ async function soleNodeId(comfyPage: ComfyPage): Promise<string> {
 async function openStockDeepText(
   agentConversation: AgentConversationHarness,
   comfyPage: ComfyPage,
-  instanceId: string
+  instanceId: string,
 ): Promise<{ text: DeepText; route: string[] }> {
   const { vueNodes } = agentConversation
   await vueNodes.enterSubgraph(instanceId)
@@ -110,7 +109,7 @@ async function openStockDeepText(
 
 async function addHeldInstance(
   agentConversation: AgentConversationHarness,
-  position: [number, number]
+  position: [number, number],
 ): Promise<string> {
   const before = agentConversation.humanOpOutcomes().length
   const id = await agentConversation.addNodeOfType(NESTED_OUTER_ID, position)
@@ -125,7 +124,7 @@ async function addHeldInstance(
 
 function outcomesSince(
   agentConversation: AgentConversationHarness,
-  start: number
+  start: number,
 ): string[] {
   return agentConversation
     .humanOpOutcomes()
@@ -139,8 +138,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/FRONT-5327'
-    }
+      description: 'https://linear.app/comfyorg/issue/FRONT-5327',
+    },
   },
   () => {
     test.use({ conversationCase: CASE, humanOpsHost: 'apply' })
@@ -148,7 +147,7 @@ test.describe(
     test('puts the saved text back, keeps accepted edits, and still shows it after reopening', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }) => {
       test.setTimeout(150_000)
       const { vueNodes, topbar } = agentConversation
@@ -165,14 +164,14 @@ test.describe(
             .poll(() =>
               page.evaluate(
                 (outerId) => window.app!.graph.subgraphs.has(outerId),
-                NESTED_OUTER_ID
-              )
+                NESTED_OUTER_ID,
+              ),
             )
             .toBe(true)
           const before = agentConversation.humanOpOutcomes().length
           const id = await agentConversation.addNodeOfType(
             NESTED_OUTER_ID,
-            [300, 600]
+            [300, 600],
           )
           await expect(vueNodes.getNodeLocator(id)).toBeVisible()
           await expect
@@ -197,7 +196,7 @@ test.describe(
           const before = agentConversation.humanOpOutcomes().length
           const id = await agentConversation.addNodeOfType(
             NESTED_OUTER_ID,
-            [900, 600]
+            [900, 600],
           )
           await expect(vueNodes.getNodeLocator(id)).toBeVisible()
           await expect
@@ -219,9 +218,9 @@ test.describe(
           page
             .getByRole('alert')
             .getByText(
-              `Rejected: node ${INNER_TEXT_NODE_ID} text (shared_definition_unforked)`
+              `Rejected: node ${INNER_TEXT_NODE_ID} text (shared_definition_unforked)`,
             )
-            .first()
+            .first(),
         ).toBeVisible()
         await expect(deepText).toHaveValue(KEPT_DEEP_TEXT)
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -231,7 +230,7 @@ test.describe(
         const neighbor = await openDeepText(
           agentConversation,
           comfyPage,
-          second
+          second,
         )
         await expect(neighbor).toHaveValue(KEPT_DEEP_TEXT)
         await comfyPage.subgraph.exitViaBreadcrumb()
@@ -246,7 +245,7 @@ test.describe(
           .poll(() => outcomesSince(agentConversation, beforeRefusal))
           .toEqual(['rejected', 'applied'])
         expect(
-          agentConversation.hostWidgetValue(ROOT_TEXT_NODE_ID, 'text')
+          agentConversation.hostWidgetValue(ROOT_TEXT_NODE_ID, 'text'),
         ).toBe(KEPT_ROOT_TEXT)
         await expect(rootText).toHaveValue(KEPT_ROOT_TEXT)
       })
@@ -254,7 +253,7 @@ test.describe(
       await test.step('save, close and reopen, then reattach the Agent', async () => {
         await topbar.saveWorkflowAs(SAVED_NAME)
         const saved = JSON.stringify(
-          await agentConversation.savedWorkflowContent()
+          await agentConversation.savedWorkflowContent(),
         )
         expect(saved).toContain(KEPT_DEEP_TEXT)
         expect(saved).not.toContain(REFUSED_DEEP_TEXT)
@@ -269,7 +268,7 @@ test.describe(
         await agentConversation.waitForPendingFrames(
           '9',
           'filename_prefix',
-          'catch-up landed after reopen'
+          'catch-up landed after reopen',
         )
       })
 
@@ -277,13 +276,13 @@ test.describe(
         await expect(
           vueNodes
             .getNodeLocator(ROOT_TEXT_NODE_ID)
-            .getByRole('textbox', { name: 'text', exact: true })
+            .getByRole('textbox', { name: 'text', exact: true }),
         ).toHaveValue(KEPT_ROOT_TEXT)
         for (const instance of [first, second]) {
           const deepText = await openDeepText(
             agentConversation,
             comfyPage,
-            instance
+            instance,
           )
           await expect(deepText).toHaveValue(KEPT_DEEP_TEXT)
           await comfyPage.subgraph.exitViaBreadcrumb()
@@ -291,7 +290,7 @@ test.describe(
         await expect(page.getByText(REFUSED_DEEP_TEXT)).toHaveCount(0)
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -300,8 +299,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/FRONT-5327'
-    }
+      description: 'https://linear.app/comfyorg/issue/FRONT-5327',
+    },
   },
   () => {
     test.use({ conversationCase: CASE, humanOpsHost: 'apply' })
@@ -309,7 +308,7 @@ test.describe(
     test('a refused deep edit gives way to the saved text, saved and after reopening', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }) => {
       test.setTimeout(150_000)
       const { topbar } = agentConversation
@@ -323,20 +322,20 @@ test.describe(
       const instance =
         await test.step('the stock nested definition, interior ids colliding', async () => {
           agentConversation.pushNestedDefinition(
-            agentNestedSubgraphDefinition()
+            agentNestedSubgraphDefinition(),
           )
           await expect
             .poll(() =>
               page.evaluate(
                 (outerId) => window.app!.graph.subgraphs.has(outerId),
-                NESTED_OUTER_ID
-              )
+                NESTED_OUTER_ID,
+              ),
             )
             .toBe(true)
           const before = agentConversation.humanOpOutcomes().length
           const id = await agentConversation.addNodeOfType(
             NESTED_OUTER_ID,
-            [300, 600]
+            [300, 600],
           )
           await expect
             .poll(() => outcomesSince(agentConversation, before))
@@ -348,7 +347,7 @@ test.describe(
         const { text, route } = await openStockDeepText(
           agentConversation,
           comfyPage,
-          instance
+          instance,
         )
         expect(route).not.toEqual(['1', '1'])
         await expect(text).toHaveValue(STOCK_DEEP_TEXT)
@@ -364,7 +363,7 @@ test.describe(
       await test.step('the saved file holds the saved text', async () => {
         await topbar.saveWorkflowAs(savedName)
         const saved = JSON.stringify(
-          await agentConversation.savedWorkflowContent()
+          await agentConversation.savedWorkflowContent(),
         )
         expect(saved).toContain(STOCK_DEEP_TEXT)
         expect(saved).not.toContain(REFUSED_DEEP_TEXT)
@@ -377,13 +376,13 @@ test.describe(
         const { text } = await openStockDeepText(
           agentConversation,
           comfyPage,
-          instance
+          instance,
         )
         await expect(text).toHaveValue(STOCK_DEEP_TEXT)
         await expect(page.getByText(REFUSED_DEEP_TEXT)).toHaveCount(0)
       })
     })
-  }
+  },
 )
 
 test.describe(
@@ -392,8 +391,8 @@ test.describe(
     tag: ['@cloud', '@agent', '@subgraph', '@widget', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://linear.app/comfyorg/issue/FRONT-5327'
-    }
+      description: 'https://linear.app/comfyorg/issue/FRONT-5327',
+    },
   },
   () => {
     test.use({ conversationCase: CASE, humanOpsHost: 'hold' })
@@ -401,7 +400,7 @@ test.describe(
     test('the older refusal leaves the newer text on the canvas and in the saved file', async ({
       agentConversation,
       comfyPage,
-      page
+      page,
     }) => {
       test.setTimeout(150_000)
       const { topbar, vueNodes } = agentConversation
@@ -419,13 +418,13 @@ test.describe(
             .poll(() =>
               page.evaluate(
                 (outerId) => window.app!.graph.subgraphs.has(outerId),
-                NESTED_OUTER_ID
-              )
+                NESTED_OUTER_ID,
+              ),
             )
             .toBe(true)
           return [
             await addHeldInstance(agentConversation, [300, 600]),
-            await addHeldInstance(agentConversation, [900, 600])
+            await addHeldInstance(agentConversation, [900, 600]),
           ]
         })
 
@@ -447,7 +446,7 @@ test.describe(
       await test.step('the newer edit lands once the neighbor is gone', async () => {
         await expect.poll(() => agentConversation.heldHumanOpCount()).toBe(1)
         agentConversation.pushHostOps([
-          { op: 'delete_node', node_id: Number(neighbor), removed_links: [] }
+          { op: 'delete_node', node_id: Number(neighbor), removed_links: [] },
         ])
         await expect(vueNodes.getNodeLocator(neighbor)).toHaveCount(0)
         agentConversation.releaseHeldHumanOps()
@@ -462,7 +461,7 @@ test.describe(
       await test.step('the saved file holds the newer text', async () => {
         await topbar.saveWorkflowAs(savedName)
         const saved = JSON.stringify(
-          await agentConversation.savedWorkflowContent()
+          await agentConversation.savedWorkflowContent(),
         )
         expect(saved).toContain(NEWER_DEEP_TEXT)
         expect(saved).not.toContain(REFUSED_DEEP_TEXT)
@@ -476,5 +475,5 @@ test.describe(
         await expect(text).toHaveValue(NEWER_DEEP_TEXT)
       })
     })
-  }
+  },
 )

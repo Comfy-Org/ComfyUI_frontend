@@ -1,7 +1,7 @@
-import { effectScope, toValue } from 'vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { effectScope, toValue } from 'vue'
+
 import { useServerSortedAssets } from '@/platform/assets/composables/useServerSortedAssets'
 import { api } from '@/scripts/api'
 
@@ -19,7 +19,7 @@ function outputFile(id: string, job_id: string, created_at: string) {
     job_id,
     tags: ['output'],
     created_at,
-    updated_at: created_at
+    updated_at: created_at,
   }
 }
 
@@ -29,17 +29,17 @@ beforeEach(() => {
       assets: [
         outputFile('a', JOB_1, '2026-01-01T00:00:00Z'),
         outputFile('b', JOB_2, '2026-01-03T00:00:00Z'),
-        outputFile('c', JOB_1, '2026-01-02T00:00:00Z')
+        outputFile('c', JOB_1, '2026-01-02T00:00:00Z'),
       ],
       total: 3,
-      has_more: false
-    })
+      has_more: false,
+    }),
   )
 })
 
 async function listSorted(
   tab: 'input' | 'output',
-  sortBy: MediaAssetSortOption
+  sortBy: MediaAssetSortOption,
 ) {
   const scope = effectScope()
   onTestFinished(() => scope.stop())
@@ -54,7 +54,7 @@ describe('useServerSortedAssets', () => {
   it.for([
     { sortBy: 'oldest', sort: 'created_at', order: 'asc' },
     { sortBy: 'az', sort: 'name', order: 'asc' },
-    { sortBy: 'za', sort: 'name', order: 'desc' }
+    { sortBy: 'za', sort: 'name', order: 'desc' },
   ] as const)(
     'asks the server for $sort $order when sorted by $sortBy',
     async ({ sortBy, sort, order }) => {
@@ -65,20 +65,20 @@ describe('useServerSortedAssets', () => {
       expect(Object.fromEntries(searchParams)).toMatchObject({
         sort,
         order,
-        tags_any: 'input'
+        tags_any: 'input',
       })
-    }
+    },
   )
 
   it('lists every file of a job at its own name', async () => {
     const assets = await listSorted('output', 'az')
 
     expect(
-      assets.map(({ id, user_metadata }) => [id, user_metadata?.jobId])
+      assets.map(({ id, user_metadata }) => [id, user_metadata?.jobId]),
     ).toEqual([
       ['a', JOB_1],
       ['b', JOB_2],
-      ['c', JOB_1]
+      ['c', JOB_1],
     ])
   })
 
@@ -92,13 +92,13 @@ describe('useServerSortedAssets', () => {
               jobId: JOB_2,
               assetId: 'other',
               outputCount: 3,
-              allOutputs: []
-            }
-          }
+              allOutputs: [],
+            },
+          },
         ],
         total: 1,
-        has_more: false
-      })
+        has_more: false,
+      }),
     )
 
     const [file] = await listSorted('output', 'az')
@@ -106,7 +106,7 @@ describe('useServerSortedAssets', () => {
     expect(file.user_metadata).toEqual({
       jobId: JOB_1,
       subfolder: '',
-      assetId: 'a'
+      assetId: 'a',
     })
   })
 

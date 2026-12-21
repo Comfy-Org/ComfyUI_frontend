@@ -1,24 +1,22 @@
+import type { BillingEventsResponse } from '@comfyorg/billing-core'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { getActivePinia } from 'pinia'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, defineComponent, h, nextTick, reactive, ref } from 'vue'
 
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-
-import { testI18n } from '@/utils/__tests__/testI18n'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { billingApi } from '@/platform/billing/api/billingApi'
 import {
   EventType,
-  useCustomerEventsService
+  useCustomerEventsService,
 } from '@/platform/billing/api/customerEventsService'
-
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import { useTelemetry } from '@comfyorg/telemetry'
-import type { BillingEventsResponse } from '@comfyorg/billing-core'
-import { billingApi } from '@/platform/billing/api/billingApi'
 import type { BillingReadRail } from '@/platform/billing/composables/useBillingReadRail'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import type { WorkspaceIdentityAccess } from '@/platform/workspace/ports/workspaceIdentity'
+import { testI18n } from '@/utils/__tests__/testI18n'
 
 import UsageLogsTable from './UsageLogsTable.vue'
 
@@ -32,13 +30,13 @@ vi.mock(import('@/platform/workspace/ports/workspaceIdentity'))
 const CONFIRMED_AT_MS = Date.parse('2024-06-15T12:30:00Z')
 
 const mockPendingTopup = vi.hoisted(() => ({
-  consumeCompletedTopup: vi.fn().mockReturnValue({ startedAtMs: Date.now() })
+  consumeCompletedTopup: vi.fn().mockReturnValue({ startedAtMs: Date.now() }),
 }))
 vi.mock<unknown>(
   import('@/platform/billing/composables/usePendingTopup'),
   () => ({
-    usePendingTopup: () => mockPendingTopup
-  })
+    usePendingTopup: () => mockPendingTopup,
+  }),
 )
 
 vi.mock(import('@/platform/billing/composables/useBillingRouting'))
@@ -54,14 +52,14 @@ const mockBillingReadRail = vi.hoisted(() => ({
   readPlans: vi.fn(),
   readCapabilities: vi.fn(),
   readPaymentMethods: vi.fn(),
-  readEvents: vi.fn<BillingReadRail['readEvents']>()
+  readEvents: vi.fn<BillingReadRail['readEvents']>(),
 }))
 vi.mock(import('@/platform/billing/composables/useBillingReadRail'), () => ({
   useBillingReadRail: () => {
     if (!mockBillingReadRail.enabled) return null
     const { enabled: _enabled, ...rail } = mockBillingReadRail
     return rail
-  }
+  },
 }))
 
 async function flushMicrotasks() {
@@ -75,7 +73,7 @@ function setWorkspaceBilling(value: boolean) {
 
 function makeEventsResponse(
   events: BillingEventsResponse['events'],
-  overrides: Record<string, unknown> = {}
+  overrides: Record<string, unknown> = {},
 ): BillingEventsResponse {
   return {
     events,
@@ -83,7 +81,7 @@ function makeEventsResponse(
     page: 1,
     limit: 7,
     totalPages: 1,
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -99,9 +97,9 @@ describe('UsageLogsTable', () => {
       event_type: 'credit_added',
       params: {
         amount: 1000,
-        transaction_id: 'txn-123'
+        transaction_id: 'txn-123',
       },
-      createdAt: '2024-01-01T10:00:00Z'
+      createdAt: '2024-01-01T10:00:00Z',
     },
     {
       event_id: 'event-2',
@@ -109,10 +107,10 @@ describe('UsageLogsTable', () => {
       params: {
         api_name: 'Image Generation',
         model: 'sdxl-base',
-        duration: 5000
+        duration: 5000,
       },
-      createdAt: '2024-01-02T10:00:00Z'
-    }
+      createdAt: '2024-01-02T10:00:00Z',
+    },
   ])
 
   beforeEach(() => {
@@ -123,14 +121,14 @@ describe('UsageLogsTable', () => {
       initSettled: false,
       isInPersonalWorkspace: false,
       workspaceTransitionGeneration: 0,
-      identityGeneration: 0
+      identityGeneration: 0,
     })
     vi.mocked(useWorkspaceIdentity).mockReturnValue(workspaceIdentity)
     setWorkspaceBilling(true)
     vi.mocked(billingApi.getBillingEvents).mockResolvedValue(mockEventsResponse)
     mockBillingReadRail.readEvents.mockResolvedValue({
       status: 'ok',
-      value: mockEventsResponse
+      value: mockEventsResponse,
     })
     mockBillingReadRail.enabled = false
   })
@@ -138,8 +136,8 @@ describe('UsageLogsTable', () => {
   function renderComponent() {
     return render(UsageLogsTable, {
       global: {
-        plugins: [testI18n, getActivePinia()!]
-      }
+        plugins: [testI18n, getActivePinia()!],
+      },
     })
   }
 
@@ -161,7 +159,7 @@ describe('UsageLogsTable', () => {
     it('loads nothing until workspace routing is known', async () => {
       const workspaceBilling = ref(false)
       useBillingRouting().shouldUseWorkspaceBilling = computed(
-        () => workspaceBilling.value
+        () => workspaceBilling.value,
       )
 
       renderComponent()
@@ -183,9 +181,9 @@ describe('UsageLogsTable', () => {
       const table = ref<InstanceType<typeof UsageLogsTable>>()
       render(
         defineComponent({
-          setup: () => () => h(UsageLogsTable, { ref: table })
+          setup: () => () => h(UsageLogsTable, { ref: table }),
         }),
-        { global: { plugins: [testI18n, getActivePinia()!] } }
+        { global: { plugins: [testI18n, getActivePinia()!] } },
       )
       await flushMicrotasks()
 
@@ -195,7 +193,7 @@ describe('UsageLogsTable', () => {
       expect(billingApi.getBillingEvents).not.toHaveBeenCalled()
       expect(screen.getByRole('progressbar')).toBeInTheDocument()
       expect(
-        screen.queryByText('Failed to load activity. Please try again.')
+        screen.queryByText('Failed to load activity. Please try again.'),
       ).not.toBeInTheDocument()
     })
 
@@ -210,7 +208,7 @@ describe('UsageLogsTable', () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText('Failed to load activity. Please try again.')
+          screen.getByText('Failed to load activity. Please try again.'),
         ).toBeInTheDocument()
       })
       expect(billingApi.getBillingEvents).not.toHaveBeenCalled()
@@ -218,7 +216,7 @@ describe('UsageLogsTable', () => {
 
     it('shows a loading spinner while the initial load is in flight', () => {
       vi.mocked(billingApi.getBillingEvents).mockReturnValue(
-        new Promise(() => {})
+        new Promise(() => {}),
       )
 
       renderComponent()
@@ -229,7 +227,7 @@ describe('UsageLogsTable', () => {
 
     it('shows a localized fallback instead of a raw Error message', async () => {
       vi.mocked(billingApi.getBillingEvents).mockRejectedValue(
-        new Error('Network error')
+        new Error('Network error'),
       )
 
       renderComponent()
@@ -237,8 +235,8 @@ describe('UsageLogsTable', () => {
       await waitFor(() => {
         expect(
           screen.getByText(
-            'Something went wrong while loading activity. Please refresh and try again.'
-          )
+            'Something went wrong while loading activity. Please refresh and try again.',
+          ),
         ).toBeInTheDocument()
       })
       expect(screen.queryByText('Network error')).not.toBeInTheDocument()
@@ -251,20 +249,20 @@ describe('UsageLogsTable', () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText('Failed to load activity. Please try again.')
+          screen.getByText('Failed to load activity. Please try again.'),
         ).toBeInTheDocument()
       })
     })
 
     it('shows data table without a paginator when one page holds every event', async () => {
       vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
-        makeEventsResponse(mockEventsResponse.events, { total: 7 })
+        makeEventsResponse(mockEventsResponse.events, { total: 7 }),
       )
 
       await renderLoaded()
 
       expect(
-        screen.queryByRole('button', { name: 'Next' })
+        screen.queryByRole('button', { name: 'Next' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -281,56 +279,56 @@ describe('UsageLogsTable', () => {
             event_id: 'event-1',
             event_type: EventType.API_USAGE_COMPLETED,
             createdAt: '2024-01-01T10:00:00Z',
-            ...member
+            ...member,
           },
           {
             event_id: 'event-2',
             event_type: EventType.API_USAGE_COMPLETED,
-            createdAt: '2024-01-02T10:00:00Z'
-          }
+            createdAt: '2024-01-02T10:00:00Z',
+          },
         ])
 
       it('is hidden when no row carries member info', async () => {
         await renderLoaded()
 
         expect(
-          screen.queryByRole('columnheader', { name: 'Member' })
+          screen.queryByRole('columnheader', { name: 'Member' }),
         ).not.toBeInTheDocument()
       })
 
       it('keeps the 1.60 columns when the new UX is off even with served member info', async () => {
         vi.mocked(useFeatureFlags().flags).billingNewUxEnabled = false
         vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
-          withMember({ member_display_name: 'Ada Lovelace' })
+          withMember({ member_display_name: 'Ada Lovelace' }),
         )
 
         await renderLoaded()
 
         expect(
-          screen.queryByRole('columnheader', { name: 'Member' })
+          screen.queryByRole('columnheader', { name: 'Member' }),
         ).not.toBeInTheDocument()
         expect(screen.queryByText('Ada Lovelace')).not.toBeInTheDocument()
       })
 
       it('shows the display name, with a dash for rows without one', async () => {
         vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
-          withMember({ member_display_name: 'Ada Lovelace' })
+          withMember({ member_display_name: 'Ada Lovelace' }),
         )
         await renderLoaded()
 
         expect(
-          screen.getByRole('columnheader', { name: 'Member' })
+          screen.getByRole('columnheader', { name: 'Member' }),
         ).toBeInTheDocument()
         const [, firstRow, secondRow] = screen.getAllByRole('row')
         expect(firstRow).toHaveTextContent('Ada Lovelace')
         expect(within(secondRow).getAllByRole('cell')[3]).toHaveTextContent(
-          /^-$/
+          /^-$/,
         )
       })
 
       it('falls back to the email when there is no display name', async () => {
         vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
-          withMember({ member_email: 'ada@example.com' })
+          withMember({ member_email: 'ada@example.com' }),
         )
         await renderLoaded()
 
@@ -341,24 +339,24 @@ describe('UsageLogsTable', () => {
         vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
           withMember({
             member_display_name: 'Ada Lovelace',
-            member_former: true
-          })
+            member_former: true,
+          }),
         )
         await renderLoaded()
 
         expect(
-          screen.getByText('Ada Lovelace (former member)')
+          screen.getByText('Ada Lovelace (former member)'),
         ).toBeInTheDocument()
       })
 
       it('marks a former member known only by email', async () => {
         vi.mocked(billingApi.getBillingEvents).mockResolvedValue(
-          withMember({ member_email: 'ada@example.com', member_former: true })
+          withMember({ member_email: 'ada@example.com', member_former: true }),
         )
         await renderLoaded()
 
         expect(
-          screen.getByText('ada@example.com (former member)')
+          screen.getByText('ada@example.com (former member)'),
         ).toBeInTheDocument()
       })
 
@@ -369,24 +367,24 @@ describe('UsageLogsTable', () => {
             params?.page === 2
               ? makeEventsResponse(mockEventsResponse.events, {
                   page: 2,
-                  total: 20
+                  total: 20,
                 })
               : {
                   ...withMember({ member_display_name: 'Ada Lovelace' }),
-                  total: 20
-                }
+                  total: 20,
+                },
         )
         await renderLoaded()
         expect(
-          screen.getByRole('columnheader', { name: 'Member' })
+          screen.getByRole('columnheader', { name: 'Member' }),
         ).toBeInTheDocument()
 
         await user.click(screen.getByRole('button', { name: 'Page 2' }))
 
         await waitFor(() =>
           expect(
-            screen.queryByRole('columnheader', { name: 'Member' })
-          ).not.toBeInTheDocument()
+            screen.queryByRole('columnheader', { name: 'Member' }),
+          ).not.toBeInTheDocument(),
         )
       })
 
@@ -394,7 +392,7 @@ describe('UsageLogsTable', () => {
         mockBillingReadRail.enabled = true
         mockBillingReadRail.readEvents.mockResolvedValue({
           status: 'ok',
-          value: withMember({ member_display_name: 'Ada Lovelace' })
+          value: withMember({ member_display_name: 'Ada Lovelace' }),
         })
         await renderLoaded()
 
@@ -418,18 +416,18 @@ describe('UsageLogsTable', () => {
               event_id: 'event-1',
               event_type: EventType.CREDIT_ADDED,
               params: { amount },
-              createdAt: '2024-01-01T10:00:00Z'
-            }
-          ])
+              createdAt: '2024-01-01T10:00:00Z',
+            },
+          ]),
         )
 
         await renderLoaded()
 
         expect(screen.getByText(/Added \$/)).toBeInTheDocument()
         expect(useCustomerEventsService().formatAmount).toHaveBeenCalledWith(
-          1000
+          1000,
         )
-      }
+      },
     )
 
     it('renders API usage details with api name and model', async () => {
@@ -446,9 +444,9 @@ describe('UsageLogsTable', () => {
             event_id: 'event-3',
             event_type: 'account_created',
             params: {},
-            createdAt: '2024-01-01T10:00:00Z'
-          }
-        ])
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
       )
 
       renderComponent()
@@ -466,30 +464,30 @@ describe('UsageLogsTable', () => {
 
     it('renders info buttons for events with additional info', async () => {
       vi.mocked(useCustomerEventsService().hasAdditionalInfo).mockReturnValue(
-        true
+        true,
       )
 
       await renderLoaded()
 
       const infoButtons = screen.getAllByRole('button', {
-        name: 'Additional Info'
+        name: 'Additional Info',
       })
       expect(infoButtons.length).toBeGreaterThan(0)
     })
 
     it('shows the service tooltip content with one param per line', async () => {
       vi.mocked(useCustomerEventsService().getTooltipContent).mockReturnValue(
-        'Amount: 1,000\nModel: test-model'
+        'Amount: 1,000\nModel: test-model',
       )
       await renderLoaded()
 
       const [firstInfoButton] = screen.getAllByRole('button', {
-        name: 'Additional Info'
+        name: 'Additional Info',
       })
       await userEvent.hover(firstInfoButton)
 
       expect((await screen.findByRole('tooltip')).textContent).toBe(
-        'Amount: 1,000\nModel: test-model'
+        'Amount: 1,000\nModel: test-model',
       )
     })
 
@@ -503,16 +501,16 @@ describe('UsageLogsTable', () => {
               api_name: 'Chat',
               model: 'test-model',
               input_tokens: 42,
-              prompt: 'secret prompt text'
+              prompt: 'secret prompt text',
             },
-            createdAt: '2024-01-01T10:00:00Z'
-          }
-        ])
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
       )
       await renderLoaded()
 
       await userEvent.hover(
-        screen.getByRole('button', { name: 'Additional Info' })
+        screen.getByRole('button', { name: 'Additional Info' }),
       )
 
       const tooltip = await screen.findByRole('tooltip')
@@ -522,13 +520,13 @@ describe('UsageLogsTable', () => {
 
     it('does not render info buttons when no additional info', async () => {
       vi.mocked(useCustomerEventsService().hasAdditionalInfo).mockReturnValue(
-        false
+        false,
       )
 
       await renderLoaded()
 
       expect(
-        screen.queryByRole('button', { name: 'Additional Info' })
+        screen.queryByRole('button', { name: 'Additional Info' }),
       ).not.toBeInTheDocument()
     })
   })
@@ -545,7 +543,7 @@ describe('UsageLogsTable', () => {
         mockReader: () =>
           vi
             .mocked(billingApi.getBillingEvents)
-            .mockImplementation(async (params) => pagedResponse(params?.page))
+            .mockImplementation(async (params) => pagedResponse(params?.page)),
       },
       {
         workspaceBilling: true,
@@ -554,9 +552,9 @@ describe('UsageLogsTable', () => {
         mockReader: () =>
           mockBillingReadRail.readEvents.mockImplementation(async (params) => ({
             status: 'ok',
-            value: pagedResponse(params?.page)
-          }))
-      }
+            value: pagedResponse(params?.page),
+          })),
+      },
     ])(
       'requests the 1-based page picked in the paginator from $source',
       async ({ workspaceBilling, rail, mockReader }) => {
@@ -569,14 +567,14 @@ describe('UsageLogsTable', () => {
         await user.click(screen.getByRole('button', { name: 'Page 3' }))
 
         await waitFor(() =>
-          expect(reader).toHaveBeenLastCalledWith({ page: 3, limit: 7 })
+          expect(reader).toHaveBeenLastCalledWith({ page: 3, limit: 7 }),
         )
         await user.click(screen.getByRole('button', { name: 'Previous' }))
 
         await waitFor(() =>
-          expect(reader).toHaveBeenLastCalledWith({ page: 2, limit: 7 })
+          expect(reader).toHaveBeenLastCalledWith({ page: 2, limit: 7 }),
         )
-      }
+      },
     )
   })
 
@@ -586,21 +584,21 @@ describe('UsageLogsTable', () => {
 
       expect(billingApi.getBillingEvents).toHaveBeenCalledWith({
         page: 1,
-        limit: 7
+        limit: 7,
       })
     })
 
     it('discards a stale response when routing flips mid-fetch', async () => {
       const workspaceBilling = ref(true)
       useBillingRouting().shouldUseWorkspaceBilling = computed(
-        () => workspaceBilling.value
+        () => workspaceBilling.value,
       )
       let resolveStale!: (value: ReturnType<typeof makeEventsResponse>) => void
       vi.mocked(billingApi.getBillingEvents)
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveStale = resolve
-          })
+          }),
         )
         .mockResolvedValue(
           makeEventsResponse([
@@ -608,9 +606,9 @@ describe('UsageLogsTable', () => {
               event_id: 'workspace-1',
               event_type: EventType.API_USAGE_COMPLETED,
               params: { api_name: 'WorkspaceAPI', model: 'workspace-model' },
-              createdAt: '2024-02-01T10:00:00Z'
-            }
-          ])
+              createdAt: '2024-02-01T10:00:00Z',
+            },
+          ]),
         )
 
       renderComponent()
@@ -628,9 +626,9 @@ describe('UsageLogsTable', () => {
             event_id: 'stale-1',
             event_type: EventType.API_USAGE_COMPLETED,
             params: { api_name: 'StaleAPI', model: 'stale-model' },
-            createdAt: '2024-01-01T10:00:00Z'
-          }
-        ])
+            createdAt: '2024-01-01T10:00:00Z',
+          },
+        ]),
       )
 
       await flushMicrotasks()
@@ -642,17 +640,17 @@ describe('UsageLogsTable', () => {
     it('runs top-up completion telemetry for a superseded response', async () => {
       const workspaceBilling = ref(true)
       useBillingRouting().shouldUseWorkspaceBilling = computed(
-        () => workspaceBilling.value
+        () => workspaceBilling.value,
       )
       mockPendingTopup.consumeCompletedTopup.mockReturnValue({
-        startedAtMs: Date.now()
+        startedAtMs: Date.now(),
       })
       let resolveStale!: (value: ReturnType<typeof makeEventsResponse>) => void
       vi.mocked(billingApi.getBillingEvents)
         .mockReturnValueOnce(
           new Promise((resolve) => {
             resolveStale = resolve
-          })
+          }),
         )
         .mockResolvedValue(
           makeEventsResponse([
@@ -660,9 +658,9 @@ describe('UsageLogsTable', () => {
               event_id: 'workspace-1',
               event_type: EventType.API_USAGE_COMPLETED,
               params: { api_name: 'WorkspaceAPI', model: 'workspace-model' },
-              createdAt: '2024-02-01T10:00:00Z'
-            }
-          ])
+              createdAt: '2024-02-01T10:00:00Z',
+            },
+          ]),
         )
 
       renderComponent()
@@ -679,14 +677,14 @@ describe('UsageLogsTable', () => {
           event_id: 'stale-1',
           event_type: EventType.CREDIT_ADDED,
           params: { amount: 1000 },
-          createdAt: '2024-01-01T10:00:00Z'
-        }
+          createdAt: '2024-01-01T10:00:00Z',
+        },
       ])
       resolveStale(staleResponse)
 
       await waitFor(() => {
         expect(mockPendingTopup.consumeCompletedTopup).toHaveBeenCalledWith(
-          staleResponse.events
+          staleResponse.events,
         )
         expect(useTelemetry()?.trackApiCreditTopupSucceeded).toHaveBeenCalled()
       })
@@ -702,16 +700,16 @@ describe('UsageLogsTable', () => {
               operation: 'topup',
               stage: 'succeeded',
               outcome: 'success',
-              duration_ms: 90_000
-            }
-          ]
-        ]
+              duration_ms: 90_000,
+            },
+          ],
+        ],
       },
       {
         name: 'no completed top-up reports nothing',
         completedTopup: null,
-        expectedEvents: []
-      }
+        expectedEvents: [],
+      },
     ])(
       'reports top-up completion to the billing funnel: $name',
       async ({ completedTopup, expectedEvents }) => {
@@ -723,9 +721,9 @@ describe('UsageLogsTable', () => {
         const telemetry = useTelemetry()
         assert.exists(telemetry)
         expect(vi.mocked(telemetry.trackBillingEvent).mock.calls).toEqual(
-          expectedEvents
+          expectedEvents,
         )
-      }
+      },
     )
 
     it('skips top-up telemetry when no completion is pending', async () => {
@@ -734,10 +732,10 @@ describe('UsageLogsTable', () => {
       await renderLoaded()
 
       expect(mockPendingTopup.consumeCompletedTopup).toHaveBeenCalledWith(
-        mockEventsResponse.events
+        mockEventsResponse.events,
       )
       expect(
-        useTelemetry()?.trackApiCreditTopupSucceeded
+        useTelemetry()?.trackApiCreditTopupSucceeded,
       ).not.toHaveBeenCalled()
     })
   })
@@ -749,22 +747,22 @@ describe('UsageLogsTable', () => {
           event_id: 'rail-1',
           event_type: EventType.API_USAGE_COMPLETED,
           params: { api_name: 'RailAPI', model: 'rail-model' },
-          createdAt: '2024-03-01T10:00:00Z'
-        }
+          createdAt: '2024-03-01T10:00:00Z',
+        },
       ],
-      { total: 20 }
+      { total: 20 },
     )
 
     const readers = {
       workspaceApi: () => billingApi.getBillingEvents,
-      rail: () => mockBillingReadRail.readEvents
+      rail: () => mockBillingReadRail.readEvents,
     }
 
     function onTheRail(
       result: Awaited<ReturnType<BillingReadRail['readEvents']>> = {
         status: 'ok',
-        value: railResponse
-      }
+        value: railResponse,
+      },
     ) {
       setWorkspaceBilling(true)
       mockBillingReadRail.enabled = true
@@ -773,7 +771,7 @@ describe('UsageLogsTable', () => {
 
     it.for([
       { workspaceBilling: true, rail: false, serves: 'workspaceApi' },
-      { workspaceBilling: true, rail: true, serves: 'rail' }
+      { workspaceBilling: true, rail: true, serves: 'rail' },
     ] as const)(
       'serves the page from $serves with workspaceBilling=$workspaceBilling rail=$rail',
       async ({ workspaceBilling, rail, serves }) => {
@@ -786,7 +784,7 @@ describe('UsageLogsTable', () => {
         for (const [name, reader] of Object.entries(readers)) {
           if (name !== serves) expect(reader()).not.toHaveBeenCalled()
         }
-      }
+      },
     )
 
     it('renders the reader page', async () => {
@@ -805,12 +803,12 @@ describe('UsageLogsTable', () => {
 
       expect(screen.queryByText('RailAPI')).not.toBeInTheDocument()
       expect(
-        screen.queryByText('Failed to load activity. Please try again.')
+        screen.queryByText('Failed to load activity. Please try again.'),
       ).not.toBeInTheDocument()
       expect(
         screen.queryByText(
-          'Something went wrong while loading activity. Please refresh and try again.'
-        )
+          'Something went wrong while loading activity. Please refresh and try again.',
+        ),
       ).not.toBeInTheDocument()
     })
 
@@ -827,7 +825,7 @@ describe('UsageLogsTable', () => {
 
       mockBillingReadRail.readEvents.mockResolvedValue({
         status: 'error',
-        code: 'SUPERSEDED'
+        code: 'SUPERSEDED',
       })
       await user.click(screen.getByRole('button', { name: 'Next' }))
 
@@ -836,8 +834,8 @@ describe('UsageLogsTable', () => {
       })
       expect(
         screen.queryByText(
-          'Something went wrong while loading activity. Please refresh and try again.'
-        )
+          'Something went wrong while loading activity. Please refresh and try again.',
+        ),
       ).not.toBeInTheDocument()
     })
 
@@ -853,7 +851,7 @@ describe('UsageLogsTable', () => {
 
       mockBillingReadRail.readEvents.mockResolvedValue({
         status: 'ok',
-        value: { events: [], page: 1, limit: 7, total: 0, totalPages: 0 }
+        value: { events: [], page: 1, limit: 7, total: 0, totalPages: 0 },
       })
       workspaceIdentity.activeWorkspaceId = 'ws-2'
 
@@ -870,8 +868,8 @@ describe('UsageLogsTable', () => {
       await waitFor(() => {
         expect(
           screen.getByText(
-            'Something went wrong while loading activity. Please refresh and try again.'
-          )
+            'Something went wrong while loading activity. Please refresh and try again.',
+          ),
         ).toBeInTheDocument()
       })
     })
@@ -879,13 +877,13 @@ describe('UsageLogsTable', () => {
     it('runs top-up completion telemetry off the reader page', async () => {
       onTheRail()
       mockPendingTopup.consumeCompletedTopup.mockReturnValue({
-        startedAtMs: Date.now()
+        startedAtMs: Date.now(),
       })
 
       await renderLoaded()
 
       expect(mockPendingTopup.consumeCompletedTopup).toHaveBeenCalledWith(
-        railResponse.events
+        railResponse.events,
       )
       expect(useTelemetry()?.trackApiCreditTopupSucceeded).toHaveBeenCalled()
     })

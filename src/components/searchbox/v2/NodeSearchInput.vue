@@ -53,17 +53,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 import {
   TagsInputInput,
   TagsInputItem,
   TagsInputItemDelete,
-  TagsInputRoot
+  TagsInputRoot,
 } from 'reka-ui'
+import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ComfyNodeDefImpl } from '@/core/graph/nodeDef/ComfyNodeDefImpl'
-import type { OptionFilterWithValue } from '@/utils/rankedSearch'
+import type { OptionFilterWithValue } from '@/platform/searchRanking/rankedSearch'
 import { getLinkTypeColor } from '@/utils/litegraphUtil'
 
 const { filters } = defineProps<{

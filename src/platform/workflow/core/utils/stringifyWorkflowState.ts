@@ -13,7 +13,7 @@ const reportedSites = new Set<string>()
  */
 export function stringifyWorkflowState(
   state: unknown,
-  site: string
+  site: string,
 ): string | undefined {
   try {
     return JSON.stringify(state)
@@ -24,7 +24,7 @@ export function stringifyWorkflowState(
         surface: 'graph',
         errorType: 'failure_serializing_workflow_state',
         tags: { site, outcome: 'skipped' },
-        context: { site }
+        context: { site },
       })
     }
     return undefined
@@ -34,7 +34,7 @@ export function stringifyWorkflowState(
 /** Deep-copies a serialized workflow through JSON; `undefined` when it cannot. */
 export function cloneWorkflowState(
   state: ComfyWorkflowJSON,
-  site: string
+  site: string,
 ): ComfyWorkflowJSON | undefined {
   const json = stringifyWorkflowState(state, site)
   return json === undefined

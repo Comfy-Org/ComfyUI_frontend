@@ -1,14 +1,15 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
+
 import type {
   ActivePathPointer,
-  DraftPayloadV2
+  DraftPayloadV2,
 } from '@/platform/workflow/persistence/base/draftTypes'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 export const nativeLoraDraftReady = async ({
   path,
   draftKey,
   expected,
-  subject
+  subject,
 }: {
   path: string
   draftKey: string
@@ -30,21 +31,21 @@ export const nativeLoraDraftReady = async ({
         ?.toSorted((a, b) => String(a.id).localeCompare(String(b.id)))
         .map(({ id, widgets_values }) => ({
           id,
-          widgets_values
+          widgets_values,
         })) ?? [],
     subgraphs:
       graph.definitions?.subgraphs
         ?.toSorted((a, b) => String(a.id).localeCompare(String(b.id)))
         .map((definition) => ({
           id: definition.id,
-          widgets: widgetState(definition)
-        })) ?? []
+          widgets: widgetState(definition),
+        })) ?? [],
   })
 
   try {
     const clientId = window.app!.api.clientId ?? window.app!.api.initialClientId
     const pointer: ActivePathPointer | null = JSON.parse(
-      sessionStorage.getItem(`Comfy.Workflow.ActivePath:${clientId}`)!
+      sessionStorage.getItem(`Comfy.Workflow.ActivePath:${clientId}`)!,
     )
     if (pointer?.path !== path) return false
     const draftScope =
@@ -77,7 +78,7 @@ export const nativeLoraDraftReady = async ({
     }
     const payload: DraftPayloadV2 | null =
       JSON.parse(
-        localStorage.getItem(`Comfy.Workflow.Draft.v2:${draftId}`) ?? 'null'
+        localStorage.getItem(`Comfy.Workflow.Draft.v2:${draftId}`) ?? 'null',
       ) ?? (await readIndexedDb())
     if (typeof payload?.data !== 'string') return false
     const persisted: ComfyWorkflowJSON | null = JSON.parse(payload.data)

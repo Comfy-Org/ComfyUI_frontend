@@ -67,7 +67,7 @@
           $t(
             showAllSuggestions
               ? 'comfyHubPublish.showLessTags'
-              : 'comfyHubPublish.showMoreTags'
+              : 'comfyHubPublish.showMoreTags',
           )
         }}
       </Button>
@@ -79,14 +79,15 @@
 import Button from '@comfyorg/design-system/button/Button'
 import Input from '@comfyorg/design-system/input/Input'
 import TagsInput from '@comfyorg/design-system/tags-input/TagsInput'
-import TagEditor from '@/components/common/TagEditor.vue'
 import TagsInputItem from '@comfyorg/design-system/tags-input/TagsInputItem'
 import TagsInputItemText from '@comfyorg/design-system/tags-input/TagsInputItemText'
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import { vAutoAnimate } from '@formkit/auto-animate/vue'
+import { computed, onMounted, ref } from 'vue'
+
+import TagEditor from '@/components/common/TagEditor.vue'
 import { COMFY_HUB_TAG_OPTIONS } from '@/platform/workflow/sharing/constants/comfyHubTags'
 import { useComfyHubService } from '@/platform/workflow/sharing/services/comfyHubService'
-import { computed, onMounted, ref } from 'vue'
-import { vAutoAnimate } from '@formkit/auto-animate/vue'
 
 const { tags } = defineProps<{
   name: string
@@ -116,23 +117,23 @@ onMounted(async () => {
 })
 
 const availableSuggestions = computed(() =>
-  tagOptions.value.filter((tag) => !tags.includes(tag))
+  tagOptions.value.filter((tag) => !tags.includes(tag)),
 )
 
 const displayedSuggestions = computed(() =>
   showAllSuggestions.value
     ? availableSuggestions.value
-    : availableSuggestions.value.slice(0, INITIAL_TAG_SUGGESTION_COUNT)
+    : availableSuggestions.value.slice(0, INITIAL_TAG_SUGGESTION_COUNT),
 )
 
 const hasHiddenSuggestions = computed(
   () =>
     !showAllSuggestions.value &&
-    availableSuggestions.value.length > INITIAL_TAG_SUGGESTION_COUNT
+    availableSuggestions.value.length > INITIAL_TAG_SUGGESTION_COUNT,
 )
 
 const shouldShowSuggestionToggle = computed(
-  () => showAllSuggestions.value || hasHiddenSuggestions.value
+  () => showAllSuggestions.value || hasHiddenSuggestions.value,
 )
 
 function addTag(tag: string) {

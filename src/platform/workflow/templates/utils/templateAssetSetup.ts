@@ -1,10 +1,11 @@
 import type { ComfyTemplateInputAsset } from '@comfyorg/comfyui-desktop-bridge-types'
+
 import { useSettingStore } from '@/platform/settings/settingStore'
 import type { PreparedWorkflowTemplate } from '@/platform/workflow/templates/composables/useTemplateWorkflows'
 import { getTemplateInputPlan } from '@/platform/workflow/templates/services/templateInputService'
 import {
   getPendingTemplateSampleInputs,
-  resolveTemplateInputAssets
+  resolveTemplateInputAssets,
 } from '@/platform/workflow/templates/utils/templateInputAssets'
 import type { ResolvedTemplateModelAvailability } from '@/platform/workflow/templates/utils/templateModelAvailability'
 import { isLocalDesktopHost, isSelfHostedBrowser } from '@/utils/envUtil'
@@ -17,7 +18,7 @@ export function offersTemplateAssetChoice(): boolean {
 /** The sample input files a prepared template would still fetch. */
 export function getPreparedSampleInputs(
   prepared: PreparedWorkflowTemplate,
-  inputAssets: readonly ComfyTemplateInputAsset[] = []
+  inputAssets: readonly ComfyTemplateInputAsset[] = [],
 ): string[] {
   const { data, sourceModule } = prepared
   const inputs = data.template?.io?.inputs
@@ -28,15 +29,15 @@ export function getPreparedSampleInputs(
     getPendingTemplateSampleInputs(inputs, inputAssets),
     {
       restoreNamed: useSettingStore().get('Comfy.Workflow.NamedValuesRestore'),
-      inputUrls: data.template?.inputUrls
-    }
+      inputUrls: data.template?.inputUrls,
+    },
   )
   return [...files.keys()]
 }
 
 /** The input assets of a prepared template; only default templates have them. */
 export function resolvePreparedInputAssets(
-  prepared: PreparedWorkflowTemplate
+  prepared: PreparedWorkflowTemplate,
 ): Promise<readonly ComfyTemplateInputAsset[]> {
   return prepared.sourceModule === 'default'
     ? resolveTemplateInputAssets(prepared.id, () => window.__comfyDesktop2)
@@ -47,7 +48,7 @@ export function resolvePreparedInputAssets(
 export function needsTemplateAssetSetup(
   prepared: PreparedWorkflowTemplate,
   availability: readonly Pick<ResolvedTemplateModelAvailability, 'status'>[],
-  inputAssets: readonly ComfyTemplateInputAsset[]
+  inputAssets: readonly ComfyTemplateInputAsset[],
 ): boolean {
   return (
     availability.some(({ status }) => status === 'missing') ||

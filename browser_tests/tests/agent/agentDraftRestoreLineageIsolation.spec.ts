@@ -1,14 +1,9 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
-
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import {
   readAgentDraftLineage,
-  seedAgentDraftLineage
+  seedAgentDraftLineage,
 } from '@e2e/fixtures/agentDraftRestoreFixture'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
@@ -16,10 +11,12 @@ import {
   bootAgentApp,
   loadIntoBootWorkflow,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const WORKFLOW_ID = 'd36d561e-c1d0-4c16-83ff-45c2b1be57f1'
 const THREAD_ID = '454616e3-17ce-42dd-973a-10c185b562eb'
@@ -47,14 +44,14 @@ const RESTORED_GRAPH: ComfyWorkflowJSON = {
       inputs: [],
       outputs: [],
       properties: {},
-      widgets_values: ['belongs to the retired lineage']
-    }
+      widgets_values: ['belongs to the retired lineage'],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 test.describe(
@@ -66,13 +63,13 @@ test.describe(
     async function restoreAndSubscribe(
       page: Page,
       hostLineageSeq: number,
-      restoredLineage: { workflowId: string; lineageSeq: number }
+      restoredLineage: { workflowId: string; lineageSeq: number },
     ) {
       const host = new HostDoc(
         WORKFLOW_ID,
         EMPTY_HOST_SEED,
         EMPTY_CATALOG,
-        hostLineageSeq
+        hostLineageSeq,
       )
       const hostSocket = new AgentFollowerHostSocket(page, WORKFLOW_ID, host)
       await hostSocket.install()
@@ -80,7 +77,7 @@ test.describe(
         settings: {
           'Comfy.VueNodes.Enabled': true,
           'Comfy.Graph.CanvasInfo': false,
-          'Comfy.Workflow.Persist': true
+          'Comfy.Workflow.Persist': true,
         },
         beforeNavigate: async (page) => {
           await mockAgentTurnApi(
@@ -88,17 +85,17 @@ test.describe(
             {
               message_id: MESSAGE_ID,
               thread_id: THREAD_ID,
-              workflow_id: WORKFLOW_ID
+              workflow_id: WORKFLOW_ID,
             },
             () =>
               seedAgentDraftLineage(
                 page,
                 restoredLineage.workflowId,
-                restoredLineage.lineageSeq
-              )
+                restoredLineage.lineageSeq,
+              ),
           )
           await mockWorkflowPersistence(page, WORKFLOW_ID)
-        }
+        },
       })
       await loadIntoBootWorkflow(page, RESTORED_GRAPH)
 
@@ -113,32 +110,32 @@ test.describe(
     }
 
     test('replaces a restored canvas when the host reports another lineage', async ({
-      page
+      page,
     }) => {
       const { hostSocket, nodes } = await restoreAndSubscribe(
         page,
         CURRENT_LINEAGE,
-        { workflowId: WORKFLOW_ID, lineageSeq: RESTORED_LINEAGE }
+        { workflowId: WORKFLOW_ID, lineageSeq: RESTORED_LINEAGE },
       )
       expect(
         hostSocket
           .clientDocFrames()
-          .find((frame) => frame.type === 'doc_subscribe')?.knownLineageSeq
+          .find((frame) => frame.type === 'doc_subscribe')?.knownLineageSeq,
       ).toBe(RESTORED_LINEAGE)
       await expect(nodes.getNodeLocator(String(STALE_NODE_ID))).toHaveCount(0)
     })
 
     test('records the pre-tracking lineage an accepted ack omits', async ({
-      page
+      page,
     }) => {
       await restoreAndSubscribe(page, PRE_TRACKING_LINEAGE, {
         workflowId: 'retired-workflow',
-        lineageSeq: RESTORED_LINEAGE
+        lineageSeq: RESTORED_LINEAGE,
       })
 
       await expect
         .poll(() => readAgentDraftLineage(page))
         .toEqual({ workflowId: WORKFLOW_ID, lineageSeq: PRE_TRACKING_LINEAGE })
     })
-  }
+  },
 )

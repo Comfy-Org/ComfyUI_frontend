@@ -1,9 +1,8 @@
+import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
+import { test } from '@e2e/tests/agent/agentCreditsExhaustionLifecycleMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { test } from '@e2e/tests/agent/agentCreditsExhaustionLifecycleMocks'
-import { expectElementScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
 test.describe(
   'Agent standing credits-exhaustion lifecycle',
@@ -11,36 +10,36 @@ test.describe(
   () => {
     test.use({
       connectWebSocketToServer: false,
-      initialFeatureFlags: { enable_telemetry: true }
+      initialFeatureFlags: { enable_telemetry: true },
     })
 
     test('refreshes, survives remount, recovers, re-arms, and warns when the Agent grant runs out', async ({
       agentBilling,
       agentPanel,
       creditsLifecycle,
-      hostTelemetryWithoutBuildStamp
+      hostTelemetryWithoutBuildStamp,
     }) => {
       const paywall = agentPanel.creditsExhaustedPaywall
       const sendButton = agentPanel.sendButton
       const notice = agentPanel.creditTransitionNotice
       const noticeEvents = () =>
         hostTelemetryWithoutBuildStamp.filter(
-          ({ event }) => event === 'app:agent_credit_transition_notice'
+          ({ event }) => event === 'app:agent_credit_transition_notice',
         )
 
       await agentPanel.open()
 
       await test.step('show exhaustion after a successful turn', async () => {
         await creditsLifecycle.completeTurn('Build a red fox workflow', {
-          fundingState: 'exhausted'
+          fundingState: 'exhausted',
         })
         await expect(sendButton).toBeVisible()
         await expect(paywall).toBeVisible()
         await expect(paywall).toContainText(
-          enMessages.agent.paywall.body.subscribed
+          enMessages.agent.paywall.body.subscribed,
         )
         await expect(
-          agentPanel.root.getByTestId('user-message-bubble')
+          agentPanel.root.getByTestId('user-message-bubble'),
         ).toHaveText(['Build a red fox workflow'])
       })
 
@@ -54,12 +53,12 @@ test.describe(
         const heldRefresh = agentBilling.holdNextFundedRefresh()
         const completedTurn = creditsLifecycle.completeTurn(
           'Make the lighting warmer',
-          { fundingState: 'funded' }
+          { fundingState: 'funded' },
         )
         await heldRefresh.entered
         agentBilling.failSubsequentRefreshes()
         await expect(
-          agentPanel.root.getByTestId('user-message-bubble')
+          agentPanel.root.getByTestId('user-message-bubble'),
         ).toHaveText(['Build a red fox workflow', 'Make the lighting warmer'])
         await agentPanel.close()
         heldRefresh.release()
@@ -72,56 +71,56 @@ test.describe(
 
       await test.step('re-arm exhaustion after another successful turn', async () => {
         await creditsLifecycle.completeTurn('Add shallow depth of field', {
-          fundingState: 'exhausted'
+          fundingState: 'exhausted',
         })
         await expect(sendButton).toBeVisible()
         await expect(paywall).toBeVisible()
         await expect(
-          agentPanel.root.getByTestId('user-message-bubble')
+          agentPanel.root.getByTestId('user-message-bubble'),
         ).toHaveText([
           'Build a red fox workflow',
           'Make the lighting warmer',
-          'Add shallow depth of field'
+          'Add shallow depth of field',
         ])
       })
 
       await test.step('recover again and preserve the conversation', async () => {
         await creditsLifecycle.completeTurn('Finish the workflow', {
-          fundingState: 'funded'
+          fundingState: 'funded',
         })
         await expect(sendButton).toBeVisible()
         await expect(paywall).toHaveCount(0)
         await expect(
-          agentPanel.root.getByTestId('user-message-bubble')
+          agentPanel.root.getByTestId('user-message-bubble'),
         ).toHaveText([
           'Build a red fox workflow',
           'Make the lighting warmer',
           'Add shallow depth of field',
-          'Finish the workflow'
+          'Finish the workflow',
         ])
       })
 
       await test.step('warn once the Agent grant alone runs out', async () => {
         await creditsLifecycle.completeTurn('Render a final preview', {
-          fundingState: 'scopedExhausted'
+          fundingState: 'scopedExhausted',
         })
         await expect(notice).toContainText(
-          enMessages.agent.creditTransitionNotice
+          enMessages.agent.creditTransitionNotice,
         )
         await expect(paywall).toHaveCount(0)
         await expectElementScreenshot(
           notice,
-          'agent-credit-transition-notice.png'
+          'agent-credit-transition-notice.png',
         )
         await expectElementScreenshot(
           agentPanel.composerStack,
-          'agent-credit-transition-composer-stack.png'
+          'agent-credit-transition-composer-stack.png',
         )
         await expect.poll(noticeEvents).toEqual([
           {
             event: 'app:agent_credit_transition_notice',
-            properties: { action: 'shown' }
-          }
+            properties: { action: 'shown' },
+          },
         ])
       })
 
@@ -134,14 +133,14 @@ test.describe(
         await expect.poll(noticeEvents).toEqual([
           {
             event: 'app:agent_credit_transition_notice',
-            properties: { action: 'shown' }
+            properties: { action: 'shown' },
           },
           {
             event: 'app:agent_credit_transition_notice',
-            properties: { action: 'dismissed' }
-          }
+            properties: { action: 'dismissed' },
+          },
         ])
       })
     })
-  }
+  },
 )

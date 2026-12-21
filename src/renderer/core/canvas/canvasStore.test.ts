@@ -1,5 +1,5 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { nextTick, watch } from 'vue'
 import {
   assert,
   beforeEach,
@@ -7,27 +7,27 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
+import { nextTick, watch } from 'vue'
 
+import { useSelectionStore } from '@/core/selection/selectionStore'
 import { LGraphGroup } from '@/lib/litegraph/src/LGraphGroup'
 import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { viewedRootGraph } from '@/platform/workflow/management/viewedRootGraph'
+import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
 import { app } from '@/scripts/app'
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import {
   createMockCanvasRenderingContext2D,
-  createTestCanvas
+  createTestCanvas,
 } from '@/utils/__tests__/canvasTestUtils'
 
 function createMockCanvas(readOnly = false): LGraphCanvas {
   return fromPartial<LGraphCanvas>({
     read_only: readOnly,
-    canvas: document.createElement('canvas')
+    canvas: document.createElement('canvas'),
   })
 }
 
@@ -82,12 +82,12 @@ describe('useCanvasStore', () => {
           | ((scale: number, offset: [number, number]) => void)
           | undefined,
         element: document.createElement('canvas'),
-        changeScale: vi.fn()
+        changeScale: vi.fn(),
       }
       return fromPartial<LGraphCanvas>({
         ds,
         setDirty: vi.fn(),
-        canvas: document.createElement('canvas')
+        canvas: document.createElement('canvas'),
       })
     }
 
@@ -169,7 +169,7 @@ describe('useCanvasStore', () => {
       const selectionStore = useSelectionStore()
       const canvas = createTestCanvas(
         graph,
-        createMockCanvasRenderingContext2D()
+        createMockCanvasRenderingContext2D(),
       )
       document.body.append(canvas.canvas)
       onTestFinished(() => {
@@ -194,7 +194,7 @@ describe('useCanvasStore', () => {
 
       expect(
         stillSelectedInOnRemoved,
-        'selectedItems must not contain the node when onRemoved fires'
+        'selectedItems must not contain the node when onRemoved fires',
       ).toBe(false)
       expect(store.selectedItems).toEqual([])
       const replacement = graph.getNodeById(node.id)
@@ -223,7 +223,7 @@ describe('useCanvasStore', () => {
       () => store.selectedItems,
       (items) =>
         selections.push(items.filter((item) => item instanceof LGraphNode)),
-      { flush: 'sync' }
+      { flush: 'sync' },
     )
     onTestFinished(stop)
     const node = new LGraphNode('selected')
@@ -242,7 +242,7 @@ describe('useCanvasStore', () => {
       const fakeCanvas = {
         canvas: document.createElement('canvas'),
         graph,
-        selectedItems: new Set()
+        selectedItems: new Set(),
       }
       store.canvas = fakeCanvas as unknown as LGraphCanvas
       await nextTick()
@@ -263,13 +263,13 @@ describe('useCanvasStore', () => {
     graph.add(group)
     store.canvas = fromPartial<LGraphCanvas>({
       canvas: document.createElement('canvas'),
-      graph
+      graph,
     })
     await nextTick()
 
     useSelectionStore().apply(graphScopeOf(graph), {
       type: 'selection.replace',
-      keys: [selectableKeyOf(group), selectableKeyOf(node)]
+      keys: [selectableKeyOf(group), selectableKeyOf(node)],
     })
 
     expect(store.selectedItems).toEqual([group, node])
@@ -296,16 +296,16 @@ describe('useCanvasStore', () => {
 
       mockCanvas.canvas.dispatchEvent(
         new CustomEvent('litegraph:read-only-changed', {
-          detail: { readOnly: true }
-        })
+          detail: { readOnly: true },
+        }),
       )
 
       expect(store.isReadOnly).toBe(true)
 
       mockCanvas.canvas.dispatchEvent(
         new CustomEvent('litegraph:read-only-changed', {
-          detail: { readOnly: false }
-        })
+          detail: { readOnly: false },
+        }),
       )
 
       expect(store.isReadOnly).toBe(false)

@@ -1,17 +1,17 @@
 import { resolveNodeDefText, st, t, te } from '@/i18n'
+import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { legacyMenuCompat } from '@/lib/litegraph/src/contextMenuCompat'
 import type {
   IContextMenuOptions,
   IContextMenuValue,
   INodeInputSlot,
-  IWidget
+  IWidget,
 } from '@/lib/litegraph/src/litegraph'
-import { graphMenuHooks } from '@/lib/litegraph/src/canvas/graphMenuHooks'
 import { LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   getCanvasRepairItems,
   getNodeRepairItems,
-  toLitegraphRepairSection
+  toLitegraphRepairSection,
 } from '@/platform/graphRepair/repairMenu'
 import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useNodeReplacement } from '@/platform/workflowErrors/nodeReplacement/useNodeReplacement'
@@ -27,7 +27,7 @@ const translatedItems = new WeakSet<IContextMenuValue>()
 
 export function translateContextMenuItems(
   values: readonly (IContextMenuValue | string | null)[] | undefined,
-  options: IContextMenuOptions
+  options: IContextMenuOptions,
 ) {
   if (!values) return
   for (const value of values) {
@@ -85,11 +85,11 @@ function getCoreReplacementMenuOption(canvas: LGraphCanvas, node: LGraphNode) {
     label: t(
       selected.length > 1
         ? 'nodeReplacement.replaceSelectedWithCoreEquivalents'
-        : 'nodeReplacement.replaceWithCoreEquivalent'
+        : 'nodeReplacement.replaceWithCoreEquivalent',
     ),
     action: () => {
       useNodeReplacement().replaceInstalledNodes(selected)
-    }
+    },
   }
 }
 
@@ -100,8 +100,8 @@ function coreReplacementMenuItems(node: LGraphNode): IContextMenuValue[] {
   return [
     {
       content: replacement.label,
-      callback: markNodeMenuCallback(replacement.action, replacement.id)
-    }
+      callback: markNodeMenuCallback(replacement.action, replacement.id),
+    },
   ]
 }
 
@@ -117,12 +117,12 @@ export const useContextMenuTranslation = () => {
 
   graphMenuHooks.canvasMenuItems = (canvas) => [
     ...useApp().collectCanvasMenuItems(canvas),
-    ...toLitegraphRepairSection(getCanvasRepairItems(canvas))
+    ...toLitegraphRepairSection(getCanvasRepairItems(canvas)),
   ]
   graphMenuHooks.nodeMenuItems = (node) => [
     ...coreReplacementMenuItems(node),
     ...useApp().collectNodeMenuItems(node),
-    ...nodeRepairSection(node)
+    ...nodeRepairSection(node),
   ]
   graphMenuHooks.prepareMenu = (values, options) => {
     if (options.title)
@@ -134,6 +134,6 @@ export const useContextMenuTranslation = () => {
     showGraphMenuItems(
       projectLegacyMenu(withAddNodeSearch(values, options.event), options),
       options.event,
-      options.title
+      options.title,
     )
 }

@@ -12,7 +12,7 @@
             ? 'workspaceSignIn.reloadDetail'
             : desktopLaunch
               ? 'workspaceSignIn.desktopAccountDetail'
-              : 'workspaceSignIn.failedDetail'
+              : 'workspaceSignIn.failedDetail',
         )
       }}
     </Message>
@@ -37,7 +37,7 @@
         t(
           desktopLaunch
             ? 'workspaceSignIn.signInToAnotherAccount'
-            : 'workspaceSignIn.signIn'
+            : 'workspaceSignIn.signIn',
         )
       }}
     </Button>
@@ -45,18 +45,18 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useCloudWebSessionStore } from '@/platform/auth/session/cloudWebSessionStore'
 import {
   isWorkspaceAccountPromotionPending,
   isWorkspaceAccountPromotionStalled,
-  resolveWorkspaceAccountChoice
+  resolveWorkspaceAccountChoice,
 } from '@/platform/auth/session/workspaceSignInHandoff'
 import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
@@ -99,7 +99,7 @@ async function continueWithCloudAccount() {
 async function signIn() {
   await router.replace({
     name: 'cloud-login',
-    query: { ...route.query, switchAccount: 'true' }
+    query: { ...route.query, switchAccount: 'true' },
   })
 }
 </script>

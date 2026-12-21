@@ -15,8 +15,8 @@ type ErrorResponse = components['schemas']['ErrorResponse']
 
 const releaseApiClient = axios.create({
   headers: {
-    'Content-Type': 'application/json'
-  }
+    'Content-Type': 'application/json',
+  },
 })
 
 export const useReleaseService = () => {
@@ -26,7 +26,7 @@ export const useReleaseService = () => {
   const handleApiError = (
     err: unknown,
     context: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ): string => {
     if (!axios.isAxiosError(err))
       return err instanceof Error
@@ -63,7 +63,7 @@ export const useReleaseService = () => {
   const executeApiRequest = async <T>(
     apiCall: () => Promise<AxiosResponse<T>>,
     errorContext: string,
-    routeSpecificErrors?: Record<number, string>
+    routeSpecificErrors?: Record<number, string>,
   ): Promise<T | null> => {
     isLoading.value = true
     error.value = null
@@ -83,13 +83,13 @@ export const useReleaseService = () => {
 
   const getReleases = async (
     params: GetReleasesParams,
-    options: { signal?: AbortSignal; deployEnvironment?: string } = {}
+    options: { signal?: AbortSignal; deployEnvironment?: string } = {},
   ): Promise<ReleaseNote[] | null> => {
     const { signal, deployEnvironment } = options
     const endpoint = '/releases'
     const errorContext = 'Failed to get releases'
     const routeSpecificErrors = {
-      400: 'Invalid project or version parameter'
+      400: 'Invalid project or version parameter',
     }
 
     const apiResponse = await executeApiRequest(
@@ -100,10 +100,10 @@ export const useReleaseService = () => {
           signal,
           headers: deployEnvironment
             ? { 'Comfy-Env': deployEnvironment }
-            : undefined
+            : undefined,
         }),
       errorContext,
-      routeSpecificErrors
+      routeSpecificErrors,
     )
 
     return apiResponse
@@ -112,6 +112,6 @@ export const useReleaseService = () => {
   return {
     isLoading,
     error,
-    getReleases
+    getReleases,
   }
 }

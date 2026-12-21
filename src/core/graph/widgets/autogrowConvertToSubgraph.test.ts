@@ -1,17 +1,17 @@
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import {
   assert,
   beforeEach,
   describe,
   expect,
   onTestFinished,
-  test
+  test,
 } from 'vitest'
 
 import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import type { SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import { enableSubgraphNodeCreation } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useLitegraphService } from '@/services/litegraphService'
 
 const AUTOGROW_NODE_TYPE = 'test/AutogrowThenPlainInputs'
@@ -31,17 +31,17 @@ const autogrowNodeDef: ComfyNodeDefV1 = {
           template: {
             input: { required: { image: ['IMAGE', {}] } },
             prefix: 'image',
-            min: 1
-          }
-        }
+            min: 1,
+          },
+        },
       ],
       mask: ['MASK', {}],
-      strength: ['FLOAT', { default: 1 }]
-    }
+      strength: ['FLOAT', { default: 1 }],
+    },
   },
   output: ['IMAGE'],
   output_name: ['IMAGE'],
-  output_node: false
+  output_node: false,
 }
 
 const SOURCE_OUTPUTS = {
@@ -49,7 +49,7 @@ const SOURCE_OUTPUTS = {
   image_b: 'IMAGE',
   image_c: 'IMAGE',
   mask: 'MASK',
-  value: 'FLOAT'
+  value: 'FLOAT',
 }
 
 class SourceNode extends LGraphNode {
@@ -65,13 +65,13 @@ function connectedInputTypes(node: LGraphNode): Record<string, string> {
     node.inputs.flatMap((input, slot) => {
       const link = node.getInputLink(slot)
       return link ? [[input.name, String(link.type)]] : []
-    })
+    }),
   )
 }
 
 function connectedInputOrigins(
   node: LGraphNode,
-  host?: SubgraphNode
+  host?: SubgraphNode,
 ): Record<string, string> {
   return Object.fromEntries(
     node.inputs.flatMap((input, slot) => {
@@ -85,7 +85,7 @@ function connectedInputOrigins(
       return link && origin
         ? [[input.name, origin.outputs[link.origin_slot].name]]
         : []
-    })
+    }),
   )
 }
 
@@ -94,7 +94,7 @@ const EXPECTED_CONNECTIONS = {
   'images.image1': 'IMAGE',
   'images.image2': 'IMAGE',
   mask: 'MASK',
-  strength: 'FLOAT'
+  strength: 'FLOAT',
 }
 
 const EXPECTED_ORIGINS = {
@@ -102,7 +102,7 @@ const EXPECTED_ORIGINS = {
   'images.image1': 'image_b',
   'images.image2': 'image_c',
   mask: 'mask',
-  strength: 'value'
+  strength: 'value',
 }
 
 describe('Convert to Subgraph with a grown autogrow group (FE-3325)', () => {
@@ -110,7 +110,7 @@ describe('Convert to Subgraph with a grown autogrow group (FE-3325)', () => {
     LiteGraph.registerNodeType(SOURCE_NODE_TYPE, SourceNode)
     await useLitegraphService().registerNodeDef(
       AUTOGROW_NODE_TYPE,
-      autogrowNodeDef
+      autogrowNodeDef,
     )
   })
 
@@ -137,7 +137,7 @@ describe('Convert to Subgraph with a grown autogrow group (FE-3325)', () => {
   function convert(graph: LGraph, items: Set<LGraphNode>) {
     const { subgraph, node: host } = graph.convertToSubgraph(items)
     const inner = subgraph.nodes.find(
-      (node) => node.type === AUTOGROW_NODE_TYPE
+      (node) => node.type === AUTOGROW_NODE_TYPE,
     )
     assert.ok(inner, 'autogrow node inside the subgraph')
     return { inner, host }
@@ -152,7 +152,7 @@ describe('Convert to Subgraph with a grown autogrow group (FE-3325)', () => {
       'images.image2',
       'images.image3',
       'mask',
-      'strength'
+      'strength',
     ])
   })
 
@@ -164,7 +164,7 @@ describe('Convert to Subgraph with a grown autogrow group (FE-3325)', () => {
   test('converts with the autogrow node inside the subgraph when the sources are converted too', () => {
     const { graph, source, node } = buildGraph()
     expect(convert(graph, new Set([source, node])).inner.type).toBe(
-      AUTOGROW_NODE_TYPE
+      AUTOGROW_NODE_TYPE,
     )
   })
 

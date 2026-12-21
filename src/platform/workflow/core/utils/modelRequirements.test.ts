@@ -13,15 +13,15 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
+              directory: 'checkpoints',
             },
             {
               name: 'model_b.safetensors',
               url: 'https://example.com/model_b.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -39,10 +39,10 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -59,20 +59,20 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
+              directory: 'checkpoints',
             },
             {
               name: 'model_b.safetensors',
               url: 'https://example.com/model_b.safetensors',
-              directory: 'checkpoints'
+              directory: 'checkpoints',
             },
             {
               name: 'model_c.ckpt',
               url: 'https://example.com/model_c.ckpt',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -80,7 +80,7 @@ describe('modelRequirements', () => {
       expect(result).toHaveLength(2)
       expect(result!.map((m) => m.name)).toEqual([
         'model_a.safetensors',
-        'model_c.ckpt'
+        'model_c.ckpt',
       ])
     })
 
@@ -93,10 +93,10 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -111,13 +111,13 @@ describe('modelRequirements', () => {
       { name: 'an array of non-records', models: [1, 'x', true] },
       {
         name: 'an array of records missing a name',
-        models: [{ url: 'https://example.com/a.safetensors' }]
-      }
+        models: [{ url: 'https://example.com/a.safetensors' }],
+      },
     ])('returns nothing when properties.models is $name', ({ models }) => {
       const node = {
         type: 'SomeNode',
         widgets_values: ['model_a.safetensors'],
-        properties: { models }
+        properties: { models },
       }
 
       expect(() => getSelectedModelsMetadata(node)).not.toThrow()
@@ -134,27 +134,27 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
+              directory: 'checkpoints',
             },
-            { name: 'model_b.safetensors' }
-          ]
-        }
+            { name: 'model_b.safetensors' },
+          ],
+        },
       }
 
       expect(getSelectedModelsMetadata(node)).toEqual([
         {
           name: 'model_a.safetensors',
           url: 'https://example.com/model_a.safetensors',
-          directory: 'checkpoints'
+          directory: 'checkpoints',
         },
-        { name: 'model_b.safetensors' }
+        { name: 'model_b.safetensors' },
       ])
     })
 
     it.for([
       {
         name: 'a directory but no url',
-        model: { name: 'model_a.safetensors', directory: 'loras' }
+        model: { name: 'model_a.safetensors', directory: 'loras' },
       },
       {
         name: 'a hash but no url',
@@ -162,24 +162,24 @@ describe('modelRequirements', () => {
           name: 'model_a.safetensors',
           directory: 'loras',
           hash: 'abc',
-          hash_type: 'sha256'
-        }
+          hash_type: 'sha256',
+        },
       },
       {
         name: 'a relative url',
         model: {
           name: 'model_a.safetensors',
           directory: 'loras',
-          url: '/models/loras/model_a.safetensors'
-        }
-      }
+          url: '/models/loras/model_a.safetensors',
+        },
+      },
     ])('keeps an entry carrying $name', ({ model }) => {
       expect(
         getSelectedModelsMetadata({
           type: 'SomeNode',
           widgets_values: ['model_a.safetensors'],
-          properties: { models: [model] }
-        })
+          properties: { models: [model] },
+        }),
       ).toEqual([model])
     })
 
@@ -192,10 +192,10 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -207,7 +207,7 @@ describe('modelRequirements', () => {
     it('should return undefined for nodes without model metadata', () => {
       const node = {
         type: 'SomeNode',
-        widgets_values: ['model_a.safetensors']
+        widgets_values: ['model_a.safetensors'],
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -223,10 +223,10 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -243,10 +243,10 @@ describe('modelRequirements', () => {
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -259,8 +259,8 @@ describe('modelRequirements', () => {
         type: 'SomeNode',
         widgets_values: ['model_a.safetensors'],
         properties: {
-          models: []
-        }
+          models: [],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -273,22 +273,22 @@ describe('modelRequirements', () => {
         type: 'SomeNode',
         widgets_values: {
           ckpt_name: 'model_a.safetensors',
-          seed: 42
+          seed: 42,
         },
         properties: {
           models: [
             {
               name: 'model_a.safetensors',
               url: 'https://example.com/model_a.safetensors',
-              directory: 'checkpoints'
+              directory: 'checkpoints',
             },
             {
               name: 'model_b.safetensors',
               url: 'https://example.com/model_b.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)
@@ -306,15 +306,15 @@ describe('modelRequirements', () => {
             {
               name: 'current_model.safetensors',
               url: 'https://example.com/current_model.safetensors',
-              directory: 'checkpoints'
+              directory: 'checkpoints',
             },
             {
               name: 'old_model.safetensors',
               url: 'https://example.com/old_model.safetensors',
-              directory: 'checkpoints'
-            }
-          ]
-        }
+              directory: 'checkpoints',
+            },
+          ],
+        },
       }
 
       const result = getSelectedModelsMetadata(node)

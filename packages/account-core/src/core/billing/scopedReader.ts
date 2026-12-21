@@ -13,19 +13,19 @@
 import type {
   BillingRequest,
   BillingResult,
-  BillingTransport
+  BillingTransport,
 } from './billingContracts'
 import type {
   BillingScope,
   BillingScopeContext,
-  BillingScopeSource
+  BillingScopeSource,
 } from './billingScope'
 import { createBillingScopeTracker } from './billingScope'
 import type { ParsedBillingBody, ValidatedBillingResponse } from './sharedRead'
 import {
   matchesScopedRead,
   readValidatedBillingResponse,
-  releaseOnAbort
+  releaseOnAbort,
 } from './sharedRead'
 
 /** The options every reader's `read` accepts. */
@@ -41,7 +41,7 @@ export interface ScopedReadOptions {
 export interface ScopedReaderDefinition<
   TData,
   TSnapshot,
-  TOptions extends ScopedReadOptions
+  TOptions extends ScopedReadOptions,
 > {
   readonly transport: BillingTransport
   /** Where the core learns which user, workspace, and role it runs as. */
@@ -60,7 +60,7 @@ export interface ScopedReaderDefinition<
    */
   readonly project: (
     response: ValidatedBillingResponse<TData>,
-    scope: BillingScope
+    scope: BillingScope,
   ) => BillingResult<TSnapshot>
   /** The request budget, for a read that bounds itself or lets its caller. */
   readonly timeoutMs?: (options: TOptions | undefined) => number | undefined
@@ -71,7 +71,7 @@ export interface ScopedReaderDefinition<
   readonly cached?: (
     snapshot: TSnapshot | undefined,
     scope: BillingScope,
-    options: TOptions | undefined
+    options: TOptions | undefined,
   ) => TSnapshot | undefined
   /**
    * What to publish once the read settles in scope, given whether the host
@@ -80,7 +80,7 @@ export interface ScopedReaderDefinition<
    */
   readonly publish?: (
     value: TSnapshot,
-    fenced: boolean
+    fenced: boolean,
   ) => TSnapshot | undefined
 }
 
@@ -125,9 +125,9 @@ function publishAsRead<TSnapshot>(value: TSnapshot): TSnapshot {
 export function createScopedReader<
   TData,
   TSnapshot,
-  TOptions extends ScopedReadOptions
+  TOptions extends ScopedReadOptions,
 >(
-  definition: ScopedReaderDefinition<TData, TSnapshot, TOptions>
+  definition: ScopedReaderDefinition<TData, TSnapshot, TOptions>,
 ): ScopedReader<TSnapshot, TOptions> {
   const {
     transport,
@@ -137,7 +137,7 @@ export function createScopedReader<
     project,
     timeoutMs,
     cached,
-    publish = publishAsRead
+    publish = publishAsRead,
   } = definition
 
   const resolveRoute: (options: TOptions | undefined) => string =
@@ -155,18 +155,18 @@ export function createScopedReader<
   async function request(
     scope: BillingScope,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const budget = timeoutMs?.(options)
     const billingRequest: BillingRequest = {
       method: 'GET',
       route: resolvedRoute,
-      ...(budget === undefined ? {} : { timeoutMs: budget })
+      ...(budget === undefined ? {} : { timeoutMs: budget }),
     }
     const response = await readValidatedBillingResponse(
       transport,
       billingRequest,
-      parse
+      parse,
     )
     if (response.status === 'error') return response
 
@@ -175,7 +175,7 @@ export function createScopedReader<
 
   function publishSettled(
     value: TSnapshot,
-    pending: PendingRead
+    pending: PendingRead,
   ): BillingResult<TSnapshot> {
     const published = publish(value, pending.fenced)
     if (published !== undefined && !overruled(pending)) {
@@ -189,7 +189,7 @@ export function createScopedReader<
     context: BillingScopeContext,
     pending: PendingRead,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const result = await request(context.scope, options, resolvedRoute)
     if (lifetime.disposed || !scopeTracker.isCurrent(context)) {
@@ -213,7 +213,7 @@ export function createScopedReader<
 
   function inFlightFor(
     context: BillingScopeContext,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): InFlightRead<TSnapshot> | undefined {
     return matchesScopedRead(inFlight, context) &&
       inFlight.route === resolvedRoute
@@ -224,7 +224,7 @@ export function createScopedReader<
   function retire(
     context: BillingScopeContext,
     resolvedRoute: string,
-    successor: PendingRead
+    successor: PendingRead,
   ): void {
     for (const attempt of unsettled) {
       if (
@@ -239,7 +239,7 @@ export function createScopedReader<
   function join(
     context: BillingScopeContext,
     resolvedRoute: string,
-    forceRefresh: boolean
+    forceRefresh: boolean,
   ): Promise<BillingResult<TSnapshot>> | undefined {
     if (forceRefresh) return undefined
     const previous = inFlightFor(context, resolvedRoute)
@@ -251,19 +251,19 @@ export function createScopedReader<
   function issue(
     context: BillingScopeContext,
     options: TOptions | undefined,
-    resolvedRoute: string
+    resolvedRoute: string,
   ): Promise<BillingResult<TSnapshot>> {
     const pending: PendingRead = {
       fenced: false,
       decided: false,
-      successors: []
+      successors: [],
     }
     retire(context, resolvedRoute, pending)
     const attempt: InFlightRead<TSnapshot> = {
       context,
       route: resolvedRoute,
       promise: settle(context, pending, options, resolvedRoute),
-      pending
+      pending,
     }
 
     inFlight = attempt
@@ -311,6 +311,6 @@ export function createScopedReader<
       snapshot = undefined
       inFlight = undefined
       scopeTracker.dispose()
-    }
+    },
   }
 }

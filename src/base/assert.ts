@@ -2,7 +2,7 @@ export const ASSERTION_FAILURE_PREFIX = '[Assertion failed]: '
 
 type AssertReporter = (
   message: string,
-  context?: Record<string, unknown>
+  context?: Record<string, unknown>,
 ) => void
 
 let reporter: AssertReporter | null = null
@@ -15,7 +15,7 @@ let reporterForwardsToRum = false
  */
 export function setAssertReporter(
   fn: AssertReporter | null,
-  options: { forwardsToRum?: boolean } = {}
+  options: { forwardsToRum?: boolean } = {},
 ): void {
   reporter = fn
   reporterForwardsToRum = fn !== null && options.forwardsToRum === true
@@ -39,7 +39,7 @@ export function hasRumAssertReporter(): boolean {
 export function assert(
   condition: unknown,
   message: string,
-  context?: Record<string, unknown>
+  context?: Record<string, unknown>,
 ): asserts condition {
   if (condition) return
 

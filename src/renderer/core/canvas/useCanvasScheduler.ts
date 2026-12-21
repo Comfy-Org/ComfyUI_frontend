@@ -1,7 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { createSharedComposable } from '@vueuse/core'
 
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 interface CanvasOperationBase {
   element?: HTMLCanvasElement
@@ -41,7 +41,7 @@ export function createCanvasScheduler(): CanvasScheduler {
     if (operation.isCurrent?.() === false) return true
     const { element } = operation
     return Boolean(
-      element && element !== canvasStore.canvas?.canvas && !element.isConnected
+      element && element !== canvasStore.canvas?.canvas && !element.isConnected,
     )
   }
 
@@ -51,7 +51,7 @@ export function createCanvasScheduler(): CanvasScheduler {
     } catch (error) {
       reportError(error, {
         errorType: 'canvas_scheduled_operation_failed',
-        surface: 'graph'
+        surface: 'graph',
       })
     }
   }

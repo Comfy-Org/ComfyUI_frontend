@@ -10,7 +10,7 @@ import { useAgentWorkflowChatFollow } from './useAgentWorkflowChatFollow'
 function chat(
   id: string,
   workflowId: string | undefined,
-  lastActivityAt: number
+  lastActivityAt: number,
 ): ChatSession {
   return {
     id,
@@ -18,22 +18,22 @@ function chat(
     titleSource: 'server',
     updatedAt: lastActivityAt,
     lastActivityAt,
-    workflowId
+    workflowId,
   }
 }
 
 function createHarness(
-  overrides: Partial<Parameters<typeof useAgentWorkflowChatFollow>[0]> = {}
+  overrides: Partial<Parameters<typeof useAgentWorkflowChatFollow>[0]> = {},
 ) {
   const workflowA = createMockLoadedWorkflow({
     path: 'workflows/alpha.json',
     filename: 'alpha',
-    isTemporary: false
+    isTemporary: false,
   })
   const workflowB = createMockLoadedWorkflow({
     path: 'workflows/beta.json',
     filename: 'beta',
-    isTemporary: false
+    isTemporary: false,
   })
   let active = workflowA
   let target: typeof workflowA | null = workflowA
@@ -57,10 +57,10 @@ function createHarness(
     return true
   })
   const refreshCloudWorkflowListing = vi.fn(
-    async (): Promise<CloudWorkflowRefreshOutcome> => 'complete'
+    async (): Promise<CloudWorkflowRefreshOutcome> => 'complete',
   )
   const refreshHistory = vi.fn(
-    async (): Promise<ThreadListing['status'] | 'superseded'> => 'complete'
+    async (): Promise<ThreadListing['status'] | 'superseded'> => 'complete',
   )
   const trackThreadStarted = vi.fn()
   const trackChatOpenFailed = vi.fn()
@@ -88,7 +88,7 @@ function createHarness(
     restoreThreadWorkflow: () => true,
     adoptWorkflowTarget,
     adoptRestoredWorkflowTab,
-    ...overrides
+    ...overrides,
   })
 
   return {
@@ -122,7 +122,7 @@ function createHarness(
     setEngaged: (next: boolean) => {
       engaged = next
       follow.userEngagementChanged(next)
-    }
+    },
   }
 }
 
@@ -130,11 +130,11 @@ describe('useAgentWorkflowChatFollow', () => {
   it('T1-03: settles an unsaved tab without a binding immediately without entering a loading state', async () => {
     const unsaved = createMockLoadedWorkflow({
       path: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     const seenLandings: unknown[] = []
     const h = createHarness({
-      cloudIdFor: () => undefined
+      cloudIdFor: () => undefined,
     })
     h.setActive(unsaved)
 
@@ -156,7 +156,7 @@ describe('useAgentWorkflowChatFollow', () => {
       () =>
         new Promise((resolve) => {
           resolveHistory = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -166,7 +166,7 @@ describe('useAgentWorkflowChatFollow', () => {
     expect(h.getThreadId()).toBeNull()
     expect(h.follow.landing.value).toEqual({
       workflowName: 'beta',
-      status: 'loading'
+      status: 'loading',
     })
 
     await vi.waitFor(() => expect(resolveHistory).toBeTypeOf('function'))
@@ -175,7 +175,7 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(h.follow.landing.value).toEqual({
       workflowName: 'beta',
-      status: 'failed'
+      status: 'failed',
     })
     expect(h.getThreadId()).toBeNull()
   })
@@ -184,14 +184,14 @@ describe('useAgentWorkflowChatFollow', () => {
     const h = createHarness()
     h.chats.set('wf-b', [
       chat('th-newest', 'wf-b', 200),
-      chat('th-older', 'wf-b', 100)
+      chat('th-older', 'wf-b', 100),
     ])
     let resolveBg!: (status: ThreadListing['status']) => void
     h.refreshHistory.mockImplementation(
       () =>
         new Promise((resolve) => {
           resolveBg = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -201,14 +201,14 @@ describe('useAgentWorkflowChatFollow', () => {
     expect(h.loadThread).toHaveBeenCalledWith(
       'th-newest',
       expect.any(Function),
-      { keepOpenChatUntilLoaded: true }
+      { keepOpenChatUntilLoaded: true },
     )
     expect(h.trackThreadStarted).toHaveBeenCalledOnce()
 
     h.chats.set('wf-b', [
       chat('th-arrived-later', 'wf-b', 300),
       chat('th-newest', 'wf-b', 200),
-      chat('th-older', 'wf-b', 100)
+      chat('th-older', 'wf-b', 100),
     ])
     resolveBg('complete')
     await Promise.resolve()
@@ -220,11 +220,11 @@ describe('useAgentWorkflowChatFollow', () => {
   it('T1-05: opens the bound chat of an unsaved tab that owns one', async () => {
     const unsaved = createMockLoadedWorkflow({
       path: 'Unsaved Workflow.json',
-      isTemporary: true
+      isTemporary: true,
     })
     const h = createHarness({
       cloudIdFor: (workflow) =>
-        workflow.path === unsaved.path ? 'wf-temp' : 'wf-a'
+        workflow.path === unsaved.path ? 'wf-temp' : 'wf-a',
     })
     h.chats.set('wf-temp', [chat('th-temp', 'wf-temp', 100)])
     h.setActive(unsaved)
@@ -232,7 +232,7 @@ describe('useAgentWorkflowChatFollow', () => {
     await h.follow.followTab(unsaved)
 
     expect(h.loadThread).toHaveBeenCalledWith('th-temp', expect.any(Function), {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
     expect(h.getThreadId()).toBe('th-temp')
   })
@@ -247,11 +247,11 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(h.follow.landing.value).toEqual({
       workflowName: 'beta',
-      status: 'failed'
+      status: 'failed',
     })
     expect(h.follow.openingWorkflowName.value).toBeUndefined()
     expect(h.trackChatOpenFailed).toHaveBeenCalledExactlyOnceWith(
-      'chat_load_failed'
+      'chat_load_failed',
     )
 
     h.follow.retryFollow()
@@ -265,26 +265,26 @@ describe('useAgentWorkflowChatFollow', () => {
       name: 'complete listing with no cloud id for the tab',
       listing: 'complete' as const,
       expectedLanding: null,
-      tracked: []
+      tracked: [],
     },
     {
       name: 'incomplete listing with no cloud id for the tab (LK-02)',
       listing: 'incomplete' as const,
       expectedLanding: { workflowName: 'beta', status: 'failed' },
-      tracked: [['workflow_lookup_failed']]
+      tracked: [['workflow_lookup_failed']],
     },
     {
       name: 'failed cloud workflow listing (LK-04)',
       listing: 'failed' as const,
       expectedLanding: { workflowName: 'beta', status: 'failed' },
-      tracked: [['workflow_lookup_failed']]
-    }
+      tracked: [['workflow_lookup_failed']],
+    },
   ])(
     'T1-02 T1-09: handles $name',
     async ({ listing, expectedLanding, tracked }) => {
       const h = createHarness({
         cloudIdFor: (workflow) =>
-          workflow.path === h.workflowA.path ? 'wf-a' : undefined
+          workflow.path === h.workflowA.path ? 'wf-a' : undefined,
       })
       h.refreshCloudWorkflowListing.mockResolvedValue(listing)
       h.setActive(h.workflowB)
@@ -294,13 +294,13 @@ describe('useAgentWorkflowChatFollow', () => {
       expect(h.follow.landing.value).toEqual(expectedLanding)
       expect(h.loadThread).not.toHaveBeenCalled()
       expect(h.trackChatOpenFailed.mock.calls).toEqual(tracked)
-    }
+    },
   )
 
   it.for([
     { outcome: 'failed' as const },
     { outcome: 'incomplete' as const },
-    { outcome: 'superseded' as const }
+    { outcome: 'superseded' as const },
   ])(
     'T1-09: shows failed landing when history refresh returns $outcome and retries on retryFollow',
     async ({ outcome }) => {
@@ -312,10 +312,10 @@ describe('useAgentWorkflowChatFollow', () => {
 
       expect(h.follow.landing.value).toEqual({
         workflowName: 'beta',
-        status: 'failed'
+        status: 'failed',
       })
       expect(h.trackChatOpenFailed).toHaveBeenCalledExactlyOnceWith(
-        'history_incomplete'
+        'history_incomplete',
       )
 
       h.chats.set('wf-b', [chat('th-b1', 'wf-b', 100)])
@@ -323,7 +323,7 @@ describe('useAgentWorkflowChatFollow', () => {
       h.follow.retryFollow()
       await vi.waitFor(() => expect(h.getThreadId()).toBe('th-b1'))
       expect(h.follow.landing.value).toBeNull()
-    }
+    },
   )
 
   it('T1-10: resumes a chat remembered for the tab without a history refresh, and skips it in the same landing if it fails', async () => {
@@ -331,7 +331,7 @@ describe('useAgentWorkflowChatFollow', () => {
     h.openChats.set('wf-b', 'th-remembered')
     h.chats.set('wf-b', [
       chat('th-remembered', 'wf-b', 200),
-      chat('th-fallback', 'wf-b', 100)
+      chat('th-fallback', 'wf-b', 100),
     ])
     h.loadThread.mockImplementation(async (id: string) => {
       if (id === 'th-remembered') return false
@@ -345,7 +345,7 @@ describe('useAgentWorkflowChatFollow', () => {
     expect(h.forgetOpenChat).toHaveBeenCalledWith('th-remembered')
     expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual([
       'th-remembered',
-      'th-fallback'
+      'th-fallback',
     ])
     expect(h.getThreadId()).toBe('th-fallback')
   })
@@ -362,7 +362,7 @@ describe('useAgentWorkflowChatFollow', () => {
     expect(h.loadThread).toHaveBeenCalledTimes(1)
     expect(h.follow.landing.value).toEqual({
       workflowName: 'beta',
-      status: 'failed'
+      status: 'failed',
     })
 
     h.follow.retryFollow()
@@ -377,7 +377,7 @@ describe('useAgentWorkflowChatFollow', () => {
       () =>
         new Promise((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -404,7 +404,7 @@ describe('useAgentWorkflowChatFollow', () => {
       () =>
         new Promise((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -412,7 +412,7 @@ describe('useAgentWorkflowChatFollow', () => {
     await vi.waitFor(() => expect(resolveRefresh).toBeTypeOf('function'))
     expect(h.follow.landing.value).toEqual({
       workflowName: 'beta',
-      status: 'loading'
+      status: 'loading',
     })
 
     h.setEngaged(true)
@@ -429,7 +429,7 @@ describe('useAgentWorkflowChatFollow', () => {
   it('T1-12: drops B landing when switching to another tab or retiring while loading', async () => {
     const workflowC = createMockLoadedWorkflow({
       path: 'workflows/gamma.json',
-      isTemporary: false
+      isTemporary: false,
     })
     const h = createHarness()
     let resolveRefresh!: (outcome: ThreadListing['status']) => void
@@ -437,7 +437,7 @@ describe('useAgentWorkflowChatFollow', () => {
       () =>
         new Promise((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -463,7 +463,7 @@ describe('useAgentWorkflowChatFollow', () => {
       () =>
         new Promise((resolve) => {
           resolveRefresh = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -493,7 +493,7 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(showBlank).toHaveBeenCalledOnce()
     expect(h.loadThread).toHaveBeenCalledWith('th-b1', expect.any(Function), {
-      keepOpenChatUntilLoaded: true
+      keepOpenChatUntilLoaded: true,
     })
   })
 
@@ -502,7 +502,7 @@ describe('useAgentWorkflowChatFollow', () => {
     h.openChats.set('wf-b', 'th-remembered')
     h.chats.set('wf-b', [
       chat('th-remembered', 'wf-b', 200),
-      chat('th-older', 'wf-b', 100)
+      chat('th-older', 'wf-b', 100),
     ])
     h.setActive(h.workflowB)
     h.showBlankChat.mockImplementation(() => {
@@ -520,7 +520,8 @@ describe('useAgentWorkflowChatFollow', () => {
 
   it('T1-13: switches immediately even when userEngaged is true, and lands on a blank tab with a pending send instead of older history', async () => {
     const h = createHarness({
-      hasBlankPendingSend: (workflow) => workflow.path === 'workflows/beta.json'
+      hasBlankPendingSend: (workflow) =>
+        workflow.path === 'workflows/beta.json',
     })
     h.chats.set('wf-b', [chat('th-b-old', 'wf-b', 100)])
     h.setEngaged(true)
@@ -541,7 +542,7 @@ describe('useAgentWorkflowChatFollow', () => {
     await h.follow.followTab(h.workflowB)
     expect(h.follow.landing.value).toEqual({
       workflowName: 'beta',
-      status: 'failed'
+      status: 'failed',
     })
 
     h.setEngaged(true)
@@ -555,7 +556,8 @@ describe('useAgentWorkflowChatFollow', () => {
 
   it('stays on the blank chat with a pending send even when the tab also has an older remembered chat', async () => {
     const h = createHarness({
-      hasBlankPendingSend: (workflow) => workflow.path === 'workflows/beta.json'
+      hasBlankPendingSend: (workflow) =>
+        workflow.path === 'workflows/beta.json',
     })
     h.openChats.set('wf-b', 'th-remembered')
     h.chats.set('wf-b', [chat('th-remembered', 'wf-b', 200)])
@@ -571,11 +573,11 @@ describe('useAgentWorkflowChatFollow', () => {
   it('advances to the next refreshed chat when the cached newest chat is missing (404)', async () => {
     const missing = new Set<string>(['th-deleted'])
     const h = createHarness({
-      isThreadMissing: (id) => missing.has(id)
+      isThreadMissing: (id) => missing.has(id),
     })
     h.chats.set('wf-b', [
       chat('th-deleted', 'wf-b', 200),
-      chat('th-stale-cached', 'wf-b', 100)
+      chat('th-stale-cached', 'wf-b', 100),
     ])
     h.loadThread.mockImplementation(async (id: string) => {
       if (id === 'th-deleted') return false
@@ -592,7 +594,7 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual([
       'th-deleted',
-      'th-refreshed'
+      'th-refreshed',
     ])
     expect(h.getThreadId()).toBe('th-refreshed')
     expect(h.follow.landing.value).toBeNull()
@@ -601,12 +603,12 @@ describe('useAgentWorkflowChatFollow', () => {
   it('tries the next fresh history candidate when the newest fresh chat returns 404 and stops on transient errors', async () => {
     const missing = new Set<string>(['th-fresh-deleted'])
     const h = createHarness({
-      isThreadMissing: (id) => missing.has(id)
+      isThreadMissing: (id) => missing.has(id),
     })
     h.refreshHistory.mockImplementation(async () => {
       h.chats.set('wf-b', [
         chat('th-fresh-deleted', 'wf-b', 200),
-        chat('th-fresh-live', 'wf-b', 100)
+        chat('th-fresh-live', 'wf-b', 100),
       ])
       return 'complete'
     })
@@ -621,18 +623,18 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual([
       'th-fresh-deleted',
-      'th-fresh-live'
+      'th-fresh-live',
     ])
     expect(h.getThreadId()).toBe('th-fresh-live')
     expect(h.follow.landing.value).toBeNull()
 
     const transient = createHarness({
-      isThreadMissing: () => false
+      isThreadMissing: () => false,
     })
     transient.refreshHistory.mockImplementation(async () => {
       transient.chats.set('wf-b', [
         chat('th-error', 'wf-b', 200),
-        chat('th-second', 'wf-b', 100)
+        chat('th-second', 'wf-b', 100),
       ])
       return 'complete'
     })
@@ -642,7 +644,7 @@ describe('useAgentWorkflowChatFollow', () => {
     await transient.follow.followTab(transient.workflowB)
 
     expect(transient.loadThread.mock.calls.map(([id]) => id)).toEqual([
-      'th-error'
+      'th-error',
     ])
     expect(transient.follow.landing.value?.status).toBe('failed')
   })
@@ -654,7 +656,7 @@ describe('useAgentWorkflowChatFollow', () => {
       () =>
         new Promise((resolve) => {
           resolveHistory = resolve
-        })
+        }),
     )
     h.setActive(h.workflowB)
 
@@ -670,7 +672,7 @@ describe('useAgentWorkflowChatFollow', () => {
 
   it('settles on blank when the cached newest chat is missing (404) and refresh confirms no chats remain', async () => {
     const h = createHarness({
-      isThreadMissing: (id) => id === 'th-deleted'
+      isThreadMissing: (id) => id === 'th-deleted',
     })
     h.chats.set('wf-b', [chat('th-deleted', 'wf-b', 200)])
     h.loadThread.mockResolvedValueOnce(false)
@@ -688,7 +690,7 @@ describe('useAgentWorkflowChatFollow', () => {
 
   it('settles on blank when a superseded refresh has complete history coverage and shows Retry when coverage is incomplete', async () => {
     const covered = createHarness({
-      isHistoryComplete: () => true
+      isHistoryComplete: () => true,
     })
     covered.refreshHistory.mockResolvedValueOnce('superseded')
     covered.setActive(covered.workflowB)
@@ -699,7 +701,7 @@ describe('useAgentWorkflowChatFollow', () => {
     expect(covered.follow.landing.value).toBeNull()
 
     const uncovered = createHarness({
-      isHistoryComplete: () => false
+      isHistoryComplete: () => false,
     })
     uncovered.refreshHistory.mockResolvedValueOnce('superseded')
     uncovered.setActive(uncovered.workflowB)
@@ -737,10 +739,10 @@ describe('useAgentWorkflowChatFollow', () => {
   it('skips a remembered chat whose known workflow disagrees without loading it and opens a matching chat', async () => {
     const knownWorkflows = new Map([
       ['th-from-a', 'wf-a'],
-      ['th-for-b', 'wf-b']
+      ['th-for-b', 'wf-b'],
     ])
     const h = createHarness({
-      workflowIdForChat: (id) => knownWorkflows.get(id)
+      workflowIdForChat: (id) => knownWorkflows.get(id),
     })
     h.openChats.set('wf-b', 'th-from-a')
     h.chats.set('wf-b', [chat('th-for-b', 'wf-b', 200)])
@@ -748,7 +750,7 @@ describe('useAgentWorkflowChatFollow', () => {
       h.setThreadId(id)
       return await h.follow.restoreChatWorkflow(
         knownWorkflows.get(id),
-        isCurrent
+        isCurrent,
       )
     })
     h.setActive(h.workflowB)
@@ -765,7 +767,7 @@ describe('useAgentWorkflowChatFollow', () => {
     const h = createHarness()
     h.chats.set('wf-b', [
       chat('th-wrong-session', 'wf-a', 300),
-      chat('th-valid', 'wf-b', 200)
+      chat('th-valid', 'wf-b', 200),
     ])
     h.loadThread.mockImplementation(async (id: string, isCurrent) => {
       h.setThreadId(id)
@@ -778,7 +780,7 @@ describe('useAgentWorkflowChatFollow', () => {
     expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual(['th-valid'])
     expect(h.adoptWorkflowTarget).toHaveBeenCalledExactlyOnceWith(
       h.workflowB,
-      'wf-b'
+      'wf-b',
     )
     expect(h.getThreadId()).toBe('th-valid')
     expect(h.follow.landing.value).toBeNull()
@@ -787,18 +789,18 @@ describe('useAgentWorkflowChatFollow', () => {
   it('skips an unconfirmed candidate whose loaded workflow disagrees and advances to the next matching chat without entering error state', async () => {
     const loadedWorkflow = new Map([
       ['th-moved', 'wf-a'],
-      ['th-valid', 'wf-b']
+      ['th-valid', 'wf-b'],
     ])
     const h = createHarness()
     h.chats.set('wf-b', [
       chat('th-moved', undefined, 300),
-      chat('th-valid', 'wf-b', 200)
+      chat('th-valid', 'wf-b', 200),
     ])
     h.loadThread.mockImplementation(async (id: string, isCurrent) => {
       h.setThreadId(id)
       const restored = await h.follow.restoreChatWorkflow(
         loadedWorkflow.get(id),
-        isCurrent
+        isCurrent,
       )
       if (!restored) {
         h.setThreadId(null)
@@ -812,11 +814,11 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(h.loadThread.mock.calls.map(([id]) => id)).toEqual([
       'th-moved',
-      'th-valid'
+      'th-valid',
     ])
     expect(h.adoptWorkflowTarget).toHaveBeenCalledExactlyOnceWith(
       h.workflowB,
-      'wf-b'
+      'wf-b',
     )
     expect(h.getThreadId()).toBe('th-valid')
     expect(h.follow.landing.value).toBeNull()
@@ -859,7 +861,7 @@ describe('useAgentWorkflowChatFollow', () => {
 
     expect(h.adoptWorkflowTarget).toHaveBeenCalledExactlyOnceWith(
       h.workflowB,
-      'wf-b'
+      'wf-b',
     )
     expect(h.getThreadId()).toBe('th-multi-tab')
     expect(h.follow.landing.value).toBeNull()

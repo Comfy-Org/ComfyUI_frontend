@@ -3,7 +3,7 @@ const PLAN_COLORS = {
   CREATOR: { lightness: 0.53, chroma: 0.085, hue: 210, hueRange: 14 },
   PRO: { lightness: 0.52, chroma: 0.14, hue: 295, hueRange: 14 },
   TEAM: { lightness: 0.52, chroma: 0.1, hue: 155, hueRange: 14 },
-  ENTERPRISE: { lightness: 0.66, chroma: 0.16, hue: 345, hueRange: 12 }
+  ENTERPRISE: { lightness: 0.66, chroma: 0.16, hue: 345, hueRange: 12 },
 } as const
 
 type AvatarPlan = keyof typeof PLAN_COLORS
@@ -13,7 +13,7 @@ const NAME_VARIATIONS = [-1, -0.5, 0, 0.5, 1] as const
 /** Solid Polar plan color for a workspace avatar; neutral when the tier is unavailable. */
 export function workspaceAvatarStyle(
   workspaceName: string,
-  subscriptionTier: string | null | undefined
+  subscriptionTier: string | null | undefined,
 ): { backgroundColor?: string; color?: string } {
   if (subscriptionTier === undefined) return {}
 
@@ -29,7 +29,9 @@ export function workspaceAvatarStyle(
   return {
     backgroundColor: `oklch(${lightness} ${chroma} ${hue})`,
     color:
-      plan === 'ENTERPRISE' ? 'var(--color-charcoal-800)' : 'var(--color-white)'
+      plan === 'ENTERPRISE'
+        ? 'var(--color-charcoal-800)'
+        : 'var(--color-white)',
   }
 }
 
@@ -48,7 +50,7 @@ function nameHash(name: string): number {
     characters.reduce(
       (hash, character) =>
         Math.imul(hash ^ (character.codePointAt(0) ?? 0), 16777619),
-      2166136261
+      2166136261,
     ) >>> 0
   )
 }

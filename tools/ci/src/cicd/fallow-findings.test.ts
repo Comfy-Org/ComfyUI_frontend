@@ -1,6 +1,7 @@
 import { rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -8,7 +9,7 @@ import {
   renderCloneGroups,
   renderComplexity,
   renderDeadCode,
-  renderReport
+  renderReport,
 } from './fallow-findings'
 import type { FallowReport } from './fallow-findings'
 
@@ -27,21 +28,21 @@ const REAL_REPORT: FallowReport = {
           {
             file: 'packages/account/src/core/billing/capabilities.ts',
             start_line: 160,
-            end_line: 176
+            end_line: 176,
           },
           {
             file: 'packages/account/src/core/billing/credits.ts',
             start_line: 78,
-            end_line: 93
+            end_line: 93,
           },
           {
             file: 'packages/account/src/core/billing/status.ts',
             start_line: 62,
-            end_line: 77
-          }
-        ]
-      }
-    ]
+            end_line: 77,
+          },
+        ],
+      },
+    ],
   },
   complexity: {
     findings: [
@@ -51,10 +52,10 @@ const REAL_REPORT: FallowReport = {
         line: 214,
         cyclomatic: 13,
         crap: 49.5,
-        severity: 'moderate'
-      }
-    ]
-  }
+        severity: 'moderate',
+      },
+    ],
+  },
 }
 
 let fixtureN = 0
@@ -67,7 +68,7 @@ let fixtureN = 0
 function readFixture(value: unknown): FallowReport {
   const path = join(
     tmpdir(),
-    `fallow-fixture-${process.pid}-${fixtureN++}.json`
+    `fallow-fixture-${process.pid}-${fixtureN++}.json`,
   )
   writeFileSync(path, JSON.stringify(value))
   try {
@@ -107,10 +108,10 @@ describe('fallow findings renderer', () => {
             introduced: false,
             instances: [
               { file: 'src/inheritedCloneA.ts', start_line: 10, end_line: 30 },
-              { file: 'src/inheritedCloneB.ts', start_line: 40, end_line: 60 }
-            ]
-          }
-        ]
+              { file: 'src/inheritedCloneB.ts', start_line: 40, end_line: 60 },
+            ],
+          },
+        ],
       },
       complexity: {
         findings: [
@@ -121,9 +122,9 @@ describe('fallow findings renderer', () => {
             cyclomatic: 13,
             crap: 49.5,
             severity: 'moderate',
-            introduced: false
-          }
-        ]
+            introduced: false,
+          },
+        ],
       },
       dead_code: {
         unused_files: [{ path: 'src/inheritedFile.ts', introduced: false }],
@@ -132,16 +133,16 @@ describe('fallow findings renderer', () => {
             path: 'src/touched.ts',
             export_name: 'newExport',
             line: 3113,
-            introduced: true
+            introduced: true,
           },
           {
             path: 'src/touched.ts',
             export_name: 'inheritedExport',
             line: 12,
-            introduced: false
-          }
-        ]
-      }
+            introduced: false,
+          },
+        ],
+      },
     })
 
     expect(md).toContain('`newExport`')
@@ -173,12 +174,12 @@ describe('fallow findings renderer', () => {
           clone_groups: [
             {
               instances: [
-                REAL_REPORT.duplication!.clone_groups![0].instances![0]
-              ]
-            }
-          ]
-        }
-      })
+                REAL_REPORT.duplication!.clone_groups![0].instances![0],
+              ],
+            },
+          ],
+        },
+      }),
     ).toEqual([])
   })
 
@@ -187,9 +188,9 @@ describe('fallow findings renderer', () => {
       dead_code: {
         unused_files: [{ path: 'src/gone.ts' }],
         unused_exports: [
-          { path: 'src/api.ts', export_name: 'publicThing', line: 4 }
-        ]
-      }
+          { path: 'src/api.ts', export_name: 'publicThing', line: 4 },
+        ],
+      },
     })
     expect(rows).toHaveLength(2)
     expect(rows[0]).toContain('src/gone.ts')
@@ -203,7 +204,7 @@ describe('fallow findings renderer', () => {
       error: true,
       message:
         "could not determine changed files for base ref '7452fd7e'. Verify the ref exists in this git repository",
-      exit_code: 2
+      exit_code: 2,
     })
 
     expect(md).not.toContain('No new findings')
@@ -236,10 +237,10 @@ describe('fallow findings renderer', () => {
             line: 1,
             cyclomatic: 2,
             crap: 3,
-            severity: 'moderate'
-          }
-        ]
-      }
+            severity: 'moderate',
+          },
+        ],
+      },
     })
 
     expect(md).toContain('src/a\\|b.ts')
@@ -258,7 +259,7 @@ describe('fallow findings renderer', () => {
       verdict: 'fail',
       duplication: { clone_groups: {} },
       complexity: { findings: 'nope' },
-      dead_code: { unused_files: 7 }
+      dead_code: { unused_files: 7 },
     }
     expect(() => renderReport(readFixture(malformed))).not.toThrow()
   })
@@ -270,17 +271,17 @@ describe('fallow findings renderer', () => {
       verdict: 'fail',
       duplication: { clone_groups: [null, 'x'] },
       complexity: { findings: [null, 3] },
-      dead_code: { unused_files: [null], unused_exports: [null] }
+      dead_code: { unused_files: [null], unused_exports: [null] },
     }
     expect(renderReport(readFixture(malformed))).not.toContain(
-      'No new findings'
+      'No new findings',
     )
   })
 
   it('reads a real fallow error envelope through readReport', () => {
     const envelope: unknown = { error: true, message: 'boom', exit_code: 2 }
     expect(renderReport(readFixture(envelope))).toContain(
-      'never actually audited'
+      'never actually audited',
     )
   })
 

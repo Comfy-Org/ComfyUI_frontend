@@ -2,9 +2,9 @@ import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 
-import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { isCloud } from '@/platform/distribution/types'
+import type { JobListItem } from '@/platform/queue/presentation/queueDisplay'
 import { BUDGET_CAP_HOLD_REASONS } from '@/platform/queue/presentation/queueDisplay'
 
 type HeldJobsEvent = Extract<BillingTelemetryEvent, { operation: 'held_jobs' }>
@@ -23,7 +23,7 @@ export function trackHeldJobsEvent(event: HeldJobsEvent) {
 export function reportHeldJobsFailure(
   error: unknown,
   errorType: 'held_jobs_resume_failed' | 'held_jobs_cancel_failed',
-  tags?: Record<string, string | number>
+  tags?: Record<string, string | number>,
 ) {
   if (heldJobsTelemetryEnabled()) {
     reportError(error, { errorType, surface: 'billing', tags })

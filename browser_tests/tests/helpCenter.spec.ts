@@ -1,16 +1,15 @@
-import { expect } from '@playwright/test'
-
 import {
   HelpCenterHelper,
   createMockRelease,
   helpCenterFixture as test,
-  waitForPopup
+  waitForPopup,
 } from '@e2e/fixtures/helpers/HelpCenterHelper'
+import { expect } from '@playwright/test'
 
 test.describe('Help Center', () => {
   test.describe('popup visibility', () => {
     test('opens the popup and shows the backdrop when the sidebar button is clicked', async ({
-      helpCenter
+      helpCenter,
     }) => {
       await helpCenter.toggle()
       await expect(helpCenter.popup).toBeVisible()
@@ -24,13 +23,13 @@ test.describe('Help Center', () => {
     })
 
     test('closes after clicking a menu item that opens an external tab', async ({
-      helpCenter
+      helpCenter,
     }) => {
       await helpCenter.stubDocsPage()
       await helpCenter.open()
 
       await waitForPopup(helpCenter.page, () =>
-        helpCenter.menuItem('docs').click()
+        helpCenter.menuItem('docs').click(),
       )
 
       await expect(helpCenter.popup).toBeHidden()
@@ -40,7 +39,7 @@ test.describe('Help Center', () => {
   test.describe('popup positioning', () => {
     test('anchors to the left when sidebar location is left', async ({
       comfyPage,
-      helpCenter
+      helpCenter,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Sidebar.Location', 'left')
       await helpCenter.open()
@@ -50,7 +49,7 @@ test.describe('Help Center', () => {
 
     test('anchors to the right when sidebar location is right', async ({
       comfyPage,
-      helpCenter
+      helpCenter,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Sidebar.Location', 'right')
       await helpCenter.open()
@@ -68,10 +67,10 @@ test.describe('Help Center', () => {
     })
 
     test('Docs item opens docs.comfy.org/ in a new tab', async ({
-      helpCenter
+      helpCenter,
     }) => {
       const url = await waitForPopup(helpCenter.page, () =>
-        helpCenter.menuItem('docs').click()
+        helpCenter.menuItem('docs').click(),
       )
 
       expect(url.hostname).toBe('docs.comfy.org')
@@ -79,10 +78,10 @@ test.describe('Help Center', () => {
     })
 
     test('Discord item opens the Discord invite in a new tab', async ({
-      helpCenter
+      helpCenter,
     }) => {
       const url = await waitForPopup(helpCenter.page, () =>
-        helpCenter.menuItem('discord').click()
+        helpCenter.menuItem('discord').click(),
       )
 
       expect(url.hostname).toBe('discord.com')
@@ -90,10 +89,10 @@ test.describe('Help Center', () => {
     })
 
     test('Github item opens the ComfyUI repo in a new tab', async ({
-      helpCenter
+      helpCenter,
     }) => {
       const url = await waitForPopup(helpCenter.page, () =>
-        helpCenter.menuItem('github').click()
+        helpCenter.menuItem('github').click(),
       )
 
       expect(url.hostname).toBe('github.com')
@@ -101,26 +100,26 @@ test.describe('Help Center', () => {
     })
 
     test('Help & Support item opens the General Questions form', async ({
-      helpCenter
+      helpCenter,
     }) => {
       const url = await waitForPopup(helpCenter.page, () =>
-        helpCenter.menuItem('help').click()
+        helpCenter.menuItem('help').click(),
       )
 
       expect(url.origin + url.pathname).toBe(
-        'https://comfysupport.portal.usepylon.com/forms/question'
+        'https://comfysupport.portal.usepylon.com/forms/question',
       )
     })
 
     test('Give Feedback item opens the General Questions form in OSS mode', async ({
-      helpCenter
+      helpCenter,
     }) => {
       const url = await waitForPopup(helpCenter.page, () =>
-        helpCenter.menuItem('feedback').click()
+        helpCenter.menuItem('feedback').click(),
       )
 
       expect(url.origin + url.pathname).toBe(
-        'https://comfysupport.portal.usepylon.com/forms/question'
+        'https://comfysupport.portal.usepylon.com/forms/question',
       )
     })
   })
@@ -136,15 +135,15 @@ test.describe('Help Center', () => {
           createMockRelease({
             id: idx + 1,
             version,
-            published_at: new Date(now - idx * 60_000).toISOString()
-          })
+            published_at: new Date(now - idx * 60_000).toISOString(),
+          }),
         )
 
         await new HelpCenterHelper(page).mockReleases(releases)
       })
 
       test('renders only the three most recent releases', async ({
-        helpCenter
+        helpCenter,
       }) => {
         await helpCenter.open()
 
@@ -160,18 +159,18 @@ test.describe('Help Center', () => {
     test.describe('release changelog', () => {
       test.beforeEach(async ({ page }) => {
         await new HelpCenterHelper(page).mockReleases([
-          createMockRelease({ version: '0.3.50' })
+          createMockRelease({ version: '0.3.50' }),
         ])
       })
 
       test('clicking a release opens the changelog with a version anchor', async ({
-        helpCenter
+        helpCenter,
       }) => {
         await helpCenter.stubDocsPage()
         await helpCenter.open()
 
         const url = await waitForPopup(helpCenter.page, () =>
-          helpCenter.releaseItem('0.3.50').click()
+          helpCenter.releaseItem('0.3.50').click(),
         )
 
         expect(url.hostname).toBe('docs.comfy.org')
