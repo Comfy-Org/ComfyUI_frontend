@@ -92,7 +92,11 @@ export const graphToPrompt = async (
       try {
         innerNode.applyToGraph?.()
       } catch (error) {
-        if (typeof error === 'object' && error !== null)
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          graphBuilds.get(graph)?.started === started
+        )
           graphBuilds.set(graph, {
             started,
             failure: {
