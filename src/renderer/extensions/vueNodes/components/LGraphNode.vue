@@ -305,7 +305,7 @@ import { useI18n } from 'vue-i18n'
 import { usePromotedPreviews } from '@/composables/node/usePromotedPreviews'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { trackReplacement } from '@/core/graph/graphNodeAttachments'
+import { trackNodeAttachments } from '@/core/graph/graphNodeAttachments'
 import { CANVAS_IMAGE_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { hasUnpromotedWidgets } from '@/core/graph/subgraph/promotionUtils'
 import { st } from '@/i18n'
@@ -881,7 +881,7 @@ function resolveLGraphNode() {
 
 const lgraphNode = computed(() => {
   const node = resolveLGraphNode()
-  trackReplacement(node)
+  trackNodeAttachments(node)
   return node
 })
 const liveInputImage = useLiveInputImage(lgraphNode, nodeData.id)

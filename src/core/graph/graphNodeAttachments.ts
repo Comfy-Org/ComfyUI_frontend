@@ -20,10 +20,9 @@ function attachmentsAt(graph: LGraph, id: NodeId): ShallowRef<number> {
   return attached
 }
 
-/**
- * Re-runs the current computed or effect on any attach under `node`'s id in
- * its graph (replacement, re-add, or a load, before it configures the node).
- */
-export function trackReplacement(node: LGraphNode | null | undefined): void {
+/** Re-runs the current computed or effect on any attach under `node`'s id in its graph. */
+export function trackNodeAttachments(
+  node: LGraphNode | null | undefined,
+): void {
   if (node?.graph) void attachmentsAt(node.graph, node.id).value
 }

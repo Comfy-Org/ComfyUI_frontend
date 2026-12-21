@@ -1,4 +1,3 @@
-import { installNodeClassWidget } from '@e2e/../tools/devtools/web/nodeClassWidget'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import type { Locator, Page } from '@playwright/test'
@@ -76,20 +75,4 @@ export function getSwapNodesGroup(page: Page): Locator {
 
 export function getDeprecatedNodesGroup(page: Page): Locator {
   return page.getByTestId(TestIds.dialogs.deprecatedNodesGroup)
-}
-
-const NODE_CLASS_WIDGET_TEST_ID = 'node-class-widget'
-
-export async function registerNodeClassWidget(
-  comfyPage: ComfyPage,
-  options: { classes: string[]; outputsHiddenOn: string },
-): Promise<void> {
-  await comfyPage.page.evaluate(installNodeClassWidget, {
-    ...options,
-    testId: NODE_CLASS_WIDGET_TEST_ID,
-  })
-}
-
-export function getNodeClassWidget(vueNode: Locator): Locator {
-  return vueNode.getByTestId(NODE_CLASS_WIDGET_TEST_ID)
 }
