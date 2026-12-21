@@ -162,7 +162,7 @@ describe('orderE2eCoverage', () => {
   })
 })
 
-describe('coverage-e2e-order.ts shim mapping a withheld target to its directory, offline because no token fails the comparison', () => {
+describe('coverage-e2e-order.ts withheld target to directory mapping', () => {
   function orderingFixture() {
     const root = mkdtempSync(join(tmpdir(), 'e2e-order-'))
 

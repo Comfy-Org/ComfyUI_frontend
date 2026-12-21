@@ -61,7 +61,7 @@ describe('assigneeAccepted', () => {
     ).toBe(true)
   })
 
-  it('rejects a 201 whose assignees silently dropped a login without push access', () => {
+  it('rejects a response whose assignees omit the login', () => {
     expect(assigneeAccepted(issue(), 'thedatalife')).toBe(false)
     expect(assigneeAccepted(issue('someone-else'), 'thedatalife')).toBe(false)
   })
@@ -137,7 +137,7 @@ describe('runAssignment', () => {
     ).toHaveLength(1)
   })
 
-  it('fails the run when GitHub rejects the review request, since backport-auto-merge waits for an approval nobody was asked for', () => {
+  it('fails the run when GitHub rejects the review request', () => {
     const { exitCode, degraded } = run(
       { assignees: [{ login: 'thedatalife' }] },
       true,

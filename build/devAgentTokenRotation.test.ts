@@ -179,8 +179,11 @@ async function rejectCrossOriginUpgrade(server: ViteDevServer): Promise<void> {
     req.on('error', done)
     req.end()
   })
-  const upgradeBehindAnyForwardedRejection = upgradeThroughProxy(server)
-  await upgradeBehindAnyForwardedRejection
+  await drainForwardedRejections(server)
+}
+
+async function drainForwardedRejections(server: ViteDevServer): Promise<void> {
+  await upgradeThroughProxy(server)
 }
 
 describe('dev agent proxy across an agent restart', { timeout: 15_000 }, () => {

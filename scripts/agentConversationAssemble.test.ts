@@ -107,7 +107,7 @@ const addNodeOp = {
   pos: [0, 0],
   node: nodePayload(10, 'KSampler'),
 }
-const { op_id: _wireEnvelopeOpId, ...addNodeOpAsRecorded } = addNodeOp
+const { op_id: _addNodeOpId, ...addNodeOpSemantic } = addNodeOp
 
 type DraftNodes = Array<{ id: number | string; type: string }>
 
@@ -172,7 +172,7 @@ const rows = (overrides: Partial<RowsInput> = {}): NormalizedRows => {
   const { parents, draft } = zRowsDump.parse({
     source: 'postgres',
     parents: [parent()],
-    draft: cachedDraftAfter([addNodeOpAsRecorded as GraphOperation]),
+    draft: cachedDraftAfter([addNodeOpSemantic as GraphOperation]),
     ...overrides,
   })
   return {
@@ -321,7 +321,7 @@ describe('assembleConversation', () => {
       conversation.turns[0].response.find(
         (entry) => entry.kind === 'graph_ops',
       ),
-    ).toMatchObject({ ops: [addNodeOpAsRecorded] })
+    ).toMatchObject({ ops: [addNodeOpSemantic] })
     expect(receipt).toMatchObject({ added_nodes: 1, deleted_nodes: 0 })
     expect(receipt.turns).toEqual([
       {
@@ -838,7 +838,7 @@ describe('assembleConversation', () => {
                 ],
               }),
             ],
-            draft: cachedDraftAfter([addNodeOpAsRecorded as GraphOperation]),
+            draft: cachedDraftAfter([addNodeOpSemantic as GraphOperation]),
           }),
         }),
       ),
@@ -846,7 +846,7 @@ describe('assembleConversation', () => {
   })
 
   it('refuses a draft that holds one node id twice', () => {
-    const twice = cachedDraftAfter([addNodeOpAsRecorded as GraphOperation])
+    const twice = cachedDraftAfter([addNodeOpSemantic as GraphOperation])
     const [first] = twice.nodes
     expect(() =>
       assembleConversation(
@@ -1002,7 +1002,7 @@ describe('assembleConversation', () => {
         [{ op: 'delete_node', node_id: 4, removed_links: [] }],
         [
           {
-            ...addNodeOpAsRecorded,
+            ...addNodeOpSemantic,
             node_id: 4,
             node: nodePayload(4, 'KSampler'),
           } as GraphOperation,
@@ -1121,7 +1121,7 @@ describe('assembleConversation', () => {
       conversation.turns[0].response.find(
         (entry) => entry.kind === 'graph_ops',
       ),
-    ).toEqual({ kind: 'graph_ops', ops: [addNodeOpAsRecorded], at_ms: 200 })
+    ).toEqual({ kind: 'graph_ops', ops: [addNodeOpSemantic], at_ms: 200 })
     expect(receipt).toMatchObject({ added_nodes: 1, deleted_nodes: 0 })
   })
 
@@ -1214,7 +1214,7 @@ const secondRows = (): NormalizedRows =>
       }),
     ],
     draft: cachedDraftAfter(
-      [addNodeOpAsRecorded as GraphOperation],
+      [addNodeOpSemantic as GraphOperation],
       [connectOpSemantic as GraphOperation],
     ),
   })
@@ -1300,7 +1300,7 @@ describe('assembleConversation across turns', () => {
                   children: [{ op_id: 'op-2', status: 'ok' }],
                 }),
               ],
-              draft: cachedDraftAfter([addNodeOpAsRecorded as GraphOperation]),
+              draft: cachedDraftAfter([addNodeOpSemantic as GraphOperation]),
             }),
           ],
         }),
