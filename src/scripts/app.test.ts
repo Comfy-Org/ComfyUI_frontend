@@ -60,6 +60,7 @@ import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { noop } from 'es-toolkit'
 
 import { installErrorClearingHooks } from '@/composables/graph/useErrorClearingHooks'
 import {
@@ -4043,7 +4044,7 @@ describe('ComfyApp', () => {
         const sampler = new LGraphNode('KSampler')
         sampler.comfyClass = 'KSampler'
         second.add(sampler)
-        const seed = sampler.addWidget('number', 'seed', 1, () => {})
+        const seed = sampler.addWidget('number', 'seed', 1, noop)
         seed.serializeValue = () => Promise.reject(shared)
         queueThrough(second)
 
@@ -4078,7 +4079,7 @@ describe('ComfyApp', () => {
         const sampler = new LGraphNode('KSampler')
         sampler.comfyClass = 'KSampler'
         graph.add(sampler)
-        const seed = sampler.addWidget('number', 'seed', 1, () => {})
+        const seed = sampler.addWidget('number', 'seed', 1, noop)
         seed.serializeValue = () => Promise.reject(serializerError)
         queueThrough(graph)
         wrapGraphToPrompt(async (build) => {
@@ -4204,7 +4205,7 @@ describe('ComfyApp', () => {
         const sampler = new LGraphNode('KSampler')
         sampler.comfyClass = 'KSampler'
         graph.add(sampler)
-        const seed = sampler.addWidget('number', 'seed', 1, () => {})
+        const seed = sampler.addWidget('number', 'seed', 1, noop)
         seed.serializeValue = () => Promise.reject(shared)
         queueThrough(graph)
         await expect(app.graphToPrompt(graph)).rejects.toBe(shared)
@@ -4248,7 +4249,7 @@ describe('ComfyApp', () => {
           try {
             return await build()
           } catch (error) {
-            await buildPrompt(other).catch(() => {})
+            await buildPrompt(other).catch(noop)
             throw error
           }
         })
@@ -4280,7 +4281,7 @@ describe('ComfyApp', () => {
                   if (thrownByRebuild) throw new Error('second')
                 },
               })
-              await buildPrompt(graph).catch(() => {})
+              await buildPrompt(graph).catch(noop)
               throw error
             }
           })
@@ -4309,7 +4310,7 @@ describe('ComfyApp', () => {
                 throw shared
               },
             })
-            await buildPrompt(graph).catch(() => {})
+            await buildPrompt(graph).catch(noop)
             throw error
           }
         })
