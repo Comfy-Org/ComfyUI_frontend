@@ -60,9 +60,10 @@ function findLegacyWidget():
   return resolveWidgetFromHostNode(owner.value, widgetName(widgetId))
 }
 
-const overdraw = computed(() =>
-  clamp(findLegacyWidget()?.widget.options.overdraw ?? 0, 0, MAX_OVERDRAW),
-)
+const overdraw = computed(() => {
+  const requested = findLegacyWidget()?.widget.options.overdraw ?? 0
+  return Number.isFinite(requested) ? clamp(requested, 0, MAX_OVERDRAW) : 0
+})
 
 function bindWidget() {
   if (widgetInstance) widgetInstance.triggerDraw = () => {}
@@ -96,6 +97,7 @@ onMounted(() => {
 watch(
   () => hitAreaEl.value ?? canvasEl.value,
   (inputEl) => {
+    pointer?.reset()
     pointer = new CanvasPointer(inputEl)
   },
   { flush: 'post' },

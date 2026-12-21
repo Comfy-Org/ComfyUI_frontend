@@ -26,6 +26,10 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
             ctx.fillRect(-6, y - 6, 12, 12)
             ctx.fillRect(width - 6, y - 6, 12, 12)
           },
+          mouse(_event, pos) {
+            this.value = pos[0]
+            return true
+          },
         })
       }
     }
@@ -41,10 +45,11 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
     return String(node.id)
   })
 
+  const hitArea = comfyPage.vueNodes
+    .getNodeLocator(nodeId)
+    .getByTestId(TestIds.widgets.legacyHitArea)
+
   await test.step('the overdraw shows past both top corners of the row', async () => {
-    const hitArea = comfyPage.vueNodes
-      .getNodeLocator(nodeId)
-      .getByTestId(TestIds.widgets.legacyHitArea)
     await expect
       .poll(async () => {
         const { x, y, width } = await requireBoundingBox(hitArea)
@@ -54,6 +59,20 @@ test('@vue-nodes @widget a widget that asks for overdraw shows it past its row c
         ])
       })
       .toEqual([magentaPixel, magentaPixel])
+  })
+
+  await test.step('a click under the overdraw reaches the widget at row coordinates', async () => {
+    await hitArea.click({ position: { x: 20, y: 10 } })
+    await expect
+      .poll(() =>
+        comfyPage.page.evaluate(
+          (id) =>
+            window.app!.graph.nodes.find((node) => String(node.id) === id)!
+              .widgets![0].value,
+          nodeId,
+        ),
+      )
+      .toBe(20)
   })
 
   await test.step('a sideways wheel does not scroll the App Mode inputs', async () => {
