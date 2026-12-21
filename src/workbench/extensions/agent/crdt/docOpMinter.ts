@@ -851,11 +851,12 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
     // A reload can give the same workflow a new root graph id; the dropped
-    // edits are still on its canvas, so it must not read as synced.
+    // edits are still on its canvas, so it must not read as synced. After a
+    // real switch the document wins when the user returns, so no mark.
     const sameWorkflow =
       state.workflowId !== null &&
       state.workflowId === (deps.boundWorkflowId?.() ?? null)
-    noteDroppedEdits(state)
+    if (sameWorkflow) noteDroppedEdits(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -927,7 +928,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function holdGrownSlotsWhileUndeliverable(): void {
     if (deps.boundRootGraphId() === null) {
-      for (const state of pendingGrownSlots.values()) noteDroppedEdits(state)
       pendingGrownSlots.clear()
       return
     }

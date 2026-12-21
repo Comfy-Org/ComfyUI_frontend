@@ -2120,13 +2120,13 @@ describe('attachDocOpMinter', () => {
         )
       })
 
-      it('marks the workflow it left unsynced when another workflow binds', async () => {
+      it('leaves the workflow it left to its document when another workflow binds', async () => {
         await dropDeferredDisconnect(() => {
           rootGraphId = toRootGraphId(new LGraph().id)
           boundWorkflowIdValue = 'workflow-other'
         })
 
-        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(droppedWorkflowEdits).toEqual([])
         expect(reportError).toHaveBeenCalledWith(
           expect.any(Error),
           expect.objectContaining({
@@ -2146,14 +2146,14 @@ describe('attachDocOpMinter', () => {
         expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
       })
 
-      it('marks the workflow unsynced when the binding goes away first', async () => {
+      it('leaves the workflow to its document when the binding goes away first', async () => {
         await deferDisconnect()
         bound = false
         unbound = true
         await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
         await afterFlush()
 
-        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(droppedWorkflowEdits).toEqual([])
       })
     })
 
