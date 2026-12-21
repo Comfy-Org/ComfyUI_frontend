@@ -1,4 +1,7 @@
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { CanvasPointerEvent } from '@/lib/litegraph/src/litegraph'
 
 import {
   LGraph,
@@ -269,6 +272,51 @@ describe('LGraphCanvas slot hit detection', () => {
 
       expect(processWidgetClick).not.toHaveBeenCalled()
     })
+
+    it('offers the node menu, not a slot menu, on a right-click over an invisible slot while suspended', () => {
+      LiteGraph.vueNodesSuspended = true
+      const [canvasX, canvasY] = node.getOutputPos(0)
+      const menu = vi
+        .spyOn(LiteGraph, 'ContextMenu')
+        .mockImplementation(fromPartial<typeof LiteGraph.ContextMenu>(class {}))
+
+      canvas.processContextMenu(
+        node,
+        fromPartial<CanvasPointerEvent>({ canvasX, canvasY })
+      )
+
+      expect(menu.mock.calls[0][0]).not.toContainEqual(
+        expect.objectContaining({ slot: expect.anything() })
+      )
+    })
+
+    it.for([
+      { area: 'title', offsetY: -10, dblClicks: 1 },
+      { area: 'body', offsetY: 50, dblClicks: 0 }
+    ])(
+      'runs node double-click handling $dblClicks times for the $area while suspended',
+      ({ offsetY, dblClicks }) => {
+        LiteGraph.vueNodesSuspended = true
+        node.updateArea()
+        canvas.visible_nodes = [node]
+        const onDblClick = vi.fn()
+        node.onDblClick = onDblClick
+        const clientX = node.pos[0] + 50
+        const clientY = node.pos[1] + offsetY
+
+        canvas.processMouseDown(
+          new MouseEvent('pointerdown', { button: 0, clientX, clientY })
+        )
+        canvas.pointer.onDoubleClick?.(
+          fromPartial<CanvasPointerEvent>({
+            canvasX: clientX,
+            canvasY: clientY
+          })
+        )
+
+        expect(onDblClick).toHaveBeenCalledTimes(dblClicks)
+      }
+    )
 
     it('measures cold collapsed nodes at their collapsed size while suspended', () => {
       LiteGraph.vueNodesSuspended = true

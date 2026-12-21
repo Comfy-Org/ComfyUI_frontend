@@ -3240,6 +3240,8 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       pointer.onDoubleClick = () => {
         if (pos[1] < 0 && !inCollapse) {
           node.onNodeTitleDblClick?.(e, pos, this)
+        } else if (suspended) {
+          return
         } else if (node instanceof SubgraphNode) {
           this.openSubgraph(node.subgraph, node)
         }
@@ -8514,7 +8516,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
     node: LGraphNode | undefined,
     event: CanvasPointerEvent
   ): void {
-    // TODO: Remove type kludge
     let menu_info: (IContextMenuValue | string | null)[]
     const options: IContextMenuOptions = {
       event,
@@ -8526,10 +8527,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       options.title = node.displayType
       LGraphCanvas.active_node = node
 
-      // check if mouse is in input
-      const slot = node.getSlotInPosition(event.canvasX, event.canvasY)
+      const slot =
+        LiteGraph.vueNodesMode && LiteGraph.vueNodesSuspended
+          ? null
+          : node.getSlotInPosition(event.canvasX, event.canvasY)
       if (slot) {
-        // on slot
         menu_info = []
         if (node.getSlotMenuOptions) {
           menu_info = node.getSlotMenuOptions(slot)
@@ -8573,7 +8575,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
         if (slot.output && slot.output.type == LiteGraph.EVENT)
           options.title = 'Event'
       } else {
-        // on node
         menu_info = this.getNodeMenuOptions(node)
       }
     } else {
@@ -8628,7 +8629,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
     }
 
-    // show menu
     new LiteGraph.ContextMenu(menu_info, options)
 
     const createDialog = (options: IDialogOptions) =>
