@@ -2,11 +2,12 @@ import { assert, describe, expect, it, vi } from 'vitest'
 
 import type { FakeWebSessionEndpoint, FakeWebSessionState } from '#/testing'
 import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
+
 import { deferred } from './__fixtures__/sessionFakes'
 import type {
   CrossTabRefreshPort,
   WebSession,
-  WebSessionResult
+  WebSessionResult,
 } from './sessionContracts'
 import type {
   RememberedLogin,
@@ -16,11 +17,11 @@ import type {
   WebSessionIdentityOptions,
   WebSessionIdentityState,
   WebSessionIdentityTransition,
-  WebSessionSharedMessage
+  WebSessionSharedMessage,
 } from './webSessionIdentity'
 import {
   createWebSessionIdentity,
-  transitionWebSessionIdentity
+  transitionWebSessionIdentity,
 } from './webSessionIdentity'
 
 const API = 'https://cloud.example/api'
@@ -52,7 +53,7 @@ function createFakeScheduler() {
       if (!timer) throw new Error(`no timer armed for ${delayMs}ms`)
       pending.splice(pending.indexOf(timer), 1)
       timer.run()
-    }
+    },
   }
 }
 
@@ -66,14 +67,14 @@ function createFakeVisibility(initial: boolean) {
       return () => {
         listeners.delete(listener)
       }
-    }
+    },
   }
   return {
     port,
     set: (next: boolean) => {
       visible = next
       listeners.forEach((listener) => listener(next))
-    }
+    },
   }
 }
 
@@ -107,7 +108,7 @@ function createFakeSiteBus() {
         return () => {
           subscribers.splice(subscribers.indexOf(subscriber), 1)
         }
-      }
+      },
     }
   }
 }
@@ -116,9 +117,9 @@ function fakeRememberedLogin(userId: string | null) {
   return {
     currentUserId: vi.fn<RememberedLogin['currentUserId']>(async () => userId),
     getProof: vi.fn<RememberedLogin['getProof']>(
-      async () => 'remembered-proof'
+      async () => 'remembered-proof',
     ),
-    signOutLocally: vi.fn(async () => undefined)
+    signOutLocally: vi.fn(async () => undefined),
   } satisfies RememberedLogin
 }
 
@@ -127,7 +128,7 @@ function openTab({
   site,
   visible = true,
   remembered = 'user-1',
-  fetchImpl = endpoint.fetch
+  fetchImpl = endpoint.fetch,
 }: {
   endpoint: FakeWebSessionEndpoint
   site?: () => CrossTabRefreshPort<WebSessionSharedMessage>
@@ -147,14 +148,14 @@ function openTab({
     heartbeat: { visibility: visibility.port, crossTab: site?.() },
     schedule: scheduler.schedule,
     onAccountChanged: (change) => changes.push(change),
-    onSignedOutRemotely: (event) => remoteSignOuts.push(event)
+    onSignedOutRemotely: (event) => remoteSignOuts.push(event),
   })
   identity.boot()
   return { scheduler, visibility, login, changes, remoteSignOuts, identity }
 }
 
 function liveEndpoint(
-  state: FakeWebSessionState = { kind: 'live', user: USER_1 }
+  state: FakeWebSessionState = { kind: 'live', user: USER_1 },
 ) {
   return createFakeWebSessionEndpoint({ state, signInUser: USER_2 })
 }
@@ -163,7 +164,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 async function reach(
   identity: WebSessionIdentity,
-  reached: (state: WebSessionIdentityState) => boolean
+  reached: (state: WebSessionIdentityState) => boolean,
 ): Promise<WebSessionIdentityState> {
   const { promise, resolve } = deferred<WebSessionIdentityState>()
   const unsubscribe = identity.subscribe((state) => {
@@ -177,7 +178,7 @@ async function reach(
 const booted = (identity: WebSessionIdentity) =>
   reach(
     identity,
-    ({ phase }) => phase === 'signed_in' || phase === 'signed_out'
+    ({ phase }) => phase === 'signed_in' || phase === 'signed_out',
   )
 
 function summarize(state: WebSessionIdentityState): string {
@@ -252,13 +253,13 @@ describe('tabs of one site', () => {
     expect(methods(endpoint)).toEqual(['GET', 'GET', 'GET', 'GET'])
     expect(summarize(follower.identity.getState())).toBe('signed_in:user-2')
     expect(follower.changes).toEqual([
-      expect.objectContaining({ reason: 'user_changed', epoch: 1 })
+      expect.objectContaining({ reason: 'user_changed', epoch: 1 }),
     ])
   })
 
   it.for([
     { kind: 'dead', code: 'no_session' },
-    { kind: 'unavailable', status: 503 }
+    { kind: 'unavailable', status: 503 },
   ] as const)(
     'checks a $kind cookie before trusting another tab',
     async (cookie) => {
@@ -273,14 +274,14 @@ describe('tabs of one site', () => {
 
       site().publishCredential('any', {
         from: 'sign_in',
-        result: { status: 'ok', session: initial.session }
+        result: { status: 'ok', session: initial.session },
       })
       await settle()
 
       expect(prior).toBe(cookie.kind === 'dead' ? 'signed_out' : 'retry_wait')
       expect(tab.identity.getState().phase).toBe(prior)
       expect(methods(endpoint)).toEqual(['GET', 'GET'])
-    }
+    },
   )
 
   it('a follower adopts the personal-workspace answer the leader read', async () => {
@@ -292,14 +293,14 @@ describe('tabs of one site', () => {
 
     endpoint.state = {
       kind: 'live',
-      user: { ...USER_1, hasPersonalWorkspace: false }
+      user: { ...USER_1, hasPersonalWorkspace: false },
     }
     leader.scheduler.fire(HEARTBEAT_MS)
     await settle()
 
     expect(follower.identity.getState()).toMatchObject({
       phase: 'signed_in',
-      session: { user: { hasPersonalWorkspace: false } }
+      session: { user: { hasPersonalWorkspace: false } },
     })
   })
 
@@ -325,7 +326,7 @@ describe('tabs of one site', () => {
 
     site().publishCredential('any', {
       from: 'heartbeat',
-      result: { status: 'error', code: 'NO_SESSION', retryable: false }
+      result: { status: 'error', code: 'NO_SESSION', retryable: false },
     })
     await settle()
 
@@ -364,7 +365,7 @@ describe('tabs of one site', () => {
       fetchImpl: async (input, init) => {
         if (init?.method === 'POST') await postHeld
         return endpoint.fetch(input, init)
-      }
+      },
     })
     const sibling = openTab({ endpoint, site, remembered: null })
     await settle()
@@ -383,7 +384,7 @@ describe('tabs of one site', () => {
       'DELETE',
       'POST',
       'GET',
-      'DELETE'
+      'DELETE',
     ])
   })
 
@@ -401,7 +402,7 @@ describe('tabs of one site', () => {
       fetchImpl: async (input, init) => {
         if (init?.method === 'POST') await postHeld
         return endpoint.fetch(input, init)
-      }
+      },
     })
     const sibling = openTab({ endpoint, site, remembered: null })
     await settle()
@@ -432,7 +433,7 @@ describe('tabs of one site', () => {
       fetchImpl: async (input, init) => {
         if (init?.method === 'POST' && ++posts === 1) await firstPostHeld
         return endpoint.fetch(input, init)
-      }
+      },
     })
     await settle()
 
@@ -464,7 +465,7 @@ describe('tabs of one site', () => {
         if (post === 1) await firstPostHeld
         if (post === 2) return new Response('{}', { status: 503 })
         return endpoint.fetch(input, init)
-      }
+      },
     })
     await settle()
 
@@ -472,13 +473,13 @@ describe('tabs of one site', () => {
     await settle()
     await tab.identity.signOut()
     expect(
-      await tab.identity.signedIn(async () => 'second-proof')
+      await tab.identity.signedIn(async () => 'second-proof'),
     ).toMatchObject({ status: 'error' })
     releaseFirstPost()
 
     expect(await stale).toMatchObject({
       status: 'error',
-      code: 'SESSION_REVOKED'
+      code: 'SESSION_REVOKED',
     })
     await settle()
     expect(summarize(tab.identity.getState())).toBe('signed_out:signed_out')
@@ -501,7 +502,7 @@ describe('tabs of one site', () => {
           return new Response('{}', { status: 503 })
         }
         return endpoint.fetch(input, init)
-      }
+      },
     })
     await settle()
 
@@ -512,7 +513,7 @@ describe('tabs of one site', () => {
 
     expect(await signingIn).toMatchObject({
       status: 'error',
-      code: 'SESSION_UNAVAILABLE'
+      code: 'SESSION_UNAVAILABLE',
     })
     expect(summarize(tab.identity.getState())).toBe('signed_out:signed_out')
   })
@@ -532,16 +533,16 @@ describe('tabs of one site', () => {
           user: USER_1,
           csrfToken: 'csrf-late',
           expiresAt: Date.now() + HEARTBEAT_MS,
-          absoluteExpiresAt: Date.now() + 2 * HEARTBEAT_MS
-        }
-      }
+          absoluteExpiresAt: Date.now() + 2 * HEARTBEAT_MS,
+        },
+      },
     }
     site().publishCredential('any', lateAnswer)
     await settle()
 
     expect(summarize(tab.identity.getState())).toBe('signed_out:signed_out')
     expect(tab.changes).toEqual([
-      { reason: 'signed_out', outcome: 'signed_out', epoch: 1 }
+      { reason: 'signed_out', outcome: 'signed_out', epoch: 1 },
     ])
   })
 
@@ -596,7 +597,7 @@ describe('signing in and out', () => {
     expect(methods(endpoint)).toEqual(['GET', 'DELETE'])
     expect(tab.login.signOutLocally).toHaveBeenCalledOnce()
     expect(tab.changes).toEqual([
-      { reason: 'signed_out', outcome: 'signed_out', epoch: 1 }
+      { reason: 'signed_out', outcome: 'signed_out', epoch: 1 },
     ])
     expect(tab.remoteSignOuts).toEqual([])
     expect(tab.scheduler.delays()).toEqual([])
@@ -616,7 +617,7 @@ describe('signing in and out', () => {
     expect(cloud.login.signOutLocally).toHaveBeenCalledOnce()
     expect(cloud.remoteSignOuts).toEqual([{ origin: ORIGIN }])
     expect(cloud.changes).toEqual([
-      { reason: 'signed_out', outcome: 'revoked', epoch: 1 }
+      { reason: 'signed_out', outcome: 'revoked', epoch: 1 },
     ])
   })
 })
@@ -636,7 +637,7 @@ describe('account change under an open tab', () => {
     await settle()
     site().publishCredential('any', {
       from: 'heartbeat',
-      result: { status: 'ok', session: old.session }
+      result: { status: 'ok', session: old.session },
     })
     await settle()
 
@@ -647,7 +648,7 @@ describe('account change under an open tab', () => {
   it('does not adopt a stale sibling account that arrived during startup', async () => {
     const sibling = openTab({
       endpoint: liveEndpoint({ kind: 'live', user: USER_2 }),
-      remembered: USER_2.id
+      remembered: USER_2.id,
     })
     const old = await booted(sibling.identity)
     assert(old.phase === 'signed_in', 'expected the sibling account')
@@ -662,14 +663,14 @@ describe('account change under an open tab', () => {
       fetchImpl: async (input, init) => {
         await cookieRead.promise
         return endpoint.fetch(input, init)
-      }
+      },
     })
     tab.login.currentUserId.mockImplementation(async (sessionUserId) =>
-      sessionUserId === USER_2.id ? staleLookup.promise : USER_1.id
+      sessionUserId === USER_2.id ? staleLookup.promise : USER_1.id,
     )
     site().publishCredential('any', {
       from: 'heartbeat',
-      result: { status: 'ok', session: old.session }
+      result: { status: 'ok', session: old.session },
     })
     await settle()
 
@@ -687,7 +688,7 @@ describe('account change under an open tab', () => {
     async (confirmation) => {
       const endpoint = createFakeWebSessionEndpoint({
         state: { kind: 'live', user: USER_1 },
-        signInUser: USER_1
+        signInUser: USER_1,
       })
       const site = createFakeSiteBus()
       const observed = deferred<void>()
@@ -707,7 +708,7 @@ describe('account change under an open tab', () => {
       holdRead = true
       site().publishCredential('any', {
         from: 'heartbeat',
-        result: { status: 'ok', session: { ...initial.session, user: USER_2 } }
+        result: { status: 'ok', session: { ...initial.session, user: USER_2 } },
       })
       await settle()
 
@@ -722,7 +723,7 @@ describe('account change under an open tab', () => {
 
       expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
       expect(tab.login.signOutLocally).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('discards an answer started under the old account', async () => {
@@ -771,7 +772,7 @@ describe('refresh', () => {
 
     expect(refreshed).toMatchObject({
       phase: 'signed_in',
-      session: { user: { id: 'user-1', name: 'Test User' } }
+      session: { user: { id: 'user-1', name: 'Test User' } },
     })
     expect(tab.identity.getState()).toBe(refreshed)
     expect(methods(endpoint)).toEqual(['GET', 'GET'])
@@ -788,7 +789,7 @@ describe('refresh', () => {
 
     expect(summarize(refreshed)).toBe('signed_in:user-2')
     expect(tab.changes).toEqual([
-      expect.objectContaining({ reason: 'user_changed', epoch: 1 })
+      expect.objectContaining({ reason: 'user_changed', epoch: 1 }),
     ])
   })
 
@@ -805,7 +806,7 @@ describe('refresh', () => {
     const adopted = await reach(
       sibling.identity,
       (state) =>
-        state.phase === 'signed_in' && state.session.user.name === 'Test User'
+        state.phase === 'signed_in' && state.session.user.name === 'Test User',
     )
     expect(summarize(adopted)).toBe('signed_in:user-1')
   })
@@ -814,18 +815,18 @@ describe('refresh', () => {
     {
       name: 'a revoked session',
       state: { kind: 'dead', code: 'session_revoked' },
-      settled: 'signed_out:revoked'
+      settled: 'signed_out:revoked',
     },
     {
       name: 'a dead session whose restore fails',
       state: { kind: 'dead', code: 'no_session' },
-      settled: 'signed_out:restore_failed'
+      settled: 'signed_out:restore_failed',
     },
     {
       name: 'an outage',
       state: { kind: 'unavailable', status: 503 },
-      settled: 'signed_in:user-1'
-    }
+      settled: 'signed_in:user-1',
+    },
   ])('resolves once $name has settled', async ({ state, settled }) => {
     const endpoint = liveEndpoint()
     const tab = openTab({ endpoint })
@@ -840,7 +841,7 @@ describe('refresh', () => {
   it('shares one restore between refreshes that find the session lapsed', async () => {
     const endpoint = createFakeWebSessionEndpoint({
       state: { kind: 'live', user: USER_1 },
-      signInUser: USER_1
+      signInUser: USER_1,
     })
     const tab = openTab({ endpoint })
     await booted(tab.identity)
@@ -850,7 +851,7 @@ describe('refresh', () => {
 
     const refreshes = Promise.all([
       tab.identity.refresh(),
-      tab.identity.refresh()
+      tab.identity.refresh(),
     ])
     await settle()
     proof.resolve('remembered-proof')
@@ -858,11 +859,11 @@ describe('refresh', () => {
 
     expect(refreshed.map(summarize)).toEqual([
       'signed_in:user-1',
-      'signed_in:user-1'
+      'signed_in:user-1',
     ])
     expect(tab.login.getProof).toHaveBeenCalledOnce()
     expect(methods(endpoint).filter((method) => method === 'POST')).toEqual([
-      'POST'
+      'POST',
     ])
   })
 
@@ -908,7 +909,7 @@ describe('refresh', () => {
       expect(endpoint.state).toMatchObject({ kind: 'live', user: USER_2 })
       expect(tab.login.signOutLocally).not.toHaveBeenCalled()
       expect(summarize(tab.identity.getState())).toBe('signed_in:user-2')
-    }
+    },
   )
 
   it('gives up on a stalled proof so refreshes waiting on the restore settle', async () => {
@@ -921,7 +922,7 @@ describe('refresh', () => {
 
     const refreshes = Promise.all([
       tab.identity.refresh(),
-      tab.identity.refresh()
+      tab.identity.refresh(),
     ])
     await settle()
     tab.scheduler.fire(PROOF_TIMEOUT_MS)
@@ -931,7 +932,7 @@ describe('refresh', () => {
 
     expect(refreshed.map(summarize)).toEqual([
       'signed_in:user-1',
-      'signed_in:user-1'
+      'signed_in:user-1',
     ])
     expect(methods(endpoint)).not.toContain('POST')
   })
@@ -939,7 +940,7 @@ describe('refresh', () => {
   it('tries the restore once more after a stalled proof while signed in', async () => {
     const endpoint = createFakeWebSessionEndpoint({
       state: { kind: 'live', user: USER_1 },
-      signInUser: USER_1
+      signInUser: USER_1,
     })
     const tab = openTab({ endpoint })
     await booted(tab.identity)
@@ -955,7 +956,7 @@ describe('refresh', () => {
 
     expect(tab.login.getProof).toHaveBeenCalledTimes(2)
     expect(methods(endpoint).filter((method) => method === 'POST')).toEqual([
-      'POST'
+      'POST',
     ])
     expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
   })
@@ -993,14 +994,14 @@ describe('refresh', () => {
 
     const refreshed = tab.identity.refresh()
     await vi.waitFor(() =>
-      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS)
+      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS),
     )
     tab.scheduler.fire(PROOF_TIMEOUT_MS)
     await refreshed
     expect(tab.scheduler.delays()).toContain(1000)
     await tab.identity.refresh()
     expect(tab.scheduler.delays().filter((delay) => delay === 1000)).toEqual([
-      1000
+      1000,
     ])
 
     endpoint.state = { kind: 'live', user: USER_1 }
@@ -1015,7 +1016,7 @@ describe('refresh', () => {
   it('recovers on the next heartbeat after both proof attempts time out', async () => {
     const endpoint = createFakeWebSessionEndpoint({
       state: { kind: 'live', user: USER_1 },
-      signInUser: USER_1
+      signInUser: USER_1,
     })
     const tab = openTab({ endpoint })
     await booted(tab.identity)
@@ -1026,17 +1027,17 @@ describe('refresh', () => {
 
     const refreshed = tab.identity.refresh()
     await vi.waitFor(() =>
-      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS)
+      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS),
     )
     tab.scheduler.fire(PROOF_TIMEOUT_MS)
     await refreshed
     tab.scheduler.fire(1000)
     await vi.waitFor(() =>
-      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS)
+      expect(tab.scheduler.delays()).toContain(PROOF_TIMEOUT_MS),
     )
     tab.scheduler.fire(PROOF_TIMEOUT_MS)
     await vi.waitFor(() =>
-      expect(tab.scheduler.delays()).toEqual([HEARTBEAT_MS])
+      expect(tab.scheduler.delays()).toEqual([HEARTBEAT_MS]),
     )
 
     expect(methods(endpoint)).not.toContain('POST')
@@ -1045,7 +1046,7 @@ describe('refresh', () => {
     tab.scheduler.fire(HEARTBEAT_MS)
     await vi.waitFor(() => {
       expect(methods(endpoint).filter((method) => method === 'POST')).toEqual([
-        'POST'
+        'POST',
       ])
       expect(summarize(tab.identity.getState())).toBe('signed_in:user-1')
     })
@@ -1075,13 +1076,13 @@ describe('refresh', () => {
   it.for<{ name: string; initial: FakeWebSessionState; expected?: string }>([
     {
       name: 'the tab is signed out',
-      initial: { kind: 'dead', code: 'session_revoked' }
+      initial: { kind: 'dead', code: 'session_revoked' },
     },
     {
       name: 'the tab holds another user than expected',
       initial: { kind: 'live', user: USER_1 },
-      expected: 'user-2'
-    }
+      expected: 'user-2',
+    },
   ])('reads nothing when $name', async ({ initial, expected }) => {
     const endpoint = liveEndpoint(initial)
     const tab = openTab({ endpoint })
@@ -1100,17 +1101,17 @@ function session(userId: string, csrfToken = 'csrf-1'): WebSession {
     user: fakeWebSessionUser({ id: userId }),
     csrfToken,
     expiresAt: 1,
-    absoluteExpiresAt: 2
+    absoluteExpiresAt: 2,
   }
 }
 
 const SIGNED_IN: WebSessionIdentityState = {
   phase: 'signed_in',
-  session: session('user-1')
+  session: session('user-1'),
 }
 
 function failure(
-  code: Extract<WebSessionResult, { status: 'error' }>['code']
+  code: Extract<WebSessionResult, { status: 'error' }>['code'],
 ): WebSessionResult {
   return { status: 'error', code, retryable: code === 'SESSION_UNAVAILABLE' }
 }
@@ -1123,8 +1124,8 @@ describe('a heartbeat answer while signed in', () => {
       remembered: 'user-1',
       expected: {
         state: { phase: 'signed_in', session: session('user-1', 'csrf-2') },
-        effects: []
-      }
+        effects: [],
+      },
     },
     {
       name: 'another user replaces the account and signs the old login out',
@@ -1136,22 +1137,22 @@ describe('a heartbeat answer while signed in', () => {
           { type: 'sign_out_locally' },
           {
             type: 'account_changed',
-            change: { reason: 'user_changed', session: session('user-2') }
-          }
-        ]
-      }
+            change: { reason: 'user_changed', session: session('user-2') },
+          },
+        ],
+      },
     },
     {
       name: 'SESSION_UNAVAILABLE keeps the account for the next beat',
       result: failure('SESSION_UNAVAILABLE'),
       remembered: 'user-1',
-      expected: { state: SIGNED_IN, effects: [] }
+      expected: { state: SIGNED_IN, effects: [] },
     },
     {
       name: 'an ambiguous refusal keeps the account',
       result: failure('CSRF_STALE'),
       remembered: 'user-1',
-      expected: { state: SIGNED_IN, effects: [] }
+      expected: { state: SIGNED_IN, effects: [] },
     },
     {
       name: 'revoked signs out remotely',
@@ -1162,12 +1163,12 @@ describe('a heartbeat answer while signed in', () => {
         effects: [
           {
             type: 'account_changed',
-            change: { reason: 'signed_out', outcome: 'revoked' }
+            change: { reason: 'signed_out', outcome: 'revoked' },
           },
           { type: 'sign_out_locally' },
-          { type: 'report_signed_out_remotely' }
-        ]
-      }
+          { type: 'report_signed_out_remotely' },
+        ],
+      },
     },
     {
       name: 'no session with a remembered login restores in place',
@@ -1175,8 +1176,8 @@ describe('a heartbeat answer while signed in', () => {
       remembered: 'user-1',
       expected: {
         state: SIGNED_IN,
-        effects: [{ type: 'restore', expectedUserId: 'user-1' }]
-      }
+        effects: [{ type: 'restore', expectedUserId: 'user-1' }],
+      },
     },
     {
       name: 'an expired session without a remembered login signs out',
@@ -1187,11 +1188,11 @@ describe('a heartbeat answer while signed in', () => {
         effects: [
           {
             type: 'account_changed',
-            change: { reason: 'signed_out', outcome: 'signed_out' }
-          }
-        ]
-      }
-    }
+            change: { reason: 'signed_out', outcome: 'signed_out' },
+          },
+        ],
+      },
+    },
   ] satisfies {
     name: string
     result: WebSessionResult
@@ -1203,21 +1204,21 @@ describe('a heartbeat answer while signed in', () => {
         type: 'session_observed',
         from: 'this_tab',
         result,
-        rememberedUserId: remembered
-      })
+        rememberedUserId: remembered,
+      }),
     ).toEqual(expected)
   })
 
   it.for([
     { event: 'proof_errored', phase: 'signed_in' },
-    { event: 'proof_missing', phase: 'signed_out' }
+    { event: 'proof_missing', phase: 'signed_out' },
   ] as const)(
     'a heartbeat restore whose proof is $event leaves the tab $phase',
     ({ event, phase }) => {
       expect(
-        transitionWebSessionIdentity(SIGNED_IN, { type: event }).state.phase
+        transitionWebSessionIdentity(SIGNED_IN, { type: event }).state.phase,
       ).toBe(phase)
-    }
+    },
   )
 
   it('a failed heartbeat restore signs out instead of restoring again', () => {
@@ -1225,8 +1226,8 @@ describe('a heartbeat answer while signed in', () => {
       transitionWebSessionIdentity(SIGNED_IN, {
         type: 'restore_answered',
         result: failure('NO_SESSION'),
-        rememberedUserId: 'user-1'
-      }).state
+        rememberedUserId: 'user-1',
+      }).state,
     ).toEqual({ phase: 'signed_out', outcome: 'restore_failed' })
   })
 })

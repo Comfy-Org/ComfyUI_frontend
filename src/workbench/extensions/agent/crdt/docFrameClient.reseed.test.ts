@@ -6,13 +6,13 @@ import type { DocFrameTransport } from './docFrameClient'
 import {
   DocFrameClient,
   encodeBase64,
-  parseServerDocFrame
+  parseServerDocFrame,
 } from './docFrameClient'
 import { STALE_SCHEMA_RESEED_REQUIRED } from './docFrameCodes'
 import { LayoutFollowerBridge } from './layoutFollowerBridge'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 class TestTransport extends EventTarget implements DocFrameTransport {
@@ -38,7 +38,7 @@ class TestTransport extends EventTarget implements DocFrameTransport {
 const canvas = {
   last_node_id: 1,
   nodes: [{ id: 1, type: 'CheckpointLoaderSimple' }],
-  links: []
+  links: [],
 }
 
 function staleRefusal(expectedSeq: number) {
@@ -47,7 +47,7 @@ function staleRefusal(expectedSeq: number) {
     workflow_id: 'wf-1',
     ok: false,
     code: STALE_SCHEMA_RESEED_REQUIRED,
-    expected_seq: expectedSeq
+    expected_seq: expectedSeq,
   }
 }
 
@@ -71,7 +71,7 @@ function answerReseed(transport: TestTransport, answer: object): void {
   transport.receive('doc_reseed_result', {
     v: 1,
     workflow_id: 'wf-1',
-    ...answer
+    ...answer,
   })
 }
 
@@ -82,8 +82,8 @@ describe('doc frame client: stale-schema reseed', () => {
       { ok: true, seq: 8, outcome: 'reseeded' },
       {
         type: 'doc_reseed_result',
-        data: { workflowId: 'wf-1', ok: true, seq: 8, outcome: 'reseeded' }
-      }
+        data: { workflowId: 'wf-1', ok: true, seq: 8, outcome: 'reseeded' },
+      },
     ],
     [
       'a failure',
@@ -94,17 +94,17 @@ describe('doc frame client: stale-schema reseed', () => {
           workflowId: 'wf-1',
           ok: false,
           code: 'conflict',
-          message: 'lost'
-        }
-      }
+          message: 'lost',
+        },
+      },
     ],
-    ['a result without ok', {}, null]
+    ['a result without ok', {}, null],
   ])('parses doc_reseed_result for %s', ([, answer, expected]) => {
     expect(
       parseServerDocFrame({
         type: 'doc_reseed_result',
-        data: { v: 1, workflow_id: 'wf-1', ...answer }
-      })
+        data: { v: 1, workflow_id: 'wf-1', ...answer },
+      }),
     ).toEqual(expected)
   })
 })
@@ -116,7 +116,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
     expect(bridge.reseed('wf-1', canvas)).toBe(true)
 
     expect(transport.frames('doc_reseed')).toEqual([
-      { v: 1, workflow_id: 'wf-1', expected_seq: 7, workflow: canvas }
+      { v: 1, workflow_id: 'wf-1', expected_seq: 7, workflow: canvas },
     ])
   })
 
@@ -127,7 +127,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
         transport: TestTransport
         bridge: LayoutFollowerBridge
         target: string
-      }
+      },
     ]
   >([
     [
@@ -137,7 +137,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
         const bridge = new LayoutFollowerBridge(new DocFrameClient(transport))
         bridge.subscribe('wf-1')
         return { transport, bridge, target: 'wf-1' }
-      }
+      },
     ],
     [
       'after a non-stale refusal',
@@ -149,14 +149,14 @@ describe('layout follower bridge: stale-schema reseed', () => {
           v: 1,
           workflow_id: 'wf-1',
           ok: false,
-          code: 'schema_version_mismatch'
+          code: 'schema_version_mismatch',
         })
         return { transport, bridge, target: 'wf-1' }
-      }
+      },
     ],
     [
       'for a workflow the host did not refuse',
-      () => ({ ...refusedBridge(), target: 'wf-other' })
+      () => ({ ...refusedBridge(), target: 'wf-other' }),
     ],
     [
       'after the desired workflow changed',
@@ -164,7 +164,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
         const refused = refusedBridge()
         refused.bridge.subscribe('wf-2')
         return { ...refused, target: 'wf-1' }
-      }
+      },
     ],
     [
       'after unsubscribe()',
@@ -172,7 +172,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
         const refused = refusedBridge()
         refused.bridge.unsubscribe()
         return { ...refused, target: 'wf-1' }
-      }
+      },
     ],
     [
       'a second time for one refusal',
@@ -180,7 +180,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
         const refused = refusedBridge()
         refused.bridge.reseed('wf-1', canvas)
         return { ...refused, target: 'wf-1' }
-      }
+      },
     ],
     [
       'after a lineage reset, before the subscribe confirms',
@@ -190,15 +190,15 @@ describe('layout follower bridge: stale-schema reseed', () => {
         answerReseed(refused.transport, { ok: true, seq: 8 })
         refused.transport.receive('doc_subscribed', staleRefusal(8))
         return { ...refused, target: 'wf-1' }
-      }
-    ]
+      },
+    ],
   ])('refuses a whole-canvas send %s', ([, arrange]) => {
     const { transport, bridge, target } = arrange()
     const sentBefore = transport.frames('doc_reseed').length
 
     expect(bridge.canReseed(target)).toBe(false)
     expect(() => bridge.reseed(target, canvas)).toThrow(
-      /ADR-CRDT-FOLLOWER-0025/
+      /ADR-CRDT-FOLLOWER-in-app-agent-crdt-follower-and-distribution-resolved-boundaries/,
     )
     expect(transport.frames('doc_reseed')).toHaveLength(sentBefore)
   })
@@ -213,10 +213,10 @@ describe('layout follower bridge: stale-schema reseed', () => {
           v: 1,
           workflow_id: 'wf-1',
           ok: true,
-          seq: 8
+          seq: 8,
         })
         bridge.resubscribe()
-      }
+      },
     ],
     ['reconnect', (bridge) => bridge.reconnect()],
     [
@@ -224,8 +224,8 @@ describe('layout follower bridge: stale-schema reseed', () => {
       (bridge) => {
         bridge.subscribe('wf-2')
         bridge.subscribe('wf-1')
-      }
-    ]
+      },
+    ],
   ])('releases the post-reset block after %s', ([, release]) => {
     const { transport, bridge } = refusedBridge()
     bridge.reseed('wf-1', canvas)
@@ -248,16 +248,16 @@ describe('layout follower bridge: stale-schema reseed', () => {
         workflow_id: 'wf-1',
         ok: false,
         code: STALE_SCHEMA_RESEED_REQUIRED,
-        ...(expectedSeq !== undefined && { expected_seq: expectedSeq })
+        ...(expectedSeq !== undefined && { expected_seq: expectedSeq }),
       })
 
       expect(bridge.canReseed('wf-1')).toBe(false)
-    }
+    },
   )
 
   it.for<[string, Record<string, unknown>, number]>([
     ['a won reseed', { ok: true, seq: 8, outcome: 'reseeded' }, 8],
-    ['a lost race', { ok: false, code: 'conflict' }, 0]
+    ['a lost race', { ok: false, code: 'conflict' }, 0],
   ])(
     'drops the old lineage before resubscribing after %s',
     ([, answer, expectedLineage]) => {
@@ -268,7 +268,7 @@ describe('layout follower bridge: stale-schema reseed', () => {
         v: 1,
         workflow_id: 'wf-1',
         ok: true,
-        seq: 1
+        seq: 1,
       })
       transport.receive('doc_update', {
         v: 1,
@@ -276,8 +276,8 @@ describe('layout follower bridge: stale-schema reseed', () => {
         seq: 1,
         lineage_seq: 1,
         update_b64: encodeBase64(
-          Y.encodeStateAsUpdate(mint({ nodes: [], links: [] }, { types: {} }))
-        )
+          Y.encodeStateAsUpdate(mint({ nodes: [], links: [] }, { types: {} })),
+        ),
       })
       bridge.resubscribe()
       transport.receive('doc_subscribed', staleRefusal(7))
@@ -290,8 +290,8 @@ describe('layout follower bridge: stale-schema reseed', () => {
       expect(resets).toEqual([
         expect.objectContaining({
           workflowId: 'wf-1',
-          actor: 'system:client-seed'
-        })
+          actor: 'system:client-seed',
+        }),
       ])
       expect(bridge.follower).not.toBe(docBefore)
       expect(transport.frames('doc_subscribe').at(-1)).toEqual({
@@ -300,9 +300,9 @@ describe('layout follower bridge: stale-schema reseed', () => {
         state_vector_b64: 'AA==',
         known_lineage_seq: expectedLineage,
         supports_reseed: true,
-        schema_version: SCHEMA_VERSION
+        schema_version: SCHEMA_VERSION,
       })
-    }
+    },
   )
 
   it('ignores a late result for a workflow the bridge no longer follows', () => {
@@ -328,8 +328,8 @@ describe('layout follower bridge: stale-schema reseed', () => {
     expect(results).toEqual([
       expect.objectContaining({
         ok: false,
-        code: 'stale_schema_reseed_refused'
-      })
+        code: 'stale_schema_reseed_refused',
+      }),
     ])
     expect(transport.frames('doc_subscribe')).toHaveLength(1)
   })

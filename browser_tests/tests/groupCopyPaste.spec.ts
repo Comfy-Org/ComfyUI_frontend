@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { getGroupTitlePosition } from '@e2e/fixtures/utils/groupHelpers'
+import { expect } from '@playwright/test'
 
 test.describe('Group Copy Paste', { tag: ['@canvas'] }, () => {
   test('Pasted group is offset from original position', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('groups/single_group_only')
 
@@ -21,8 +20,8 @@ test.describe('Group Copy Paste', { tag: ['@canvas'] }, () => {
       comfyPage.page.evaluate(() =>
         window.app!.graph.groups.map((g: { pos: number[] }) => ({
           x: g.pos[0],
-          y: g.pos[1]
-        }))
+          y: g.pos[1],
+        })),
       )
 
     await expect.poll(getGroupPositions).toHaveLength(2)

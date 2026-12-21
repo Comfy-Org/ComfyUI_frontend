@@ -1,6 +1,5 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -22,7 +21,7 @@ test.describe('Keybindings', { tag: '@keyboard' }, () => {
         setTimeout(() => {
           window.foo = true
           resolve()
-        }, 5)
+        }, 5),
       )
     })
 
@@ -46,7 +45,7 @@ test.describe('Keybindings', { tag: '@keyboard' }, () => {
       await new Promise<void>((_resolve, reject) =>
         setTimeout(() => {
           reject(new Error('Test error'))
-        }, 5)
+        }, 5),
       )
     })
 

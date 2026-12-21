@@ -9,7 +9,7 @@ const MODIFIER_KEYS = new Set([
   'Alt',
   'AltGraph',
   'Meta',
-  'CapsLock'
+  'CapsLock',
 ])
 
 function cancelsDrag(event: KeyboardEvent) {
@@ -42,21 +42,21 @@ export function useWindowDragFollower(isDragging: () => boolean) {
         if (moveEvent.buttons === 0) commit()
         else move(moveEvent)
       },
-      { signal }
+      { signal },
     )
     window.addEventListener(
       'pointerup',
       (upEvent) => {
         if (isDragPointer(upEvent)) commit()
       },
-      { signal, capture: true }
+      { signal, capture: true },
     )
     window.addEventListener(
       'pointercancel',
       (cancelEvent) => {
         if (isDragPointer(cancelEvent)) cancel()
       },
-      { signal, capture: true }
+      { signal, capture: true },
     )
     window.addEventListener('blur', cancel, { signal })
     window.addEventListener(
@@ -67,7 +67,7 @@ export function useWindowDragFollower(isDragging: () => boolean) {
         keyEvent.stopImmediatePropagation()
         cancel()
       },
-      { signal, capture: true }
+      { signal, capture: true },
     )
   }
 
@@ -76,7 +76,7 @@ export function useWindowDragFollower(isDragging: () => boolean) {
     (dragging) => {
       if (!dragging) stop()
     },
-    { flush: 'sync' }
+    { flush: 'sync' },
   )
   tryOnScopeDispose(stop)
 

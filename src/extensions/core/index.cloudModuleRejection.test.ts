@@ -1,7 +1,7 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { describe, expect, it, vi } from 'vitest'
 
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'))
@@ -9,10 +9,10 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   DISTRIBUTION: 'cloud' as const,
   isCloud: true,
   isDesktop: false,
-  isNightly: true
+  isNightly: true,
 }))
 vi.mock(import('./cloudSessionCookie'), () =>
-  Promise.reject(new Error('chunk fetch failed'))
+  Promise.reject(new Error('chunk fetch failed')),
 )
 
 await Promise.all(
@@ -20,9 +20,9 @@ await Promise.all(
     import.meta.glob([
       './cloud*.ts',
       '!./*.test.ts',
-      '!./cloudSessionCookie.ts'
-    ])
-  ).map((load) => load())
+      '!./cloudSessionCookie.ts',
+    ]),
+  ).map((load) => load()),
 )
 const { registerCoreExtensions } = await import('./index')
 
@@ -41,7 +41,7 @@ describe('cloud core extensions when a chunk import rejects', () => {
 
     expect(reportError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
       surface: 'auth',
-      errorType: 'error_loading_cloud_session_cookie_extension'
+      errorType: 'error_loading_cloud_session_cookie_extension',
     })
   })
 })

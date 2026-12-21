@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import type { BillingStatusData } from '@comfyorg/account-core/billing'
 import { useBillingClient, usePlans } from '@comfyorg/account-ui/billing'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import SubscriptionActions from '@/components/SubscriptionActions.vue'
 import { useHostedCopy } from '@/composables/useHostedCopy'
@@ -35,7 +34,7 @@ const currentPlan = computed(() => {
 })
 
 const currentName = computed(() =>
-  currentPlan.value ? planName(currentPlan.value) : undefined
+  currentPlan.value ? planName(currentPlan.value) : undefined,
 )
 </script>
 

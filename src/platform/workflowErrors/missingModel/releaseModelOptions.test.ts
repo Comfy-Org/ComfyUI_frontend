@@ -6,20 +6,20 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 
 import {
   cloudReleaseModelOptions,
-  releaseModelOptions
+  releaseModelOptions,
 } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
   DEPLOYMENT_LISTING_BACKSTOP_MS,
-  DEPLOYMENT_LISTING_TIMEOUT_MS
+  DEPLOYMENT_LISTING_TIMEOUT_MS,
 } from '@/platform/workspace/api/deploymentListingTimeouts'
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import { setDeploymentHint } from '@/platform/workspace/deploymentHint'
@@ -37,7 +37,7 @@ vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
   },
-  isNightly: false
+  isNightly: false,
 }))
 
 const deployment: WorkspaceDeployment = {
@@ -45,14 +45,15 @@ const deployment: WorkspaceDeployment = {
   release_id: 'r-2',
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 const bootListing: WorkspaceDeploymentList = {
   builds_visible: true,
+  pick_required: false,
   picked_deployment_id: deployment.deployment_id,
   pick_source: 'browser',
-  items: [deployment]
+  items: [deployment],
 }
 
 function loadCatalog() {
@@ -63,11 +64,11 @@ function loadCatalog() {
         lora_name: {
           type: 'COMBO',
           name: 'lora_name',
-          options: ['homestead_private_v1.safetensors']
+          options: ['homestead_private_v1.safetensors'],
         },
-        strength_model: { type: 'FLOAT', name: 'strength_model' }
-      }
-    })
+        strength_model: { type: 'FLOAT', name: 'strength_model' },
+      },
+    }),
   }
 }
 
@@ -77,20 +78,20 @@ describe('releaseModelOptions', () => {
       booted: 'a deployment',
       bootDeployment: deployment,
       input: 'lora_name',
-      options: ['homestead_private_v1.safetensors']
+      options: ['homestead_private_v1.safetensors'],
     },
     {
       booted: 'a deployment',
       bootDeployment: deployment,
       input: 'strength_model',
-      options: undefined
+      options: undefined,
     },
     {
       booted: 'Comfy Cloud',
       bootDeployment: null,
       input: 'lora_name',
-      options: undefined
-    }
+      options: undefined,
+    },
   ])(
     'gives the $input options of the catalog the page booted on $booted',
     async ({ bootDeployment, input, options }) => {
@@ -98,16 +99,16 @@ describe('releaseModelOptions', () => {
       useDeploymentPickStore().$patch({ bootDeployment })
 
       await expect(releaseModelOptions('LoraLoader', input)).resolves.toEqual(
-        options
+        options,
       )
-    }
+    },
   )
 
   it('checks the library as on Comfy Cloud once the backstop passes when the listing never answers', async () => {
     loadCatalog()
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     vi.spyOn(workspaceApi, 'listDeployments').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     let options: readonly (string | number)[] | undefined | 'pending' =
       'pending'
@@ -125,7 +126,7 @@ describe('releaseModelOptions', () => {
     loadCatalog()
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     vi.spyOn(workspaceApi, 'listDeployments').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const store = useDeploymentPickStore()
     void store.loadOnce()
@@ -148,9 +149,9 @@ describe('releaseModelOptions', () => {
       new Promise((resolve) =>
         setTimeout(
           () => resolve(bootListing),
-          DEPLOYMENT_LISTING_TIMEOUT_MS - 1
-        )
-      )
+          DEPLOYMENT_LISTING_TIMEOUT_MS - 1,
+        ),
+      ),
     )
     const options = releaseModelOptions('LoraLoader', 'lora_name')
 
@@ -161,15 +162,15 @@ describe('releaseModelOptions', () => {
   it.for([
     {
       listing: 'fails',
-      answer: () => Promise.reject(new Error('timeout of 30000ms exceeded'))
+      answer: () => Promise.reject(new Error('timeout of 30000ms exceeded')),
     },
     {
       listing: 'cannot be read',
       answer: () =>
         Promise.resolve(
-          fromAny<WorkspaceDeploymentList, unknown>({ builds_visible: true })
-        )
-    }
+          fromAny<WorkspaceDeploymentList, unknown>({ builds_visible: true }),
+        ),
+    },
   ])(
     'checks the library as on Comfy Cloud when the listing $listing',
     async ({ answer }) => {
@@ -178,23 +179,23 @@ describe('releaseModelOptions', () => {
       vi.spyOn(workspaceApi, 'listDeployments').mockImplementation(answer)
 
       await expect(
-        releaseModelOptions('LoraLoader', 'lora_name')
+        releaseModelOptions('LoraLoader', 'lora_name'),
       ).resolves.toBeUndefined()
-    }
+    },
   )
 
   it('gives up at once when the check is aborted before the listing answers', async () => {
     loadCatalog()
     Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
     vi.spyOn(workspaceApi, 'listDeployments').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const controller = new AbortController()
 
     const options = releaseModelOptions(
       'LoraLoader',
       'lora_name',
-      controller.signal
+      controller.signal,
     )
     controller.abort()
 
@@ -224,36 +225,36 @@ describe('cloudReleaseModelOptions', () => {
       isCloud: true,
       hint: 'dep-2',
       url: '/',
-      gives: releaseModelOptions
+      gives: releaseModelOptions,
     },
     {
       runsOn: 'Comfy Cloud with no hint',
       isCloud: true,
       hint: undefined,
       url: '/',
-      gives: releaseModelOptions
+      gives: releaseModelOptions,
     },
     {
       runsOn: 'Comfy Cloud from a deployment link, last booted on Comfy Cloud',
       isCloud: true,
       hint: null,
       url: '/?deployment=dep-2',
-      gives: releaseModelOptions
+      gives: releaseModelOptions,
     },
     {
       runsOn: 'Comfy Cloud, last booted on Comfy Cloud, with no link',
       isCloud: true,
       hint: null,
       url: '/',
-      gives: undefined
+      gives: undefined,
     },
     {
       runsOn: 'Local',
       isCloud: false,
       hint: 'dep-2',
       url: '/',
-      gives: undefined
-    }
+      gives: undefined,
+    },
   ])(
     'waits on the listing only where the page may be on a deployment: $runsOn',
     ({ isCloud, hint, url, gives }) => {
@@ -263,6 +264,6 @@ describe('cloudReleaseModelOptions', () => {
       onTestFinished(() => window.history.replaceState(null, '', '/'))
 
       expect(cloudReleaseModelOptions()).toBe(gives)
-    }
+    },
   )
 })

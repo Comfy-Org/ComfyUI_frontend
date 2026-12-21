@@ -1,19 +1,18 @@
-import { defineStore } from 'pinia'
-import { mapValues } from 'es-toolkit'
-import { computed, ref } from 'vue'
-
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import {
   BUILT_IN_THEME_PRESETS,
   DEFAULT_DARK_THEME_PRESET,
   DEFAULT_LIGHT_THEME_PRESET,
-  DEFAULT_THEME_PRESET
+  DEFAULT_THEME_PRESET,
 } from '@comfyorg/theme-core/builtInThemePresets'
 import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
-import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type {
   ThemePreset,
-  ThemePresets
+  ThemePresets,
 } from '@comfyorg/theme-core/themePresetSchema'
+import { mapValues } from 'es-toolkit'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 /** A theme an extension provides: a palette preset and an optional stylesheet URL. */
 export interface ProvidedTheme {
@@ -28,7 +27,7 @@ interface RegisteredTheme extends ProvidedTheme {
 
 const SELECTABLE_BUILT_IN_PRESET_IDS = [
   DEFAULT_DARK_THEME_PRESET.id,
-  DEFAULT_LIGHT_THEME_PRESET.id
+  DEFAULT_LIGHT_THEME_PRESET.id,
 ]
 
 export const useThemeStore = defineStore('theme', () => {
@@ -38,7 +37,7 @@ export const useThemeStore = defineStore('theme', () => {
   const presetsLookup = computed<Partial<ThemePresets>>(() => ({
     ...BUILT_IN_THEME_PRESETS,
     ...customPresets.value,
-    ...mapValues(providedThemes.value, (theme) => theme?.preset)
+    ...mapValues(providedThemes.value, (theme) => theme?.preset),
   }))
   const presets = computed(() =>
     Object.values(presetsLookup.value).filter(
@@ -47,13 +46,13 @@ export const useThemeStore = defineStore('theme', () => {
         (SELECTABLE_BUILT_IN_PRESET_IDS.includes(preset.id) ||
           preset.id in customPresets.value ||
           isProvidedTheme(preset.id) ||
-          preset.id === activePresetId.value)
-    )
+          preset.id === activePresetId.value),
+    ),
   )
   const activeTheme = computed(() =>
     resolveTheme(
-      presetsLookup.value[activePresetId.value] ?? DEFAULT_THEME_PRESET
-    )
+      presetsLookup.value[activePresetId.value] ?? DEFAULT_THEME_PRESET,
+    ),
   )
   const colorScheme = computed(() => activeTheme.value.colorScheme)
 
@@ -112,6 +111,6 @@ export const useThemeStore = defineStore('theme', () => {
     isProvidedTheme,
     stylesheetUrlFor,
     addCustomPreset,
-    deleteCustomPreset
+    deleteCustomPreset,
   }
 })

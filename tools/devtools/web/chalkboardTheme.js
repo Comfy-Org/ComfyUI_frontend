@@ -15,18 +15,18 @@ app.registerExtension({
             NODE_DEFAULT_BGCOLOR: '#2c4036',
             NODE_DEFAULT_COLOR: '#355043',
             NODE_TITLE_COLOR: '#f4f1e8',
-            LINK_COLOR: '#e8e4d8'
+            LINK_COLOR: '#e8e4d8',
           },
           comfy_base: {
             'fg-color': '#f4f1e8',
             'bg-color': '#22332b',
             'comfy-menu-bg': '#1b2922',
             'comfy-input-bg': '#2c4036',
-            'border-color': '#4d6b5c'
-          }
-        }
+            'border-color': '#4d6b5c',
+          },
+        },
       },
-      stylesheetUrl: new URL('./chalkboard.css', import.meta.url).href
-    }
-  ]
+      stylesheetUrl: new URL('./chalkboard.css', import.meta.url).href,
+    },
+  ],
 })

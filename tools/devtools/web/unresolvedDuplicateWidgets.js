@@ -15,5 +15,5 @@ app.registerExtension({
       this.addWidget('string', 'beta', 'second default', () => {})
       this.addWidget('string', 'gamma', 'third default', () => {})
     }
-  }
+  },
 })

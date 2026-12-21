@@ -1,12 +1,12 @@
-import { ref, shallowRef } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref, shallowRef } from 'vue'
 
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
 import type { LegacyWorkspaceTokenRailDeps } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
 import { createLegacyWorkspaceTokenRail } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
 import {
   TOKEN_REFRESH_BUFFER_MS,
-  WORKSPACE_STORAGE_KEYS
+  WORKSPACE_STORAGE_KEYS,
 } from '@/platform/workspace/workspaceConstants'
 import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
 
@@ -15,7 +15,7 @@ const mockDistributionTypes = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => mockDistributionTypes)
 
 vi.mock(import('@/platform/remote/ingest/ingestApiUrl'), () => ({
-  ingestApiUrl: (route: string) => `https://api.example.com/api${route}`
+  ingestApiUrl: (route: string) => `https://api.example.com/api${route}`,
 }))
 
 const mockEnsureSessionCookie = vi.fn<() => Promise<void>>()
@@ -25,7 +25,7 @@ const workspace: WorkspaceIdentity = {
   id: 'workspace-123',
   name: 'Test Workspace',
   type: 'team',
-  role: 'owner'
+  role: 'owner',
 }
 
 const expiresInMs = 3600 * 1000
@@ -34,7 +34,7 @@ const retryBackoffTotalMs = 1000 + 2000 + 4000
 
 function tokenResponse(
   overrides: Record<string, unknown> = {},
-  workspaceId = workspace.id
+  workspaceId = workspace.id,
 ) {
   return Response.json({
     token: `token-${workspaceId}`,
@@ -43,14 +43,14 @@ function tokenResponse(
     workspace: { id: workspaceId, name: workspace.name, type: 'team' },
     role: 'owner',
     permissions: ['owner:*'],
-    ...overrides
+    ...overrides,
   })
 }
 
 function failedResponse(status: number) {
   return new Response(JSON.stringify({ message: 'nope' }), {
     status,
-    statusText: `HTTP ${status}`
+    statusText: `HTTP ${status}`,
   })
 }
 
@@ -66,7 +66,7 @@ function createRail() {
     hasSignedInUser: vi.fn(() => true),
     activeWorkspaceId: vi.fn(() => null),
     switchWorkspace: vi.fn((workspaceId: string) =>
-      rail.switchLegacyWorkspace(workspaceId)
+      rail.switchLegacyWorkspace(workspaceId),
     ),
     endWorkspaceSession: vi.fn(() => {
       rail.clearLegacyContext()
@@ -76,7 +76,7 @@ function createRail() {
     clearSessionStorage: vi.fn(),
     surfacePermanentAuthError: vi.fn(),
     reportTransientRecoveryFailure: vi.fn(),
-    reportPermanentAuthFailure: vi.fn()
+    reportPermanentAuthFailure: vi.fn(),
   }
   const rail = createLegacyWorkspaceTokenRail(deps)
   return { rail, deps, identity }
@@ -87,18 +87,18 @@ const sessionKeys: readonly SessionKey[] = [
   'CURRENT_WORKSPACE',
   'TOKEN',
   'EXPIRES_AT',
-  'OWNER_UID'
+  'OWNER_UID',
 ]
 
 function seedSession(
-  overrides: Partial<Record<SessionKey, string | null>> = {}
+  overrides: Partial<Record<SessionKey, string | null>> = {},
 ): void {
   const entries: Record<SessionKey, string | null> = {
     CURRENT_WORKSPACE: JSON.stringify(workspace),
     TOKEN: 'token-workspace-123',
     EXPIRES_AT: String(Date.now() + expiresInMs),
     OWNER_UID: 'user-a',
-    ...overrides
+    ...overrides,
   }
   for (const key of sessionKeys) {
     const value = entries[key]
@@ -125,57 +125,57 @@ describe('minting a workspace token', () => {
       uid: null,
       idToken: 'firebase-token',
       response: tokenResponse,
-      code: 'NOT_AUTHENTICATED'
+      code: 'NOT_AUTHENTICATED',
     },
     {
       failure: 'no identity token',
       uid: 'user-a',
       idToken: undefined,
       response: tokenResponse,
-      code: 'NOT_AUTHENTICATED'
+      code: 'NOT_AUTHENTICATED',
     },
     {
       failure: 'a 401',
       uid: 'user-a',
       idToken: 'firebase-token',
       response: () => failedResponse(401),
-      code: 'INVALID_FIREBASE_TOKEN'
+      code: 'INVALID_FIREBASE_TOKEN',
     },
     {
       failure: 'a 403',
       uid: 'user-a',
       idToken: 'firebase-token',
       response: () => failedResponse(403),
-      code: 'ACCESS_DENIED'
+      code: 'ACCESS_DENIED',
     },
     {
       failure: 'a 404',
       uid: 'user-a',
       idToken: 'firebase-token',
       response: () => failedResponse(404),
-      code: 'WORKSPACE_NOT_FOUND'
+      code: 'WORKSPACE_NOT_FOUND',
     },
     {
       failure: 'a 500',
       uid: 'user-a',
       idToken: 'firebase-token',
       response: () => failedResponse(500),
-      code: 'TOKEN_EXCHANGE_FAILED'
+      code: 'TOKEN_EXCHANGE_FAILED',
     },
     {
       failure: 'a body that fails the schema',
       uid: 'user-a',
       idToken: 'firebase-token',
       response: () => Response.json({ token: 1 }),
-      code: 'TOKEN_EXCHANGE_FAILED'
+      code: 'TOKEN_EXCHANGE_FAILED',
     },
     {
       failure: 'an unparsable expiry',
       uid: 'user-a',
       idToken: 'firebase-token',
       response: () => tokenResponse({ expires_at: 'never' }),
-      code: 'TOKEN_EXCHANGE_FAILED'
-    }
+      code: 'TOKEN_EXCHANGE_FAILED',
+    },
   ])(
     'fails closed with $code on $failure',
     async ({ uid, idToken, response, code }) => {
@@ -185,13 +185,13 @@ describe('minting a workspace token', () => {
       vi.mocked(fetch).mockResolvedValue(response())
 
       await expect(
-        rail.switchLegacyWorkspace('workspace-123')
+        rail.switchLegacyWorkspace('workspace-123'),
       ).rejects.toMatchObject({ code })
 
       expect(rail.workspaceToken.value).toBeNull()
       expect(deps.error.value).toMatchObject({ code })
       expect(deps.persistWorkspaceIdentity).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('discards a mint that lands after the user changes and settles loading', async () => {
@@ -200,7 +200,7 @@ describe('minting a workspace token', () => {
     vi.mocked(fetch).mockReturnValue(
       new Promise<Response>((resolve) => {
         deliverToken = resolve
-      })
+      }),
     )
 
     const switching = rail.switchLegacyWorkspace('workspace-123')
@@ -227,12 +227,12 @@ describe('restoring a session', () => {
     { session: 'has an unparsable expiry', overrides: { EXPIRES_AT: 'soon' } },
     {
       session: 'carries an identity that fails the schema',
-      overrides: { CURRENT_WORKSPACE: JSON.stringify({ id: 'workspace-123' }) }
+      overrides: { CURRENT_WORKSPACE: JSON.stringify({ id: 'workspace-123' }) },
     },
     {
       session: 'carries corrupt identity JSON',
-      overrides: { CURRENT_WORKSPACE: '{' }
-    }
+      overrides: { CURRENT_WORKSPACE: '{' },
+    },
   ])('does not restore a session that $session', ({ overrides }) => {
     const { rail, deps } = createRail()
     seedSession(overrides)
@@ -254,7 +254,7 @@ describe('restoring a session', () => {
     expect(rail.getWorkspaceToken()).toBe('token-workspace-123')
     await vi.advanceTimersByTimeAsync(expiresInMs - TOKEN_REFRESH_BUFFER_MS)
     expect(deps.switchWorkspace).toHaveBeenCalledExactlyOnceWith(
-      'workspace-123'
+      'workspace-123',
     )
   })
 })
@@ -265,7 +265,7 @@ describe('ensureWorkspaceToken', () => {
     await rail.switchLegacyWorkspace('workspace-123')
 
     await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBe(
-      'token-workspace-123'
+      'token-workspace-123',
     )
     expect(fetch).toHaveBeenCalledOnce()
   })
@@ -278,7 +278,7 @@ describe('ensureWorkspaceToken', () => {
       active: null,
       target: 'workspace-123',
       token: null,
-      mints: 0
+      mints: 0,
     },
     {
       when: 'there is no target workspace',
@@ -287,7 +287,7 @@ describe('ensureWorkspaceToken', () => {
       active: null,
       target: undefined,
       token: null,
-      mints: 0
+      mints: 0,
     },
     {
       when: 'the local active workspace differs',
@@ -296,7 +296,7 @@ describe('ensureWorkspaceToken', () => {
       active: 'workspace-other',
       target: 'workspace-123',
       token: null,
-      mints: 0
+      mints: 0,
     },
     {
       when: 'the local active workspace matches',
@@ -305,7 +305,7 @@ describe('ensureWorkspaceToken', () => {
       active: 'workspace-123',
       target: 'workspace-123',
       token: 'token-workspace-123',
-      mints: 1
+      mints: 1,
     },
     {
       when: 'cloud ignores the local selection',
@@ -314,8 +314,8 @@ describe('ensureWorkspaceToken', () => {
       active: 'workspace-other',
       target: 'workspace-123',
       token: 'token-workspace-123',
-      mints: 1
-    }
+      mints: 1,
+    },
   ])(
     'resolves $token with $mints mint(s) when $when',
     async ({ uid, isCloud, active, target, token, mints }) => {
@@ -326,7 +326,7 @@ describe('ensureWorkspaceToken', () => {
 
       await expect(rail.ensureWorkspaceToken(target)).resolves.toBe(token)
       expect(fetch).toHaveBeenCalledTimes(mints)
-    }
+    },
   )
 
   it.for([
@@ -334,9 +334,9 @@ describe('ensureWorkspaceToken', () => {
     {
       retry: 'just inside the cooldown',
       after: recoveryCooldownMs - 1,
-      mints: 1
+      mints: 1,
     },
-    { retry: 'once the cooldown lapses', after: recoveryCooldownMs, mints: 2 }
+    { retry: 'once the cooldown lapses', after: recoveryCooldownMs, mints: 2 },
   ])(
     'backs off a failed recovery: retrying $retry makes $mints mint(s)',
     async ({ after, mints }) => {
@@ -344,15 +344,15 @@ describe('ensureWorkspaceToken', () => {
       vi.mocked(fetch).mockImplementation(async () => failedResponse(500))
 
       await expect(
-        rail.ensureWorkspaceToken('workspace-123')
+        rail.ensureWorkspaceToken('workspace-123'),
       ).resolves.toBeNull()
       vi.advanceTimersByTime(after)
       await expect(
-        rail.ensureWorkspaceToken('workspace-123')
+        rail.ensureWorkspaceToken('workspace-123'),
       ).resolves.toBeNull()
 
       expect(fetch).toHaveBeenCalledTimes(mints)
-    }
+    },
   )
 
   it('retries at once after a revoked selection has been forgotten', async () => {
@@ -365,7 +365,7 @@ describe('ensureWorkspaceToken', () => {
 
     await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
     await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBe(
-      'token-workspace-123'
+      'token-workspace-123',
     )
 
     expect(fetch).toHaveBeenCalledTimes(2)
@@ -389,7 +389,7 @@ describe('ensureWorkspaceToken', () => {
       response: () => failedResponse(403),
       ended: [['workspace-999', 'ACCESS_DENIED']],
       surfaced: 1,
-      reported: 0
+      reported: 0,
     },
     {
       failure: 'a 404',
@@ -398,7 +398,7 @@ describe('ensureWorkspaceToken', () => {
       response: () => failedResponse(404),
       ended: [['workspace-999', 'WORKSPACE_NOT_FOUND']],
       surfaced: 1,
-      reported: 0
+      reported: 0,
     },
     {
       failure: 'a 401',
@@ -407,7 +407,7 @@ describe('ensureWorkspaceToken', () => {
       response: () => failedResponse(401),
       ended: [[undefined, 'INVALID_FIREBASE_TOKEN']],
       surfaced: 1,
-      reported: 0
+      reported: 0,
     },
     {
       failure: 'a 500',
@@ -416,7 +416,7 @@ describe('ensureWorkspaceToken', () => {
       response: () => failedResponse(500),
       ended: [],
       surfaced: 0,
-      reported: 1
+      reported: 1,
     },
     {
       failure: 'a missing identity token while signed in',
@@ -425,7 +425,7 @@ describe('ensureWorkspaceToken', () => {
       response: tokenResponse,
       ended: [],
       surfaced: 0,
-      reported: 1
+      reported: 1,
     },
     {
       failure: 'a missing identity token after sign-out',
@@ -434,8 +434,8 @@ describe('ensureWorkspaceToken', () => {
       response: tokenResponse,
       ended: [[undefined, 'NOT_AUTHENTICATED']],
       surfaced: 1,
-      reported: 0
-    }
+      reported: 0,
+    },
   ])(
     'classifies $failure during recovery',
     async ({ idToken, signedIn, response, ended, surfaced, reported }) => {
@@ -446,15 +446,15 @@ describe('ensureWorkspaceToken', () => {
       vi.mocked(fetch).mockResolvedValue(response())
 
       await expect(
-        rail.ensureWorkspaceToken('workspace-999')
+        rail.ensureWorkspaceToken('workspace-999'),
       ).resolves.toBeNull()
 
       expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual(ended)
       expect(deps.surfacePermanentAuthError).toHaveBeenCalledTimes(surfaced)
       expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledTimes(
-        reported
+        reported,
       )
-    }
+    },
   )
 
   it('reports a run of transient recovery failures once, with the mint error', async () => {
@@ -469,7 +469,7 @@ describe('ensureWorkspaceToken', () => {
 
     expect(fetch).toHaveBeenCalledTimes(3)
     expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' })
+      expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' }),
     )
   })
 
@@ -483,7 +483,7 @@ describe('ensureWorkspaceToken', () => {
     await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBeNull()
     vi.advanceTimersByTime(recoveryCooldownMs)
     await expect(rail.ensureWorkspaceToken('workspace-123')).resolves.toBe(
-      'token-workspace-123'
+      'token-workspace-123',
     )
     await expect(rail.ensureWorkspaceToken('workspace-999')).resolves.toBeNull()
 
@@ -507,7 +507,7 @@ describe('ensureWorkspaceToken', () => {
     expect(deps.switchWorkspace).toHaveBeenCalledTimes(3)
     expect(deps.reportTransientRecoveryFailure).toHaveBeenCalledOnce()
     expect(
-      vi.mocked(deps.reportTransientRecoveryFailure).mock.calls[0][0]
+      vi.mocked(deps.reportTransientRecoveryFailure).mock.calls[0][0],
     ).toBe(firstFailure)
   })
 
@@ -535,20 +535,20 @@ describe('ensureWorkspaceToken', () => {
     vi.mocked(fetch).mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         deliverToken = resolve
-      })
+      }),
     )
 
     const switching = rail.switchLegacyWorkspace('workspace-123')
     const waiters = Promise.all([
       rail.ensureWorkspaceToken('workspace-123'),
-      rail.ensureWorkspaceToken('workspace-123')
+      rail.ensureWorkspaceToken('workspace-123'),
     ])
     deliverToken(tokenResponse())
     await switching
 
     await expect(waiters).resolves.toEqual([
       'token-workspace-123',
-      'token-workspace-123'
+      'token-workspace-123',
     ])
     expect(fetch).toHaveBeenCalledOnce()
   })
@@ -559,15 +559,15 @@ describe('ensureWorkspaceToken', () => {
       isCloud: true,
       token: 'token-workspace-123',
       current: 'workspace-123',
-      mints: 2
+      mints: 2,
     },
     {
       distribution: 'local',
       isCloud: false,
       token: null,
       current: 'workspace-other',
-      mints: 1
-    }
+      mints: 1,
+    },
   ])(
     'after joining a switch to another workspace on $distribution, resolves $token',
     async ({ isCloud, token, current, mints }) => {
@@ -582,7 +582,7 @@ describe('ensureWorkspaceToken', () => {
       await expect(recovered).resolves.toBe(token)
       expect(deps.currentWorkspace.value?.id).toBe(current)
       expect(fetch).toHaveBeenCalledTimes(mints)
-    }
+    },
   )
 })
 
@@ -601,22 +601,22 @@ describe('refreshToken', () => {
       response: () => failedResponse(403),
       fetches: 2,
       ended: [['workspace-123', 'ACCESS_DENIED']],
-      token: undefined
+      token: undefined,
     },
     {
       failure: 'a 404',
       response: () => failedResponse(404),
       fetches: 2,
       ended: [['workspace-123', 'WORKSPACE_NOT_FOUND']],
-      token: undefined
+      token: undefined,
     },
     {
       failure: 'a 401',
       response: () => failedResponse(401),
       fetches: 2,
       ended: [[undefined, 'INVALID_FIREBASE_TOKEN']],
-      token: undefined
-    }
+      token: undefined,
+    },
   ])(
     'settles $failure after $fetches exchange(s)',
     async ({ response, fetches, ended, token }) => {
@@ -631,7 +631,7 @@ describe('refreshToken', () => {
       expect(fetch).toHaveBeenCalledTimes(fetches)
       expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual(ended)
       expect(rail.getWorkspaceToken()).toBe(token)
-    }
+    },
   )
 
   it('retries repeated 500s on a doubling backoff, then keeps the held token', async () => {
@@ -673,7 +673,7 @@ describe('refreshToken', () => {
 
   it.for([
     { held: 'has expired', clockAdvanceMs: expiresInMs + 1, uid: 'user-a' },
-    { held: 'belongs to another user', clockAdvanceMs: 0, uid: 'user-b' }
+    { held: 'belongs to another user', clockAdvanceMs: 0, uid: 'user-b' },
   ])(
     'ends the session once retries are exhausted and the held token $held',
     async ({ clockAdvanceMs, uid }) => {
@@ -689,7 +689,7 @@ describe('refreshToken', () => {
 
       expect(fetch).toHaveBeenCalledTimes(5)
       expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
-    }
+    },
   )
 
   it('abandons the retry chain once the workspace context has moved on', async () => {
@@ -742,7 +742,7 @@ describe('refreshToken', () => {
 
     expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: 'ACCESS_DENIED' }),
-      'legacy_refresh_permanent'
+      'legacy_refresh_permanent',
     )
   })
 
@@ -762,7 +762,7 @@ describe('refreshToken', () => {
     expect(deps.switchWorkspace).toHaveBeenCalledOnce()
     expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
       failure,
-      'legacy_refresh_exhausted'
+      'legacy_refresh_exhausted',
     )
     expect(deps.endWorkspaceSession).toHaveBeenCalled()
   })
@@ -783,7 +783,7 @@ describe('refreshToken', () => {
     expect(fetch).toHaveBeenCalledTimes(5)
     expect(deps.reportPermanentAuthFailure).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ code: 'TOKEN_EXCHANGE_FAILED' }),
-      'legacy_refresh_exhausted'
+      'legacy_refresh_exhausted',
     )
     expect(vi.mocked(deps.endWorkspaceSession).mock.calls).toEqual([[]])
   })

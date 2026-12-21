@@ -1,12 +1,12 @@
 import { partnerRunGateBlocksAutoQueue } from '@/platform/auth/partnerNode/usePartnerNodesRunGate'
+import {
+  isInstantRunningMode,
+  useQueueSettingsStore,
+} from '@/platform/queue/stores/queueSettingsStore'
+import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
 import { useProjectPermissions } from '@/platform/workspace/projects/useProjectPermissions'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
-import {
-  isInstantRunningMode,
-  useQueueSettingsStore
-} from '@/platform/queue/stores/queueSettingsStore'
-import { useQueuePendingTaskCountStore } from '@/platform/queue/stores/queueStore'
 
 export function setupAutoQueueHandler() {
   const queueCountStore = useQueuePendingTaskCountStore()
@@ -24,7 +24,7 @@ export function setupAutoQueueHandler() {
       } else {
         graphHasChanged = false
         void useApp().queuePrompt(0, queueSettingsStore.batchCount, {
-          intent: { trigger_source: 'auto_queue' }
+          intent: { trigger_source: 'auto_queue' },
         })
         internalCount++
       }
@@ -47,12 +47,12 @@ export function setupAutoQueueHandler() {
         ) {
           graphHasChanged = false
           await useApp().queuePrompt(0, queueSettingsStore.batchCount, {
-            intent: { trigger_source: 'auto_queue' }
+            intent: { trigger_source: 'auto_queue' },
           })
         }
       }
     },
-    { detached: true }
+    { detached: true },
   )
 
   return () => {

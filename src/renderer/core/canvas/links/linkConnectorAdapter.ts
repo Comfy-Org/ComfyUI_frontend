@@ -1,12 +1,13 @@
+import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
 import type { SlotLayout } from '@comfyorg/graph-model/layout'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type { LGraph } from '@/lib/litegraph/src/LGraph'
-import type { RerouteId } from '@/lib/litegraph/src/Reroute'
+
 import type { LinkConnector } from '@/lib/litegraph/src/canvas/LinkConnector'
 import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
-import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
+import type { LGraph } from '@/lib/litegraph/src/LGraph'
+import type { RerouteId } from '@/lib/litegraph/src/Reroute'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { isSubgraph } from '@/utils/typeGuardUtil'
 
 // Keep one adapter per graph so rendering and interaction share state.
@@ -23,7 +24,7 @@ export class LinkConnectorAdapter {
   constructor(
     /** Network the links belong to (typically `app.canvas.graph`). */
     readonly network: LGraph,
-    readonly linkConnector: LinkConnector
+    readonly linkConnector: LinkConnector,
   ) {}
 
   /**
@@ -45,7 +46,7 @@ export class LinkConnectorAdapter {
   beginFromOutput(
     nodeId: NodeId,
     outputIndex: number,
-    opts?: { moveExisting?: boolean; fromRerouteId?: RerouteId }
+    opts?: { moveExisting?: boolean; fromRerouteId?: RerouteId },
   ): void {
     const node = this.network.getNodeById(nodeId)
     const output = node?.outputs[outputIndex]
@@ -60,7 +61,7 @@ export class LinkConnectorAdapter {
         this.network,
         node,
         output,
-        fromReroute
+        fromReroute,
       )
     }
   }
@@ -78,7 +79,7 @@ export class LinkConnectorAdapter {
       fromRerouteId?: RerouteId
       layout?: SlotLayout
       moveExisting?: boolean
-    }
+    },
   ): void {
     const node = this.network.getNodeById(nodeId)
     const input = node?.inputs[inputIndex]
@@ -91,14 +92,14 @@ export class LinkConnectorAdapter {
         ? [opts.layout.position.x, opts.layout.position.y]
         : undefined
       this.linkConnector.moveInputLink(this.network, node, input, {
-        startPoint
+        startPoint,
       })
     } else {
       this.linkConnector.dragNewFromInput(
         this.network,
         node,
         input,
-        fromReroute
+        fromReroute,
       )
     }
   }
@@ -123,7 +124,7 @@ export class LinkConnectorAdapter {
     const output = node?.outputs[outputIndex]
     if (!node || !output) return false
     return this.linkConnector.renderLinks.some((link) =>
-      link.canConnectToOutput(node, output)
+      link.canConnectToOutput(node, output),
     )
   }
 

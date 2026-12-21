@@ -26,9 +26,9 @@
 </template>
 
 <script setup lang="ts">
+import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import LoadingOverlay from '@comfyorg/design-system/common/LoadingOverlay'
 import { useLoad3dDrag } from '@/extensions/core/load3d/composables/useLoad3dDrag'
 
 const props = defineProps<{
@@ -53,7 +53,7 @@ const { isDragging, dragMessage, handleDragOver, handleDragLeave, handleDrop } =
         await props.onModelDrop(file)
       }
     },
-    disabled: computed(() => props.isPreview)
+    disabled: computed(() => props.isPreview),
   })
 
 onMounted(() => {

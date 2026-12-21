@@ -1,9 +1,8 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
-
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 
 // Investigates https://github.com/Comfy-Org/ComfyUI_frontend/issues/18441,
 // which reports node mode (bypass/mute) resetting to ALWAYS for all nodes
@@ -16,12 +15,12 @@ test.describe(
   { tag: '@canvas' },
   () => {
     test('bypassed node stays bypassed after switching workflow tabs and back', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.nodeOps.getFirstNodeRef()
       expect(
         node,
-        'default workflow should have at least one node'
+        'default workflow should have at least one node',
       ).toBeTruthy()
 
       await node!.click('title')
@@ -34,19 +33,19 @@ test.describe(
     })
 
     test('muted node stays muted after switching workflow tabs and back', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.nodeOps.getFirstNodeRef()
       expect(
         node,
-        'default workflow should have at least one node'
+        'default workflow should have at least one node',
       ).toBeTruthy()
 
       await node!.click('title')
       await comfyPage.keyboard.ctrlSend('KeyM')
       await expect(async () => {
         expect(await node!.getProperty<number>('mode')).toBe(
-          LGraphEventMode.NEVER
+          LGraphEventMode.NEVER,
         )
       }).toPass({ timeout: 5000 })
 
@@ -54,9 +53,9 @@ test.describe(
 
       await expect(async () => {
         expect(await node!.getProperty<number>('mode')).toBe(
-          LGraphEventMode.NEVER
+          LGraphEventMode.NEVER,
         )
       }).toPass({ timeout: 5000 })
     })
-  }
+  },
 )

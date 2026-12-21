@@ -1,6 +1,6 @@
 export enum BrushShape {
   Arc = 'arc',
-  Rect = 'rect'
+  Rect = 'rect',
 }
 
 export enum Tools {
@@ -8,7 +8,7 @@ export enum Tools {
   PaintPen = 'rgbPaint',
   Eraser = 'eraser',
   MaskBucket = 'paintBucket',
-  MaskColorFill = 'colorSelect'
+  MaskColorFill = 'colorSelect',
 }
 
 export const allTools = [
@@ -16,7 +16,7 @@ export const allTools = [
   Tools.PaintPen,
   Tools.Eraser,
   Tools.MaskBucket,
-  Tools.MaskColorFill
+  Tools.MaskColorFill,
 ]
 
 const allImageLayers = ['mask', 'rgb'] as const
@@ -31,19 +31,19 @@ export interface ToolInternalSettings {
 
 export enum CompositionOperation {
   SourceOver = 'source-over',
-  DestinationOut = 'destination-out'
+  DestinationOut = 'destination-out',
 }
 
 export enum MaskBlendMode {
   Black = 'black',
   White = 'white',
-  Negative = 'negative'
+  Negative = 'negative',
 }
 
 export enum ColorComparisonMethod {
   Simple = 'simple',
   HSL = 'hsl',
-  LAB = 'lab'
+  LAB = 'lab',
 }
 export type { Point2D as Point } from '@comfyorg/shared-frontend-utils/geometry'
 
