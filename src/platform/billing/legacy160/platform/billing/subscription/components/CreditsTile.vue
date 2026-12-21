@@ -243,21 +243,30 @@
 </template>
 
 <script setup lang="ts">
-import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useEventListener } from '@vueuse/core'
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 
 import {
   formatCredits,
   formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useErrorHandling } from '@/composables/useErrorHandling'
+import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
+import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
+import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
+import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
+import AddCreditsButton from '@/platform/billing/legacy160/platform/billing/components/AddCreditsButton.vue'
+import AddCreditsRefusalReason from '@/platform/billing/legacy160/platform/billing/components/AddCreditsRefusalReason.vue'
+import { useAutoTopUpSetupPrompt } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpSetupPrompt'
 import { useSubscriptionCredits } from '@/platform/billing/subscription/composables/useSubscriptionCredits'
 import {
   DEFAULT_TIER_KEY,
@@ -266,20 +275,10 @@ import {
   getTierCredits,
 } from '@/platform/billing/subscription/constants/tierPricing'
 import { computeMonthlyUsage } from '@/platform/billing/subscription/utils/creditsProgress'
-import { isCloud } from '@/platform/distribution/types'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import { paymentIntentSourceForAddCreditsClick } from '@/platform/billing/utils/paymentIntentSource'
-import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { readWorkspaceBillingEvents } from '@/platform/billing/composables/readWorkspaceBillingEvents'
+import { isCloud } from '@/platform/distribution/types'
 import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
-import { useBillingRouting } from '@/platform/billing/composables/useBillingRouting'
-import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
-import { addCreditsAvailability } from '@/platform/billing/legacy160/platform/billing/addCreditsAvailability'
-import AddCreditsButton from '@/platform/billing/legacy160/platform/billing/components/AddCreditsButton.vue'
-import AddCreditsRefusalReason from '@/platform/billing/legacy160/platform/billing/components/AddCreditsRefusalReason.vue'
-import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useAutoTopUpSetupPrompt } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpSetupPrompt'
 
 const { zeroState = false, inactivePlan } = defineProps<{
   /** Hides the plan breakdown. The total stays the server balance. */

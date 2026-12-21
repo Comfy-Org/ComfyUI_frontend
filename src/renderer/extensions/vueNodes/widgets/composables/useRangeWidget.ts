@@ -1,9 +1,10 @@
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type {
   IRangeWidget,
   IWidgetRangeOptions,
 } from '@comfyorg/graph-model/widgets'
 import type { RangeInputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 export const useRangeWidget = (): ComfyWidgetConstructorV2 => {

@@ -1,5 +1,3 @@
-import type { CDPSession } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import type { Renderer } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
@@ -9,6 +7,7 @@ import {
   measureProgress,
   reportPerf,
 } from '@e2e/fixtures/helpers/PanZoomPerfHelper'
+import type { CDPSession } from '@playwright/test'
 
 // Approximates a low-end laptop CPU. The graph loads unthrottled so the
 // slowdown only applies to the measured interaction.

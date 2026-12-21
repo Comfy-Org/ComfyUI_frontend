@@ -1,9 +1,10 @@
-import { createApp, h } from 'vue'
-
 import Card from '@comfyorg/design-system/card/Card'
 import DotSpinner from '@comfyorg/design-system/common/DotSpinner'
-import '@comfyorg/design-system/components.css'
 import ZoomPane from '@comfyorg/design-system/media/ZoomPane'
+
+import '@comfyorg/design-system/components.css'
+import { createApp, h } from 'vue'
+
 import './style.css'
 
 createApp({

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import { afterAll, describe, expect, it } from 'vitest'
 import type { ProxyOptions } from 'vite'
+import { afterAll, describe, expect, it } from 'vitest'
 
 import {
   createDevAgentConfig,

@@ -1,7 +1,7 @@
+import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { AssetId, AssetItem } from '@comfyorg/assets-core/schema'
 import { findLastIndex } from '@/utils/arrayUtil'
 
 export type AssetSource = 'output' | 'input'

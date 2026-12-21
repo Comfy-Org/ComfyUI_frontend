@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import {
   driveCollision,
   idCollisionTest as test,
 } from '@e2e/fixtures/agentCrdtIdCollisionFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 test.describe(
   'Agent/frontend node id collision recovery',

@@ -8,14 +8,6 @@ import {
   safeLocalStorage,
   safeSessionStorage,
 } from '@/base/storage/safeStorage'
-
-import type {
-  ActivePathPointer,
-  DraftIndexV2,
-  DraftPayloadV2,
-  OpenPathsPointer,
-} from './draftTypes'
-import { isDraftIndexV2 } from './draftTypes'
 import { KEPT_BUILD_KEY } from '@/platform/workspace/platformFrame/platformFrameBuild'
 
 import {
@@ -33,6 +25,13 @@ import {
   rollbackMirroredPayload,
   writeMirroredPayload,
 } from './draftPayloadStore'
+import type {
+  ActivePathPointer,
+  DraftIndexV2,
+  DraftPayloadV2,
+  OpenPathsPointer,
+} from './draftTypes'
+import { isDraftIndexV2 } from './draftTypes'
 import { StorageKeys } from './storageKeys'
 
 type StorageAvailability = 'available' | 'unavailable'

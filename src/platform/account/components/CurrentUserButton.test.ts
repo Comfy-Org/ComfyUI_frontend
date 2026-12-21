@@ -5,12 +5,12 @@ import type { Component } from 'vue'
 import { computed, defineComponent, h, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { BalanceInfo } from '@/platform/billing/composables/types'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import CurrentUserPopoverWorkspace from '@/platform/account/components/CurrentUserPopoverWorkspace.vue'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 import CurrentUserButton from './CurrentUserButton.vue'

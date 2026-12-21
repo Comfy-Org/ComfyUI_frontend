@@ -1,10 +1,10 @@
 import '@testing-library/jest-dom/vitest'
 import { createRequire } from 'node:module'
+
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import { TooltipProvider } from 'reka-ui'
 import { shallowReactive } from 'vue'
 import type { Plugin } from 'vue'
-
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 
 const requireFromTestingLibrary = createRequire(
   createRequire(import.meta.url).resolve('@testing-library/vue'),

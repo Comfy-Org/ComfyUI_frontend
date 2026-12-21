@@ -1,10 +1,10 @@
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { resolveOutputAssetItems } from '@/platform/assets/adapters/outputAssetResolver'
+import { useOutputStacks } from '@/platform/assets/composables/useOutputStacks'
 import { getOutputKey } from '@/platform/assets/utils/outputKeyUtil'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetResolver'))

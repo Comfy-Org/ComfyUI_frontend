@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import { refAutoReset, useResizeObserver } from '@vueuse/core'
-import { nextTick, ref, useTemplateRef, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
 import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
@@ -14,6 +8,10 @@ import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { cn } from '@comfyorg/tailwind-utils'
+import { refAutoReset, useResizeObserver } from '@vueuse/core'
+import { nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { tablesToTsv } from '@/workbench/extensions/agent/utils/tableText'

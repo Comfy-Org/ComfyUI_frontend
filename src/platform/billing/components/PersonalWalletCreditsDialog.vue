@@ -65,8 +65,9 @@
 </template>
 
 <script setup lang="ts">
-import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import Button from '@comfyorg/design-system/button/Button'
+
+import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import type { PersonalWalletCredential } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 
 defineProps<{

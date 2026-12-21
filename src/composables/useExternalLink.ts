@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 
+import { i18n } from '@/i18n'
 import { isDesktop } from '@/platform/distribution/types'
 import { productLink } from '@/platform/links/productLink'
 import { electronAPI } from '@/utils/envUtil'
-import { i18n } from '@/i18n'
 
 /** Builds docs.comfy.org URLs with locale, platform and the product's UTM parameters. */
 export function useExternalLink() {

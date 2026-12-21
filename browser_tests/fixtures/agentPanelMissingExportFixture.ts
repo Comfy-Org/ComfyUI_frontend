@@ -1,7 +1,6 @@
-import { mergeTests } from '@playwright/test'
-
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
 import { agentTest } from '@e2e/tests/agent/agentPanelMocks'
+import { mergeTests } from '@playwright/test'
 
 const AGENT_PANEL_MODULE =
   /\/(?:src\/extensions\/core\/agentPanel\.ts|assets\/agentPanel-[\w-]+\.js)(?:\?.*)?$/

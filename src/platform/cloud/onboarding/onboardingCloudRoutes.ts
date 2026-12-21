@@ -1,7 +1,7 @@
 import type { LocationQuery, RouteRecordRaw } from 'vue-router'
 
-import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 import { getOAuthRequestId } from '@/platform/cloud/oauth/oauthState'
+import { getSafePreviousFullPath } from '@/platform/cloud/onboarding/utils/previousFullPath'
 
 // `oauth_request_id` capture lives in the global router.beforeEach guard
 // (src/router.ts), which runs before any per-route beforeEnter. Per-route

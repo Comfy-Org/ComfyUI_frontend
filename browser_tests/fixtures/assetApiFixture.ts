@@ -1,6 +1,4 @@
-import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
-import type { Page, Route } from '@playwright/test'
-
+import type { ModelFolderInfo } from '@comfyorg/api-client/types'
 import type { Asset, ListAssetsResponse } from '@comfyorg/ingest-types'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type {
@@ -9,7 +7,8 @@ import type {
 } from '@e2e/fixtures/helpers/AssetHelper'
 import { createAssetHelper } from '@e2e/fixtures/helpers/AssetHelper'
 import { ModelLibraryHelper } from '@e2e/fixtures/helpers/ModelLibraryHelper'
-import type { ModelFolderInfo } from '@comfyorg/api-client/types'
+import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import type { Page, Route } from '@playwright/test'
 
 const ASSETS_ROUTE_PATTERN = /\/api\/assets(?:\?.*)?$/
 const cloudAssetRequestsByPage = new WeakMap<Page, string[]>()

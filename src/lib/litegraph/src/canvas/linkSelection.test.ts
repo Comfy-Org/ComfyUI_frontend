@@ -1,21 +1,21 @@
-import { assert, describe, expect, it, vi } from 'vitest'
-
-import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
-import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
-import type { LLink } from '@/lib/litegraph/src/LLink'
-import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import { LinkRenderType, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import type { LinkSegment } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   ReadOnlyRect,
   Point2D as Point,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import { LinkRenderType, TitleMode } from '@comfyorg/graph-model/globalEnums'
+import { assert, describe, expect, it, vi } from 'vitest'
+
+import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
+import { SUBGRAPH_INPUT_ID } from '@/lib/litegraph/src/constants'
+import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import type { Subgraph } from '@/lib/litegraph/src/litegraph'
+import type { LLink } from '@/lib/litegraph/src/LLink'
+import { createTestSubgraph } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { setLinkPolyline } from '@/renderer/core/canvas/linkPolylines'
 import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
 
 import {
   areSelectedLinksHidden,

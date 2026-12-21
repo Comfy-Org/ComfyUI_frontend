@@ -1,5 +1,5 @@
-import type { IBaseWidget, IWidgetOptions } from './widgets'
 import type { NodeId } from './nodeId'
+import type { IBaseWidget, IWidgetOptions } from './widgets'
 import type { WidgetValue } from './widgetValue'
 
 export interface WidgetState<

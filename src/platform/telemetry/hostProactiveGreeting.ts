@@ -4,6 +4,7 @@ import type {
 } from '@comfyorg/comfyui-desktop-bridge-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { ProactiveGreetingTelemetryContext } from '@comfyorg/telemetry/types'
+
 import { isCloud } from '@/platform/distribution/types'
 
 type HostAdmission = 'allowed' | 'denied' | 'verify-firebase'

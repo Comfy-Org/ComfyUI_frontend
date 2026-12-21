@@ -226,6 +226,7 @@ Stores in ComfyUI frequently use these patterns:
 ```typescript
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+
 import { api } from '@/scripts/api'
 
 export const useDataStore = defineStore('data', () => {
@@ -259,6 +260,7 @@ export const useDataStore = defineStore('data', () => {
 ```typescript
 import { defineStore, storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
+
 import { useOtherStore } from './otherStore'
 
 export const useComposedStore = defineStore('composed', () => {

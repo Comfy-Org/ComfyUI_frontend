@@ -1,8 +1,10 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { computed } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import type {
@@ -16,8 +18,6 @@ import { nodeHasError } from '@/renderer/extensions/vueNodes/utils/nodeErrorStat
 import { useApp } from '@/scripts/appInstance'
 import { nodeTypeValidForApp } from '@/stores/appModeStore'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
 
 export { computeProcessedWidgets }

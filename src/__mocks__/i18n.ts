@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { ref } from 'vue'
+
 import type { st as realSt, t as realT } from '@/i18n'
 
 export const t = vi.fn<typeof realT>((key) => String(key))

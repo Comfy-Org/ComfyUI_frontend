@@ -1,7 +1,15 @@
 import { scheduler } from 'node:timers/promises'
-import { getActivePinia } from 'pinia'
-import { render, screen, waitFor } from '@testing-library/vue'
+
+import type {
+  JobDetail,
+  JobListItem,
+  JobStatus,
+} from '@comfyorg/api-client/jobs/jobTypes'
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import {
   afterEach,
   beforeEach,
@@ -13,23 +21,16 @@ import {
 } from 'vitest'
 import { defineComponent, h, toValue } from 'vue'
 
-import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
-import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
-import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
-import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import type {
-  JobDetail,
-  JobListItem,
-  JobStatus,
-} from '@comfyorg/api-client/jobs/jobTypes'
+import AssetsSidebarTab from '@/platform/assets/components/sidebar/AssetsSidebarTab.vue'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import { useAssetSelectionStore } from '@/platform/assets/stores/useAssetSelectionStore'
+import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
+import type { JobListItem as JobListViewItem } from '@/platform/queue/presentation/queueDisplay'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
-import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { runImageOutput } from '@/platform/telemetry/runImageOutput'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'

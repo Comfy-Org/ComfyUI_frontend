@@ -1,9 +1,11 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { describe, expect, it, vi } from 'vitest'
 
 import { outputPreview } from '@/core/graph/preview/outputPreview'
+import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import { sourceOf } from '@/core/graph/preview/slotSource'
 import type { InstanceSlot } from '@/core/graph/preview/slotSource'
-import type { PreviewValue } from '@/core/graph/preview/previewRegistry'
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -14,8 +16,6 @@ import {
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { useWidgetPreviewStore } from '@/stores/widgetPreviewStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 
 function addImageSource(graph: LGraph, type = 'LoadImage') {
   const source = new LGraphNode(type)

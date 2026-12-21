@@ -24,6 +24,23 @@ function queueTwoWaiting(): ReturnType<typeof useAgentPromptQueueStore> {
 }
 
 describe('useAgentPromptQueueStore', () => {
+  it('drops kept queues and the edit backup before a chat key is reused', () => {
+    const composer = useAgentComposerStore()
+    const queue = queueTwoWaiting()
+    queue.activateQueue('blank:first')
+    queue.activateQueue('blank:second')
+    queueTwoWaiting()
+    composer.setText('private draft')
+    expect(queue.startEdit(queue.items[1].id)).toBe(true)
+    queue.clearAccountQueues()
+    composer.clearAccountDrafts('account-a')
+    expect(queue.cancelEdit()).toBe(false)
+    expect(queue.count).toBe(0)
+    queue.activateQueue('blank:first')
+    expect(queue.count).toBe(0)
+    expect(composer.draft).toBe('')
+  })
+
   it('stashes the current draft when a waiting item is edited and restores it on cancel', () => {
     const composer = useAgentComposerStore()
     const queue = queueTwoWaiting()

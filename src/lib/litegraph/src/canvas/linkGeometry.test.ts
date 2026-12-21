@@ -1,10 +1,10 @@
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 import { assert, describe, expect, it } from 'vitest'
 
 import { createTestNode } from '@/lib/litegraph/src/__fixtures__/nodeHelpers'
 import { LGraph } from '@/lib/litegraph/src/LGraph'
 import { LLink } from '@/lib/litegraph/src/LLink'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import type { SlotDirection } from '@comfyorg/graph-model/slotId'
 
 import { getLinkEnd } from './linkGeometry'
 

@@ -1,12 +1,12 @@
-import { describe, expect, it, vi } from 'vitest'
-
-import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { useChartWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useChartWidget'
 import type {
   ChartInputSpec,
   InputSpec,
 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { describe, expect, it, vi } from 'vitest'
+
+import { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useChartWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useChartWidget'
 
 function createMockNode(): {
   node: LGraphNode

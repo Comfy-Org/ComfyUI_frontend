@@ -1,19 +1,18 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-
-import { buttonVariants } from '@comfyorg/design-system/button.variants'
-import { cn } from '@comfyorg/tailwind-utils'
-
 import type {
   AddCreditsAvailability,
   CreditsCardState,
   PlanCreditsState,
 } from '@comfyorg/account-core/billing'
+import { buttonVariants } from '@comfyorg/design-system/button.variants'
+import { cn } from '@comfyorg/tailwind-utils'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { PlanRequiredNote } from '#/billing/PlanRequiredCallout.vue'
-import BillingCreditsCard from './BillingCreditsCard.vue'
+
 import { creditsCardCopy } from './__fixtures__/creditsCardCopy'
+import BillingCreditsCard from './BillingCreditsCard.vue'
 
 const ENABLED: AddCreditsAvailability = { kind: 'enabled' }
 

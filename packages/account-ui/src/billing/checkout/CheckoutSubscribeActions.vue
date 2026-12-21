@@ -80,6 +80,10 @@
 </template>
 
 <script setup lang="ts">
+import type {
+  BillingAuthenticationState,
+  SubscriptionPreview,
+} from '@comfyorg/account-core/billing'
 /**
  * The new-subscription confirm's pay column: what an earlier attempt left to
  * read or finish, then the one way to pay `payAction` names, then the terms.
@@ -87,21 +91,17 @@
 import { computed } from 'vue'
 
 import type {
-  BillingAuthenticationState,
-  SubscriptionPreview,
-} from '@comfyorg/account-core/billing'
-
-import type {
   BillingAddressChange,
   StripePaymentPhase,
 } from '#/billing/stripe/stripePaymentPhase'
+
 import CheckoutButton from './CheckoutButton.vue'
+import type { CheckoutCopy } from './checkoutCopy'
 import CheckoutPaymentForm from './CheckoutPaymentForm.vue'
 import CheckoutPaymentNotices from './CheckoutPaymentNotices.vue'
+import type { CheckoutPayAction } from './checkoutRecovery'
 import CheckoutTermsNote from './CheckoutTermsNote.vue'
 import CheckoutVerificationPrompt from './CheckoutVerificationPrompt.vue'
-import type { CheckoutCopy } from './checkoutCopy'
-import type { CheckoutPayAction } from './checkoutRecovery'
 
 const {
   payAction,
