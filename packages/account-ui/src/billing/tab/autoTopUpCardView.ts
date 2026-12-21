@@ -228,7 +228,7 @@ function linesFor(
     ? [copy.limitTooltipWithTax, copy.limitTooltipWithTaxNoDate]
     : [copy.limitTooltip, copy.limitTooltipNoDate]
   const tooltip = resetDay === null ? undated : dated(resetDay)
-  return LINES[key]({
+  const lines = LINES[key]({
     settings,
     copy,
     locale,
@@ -239,6 +239,20 @@ function linesFor(
       tooltip,
     }),
   })
+  if (
+    key === 'paused_by_budget' &&
+    limitIncludesTax &&
+    settings.last_skipped_reload?.reason === 'monthly_limit' &&
+    settings.monthly_budget_cents !== null
+  ) {
+    lines.push({
+      text: copy.limit(
+        usd(settings.spent_this_cycle_cents, locale, 2),
+        usd(settings.monthly_budget_cents, locale, 2),
+      ),
+    })
+  }
+  return lines
 }
 
 function ruleLines(
@@ -253,11 +267,15 @@ function ruleLines(
   ]
 }
 
-function usd(cents: number, locale: string): string {
+function usd(
+  cents: number,
+  locale: string,
+  minimumFractionDigits = cents % 100 === 0 ? 0 : 2,
+): string {
   return new Intl.NumberFormat(locale, {
     style: 'currency',
     currency: 'USD',
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+    minimumFractionDigits,
     maximumFractionDigits: 2,
   }).format(cents / 100)
 }

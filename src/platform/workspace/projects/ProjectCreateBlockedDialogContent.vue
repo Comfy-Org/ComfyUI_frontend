@@ -27,7 +27,7 @@
       <Button variant="secondary" size="md" @click="close">
         {{ $t('projects.limit.notNow') }}
       </Button>
-      <Button variant="inverted" size="md" @click="openPlans">
+      <Button variant="inverted" size="md" @click="openPlans('blocked_dialog')">
         {{ $t('projects.limit.upgrade') }}
       </Button>
     </CardFooter>

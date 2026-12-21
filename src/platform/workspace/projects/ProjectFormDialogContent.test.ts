@@ -21,6 +21,10 @@ import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import ProjectFormDialogContent from '@/platform/workspace/projects/ProjectFormDialogContent.vue'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import {
+  trackProjectCreated,
+  trackProjectUpdated,
+} from '@/platform/workspace/projects/projectsTelemetry'
 import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -28,6 +32,9 @@ import { useDialogStore } from '@/stores/dialogStore'
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@comfyorg/telemetry/reportError'), { spy: true })
 vi.mock(import('@/platform/workspace/api/projectsApi'))
+vi.mock(import('@/platform/workspace/projects/projectsTelemetry'), {
+  spy: true,
+})
 
 vi.mock(
   import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
@@ -887,6 +894,16 @@ describe('ProjectFormDialogContent create refusals', () => {
     },
   )
 
+  it('records why a create was refused', async () => {
+    await submitRefused(refuse(409, 'project_name_taken'))
+
+    await screen.findByRole('alert')
+    expect(trackProjectCreated).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'failed', failureKind: 'name_taken' }),
+    )
+    expect(trackProjectUpdated).not.toHaveBeenCalled()
+  })
+
   it('marks the name field invalid and links it to the error', async () => {
     await submitRefused(refuse(409, 'project_name_taken'))
 
@@ -1212,6 +1229,41 @@ describe('ProjectFormDialogContent edit', () => {
     expect(
       screen.getByRole('button', { name: 'projects.edit.submit' }),
     ).toBeDisabled()
+  })
+
+  it('records a saved edit as projects:project_updated, not a create', async () => {
+    const { user } = renderForm({ project: projectAsOwner })
+
+    await user.type(screen.getByLabelText('projects.form.name'), '2')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.edit.submit' }),
+    )
+
+    await waitFor(() =>
+      expect(trackProjectUpdated).toHaveBeenCalledWith({
+        outcome: 'succeeded',
+        failureKind: undefined,
+      }),
+    )
+    expect(trackProjectCreated).not.toHaveBeenCalled()
+  })
+
+  it('records why an edit was refused', async () => {
+    vi.mocked(projectsApi.update).mockRejectedValueOnce(
+      refuse(403, 'project_frozen'),
+    )
+    const { user } = renderForm({ project: projectAsOwner })
+
+    await user.type(screen.getByLabelText('projects.form.name'), '2')
+    await user.click(
+      screen.getByRole('button', { name: 'projects.edit.submit' }),
+    )
+
+    await screen.findByText('projects.frozen.title')
+    expect(trackProjectUpdated).toHaveBeenCalledWith({
+      outcome: 'failed',
+      failureKind: 'project_frozen',
+    })
   })
 
   it('does not treat stored whitespace or a missing machines setting as a change', () => {

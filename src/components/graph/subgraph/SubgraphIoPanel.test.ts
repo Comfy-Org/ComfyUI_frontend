@@ -303,6 +303,30 @@ describe('subgraph input node ports', () => {
     ]).toEqual([render.id, { hidden: true, label: 'picture' }])
   })
 
+  it('keeps the original port entries above the link entries', async () => {
+    await renderInputNode('inputNode', ['first'], ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('node-widget'),
+    })
+
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent.trim()),
+    ).toEqual([
+      'Disconnect Links',
+      'Rename Slot',
+      'Remove Slot',
+      'Go to Interior first #1',
+      'Hide Links',
+      'Name Output',
+      'Connect to Input',
+      'Make Setter',
+      'Remove Name',
+    ])
+  })
+
   it('hides the links of the port whose widget is right-clicked', async () => {
     const { graph } = await renderInputNode('inputNode', ['first'], ['first'])
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
