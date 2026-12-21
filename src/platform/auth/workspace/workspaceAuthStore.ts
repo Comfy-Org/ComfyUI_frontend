@@ -1,60 +1,67 @@
-import type { User } from 'firebase/auth'
-import { defineStore } from 'pinia'
-import { computed, ref, shallowRef } from 'vue'
-
 import type {
   ScheduledRefreshReport,
-  SessionErrorCode
+  SessionErrorCode,
 } from '@comfyorg/account-core/session'
-import { createWebCrossTabRefreshPort } from '@comfyorg/account-core/web'
 import {
   SESSION_ERROR_CODES,
   createSessionClient,
-  isPermanentSessionError
+  isPermanentSessionError,
 } from '@comfyorg/account-core/session'
-
-import {
-  zCurrentWorkspaceResponse,
-  zWorkspaceWithRole
-} from '@comfyorg/ingest-types/zod'
-
-import { t } from '@/i18n'
-import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { createWebCrossTabRefreshPort } from '@comfyorg/account-core/web'
+import { classifyWebSessionFailure } from '@comfyorg/account-core/webSession'
+import type { AuthHeader } from '@comfyorg/api-client/authTypes'
+import { clearJobsAuthBackoff } from '@comfyorg/api-client/jobs/jobsAuthBackoff'
 import type { WebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import {
   signedInOnWebSession,
-  webSessionRequests
+  webSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import {
+  zCurrentWorkspaceResponse,
+  zWorkspaceWithRole,
+} from '@comfyorg/ingest-types/zod'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type { UnifiedAuthRefreshOutcome } from '@comfyorg/telemetry/types'
+import type { User } from 'firebase/auth'
+import { defineStore } from 'pinia'
+import { computed, ref, shallowRef, watch } from 'vue'
+
 import { safeSessionStorage } from '@/base/storage/safeStorage'
-import { prepareWorkflowWorkspaceTransition } from '@/platform/workflow/persistence/base/storageIO'
-import {
-  MAX_SCHEDULED_REFRESH_RETRIES,
-  TOKEN_REFRESH_BUFFER_MS,
-  WORKSPACE_STORAGE_KEYS
-} from '@/platform/workspace/workspaceConstants'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { t } from '@/i18n'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
+import { useAuthStoreAccess } from '@/platform/auth/authStoreAccess'
+import { firebaseIdentity } from '@/platform/auth/firebaseIdentity'
+import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
+import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
+import { provideUnifiedRemint } from '@/platform/auth/unified/remintRetry'
 import { createLegacyWorkspaceTokenRail } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
 import type { WorkspaceTokenResponse } from '@/platform/auth/workspace/legacyWorkspaceTokenRail'
-import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
-import { useTeamWorkspaceStoreAccess } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
-import { presentSsoRequired } from '@/platform/auth/sso/ssoRequired'
-import { ensureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
-import { provideUnifiedRemint } from '@/platform/auth/unified/remintRetry'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthStoreAccess } from '@/platform/auth/authStoreAccess'
-import type { AuthHeader } from '@comfyorg/api-client/authTypes'
-import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import {
+  isWorkspaceSelectionDenied,
+  WorkspaceAuthError,
+} from '@/platform/auth/workspace/workspaceAuthError'
 import { isCloud } from '@/platform/distribution/types'
 import { ingestApiUrl } from '@/platform/remote/ingest/ingestApiUrl'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
+import { prepareWorkflowWorkspaceTransition } from '@/platform/workflow/persistence/base/storageIO'
+import { useTeamWorkspaceStoreAccess } from '@/platform/workspace/stores/teamWorkspaceStoreAccess'
+import {
+  MAX_SCHEDULED_REFRESH_RETRIES,
+  TOKEN_REFRESH_BUFFER_MS,
+  WORKSPACE_STORAGE_KEYS,
+} from '@/platform/workspace/workspaceConstants'
+import type { WorkspaceIdentity } from '@/platform/workspace/workspaceTypes'
 
 export { WorkspaceAuthError }
 // The e2e fixtures import this type from the store path.
 export type { WorkspaceTokenResponse }
+
+interface WorkspaceSwitchOptions {
+  readonly suppressSsoPrompt?: boolean
+}
 
 const UNIFIED_REFRESH_RETRY_BASE_MS = 5000
 /** Ceiling on waiting for the identity port before a host mint gives up. */
@@ -66,7 +73,7 @@ export const UNIFIED_IDENTITY_SETTLE_TIMEOUT_MS = 15_000
 const ISSUED_TOKEN_CONTEXT_GRACE_MS = 5 * 60 * 1000
 
 function isSessionErrorCode(
-  code: string | undefined
+  code: string | undefined,
 ): code is SessionErrorCode {
   return code !== undefined && code in SESSION_ERROR_CODES
 }
@@ -77,7 +84,7 @@ type WorkspaceAuthErrorMessageKey =
   `workspaceAuth.errors.${keyof (typeof enMessages)['workspaceAuth']['errors']}`
 
 function sessionErrorMessageKey(
-  code: SessionErrorCode
+  code: SessionErrorCode,
 ): WorkspaceAuthErrorMessageKey {
   switch (code) {
     case 'ACCESS_DENIED':
@@ -101,7 +108,7 @@ function sessionErrorMessageKey(
 function readTabWorkspaceId(): string | null {
   try {
     const stored = safeSessionStorage.getItem(
-      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE
+      WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
     )
     if (!stored) return null
     const parsed = zWorkspaceWithRole
@@ -122,12 +129,12 @@ function readTabWorkspaceId(): string | null {
  */
 function surfacePermanentAuthError(
   err: WorkspaceAuthError,
-  stage?: string
+  stage?: string,
 ): void {
   if (
     err.code === 'SSO_REQUIRED' &&
     presentSsoRequired('session_refused', {
-      email: useAuthStoreAccess().userEmail ?? undefined
+      email: useAuthStoreAccess().userEmail ?? undefined,
     })
   ) {
     return
@@ -141,9 +148,9 @@ function surfacePermanentAuthError(
   useToast().error(t('g.error'), {
     description: t(
       sessionErrorMessageKey(
-        isSessionErrorCode(err.code) ? err.code : 'TOKEN_EXCHANGE_FAILED'
-      )
-    )
+        isSessionErrorCode(err.code) ? err.code : 'TOKEN_EXCHANGE_FAILED',
+      ),
+    ),
   })
 }
 
@@ -184,9 +191,9 @@ function reportPermanentAuthFailure(err: unknown, stage: string): void {
     tags: {
       failure_stage: stage,
       failure_code:
-        (err instanceof WorkspaceAuthError && err.code) || 'unclassified'
+        (err instanceof WorkspaceAuthError && err.code) || 'unclassified',
     },
-    logToConsole: false
+    logToConsole: false,
   })
 }
 
@@ -197,9 +204,9 @@ function reportTransientRecoveryFailure(err: unknown): void {
     level: 'warning',
     tags: {
       failure_code:
-        (err instanceof WorkspaceAuthError && err.code) || 'unclassified'
+        (err instanceof WorkspaceAuthError && err.code) || 'unclassified',
     },
-    logToConsole: false
+    logToConsole: false,
   })
 }
 
@@ -236,7 +243,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     hasValidWorkspaceToken,
     retireLegacyToken,
     dispose: disposeLegacyTokenRail,
-    clearLegacyContext
+    clearLegacyContext,
   } = createLegacyWorkspaceTokenRail({
     currentWorkspace,
     isLoading,
@@ -252,12 +259,16 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     clearSessionStorage,
     surfacePermanentAuthError,
     reportTransientRecoveryFailure,
-    reportPermanentAuthFailure
+    reportPermanentAuthFailure,
   })
 
   // Getters
   const isAuthenticated = computed(
-    () => currentWorkspace.value !== null && hasValidWorkspaceToken()
+    () => currentWorkspace.value !== null && hasValidWorkspaceToken(),
+  )
+
+  watch([() => currentWorkspace.value?.id, workspaceToken, unifiedToken], () =>
+    clearJobsAuthBackoff(),
   )
 
   function currentUserUid(): string | null {
@@ -271,7 +282,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   function persistWorkspaceIdentity(workspace: WorkspaceIdentity): void {
     const result = safeSessionStorage.setItem(
       WORKSPACE_STORAGE_KEYS.CURRENT_WORKSPACE,
-      JSON.stringify(workspace)
+      JSON.stringify(workspace),
     )
     if (result !== 'ok') {
       console.warn('Failed to persist workspace identity to sessionStorage')
@@ -298,16 +309,16 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   }
 
   function ensureWorkspaceToken(
-    preferredWorkspaceId?: string
+    preferredWorkspaceId?: string,
   ): Promise<string | null> {
     return onWebSession(() => ensureLegacyWorkspaceToken(preferredWorkspaceId))
   }
 
   function ensureWorkspaceAuthHeader(
-    preferredWorkspaceId?: string
+    preferredWorkspaceId?: string,
   ): Promise<AuthHeader | null> {
     return onWebSession(() =>
-      ensureLegacyWorkspaceAuthHeader(preferredWorkspaceId)
+      ensureLegacyWorkspaceAuthHeader(preferredWorkspaceId),
     )
   }
 
@@ -318,34 +329,45 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     return requests.scope().then((scope) => (scope ? null : legacy()))
   }
 
-  function switchWorkspace(workspaceId: string): Promise<void> {
+  function switchWorkspace(
+    workspaceId: string,
+    options: WorkspaceSwitchOptions = {},
+  ): Promise<void> {
     const requests = webSessionRequests()
-    if (requests) return switchSessionWorkspace(requests, workspaceId)
+    if (requests) return switchSessionWorkspace(requests, workspaceId, options)
 
-    return switchTokenWorkspace(workspaceId)
+    return switchTokenWorkspace(workspaceId, options)
   }
 
   /** The session selects a workspace by header; the role comes from ingest. */
   async function switchSessionWorkspace(
     requests: WebSessionRequests,
-    workspaceId: string
+    workspaceId: string,
+    options: WorkspaceSwitchOptions,
   ): Promise<void> {
     const scope = await requests.scope()
-    if (!scope) return switchTokenWorkspace(workspaceId)
+    if (!scope) return switchTokenWorkspace(workspaceId, options)
 
     if (currentWorkspace.value?.id !== workspaceId)
       currentWorkspace.value = null
     const response = await requests.send(
       ingestApiUrl('/workspaces/current'),
       { method: 'GET', cache: 'no-store' },
-      { ...scope, workspaceId }
+      { ...scope, ...options, workspaceId },
     )
+    const body: unknown = await response.json().catch(() => undefined)
     const current = zCurrentWorkspaceResponse.safeParse(
-      response.ok ? await response.json() : undefined
+      response.ok ? body : undefined,
     )
     if (!current.success || current.data.id !== workspaceId) {
+      const { code } = classifyWebSessionFailure(response.status, body)
       throw new WorkspaceAuthError(
-        `Workspace switch refused with ${response.status}`
+        `Workspace switch refused with ${response.status}`,
+        response.status === 404
+          ? 'WORKSPACE_NOT_FOUND'
+          : code === 'WORKSPACE_ACCESS_DENIED'
+            ? 'ACCESS_DENIED'
+            : code,
       )
     }
     const { id, name, type, role = 'member' } = current.data
@@ -354,9 +376,12 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     persistWorkspaceIdentity(currentWorkspace.value)
   }
 
-  function switchTokenWorkspace(workspaceId: string): Promise<void> {
+  function switchTokenWorkspace(
+    workspaceId: string,
+    options: WorkspaceSwitchOptions,
+  ): Promise<void> {
     if (isCloud) {
-      return switchUnifiedWorkspace(workspaceId)
+      return switchUnifiedWorkspace(workspaceId, options)
     }
 
     return switchLegacyWorkspace(workspaceId)
@@ -411,26 +436,18 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     return unifiedTarget ? unifiedWorkspaceIdFor(unifiedTarget) : undefined
   }
 
-  function unifiedSelectionInvalid(code: SessionErrorCode): boolean {
-    return (
-      code === 'ACCESS_DENIED' ||
-      code === 'SSO_REQUIRED' ||
-      code === 'WORKSPACE_NOT_FOUND'
-    )
-  }
-
   // Guard the toast on a one-shot flag reset by the next successful mint, so
   // concurrent permanent failures across the proactive + reactive paths alarm
   // the user once, not once per caller.
   function surfaceUnifiedPermanentFailure(
     code: SessionErrorCode,
-    stage?: string
+    stage?: string,
   ): void {
     if (unifiedPermanentFailureSurfaced) return
     unifiedPermanentFailureSurfaced = true
     surfacePermanentAuthError(
       new WorkspaceAuthError(t(sessionErrorMessageKey(code)), code),
-      stage
+      stage,
     )
   }
 
@@ -459,13 +476,13 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       // alert, which is why this failure class went unnoticed for weeks.
       reportError(
         new Error(
-          'Unified token refresh failed; retries exhausted, the session ends at expiry unless a reactive re-mint lands first'
+          'Unified token refresh failed; retries exhausted, the session ends at expiry unless a reactive re-mint lands first',
         ),
         {
           surface: 'auth',
           errorType: 'failure_refreshing_unified_auth_retries_exhausted',
-          tags: { retry_count: unifiedScheduledRetryCount }
-        }
+          tags: { retry_count: unifiedScheduledRetryCount },
+        },
       )
       return
     }
@@ -490,17 +507,17 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
         // `surfaceUnifiedPermanentFailure` below already writes the console
         // line via `surfacePermanentAuthError`; without this the same failure
         // prints twice.
-        logToConsole: false
-      }
+        logToConsole: false,
+      },
     )
     // No stage: the `failure_refreshing_unified_auth_permanent` report above is
     // this failure's one report. Same reason as `logToConsole: false` there.
     surfaceUnifiedPermanentFailure(code)
     endWorkspaceSession(
-      unifiedSelectionInvalid(code)
+      isWorkspaceSelectionDenied(code)
         ? (currentWorkspace.value?.id ?? undefined)
         : undefined,
-      code
+      code,
     )
   }
 
@@ -518,7 +535,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       storage: {
         read: () => null,
         write: () => undefined,
-        clear: () => undefined
+        clear: () => undefined,
       },
       refreshScheduler: {
         bufferMs: TOKEN_REFRESH_BUFFER_MS,
@@ -531,13 +548,13 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
             // A sibling's rotation is still a rotation for this tab: the
             // session cookie and the onAuthTokenRefreshed hook must see it.
             onCredentialAdopted: () =>
-              useAuthStoreAccess().notifyTokenRefreshed()
-          }
-        })
-      }
+              useAuthStoreAccess().notifyTokenRefreshed(),
+          },
+        }),
+      },
     },
     // Observer order against authStore is not load-bearing: unifiedUser() waits for the port's user and fails closed on the ceiling.
-    firebaseIdentity
+    firebaseIdentity,
   )
 
   const stopUnifiedSnapshot = unifiedSessionClient.subscribe((snapshot) => {
@@ -555,13 +572,13 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
       retireLegacyToken()
       currentWorkspace.value = {
         ...snapshot.session.workspace,
-        role: snapshot.session.role
+        role: snapshot.session.role,
       }
       persistWorkspaceIdentity(currentWorkspace.value)
       issuedUnifiedTokenContexts.set(snapshot.session.token, {
         ownerUid: snapshot.session.uid,
         targetKey: unifiedTargetKey(target),
-        expiresAt: snapshot.session.expiresAt
+        expiresAt: snapshot.session.expiresAt,
       })
       pruneExpiredUnifiedTokenContexts(Date.now())
       return
@@ -620,7 +637,10 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     unifiedSessionClient.invalidate()
   }
 
-  async function switchUnifiedWorkspace(workspaceId: string): Promise<void> {
+  async function switchUnifiedWorkspace(
+    workspaceId: string,
+    { suppressSsoPrompt }: WorkspaceSwitchOptions,
+  ): Promise<void> {
     clearWorkspaceContext()
     await ensureSessionCookie()
     const authUser = await unifiedUser()
@@ -637,9 +657,15 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (result === undefined) {
       throw new WorkspaceAuthError('Workspace identity changed during switch')
     }
+    if (result.code === 'SSO_REQUIRED' && !suppressSsoPrompt) {
+      presentSsoRequired('session_refused', {
+        email: authUser.email ?? undefined,
+        organizationId: result.organizationId,
+      })
+    }
     throw new WorkspaceAuthError(
       t(sessionErrorMessageKey(result.code)),
-      result.code
+      result.code,
     )
   }
 
@@ -647,8 +673,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     useTelemetry()?.trackUnifiedAuthRefresh({
       outcome,
       ...(outcome !== 'succeeded' && {
-        retry_count: unifiedScheduledRetryCount
-      })
+        retry_count: unifiedScheduledRetryCount,
+      }),
     })
   }
 
@@ -672,7 +698,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     const target = currentUnifiedTarget() ?? personalWorkspaceTarget()
     unifiedTarget = target
     const result = await unifiedSessionClient.ensureFresh(authUser, {
-      workspaceId: unifiedWorkspaceIdFor(target)
+      workspaceId: unifiedWorkspaceIdFor(target),
     })
     if (result?.status === 'ok') {
       return true
@@ -691,8 +717,8 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
             failure_code: result.code,
             http_status: result.httpStatus ?? 'none',
             failure_reason: result.reason ?? 'none',
-            failure_detail: result.detail ?? 'none'
-          }
+            failure_detail: result.detail ?? 'none',
+          },
         })
       }
       return false
@@ -701,7 +727,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
   }
 
   const remintUnifiedOnce = async (
-    expectedToken: string
+    expectedToken: string,
   ): Promise<string | null> => {
     if (!isCloud) {
       return null
@@ -724,7 +750,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (!authUser) return null
     const result = await unifiedSessionClient.remint(authUser, {
       workspaceId: unifiedWorkspaceIdFor(target),
-      preserveCredentialOnTransientFailure: true
+      preserveCredentialOnTransientFailure: true,
     })
     if (result?.status === 'ok') {
       useAuthStoreAccess().notifyTokenRefreshed()
@@ -733,10 +759,10 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (result?.status === 'error' && isPermanentSessionError(result.code)) {
       surfaceUnifiedPermanentFailure(result.code, 'unified_remint_refused')
       endWorkspaceSession(
-        unifiedSelectionInvalid(result.code)
+        isWorkspaceSelectionDenied(result.code)
           ? (currentWorkspace.value?.id ?? undefined)
           : undefined,
-        result.code
+        result.code,
       )
     } else if (result?.status === 'error') {
       console.warn('Unified reactive re-mint failed:', result.code)
@@ -763,7 +789,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
 
   function endWorkspaceSession(
     revokedWorkspaceId?: string,
-    refusalCode?: string
+    refusalCode?: string,
   ): boolean {
     const hadContext = currentWorkspace.value !== null
     const workflowFence =
@@ -772,7 +798,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     if (
       refusalCode === 'SSO_REQUIRED' &&
       presentSsoRequired('session_refused', {
-        email: useAuthStoreAccess().userEmail ?? undefined
+        email: useAuthStoreAccess().userEmail ?? undefined,
       })
     ) {
       clearWorkspaceContext()
@@ -781,7 +807,7 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     }
     const revokedWorkspaceHandled = revokedWorkspaceId
       ? useTeamWorkspaceStoreAccess().forgetRevokedActiveWorkspace(
-          revokedWorkspaceId
+          revokedWorkspaceId,
         )
       : false
     clearWorkspaceContext()
@@ -826,10 +852,10 @@ export const useWorkspaceAuthStore = defineStore('workspaceAuth', () => {
     getUnifiedMintWorkspaceId,
     clearWorkspaceContext,
     clearUnifiedContext,
-    dropDeniedWorkspace
+    dropDeniedWorkspace,
   }
 })
 
 provideUnifiedRemint((expectedToken) =>
-  useWorkspaceAuthStore().remintUnifiedOnce(expectedToken)
+  useWorkspaceAuthStore().remintUnifiedOnce(expectedToken),
 )

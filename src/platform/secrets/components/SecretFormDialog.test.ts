@@ -1,14 +1,15 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import SecretFormDialog from './SecretFormDialog.vue'
 import * as secretsApi from '@/platform/secrets/api/secretsApi'
 import type {
   SecretCredentialOption,
-  SecretProviderInfo
+  SecretProviderInfo,
 } from '@/platform/secrets/types'
+
+import SecretFormDialog from './SecretFormDialog.vue'
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 
@@ -16,24 +17,24 @@ const textProvider: SecretProviderInfo = { id: 'huggingface' }
 const jsonCredential = {
   credential_type: 'gcp_service_account',
   input_type: 'json_file',
-  label: 'Service account'
+  label: 'Service account',
 } satisfies SecretCredentialOption
 const jsonProvider: SecretProviderInfo = {
   id: 'gemini',
-  credential_options: [jsonCredential]
+  credential_options: [jsonCredential],
 }
 const multipleCredentialProvider: SecretProviderInfo = {
   id: 'gemini',
   credential_options: [
     { credential_type: 'api_key', input_type: 'text', label: 'API key' },
-    jsonCredential
-  ]
+    jsonCredential,
+  ],
 }
 
 function renderDialog(availableProviders: SecretProviderInfo[]) {
   return render(SecretFormDialog, {
     global: { plugins: [i18n] },
-    props: { visible: true, availableProviders }
+    props: { visible: true, availableProviders },
   })
 }
 
@@ -51,7 +52,7 @@ describe('SecretFormDialog', () => {
 
     expect(screen.queryByText('secrets.uploadJsonFile')).toBeNull()
     expect(
-      screen.queryByPlaceholderText('secrets.jsonFilePlaceholder')
+      screen.queryByPlaceholderText('secrets.jsonFilePlaceholder'),
     ).toBeNull()
   })
 
@@ -61,7 +62,7 @@ describe('SecretFormDialog', () => {
 
     expect(await screen.findByText('secrets.uploadJsonFile')).toBeTruthy()
     expect(
-      screen.getByPlaceholderText('secrets.jsonFilePlaceholder')
+      screen.getByPlaceholderText('secrets.jsonFilePlaceholder'),
     ).toBeTruthy()
   })
 
@@ -74,7 +75,7 @@ describe('SecretFormDialog', () => {
     await selectProvider()
 
     const uploadButton = await screen.findByRole('button', {
-      name: 'secrets.uploadJsonFile'
+      name: 'secrets.uploadJsonFile',
     })
     expect(uploadButton.tabIndex).not.toBe(-1)
 
@@ -91,7 +92,7 @@ describe('SecretFormDialog', () => {
     expect(await screen.findByText('secrets.credentialType')).toBeTruthy()
     const user = userEvent.setup()
     const credentialSelect = screen.getByRole('combobox', {
-      name: 'secrets.credentialType'
+      name: 'secrets.credentialType',
     })
     await user.click(credentialSelect)
     await user.keyboard('{Home}{Enter}')
@@ -112,9 +113,9 @@ describe('SecretFormDialog', () => {
           name: 'Gemini',
           provider: 'gemini',
           created_at: '2026-01-01',
-          updated_at: '2026-01-01'
-        }
-      }
+          updated_at: '2026-01-01',
+        },
+      },
     })
 
     await screen.findByRole('dialog')
@@ -130,7 +131,7 @@ describe('SecretFormDialog', () => {
         name: 'My token',
         provider: 'huggingface',
         created_at: '2026-01-01',
-        updated_at: '2026-01-01'
+        updated_at: '2026-01-01',
       })
     renderDialog([textProvider])
     await selectProvider()
@@ -142,7 +143,7 @@ describe('SecretFormDialog', () => {
     expect(createSecret).toHaveBeenCalledWith({
       name: 'My token',
       provider: 'huggingface',
-      secret_value: 'secret-123'
+      secret_value: 'secret-123',
     })
   })
 })

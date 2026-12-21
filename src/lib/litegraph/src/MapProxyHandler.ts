@@ -4,7 +4,7 @@
  */
 export class MapProxyHandler<
   K extends number | string,
-  V
+  V,
 > implements ProxyHandler<Map<K, V>> {
   constructor(private readonly toKey: (value: number | string) => K) {}
 
@@ -15,14 +15,14 @@ export class MapProxyHandler<
 
   getOwnPropertyDescriptor(
     target: Map<K, V>,
-    p: string | symbol
+    p: string | symbol,
   ): PropertyDescriptor | undefined {
     const value = this.get(target, p)
     if (value) {
       return {
         configurable: true,
         enumerable: true,
-        value
+        value,
       }
     }
   }

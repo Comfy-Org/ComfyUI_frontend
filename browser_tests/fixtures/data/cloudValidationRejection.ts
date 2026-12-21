@@ -16,8 +16,8 @@ export const cloudRelayedNodeErrors: Record<
       {
         type: 'required_input_missing',
         message: MISSING_SOURCE_MESSAGE,
-        extra_info: { input_name: 'source' }
-      }
-    ]
-  }
+        extra_info: { input_name: 'source' },
+      },
+    ],
+  },
 }

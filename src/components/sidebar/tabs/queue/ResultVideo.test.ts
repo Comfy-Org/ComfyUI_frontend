@@ -1,10 +1,10 @@
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
-import { useTelemetry } from '@comfyorg/telemetry'
-
+import type * as DistributionTypes from '@/platform/distribution/types'
 import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { resetImageFailureProbesForTest } from '@/platform/telemetry/imageFailureDiagnostics'
@@ -13,25 +13,38 @@ import ResultVideo from './ResultVideo.vue'
 
 vi.mock(import('@comfyorg/telemetry'))
 
+const distribution = vi.hoisted(() => ({ isCloud: false }))
+vi.mock(
+  import('@/platform/distribution/types'),
+  (): typeof DistributionTypes => ({
+    get isCloud() {
+      return distribution.isCloud
+    },
+    isDesktop: false,
+    isNightly: false,
+    DISTRIBUTION: 'localhost' as const,
+  }),
+)
+
 function setVhsAdvancedPreviews(enabled: boolean) {
   const extensionStore = useExtensionStore()
   vi.mocked(extensionStore.isExtensionInstalled).mockReturnValue(enabled)
   vi.mocked(extensionStore.isExtensionEnabled).mockReturnValue(enabled)
   vi.mocked(useSettingStore().get).mockImplementation((key) =>
-    key === 'VHS.AdvancedPreviews' && enabled ? 'Always' : undefined
+    key === 'VHS.AdvancedPreviews' && enabled ? 'Always' : undefined,
   )
 }
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: { g: { videoFailedToLoad: 'Video failed to load' } } }
+  messages: { en: { g: { videoFailedToLoad: 'Video failed to load' } } },
 })
 
 function renderVideo(result: AugmentedResultItem) {
   render(ResultVideo, {
     props: { result },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return screen.getByTestId('result-video-source')
 }
@@ -47,29 +60,49 @@ const jobOutput: AugmentedResultItem = {
   subfolder: '',
   type: 'output',
   nodeId: '3',
-  mediaType: 'video'
+  mediaType: 'video',
 }
 
 const agentOutput: AugmentedResultItem = {
   ...jobOutput,
-  url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output'
+  url: '/api/view?filename=clip_00001_.mp4&subfolder=&type=output',
 }
 
 const assetPanelItem: AugmentedResultItem = {
   ...jobOutput,
   filename: 'QATEST_c45_00002_.mp4',
   url: '/api/view?filename=blake3%3Aabc&type=output',
-  filenameIsDisplayName: true
+  filenameIsDisplayName: true,
 }
 
 describe('ResultVideo', () => {
   beforeEach(() => {
+    distribution.isCloud = false
     setVhsAdvancedPreviews(false)
+  })
+
+  it('plays /view on Cloud even with VHS previews on', () => {
+    distribution.isCloud = true
+    setVhsAdvancedPreviews(true)
+
+    const source = renderVideo(jobOutput)
+
+    expect(source.getAttribute('src')).toMatch(
+      /^\/api\/view\?filename=clip_00001_\.mp4&/,
+    )
+    expect(source.getAttribute('type')).toBe('video/mp4')
+  })
+
+  it('plays the resolved url of a Cloud output that carries one', () => {
+    distribution.isCloud = true
+    setVhsAdvancedPreviews(true)
+
+    expect(renderVideo(agentOutput).getAttribute('src')).toBe(agentOutput.url)
   })
 
   it('plays the resolved url of an item that carries one', () => {
     expect(renderVideo(assetPanelItem).getAttribute('src')).toBe(
-      assetPanelItem.url
+      assetPanelItem.url,
     )
   })
 
@@ -86,7 +119,7 @@ describe('ResultVideo', () => {
     setVhsAdvancedPreviews(true)
 
     expect(
-      renderVideo({ ...assetPanelItem, url: '' }).getAttribute('src')
+      renderVideo({ ...assetPanelItem, url: '' }).getAttribute('src'),
     ).toMatch(/^\/api\/viewvideo\?/)
   })
 
@@ -96,8 +129,8 @@ describe('ResultVideo', () => {
     expect(
       renderVideo({
         ...assetPanelItem,
-        filenameIsDisplayName: false
-      }).getAttribute('src')
+        filenameIsDisplayName: false,
+      }).getAttribute('src'),
     ).toMatch(/^\/api\/viewvideo\?filename=QATEST_c45_00002_\.mp4&/)
   })
 
@@ -107,14 +140,14 @@ describe('ResultVideo', () => {
     const source = renderVideo(jobOutput)
 
     expect(source.getAttribute('src')).toMatch(
-      /^\/api\/viewvideo\?filename=clip_00001_\.mp4&/
+      /^\/api\/viewvideo\?filename=clip_00001_\.mp4&/,
     )
     expect(source.getAttribute('type')).toBe('video/webm')
   })
 
   it('uses /view for a job output when VHS advanced previews are off', () => {
     expect(renderVideo(jobOutput).getAttribute('src')).toMatch(
-      /^\/api\/view\?filename=clip_00001_\.mp4&/
+      /^\/api\/view\?filename=clip_00001_\.mp4&/,
     )
   })
 
@@ -157,7 +190,7 @@ describe('ResultVideo', () => {
     beforeEach(() => {
       resetImageFailureProbesForTest()
       vi.mocked(fetch).mockImplementation(
-        async () => new Response(null, { status: 404 })
+        async () => new Response(null, { status: 404 }),
       )
     })
 
@@ -176,8 +209,8 @@ describe('ResultVideo', () => {
         1,
         expect.objectContaining({
           source: 'lightbox_video',
-          vhs_preview: true
-        })
+          vhs_preview: true,
+        }),
       )
       expect(track).toHaveBeenNthCalledWith(
         2,
@@ -185,8 +218,8 @@ describe('ResultVideo', () => {
           source: 'lightbox_video',
           vhs_preview: false,
           resource_kind: 'output',
-          status: 404
-        })
+          status: 404,
+        }),
       )
     })
   })

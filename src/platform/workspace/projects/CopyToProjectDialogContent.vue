@@ -51,25 +51,24 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Message from '@comfyorg/design-system/message/Message'
+import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
 import type { WorkflowResponse } from '@comfyorg/ingest-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Message from '@comfyorg/design-system/message/Message'
-import SingleSelect from '@comfyorg/design-system/single-select/SingleSelect'
-
 import AppDialogPanel from '@/components/dialog/AppDialogPanel.vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
 import CopyToProjectCarriedOver from '@/platform/workspace/projects/CopyToProjectCarriedOver.vue'
+import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
 import { COPY_TO_PROJECT_DIALOG_KEY } from '@/platform/workspace/projects/projectDialogKeys'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { trackWorkflowCopied } from '@/platform/workspace/projects/projectsTelemetry'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { copyDestinations } from '@/platform/workspace/projects/copyDestinations'
-import { openCopiedWorkflow } from '@/platform/workspace/projects/openCopiedWorkflow'
 import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkflowsApi'
 import { workflowCopyApi } from '@/platform/workspace/projects/workflowCopyApi'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -91,7 +90,7 @@ const workflowStore = useWorkflowStore()
 
 const destinations = computed(() => copyDestinations(projectsStore.projects))
 const options = computed(() =>
-  destinations.value.map(({ id, name }) => ({ value: id, name }))
+  destinations.value.map(({ id, name }) => ({ value: id, name })),
 )
 
 const picked = ref<string | undefined>()
@@ -99,15 +98,15 @@ const destinationId = computed({
   get: () =>
     picked.value ??
     (destinations.value.length === 1 ? destinations.value[0].id : undefined),
-  set: (id) => (picked.value = id === undefined ? undefined : String(id))
+  set: (id) => (picked.value = id === undefined ? undefined : String(id)),
 })
 const destination = computed(() =>
-  destinations.value.find(({ id }) => id === destinationId.value)
+  destinations.value.find(({ id }) => id === destinationId.value),
 )
 const selectLabel = computed(() =>
   options.value.length
     ? t('projects.copy.selectProject')
-    : t('projects.copy.noProjects')
+    : t('projects.copy.noProjects'),
 )
 
 const copying = ref(false)
@@ -118,13 +117,13 @@ function close() {
 }
 
 async function forkIntoTarget(
-  targetId: string
+  targetId: string,
 ): Promise<WorkflowResponse | undefined> {
   if (sourceWorkflow) {
     return await projectWorkflowsApi.fork(
       sourceWorkflow.id,
       { source_version: sourceWorkflow.latestVersion },
-      targetId
+      targetId,
     )
   }
   const source = await workflowCopyApi.findMirror(mirrorName)
@@ -143,68 +142,82 @@ function handleCopyError(cause: unknown): void {
   if (!refused) {
     reportError(cause, {
       errorType: 'failure_copying_workflow',
-      surface: 'workspace'
+      surface: 'workspace',
     })
   }
   toast.error(
     cause instanceof Error && cause.message
       ? cause.message
-      : t('g.unknownError')
+      : t('g.unknownError'),
   )
+}
+
+function notifyCopySuccess(
+  target: { id: string; name: string },
+  copied: WorkflowResponse,
+): void {
+  if (projectsStore.selectedProject?.id === target.id) {
+    void workflowStore.syncWorkflows()
+  }
+  let toastId: ToastId | undefined
+  let opening = false
+  toastId = toast.success(t('projects.copy.copied', { project: target.name }), {
+    description: t('projects.copy.copiedDescription', {
+      name: workflowName,
+      project: target.name,
+    }),
+    ...(projectsStore.available
+      ? {
+          action: {
+            label: t('projects.copy.openCopy'),
+            onClick: () => {
+              if (opening) return
+              opening = true
+              void openCopiedWorkflow(target.id, copied, toastId).finally(
+                () => {
+                  opening = false
+                },
+              )
+            },
+          },
+        }
+      : {}),
+  })
 }
 
 async function copy() {
   const target = destination.value
   if (!target || copying.value) return
   copying.value = true
+  let forked = false
   try {
     const copied = await forkIntoTarget(target.id)
     if (!copied) {
       trackWorkflowCopied({
         outcome: 'failed',
-        destinationIsDefault: target.is_default
+        destinationIsDefault: target.is_default,
       })
       return
     }
+    forked = true
     trackWorkflowCopied({
       outcome: 'succeeded',
-      destinationIsDefault: target.is_default
+      destinationIsDefault: target.is_default,
     })
-    if (projectsStore.selectedProject?.id === target.id) {
-      void workflowStore.syncWorkflows()
-    }
-    let toastId: ToastId | undefined
-    let opening = false
-    toastId = toast.success(
-      t('projects.copy.copied', { project: target.name }),
-      {
-        description: t('projects.copy.copiedDescription', {
-          name: workflowName,
-          project: target.name
-        }),
-        ...(projectsStore.available
-          ? {
-              action: {
-                label: t('projects.copy.openCopy'),
-                onClick: () => {
-                  if (opening) return
-                  opening = true
-                  void openCopiedWorkflow(target.id, copied, toastId).finally(
-                    () => {
-                      opening = false
-                    }
-                  )
-                }
-              }
-            }
-          : {})
-      }
-    )
+    notifyCopySuccess(target, copied)
     if (!disposed) close()
   } catch (cause) {
+    if (forked) {
+      reportError(cause, {
+        errorType: 'failure_copying_workflow',
+        surface: 'workspace',
+      })
+      if (!disposed) close()
+      return
+    }
     trackWorkflowCopied({
       outcome: 'failed',
-      destinationIsDefault: target.is_default
+      destinationIsDefault: target.is_default,
     })
     handleCopyError(cause)
   } finally {

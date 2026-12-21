@@ -6,11 +6,11 @@ import {
   getPartnerNodePolicy,
   getPartnerProviders,
   PartnerNodePolicyApiError,
-  updatePartnerNodePolicy
+  updatePartnerNodePolicy,
 } from '@/platform/workspace/api/partnerNodePolicyApi'
 import type {
   PartnerNodePolicy,
-  PartnerProvider
+  PartnerProvider,
 } from '@/platform/workspace/api/partnerNodePolicyApi'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -39,7 +39,7 @@ export const usePartnerNodeGovernanceStore = defineStore(
     const governedWorkspaceId = computed(() =>
       flags.partnerNodeGovernanceEnabled
         ? (workspaceStore.activeWorkspace?.id ?? null)
-        : null
+        : null,
     )
     const isSaving = computed(() => {
       const workspaceId = governedWorkspaceId.value
@@ -53,8 +53,8 @@ export const usePartnerNodeGovernanceStore = defineStore(
         enforcementEnabled: false,
         providers: providers.value.map(({ id }) => ({
           providerId: id,
-          enabled: true
-        }))
+          enabled: true,
+        })),
       }
     }
 
@@ -62,7 +62,7 @@ export const usePartnerNodeGovernanceStore = defineStore(
       if (!policy.value) return true
       return (
         policy.value.providers.find(
-          (provider) => provider.providerId === providerId
+          (provider) => provider.providerId === providerId,
         )?.enabled === true
       )
     }
@@ -85,7 +85,7 @@ export const usePartnerNodeGovernanceStore = defineStore(
 
       const [providersResult, policyResult] = await Promise.allSettled([
         getPartnerProviders(),
-        getPartnerNodePolicy()
+        getPartnerNodePolicy(),
       ])
       if (
         version !== requestVersion ||
@@ -138,7 +138,7 @@ export const usePartnerNodeGovernanceStore = defineStore(
       const version = ++requestVersion
       const saveId = ++nextSaveId
       activeSaveIdsByWorkspace.value = new Map(
-        activeSaveIdsByWorkspace.value
+        activeSaveIdsByWorkspace.value,
       ).set(workspaceId, saveId)
       try {
         const savedPolicy = await updatePartnerNodePolicy(nextPolicy)
@@ -177,32 +177,32 @@ export const usePartnerNodeGovernanceStore = defineStore(
 
     async function setProviderEnabled(
       providerId: string,
-      enabled: boolean
+      enabled: boolean,
     ): Promise<void> {
       if (!providers.value.some(({ id }) => id === providerId)) return
 
       const currentPolicy = policy.value ?? createInitialPolicy()
       const currentEntry = currentPolicy.providers.find(
-        (provider) => provider.providerId === providerId
+        (provider) => provider.providerId === providerId,
       )
       const nextProviders = currentEntry
         ? currentPolicy.providers.map((provider) =>
             provider.providerId === providerId
               ? { ...provider, enabled }
-              : provider
+              : provider,
           )
         : [...currentPolicy.providers, { providerId, enabled }]
 
       await savePolicy({
         ...currentPolicy,
         enforcementEnabled: currentPolicy.enforcementEnabled || !enabled,
-        providers: nextProviders
+        providers: nextProviders,
       })
     }
 
     async function setProvidersEnabled(
       providerIds: string[],
-      enabled: boolean
+      enabled: boolean,
     ): Promise<void> {
       const targetIds = new Set(providerIds)
       if (!providers.value.some(({ id }) => targetIds.has(id))) return
@@ -215,9 +215,9 @@ export const usePartnerNodeGovernanceStore = defineStore(
           targetIds.has(id)
             ? { providerId: id, enabled }
             : (currentPolicy.providers.find(
-                ({ providerId }) => providerId === id
-              ) ?? { providerId: id, enabled: false })
-        )
+                ({ providerId }) => providerId === id,
+              ) ?? { providerId: id, enabled: false }),
+        ),
       })
     }
 
@@ -228,8 +228,8 @@ export const usePartnerNodeGovernanceStore = defineStore(
         enforcementEnabled: currentPolicy.enforcementEnabled || !enabled,
         providers: providers.value.map(({ id }) => ({
           providerId: id,
-          enabled
-        }))
+          enabled,
+        })),
       })
     }
 
@@ -237,7 +237,7 @@ export const usePartnerNodeGovernanceStore = defineStore(
       const currentPolicy = policy.value ?? createInitialPolicy()
       await savePolicy({
         ...currentPolicy,
-        enforcementEnabled: enabled
+        enforcementEnabled: enabled,
       })
     }
 
@@ -255,7 +255,7 @@ export const usePartnerNodeGovernanceStore = defineStore(
       setProviderEnabled,
       setProvidersEnabled,
       setAllProvidersEnabled,
-      setEnforcementEnabled
+      setEnforcementEnabled,
     }
-  }
+  },
 )

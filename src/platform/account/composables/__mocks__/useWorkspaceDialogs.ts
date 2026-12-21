@@ -12,7 +12,7 @@ const dialog: Awaited<
   component: {},
   contentProps: {},
   dialogComponentProps: {},
-  priority: 1
+  priority: 1,
 }
 
 const workspaceDialogs = vi.mockObject<WorkspaceDialogs>(
@@ -30,9 +30,9 @@ const workspaceDialogs = vi.mockObject<WorkspaceDialogs>(
     showInviteMemberDialog: async () => dialog,
     showInviteMemberUpsellDialog: async () => dialog,
     showInviteLinkInvalidDialog: async () => dialog,
-    showInviteWrongAccountDialog: async () => dialog
+    showInviteWrongAccountDialog: async () => dialog,
   },
-  { spy: true }
+  { spy: true },
 )
 
 export const useWorkspaceDialogs = vi.fn(() => workspaceDialogs)

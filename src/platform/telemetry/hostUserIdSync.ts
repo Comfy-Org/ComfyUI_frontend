@@ -23,7 +23,7 @@ export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
   // multiple Cloud main frames whose isolated browser partitions have
   // different auth states, so main owns all cross-WebContents arbitration.
   safelyReportFirebaseAuthState(() =>
-    telemetry.reportFirebaseAuthState?.({ status: 'pending' })
+    telemetry.reportFirebaseAuthState?.({ status: 'pending' }),
   )
 
   const authStore = useAuthStore()
@@ -40,10 +40,10 @@ export function syncHostUserIdWithFirebaseAuth(): WatchStopHandle | undefined {
         telemetry.reportFirebaseAuthState?.(
           userId === null
             ? { status: 'signed_out' }
-            : { status: 'signed_in', userId }
-        )
+            : { status: 'signed_in', userId },
+        ),
       )
     },
-    { immediate: true }
+    { immediate: true },
   )
 }

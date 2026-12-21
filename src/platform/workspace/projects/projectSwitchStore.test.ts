@@ -7,7 +7,7 @@ import type { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -15,15 +15,15 @@ import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useWorkflowTabState } from '@/platform/workflow/persistence/composables/useWorkflowTabState'
 import { useWorkflowDraftStoreV2 } from '@/platform/workflow/persistence/stores/workflowDraftStoreV2'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { isUnrecoveredDraftPath } from '@/platform/workspace/projects/projectSwitchState'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   clearProjectWorkflowMeta,
-  setProjectWorkflowMeta
+  setProjectWorkflowMeta,
 } from '@/platform/workspace/projects/projectWorkflowRegistry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import { showUnsavedWorkDialog } from '@/platform/workspace/showUnsavedWorkDialog'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { api } from '@/scripts/api'
@@ -31,7 +31,7 @@ import { useApp } from '@/scripts/appInstance'
 
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/platform/distribution/types'), () => ({
-  isCloud: true
+  isCloud: true,
 }))
 vi.mock(import('@/platform/workspace/api/projectsApi'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
@@ -52,7 +52,7 @@ function createTabsScenario() {
     loadedFrom: new Map<string, string>(),
     closedIn: new Map<string, string>(),
     savedIn: new Map<string, string | undefined>(),
-    blanks: 0
+    blanks: 0,
   }
 
   function viewedProject() {
@@ -78,8 +78,8 @@ function createTabsScenario() {
       isLoaded: true,
       isModified: state.modified.has(path),
       activeState: state.temporaryData.get(
-        path
-      ) as LoadedComfyWorkflow['activeState']
+        path,
+      ) as LoadedComfyWorkflow['activeState'],
     })
   }
 
@@ -88,7 +88,7 @@ function createTabsScenario() {
     Object.assign(useWorkflowStore(), {
       openWorkflows,
       modifiedWorkflows: openWorkflows.filter(({ isModified }) => isModified),
-      activeWorkflow: state.active ? workflowAt(state.active) : null
+      activeWorkflow: state.active ? workflowAt(state.active) : null,
     })
   }
 
@@ -116,20 +116,20 @@ function createTabsScenario() {
 
   const workflowStore = useWorkflowStore()
   vi.mocked(workflowStore.getWorkflowByPath).mockImplementation((path) =>
-    hasFile(path) ? workflowAt(path) : null
+    hasFile(path) ? workflowAt(path) : null,
   )
   vi.mocked(workflowStore.isOpen).mockImplementation(({ path }) =>
-    state.open.includes(path)
+    state.open.includes(path),
   )
   vi.mocked(workflowStore.isActive).mockImplementation(
-    ({ path }) => state.active === path
+    ({ path }) => state.active === path,
   )
   vi.mocked(workflowStore.syncWorkflows).mockResolvedValue(undefined)
   vi.mocked(workflowStore.openWorkflowsInBackground).mockImplementation(
     ({ left = [], right = [] }) => {
       state.open = union(union(left, state.open), right)
       showTabs()
-    }
+    },
   )
   vi.mocked(workflowStore.createTemporary).mockImplementation(
     (name = `Unsaved Workflow (${++state.blanks}).json`, workflowData) => {
@@ -141,7 +141,7 @@ function createTabsScenario() {
       if (workflowData !== undefined)
         state.temporaryData.set(path, workflowData)
       return workflowAt(path)
-    }
+    },
   )
   vi.mocked(workflowStore.closeWorkflow).mockImplementation(
     async (workflow, options) => {
@@ -150,14 +150,14 @@ function createTabsScenario() {
         useWorkflowDraftStoreV2().removeDraft(workflow.path)
       }
       showTabs()
-    }
+    },
   )
   const workflowService = useWorkflowService()
   vi.mocked(workflowService.openWorkflow).mockImplementation(
     async ({ path }) => {
       activate(path)
       return true
-    }
+    },
   )
   vi.mocked(workflowService.loadBlankWorkflow).mockImplementation(async () => {
     const path = `workflows/Unsaved Workflow (${++state.blanks}).json`
@@ -169,7 +169,7 @@ function createTabsScenario() {
     async (workflows) => {
       workflows.forEach(({ path }) => close(path))
       showTabs()
-    }
+    },
   )
   vi.mocked(workflowService.saveWorkflow).mockImplementation(
     async ({ path }) => {
@@ -177,7 +177,7 @@ function createTabsScenario() {
       state.modified.delete(path)
       showTabs()
       return true
-    }
+    },
   )
 
   return {
@@ -186,7 +186,7 @@ function createTabsScenario() {
     showTabs,
     activate,
     openTabs,
-    close
+    close,
   }
 }
 
@@ -203,21 +203,21 @@ describe('useProjectSwitchStore', () => {
     sessionStorage.clear()
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'ws-1' })
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
     )
     api.clientId = 'client-1'
     api.initialClientId = 'client-1'
     setSelectedProjectId(undefined)
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
     useSettingStore().$patch({
-      settingValues: { 'Comfy.Workflow.Persist': true }
+      settingValues: { 'Comfy.Workflow.Persist': true },
     })
     vi.mocked(projectsApi.list).mockResolvedValue(listProjectsByRole.owner)
     vi.mocked(showUnsavedWorkDialog).mockReset()
     scenario = createTabsScenario()
     scenario.openTabs(
       ['workflows/a.json', 'workflows/b.json'],
-      'workflows/b.json'
+      'workflows/b.json',
     )
   })
 
@@ -252,7 +252,7 @@ describe('useProjectSwitchStore', () => {
     expect(await projectSwitch.switchTo('proj-default')).toBe(true)
 
     expect(scenario.state.savedIn.get('workflows/studio.json')).toBe(
-      'proj-studio'
+      'proj-studio',
     )
     expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
   })
@@ -263,12 +263,12 @@ describe('useProjectSwitchStore', () => {
     useWorkflowDraftStoreV2().saveDraft(
       'workflows/b.json',
       JSON.stringify({ id: 'discard-me', nodes: [] }),
-      { name: 'b.json', isTemporary: false }
+      { name: 'b.json', isTemporary: false },
     )
     useWorkflowDraftStoreV2().saveDraft(
       'workflows/a.json',
       JSON.stringify({ id: 'keep-me', nodes: [] }),
-      { name: 'a.json', isTemporary: false }
+      { name: 'a.json', isTemporary: false },
     )
     scenario.state.modified.add('workflows/b.json')
     scenario.showTabs()
@@ -278,7 +278,7 @@ describe('useProjectSwitchStore', () => {
     expect(useWorkflowService().saveWorkflow).not.toHaveBeenCalled()
     expect(useWorkflowService().closeWorkflows).toHaveBeenCalledWith(
       expect.any(Array),
-      expect.objectContaining({ warnIfUnsaved: false, keepDraft: true })
+      expect.objectContaining({ warnIfUnsaved: false, keepDraft: true }),
     )
     expect(scenario.state.closedIn.get('workflows/b.json')).toBe('proj-default')
     expect(scenario.state.modified.has('workflows/b.json')).toBe(false)
@@ -287,7 +287,7 @@ describe('useProjectSwitchStore', () => {
     setSelectedProjectId(undefined)
     expect(useWorkflowDraftStoreV2().getDraft('workflows/b.json')).toBeNull()
     expect(
-      useWorkflowDraftStoreV2().getDraft('workflows/a.json')
+      useWorkflowDraftStoreV2().getDraft('workflows/a.json'),
     ).not.toBeNull()
 
     clearProjectWorkflowMeta()
@@ -296,13 +296,13 @@ describe('useProjectSwitchStore', () => {
     setProjectWorkflowMeta('proj-studio:workflows/studio.json', {
       id: 'wf-studio-1',
       projectId: 'proj-studio',
-      latestVersion: 1
+      latestVersion: 1,
     })
     const projectDraftKey = 'projects/proj-studio/wf-studio-1'
     useWorkflowDraftStoreV2().saveDraft(
       projectDraftKey,
       JSON.stringify({ id: 'discard-project-draft', nodes: [] }),
-      { name: 'studio.json', isTemporary: false }
+      { name: 'studio.json', isTemporary: false },
     )
     scenario.state.modified.add('workflows/studio.json')
     scenario.showTabs()
@@ -322,7 +322,7 @@ describe('useProjectSwitchStore', () => {
     const legacyDraftData = JSON.stringify({ id: 'legacy-draft', nodes: [] })
     draftStore.saveDraft(projectDraftKey, legacyDraftData, {
       name: 'studio.json',
-      isTemporary: false
+      isTemporary: false,
     })
 
     try {
@@ -333,7 +333,7 @@ describe('useProjectSwitchStore', () => {
       setProjectWorkflowMeta('proj-studio:workflows/studio.json', {
         id: 'wf-legacy',
         projectId: 'proj-studio',
-        latestVersion: 1
+        latestVersion: 1,
       })
       scenario.state.modified.add('workflows/studio.json')
       scenario.showTabs()
@@ -357,7 +357,7 @@ describe('useProjectSwitchStore', () => {
       async (workflows) => {
         if (workflows.length > 0) scenario.close(workflows[0].path)
         scenario.showTabs()
-      }
+      },
     )
 
     expect(await projectSwitch.switchTo('proj-studio')).toBe(false)
@@ -379,7 +379,7 @@ describe('useProjectSwitchStore', () => {
     expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
     expect(scenario.state.open).toEqual([
       'workflows/a.json',
-      'workflows/b.json'
+      'workflows/b.json',
     ])
     expect(scenario.state.active).toBe('workflows/b.json')
     expect(scenario.state.modified.has('workflows/b.json')).toBe(true)
@@ -390,14 +390,14 @@ describe('useProjectSwitchStore', () => {
     await projectSwitch.switchTo('proj-studio')
     scenario.openTabs(
       ['workflows/studio-1.json', 'workflows/studio-2.json'],
-      'workflows/studio-2.json'
+      'workflows/studio-2.json',
     )
     await projectSwitch.switchTo('proj-default')
 
     sessionStorage.clear()
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'ws-1' })
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -407,14 +407,14 @@ describe('useProjectSwitchStore', () => {
     scenario.state.loadedFrom.clear()
     scenario.openTabs(
       ['workflows/a.json', 'workflows/b.json'],
-      'workflows/b.json'
+      'workflows/b.json',
     )
 
     expect(await projectSwitch.switchTo('proj-studio')).toBe(true)
 
     expect(scenario.state.open).toEqual([
       'workflows/studio-1.json',
-      'workflows/studio-2.json'
+      'workflows/studio-2.json',
     ])
     expect(scenario.state.active).toBe('workflows/studio-2.json')
 
@@ -422,7 +422,7 @@ describe('useProjectSwitchStore', () => {
 
     expect(scenario.state.open).toEqual([
       'workflows/a.json',
-      'workflows/b.json'
+      'workflows/b.json',
     ])
     expect(scenario.state.active).toBe('workflows/b.json')
   })
@@ -437,7 +437,7 @@ describe('useProjectSwitchStore', () => {
       groups: [],
       config: {},
       extra: { marker: 'keep-me' },
-      version: 0.4
+      version: 0.4,
     }
     const tempPath = 'workflows/Unsaved Workflow (1).json'
     scenario.state.blankFiles.add(tempPath)
@@ -447,8 +447,8 @@ describe('useProjectSwitchStore', () => {
       JSON.stringify(draftPayload),
       {
         name: 'Unsaved Workflow (1).json',
-        isTemporary: true
-      }
+        isTemporary: true,
+      },
     )
     useWorkflowTabState().setOpenPaths(['workflows/studio.json', tempPath], 1)
     useWorkflowTabState().setActivePath(tempPath)
@@ -456,7 +456,7 @@ describe('useProjectSwitchStore', () => {
     sessionStorage.clear()
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'ws-1' })
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -476,11 +476,11 @@ describe('useProjectSwitchStore', () => {
     expect(isBlank(restoredTempPath)).toBe(true)
     expect(scenario.state.active).toBe(restoredTempPath)
     expect(scenario.state.temporaryData.get(restoredTempPath)).toEqual(
-      draftPayload
+      draftPayload,
     )
     expect(useWorkflowTabState().getOpenPaths()?.paths).toEqual([
       'workflows/studio.json',
-      restoredTempPath
+      restoredTempPath,
     ])
   })
 
@@ -493,18 +493,18 @@ describe('useProjectSwitchStore', () => {
     useWorkflowDraftStoreV2().saveDraft(
       originalTempPath,
       JSON.stringify(draftPayload),
-      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+      { name: 'Unsaved Workflow (1).json', isTemporary: true },
     )
     useWorkflowTabState().setOpenPaths(
       [originalTempPath, 'workflows/studio.json'],
-      1
+      1,
     )
     useWorkflowTabState().setActivePath('workflows/studio.json')
 
     sessionStorage.clear()
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'ws-1' })
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -523,11 +523,11 @@ describe('useProjectSwitchStore', () => {
     const remappedTempPath = 'workflows/Unsaved Workflow (1) (2).json'
     expect(useWorkflowTabState().getOpenPaths()).toEqual({
       paths: [remappedTempPath, 'workflows/studio.json'],
-      activeIndex: 1
+      activeIndex: 1,
     })
     expect(useWorkflowTabState().getActivePath()).toBe('workflows/studio.json')
     expect(useWorkflowDraftStoreV2().getDraft(remappedTempPath)?.data).toBe(
-      JSON.stringify(draftPayload)
+      JSON.stringify(draftPayload),
     )
   })
 
@@ -541,18 +541,18 @@ describe('useProjectSwitchStore', () => {
     useWorkflowDraftStoreV2().saveDraft(
       originalTempPath,
       JSON.stringify(draftPayload),
-      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+      { name: 'Unsaved Workflow (1).json', isTemporary: true },
     )
     useWorkflowTabState().setOpenPaths(
       [originalTempPath, 'workflows/studio.json'],
-      1
+      1,
     )
     useWorkflowTabState().setActivePath('workflows/studio.json')
 
     sessionStorage.clear()
     sessionStorage.setItem(
       'Comfy.Workspace.Current',
-      JSON.stringify({ type: 'team', id: 'ws-1' })
+      JSON.stringify({ type: 'team', id: 'ws-1' }),
     )
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -571,11 +571,11 @@ describe('useProjectSwitchStore', () => {
     const remappedTempPath = 'workflows/Unsaved Workflow (1) (2).json'
     expect(useWorkflowStore().closeWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({ path: remappedTempPath }),
-      { keepDraft: true }
+      { keepDraft: true },
     )
     expect(useWorkflowStore().getWorkflowByPath(remappedTempPath)).toBeNull()
     expect(useWorkflowDraftStoreV2().getDraft(remappedTempPath)?.data).toBe(
-      JSON.stringify(draftPayload)
+      JSON.stringify(draftPayload),
     )
   })
 
@@ -589,11 +589,11 @@ describe('useProjectSwitchStore', () => {
     useWorkflowDraftStoreV2().saveDraft(
       originalTempPath,
       JSON.stringify(draftPayload),
-      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+      { name: 'Unsaved Workflow (1).json', isTemporary: true },
     )
     useWorkflowTabState().setOpenPaths(
       [originalTempPath, 'workflows/studio.json'],
-      1
+      1,
     )
     useWorkflowTabState().setActivePath('workflows/studio.json')
 
@@ -601,7 +601,7 @@ describe('useProjectSwitchStore', () => {
       sessionStorage.clear()
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-1' })
+        JSON.stringify({ type: 'team', id: 'ws-1' }),
       )
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -627,13 +627,13 @@ describe('useProjectSwitchStore', () => {
 
     expect(scenario.state.open).toEqual([
       'workflows/Unsaved Workflow (1) (2).json',
-      'workflows/studio.json'
+      'workflows/studio.json',
     ])
     expect(scenario.state.active).toBe('workflows/studio.json')
     expect(
       scenario.state.temporaryData.get(
-        'workflows/Unsaved Workflow (1) (2).json'
-      )
+        'workflows/Unsaved Workflow (1) (2).json',
+      ),
     ).toEqual(draftPayload)
   })
 
@@ -647,11 +647,11 @@ describe('useProjectSwitchStore', () => {
     useWorkflowDraftStoreV2().saveDraft(
       originalTempPath,
       JSON.stringify(draftPayload),
-      { name: 'Unsaved Workflow (1).json', isTemporary: true }
+      { name: 'Unsaved Workflow (1).json', isTemporary: true },
     )
     useWorkflowTabState().setOpenPaths(
       [originalTempPath, 'workflows/studio.json'],
-      1
+      1,
     )
     useWorkflowTabState().setActivePath('workflows/studio.json')
 
@@ -659,7 +659,7 @@ describe('useProjectSwitchStore', () => {
       sessionStorage.clear()
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-1' })
+        JSON.stringify({ type: 'team', id: 'ws-1' }),
       )
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -688,12 +688,12 @@ describe('useProjectSwitchStore', () => {
         scenario.state.blankFiles.delete(fallbackPath)
         scenario.state.modified.delete(fallbackPath)
         scenario.state.open = scenario.state.open.map((path) =>
-          path === fallbackPath ? savedFallbackPath : path
+          path === fallbackPath ? savedFallbackPath : path,
         )
         scenario.state.active = savedFallbackPath
         scenario.showTabs()
         return true
-      }
+      },
     )
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
 
@@ -707,13 +707,13 @@ describe('useProjectSwitchStore', () => {
     expect(scenario.state.open).toEqual([
       'workflows/Unsaved Workflow (1) (2).json',
       'workflows/studio.json',
-      savedFallbackPath
+      savedFallbackPath,
     ])
     expect(scenario.state.active).toBe('workflows/studio.json')
     expect(
       scenario.state.temporaryData.get(
-        'workflows/Unsaved Workflow (1) (2).json'
-      )
+        'workflows/Unsaved Workflow (1) (2).json',
+      ),
     ).toEqual(draftPayload)
   })
 
@@ -726,7 +726,7 @@ describe('useProjectSwitchStore', () => {
     const draftStore = useWorkflowDraftStoreV2()
     draftStore.saveDraft(originalTempPath, JSON.stringify(draftPayload), {
       name: 'Unsaved Workflow (1).json',
-      isTemporary: true
+      isTemporary: true,
     })
     useWorkflowTabState().setOpenPaths([originalTempPath], 0)
     useWorkflowTabState().setActivePath(originalTempPath)
@@ -735,7 +735,7 @@ describe('useProjectSwitchStore', () => {
       sessionStorage.clear()
       sessionStorage.setItem(
         'Comfy.Workspace.Current',
-        JSON.stringify({ type: 'team', id: 'ws-1' })
+        JSON.stringify({ type: 'team', id: 'ws-1' }),
       )
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-other' })
       Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'ws-1' })
@@ -762,10 +762,10 @@ describe('useProjectSwitchStore', () => {
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(isUnrecoveredDraftPath(studioScope, originalTempPath)).toBe(true)
     expect(useWorkflowTabState().getOpenPaths()?.paths).toEqual([
-      originalTempPath
+      originalTempPath,
     ])
     expect(draftStore.getDraft(originalTempPath)?.data).toBe(
-      JSON.stringify(draftPayload)
+      JSON.stringify(draftPayload),
     )
 
     scenario.state.modified.add(originalTempPath)
@@ -778,7 +778,7 @@ describe('useProjectSwitchStore', () => {
     expect(isUnrecoveredDraftPath(studioScope, originalTempPath)).toBe(false)
     expect(scenario.state.open).toEqual([originalTempPath])
     expect(scenario.state.temporaryData.get(originalTempPath)).toEqual(
-      draftPayload
+      draftPayload,
     )
   })
 
@@ -797,7 +797,7 @@ describe('useProjectSwitchStore', () => {
           () =>
             new Promise<void>((resolve) => {
               finishSync = resolve
-            })
+            }),
         )
 
         const switching = projectSwitch.switchTo('proj-studio')
@@ -813,12 +813,12 @@ describe('useProjectSwitchStore', () => {
       } finally {
         app.canvas = previousCanvas
       }
-    }
+    },
   )
 
   it('does nothing and writes no per-project keys when Projects is unavailable', async () => {
     vi.mocked(projectsApi.list).mockRejectedValueOnce(
-      new WorkspaceApiError('Projects off', 403, 'projects_not_available')
+      new WorkspaceApiError('Projects off', 403, 'projects_not_available'),
     )
     const projectSwitch = await loadedSwitch()
     scenario.state.modified.add('workflows/b.json')
@@ -829,7 +829,7 @@ describe('useProjectSwitchStore', () => {
     expect(showUnsavedWorkDialog).not.toHaveBeenCalled()
     expect(currentProjectId()).toBeUndefined()
     expect(
-      Object.keys(localStorage).filter((key) => key.includes('~'))
+      Object.keys(localStorage).filter((key) => key.includes('~')),
     ).toEqual([])
   })
 
@@ -842,7 +842,7 @@ describe('useProjectSwitchStore', () => {
 
     expect(scenario.state.open).toEqual([
       'workflows/a.json',
-      'workflows/b.json'
+      'workflows/b.json',
     ])
     expect(scenario.state.active).toBe('workflows/b.json')
 
@@ -869,13 +869,13 @@ describe('useProjectSwitchStore', () => {
     await projectSwitch.switchTo('proj-studio')
     scenario.openTabs(['workflows/b.json'], 'workflows/b.json')
     expect(scenario.state.loadedFrom.get('workflows/b.json')).toBe(
-      'proj-studio'
+      'proj-studio',
     )
 
     await projectSwitch.switchTo('proj-default')
 
     expect(scenario.state.loadedFrom.get('workflows/b.json')).toBe(
-      'proj-default'
+      'proj-default',
     )
   })
 
@@ -890,7 +890,7 @@ describe('useProjectSwitchStore', () => {
     expect(isBlank(scenario.state.active ?? '')).toBe(true)
     expect(useWorkflowTabState().getOpenPaths()).toEqual({
       paths: ['workflows/a.json', 'workflows/b.json'],
-      activeIndex: 1
+      activeIndex: 1,
     })
     expect(useWorkflowTabState().getActivePath()).toBe('workflows/b.json')
   })
@@ -913,7 +913,7 @@ describe('useProjectSwitchStore', () => {
     expect(useProjectsStore().selectedProject?.id).toBe('proj-default')
     expect(scenario.state.open).toEqual([
       'workflows/a.json',
-      'workflows/b.json'
+      'workflows/b.json',
     ])
     expect(scenario.state.active).toBe('workflows/b.json')
   })
@@ -942,7 +942,7 @@ describe('useProjectSwitchStore', () => {
     scenario.showTabs()
     vi.mocked(showUnsavedWorkDialog).mockResolvedValueOnce(true)
     vi.mocked(useWorkflowService().saveWorkflow).mockRejectedValueOnce(
-      new Error('disk full')
+      new Error('disk full'),
     )
     const projectSwitch = await loadedSwitch()
 
@@ -951,14 +951,14 @@ describe('useProjectSwitchStore', () => {
     expect(
       vi
         .mocked(useTelemetry()!.trackProjectsEvent)
-        .mock.calls.map(([event]) => event)
+        .mock.calls.map(([event]) => event),
     ).toEqual([
       {
         name: 'projects:unsaved_dialog_resolved',
         properties: {
           choice: 'save_and_switch',
-          unsaved_count_bucket: '1'
-        }
+          unsaved_count_bucket: '1',
+        },
       },
       {
         name: 'projects:project_switched',
@@ -966,9 +966,9 @@ describe('useProjectSwitchStore', () => {
           to_default: false,
           from_default: true,
           had_unsaved: true,
-          outcome: 'failed'
-        }
-      }
+          outcome: 'failed',
+        },
+      },
     ])
   })
 
@@ -983,14 +983,14 @@ describe('useProjectSwitchStore', () => {
     expect(
       vi
         .mocked(useTelemetry()!.trackProjectsEvent)
-        .mock.calls.map(([event]) => event)
+        .mock.calls.map(([event]) => event),
     ).toEqual([
       {
         name: 'projects:unsaved_dialog_resolved',
         properties: {
           choice: 'stay',
-          unsaved_count_bucket: '1'
-        }
+          unsaved_count_bucket: '1',
+        },
       },
       {
         name: 'projects:project_switched',
@@ -998,9 +998,9 @@ describe('useProjectSwitchStore', () => {
           to_default: false,
           from_default: true,
           had_unsaved: true,
-          outcome: 'stayed'
-        }
-      }
+          outcome: 'stayed',
+        },
+      },
     ])
   })
 
@@ -1018,14 +1018,14 @@ describe('useProjectSwitchStore', () => {
     expect(
       vi
         .mocked(useTelemetry()!.trackProjectsEvent)
-        .mock.calls.map(([event]) => event)
+        .mock.calls.map(([event]) => event),
     ).toEqual([
       {
         name: 'projects:unsaved_dialog_resolved',
         properties: {
           choice: 'save_and_switch',
-          unsaved_count_bucket: '1'
-        }
+          unsaved_count_bucket: '1',
+        },
       },
       {
         name: 'projects:project_switched',
@@ -1033,9 +1033,55 @@ describe('useProjectSwitchStore', () => {
           to_default: false,
           from_default: true,
           had_unsaved: true,
-          outcome: 'stayed'
-        }
-      }
+          outcome: 'stayed',
+        },
+      },
     ])
+  })
+
+  it('tracks projects:project_switched as failed when swapProjectTabs throws an AbortError', async () => {
+    vi.mocked(useWorkflowService().loadBlankWorkflow).mockRejectedValueOnce(
+      new DOMException('Switch aborted', 'AbortError'),
+    )
+    const projectSwitch = await loadedSwitch()
+
+    await expect(projectSwitch.switchTo('proj-studio')).rejects.toThrow(
+      'Switch aborted',
+    )
+
+    expect(projectSwitch.isSwitching).toBe(false)
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:project_switched',
+      properties: {
+        to_default: false,
+        from_default: true,
+        had_unsaved: false,
+        outcome: 'failed',
+      },
+    })
+  })
+
+  it('tracks projects:project_switched as stayed when the unsaved-work prompt throws an AbortError', async () => {
+    scenario.state.modified.add('workflows/b.json')
+    scenario.showTabs()
+    vi.mocked(showUnsavedWorkDialog).mockRejectedValueOnce(
+      new DOMException('Prompt aborted', 'AbortError'),
+    )
+    const projectSwitch = await loadedSwitch()
+
+    await expect(projectSwitch.switchTo('proj-studio')).rejects.toThrow(
+      'Prompt aborted',
+    )
+
+    expect(projectSwitch.isSwitching).toBe(false)
+    expect(useTelemetry()!.trackProjectsEvent).toHaveBeenCalledExactlyOnceWith({
+      name: 'projects:project_switched',
+      properties: {
+        to_default: false,
+        from_default: true,
+        had_unsaved: true,
+        outcome: 'stayed',
+      },
+    })
   })
 })

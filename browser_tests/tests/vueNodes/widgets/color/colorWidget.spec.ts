@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 const COLOR_NODE_DISPLAY_NAME = 'Node With Color Input'
@@ -9,14 +9,14 @@ const PERSISTED_VALUE = '#ff00ff'
 
 test.describe('Vue Color Widget defaults', { tag: '@vue-nodes' }, () => {
   test('respects the declared default value in the input spec', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.searchBoxV2.addNode(COLOR_NODE_DISPLAY_NAME)
 
     const node = comfyPage.vueNodes.getNodeByTitle(COLOR_NODE_DISPLAY_NAME)
     const colorTrigger = node.getByRole('button', {
       name: 'color_input',
-      exact: true
+      exact: true,
     })
 
     await expect(colorTrigger).toBeVisible()
@@ -24,14 +24,14 @@ test.describe('Vue Color Widget defaults', { tag: '@vue-nodes' }, () => {
   })
 
   test('restores a saved color value when loading a workflow', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('vueNodes/color-widget-default')
 
     const node = comfyPage.vueNodes.getNodeByTitle(COLOR_NODE_DISPLAY_NAME)
     const colorTrigger = node.getByRole('button', {
       name: 'color_input',
-      exact: true
+      exact: true,
     })
 
     await expect(colorTrigger).toBeVisible()
@@ -45,16 +45,16 @@ test.describe(
   () => {
     test.beforeEach(async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow(
-        'vueNodes/empty-image-integer-color'
+        'vueNodes/empty-image-integer-color',
       )
     })
 
     test('round-trips packed RGB values without alpha', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const colorWidget = comfyPage.vueNodes.getWidgetRowByLabel(
         'Empty Image',
-        'color'
+        'color',
       )
       await expect(colorWidget).toContainText('#000000')
 
@@ -69,18 +69,18 @@ test.describe(
         .poll(() =>
           comfyPage.page.evaluate(() => {
             const node = window.app!.graph.nodes.find(
-              (node) => node.type === 'EmptyImage'
+              (node) => node.type === 'EmptyImage',
             )!
             const widgetIndex = node.widgets!.findIndex(
-              (widget) => widget.name === 'color'
+              (widget) => widget.name === 'color',
             )
             return {
               value: node.widgets![widgetIndex].value,
-              serializedValue: node.serialize().widgets_values?.[widgetIndex]
+              serializedValue: node.serialize().widgets_values?.[widgetIndex],
             }
-          })
+          }),
         )
         .toEqual({ value: 0x00ff00, serializedValue: 0x00ff00 })
     })
-  }
+  },
 )

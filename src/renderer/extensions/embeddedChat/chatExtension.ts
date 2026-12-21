@@ -5,8 +5,8 @@ import { ComponentWidgetImpl, addWidget } from '@/scripts/domWidget'
 import type { ComfyExtension } from '@/types/comfy'
 import { mapUniqueNodes } from '@/utils/graphTraversalUtil'
 
-import ChatWidget from './ChatWidget.vue'
 import { useChatSessionStore } from './chatSessionStore'
+import ChatWidget from './ChatWidget.vue'
 
 export const chatExtension: ComfyExtension = {
   name: 'Comfy.Chat',
@@ -26,8 +26,8 @@ export const chatExtension: ComfyExtension = {
       options: {
         serialize: false,
         hideInPanel: true,
-        getMinHeight: () => 560
-      }
+        getMinHeight: () => 560,
+      },
     })
     widget.serialize = false
     addWidget(node, widget)
@@ -36,8 +36,8 @@ export const chatExtension: ComfyExtension = {
   afterConfigureGraph(_missingNodeTypes, _app, { graph }) {
     const store = useChatSessionStore()
     for (const node of mapUniqueNodes(graph, (node) =>
-      node.comfyClass === 'Chat' ? node : undefined
+      node.comfyClass === 'Chat' ? node : undefined,
     ))
       store.attachNode(node)
-  }
+  },
 }

@@ -5,23 +5,23 @@ import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { useLocalHandoffUrlLoader } from '@/platform/openOnCloud/composables/useLocalHandoffUrlLoader'
-import { app } from '@/scripts/app'
-import { defaultGraph } from '@/scripts/defaultGraph'
 import {
   captureDesktopWorkflowHandoff,
   DESKTOP_HANDOFF_LIFETIME_MS,
-  desktopWorkflowUrl
+  desktopWorkflowUrl,
 } from '@/platform/openOnCloud/desktopWorkflowHandoff'
+import { app } from '@/scripts/app'
+import { defaultGraph } from '@/scripts/defaultGraph'
 
 const preservedQueryMocks = vi.hoisted(() => ({
   clearPreservedQuery: vi.fn(),
   hydratePreservedQuery: vi.fn(),
-  mergePreservedQueryIntoQuery: vi.fn()
+  mergePreservedQueryIntoQuery: vi.fn(),
 }))
 
 vi.mock(
   import('@/platform/navigation/preservedQueryManager'),
-  () => preservedQueryMocks
+  () => preservedQueryMocks,
 )
 vi.mock(import('vue-router'))
 vi.mock(import('@/composables/useFeatureFlags'))
@@ -38,8 +38,8 @@ function handOff(
   data: unknown,
   {
     source = window,
-    origin = 'http://127.0.0.1:8188'
-  }: { source?: MessageEventSource | null; origin?: string } = {}
+    origin = 'http://127.0.0.1:8188',
+  }: { source?: MessageEventSource | null; origin?: string } = {},
 ): void {
   window.dispatchEvent(new MessageEvent('message', { data, source, origin }))
 }
@@ -49,7 +49,7 @@ function workflowMessage(nonce: string, workflow: unknown = defaultGraph) {
     type: 'comfy-local-handoff:workflow',
     nonce,
     filename: 'portrait',
-    workflow
+    workflow,
   }
 }
 
@@ -78,7 +78,7 @@ describe(useLocalHandoffUrlLoader, () => {
     const destination = await desktopWorkflowUrl(nonce, {
       filename: 'desktop-portrait',
       workflow: defaultGraph,
-      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
     })
     assert.isDefined(destination)
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -91,28 +91,30 @@ describe(useLocalHandoffUrlLoader, () => {
       true,
       true,
       'desktop-portrait',
-      { initiator: 'user', newWorkflow: true }
+      { initiator: 'user', newWorkflow: true },
     )
     expect(window.postMessage).not.toHaveBeenCalled()
     expect(useToast().toasts).toContainEqual(
-      expect.objectContaining({ title: 'Opened from ComfyUI on your computer' })
+      expect.objectContaining({
+        title: 'Opened from ComfyUI on your computer',
+      }),
     )
   })
 
   it("loads a comfy.org app's API-format run from the hand-off link as an API prompt", async () => {
     const prompt = {
       '1': { class_type: 'LoadImage', inputs: { image: 'cat.png' } },
-      '2': { class_type: 'SaveImage', inputs: { images: ['1', 0] } }
+      '2': { class_type: 'SaveImage', inputs: { images: ['1', 0] } },
     }
     vi.mocked(app.isApiJson).mockImplementation(
-      (data) => JSON.stringify(data) === JSON.stringify(prompt)
+      (data) => JSON.stringify(data) === JSON.stringify(prompt),
     )
     vi.mocked(app.loadApiJson).mockResolvedValue(undefined)
     const nonce = linkWithNonce()
     const destination = await desktopWorkflowUrl(nonce, {
       filename: 'Remove Background - 2026-12-08 18.13',
       workflow: prompt,
-      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
     })
     assert.isDefined(destination)
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -123,11 +125,13 @@ describe(useLocalHandoffUrlLoader, () => {
     expect(app.loadApiJson).toHaveBeenCalledExactlyOnceWith(
       prompt,
       'Remove Background - 2026-12-08 18.13',
-      { initiator: 'user', newWorkflow: true }
+      { initiator: 'user', newWorkflow: true },
     )
     expect(app.loadGraphData).not.toHaveBeenCalled()
     expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ title: 'Opened from ComfyUI on your computer' })
+      expect.objectContaining({
+        title: 'Opened from ComfyUI on your computer',
+      }),
     )
   })
 
@@ -138,14 +142,14 @@ describe(useLocalHandoffUrlLoader, () => {
     await loadWithOpener()
 
     expect(useRouter().replace).toHaveBeenCalledWith({
-      query: { other: 'kept' }
+      query: { other: 'kept' },
     })
     expect(preservedQueryMocks.clearPreservedQuery).toHaveBeenCalledWith(
-      'local_handoff'
+      'local_handoff',
     )
     expect(window.postMessage).toHaveBeenCalledExactlyOnceWith(
       { type: 'comfy-local-handoff:ready', nonce },
-      '*'
+      '*',
     )
   })
 
@@ -161,20 +165,20 @@ describe(useLocalHandoffUrlLoader, () => {
           kind: 'info',
           title: 'Opened from ComfyUI on your computer',
           description:
-            "Comfy Cloud has every node and model this workflow uses. Press Run when you're ready."
-        })
-      )
+            "Comfy Cloud has every node and model this workflow uses. Press Run when you're ready.",
+        }),
+      ),
     )
     expect(app.loadGraphData).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         nodes: expect.arrayContaining([
-          expect.objectContaining({ type: 'KSampler' })
-        ])
+          expect.objectContaining({ type: 'KSampler' }),
+        ]),
       }),
       true,
       true,
       'portrait',
-      { initiator: 'user', newWorkflow: true }
+      { initiator: 'user', newWorkflow: true },
     )
   })
 
@@ -188,27 +192,27 @@ describe(useLocalHandoffUrlLoader, () => {
       name: 'another window',
       sameNonce: true,
       source: null,
-      origin: 'http://127.0.0.1:8188'
+      origin: 'http://127.0.0.1:8188',
     },
     {
       name: 'the opener with another nonce',
       sameNonce: false,
       source: window,
-      origin: 'http://127.0.0.1:8188'
+      origin: 'http://127.0.0.1:8188',
     },
     {
       name: 'an opener that is not local',
       sameNonce: true,
       source: window,
-      origin: 'https://evil.example'
-    }
+      origin: 'https://evil.example',
+    },
   ])('ignores a workflow from $name', async ({ sameNonce, source, origin }) => {
     const nonce = linkWithNonce()
     await loadWithOpener()
 
     handOff(workflowMessage(sameNonce ? nonce : crypto.randomUUID()), {
       source,
-      origin
+      origin,
     })
     await vi.advanceTimersByTimeAsync(0)
 
@@ -217,7 +221,7 @@ describe(useLocalHandoffUrlLoader, () => {
 
   it.for([
     { name: 'the load fails', outcome: false },
-    { name: 'a newer load replaces it', outcome: undefined }
+    { name: 'a newer load replaces it', outcome: undefined },
   ])('does not claim the workflow opened when $name', async ({ outcome }) => {
     vi.mocked(app.loadGraphData).mockResolvedValue(outcome)
     const nonce = linkWithNonce()
@@ -228,7 +232,9 @@ describe(useLocalHandoffUrlLoader, () => {
     await vi.waitFor(() => expect(app.loadGraphData).toHaveBeenCalled())
     await vi.advanceTimersByTimeAsync(0)
     expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ title: 'Opened from ComfyUI on your computer' })
+      expect.objectContaining({
+        title: 'Opened from ComfyUI on your computer',
+      }),
     )
   })
 
@@ -243,15 +249,15 @@ describe(useLocalHandoffUrlLoader, () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          title: "Couldn't open the workflow from ComfyUI on your computer"
-        })
-      )
+          title: "Couldn't open the workflow from ComfyUI on your computer",
+        }),
+      ),
     )
     expect(reportError).toHaveBeenCalledExactlyOnceWith(
       expect.any(Error),
       expect.objectContaining({
-        errorType: 'failure_loading_open_on_cloud_workflow'
-      })
+        errorType: 'failure_loading_open_on_cloud_workflow',
+      }),
     )
   })
 
@@ -265,9 +271,9 @@ describe(useLocalHandoffUrlLoader, () => {
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          title: "Couldn't open the workflow from ComfyUI on your computer"
-        })
-      )
+          title: "Couldn't open the workflow from ComfyUI on your computer",
+        }),
+      ),
     )
     expect(app.loadGraphData).not.toHaveBeenCalled()
   })
@@ -283,8 +289,8 @@ describe(useLocalHandoffUrlLoader, () => {
         kind: 'error',
         title: "Your workflow didn't arrive",
         description:
-          'ComfyUI stops waiting after 10 minutes. Click Open on Comfy Cloud in ComfyUI again.'
-      })
+          'ComfyUI stops waiting after 10 minutes. Click Open on Comfy Cloud in ComfyUI again.',
+      }),
     )
     expect(app.loadGraphData).not.toHaveBeenCalled()
   })
@@ -296,8 +302,8 @@ describe(useLocalHandoffUrlLoader, () => {
     expect(useToast().toasts).toContainEqual(
       expect.objectContaining({
         kind: 'error',
-        title: "Your workflow didn't arrive"
-      })
+        title: "Your workflow didn't arrive",
+      }),
     )
   })
 
@@ -307,7 +313,7 @@ describe(useLocalHandoffUrlLoader, () => {
     const destination = await desktopWorkflowUrl(nonce, {
       filename: 'desktop-portrait',
       workflow: defaultGraph,
-      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
     })
     assert.isDefined(destination)
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -320,10 +326,12 @@ describe(useLocalHandoffUrlLoader, () => {
     expect(app.loadGraphData).not.toHaveBeenCalled()
     expect(window.postMessage).not.toHaveBeenCalled()
     expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ title: 'Opened from ComfyUI on your computer' })
+      expect.objectContaining({
+        title: 'Opened from ComfyUI on your computer',
+      }),
     )
     expect(useToast().toasts).not.toContainEqual(
-      expect.objectContaining({ title: "Your workflow didn't arrive" })
+      expect.objectContaining({ title: "Your workflow didn't arrive" }),
     )
     expect(sessionStorage.getItem(stored)).toBeNull()
     expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
@@ -331,7 +339,7 @@ describe(useLocalHandoffUrlLoader, () => {
 
   it.for([
     { name: 'the flag is off', flag: false, opener: window },
-    { name: 'no tab opened this one', flag: true, opener: null }
+    { name: 'no tab opened this one', flag: true, opener: null },
   ])(
     'cleans the query without messaging when $name',
     async ({ flag, opener }) => {
@@ -342,6 +350,6 @@ describe(useLocalHandoffUrlLoader, () => {
 
       expect(useRouter().replace).toHaveBeenCalledWith({ query: {} })
       expect(window.postMessage).not.toHaveBeenCalled()
-    }
+    },
   )
 })

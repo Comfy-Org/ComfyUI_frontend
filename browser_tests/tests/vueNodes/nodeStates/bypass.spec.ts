@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { expectRegionScreenshot } from '@e2e/fixtures/utils/screenshotRegion'
 
@@ -11,8 +11,8 @@ test.describe('Vue Node Bypass', { tag: '@vue-nodes' }, () => {
   test.use({
     initialSettings: {
       'Comfy.Minimap.Visible': false,
-      'Comfy.Graph.CanvasMenu': true
-    }
+      'Comfy.Graph.CanvasMenu': true,
+    },
   })
 
   test(
@@ -39,7 +39,7 @@ test.describe('Vue Node Bypass', { tag: '@vue-nodes' }, () => {
       await expectRegionScreenshot(
         comfyPage.page,
         [checkpointNode],
-        'vue-node-bypassed-state.png'
+        'vue-node-bypassed-state.png',
       )
 
       await comfyPage.page
@@ -54,6 +54,6 @@ test.describe('Vue Node Bypass', { tag: '@vue-nodes' }, () => {
       await expect(checkpointNode).not.toHaveClass(BYPASS_CLASS)
       await expect(ksamplerNode).not.toHaveClass(BYPASS_CLASS)
       await expect(unselectedNode).not.toHaveClass(BYPASS_CLASS)
-    }
+    },
   )
 })

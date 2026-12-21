@@ -1,15 +1,15 @@
+import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
+import type { Position, Size } from '@e2e/fixtures/types'
+import { finishFiniteAnimations } from '@e2e/fixtures/utils/finiteAnimations'
 import type {
   Locator,
   Page,
-  PageAssertionsToHaveScreenshotOptions
+  PageAssertionsToHaveScreenshotOptions,
 } from '@playwright/test'
 import { expect } from '@playwright/test'
 import { isEqual } from 'es-toolkit'
 
-import type { Position, Size } from '@e2e/fixtures/types'
-import { finishFiniteAnimations } from '@e2e/fixtures/utils/finiteAnimations'
 import { SELECTION_BOUNDS_PADDING } from '@/base/common/selectionBounds'
-import type { Rect } from '@comfyorg/shared-frontend-utils/geometry'
 
 type PageRect = Position & Size
 
@@ -33,16 +33,16 @@ async function clientRectOf(target: RegionTarget): Promise<PageRect> {
 
 async function enclosingRect(
   targets: RegionTarget[],
-  padding: number
+  padding: number,
 ): Promise<PageRect> {
   const rects = await Promise.all(targets.map(clientRectOf))
   const left = Math.floor(Math.min(...rects.map((r) => r.x)) - padding)
   const top = Math.floor(Math.min(...rects.map((r) => r.y)) - padding)
   const right = Math.ceil(
-    Math.max(...rects.map((r) => r.x + r.width)) + padding
+    Math.max(...rects.map((r) => r.x + r.width)) + padding,
   )
   const bottom = Math.ceil(
-    Math.max(...rects.map((r) => r.y + r.height)) + padding
+    Math.max(...rects.map((r) => r.y + r.height)) + padding,
   )
   return { x: left, y: top, width: right - left, height: bottom - top }
 }
@@ -63,7 +63,7 @@ export interface ScreenshotRegion {
 export async function screenshotRegion(
   page: Page,
   targets: RegionTarget[],
-  { padding = 24 }: RegionOptions = {}
+  { padding = 24 }: RegionOptions = {},
 ): Promise<ScreenshotRegion> {
   if (targets.length === 0) throw new Error('No targets to frame')
   await page.evaluate(async () => {
@@ -78,19 +78,19 @@ export async function screenshotRegion(
         clip = sample
         return settled
       },
-      { intervals: [50], message: 'Screenshot region targets never settled' }
+      { intervals: [50], message: 'Screenshot region targets never settled' },
     )
     .toBe(true)
   return {
     expectScreenshot: (name, options) =>
-      expect.soft(page).toHaveScreenshot(name, { ...options, clip })
+      expect.soft(page).toHaveScreenshot(name, { ...options, clip }),
   }
 }
 
 export async function expectPageScreenshot(
   page: Page,
   name: string,
-  options?: ScreenshotOptions
+  options?: ScreenshotOptions,
 ): Promise<void> {
   await expect.soft(page).toHaveScreenshot(name, options)
 }
@@ -98,7 +98,7 @@ export async function expectPageScreenshot(
 export async function expectElementScreenshot(
   element: Locator,
   name: string,
-  options?: ScreenshotOptions
+  options?: ScreenshotOptions,
 ): Promise<void> {
   await expect.soft(element).toHaveScreenshot(name, options)
 }
@@ -108,7 +108,7 @@ export async function expectRegionScreenshot(
   page: Page,
   targets: RegionTarget[],
   name: string,
-  { padding, ...options }: RegionOptions & ScreenshotOptions = {}
+  { padding, ...options }: RegionOptions & ScreenshotOptions = {},
 ): Promise<void> {
   const region = await screenshotRegion(page, targets, { padding })
   await region.expectScreenshot(name, options)
@@ -117,7 +117,7 @@ export async function expectRegionScreenshot(
 /** Region target enclosing the shown graph's groups, all positionable items, subgraph IO nodes, or multi-selection outline, measured live on each read. */
 export function graphItems(
   page: Page,
-  kind: 'groups' | 'all' | 'subgraphIO' | 'selection'
+  kind: 'groups' | 'all' | 'subgraphIO' | 'selection',
 ): ClientBounded {
   return {
     getClientBounding: () =>
@@ -149,16 +149,16 @@ export function graphItems(
 
           const [left, top] = app.canvasPosToClientPos([
             Math.min(...rects.map(([x]) => x)) - padding,
-            Math.min(...rects.map(([, y]) => y)) - padding
+            Math.min(...rects.map(([, y]) => y)) - padding,
           ])
           const [right, bottom] = app.canvasPosToClientPos([
             Math.max(...rects.map(([x, , width]) => x + width)) + padding,
-            Math.max(...rects.map(([, y, , height]) => y + height)) + padding
+            Math.max(...rects.map(([, y, , height]) => y + height)) + padding,
           ])
 
           return { x: left, y: top, width: right - left, height: bottom - top }
         },
-        [kind, SELECTION_BOUNDS_PADDING] as const
-      )
+        [kind, SELECTION_BOUNDS_PADDING] as const,
+      ),
   }
 }

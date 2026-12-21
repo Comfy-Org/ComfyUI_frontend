@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 const mockReportError = vi.hoisted(() => vi.fn())
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: mockReportError
+  reportError: mockReportError,
 }))
 
 async function loadReporter() {
@@ -15,19 +15,19 @@ describe('reportAssertFailure', () => {
     const reportAssertFailure = await loadReporter()
 
     reportAssertFailure('[Assertion failed]: graph must exist', {
-      graphId: 'root'
+      graphId: 'root',
     })
 
     expect(mockReportError).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        message: '[Assertion failed]: graph must exist'
+        message: '[Assertion failed]: graph must exist',
       }),
       {
         surface: 'platform',
         errorType: 'invariant_assert',
         context: { graphId: 'root', occurrenceCount: 1 },
-        logToConsole: false
-      }
+        logToConsole: false,
+      },
     )
   })
 
@@ -40,11 +40,11 @@ describe('reportAssertFailure', () => {
 
     expect(mockReportError).toHaveBeenCalledTimes(3)
     expect(
-      mockReportError.mock.calls.map(([, options]) => options.context)
+      mockReportError.mock.calls.map(([, options]) => options.context),
     ).toEqual([
       { occurrenceCount: 1 },
       { occurrenceCount: 10 },
-      { occurrenceCount: 100 }
+      { occurrenceCount: 100 },
     ])
   })
 

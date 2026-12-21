@@ -1,49 +1,64 @@
-import { inject } from 'vue'
+import {
+  getAssetDisplayName,
+  getAssetType,
+} from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { Semaphore } from 'es-toolkit'
+import { inject } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useCopyToClipboard } from '@/composables/useCopyToClipboard'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import {
   reconcileDeletedAssetReferences,
-  useAssetEditorActions
+  useAssetEditorActions,
 } from '@/platform/assets/integration/assetEditorActions'
-import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import { MediaAssetKey } from '@/platform/assets/composables/mediaAssetContext'
 import { assetService } from '@/platform/assets/services/assetService'
+import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
+import { getOutputAssetMetadata } from '@/platform/assets/types/outputAssetMetadata'
 import {
   buildAssetDeletionPlan,
   getDeletionNames,
-  getDeletionOperationCount
+  getDeletionOperationCount,
 } from '@/platform/assets/utils/assetDeletionPlan'
 import type {
   AssetDeletion,
   DeleteOperation,
-  JobDeletion
+  JobDeletion,
 } from '@/platform/assets/utils/assetDeletionPlan'
 import {
   buildAssetExportRequest,
   expandAssetsForDownload,
-  hasGroupedAssetOutputs
+  hasGroupedAssetOutputs,
 } from '@/platform/assets/utils/assetExportPlan'
-import {
-  getAssetDisplayName,
-  getAssetType
-} from '@comfyorg/assets-core/metadata'
 import { getAssetFileUrl } from '@/platform/assets/utils/assetUrlUtil'
 import { getTotalAssetOutputCount } from '@/platform/assets/utils/outputAssetCountUtil'
 import { isCloud } from '@/platform/distribution/types'
 import { api } from '@/scripts/api'
 import { useDialogService } from '@/services/dialogService'
-import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 
 import { useAssetDownload } from './useAssetDownload'
-import type { AssetFileDownload } from '@/platform/assets/types/assetDownload'
 import { useAssetZipExport } from './useAssetZipExport'
 
 const EXCLUDED_TAGS = new Set(['models', 'input', 'output'])
+const MAX_CONCURRENT_DELETES = 4
+const MAX_CONCURRENT_DETAIL_READS = 4
+const deleteSlots = new Semaphore(MAX_CONCURRENT_DELETES)
+async function withSlot<T>(
+  slots: Semaphore,
+  request: () => Promise<T>,
+): Promise<T> {
+  await slots.acquire()
+  try {
+    return await request()
+  } finally {
+    slots.release()
+  }
+}
 
 type AssetDeleteOutcome = 'cancelled' | 'success' | 'warning' | 'error'
 
@@ -59,7 +74,7 @@ export function useMediaAssetActions() {
     insertAssetLoader,
     loadAssetIntoSelectedNode,
     openAssetWorkflow,
-    exportAssetWorkflow
+    exportAssetWorkflow,
   } = useAssetEditorActions()
   const { downloadFiles } = useAssetDownload()
   const { startZipExport } = useAssetZipExport()
@@ -76,7 +91,7 @@ export function useMediaAssetActions() {
     ) {
       void startZipExport(
         buildAssetExportRequest(targetAssets),
-        getTotalAssetOutputCount(targetAssets)
+        getTotalAssetOutputCount(targetAssets),
       )
       return
     }
@@ -97,7 +112,7 @@ export function useMediaAssetActions() {
       filename,
       fetch: (route, onAuthCredential) =>
         api.fetchApi(route, { onAuthCredential }),
-      surface: 'gallery'
+      surface: 'gallery',
     }
   }
 
@@ -116,7 +131,7 @@ export function useMediaAssetActions() {
     if (!jobId) {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.noJobIdFound'),
-        duration: 2000
+        duration: 2000,
       })
       return
     }
@@ -131,21 +146,21 @@ export function useMediaAssetActions() {
     if (result.kind === 'unsupported') {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.unsupportedFileType'),
-        duration: 2000
+        duration: 2000,
       })
       return false
     }
     if (result.kind === 'failed') {
       toast.error(t('g.error'), {
-        description: t('mediaAsset.failedToCreateNode')
+        description: t('mediaAsset.failedToCreateNode'),
       })
       return false
     }
     toast.success(t('g.success'), {
       description: t('mediaAsset.nodeAddedToWorkflow', {
-        nodeType: result.nodeType
+        nodeType: result.nodeType,
       }),
-      duration: 2000
+      duration: 2000,
     })
     return true
   }
@@ -159,24 +174,24 @@ export function useMediaAssetActions() {
     if (result.kind === 'unsupported') {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.unsupportedFileType'),
-        duration: 2000
+        duration: 2000,
       })
       return false
     }
     if (result.kind === 'noTarget') {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.noLoaderNodeSelected', {
-          nodeType: result.nodeType
+          nodeType: result.nodeType,
         }),
-        duration: 2000
+        duration: 2000,
       })
       return false
     }
     toast.success(t('g.success'), {
       description: t('mediaAsset.fileSetOnSelectedNode', {
-        nodeType: result.nodeType
+        nodeType: result.nodeType,
       }),
-      duration: 2000
+      duration: 2000,
     })
     return true
   }
@@ -193,14 +208,14 @@ export function useMediaAssetActions() {
     if (result.success) {
       toast.success(t('g.success'), {
         description: t('mediaAsset.workflowOpenedInNewTab'),
-        duration: 2000
+        duration: 2000,
       })
       return true
     }
     if (result.errorPresentation === 'handled') return false
     toast.warning(t('g.warning'), {
       description: result.error || t('mediaAsset.noWorkflowDataFound'),
-      duration: 2000
+      duration: 2000,
     })
     return false
   }
@@ -214,12 +229,12 @@ export function useMediaAssetActions() {
       const kind = result.error?.includes('No workflow') ? 'warning' : 'error'
       toast[kind](t(`g.${kind}`), {
         description: result.error || t('mediaAsset.failedToExportWorkflow'),
-        duration: 3000
+        duration: 3000,
       })
     } else {
       toast.success(t('g.success'), {
         description: t('mediaAsset.workflowExportedSuccessfully'),
-        duration: 2000
+        duration: 2000,
       })
     }
   }
@@ -235,21 +250,21 @@ export function useMediaAssetActions() {
     if (failed === 0) {
       toast.success(t('g.success'), {
         description: t('mediaAsset.selection.nodesAddedToWorkflow', {
-          count: succeeded
+          count: succeeded,
         }),
-        duration: 2000
+        duration: 2000,
       })
     } else if (succeeded === 0) {
       toast.error(t('g.error'), {
-        description: t('mediaAsset.selection.failedToAddNodes')
+        description: t('mediaAsset.selection.failedToAddNodes'),
       })
     } else {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.selection.partialAddNodesSuccess', {
           succeeded,
-          failed
+          failed,
         }),
-        duration: 3000
+        duration: 3000,
       })
     }
   }
@@ -273,23 +288,23 @@ export function useMediaAssetActions() {
     if (failed === 0) {
       toast.success(t('g.success'), {
         description: t('mediaAsset.selection.workflowsOpened', {
-          count: succeeded
+          count: succeeded,
         }),
-        duration: 2000
+        duration: 2000,
       })
     } else if (succeeded === 0) {
       if (alreadyPresented !== failed)
         toast.warning(t('g.warning'), {
           description: t('mediaAsset.selection.noWorkflowsFound'),
-          duration: 3000
+          duration: 3000,
         })
     } else {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.selection.partialWorkflowsOpened', {
           succeeded,
-          failed
+          failed,
         }),
-        duration: 3000
+        duration: 3000,
       })
     }
   }
@@ -310,28 +325,28 @@ export function useMediaAssetActions() {
     if (failed === 0) {
       toast.success(t('g.success'), {
         description: t('mediaAsset.selection.workflowsExported', {
-          count: succeeded
+          count: succeeded,
         }),
-        duration: 2000
+        duration: 2000,
       })
     } else if (succeeded === 0) {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.selection.noWorkflowsToExport'),
-        duration: 3000
+        duration: 3000,
       })
     } else {
       toast.warning(t('g.warning'), {
         description: t('mediaAsset.selection.partialWorkflowsExported', {
           succeeded,
-          failed
+          failed,
         }),
-        duration: 3000
+        duration: 3000,
       })
     }
   }
 
   async function deleteAssetsWithOutcome(
-    input: AssetItem[] | AssetItem
+    input: AssetItem[] | AssetItem,
   ): Promise<AssetDeleteOutcome> {
     const assets = Array.isArray(input) ? input : [input]
     async function getDeletionPlan(): Promise<DeleteOperation[] | null> {
@@ -339,25 +354,36 @@ export function useMediaAssetActions() {
         return buildAssetDeletionPlan(assets, { assetsEnabled: false })
       }
       const operations: DeleteOperation[] = []
+      const detailSlots = new Semaphore(MAX_CONCURRENT_DETAIL_READS)
+      let failure: { error: unknown } | undefined
       for (const asset of assets) {
         const metadata = getOutputAssetMetadata(asset.user_metadata)
         if (metadata?.jobId !== asset.id || metadata.assetId) {
           operations.push(
-            ...buildAssetDeletionPlan([asset], { assetsEnabled: true })
+            ...buildAssetDeletionPlan([asset], { assetsEnabled: true }),
           )
           continue
         }
         const jobAssets = await api.getJobAssets(metadata.jobId)
         if (!jobAssets.complete) return null
         const records = await Promise.all(
-          jobAssets.assets.map(({ id }) => assetService.getAssetDetails(id))
+          jobAssets.assets.map(({ id }) =>
+            withSlot(detailSlots, () =>
+              failure
+                ? Promise.reject(failure.error)
+                : assetService.getAssetDetails(id).catch((error) => {
+                    failure ??= { error }
+                    return Promise.reject(error)
+                  }),
+            ),
+          ),
         )
         operations.push({
           kind: 'job',
           id: metadata.jobId,
           markDeletionId: asset.id,
           name: getAssetDisplayName(asset),
-          dependents: buildAssetDeletionPlan(records, { assetsEnabled: true })
+          dependents: buildAssetDeletionPlan(records, { assetsEnabled: true }),
         })
       }
       return operations
@@ -367,7 +393,7 @@ export function useMediaAssetActions() {
     const invalidatedModelTags = new Set<string>()
     let deletedAssetCount = 0
     async function deleteAsset(operation: AssetDeletion) {
-      await assetService.deleteAsset(operation.id)
+      await withSlot(deleteSlots, () => assetService.deleteAsset(operation.id))
       deletedAssetCount++
       for (const variant of operation.variants) deletedVariants.add(variant)
       for (const tag of operation.tags ?? []) {
@@ -378,12 +404,14 @@ export function useMediaAssetActions() {
     }
     let deletedJobCount = 0
     async function deleteJob(operation: JobDeletion) {
-      const deleted = await api.deleteItem('history', operation.id)
+      const deleted = await withSlot(deleteSlots, () =>
+        api.deleteItem('history', operation.id),
+      )
       if (deleted) deletedJobCount++
       return deleted
     }
     async function performDelete(
-      operation: DeleteOperation
+      operation: DeleteOperation,
     ): Promise<unknown[]> {
       if (operation.markDeletionId)
         assetsStore.setAssetDeleting(operation.markDeletionId, true)
@@ -413,7 +441,7 @@ export function useMediaAssetActions() {
     } catch (error) {
       reportError(error, {
         errorType: 'failure_resolving_asset_deletion',
-        surface: 'assets'
+        surface: 'assets',
       })
       toast.error(t('mediaAsset.assetDelete.error'))
       return 'cancelled'
@@ -433,7 +461,7 @@ export function useMediaAssetActions() {
         : flags.assetDeletionEnabled
           ? t('mediaAsset.deletePermanent')
           : t('mediaAsset.deleteTombstone'),
-      itemList: deletionPlan.flatMap(getDeletionNames)
+      itemList: deletionPlan.flatMap(getDeletionNames),
     })
     if (!deleteConfirmed) return 'cancelled'
     const failedDeletions = (
@@ -449,7 +477,7 @@ export function useMediaAssetActions() {
         return type === 'output' || type === 'temp'
       })
       const hasInputAssets = assets.some(
-        (asset) => getAssetType(asset) === 'input'
+        (asset) => getAssetType(asset) === 'input',
       )
       if (hasOutputAssets) await assetsStore.outputAssets.invalidate()
       if (hasInputAssets) await assetsStore.inputAssets.invalidate()
@@ -466,18 +494,22 @@ export function useMediaAssetActions() {
         t(
           'mediaAsset.assetsDeleted',
           { total: plannedAssetCount },
-          deletedAssetCount
-        )
+          deletedAssetCount,
+        ),
       )
     }
     if (plannedJobCount) {
       resultMessages.push(
-        t('mediaAsset.jobsDeleted', { total: plannedJobCount }, deletedJobCount)
+        t(
+          'mediaAsset.jobsDeleted',
+          { total: plannedJobCount },
+          deletedJobCount,
+        ),
       )
     }
     toast[outcome](t(`mediaAsset.assetDelete.${outcome}`), {
       description: resultMessages.join('\n'),
-      duration: outcome === 'success' ? 2000 : 5000
+      duration: outcome === 'success' ? 2000 : 5000,
     })
     return outcome
   }
@@ -498,6 +530,6 @@ export function useMediaAssetActions() {
     openWorkflow,
     openMultipleWorkflows,
     exportWorkflow,
-    exportMultipleWorkflows
+    exportMultipleWorkflows,
   }
 }

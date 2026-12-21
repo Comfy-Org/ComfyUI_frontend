@@ -1,12 +1,12 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { switchReloadNote } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { buildFailureLine } from '@/platform/workspace/platformFrame/buildFailureLine'
 import { buildingName } from '@/platform/workspace/platformFrame/platformFrameBuild'
-import { forgetBuildModels } from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import type { FollowedBuild } from '@/platform/workspace/platformFrame/platformFrameBuild'
+import { forgetBuildModels } from '@/platform/workspace/platformFrame/platformFrameBuildModels'
 import { useReleaseNoticeStore } from '@/platform/workspace/stores/releaseNoticeStore'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import type { ToastId } from '@/types/toastId'
 
 const SHORT_NOTICE_MS = 8000
@@ -24,7 +24,7 @@ function runsRelease(job: Record<string, unknown>, releaseId: string): boolean {
 export function jobsOnRelease(releaseId: string): number {
   const queue = useQueueStore()
   return [...queue.runningTasks, ...queue.pendingTasks].filter((task) =>
-    runsRelease(task.job, releaseId)
+    runsRelease(task.job, releaseId),
   ).length
 }
 
@@ -37,15 +37,15 @@ export function noticeBuildStarted(build: FollowedBuild, id: ToastId) {
     t(
       'platformFrame.buildingBuild',
       {
-        build: buildingName(build) || t('deploymentSwitcher.newDeploymentName')
+        build: buildingName(build) || t('deploymentSwitcher.newDeploymentName'),
       },
-      { escapeParameter: false }
+      { escapeParameter: false },
     ),
     {
       id,
       description: t('platformFrame.buildTakesMinutes'),
-      duration: SHORT_NOTICE_MS
-    }
+      duration: SHORT_NOTICE_MS,
+    },
   )
 }
 
@@ -57,7 +57,7 @@ function finishingLine(build: FollowedBuild): string | undefined {
   return t(
     'platformFrame.finishingOnPrevious',
     { count, version: build.previousVersion },
-    count
+    count,
   )
 }
 
@@ -69,7 +69,7 @@ interface ReadyActions {
 export function noticeBuildReady(
   build: FollowedBuild,
   id: ToastId,
-  { switchTo, reload }: ReadyActions
+  { switchTo, reload }: ReadyActions,
 ) {
   const toast = useToast()
   forgetBuildModels(build.releaseId)
@@ -79,8 +79,8 @@ export function noticeBuildReady(
       {
         id,
         description: switchReloadNote(),
-        action: { label: t('platformFrame.switch'), onClick: switchTo }
-      }
+        action: { label: t('platformFrame.switch'), onClick: switchTo },
+      },
     )
     return
   }
@@ -91,7 +91,7 @@ export function noticeBuildReady(
   const title = t(
     reload ? 'platformFrame.readyUpdateReload' : 'platformFrame.readyUpdate',
     { ...named(build), version: build.version },
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
   const description = finishingLine(build)
   if (!reload) {
@@ -103,37 +103,37 @@ export function noticeBuildReady(
     description,
     actions: [
       { label: t('platformFrame.reload'), onClick: reload },
-      { label: t('platformFrame.later'), onClick: () => toast.close(id) }
-    ]
+      { label: t('platformFrame.later'), onClick: () => toast.close(id) },
+    ],
   })
 }
 
 function failureTitle(
   build: FollowedBuild,
-  failed: 'build-failed' | 'deploy-failed'
+  failed: 'build-failed' | 'deploy-failed',
 ): string {
   if (build.kind === 'update' && failed === 'deploy-failed')
     return t(
       'platformFrame.updateUnfinished',
       { ...named(build), version: build.version },
-      { escapeParameter: false }
+      { escapeParameter: false },
     )
   if (build.kind === 'update')
     return build.previousVersion === null
       ? t('platformFrame.nothingChangedNoVersion', named(build), {
-          escapeParameter: false
+          escapeParameter: false,
         })
       : t(
           'platformFrame.nothingChanged',
           { ...named(build), version: build.previousVersion },
-          { escapeParameter: false }
+          { escapeParameter: false },
         )
   return t(
     failed === 'build-failed'
       ? 'platformFrame.buildFailed'
       : 'platformFrame.deployFailed',
     named(build),
-    { escapeParameter: false }
+    { escapeParameter: false },
   )
 }
 
@@ -141,7 +141,7 @@ export function noticeBuildFailed(
   build: FollowedBuild,
   id: ToastId,
   failure: { failed: 'build-failed' | 'deploy-failed'; reason: string },
-  viewDetails: () => void
+  viewDetails: () => void,
 ) {
   useToast().error(failureTitle(build, failure.failed), {
     id,
@@ -149,6 +149,6 @@ export function noticeBuildFailed(
       failure.failed === 'build-failed'
         ? buildFailureLine(failure.reason)
         : failure.reason || undefined,
-    action: { label: t('platformFrame.viewDetails'), onClick: viewDetails }
+    action: { label: t('platformFrame.viewDetails'), onClick: viewDetails },
   })
 }

@@ -51,7 +51,7 @@ describe('DragAndScale.animateToBounds', () => {
 
     ds.animateToBounds(bounds, noRedraw, {
       zoom: 0.75,
-      viewport: [0, 0, 1100, 900]
+      viewport: [0, 0, 1100, 900],
     })
     settle(ds)
 
@@ -65,7 +65,7 @@ describe('DragAndScale.animateToBounds', () => {
 
     ds.animateToBounds(bounds, noRedraw, {
       zoom: 0.75,
-      viewport: [400, 0, 600, 900]
+      viewport: [400, 0, 600, 900],
     })
     settle(ds)
 
@@ -79,7 +79,7 @@ describe('DragAndScale.animateToBounds', () => {
 
     ds.animateToBounds(bounds, noRedraw, {
       zoom: 0.75,
-      viewport: [0, 300, 1600, 600]
+      viewport: [0, 300, 1600, 600],
     })
     settle(ds)
 
@@ -93,17 +93,17 @@ describe('DragAndScale.animateToBounds', () => {
       frame: (ds: DragAndScale, bounds: Bounds) => {
         ds.animateToBounds(bounds, noRedraw)
         settle(ds)
-      }
+      },
     },
     {
       name: 'immediate',
-      frame: (ds: DragAndScale, bounds: Bounds) => ds.fitToBounds(bounds)
-    }
+      frame: (ds: DragAndScale, bounds: Bounds) => ds.fitToBounds(bounds),
+    },
   ])(
     'frames a canvas still at its 300x150 default as 1920x1080 when $name',
     ({ frame }) => {
       const ds = new DragAndScale(
-        createTestCanvasElement({ width: 300, height: 150 })
+        createTestCanvasElement({ width: 300, height: 150 }),
       )
 
       frame(ds, [0, 0, 100, 100])
@@ -111,7 +111,7 @@ describe('DragAndScale.animateToBounds', () => {
       expect(ds.scale).toBeCloseTo(2.7)
       expect(ds.offset[0]).toBeCloseTo(960 / 2.7 - 50)
       expect(ds.offset[1]).toBeCloseTo(150)
-    }
+    },
   )
 
   it('zooms geometrically around the viewport centre while it travels', () => {
@@ -119,7 +119,7 @@ describe('DragAndScale.animateToBounds', () => {
     ds.animateToBounds([1000, 2000, 300, 300], noRedraw, {
       zoom: 1,
       duration: 400,
-      viewport: [0, 0, 1200, 1200]
+      viewport: [0, 0, 1200, 1200],
     })
 
     ds.advanceAnimation(START_TIME + 200)
@@ -143,7 +143,7 @@ describe('DragAndScale.animateToBounds', () => {
 
   it.for([
     ['width', [0, 0, 0, 900]],
-    ['height', [0, 0, 1600, 0]]
+    ['height', [0, 0, 1600, 0]],
   ] as const)(
     'leaves the camera for a viewport with no visible $0',
     ([, viewport]) => {
@@ -156,7 +156,7 @@ describe('DragAndScale.animateToBounds', () => {
 
       expect(cameraOf(ds)).toEqual(before)
       expect(redraw).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
@@ -164,39 +164,39 @@ describe('DragAndScale.animateToBounds', () => {
       name: 'a pan',
       move: (ds: DragAndScale) => {
         ds.offset = [ds.offset[0] + 40, ds.offset[1]]
-      }
+      },
     },
     {
       name: 'an in-place pan',
       move: (ds: DragAndScale) => {
         ds.offset[0] += 40
-      }
+      },
     },
     {
       name: 'a zoom',
-      move: (ds: DragAndScale) => ds.changeScale(2, [200, 100])
+      move: (ds: DragAndScale) => ds.changeScale(2, [200, 100]),
     },
     {
       name: 'a reset',
-      move: (ds: DragAndScale) => ds.reset()
+      move: (ds: DragAndScale) => ds.reset(),
     },
     {
       name: 'an immediate fit',
       move: (ds: DragAndScale) =>
-        ds.fitToBounds([5000, 6000, 100, 100], { zoom: 0 })
+        ds.fitToBounds([5000, 6000, 100, 100], { zoom: 0 }),
     },
     {
       name: 'an immediate fit to an empty viewport',
       move: (ds: DragAndScale) =>
-        ds.fitToBounds([5000, 6000, 100, 100], { viewport: [0, 0, 0, 0] })
+        ds.fitToBounds([5000, 6000, 100, 100], { viewport: [0, 0, 0, 0] }),
     },
     {
       name: 'an animation to an empty viewport',
       move: (ds: DragAndScale) =>
         ds.animateToBounds([5000, 6000, 100, 100], noRedraw, {
-          viewport: [0, 0, 0, 0]
-        })
-    }
+          viewport: [0, 0, 0, 0],
+        }),
+    },
   ])('leaves the camera to $name', ({ move }) => {
     const ds = createDragAndScale()
     ds.animateToBounds([3000, 3000, 100, 100], noRedraw, { zoom: 0 })

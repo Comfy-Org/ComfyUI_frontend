@@ -1,7 +1,8 @@
-import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import type { PromotedWidgetExecutionSource } from '@/core/graph/subgraph/promotedWidgetTypes'
+import type { NodeExecutionId } from '@comfyorg/graph-model/nodeIdentification'
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
+
+import type { PromotedWidgetExecutionSource } from '@/core/graph/subgraph/promotedWidgetTypes'
 
 export interface MissingModelPipelineResult {
   missingModels: ModelFile[]
@@ -35,6 +36,8 @@ export interface MissingModelCandidate {
   replacements?: string[]
   /** The saved value the scan rewrote on the widget to `name`. */
   rewrittenFrom?: string
+  /** Whether `Comfy.ErrorSystem.AutoReplaceMissingModels` chose `name`, not a separator fix. */
+  replacedAutomatically?: boolean
   /** Stored owner of nodeType/embedded url; promotedSources tracks active consumers. */
   sourceExecutionId?: NodeExecutionId
   url?: string

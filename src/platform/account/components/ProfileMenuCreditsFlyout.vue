@@ -35,7 +35,7 @@
         :class="flyoutRowClass"
         :loading="isUpdatingPayment"
         data-testid="update-payment-button"
-        @click="updatePayment"
+        @click="updatePayment('credits_flyout')"
       >
         <i
           v-if="!isUpdatingPayment"
@@ -83,17 +83,17 @@
 <script setup lang="ts">
 import {
   addCreditsAvailability,
-  deriveCreditsFlyout
+  deriveCreditsFlyout,
 } from '@comfyorg/account-core/billing'
 import {
   BillingCreditsBreakdown,
-  PlanRequiredCallout
+  PlanRequiredCallout,
 } from '@comfyorg/account-ui/billing'
 import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -102,8 +102,8 @@ import { profileMenuRowClass } from '@/platform/account/components/profileMenuRo
 import { useBillingPlanRow } from '@/platform/billing/components/billingTab/useBillingPlanRow'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useCreditsBreakdownCopy } from '@/platform/billing/composables/useCreditsCardCopy'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { useCreditsBreakdownCopy } from '@/platform/billing/composables/useCreditsCardCopy'
 import { usePaymentRecoveryDialog } from '@/platform/billing/composables/usePaymentRecoveryDialog'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
 import { useSubscriptionPaywall } from '@/platform/billing/composables/useSubscriptionPaywall'
@@ -124,7 +124,7 @@ const {
   isLoading,
   billingStatus,
   periodCreditGrant,
-  nextCreditRefillAt
+  nextCreditRefillAt,
 } = useBillingContext()
 const { state: planRow } = useBillingPlanRow()
 const breakdownCopy = useCreditsBreakdownCopy()
@@ -138,14 +138,14 @@ const breakdown = computed(() =>
     billingStatus: billingStatus.value,
     periodCreditGrant: periodCreditGrant.value,
     nextCreditRefillAt: nextCreditRefillAt.value,
-    endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null
-  })
+    endDate: planRow.value.kind === 'ending' ? planRow.value.endsAt : null,
+  }),
 )
 const {
   canTopUp,
   topUpDenial,
   hasResolvedCapabilities,
-  paymentRecoveryAvailable
+  paymentRecoveryAvailable,
 } = useBillingCapabilities()
 const { updatePayment, isUpdatingPayment } = usePaymentRecoveryDialog()
 const { showTopUpCreditsDialog } = useBillingDialogs()
@@ -155,19 +155,19 @@ const addCredits = computed(() =>
   addCreditsAvailability({
     resolved: hasResolvedCapabilities.value,
     canTopUp: canTopUp.value,
-    denial: topUpDenial.value
-  })
+    denial: topUpDenial.value,
+  }),
 )
 const paymentPastDue = computed(
   () =>
     addCredits.value.kind === 'disabled' &&
-    topUpDenial.value === 'payment_past_due'
+    topUpDenial.value === 'payment_past_due',
 )
 const refusalReasonId = useId()
 const purchasesStopped = computed(
   () =>
     addCredits.value.kind === 'disabled' &&
-    topUpDenial.value === 'topup_purchases_paused'
+    topUpDenial.value === 'topup_purchases_paused',
 )
 const refusalReason = computed(() => {
   if (addCredits.value.kind !== 'disabled') return null
@@ -184,7 +184,7 @@ function handleChoosePlan() {
 function handleTopUp() {
   useTelemetry()?.trackAddApiCreditButtonClicked({ source: 'avatar_menu' })
   showTopUpCreditsDialog({
-    source: paymentIntentSourceForAddCreditsClick('avatar_menu')
+    source: paymentIntentSourceForAddCreditsClick('avatar_menu'),
   })
   emit('close')
 }

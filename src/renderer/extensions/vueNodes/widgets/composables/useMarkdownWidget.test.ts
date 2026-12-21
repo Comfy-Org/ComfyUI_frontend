@@ -1,13 +1,13 @@
+import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import { reportError as reportErrorMock } from '@comfyorg/telemetry/reportError'
 import { assert, describe, expect, it, onTestFinished, vi } from 'vitest'
 
-import { reportError as reportErrorMock } from '@comfyorg/telemetry/reportError'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { InputSpec } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { app } from '@/scripts/app'
-import { isDOMWidget } from '@/scripts/domWidget'
-import { useMarkdownWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useMarkdownWidget'
 import { useDOMWidgetTestNodes } from '@/renderer/extensions/vueNodes/widgets/composables/domWidgetTestUtils'
 import { createMarkdownEditor } from '@/renderer/extensions/vueNodes/widgets/composables/markdownEditor'
+import { useMarkdownWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useMarkdownWidget'
+import { app } from '@/scripts/app'
+import { isDOMWidget } from '@/scripts/domWidget'
 
 const createDOMWidgetNode = useDOMWidgetTestNodes()
 
@@ -16,14 +16,14 @@ vi.mock(import('@comfyorg/telemetry/reportError'))
 
 vi.mock(
   import('@/renderer/extensions/vueNodes/widgets/composables/markdownEditor'),
-  { spy: true }
+  { spy: true },
 )
 
 function createMarkdownWidget(node: LGraphNode, defaultValue = '') {
   const inputSpec: InputSpec = {
     type: 'MARKDOWN',
     name: 'note',
-    default: defaultValue
+    default: defaultValue,
   }
   const widget = useMarkdownWidget()(node, inputSpec)
   assert(isDOMWidget(widget))
@@ -52,7 +52,7 @@ describe('useMarkdownWidget', () => {
       textarea,
       callback,
       parentKeydown,
-      canvasMock: app.canvas
+      canvasMock: app.canvas,
     }
   }
 
@@ -93,7 +93,7 @@ describe('useMarkdownWidget', () => {
     const node = createDOMWidgetNode()
     const widget = createMarkdownWidget(
       node,
-      '[Comfy](https://www.comfy.org)\n\n| Name |\n| --- |\n| Comfy |'
+      '[Comfy](https://www.comfy.org)\n\n| Name |\n| --- |\n| Comfy |',
     )
 
     await expect
@@ -126,8 +126,8 @@ describe('useMarkdownWidget', () => {
     await vi.waitFor(() =>
       expect(reportErrorMock).toHaveBeenCalledWith(error, {
         errorType: 'error_loading_markdown_editor',
-        surface: 'platform'
-      })
+        surface: 'platform',
+      }),
     )
   })
 

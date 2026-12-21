@@ -6,7 +6,7 @@ import { peekLastAgentCredential } from './agentAuth'
 import {
   captureOutgoingCredentialForHandoff,
   rememberPreviousCredentialForHandoff,
-  takePendingPreviousCredential
+  takePendingPreviousCredential,
 } from './agentOwnerHandoff'
 
 beforeEach(() => {

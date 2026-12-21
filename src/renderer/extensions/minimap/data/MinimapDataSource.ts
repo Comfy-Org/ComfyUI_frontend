@@ -1,21 +1,21 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { SizedExtents as MinimapBounds } from '@comfyorg/shared-frontend-utils/geometry'
+
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { calculateNodeBounds } from '@/renderer/core/spatial/boundsCalculator'
-import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { getMinimapExecutionStates } from '@/renderer/extensions/minimap/data/minimapExecutionState'
-
-import type { SizedExtents as MinimapBounds } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   MinimapGroupData,
   MinimapLinkData,
   MinimapNodeData,
-  MinimapNodeProgressStates
+  MinimapNodeProgressStates,
 } from '@/renderer/extensions/minimap/types'
+import { useLinkStore } from '@/stores/linkStore'
 
 export class MinimapDataSource {
   constructor(
     private readonly graph: LGraph | null,
-    private readonly nodeProgressStates: MinimapNodeProgressStates = {}
+    private readonly nodeProgressStates: MinimapNodeProgressStates = {},
   ) {}
 
   private nodes: MinimapNodeData[] | null = null
@@ -31,7 +31,7 @@ export class MinimapDataSource {
 
     const executionStates = getMinimapExecutionStates(
       this.nodeProgressStates,
-      graph.isRootGraph ? null : graph.id
+      graph.isRootGraph ? null : graph.id,
     )
 
     return graph._nodes.map((node) => {
@@ -47,7 +47,7 @@ export class MinimapDataSource {
         bgcolor: node.bgcolor,
         mode: node.mode,
         hasErrors: node.has_errors,
-        executionState
+        executionState,
       }
     })
   }
@@ -70,7 +70,7 @@ export class MinimapDataSource {
         sourceNode,
         targetNode,
         sourceSlot: link.originSlot,
-        targetSlot: link.targetSlot
+        targetSlot: link.targetSlot,
       })
     }
 
@@ -84,7 +84,7 @@ export class MinimapDataSource {
         y: group.pos[1],
         width: group.size[0],
         height: group.size[1],
-        color: group.color
+        color: group.color,
       })) ?? []
     )
   }
@@ -94,15 +94,15 @@ export class MinimapDataSource {
       calculateNodeBounds(
         this.getNodes().map((node) => ({
           pos: [node.x, node.y],
-          size: [node.width, node.height]
-        }))
+          size: [node.width, node.height],
+        })),
       ) ?? {
         minX: 0,
         minY: 0,
         maxX: 100,
         maxY: 100,
         width: 100,
-        height: 100
+        height: 100,
       }
     )
   }

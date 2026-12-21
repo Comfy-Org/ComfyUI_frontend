@@ -10,14 +10,14 @@ const i18n = createI18n({
   messages: {
     en: {
       g: { searchPlaceholder: 'Search', clear: 'Clear' },
-      rightSidePanel: { advanced: 'Advanced', inputsNone: 'None' }
-    }
-  }
+      rightSidePanel: { advanced: 'Advanced', inputsNone: 'None' },
+    },
+  },
 })
 
 const CollapseToggleButtonStub = {
   props: ['modelValue', 'show'],
-  template: '<button data-testid="collapse-toggle" />'
+  template: '<button data-testid="collapse-toggle" />',
 }
 
 function renderTab() {
@@ -27,9 +27,9 @@ function renderTab() {
       plugins: [i18n],
       stubs: {
         SectionWidgets: true,
-        CollapseToggleButton: CollapseToggleButtonStub
-      }
-    }
+        CollapseToggleButton: CollapseToggleButtonStub,
+      },
+    },
   })
 }
 

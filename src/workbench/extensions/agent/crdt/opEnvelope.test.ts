@@ -10,7 +10,7 @@ import {
   chunkWireOps,
   measureWireOp,
   mintOpId,
-  mintWireOps
+  mintWireOps,
 } from './opEnvelope'
 
 const MINT = { actor: 'human:test-user:tab-1', baseVersion: 7 }
@@ -35,7 +35,7 @@ function addNode(id: number): GraphOperation {
     node_id: id,
     class_type: 'TestNode',
     pos: [10, 20],
-    node: { id, type: 'TestNode', pos: [10, 20] }
+    node: { id, type: 'TestNode', pos: [10, 20] },
   }
 }
 
@@ -74,7 +74,7 @@ describe('mintWireOps', () => {
     const result = applyOps(doc, ops)
 
     expect(result.outcomes).toEqual([
-      { op_id: ops[0].op_id, outcome: 'applied' }
+      { op_id: ops[0].op_id, outcome: 'applied' },
     ])
     expect(nodesMap(doc).has('1')).toBe(true)
   })
@@ -95,7 +95,7 @@ describe('chunkWireOps', () => {
   it('splits on the per-batch op cap, order preserved', () => {
     const ops = mintWireOps(
       Array.from({ length: 600 }, (_, i) => addNode(i)),
-      MINT
+      MINT,
     )
     const batches = chunkWireOps(ops.map(sizedOf))
 
@@ -113,7 +113,7 @@ describe('chunkWireOps', () => {
     expect(batches.map((b) => b.map((sized) => sized.op.op))).toEqual([
       ['add_node'],
       ['clear'],
-      ['add_node']
+      ['add_node'],
     ])
   })
 
@@ -123,7 +123,7 @@ describe('chunkWireOps', () => {
       op: 'set_widget',
       node_id: id,
       widget: 'text',
-      value: bigValue
+      value: bigValue,
     })
     const ops = mintWireOps([setWidget(1), setWidget(2), setWidget(3)], MINT)
 
@@ -138,7 +138,7 @@ describe('chunkWireOps', () => {
       op: 'set_widget',
       node_id: 1,
       widget: 'text',
-      value: 'x'.repeat(WIRE_MAX_BATCH_BYTES + 16)
+      value: 'x'.repeat(WIRE_MAX_BATCH_BYTES + 16),
     }
     const sized = mintWireOps([huge], MINT).map(sizedOf)
 
@@ -151,7 +151,7 @@ describe('measureWireOp', () => {
     const threeByteChars = '日本語'
     const [op] = mintWireOps(
       [{ op: 'set_widget', node_id: 1, widget: 'text', value: threeByteChars }],
-      MINT
+      MINT,
     )
     const json = JSON.stringify(op)
     const extraBytesPerChar = 2
@@ -161,8 +161,8 @@ describe('measureWireOp', () => {
       sized: {
         op,
         wire: JSON.parse(json),
-        bytes: json.length + threeByteChars.length * extraBytesPerChar
-      }
+        bytes: json.length + threeByteChars.length * extraBytesPerChar,
+      },
     })
   })
 
@@ -173,7 +173,7 @@ describe('measureWireOp', () => {
 
     expect(measureWireOp(op)).toEqual({
       admitted: true,
-      sized: { op, wire, bytes: JSON.stringify(wire).length }
+      sized: { op, wire, bytes: JSON.stringify(wire).length },
     })
   })
 
@@ -184,7 +184,7 @@ describe('measureWireOp', () => {
     expect(measureWireOp(op)).toEqual({
       admitted: false,
       op,
-      cause: new TypeError('Operation did not serialize to JSON')
+      cause: new TypeError('Operation did not serialize to JSON'),
     })
   })
 
@@ -193,7 +193,7 @@ describe('measureWireOp', () => {
     { label: 'a number', serialized: 42 },
     { label: 'a string', serialized: 'not-an-operation' },
     { label: 'an array', serialized: [] },
-    { label: 'an object without op_id', serialized: { op: 'add_node' } }
+    { label: 'an object without op_id', serialized: { op: 'add_node' } },
   ])('rejects an op whose toJSON returns $label', ({ serialized }) => {
     const [op] = mintWireOps([addNode(1)], MINT)
     Object.assign(op, { toJSON: () => serialized })
@@ -201,7 +201,7 @@ describe('measureWireOp', () => {
     expect(measureWireOp(op)).toEqual({
       admitted: false,
       op,
-      cause: new TypeError('Operation did not serialize to a wire object')
+      cause: new TypeError('Operation did not serialize to a wire object'),
     })
   })
 
@@ -211,7 +211,7 @@ describe('measureWireOp', () => {
     { label: 'actor', patch: { actor: 'human:other-user:tab-9' } },
     { label: 'base_version', patch: { base_version: 999 } },
     { label: 'stamp version', patch: { stamp: [999, MINT.actor] } },
-    { label: 'stamp actor', patch: { stamp: [7, 'human:other-user:tab-9'] } }
+    { label: 'stamp actor', patch: { stamp: [7, 'human:other-user:tab-9'] } },
   ])('rejects an op whose toJSON rewrites the envelope $label', ({ patch }) => {
     const [op] = mintWireOps([addNode(1)], MINT)
     Object.assign(op, { toJSON: () => ({ ...op, ...patch }) })
@@ -219,7 +219,7 @@ describe('measureWireOp', () => {
     expect(measureWireOp(op)).toEqual({
       admitted: false,
       op,
-      cause: new TypeError('Operation serialized with a different envelope')
+      cause: new TypeError('Operation serialized with a different envelope'),
     })
   })
 
@@ -231,7 +231,7 @@ describe('measureWireOp', () => {
         this.stamp = [9, MINT.actor]
         return { ...this }
       },
-      message: 'Operation serialized with a different envelope'
+      message: 'Operation serialized with a different envelope',
     },
     {
       label: 'serializes the minted envelope',
@@ -241,8 +241,8 @@ describe('measureWireOp', () => {
         this.stamp[0] = 9
         return wire
       },
-      message: 'Operation changed its envelope while serializing'
-    }
+      message: 'Operation changed its envelope while serializing',
+    },
   ])(
     'rejects an op whose toJSON moves its own envelope and $label',
     ({ toJSON, message }) => {
@@ -252,9 +252,9 @@ describe('measureWireOp', () => {
       expect(measureWireOp(op)).toEqual({
         admitted: false,
         op,
-        cause: new TypeError(message)
+        cause: new TypeError(message),
       })
-    }
+    },
   )
 
   it('rejects an op whose toJSON throws, carrying the thrown value as the cause', () => {
@@ -263,7 +263,7 @@ describe('measureWireOp', () => {
     Object.assign(op, {
       toJSON: () => {
         throw thrown
-      }
+      },
     })
 
     expect(measureWireOp(op)).toEqual({ admitted: false, op, cause: thrown })

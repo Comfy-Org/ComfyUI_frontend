@@ -1,7 +1,8 @@
 import type { LinkMarkerShape } from '@comfyorg/graph-model/globalEnums'
-import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
 import type { Keybinding } from '@comfyorg/keybindings/types'
 import type { NodeBadgeMode } from '@comfyorg/object-info-parser'
+import type { ThemePresets } from '@comfyorg/theme-core/themePresetSchema'
+
 import type { LinkReleaseTriggerAction } from './searchBoxTypes'
 
 export type BookmarkCustomization = {
@@ -10,6 +11,11 @@ export type BookmarkCustomization = {
 }
 
 export type PreviewMethod = 'default' | 'none' | 'auto' | 'latent2rgb' | 'taesd'
+
+export type AutomaticModelReplacement =
+  | 'Never'
+  | 'Exact name'
+  | 'Alternative quantization'
 
 export type Settings = {
   'Comfy.AgentPanel.OnboardedScopes': Array<string>
@@ -23,6 +29,7 @@ export type Settings = {
   'Comfy.UI.TabBarLayout': 'Default' | 'Legacy'
   'Comfy.Workflow.ShowMissingModelsWarning': boolean
   'Comfy.ErrorSystem.ShowMissingModels': boolean
+  'Comfy.ErrorSystem.AutoReplaceMissingModels': AutomaticModelReplacement
   'Comfy.ErrorSystem.ShowMissingNodes': boolean
   'Comfy.Workflow.ShowMissingMediaWarning': boolean
   'Comfy.Workflow.WarnBlueprintOverwrite': boolean
@@ -121,6 +128,7 @@ export type Settings = {
   'Comfy.Extension.SeenAgentExtensions': Array<string>
   'Comfy.Extension.DisabledPacks': Array<string>
   'Comfy.LinkRenderMode': number
+  'Comfy.Canvas.RevealHiddenLinks': boolean
   'Comfy.Node.AutoSnapLinkToSlot': boolean
   'Comfy.Node.SnapHighlightsNode': boolean
   'Comfy.Server.ServerConfigValues': Record<string, ServerConfigValue>
@@ -134,6 +142,7 @@ export type Settings = {
   'Comfy.Canvas.SelectionToolbox': boolean
   'LiteGraph.Node.TooltipDelay': number
   'LiteGraph.ContextMenu.Scaling': boolean
+  'LiteGraph.Reroute.PreferLinkReroutes': boolean
   'LiteGraph.Reroute.SplineOffset': number
   'LiteGraph.Canvas.LowQualityRenderingZoomThreshold': number
   'Comfy.Toast.DisableReconnectingToast': boolean
@@ -222,7 +231,7 @@ type SettingCustomRenderer = (
   name: string,
   setter: (v: unknown) => void,
   value: unknown,
-  attrs?: Record<string, unknown>
+  attrs?: Record<string, unknown>,
 ) => HTMLElement
 
 export interface SettingOption {
