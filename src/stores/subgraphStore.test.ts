@@ -299,9 +299,12 @@ describe('useSubgraphStore', () => {
       ),
     )
     const outer = workflow.activeState.definitions!.subgraphs[0]
-    Object.assign(outer, {
-      definitions: { subgraphs: [{ ...outer, id: crypto.randomUUID() }] },
-    })
+    const nestedCopy = JSON.parse(JSON.stringify(outer))
+    nestedCopy.id = crypto.randomUUID()
+    nestedCopy.nodes.find(
+      (node: ComfyNode) => node.id === 999,
+    ).properties.hiddenInputs = ['nested-seed']
+    Object.assign(outer, { definitions: { subgraphs: [nestedCopy] } })
     vi.mocked(api.storeUserData).mockClear()
     vi.mocked(api.storeUserData).mockImplementation(async () =>
       Response.json({
@@ -342,8 +345,15 @@ describe('useSubgraphStore', () => {
         )
         .map((node: ComfyNode) => node.properties.hiddenInputs)
     expect(deepNodes(saved)).toEqual([undefined])
-    expect(deepNodes(tracker.activeState)).toEqual([['seed']])
-    expect(deepNodes(tracker.initialState)).toEqual([['seed']])
+    expect(deepNodes(tracker.activeState)).toEqual([['nested-seed']])
+    expect(deepNodes(tracker.initialState)).toEqual([['nested-seed']])
+    const outerNode999 = (state: ComfyWorkflowJSON) =>
+      JSON.parse(JSON.stringify(state))
+        .definitions.subgraphs[0].nodes.filter(
+          (node: ComfyNode) => node.id === 999,
+        )
+        .map((node: ComfyNode) => node.properties.hiddenInputs)
+    expect(outerNode999(tracker.initialState)).toEqual([['seed']])
     const hiddenOn = (state: typeof tracker.activeState) =>
       [
         ...state.nodes,
