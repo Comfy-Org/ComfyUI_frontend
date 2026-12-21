@@ -1,15 +1,16 @@
-import type { APITaskType, JobListItem, TaskType } from './jobTypes'
 import type { TaskOutput } from '@comfyorg/api-client/executionTypes'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { filterPreviewableResults } from '@comfyorg/api-client/results/resultItem'
 import { parseTaskOutput } from '@comfyorg/api-client/results/resultItemParsing'
+
+import type { APITaskType, JobListItem, TaskType } from './jobTypes'
 enum TaskItemDisplayStatus {
   Running = 'Running',
   Pending = 'Pending',
   Held = 'Held',
   Completed = 'Completed',
   Failed = 'Failed',
-  Cancelled = 'Cancelled'
+  Canceled = 'Cancelled',
 }
 export class TaskItemImpl {
   readonly job: JobListItem
@@ -18,7 +19,7 @@ export class TaskItemImpl {
   constructor(
     job: JobListItem,
     outputs?: TaskOutput,
-    flatOutputs?: ReadonlyArray<AugmentedResultItem>
+    flatOutputs?: ReadonlyArray<AugmentedResultItem>,
   ) {
     this.job = job
     const effectiveOutputs =
@@ -26,8 +27,8 @@ export class TaskItemImpl {
       (job.preview_output
         ? {
             [job.preview_output.nodeId]: {
-              [job.preview_output.mediaType]: [job.preview_output]
-            }
+              [job.preview_output.mediaType]: [job.preview_output],
+            },
           }
         : {})
     this.outputs = effectiveOutputs
@@ -117,7 +118,7 @@ export class TaskItemImpl {
       case 'failed':
         return TaskItemDisplayStatus.Failed
       case 'cancelled':
-        return TaskItemDisplayStatus.Cancelled
+        return TaskItemDisplayStatus.Canceled
       case 'held_budget':
         return TaskItemDisplayStatus.Held
     }
@@ -148,15 +149,15 @@ export class TaskItemImpl {
         new TaskItemImpl(
           {
             ...this.job,
-            id: `${this.jobId}-${i}`
+            id: `${this.jobId}-${i}`,
           },
           {
             [output.nodeId]: {
-              [output.mediaType]: [output]
-            }
+              [output.mediaType]: [output],
+            },
           },
-          [output]
-        )
+          [output],
+        ),
     )
   }
 }

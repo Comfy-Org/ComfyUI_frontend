@@ -1,23 +1,23 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { promotedInputWidget } from '@/core/graph/subgraph/promotedInputWidget'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { SubgraphNode } from '@/lib/litegraph/src/subgraph/SubgraphNode'
 import { useLinkStore } from '@/stores/linkStore'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { usePreviewExposureStore } from '@/stores/previewExposureStore'
 import { useWidgetHeightStore } from '@/stores/widgetHeightStore'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import { UNASSIGNED_NODE_ID, toNodeId } from '@comfyorg/graph-model/nodeId'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 function promotedInputNames(host: {
   inputs: Array<{ widgetId?: unknown; name: string }>
@@ -34,7 +34,7 @@ function promotedHostWidgetNames(host: { widgets?: IBaseWidget[] }) {
 function writePromotedInputValue(
   host: { inputs: Array<{ widgetId?: WidgetId; name: string }> },
   name: string,
-  value: IBaseWidget['value']
+  value: IBaseWidget['value'],
 ) {
   const input = host.inputs.find((input) => input.name === name)
   if (!input?.widgetId) throw new Error(`Missing promoted input ${name}`)
@@ -65,13 +65,13 @@ import {
   pruneDisconnected,
   reorderSubgraphInputsByName,
   reorderSubgraphInputsByWidgetOrder,
-  seedNestedPromotedInputState
+  seedNestedPromotedInputState,
 } from './promotionUtils'
 
 function widget(
   overrides: Partial<
     Pick<IBaseWidget, 'name' | 'serialize' | 'type' | 'options'>
-  >
+  >,
 ): IBaseWidget {
   return fromPartial<IBaseWidget>({ name: 'widget', ...overrides })
 }
@@ -107,7 +107,7 @@ function buildDuplicateNamePromotion() {
 describe('isPreviewPseudoWidget', () => {
   it('returns true for $$-prefixed widget names', () => {
     expect(
-      isPreviewPseudoWidget(widget({ name: '$$canvas-image-preview' }))
+      isPreviewPseudoWidget(widget({ name: '$$canvas-image-preview' })),
     ).toBe(true)
     expect(isPreviewPseudoWidget(widget({ name: '$$anything' }))).toBe(true)
   })
@@ -115,8 +115,8 @@ describe('isPreviewPseudoWidget', () => {
   it('returns true for serialize:false with type "preview"', () => {
     expect(
       isPreviewPseudoWidget(
-        widget({ name: 'videopreview', serialize: false, type: 'preview' })
-      )
+        widget({ name: 'videopreview', serialize: false, type: 'preview' }),
+      ),
     ).toBe(true)
   })
 
@@ -126,47 +126,47 @@ describe('isPreviewPseudoWidget', () => {
         widget({
           name: 'videopreview',
           type: 'preview',
-          options: { serialize: false }
-        })
-      )
+          options: { serialize: false },
+        }),
+      ),
     ).toBe(true)
   })
 
   it('returns true for serialize:false with type "video"', () => {
     expect(
       isPreviewPseudoWidget(
-        widget({ name: 'vid', serialize: false, type: 'video' })
-      )
+        widget({ name: 'vid', serialize: false, type: 'video' }),
+      ),
     ).toBe(true)
   })
 
   it('returns true for serialize:false with type "audioUI"', () => {
     expect(
       isPreviewPseudoWidget(
-        widget({ name: 'audio', serialize: false, type: 'audioUI' })
-      )
+        widget({ name: 'audio', serialize: false, type: 'audioUI' }),
+      ),
     ).toBe(true)
   })
 
   it('returns false for type "preview" when serialize is not false', () => {
     expect(
       isPreviewPseudoWidget(
-        widget({ name: 'videopreview', serialize: true, type: 'preview' })
-      )
+        widget({ name: 'videopreview', serialize: true, type: 'preview' }),
+      ),
     ).toBe(false)
   })
 
   it('returns false for regular widgets', () => {
     expect(
-      isPreviewPseudoWidget(widget({ name: 'seed', type: 'number' }))
+      isPreviewPseudoWidget(widget({ name: 'seed', type: 'number' })),
     ).toBe(false)
   })
 
   it('returns false for serialize:false with unknown type', () => {
     expect(
       isPreviewPseudoWidget(
-        widget({ name: 'text', serialize: false, type: 'customtext' })
-      )
+        widget({ name: 'text', serialize: false, type: 'customtext' }),
+      ),
     ).toBe(false)
   })
 })
@@ -185,14 +185,14 @@ describe('pruneDisconnected', () => {
     const missingWidgetInput = subgraph.addInput('missing-widget', 'STRING')
     const missingNodeInput = subgraph.addInput('missing-node', 'STRING')
     const keptWidgetId = subgraphNode.inputs.find(
-      (input) => input.name === 'kept'
+      (input) => input.name === 'kept',
     )?.widgetId
-    if (!keptWidgetId) throw new Error('Missing kept widgetId')
+    assert.exists(keptWidgetId, 'Missing kept widgetId')
     for (const input of [missingWidgetInput, missingNodeInput]) {
       const hostInput = subgraphNode.inputs.find(
-        (entry) => entry._subgraphSlot === input
+        (entry) => entry._subgraphSlot === input,
       )
-      if (!hostInput) throw new Error(`Missing host input ${input.name}`)
+      assert.exists(hostInput, `Missing host input ${input.name}`)
       hostInput.widgetId = keptWidgetId
     }
 
@@ -214,8 +214,8 @@ describe('pruneDisconnected', () => {
       hostLocator,
       {
         sourceNodeId: String(interiorNode.id),
-        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
-      }
+        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
+      },
     )
 
     pruneDisconnected(subgraphNode)
@@ -223,14 +223,14 @@ describe('pruneDisconnected', () => {
     expect(
       usePreviewExposureStore().getExposures(
         subgraphNode.rootGraph.id,
-        hostLocator
-      )
+        hostLocator,
+      ),
     ).toEqual([
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: String(interiorNode.id),
-        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
-      }
+        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
+      },
     ])
   })
 })
@@ -242,7 +242,7 @@ describe('getPromotableWidgets', () => {
     const widgets = getPromotableWidgets(node)
 
     expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
+      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET),
     ).toBe(true)
   })
 
@@ -252,7 +252,7 @@ describe('getPromotableWidgets', () => {
     const widgets = getPromotableWidgets(node)
 
     expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
+      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET),
     ).toBe(true)
   })
 
@@ -262,7 +262,7 @@ describe('getPromotableWidgets', () => {
     const widgets = getPromotableWidgets(node)
 
     expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
+      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET),
     ).toBe(true)
   })
 
@@ -273,7 +273,7 @@ describe('getPromotableWidgets', () => {
     const widgets = getPromotableWidgets(node)
 
     expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
+      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET),
     ).toBe(false)
   })
 
@@ -283,7 +283,7 @@ describe('getPromotableWidgets', () => {
     const widgets = getPromotableWidgets(node)
 
     expect(
-      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET)
+      widgets.some((widget) => widget.name === CANVAS_IMAGE_PREVIEW_WIDGET),
     ).toBe(false)
   })
 })
@@ -322,7 +322,7 @@ describe('promoteRecommendedWidgets', () => {
     const hostInput = subgraphNode.inputs.find((input) => input.name === 'text')
     expect(hostInput?.label).toBe('renamed_from_sidepanel')
     expect(promotedWidgetRef(subgraphNode, 'text').label).toBe(
-      'renamed_from_sidepanel'
+      'renamed_from_sidepanel',
     )
   })
 
@@ -338,14 +338,14 @@ describe('promoteRecommendedWidgets', () => {
     expect(
       usePreviewExposureStore().getExposures(
         subgraphNode.rootGraph.id,
-        hostLocator
-      )
+        hostLocator,
+      ),
     ).toEqual([
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: String(glslNode.id),
-        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
-      }
+        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
+      },
     ])
     expect(subgraph.inputs).toHaveLength(0)
     expect(subgraphNode.serialize().properties?.proxyWidgets).toBeUndefined()
@@ -360,7 +360,7 @@ describe('promoteRecommendedWidgets', () => {
       'custom',
       'video-preview',
       'value',
-      () => {}
+      () => {},
     )
     videoPreview.type = 'video'
     videoPreview.serialize = false
@@ -370,14 +370,14 @@ describe('promoteRecommendedWidgets', () => {
     expect(
       usePreviewExposureStore().getExposures(
         subgraphNode.rootGraph.id,
-        String(subgraphNode.id)
-      )
+        String(subgraphNode.id),
+      ),
     ).toEqual([
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: String(videoNode.id),
-        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
-      }
+        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
+      },
     ])
   })
 })
@@ -394,8 +394,8 @@ describe('autoExposeKnownPreviewNodes', () => {
     expect(
       usePreviewExposureStore().getExposures(
         subgraphNode.rootGraph.id,
-        String(subgraphNode.id)
-      )
+        String(subgraphNode.id),
+      ),
     ).toHaveLength(1)
   })
 
@@ -406,7 +406,7 @@ describe('autoExposeKnownPreviewNodes', () => {
     subgraph.add(saveVideo)
     useNodeOutputStore().setNodeOutputs(saveVideo, 'clip.mp4', {
       folder: 'output',
-      isAnimated: true
+      isAnimated: true,
     })
 
     autoExposeKnownPreviewNodes(subgraphNode)
@@ -416,13 +416,13 @@ describe('autoExposeKnownPreviewNodes', () => {
         .getExposures(subgraphNode.rootGraph.id, String(subgraphNode.id))
         .map(({ sourceNodeId, sourcePreviewName }) => ({
           sourceNodeId,
-          sourcePreviewName
-        }))
+          sourcePreviewName,
+        })),
     ).toEqual([
       {
         sourceNodeId: String(saveVideo.id),
-        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
-      }
+        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
+      },
     ])
   })
 
@@ -438,8 +438,8 @@ describe('autoExposeKnownPreviewNodes', () => {
     expect(
       usePreviewExposureStore().getExposures(
         subgraphNode.rootGraph.id,
-        String(subgraphNode.id)
-      )
+        String(subgraphNode.id),
+      ),
     ).toEqual([])
   })
 
@@ -454,8 +454,8 @@ describe('autoExposeKnownPreviewNodes', () => {
       {
         name: CANVAS_IMAGE_PREVIEW_WIDGET,
         sourceNodeId: String(otherNode.id),
-        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET
-      }
+        sourcePreviewName: CANVAS_IMAGE_PREVIEW_WIDGET,
+      },
     ]
 
     autoExposeKnownPreviewNodes(subgraphNode)
@@ -463,7 +463,7 @@ describe('autoExposeKnownPreviewNodes', () => {
     expect(
       usePreviewExposureStore()
         .getExposures(subgraphNode.rootGraph.id, String(subgraphNode.id))
-        .map((e) => e.sourceNodeId)
+        .map((e) => e.sourceNodeId),
     ).not.toContain(String(glslNode.id))
   })
 })
@@ -485,7 +485,7 @@ describe('demoting a preview', () => {
     const heightId = widgetId(
       host.rootGraph.id,
       host.id,
-      CANVAS_IMAGE_PREVIEW_WIDGET
+      CANVAS_IMAGE_PREVIEW_WIDGET,
     )
     useWidgetHeightStore().set(heightId, { height: 320 })
 
@@ -495,9 +495,9 @@ describe('demoting a preview', () => {
     expect(
       usePreviewExposureStore()
         .getExposures(host.rootGraph.id, String(host.id))
-        .map(({ name, sourceNodeId }) => ({ name, sourceNodeId }))
+        .map(({ name, sourceNodeId }) => ({ name, sourceNodeId })),
     ).toEqual([
-      { name: CANVAS_IMAGE_PREVIEW_WIDGET, sourceNodeId: String(second.id) }
+      { name: CANVAS_IMAGE_PREVIEW_WIDGET, sourceNodeId: String(second.id) },
     ])
     expect(useWidgetHeightStore().get(heightId)).toBeUndefined()
   })
@@ -560,7 +560,7 @@ describe('createPromotedHostWidgetIdLookup', () => {
   function promoteFreshSource(
     host: SubgraphNode,
     nodeTitle: string,
-    widgetName: string
+    widgetName: string,
   ): LGraphNode {
     const node = new LGraphNode(nodeTitle)
     host.subgraph.add(node)
@@ -568,7 +568,7 @@ describe('createPromotedHostWidgetIdLookup', () => {
     const sourceWidget = node.addWidget('text', widgetName, 'v', () => {})
     input.widget = { name: sourceWidget.name }
     expect(
-      promoteValueWidgetViaSubgraphInput(host, node, sourceWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, node, sourceWidget).ok,
     ).toBe(true)
     return node
   }
@@ -578,7 +578,7 @@ describe('createPromotedHostWidgetIdLookup', () => {
     const interiorNode = promoteFreshSource(host, 'Source', 'text')
     const resolveBefore = createPromotedHostWidgetIdLookup(host)
     expect(resolveBefore(String(interiorNode.id), 'text')).toBe(
-      host.inputs[0]?.widgetId
+      host.inputs[0]?.widgetId,
     )
 
     host.subgraph.remove(interiorNode)
@@ -596,10 +596,10 @@ describe('createPromotedHostWidgetIdLookup', () => {
     const nodeB = promoteFreshSource(host, 'GlslB', 'beta')
 
     const hostIdAlpha = host.inputs.find(
-      (input) => input.name === 'alpha'
+      (input) => input.name === 'alpha',
     )?.widgetId
     const hostIdBeta = host.inputs.find(
-      (input) => input.name === 'beta'
+      (input) => input.name === 'beta',
     )?.widgetId
     expect(hostIdAlpha).toBeDefined()
     expect(hostIdBeta).toBeDefined()
@@ -619,8 +619,8 @@ describe('reorderSubgraphInputsByName', () => {
       inputs: [
         { name: 'first', type: 'number' },
         { name: 'second', type: 'number' },
-        { name: 'third', type: 'number' }
-      ]
+        { name: 'third', type: 'number' },
+      ],
     })
     const host = createTestSubgraphNode(subgraph)
 
@@ -629,12 +629,12 @@ describe('reorderSubgraphInputsByName', () => {
     expect(host.subgraph.inputs.map((input) => input.name)).toEqual([
       'third',
       'first',
-      'second'
+      'second',
     ])
     expect(host.inputs.map((input) => input.name)).toEqual([
       'third',
       'first',
-      'second'
+      'second',
     ])
   })
 
@@ -690,7 +690,7 @@ describe('reorderSubgraphInputsByName', () => {
     expect(promotedHostWidgetNames(host)).toEqual(['second', 'first'])
     expect(host.serialize().widgets_values).toEqual([
       'second value',
-      'first value'
+      'first value',
     ])
   })
 
@@ -757,8 +757,8 @@ describe('reorderSubgraphInputsByName', () => {
     const subgraph = createTestSubgraph({
       inputs: [
         { name: 'first', type: 'STRING' },
-        { name: 'second', type: 'STRING' }
-      ]
+        { name: 'second', type: 'STRING' },
+      ],
     })
     const host = createTestSubgraphNode(subgraph)
     subgraph.rootGraph.add(host)
@@ -782,10 +782,10 @@ describe('reorderSubgraphInputsByName', () => {
     expect(host.isInputConnected(0)).toBe(true)
     expect(host.isInputConnected(1)).toBe(true)
     expect(store.getInputSlotLink(rootScope, host.id, 0)?.id).toBe(
-      secondLink?.id
+      secondLink?.id,
     )
     expect(store.getInputSlotLink(rootScope, host.id, 1)?.id).toBe(
-      firstLink?.id
+      firstLink?.id,
     )
   })
 })
@@ -814,17 +814,17 @@ describe('reorderSubgraphInputsByWidgetOrder', () => {
     const secondPromotedWidget = promotedWidgetRef(host, 'text_1')
     reorderSubgraphInputsByWidgetOrder(host, [
       secondPromotedWidget,
-      firstPromotedWidget
+      firstPromotedWidget,
     ])
 
     expect(host.subgraph.inputs.map((input) => input.name)).toEqual([
       'text_1',
-      'text'
+      'text',
     ])
     expect(promotedHostWidgetNames(host)).toEqual(['text_1', 'text'])
     expect(host.serialize().widgets_values).toEqual([
       'second value',
-      'first value'
+      'first value',
     ])
   })
 })
@@ -840,13 +840,13 @@ describe('demoteWidget — axiomatic projection retraction', () => {
       'text',
       'value',
       'initial',
-      () => {}
+      () => {},
     )
     interiorInput.widget = { name: interiorWidget.name }
     const result = promoteValueWidgetViaSubgraphInput(
       host,
       interiorNode,
-      interiorWidget
+      interiorWidget,
     )
     expect(result.ok).toBe(true)
     return { host, interiorNode, interiorWidget }
@@ -875,7 +875,7 @@ describe('demoteWidget — axiomatic projection retraction', () => {
     expect(host.inputs[0]?._widget).toBeUndefined()
     expect(interiorNode.inputs[0]?.link).toBeNull()
     expect(host.widgets).toHaveLength(0)
-    if (!promotedInputId) throw new Error('Missing promoted input widgetId')
+    assert.exists(promotedInputId, 'Missing promoted input widgetId')
     expect(useWidgetValueStore().getWidget(promotedInputId)).toBeUndefined()
   })
 
@@ -912,13 +912,13 @@ describe('demoteWidget — axiomatic projection retraction', () => {
         promoteValueWidgetViaSubgraphInput(
           outerHost,
           innerHost,
-          promotedWidgetRef(innerHost, input.name)
-        ).ok
+          promotedWidgetRef(innerHost, input.name),
+        ).ok,
       ).toBe(true)
     }
     expect(outerHost.subgraph.inputs.map((i) => i.name)).toEqual([
       'text',
-      'text_1'
+      'text_1',
     ])
 
     demoteWidget(innerHost, promotedWidgetRef(innerHost, 'text_1'), [outerHost])
@@ -932,7 +932,7 @@ describe('demoteWidget — axiomatic projection retraction', () => {
 describe('size preservation across promotion (FE-853)', () => {
   function setupInteriorWidget(
     subgraph: ReturnType<typeof createTestSubgraph>,
-    name = 'value'
+    name = 'value',
   ) {
     const interiorNode = new LGraphNode('TestNode')
     subgraph.add(interiorNode)
@@ -941,7 +941,7 @@ describe('size preservation across promotion (FE-853)', () => {
       'text',
       name,
       'initial',
-      () => {}
+      () => {},
     )
     interiorInput.widget = { name: interiorWidget.name }
     return { interiorNode, interiorWidget }
@@ -962,7 +962,7 @@ describe('size preservation across promotion (FE-853)', () => {
     const host = createTestSubgraphNode(subgraph)
     const { interiorNode, interiorWidget } = setupInteriorWidget(subgraph)
     expect(
-      promoteValueWidgetViaSubgraphInput(host, interiorNode, interiorWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, interiorNode, interiorWidget).ok,
     ).toBe(true)
     host.size = [600, 400]
 
@@ -1007,13 +1007,13 @@ describe('size preservation across promotion (FE-853)', () => {
     const { host: innerHost } = buildDuplicateNamePromotion()
     const outerSubgraph = createTestSubgraph()
     const outerHost = createTestSubgraphNode(outerSubgraph, {
-      size: [800, 500]
+      size: [800, 500],
     })
     outerSubgraph.add(innerHost)
 
     for (const input of innerHost.inputs) {
       promoteWidget(innerHost, promotedWidgetRef(innerHost, input.name), [
-        outerHost
+        outerHost,
       ])
     }
 
@@ -1025,7 +1025,7 @@ describe('size preservation across promotion (FE-853)', () => {
     const host = createTestSubgraphNode(subgraph, { size: [640, 480] })
     const { interiorNode, interiorWidget } = setupInteriorWidget(subgraph)
     expect(
-      promoteValueWidgetViaSubgraphInput(host, interiorNode, interiorWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, interiorNode, interiorWidget).ok,
     ).toBe(true)
 
     pruneDisconnected(host)
@@ -1057,8 +1057,8 @@ describe('disambiguated nested promotion identity', () => {
       promoteValueWidgetViaSubgraphInput(
         host,
         innerHost,
-        promotedWidgetRef(innerHost, 'text_1')
-      ).ok
+        promotedWidgetRef(innerHost, 'text_1'),
+      ).ok,
     ).toBe(true)
 
     pruneDisconnected(host)
@@ -1078,7 +1078,7 @@ describe('disambiguated nested promotion identity', () => {
     interiorInput.widget = { name: interiorWidget.name }
 
     expect(
-      promoteValueWidgetViaSubgraphInput(host, interiorNode, interiorWidget).ok
+      promoteValueWidgetViaSubgraphInput(host, interiorNode, interiorWidget).ok,
     ).toBe(true)
 
     interiorNode.updateComputedDisabled()
@@ -1098,8 +1098,8 @@ describe('disambiguated nested promotion identity', () => {
         promoteValueWidgetViaSubgraphInput(
           outerHost,
           innerHost,
-          promotedWidgetRef(innerHost, input.name)
-        ).ok
+          promotedWidgetRef(innerHost, input.name),
+        ).ok,
       ).toBe(true)
     }
 
@@ -1119,7 +1119,7 @@ describe('seedNestedPromotedInputState — unassigned host id (#16250 defect cla
 
     subgraph.addInput('text', 'STRING')
     const hostInput = host.inputs.find(
-      (input) => input._subgraphSlot?.name === 'text'
+      (input) => input._subgraphSlot?.name === 'text',
     )!
     delete hostInput.widgetId
 
@@ -1127,7 +1127,7 @@ describe('seedNestedPromotedInputState — unassigned host id (#16250 defect cla
     useWidgetValueStore().registerWidget(sourceId, {
       type: 'string',
       value: 'source value',
-      options: {}
+      options: {},
     })
 
     seedNestedPromotedInputState(host, 'text', { widgetId: sourceId })
@@ -1148,7 +1148,7 @@ describe('seedNestedPromotedInputState — rejected registration (#16013, #16251
     // widget) — derives an un-keyable WidgetId (`graphId:nodeId:`) below.
     subgraph.addInput('', 'STRING')
     const hostInput = host.inputs.find(
-      (input) => input._subgraphSlot?.name === ''
+      (input) => input._subgraphSlot?.name === '',
     )!
     expect(hostInput.widgetId).toBeUndefined()
 
@@ -1156,7 +1156,7 @@ describe('seedNestedPromotedInputState — rejected registration (#16013, #16251
     useWidgetValueStore().registerWidget(sourceId, {
       type: 'string',
       value: 'source value',
-      options: {}
+      options: {},
     })
 
     seedNestedPromotedInputState(host, '', { widgetId: sourceId })

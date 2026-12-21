@@ -9,7 +9,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
+  SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
 import type { LLink } from '@/lib/litegraph/src/LLink'
 import { inputLinkId } from '@/lib/litegraph/src/node/slotLinks'
@@ -28,8 +28,8 @@ let prunedLinkReports = 0
 let notifyFailureReports = 0
 
 /** Maps each link id to the serialized input names that referenced it. */
-export function captureSerialisedInputLinks(
-  nodesData: readonly ISerialisedNode[] | undefined
+export function captureSerializedInputLinks(
+  nodesData: readonly ISerialisedNode[] | undefined,
 ): ReadonlyMap<LinkId, readonly string[]> {
   const namesByLinkId = new Map<LinkId, string[]>()
   for (const node of nodesData ?? []) {
@@ -68,12 +68,12 @@ function hasUnsetTargetSlot(subgraph: Subgraph, link: LLink): boolean {
   const node = subgraph.getNodeById(link.target_id)
   if (!node) return false
   return !node.inputs.some(
-    (_, slot) => inputLinkId(subgraph, node.id, slot) === link.id
+    (_, slot) => inputLinkId(subgraph, node.id, slot) === link.id,
   )
 }
 
 function mayLayOutInputsInGraphHooks(
-  node: NonNullable<ReturnType<Subgraph['getNodeById']>>
+  node: NonNullable<ReturnType<Subgraph['getNodeById']>>,
 ): boolean {
   if (node.isSubgraphNode()) return false
   return Boolean(node.onGraphConfigured ?? node.onAfterGraphConfigured)
@@ -82,9 +82,9 @@ function mayLayOutInputsInGraphHooks(
 function hasLostTargetInput(
   subgraph: Subgraph,
   link: LLink,
-  serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>
+  serializedInputLinks: ReadonlyMap<LinkId, readonly string[]>,
 ): boolean {
-  const names = serialisedInputLinks.get(link.id)
+  const names = serializedInputLinks.get(link.id)
   const node = subgraph.getNodeById(link.target_id)
   if (!names?.length || !node) return false
   if (isSlotInRange(link.target_slot, node.inputs.length)) return false
@@ -96,7 +96,7 @@ function hasLostTargetInput(
     return (
       occupant === undefined ||
       occupant === link.id ||
-      !serialisedInputLinks.has(occupant)
+      !serializedInputLinks.has(occupant)
     )
   })
   return !canStillHoldLink
@@ -105,7 +105,7 @@ function hasLostTargetInput(
 function classify(
   subgraph: Subgraph,
   link: LLink,
-  serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>
+  serializedInputLinks: ReadonlyMap<LinkId, readonly string[]>,
 ): DanglingLinkKind | undefined {
   if (!isUnresolvableSubgraphLink(subgraph, link)) return
   if (isMissingNode(subgraph, link.origin_id, SUBGRAPH_INPUT_ID))
@@ -115,7 +115,7 @@ function classify(
   if (isBoundarySlotOutOfRange(subgraph, link))
     return 'boundary_slot_out_of_range'
   if (hasUnsetTargetSlot(subgraph, link)) return 'unset_target_slot'
-  if (hasLostTargetInput(subgraph, link, serialisedInputLinks))
+  if (hasLostTargetInput(subgraph, link, serializedInputLinks))
     return 'dropped_input'
 }
 
@@ -136,14 +136,14 @@ function notifySafely(link: LLink, notify: () => void): void {
       surface: 'graph',
       errorType: 'error_notifying_pruned_subgraph_link',
       level: 'warning',
-      context: { linkId: link.id }
+      context: { linkId: link.id },
     })
   }
 }
 
 function notifyEndpoints(
   connection: ReturnType<LLink['resolve']>,
-  link: LLink
+  link: LLink,
 ): void {
   const { outputNode, output, inputNode, input } = connection
   if (outputNode && output) {
@@ -153,8 +153,8 @@ function notifyEndpoints(
         link.origin_slot,
         false,
         link,
-        output
-      )
+        output,
+      ),
     )
   }
   if (inputNode && input) {
@@ -164,8 +164,8 @@ function notifyEndpoints(
         link.target_slot,
         false,
         link,
-        input
-      )
+        input,
+      ),
     )
   }
 }
@@ -173,10 +173,10 @@ function notifyEndpoints(
 /** Deletes inner links of a configured subgraph that can never resolve. */
 export function pruneDanglingSubgraphLinks(
   subgraph: Subgraph,
-  serialisedInputLinks: ReadonlyMap<LinkId, readonly string[]>
+  serializedInputLinks: ReadonlyMap<LinkId, readonly string[]>,
 ): void {
   const pruned = [...subgraph.links.values()].flatMap((link) => {
-    const kind = classify(subgraph, link, serialisedInputLinks)
+    const kind = classify(subgraph, link, serializedInputLinks)
     return kind ? [{ link, kind }] : []
   })
   if (!pruned.length) return
@@ -191,7 +191,7 @@ export function pruneDanglingSubgraphLinks(
       originId: link.origin_id,
       originSlot: link.origin_slot,
       targetId: link.target_id,
-      targetSlot: link.target_slot
+      targetSlot: link.target_slot,
     })
     const connection = link.resolve(subgraph)
     link.disconnect(subgraph)
@@ -210,6 +210,6 @@ export function pruneDanglingSubgraphLinks(
     level: 'warning',
     fingerprint: ['error_pruning_subgraph_link'],
     tags: counts,
-    logToConsole: false
+    logToConsole: false,
   })
 }

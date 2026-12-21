@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { useId } from 'vue'
-import { useI18n } from 'vue-i18n'
 import MenuGroup from '@comfyorg/design-system/menu/MenuGroup'
 import MenuItem from '@comfyorg/design-system/menu/MenuItem'
 import MenuLabel from '@comfyorg/design-system/menu/MenuLabel'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import { useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import { BUILTIN_SKILL_CATALOG_STATUS_LABELS } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { BuiltinSkillCatalogStatus } from '@/platform/skills/composables/useSkillCatalogStatus'
 import type { SkillReferenceMetadata } from '@/workbench/extensions/agent/types/skillReference'
@@ -36,6 +37,7 @@ const labelId = useId()
     >
       <TooltipTrigger as-child>
         <MenuItem
+          class="cursor-pointer"
           :aria-label="skill.name"
           :aria-description="skill.description"
           @select="emit('pick', skill)"
@@ -55,7 +57,11 @@ const labelId = useId()
     >
       {{ statusMessage ?? t(BUILTIN_SKILL_CATALOG_STATUS_LABELS[status]) }}
     </div>
-    <MenuItem v-if="status === 'failed'" @select.prevent="emit('retry')">
+    <MenuItem
+      v-if="status === 'failed'"
+      class="cursor-pointer"
+      @select.prevent="emit('retry')"
+    >
       <i aria-hidden="true" class="icon-[lucide--rotate-cw]" />
       <span>{{ t('g.retry') }}</span>
     </MenuItem>

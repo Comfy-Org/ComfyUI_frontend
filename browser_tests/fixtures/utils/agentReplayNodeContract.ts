@@ -11,7 +11,7 @@ interface MaterializedNodeIdentity {
 export function assertAgentReplayNodeContract(
   projected: ProjectedNodeIdentity,
   registeredDisplayName: string | undefined,
-  materialized: MaterializedNodeIdentity | null
+  materialized: MaterializedNodeIdentity | null,
 ): string {
   const expectedTitle =
     projected.title || registeredDisplayName || projected.type
@@ -20,12 +20,12 @@ export function assertAgentReplayNodeContract(
   }
   if (materialized.type !== projected.type) {
     throw new Error(
-      `Agent replay materialized ${materialized.type} instead of ${projected.type}`
+      `Agent replay materialized ${materialized.type} instead of ${projected.type}`,
     )
   }
   if (materialized.hasErrors) {
     throw new Error(
-      `Agent replay materialized ${projected.type} as a missing-node placeholder`
+      `Agent replay materialized ${projected.type} as a missing-node placeholder`,
     )
   }
   return expectedTitle

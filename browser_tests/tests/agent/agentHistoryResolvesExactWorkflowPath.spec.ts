@@ -1,23 +1,21 @@
-import { expect } from '@playwright/test'
-
+import type { UserDataFullInfo } from '@comfyorg/api-client/types'
 import type {
   AgentMessage,
   AgentThreadListResponse,
   WorkflowSidebarFileResponse,
-  WorkflowListResponse
+  WorkflowListResponse,
 } from '@comfyorg/ingest-types'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import type { UserDataFullInfo } from '@comfyorg/api-client/types'
-
 import savedWorkflow from '@e2e/assets/nodes/note_nodes.json' with { type: 'json' }
 import {
   agentTest as test,
-  bootAgentApp
+  bootAgentApp,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const THREAD_ID = '3b7e2d1c-9a4f-4e6b-8c5d-1f2a3b4c5d6e'
 const TURN_ID = '6c5d4e3f-2a1b-4c9d-8e7f-0a1b2c3d4e5f'
@@ -44,10 +42,10 @@ const THREADS: AgentThreadListResponse = {
       message_count: 2,
       created_at: SAVED_AT,
       updated_at: SAVED_AT,
-      last_message_at: SAVED_AT
-    }
+      last_message_at: SAVED_AT,
+    },
   ],
-  pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+  pagination: { offset: 0, limit: 100, total: 1, has_more: false },
 }
 const TRANSCRIPT: AgentMessage[] = [
   {
@@ -58,7 +56,7 @@ const TRANSCRIPT: AgentMessage[] = [
     role: 'user',
     status: 'complete',
     workflow_id: WORKFLOW_ID,
-    content: { text: USER_REQUEST }
+    content: { text: USER_REQUEST },
   },
   {
     id: TURN_ID,
@@ -76,18 +74,18 @@ const TRANSCRIPT: AgentMessage[] = [
           tool_call_id: 'toolu_image',
           tool_name: 'run_workflow',
           status: 'success',
-          duration_ms: 4200
+          duration_ms: 4200,
         },
         {
           id: 'call-video',
           tool_call_id: 'toolu_video',
           tool_name: 'run_workflow',
           status: 'success',
-          duration_ms: 18400
-        }
-      ]
-    }
-  }
+          duration_ms: 18400,
+        },
+      ],
+    },
+  },
 ]
 const CLOUD_WORKFLOWS: WorkflowListResponse = {
   data: [
@@ -97,19 +95,19 @@ const CLOUD_WORKFLOWS: WorkflowListResponse = {
       created_at: SAVED_AT,
       updated_at: SAVED_AT,
       created_by: 'test-user-e2e',
-      latest_version: 1
-    }
+      latest_version: 1,
+    },
   ],
-  pagination: { offset: 0, limit: 100, total: 1, has_more: false }
+  pagination: { offset: 0, limit: 100, total: 1, has_more: false },
 }
 const SAVED_FILES: UserDataFullInfo[] = [
   `${WORKFLOW_NAME}.json`,
-  `drafts/${WORKFLOW_NAME}.json`
+  `drafts/${WORKFLOW_NAME}.json`,
 ].map((path) => ({ path, modified: Date.parse(SAVED_AT), size: 64 }))
 const SIDEBAR_FILE: WorkflowSidebarFileResponse = {
   path: EXACT_PATH,
   modified: Date.parse(SAVED_AT),
-  size: JSON.stringify(savedWorkflow).length
+  size: JSON.stringify(savedWorkflow).length,
 }
 
 test.describe(
@@ -120,19 +118,19 @@ test.describe(
       await bootAgentApp(page, agentFlagEnabled, {
         beforeNavigate: async (page) => {
           await page.route('**/api/agent/threads?*', (route) =>
-            route.fulfill(jsonRoute(THREADS))
+            route.fulfill(jsonRoute(THREADS)),
           )
           await page.route('**/api/agent/threads/*/messages', (route) =>
             route.request().method() === 'GET'
               ? route.fulfill(jsonRoute(TRANSCRIPT))
-              : route.fallback()
+              : route.fallback(),
           )
           await page.route('**/api/workflows?*', (route) =>
-            route.fulfill(jsonRoute(CLOUD_WORKFLOWS))
+            route.fulfill(jsonRoute(CLOUD_WORKFLOWS)),
           )
           await page.route(
             `**/api/workflows/${WORKFLOW_ID}/sidebar-file`,
-            (route) => route.fulfill(jsonRoute(SIDEBAR_FILE))
+            (route) => route.fulfill(jsonRoute(SIDEBAR_FILE)),
           )
           await page.route('**/api/userdata?*', (route) => {
             const dir = new URL(route.request().url()).searchParams.get('dir')
@@ -141,23 +139,23 @@ test.describe(
           })
           await page.route('**/api/userdata/**', (route) => {
             const path = decodeURIComponent(
-              new URL(route.request().url()).pathname
+              new URL(route.request().url()).pathname,
             )
             if (path !== `/api/userdata/${EXACT_PATH}`) return route.fallback()
             return route.fulfill(jsonRoute(savedWorkflow))
           })
-        }
+        },
       })
     })
 
     test('opens a chat when duplicate local filenames require its exact sidebar path', async ({
-      page
+      page,
     }) => {
       const agentPanel = new AgentPanel(page)
       const panel = agentPanel.root
-      const historyRow = panel.getByRole('button', {
+      const historyRow = agentPanel.historyRecentRegion.getByRole('button', {
         name: THREAD_TITLE,
-        exact: true
+        exact: true,
       })
       await agentPanel.open()
       await panel
@@ -167,28 +165,28 @@ test.describe(
 
       await expect(panel.getByText(USER_REQUEST, { exact: true })).toBeVisible()
       await expect(
-        panel.getByRole('link', { name: 'lighthouse_00001_.png' })
+        panel.getByRole('link', { name: 'lighthouse_00001_.png' }),
       ).toBeVisible()
       await expect(
-        panel.getByRole('link', { name: 'lighthouse_00001_.mp4' })
+        panel.getByRole('link', { name: 'lighthouse_00001_.mp4' }),
       ).toBeVisible()
       await expect(
-        panel.getByText(enMessages.agent.historyOpenFailed)
+        panel.getByText(enMessages.agent.historyOpenFailed),
       ).toHaveCount(0)
       await expect
         .poll(() =>
           page.evaluate(
             () =>
               (window.app!.extensionManager as WorkspaceStore).workflow
-                .activeWorkflow?.path
-          )
+                .activeWorkflow?.path,
+          ),
         )
         .toBe(EXACT_PATH)
     })
 
     test('PM-2624 shows only the unreadable-workflow notice when the chat target is damaged', async ({
       page,
-      toast
+      toast,
     }) => {
       await page.route('**/api/userdata/**', (route) => {
         const path = decodeURIComponent(new URL(route.request().url()).pathname)
@@ -202,18 +200,18 @@ test.describe(
       await panel
         .getByRole('button', { name: enMessages.agent.showChatHistory })
         .click()
-      await panel
+      await agentPanel.historyRecentRegion
         .getByRole('button', { name: THREAD_TITLE, exact: true })
         .click()
 
       await expect(
-        toast.withText(enMessages.workflowService.unreadableWorkflowTitle)
+        toast.withText(enMessages.workflowService.unreadableWorkflowTitle),
       ).toBeVisible()
       await expect(panel.getByText(USER_REQUEST, { exact: true })).toBeVisible()
       await expect(
-        panel.getByText(enMessages.agent.historyOpenFailed)
+        panel.getByText(enMessages.agent.historyOpenFailed),
       ).toHaveCount(0)
       await expect(toast.visibleToasts).toHaveCount(1)
     })
-  }
+  },
 )

@@ -8,9 +8,9 @@ const meta: Meta<typeof LeftSidePanel> = {
   component: LeftSidePanel,
   argTypes: {
     'onUpdate:modelValue': {
-      table: { disable: true }
-    }
-  }
+      table: { disable: true },
+    },
+  },
 }
 
 export default meta
@@ -23,19 +23,19 @@ export const Default: Story = {
       {
         id: 'installed',
         label: 'Installed',
-        icon: 'icon-[lucide--download]'
+        icon: 'icon-[lucide--download]',
       },
       {
         id: 'models',
         label: 'Models',
-        icon: 'icon-[lucide--layers]'
+        icon: 'icon-[lucide--layers]',
       },
       {
         id: 'nodes',
         label: 'Nodes',
-        icon: 'icon-[lucide--grid-3x3]'
-      }
-    ]
+        icon: 'icon-[lucide--grid-3x3]',
+      },
+    ],
   },
   render: (args) => ({
     components: { LeftSidePanel },
@@ -47,8 +47,8 @@ export const Default: Story = {
       <div style="height: 500px; width: 256px;">
         <LeftSidePanel v-model="selectedItem" :nav-items="args.navItems" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const WithGroups: Story = {
@@ -58,7 +58,7 @@ export const WithGroups: Story = {
       {
         id: 'installed',
         label: 'Installed',
-        icon: 'icon-[lucide--download]'
+        icon: 'icon-[lucide--download]',
       },
       {
         title: 'TAGS',
@@ -66,19 +66,19 @@ export const WithGroups: Story = {
           {
             id: 'tag-sd15',
             label: 'SD 1.5',
-            icon: 'icon-[lucide--tag]'
+            icon: 'icon-[lucide--tag]',
           },
           {
             id: 'tag-sdxl',
             label: 'SDXL',
-            icon: 'icon-[lucide--tag]'
+            icon: 'icon-[lucide--tag]',
           },
           {
             id: 'tag-utility',
             label: 'Utility',
-            icon: 'icon-[lucide--tag]'
-          }
-        ]
+            icon: 'icon-[lucide--tag]',
+          },
+        ],
       },
       {
         title: 'CATEGORIES',
@@ -86,16 +86,16 @@ export const WithGroups: Story = {
           {
             id: 'cat-models',
             label: 'Models',
-            icon: 'icon-[lucide--layers]'
+            icon: 'icon-[lucide--layers]',
           },
           {
             id: 'cat-nodes',
             label: 'Nodes',
-            icon: 'icon-[lucide--grid-3x3]'
-          }
-        ]
-      }
-    ]
+            icon: 'icon-[lucide--grid-3x3]',
+          },
+        ],
+      },
+    ],
   },
   render: (args) => ({
     components: { LeftSidePanel },
@@ -110,8 +110,8 @@ export const WithGroups: Story = {
           Selected: {{ selectedItem }}
         </div>
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const DefaultIcons: Story = {
@@ -121,24 +121,24 @@ export const DefaultIcons: Story = {
       {
         id: 'home',
         label: 'Home',
-        icon: 'icon-[lucide--folder]'
+        icon: 'icon-[lucide--folder]',
       },
       {
         id: 'documents',
         label: 'Documents',
-        icon: 'icon-[lucide--folder]'
+        icon: 'icon-[lucide--folder]',
       },
       {
         id: 'downloads',
         label: 'Downloads',
-        icon: 'icon-[lucide--folder]'
+        icon: 'icon-[lucide--folder]',
       },
       {
         id: 'desktop',
         label: 'Desktop',
-        icon: 'icon-[lucide--folder]'
-      }
-    ]
+        icon: 'icon-[lucide--folder]',
+      },
+    ],
   },
   render: (args) => ({
     components: { LeftSidePanel },
@@ -150,8 +150,8 @@ export const DefaultIcons: Story = {
       <div style="height: 400px; width: 256px;">
         <LeftSidePanel v-model="selectedItem" :nav-items="args.navItems" />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 export const LongLabels: Story = {
@@ -161,12 +161,12 @@ export const LongLabels: Story = {
       {
         id: 'general',
         label: 'General Settings',
-        icon: 'icon-[lucide--wrench]'
+        icon: 'icon-[lucide--wrench]',
       },
       {
         id: 'appearance',
         label: 'Appearance & Themes Configuration',
-        icon: 'icon-[lucide--wrench]'
+        icon: 'icon-[lucide--wrench]',
       },
       {
         title: 'ADVANCED OPTIONS',
@@ -174,16 +174,16 @@ export const LongLabels: Story = {
           {
             id: 'performance',
             label: 'Performance & Optimization Settings',
-            icon: 'icon-[lucide--zap]'
+            icon: 'icon-[lucide--zap]',
           },
           {
             id: 'experimental',
             label: 'Experimental Features (Beta)',
-            icon: 'icon-[lucide--puzzle]'
-          }
-        ]
-      }
-    ]
+            icon: 'icon-[lucide--puzzle]',
+          },
+        ],
+      },
+    ],
   },
   render: (args) => ({
     components: { LeftSidePanel },
@@ -195,6 +195,6 @@ export const LongLabels: Story = {
       <div style="height: 500px; width: 256px;">
         <LeftSidePanel v-model="selectedItem" :nav-items="args.navItems" />
       </div>
-    `
-  })
+    `,
+  }),
 }

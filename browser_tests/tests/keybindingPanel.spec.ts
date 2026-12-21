@@ -1,6 +1,7 @@
-import { expect } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 const MULTI_BINDING_COMMAND = 'Comfy.Canvas.DeleteSelectedItems'
 const SINGLE_BINDING_COMMAND = 'Comfy.SaveWorkflow'
@@ -8,7 +9,7 @@ const NO_BINDING_COMMAND = 'TestCommand.KeybindingPanelE2E.NoBinding'
 
 test.beforeEach(async ({ comfyPage }) => {
   await comfyPage.settingDialog.keybindingPanel.registerCommand(
-    NO_BINDING_COMMAND
+    NO_BINDING_COMMAND,
   )
   await comfyPage.settingDialog.open()
   await comfyPage.settingDialog.category('Keybinding').click()
@@ -17,7 +18,7 @@ test.beforeEach(async ({ comfyPage }) => {
 test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
   test.describe('Row Expansion', () => {
     test('Keyboard activates rows and opens the context menu', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -28,7 +29,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
         await row.focus()
         await row.press('Enter')
         await expect(
-          panel.expansionContent(MULTI_BINDING_COMMAND)
+          panel.expansionContent(MULTI_BINDING_COMMAND),
         ).toBeVisible()
       })
 
@@ -40,21 +41,21 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       await test.step('Shift+F10 opens the row menu', async () => {
         await row.press('Shift+F10')
         await expect(
-          comfyPage.contextMenu.menuItem('Change keybinding')
+          comfyPage.contextMenu.menuItem('Change keybinding'),
         ).toBeVisible()
       })
 
       await test.step('Escape closes the menu and refocuses the row', async () => {
         await panel.page.keyboard.press('Escape')
         await expect(
-          comfyPage.contextMenu.menuItem('Change keybinding')
+          comfyPage.contextMenu.menuItem('Change keybinding'),
         ).toBeHidden()
         await expect(row).toBeFocused()
       })
     })
 
     test('Click on row with 2+ keybindings toggles expansion', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -72,7 +73,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Click on row with 1 keybinding does not expand', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -89,7 +90,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
 
   test.describe('Double-Click', () => {
     test('Double-click row with 0 keybindings opens Add dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -106,7 +107,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Double-click row with 1 keybinding opens Edit dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -125,7 +126,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
 
   test.describe('Context Menu', () => {
     test('Right-click row shows context menu with correct items', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -146,7 +147,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Context menu opens at the pointer inside the settings dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -155,7 +156,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       const labelBox = await panel
         .commandLabel(SINGLE_BINDING_COMMAND)
         .boundingBox()
-      if (!labelBox) throw new Error('Command label has no bounding box')
+      assert(labelBox, 'Command label has no bounding box')
       const pointer = { x: labelBox.x + offset.x, y: labelBox.y + offset.y }
       await panel.openContextMenu(SINGLE_BINDING_COMMAND, offset)
 
@@ -165,7 +166,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test("Context menu 'Add new keybinding' opens add dialog", async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -181,7 +182,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test("Context menu 'Change keybinding' on single-binding command opens edit dialog", async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -197,7 +198,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test("Context menu 'Change keybinding' on multi-binding command expands row", async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -214,7 +215,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test("Context menu 'Remove keybinding' after adding second binding shows confirm dialog", async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -234,7 +235,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test("Context menu 'Reset to default' resets modified command", async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -250,7 +251,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Context menu items disabled when no keybindings', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -269,7 +270,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
 
   test.describe('Action Buttons', () => {
     test('Edit button opens edit dialog for single-binding command', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -301,7 +302,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Reset button is disabled for unmodified commands', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -329,7 +330,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Delete button is disabled for commands with 0 keybindings', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -341,7 +342,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Delete button removes single keybinding directly', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -358,7 +359,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Delete button on command with 2+ keybindings shows confirm dialog', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -379,7 +380,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
 
   test.describe('Expanded Row Actions', () => {
     test('Edit button in expanded row opens edit dialog for that binding', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -401,7 +402,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Delete button in expanded row removes that binding and collapses', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -412,11 +413,11 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       await expect(expansionContent).toBeVisible()
 
       const bindingRows = expansionContent.getByTestId(
-        'keybinding-expansion-binding'
+        'keybinding-expansion-binding',
       )
       await expect
         .poll(() => bindingRows.count(), {
-          message: 'Expected at least 2 bindings'
+          message: 'Expected at least 2 bindings',
         })
         .toBeGreaterThanOrEqual(2)
       const initialBindingCount = await bindingRows.count()
@@ -437,7 +438,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
 
   test.describe('Reset All', () => {
     test('Reset All button shows confirmation and resets on confirm', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -462,7 +463,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       await panel.search(SINGLE_BINDING_COMMAND)
       const rowAfterReset = panel.commandRow(SINGLE_BINDING_COMMAND)
       await expect(
-        rowAfterReset.getByRole('button', { name: /Reset/i })
+        rowAfterReset.getByRole('button', { name: /Reset/i }),
       ).toBeDisabled()
     })
 
@@ -479,7 +480,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
     })
 
     test('Reset All confirmation traps focus and dismisses alone over Settings', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
       const confirmDialog = panel.resetAllDialog
@@ -533,20 +534,20 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
   })
 
   test('Command sort header has no browser button chrome', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { sortButton } = comfyPage.settingDialog.keybindingPanel
 
     await expect(sortButton).not.toHaveCSS('border-top-style', 'outset')
     await expect(sortButton).not.toHaveCSS(
       'background-color',
-      'rgb(107, 107, 107)'
+      'rgb(107, 107, 107)',
     )
   })
 
   test.describe('Responsive Layout', () => {
     test('Action buttons stay on screen without horizontal scroll at narrow widths', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -557,20 +558,20 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
       await panel.page.setViewportSize({ width: 480, height: 800 })
 
       await expect(
-        row.getByRole('button', { name: /Delete/i })
+        row.getByRole('button', { name: /Delete/i }),
       ).toBeInViewport()
       await expect(
-        row.getByRole('button', { name: /Add new keybinding/i })
+        row.getByRole('button', { name: /Add new keybinding/i }),
       ).toBeInViewport()
 
       const hasHorizontalScroll = await panel.table.evaluate(
-        (el) => el.scrollWidth > el.clientWidth + 1
+        (el) => el.scrollWidth > el.clientWidth + 1,
       )
       expect(hasHorizontalScroll).toBe(false)
     })
 
     test('Keybinding column compresses with width while actions stay reachable', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const panel = comfyPage.settingDialog.keybindingPanel
 
@@ -589,7 +590,7 @@ test.describe('Keybinding Panel', { tag: '@keyboard' }, () => {
 
       expect(narrowWidth).toBeLessThan(wideWidth)
       await expect(
-        row.getByRole('button', { name: /Delete/i })
+        row.getByRole('button', { name: /Delete/i }),
       ).toBeInViewport()
     })
   })

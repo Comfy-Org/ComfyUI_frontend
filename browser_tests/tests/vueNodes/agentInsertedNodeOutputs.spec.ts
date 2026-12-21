@@ -1,11 +1,10 @@
-import { mergeTests } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import { mergeTests } from '@playwright/test'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -17,18 +16,18 @@ const INSERTED_INTERIOR_ID =
 test.describe('Agent-inserted node outputs', { tag: '@vue-nodes' }, () => {
   test('shows the executed image in an agent-inserted Save Image node', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     await comfyPage.workflow.loadWorkflow('nodes/single_save_image_node', {
-      nodes: { 9: { id: INSERTED_NODE_ID } }
+      nodes: { 9: { id: INSERTED_NODE_ID } },
     })
 
     const exec = new ExecutionHelper(comfyPage, ws)
     const jobId = await exec.run()
     exec.executing(jobId, INSERTED_NODE_ID)
     exec.executed(jobId, INSERTED_NODE_ID, {
-      images: [{ filename: 'example.png', subfolder: '', type: 'input' }]
+      images: [{ filename: 'example.png', subfolder: '', type: 'input' }],
     })
     exec.executing(jobId, null)
     exec.executionSuccess(jobId)
@@ -37,18 +36,18 @@ test.describe('Agent-inserted node outputs', { tag: '@vue-nodes' }, () => {
     await expect(
       comfyPage.vueNodes
         .getNodeByTitle('Save Image')
-        .getByRole('img', { name: 'View image 1 of 1' })
+        .getByRole('img', { name: 'View image 1 of 1' }),
     ).toBeVisible()
   })
 
   test('BE-23369 keeps the live Save Image blank and reports an unresolvable executed output', async ({
     comfyPage,
     getWebSocket,
-    page
+    page,
   }) => {
     const ws = await getWebSocket()
     await comfyPage.workflow.loadWorkflow('nodes/single_save_image_node', {
-      nodes: { 9: { id: INSERTED_NODE_ID } }
+      nodes: { 9: { id: INSERTED_NODE_ID } },
     })
 
     const unresolvedReports: string[] = []
@@ -67,10 +66,10 @@ test.describe('Agent-inserted node outputs', { tag: '@vue-nodes' }, () => {
     exec.executing(jobId, staleExecutionId)
     exec.executed(jobId, staleExecutionId, null)
     exec.executed(jobId, staleExecutionId, {
-      images: 'not-an-array'
+      images: 'not-an-array',
     })
     exec.executed(jobId, staleExecutionId, {
-      images: [{ filename: 'unresolved.png', subfolder: '', type: 'input' }]
+      images: [{ filename: 'unresolved.png', subfolder: '', type: 'input' }],
     })
     exec.executing(jobId, null)
     exec.executionSuccess(jobId)
@@ -79,25 +78,25 @@ test.describe('Agent-inserted node outputs', { tag: '@vue-nodes' }, () => {
     const saveImageNode = comfyPage.vueNodes.getNodeByTitle('Save Image')
     await expect(saveImageNode).toBeVisible()
     await expect(
-      saveImageNode.getByRole('img', { name: 'View image 1 of 1' })
+      saveImageNode.getByRole('img', { name: 'View image 1 of 1' }),
     ).toHaveCount(0)
     await expect.poll(() => unresolvedReports.length).toBe(3)
     expect(unresolvedReports).toEqual(
       Array(3).fill(
         expect.stringContaining(
-          'failure_resolving_node_output_execution_id Error: No live node resolves the executed output'
-        )
-      )
+          'failure_resolving_node_output_execution_id Error: No live node resolves the executed output',
+        ),
+      ),
     )
   })
 
   test('shows the executed image in a Save Image node inside an agent-inserted subgraph', async ({
     comfyPage,
-    getWebSocket
+    getWebSocket,
   }) => {
     const ws = await getWebSocket()
     await comfyPage.workflow.loadWorkflow(
-      'vueNodes/agent-inserted-subgraph-save-image'
+      'vueNodes/agent-inserted-subgraph-save-image',
     )
 
     const exec = new ExecutionHelper(comfyPage, ws)
@@ -105,7 +104,7 @@ test.describe('Agent-inserted node outputs', { tag: '@vue-nodes' }, () => {
     const executionId = `${INSERTED_HOST_ID}:${INSERTED_INTERIOR_ID}`
     exec.executing(jobId, executionId)
     exec.executed(jobId, executionId, {
-      images: [{ filename: 'example.png', subfolder: '', type: 'input' }]
+      images: [{ filename: 'example.png', subfolder: '', type: 'input' }],
     })
     exec.executing(jobId, null)
     exec.executionSuccess(jobId)

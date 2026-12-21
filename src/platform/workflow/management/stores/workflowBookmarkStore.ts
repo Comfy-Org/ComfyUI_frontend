@@ -1,3 +1,4 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isPlainObject } from 'es-toolkit'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
@@ -5,7 +6,6 @@ import { ref } from 'vue'
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
 import { api } from '@/scripts/api'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 const BOOKMARK_INDEX_FILE = 'workflows/.index.json'
 
@@ -17,10 +17,14 @@ function emptyBookmarkIndex(): BookmarkIndexRead {
   return { ok: true, index: {}, favorites: [] }
 }
 
-function bookmarkReadFailed(cause: unknown): BookmarkIndexRead {
+function bookmarkReadFailed(
+  cause: unknown,
+  status?: number,
+): BookmarkIndexRead {
   reportError(cause, {
     errorType: 'failure_loading_workflow_bookmarks',
-    surface: 'platform'
+    surface: 'platform',
+    ...(status === 401 ? { sentryMode: 'never' as const } : {}),
   })
   return { ok: false }
 }
@@ -32,7 +36,8 @@ async function readBookmarkIndex(): Promise<BookmarkIndexRead> {
     if (resp.status === 404) return emptyBookmarkIndex()
     if (resp.status !== 200) {
       return bookmarkReadFailed(
-        new Error(`Bookmark index read failed: ${resp.status}`)
+        new Error(`Bookmark index read failed: ${resp.status}`),
+        resp.status,
       )
     }
     index = await resp.json()
@@ -46,25 +51,25 @@ async function readBookmarkIndex(): Promise<BookmarkIndexRead> {
     index,
     favorites: Array.isArray(favorites)
       ? favorites.filter((path): path is string => typeof path === 'string')
-      : []
+      : [],
   }
 }
 
 async function writeBookmarkIndex(
   index: Record<string, unknown>,
-  favorites: string[]
+  favorites: string[],
 ): Promise<boolean> {
   try {
     const resp = await api.storeUserData(
       BOOKMARK_INDEX_FILE,
       { ...index, favorites },
-      { overwrite: true, stringify: true, throwOnError: false }
+      { overwrite: true, stringify: true, throwOnError: false },
     )
     return resp.status === 200
   } catch (cause) {
     reportError(cause, {
       errorType: 'failure_saving_workflow_bookmarks',
-      surface: 'platform'
+      surface: 'platform',
     })
     return false
   }
@@ -94,7 +99,7 @@ export const useWorkflowBookmarkStore = defineStore('workflowBookmark', () => {
 
   async function saveBookmarkChange(
     optimisticValues: ReadonlyMap<string, boolean>,
-    edit: (favorites: Set<string>) => void
+    edit: (favorites: Set<string>) => void,
   ): Promise<boolean> {
     const id = ++changeCount
     for (const [path, value] of optimisticValues) {
@@ -130,19 +135,19 @@ export const useWorkflowBookmarkStore = defineStore('workflowBookmark', () => {
       isBookmarked(oldPath)
         ? new Map([
             [oldPath, false],
-            [newPath, true]
+            [newPath, true],
           ])
         : new Map(),
       (favorites) => {
         if (favorites.delete(oldPath)) favorites.add(newPath)
-      }
+      },
     )
 
   const toggleBookmarked = async (path: string) => {
     const saved = await setBookmarked(path, !isBookmarked(path))
     if (!saved) {
       useToast().error(t('g.error'), {
-        description: t('sideToolbar.workflowTab.bookmarkSaveFailed')
+        description: t('sideToolbar.workflowTab.bookmarkSaveFailed'),
       })
     }
     return saved
@@ -153,6 +158,6 @@ export const useWorkflowBookmarkStore = defineStore('workflowBookmark', () => {
     loadBookmarks,
     moveBookmark,
     setBookmarked,
-    toggleBookmarked
+    toggleBookmarked,
   }
 })

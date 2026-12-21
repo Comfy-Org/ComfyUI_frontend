@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 
-import { expect } from '@playwright/test'
-
+import {
+  agentTest as test,
+  bootAgentApp,
+} from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import { AssetsSidebarTab } from '@e2e/fixtures/components/SidebarTab'
 import { AGENT_VIDEO_ASSET } from '@e2e/fixtures/data/assetFixtures'
-import {
-  agentTest as test,
-  bootAgentApp
-} from '@e2e/fixtures/agentPanelFixture'
 import { assetPath } from '@e2e/fixtures/utils/paths'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 // The composer's "drag in asset from asset panel" path had no browser coverage
 // at all, in either view mode: the drag source was proved by asserting the
@@ -33,23 +34,67 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
       async (route) =>
         await route.fulfill({
           path: assetPath('workflowInMedia/workflow.mp4'),
-          contentType: 'video/mp4'
-        })
+          contentType: 'video/mp4',
+        }),
     )
 
     await bootAgentApp(page, agentFlagEnabled, {
       assets: {
         assets: [{ ...AGENT_VIDEO_ASSET, display_name: null }],
         total: 1,
-        has_more: false
-      }
+        has_more: false,
+      },
     })
   })
+
+  for (const mode of ['unavailable', 'throws'] as const) {
+    test(
+      `library drop when randomUUID ${mode}`,
+      {
+        tag: '@agent',
+        annotation: {
+          type: 'issue',
+          description: 'https://linear.app/comfyorg/issue/FRONT-5174',
+        },
+      },
+      async ({ page, toast }) => {
+        const panel = new AgentPanel(page)
+        await panel.open()
+        const assets = new AssetsSidebarTab(page)
+        await assets.open()
+        const card = assets.assetCards.first()
+        await expect(card).toBeVisible()
+        await page.evaluate((mode) => {
+          Object.defineProperty(crypto, 'randomUUID', {
+            configurable: true,
+            value:
+              mode === 'unavailable'
+                ? undefined
+                : () => {
+                    throw new Error('Cannot generate an attachment ID')
+                  },
+          })
+        }, mode)
+        await card.dragTo(panel.root)
+        if (mode === 'unavailable') {
+          await expect(panel.attachmentChip(ASSET_NAME)).toBeVisible()
+          await expect(panel.attachmentChips).toHaveCount(1)
+        } else {
+          await expect(
+            toast.withText(
+              enMessages.agent.assetLoadFailed.replace('{name}', ASSET_NAME),
+            ),
+          ).toBeVisible()
+          await expect(panel.attachmentChips).toHaveCount(0)
+        }
+      },
+    )
+  }
 
   for (const view of ['grid', 'list'] as const) {
     test(`re-attaches a library asset without a display name from ${view} view`, async ({
       page,
-      toast
+      toast,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -77,7 +122,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
       await source.dragTo(agentPanel.root)
       await expect(agentPanel.attachmentChips).toHaveCount(1)
       const duplicateNotice = toast.withText(
-        `${ASSET_NAME} is already in the asset tray`
+        `${ASSET_NAME} is already in the asset tray`,
       )
       await expect(duplicateNotice).toHaveCount(1)
       await duplicateNotice.getByRole('button', { name: 'Close' }).click()
@@ -86,7 +131,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
         .getByRole('menuitem', { name: ASSET_NAME, exact: true })
         .click()
       await expect(
-        agentPanel.composer.getByTestId('asset-reference-chip')
+        agentPanel.composer.getByTestId('asset-reference-chip'),
       ).toHaveCount(1)
       await agentPanel.attachmentChip(ASSET_NAME).hover()
       await agentPanel
@@ -95,7 +140,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
         .click()
       await expect(agentPanel.attachmentChips).toHaveCount(0)
       await expect(
-        agentPanel.composer.getByTestId('asset-reference-chip')
+        agentPanel.composer.getByTestId('asset-reference-chip'),
       ).toHaveCount(0)
       await expect(agentPanel.composer).toContainText('Keep this draft')
       await source.dragTo(agentPanel.root)
@@ -107,13 +152,13 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
         .getByRole('menuitem', { name: ASSET_NAME, exact: true })
         .click()
       await expect(
-        agentPanel.composer.getByTestId('asset-reference-chip')
+        agentPanel.composer.getByTestId('asset-reference-chip'),
       ).toHaveCount(1)
     })
   }
 
   test('reuses a decoded video poster and supports native keyboard playback with cleanup', async ({
-    page
+    page,
   }) => {
     const agentPanel = new AgentPanel(page)
     await agentPanel.open()
@@ -127,8 +172,8 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     await expect
       .poll(() =>
         poster.evaluate(
-          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0
-        )
+          (image: HTMLImageElement) => image.complete && image.naturalWidth > 0,
+        ),
       )
       .toBe(true)
     const posterUrl = await poster.getAttribute('src')
@@ -136,12 +181,12 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     await agentPanel.composer.fill('Animate @agent_generated')
     const suggestion = agentPanel.root.getByRole('menuitem', {
       name: ASSET_NAME,
-      exact: true
+      exact: true,
     })
     await expect(suggestion.locator('img')).toHaveAttribute('src', posterUrl)
     await suggestion.click()
     await expect(
-      agentPanel.composer.getByTestId('asset-reference-chip').locator('img')
+      agentPanel.composer.getByTestId('asset-reference-chip').locator('img'),
     ).toHaveAttribute('src', posterUrl)
     await agentPanel.composer.hover()
     await expect(agentPanel.assetPreview(ASSET_NAME)).toHaveCount(0)
@@ -161,7 +206,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     await expect(player).toHaveAttribute('poster', posterUrl)
     await expect
       .poll(() =>
-        player.evaluate((video: HTMLVideoElement) => video.readyState)
+        player.evaluate((video: HTMLVideoElement) => video.readyState),
       )
       .toBeGreaterThanOrEqual(2)
     await expect
@@ -173,7 +218,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
       .toBe(false)
     await expect
       .poll(() =>
-        player.evaluate((video: HTMLVideoElement) => video.currentTime)
+        player.evaluate((video: HTMLVideoElement) => video.currentTime),
       )
       .toBeGreaterThan(0)
     const playingElement = await player.elementHandle()
@@ -187,8 +232,8 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
           (video) =>
             video instanceof HTMLVideoElement &&
             video.paused &&
-            !video.isConnected
-        )
+            !video.isConnected,
+        ),
       )
       .toBe(true)
     await playingElement.dispose()
@@ -198,8 +243,8 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     await expect
       .poll(() =>
         player.evaluate(
-          (video: HTMLVideoElement) => video.paused && video.currentTime === 0
-        )
+          (video: HTMLVideoElement) => video.paused && video.currentTime === 0,
+        ),
       )
       .toBe(true)
     await player.press('Escape')
@@ -211,7 +256,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
     test.use({ viewport: { width: 1024, height: 520 } })
 
     test('keeps the complete asset card visible as the prompt grows', async ({
-      page
+      page,
     }) => {
       const agentPanel = new AgentPanel(page)
       await agentPanel.open()
@@ -223,18 +268,18 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
       const original = await agentPanel.attachmentChip(ASSET_NAME).boundingBox()
       assert(original)
       await agentPanel.composer.fill(
-        'Keep this line and the attached video.\n'.repeat(40)
+        'Keep this line and the attached video.\n'.repeat(40),
       )
       await agentPanel.expectAttachmentFullyVisible(ASSET_NAME)
       await expect
         .poll(
           async () =>
-            (await agentPanel.attachmentChip(ASSET_NAME).boundingBox())?.height
+            (await agentPanel.attachmentChip(ASSET_NAME).boundingBox())?.height,
         )
         .toBe(original.height)
       await expect(agentPanel.attachmentChips).toHaveCount(1)
       await expect(agentPanel.composer).toContainText(
-        'Keep this line and the attached video.'
+        'Keep this line and the attached video.',
       )
     })
   })
@@ -256,7 +301,7 @@ test.describe('Agent composer asset drop', { tag: '@cloud' }, () => {
 
     test.beforeEach(async ({ page, agentFlagEnabled }) => {
       await bootAgentApp(page, agentFlagEnabled, {
-        assets: { assets: [AWKWARD_ASSET], total: 1, has_more: false }
+        assets: { assets: [AWKWARD_ASSET], total: 1, has_more: false },
       })
     })
 

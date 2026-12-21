@@ -38,14 +38,14 @@ export const useAgentConsentMiniStore = defineStore('agentConsentMini', () => {
 
   function update(
     props: Partial<ConsentMiniCardProps>,
-    closable?: boolean
+    closable?: boolean,
   ): void {
     const current = offer.value
     if (!current) return
     offer.value = {
       ...current,
       props: { ...current.props, ...props },
-      closable: closable ?? current.closable
+      closable: closable ?? current.closable,
     }
   }
 

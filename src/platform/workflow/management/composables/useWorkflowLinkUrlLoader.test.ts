@@ -7,7 +7,7 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { createApp, effectScope } from 'vue'
 import type { App, EffectScope } from 'vue'
@@ -15,17 +15,17 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import type {
   LocationQueryRaw,
   RouteLocationNormalized,
-  Router
+  Router,
 } from 'vue-router'
 
 import { useToast } from '@/components/ui/toast/toastStore'
 import { useUrlActionLoaders } from '@/composables/useUrlActionLoaders'
+import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import {
   capturePreservedQuery,
   clearPreservedQuery,
-  getPreservedQueryParam
+  getPreservedQueryParam,
 } from '@/platform/navigation/preservedQueryManager'
-import { PRESERVED_QUERY_DEFINITIONS } from '@/platform/navigation/preservedQueryDefinitions'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { installPreservedQueryTracker } from '@/platform/navigation/preservedQueryTracker'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
@@ -46,11 +46,11 @@ vi.mock(import('@/platform/workspace/composables/useWorkspaceUrlLoader'))
 vi.mock(import('@/platform/account/composables/useInviteUrlLoader'))
 vi.mock(import('@/platform/account/composables/useCreateWorkspaceUrlLoader'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/usePricingTableUrlLoader')
+  import('@/platform/billing/subscription/composables/usePricingTableUrlLoader'),
 )
 vi.mock(import('@/platform/billing/subscription/composables/useTopUpUrlLoader'))
 vi.mock(
-  import('@/platform/billing/subscription/composables/useSubscriptionDialog')
+  import('@/platform/billing/subscription/composables/useSubscriptionDialog'),
 )
 vi.mock(import('@/platform/settings/composables/useSettingsDialog'))
 vi.mock(import('@/platform/assets/composables/useAssetsUrlLoader'))
@@ -60,7 +60,7 @@ const distribution = vi.hoisted(() => ({ isCloud: true }))
 vi.mock(import('@/platform/distribution/types'), () => ({
   get isCloud() {
     return distribution.isCloud
-  }
+  },
 }))
 
 const ID = '82b98188-0c8f-41d2-9b91-617b9152b809'
@@ -71,13 +71,13 @@ const MODIFIED_MS = 1_793_000_000_000
 
 function serveFile(path = PATH) {
   vi.spyOn(api, 'fetchApi').mockResolvedValue(
-    Response.json({ path, size: 12, modified: MODIFIED_MS })
+    Response.json({ path, size: 12, modified: MODIFIED_MS }),
   )
   vi.spyOn(api, 'getUserData').mockImplementation(async () =>
-    Response.json(blankGraph)
+    Response.json(blankGraph),
   )
   vi.spyOn(api, 'listUserDataFullInfo').mockResolvedValue([
-    { path: path.slice('workflows/'.length), size: 12, modified: MODIFIED_MS }
+    { path: path.slice('workflows/'.length), size: 12, modified: MODIFIED_MS },
   ])
 }
 
@@ -88,7 +88,7 @@ function holdLookup() {
     new Promise((resolve) => {
       respond = () =>
         resolve(Response.json({ path: PATH, size: 12, modified: MODIFIED_MS }))
-    })
+    }),
   )
   return () => respond()
 }
@@ -151,7 +151,7 @@ describe('workflow-id links', () => {
       release: () => {
         removeGuard()
         release()
-      }
+      },
     }
   }
 
@@ -170,7 +170,7 @@ describe('workflow-id links', () => {
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: 'workspace-1' })
     router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }]
+      routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
     })
     installPreservedQueryTracker(router, PRESERVED_QUERY_DEFINITIONS)
     app = createApp({})
@@ -189,26 +189,26 @@ describe('workflow-id links', () => {
       async (workflow) => {
         await store.openWorkflow(workflow)
         return true
-      }
+      },
     )
 
     expect(await loader.openWorkflowLinkFromUrl()).toBe('opened')
 
     expect(api.fetchApi).toHaveBeenCalledExactlyOnceWith(
-      `/workflows/${ID}/sidebar-file`
+      `/workflows/${ID}/sidebar-file`,
     )
     expect(store.activeWorkflow?.path).toBe(PATH)
     expect(store.activeWorkflow?.isTemporary).toBe(false)
     expect(store.openWorkflows.map(({ path }) => path)).toEqual([
       existing.path,
-      PATH
+      PATH,
     ])
     expect(currentQuery()).toEqual({ keep: 'yes' })
     expect(
-      useTelemetry()?.trackWorkflowLinkOpened
+      useTelemetry()?.trackWorkflowLinkOpened,
     ).toHaveBeenCalledExactlyOnceWith({
       outcome: 'opened',
-      workspace_id: 'workspace-1'
+      workspace_id: 'workspace-1',
     })
     expect(await loader.openWorkflowLinkFromUrl()).toBe('absent')
     expect(useTelemetry()?.trackWorkflowLinkOpened).toHaveBeenCalledTimes(1)
@@ -218,19 +218,19 @@ describe('workflow-id links', () => {
     serveFile()
     sessionStorage.setItem(
       'Comfy.PreservedQuery.workflowId',
-      JSON.stringify({ workflowId: ID })
+      JSON.stringify({ workflowId: ID }),
     )
     capturePreservedQuery(
       PRESERVED_QUERY_NAMESPACES.WORKFLOWS,
       { workflows: 'ignored' },
-      ['workflows']
+      ['workflows'],
     )
 
     expect(await loader.openWorkflowLinkFromUrl()).toBe('opened')
 
     expect(getPreservedQueryParam(NAMESPACE, 'workflowId')).toBeUndefined()
     expect(
-      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows')
+      getPreservedQueryParam(PRESERVED_QUERY_NAMESPACES.WORKFLOWS, 'workflows'),
     ).toBeUndefined()
     expect(sessionStorage.getItem('Comfy.PreservedQuery.workflowId')).toBeNull()
   })
@@ -238,7 +238,7 @@ describe('workflow-id links', () => {
   it('opens a sidebar file saved after the bootstrap listing was cached', async () => {
     serveFile()
     vi.mocked(api.listUserDataFullInfo).mockResolvedValueOnce([
-      { path: 'old.json', size: 12, modified: MODIFIED_MS }
+      { path: 'old.json', size: 12, modified: MODIFIED_MS },
     ])
     const store = useWorkflowStore()
     await store.loadWorkflows()
@@ -247,13 +247,13 @@ describe('workflow-id links', () => {
       async (workflow) => {
         await store.openWorkflow(workflow)
         return true
-      }
+      },
     )
 
     expect(await loader.openWorkflowLinkFromUrl()).toBe('opened')
     expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({ path: PATH }),
-      expect.objectContaining({ initiator: 'user' })
+      expect.objectContaining({ initiator: 'user' }),
     )
     expect(store.activeWorkflow?.path).toBe(PATH)
     expect(useToast().toasts).toEqual([])
@@ -271,7 +271,7 @@ describe('workflow-id links', () => {
     router.beforeEach(failCleanupOnce)
     const consumers = [
       inApp(useWorkflowLinkUrlLoader),
-      inApp(useWorkflowLinkUrlLoader)
+      inApp(useWorkflowLinkUrlLoader),
     ]
 
     expect(await consumers[0].openWorkflowLinkFromUrl()).toBe('opened')
@@ -292,15 +292,15 @@ describe('workflow-id links', () => {
     expect(store.activeWorkflow).toBe(active)
     expect(store.openWorkflows).toEqual([existing])
     expect(useToast().toasts.map(({ title }) => title)).toEqual([
-      "Couldn't open this workflow"
+      "Couldn't open this workflow",
     ])
     expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
     expect(currentQuery()).toEqual({})
     expect(
-      useTelemetry()?.trackWorkflowLinkOpened
+      useTelemetry()?.trackWorkflowLinkOpened,
     ).toHaveBeenCalledExactlyOnceWith({
       outcome: 'not_found',
-      workspace_id: 'workspace-1'
+      workspace_id: 'workspace-1',
     })
   })
 
@@ -308,45 +308,45 @@ describe('workflow-id links', () => {
     {
       name: 'no sidebar path in details',
       body: { details: { reason: 'no_sidebar_path' } },
-      reason: 'no_sidebar_path'
+      reason: 'no_sidebar_path',
     },
     {
       name: 'an ambiguous name in details',
       body: { details: { reason: 'name_ambiguous' } },
-      reason: 'name_ambiguous'
+      reason: 'name_ambiguous',
     },
     {
       name: 'a missing file in details',
       body: { details: { reason: 'file_missing' } },
-      reason: 'file_missing'
+      reason: 'file_missing',
     },
     {
       name: 'mismatched content in details',
       body: { details: { reason: 'content_mismatch' } },
-      reason: 'content_mismatch'
+      reason: 'content_mismatch',
     },
     {
       name: 'a reason outside details',
       body: { reason: 'content_mismatch' },
-      reason: 'unknown'
+      reason: 'unknown',
     },
     {
       name: 'a reason this release does not know',
       body: { details: { reason: 'Car swap.json renamed' } },
-      reason: 'unknown'
+      reason: 'unknown',
     },
     {
       name: 'no reason',
       body: {},
-      reason: 'unknown'
-    }
+      reason: 'unknown',
+    },
   ] as const)(
     'refuses an out-of-sync workflow with $name and opens nothing',
     async ({ body, reason }) => {
       refuse(409, {
         code: 'WORKFLOW_OUT_OF_SYNC',
         message: 'workflows/Car swap.json is out of sync',
-        ...body
+        ...body,
       })
       await navigate({ workflowId: ID, workflows: 'Car swap' })
       const { store, existing, active } = await openExistingTab()
@@ -360,28 +360,28 @@ describe('workflow-id links', () => {
       expect(store.activeWorkflow).toBe(active)
       expect(store.openWorkflows).toEqual([existing])
       expect(useToast().toasts.map(({ title }) => title)).toEqual([
-        "Couldn't open this workflow"
+        "Couldn't open this workflow",
       ])
       expect(currentQuery()).toEqual({})
       expect(
-        useTelemetry()?.trackWorkflowLinkOpened
+        useTelemetry()?.trackWorkflowLinkOpened,
       ).toHaveBeenCalledExactlyOnceWith({
         outcome: 'out_of_sync',
         reason,
-        workspace_id: 'workspace-1'
+        workspace_id: 'workspace-1',
       })
-    }
+    },
   )
 
   it.for([
     {
       name: 'another code',
-      response: () => Response.json({ code: 'CONFLICT' }, { status: 409 })
+      response: () => Response.json({ code: 'CONFLICT' }, { status: 409 }),
     },
     {
       name: 'a body that is not JSON',
-      response: () => new Response('{', { status: 409 })
-    }
+      response: () => new Response('{', { status: 409 }),
+    },
   ])(
     'treats a 409 with $name as out of sync for an unknown reason',
     async ({ response }) => {
@@ -392,13 +392,13 @@ describe('workflow-id links', () => {
 
       expect(useToast().toasts[0]?.title).toBe("Couldn't open this workflow")
       expect(
-        useTelemetry()?.trackWorkflowLinkOpened
+        useTelemetry()?.trackWorkflowLinkOpened,
       ).toHaveBeenCalledExactlyOnceWith({
         outcome: 'out_of_sync',
         reason: 'unknown',
-        workspace_id: 'workspace-1'
+        workspace_id: 'workspace-1',
       })
-    }
+    },
   )
 
   it.for(['invalid', '', null, [ID, ID]])(
@@ -412,7 +412,7 @@ describe('workflow-id links', () => {
       expect(request).not.toHaveBeenCalled()
       expect(useToast().toasts[0]?.title).toBe("Couldn't open this workflow")
       expect(currentQuery()).toEqual({})
-    }
+    },
   )
 
   it('rejects an empty workflowId while an older link is still stashed', async () => {
@@ -429,7 +429,7 @@ describe('workflow-id links', () => {
     expect(loader.hasLinkInFlight()).toBe(false)
   })
 
-  it.for(['workspace', 'deployment'])(
+  it.for(['workspace', 'deployment', 'project'])(
     'keeps a stashed link until the %s navigation finishes',
     async (namespace) => {
       const request = vi.spyOn(api, 'fetchApi')
@@ -447,7 +447,7 @@ describe('workflow-id links', () => {
 
       expect(await loader.openWorkflowLinkFromUrl(true)).toBe('opened')
       expect(useTelemetry()?.trackWorkflowLinkOpened).toHaveBeenCalledTimes(1)
-    }
+    },
   )
 
   it('does nothing outside Cloud', async () => {
@@ -465,12 +465,12 @@ describe('workflow-id links', () => {
   it.for([
     {
       name: 'server error',
-      response: () => new Response(null, { status: 500 })
+      response: () => new Response(null, { status: 500 }),
     },
     { name: 'invalid JSON', response: () => new Response('{') },
     {
       name: 'a reply without a path',
-      response: () => Response.json({ size: 1, modified: MODIFIED_MS })
+      response: () => Response.json({ size: 1, modified: MODIFIED_MS }),
     },
     {
       name: 'a path outside the workflows folder',
@@ -478,8 +478,8 @@ describe('workflow-id links', () => {
         Response.json({
           path: 'comfy.settings.json',
           size: 1,
-          modified: MODIFIED_MS
-        })
+          modified: MODIFIED_MS,
+        }),
     },
     {
       name: 'a path that leaves the workflows folder',
@@ -487,9 +487,9 @@ describe('workflow-id links', () => {
         Response.json({
           path: 'workflows/../secrets.json',
           size: 1,
-          modified: MODIFIED_MS
-        })
-    }
+          modified: MODIFIED_MS,
+        }),
+    },
   ])(
     'reports $name as an opening error rather than a missing workflow',
     async ({ response }) => {
@@ -500,21 +500,21 @@ describe('workflow-id links', () => {
 
       expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
       expect(useToast().toasts[0]?.title).toBe(
-        "Couldn't open this workflow. Please try again."
+        "Couldn't open this workflow. Please try again.",
       )
       expect(reportError).toHaveBeenCalledWith(
         expect.any(Error),
         expect.objectContaining({
-          errorType: 'error_loading_workflow_link'
-        })
+          errorType: 'error_loading_workflow_link',
+        }),
       )
       expect(
-        useTelemetry()?.trackWorkflowLinkOpened
+        useTelemetry()?.trackWorkflowLinkOpened,
       ).toHaveBeenCalledExactlyOnceWith({
         outcome: 'error',
-        workspace_id: 'workspace-1'
+        workspace_id: 'workspace-1',
       })
-    }
+    },
   )
 
   it.for([
@@ -524,24 +524,24 @@ describe('workflow-id links', () => {
         serveFile('workflows/Customer Jane Doe.json')
         vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(
           new Error(
-            "Failed to load file 'workflows/Customer Jane Doe.json': 500 Internal Server Error"
-          )
+            "Failed to load file 'workflows/Customer Jane Doe.json': 500 Internal Server Error",
+          ),
         )
       },
       reported: new Error('Could not open workflow link'),
       errorType: 'error_opening_workflow_link',
-      errorName: 'Error'
+      errorName: 'Error',
     },
     {
       name: 'the lookup reply is not JSON',
       fail: () => {
         vi.spyOn(api, 'fetchApi').mockResolvedValue(
-          new Response('workflows/Customer Jane Doe.json')
+          new Response('workflows/Customer Jane Doe.json'),
         )
       },
       reported: new Error('Could not read workflow link'),
       errorType: 'error_loading_workflow_link',
-      errorName: 'SyntaxError'
+      errorName: 'SyntaxError',
     },
     {
       name: 'custom node code throws an error under its own name',
@@ -553,7 +553,7 @@ describe('workflow-id links', () => {
       },
       reported: new Error('Could not open workflow link'),
       errorType: 'error_opening_workflow_link',
-      errorName: 'other'
+      errorName: 'other',
     },
     {
       name: 'custom node code throws an error whose name changes between reads',
@@ -562,13 +562,13 @@ describe('workflow-id links', () => {
         const thrown = new Error('Widget size failed')
         const names = ['Error', 'Customer Jane Doe']
         Object.defineProperty(thrown, 'name', {
-          get: () => names.shift() ?? 'Customer Jane Doe'
+          get: () => names.shift() ?? 'Customer Jane Doe',
         })
         vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(thrown)
       },
       reported: new Error('Could not open workflow link'),
       errorType: 'error_opening_workflow_link',
-      errorName: 'Error'
+      errorName: 'Error',
     },
     {
       name: 'an error name cannot be read',
@@ -578,14 +578,14 @@ describe('workflow-id links', () => {
         Object.defineProperty(thrown, 'name', {
           get: () => {
             throw new Error('Customer Jane Doe')
-          }
+          },
         })
         vi.mocked(useWorkflowService().openWorkflow).mockRejectedValue(thrown)
       },
       reported: new Error('Could not open workflow link'),
       errorType: 'error_opening_workflow_link',
-      errorName: 'other'
-    }
+      errorName: 'other',
+    },
   ])(
     'reports that $name without the file name or the error text',
     async ({ fail, reported, errorType, errorName }) => {
@@ -597,18 +597,18 @@ describe('workflow-id links', () => {
       expect(reportError).toHaveBeenCalledExactlyOnceWith(reported, {
         surface: 'graph',
         errorType,
-        context: { error_name: errorName }
+        context: { error_name: errorName },
       })
       expect(vi.mocked(reportError).mock.calls[0]?.[0]).not.toHaveProperty(
-        'cause'
+        'cause',
       )
-    }
+    },
   )
 
   it('keeps the intent if the workspace changes during the lookup', async () => {
     vi.spyOn(api, 'fetchApi').mockImplementation(async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       return new Response(null, { status: 404 })
     })
@@ -660,14 +660,14 @@ describe('workflow-id links', () => {
       name: 'finished navigating to a newer link',
       newer: { workflowId: NEXT_ID },
       route: NEXT_ID,
-      stash: NEXT_ID
+      stash: NEXT_ID,
     },
     {
       name: 'navigated elsewhere with the same link',
       newer: { workflowId: ID, keep: 'yes' },
       route: ID,
-      stash: ID
-    }
+      stash: ID,
+    },
   ])(
     'leaves the link when the browser $name while an opened link cleared the URL',
     async ({ newer, route, stash }) => {
@@ -685,12 +685,12 @@ describe('workflow-id links', () => {
       expect(currentQuery().workflowId).toBe(route)
       expect(getPreservedQueryParam(NAMESPACE, 'workflowId')).toBe(stash)
       expect(
-        useTelemetry()?.trackWorkflowLinkOpened
+        useTelemetry()?.trackWorkflowLinkOpened,
       ).toHaveBeenCalledExactlyOnceWith({
         outcome: 'opened',
-        workspace_id: 'workspace-1'
+        workspace_id: 'workspace-1',
       })
-    }
+    },
   )
 
   it('leaves a newer link a navigation guard holds while an opened link cleared the URL', async () => {
@@ -789,7 +789,7 @@ describe('workflow-id links', () => {
       async (workflow) => {
         await store.openWorkflow(workflow)
         return true
-      }
+      },
     )
     const cleanup = holdNavigation(isUrlCleanup)
     const linkedLoader = inApp(useLinkedWorkflowUrlLoader)
@@ -865,7 +865,7 @@ describe('workflow-id links', () => {
       async (workflow) => {
         await store.openWorkflow(workflow)
         return true
-      }
+      },
     )
     const replace = vi.spyOn(router, 'replace')
     const cleanup = holdNavigation(isUrlCleanup)
@@ -892,7 +892,7 @@ describe('workflow-id links', () => {
   it('clears the other URL actions while a link from the stash waits for a workspace change', async () => {
     vi.spyOn(api, 'fetchApi').mockImplementation(async () => {
       Object.assign(useTeamWorkspaceStore(), {
-        activeWorkspaceId: 'workspace-2'
+        activeWorkspaceId: 'workspace-2',
       })
       return new Response(null, { status: 404 })
     })
@@ -920,8 +920,8 @@ describe('workflow-id links', () => {
       expect.any(Error),
       expect.objectContaining({
         surface: 'graph',
-        errorType: 'error_opening_workflow_link'
-      })
+        errorType: 'error_opening_workflow_link',
+      }),
     )
   })
 
@@ -936,7 +936,7 @@ describe('workflow-id links', () => {
     expect(store.activeWorkflow).toBe(active)
     expect(store.openWorkflows).toEqual([existing])
     expect(useToast().toasts[0]?.title).toBe(
-      "Couldn't open this workflow. Please try again."
+      "Couldn't open this workflow. Please try again.",
     )
   })
 })

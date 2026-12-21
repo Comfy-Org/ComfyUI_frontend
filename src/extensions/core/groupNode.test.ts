@@ -1,27 +1,27 @@
-import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { assert, describe, expect, it, test, vi } from 'vitest'
 
 import { t } from '@/i18n'
-
 import { LGraph, LGraphNode, LiteGraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
-  createTestSubgraph
+  createTestSubgraph,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
-import type { ComfyNode } from '@comfyorg/graph-model/workflowSchema'
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-import { reportError } from '@comfyorg/telemetry/reportError'
+import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 import { app } from '@/scripts/app'
 import { ComfyWidgets } from '@/scripts/widgets'
 import { useLitegraphService } from '@/services/litegraphService'
 import { useSubgraphService } from '@/services/subgraphService'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 import { useWidgetStore } from '@/stores/widgetStore'
-
-import type { MissingNodeType } from '@/platform/workflowErrors/nodeReplacement/types'
 
 import type { GroupNodeLink, GroupNodeWorkflowData } from './groupNode'
 
@@ -32,7 +32,7 @@ const {
   GroupNodeHandler,
   findUnconsumedWidgetIndex,
   replaceLegacySeparators,
-  groupNodeExtension
+  groupNodeExtension,
 } = await import('./groupNode')
 
 function makeNode(type: string) {
@@ -44,7 +44,7 @@ function makeNode(type: string) {
     flags: {},
     order: 0,
     mode: 0,
-    properties: {}
+    properties: {},
   } satisfies ComfyNode
 }
 
@@ -71,7 +71,7 @@ describe('replaceLegacySeparators', () => {
 describe('GroupNodeConfig.getLinks', () => {
   function configFrom(
     links: GroupNodeLink[],
-    external: (number | string)[][] = []
+    external: (number | string)[][] = [],
   ) {
     const nodeData: GroupNodeWorkflowData = {
       nodes: [
@@ -79,10 +79,10 @@ describe('GroupNodeConfig.getLinks', () => {
         { index: 1, type: 'CheckpointLoaderSimple' },
         { index: 2, type: 'CLIPTextEncode' },
         { index: 3, type: 'CLIPTextEncode' },
-        { index: 4, type: 'KSampler' }
+        { index: 4, type: 'KSampler' },
       ],
       links,
-      external
+      external,
     }
     return new GroupNodeConfig('group', nodeData)
   }
@@ -129,13 +129,13 @@ describe('GroupNodeConfig.getLinks', () => {
     const config = configFrom([linkWithoutType])
 
     expect(
-      config.getNodeDef({ index: 0, type: 'PrimitiveNode' })?.output
+      config.getNodeDef({ index: 0, type: 'PrimitiveNode' })?.output,
     ).toEqual([null])
   })
 
   test.for([
     { case: 'an object', invalidType: { unexpected: true } },
-    { case: 'a non-string array', invalidType: ['IMAGE', 42] }
+    { case: 'a non-string array', invalidType: ['IMAGE', 42] },
   ])(
     'normalizes an invalid primitive link type given as $case to null',
     ({ invalidType }) => {
@@ -143,9 +143,9 @@ describe('GroupNodeConfig.getLinks', () => {
       const config = configFrom([link])
 
       expect(
-        config.getNodeDef({ index: 0, type: 'PrimitiveNode' })?.output
+        config.getNodeDef({ index: 0, type: 'PrimitiveNode' })?.output,
       ).toEqual([null])
-    }
+    },
   )
 })
 
@@ -158,7 +158,7 @@ describe('findUnconsumedWidgetIndex', () => {
     const outerWidgets = [
       { name: 'text' },
       { name: 'text' },
-      { name: 'denoise' }
+      { name: 'denoise' },
     ]
     const consumed = new Set<number>()
 
@@ -169,7 +169,7 @@ describe('findUnconsumedWidgetIndex', () => {
     const secondMatch = findUnconsumedWidgetIndex(
       outerWidgets,
       'text',
-      consumed
+      consumed,
     )
     expect(secondMatch).toBe(1)
   })
@@ -194,10 +194,10 @@ describe('findUnconsumedWidgetIndex', () => {
     const outerWidgets = [{ name: 'denoise' }, { name: 'filename_prefix' }]
 
     expect(
-      findUnconsumedWidgetIndex(outerWidgets, 'filename_prefix', new Set())
+      findUnconsumedWidgetIndex(outerWidgets, 'filename_prefix', new Set()),
     ).toBe(1)
     expect(
-      findUnconsumedWidgetIndex(outerWidgets, 'denoise', new Set([0]))
+      findUnconsumedWidgetIndex(outerWidgets, 'denoise', new Set([0])),
     ).toBe(-1)
     expect(findUnconsumedWidgetIndex(undefined, 'denoise', new Set())).toBe(-1)
   })
@@ -208,20 +208,20 @@ describe('GroupNodeConfig.processInputSlots', () => {
     const config = new GroupNodeConfig('group', {
       nodes: [{ index: 0, type: 'KSampler' }],
       links: [],
-      external: []
+      external: [],
     })
     const inputMap: Record<string, number> = {}
 
     config.processInputSlots(
       {
         model: ['MODEL', {}],
-        latent_image: ['LATENT', {}]
+        latent_image: ['LATENT', {}],
       },
       { index: 0, type: 'KSampler' },
       ['model', 'latent_image'],
       {},
       inputMap,
-      {}
+      {},
     )
 
     expect(inputMap).toEqual({ model: 0, latent_image: 1 })
@@ -233,7 +233,7 @@ describe('GroupNodeConfig.processInputSlots', () => {
     const config = new GroupNodeConfig('group', {
       nodes: [{ index: 0, type: 'Reroute' }],
       links: [],
-      external: []
+      external: [],
     })
     const inputMap: Record<string, number> = {}
     const link: GroupNodeLink = [null, 0, 0, 0, 0, 'MODEL']
@@ -244,7 +244,7 @@ describe('GroupNodeConfig.processInputSlots', () => {
       ['MODEL'],
       { 0: link },
       inputMap,
-      {}
+      {},
     )
 
     // Recognized as internally linked via the positional fallback, so it's
@@ -258,17 +258,17 @@ describe('GroupNodeConfig.processWidgetInputs', () => {
     const config = new GroupNodeConfig('group', {
       nodes: [{ index: 0, type: 'KSampler' }],
       links: [],
-      external: []
+      external: [],
     })
 
     const { slots, converted } = config.processWidgetInputs(
       {
         sampler_name: [['euler', 'ddim'], { forceInput: true }],
-        steps: ['INT', {}]
+        steps: ['INT', {}],
       },
       { index: 0, type: 'KSampler' },
       ['sampler_name', 'steps'],
-      {}
+      {},
     )
 
     expect(slots).toEqual(['sampler_name'])
@@ -281,7 +281,7 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
     const config = new GroupNodeConfig('group', {
       nodes: [{ index: 0, type: 'KSampler' }],
       links: [],
-      external: []
+      external: [],
     })
     const inputMap: Record<string, number> = {}
 
@@ -291,11 +291,11 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
       new Map([
         [10, 'cfg'],
         [2, 'steps'],
-        [1, 'seed']
+        [1, 'seed'],
       ]),
       {},
       inputMap,
-      {}
+      {},
     )
 
     expect(inputMap).toEqual({ seed: 0, steps: 1, cfg: 2 })
@@ -305,7 +305,7 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
     const config = new GroupNodeConfig('group', {
       nodes: [{ index: 0, type: 'KSampler' }],
       links: [],
-      external: []
+      external: [],
     })
     const inputMap: Record<string, number> = {}
     const link: GroupNodeLink = [null, 0, 0, 0, 0, 'INT']
@@ -319,7 +319,7 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
       new Map([[5, 'b']]),
       { 5: link },
       inputMap,
-      {}
+      {},
     )
 
     // Recognized as internally linked by its real slot index, so it's
@@ -330,14 +330,14 @@ describe('GroupNodeConfig.processConvertedWidgets', () => {
 
 describe('GroupNodeConfig.registerFromWorkflow', () => {
   function groupWithMissingInnerNodes(
-    types: string[] = ['NotInstalledNode']
+    types: string[] = ['NotInstalledNode'],
   ): Record<string, GroupNodeWorkflowData> {
     return fromPartial({
       MyGroup: {
         nodes: types.map((type, index) => ({ index, type })),
         links: [],
-        external: []
-      }
+        external: [],
+      },
     })
   }
 
@@ -347,20 +347,20 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
     await GroupNodeConfig.registerFromWorkflow(
       groupWithMissingInnerNodes(),
       missing,
-      new Map([['MyGroup', [7, 9]]])
+      new Map([['MyGroup', [7, 9]]]),
     )
 
     expect(missing).toStrictEqual([
       expect.objectContaining({
         type: 'workflow>MyGroup',
         nodeId: '7',
-        hint: t('g.missingNodeTypesInGroup', { types: 'NotInstalledNode' })
+        hint: t('g.missingNodeTypesInGroup', { types: 'NotInstalledNode' }),
       }),
       expect.objectContaining({
         type: 'workflow>MyGroup',
         nodeId: '9',
-        hint: t('g.missingNodeTypesInGroup', { types: 'NotInstalledNode' })
-      })
+        hint: t('g.missingNodeTypesInGroup', { types: 'NotInstalledNode' }),
+      }),
     ])
   })
 
@@ -371,10 +371,10 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
       groupWithMissingInnerNodes([
         'NotInstalledNode',
         'AnotherMissingNode',
-        'NotInstalledNode'
+        'NotInstalledNode',
       ]),
       missing,
-      new Map([['MyGroup', [7]]])
+      new Map([['MyGroup', [7]]]),
     )
 
     expect(missing).toStrictEqual([
@@ -382,9 +382,9 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
         type: 'workflow>MyGroup',
         nodeId: '7',
         hint: t('g.missingNodeTypesInGroup', {
-          types: 'NotInstalledNode, AnotherMissingNode'
-        })
-      })
+          types: 'NotInstalledNode, AnotherMissingNode',
+        }),
+      }),
     ])
   })
 
@@ -394,7 +394,7 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
     await GroupNodeConfig.registerFromWorkflow(
       groupWithMissingInnerNodes(),
       missing,
-      new Map()
+      new Map(),
     )
 
     expect(missing).toStrictEqual([])
@@ -409,7 +409,7 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
           static override nodeData = nodeDef
         }
         LiteGraph.registerNodeType(typeName, PreviousGroupNode)
-      }
+      },
     )
 
     await GroupNodeConfig.registerFromWorkflow(
@@ -417,13 +417,13 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
         MyGroup: {
           nodes: [],
           links: [],
-          external: []
-        }
+          external: [],
+        },
       },
-      []
+      [],
     )
     const previousGroupNode = LiteGraph.createNode(groupType)
-    if (!previousGroupNode) throw new Error('group type not registered')
+    assert.exists(previousGroupNode, 'group type not registered')
     expect(GroupNodeHandler.isGroupNode(previousGroupNode)).toBe(true)
     expect(LiteGraph.Nodes.PreviousGroupNode).toBeDefined()
     expect(useNodeDefStore().nodeDefsByName[groupType]).toBeDefined()
@@ -431,14 +431,14 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
     await GroupNodeConfig.registerFromWorkflow(
       groupWithMissingInnerNodes(),
       missing,
-      new Map([['MyGroup', [7]]])
+      new Map([['MyGroup', [7]]]),
     )
 
     expect(LiteGraph.registered_node_types[groupType]).toBeUndefined()
     expect(LiteGraph.Nodes.PreviousGroupNode).toBeUndefined()
     expect(useNodeDefStore().nodeDefsByName[groupType]).toBeUndefined()
     expect(missing).toStrictEqual([
-      expect.objectContaining({ type: groupType, nodeId: '7' })
+      expect.objectContaining({ type: groupType, nodeId: '7' }),
     ])
   })
 
@@ -447,18 +447,18 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
 
     await GroupNodeConfig.registerFromWorkflow(
       groupWithMissingInnerNodes(),
-      missing
+      missing,
     )
 
     expect(missing).toStrictEqual([
       expect.objectContaining({
         type: 'NotInstalledNode',
-        hint: " (In group node 'workflow>MyGroup')"
+        hint: " (In group node 'workflow>MyGroup')",
       }),
-      expect.objectContaining({ type: 'workflow>MyGroup' })
+      expect.objectContaining({ type: 'workflow>MyGroup' }),
     ])
     expect(
-      missing.every((entry) => typeof entry === 'string' || !entry.nodeId)
+      missing.every((entry) => typeof entry === 'string' || !entry.nodeId),
     ).toBe(true)
   })
 })
@@ -466,7 +466,7 @@ describe('GroupNodeConfig.registerFromWorkflow', () => {
 describe('group node extension beforeConfigureGraph', () => {
   it('wires serialized instance positions per group into registerFromWorkflow', async () => {
     const ext = groupNodeExtension
-    if (!ext.beforeConfigureGraph) throw new Error('extension not registered')
+    assert.exists(ext.beforeConfigureGraph, 'extension not registered')
     const spy = vi
       .spyOn(GroupNodeConfig, 'registerFromWorkflow')
       .mockResolvedValue()
@@ -474,8 +474,8 @@ describe('group node extension beforeConfigureGraph', () => {
       MyGroup: fromPartial<GroupNodeWorkflowData>({
         nodes: [{ index: 0, type: 'NotInstalledNode' }],
         links: [],
-        external: []
-      })
+        external: [],
+      }),
     }
     const graphData = fromPartial<
       Parameters<typeof ext.beforeConfigureGraph>[0]
@@ -483,21 +483,21 @@ describe('group node extension beforeConfigureGraph', () => {
       nodes: [
         { id: 7, type: 'workflow>MyGroup' },
         { id: 9, type: 'workflow>MyGroup' },
-        { id: 3, type: 'KSampler' }
+        { id: 3, type: 'KSampler' },
       ],
-      extra: { groupNodes }
+      extra: { groupNodes },
     })
 
     try {
       await ext.beforeConfigureGraph(graphData, [], fromPartial({}), {
         graph: app.rootGraph,
-        workflow: null
+        workflow: null,
       })
 
       expect(spy).toHaveBeenCalledWith(
         groupNodes,
         [],
-        new Map([['MyGroup', [0, 1]]])
+        new Map([['MyGroup', [0, 1]]]),
       )
     } finally {
       spy.mockRestore()
@@ -506,29 +506,28 @@ describe('group node extension beforeConfigureGraph', () => {
 
   it('binds duplicate serialized ids to distinct configured graph ids', async () => {
     const ext = groupNodeExtension
-    if (!ext.beforeConfigureGraph || !ext.afterConfigureGraph) {
-      throw new Error('extension not registered')
-    }
+    assert.exists(ext.beforeConfigureGraph, 'extension not registered')
+    assert.exists(ext.afterConfigureGraph, 'extension not registered')
     const groupNodes = {
       MyGroup: fromPartial<GroupNodeWorkflowData>({
         nodes: [{ index: 0, type: 'NotInstalledNode' }],
         links: [],
-        external: []
-      })
+        external: [],
+      }),
     }
     const graphData = fromPartial<
       Parameters<typeof ext.beforeConfigureGraph>[0]
     >({
       nodes: [
         { id: 7, type: 'workflow>MyGroup' },
-        { id: 7, type: 'workflow>MyGroup' }
+        { id: 7, type: 'workflow>MyGroup' },
       ],
-      extra: { groupNodes }
+      extra: { groupNodes },
     })
     const missingNodeTypes: MissingNodeType[] = []
     vi.mocked(app).rootGraph = fromAny({
       extra: {},
-      nodes: [{ id: 7 }, { id: 8 }]
+      nodes: [{ id: 7 }, { id: 8 }],
     })
 
     try {
@@ -536,23 +535,24 @@ describe('group node extension beforeConfigureGraph', () => {
         graphData,
         missingNodeTypes,
         fromPartial({}),
-        { graph: app.rootGraph, workflow: null }
+        { graph: app.rootGraph, workflow: null },
       )
       await ext.afterConfigureGraph(missingNodeTypes, fromPartial({}), {
         graph: app.rootGraph,
-        workflow: null
+        workflow: null,
       })
 
       expect(missingNodeTypes).toStrictEqual([
         expect.objectContaining({ nodeId: '7', type: 'workflow>MyGroup' }),
-        expect.objectContaining({ nodeId: '8', type: 'workflow>MyGroup' })
+        expect.objectContaining({ nodeId: '8', type: 'workflow>MyGroup' }),
       ])
 
       const store = useMissingNodesErrorStore()
-      store.setMissingNodeTypes(missingNodeTypes)
-      store.removeMissingNodesByNodeId('7')
-      expect(store.missingNodesError?.nodeTypes).toStrictEqual([
-        expect.objectContaining({ nodeId: '8', type: 'workflow>MyGroup' })
+      const rootGraphId = toRootGraphId('5f0c4b1e-9a7d-4e2b-8c3f-1d2e3f4a5b6c')
+      store.setMissingNodeTypes(rootGraphId, missingNodeTypes)
+      store.removeMissingNodesByNodeId(rootGraphId, '7')
+      expect(store.missingNodesErrorFor(rootGraphId)?.nodeTypes).toStrictEqual([
+        expect.objectContaining({ nodeId: '8', type: 'workflow>MyGroup' }),
       ])
     } finally {
       vi.mocked(app).rootGraph = fromAny({ extra: {}, nodes: [] })
@@ -561,9 +561,8 @@ describe('group node extension beforeConfigureGraph', () => {
 
   it('does not reinterpret reports appended by concurrent extensions', async () => {
     const ext = groupNodeExtension
-    if (!ext.beforeConfigureGraph || !ext.afterConfigureGraph) {
-      throw new Error('extension not registered')
-    }
+    assert.exists(ext.beforeConfigureGraph, 'extension not registered')
+    assert.exists(ext.afterConfigureGraph, 'extension not registered')
     const missingNodeTypes: MissingNodeType[] = []
     const unrelatedReport = { type: 'OtherMissingNode', nodeId: '99' }
     const spy = vi
@@ -571,7 +570,7 @@ describe('group node extension beforeConfigureGraph', () => {
       .mockImplementation(async (_groupNodes, groupNodeReports) => {
         groupNodeReports.push({
           type: 'workflow>MyGroup',
-          nodeId: '0'
+          nodeId: '0',
         })
         missingNodeTypes.push(unrelatedReport)
       })
@@ -584,10 +583,10 @@ describe('group node extension beforeConfigureGraph', () => {
           MyGroup: fromPartial<GroupNodeWorkflowData>({
             nodes: [{ index: 0, type: 'NotInstalledNode' }],
             links: [],
-            external: []
-          })
-        }
-      }
+            external: [],
+          }),
+        },
+      },
     })
     vi.mocked(app).rootGraph = fromAny({ extra: {}, nodes: [{ id: 7 }] })
 
@@ -596,19 +595,19 @@ describe('group node extension beforeConfigureGraph', () => {
         graphData,
         missingNodeTypes,
         fromPartial({}),
-        { graph: app.rootGraph, workflow: null }
+        { graph: app.rootGraph, workflow: null },
       )
       await ext.afterConfigureGraph(missingNodeTypes, fromPartial({}), {
         graph: app.rootGraph,
-        workflow: null
+        workflow: null,
       })
 
       expect(missingNodeTypes).toStrictEqual([
         unrelatedReport,
         expect.objectContaining({
           type: 'workflow>MyGroup',
-          nodeId: '7'
-        })
+          nodeId: '7',
+        }),
       ])
     } finally {
       vi.mocked(app).rootGraph = fromAny({ extra: {}, nodes: [] })
@@ -618,7 +617,7 @@ describe('group node extension beforeConfigureGraph', () => {
 
   it('skips stray conversion while configuring and converts afterwards', async () => {
     const ext = groupNodeExtension
-    if (!ext.nodeCreated) throw new Error('extension not registered')
+    assert.exists(ext.nodeCreated, 'extension not registered')
     const convertToNodes = vi.fn(() => ({ refused: false, nodes: [] }))
     const isGroupNode = vi
       .spyOn(GroupNodeHandler, 'isGroupNode')
@@ -650,7 +649,7 @@ describe('group node extension beforeConfigureGraph', () => {
 
 describe('GroupNodeHandler.convertToNodes', () => {
   function nodeDef(
-    def: Partial<ComfyNodeDef> & { name: string }
+    def: Partial<ComfyNodeDef> & { name: string },
   ): ComfyNodeDef {
     return fromPartial<ComfyNodeDef>({
       display_name: def.name,
@@ -661,7 +660,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
       output_name: [],
       output_node: false,
       input: { required: {} },
-      ...def
+      ...def,
     })
   }
 
@@ -675,28 +674,28 @@ describe('GroupNodeHandler.convertToNodes', () => {
         required: {
           width: ['INT', { default: 512 }],
           height: ['INT', { default: 512 }],
-          batch_size: ['INT', { default: 1 }]
-        }
+          batch_size: ['INT', { default: 1 }],
+        },
       },
       output: ['LATENT'],
-      output_name: ['LATENT']
+      output_name: ['LATENT'],
     }),
     CheckpointLoaderSimple: nodeDef({
       name: 'CheckpointLoaderSimple',
       input: { required: { ckpt_name: [['v1-5-pruned-emaonly.ckpt'], {}] } },
       output: ['MODEL', 'CLIP', 'VAE'],
-      output_name: ['MODEL', 'CLIP', 'VAE']
+      output_name: ['MODEL', 'CLIP', 'VAE'],
     }),
     CLIPTextEncode: nodeDef({
       name: 'CLIPTextEncode',
       input: {
         required: {
           text: ['STRING', { multiline: true }],
-          clip: ['CLIP', {}]
-        }
+          clip: ['CLIP', {}],
+        },
       },
       output: ['CONDITIONING'],
-      output_name: ['CONDITIONING']
+      output_name: ['CONDITIONING'],
     }),
     KSampler: nodeDef({
       name: 'KSampler',
@@ -711,29 +710,29 @@ describe('GroupNodeHandler.convertToNodes', () => {
           positive: ['CONDITIONING', {}],
           negative: ['CONDITIONING', {}],
           latent_image: ['LATENT', {}],
-          denoise: ['FLOAT', { default: 1.0 }]
-        }
+          denoise: ['FLOAT', { default: 1.0 }],
+        },
       },
       output: ['LATENT'],
-      output_name: ['LATENT']
+      output_name: ['LATENT'],
     }),
     VAEDecode: nodeDef({
       name: 'VAEDecode',
       input: {
-        required: { samples: ['LATENT', {}], vae: ['VAE', {}] }
+        required: { samples: ['LATENT', {}], vae: ['VAE', {}] },
       },
       output: ['IMAGE'],
-      output_name: ['IMAGE']
+      output_name: ['IMAGE'],
     }),
     SaveImage: nodeDef({
       name: 'SaveImage',
       input: {
         required: {
           images: ['IMAGE', {}],
-          filename_prefix: ['STRING', { default: 'ComfyUI' }]
-        }
-      }
-    })
+          filename_prefix: ['STRING', { default: 'ComfyUI' }],
+        },
+      },
+    }),
   }
 
   async function registerRealNodeDefs() {
@@ -756,14 +755,14 @@ describe('GroupNodeHandler.convertToNodes', () => {
           'browser_tests',
           'assets',
           'groupnodes',
-          'group_node_v1.3.3.json'
+          'group_node_v1.3.3.json',
         ),
-        'utf-8'
-      )
+        'utf-8',
+      ),
     )
     await new GroupNodeConfig(
       'group_node',
-      fixture.extra.groupNodes.group_node
+      fixture.extra.groupNodes.group_node,
     ).registerType()
     const addGroupNode = (graph: LGraph) => {
       const node = LiteGraph.createNode(fixture.nodes[0].type)
@@ -776,20 +775,23 @@ describe('GroupNodeHandler.convertToNodes', () => {
     const visibleGroupNode = addGroupNode(app.rootGraph)
     const background = new LGraph()
     background.events.addEventListener('subgraph-created', (e) =>
-      useSubgraphService().registerNewSubgraph(e.detail.subgraph, e.detail.data)
+      useSubgraphService().registerNewSubgraph(
+        e.detail.subgraph,
+        e.detail.data,
+      ),
     )
     addGroupNode(background)
 
     await groupNodeExtension.afterConfigureGraph?.([], app, {
       graph: background,
-      workflow: null
+      workflow: null,
     })
 
     expect(app.rootGraph.nodes).toHaveLength(1)
     expect(app.rootGraph.nodes[0]).toBe(visibleGroupNode)
     expect(app.rootGraph.extra.groupNodes).toBe(fixture.extra.groupNodes)
     expect(background.nodes.map((node) => node.isSubgraphNode())).toEqual([
-      true
+      true,
     ])
     expect(background.extra.groupNodes).toBeUndefined()
   })
@@ -810,10 +812,10 @@ describe('GroupNodeHandler.convertToNodes', () => {
           'browser_tests',
           'assets',
           'groupnodes',
-          'group_node_v1.3.3.json'
+          'group_node_v1.3.3.json',
         ),
-        'utf-8'
-      )
+        'utf-8',
+      ),
     )
     const groupNodeData: GroupNodeWorkflowData =
       fixture.extra.groupNodes.group_node
@@ -823,7 +825,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
 
     const outerNodeInfo = fixture.nodes[0]
     const outerNode = LiteGraph.createNode(outerNodeInfo.type)
-    if (!outerNode) throw new Error('Failed to create outer group node')
+    assert.exists(outerNode, 'Failed to create outer group node')
     outerNode.configure(outerNodeInfo)
     app.rootGraph.add(outerNode)
 
@@ -850,7 +852,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
     setOuterWidget('filename_prefix', 'edited_prefix')
 
     const handler = GroupNodeHandler.getHandler(outerNode)
-    if (!handler) throw new Error('No GroupNodeHandler for outer node')
+    assert.exists(handler, 'No GroupNodeHandler for outer node')
 
     const result = handler.convertToNodes()
     assert(!result.refused)
@@ -862,10 +864,10 @@ describe('GroupNodeHandler.convertToNodes', () => {
     const saveImage = innerNodes.find((n) => n.comfyClass === 'SaveImage')
 
     expect(innerNodes[2]?.widgets?.find((w) => w.name === 'text')?.value).toBe(
-      'edited_positive_prompt'
+      'edited_positive_prompt',
     )
     expect(innerNodes[3]?.widgets?.find((w) => w.name === 'text')?.value).toBe(
-      'edited_negative_prompt'
+      'edited_negative_prompt',
     )
 
     expect(widgetValues(ksampler)).toMatchObject({
@@ -874,17 +876,17 @@ describe('GroupNodeHandler.convertToNodes', () => {
       cfg: 4.5,
       sampler_name: 'dpmpp_2m',
       scheduler: 'karras',
-      denoise: 0.42
+      denoise: 0.42,
     })
     expect(widgetValues(saveImage)).toMatchObject({
-      filename_prefix: 'edited_prefix'
+      filename_prefix: 'edited_prefix',
     })
   })
 
   it('refuses to unpack a group whose later member has a subgraph type absent from the receiving graph, leaving the group and its valid prefix untouched', () => {
     const definitionGraph = new LGraph()
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const ownedSubgraph = definitionGraph.createSubgraph(definition)
     useSubgraphService().registerNewSubgraph(ownedSubgraph, definition)
@@ -918,7 +920,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
 
     const groupData = new GroupNodeConfig('multiMember', {
       nodes: [{ type: validType }, { type: definition.id }],
-      links: []
+      links: [],
     })
     const handler = new GroupNodeHandler(outerNode, groupData)
 
@@ -928,11 +930,11 @@ describe('GroupNodeHandler.convertToNodes', () => {
     expect(receivingGraph.nodes).toEqual([
       outerNode,
       upstreamNode,
-      downstreamNode
+      downstreamNode,
     ])
     expect(outerNode.getInputLink(0)?.origin_id).toBe(upstreamNode.id)
     expect(outerNode.outputs[0].links).toEqual([
-      downstreamNode.getInputLink(0)?.id
+      downstreamNode.getInputLink(0)?.id,
     ])
     expect(outerNode.widgets?.[0]?.value).toBe('retained value')
     expect(reportError).toHaveBeenCalledWith(
@@ -941,16 +943,16 @@ describe('GroupNodeHandler.convertToNodes', () => {
         errorType: 'failure_creating_subgraph_node_target_missing',
         context: {
           subgraphId: definition.id,
-          rootGraphId: receivingGraph.rootGraph.id
-        }
-      })
+          rootGraphId: receivingGraph.rootGraph.id,
+        },
+      }),
     )
   })
 
   it('does not refuse a member registered under an alias of a type the receiving graph owns', () => {
     const receivingGraph = createTestRootGraph()
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const ownedSubgraph = receivingGraph.createSubgraph(definition)
     useSubgraphService().registerNewSubgraph(ownedSubgraph, definition)
@@ -967,7 +969,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
 
     const groupData = new GroupNodeConfig('aliasedMember', {
       nodes: [makeNode(aliasType)],
-      links: []
+      links: [],
     })
     const handler = new GroupNodeHandler(outerNode, groupData)
 
@@ -985,7 +987,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
   it('stops updating an abandoned subgraph prefix when a later member fails', () => {
     const graph = createTestRootGraph()
     const definitionData = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const definition = graph.createSubgraph(definitionData)
     useSubgraphService().registerNewSubgraph(definition, definitionData)
@@ -1001,8 +1003,8 @@ describe('GroupNodeHandler.convertToNodes', () => {
         outputs: [],
         flags: {},
         order: 0,
-        mode: 0
-      })
+        mode: 0,
+      }),
     )
     const Registered = LiteGraph.registered_node_types[definition.id]
     assert.exists(Registered)
@@ -1015,7 +1017,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
     }
     LiteGraph.registerNodeType(definition.id, CapturingSubgraphNode)
     const sibling = LiteGraph.createNode(definition.id, undefined, {
-      targetGraph: graph
+      targetGraph: graph,
     })
     assert.exists(sibling)
     graph.add(sibling)
@@ -1034,14 +1036,14 @@ describe('GroupNodeHandler.convertToNodes', () => {
       group,
       new GroupNodeConfig('abandonedPrefix', {
         nodes: [makeNode(definition.id), makeNode(throwingType)],
-        links: []
-      })
+        links: [],
+      }),
     )
 
     expect(handler.convertToNodes()).toMatchObject({
       refused: true,
       memberType: throwingType,
-      interference: { phase: 'construction', cleanupErrors: [] }
+      interference: { phase: 'construction', cleanupErrors: [] },
     })
     const abandoned = constructed.at(-1)
     assert.exists(abandoned)
@@ -1061,10 +1063,10 @@ describe('GroupNodeHandler.convertToNodes', () => {
           'browser_tests',
           'assets',
           'groupnodes',
-          'group_node_v1.3.3.json'
+          'group_node_v1.3.3.json',
         ),
-        'utf-8'
-      )
+        'utf-8',
+      ),
     )
     const convertibleData: GroupNodeWorkflowData =
       fixture.extra.groupNodes.group_node
@@ -1073,7 +1075,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
 
     const definitionGraph = new LGraph()
     const foreign = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const foreignSubgraph = definitionGraph.createSubgraph(foreign)
     useSubgraphService().registerNewSubgraph(foreignSubgraph, foreign)
@@ -1083,33 +1085,36 @@ describe('GroupNodeHandler.convertToNodes', () => {
 
     await new GroupNodeConfig(
       'convertible_group',
-      convertibleData
+      convertibleData,
     ).registerType()
     await new GroupNodeConfig('nested_group', nestedData).registerType()
     await new GroupNodeConfig('refused_group', refusedData).registerType()
 
     const graph = new LGraph()
     graph.events.addEventListener('subgraph-created', (e) =>
-      useSubgraphService().registerNewSubgraph(e.detail.subgraph, e.detail.data)
+      useSubgraphService().registerNewSubgraph(
+        e.detail.subgraph,
+        e.detail.data,
+      ),
     )
     for (const name of ['convertible_group', 'refused_group']) {
       const node = LiteGraph.createNode(`workflow>${name}`)
       assert(node)
       node.configure({
         ...structuredClone(fixture.nodes[0]),
-        type: `workflow>${name}`
+        type: `workflow>${name}`,
       })
       graph.add(node)
     }
     graph.extra.groupNodes = {
       convertible_group: convertibleData,
       nested_group: nestedData,
-      refused_group: refusedData
+      refused_group: refusedData,
     }
 
     await groupNodeExtension.afterConfigureGraph?.([], app, {
       graph,
-      workflow: null
+      workflow: null,
     })
 
     expect(graph.nodes.filter((n) => n.isSubgraphNode())).toHaveLength(1)
@@ -1117,7 +1122,7 @@ describe('GroupNodeHandler.convertToNodes', () => {
     expect(remaining.map((n) => n.type)).toEqual(['workflow>refused_group'])
     expect(graph.serialize().extra?.groupNodes).toEqual({
       nested_group: nestedData,
-      refused_group: refusedData
+      refused_group: refusedData,
     })
   })
 })
@@ -1130,21 +1135,21 @@ describe('legacy group lifecycle ownership', () => {
       group,
       new GroupNodeConfig('lifecycle', {
         nodes: types.map(makeNode),
-        links: []
-      })
+        links: [],
+      }),
     )
     return { group, handler }
   }
 
   it.for([
     { hook: 'onConfigure', order: [1, 0], phase: 'configure' },
-    { hook: 'onAdded', order: [0, 1], phase: 'attach' }
+    { hook: 'onAdded', order: [0, 1], phase: 'attach' },
   ] as const)(
     'retains the original when $hook invalidates another member',
     ({ hook, order, phase }) => {
       const graph = new LGraph()
       const definition = createTestSubgraph({
-        id: crypto.randomUUID()
+        id: crypto.randomUUID(),
       }).asSerialisable()
       const owned = graph.createSubgraph(definition)
       useSubgraphService().registerNewSubgraph(owned, definition)
@@ -1159,29 +1164,29 @@ describe('legacy group lifecycle ownership', () => {
       const types = [definition.id, type]
       const { group, handler } = groupWithMembers(
         graph,
-        order.map((index) => types[index])
+        order.map((index) => types[index]),
       )
 
       const result = handler.convertToNodes()
 
       expect(result).toMatchObject({
         refused: true,
-        interference: { phase }
+        interference: { phase },
       })
       expect(graph.nodes).toEqual([group])
       expect(graph.subgraphs.get(definition.id)).not.toBe(owned)
-    }
+    },
   )
 
   it('does not attach a draft released by normal last-host removal', () => {
     const graph = new LGraph()
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const owned = graph.createSubgraph(definition)
     useSubgraphService().registerNewSubgraph(owned, definition)
     const liveHost = LiteGraph.createNode(definition.id, undefined, {
-      targetGraph: graph
+      targetGraph: graph,
     })
     assert(liveHost)
     graph.add(liveHost)
@@ -1199,7 +1204,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'configure' }
+      interference: { phase: 'configure' },
     })
     expect(graph.nodes).toEqual([group])
     expect(graph.subgraphs.has(definition.id)).toBe(false)
@@ -1218,7 +1223,7 @@ describe('legacy group lifecycle ownership', () => {
     const graph = new LGraph()
     const { group, handler } = groupWithMembers(graph, [
       'test/group-valid-prefix',
-      'test/group-throwing-suffix'
+      'test/group-throwing-suffix',
     ])
     group.addInput('in', '*')
     const upstream = new LGraphNode('Upstream')
@@ -1235,8 +1240,8 @@ describe('legacy group lifecycle ownership', () => {
       interference: {
         phase: 'construction',
         cause: new Error('later construction failed'),
-        cleanupErrors: []
-      }
+        cleanupErrors: [],
+      },
     })
     expect(graph.serialize()).toEqual(before)
   })
@@ -1252,7 +1257,7 @@ describe('legacy group lifecycle ownership', () => {
       const replaceRegistration = () =>
         LiteGraph.registerNodeType(
           'test/group-replaced-constructor',
-          ReplacementMember
+          ReplacementMember,
         )
       class ReplacingMember extends LGraphNode {
         constructor() {
@@ -1266,16 +1271,16 @@ describe('legacy group lifecycle ownership', () => {
       }
       LiteGraph.registerNodeType(
         'test/group-replaced-constructor',
-        OriginalMember
+        OriginalMember,
       )
       LiteGraph.registerNodeType(
         'test/group-replacing-constructor',
-        ReplacingMember
+        ReplacingMember,
       )
       const graph = new LGraph()
       const { group, handler } = groupWithMembers(graph, [
         'test/group-replaced-constructor',
-        'test/group-replacing-constructor'
+        'test/group-replacing-constructor',
       ])
       const before = graph.serialize()
 
@@ -1283,7 +1288,7 @@ describe('legacy group lifecycle ownership', () => {
 
       expect(result).toMatchObject({
         refused: true,
-        interference: { phase, cleanupErrors: [] }
+        interference: { phase, cleanupErrors: [] },
       })
       expect(graph.nodes).toEqual([group])
       if (phase === 'construction') {
@@ -1292,7 +1297,7 @@ describe('legacy group lifecycle ownership', () => {
       } else {
         expect(removed).toHaveBeenCalledOnce()
       }
-    }
+    },
   )
 
   it.for(['configure', 'attach'] as const)(
@@ -1300,7 +1305,7 @@ describe('legacy group lifecycle ownership', () => {
     (phase) => {
       const graph = new LGraph()
       const definition = createTestSubgraph({
-        id: crypto.randomUUID()
+        id: crypto.randomUUID(),
       }).asSerialisable()
       const owned = graph.createSubgraph(definition)
       useSubgraphService().registerNewSubgraph(owned, definition)
@@ -1317,24 +1322,24 @@ describe('legacy group lifecycle ownership', () => {
       LiteGraph.registerNodeType('test/group-throwing-add', ThrowingMember)
       const { group, handler } = groupWithMembers(graph, [
         definition.id,
-        'test/group-throwing-add'
+        'test/group-throwing-add',
       ])
 
       const result = handler.convertToNodes()
 
       expect(result).toMatchObject({
         refused: true,
-        interference: { phase, cause, cleanupErrors: [] }
+        interference: { phase, cause, cleanupErrors: [] },
       })
       expect(graph.nodes).toEqual([group])
       expect(graph.subgraphs.get(definition.id)).toBe(owned)
-    }
+    },
   )
 
   it('detects invalidation during original removal instead of reporting success', () => {
     const graph = new LGraph()
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const owned = graph.createSubgraph(definition)
     useSubgraphService().registerNewSubgraph(owned, definition)
@@ -1345,7 +1350,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'remove' }
+      interference: { phase: 'remove' },
     })
     expect(graph.nodes).toEqual([])
   })
@@ -1353,7 +1358,7 @@ describe('legacy group lifecycle ownership', () => {
   it('retains the group when copying a live widget invalidates a member', () => {
     const graph = new LGraph()
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const owned = graph.createSubgraph(definition)
     useSubgraphService().registerNewSubgraph(owned, definition)
@@ -1363,14 +1368,14 @@ describe('legacy group lifecycle ownership', () => {
         const widget = this.addWidget('text', 'label', 'inner', () => {})
         Object.defineProperty(widget, 'value', {
           get: () => 'inner',
-          set: () => graph.releaseSubgraphs([owned])
+          set: () => graph.releaseSubgraphs([owned]),
         })
       }
     }
     LiteGraph.registerNodeType('test/group-widget-interference', WidgetMember)
     const { group, handler } = groupWithMembers(graph, [
       'test/group-widget-interference',
-      definition.id
+      definition.id,
     ])
     group.addWidget('text', 'label', 'edited outer value', () => {})
     handler.groupData.oldToNewWidgetMap[0] = { label: 'label' }
@@ -1379,7 +1384,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'widgets' }
+      interference: { phase: 'widgets' },
     })
     expect(graph.nodes).toEqual([group])
   })
@@ -1387,7 +1392,7 @@ describe('legacy group lifecycle ownership', () => {
   it('retains the group when an internal connection invalidates a member', () => {
     const graph = new LGraph()
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const owned = graph.createSubgraph(definition)
     useSubgraphService().registerNewSubgraph(owned, definition)
@@ -1412,7 +1417,7 @@ describe('legacy group lifecycle ownership', () => {
     const { group, handler } = groupWithMembers(graph, [
       definition.id,
       'test/group-link-source',
-      'test/group-link-sink'
+      'test/group-link-sink',
     ])
     handler.groupData.nodeData.links = [[1, 0, 2, 0, 0]]
 
@@ -1420,7 +1425,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'links' }
+      interference: { phase: 'links' },
     })
     expect(graph.nodes).toEqual([group])
     expect(graph.links.size).toBe(0)
@@ -1449,14 +1454,14 @@ describe('legacy group lifecycle ownership', () => {
     LiteGraph.registerNodeType('test/group-replacing-member', ReplacingMember)
     const { group, handler } = groupWithMembers(graph, [
       'test/group-first-member',
-      'test/group-replacing-member'
+      'test/group-replacing-member',
     ])
 
     const result = handler.convertToNodes()
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'attach', cleanupErrors: [] }
+      interference: { phase: 'attach', cleanupErrors: [] },
     })
     expect(graph.nodes).toEqual([group, replacement])
     expect(graph.getNodeById(replacement.id)).toBe(replacement)
@@ -1466,7 +1471,7 @@ describe('legacy group lifecycle ownership', () => {
     function groupWithTwoOutputs() {
       const graph = createTestRootGraph()
       const definitionData = createTestSubgraph({
-        id: crypto.randomUUID()
+        id: crypto.randomUUID(),
       }).asSerialisable()
       const definition = graph.createSubgraph(definitionData)
       useSubgraphService().registerNewSubgraph(definition, definitionData)
@@ -1480,7 +1485,7 @@ describe('legacy group lifecycle ownership', () => {
       const { group, handler } = groupWithMembers(graph, [
         definition.id,
         'test/group-output-source',
-        'test/group-output-source'
+        'test/group-output-source',
       ])
       const targets = ['First target', 'Second target'].map((title, index) => {
         const target = new LGraphNode(title)
@@ -1491,9 +1496,9 @@ describe('legacy group lifecycle ownership', () => {
         handler.groupData.newToOldOutputMap[index] = {
           node: {
             ...handler.groupData.nodeData.nodes[index + 1],
-            index: index + 1
+            index: index + 1,
           },
-          slot: 0
+          slot: 0,
         }
         return target
       })
@@ -1543,7 +1548,7 @@ describe('legacy group lifecycle ownership', () => {
 
       expect(result).toMatchObject({
         refused: true,
-        interference: { cleanupErrors: [callbackError] }
+        interference: { cleanupErrors: [callbackError] },
       })
       expect(first.getInputLink(0)?.origin_id).toBe(group.id)
     })
@@ -1553,7 +1558,7 @@ describe('legacy group lifecycle ownership', () => {
     const graph = createTestRootGraph()
     const definitionData = createTestSubgraph({
       id: crypto.randomUUID(),
-      outputs: [{ name: 'result', type: 'MASK' }]
+      outputs: [{ name: 'result', type: 'MASK' }],
     }).asSerialisable()
     const definition = graph.createSubgraph(definitionData)
     useSubgraphService().registerNewSubgraph(definition, definitionData)
@@ -1565,7 +1570,7 @@ describe('legacy group lifecycle ownership', () => {
     group.connect(0, target, 0)
     handler.groupData.newToOldOutputMap[0] = {
       node: handler.groupData.nodeData.nodes[0],
-      slot: 0
+      slot: 0,
     }
     target.onConnectionsChange = () => graph.releaseSubgraphs([definition])
 
@@ -1573,7 +1578,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'reconnect', cleanupErrors: [] }
+      interference: { phase: 'reconnect', cleanupErrors: [] },
     })
     expect(graph.nodes).toEqual([group, target])
     expect(target.getInputLink(0)?.origin_id).toBe(group.id)
@@ -1583,7 +1588,7 @@ describe('legacy group lifecycle ownership', () => {
     const graph = createTestRootGraph()
     const definitionData = createTestSubgraph({
       id: crypto.randomUUID(),
-      outputs: [{ name: 'result', type: 'MASK' }]
+      outputs: [{ name: 'result', type: 'MASK' }],
     }).asSerialisable()
     const definition = graph.createSubgraph(definitionData)
     useSubgraphService().registerNewSubgraph(definition, definitionData)
@@ -1595,7 +1600,7 @@ describe('legacy group lifecycle ownership', () => {
     group.connect(0, target, 0)
     handler.groupData.newToOldOutputMap[0] = {
       node: handler.groupData.nodeData.nodes[0],
-      slot: 0
+      slot: 0,
     }
     const callbackError = new Error('replacement callback failed')
     target.onConnectionsChange = (_side, _slot, connected, link) => {
@@ -1606,7 +1611,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'reconnect', cause: callbackError }
+      interference: { phase: 'reconnect', cause: callbackError },
     })
     expect(graph.nodes).toEqual([group, target])
     expect(target.getInputLink(0)?.origin_id).toBe(group.id)
@@ -1616,7 +1621,7 @@ describe('legacy group lifecycle ownership', () => {
     const graph = createTestRootGraph()
     const definitionData = createTestSubgraph({
       id: crypto.randomUUID(),
-      outputs: [{ name: 'result', type: 'MASK' }]
+      outputs: [{ name: 'result', type: 'MASK' }],
     }).asSerialisable()
     const definition = graph.createSubgraph(definitionData)
     useSubgraphService().registerNewSubgraph(definition, definitionData)
@@ -1628,7 +1633,7 @@ describe('legacy group lifecycle ownership', () => {
     group.connect(0, target, 0)
     handler.groupData.newToOldOutputMap[0] = {
       node: handler.groupData.nodeData.nodes[0],
-      slot: 0
+      slot: 0,
     }
     const callbackError = new Error('replacement callback failed')
     target.onConnectionsChange = (_side, _slot, connected, link) => {
@@ -1641,7 +1646,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'reconnect', cause: callbackError }
+      interference: { phase: 'reconnect', cause: callbackError },
     })
     expect(graph.nodes).toEqual([group])
   })
@@ -1650,10 +1655,10 @@ describe('legacy group lifecycle ownership', () => {
     const graph = createTestRootGraph()
     const sourceData = createTestSubgraph({
       id: crypto.randomUUID(),
-      outputs: [{ name: 'result', type: 'MASK' }]
+      outputs: [{ name: 'result', type: 'MASK' }],
     }).asSerialisable()
     const requiredData = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const source = graph.createSubgraph(sourceData)
     const required = graph.createSubgraph(requiredData)
@@ -1667,7 +1672,7 @@ describe('legacy group lifecycle ownership', () => {
     group.connect(0, target, 0)
     handler.groupData.newToOldOutputMap[0] = {
       node: handler.groupData.nodeData.nodes[0],
-      slot: 0
+      slot: 0,
     }
     target.onConnectionsChange = (_side, _slot, connected, link) => {
       if (!connected || link?.origin_id === group.id) return
@@ -1679,7 +1684,7 @@ describe('legacy group lifecycle ownership', () => {
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'reconnect', cleanupErrors: [] }
+      interference: { phase: 'reconnect', cleanupErrors: [] },
     })
     expect(graph.nodes).toEqual([group, target])
     expect(target.getInputLink(0)).toBeNull()
@@ -1688,7 +1693,7 @@ describe('legacy group lifecycle ownership', () => {
   it('does not remove an unrelated node replacing the original during configuration', () => {
     const graph = new LGraph()
     const { group, handler } = groupWithMembers(graph, [
-      'test/group-original-replacement'
+      'test/group-original-replacement',
     ])
     const replacement = new LGraphNode('Replacement')
     class ReplacingMember extends LGraphNode {
@@ -1700,14 +1705,14 @@ describe('legacy group lifecycle ownership', () => {
     }
     LiteGraph.registerNodeType(
       'test/group-original-replacement',
-      ReplacingMember
+      ReplacingMember,
     )
 
     const result = handler.convertToNodes()
 
     expect(result).toMatchObject({
       refused: true,
-      interference: { phase: 'configure' }
+      interference: { phase: 'configure' },
     })
     expect(graph.nodes).toEqual([replacement])
   })
@@ -1719,23 +1724,23 @@ describe('convertLoadedGroupNodes via groupNodeExtension.afterConfigureGraph', (
     graph.events.addEventListener('subgraph-created', (event) =>
       useSubgraphService().registerNewSubgraph(
         event.detail.subgraph,
-        event.detail.data
-      )
+        event.detail.data,
+      ),
     )
     const definition = createTestSubgraph({
-      id: crypto.randomUUID()
+      id: crypto.randomUUID(),
     }).asSerialisable()
     const owned = graph.createSubgraph(definition)
     const group = new LGraphNode('Migrating group')
     graph.add(group)
     const config = new GroupNodeConfig('migrationInterference', {
       nodes: [makeNode(definition.id)],
-      links: []
+      links: [],
     })
     graph.extra.groupNodes = { migrationInterference: config.nodeData }
     const handler = new GroupNodeHandler(group, config)
     vi.spyOn(GroupNodeHandler, 'isGroupNode').mockImplementation(
-      (node) => node === group
+      (node) => node === group,
     )
     vi.spyOn(GroupNodeHandler, 'getHandler').mockReturnValue(handler)
     const callbackOwned = new LGraphNode('Callback-owned member')
@@ -1746,30 +1751,30 @@ describe('convertLoadedGroupNodes via groupNodeExtension.afterConfigureGraph', (
 
     await groupNodeExtension.afterConfigureGraph?.([], app, {
       graph,
-      workflow: null
+      workflow: null,
     })
 
     expect(graph.nodes).toEqual([])
     expect(callbackOwned.graph?.getNodeById(callbackOwned.id)).toBe(
-      callbackOwned
+      callbackOwned,
     )
     expect(graph.extra.groupNodes).toEqual({
-      migrationInterference: config.nodeData
+      migrationInterference: config.nodeData,
     })
     expect(reportError).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ errorType: 'failure_migrating_legacy_group' })
+      expect.objectContaining({ errorType: 'failure_migrating_legacy_group' }),
     )
   })
 
   it('leaves a refused group node in place instead of removing it', async () => {
     const convertToNodes = vi.fn(() => ({
       refused: true,
-      memberType: 'some/subgraphId'
+      memberType: 'some/subgraphId',
     }))
     vi.spyOn(GroupNodeHandler, 'isGroupNode').mockReturnValue(true)
     vi.spyOn(GroupNodeHandler, 'getHandler').mockReturnValue(
-      fromPartial({ convertToNodes })
+      fromPartial({ convertToNodes }),
     )
 
     const graph = new LGraph()
@@ -1783,14 +1788,14 @@ describe('convertLoadedGroupNodes via groupNodeExtension.afterConfigureGraph', (
       fromPartial({}),
       {
         graph,
-        workflow: null
-      }
+        workflow: null,
+      },
     )
 
     expect(removeSpy).not.toHaveBeenCalled()
     expect(graph.nodes).toEqual([groupNode])
     expect(missingNodeTypes).toEqual([
-      { type: 'some/subgraphId', nodeId: String(groupNode.id) }
+      { type: 'some/subgraphId', nodeId: String(groupNode.id) },
     ])
   })
 
@@ -1800,7 +1805,7 @@ describe('convertLoadedGroupNodes via groupNodeExtension.afterConfigureGraph', (
     })
     vi.spyOn(GroupNodeHandler, 'isGroupNode').mockReturnValue(true)
     vi.spyOn(GroupNodeHandler, 'getHandler').mockReturnValue(
-      fromPartial({ convertToNodes })
+      fromPartial({ convertToNodes }),
     )
 
     const graph = new LGraph()
@@ -1809,7 +1814,7 @@ describe('convertLoadedGroupNodes via groupNodeExtension.afterConfigureGraph', (
 
     await groupNodeExtension.afterConfigureGraph?.([], fromPartial({}), {
       graph,
-      workflow: null
+      workflow: null,
     })
 
     expect(graph.nodes).toEqual([groupNode])

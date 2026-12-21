@@ -10,13 +10,13 @@ describe('SettingHelp', () => {
     const user = userEvent.setup()
     renderWithTooltipProvider(SettingHelp, {
       props: { text: 'How sharp the brush edge is.' },
-      slots: { default: 'Hardness' }
+      slots: { default: 'Hardness' },
     })
 
     await user.hover(screen.getByText('Hardness'))
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'How sharp the brush edge is.'
+      'How sharp the brush edge is.',
     )
   })
 })

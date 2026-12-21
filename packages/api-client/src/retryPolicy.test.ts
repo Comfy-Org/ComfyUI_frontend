@@ -9,7 +9,7 @@ import {
   parseRetryAfterMs,
   signInRefusalDelayMs,
   sleep,
-  withSignInRefusalRetry
+  withSignInRefusalRetry,
 } from './retryPolicy'
 
 const NOW = Date.parse('2026-10-18T12:00:00Z')
@@ -20,7 +20,7 @@ describe('parseRetryAfterMs', () => {
     ['zero seconds', '0', 0],
     ['padded delta-seconds', ' 7 ', 7_000],
     ['an HTTP-date in the future', 'Sun, 18 Oct 2026 12:00:30 GMT', 30_000],
-    ['an HTTP-date in the past', 'Sun, 18 Oct 2026 11:59:00 GMT', 0]
+    ['an HTTP-date in the past', 'Sun, 18 Oct 2026 11:59:00 GMT', 0],
   ])('reads %s', ([_name, header, expected]) => {
     expect(parseRetryAfterMs(header, NOW)).toBe(expected)
   })
@@ -31,7 +31,7 @@ describe('parseRetryAfterMs', () => {
     ['empty', ''],
     ['garbage', 'soon'],
     ['negative', '-5'],
-    ['fractional', '1.5']
+    ['fractional', '1.5'],
   ])('ignores a header that is %s', ([_name, header]) => {
     expect(parseRetryAfterMs(header, NOW)).toBeUndefined()
   })
@@ -39,7 +39,7 @@ describe('parseRetryAfterMs', () => {
 
 describe('nextRetry delay', () => {
   const scheduledDelayMs = (
-    overrides: Partial<Parameters<typeof nextRetry>[0]> = {}
+    overrides: Partial<Parameters<typeof nextRetry>[0]> = {},
   ) => {
     const decision = nextRetry({
       method: 'GET',
@@ -48,7 +48,7 @@ describe('nextRetry delay', () => {
       attempt: 1,
       random: () => 1,
       now: () => NOW,
-      ...overrides
+      ...overrides,
     })
     return decision.retry ? decision.delayMs : undefined
   }
@@ -61,7 +61,7 @@ describe('nextRetry delay', () => {
     'does not retry status %i',
     (status) => {
       expect(scheduledDelayMs({ status })).toBeUndefined()
-    }
+    },
   )
 
   it.for(['GET', 'get', 'HEAD', 'OPTIONS'])('retries %s', (method) => {
@@ -72,13 +72,13 @@ describe('nextRetry delay', () => {
     'does not retry %s by default',
     (method) => {
       expect(scheduledDelayMs({ method })).toBeUndefined()
-    }
+    },
   )
 
   it('retries a non-idempotent method when the policy opts in', () => {
     const policy: RetryPolicy = {
       ...DEFAULT_RETRY_POLICY,
-      retryNonIdempotent: true
+      retryNonIdempotent: true,
     }
     expect(scheduledDelayMs({ method: 'POST', policy })).toBeDefined()
   })
@@ -95,10 +95,10 @@ describe('nextRetry delay', () => {
       baseDelayMs: 100,
       maxDelayMs: 500,
       retryNonIdempotent: false,
-      retrySignInRefusal: false
+      retrySignInRefusal: false,
     }
     const delays = [1, 2, 3, 4, 5].map((attempt) =>
-      scheduledDelayMs({ attempt, policy, random: () => 1 })
+      scheduledDelayMs({ attempt, policy, random: () => 1 }),
     )
     expect(delays).toEqual([100, 200, 400, 500, 500])
   })
@@ -110,27 +110,27 @@ describe('nextRetry delay', () => {
       const backoff = DEFAULT_RETRY_POLICY.baseDelayMs * 2
       expect(delay).toBeGreaterThanOrEqual(backoff / 2)
       expect(delay).toBeLessThanOrEqual(backoff)
-    }
+    },
   )
 
   it.for([
     [0, 4_000],
-    [1, 4_250]
+    [1, 4_250],
   ])(
     'adds jitter on top of Retry-After, never below it (random=%f)',
     ([random, expected]) => {
       expect(
-        scheduledDelayMs({ readRetryAfter: () => '4', random: () => random })
+        scheduledDelayMs({ readRetryAfter: () => '4', random: () => random }),
       ).toBe(expected)
-    }
+    },
   )
 
   it('reads an HTTP-date Retry-After against the clock', () => {
     expect(
       scheduledDelayMs({
         readRetryAfter: () => 'Sun, 18 Oct 2026 12:00:03 GMT',
-        random: () => 0
-      })
+        random: () => 0,
+      }),
     ).toBe(3_000)
   })
 
@@ -142,7 +142,7 @@ describe('nextRetry delay', () => {
   it('accepts Retry-After exactly at the cap', () => {
     const atCap = String(DEFAULT_RETRY_POLICY.maxDelayMs / 1000)
     expect(scheduledDelayMs({ readRetryAfter: () => atCap })).toBe(
-      DEFAULT_RETRY_POLICY.maxDelayMs
+      DEFAULT_RETRY_POLICY.maxDelayMs,
     )
   })
 
@@ -200,7 +200,7 @@ describe('nextRetry', () => {
       attempt: 1,
       random: () => 1,
       now: () => NOW,
-      ...overrides
+      ...overrides,
     })
 
   it.for<[string, Partial<Parameters<typeof nextRetry>[0]>, string]>([
@@ -211,8 +211,8 @@ describe('nextRetry', () => {
     [
       'a Retry-After past the cap',
       { readRetryAfter: () => '30' },
-      'retry_after_too_long'
-    ]
+      'retry_after_too_long',
+    ],
   ])('stops on %s and says why', ([_name, overrides, reason]) => {
     expect(decide(overrides)).toEqual({ retry: false, reason })
   })
@@ -225,17 +225,17 @@ describe('nextRetry', () => {
 describe('isSignInCheckRefusal', () => {
   const refusal = {
     code: 'unavailable',
-    message: 'authentication service unavailable'
+    message: 'authentication service unavailable',
   }
 
   const matches = (
-    overrides: Partial<Parameters<typeof isSignInCheckRefusal>[0]> = {}
+    overrides: Partial<Parameters<typeof isSignInCheckRefusal>[0]> = {},
   ) =>
     isSignInCheckRefusal({
       status: 503,
       readRetryAfter: () => '5',
       readBody: () => refusal,
-      ...overrides
+      ...overrides,
     })
 
   it('matches the sign-in check 503 with a parsed body', async () => {
@@ -244,7 +244,7 @@ describe('isSignInCheckRefusal', () => {
 
   it('matches the same body as JSON text', async () => {
     expect(await matches({ readBody: () => JSON.stringify(refusal) })).toBe(
-      true
+      true,
     )
   })
 
@@ -258,15 +258,15 @@ describe('isSignInCheckRefusal', () => {
     ['an unreadable Retry-After', { readRetryAfter: () => 'soon' }],
     [
       'another service message',
-      { readBody: () => ({ message: 'agent service unavailable' }) }
+      { readBody: () => ({ message: 'agent service unavailable' }) },
     ],
     ['a body without a message', { readBody: () => ({ code: 'x' }) }],
     ['a body that is not JSON', { readBody: () => 'Service Unavailable' }],
     ['an empty body', { readBody: () => undefined }],
     [
       'a body that fails to read',
-      { readBody: () => Promise.reject(new SyntaxError('bad json')) }
-    ]
+      { readBody: () => Promise.reject(new SyntaxError('bad json')) },
+    ],
   ])('does not match %s', async ([_name, overrides]) => {
     expect(await matches(overrides)).toBe(false)
   })
@@ -310,34 +310,34 @@ describe('nextRetry after a sign-in check refusal', () => {
       now: () => NOW,
       policy: withSignInRefusalRetry(),
       signInRefusal: true,
-      ...overrides
+      ...overrides,
     })
 
   it.for(['POST', 'PUT', 'PATCH', 'DELETE'])(
     'sends a %s once more after the Retry-After wait',
     (method) => {
       expect(decide({ method })).toEqual({ retry: true, delayMs: 5_000 })
-    }
+    },
   )
 
   it('stops a write after its one extra attempt', () => {
     expect(decide({ attempt: 2 })).toEqual({
       retry: false,
-      reason: 'attempts_spent'
+      reason: 'attempts_spent',
     })
   })
 
   it('gives up when Retry-After exceeds the cap', () => {
     expect(decide({ readRetryAfter: () => '30' })).toEqual({
       retry: false,
-      reason: 'retry_after_too_long'
+      reason: 'retry_after_too_long',
     })
   })
 
   it('does not send a write again when the policy does not opt in', () => {
     expect(decide({ policy: DEFAULT_RETRY_POLICY })).toEqual({
       retry: false,
-      reason: 'not_retryable'
+      reason: 'not_retryable',
     })
   })
 
@@ -345,8 +345,8 @@ describe('nextRetry after a sign-in check refusal', () => {
     expect(decide({ policy: withSignInRefusalRetry(NO_RETRY_POLICY) })).toEqual(
       {
         retry: false,
-        reason: 'attempts_spent'
-      }
+        reason: 'attempts_spent',
+      },
     )
   })
 
@@ -359,7 +359,7 @@ describe('signInRefusalDelayMs', () => {
   const refusalBody = { message: 'authentication service unavailable' }
 
   const delayFor = (
-    overrides: Partial<Parameters<typeof signInRefusalDelayMs>[0]> = {}
+    overrides: Partial<Parameters<typeof signInRefusalDelayMs>[0]> = {},
   ) =>
     signInRefusalDelayMs({
       method: 'POST',
@@ -368,7 +368,7 @@ describe('signInRefusalDelayMs', () => {
       readBody: () => refusalBody,
       policy: withSignInRefusalRetry(),
       random: () => 0,
-      ...overrides
+      ...overrides,
     })
 
   it('waits the Retry-After for a refused write the policy opts in', async () => {
@@ -383,8 +383,8 @@ describe('signInRefusalDelayMs', () => {
     ['a Retry-After past the cap', { readRetryAfter: () => '30' }],
     [
       'a policy with no send left',
-      { policy: withSignInRefusalRetry(NO_RETRY_POLICY) }
-    ]
+      { policy: withSignInRefusalRetry(NO_RETRY_POLICY) },
+    ],
   ])('reads no body for %s', async ([_name, overrides]) => {
     const readBody = vi.fn(() => refusalBody)
 

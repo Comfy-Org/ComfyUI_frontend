@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import CreditBadge from '@comfyorg/design-system/badge/CreditBadge'
+import Button from '@comfyorg/design-system/button/Button'
+import Video from '@comfyorg/design-system/media/Video'
+import { cn } from '@comfyorg/tailwind-utils'
 import { onKeyStroke, usePreferredReducedMotion } from '@vueuse/core'
 import { computed, nextTick, ref, watch } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import Button from '@comfyorg/design-system/button/Button'
-import Video from '@comfyorg/design-system/media/Video'
 import AgentConsentCard from '@/workbench/extensions/agent/components/agent/AgentConsentCard.vue'
 import { useAgentConsentMiniStore } from '@/workbench/extensions/agent/stores/agent/agentConsentMiniStore'
 
@@ -27,7 +27,7 @@ watch(
       expanded.value = false
       void nextTick(() => offer.value?.onShown())
     }
-  }
+  },
 )
 
 async function morphTo(next: boolean): Promise<void> {
@@ -37,7 +37,7 @@ async function morphTo(next: boolean): Promise<void> {
     expanded.value = next
     await nextTick()
     contentRef.value?.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: MORPH_MS
+      duration: MORPH_MS,
     })
     return
   }
@@ -53,13 +53,13 @@ async function morphTo(next: boolean): Promise<void> {
   const animation = shell.animate(
     [
       { width: `${from.width}px`, height: `${from.height}px` },
-      { width: `${to.width}px`, height: `${to.height}px` }
+      { width: `${to.width}px`, height: `${to.height}px` },
     ],
-    { duration: MORPH_MS, easing: MORPH_EASE }
+    { duration: MORPH_MS, easing: MORPH_EASE },
   )
   contentRef.value?.animate([{ opacity: 0 }, { opacity: 1 }], {
     duration: MORPH_MS,
-    easing: MORPH_EASE
+    easing: MORPH_EASE,
   })
   await animation.finished.catch(() => {})
   morphing.value = false
@@ -87,7 +87,7 @@ onKeyStroke('Escape', (event) => {
       :class="
         cn(
           'pointer-events-auto relative flex flex-col justify-end',
-          morphing && 'overflow-hidden rounded-2xl bg-background shadow-lg'
+          morphing && 'overflow-hidden rounded-2xl bg-background shadow-lg',
         )
       "
     >
@@ -117,6 +117,11 @@ onKeyStroke('Escape', (event) => {
           <div
             class="pointer-events-none relative flex min-w-0 flex-col gap-0.5 px-1"
           >
+            <CreditBadge
+              data-testid="agent-consent-paid-badge"
+              class="mb-1.5 w-fit text-foreground"
+              :text="$t('agent.consent.paidBadge')"
+            />
             <p class="my-0 text-sm/5 font-medium text-foreground">
               {{ offer.props.title }}
             </p>

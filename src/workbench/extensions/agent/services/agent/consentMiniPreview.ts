@@ -1,9 +1,9 @@
+import { i18n } from '@/i18n'
+import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
 import {
   CONSENT_POSTER_SRC,
-  CONSENT_VIDEO_SOURCES
+  CONSENT_VIDEO_SOURCES,
 } from '@/workbench/extensions/agent/composables/agent/useAgentConsent'
-import { AGENT_DOCS_URL } from '@/workbench/extensions/agent/agentDocs'
-import { i18n } from '@/i18n'
 import { useAgentConsentMiniStore } from '@/workbench/extensions/agent/stores/agent/agentConsentMiniStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
 
@@ -30,7 +30,7 @@ export function showConsentMiniPreview(): void {
       docsUrl: AGENT_DOCS_URL,
       requiresSignIn: false,
       accepting: false,
-      error: ''
+      error: '',
     },
     closable: true,
     onShown: () => {},
@@ -49,7 +49,7 @@ export function showConsentMiniPreview(): void {
     },
     onClose: () => {
       settled = true
-    }
+    },
   })
 }
 

@@ -10,13 +10,13 @@ import type {
   PromptQueueDraft,
   PromptQueueEvent,
   PromptQueueItem,
-  PromptQueueState
+  PromptQueueState,
 } from './promptQueueState'
 import {
   emptyPromptQueue,
   nextPromptQueueItem,
   reducePromptQueue,
-  visiblePromptQueueItems
+  visiblePromptQueueItems,
 } from './promptQueueState'
 
 const MAX_KEPT_QUEUES = 64
@@ -36,7 +36,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   const editingId = computed(() => state.value.editingId)
   const nextItem = computed(() => nextPromptQueueItem(state.value))
   const hasWaiting = computed(() =>
-    items.value.some((item) => item.id !== state.value.runningId)
+    items.value.some((item) => item.id !== state.value.runningId),
   )
 
   function allocateId(): string {
@@ -51,7 +51,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function collectStateAssetIds(
     queueState: PromptQueueState,
-    ids: string[]
+    ids: string[],
   ): void {
     for (const item of queueState.items)
       for (const attachment of item.attachments) ids.push(attachment.id)
@@ -80,7 +80,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   function snapshotDraft(): PromptQueueDraft {
     return {
       prompt: composer.prompt,
-      attachments: [...composer.attachments]
+      attachments: [...composer.attachments],
     }
   }
 
@@ -88,7 +88,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     id: string,
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[]
+    references: WorkflowReference[],
   ): PromptQueueItem {
     return {
       id,
@@ -96,18 +96,18 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
       attachments: [...attachments],
       prompt: {
         text: composer.prompt.text,
-        references: [...composer.prompt.references]
+        references: [...composer.prompt.references],
       },
       references: [...references],
       nodes: [...composer.nodes],
-      target: panel.selectedWorkflow
+      target: panel.selectedWorkflow,
     }
   }
 
   function enqueueFromComposer(
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[]
+    references: WorkflowReference[],
   ): PromptQueueItem {
     const item = captureItem(allocateId(), text, attachments, references)
     dispatch({ type: 'enqueued', item })
@@ -122,7 +122,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function applyToRunningQueue(
     id: string,
-    event: Extract<PromptQueueEvent, { type: 'finished' | 'released' }>
+    event: Extract<PromptQueueEvent, { type: 'finished' | 'released' }>,
   ): void {
     if (state.value.runningId === id) {
       dispatch(event)
@@ -160,7 +160,7 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
   function submitEdit(
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[]
+    references: WorkflowReference[],
   ): boolean {
     const editingId = state.value.editingId
     const draft = state.value.draft
@@ -189,6 +189,11 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
 
   function clear(): void {
     dispatch({ type: 'cleared' })
+  }
+
+  function clearAccountQueues(): void {
+    keptQueues.clear()
+    clear()
   }
 
   function activateQueue(key: string): void {
@@ -254,9 +259,10 @@ export const useAgentPromptQueueStore = defineStore('agentPromptQueue', () => {
     deleteItem,
     toggle,
     clear,
+    clearAccountQueues,
     activateQueue,
     rekeyQueue,
     discardQueue,
-    clearComposerDraft
+    clearComposerDraft,
   }
 })
