@@ -7,7 +7,7 @@ import enMessages from '@/locales/en/main.json'
 import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
 
 import QueueStatusPanel from './QueueStatusPanel.vue'
-import type { RunRow } from './queueStatusTypes'
+import type { QueueManagement, RunRow } from './queueStatusTypes'
 
 const showSubscriptionDialog = vi.hoisted(() => vi.fn())
 vi.mock(
@@ -189,5 +189,102 @@ describe('QueueStatusPanel', () => {
     const { emitted } = renderPanel()
     await user.click(screen.getByTestId('queue-status-panel-history'))
     expect(emitted('history')).toHaveLength(1)
+  })
+
+  describe('queue management', () => {
+    const rows = [
+      run('running', 'running'),
+      run('first', 'queued'),
+      run('second', 'queued'),
+      run('third', 'queued'),
+    ]
+    const management: QueueManagement = {
+      canReorder: true,
+      canPause: true,
+      paused: false,
+    }
+    const handles = () => screen.queryAllByTestId('queue-status-row-handle')
+
+    it('offers no move or pause without backend support', () => {
+      renderPanel({
+        rows,
+        management: { ...management, canReorder: false, canPause: false },
+      })
+      expect(handles()).toHaveLength(0)
+      expect(screen.queryByTestId('queue-status-row-run-next')).toBeNull()
+      expect(screen.queryByTestId('queue-status-pause')).toBeNull()
+    })
+
+    it('gives a handle to the waiting runs only', () => {
+      renderPanel({ rows, management })
+      expect(
+        handles().map((handle) => handle.getAttribute('aria-label')),
+      ).toEqual(['Reorder first', 'Reorder second', 'Reorder third'])
+    })
+
+    it('moves a run with Alt and an arrow key, and says where it is', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderPanel({ rows, management })
+      screen.getByRole('button', { name: 'Reorder third' }).focus()
+      await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+      expect(emitted('reorder')).toEqual([['third', 1]])
+      expect(screen.getByText('third is now number 2 of 3')).toBeInTheDocument()
+    })
+
+    it('keeps the first run first', async () => {
+      const user = userEvent.setup()
+      const { emitted } = renderPanel({ rows, management })
+      screen.getByRole('button', { name: 'Reorder first' }).focus()
+      await user.keyboard('{Alt>}{ArrowUp}{/Alt}')
+      expect(emitted('reorder')).toBeUndefined()
+      expect(
+        screen.queryByRole('button', { name: 'Run first next' }),
+      ).toBeNull()
+    })
+
+    it('sends a run to the front with Run next', async () => {
+      const { emitted } = renderPanel({ rows, management })
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Run third next' }),
+      )
+      expect(emitted('reorder')).toEqual([['third', 0]])
+    })
+
+    it.for([undefined, { kind: 'restored', count: 3 }] as const)(
+      'shows one Resume queue while paused (recovery: %o)',
+      async (recovery) => {
+        const { emitted } = renderPanel({
+          rows,
+          management: { ...management, paused: true, recovery },
+        })
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Resume queue' }),
+        )
+        expect(emitted('resume')).toHaveLength(1)
+        expect(screen.queryByRole('button', { name: 'Pause queue' })).toBeNull()
+      },
+    )
+
+    it.for(['row', 'note'] as const)(
+      'tells about a run that was not put back as a %s',
+      async (notPutBackAs) => {
+        const { emitted } = renderPanel({
+          rows: [
+            {
+              ...run('crashed', 'notPutBack'),
+              subtitle: enMessages.queueStatus.notPutBackRow,
+            },
+          ],
+          management: { ...management, notPutBackAs },
+        })
+        expect(
+          screen.getByText(/ComfyUI closed twice while it ran/),
+        ).toBeVisible()
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Dismiss crashed' }),
+        )
+        expect(emitted('dismiss')).toEqual([['crashed']])
+      },
+    )
   })
 })

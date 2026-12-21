@@ -75,6 +75,30 @@ describe('QueueStatus', () => {
     expect(chip()).toHaveTextContent('1 waiting')
   })
 
+  it('says the queue is paused while teammates use the shared limit', () => {
+    renderStatus({
+      rows: [run('a', 'queued')],
+      capacity: { ...capacity(25, 25), scope: 'workspace' },
+      management: { paused: true, canPause: true, canReorder: true },
+    })
+    expect(chip()).toHaveTextContent('1 paused')
+    expect(chip()).not.toHaveTextContent('in use')
+  })
+
+  it('offers a recovered queue while teammates use the shared limit', () => {
+    renderStatus({
+      capacity: { ...capacity(25, 25), scope: 'workspace' },
+      management: {
+        paused: false,
+        canPause: true,
+        canReorder: true,
+        recovery: { kind: 'offered', count: 4 },
+      },
+    })
+    expect(chip()).toHaveTextContent('4 to recover')
+    expect(chip()).not.toHaveTextContent('in use')
+  })
+
   it('only counts the runs while no limit is reported', () => {
     renderStatus({
       rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],

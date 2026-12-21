@@ -1,45 +1,83 @@
 <template>
   <div
-    class="queue-status-row group relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden rounded-lg bg-secondary/60 pr-1.5 pl-3 transition-colors focus-within:bg-secondary/80 hover:bg-secondary/80"
+    :class="
+      cn(
+        'queue-status-row group relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden rounded-lg pr-1.5 pl-3 transition-colors',
+        motion === 'dragged'
+          ? 'z-10 bg-secondary shadow-lg transition-none'
+          : 'bg-secondary/60 focus-within:bg-secondary/80 hover:bg-secondary/80',
+        isNotPutBack && 'h-auto min-h-12 py-1.5',
+        motion === 'shifting' &&
+          'transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+      )
+    "
     :style="{ '--row-delay': `${delayMs}ms` }"
     :data-status="run.held ? 'held' : run.status"
     data-testid="queue-status-row"
   >
     <span class="flex size-4 shrink-0 items-center justify-center">
-      <i
-        v-if="isRunning"
-        class="icon-[lucide--circle] size-3.5 text-muted-foreground"
-        data-testid="queue-status-row-running-icon"
-        aria-hidden
+      <QueueStatusRowHandle
+        v-if="handle"
+        :id="run.id"
+        :name
+        :variant="handle"
+        :position
+        :dragging="motion === 'dragged'"
+        @grab="emit('grab', $event)"
+        @step="emit('step', $event)"
       />
-      <i
-        v-else-if="run.held"
-        class="icon-[lucide--hourglass] size-3.5 text-muted-foreground"
-        aria-hidden
-      />
-      <i
-        v-else-if="isFailed"
-        class="icon-[lucide--circle-alert] text-destructive"
-        aria-hidden
-      />
-      <span
-        v-else
-        class="size-1.5 rounded-full bg-muted-foreground"
-        aria-hidden
-      />
+      <QueueStatusRowIcon v-else :run />
     </span>
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <span class="truncate text-sm/5 text-foreground" :title="run.title">
-        {{ run.title }}
+      <span class="flex min-w-0 items-baseline gap-1.5">
+        <span class="truncate text-sm/5 text-foreground" :title="run.title">
+          {{ run.title }}
+        </span>
+        <span
+          v-if="run.runNumber"
+          class="shrink-0 text-xs/4 text-muted-foreground tabular-nums"
+        >
+          {{ t('queueStatus.repeatedRun', { number: run.runNumber }) }}
+        </span>
       </span>
-      <span class="truncate text-xs/4 text-muted-foreground">
+      <span
+        :class="
+          cn(
+            'truncate text-xs/4 text-muted-foreground',
+            isNotPutBack && 'whitespace-normal',
+          )
+        "
+      >
         {{ run.subtitle }}
       </span>
     </div>
 
+    <TextTooltip
+      v-if="canRunNext"
+      :text="t('queueStatus.runNextTooltip')"
+      side="left"
+    >
+      <Button
+        variant="muted-textonly"
+        size="icon"
+        class="-mr-2 shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+        :aria-label="t('queueStatus.runNext', { title: name })"
+        data-testid="queue-status-row-run-next"
+        @click="emit('runNext')"
+      >
+        <i class="icon-[lucide--arrow-up-to-line] size-3.5" aria-hidden />
+      </Button>
+    </TextTooltip>
+
+    <QueueStatusRowNotPutBackActions
+      v-if="isNotPutBack"
+      :name
+      @open-workflow="emit('openWorkflow')"
+      @dismiss="emit('dismiss')"
+    />
     <Button
-      v-if="isFailed"
+      v-else-if="isFailed"
       variant="muted-textonly"
       size="sm"
       class="shrink-0 hover:bg-background/80"
@@ -48,24 +86,12 @@
     >
       {{ t('queueStatus.details') }}
     </Button>
-    <TextTooltip v-else-if="canCancel" :text="actionTooltip" side="left">
-      <Button
-        variant="muted-textonly"
-        size="icon"
-        class="shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-background/80 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
-        :aria-label="actionLabel"
-        :data-action="isRunning ? 'stop' : 'remove'"
-        data-testid="queue-status-row-cancel"
-        @click="emit('cancel')"
-      >
-        <i
-          v-if="isRunning"
-          class="icon-[lucide--square] size-3.5"
-          aria-hidden
-        />
-        <i v-else class="icon-[lucide--x]" aria-hidden />
-      </Button>
-    </TextTooltip>
+    <QueueStatusRowCancel
+      v-else-if="canCancel"
+      :name
+      :running="isRunning"
+      @cancel="emit('cancel')"
+    />
 
     <span
       v-if="isRunning"
@@ -80,33 +106,48 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import QueueStatusRowCancel from './QueueStatusRowCancel.vue'
+import QueueStatusRowHandle from './QueueStatusRowHandle.vue'
+import QueueStatusRowIcon from './QueueStatusRowIcon.vue'
+import QueueStatusRowNotPutBackActions from './QueueStatusRowNotPutBackActions.vue'
 import type { RunRow } from './queueStatusTypes'
 
 const { run, canCancel = true } = defineProps<{
   run: RunRow
   delayMs: number
   canCancel?: boolean
+  /** Set only on runs that can move. */
+  handle?: 'grip' | 'number'
+  position?: number
+  canRunNext?: boolean
+  motion?: 'dragged' | 'shifting'
 }>()
 
-const emit = defineEmits<{ cancel: []; details: [] }>()
+const emit = defineEmits<{
+  cancel: []
+  details: []
+  grab: [event: PointerEvent]
+  step: [event: KeyboardEvent]
+  runNext: []
+  openWorkflow: []
+  dismiss: []
+}>()
 
 const { t } = useI18n()
 
+const name = computed(() =>
+  run.runNumber
+    ? `${run.title}, ${t('queueStatus.repeatedRun', { number: run.runNumber })}`
+    : run.title,
+)
+const isNotPutBack = computed(() => run.status === 'notPutBack')
+
 const isRunning = computed(() => run.status === 'running')
 const isFailed = computed(() => run.status === 'failed')
-const actionTooltip = computed(() =>
-  isRunning.value
-    ? t('queueStatus.stopRunTooltip')
-    : t('queueStatus.removeFromQueueTooltip'),
-)
-const actionLabel = computed(() =>
-  isRunning.value
-    ? t('queueStatus.stopRun', { title: run.title })
-    : t('queueStatus.removeFromQueue', { title: run.title }),
-)
 </script>
 
 <style scoped>
