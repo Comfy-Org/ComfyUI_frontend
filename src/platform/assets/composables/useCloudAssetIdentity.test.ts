@@ -171,6 +171,21 @@ describe('resolveCloudAssetIdentity', () => {
     ).toEqual({ id: FIRST_ID, hash: HASH })
   })
 
+  it('keeps the listed id and hash of an expanded output when the job assets offer another file of that name', async () => {
+    serveJobAssets([{ id: LAST_ID, name: 'a.png', hash: 'ab'.repeat(32) }])
+    const [expanded] = await resolveOutputAssetItems({
+      jobId: JOB_ID,
+      nodeId: '9',
+      subfolder: '',
+      allOutputs: [output({ assetId: FIRST_ID, hash: STORED_HASH })],
+    })
+
+    expect(await resolveCloudAssetIdentity(expanded)).toEqual({
+      id: FIRST_ID,
+      hash: HASH,
+    })
+  })
+
   it('has no identity when the other outputs of the job cannot be loaded', async () => {
     vi.mocked(getJobDetail).mockResolvedValue(undefined)
     serveJobAssets([{ id: LAST_ID, name: 'a.png', node_id: '10' }])
