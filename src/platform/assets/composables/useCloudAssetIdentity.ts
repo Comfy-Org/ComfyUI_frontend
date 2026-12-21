@@ -28,7 +28,7 @@ function toContentHash(storedHash: string | null | undefined) {
 }
 
 function getCloudAssetId(asset: AssetItem): string | undefined {
-  const id = getAssetContentId(asset)
+  const id = getStoredOutputIdentity(asset)?.assetId ?? getAssetContentId(asset)
   const jobId = getOutputAssetMetadata(asset.user_metadata)?.jobId
   if (id === jobId || id === asset.job_id) return undefined
   return cloudIdSchema.safeParse(id).data
