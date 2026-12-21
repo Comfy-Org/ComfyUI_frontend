@@ -129,7 +129,7 @@ export const MIN_DRAWN_PIXELS = 50
 function axisFinding(
   axis: 'height' | 'width',
   classic: number,
-  nodes2: number
+  nodes2: number,
 ): LayoutFinding | null {
   const detail = `${axis} ${Math.round(classic)} → ${Math.round(nodes2)} px`
   if (nodes2 > classic * GROWTH_RATIO && nodes2 - classic > MIN_GROWTH_PX)
@@ -142,13 +142,13 @@ function axisFinding(
 function sizeFindings(classic: ClientBox, nodes2: ClientBox): LayoutFinding[] {
   return [
     axisFinding('height', classic.height, nodes2.height),
-    axisFinding('width', classic.width, nodes2.width)
+    axisFinding('width', classic.width, nodes2.width),
   ].filter((finding) => finding !== null)
 }
 
 function widgetFindings(
   classic: WidgetMeasure[],
-  nodes2: WidgetMeasure[]
+  nodes2: WidgetMeasure[],
 ): LayoutFinding[] {
   return classic
     .filter((widget) => widget.visible && !widget.shownInOwner)
@@ -160,13 +160,13 @@ function widgetFindings(
         findings.push({
           kind: 'covered',
           widget: widget.name,
-          by: match.coveredBy
+          by: match.coveredBy,
         })
       if (match.clippedPixels >= MIN_CLIPPED_PIXELS)
         findings.push({
           kind: 'clipped',
           widget: widget.name,
-          pixels: match.clippedPixels
+          pixels: match.clippedPixels,
         })
       return findings
     })
@@ -192,12 +192,12 @@ function describeResponse(outcome: ProbeOutcome) {
       ? [
           outcome.popups?.length
             ? `opened a popup (${outcome.popups.join('; ')})`
-            : 'opened a popup'
+            : 'opened a popup',
         ]
       : []),
     ...(outcome.pixels >= MIN_VISUAL_RESPONSE_PIXELS
       ? [`${outcome.pixels} px repainted`]
-      : [])
+      : []),
   ]
   return parts.length ? parts.join(', ') : 'nothing'
 }
@@ -219,8 +219,8 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
         {
           kind: 'comparisonUnavailable',
           widget: classic.target,
-          detail: `classic: ${classic.unavailable}`
-        }
+          detail: `classic: ${classic.unavailable}`,
+        },
       ]
     if (!responded(classic)) return []
     const nodes2 = probes.nodes2.find((other) => samePoint(other, classic))
@@ -230,27 +230,27 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
         {
           kind: 'comparisonUnavailable',
           widget: classic.target,
-          detail: `${where}: Nodes 2.0 ${nodes2?.unavailable ?? 'has no recorded probe'}`
-        }
+          detail: `${where}: Nodes 2.0 ${nodes2?.unavailable ?? 'has no recorded probe'}`,
+        },
       ]
     if (!responded(nodes2))
       return [
         {
           kind: 'noResponse',
           widget: classic.target,
-          detail: `${where}: classic ${describeResponse(classic)}; Nodes 2.0 nothing`
-        }
+          detail: `${where}: classic ${describeResponse(classic)}; Nodes 2.0 nothing`,
+        },
       ]
     const sameChanges =
       JSON.stringify(
         classic.changed
           .toSorted()
-          .map((key) => [key, classic.transitions?.[key]])
+          .map((key) => [key, classic.transitions?.[key]]),
       ) ===
         JSON.stringify(
           nodes2.changed
             .toSorted()
-            .map((key) => [key, nodes2.transitions?.[key]])
+            .map((key) => [key, nodes2.transitions?.[key]]),
         ) && classic.popup === nodes2.popup
     return sameChanges
       ? []
@@ -258,15 +258,15 @@ function probeFindings(probes: SurveyedNode['probes']): LayoutFinding[] {
           {
             kind: 'differentResponse',
             widget: classic.target,
-            detail: `${where}: classic ${describeResponse(classic)}; Nodes 2.0 ${describeResponse(nodes2)}`
-          }
+            detail: `${where}: classic ${describeResponse(classic)}; Nodes 2.0 ${describeResponse(nodes2)}`,
+          },
         ]
   })
 }
 
 function drawingFindings(
   drawing: HookDrawing | null,
-  nodes2: NodeMeasure
+  nodes2: NodeMeasure,
 ): LayoutFinding[] {
   if (!drawing || drawing.distinctPixels < MIN_DRAWN_PIXELS) return []
   if (nodes2.drawCalls !== 0) return []
@@ -275,8 +275,8 @@ function drawingFindings(
       {
         kind: 'comparisonUnavailable',
         widget: NODE_DRAWING,
-        detail: 'Spatial drawing evidence unavailable; rerun collection'
-      }
+        detail: 'Spatial drawing evidence unavailable; rerun collection',
+      },
     ]
   const found = nodes2.drawingFound
   return found < drawing.distinctPixels * MIN_FOUND_SHARE
@@ -286,7 +286,7 @@ function drawingFindings(
 
 export function couldDetect(
   kind: LayoutFinding['kind'],
-  node: SurveyedNode
+  node: SurveyedNode,
 ): boolean {
   const { classic, nodes2, probes } = node
   if (!classic.rendered || !classic.rect) return false
@@ -303,7 +303,7 @@ export function couldDetect(
     case 'differentResponse':
       return (
         probes.classic.some(
-          (outcome) => !outcome.unavailable && responded(outcome)
+          (outcome) => !outcome.unavailable && responded(outcome),
         ) &&
         probes.classic.every(
           (outcome) =>
@@ -311,8 +311,8 @@ export function couldDetect(
             (!outcome.unavailable &&
               (!responded(outcome) ||
                 probes.nodes2.some(
-                  (other) => samePoint(other, outcome) && !other.unavailable
-                )))
+                  (other) => samePoint(other, outcome) && !other.unavailable,
+                ))),
         )
       )
     default:
@@ -324,7 +324,7 @@ function settleFindings({ classic, nodes2 }: SurveyedNode): LayoutFinding[] {
   return (
     [
       ['classic', classic],
-      ['Nodes 2.0', nodes2]
+      ['Nodes 2.0', nodes2],
     ] as const
   ).flatMap(([renderer, { settleCapped }]): LayoutFinding[] =>
     settleCapped?.length
@@ -332,10 +332,10 @@ function settleFindings({ classic, nodes2 }: SurveyedNode): LayoutFinding[] {
           {
             kind: 'comparisonUnavailable',
             widget: SETTLE_CAPPED,
-            detail: `${renderer} measured with requests still open: ${settleCapped.join(', ')}`
-          }
+            detail: `${renderer} measured with requests still open: ${settleCapped.join(', ')}`,
+          },
         ]
-      : []
+      : [],
   )
 }
 
@@ -348,7 +348,7 @@ export const isWholeNodeGap = (finding: LayoutFinding) =>
 
 export const layoutFindings = (node: SurveyedNode): LayoutFinding[] => [
   ...comparisonFindings(node),
-  ...settleFindings(node)
+  ...settleFindings(node),
 ]
 
 function comparisonFindings(node: SurveyedNode): LayoutFinding[] {
@@ -359,12 +359,12 @@ function comparisonFindings(node: SurveyedNode): LayoutFinding[] {
         kind: 'classicUnavailable',
         detail:
           classic.errors.join('; ') ||
-          'Classic did not render; no comparison was possible'
-      }
+          'Classic did not render; no comparison was possible',
+      },
     ]
   if (!nodes2.rendered || !nodes2.rect) return [{ kind: 'notRendered' }]
   const newErrors = nodes2.errors.filter(
-    (message) => !classic.errors.includes(message)
+    (message) => !classic.errors.includes(message),
   )
   return [
     ...sizeFindings(classic.rect, nodes2.rect),
@@ -374,7 +374,7 @@ function comparisonFindings(node: SurveyedNode): LayoutFinding[] {
       : []),
     ...drawingFindings(classic.drawing, nodes2),
     ...newErrors.map((message) => ({ kind: 'error' as const, message })),
-    ...probeFindings(node.probes)
+    ...probeFindings(node.probes),
   ]
 }
 
@@ -391,7 +391,7 @@ const FINDING_LABELS: Record<LayoutFinding['kind'], string> = {
   drawingMissing: 'Node drawing missing',
   error: 'Error',
   noResponse: 'Control does nothing',
-  differentResponse: 'Control behaves differently'
+  differentResponse: 'Control behaves differently',
 }
 
 export function findingText(finding: LayoutFinding) {

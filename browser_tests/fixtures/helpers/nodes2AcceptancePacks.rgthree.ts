@@ -1,8 +1,6 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyFiles, ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
-import { expectPointOnCanvasOrNode } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
   BLUE,
   RED,
@@ -13,8 +11,9 @@ import {
   legacyWidgetPoint,
   nodeValue,
   paddedNodeRect,
-  uploadSolidImage
+  uploadSolidImage,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
+import { expectPointOnCanvasOrNode } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 
 const IMAGE_COMPARER = 'Image Comparer (rgthree)'
 
@@ -41,7 +40,7 @@ export async function addImageComparerWithRunOutput(comfyPage: ComfyPage) {
     comfyPage,
     IMAGE_COMPARER,
     [100, 100],
-    [420, 460]
+    [420, 460],
   )
   return id
 }
@@ -49,23 +48,23 @@ export async function addImageComparerWithRunOutput(comfyPage: ComfyPage) {
 export async function deliverComparerImages(
   comfyPage: ComfyPage,
   comfyFiles: ComfyFiles,
-  id: NodeId
+  id: NodeId,
 ) {
   const imageA = await uploadSolidImage(
     comfyPage,
     comfyFiles,
     'n2a_rgthree_a.png',
-    RED
+    RED,
   )
   const imageB = await uploadSolidImage(
     comfyPage,
     comfyFiles,
     'n2a_rgthree_b.png',
-    BLUE
+    BLUE,
   )
   await dispatchExecuted(comfyPage, id, {
     a_images: [inputImage(imageA)],
-    b_images: [inputImage(imageB)]
+    b_images: [inputImage(imageB)],
   })
 }
 
@@ -74,7 +73,7 @@ export async function grayLabelPixels(comfyPage: ComfyPage, id: NodeId) {
     comfyPage,
     await paddedNodeRect(comfyPage, id),
     REROUTE_LABEL_GRAY,
-    10
+    10,
   )
 }
 
@@ -82,7 +81,7 @@ export async function grayLabelPixels(comfyPage: ComfyPage, id: NodeId) {
 export async function expectGroupToggledFromFastGroupsNode(
   comfyPage: ComfyPage,
   nodeType: string,
-  mode: number
+  mode: number,
 ) {
   const memberId = await addPackNode(comfyPage, 'EmptyLatentImage', [120, 400])
   await comfyPage.page.evaluate(() => {
@@ -102,15 +101,15 @@ export async function expectGroupToggledFromFastGroupsNode(
           window
             .app!.graph.getNodeById(nodeId)!
             .widgets?.filter((w) => w.name === toggleName).length ?? 0,
-        { nodeId: id, toggleName }
-      )
+        { nodeId: id, toggleName },
+      ),
     )
     .toBe(1)
   if (comfyPage.isVueNodes)
     await expect(
       comfyPage.vueNodes
         .getNodeLocator(id)
-        .locator(`[data-widget-name="${toggleName}"] canvas`)
+        .locator(`[data-widget-name="${toggleName}"] canvas`),
     ).toBeVisible()
   expect(await nodeValue(comfyPage, memberId, ['mode'])).toBe(0)
 

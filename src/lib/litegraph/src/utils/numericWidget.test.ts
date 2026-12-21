@@ -4,7 +4,7 @@ import {
   formatNumericWidgetValue,
   precisionFor,
   precisionOption,
-  snapSteppedValue
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
 
 describe('precisionFor', () => {
@@ -15,7 +15,7 @@ describe('precisionFor', () => {
     ['coarse step', { step: 10 }, 0],
     ['disabled round falls back to step', { round: false, step: 0.01 }, 2],
     ['zero step uses the default step', { step: 0 }, 1],
-    ['nothing declared uses the default step', {}, 1]
+    ['nothing declared uses the default step', {}, 1],
   ])('%s', ([_label, spec, expected]) => {
     expect(precisionFor(spec)).toBe(expected)
   })
@@ -29,7 +29,7 @@ describe('precisionOption', () => {
     [1000, 100],
     [Number.NaN, undefined],
     ['2', undefined],
-    [undefined, undefined]
+    [undefined, undefined],
   ])('reads %s as %s', ([value, expected]) => {
     expect(precisionOption(value)).toBe(expected)
   })
@@ -42,7 +42,7 @@ describe('snapSteppedValue', () => {
       number,
       number | undefined,
       { round?: unknown; precision?: unknown },
-      number
+      number,
     ]
   >([
     [
@@ -50,28 +50,28 @@ describe('snapSteppedValue', () => {
       0.123456 + 0.1,
       0.1,
       { round: 0.05, precision: 2 },
-      0.2
+      0.2,
     ],
     [
       'onto a round finer than the step',
       0.123456 + 0.1,
       0.1,
       { round: 0.00001, precision: 5 },
-      0.22346
+      0.22346,
     ],
     [
       'to the precision without round',
       0.123456 + 0.1,
       0.1,
       { precision: 1 },
-      0.2
+      0.2,
     ],
     [
       'keeping a step finer than precision',
       5 + 0.01,
       0.01,
       { precision: 0 },
-      5.01
+      5.01,
     ],
     ['a quarter step at one decimal', 0.25 + 0.25, 0.25, { precision: 1 }, 0.5],
     ['away float error', 0.1 + 0.2, 0.1, { precision: 1 }, 0.3],
@@ -80,17 +80,17 @@ describe('snapSteppedValue', () => {
       0.1 * 0.1 * 3,
       0.1 * 0.1,
       { precision: 2 },
-      0.03
+      0.03,
     ],
     [
       'onto the round grid with a legacy step',
       0.15000000000000102,
       3 * 0.1,
       { round: 0.05 },
-      0.15
+      0.15,
     ],
     ['a step finer than 20 decimals', 1e-21, 1e-21, { precision: 20 }, 1e-21],
-    ['nothing without step or precision', 0.123456, undefined, {}, 0.123456]
+    ['nothing without step or precision', 0.123456, undefined, {}, 0.123456],
   ])('snaps %s', ([_label, value, step, options, expected]) => {
     expect(snapSteppedValue(value, step, options)).toBe(expected)
   })
@@ -103,7 +103,7 @@ const formatCases: [
   string,
   boolean,
   string,
-  string
+  string,
 ][] = [
   ['whole number', 1, 1, 'en-US', false, '1.0', '1'],
   ['all decimals used', 0.25, 2, 'en-US', false, '0.25', '0.25'],
@@ -119,7 +119,7 @@ const formatCases: [
     'en-US',
     false,
     '3.3',
-    '3.3'
+    '3.3',
   ],
   ['integer precision', 7, 0, 'en-US', false, '7', '7'],
   [
@@ -129,7 +129,7 @@ const formatCases: [
     'en-US',
     false,
     '1000.123',
-    '1000.123'
+    '1000.123',
   ],
   [
     'unset precision whole number',
@@ -138,16 +138,16 @@ const formatCases: [
     'en-US',
     false,
     '1000',
-    '1000'
+    '1000',
   ],
   ['localized', 1234.5, 2, 'de', false, '1234,50', '1234,5'],
-  ['grouped', 12345.5, 2, 'en-US', true, '12,345.50', '12,345.5']
+  ['grouped', 12345.5, 2, 'en-US', true, '12,345.50', '12,345.5'],
 ]
 
 describe('formatNumericWidgetValue', () => {
   test.for<[string, unknown]>([
     ['symbol', Symbol('legacy')],
-    ['object without primitive conversion', Object.create(null)]
+    ['object without primitive conversion', Object.create(null)],
   ])('formats %s coercion failures as NaN', ([_label, value]) => {
     expect(formatNumericWidgetValue(value)).toBe('NaN')
   })
@@ -158,15 +158,15 @@ describe('formatNumericWidgetValue', () => {
       expect({
         padded: formatNumericWidgetValue(value, precision, {
           locale,
-          useGrouping
+          useGrouping,
         }),
         trimmed: formatNumericWidgetValue(value, precision, {
           locale,
           useGrouping,
-          trimZeros: true
-        })
+          trimZeros: true,
+        }),
       }).toEqual({ padded, trimmed })
-    }
+    },
   )
 
   test('omits the minus sign on a value that rounds to zero', () => {
@@ -181,7 +181,7 @@ describe("on engines without signDisplay 'negative'", () => {
     const NativeNumberFormat = Intl.NumberFormat
     function LegacyNumberFormat(
       locales?: string | string[],
-      options?: Intl.NumberFormatOptions
+      options?: Intl.NumberFormatOptions,
     ) {
       if (options?.signDisplay === 'negative')
         throw new RangeError('invalid value "negative" for option signDisplay')
@@ -212,22 +212,22 @@ describe("on engines without signDisplay 'negative'", () => {
       locale,
       useGrouping,
       padded,
-      trimmed
+      trimmed,
     ]) => {
       const { formatNumericWidgetValue } =
         await loadWithoutNegativeSignDisplay()
       expect({
         padded: formatNumericWidgetValue(value, precision, {
           locale,
-          useGrouping
+          useGrouping,
         }),
         trimmed: formatNumericWidgetValue(value, precision, {
           locale,
           useGrouping,
-          trimZeros: true
-        })
+          trimZeros: true,
+        }),
       }).toEqual({ padded, trimmed })
-    }
+    },
   )
 
   test('omits the minus sign on a value that rounds to zero', async () => {

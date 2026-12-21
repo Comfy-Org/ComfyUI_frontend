@@ -7,7 +7,7 @@ const MAX_QUERY_LENGTH = 1024
 
 export function highlightQuery(
   text: string,
-  query: string
+  query: string,
 ): HighlightQueryPart[] {
   if (!query || query.length > text.length || query.length > MAX_QUERY_LENGTH) {
     return [{ text, highlighted: false }]
@@ -25,7 +25,7 @@ export function highlightQuery(
     if (match.index > lastIndex) {
       parts.push({
         text: text.slice(lastIndex, match.index),
-        highlighted: false
+        highlighted: false,
       })
     }
     parts.push({ text: match[0], highlighted: true })

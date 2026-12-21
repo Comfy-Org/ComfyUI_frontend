@@ -7,17 +7,17 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
-import { resolve } from 'node:path'
 import { createServer } from 'node:http'
+import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 const execute = promisify(execFile)
 const source = resolve(
-  process.env.NODES2_RUNNER_SOURCE || 'scripts/nodes2-acceptance'
+  process.env.NODES2_RUNNER_SOURCE || 'scripts/nodes2-acceptance',
 )
 const scratch = resolve('.amp/in/orb-backup/runner-tests')
 
@@ -28,11 +28,11 @@ function fixture() {
   mkdirSync(scripts, { recursive: true })
   mkdirSync(`${root}/tools/devtools`, { recursive: true })
   mkdirSync(`${root}/browser_tests/assets/nodes2Acceptance/input`, {
-    recursive: true
+    recursive: true,
   })
   writeFileSync(
     `${root}/browser_tests/assets/nodes2Acceptance/input/seed.png`,
-    'seed'
+    'seed',
   )
   mkdirSync(`${root}/bin`)
   mkdirSync(`${root}/build`)
@@ -50,7 +50,7 @@ function fixture() {
     NODES2_ACCEPTANCE_RUN: '',
     NODES2_ACCEPTANCE_VARIANT: '',
     NODES2_ACCEPTANCE_REPORT_DIR: '',
-    FIXTURE: root
+    FIXTURE: root,
   }
   function script(path: string, body: string) {
     writeFileSync(path, `#!/usr/bin/env bash\nset -eu\n${body}\n`)
@@ -72,7 +72,7 @@ done
 printf '%s|%s|%s\\n' "$project" "$NODES2_ACCEPTANCE_RUN" "\${NODES2_ACCEPTANCE_REPORT_DIR:-}" >>"$FIXTURE/results"
 echo '  1 passed'
 [[ $project != "\${FAIL_PROJECT:-}" ]] || exit 7
-`
+`,
   )
   return { root, scripts, env, script }
 }
@@ -81,7 +81,7 @@ async function result(file: string, args: string[], env: NodeJS.ProcessEnv) {
   try {
     const output = await execute('bash', [file, ...args], {
       env,
-      timeout: 10000
+      timeout: 10000,
     })
     return { code: 0, ...output }
   } catch (error) {
@@ -94,7 +94,7 @@ function runnerFixture() {
   const f = fixture()
   f.script(
     `${f.scripts}/serve.sh`,
-    'mkdir -p "$2"; echo 99999999 >"$2/server.pid"'
+    'mkdir -p "$2"; echo 99999999 >"$2/server.pid"',
   )
   return f
 }
@@ -104,13 +104,13 @@ describe('acceptance runner', () => {
     'nodes2-acceptance',
     'nodes2-acceptance-packs',
     'nodes2-acceptance-layout',
-    'nodes2-acceptance-perf'
+    'nodes2-acceptance-perf',
   ])('returns %s failure while collecting every project', async (project) => {
     const f = runnerFixture()
     const run = await result(`${f.scripts}/run.sh`, [], {
       ...f.env,
       NODES2_ACCEPTANCE_PROJECTS: 'inputs packs layout perf',
-      FAIL_PROJECT: project
+      FAIL_PROJECT: project,
     })
     expect(run.code).toBe(7)
     const projects = readFileSync(`${f.root}/results`, 'utf8')
@@ -122,8 +122,8 @@ describe('acceptance runner', () => {
         'nodes2-acceptance',
         'nodes2-acceptance-layout',
         'nodes2-acceptance-packs',
-        'nodes2-acceptance-perf'
-      ])
+        'nodes2-acceptance-perf',
+      ]),
     )
   })
 
@@ -131,17 +131,17 @@ describe('acceptance runner', () => {
     const f = runnerFixture()
     f.script(
       `${f.root}/bin/pnpm`,
-      'echo "$*" >>"$FIXTURE/pnpm"; [[ " $* " != *" --check "* ]] || exit 2'
+      'echo "$*" >>"$FIXTURE/pnpm"; [[ " $* " != *" --check "* ]] || exit 2',
     )
     const run = await result(`${f.scripts}/run.sh`, [], {
       ...f.env,
       NODES2_ACCEPTANCE_TEST_BUILD: '',
       NODES2_ACCEPTANCE_UPSTREAM_PATCHES: `${f.root}/compat`,
-      NODES2_ACCEPTANCE_STAGED_PATCHES: 'No-Such-Pack=fix.patch'
+      NODES2_ACCEPTANCE_STAGED_PATCHES: 'No-Such-Pack=fix.patch',
     })
     expect(run.code).toBe(2)
     expect(readFileSync(`${f.root}/pnpm`, 'utf8')).toBe(
-      `exec tsx ${f.scripts}/setupPacks.ts --check --patched ${f.root}/work/packs-patched --patches ${f.root}/compat --staged-patch No-Such-Pack=fix.patch\n`
+      `exec tsx ${f.scripts}/setupPacks.ts --check --patched ${f.root}/work/packs-patched --patches ${f.root}/compat --staged-patch No-Such-Pack=fix.patch\n`,
     )
   })
 
@@ -151,11 +151,11 @@ describe('acceptance runner', () => {
     const run = await result(`${f.scripts}/run.sh`, [], {
       ...f.env,
       NODES2_ACCEPTANCE_TEST_BUILD: '',
-      NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: 'abc'
+      NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: 'abc',
     })
     expect(run.code).toBe(2)
     expect(run.stderr).toContain(
-      "NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not 'abc'"
+      "NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not 'abc'",
     )
     expect(existsSync(`${f.root}/pnpm`)).toBe(false)
   })
@@ -177,12 +177,12 @@ describe('acceptance runner', () => {
     const f = runnerFixture()
     f.script(
       `${f.scripts}/serve.sh`,
-      'mkdir -p "$2"; echo 99999999 >"$2/server.pid"; echo "$1 ${2#$FIXTURE/}" >>"$FIXTURE/serves"'
+      'mkdir -p "$2"; echo 99999999 >"$2/server.pid"; echo "$1 ${2#$FIXTURE/}" >>"$FIXTURE/serves"',
     )
     const run = await result(`${f.scripts}/run.sh`, [], {
       ...f.env,
       NODES2_ACCEPTANCE_PROJECTS: 'packs layout',
-      NODES2_ACCEPTANCE_LAYOUT_SHARDS: '2'
+      NODES2_ACCEPTANCE_LAYOUT_SHARDS: '2',
     })
     expect(run.code).toBe(0)
     expect(readFileSync(`${f.root}/serves`, 'utf8')).toBe(
@@ -190,8 +190,8 @@ describe('acceptance runner', () => {
         '18462 work/packs',
         '18462 work/packs',
         '18472 work/packs-shard-2',
-        ''
-      ].join('\n')
+        '',
+      ].join('\n'),
     )
   })
 
@@ -202,14 +202,14 @@ describe('acceptance runner', () => {
       NODES2_ACCEPTANCE_PROJECTS: 'inputs',
       NODES2_ACCEPTANCE_RUN: 'named-run',
       NODES2_ACCEPTANCE_VARIANT: 'candidate',
-      NODES2_ACCEPTANCE_REPORT_DIR: `${f.root}/custom-report`
+      NODES2_ACCEPTANCE_REPORT_DIR: `${f.root}/custom-report`,
     })
     expect(run.code).toBe(0)
     expect(readFileSync(`${f.root}/results`, 'utf8')).toBe(
-      `nodes2-acceptance|named-run|${f.root}/custom-report\n`
+      `nodes2-acceptance|named-run|${f.root}/custom-report\n`,
     )
     expect(
-      existsSync(`${f.root}/custom-report/logs/nodes2-acceptance.log`)
+      existsSync(`${f.root}/custom-report/logs/nodes2-acceptance.log`),
     ).toBe(true)
   })
 })
@@ -218,7 +218,7 @@ function startupFixture() {
   const f = fixture()
   f.script(
     `${f.root}/bin/python`,
-    'echo $$ >"$FIXTURE/child.pid"; exec /bin/sleep 60'
+    'echo $$ >"$FIXTURE/child.pid"; exec /bin/sleep 60',
   )
   f.script(`${f.root}/bin/sleep`, 'exit 0')
   f.script(`${f.root}/bin/lsof`, '[[ " $* " == *" -p "* ]]')
@@ -227,7 +227,7 @@ function startupFixture() {
   const env = {
     ...f.env,
     COMFYUI_PYTHON: `${f.root}/bin/python`,
-    NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: '2'
+    NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: '2',
   }
   onTestFinished(() => {
     if (existsSync(`${f.root}/child.pid`)) {
@@ -265,15 +265,15 @@ describe('acceptance startup', () => {
       const f = startupFixture()
       const run = await result(`${f.scripts}/serve.sh`, f.args, {
         ...f.env,
-        NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: attempts
+        NODES2_ACCEPTANCE_STARTUP_ATTEMPTS: attempts,
       })
       expect(run.code).toBe(2)
       expect(run.stderr).toContain(
-        `NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not '${attempts}'`
+        `NODES2_ACCEPTANCE_STARTUP_ATTEMPTS must be a whole number above 0, not '${attempts}'`,
       )
       expect(existsSync(`${f.root}/child.pid`)).toBe(false)
       expect(existsSync(f.backend)).toBe(false)
-    }
+    },
   )
 
   it('rejects a healthy HTTP response when the child does not own the listener', async () => {
@@ -290,7 +290,7 @@ describe('acceptance startup', () => {
     f.script(`${f.root}/bin/curl`, 'exit 0')
     f.script(
       `${f.root}/bin/lsof`,
-      '[[ " $* " == *" -p "* ]] || exit 1; while [[ ! -f "$FIXTURE/child.pid" ]]; do /bin/sleep .01; done; while kill -0 "$(cat "$FIXTURE/child.pid")" 2>/dev/null; do /bin/sleep .01; done'
+      '[[ " $* " == *" -p "* ]] || exit 1; while [[ ! -f "$FIXTURE/child.pid" ]]; do /bin/sleep .01; done; while kill -0 "$(cat "$FIXTURE/child.pid")" 2>/dev/null; do /bin/sleep .01; done',
     )
     expect((await result(`${f.scripts}/serve.sh`, f.args, f.env)).code).toBe(1)
   })
@@ -299,10 +299,10 @@ describe('acceptance startup', () => {
     const f = startupFixture()
     f.script(
       `${f.root}/bin/lsof`,
-      '[[ " $* " != *" -p "* ]] || { while [[ ! -f "$FIXTURE/child.pid" ]]; do /bin/sleep .01; done; kill -TERM "$PPID"; }; exit 1'
+      '[[ " $* " != *" -p "* ]] || { while [[ ! -f "$FIXTURE/child.pid" ]]; do /bin/sleep .01; done; kill -TERM "$PPID"; }; exit 1',
     )
     expect((await result(`${f.scripts}/serve.sh`, f.args, f.env)).code).toBe(
-      143
+      143,
     )
     expect(existsSync(`${f.backend}/server.pid`)).toBe(false)
     const pid = Number(readFileSync(`${f.root}/child.pid`, 'utf8'))
@@ -313,12 +313,12 @@ describe('acceptance startup', () => {
     const f = startupFixture()
     f.script(
       `${f.root}/bin/lsof`,
-      '[[ " $* " != *" -p "* ]] || { while [[ ! -f "$FIXTURE/child.pid" ]]; do /bin/sleep .01; done; kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d " ")"; }; exit 1'
+      '[[ " $* " != *" -p "* ]] || { while [[ ! -f "$FIXTURE/child.pid" ]]; do /bin/sleep .01; done; kill -TERM "$(ps -o ppid= -p "$PPID" | tr -d " ")"; }; exit 1',
     )
     const run = await result(`${f.scripts}/run.sh`, [], {
       ...f.env,
       NODES2_ACCEPTANCE_RUN: 'interrupted',
-      NODES2_ACCEPTANCE_PROJECTS: 'inputs'
+      NODES2_ACCEPTANCE_PROJECTS: 'inputs',
     })
     expect(run.code).toBe(143)
     expect(existsSync(`${f.root}/work/inputs/server.pid`)).toBe(false)
@@ -329,10 +329,10 @@ describe('acceptance startup', () => {
   it('rejects an occupied port without disturbing the listener', async () => {
     const f = fixture()
     const server = createServer((_request, response) =>
-      response.end('unrelated')
+      response.end('unrelated'),
     )
     onTestFinished(
-      () => new Promise<void>((resolve) => server.close(() => resolve()))
+      () => new Promise<void>((resolve) => server.close(() => resolve())),
     )
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
     const address = server.address()
@@ -341,7 +341,7 @@ describe('acceptance startup', () => {
     const run = await result(
       `${f.scripts}/serve.sh`,
       [String(address.port), `${f.root}/backend`, `${f.root}/build`],
-      f.env
+      f.env,
     )
     expect(run.code).toBe(1)
     expect(server.listening).toBe(true)

@@ -1,13 +1,12 @@
 import path from 'node:path'
 
-import { assert, describe, expect, it, vi } from 'vitest'
-
 import { runFolderName } from '@e2e/reporters/nodes2Acceptance/reportDir'
+import { assert, describe, expect, it, vi } from 'vitest'
 
 describe('runFolderName', () => {
   it('names a run by its local start time down to the second', () => {
     expect(runFolderName(new Date(2026, 10, 3, 9, 5, 7))).toBe(
-      '2026-11-03_090507'
+      '2026-11-03_090507',
     )
   })
 
@@ -34,9 +33,13 @@ describe('runFolderName', () => {
     {
       run: 'grouped',
       override: undefined,
-      expected: path.join('nodes2-acceptance-report', 'grouped')
+      expected: path.join('nodes2-acceptance-report', 'grouped'),
     },
-    { run: 'grouped', override: 'external/report', expected: 'external/report' }
+    {
+      run: 'grouped',
+      override: 'external/report',
+      expected: 'external/report',
+    },
   ])(
     'preserves explicit grouping and output override $override',
     async ({ run, override, expected }) => {
@@ -46,6 +49,6 @@ describe('runFolderName', () => {
       const { REPORT_DIR } =
         await import('@e2e/reporters/nodes2Acceptance/reportDir')
       expect(REPORT_DIR).toBe(expected)
-    }
+    },
   )
 })

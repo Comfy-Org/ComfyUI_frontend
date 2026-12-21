@@ -1,9 +1,10 @@
 import type { INumericWidget } from '@comfyorg/graph-model/widgets'
+
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import {
   formatNumericWidgetValue,
-  snapSteppedValue
+  snapSteppedValue,
 } from '@/lib/litegraph/src/utils/numericWidget'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import { evaluateInput, getWidgetStep } from '@/lib/litegraph/src/utils/widget'
 
 import { BaseSteppedWidget } from './BaseSteppedWidget'
@@ -23,7 +24,7 @@ export class NumberWidget
   override get _displayValue() {
     if (this.computedDisabled) return ''
     return formatNumericWidgetValue(this.value, this.options.precision, {
-      trimZeros: litegraph().trimNumericTrailingZeros
+      trimZeros: litegraph().trimNumericTrailingZeros,
     })
   }
 
@@ -80,7 +81,7 @@ export class NumberWidget
         const parsed = evaluateInput(v)
         if (parsed !== undefined) this.setValue(parsed, { e, node, canvas })
       },
-      e
+      e,
     )
   }
 

@@ -19,5 +19,5 @@ export const SSO_ERROR_MESSAGE_KEY: Readonly<Record<SsoErrorCode, string>> = {
   SSO_EXCHANGE_FAILED: 'auth.sso.errors.failed',
   SSO_SIGN_IN_FAILED: 'auth.sso.errors.failed',
   SESSION_CREATION_FAILED: 'auth.sso.errors.failed',
-  INTERNAL_ERROR: 'auth.sso.errors.failed'
+  INTERNAL_ERROR: 'auth.sso.errors.failed',
 }

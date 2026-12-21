@@ -4,12 +4,13 @@ import {
   writeFileSync,
   mkdirSync,
   unlinkSync,
-  rmSync
+  rmSync,
 } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { formatInitialFeatureFlags } from '../featureFlags'
+
 import type { Distribution } from '../devserver/distributions'
+import { formatInitialFeatureFlags } from '../featureFlags'
 
 export type RecordingTarget = 'local' | 'cloud'
 
@@ -41,7 +42,7 @@ export function storageStateKey(distribution?: Distribution): string {
   if (!distribution.backendUrl) return 'custom-unparsed'
   try {
     const { protocol, hostname, port, pathname } = new URL(
-      distribution.backendUrl
+      distribution.backendUrl,
     )
     if ((protocol !== 'http:' && protocol !== 'https:') || !hostname) {
       // A scheme-less input like 'localhost:8100' parses as a non-special
@@ -65,7 +66,7 @@ export function storageStatePath(distributionId: string): string {
 export function removeLegacyCustomStorageState(storageStateFile: string): void {
   const legacyStorageStateFile = join(
     dirname(storageStateFile),
-    'storage-state.custom.json'
+    'storage-state.custom.json',
   )
   if (storageStateFile !== legacyStorageStateFile) {
     try {
@@ -143,7 +144,7 @@ function recorderBlock(pageExpr: string, safeOutputPath: string): string {
 function localTemplate(
   options: TemplateOptions,
   safeName: string,
-  safeOutputPath: string
+  safeOutputPath: string,
 ): string {
   // Asset names come off disk, so they are quoted rather than hand-escaped.
   const workflowLine = options.workflow
@@ -170,7 +171,7 @@ ${recorderBlock('comfyPage.page', safeOutputPath)}})
 function cloudTemplate(
   options: TemplateOptions,
   safeName: string,
-  safeOutputPath: string
+  safeOutputPath: string,
 ): string {
   const stateFile = options.storageStateFile
   const safeStateFile = stateFile ? JSON.stringify(stateFile) : undefined
@@ -208,7 +209,7 @@ ${recorderBlock('page', safeOutputPath)}})
 
 export function generateRecordingTemplate(
   options: TemplateOptions,
-  browserTestsDir: string
+  browserTestsDir: string,
 ): string {
   const filePath = recordingSpecPath(browserTestsDir)
   const outputPath = recordedCodePath(browserTestsDir)

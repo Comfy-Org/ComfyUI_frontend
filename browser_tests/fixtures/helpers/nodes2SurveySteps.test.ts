@@ -1,5 +1,3 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
 import {
   bodyClickPoint,
@@ -8,17 +6,18 @@ import {
   probeTargets,
   responseClip,
   surveyUntilRemoved,
-  timed
+  timed,
 } from '@e2e/fixtures/helpers/nodes2SurveySteps'
 import type {
   ClientBox,
   ElapsedMs,
-  ProbeTarget
+  ProbeTarget,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   surveyed,
-  widget
+  widget,
 } from '@e2e/reporters/nodes2Acceptance/layoutTestData'
+import { describe, expect, it, vi } from 'vitest'
 
 function elapsed(): ElapsedMs {
   return { create: 0, settle: 0, measure: 0, probes: 0 }
@@ -35,7 +34,7 @@ describe('timed', () => {
     const elapsedMs = elapsed()
 
     await expect(timed(elapsedMs, 'measure', async () => 'done')).resolves.toBe(
-      'done'
+      'done',
     )
 
     expect(elapsedMs).toEqual({ ...elapsed(), measure: 5 })
@@ -48,7 +47,7 @@ describe('timed', () => {
     await expect(
       timed(elapsedMs, 'create', async () => {
         throw new Error('placement failed')
-      })
+      }),
     ).rejects.toThrow('placement failed')
 
     expect(elapsedMs).toEqual({ ...elapsed(), create: 7 })
@@ -58,7 +57,7 @@ describe('timed', () => {
 describe('probeEachTarget', () => {
   const targets: ProbeTarget[] = [
     { target: 'first', x: 0.5, y: 0.5 },
-    { target: 'second', x: 0.2, y: 0.2 }
+    { target: 'second', x: 0.2, y: 0.2 },
   ]
 
   it('keeps a failed probe as unavailable and records its error before later page errors', async () => {
@@ -76,7 +75,7 @@ describe('probeEachTarget', () => {
 
     expect(errors).toEqual([
       'Error: first probe crashed',
-      'page error during the second probe'
+      'page error during the second probe',
     ])
     expect(probes).toEqual([
       {
@@ -84,9 +83,9 @@ describe('probeEachTarget', () => {
         changed: [],
         popup: false,
         pixels: 0,
-        unavailable: 'Error: first probe crashed'
+        unavailable: 'Error: first probe crashed',
       },
-      { ...targets[1], changed: ['widget value'], popup: false, pixels: 9 }
+      { ...targets[1], changed: ['widget value'], popup: false, pixels: 9 },
     ])
   })
 
@@ -97,14 +96,14 @@ describe('probeEachTarget', () => {
         ...target,
         changed: [],
         popup: false,
-        pixels: 0
+        pixels: 0,
       }))
 
     await probeEachTarget(targets, [], probe)
 
     expect(probe.mock.calls).toEqual([
       [targets[0], 0],
-      [targets[1], 1]
+      [targets[1], 1],
     ])
   })
 })
@@ -121,7 +120,7 @@ describe('responseClip', () => {
           rgba.fill(
             0,
             (y * viewport.width + x) * 4,
-            (y * viewport.width + x) * 4 + 3
+            (y * viewport.width + x) * 4 + 3,
           )
     return { ...viewport, rgba }
   }
@@ -133,7 +132,7 @@ describe('responseClip', () => {
         rgba,
         row * clip.width * 4,
         ((clip.y + row) * image.width + clip.x) * 4,
-        ((clip.y + row) * image.width + clip.x + clip.width) * 4
+        ((clip.y + row) * image.width + clip.x + clip.width) * 4,
       )
     return { width: clip.width, height: clip.height, rgba }
   }
@@ -143,9 +142,9 @@ describe('responseClip', () => {
     return differingPixels(
       screenshot(
         page(() => false),
-        clip
+        clip,
       ),
-      screenshot(after, clip)
+      screenshot(after, clip),
     )
   }
 
@@ -163,7 +162,7 @@ describe('responseClip', () => {
 
   it('keeps to the part of the node inside the viewport', () => {
     expect(
-      responseClip({ x: -20, y: 140, width: 100, height: 60 }, viewport)
+      responseClip({ x: -20, y: 140, width: 100, height: 60 }, viewport),
     ).toEqual({ x: 0, y: 140, width: 80, height: 20 })
   })
 })
@@ -179,7 +178,7 @@ describe('surveyUntilRemoved', () => {
         const collect = (message: string) => errors.push(message)
         listeners.add(collect)
         return () => listeners.delete(collect)
-      }
+      },
     }
   }
 
@@ -192,13 +191,13 @@ describe('surveyUntilRemoved', () => {
       first,
       collectInto(first),
       async () => raise('first node measured'),
-      async () => raise('first node torn down')
+      async () => raise('first node torn down'),
     )
     await surveyUntilRemoved(
       second,
       collectInto(second),
       async () => raise('second node measured'),
-      async () => {}
+      async () => {},
     )
 
     expect(first).toEqual(['first node measured', 'first node torn down'])
@@ -215,7 +214,7 @@ describe('surveyUntilRemoved', () => {
       async () => {
         throw new Error('placement failed')
       },
-      removeNode
+      removeNode,
     )
 
     expect(removeNode).toHaveBeenCalledOnce()
@@ -233,12 +232,12 @@ describe('surveyUntilRemoved', () => {
       },
       async () => {
         throw new Error('removal timed out')
-      }
+      },
     )
 
     expect(errors).toEqual([
       'TypeError: widget.name is undefined',
-      'Removal after the failure: Error: removal timed out'
+      'Removal after the failure: Error: removal timed out',
     ])
   })
 
@@ -251,7 +250,7 @@ describe('surveyUntilRemoved', () => {
       async () => {},
       async () => {
         throw new Error('removal timed out')
-      }
+      },
     )
 
     expect(errors).toEqual(['Error: removal timed out'])
@@ -264,17 +263,21 @@ describe('probeTargets', () => {
       widgets: [
         widget({
           name: 'metadata_preview',
-          controls: ['button "Table"', 'button "Text"', 'button "Copy"']
+          controls: ['button "Table"', 'button "Text"', 'button "Copy"'],
         }),
-        widget({ name: 'slider' })
-      ]
+        widget({ name: 'slider' }),
+      ],
     })
 
     expect(probeTargets(classic, 6)).toEqual([
       { target: 'metadata_preview', control: 'button "Table"', x: 0.5, y: 0.5 },
       { target: 'metadata_preview', control: 'button "Text"', x: 0.5, y: 0.5 },
       { target: 'metadata_preview', control: 'button "Copy"', x: 0.5, y: 0.5 },
-      ...[0.1, 0.3, 0.5, 0.7, 0.9].map((x) => ({ target: 'slider', x, y: 0.5 }))
+      ...[0.1, 0.3, 0.5, 0.7, 0.9].map((x) => ({
+        target: 'slider',
+        x,
+        y: 0.5,
+      })),
     ])
   })
 })
@@ -282,47 +285,47 @@ describe('probeTargets', () => {
 describe('bodyClickPoint', () => {
   const field = widget({
     name: 'field',
-    rect: { x: 0, y: 30, width: 200, height: 100 }
+    rect: { x: 0, y: 30, width: 200, height: 100 },
   })
   const seed = widget({
     name: 'seed',
-    rect: { x: 0, y: 140, width: 200, height: 20 }
+    rect: { x: 0, y: 140, width: 200, height: 20 },
   })
   const widgets = [field, seed]
 
   it('clicks bare body where it is', () => {
     expect(bodyClickPoint(widgets, { x: 50, y: 20 }, {})).toEqual({
       x: 50,
-      y: 20
+      y: 20,
     })
   })
 
   it('skips a point on a widget that is not drawn on the canvas', () => {
     expect(bodyClickPoint(widgets, { x: 50, y: 150 }, { field: null })).toBe(
-      null
+      null,
     )
   })
 
   it('presses a canvas-drawn widget where the point is on classic', () => {
     expect(bodyClickPoint(widgets, { x: 50, y: 60 }, { field: null })).toEqual({
       x: 50,
-      y: 60
+      y: 60,
     })
   })
 
   it('aims into the hit area Nodes 2.0 gives a canvas-drawn widget', () => {
     const hitArea = { x: 10, y: 40, width: 180, height: 80 }
     expect(
-      bodyClickPoint(widgets, { x: 50, y: 60 }, { field: hitArea })
+      bodyClickPoint(widgets, { x: 50, y: 60 }, { field: hitArea }),
     ).toEqual({ x: 50, y: 60 })
     expect(
-      bodyClickPoint(widgets, { x: 2, y: 125 }, { field: hitArea })
+      bodyClickPoint(widgets, { x: 2, y: 125 }, { field: hitArea }),
     ).toEqual({ x: 10, y: 119 })
   })
 
   it('ignores the row of a hidden widget', () => {
     expect(
-      bodyClickPoint([{ ...seed, visible: false }], { x: 50, y: 150 }, {})
+      bodyClickPoint([{ ...seed, visible: false }], { x: 50, y: 150 }, {}),
     ).toEqual({ x: 50, y: 150 })
   })
 })

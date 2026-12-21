@@ -15,7 +15,7 @@ const NOT_RUNNING_STATUSES: ReadonlySet<string> = new Set<NotRunningStatus>([
   'stopping',
   'stop_failed',
   'stopped',
-  'failed'
+  'failed',
 ])
 
 const NOT_RUNNING_MESSAGE = /^deployment (\S+) is not running \(status (\w+)\)/
@@ -47,7 +47,7 @@ export function notRunningRefusal(error: unknown): NotRunningRefusal | null {
   return {
     deploymentId: match[1],
     status: match[2],
-    canStart: startBringsBack(body)
+    canStart: startBringsBack(body),
   }
 }
 
@@ -59,7 +59,7 @@ function startedSinceRun(deploymentId: string, runSentAt: number): boolean {
 /** Shows a Run refused because its deployment is not running on Run on's row, with Start, in place of the raw error. */
 export function handledNotRunningDeployment(
   error: unknown,
-  runSentAt: number
+  runSentAt: number,
 ): boolean {
   if (!isCloud) return false
   const refusal = notRunningRefusal(error)
@@ -73,7 +73,7 @@ export function handledNotRunningDeployment(
   }
   store.holdStatus(refusal.deploymentId, {
     status: refusal.status,
-    canStart: refusal.canStart
+    canStart: refusal.canStart,
   })
   store.requestSwitcherOpen()
   return true

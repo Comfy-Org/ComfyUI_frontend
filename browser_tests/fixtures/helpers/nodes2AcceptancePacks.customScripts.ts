@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises'
+
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { Locator } from '@playwright/test'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { addPackNode } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { TestIds } from '@e2e/fixtures/selectors'
+import type { Locator } from '@playwright/test'
 
 export async function exportWorkflowPng(comfyPage: ComfyPage) {
   const { page } = comfyPage
@@ -55,13 +56,13 @@ export async function addPresetTextWithMissingPreset(comfyPage: ComfyPage) {
     comfyPage,
     PRESET_TEXT,
     [100, 200],
-    [260, 90]
+    [260, 90],
   )
   const encodeId = await addPackNode(
     comfyPage,
     'CLIPTextEncode',
     [500, 200],
-    [400, 200]
+    [400, 200],
   )
   await comfyPage.page.evaluate(
     ({ presetId, encodeId, preset }) => {
@@ -72,7 +73,7 @@ export async function addPresetTextWithMissingPreset(comfyPage: ComfyPage) {
       presetNode.widgets![0].value = preset
       window.app!.canvas.setDirty(true, true)
     },
-    { presetId, encodeId, preset: MISSING_PRESET }
+    { presetId, encodeId, preset: MISSING_PRESET },
   )
   await comfyPage.nextFrame()
   return { presetId, encodeId }

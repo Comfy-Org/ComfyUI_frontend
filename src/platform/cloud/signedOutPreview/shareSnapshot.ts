@@ -37,7 +37,7 @@ function hasPicturePreview(nodeId: string): boolean {
   if (!node) return false
   if (node.querySelector('[data-testid="error-loading-image"]')) return true
   const image = node.querySelector<HTMLImageElement>(
-    'img[data-testid="main-image"]'
+    'img[data-testid="main-image"]',
   )
   return !!image && image.complete && image.naturalWidth > 0
 }
@@ -47,7 +47,7 @@ function pageIsLoadingMedia(pictureNodeIds: readonly string[]): boolean {
     pictureNodeIds.some((id) => !hasPicturePreview(id)) ||
     document.querySelector('[aria-busy="true"]') !== null ||
     Array.from(document.querySelectorAll('img')).some(
-      (image) => !image.complete
+      (image) => !image.complete,
     )
   )
 }
@@ -60,8 +60,8 @@ function pictureLoaderIds(graph: LGraph): string[] {
         (widget) =>
           widget.name === 'image' &&
           typeof widget.value === 'string' &&
-          widget.value !== ''
-      )
+          widget.value !== '',
+      ),
     )
     .map((node) => String(node.id))
 }

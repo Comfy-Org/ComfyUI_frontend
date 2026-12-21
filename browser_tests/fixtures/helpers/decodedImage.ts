@@ -12,7 +12,7 @@ type RgbTest = (r: number, g: number, b: number) => boolean
 
 export async function decodePng(
   comfyPage: ComfyPage,
-  png: Buffer
+  png: Buffer,
 ): Promise<DecodedImage> {
   const { width, height, base64 } = await comfyPage.page.evaluate(
     async (encoded) => {
@@ -20,7 +20,7 @@ export async function decodePng(
       const bitmap = await createImageBitmap(await response.blob())
       const context = new OffscreenCanvas(
         bitmap.width,
-        bitmap.height
+        bitmap.height,
       ).getContext('2d')!
       context.drawImage(bitmap, 0, 0)
       const bytes = context.getImageData(0, 0, bitmap.width, bitmap.height).data
@@ -30,10 +30,10 @@ export async function decodePng(
       return {
         width: bitmap.width,
         height: bitmap.height,
-        base64: btoa(binary)
+        base64: btoa(binary),
       }
     },
-    png.toString('base64')
+    png.toString('base64'),
   )
   return { width, height, rgba: Buffer.from(base64, 'base64') }
 }
@@ -58,7 +58,7 @@ function readPngChunks(png: Buffer): { header: PngHeader; data: Buffer } {
       header = {
         width: chunk.readUInt32BE(0),
         height: chunk.readUInt32BE(4),
-        channels: colorType === 6 ? 4 : 3
+        channels: colorType === 6 ? 4 : 3,
       }
     }
     if (type === 'IDAT') parts.push(chunk)
@@ -81,7 +81,7 @@ function unfilterRow(
   filter: number,
   line: Buffer,
   previous: Buffer,
-  channels: number
+  channels: number,
 ): Buffer {
   const row = Buffer.alloc(line.length)
   for (let x = 0; x < line.length; x++) {
@@ -107,7 +107,7 @@ export function decodePngBuffer(png: Buffer): DecodedImage {
       data[start],
       data.subarray(start + 1, start + 1 + stride),
       previous,
-      channels
+      channels,
     )
     for (let x = 0; x < width; x++) {
       const target = (y * width + x) * 4
@@ -121,7 +121,7 @@ export function decodePngBuffer(png: Buffer): DecodedImage {
 
 export function matchingPixels(
   image: DecodedImage,
-  test: RgbTest
+  test: RgbTest,
 ): { x: number; y: number }[] {
   const matches: { x: number; y: number }[] = []
   for (let offset = 0; offset < image.rgba.length; offset += 4) {

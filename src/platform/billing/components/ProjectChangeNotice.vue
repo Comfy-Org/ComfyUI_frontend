@@ -9,7 +9,7 @@
         {{
           $t(
             'subscription.projectChange.freezesIntro',
-            change.freezes_projects.length
+            change.freezes_projects.length,
           )
         }}
       </p>

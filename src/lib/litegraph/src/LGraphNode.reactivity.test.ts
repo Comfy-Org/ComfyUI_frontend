@@ -1,9 +1,10 @@
-import { describe, expect, test, vi } from 'vitest'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { assert, describe, expect, test, vi } from 'vitest'
 import { computed, effect, nextTick, stop, watch } from 'vue'
 
-import { LGraph, LGraphNode } from './litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useWidgetValueStore } from '@/stores/widgetValueStore'
+
+import { LGraph, LGraphNode } from './litegraph'
 
 describe('_setConcreteSlots', () => {
   test('per-frame calls do not invalidate slot-array subscribers', async () => {
@@ -52,7 +53,7 @@ describe('_setConcreteSlots', () => {
       name: 'input',
       type: 'INT',
       link: null,
-      boundingRect: new Float64Array(4)
+      boundingRect: new Float64Array(4),
     }
     await nextTick()
     expect(onChange).toHaveBeenCalledOnce()
@@ -109,7 +110,7 @@ describe('_setConcreteSlots', () => {
     node.arrange()
     const position = input.pos
     expect(position).toBeDefined()
-    if (!position) throw new Error('Expected widget-backed slot position')
+    assert.exists(position, 'Expected widget-backed slot position')
     expect(position[1]).toBe(widget.y + 10)
     expect(runs).toBe(2)
 
@@ -141,7 +142,7 @@ describe('widgets array reactivity', () => {
     expect(
       widgetValueStore
         .getNodeWidgets(graph.rootGraph.id, node.id)
-        .map((widget) => widget.name)
+        .map((widget) => widget.name),
     ).toEqual(['c', 'b'])
     expect(widgetValueStore.getWidget(removedWidgetId)?.value).toBe(1)
   })
@@ -163,7 +164,7 @@ describe('widgets array reactivity', () => {
     expect(
       useWidgetValueStore()
         .getNodeWidgets(graph.rootGraph.id, node.id)
-        .map((widget) => widget.name)
+        .map((widget) => widget.name),
     ).toEqual(['b', 'a'])
   })
 
@@ -180,13 +181,13 @@ describe('widgets array reactivity', () => {
       'value',
       3,
       () => undefined,
-      {}
+      {},
     )
 
     expect(replacement.value).toBe(3)
     const replacementId = replacement.widgetId
     expect(replacementId).toBeDefined()
-    if (!replacementId) throw new Error('expected registered widget')
+    assert.exists(replacementId, 'expected registered widget')
     expect(useWidgetValueStore().getWidget(replacementId)?.value).toBe(3)
   })
 

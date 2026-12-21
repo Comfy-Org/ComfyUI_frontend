@@ -1,5 +1,4 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 
 export const SURVEY_WIDGET = 'survey "quoted" widget'
@@ -10,8 +9,8 @@ export async function installSurveyProbeWidget(
     name = SURVEY_WIDGET,
     height = 40,
     throwOnClick = false,
-    unnamed = false
-  } = {}
+    unnamed = false,
+  } = {},
 ) {
   await comfyPage.page.evaluate(
     ({ name, height, throwOnClick, unnamed }) => {
@@ -39,14 +38,14 @@ export async function installSurveyProbeWidget(
                 throw new Error('Survey probe click error')
               })
             return true
-          }
+          },
         } satisfies Parameters<typeof this.addCustomWidget>[0]
         if (unnamed) Reflect.deleteProperty(widget, 'name')
         this.addCustomWidget(widget)
         this.setSize(this.computeSize())
       }
     },
-    { name, height, throwOnClick, unnamed }
+    { name, height, throwOnClick, unnamed },
   )
 }
 
@@ -61,6 +60,6 @@ export async function failSurveyWidgetRedraw(comfyPage: ComfyPage, id: NodeId) {
         throw new Error('Survey redraw failure')
       }
     },
-    { id, name: SURVEY_WIDGET }
+    { id, name: SURVEY_WIDGET },
   )
 }

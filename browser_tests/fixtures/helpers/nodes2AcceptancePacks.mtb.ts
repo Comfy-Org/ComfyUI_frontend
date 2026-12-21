@@ -10,7 +10,7 @@ export async function editIconRect(comfyPage: ComfyPage, id: NodeId) {
     const node = window.app!.graph.getNodeById(nodeId)!
     const rect: Record<'x' | 'y' | 'width' | 'height', number> = Reflect.get(
       node,
-      'iconRect'
+      'iconRect',
     )
     return [rect.x, rect.y, rect.width, rect.height] as const
   }, id)

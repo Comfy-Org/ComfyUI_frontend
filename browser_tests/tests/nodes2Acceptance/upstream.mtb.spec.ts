@@ -1,9 +1,8 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ClientRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
@@ -15,7 +14,7 @@ import {
   expectPackLoaded,
   graphToClient,
   showEmptyGraphAtZoomOne,
-  widgetState
+  widgetState,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 const CURVE = 'Curve (mtb)'
@@ -32,7 +31,7 @@ async function curveHeight(comfyPage: ComfyPage, id: NodeId) {
 
 async function curveWidgetRect(
   comfyPage: ComfyPage,
-  id: NodeId
+  id: NodeId,
 ): Promise<ClientRect> {
   if (comfyPage.isVueNodes) {
     const canvas = comfyPage.vueNodes
@@ -45,7 +44,7 @@ async function curveWidgetRect(
   }
   await expect
     .poll(() => widgetState(comfyPage, id, 'curve', ['y']), {
-      message: 'curve widget laid out'
+      message: 'curve widget laid out',
     })
     .toEqual(expect.any(Number))
   const height = await curveHeight(comfyPage, id)
@@ -55,10 +54,10 @@ async function curveWidgetRect(
       const widget = node.widgets!.find((w) => w.name === 'curve')!
       return [
         [node.pos[0], node.pos[1] + widget.y],
-        [node.pos[0] + node.size[0], node.pos[1] + widget.y + height]
+        [node.pos[0] + node.size[0], node.pos[1] + widget.y + height],
       ] as const
     },
-    { nodeId: id, height }
+    { nodeId: id, height },
   )
   const start = await graphToClient(comfyPage, topLeft)
   const end = await graphToClient(comfyPage, bottomRight)
@@ -66,7 +65,7 @@ async function curveWidgetRect(
     x: start.x,
     y: start.y,
     width: end.x - start.x,
-    height: end.y - start.y
+    height: end.y - start.y,
   }
 }
 
@@ -81,7 +80,7 @@ for (const renderer of UPSTREAM_PATCHES_APPLIED ? PACK_RENDERERS : []) {
       })
 
       test('Curve draws both end handles whole inside its widget', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, CURVE, [200, 120], [320, 400])
         await comfyPage.canvasOps.moveMouseToEmptyArea()
@@ -89,13 +88,13 @@ for (const renderer of UPSTREAM_PATCHES_APPLIED ? PACK_RENDERERS : []) {
 
         await expect
           .poll(() => countColor(comfyPage, area, HANDLE_BLACK, 20), {
-            message: 'black handle pixels inside the curve widget'
+            message: 'black handle pixels inside the curve widget',
           })
           .toBeGreaterThan(WHOLE_HANDLES_PIXELS)
       })
 
       test('Curve adds a point where the plot is clicked', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, CURVE, [200, 120], [320, 400])
         const area = await curveWidgetRect(comfyPage, id)
@@ -104,7 +103,7 @@ for (const renderer of UPSTREAM_PATCHES_APPLIED ? PACK_RENDERERS : []) {
 
         await comfyPage.page.mouse.click(
           area.x + area.width / 2,
-          area.y + height / 2
+          area.y + height / 2,
         )
 
         await expect
@@ -112,9 +111,9 @@ for (const renderer of UPSTREAM_PATCHES_APPLIED ? PACK_RENDERERS : []) {
           .toEqual({
             0: { x: 0, y: 0 },
             1: { x: expect.closeTo(0.5, 1), y: expect.closeTo(0.5, 1) },
-            2: { x: 1, y: 1 }
+            2: { x: 1, y: 1 },
           })
       })
-    }
+    },
   )
 }

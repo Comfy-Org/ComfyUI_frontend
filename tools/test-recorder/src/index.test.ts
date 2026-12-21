@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const EXISTING_SPEC = '// existing committed spec\n'
@@ -24,20 +25,20 @@ describe('comfy-test transform --force', () => {
       flags: ['--force'],
       expectedExitCode: undefined,
       expectedSaved: expect.stringContaining(
-        "comfyPage.page.getByText('Queue').click()"
-      )
+        "comfyPage.page.getByText('Queue').click()",
+      ),
     },
     {
       flags: ['--force=false'],
       expectedExitCode: 1,
-      expectedSaved: EXISTING_SPEC
+      expectedSaved: EXISTING_SPEC,
     },
     {
       flags: ['--force', 'false'],
       expectedExitCode: 1,
-      expectedSaved: EXISTING_SPEC
+      expectedSaved: EXISTING_SPEC,
     },
-    { flags: [], expectedExitCode: 1, expectedSaved: EXISTING_SPEC }
+    { flags: [], expectedExitCode: 1, expectedSaved: EXISTING_SPEC },
   ])(
     '$flags exits with $expectedExitCode',
     async ({ flags, expectedExitCode, expectedSaved }) => {
@@ -59,7 +60,7 @@ describe('comfy-test transform --force', () => {
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
-    }
+    },
   )
 
   it('rejects an empty explicit boolean value', async () => {
@@ -76,7 +77,7 @@ describe('comfy-test transform --force', () => {
       expect(process.exitCode).toBe(1)
       expect(readFileSync(output, 'utf-8')).toBe(EXISTING_SPEC)
       expect(logSpy.mock.calls.flat().join('\n')).toMatch(
-        /Invalid --force value/
+        /Invalid --force value/,
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -97,7 +98,7 @@ describe('comfy-test transform --force', () => {
       expect(process.exitCode).toBe(1)
       expect(readFileSync(output, 'utf-8')).toBe(EXISTING_SPEC)
       expect(logSpy.mock.calls.flat().join('\n')).toMatch(
-        /Unexpected transform argument: 0/
+        /Unexpected transform argument: 0/,
       )
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -113,7 +114,7 @@ describe('comfy-test record --force', () => {
 
     expect(process.exitCode).toBe(1)
     expect(logSpy.mock.calls.flat().join('\n')).toMatch(
-      /Unexpected record argument: 0/
+      /Unexpected record argument: 0/,
     )
   })
 })

@@ -8,7 +8,7 @@ import {
   readdirSync,
   rmSync,
   symlinkSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -25,8 +25,8 @@ export type InitStub =
 const PACK_DATA_FILE = fileURLToPath(
   new URL(
     '../../browser_tests/fixtures/data/nodes2AcceptancePacks.json',
-    import.meta.url
-  )
+    import.meta.url,
+  ),
 )
 const MAX_RESOLVE_ROUNDS = 20
 
@@ -57,7 +57,7 @@ const PIP_NAMES: Record<string, string> = {
   pywt: 'PyWavelets',
   skia: 'skia-python',
   pyaudioop: 'audioop-lts',
-  exiftool: 'PyExifTool'
+  exiftool: 'PyExifTool',
 }
 export const stubFile = (stub: InitStub) =>
   'replace' in stub && stub.file ? stub.file : '__init__.py'
@@ -69,12 +69,12 @@ export function applyInitStub(original: string, stub: InitStub): string {
     return original.replace(stub.replace.from, stub.replace.to)
   if (original.includes(stub.replace.to)) return original
   throw new Error(
-    `${stubFile(stub)} does not contain ${JSON.stringify(stub.replace.from)}`
+    `${stubFile(stub)} does not contain ${JSON.stringify(stub.replace.from)}`,
   )
 }
 
 export const extraPythonModules = (
-  packs: readonly { extraPythonModules: readonly string[] }[]
+  packs: readonly { extraPythonModules: readonly string[] }[],
 ) => [...new Set(packs.flatMap((pack) => pack.extraPythonModules))]
 export const pipPackageFor = (module: string) =>
   PIP_NAMES[module] ?? module.replaceAll('_', '-')
@@ -82,8 +82,8 @@ export const pipPackageFor = (module: string) =>
 const IMPORT_NAMES: Record<string, string> = Object.fromEntries(
   Object.entries(PIP_NAMES).map(([module, pipPackage]) => [
     pipPackage.toLowerCase(),
-    module
-  ])
+    module,
+  ]),
 )
 export function requirementNames(text: string): string[] {
   return text
@@ -112,7 +112,7 @@ function headCommit(directory: string) {
   try {
     return execFileSync('git', ['-C', directory, 'rev-parse', 'HEAD'], {
       encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore']
+      stdio: ['ignore', 'pipe', 'ignore'],
     }).trim()
   } catch {
     return ''
@@ -142,9 +142,9 @@ function installedInEnvironment(python: string, name: string) {
     python,
     [
       '-c',
-      `import importlib.metadata as m; m.version(${JSON.stringify(name)})`
+      `import importlib.metadata as m; m.version(${JSON.stringify(name)})`,
     ],
-    { stdio: 'ignore' }
+    { stdio: 'ignore' },
   )
   return result.status === 0
 }
@@ -158,7 +158,7 @@ function reportedPackages(report: string): { name: string; version: string }[] {
   }
   return (parsed.install ?? []).map(({ metadata }) => ({
     name: metadata.name,
-    version: metadata.version
+    version: metadata.version,
   }))
 }
 
@@ -167,7 +167,7 @@ const distInfoName = (name: string, version: string) =>
 
 export function packagesMissingFrom(
   report: string,
-  installed: readonly string[]
+  installed: readonly string[],
 ): string[] {
   const present = new Set(installed.map((entry) => entry.toLowerCase()))
   return reportedPackages(report)
@@ -187,16 +187,16 @@ function plannedPackages(python: string, pipPackage: string): string[] {
         '--quiet',
         '--report',
         '-',
-        pipPackage
+        pipPackage,
       ],
       {
         encoding: 'utf8',
         maxBuffer: 16 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'ignore']
-      }
+        stdio: ['ignore', 'pipe', 'ignore'],
+      },
     )
     const planned = reportedInstalls(report).filter(
-      (name) => !installedInEnvironment(python, name)
+      (name) => !installedInEnvironment(python, name),
     )
     return planned.length > 0 ? planned : [pipPackage]
   } catch {
@@ -208,8 +208,8 @@ function pipInstall(python: string, overlay: string, packages: string[]) {
   mkdirSync(overlay, { recursive: true })
   const planned = [
     ...new Set(
-      packages.flatMap((pipPackage) => plannedPackages(python, pipPackage))
-    )
+      packages.flatMap((pipPackage) => plannedPackages(python, pipPackage)),
+    ),
   ]
   execFileSync(
     python,
@@ -222,9 +222,9 @@ function pipInstall(python: string, overlay: string, packages: string[]) {
       '--upgrade',
       '--target',
       overlay,
-      ...planned
+      ...planned,
     ],
-    { stdio: 'inherit' }
+    { stdio: 'inherit' },
   )
 }
 export const coreOverlayFor = (backend: string) =>
@@ -233,7 +233,7 @@ export const coreOverlayFor = (backend: string) =>
 function installCoreRequirements(
   python: string,
   comfyui: string,
-  overlay: string
+  overlay: string,
 ) {
   const report = execFileSync(
     python,
@@ -246,17 +246,17 @@ function installCoreRequirements(
       '--report',
       '-',
       '-r',
-      join(comfyui, 'requirements.txt')
+      join(comfyui, 'requirements.txt'),
     ],
     {
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'ignore']
-    }
+      stdio: ['ignore', 'pipe', 'ignore'],
+    },
   )
   mkdirSync(overlay, { recursive: true })
   const needed = packagesMissingFrom(report, readdirSync(overlay)).filter(
-    (spec) => !CORE_PACKAGES_NOT_NEEDED.test(spec)
+    (spec) => !CORE_PACKAGES_NOT_NEEDED.test(spec),
   )
   if (needed.length === 0) return
   console.log(`ComfyUI needs newer: ${needed.join(', ')}`)
@@ -271,9 +271,9 @@ function installCoreRequirements(
       '--upgrade',
       '--target',
       overlay,
-      ...needed
+      ...needed,
     ],
-    { stdio: 'inherit' }
+    { stdio: 'inherit' },
   )
 }
 
@@ -308,7 +308,7 @@ function loadPacksOnce(comfyui: string, python: string, backend: string) {
       '--whitelist-custom-nodes',
       ...packData.packs.map((pack) => pack.directory),
       '--base-directory',
-      backend
+      backend,
     ],
     {
       cwd: comfyui,
@@ -319,11 +319,11 @@ function loadPacksOnce(comfyui: string, python: string, backend: string) {
         PYTHONDONTWRITEBYTECODE: '1',
         PYTHONPATH: [
           join(backend, 'python-overlay'),
-          coreOverlayFor(backend)
+          coreOverlayFor(backend),
         ].join(':'),
-        PIP_CONFIG_FILE: writePipGuard(backend)
-      }
-    }
+        PIP_CONFIG_FILE: writePipGuard(backend),
+      },
+    },
   )
   return `${result.stdout}\n${result.stderr}`
 }
@@ -341,7 +341,7 @@ function recordModule(directory: string, module: string) {
 function isImportable(python: string, overlay: string, module: string) {
   const result = spawnSync(python, ['-c', `import ${module}`], {
     env: { ...process.env, PYTHONPATH: overlay },
-    stdio: 'ignore'
+    stdio: 'ignore',
   })
   return result.status === 0
 }
@@ -350,7 +350,7 @@ function installMissingRequirements(
   python: string,
   backend: string,
   pack: string,
-  tried: Set<string>
+  tried: Set<string>,
 ) {
   const overlay = join(backend, 'python-overlay')
   const file = join(backend, 'custom_nodes', pack, 'requirements.txt')
@@ -358,7 +358,7 @@ function installMissingRequirements(
   const missing = requirementNames(readFileSync(file, 'utf8')).filter(
     (pipPackage) =>
       !tried.has(pipPackage) &&
-      !isImportable(python, overlay, importNameFor(pipPackage))
+      !isImportable(python, overlay, importNameFor(pipPackage)),
   )
   for (const pipPackage of missing) {
     tried.add(pipPackage)
@@ -377,10 +377,10 @@ function resolveDependencies(comfyui: string, python: string, backend: string) {
   const tried = new Set<string>()
   for (let round = 1; round <= MAX_RESOLVE_ROUNDS; round++) {
     const missing = missingModulesByPack(
-      loadPacksOnce(comfyui, python, backend)
+      loadPacksOnce(comfyui, python, backend),
     )
     const toInstall = [...missing].filter(
-      ([, module]) => !tried.has(pipPackageFor(module))
+      ([, module]) => !tried.has(pipPackageFor(module)),
     )
     if (toInstall.length === 0) {
       for (const [pack, module] of missing)
@@ -411,11 +411,11 @@ const packKey = (directory: string) =>
 /** The error for staged patches keyed by a directory that is no pinned pack. */
 export function stagedPatchError(
   packs: readonly Pick<PinnedPack, 'directory'>[],
-  stagedPatches: Readonly<Record<string, readonly string[]>>
+  stagedPatches: Readonly<Record<string, readonly string[]>>,
 ): string | undefined {
   const known = packs.map((pack) => pack.directory)
   const unknown = Object.keys(stagedPatches).filter(
-    (directory) => !known.includes(directory)
+    (directory) => !known.includes(directory),
   )
   if (!unknown.length) return undefined
   const named = unknown.map((directory) => {
@@ -431,13 +431,13 @@ export function setUpPatched(
   backend: string,
   patched: string,
   compatPack: string,
-  stagedPatches: Readonly<Record<string, readonly string[]>> = {}
+  stagedPatches: Readonly<Record<string, readonly string[]>> = {},
 ): string[] {
   const compatFolders = new Map(
     readdirSync(join(compatPack, 'compat')).map((folder) => [
       packKey(folder),
-      folder
-    ])
+      folder,
+    ]),
   )
   rmSync(patched, { recursive: true, force: true })
   mkdirSync(join(patched, 'custom_nodes'), { recursive: true })
@@ -450,7 +450,7 @@ export function setUpPatched(
       compatFolder && join(compatPack, 'compat', compatFolder, 'upstream.patch')
     const patches = [
       ...(upstream && existsSync(upstream) ? [upstream] : []),
-      ...(stagedPatches[pack.directory] ?? [])
+      ...(stagedPatches[pack.directory] ?? []),
     ]
     if (!patches.length) {
       symlinkSync(source, target)
@@ -479,7 +479,7 @@ function setUp(backend: string, python: string) {
     }
     const pinned = headCommit(directory) === pack.commit
     console.log(
-      `${pinned ? 'ok  ' : 'FAIL'} ${pack.directory}@${pack.commit.slice(0, 10)}`
+      `${pinned ? 'ok  ' : 'FAIL'} ${pack.directory}@${pack.commit.slice(0, 10)}`,
     )
     if (!pinned) process.exitCode = 1
   }
@@ -487,7 +487,7 @@ function setUp(backend: string, python: string) {
   writePipGuard(backend)
   writeFileSync(
     join(backend, 'packs.txt'),
-    `${packData.packs.map((pack) => pack.directory).join(' ')}\n`
+    `${packData.packs.map((pack) => pack.directory).join(' ')}\n`,
   )
 }
 
@@ -501,8 +501,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       patched: { type: 'string' },
       patches: { type: 'string' },
       'staged-patch': { type: 'string', multiple: true },
-      check: { type: 'boolean' }
-    }
+      check: { type: 'boolean' },
+    },
   })
   const stagedEntries = values['staged-patch'] ?? []
   if (
@@ -537,7 +537,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     installCoreRequirements(
       values.python,
       resolve(values.comfyui),
-      coreOverlayFor(backend)
+      coreOverlayFor(backend),
     )
   if (values['resolve-deps']) {
     if (!values.comfyui) {
@@ -552,7 +552,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       backend,
       resolve(values.patched),
       resolve(values.patches),
-      stagedPatches
+      stagedPatches,
     )
     console.log(`patched ${patchedPacks.join(', ') || 'no packs'}`)
   }

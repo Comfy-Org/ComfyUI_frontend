@@ -10,11 +10,11 @@ import type { LocationQuery } from 'vue-router'
 const mockApi = vi.hoisted(() => ({
   apiURL: (route: string) => `/api${route}`,
   fetchApi: vi.fn(),
-  init: vi.fn()
+  init: vi.fn(),
 }))
 
 vi.mock(import('@/scripts/api'), () => ({
-  api: mockApi as never
+  api: mockApi as never,
 }))
 
 const fetchMock = vi.mocked(fetch)
@@ -38,7 +38,7 @@ describe('previewShareIdFromQuery', () => {
     { query: { share: 'abc' }, want: null },
     { query: { share: 'abc', preview: '0' }, want: null },
     { query: { preview: '1' }, want: null },
-    { query: { share: '', preview: '1' }, want: null }
+    { query: { share: '', preview: '1' }, want: null },
   ]
 
   it.for(cases)('reads $query as $want', async ({ query, want }) => {
@@ -52,14 +52,14 @@ describe('admitSignedOutPreview', () => {
     const preview = await load()
     const admitted = await preview.admitSignedOutPreview({
       share: 'abc',
-      preview: '1'
+      preview: '1',
     })
 
     expect(admitted).toBe(true)
     expect(preview.signedOutPreviewShareId()).toBe('abc')
     expect(fetchMock).toHaveBeenCalledWith('/api/signed_out/shares/abc', {
       credentials: 'omit',
-      signal: expect.any(AbortSignal)
+      signal: expect.any(AbortSignal),
     })
     expect(mockApi.fetchApi).toBe(preview.guestFetchApi)
   })
@@ -68,7 +68,7 @@ describe('admitSignedOutPreview', () => {
     const served = {
       status: 'loading' as const,
       shareId: 'abc',
-      admission: Promise.resolve(new Response('{}', { status: 200 }))
+      admission: Promise.resolve(new Response('{}', { status: 200 })),
     }
     window.__SHARE_SNAPSHOT__ = served
     onTestFinished(() => {
@@ -77,7 +77,7 @@ describe('admitSignedOutPreview', () => {
     const preview = await load()
 
     expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
     ).toBe(true)
     expect(fetchMock).not.toHaveBeenCalled()
     expect(served.admission).toBeUndefined()
@@ -97,12 +97,12 @@ describe('admitSignedOutPreview', () => {
         const failed = Promise.reject(new DOMException('', 'AbortError'))
         failed.catch(() => {})
         return failed
-      }
+      },
     },
     {
       case: 'got a server error',
-      answer: () => Promise.resolve(new Response('{}', { status: 503 }))
-    }
+      answer: () => Promise.resolve(new Response('{}', { status: 503 })),
+    },
   ])(
     "asks the server again when the page loader's early check $case",
     async ({ answer }) => {
@@ -110,14 +110,14 @@ describe('admitSignedOutPreview', () => {
       const preview = await load()
 
       expect(
-        await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+        await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
       ).toBe(true)
       expect(fetchMock).toHaveBeenCalledOnce()
       expect(fetchMock).toHaveBeenCalledWith('/api/signed_out/shares/abc', {
         credentials: 'omit',
-        signal: expect.any(AbortSignal)
+        signal: expect.any(AbortSignal),
       })
-    }
+    },
   )
 
   it("takes the page loader's early answer that the share is not listed", async () => {
@@ -125,7 +125,7 @@ describe('admitSignedOutPreview', () => {
     const preview = await load()
 
     expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
     ).toBe(false)
     expect(fetchMock).not.toHaveBeenCalled()
   })
@@ -134,7 +134,7 @@ describe('admitSignedOutPreview', () => {
     window.__SHARE_SNAPSHOT__ = {
       status: 'loading',
       shareId: 'other',
-      admission: Promise.resolve(new Response('{}', { status: 200 }))
+      admission: Promise.resolve(new Response('{}', { status: 200 })),
     }
     onTestFinished(() => {
       delete window.__SHARE_SNAPSHOT__
@@ -145,7 +145,7 @@ describe('admitSignedOutPreview', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/signed_out/shares/abc',
-      expect.anything()
+      expect.anything(),
     )
   })
 
@@ -154,7 +154,7 @@ describe('admitSignedOutPreview', () => {
     const preview = await load()
 
     expect(
-      await preview.admitSignedOutPreview({ share: 'other', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'other', preview: '1' }),
     ).toBe(false)
     expect(preview.isSignedOutPreview()).toBe(false)
     expect(mockApi.fetchApi).not.toBe(preview.guestFetchApi)
@@ -186,15 +186,15 @@ describe('admitSignedOutPreview', () => {
       (_url, init) =>
         new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () =>
-            reject(new DOMException('timed out', 'TimeoutError'))
+            reject(new DOMException('timed out', 'TimeoutError')),
           )
-        })
+        }),
     )
     const preview = await load()
 
     const admission = preview.admitSignedOutPreview({
       share: 'abc',
-      preview: '1'
+      preview: '1',
     })
     deadline.abort()
 
@@ -208,10 +208,10 @@ describe('admitSignedOutPreview', () => {
     const preview = await load()
 
     expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
     ).toBe(false)
     expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
     ).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -221,10 +221,10 @@ describe('admitSignedOutPreview', () => {
     const preview = await load()
 
     expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
     ).toBe(false)
     expect(
-      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
+      await preview.admitSignedOutPreview({ share: 'abc', preview: '1' }),
     ).toBe(true)
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
@@ -235,14 +235,14 @@ describe('admitSignedOutPreview', () => {
       () =>
         new Promise<Response>((resolve) => {
           answerFirst = resolve
-        })
+        }),
     )
     const preview = await load()
 
     const first = preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
     const second = preview.admitSignedOutPreview({
       share: 'other',
-      preview: '1'
+      preview: '1',
     })
     expect(await second).toBe(true)
     answerFirst(new Response('{}', { status: 200 }))
@@ -256,10 +256,10 @@ describe('guestRoute', () => {
   it.for([
     {
       route: '/object_info',
-      want: '/signed_out/object_info?share_id=abc'
+      want: '/signed_out/object_info?share_id=abc',
     },
     { route: '/workflows/published/abc', want: '/signed_out/shares/abc' },
-    { route: '/system_stats', want: '/system_stats' }
+    { route: '/system_stats', want: '/system_stats' },
   ])('maps $route', async ({ route, want }) => {
     const { guestRoute } = await load()
     expect(guestRoute(route, 'abc')).toBe(want)
@@ -273,7 +273,7 @@ describe('guestFetchApi', () => {
     preview.onSignedOutPreviewBlocked(blocked)
 
     const response = await preview.guestFetchApi('/upload/image', {
-      method: 'POST'
+      method: 'POST',
     })
 
     expect(response.status).toBe(401)
@@ -284,7 +284,7 @@ describe('guestFetchApi', () => {
   it.for([
     { route: '/settings/Comfy.Minimap.Visible', method: 'POST' },
     { route: '/settings', method: 'POST' },
-    { route: '/settings/Comfy.LinkRenderMode?x=1', method: 'PUT' }
+    { route: '/settings/Comfy.LinkRenderMode?x=1', method: 'PUT' },
   ])(
     'keeps a $method to $route on the page without asking the visitor to sign up',
     async ({ route, method }) => {
@@ -297,7 +297,7 @@ describe('guestFetchApi', () => {
       expect(response.status).toBe(200)
       expect(blocked).not.toHaveBeenCalled()
       expect(fetchMock).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('still asks the visitor to sign up for a write that only starts with settings', async () => {
@@ -316,7 +316,7 @@ describe('guestFetchApi', () => {
     '/i18n',
     '/userdata?dir=workflows',
     '/jobs?status=in_progress,pending&limit=200&offset=0',
-    '/assets?tags_any=input&limit=100'
+    '/assets?tags_any=input&limit=100',
   ])('answers %s locally', async (route) => {
     const preview = await load()
 
@@ -357,7 +357,7 @@ describe('guestFetchApi', () => {
 
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/signed_out/object_info?share_id=abc',
-      { credentials: 'omit', signal: expect.any(AbortSignal) }
+      { credentials: 'omit', signal: expect.any(AbortSignal) },
     )
   })
 
@@ -369,9 +369,9 @@ describe('guestFetchApi', () => {
       (_url, init) =>
         new Promise((_resolve, reject) => {
           init?.signal?.addEventListener('abort', () =>
-            reject(init.signal?.reason)
+            reject(init.signal?.reason),
           )
-        })
+        }),
     )
 
     const read = preview
@@ -391,7 +391,7 @@ describe('signUpPath', () => {
 
     expect(url.pathname).toBe('/cloud/signup')
     expect(decodeURIComponent(url.searchParams.get('previousFullPath')!)).toBe(
-      '/?share=abc'
+      '/?share=abc',
     )
   })
 })
@@ -412,7 +412,7 @@ describe('a reload in the same tab', () => {
     const reloaded = await load()
 
     expect(await reloaded.admitSignedOutPreview({ workflowId: 'w1' })).toBe(
-      false
+      false,
     )
   })
 
@@ -506,7 +506,7 @@ describe('leaveForSignedInShare', () => {
 describe('opensAsAppForGuest', () => {
   const app = fromPartial<ComfyWorkflowJSON>({
     nodes: [],
-    extra: { linearData: { inputs: [], outputs: [9] } }
+    extra: { linearData: { inputs: [], outputs: [9] } },
   })
   const graphOnly = fromPartial<ComfyWorkflowJSON>({ nodes: [] })
 
@@ -516,28 +516,28 @@ describe('opensAsAppForGuest', () => {
       guest: true,
       narrow: true,
       workflow: app,
-      want: true
+      want: true,
     },
     {
       case: 'a guest on a wide screen',
       guest: true,
       narrow: false,
       workflow: app,
-      want: false
+      want: false,
     },
     {
       case: 'a guest on a phone, no app outputs',
       guest: true,
       narrow: true,
       workflow: graphOnly,
-      want: false
+      want: false,
     },
     {
       case: 'a signed-in visitor on a phone',
       guest: false,
       narrow: true,
       workflow: app,
-      want: false
+      want: false,
     },
     {
       case: 'a guest back signed in on a phone',
@@ -545,7 +545,7 @@ describe('opensAsAppForGuest', () => {
       returning: true,
       narrow: true,
       workflow: app,
-      want: true
+      want: true,
     },
     {
       case: 'a guest back signed in on a wide screen',
@@ -553,8 +553,8 @@ describe('opensAsAppForGuest', () => {
       returning: true,
       narrow: false,
       workflow: app,
-      want: false
-    }
+      want: false,
+    },
   ])(
     'is $want for $case',
     async ({ guest, returning = false, narrow, workflow, want }) => {
@@ -565,16 +565,16 @@ describe('opensAsAppForGuest', () => {
       expect(
         preview.opensAsAppForGuest(workflow, {
           narrowScreen: narrow,
-          returningGuest: returning
-        })
+          returningGuest: returning,
+        }),
       ).toBe(want)
-    }
+    },
   )
 })
 
 describe('takeGuestReturn', () => {
   async function leaveGuestView(
-    leave: 'leaveForSignUp' | 'leaveForSignedInShare'
+    leave: 'leaveForSignUp' | 'leaveForSignedInShare',
   ) {
     vi.stubGlobal('location', { assign: vi.fn() })
     const guest = await load()
@@ -591,7 +591,7 @@ describe('takeGuestReturn', () => {
 
       expect(signedIn.takeGuestReturn('abc')).toBe(true)
       expect(signedIn.takeGuestReturn('abc')).toBe(false)
-    }
+    },
   )
 
   it('does not stand in for a different share', async () => {
@@ -614,14 +614,14 @@ describe('guestShareFileUrl', () => {
     'https://storage.example.com/input/7a83ffab8.png?X-Goog-Signature=abc'
   const assets = [
     fromPartial<AssetInfo>({ name: 'mouse.png', preview_url: signed }),
-    fromPartial<AssetInfo>({ name: 'clip.mp4', preview_url: '' })
+    fromPartial<AssetInfo>({ name: 'clip.mp4', preview_url: '' }),
   ]
 
   it.for([
     { case: 'the display name', filename: 'mouse.png', want: signed },
     { case: 'the stored file name', filename: '7a83ffab8.png', want: signed },
     { case: 'a file with no preview', filename: 'clip.mp4', want: undefined },
-    { case: 'a file the share lacks', filename: 'other.png', want: undefined }
+    { case: 'a file the share lacks', filename: 'other.png', want: undefined },
   ])('gives a guest $case', async ({ filename, want }) => {
     const preview = await load()
     await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
@@ -642,7 +642,7 @@ describe('guest media links', () => {
   const signed =
     'https://storage.example.com/input/7a83ffab8.png?X-Goog-Signature=abc'
   const assets = [
-    fromPartial<AssetInfo>({ name: 'mouse.png', preview_url: signed })
+    fromPartial<AssetInfo>({ name: 'mouse.png', preview_url: signed }),
   ]
 
   it.for([
@@ -651,9 +651,9 @@ describe('guest media links', () => {
     { route: '/viewvideo?filename=mouse.png', want: signed },
     {
       route: '/view?filename=other.png&type=input',
-      want: '/api/view?filename=other.png&type=input'
+      want: '/api/view?filename=other.png&type=input',
     },
-    { route: '/object_info', want: '/api/object_info' }
+    { route: '/object_info', want: '/api/object_info' },
   ])('sends a guest $route to $want', async ({ route, want }) => {
     const preview = await load()
     await preview.admitSignedOutPreview({ share: 'abc', preview: '1' })
@@ -667,7 +667,7 @@ describe('guest media links', () => {
     preview.rememberGuestShareFiles(assets)
 
     expect(mockApi.apiURL('/view?filename=mouse.png')).toBe(
-      '/api/view?filename=mouse.png'
+      '/api/view?filename=mouse.png',
     )
   })
 })

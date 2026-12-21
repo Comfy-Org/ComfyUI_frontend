@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import {
   MAGENTA,
@@ -15,7 +15,7 @@ import {
   keepMixlabOffNodeDrawHooks,
   UPSTREAM_PATCHES_APPLIED,
   paddedNodeRect,
-  showEmptyGraphAtZoomOne
+  showEmptyGraphAtZoomOne,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import { countColorInImage } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a2'
 import {
@@ -23,7 +23,7 @@ import {
   addPresetTextWithMissingPreset,
   exportWorkflowPng,
   queueAndOpenErrors,
-  textAreaOf
+  textAreaOf,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.customScripts'
 
 const MATH_EXPRESSION = 'MathExpression|pysssss'
@@ -44,13 +44,13 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Workflow Image export (PNG) contains the nodes of the graph', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'EmptyLatentImage',
           [200, 200],
-          [400, 200]
+          [400, 200],
         )
         await comfyPage.page.evaluate((nodeId) => {
           window.app!.graph.getNodeById(nodeId)!.bgcolor = '#ff00ff'
@@ -62,24 +62,24 @@ for (const renderer of PACK_RENDERERS) {
 
         expect(
           ['tEXtworkflow', 'iTXtworkflow'].some((chunk) =>
-            png.includes(Buffer.from(chunk))
+            png.includes(Buffer.from(chunk)),
           ),
-          'workflow embedded in the PNG'
+          'workflow embedded in the PNG',
         ).toBe(true)
         expect(
           await countColorInImage(comfyPage, png, MAGENTA),
-          'node body pixels in the exported image'
+          'node body pixels in the exported image',
         ).toBeGreaterThan(20_000)
       })
 
       test('Math Expression shows its result (run output delivered by an `executed` message)', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           MATH_EXPRESSION,
           [200, 200],
-          [400, 200]
+          [400, 200],
         )
         const area = await paddedNodeRect(comfyPage, id)
         const blueBefore = await countColor(comfyPage, area, DODGER_BLUE)
@@ -90,19 +90,19 @@ for (const renderer of PACK_RENDERERS) {
           .poll(
             async () =>
               (await countColor(comfyPage, area, DODGER_BLUE)) - blueBefore,
-            { message: 'result readout visible on the node' }
+            { message: 'result readout visible on the node' },
           )
           .toBeGreaterThan(60)
       })
 
       test('Autocomplete offers words while typing in a prompt box', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(
           comfyPage,
           'CLIPTextEncode',
           [200, 200],
-          [400, 200]
+          [400, 200],
         )
         const textArea = await textAreaOf(comfyPage, id)
         await textArea.click()
@@ -113,20 +113,20 @@ for (const renderer of PACK_RENDERERS) {
             .locator('.pysssss-autocomplete')
             .or(
               comfyPage.page.getByRole('listbox', {
-                name: 'Prompt suggestions'
-              })
+                name: 'Prompt suggestions',
+              }),
             )
-            .filter({ hasText: 'embedding:' })
+            .filter({ hasText: 'embedding:' }),
         ).toBeVisible()
       })
 
       if (UPSTREAM_PATCHES_APPLIED)
         test('Preset Text missing its preset at queue time shows the node error and an Errors panel entry', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.settings.setSetting(
             'Comfy.RightSidePanel.ShowErrorsTab',
-            true
+            true,
           )
           const { presetId, encodeId } =
             await addPresetTextWithMissingPreset(comfyPage)
@@ -140,16 +140,16 @@ for (const renderer of PACK_RENDERERS) {
           const errorsPanel = await queueAndOpenErrors(comfyPage)
           await expect(
             errorsPanel,
-            'the Errors panel lists the failed Preset Text'
+            'the Errors panel lists the failed Preset Text',
           ).toContainText(PREPARE_FAILED)
           await comfyPage.menu.propertiesPanel.close()
 
           if (comfyPage.isVueNodes) {
             await expect(
-              comfyPage.vueNodes.getNodeLocator(presetId)
+              comfyPage.vueNodes.getNodeLocator(presetId),
             ).toHaveAttribute('data-error', 'error')
             await expect(
-              comfyPage.vueNodes.getNodeLocator(encodeId)
+              comfyPage.vueNodes.getNodeLocator(encodeId),
             ).not.toHaveAttribute('data-error')
             return
           }
@@ -159,35 +159,35 @@ for (const renderer of PACK_RENDERERS) {
               async () =>
                 (await errorOutlinePixels(comfyPage, presetId)) - ringBefore,
               {
-                message: 'error ring around the Preset Text node'
-              }
+                message: 'error ring around the Preset Text node',
+              },
             )
             .toBeGreaterThan(2_000)
           expect(
             await errorOutlinePixels(comfyPage, encodeId),
-            'no error ring around the CLIP Text Encode node without an error'
+            'no error ring around the CLIP Text Encode node without an error',
           ).toBeLessThan(200)
           await expect
             .poll(async () => (await presetRed()) - redBefore, {
-              message: "the pack's red mark on the Preset Text node"
+              message: "the pack's red mark on the Preset Text node",
             })
             .toBeGreaterThan(2_400)
         })
 
       if (UPSTREAM_PATCHES_APPLIED)
         test("Preset Text's missing-preset message reaches the Errors panel when Use Everywhere passes it on", async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.settings.setSetting(
             'Comfy.RightSidePanel.ShowErrorsTab',
-            true
+            true,
           )
           await addPresetTextWithMissingPreset(comfyPage)
 
           await expect(await queueAndOpenErrors(comfyPage)).toContainText(
-            MISSING_PRESET_MESSAGE
+            MISSING_PRESET_MESSAGE,
           )
         })
-    }
+    },
   )
 }

@@ -32,7 +32,7 @@ export async function withReportLock(publish: () => void) {
         throw error
       if (Date.now() >= deadline)
         throw new Error(`Report publication lock is still held: ${lock}`, {
-          cause: error
+          cause: error,
         })
       await setTimeout(25)
     }

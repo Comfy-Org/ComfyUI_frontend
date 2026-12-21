@@ -2,52 +2,51 @@ import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type {
-  FullResult,
-  Reporter,
-  TestCase,
-  TestResult
-} from '@playwright/test/reporter'
-
-import type {
-  ProjectData,
-  RecordedTest,
-  Renderer
-} from '@e2e/reporters/nodes2Acceptance/report'
-import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
 import layoutBaseline from '@e2e/fixtures/data/nodes2LayoutBaseline.json' with { type: 'json' }
+import { renderAcceptance } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
+import type { LayoutData } from '@e2e/reporters/nodes2Acceptance/layout'
 import {
   baselineForRun,
   readBaseline,
-  triageNode
+  triageNode,
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { renderLayoutGallery } from '@e2e/reporters/nodes2Acceptance/layoutGallery'
+import type {
+  ProjectData,
+  RecordedTest,
+  Renderer,
+} from '@e2e/reporters/nodes2Acceptance/report'
 import {
   failedInSetup,
   isAcceptanceProject,
   orderedSections,
   renderReport,
-  summarizeError
+  summarizeError,
 } from '@e2e/reporters/nodes2Acceptance/report'
-import type { Build } from '@e2e/reporters/nodes2Acceptance/runMode'
-import {
-  buildLabel,
-  runModeFrom
-} from '@e2e/reporters/nodes2Acceptance/runMode'
 import {
   REPORT_DIR as OUTPUT_DIR,
-  REPORT_ROOT
+  REPORT_ROOT,
 } from '@e2e/reporters/nodes2Acceptance/reportDir'
 import {
   withReportLock,
-  writeReportFile
+  writeReportFile,
 } from '@e2e/reporters/nodes2Acceptance/reportFiles'
 import type {
   RunEntry,
-  RunPage
+  RunPage,
 } from '@e2e/reporters/nodes2Acceptance/runIndex'
 import { renderRunIndex } from '@e2e/reporters/nodes2Acceptance/runIndex'
-import { renderAcceptance } from '@e2e/reporters/nodes2Acceptance/acceptancePage'
+import type { Build } from '@e2e/reporters/nodes2Acceptance/runMode'
+import {
+  buildLabel,
+  runModeFrom,
+} from '@e2e/reporters/nodes2Acceptance/runMode'
+import type {
+  FullResult,
+  Reporter,
+  TestCase,
+  TestResult,
+} from '@playwright/test/reporter'
 
 function currentCommit() {
   if (process.env.NODES2_ACCEPTANCE_BUILD)
@@ -55,7 +54,7 @@ function currentCommit() {
   if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 10)
   try {
     return execSync('git rev-parse --short=10 HEAD', {
-      encoding: 'utf8'
+      encoding: 'utf8',
     }).trim()
   } catch {
     return 'unknown'
@@ -71,7 +70,7 @@ function perfMeasurements(test: TestCase, result: TestResult): string[] {
   return [...test.annotations, ...result.annotations].flatMap((annotation) =>
     annotation.type === 'perf' && annotation.description
       ? [annotation.description]
-      : []
+      : [],
   )
 }
 
@@ -86,7 +85,7 @@ function record(test: TestCase, result: TestResult): RecordedTest {
     status: result.status,
     error: summarizeError(result.error?.message ?? ''),
     measurements: perfMeasurements(test, result),
-    failedInSetup: failedInSetup(result.steps)
+    failedInSetup: failedInSetup(result.steps),
   }
 }
 
@@ -96,7 +95,7 @@ function readJsonFiles<T>(dataDir: string): T[] {
     .readdirSync(dataDir)
     .filter((name) => name.endsWith('.json'))
     .map((name) =>
-      JSON.parse(fs.readFileSync(path.join(dataDir, name), 'utf8'))
+      JSON.parse(fs.readFileSync(path.join(dataDir, name), 'utf8')),
     )
 }
 
@@ -107,18 +106,18 @@ function runBaseline(layout: LayoutData[]) {
   const surveyedIn = new Map(layout.map((data) => [data.pack, data.mode]))
   return baselineForRun(
     readBaseline(layoutBaseline),
-    (pack) => surveyedIn.get(pack) ?? runModeFrom(process.env)
+    (pack) => surveyedIn.get(pack) ?? runModeFrom(process.env),
   )
 }
 
 function writeLayoutGallery() {
   const layout = readJsonFiles<LayoutData>(
-    path.join(OUTPUT_DIR, 'layout', 'data')
+    path.join(OUTPUT_DIR, 'layout', 'data'),
   )
   if (layout.length === 0) return false
   writeReportFile(
     path.join(OUTPUT_DIR, 'layout.html'),
-    renderLayoutGallery(layout, runBaseline(layout))
+    renderLayoutGallery(layout, runBaseline(layout)),
   )
   return true
 }
@@ -126,12 +125,12 @@ function writeLayoutGallery() {
 function writeAcceptancePage(generatedAt: string) {
   const projects = readAllProjectData()
   const layout = readJsonFiles<LayoutData>(
-    path.join(OUTPUT_DIR, 'layout', 'data')
+    path.join(OUTPUT_DIR, 'layout', 'data'),
   )
   const baseline = runBaseline(layout)
   const triaged = layout.length
     ? layout.flatMap((data) =>
-        data.nodes.map((node) => triageNode(data.pack, node, baseline))
+        data.nodes.map((node) => triageNode(data.pack, node, baseline)),
       )
     : null
   writeReportFile(
@@ -142,8 +141,8 @@ function writeAcceptancePage(generatedAt: string) {
       baseline,
       [...projects, ...layout].filter((data) => data.commit).map(buildLabel),
       generatedAt,
-      inlineImage
-    )
+      inlineImage,
+    ),
   )
 }
 
@@ -164,7 +163,7 @@ const subfolders = (folder: string) =>
 function buildsIn(folder: string) {
   const builds = [
     ...readJsonFiles<Build>(path.join(folder, 'data')),
-    ...readJsonFiles<Build>(path.join(folder, 'layout', 'data'))
+    ...readJsonFiles<Build>(path.join(folder, 'layout', 'data')),
   ]
     .filter((data) => data.commit)
     .map(buildLabel)
@@ -178,7 +177,7 @@ function runPage(root: string, folder: string): RunPage {
     report: fs.existsSync(path.join(absolute, 'report.html')),
     gallery: fs.existsSync(path.join(absolute, 'layout.html')),
     acceptance: fs.existsSync(path.join(absolute, 'acceptance.html')),
-    builds: buildsIn(absolute)
+    builds: buildsIn(absolute),
   }
 }
 
@@ -193,9 +192,9 @@ function runEntry(run: string): RunEntry {
     pages: [
       runPage(REPORT_ROOT, run),
       ...subfolders(folder).map((variant) =>
-        runPage(REPORT_ROOT, path.join(run, variant))
-      )
-    ]
+        runPage(REPORT_ROOT, path.join(run, variant)),
+      ),
+    ],
   }
 }
 
@@ -205,21 +204,21 @@ function writeRunIndex() {
     writeReportFile(
       path.join(OUTPUT_DIR, 'index.html'),
       renderRunIndex([
-        { run: '.', about: '', pages: [runPage(OUTPUT_DIR, '.')] }
-      ])
+        { run: '.', about: '', pages: [runPage(OUTPUT_DIR, '.')] },
+      ]),
     )
     return
   }
   writeReportFile(
     path.join(REPORT_ROOT, 'index.html'),
-    renderRunIndex(subfolders(REPORT_ROOT).map(runEntry))
+    renderRunIndex(subfolders(REPORT_ROOT).map(runEntry)),
   )
 }
 
 function writeProjectData(
   byProject: Map<string, RecordedTest[]>,
   commit: string,
-  finishedAt: string
+  finishedAt: string,
 ) {
   fs.mkdirSync(path.join(OUTPUT_DIR, 'data'), { recursive: true })
   for (const [project, tests] of byProject) {
@@ -228,11 +227,11 @@ function writeProjectData(
       commit,
       mode: runModeFrom(process.env),
       finishedAt,
-      tests
+      tests,
     }
     writeReportFile(
       path.join(OUTPUT_DIR, 'data', `${project}.json`),
-      JSON.stringify(data, null, 2)
+      JSON.stringify(data, null, 2),
     )
   }
 }
@@ -244,8 +243,8 @@ function writeReport(finishedAt: string) {
     renderReport(
       orderedSections(all, currentCommit()),
       all.filter((data) => data.commit).map(buildLabel),
-      `${finishedAt.slice(0, 16).replace('T', ' ')} UTC`
-    )
+      `${finishedAt.slice(0, 16).replace('T', ' ')} UTC`,
+    ),
   )
 }
 
@@ -257,7 +256,7 @@ export default class Nodes2AcceptanceReporter implements Reporter {
     if (!isAcceptanceProject(project)) return
     this.byProject.set(project, [
       ...(this.byProject.get(project) ?? []),
-      record(test, result)
+      record(test, result),
     ])
   }
 
@@ -277,7 +276,7 @@ export default class Nodes2AcceptanceReporter implements Reporter {
       }
       if (wroteGallery || this.byProject.size > 0) {
         writeAcceptancePage(
-          `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
+          `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`,
         )
         writeRunIndex()
       }

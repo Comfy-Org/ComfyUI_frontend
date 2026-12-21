@@ -35,12 +35,12 @@ import { onScopeDispose } from 'vue'
 
 import {
   defaultTourSlotDeps,
-  holdPushedSlotDuringTours
+  holdPushedSlotDuringTours,
 } from '@/platform/messaging/onboardingTourSlot'
 
 import CoachmarkLanding from './CoachmarkLanding.vue'
-import TourSpotlight from './TourSpotlight.vue'
 import { useOnboardingTourStore } from './onboardingTourStore'
+import TourSpotlight from './TourSpotlight.vue'
 
 const tour = useOnboardingTourStore()
 
@@ -49,9 +49,9 @@ onScopeDispose(
     {
       activeTour: () => tour.activeTour,
       stepSettled: () => tour.stepSettled,
-      lastEnding: () => tour.lastEnding
+      lastEnding: () => tour.lastEnding,
     },
-    defaultTourSlotDeps()
-  )
+    defaultTourSlotDeps(),
+  ),
 )
 </script>

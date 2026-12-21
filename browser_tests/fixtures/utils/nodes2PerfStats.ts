@@ -40,7 +40,7 @@ export const EVENT_TIMING_STEP_MS = 8
 export function typingWithinRatio(
   classic: number,
   nodes2: number,
-  ratio: number
+  ratio: number,
 ) {
   return nodes2 - classic <= EVENT_TIMING_STEP_MS || nodes2 <= classic * ratio
 }
@@ -52,15 +52,15 @@ export function typingWithinRatio(
 export function keyLatencyPercentile(
   reported: readonly number[],
   keys: number,
-  percentile: number
+  percentile: number,
 ) {
   const unreported = Array.from(
     { length: keys - reported.length },
-    () => KEY_TIMING_THRESHOLD_MS
+    () => KEY_TIMING_THRESHOLD_MS,
   )
   return nearestRank(
     [...reported, ...unreported].sort((a, b) => a - b),
-    percentile
+    percentile,
   )
 }
 
@@ -83,7 +83,7 @@ export function gestureFrameStats(sample: GestureSample): FrameStats {
     max: frameTimes[frameTimes.length - 1],
     medianFps: round(1000 / median(frameTimes)),
     mainThreadMedian: round(median(costs)),
-    mainThreadP95: round(nearestRank(costs, 95))
+    mainThreadP95: round(nearestRank(costs, 95)),
   }
 }
 

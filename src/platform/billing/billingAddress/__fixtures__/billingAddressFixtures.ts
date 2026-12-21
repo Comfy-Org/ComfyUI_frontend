@@ -1,7 +1,7 @@
 import type { BillingAddressPort } from '@/platform/billing/billingAddress/billingAddressPort'
 import {
   parseBillingAddressStatus,
-  parseBillingProfileSession
+  parseBillingProfileSession,
 } from '@/platform/billing/billingAddress/billingAddressPort'
 
 export const FIXTURE_WORKSPACE_ID = 'ws-studio'
@@ -12,14 +12,14 @@ export const FIXTURE_PROFILE_SESSION_URL =
 const billingAddressStatusFixtures = {
   ownerInvalid: {
     workspace_id: FIXTURE_WORKSPACE_ID,
-    status: 'correction_required'
+    status: 'correction_required',
   },
   member: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'not_required' },
   valid: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'not_required' },
   verifiedAfterEdit: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'verified' },
   unconfirmed: { workspace_id: FIXTURE_WORKSPACE_ID, status: 'unconfirmed' },
   unavailable: null,
-  wrongWorkspace: { workspace_id: 'ws-other', status: 'correction_required' }
+  wrongWorkspace: { workspace_id: 'ws-other', status: 'correction_required' },
 } as const
 
 export type BillingAddressStatusFixture =
@@ -30,8 +30,8 @@ export function fixtureBillingAddressPort(
   statuses: readonly BillingAddressStatusFixture[],
   session: { status: number; body?: unknown } = {
     status: 200,
-    body: { url: FIXTURE_PROFILE_SESSION_URL }
-  }
+    body: { url: FIXTURE_PROFILE_SESSION_URL },
+  },
 ): BillingAddressPort {
   const queue = [...statuses]
   return {
@@ -42,6 +42,6 @@ export function fixtureBillingAddressPort(
     },
     async createProfileSession() {
       return parseBillingProfileSession(session.status, session.body)
-    }
+    },
   }
 }

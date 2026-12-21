@@ -36,7 +36,7 @@ class GraphBuilder {
     size: [number, number],
     inputs: readonly SlotSpec[],
     outputs: readonly SlotSpec[],
-    widgetsValues: (string | number)[]
+    widgetsValues: (string | number)[],
   ): number {
     const id = this.nodes.length + 1
     this.nodes.push({
@@ -50,16 +50,16 @@ class GraphBuilder {
       inputs: inputs.map(([name, slotType]) => ({
         name,
         type: slotType,
-        link: null
+        link: null,
       })),
       outputs: outputs.map(([name, slotType], slotIndex) => ({
         name,
         type: slotType,
         links: [],
-        slot_index: slotIndex
+        slot_index: slotIndex,
       })),
       properties: {},
-      widgets_values: widgetsValues
+      widgets_values: widgetsValues,
     })
     return id
   }
@@ -78,7 +78,7 @@ function addPipelineBlock(
   x: number,
   y: number,
   seed: number,
-  imageName: string
+  imageName: string,
 ) {
   const checkpoint = graph.add(
     'CheckpointLoaderSimple',
@@ -88,9 +88,9 @@ function addPipelineBlock(
     [
       ['MODEL', 'MODEL'],
       ['CLIP', 'CLIP'],
-      ['VAE', 'VAE']
+      ['VAE', 'VAE'],
     ],
-    ['nodes2-acceptance-perf.safetensors']
+    ['nodes2-acceptance-perf.safetensors'],
   )
   const positive = graph.add(
     'CLIPTextEncode',
@@ -98,7 +98,7 @@ function addPipelineBlock(
     [400, 200],
     [['clip', 'CLIP']],
     [['CONDITIONING', 'CONDITIONING']],
-    [PROMPT]
+    [PROMPT],
   )
   const negative = graph.add(
     'CLIPTextEncode',
@@ -106,7 +106,7 @@ function addPipelineBlock(
     [400, 200],
     [['clip', 'CLIP']],
     [['CONDITIONING', 'CONDITIONING']],
-    [NEGATIVE_PROMPT]
+    [NEGATIVE_PROMPT],
   )
   const latent = graph.add(
     'EmptyLatentImage',
@@ -114,7 +114,7 @@ function addPipelineBlock(
     [315, 106],
     [],
     [['LATENT', 'LATENT']],
-    [1024, 1024, 1]
+    [1024, 1024, 1],
   )
   const sampler = graph.add(
     'KSampler',
@@ -124,10 +124,10 @@ function addPipelineBlock(
       ['model', 'MODEL'],
       ['positive', 'CONDITIONING'],
       ['negative', 'CONDITIONING'],
-      ['latent_image', 'LATENT']
+      ['latent_image', 'LATENT'],
     ],
     [['LATENT', 'LATENT']],
-    [seed, 'fixed', 20, 7, 'euler', 'normal', 1]
+    [seed, 'fixed', 20, 7, 'euler', 'normal', 1],
   )
   const decode = graph.add(
     'VAEDecode',
@@ -135,10 +135,10 @@ function addPipelineBlock(
     [210, 46],
     [
       ['samples', 'LATENT'],
-      ['vae', 'VAE']
+      ['vae', 'VAE'],
     ],
     [['IMAGE', 'IMAGE']],
-    []
+    [],
   )
   const preview = graph.add(
     'PreviewImage',
@@ -146,7 +146,7 @@ function addPipelineBlock(
     [300, 250],
     [['images', 'IMAGE']],
     [],
-    []
+    [],
   )
   const loadImage = graph.add(
     'LoadImage',
@@ -155,9 +155,9 @@ function addPipelineBlock(
     [],
     [
       ['IMAGE', 'IMAGE'],
-      ['MASK', 'MASK']
+      ['MASK', 'MASK'],
     ],
-    [imageName, 'image']
+    [imageName, 'image'],
   )
   const scale = graph.add(
     'ImageScale',
@@ -165,7 +165,7 @@ function addPipelineBlock(
     [315, 130],
     [['image', 'IMAGE']],
     [['IMAGE', 'IMAGE']],
-    ['nearest-exact', 512, 512, 'disabled']
+    ['nearest-exact', 512, 512, 'disabled'],
   )
   const save = graph.add(
     'SaveImage',
@@ -173,7 +173,7 @@ function addPipelineBlock(
     [315, 270],
     [['images', 'IMAGE']],
     [],
-    ['ComfyUI']
+    ['ComfyUI'],
   )
   graph.link(checkpoint, 0, sampler, 0)
   graph.link(checkpoint, 1, positive, 0)
@@ -194,7 +194,7 @@ function addPipelineBlock(
  */
 export function realisticPipelineGraph(
   nodeCount: number,
-  imageName: string
+  imageName: string,
 ): ComfyWorkflowJSON {
   const graph = new GraphBuilder()
   const blocks = Math.ceil(nodeCount / BLOCK_SIZE)
@@ -205,7 +205,7 @@ export function realisticPipelineGraph(
       (block % columns) * BLOCK_WIDTH,
       Math.floor(block / columns) * BLOCK_HEIGHT,
       1000 + block,
-      imageName
+      imageName,
     )
   }
   return zComfyWorkflow.parse({
@@ -216,6 +216,6 @@ export function realisticPipelineGraph(
     groups: [],
     config: {},
     extra: { ds: { scale: 0.75, offset: [50, 50] } },
-    version: 0.4
+    version: 0.4,
   })
 }

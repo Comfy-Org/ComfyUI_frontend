@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   exceedsClickThreshold,
-  useClickDragGuard
+  useClickDragGuard,
 } from '@/composables/useClickDragGuard'
 
 describe('exceedsClickThreshold', () => {
@@ -20,7 +20,7 @@ describe('exceedsClickThreshold', () => {
 
   it('handles negative deltas', () => {
     expect(exceedsClickThreshold({ x: 10, y: 10 }, { x: 4, y: 2 }, 5)).toBe(
-      true
+      true,
     )
   })
 })

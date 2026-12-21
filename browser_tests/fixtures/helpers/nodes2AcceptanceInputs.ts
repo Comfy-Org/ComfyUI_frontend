@@ -1,8 +1,8 @@
 import { crc32, deflateSync } from 'node:zlib'
 
-import { decodePng, matchingPixels } from '@e2e/fixtures/helpers/decodedImage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { decodePng, matchingPixels } from '@e2e/fixtures/helpers/decodedImage'
 import { TestIds } from '@e2e/fixtures/selectors'
 
 interface ClientRect {
@@ -16,7 +16,7 @@ const CLASSIC_WIDGET_MARGIN = 15
 
 export const RENDERERS = [
   { name: 'classic', tags: [] },
-  { name: 'Nodes 2.0', tags: ['@vue-nodes'] }
+  { name: 'Nodes 2.0', tags: ['@vue-nodes'] },
 ] as const
 
 export async function showKSamplerAtZoomOne(comfyPage: ComfyPage) {
@@ -36,7 +36,7 @@ export async function addKSamplerWidget(
     name: string
     value: string | number | boolean
     options?: Record<string, unknown>
-  }
+  },
 ) {
   await comfyPage.page.evaluate(({ type, name, value, options }) => {
     const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
@@ -49,7 +49,7 @@ export async function addKSamplerWidget(
         const key = `${name}_callbacks`
         node.properties[key] = Number(node.properties[key]) + 1
       },
-      options ?? {}
+      options ?? {},
     )
     window.app!.canvas.setDirty(true, true)
   }, widget)
@@ -72,7 +72,7 @@ export async function widgetValue(comfyPage: ComfyPage, name: string) {
 
 export async function widgetRow(
   comfyPage: ComfyPage,
-  name: string
+  name: string,
 ): Promise<ClientRect> {
   if (comfyPage.isVueNodes) {
     const row = comfyPage.vueNodes.getWidgetRowByLabel('KSampler', name).first()
@@ -87,7 +87,7 @@ export async function widgetRow(
         const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
         window.app!.canvas.setDirty(true, true)
         return node.widgets!.find((w) => w.name === widgetName)!.last_y
-      }, name)
+      }, name),
     )
     .toBeDefined()
   return comfyPage.page.evaluate(
@@ -99,27 +99,27 @@ export async function widgetRow(
       const height = window.LiteGraph!.NODE_WIDGET_HEIGHT
       const [left, clientTop] = window.app!.canvasPosToClientPos([
         x + margin,
-        top
+        top,
       ])
       const [right, clientBottom] = window.app!.canvasPosToClientPos([
         x + width - margin,
-        top + height
+        top + height,
       ])
       return {
         x: left,
         y: clientTop,
         width: right - left,
-        height: clientBottom - clientTop
+        height: clientBottom - clientTop,
       }
     },
-    [name, CLASSIC_WIDGET_MARGIN] as const
+    [name, CLASSIC_WIDGET_MARGIN] as const,
   )
 }
 
 export async function dragHorizontally(
   comfyPage: ComfyPage,
   from: { x: number; y: number },
-  distance: number
+  distance: number,
 ) {
   const { mouse } = comfyPage.page
   await mouse.move(from.x, from.y)
@@ -131,7 +131,7 @@ export async function dragHorizontally(
 
 export const center = (rect: ClientRect) => ({
   x: rect.x + rect.width / 2,
-  y: rect.y + rect.height / 2
+  y: rect.y + rect.height / 2,
 })
 
 export type { ClientRect }
@@ -139,7 +139,7 @@ export type { ClientRect }
 export async function setKSamplerWidgetValue(
   comfyPage: ComfyPage,
   name: string,
-  value: string | number | boolean
+  value: string | number | boolean,
 ) {
   await comfyPage.page.evaluate(
     ([widgetName, widgetValue]) => {
@@ -147,23 +147,23 @@ export async function setKSamplerWidgetValue(
       node.widgets!.find((w) => w.name === widgetName)!.value = widgetValue
       window.app!.canvas.setDirty(true, true)
     },
-    [name, value] as const
+    [name, value] as const,
   )
   await comfyPage.nextFrame()
 }
 
 export async function ksamplerBodyRect(
-  comfyPage: ComfyPage
+  comfyPage: ComfyPage,
 ): Promise<ClientRect> {
   return comfyPage.page.evaluate(() => {
     const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
     const [left, top] = window.app!.canvasPosToClientPos([
       node.pos[0],
-      node.pos[1]
+      node.pos[1],
     ])
     const [right, bottom] = window.app!.canvasPosToClientPos([
       node.pos[0] + node.size[0],
-      node.pos[1] + node.size[1]
+      node.pos[1] + node.size[1],
     ])
     return { x: left, y: top, width: right - left, height: bottom - top }
   })
@@ -172,21 +172,21 @@ export async function ksamplerBodyRect(
 async function pixelsMatching(
   comfyPage: ComfyPage,
   rect: ClientRect,
-  kind: 'bright' | 'saturated'
+  kind: 'bright' | 'saturated',
 ): Promise<number> {
   const image = await comfyPage.page.screenshot({
     clip: {
       x: Math.round(rect.x),
       y: Math.round(rect.y),
       width: Math.max(1, Math.round(rect.width)),
-      height: Math.max(1, Math.round(rect.height))
-    }
+      height: Math.max(1, Math.round(rect.height)),
+    },
   })
   return matchingPixels(
     await decodePng(comfyPage, image),
     kind === 'bright'
       ? (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b > 170
-      : (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) > 60
+      : (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) > 60,
   ).length
 }
 
@@ -199,7 +199,7 @@ export const saturatedPixels = (comfyPage: ComfyPage, rect: ClientRect) =>
 export async function typeIntoNumber(
   comfyPage: ComfyPage,
   name: string,
-  text: string
+  text: string,
 ) {
   if (comfyPage.isVueNodes) {
     const input = comfyPage.vueNodes
@@ -235,7 +235,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
 export function createSolidPng(
   width: number,
   height: number,
-  [red, green, blue]: [number, number, number]
+  [red, green, blue]: [number, number, number],
 ): Buffer {
   const row = Buffer.alloc(1 + width * 3)
   for (let x = 0; x < width; x++) row.set([red, green, blue], 1 + x * 3)
@@ -249,16 +249,16 @@ export function createSolidPng(
     pngChunk('IHDR', header),
     pngChunk(
       'IDAT',
-      deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))
+      deflateSync(Buffer.concat(Array.from({ length: height }, () => row))),
     ),
-    pngChunk('IEND', Buffer.alloc(0))
+    pngChunk('IEND', Buffer.alloc(0)),
   ])
 }
 
 export async function uploadInputImage(
   comfyPage: ComfyPage,
   filename: string,
-  png: Buffer
+  png: Buffer,
 ) {
   const response = await comfyPage.page.request.post(
     `${comfyPage.url}/api/upload/image`,
@@ -266,9 +266,9 @@ export async function uploadInputImage(
       multipart: {
         image: { name: filename, mimeType: 'image/png', buffer: png },
         overwrite: 'true',
-        type: 'input'
-      }
-    }
+        type: 'input',
+      },
+    },
   )
   expect(response.ok(), `upload of ${filename} accepted`).toBe(true)
 }
@@ -281,7 +281,7 @@ interface ScreenPixels {
 
 export async function readScreenPixels(
   comfyPage: ComfyPage,
-  rect: ClientRect
+  rect: ClientRect,
 ): Promise<ScreenPixels> {
   const image = await comfyPage.page.screenshot({ clip: rect })
   const { width, height, rgba } = await decodePng(comfyPage, image)
@@ -291,19 +291,19 @@ export async function readScreenPixels(
     rgb: (x, y) => {
       const offset = (y * width + x) * 4
       return [rgba[offset], rgba[offset + 1], rgba[offset + 2]]
-    }
+    },
   }
 }
 
 export const colorDistance = (
   [r1, g1, b1]: [number, number, number],
-  [r2, g2, b2]: [number, number, number]
+  [r2, g2, b2]: [number, number, number],
 ) => Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2)
 
 export async function openKSamplerComboList(
   comfyPage: ComfyPage,
   name: string,
-  { hasSearch }: { hasSearch: boolean }
+  { hasSearch }: { hasSearch: boolean },
 ) {
   const { page } = comfyPage
   if (comfyPage.isVueNodes) {
@@ -313,11 +313,11 @@ export async function openKSamplerComboList(
       .getByTestId('widget-select-default-trigger')
       .click()
     await expect(
-      page.getByTestId('widget-select-default-overlay')
+      page.getByTestId('widget-select-default-overlay'),
     ).toBeVisible()
     if (hasSearch)
       await expect(
-        page.getByTestId(TestIds.widgets.selectDefaultSearchInput)
+        page.getByTestId(TestIds.widgets.selectDefaultSearchInput),
       ).toBeFocused()
     return
   }
@@ -331,13 +331,13 @@ export async function openKSamplerComboList(
 /** Waits until the open Nodes 2.0 combo list highlights `option`, as a user sees it before pressing Enter. */
 export async function expectComboOptionHighlighted(
   comfyPage: ComfyPage,
-  option: string
+  option: string,
 ) {
   if (!comfyPage.isVueNodes) return
   await expect(
     comfyPage.page
       .getByTestId('widget-select-default-overlay')
-      .getByRole('option', { name: option, exact: true })
+      .getByRole('option', { name: option, exact: true }),
   ).toHaveAttribute('data-highlighted')
 }
 
@@ -350,7 +350,7 @@ export async function firstSocketOffsets(comfyPage: ComfyPage) {
       inputX: input[0] - node.pos[0],
       inputY: input[1] - node.pos[1],
       outputX: output[0] - node.pos[0] - node.size[0],
-      outputY: output[1] - node.pos[1]
+      outputY: output[1] - node.pos[1],
     }
   })
 }
@@ -367,7 +367,7 @@ export async function samplerOptions(comfyPage: ComfyPage): Promise<string[]> {
 export async function stepCombo(
   comfyPage: ComfyPage,
   name: string,
-  direction: 'previous' | 'next'
+  direction: 'previous' | 'next',
 ) {
   if (comfyPage.isVueNodes) {
     const arrow = await comfyPage.vueNodes
@@ -390,7 +390,7 @@ export async function clickEmptyCanvasAboveKSampler(comfyPage: ComfyPage) {
     const node = window.app!.graph.nodes.find((n) => n.type === 'KSampler')!
     return window.app!.canvasPosToClientPos([
       node.pos[0] + node.size[0] / 2,
-      node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT - 60
+      node.pos[1] - window.LiteGraph!.NODE_TITLE_HEIGHT - 60,
     ])
   })
   await comfyPage.page.mouse.click(point[0], point[1])

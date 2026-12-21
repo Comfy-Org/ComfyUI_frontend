@@ -5,12 +5,12 @@
  */
 import type {
   BillingDeclineReason,
-  BillingRecoveryAction
+  BillingRecoveryAction,
 } from './operationState'
 import type {
   PaymentProjection,
   PaymentReasonKey,
-  PaymentStep
+  PaymentStep,
 } from './paymentProjection'
 
 export type PaymentCopyKey =
@@ -69,7 +69,7 @@ export const DEFAULT_PAYMENT_COPY: Readonly<Record<PaymentCopyKey, string>> = {
   'billing.action.replace_payment_method': 'Use a different payment method',
   'billing.action.contact_support': 'Contact support',
   'billing.action.continue_verification': 'Continue verification',
-  [SAFETY_KEY]: 'Nothing was charged.'
+  [SAFETY_KEY]: 'Nothing was charged.',
 }
 
 /** The host's toast detail for a payment the server declined. */
@@ -82,7 +82,7 @@ export type DeclineDetailKey =
   | 'paymentDeclinedDetail'
 
 export function declineDetailKey(
-  reason: BillingDeclineReason
+  reason: BillingDeclineReason,
 ): DeclineDetailKey {
   switch (reason) {
     case 'insufficient_funds':
@@ -104,7 +104,7 @@ export function declineDetailKey(
 }
 
 export function createPaymentCopy(
-  overrides: Partial<Record<PaymentCopyKey, string>> = {}
+  overrides: Partial<Record<PaymentCopyKey, string>> = {},
 ): Readonly<Record<PaymentCopyKey, string>> {
   const { [SAFETY_KEY]: _protected, ...safe } = overrides
   return { ...DEFAULT_PAYMENT_COPY, ...safe }
@@ -119,7 +119,7 @@ export interface PaymentCopyKeys {
 }
 
 function recoveryCopyKey(
-  action: BillingRecoveryAction | undefined
+  action: BillingRecoveryAction | undefined,
 ): PaymentCopyKey | undefined {
   if (action === undefined) return undefined
   const key = `billing.recovery.${action}` as const
@@ -127,7 +127,7 @@ function recoveryCopyKey(
 }
 
 export function paymentCopyKeys(
-  projection: PaymentProjection
+  projection: PaymentProjection,
 ): PaymentCopyKeys {
   return {
     header: `billing.step.${projection.step}.header`,
@@ -139,6 +139,6 @@ export function paymentCopyKeys(
       : { reason: `billing.reason.${projection.reasonKey}` as const }),
     ...(projection.step === 'canceled' && projection.noChargeConfirmed
       ? { safety: SAFETY_KEY }
-      : {})
+      : {}),
   }
 }

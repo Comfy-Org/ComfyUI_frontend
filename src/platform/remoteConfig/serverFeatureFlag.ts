@@ -53,5 +53,5 @@ export enum ServerFeatureFlag {
   ASSET_SEARCH = 'asset_search',
   AGENT_IN_APP_EXPERIENCE = 'agent-in-app-experience',
   AGENT_CRDT_DEBUG = 'Comfy.Agent.CrdtDebug',
-  AGENT = 'agent'
+  AGENT = 'agent',
 }

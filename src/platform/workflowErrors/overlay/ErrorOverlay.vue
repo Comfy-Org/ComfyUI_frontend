@@ -11,7 +11,7 @@
         :class="
           cn(
             'pointer-events-auto relative flex w-fit max-w-120 min-w-80 flex-col gap-2 overflow-hidden rounded-lg border border-l-4 bg-background p-3 shadow-md transition-colors duration-200 ease-in-out',
-            hasError ? 'border-l-destructive' : 'border-l-warning'
+            hasError ? 'border-l-destructive' : 'border-l-warning',
           )
         "
       >
@@ -23,7 +23,7 @@
                 'mt-0.5 size-5',
                 hasError
                   ? 'icon-[comfy--circle-alert-filled] text-destructive'
-                  : 'icon-[comfy--triangle-alert-filled] text-warning'
+                  : 'icon-[comfy--triangle-alert-filled] text-warning',
               )
             "
           />
@@ -44,7 +44,7 @@
             :class="
               cn(
                 'm-0 min-w-0 flex-1 text-sm/snug wrap-break-word whitespace-pre-wrap text-muted-foreground',
-                !overlayUnclamped && 'line-clamp-3'
+                !overlayUnclamped && 'line-clamp-3',
               )
             "
           >
@@ -101,19 +101,19 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { cn } from '@comfyorg/tailwind-utils'
 
-import Button from '@comfyorg/design-system/button/Button'
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
-import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
-import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import { isCloud } from '@/platform/distribution/types'
-import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
+import { viewedRootGraphId } from '@/platform/workflow/management/viewedRootGraph'
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
 import ErrorOverlayBuildOffer from '@/platform/workflowErrors/overlay/ErrorOverlayBuildOffer.vue'
 import ErrorOverlayDownloadAllModels from '@/platform/workflowErrors/overlay/ErrorOverlayDownloadAllModels.vue'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
+import { useIssuesToastBuildOffer } from '@/platform/workspace/composables/useIssuesToastBuildOffer'
 
 const { appMode = false } = defineProps<{ appMode?: boolean }>()
 
@@ -131,14 +131,14 @@ const {
   overlayTitle,
   overlayUnclamped,
   overlayGroupKeys,
-  askAgentContext
+  askAgentContext,
 } = useErrorOverlayState()
 
 const issuesToastBuildOffer = isCloud ? useIssuesToastBuildOffer() : null
 const buildOffer = computed(() =>
   appMode || !overlayGroupKeys.value.includes('missing_node')
     ? null
-    : (issuesToastBuildOffer?.offer.value ?? null)
+    : (issuesToastBuildOffer?.offer.value ?? null),
 )
 
 const message = computed(() =>
@@ -146,7 +146,7 @@ const message = computed(() =>
   overlayMessage.value ===
     t('errorCatalog.missingErrors.missing_node.displayMessageCloud')
     ? t('errorOverlay.missingNodesOnCloud')
-    : overlayMessage.value
+    : overlayMessage.value,
 )
 
 function dismiss() {

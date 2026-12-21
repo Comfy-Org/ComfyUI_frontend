@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-
 import { reportError } from '@comfyorg/telemetry/reportError'
+import { describe, expect, it, vi } from 'vitest'
 
 import { useManagerStatePersistence } from './useManagerStatePersistence'
 
@@ -21,14 +20,14 @@ describe('useManagerStatePersistence', () => {
     expect(reportError).toHaveBeenCalledWith(
       failure,
       expect.objectContaining({
-        errorType: 'error_persisting_manager_ui_state'
-      })
+        errorType: 'error_persisting_manager_ui_state',
+      }),
     )
   })
 
   it.for([
     ['a full storage', new DOMException('full', 'QuotaExceededError')],
-    ['a blocked storage', new DOMException('blocked', 'SecurityError')]
+    ['a blocked storage', new DOMException('blocked', 'SecurityError')],
   ] as const)('does not report %s', ([, failure]) => {
     vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
       throw failure

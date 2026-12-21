@@ -6,11 +6,12 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
-  writeFileSync
+  writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it, onTestFinished } from 'vitest'
 
 import {
@@ -24,12 +25,12 @@ import {
   reportedInstalls,
   setUpPatched,
   stagedPatchError,
-  stubFile
+  stubFile,
 } from './setupPacks'
 
 const replaceInstall = {
   reason: 'installs into the Python environment',
-  replace: { from: '\ninstallNodes()\n', to: '\npass\n' }
+  replace: { from: '\ninstallNodes()\n', to: '\npass\n' },
 }
 
 describe('applyInitStub', () => {
@@ -37,8 +38,8 @@ describe('applyInitStub', () => {
     expect(
       applyInitStub('import heavy\n', {
         reason: 'heavy imports',
-        source: ['from .node import Node', 'NODE_CLASS_MAPPINGS = {}']
-      })
+        source: ['from .node import Node', 'NODE_CLASS_MAPPINGS = {}'],
+      }),
     ).toBe('from .node import Node\nNODE_CLASS_MAPPINGS = {}\n')
   })
 
@@ -46,8 +47,8 @@ describe('applyInitStub', () => {
     expect(
       applyInitStub(
         'def installNodes(): ...\ninstallNodes()\nrest\n',
-        replaceInstall
-      )
+        replaceInstall,
+      ),
     ).toBe('def installNodes(): ...\npass\nrest\n')
   })
 
@@ -59,7 +60,7 @@ describe('applyInitStub', () => {
 
   it('fails when the text to replace is gone, rather than running the pack unpatched', () => {
     expect(() => applyInitStub('something else\n', replaceInstall)).toThrow(
-      'installNodes()'
+      'installNodes()',
     )
   })
 })
@@ -68,7 +69,7 @@ describe('extraPythonModules', () => {
   it('lists each module the pinned packs need once', () => {
     const modules = extraPythonModules([
       { extraPythonModules: ['watchdog', 'cffi'] },
-      { extraPythonModules: ['cffi', 'soundfile'] }
+      { extraPythonModules: ['cffi', 'soundfile'] },
     ])
 
     expect(modules).toEqual(['watchdog', 'cffi', 'soundfile'])
@@ -79,7 +80,7 @@ describe('stubFile', () => {
   it('rewrites __init__.py unless the stub names another file', () => {
     expect(stubFile(replaceInstall)).toBe('__init__.py')
     expect(stubFile({ ...replaceInstall, file: 'pysssss.py' })).toBe(
-      'pysssss.py'
+      'pysssss.py',
     )
   })
 })
@@ -89,12 +90,12 @@ describe('missingModulesByPack', () => {
     const log = [
       "Cannot import /b/custom_nodes/ComfyUI-WanVideoWrapper module for custom nodes: No module named 'accelerate'",
       "Cannot import /b/custom_nodes/ComfyUI_LayerStyle module for custom nodes: No module named 'blend_modes.blend'",
-      'Import times for custom nodes:'
+      'Import times for custom nodes:',
     ].join('\n')
 
     expect([...missingModulesByPack(log)]).toEqual([
       ['ComfyUI-WanVideoWrapper', 'accelerate'],
-      ['ComfyUI_LayerStyle', 'blend_modes']
+      ['ComfyUI_LayerStyle', 'blend_modes'],
     ])
   })
 })
@@ -104,7 +105,7 @@ describe('pipPackageFor', () => {
     ['cv2', 'opencv-python-headless'],
     ['sklearn', 'scikit-learn'],
     ['rotary_embedding_torch', 'rotary-embedding-torch'],
-    ['ultralytics', 'ultralytics']
+    ['ultralytics', 'ultralytics'],
   ] as const)('installs %s from %s', ([module, pipPackage]) => {
     expect(pipPackageFor(module)).toBe(pipPackage)
   })
@@ -121,9 +122,9 @@ describe('requirementNames', () => {
           'onnxruntime-gpu; platform_system == "Linux"',
           'rembg[gpu]',
           '-r other.txt',
-          'git+https://github.com/x/y.git'
-        ].join('\n')
-      )
+          'git+https://github.com/x/y.git',
+        ].join('\n'),
+      ),
     ).toEqual(['aiohttp', 'brotli', 'onnxruntime-gpu', 'rembg'])
   })
 })
@@ -133,7 +134,7 @@ describe('importNameFor', () => {
     ['beautifulsoup4', 'bs4'],
     ['scikit-learn', 'sklearn'],
     ['aiohttp-socks', 'aiohttp_socks'],
-    ['natsort', 'natsort']
+    ['natsort', 'natsort'],
   ] as const)('imports %s as %s', ([pipPackage, module]) => {
     expect(importNameFor(pipPackage)).toBe(module)
   })
@@ -144,8 +145,8 @@ describe('reportedInstalls', () => {
     const report = JSON.stringify({
       install: [
         { metadata: { name: 'librosa', version: '1.0.1' } },
-        { metadata: { name: 'soxr', version: '1.2.0' } }
-      ]
+        { metadata: { name: 'soxr', version: '1.2.0' } },
+      ],
     })
 
     expect(reportedInstalls(report)).toEqual(['librosa', 'soxr'])
@@ -160,8 +161,8 @@ describe('packagesMissingFrom', () => {
   const report = JSON.stringify({
     install: [
       { metadata: { name: 'comfy-kitchen', version: '0.2.42' } },
-      { metadata: { name: 'comfyui-embedded-docs', version: '0.5.19' } }
-    ]
+      { metadata: { name: 'comfyui-embedded-docs', version: '0.5.19' } },
+    ],
   })
 
   it('skips packages the overlay already has at the required version', () => {
@@ -169,8 +170,8 @@ describe('packagesMissingFrom', () => {
       packagesMissingFrom(report, [
         'comfy_kitchen-0.2.42.dist-info',
         'comfy_kitchen',
-        'comfyui_embedded_docs-0.5.18.dist-info'
-      ])
+        'comfyui_embedded_docs-0.5.18.dist-info',
+      ]),
     ).toEqual(['comfyui-embedded-docs==0.5.19'])
   })
 })
@@ -178,7 +179,7 @@ describe('packagesMissingFrom', () => {
 describe('setUpPatched', () => {
   const packs = [
     { directory: 'Patched_Pack', initStub: null },
-    { directory: 'Plain-Pack', initStub: null }
+    { directory: 'Plain-Pack', initStub: null },
   ]
 
   function pinnedPacks() {
@@ -192,7 +193,7 @@ describe('setUpPatched', () => {
       for (const args of [
         ['init', '-q'],
         ['add', '.'],
-        ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'pin']
+        ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'pin'],
       ])
         execFileSync('git', ['-C', pack, ...args])
     }
@@ -209,8 +210,8 @@ describe('setUpPatched', () => {
         '@@ -1 +1 @@',
         '-broken = True',
         '+broken = False',
-        ''
-      ].join('\n')
+        '',
+      ].join('\n'),
     )
     return { backend, compatPack, patched: join(root, 'packs-patched') }
   }
@@ -222,13 +223,13 @@ describe('setUpPatched', () => {
     const { backend, compatPack, patched } = pinnedPacks()
 
     expect(setUpPatched(packs, backend, patched, compatPack)).toEqual([
-      'Patched_Pack'
+      'Patched_Pack',
     ])
 
     expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = False\n')
     expect(nodesPy(backend, 'Patched_Pack')).toBe('broken = True\n')
     expect(realpathSync(join(patched, 'custom_nodes', 'Plain-Pack'))).toBe(
-      realpathSync(join(backend, 'custom_nodes', 'Plain-Pack'))
+      realpathSync(join(backend, 'custom_nodes', 'Plain-Pack')),
     )
   })
 
@@ -237,7 +238,7 @@ describe('setUpPatched', () => {
     setUpPatched(packs, backend, patched, compatPack)
 
     expect(setUpPatched(packs, backend, patched, compatPack)).toEqual([
-      'Patched_Pack'
+      'Patched_Pack',
     ])
     expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = False\n')
   })
@@ -254,8 +255,8 @@ describe('setUpPatched', () => {
         '@@ -1 +1 @@',
         '-broken = True',
         '+broken = None',
-        ''
-      ].join('\n')
+        '',
+      ].join('\n'),
     )
     const later = join(compatPack, 'later.patch')
     writeFileSync(
@@ -267,15 +268,15 @@ describe('setUpPatched', () => {
         '@@ -1 +1 @@',
         '-broken = False',
         '+broken = 0',
-        ''
-      ].join('\n')
+        '',
+      ].join('\n'),
     )
 
     expect(
       setUpPatched(packs, backend, patched, compatPack, {
         Patched_Pack: [later],
-        'Plain-Pack': [staged]
-      })
+        'Plain-Pack': [staged],
+      }),
     ).toEqual(['Patched_Pack', 'Plain-Pack'])
 
     expect(nodesPy(patched, 'Patched_Pack')).toBe('broken = 0\n')
@@ -292,10 +293,10 @@ describe('stagedPatchError', () => {
       stagedPatchError(packs, {
         'Plain-Pack': ['a.patch'],
         plain_pack: ['b.patch'],
-        Other: ['c.patch']
-      })
+        Other: ['c.patch'],
+      }),
     ).toBe(
-      'A staged patch (--staged-patch, NODES2_ACCEPTANCE_STAGED_PATCHES) names no pinned pack: plain_pack (did you mean Plain-Pack?), Other. Pinned packs: Patched_Pack, Plain-Pack'
+      'A staged patch (--staged-patch, NODES2_ACCEPTANCE_STAGED_PATCHES) names no pinned pack: plain_pack (did you mean Plain-Pack?), Other. Pinned packs: Patched_Pack, Plain-Pack',
     )
   })
 
@@ -304,7 +305,7 @@ describe('stagedPatchError', () => {
     onTestFinished(() => rmSync(root, { recursive: true, force: true }))
     mkdirSync(join(root, 'bin'))
     writeFileSync(join(root, 'bin', 'git'), '#!/bin/sh\nexit 1\n', {
-      mode: 0o755
+      mode: 0o755,
     })
     const backend = join(root, 'backend')
     const run = spawnSync(
@@ -313,16 +314,16 @@ describe('stagedPatchError', () => {
         '--import',
         'tsx',
         fileURLToPath(new URL('./setupPacks.ts', import.meta.url)),
-        ...args.map((arg) => arg.replace('<root>', root))
+        ...args.map((arg) => arg.replace('<root>', root)),
       ],
       {
         encoding: 'utf8',
         timeout: 10_000,
         env: {
           ...process.env,
-          PATH: `${join(root, 'bin')}:${process.env.PATH}`
-        }
-      }
+          PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+        },
+      },
     )
     return { ...run, touched: existsSync(backend) }
   }
@@ -332,7 +333,7 @@ describe('stagedPatchError', () => {
 
   it.for([
     { run: 'setup', flags: [] },
-    { run: 'a check', flags: ['--check'] }
+    { run: 'a check', flags: ['--check'] },
   ])(
     'stops $run on an unknown staged patch before it touches the backend',
     ({ flags }) => {
@@ -341,20 +342,20 @@ describe('stagedPatchError', () => {
         ...target,
         ...patched,
         '--staged-patch',
-        'No-Such-Pack=fix.patch'
+        'No-Such-Pack=fix.patch',
       ])
 
       expect(run.status).toBe(2)
       expect(run.stderr).toContain('names no pinned pack: No-Such-Pack.')
       expect(run.touched).toBe(false)
-    }
+    },
   )
 
   it('rejects a staged patch without a patched backend to apply it to', () => {
     const run = runSetup([
       ...target,
       '--staged-patch',
-      'rgthree-comfy=fix.patch'
+      'rgthree-comfy=fix.patch',
     ])
 
     expect(run.status).toBe(2)
@@ -367,7 +368,7 @@ describe('stagedPatchError', () => {
       '--check',
       ...patched,
       '--staged-patch',
-      'rgthree-comfy=fix.patch'
+      'rgthree-comfy=fix.patch',
     ])
 
     expect(run.status).toBe(0)
@@ -375,7 +376,7 @@ describe('stagedPatchError', () => {
 
   it('accepts staged patches for pinned packs', () => {
     expect(
-      stagedPatchError(packs, { 'Plain-Pack': ['a.patch'] })
+      stagedPatchError(packs, { 'Plain-Pack': ['a.patch'] }),
     ).toBeUndefined()
   })
 })

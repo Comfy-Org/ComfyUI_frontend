@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { Rgb } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
@@ -16,19 +16,19 @@ import {
   legacyWidgetPoint,
   nodeScreenRect,
   showEmptyGraphAtZoomOne,
-  uploadSolidImage
+  uploadSolidImage,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   nodeLocalPoint,
   panCanvasY,
-  widgetClientTop
+  widgetClientTop,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 import {
   widgetValue,
   addImageCompareWithRunOutput,
   comparePanelWidth,
   toggleBounds,
-  previewPoint
+  previewPoint,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.deno'
 
 const IMAGE_COMPARE = 'DenoImageCompare'
@@ -56,7 +56,7 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Image Compare (run output delivered by an `executed` message) moves the split to the hovered point', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const id = await addImageCompareWithRunOutput(comfyPage, comfyFiles)
         expect(await widgetValue(comfyPage, id, 'split_position')).toBe(0.5)
@@ -84,7 +84,7 @@ for (const renderer of PACK_RENDERERS) {
 
       test('Image Compare (run output delivered by an `executed` message) redraws as a difference when Difference is clicked', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const id = await addImageCompareWithRunOutput(comfyPage, comfyFiles)
         const panelWidth = await comparePanelWidth(comfyPage, id)
@@ -94,7 +94,7 @@ for (const renderer of PACK_RENDERERS) {
           id,
           COMPARE_WIDGET,
           28 + 2 * (buttonWidth + 8) + buttonWidth / 2,
-          COMPARE_MODE_BUTTONS_TOP + 16
+          COMPARE_MODE_BUTTONS_TOP + 16,
         )
 
         await comfyPage.page.mouse.click(difference.x, difference.y)
@@ -110,22 +110,22 @@ for (const renderer of PACK_RENDERERS) {
                 comfyPage,
                 await nodeScreenRect(comfyPage, id),
                 DIFFERENCE_OF_RED_AND_BLUE_UNDER_GREEN_TINT,
-                30
+                30,
               ),
-            { message: 'difference of image A and image B' }
+            { message: 'difference of image A and image B' },
           )
           .toBeGreaterThan(40_000)
       })
 
       test('Resize Box crop position moves when the crop box is dragged', async ({
         comfyPage,
-        comfyFiles
+        comfyFiles,
       }) => {
         const filename = await uploadSolidImage(
           comfyPage,
           comfyFiles,
           'n2a_deno_source.png',
-          RED
+          RED,
         )
         const loaderId = await addPackNode(comfyPage, 'LoadImage', [60, 130])
         const id = await addPackNode(comfyPage, RESIZE_BOX, [480, 130])
@@ -143,7 +143,7 @@ for (const renderer of PACK_RENDERERS) {
             method.callback?.(method.value)
             window.app!.canvas.setDirty(true, true)
           },
-          { loaderId, id, filename }
+          { loaderId, id, filename },
         )
         expect(await widgetValue(comfyPage, id, 'crop_y')).toBe(0.5)
 
@@ -151,7 +151,7 @@ for (const renderer of PACK_RENDERERS) {
           .poll(
             async () =>
               countColor(comfyPage, await nodeScreenRect(comfyPage, id), RED),
-            { message: 'source image drawn in the crop preview' }
+            { message: 'source image drawn in the crop preview' },
           )
           .toBeGreaterThan(4_000)
         const cropRect = await comfyPage.page.evaluate((nodeId) => {
@@ -162,7 +162,7 @@ for (const renderer of PACK_RENDERERS) {
           return preview
             ? ([
                 preview.cropRect.x + preview.cropRect.width / 2,
-                preview.cropRect.y + preview.cropRect.height / 2
+                preview.cropRect.y + preview.cropRect.height / 2,
               ] as const)
             : null
         }, id)
@@ -179,7 +179,7 @@ for (const renderer of PACK_RENDERERS) {
       })
 
       test('Multi-LoRA row toggle turns the LoRA off and repaints the row', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, MULTI_LORA, [150, 150])
         expect(await widgetValue(comfyPage, id, 'enabled_1')).toBe(true)
@@ -187,20 +187,20 @@ for (const renderer of PACK_RENDERERS) {
         await panCanvasY(
           comfyPage,
           await widgetClientTop(comfyPage, id, FIRST_LORA_ROW),
-          300
+          300,
         )
         const rowStart = await legacyWidgetPoint(
           comfyPage,
           id,
           FIRST_LORA_ROW,
           0,
-          0
+          0,
         )
         const row = { x: rowStart.x, y: rowStart.y - 2, width: 120, height: 26 }
         await comfyPage.canvasOps.moveMouseToEmptyArea()
         await expect
           .poll(() => countColor(comfyPage, row, LORA_TOGGLE_ON, 10), {
-            message: 'enabled toggle knob'
+            message: 'enabled toggle knob',
           })
           .toBeGreaterThan(20)
 
@@ -209,7 +209,7 @@ for (const renderer of PACK_RENDERERS) {
           id,
           FIRST_LORA_ROW,
           x + width / 2,
-          10
+          10,
         )
         await comfyPage.page.mouse.click(toggle.x, toggle.y)
         await comfyPage.canvasOps.moveMouseToEmptyArea()
@@ -219,13 +219,13 @@ for (const renderer of PACK_RENDERERS) {
           .toBe(false)
         await expect
           .poll(() => countColor(comfyPage, row, LORA_TOGGLE_ON, 10), {
-            message: 'row repainted with the knob off'
+            message: 'row repainted with the knob off',
           })
           .toBe(0)
       })
 
       test('Multi-LoRA keeps the backend widgets it hides out of the layout', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, MULTI_LORA, [150, 150])
         const nodeTop = (await nodeScreenRect(comfyPage, id)).y
@@ -233,12 +233,12 @@ for (const renderer of PACK_RENDERERS) {
         const rowTop = await widgetClientTop(comfyPage, id, FIRST_LORA_ROW)
 
         expect(rowTop - nodeTop, 'first LoRA row below the title').toBeLessThan(
-          CLASSIC_FIRST_LORA_ROW_OFFSET + 40
+          CLASSIC_FIRST_LORA_ROW_OFFSET + 40,
         )
       })
 
       test('Image Compare keeps the backend widgets it hides out of the layout', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, IMAGE_COMPARE, [150, 150])
         const nodeTop = (await nodeScreenRect(comfyPage, id)).y
@@ -247,12 +247,12 @@ for (const renderer of PACK_RENDERERS) {
 
         expect(
           panelTop - nodeTop,
-          'compare panel below the title'
+          'compare panel below the title',
         ).toBeLessThan(CLASSIC_COMPARE_PANEL_OFFSET + 40)
       })
 
       test('Resize Box keeps the size widgets it hides in Preset Ratio mode out of the layout', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const id = await addPackNode(comfyPage, RESIZE_BOX, [150, 150])
         expect(await widgetValue(comfyPage, id, 'mode')).toBe('Preset Ratio')
@@ -262,9 +262,9 @@ for (const renderer of PACK_RENDERERS) {
           (await widgetClientTop(comfyPage, id, 'mode'))
 
         expect(span, 'mode to interpolation rows').toBeLessThan(
-          CLASSIC_RESIZE_BOX_WIDGET_SPAN + 30
+          CLASSIC_RESIZE_BOX_WIDGET_SPAN + 30,
         )
       })
-    }
+    },
   )
 }

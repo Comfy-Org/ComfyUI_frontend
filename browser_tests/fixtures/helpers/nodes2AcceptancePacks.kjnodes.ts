@@ -7,7 +7,7 @@ import {
   addPackNode,
   legacyWidgetPoint,
   nodeValue,
-  nodeGeometry
+  nodeGeometry,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 
 export const SET_NAME = 'model_x'
@@ -16,7 +16,7 @@ export async function addNamedSetNode(comfyPage: ComfyPage) {
   const loaderId = await addPackNode(
     comfyPage,
     'CheckpointLoaderSimple',
-    [40, 100]
+    [40, 100],
   )
   const setId = await addPackNode(comfyPage, 'SetNode', [420, 100])
   await comfyPage.page.evaluate(
@@ -29,7 +29,7 @@ export async function addNamedSetNode(comfyPage: ComfyPage) {
       constant.value = name
       constant.callback?.(name)
     },
-    { loaderId, setId, name: SET_NAME }
+    { loaderId, setId, name: SET_NAME },
   )
   await expect
     .poll(() => nodeValue(comfyPage, setId, ['inputs', '0', 'type']))
@@ -41,19 +41,19 @@ export async function pickGetConstant(comfyPage: ComfyPage, getId: NodeId) {
   if (comfyPage.isVueNodes) {
     await new WidgetSelectDefaultFixture(
       comfyPage.vueNodes.getNodeLocator(getId),
-      'Constant'
+      'Constant',
     ).selectOption(SET_NAME)
     return
   }
   const {
-    size: [width]
+    size: [width],
   } = await nodeGeometry(comfyPage, getId)
   const combo = await legacyWidgetPoint(
     comfyPage,
     getId,
     'Constant',
     width / 2,
-    10
+    10,
   )
   await comfyPage.page.mouse.click(combo.x, combo.y)
   await comfyPage.page
@@ -67,7 +67,7 @@ export function hexToRgb(hex: string): Rgb {
   return [
     parseInt(match[1], 16),
     parseInt(match[2], 16),
-    parseInt(match[3], 16)
+    parseInt(match[3], 16),
   ]
 }
 
@@ -78,7 +78,7 @@ export async function editorCanvasCenter(comfyPage: ComfyPage, nodeId: NodeId) {
       .widgets!.map((widget) =>
         'element' in widget && widget.element instanceof HTMLElement
           ? widget.element.querySelector('canvas')
-          : null
+          : null,
       )
       .find((element) => element !== null)
     if (!canvas) return null
@@ -94,7 +94,7 @@ export async function editorCanvasCenter(comfyPage: ComfyPage, nodeId: NodeId) {
 
 export async function shiftClick(
   comfyPage: ComfyPage,
-  at: { x: number; y: number }
+  at: { x: number; y: number },
 ) {
   const { keyboard, mouse } = comfyPage.page
   await mouse.move(at.x, at.y)
@@ -106,14 +106,14 @@ export async function shiftClick(
 
 export async function pointsStore(
   comfyPage: ComfyPage,
-  nodeId: NodeId
+  nodeId: NodeId,
 ): Promise<unknown> {
   const raw = await comfyPage.page.evaluate(
     (id) =>
       window
         .app!.graph.getNodeById(id)!
         .widgets!.find((widget) => widget.name === 'points_store')!.value,
-    nodeId
+    nodeId,
   )
   return JSON.parse(String(raw))
 }

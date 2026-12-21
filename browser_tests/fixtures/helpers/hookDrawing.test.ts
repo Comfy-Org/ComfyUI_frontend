@@ -1,11 +1,10 @@
-import { describe, expect, it } from 'vitest'
-
 import type { DecodedImage } from '@e2e/fixtures/helpers/decodedImage'
 import { drawingFound, hookDrawing } from '@e2e/fixtures/helpers/hookDrawing'
 import type {
   ClientBox,
-  HookDrawing
+  HookDrawing,
 } from '@e2e/reporters/nodes2Acceptance/layout'
+import { describe, expect, it } from 'vitest'
 
 type Rgb = readonly [number, number, number]
 
@@ -15,7 +14,7 @@ const ICON_GREEN: Rgb = [72, 255, 132]
 function image(
   width: number,
   height: number,
-  fills: { box: ClientBox; rgb: Rgb }[]
+  fills: { box: ClientBox; rgb: Rgb }[],
 ): DecodedImage {
   const rgba = Buffer.alloc(width * height * 4)
   for (let y = 0; y < height; y++)
@@ -25,7 +24,7 @@ function image(
           x >= box.x &&
           x < box.x + box.width &&
           y >= box.y &&
-          y < box.y + box.height
+          y < box.y + box.height,
       )
       const [r, g, b] = fill?.rgb ?? [0, 0, 0]
       rgba.set([r, g, b, 255], (y * width + x) * 4)
@@ -38,11 +37,11 @@ const iconAtTopRight = (node: ClientBox): ClientBox => ({
   x: node.x + node.width - 26,
   y: node.y + 4,
   width: 16,
-  height: 16
+  height: 16,
 })
 const nodeImage = (
   node: ClientBox,
-  extra: { box: ClientBox; rgb: Rgb }[] = []
+  extra: { box: ClientBox; rgb: Rgb }[] = [],
 ) => image(300, 160, [{ box: node, rgb: NODE_GRAY }, ...extra])
 
 const classicDrawing: HookDrawing = {
@@ -54,8 +53,8 @@ const classicDrawing: HookDrawing = {
   samples: Array.from({ length: 256 }, (_, index) => ({
     x: index % 16,
     y: Math.floor(index / 16),
-    color: 0x4f8
-  }))
+    color: 0x4f8,
+  })),
 }
 
 describe('hookDrawing', () => {
@@ -63,16 +62,16 @@ describe('hookDrawing', () => {
     expect(
       hookDrawing(
         nodeImage(classicNode, [
-          { box: iconAtTopRight(classicNode), rgb: ICON_GREEN }
+          { box: iconAtTopRight(classicNode), rgb: ICON_GREEN },
         ]),
         nodeImage(classicNode),
-        classicNode
-      )
+        classicNode,
+      ),
     ).toMatchObject({
       pixels: 256,
       distinctPixels: 256,
       samples: classicDrawing.samples,
-      box: { x: 174, y: 4, width: 16, height: 16 }
+      box: { x: 174, y: 4, width: 16, height: 16 },
     })
   })
 
@@ -80,11 +79,11 @@ describe('hookDrawing', () => {
     expect(
       hookDrawing(
         nodeImage(classicNode, [
-          { box: iconAtTopRight(classicNode), rgb: NODE_GRAY }
+          { box: iconAtTopRight(classicNode), rgb: NODE_GRAY },
         ]),
         nodeImage(classicNode),
-        classicNode
-      )
+        classicNode,
+      ),
     ).toBeNull()
   })
 })
@@ -96,8 +95,8 @@ describe('drawingFound', () => {
     expect(
       drawingFound(nodeImage(widerNode), widerNode, {
         ...classicDrawing,
-        samples: undefined
-      })
+        samples: undefined,
+      }),
     ).toBeNull()
   })
 
@@ -105,12 +104,12 @@ describe('drawingFound', () => {
     [
       'finds the drawing at the same corner of a wider node',
       [{ box: iconAtTopRight(widerNode), rgb: ICON_GREEN }],
-      256
+      256,
     ],
-    ['finds nothing when the drawing is absent', [], 0]
+    ['finds nothing when the drawing is absent', [], 0],
   ] as const)('%s', ([, extra, expected]) => {
     expect(
-      drawingFound(nodeImage(widerNode, [...extra]), widerNode, classicDrawing)
+      drawingFound(nodeImage(widerNode, [...extra]), widerNode, classicDrawing),
     ).toBe(expected)
   })
 
@@ -121,8 +120,8 @@ describe('drawingFound', () => {
       drawingFound(
         nodeImage(widerNode, [{ box: unrelated, rgb: ICON_GREEN }]),
         widerNode,
-        classicDrawing
-      )
+        classicDrawing,
+      ),
     ).toBe(0)
   })
 })

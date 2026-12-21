@@ -1,12 +1,27 @@
-import { reportError } from '@comfyorg/telemetry/reportError'
+import { zLogoIndex } from '@comfyorg/api-client/templateSchema'
+import type { LogoIndex } from '@comfyorg/api-client/templateSchema'
+import type {
+  TemplateGroup,
+  TemplateInfo,
+  WorkflowTemplates,
+} from '@comfyorg/api-client/templateTypes'
+import type {
+  NavGroupData,
+  NavItemData,
+} from '@comfyorg/design-system/lib/navigation/types'
+import {
+  filterTemplatesByCategoryKey,
+  templateCategoryFilters,
+  templateCategoryKey,
+} from '@comfyorg/shared-frontend-utils/templateCategories'
 import { useTelemetry } from '@comfyorg/telemetry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { TemplateMetadata } from '@comfyorg/telemetry/types'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 
 import { i18n, st } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
-import { api } from '@/scripts/api'
-import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import { useCatalogTemplateSource } from '@/platform/workflow/templates/composables/useCatalogTemplateSource'
 import {
   fetchCatalogTemplateIndex,
@@ -14,38 +29,22 @@ import {
   refreshTemplateCatalog,
   serverHasTemplateCatalog,
   toCatalogLocale,
-  untilServerFeaturesSettled
+  untilServerFeaturesSettled,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
 import type {
   CatalogFetchFailure,
   CatalogListOrigin,
-  CatalogTemplatesPage
+  CatalogTemplatesPage,
 } from '@/platform/workflow/templates/repositories/catalogTemplateSource'
-import type { TemplateMetadata } from '@comfyorg/telemetry/types'
+import { catalogMediaUrl } from '@/platform/workflow/templates/utils/catalogMediaUrl'
 import {
   toCatalogTemplateInfo,
-  toWorkflowTemplates
+  toWorkflowTemplates,
 } from '@/platform/workflow/templates/utils/catalogTemplateInfo'
 import { virtualNavItem } from '@/platform/workflow/templates/utils/virtualNavItems'
-import type {
-  NavGroupData,
-  NavItemData
-} from '@comfyorg/design-system/lib/navigation/types'
+import { api } from '@/scripts/api'
 import { getCategoryIcon } from '@/utils/categoryUtil'
 import { normalizeI18nKey } from '@/utils/formatUtil'
-
-import {
-  filterTemplatesByCategoryKey,
-  templateCategoryFilters,
-  templateCategoryKey
-} from '@comfyorg/shared-frontend-utils/templateCategories'
-import { zLogoIndex } from '@comfyorg/api-client/templateSchema'
-import type { LogoIndex } from '@comfyorg/api-client/templateSchema'
-import type {
-  TemplateGroup,
-  TemplateInfo,
-  WorkflowTemplates
-} from '@comfyorg/api-client/templateTypes'
 
 type CoreIndexResult =
   | {
@@ -76,7 +75,7 @@ export const useWorkflowTemplatesStore = defineStore(
       phase: 'preparing' | 'loading'
     } | null>(null)
     const loadingTemplateId = computed(
-      () => activeTemplateLoad.value?.id ?? null
+      () => activeTemplateLoad.value?.id ?? null,
     )
 
     function startTemplateLoad(id: string) {
@@ -137,7 +136,7 @@ export const useWorkflowTemplatesStore = defineStore(
         catalogTemplate(name) ??
         enhancedTemplates.value.find(
           (template) =>
-            template.name === name && template.sourceModule === 'default'
+            template.name === name && template.sourceModule === 'default',
         )
       )
     }
@@ -150,7 +149,7 @@ export const useWorkflowTemplatesStore = defineStore(
 
     function rememberCatalogTemplates(
       items: CatalogTemplatesPage['items'],
-      snapshot?: string | Readonly<Record<string, string>>
+      snapshot?: string | Readonly<Record<string, string>>,
     ) {
       const next = new Map(catalogTemplates.value)
       for (const item of items) {
@@ -163,7 +162,7 @@ export const useWorkflowTemplatesStore = defineStore(
     }
 
     const englishCatalogTemplates = shallowRef(
-      new Map<string, EnhancedTemplate>()
+      new Map<string, EnhancedTemplate>(),
     )
 
     const englishNamesInFlight = new Set<string>()
@@ -176,7 +175,7 @@ export const useWorkflowTemplatesStore = defineStore(
         .filter(
           (name) =>
             !englishCatalogTemplates.value.has(name) &&
-            !englishNamesInFlight.has(name)
+            !englishNamesInFlight.has(name),
         )
         .slice(0, MAX_NAMES_PER_REQUEST)
       if (
@@ -190,7 +189,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const result = await fetchCatalogTemplatePage(
         { name: missing },
         'en',
-        new AbortController().signal
+        new AbortController().signal,
       )
       for (const name of missing) englishNamesInFlight.delete(name)
       if (!result.ok) {
@@ -199,7 +198,7 @@ export const useWorkflowTemplatesStore = defineStore(
             errorType: 'failure_loading_catalog_english_templates',
             surface: 'platform',
             sentryMode: 'once_per_page',
-            tags: { reason: result.failure.reason }
+            tags: { reason: result.failure.reason },
           })
         return
       }
@@ -212,12 +211,12 @@ export const useWorkflowTemplatesStore = defineStore(
     const catalogTemplateList = computed(() =>
       useCatalogTemplateSource().source() === 'catalog'
         ? [...catalogTemplates.value.values()]
-        : []
+        : [],
     )
 
     async function fallBackFromLookup(
       attempt: number,
-      failure: CatalogFetchFailure
+      failure: CatalogFetchFailure,
     ) {
       const source = useCatalogTemplateSource()
       if (source.attempt() !== attempt) return
@@ -233,7 +232,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const result = await fetchCatalogTemplatePage(
         { category: 'popular', sort: 'popular', limit },
         toCatalogLocale(locale),
-        new AbortController().signal
+        new AbortController().signal,
       )
       if (result.ok) {
         if (i18n.global.locale.value === locale)
@@ -247,7 +246,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const source = useCatalogTemplateSource()
       const missing = [...new Set(names)].filter(
         (name) =>
-          name.length <= MAX_NAME_LENGTH && !catalogTemplates.value.has(name)
+          name.length <= MAX_NAME_LENGTH && !catalogTemplates.value.has(name),
       )
       if (missing.length === 0 || source.source() !== 'catalog') return
       const attempt = source.attempt()
@@ -255,7 +254,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const result = await fetchCatalogTemplatePage(
         { name: missing.slice(0, MAX_NAMES_PER_REQUEST) },
         toCatalogLocale(locale),
-        new AbortController().signal
+        new AbortController().signal,
       )
       if (result.ok) {
         if (i18n.global.locale.value === locale)
@@ -266,7 +265,7 @@ export const useWorkflowTemplatesStore = defineStore(
     }
 
     const categoryFilters = computed(() =>
-      templateCategoryFilters(coreTemplates.value)
+      templateCategoryFilters(coreTemplates.value),
     )
 
     /**
@@ -274,17 +273,17 @@ export const useWorkflowTemplatesStore = defineStore(
      */
     const addLocalizedFieldsToTemplate = (
       template: TemplateInfo,
-      categoryTitle: string
+      categoryTitle: string,
     ) => ({
       ...template,
       localizedTitle: st(
         `templateWorkflows.template.${normalizeI18nKey(categoryTitle)}.${normalizeI18nKey(template.name)}`,
-        template.title ?? template.name
+        template.title ?? template.name,
       ),
       localizedDescription: st(
         `templateWorkflows.templateDescription.${normalizeI18nKey(categoryTitle)}.${normalizeI18nKey(template.name)}`,
-        template.description
-      )
+        template.description,
+      ),
     })
 
     /**
@@ -292,10 +291,10 @@ export const useWorkflowTemplatesStore = defineStore(
      */
     const localizeTemplateList = (
       templates: TemplateInfo[],
-      categoryTitle: string
+      categoryTitle: string,
     ) =>
       templates.map((template) =>
-        addLocalizedFieldsToTemplate(template, categoryTitle)
+        addLocalizedFieldsToTemplate(template, categoryTitle),
       )
 
     /**
@@ -305,12 +304,12 @@ export const useWorkflowTemplatesStore = defineStore(
       ...templateCategory,
       localizedTitle: st(
         `templateWorkflows.category.${normalizeI18nKey(templateCategory.title)}`,
-        templateCategory.title
+        templateCategory.title,
       ),
       templates: localizeTemplateList(
         templateCategory.templates,
-        templateCategory.title
-      )
+        templateCategory.title,
+      ),
     })
 
     // Create an "All" category that combines all templates
@@ -323,26 +322,26 @@ export const useWorkflowTemplatesStore = defineStore(
             // Get localized template with its original category title for i18n lookup
             const localizedTemplate = addLocalizedFieldsToTemplate(
               template,
-              category.title
+              category.title,
             )
             return {
               ...localizedTemplate,
-              sourceModule: category.moduleName
+              sourceModule: category.moduleName,
             }
-          })
+          }),
       )
 
       // Now handle custom templates
       const customTemplatesWithSourceModule = Object.entries(
-        customTemplates.value
+        customTemplates.value,
       ).flatMap(([moduleName, templates]) =>
         templates.map((name) => ({
           name,
           mediaType: 'image',
           mediaSubtype: 'jpg',
           description: name,
-          sourceModule: moduleName
-        }))
+          sourceModule: moduleName,
+        })),
       )
 
       return {
@@ -351,8 +350,8 @@ export const useWorkflowTemplatesStore = defineStore(
         localizedTitle: st('templateWorkflows.category.All', 'All Templates'),
         templates: [
           ...coreTemplatesWithSourceModule,
-          ...customTemplatesWithSourceModule
-        ]
+          ...customTemplatesWithSourceModule,
+        ],
       }
     }
 
@@ -369,16 +368,16 @@ export const useWorkflowTemplatesStore = defineStore(
             title: moduleName,
             localizedTitle: st(
               `templateWorkflows.category.${normalizeI18nKey(moduleName)}`,
-              moduleName
+              moduleName,
             ),
             templates: templates.map((name) => ({
               name,
               mediaType: 'image',
               mediaSubtype: 'jpg',
-              description: name
-            }))
-          })
-        )
+              description: name,
+            })),
+          }),
+        ),
       ]
 
       // Group templates by their main category
@@ -386,24 +385,24 @@ export const useWorkflowTemplatesStore = defineStore(
         {
           label: st(
             'templateWorkflows.category.ComfyUI Examples',
-            'ComfyUI Examples'
+            'ComfyUI Examples',
           ),
           modules: [
             createAllCategory(),
-            ...allTemplates.filter((t) => t.moduleName === 'default')
-          ]
+            ...allTemplates.filter((t) => t.moduleName === 'default'),
+          ],
         },
         ...(Object.keys(customTemplates.value).length > 0
           ? [
               {
                 label: st(
                   'templateWorkflows.category.Custom Nodes',
-                  'Custom Nodes'
+                  'Custom Nodes',
                 ),
-                modules: allTemplates.filter((t) => t.moduleName !== 'default')
-              }
+                modules: allTemplates.filter((t) => t.moduleName !== 'default'),
+              },
             ]
-          : [])
+          : []),
       ]
 
       return groupedByCategory
@@ -431,8 +430,8 @@ export const useWorkflowTemplatesStore = defineStore(
               template.description || '',
               category.title,
               ...(template.tags || []),
-              ...(template.models || [])
-            ].join(' ')
+              ...(template.models || []),
+            ].join(' '),
           }
 
           allTemplates.push(enhancedTemplate)
@@ -452,11 +451,11 @@ export const useWorkflowTemplatesStore = defineStore(
               sourceModule: moduleName,
               category: 'Extensions',
               categoryType: 'extension',
-              searchableText: `${name} ${moduleName} extension`
+              searchableText: `${name} ${moduleName} extension`,
             }
             allTemplates.push(enhancedTemplate)
           })
-        }
+        },
       )
 
       // TODO: Temporary filtering of custom node templates on local installations
@@ -466,7 +465,7 @@ export const useWorkflowTemplatesStore = defineStore(
       const filteredTemplates = isCloud
         ? allTemplates
         : allTemplates.filter(
-            (template) => !template.requiresCustomNodes?.length
+            (template) => !template.requiresCustomNodes?.length,
           )
 
       return filteredTemplates
@@ -476,7 +475,7 @@ export const useWorkflowTemplatesStore = defineStore(
       filterTemplatesByCategoryKey(
         enhancedTemplates.value,
         categoryId,
-        categoryFilters.value
+        categoryFilters.value,
       )
 
     /**
@@ -487,8 +486,8 @@ export const useWorkflowTemplatesStore = defineStore(
         new Set(
           enhancedTemplates.value
             .filter((t) => t.sourceModule !== 'default')
-            .map((t) => t.sourceModule)
-        )
+            .map((t) => t.sourceModule),
+        ),
       ).sort()
       if (extensionModules.length === 0) return undefined
       return {
@@ -497,11 +496,11 @@ export const useWorkflowTemplatesStore = defineStore(
           id: `extension-${moduleName}`,
           label: st(
             `templateWorkflows.category.${normalizeI18nKey(moduleName)}`,
-            moduleName
+            moduleName,
           ),
-          icon: getCategoryIcon('extensions')
+          icon: getCategoryIcon('extensions'),
         })),
-        collapsible: true
+        collapsible: true,
       }
     })
 
@@ -516,7 +515,7 @@ export const useWorkflowTemplatesStore = defineStore(
       }
 
       const essentialCats = coreTemplates.value.filter(
-        (cat) => cat.isEssential && cat.templates.length > 0
+        (cat) => cat.isEssential && cat.templates.length > 0,
       )
 
       if (essentialCats.length > 0) {
@@ -528,11 +527,11 @@ export const useWorkflowTemplatesStore = defineStore(
             id: categoryId,
             label: st(
               `templateWorkflows.category.${normalizeI18nKey(categoryTitle)}`,
-              categoryTitle
+              categoryTitle,
             ),
             icon:
               categoryIcon ||
-              getCategoryIcon(essentialCat.type || 'getting-started')
+              getCategoryIcon(essentialCat.type || 'getting-started'),
           })
         })
       }
@@ -552,7 +551,7 @@ export const useWorkflowTemplatesStore = defineStore(
           if (!categoryGroups.has(categoryGroup)) {
             categoryGroups.set(categoryGroup, {
               title: categoryGroup,
-              items: []
+              items: [],
             })
           }
 
@@ -564,9 +563,9 @@ export const useWorkflowTemplatesStore = defineStore(
             id: categoryId,
             label: st(
               `templateWorkflows.category.${normalizeI18nKey(category.title)}`,
-              category.title
+              category.title,
             ),
-            icon: categoryIcon || getCategoryIcon(category.type || 'default')
+            icon: categoryIcon || getCategoryIcon(category.type || 'default'),
           })
         }
       })
@@ -580,17 +579,17 @@ export const useWorkflowTemplatesStore = defineStore(
                 .split(' ')
                 .map(
                   (word) =>
-                    word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+                    word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
                 )
-                .join(' ')
+                .join(' '),
             ),
-            items: group.items
+            items: group.items,
           })
         }
       })
 
       const partnerNodeCount = enhancedTemplates.value.filter(
-        (t) => t.isPartnerNode
+        (t) => t.isPartnerNode,
       ).length
 
       const partnerNodesItem = virtualNavItem('partner-nodes')
@@ -607,10 +606,10 @@ export const useWorkflowTemplatesStore = defineStore(
 
     function resolveCategoryId(
       categoryId: string,
-      sidebar: (NavItemData | NavGroupData)[] = navGroupedTemplates.value
+      sidebar: (NavItemData | NavGroupData)[] = navGroupedTemplates.value,
     ) {
       const categoryIds = sidebar.flatMap((item) =>
-        'id' in item ? item.id : item.items.map(({ id }) => id)
+        'id' in item ? item.id : item.items.map(({ id }) => id),
       )
       if (categoryIds.includes(categoryId)) return categoryId
       return categoryIds.includes('popular') ? 'popular' : 'all'
@@ -621,14 +620,14 @@ export const useWorkflowTemplatesStore = defineStore(
         return api.fetchCoreWorkflowTemplates(locale)
       const result = await fetchCatalogTemplateIndex(
         toCatalogLocale(locale),
-        new AbortController().signal
+        new AbortController().signal,
       )
       if (result.ok)
         return {
           ok: true,
           templates: toWorkflowTemplates(result.value),
           logoUrls: result.value.logoUrls,
-          origin: result.origin
+          origin: result.origin,
         }
       const bundled = await api.fetchCoreWorkflowTemplates(locale)
       return bundled.ok
@@ -638,12 +637,12 @@ export const useWorkflowTemplatesStore = defineStore(
 
     function showStaticIndex(
       coreResult: CoreIndexResult,
-      englishResult: CoreIndexResult | undefined
+      englishResult: CoreIndexResult | undefined,
     ) {
       if (!coreResult.ok)
         console.error(
           'Error loading core workflow templates:',
-          coreResult.error
+          coreResult.error,
         )
       const core = coreResult.ok ? coreResult.templates : []
       staticIndexRequested = core.length > 0 || !staticIndexSkipped
@@ -666,14 +665,14 @@ export const useWorkflowTemplatesStore = defineStore(
         useStatic && sendsTelemetry() && locale !== 'en'
           ? fetchCoreIndex('en')
           : Promise.resolve(undefined),
-        fetchLogoIndex()
+        fetchLogoIndex(),
       ])
 
       if (useStatic) showStaticIndex(coreResult, englishResult)
       logoIndex.value = logoIndexResult
 
       const coreNames = coreTemplates.value.flatMap((category) =>
-        category.templates.map((template) => template.name)
+        category.templates.map((template) => template.name),
       )
       const customNames = Object.values(customTemplates.value).flat()
       knownTemplateNames.value = new Set([...coreNames, ...customNames])
@@ -686,7 +685,7 @@ export const useWorkflowTemplatesStore = defineStore(
         reportError(refresh.error, {
           errorType: 'failure_refreshing_template_catalog',
           surface: 'platform',
-          level: 'warning'
+          level: 'warning',
         })
       staticIndexRequested = false
       catalogListOrigin.value = undefined
@@ -694,7 +693,7 @@ export const useWorkflowTemplatesStore = defineStore(
     }
 
     function catalogTelemetry(
-      templateName: string
+      templateName: string,
     ): Pick<
       TemplateMetadata,
       'template_catalog_source' | 'template_catalog_version'
@@ -703,14 +702,14 @@ export const useWorkflowTemplatesStore = defineStore(
       if (useCatalogTemplateSource().source() === 'catalog')
         return {
           template_catalog_source: 'catalog',
-          template_catalog_version: catalogSnapshotIds.get(templateName)
+          template_catalog_version: catalogSnapshotIds.get(templateName),
         }
       const origin = catalogListOrigin.value
       if (!origin) return {}
       return {
         template_catalog_source: origin.source,
         template_catalog_version:
-          'snapshotId' in origin ? origin.snapshotId : undefined
+          'snapshotId' in origin ? origin.snapshotId : undefined,
       }
     }
 
@@ -741,7 +740,7 @@ export const useWorkflowTemplatesStore = defineStore(
         if (!core.ok)
           reportError(core.error, {
             errorType: 'failure_loading_static_templates',
-            surface: 'platform'
+            surface: 'platform',
           })
       } finally {
         loadingStaticTemplates.value = false
@@ -758,7 +757,7 @@ export const useWorkflowTemplatesStore = defineStore(
         } catch (error) {
           console.error('Error reloading templates for new locale:', error)
         }
-      }
+      },
     )
 
     async function fetchLogoIndex(): Promise<LogoIndex> {
@@ -818,7 +817,7 @@ export const useWorkflowTemplatesStore = defineStore(
           category: englishCatalogTemplate.category,
           useCase: englishCatalogTemplate.useCase,
           models: englishCatalogTemplate.models,
-          license: englishCatalogTemplate.license
+          license: englishCatalogTemplate.license,
         }
       }
       if (englishTemplates.value.length === 0) {
@@ -833,7 +832,7 @@ export const useWorkflowTemplatesStore = defineStore(
             category: category.title,
             useCase: template.useCase,
             models: template.models,
-            license: template.license
+            license: template.license,
           }
         }
       }
@@ -871,7 +870,7 @@ export const useWorkflowTemplatesStore = defineStore(
       catalogTemplateList,
       resolveEnglishTemplates,
       loadStaticTemplates,
-      loadingStaticTemplates
+      loadingStaticTemplates,
     }
-  }
+  },
 )

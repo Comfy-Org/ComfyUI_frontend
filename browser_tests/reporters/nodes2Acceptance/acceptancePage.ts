@@ -3,21 +3,21 @@ import { COMPATIBILITY_ISSUES } from '@e2e/reporters/nodes2Acceptance/compatibil
 import {
   findingText,
   isWholeNodeGap,
-  surveyedTypeLabel
+  surveyedTypeLabel,
 } from '@e2e/reporters/nodes2Acceptance/layout'
 import type {
   BaselineEntry,
-  TriagedNode
+  TriagedNode,
 } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import { entryMatches } from '@e2e/reporters/nodes2Acceptance/layoutBaseline'
 import type { Row, Section } from '@e2e/reporters/nodes2Acceptance/report'
 import {
   SKIP_LABELS,
-  skipLabelOf
+  skipLabelOf,
 } from '@e2e/reporters/nodes2Acceptance/requirements'
 import type {
   Priority,
-  SkipLabel
+  SkipLabel,
 } from '@e2e/reporters/nodes2Acceptance/requirements'
 
 type Outcome = 'PASS' | 'FAIL' | 'NO RESULT' | 'SKIP'
@@ -58,7 +58,7 @@ const CATEGORY_ORDER = [PACKS, SIZE, VALUES, EVENTS, PERFORMANCE]
 const INPUT_CATEGORIES: Record<string, string> = {
   'Size and layout': SIZE,
   'Value behavior': VALUES,
-  'Events, states and menus': EVENTS
+  'Events, states and menus': EVENTS,
 }
 
 const isRequired = (priority: Priority | undefined) =>
@@ -102,13 +102,13 @@ function skipOf(row: Row, outcome: Outcome) {
   if (outcome === 'SKIP' && notRunHere(row))
     return {
       skippedAs: NOT_RUN_HERE,
-      detail: `Not run in this mode: ${row.result}`
+      detail: `Not run in this mode: ${row.result}`,
     }
   const reason = outcome === 'SKIP' ? row.requirement.punted : undefined
   if (!reason) return { skippedAs: undefined, detail: row.result }
   return {
     skippedAs: skipLabelOf(reason),
-    detail: `Skipped: ${reason} ${row.result}`
+    detail: `Skipped: ${reason} ${row.result}`,
   }
 }
 
@@ -131,8 +131,8 @@ function rowItem(section: string, row: Row): Item[] {
         outcome !== 'PASS' && outcome !== 'SKIP' && (required || customNode),
       ticket,
       nodeTypes: nodeTypes ?? [],
-      causes: causes ?? []
-    }
+      causes: causes ?? [],
+    },
   ]
 }
 
@@ -140,10 +140,10 @@ const nodeKey = (pack: string, type: string) => `${packKey(pack)}\u0000${type}`
 
 const isKnownBroken = (
   baseline: readonly BaselineEntry[],
-  { pack, node }: TriagedNode
+  { pack, node }: TriagedNode,
 ) =>
   baseline.some(
-    (entry) => entry.status === 'broken' && entryMatches(entry, pack, node)
+    (entry) => entry.status === 'broken' && entryMatches(entry, pack, node),
   )
 
 const usersNote = (users: number | undefined) =>
@@ -151,7 +151,7 @@ const usersNote = (users: number | undefined) =>
 
 function knownBrokenState(
   entries: BaselineEntry[],
-  triaged: TriagedNode | undefined
+  triaged: TriagedNode | undefined,
 ) {
   const kinds = new Set(triaged?.findings.map(({ finding }) => finding.kind))
   const unmeasuredKinds = new Set(triaged?.unmeasured.map(({ kind }) => kind))
@@ -159,16 +159,16 @@ function knownBrokenState(
   return {
     stillBroken: open.filter((entry) => kinds.has(entry.kind)),
     unmeasured: entries.filter(
-      (entry) => !triaged || unmeasuredKinds.has(entry.kind)
+      (entry) => !triaged || unmeasuredKinds.has(entry.kind),
     ),
-    puntedUnmet: entries.some((entry) => entry.punted && kinds.has(entry.kind))
+    puntedUnmet: entries.some((entry) => entry.punted && kinds.has(entry.kind)),
   }
 }
 
 function knownBrokenOutcome({
   stillBroken,
   unmeasured,
-  puntedUnmet
+  puntedUnmet,
 }: ReturnType<typeof knownBrokenState>): Outcome {
   if (stillBroken.length) return 'FAIL'
   if (unmeasured.length) return 'NO RESULT'
@@ -177,7 +177,7 @@ function knownBrokenOutcome({
 
 function knownBrokenItem(
   entries: BaselineEntry[],
-  triaged: TriagedNode | undefined
+  triaged: TriagedNode | undefined,
 ): Item {
   const [{ pack, type }] = entries
   const state = knownBrokenState(entries, triaged)
@@ -185,7 +185,9 @@ function knownBrokenItem(
   const outcome = knownBrokenOutcome(state)
   const summaries = [...new Set(entries.map((entry) => entry.summary))]
   const reasons = [
-    ...new Set(entries.flatMap((entry) => (entry.punted ? [entry.punted] : [])))
+    ...new Set(
+      entries.flatMap((entry) => (entry.punted ? [entry.punted] : [])),
+    ),
   ]
   const skippedAs =
     outcome === 'SKIP' && reasons.length ? skipLabelOf(reasons[0]) : undefined
@@ -193,10 +195,12 @@ function knownBrokenItem(
     PASS: `Fixed: ${summaries.join(' ')}`,
     FAIL: [...new Set(stillBroken.map((entry) => entry.summary))].join(' '),
     'NO RESULT': `${triaged ? 'Could not be measured this run.' : 'Not surveyed in this run.'} ${summaries.join(' ')}`,
-    SKIP: `Skipped: ${reasons.join(' ')} ${summaries.join(' ')}`
+    SKIP: `Skipped: ${reasons.join(' ')} ${summaries.join(' ')}`,
   }[outcome]
   const tickets = [
-    ...new Set(entries.flatMap((entry) => (entry.ticket ? [entry.ticket] : [])))
+    ...new Set(
+      entries.flatMap((entry) => (entry.ticket ? [entry.ticket] : [])),
+    ),
   ]
   const causes = [...new Set(entries.flatMap((entry) => entry.causes ?? []))]
   return {
@@ -210,7 +214,7 @@ function knownBrokenItem(
     blocks: outcome === 'FAIL' || outcome === 'NO RESULT',
     detail,
     ticket: tickets.join(', ') || undefined,
-    nodeTypes: [triaged?.node.type ?? type]
+    nodeTypes: [triaged?.node.type ?? type],
   }
 }
 
@@ -223,7 +227,7 @@ function untriagedItem(triaged: TriagedNode, isKnown: boolean): Item[] {
     : triaged.findings.filter((item) => isWholeNodeGap(item.finding))
   const problems = [
     ...(fresh.length ? [`New difference, needs triage: ${listed(fresh)}`] : []),
-    ...(gaps.length ? [`Could not compare: ${listed(gaps)}`] : [])
+    ...(gaps.length ? [`Could not compare: ${listed(gaps)}`] : []),
   ]
   if (problems.length === 0) return []
   return [
@@ -236,14 +240,14 @@ function untriagedItem(triaged: TriagedNode, isKnown: boolean): Item[] {
       blocks: true,
       detail: problems.join(' '),
       nodeTypes: [triaged.node.type],
-      causes: []
-    }
+      causes: [],
+    },
   ]
 }
 
 function surveyItems(
   triaged: TriagedNode[],
-  baseline: readonly BaselineEntry[]
+  baseline: readonly BaselineEntry[],
 ): { item: Item; users: number }[] {
   const known = new Map<string, BaselineEntry[]>()
   for (const entry of baseline) {
@@ -254,32 +258,32 @@ function surveyItems(
   return [
     ...[...known.values()].map((entries) => {
       const surveyed = triaged.find((node) =>
-        entryMatches(entries[0], node.pack, node.node)
+        entryMatches(entries[0], node.pack, node.node),
       )
       return {
         item: knownBrokenItem(entries, surveyed),
-        users: surveyed?.node.cloudUsers ?? 0
+        users: surveyed?.node.cloudUsers ?? 0,
       }
     }),
     ...triaged.flatMap((node) =>
       untriagedItem(node, isKnownBroken(baseline, node)).map((item) => ({
         item,
-        users: node.node.cloudUsers ?? 0
-      }))
-    )
+        users: node.node.cloudUsers ?? 0,
+      })),
+    ),
   ]
 }
 
 function packItems(features: Item[], survey: { item: Item; users: number }[]) {
   const featureOrder = [...new Set(features.map((item) => packKey(item.group)))]
   const displayName = new Map(
-    features.map((item) => [packKey(item.group), item.group])
+    features.map((item) => [packKey(item.group), item.group]),
   )
   const keys = [
     ...featureOrder,
     ...[...new Set(survey.map(({ item }) => packKey(item.group)))]
       .filter((key) => !featureOrder.includes(key))
-      .toSorted()
+      .toSorted(),
   ]
   return keys.flatMap((key) => {
     const name =
@@ -288,7 +292,7 @@ function packItems(features: Item[], survey: { item: Item; users: number }[]) {
     const nodes = survey
       .filter(({ item }) => packKey(item.group) === key)
       .toSorted(
-        (a, b) => b.users - a.users || a.item.text.localeCompare(b.item.text)
+        (a, b) => b.users - a.users || a.item.text.localeCompare(b.item.text),
       )
       .map(({ item }) => ({ ...item, group: name }))
     return [...features.filter((item) => packKey(item.group) === key), ...nodes]
@@ -303,7 +307,7 @@ const currentRows = (sections: Section[], title: string) =>
 function groupTogether(items: Item[]) {
   const groups = [...new Set(items.map((item) => item.group))]
   return items.toSorted(
-    (a, b) => groups.indexOf(a.group) - groups.indexOf(b.group)
+    (a, b) => groups.indexOf(a.group) - groups.indexOf(b.group),
   )
 }
 
@@ -311,21 +315,21 @@ function groupTogether(items: Item[]) {
 export function acceptanceItems(
   sections: Section[],
   triaged: TriagedNode[] | null,
-  baseline: readonly BaselineEntry[]
+  baseline: readonly BaselineEntry[],
 ): Item[] {
   const fromSection = (title: string) =>
     currentRows(sections, title).flatMap((row) => rowItem(title, row))
   const packs = packItems(
     fromSection(PACKS_SECTION),
-    surveyItems(triaged ?? [], baseline)
+    surveyItems(triaged ?? [], baseline),
   )
   const inputs = fromSection(INPUTS_SECTION)
   return [
     ...packs,
     ...CATEGORY_ORDER.slice(1, 4).flatMap((category) =>
-      inputs.filter((item) => item.category === category)
+      inputs.filter((item) => item.category === category),
     ),
-    ...groupTogether(fromSection(PERFORMANCE_SECTION))
+    ...groupTogether(fromSection(PERFORMANCE_SECTION)),
   ]
 }
 
@@ -347,7 +351,7 @@ function totalsOf(category: string, outcomes: Outcome[]): TestTotals {
     pass: count('PASS'),
     fail: count('FAIL'),
     noResult: count('NO RESULT'),
-    skip: count('SKIP')
+    skip: count('SKIP'),
   }
 }
 
@@ -361,21 +365,21 @@ function allTotals(sections: Section[], items: Item[]): TestTotals[] {
       PACKS,
       items
         .filter((item) => item.category === PACKS)
-        .map((item) => item.outcome)
+        .map((item) => item.outcome),
     ),
     ...CATEGORY_ORDER.slice(1, 4).map((category) =>
       totalsOf(
         category,
         rowOutcomes(
           INPUTS_SECTION,
-          (row) => categoryOf(INPUTS_SECTION, row.group) === category
-        )
-      )
+          (row) => categoryOf(INPUTS_SECTION, row.group) === category,
+        ),
+      ),
     ),
     totalsOf(
       PERFORMANCE,
-      rowOutcomes(PERFORMANCE_SECTION, () => true)
-    )
+      rowOutcomes(PERFORMANCE_SECTION, () => true),
+    ),
   ]
 }
 
@@ -395,7 +399,7 @@ const ticketLinks = (ticket: string | undefined) =>
     .filter(Boolean)
     .map(
       (id) =>
-        `<a href="https://linear.app/comfyorg/issue/${escapeHtml(id)}">${escapeHtml(id)}</a>`
+        `<a href="https://linear.app/comfyorg/issue/${escapeHtml(id)}">${escapeHtml(id)}</a>`,
     )
     .join(', ')
 
@@ -412,7 +416,7 @@ function comparison(item: Item, screenshots: ReadonlyMap<string, Screenshots>) {
       item.nodeTypes.length > 1 ? `<b>${escapeHtml(type)}</b><br>` : ''
     return shots
       ? [
-          `<div class="pair">${title}${image(shots.classic, 'Litegraph')}${image(shots.nodes2, 'Nodes 2.0')}</div>`
+          `<div class="pair">${title}${image(shots.classic, 'Litegraph')}${image(shots.nodes2, 'Nodes 2.0')}</div>`,
         ]
       : []
   })
@@ -441,13 +445,13 @@ const ISSUE_CELLS = {
   FAIL: '<td class="fail">FAIL</td>',
   PASS: '<td class="pass">PASS</td>',
   SKIP: '<td class="skip">SKIP</td>',
-  NONE: '<td>—</td>'
+  NONE: '<td>—</td>',
 } as const
 
 function issueOutcome(
   issue: CompatibilityIssue,
   citing: Item[],
-  broken: Item[]
+  broken: Item[],
 ): keyof typeof ISSUE_CELLS {
   if (issue.punted) return 'SKIP'
   if (citing.length === 0) return 'NONE'
@@ -485,12 +489,12 @@ const isBreaking = (issue: CompatibilityIssue, items: Item[]) =>
     (item) =>
       item.category === PACKS &&
       item.causes.includes(issue.code) &&
-      notPassing(item)
+      notPassing(item),
   )
 
 function issueRow(issue: CompatibilityIssue, items: Item[]) {
   const citing = items.filter(
-    (item) => item.category === PACKS && item.causes.includes(issue.code)
+    (item) => item.category === PACKS && item.causes.includes(issue.code),
   )
   const outcome = issueOutcome(issue, citing, citing.filter(notPassing))
   return `<tr id="${escapeHtml(issue.code)}" class="${outcome === 'FAIL' ? 'failing' : ''}"><td><b>${escapeHtml(issue.code)}</b> ${escapeHtml(issue.title)}</td>${ISSUE_CELLS[outcome]}<td>${escapeHtml(issue.detail)}<br><small>${escapeHtml(issueEffect(issue, citing))}</small></td><td>${ticketLinks(issue.ticket)}</td></tr>`
@@ -498,7 +502,7 @@ function issueRow(issue: CompatibilityIssue, items: Item[]) {
 
 function issuesHtml(items: Item[]) {
   const failing = COMPATIBILITY_ISSUES.filter((issue) =>
-    isBreaking(issue, items)
+    isBreaking(issue, items),
   ).length
   return `<h2>Nodes 2.0 features that custom nodes rely on: ${failing} of ${COMPATIBILITY_ISSUES.length} breaking custom nodes</h2>
 <p>Each is a Litegraph behavior Nodes 2.0 does not provide yet. The custom node rows below cite the code of the cause where it is known. A feature passes once every custom node test that depends on it passes; its failures are counted once, in those custom node rows.</p>
@@ -523,7 +527,7 @@ function categoryHtml(
   totals: TestTotals,
   items: Item[],
   screenshots: ReadonlyMap<string, Screenshots>,
-  unreliable?: string
+  unreliable?: string,
 ) {
   const blocking = items.filter((item) => item.blocks).length
   const rows = items
@@ -552,7 +556,7 @@ ${table}`
 function skipsHtml(items: Item[]) {
   const counts = [...SKIP_LABELS, NOT_RUN_HERE].map(
     (label) =>
-      `${items.filter((item) => item.skippedAs === label).length} ${label}`
+      `${items.filter((item) => item.skippedAs === label).length} ${label}`,
   )
   return `<p>Skipped: ${escapeHtml(counts.join(', '))}.</p>`
 }
@@ -571,14 +575,14 @@ export function renderAcceptance(
   builds: string[],
   generatedAt: string,
   imageSource: (path: string) => string = (path) => path,
-  unreliable: ReadonlyMap<string, string> = new Map()
+  unreliable: ReadonlyMap<string, string> = new Map(),
 ) {
   const items = acceptanceItems(sections, triaged, baseline).map((item) =>
-    unreliable.has(item.category) ? { ...item, blocks: false } : item
+    unreliable.has(item.category) ? { ...item, blocks: false } : item,
   )
   const blocking = items.filter((item) => item.blocks)
   const blockingWithoutShould = blocking.filter(
-    (item) => item.priority !== 'SHOULD' || item.category === PACKS
+    (item) => item.priority !== 'SHOULD' || item.category === PACKS,
   )
   const allCategories = allTotals(sections, items)
   const probeGaps = (triaged ?? []).filter((node) => {
@@ -586,16 +590,16 @@ export function renderAcceptance(
     return node.findings.some(
       (item) =>
         item.status === 'unavailable' &&
-        (known || !isWholeNodeGap(item.finding))
+        (known || !isWholeNodeGap(item.finding)),
     )
   }).length
   const totals = allCategories.filter(
-    (entry) => !unreliable.has(entry.category)
+    (entry) => !unreliable.has(entry.category),
   )
   const shown = new Set(
     items
       .filter((item) => item.outcome !== 'PASS' && item.outcome !== 'SKIP')
-      .flatMap((item) => item.nodeTypes)
+      .flatMap((item) => item.nodeTypes),
   )
   const source = (path: string | null) => (path ? imageSource(path) : null)
   const screenshots = new Map<string, Screenshots>(
@@ -605,9 +609,9 @@ export function renderAcceptance(
         node.node.type,
         {
           classic: source(node.node.classic.image),
-          nodes2: source(node.node.nodes2.image)
-        }
-      ])
+          nodes2: source(node.node.nodes2.image),
+        },
+      ]),
   )
   const overall = totalsOf(
     'All tests',
@@ -615,8 +619,8 @@ export function renderAcceptance(
       ...Array<Outcome>(entry.pass).fill('PASS'),
       ...Array<Outcome>(entry.fail).fill('FAIL'),
       ...Array<Outcome>(entry.noResult).fill('NO RESULT'),
-      ...Array<Outcome>(entry.skip).fill('SKIP')
-    ])
+      ...Array<Outcome>(entry.skip).fill('SKIP'),
+    ]),
   )
   return `<!doctype html>
 <html lang="en">
@@ -660,8 +664,8 @@ ${CATEGORY_ORDER.map((category) =>
     allCategories.find((entry) => entry.category === category)!,
     items.filter((item) => item.category === category),
     screenshots,
-    unreliable.get(category)
-  )
+    unreliable.get(category),
+  ),
 ).join('\n')}
 </body>
 </html>

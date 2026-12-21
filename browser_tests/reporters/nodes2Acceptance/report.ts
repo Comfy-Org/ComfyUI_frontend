@@ -2,7 +2,7 @@ import { stripVTControlCharacters } from 'node:util'
 
 import type {
   Requirement,
-  TestRef
+  TestRef,
 } from '@e2e/reporters/nodes2Acceptance/requirements'
 import { REQUIREMENTS } from '@e2e/reporters/nodes2Acceptance/requirements'
 import type { RunMode } from '@e2e/reporters/nodes2Acceptance/runMode'
@@ -67,16 +67,16 @@ const ACCEPTANCE_CRITERIA_URL =
 const SECTIONS: Record<string, { title: string; note: string }> = {
   'nodes2-acceptance': {
     title: 'Node inputs',
-    note: 'Each requirement runs on Litegraph (classic) and on Nodes 2.0 with the same steps; the required value is Litegraph’s.'
+    note: 'Each requirement runs on Litegraph (classic) and on Nodes 2.0 with the same steps; the required value is Litegraph’s.',
   },
   'nodes2-acceptance-packs': {
     title: 'Popular node packs',
-    note: 'Real packs pinned to exact commits. A feature passes on Nodes 2.0 only if it works as it does on Litegraph.'
+    note: 'Real packs pinned to exact commits. A feature passes on Nodes 2.0 only if it works as it does on Litegraph.',
   },
   'nodes2-acceptance-perf': {
     title: 'Performance',
-    note: 'Production build, headless Chromium. Ratios compare medians of interleaved Litegraph and Nodes 2.0 samples in one test, so the Litegraph column is blank for them.'
-  }
+    note: 'Production build, headless Chromium. Ratios compare medians of interleaved Litegraph and Nodes 2.0 samples in one test, so the Litegraph column is blank for them.',
+  },
 }
 
 export const isAcceptanceProject = (project: string) => project in SECTIONS
@@ -153,7 +153,7 @@ function measurementParts(value: unknown, path: string): string[] {
   if (isObject(value.classic) && isObject(value.nodes2))
     return [pairText(path, value)]
   return Object.entries(value).flatMap(([key, child]) =>
-    childParts(path, key, child)
+    childParts(path, key, child),
   )
 }
 
@@ -206,7 +206,7 @@ function testedRuns(refs: TestRef[], tests: RecordedTest[]): RefRuns[] {
     return {
       ref,
       classic: runs.filter((run) => run.renderer === 'classic'),
-      subject: runs.filter((run) => run.renderer !== 'classic')
+      subject: runs.filter((run) => run.renderer !== 'classic'),
     }
   })
 }
@@ -242,7 +242,7 @@ const missingEntries = (tested: RefRuns[]) =>
       entry.subject.length === 0 ||
       (entry.classic.length === 0 &&
         !entry.ref.litegraphConstant &&
-        entry.subject.some((run) => run.renderer === 'nodes2'))
+        entry.subject.some((run) => run.renderer === 'nodes2')),
   )
 
 const incompleteComparisons = (tested: RefRuns[]) =>
@@ -251,7 +251,7 @@ const incompleteComparisons = (tested: RefRuns[]) =>
     .filter(
       (run) =>
         run.file.startsWith('performance.') &&
-        !run.measurements.some(completesScenario)
+        !run.measurements.some(completesScenario),
     )
 
 /** Whether anything besides timeouts, cut-off runs and setup failures makes the result invalid. */
@@ -259,7 +259,7 @@ const invalidWithVerdict = (tested: RefRuns[]) =>
   tested.some(
     (entry) =>
       !consistent(withVerdict(entry.subject)) ||
-      withVerdict(entry.classic).some((run) => run.status !== 'passed')
+      withVerdict(entry.classic).some((run) => run.status !== 'passed'),
   ) ||
   missingEntries(tested).length > 0 ||
   incompleteComparisons(tested).some((run) => !withoutVerdict(run))
@@ -273,7 +273,7 @@ function invalidResult(tested: RefRuns[]): InvalidResult | undefined {
 
 function invalidReason(tested: RefRuns[]): string | undefined {
   const inconsistent = tested.filter(
-    (entry) => !consistent(entry.subject) || !consistent(entry.classic)
+    (entry) => !consistent(entry.subject) || !consistent(entry.classic),
   )
   if (inconsistent.length)
     return inconsistent
@@ -281,8 +281,8 @@ function invalidReason(tested: RefRuns[]): string | undefined {
         labeled(
           tested,
           entry,
-          `inconsistent across repeated runs (${statuses(entry.subject)})`
-        )
+          `inconsistent across repeated runs (${statuses(entry.subject)})`,
+        ),
       )
       .join(' | ')
   const classicFailure = tested
@@ -293,7 +293,7 @@ function invalidReason(tested: RefRuns[]): string | undefined {
   const failed = tested.flatMap((entry) =>
     entry.subject
       .filter((run) => run.status === 'failed')
-      .map((run) => ({ entry, run }))
+      .map((run) => ({ entry, run })),
   )
   if (
     failed.length > 0 &&
@@ -302,7 +302,7 @@ function invalidReason(tested: RefRuns[]): string | undefined {
     return labeled(
       tested,
       failed[0].entry,
-      `Test failed in a fixture or hook, not in the test itself: ${failed[0].run.error}`
+      `Test failed in a fixture or hook, not in the test itself: ${failed[0].run.error}`,
     )
   const incompleteComparison = incompleteComparisons(tested).at(0)
   if (incompleteComparison)
@@ -310,14 +310,14 @@ function invalidReason(tested: RefRuns[]): string | undefined {
   const failedInTest = failed.some(({ run }) => !run.failedInSetup)
   const cutOff = tested
     .flatMap((entry) =>
-      entry.subject.filter(unfinished).map((run) => ({ entry, run }))
+      entry.subject.filter(unfinished).map((run) => ({ entry, run })),
     )
     .at(0)
   if (cutOff && !failedInTest)
     return labeled(
       tested,
       cutOff.entry,
-      `Test ${cutOff.run.status} before reaching a result`
+      `Test ${cutOff.run.status} before reaching a result`,
     )
   const missing = missingEntries(tested)
   if (missing.length)
@@ -328,8 +328,8 @@ function invalidReason(tested: RefRuns[]): string | undefined {
           entry,
           entry.subject.length === 0
             ? 'Missing Nodes 2.0 result'
-            : 'Missing Litegraph control'
-        )
+            : 'Missing Litegraph control',
+        ),
       )
       .join(' | ')
   return undefined
@@ -344,19 +344,19 @@ function measuredResult(runs: RecordedTest[]) {
 
 function outcome(tested: RefRuns[]): Pick<Row, 'nodes2' | 'result'> {
   const failed = tested.filter((entry) =>
-    entry.subject.some((run) => run.status !== 'passed')
+    entry.subject.some((run) => run.status !== 'passed'),
   )
   const measured = measuredResult(tested.flatMap((entry) => entry.subject))
   if (failed.length === 0)
     return {
       nodes2: 'pass',
-      result: measured || 'Meets the requirement'
+      result: measured || 'Meets the requirement',
     }
   const errors = failed
     .map((entry) => {
       const shown =
         entry.subject.findLast(
-          (run) => run.status !== 'passed' && !run.failedInSetup
+          (run) => run.status !== 'passed' && !run.failedInSetup,
         ) ?? entry.subject.at(-1)!
       return labeled(tested, entry, shown.error || shown.status)
     })
@@ -368,7 +368,7 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
   const base = {
     requirement,
     group: requirement.group,
-    description: requirement.text
+    description: requirement.text,
   }
   const refs = requirement.tests ?? []
   const tested = testedRuns(refs, tests)
@@ -382,7 +382,7 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
       result:
         requirement.notTested ??
         requirement.otherRun ??
-        (refs.length ? 'No result for this requirement in this run.' : '')
+        (refs.length ? 'No result for this requirement in this run.' : ''),
     }
   const litegraph = litegraphStatus(tested.flatMap((entry) => entry.classic))
   const invalid = invalidResult(tested)
@@ -392,7 +392,7 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
       litegraph,
       nodes2: 'testFailed',
       result: invalid.result,
-      ...(invalid.noVerdict && { noVerdict: true })
+      ...(invalid.noVerdict && { noVerdict: true }),
     }
   return { ...base, litegraph, ...outcome(tested) }
 }
@@ -400,11 +400,11 @@ function rowFor(requirement: Requirement, tests: RecordedTest[]): Row {
 function unmappedRows(project: string, tests: RecordedTest[]): Row[] {
   const refs = (REQUIREMENTS[project] ?? []).flatMap((r) => r.tests ?? [])
   const unmapped = tests.filter(
-    (test) => !refs.some((ref) => matches(ref)(test))
+    (test) => !refs.some((ref) => matches(ref)(test)),
   )
   const titles = [...new Set(unmapped.map((test) => test.title))]
   return titles.map((title) =>
-    rowFor({ group: 'Other tests', text: title, tests: [{ title }] }, unmapped)
+    rowFor({ group: 'Other tests', text: title, tests: [{ title }] }, unmapped),
   )
 }
 
@@ -416,10 +416,10 @@ export function buildSection(data: ProjectData): Section {
     ...requirements
       .filter((requirement) => !requirement.decision)
       .map((requirement) => rowFor(requirement, data.tests)),
-    ...unmappedRows(data.project, data.tests)
+    ...unmappedRows(data.project, data.tests),
   ]
   const leftOut = requirements.flatMap(({ group, text, decision }) =>
-    decision ? [{ group, description: text, decision }] : []
+    decision ? [{ group, description: text, decision }] : [],
   )
   return {
     title: config.title,
@@ -429,7 +429,7 @@ export function buildSection(data: ProjectData): Section {
     finishedAt: data.finishedAt,
     historical: false,
     rows,
-    leftOut
+    leftOut,
   }
 }
 
@@ -445,7 +445,7 @@ export function totals(rows: Row[]) {
     testFailures: nodes2('testFailed'),
     notTested: nodes2('notTested'),
     litegraphPasses: litegraph('pass'),
-    litegraphFailures: litegraph('fail')
+    litegraphFailures: litegraph('fail'),
   }
 }
 
@@ -456,13 +456,13 @@ const NODES2_CELL: Record<Nodes2Status, string> = {
   pass: '<td class="pass">✅ PASS</td>',
   fail: '<td class="fail">❌ FAIL</td>',
   testFailed: '<td class="warn">⚠️ TEST FAILED</td>',
-  notTested: '<td class="none">⏭️ NOT TESTED</td>'
+  notTested: '<td class="none">⏭️ NOT TESTED</td>',
 }
 
 const LITEGRAPH_CELL: Record<LitegraphStatus, string> = {
   pass: '<td class="pass">✅ PASS</td>',
   fail: '<td class="fail">❌ FAIL</td>',
-  none: '<td class="none">—</td>'
+  none: '<td class="none">—</td>',
 }
 
 function totalsText(t: ReturnType<typeof totals>) {
@@ -474,7 +474,7 @@ function totalsText(t: ReturnType<typeof totals>) {
       : []),
     ...(t.notTested
       ? [`<span class="none">⏭️ ${t.notTested} not tested</span>`]
-      : [])
+      : []),
   ]
   return `${t.total} requirements — Nodes 2.0: ${parts.join(', ')}. Litegraph: ✅ ${t.litegraphPasses} passed, ❌ ${t.litegraphFailures} failed`
 }
@@ -503,8 +503,8 @@ function leftOutHtml(sections: Section[]) {
   const rows = sections.flatMap((section) =>
     section.leftOut.map(
       (item) =>
-        `<tr><td>${escapeHtml(section.title)} · ${escapeHtml(item.group)}</td><td>${escapeHtml(item.description)}</td><td>${escapeHtml(item.decision)}</td></tr>`
-    )
+        `<tr><td>${escapeHtml(section.title)} · ${escapeHtml(item.group)}</td><td>${escapeHtml(item.description)}</td><td>${escapeHtml(item.decision)}</td></tr>`,
+    ),
   )
   if (rows.length === 0) return ''
   return `<h2>Left out by team decision (${rows.length})</h2>
@@ -522,7 +522,7 @@ function summaryRow(title: string, t: ReturnType<typeof totals>) {
 export function renderReport(
   sections: Section[],
   commits: string[],
-  generatedAt: string
+  generatedAt: string,
 ) {
   const current = sections.filter((section) => !section.historical)
   const overall = totals(current.flatMap((section) => section.rows))
@@ -565,7 +565,7 @@ ${leftOutHtml(current)}
 /** Every section in suite order; a project with no data shows all its requirements as not tested. */
 export function orderedSections(
   data: ProjectData[],
-  currentCommit?: string
+  currentCommit?: string,
 ): Section[] {
   return Object.keys(SECTIONS).flatMap((project) => {
     const entry = data.find((entry) => entry.project === project)

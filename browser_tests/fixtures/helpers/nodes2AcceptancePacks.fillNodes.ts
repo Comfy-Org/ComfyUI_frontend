@@ -1,17 +1,17 @@
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
+import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
+import { nodeHeightsWithoutWidgets } from '@e2e/fixtures/helpers/nodeHeightsWithoutWidgets'
 import type {
   ClientRect,
-  Rgb
+  Rgb,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
 import {
   legacyWidgetPoint,
   redrawCanvas,
-  widgetState
+  widgetState,
 } from '@e2e/fixtures/helpers/nodes2AcceptancePacks'
-import { legacyWidgetRow } from '@e2e/fixtures/helpers/legacyWidgetRow'
-import { nodeHeightsWithoutWidgets } from '@e2e/fixtures/helpers/nodeHeightsWithoutWidgets'
 import { nodeLocalRect } from '@e2e/fixtures/helpers/nodes2AcceptancePacks.a1'
 
 export const BLACK: Rgb = [0, 0, 0]
@@ -39,7 +39,7 @@ const IMAGE_ADJUSTER_ORIGINAL_INPUTS = [
   'saturation',
   'brightness',
   'contrast',
-  'sharpness'
+  'sharpness',
 ]
 
 type LocalRect = readonly [number, number, number, number]
@@ -47,7 +47,7 @@ type LocalRect = readonly [number, number, number, number]
 async function widgetLocalRect(
   comfyPage: ComfyPage,
   id: NodeId,
-  name: string
+  name: string,
 ): Promise<LocalRect | undefined> {
   return comfyPage.page.evaluate(
     ({ nodeId, name }) => {
@@ -58,17 +58,17 @@ async function widgetLocalRect(
         0,
         widget.y,
         node.size[0],
-        widget.computeSize(node.size[0])[1]
+        widget.computeSize(node.size[0])[1],
       ] as const
     },
-    { nodeId: id, name }
+    { nodeId: id, name },
   )
 }
 
 async function canvasWidgetRect(
   comfyPage: ComfyPage,
   id: NodeId,
-  name: string
+  name: string,
 ): Promise<ClientRect | undefined> {
   if (!(await widgetLocalRect(comfyPage, id, name))) return undefined
   if (!comfyPage.isVueNodes) {
@@ -84,7 +84,7 @@ async function canvasWidgetRect(
 /** Screen rect of the gradient bar: in the editor widget when there is one, else where the pack paints it in onDrawBackground. */
 export async function gradientBarRect(
   comfyPage: ComfyPage,
-  id: NodeId
+  id: NodeId,
 ): Promise<ClientRect> {
   const editor =
     (await canvasWidgetRect(comfyPage, id, 'gradient_editor')) ??
@@ -93,7 +93,7 @@ export async function gradientBarRect(
     x: editor.x + GRADIENT_BAR_INSET,
     y: editor.y,
     width: editor.width - GRADIENT_BAR_INSET * 2,
-    height: GRADIENT_BAR_HEIGHT
+    height: GRADIENT_BAR_HEIGHT,
   }
 }
 
@@ -102,21 +102,21 @@ async function paintedGradientRow(comfyPage: ComfyPage, id: NodeId) {
     0,
     PAINTED_GRADIENT_TOP,
     await nodeWidth(comfyPage, id),
-    GRADIENT_BAR_HEIGHT
+    GRADIENT_BAR_HEIGHT,
   ])
 }
 
 async function nodeWidth(comfyPage: ComfyPage, id: NodeId) {
   return comfyPage.page.evaluate(
     (nodeId) => window.app!.graph.getNodeById(nodeId)!.size[0],
-    id
+    id,
   )
 }
 
 /** Screen rect of the Save Images folder panel: the folder_tree widget when there is one, else where the pack paints it in onDrawBackground. */
 export async function folderTreeRect(
   comfyPage: ComfyPage,
-  id: NodeId
+  id: NodeId,
 ): Promise<ClientRect> {
   return (
     (await canvasWidgetRect(comfyPage, id, 'folder_tree')) ??
@@ -124,7 +124,7 @@ export async function folderTreeRect(
       0,
       PAINTED_FOLDER_TREE_TOP,
       await nodeWidth(comfyPage, id),
-      PAINTED_FOLDER_TREE_HEIGHT
+      PAINTED_FOLDER_TREE_HEIGHT,
     ])
   )
 }
@@ -133,19 +133,19 @@ export async function folderTreeRect(
 export async function folderRowPoint(
   comfyPage: ComfyPage,
   id: NodeId,
-  row: number
+  row: number,
 ) {
   const tree = await folderTreeRect(comfyPage, id)
   return {
     x: tree.x + FOLDER_ROW_X,
-    y: tree.y + FOLDER_ROW_MIDDLE + FOLDER_ROW_HEIGHT * row
+    y: tree.y + FOLDER_ROW_MIDDLE + FOLDER_ROW_HEIGHT * row,
   }
 }
 
 export async function gradientBarPoint(
   comfyPage: ComfyPage,
   id: NodeId,
-  fraction: number
+  fraction: number,
 ) {
   const bar = await gradientBarRect(comfyPage, id)
   return { x: bar.x + bar.width * fraction, y: bar.y + bar.height / 2 }
@@ -159,35 +159,35 @@ export async function gradientStops(comfyPage: ComfyPage, id: NodeId) {
 
 export async function expectImageAdjusterInputsHidden(
   comfyPage: ComfyPage,
-  id: NodeId
+  id: NodeId,
 ) {
   const present = await comfyPage.page.evaluate(
     ({ nodeId, names }) => {
       const widgets = window.app!.graph.getNodeById(nodeId)!.widgets!
       return names.filter((name) =>
-        widgets.some((widget) => widget.name === name)
+        widgets.some((widget) => widget.name === name),
       )
     },
-    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
+    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS },
   )
   expect(present, 'the original inputs still exist').toEqual(
-    IMAGE_ADJUSTER_ORIGINAL_INPUTS
+    IMAGE_ADJUSTER_ORIGINAL_INPUTS,
   )
   if (comfyPage.isVueNodes) {
     const node = comfyPage.vueNodes.getNodeLocator(id)
     await expect(node.locator('[data-widget-name="Hue"]')).toBeVisible()
     await expect(
       node.locator('[data-widget-name="hue"]'),
-      'the original input is hidden behind its slider'
+      'the original input is hidden behind its slider',
     ).toBeHidden()
     return
   }
   const [withOriginals, withoutOriginals] = await comfyPage.page.evaluate(
     nodeHeightsWithoutWidgets,
-    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
+    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS },
   )
   expect(withOriginals, 'the hidden original inputs take no space').toBe(
-    withoutOriginals
+    withoutOriginals,
   )
 }
 
@@ -200,7 +200,7 @@ export async function runImageAdjusters(
   comfyPage: ComfyPage,
   loadId: NodeId,
   filename: string,
-  hues: ReadonlyMap<NodeId, number>
+  hues: ReadonlyMap<NodeId, number>,
 ) {
   await comfyPage.page.evaluate(
     async ({ loadId, filename, hues }) => {
@@ -214,7 +214,7 @@ export async function runImageAdjusters(
       }
       await window.app!.queuePrompt(0)
     },
-    { loadId, filename, hues: [...hues] }
+    { loadId, filename, hues: [...hues] },
   )
 }
 
@@ -226,11 +226,11 @@ export function imageAdjusterInputs(comfyPage: ComfyPage, id: NodeId) {
       return Object.fromEntries(
         names.map((name) => [
           name,
-          widgets.find((widget) => widget.name === name)?.value
-        ])
+          widgets.find((widget) => widget.name === name)?.value,
+        ]),
       )
     },
-    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS }
+    { nodeId: id, names: IMAGE_ADJUSTER_ORIGINAL_INPUTS },
   )
 }
 
@@ -249,7 +249,7 @@ export async function moveHueSlider(comfyPage: ComfyPage, id: NodeId) {
     id,
     'Hue',
     (await nodeWidth(comfyPage, id)) - 20,
-    10
+    10,
   )
   await comfyPage.page.mouse.click(point.x, point.y)
 }
