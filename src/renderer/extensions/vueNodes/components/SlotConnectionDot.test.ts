@@ -53,6 +53,14 @@ describe('SlotConnectionDot', () => {
     )
   })
 
+  it('draws an ARROW as a right-pointing triangle, in the ink color when its type has none', () => {
+    renderDot({ ...defaultSlot, type: '*', shape: RenderShape.ARROW })
+
+    const arrow = screen.getByTestId('slot-arrow')
+    expect(arrow).toHaveAttribute('points', '0,0 100,50 0,100')
+    expect(arrow).toHaveAttribute('fill', 'var(--color-ink-100)')
+  })
+
   function paintedFills() {
     const dot = screen.getByTestId('slot-dot')
     if (dot instanceof HTMLElement) return [dot.style.backgroundColor]
@@ -100,6 +108,16 @@ describe('SlotConnectionDot', () => {
       slotData: { type: 'IMAGE,MASK', color_on: '#f00' },
       connected: true,
       fills: [typeColor('IMAGE'), typeColor('MASK')],
+    },
+    {
+      case: 'a multi-type BOX paints its color_on',
+      slotData: {
+        type: 'IMAGE,MASK',
+        shape: RenderShape.BOX,
+        color_on: '#f00',
+      },
+      connected: true,
+      fills: ['#f00'],
     },
     {
       case: 'a multi-type ARROW paints its color_on',

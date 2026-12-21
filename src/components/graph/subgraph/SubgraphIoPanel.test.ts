@@ -266,10 +266,10 @@ describe('subgraph input node ports', () => {
     await nextTick()
 
     expect(
-      within(screen.getAllByTestId('subgraph-output-port')[1])
-        .getByTestId('slot-fill')
-        .getAttribute('fill'),
-    ).toBe('#f00')
+      within(screen.getAllByTestId('subgraph-output-port')[1]).getByTestId(
+        'slot-dot',
+      ),
+    ).toHaveStyle({ backgroundColor: '#f00' })
   })
 
   it('paints each port dot by its own slot when a pasted definition lists a widget input first', async () => {
@@ -304,31 +304,39 @@ describe('subgraph input node ports', () => {
       'image',
       'seed',
     ])
-    expect(
-      rows.map((row) =>
-        within(row).getByTestId('slot-fill').getAttribute('fill'),
-      ),
-    ).toEqual(['#0f0', '#f00'])
+    expect(within(rows[0]).getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#0f0',
+    })
+    expect(within(rows[1]).getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00',
+    })
   })
 
   it.for([
-    { shape: RenderShape.ARROW, clipPath: null },
-    { shape: RenderShape.GRID, clipPath: null },
-    { shape: RenderShape.HollowCircle, clipPath: 'url(#hollow)' },
+    { name: 'ARROW', shape: RenderShape.ARROW },
+    { name: 'GRID', shape: RenderShape.GRID },
   ])(
-    'draws a $shape boundary port as the canvas IO node does',
-    async ({ shape, clipPath }) => {
+    'draws an $name boundary port as a circle, as the canvas IO node does',
+    async ({ shape }) => {
       const { graph } = await renderInputNode()
       graph.addInput('port', 'STRING').shape = shape
       await nextTick()
 
       expect(
-        within(screen.getByLabelText('port'))
-          .getByTestId('slot-fill')
-          .getAttribute('clip-path'),
-      ).toBe(clipPath)
+        within(screen.getByLabelText('port')).getByTestId('slot-dot'),
+      ).toHaveClass('rounded-full')
     },
   )
+
+  it('draws a HollowCircle boundary port hollow, as the canvas IO node does', async () => {
+    const { graph } = await renderInputNode()
+    graph.addInput('port', 'STRING').shape = RenderShape.HollowCircle
+    await nextTick()
+
+    expect(
+      within(screen.getByLabelText('port')).getByTestId('slot-fill'),
+    ).toHaveAttribute('clip-path', 'url(#hollow)')
+  })
 
   it('removes the port whose label is right-clicked', async () => {
     const { host } = await renderInputNode()

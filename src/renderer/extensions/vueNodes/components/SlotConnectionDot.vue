@@ -85,7 +85,9 @@ const slotClass = computed(() =>
     <div
       v-if="
         fillColors.length === 1 &&
-        (drawnShape == undefined || drawnShape === RenderShape.GRID)
+        (drawnShape == undefined ||
+          drawnShape === RenderShape.CIRCLE ||
+          drawnShape === RenderShape.GRID)
       "
       :data-slot-key="slotKey"
       :style="{ backgroundColor: fillColors[0] }"
