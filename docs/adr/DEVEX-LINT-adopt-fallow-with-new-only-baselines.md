@@ -48,14 +48,14 @@ audit locally against the branch's base.
 
 Knip stays. Each finding class has one owning tool:
 
-| Finding class                  | Owner  | Gate                                       |
-| ------------------------------ | ------ | ------------------------------------------ |
-| Unused files                   | knip   | `lint-and-format`, pre-push                |
-| Unused exports                 | knip   | `lint-and-format`, pre-push                |
-| Unused dependencies            | knip   | `lint-and-format`, pre-push                |
-| Duplication                    | Fallow | `e2e-status` through `preflight`, pre-push |
-| Complexity                     | Fallow | `e2e-status` through `preflight`, pre-push |
-| Unused class and store members | Fallow | `e2e-status` through `preflight`, pre-push |
+| Finding class                  | Owner  | Gate                                                     |
+| ------------------------------ | ------ | -------------------------------------------------------- |
+| Unused files                   | knip   | `lint-and-format`, pre-push; Fallow through `e2e-status` |
+| Unused exports                 | knip   | `lint-and-format`, pre-push; Fallow through `e2e-status` |
+| Unused dependencies            | knip   | `lint-and-format`, pre-push; Fallow through `e2e-status` |
+| Duplication                    | Fallow | `e2e-status` through `preflight`, pre-push               |
+| Complexity                     | Fallow | `e2e-status` through `preflight`, pre-push               |
+| Unused class and store members | Fallow | `e2e-status` through `preflight`, pre-push               |
 
 Fallow's dead-code rules for unused files, exports, and dependencies keep their
 default `error` severity, so a new finding in those classes also fails
