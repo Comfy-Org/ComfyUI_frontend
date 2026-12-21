@@ -7,7 +7,7 @@
     <template #title>{{ title }}</template>
 
     <DialogDescription class="m-0">
-      {{ t('missingModelsModal.description') }}
+      {{ t('missingModelsModal.description', modelCount) }}
     </DialogDescription>
 
     <div

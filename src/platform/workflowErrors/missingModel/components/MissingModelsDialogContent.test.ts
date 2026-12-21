@@ -70,12 +70,12 @@ function urlOf(name: string) {
   return `https://huggingface.co/comfy/test/resolve/main/${name}`
 }
 
-function missingModelGroups(): MissingModelGroup[] {
+function missingModelGroups(models = MODELS): MissingModelGroup[] {
   return [
     {
       directory: 'checkpoints',
       isAssetSupported: false,
-      models: MODELS.map(({ name, nodeId }) => ({
+      models: models.map(({ name, nodeId }) => ({
         name,
         representative: {
           name,
@@ -97,14 +97,14 @@ function setStates(states: Record<string, MissingModelDownloadState>) {
   downloadStates = reactive(states)
 }
 
-function renderDialog() {
+function renderDialog(models = MODELS) {
   const onClose = vi.fn()
   const onNotNow = vi.fn()
   const InOpenDialog = defineComponent(
     () => () =>
       h(Dialog, { open: true }, () =>
         h(MissingModelsDialogContent, {
-          missingModelGroups: missingModelGroups(),
+          missingModelGroups: missingModelGroups(models),
           onClose,
           onNotNow,
         }),
@@ -125,6 +125,15 @@ describe('MissingModelsDialogContent', () => {
     useMissingModelStore().fileSizes = Object.fromEntries(
       MODELS.map(({ name, size }) => [urlOf(name), size]),
     )
+  })
+
+  it.for([
+    { count: 1, text: 'It goes to your models folder.' },
+    { count: 2, text: 'They go to your models folder.' },
+  ])('says where $count missing model(s) go', ({ count, text }) => {
+    renderDialog(MODELS.slice(0, count))
+
+    expect(screen.getByText(text)).toBeInTheDocument()
   })
 
   it('offers every missing model with the total size in one download', async () => {

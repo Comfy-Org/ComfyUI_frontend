@@ -6302,7 +6302,7 @@
     "titleDownloading": "Downloading {count} model | Downloading {count} models",
     "titleReady": "Models ready",
     "titleFailed": "Some models didn't download",
-    "description": "They go to your models folder.",
+    "description": "It goes to your models folder. | They go to your models folder.",
     "failed": "Check your connection, then retry.",
     "progress": "{received} of {total}",
     "notNow": "Not now",
