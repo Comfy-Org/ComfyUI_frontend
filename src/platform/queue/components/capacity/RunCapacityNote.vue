@@ -4,16 +4,22 @@
     role="status"
     :class="
       cn(
-        'relative flex w-full gap-3 rounded-lg border p-3',
-        action === 'upgrade'
-          ? 'border-credit/40 bg-credit/10'
-          : 'border-border/50 bg-secondary/50',
+        'relative flex w-full gap-3',
+        !flat && 'rounded-lg border p-3',
+        !flat &&
+          (action === 'upgrade'
+            ? 'border-credit/40 bg-credit/10'
+            : 'border-border/50 bg-secondary/50'),
       )
     "
     :data-kind="state"
     data-testid="run-capacity-note"
   >
-    <i :class="cn('size-4 shrink-0', iconClass)" aria-hidden="true" />
+    <i
+      v-if="!flat || state === 'upgraded'"
+      :class="cn('size-4 shrink-0', iconClass)"
+      aria-hidden="true"
+    />
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <p
         :class="
@@ -47,7 +53,7 @@
       v-if="!sells"
       variant="muted-textonly"
       size="icon-sm"
-      class="absolute top-2 right-2"
+      :class="cn('absolute', flat ? '-top-1 -right-1' : 'top-2 right-2')"
       :aria-label="t('g.close')"
       data-testid="run-capacity-note-dismiss"
       @click="emit('dismiss')"
@@ -66,9 +72,15 @@ import { useI18n } from 'vue-i18n'
 import type { RunCapacity } from './runCapacity'
 import { capacityNoteKind, runsStartedByUpgrade } from './runCapacity'
 
-const { capacity, upgradedTo } = defineProps<{
+const {
+  capacity,
+  upgradedTo,
+  flat = false,
+} = defineProps<{
   capacity: RunCapacity
   upgradedTo?: number
+  /** Leaves out the box and its icon, for a card that already frames the note. */
+  flat?: boolean
 }>()
 
 const emit = defineEmits<{

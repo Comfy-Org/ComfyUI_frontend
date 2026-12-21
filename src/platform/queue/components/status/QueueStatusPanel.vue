@@ -12,7 +12,7 @@
     data-testid="queue-status-panel"
   >
     <div
-      class="flex max-h-[min(60vh,26rem)] min-h-14 flex-col gap-1.5 overflow-y-auto *:shrink-0"
+      class="flex max-h-[min(60vh,26rem)] min-h-14 flex-col gap-1.5 overflow-y-auto pb-1.5 *:shrink-0"
       data-testid="queue-status-panel-rows"
     >
       <QueueStatusRow
@@ -30,12 +30,13 @@
       v-if="capacity"
       :capacity
       note-only
-      class="mt-2 shrink-0"
+      flat
+      class="-mx-1.5 shrink-0 border-t border-border/50 px-4.5 py-3.5"
       @upgrade="emit('upgrade')"
     />
 
     <div
-      class="mt-1 flex h-9 shrink-0 items-center justify-between gap-2 px-1"
+      class="-mx-1.5 flex shrink-0 items-center justify-between gap-2 border-t border-border/50 px-2.5 pt-1.5"
       data-testid="queue-status-panel-footer"
     >
       <Button

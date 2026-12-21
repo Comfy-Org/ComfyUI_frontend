@@ -8,6 +8,7 @@
       v-if="!dismissed || upgradedTo"
       :capacity
       :upgraded-to="upgradedTo"
+      :flat
       @upgrade="onUpgrade"
       @contact-sales="openLink(CONTACT_SALES_URL)"
       @learn-more="openLink(LIMITS_DOCS_URL)"
@@ -39,10 +40,12 @@ const {
   capacity,
   queued = 0,
   noteOnly,
+  flat,
 } = defineProps<{
   capacity: RunCapacity
   queued?: number
   noteOnly?: boolean
+  flat?: boolean
 }>()
 
 const emit = defineEmits<{ upgrade: [] }>()
