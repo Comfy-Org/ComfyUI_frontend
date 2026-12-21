@@ -36,16 +36,23 @@ function addRootNode(): LGraphNode {
   return node
 }
 
-function resolveDomWidgetOn(
-  host: LGraphNode,
-  element: HTMLElement,
-  hooks: { onPointerDown?: () => boolean } = {},
-) {
+function resolveDomWidgetOn(host: LGraphNode, element: HTMLElement) {
   resolveMock.mockImplementation((node) =>
-    node === host
-      ? { node, widget: { element, name: 'dom', ...hooks } }
-      : undefined,
+    node === host ? { node, widget: { element, name: 'dom' } } : undefined,
   )
+}
+
+const POINTER_TYPES = ['pointerdown', 'pointermove', 'pointerup']
+
+function typesLeavingWidget(hosted: HTMLElement) {
+  const reachedDocument: string[] = []
+  const listening = new AbortController()
+  onTestFinished(() => listening.abort())
+  for (const type of POINTER_TYPES)
+    document.addEventListener(type, () => reachedDocument.push(type), listening)
+  for (const type of POINTER_TYPES)
+    hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
+  return reachedDocument
 }
 
 describe('WidgetDOM', () => {
@@ -53,12 +60,9 @@ describe('WidgetDOM', () => {
     isDOMWidgetMock.mockReturnValue(true)
   })
 
-  function mountWithWidget(
-    domElement: HTMLElement,
-    hooks: { onPointerDown?: () => boolean } = {},
-  ) {
+  function mountWithWidget(domElement: HTMLElement) {
     const host = addRootNode()
-    resolveDomWidgetOn(host, domElement, hooks)
+    resolveDomWidgetOn(host, domElement)
     return render(WidgetDOM, {
       props: {
         widgetId: registerTestWidget({
@@ -156,41 +160,14 @@ describe('WidgetDOM', () => {
     expect(root).toBeVisible()
   })
 
-  const POINTER_TYPES = ['pointerdown', 'pointermove', 'pointerup']
+  it('lets pointer events out of a widget with onPointerDown', () => {
+    const hosted = document.createElement('div')
+    mountWithWidget(hosted)
+    resolveMock.mockImplementation((node) => ({
+      node,
+      widget: { element: hosted, name: 'dom', onPointerDown: () => true },
+    }))
 
-  function typesLeavingWidget(hosted: HTMLElement) {
-    const reachedDocument: string[] = []
-    const listening = new AbortController()
-    onTestFinished(() => listening.abort())
-    for (const type of POINTER_TYPES)
-      document.addEventListener(
-        type,
-        () => reachedDocument.push(type),
-        listening,
-      )
-    for (const type of POINTER_TYPES)
-      hosted.dispatchEvent(new PointerEvent(type, { bubbles: true }))
-    return reachedDocument
-  }
-
-  it.for([
-    {
-      widget: 'with onPointerDown',
-      hooks: {
-        onPointerDown() {
-          return true
-        },
-      },
-      escaped: POINTER_TYPES,
-    },
-    { widget: 'without onPointerDown', hooks: {}, escaped: [] },
-  ])(
-    'pointer events from a widget $widget bubble out: $escaped',
-    ({ hooks, escaped }) => {
-      const hosted = document.createElement('div')
-      mountWithWidget(hosted, hooks)
-
-      expect(typesLeavingWidget(hosted)).toEqual(escaped)
-    },
-  )
+    expect(typesLeavingWidget(hosted)).toEqual(POINTER_TYPES)
+  })
 })

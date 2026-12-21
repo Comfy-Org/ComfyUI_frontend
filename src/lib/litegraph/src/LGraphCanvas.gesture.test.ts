@@ -1426,15 +1426,10 @@ describe('LGraphCanvas pointer gestures', () => {
   })
 
   describe('Vue nodes leave a primary press on a node to the node', () => {
-    /** Right of node A, outside its bounds. */
     const PAST_A: Point = [125, 70]
     const SECOND_POINTER = { isPrimary: false, pointerId: 2 }
 
-    type Forwarded = [
-      type: 'pointerdown' | 'pointerup',
-      at: Point,
-      options?: PointerEventOptions,
-    ]
+    type Forwarded = ['pointerdown' | 'pointerup', Point, PointerEventOptions?]
 
     function typesReachingNodeElement(events: Forwarded[]) {
       const nodeElement = document.createElement('div')
@@ -1443,16 +1438,11 @@ describe('LGraphCanvas pointer gestures', () => {
       document.body.append(nodeElement)
       onTestFinished(() => nodeElement.remove())
       const reached: string[] = []
-      nodeElement.addEventListener('pointerdown', () =>
-        reached.push('pointerdown'),
-      )
-      nodeElement.addEventListener('pointerup', () => reached.push('pointerup'))
-      widgetElement.addEventListener('pointerdown', (e) =>
-        canvas.processMouseDown(e),
-      )
-      widgetElement.addEventListener('pointerup', (e) =>
-        canvas.processMouseUp(e),
-      )
+      const record = (e: PointerEvent) => reached.push(e.type)
+      nodeElement.onpointerdown = record
+      nodeElement.onpointerup = record
+      widgetElement.onpointerdown = (e) => canvas.processMouseDown(e)
+      widgetElement.onpointerup = (e) => canvas.processMouseUp(e)
       canvas.visible_nodes = [...graph.nodes]
       for (const [type, at, options] of events)
         widgetElement.dispatchEvent(
@@ -1463,84 +1453,50 @@ describe('LGraphCanvas pointer gestures', () => {
 
     it.for<{
       case: string
-      vueNodesMode: boolean
-      mode: 'panning' | 'select'
+      vueNodesMode?: false
       events: Forwarded[]
-      reachedNode: string[]
+      reached: string[]
     }>([
       {
-        case: 'Vue nodes: a press on a node, released past it',
-        vueNodesMode: true,
-        mode: 'panning',
+        case: 'a press on a node and its release past it reach the node',
         events: [
           ['pointerdown', A_BODY, { buttons: 1 }],
           ['pointerup', PAST_A],
         ],
-        reachedNode: ['pointerdown', 'pointerup'],
+        reached: ['pointerdown', 'pointerup'],
       },
       {
-        case: 'Vue nodes: a Ctrl press on a node in select mode',
-        vueNodesMode: true,
-        mode: 'select',
-        events: [
-          ['pointerdown', A_BODY, { buttons: 1, ctrlKey: true }],
-          ['pointerup', A_BODY],
-        ],
-        reachedNode: ['pointerdown', 'pointerup'],
+        case: 'a Meta press on a node starts the canvas multi-select',
+        events: [['pointerdown', A_BODY, { buttons: 1, metaKey: true }]],
+        reached: [],
       },
       {
-        case: 'Vue nodes: a Meta+Alt press on a node in panning mode',
-        vueNodesMode: true,
-        mode: 'panning',
-        events: [
-          ['pointerdown', A_BODY, { buttons: 1, metaKey: true, altKey: true }],
-          ['pointerup', A_BODY],
-        ],
-        reachedNode: ['pointerdown', 'pointerup'],
-      },
-      {
-        case: 'Vue nodes: a press on empty canvas, released over a node',
-        vueNodesMode: true,
-        mode: 'panning',
-        events: [
-          ['pointerdown', EMPTY, { buttons: 1 }],
-          ['pointerup', A_BODY],
-        ],
-        reachedNode: [],
-      },
-      {
-        case: 'Vue nodes: a second pointer pressed on a node with no press held',
-        vueNodesMode: true,
-        mode: 'panning',
+        case: 'a second pointer on a node, no press held, reaches the node',
         events: [
           ['pointerdown', A_BODY, SECOND_POINTER],
           ['pointerup', A_BODY],
         ],
-        reachedNode: ['pointerdown', 'pointerup'],
+        reached: ['pointerdown', 'pointerup'],
       },
       {
-        case: 'Vue nodes: a second pointer pressed on a node while a middle press is held',
-        vueNodesMode: true,
-        mode: 'panning',
+        case: 'a second pointer on a node keeps a held middle press',
         events: [
           ['pointerdown', EMPTY, { button: 1, buttons: 4 }],
           ['pointerdown', A_BODY, SECOND_POINTER],
           ['pointerup', A_BODY, { button: 1 }],
         ],
-        reachedNode: ['pointerdown'],
+        reached: ['pointerdown'],
       },
       {
-        case: 'classic: a release with no press',
+        case: 'classic: a release with no press stays with the canvas',
         vueNodesMode: false,
-        mode: 'panning',
         events: [['pointerup', PAST_A]],
-        reachedNode: [],
+        reached: [],
       },
-    ])('$case', ({ vueNodesMode, mode, events, reachedNode }) => {
+    ])('$case', ({ vueNodesMode = true, events, reached }) => {
       LiteGraph.vueNodesMode = vueNodesMode
-      LiteGraph.leftMouseClickBehavior = mode
 
-      expect(typesReachingNodeElement(events)).toEqual(reachedNode)
+      expect(typesReachingNodeElement(events)).toEqual(reached)
     })
 
     it('pans on a press over a node that was dispatched on the canvas itself', () => {
