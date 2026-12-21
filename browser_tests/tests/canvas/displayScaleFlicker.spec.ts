@@ -10,7 +10,7 @@ async function crashGpuProcess({ page }: ComfyPage): Promise<void> {
   const restored = page.evaluate(() => {
     const contextRestored = (el: HTMLElement) =>
       new Promise<void>((resolve) =>
-        el.addEventListener('contextrestored', () => resolve(), { once: true })
+        el.addEventListener('contextrestored', () => resolve(), { once: true }),
       )
     const { canvas, bgcanvas } = window.app!.canvas
     return Promise.all([canvas, bgcanvas].map(contextRestored))
@@ -29,7 +29,7 @@ test(
     await comfyPage.canvasOps.pan({ x: -50, y: -50 }, { x: 350, y: 350 })
     const captureCanvas = () =>
       comfyPage.canvas.screenshot({
-        mask: [comfyPage.page.getByTestId(TestIds.canvas.minimapContainer)]
+        mask: [comfyPage.page.getByTestId(TestIds.canvas.minimapContainer)],
       })
     const beforeScreenshot = await captureCanvas()
 
@@ -44,8 +44,8 @@ test(
         testInfo,
         'canvas-after-gpu-reset',
         await captureCanvas(),
-        beforeScreenshot
+        beforeScreenshot,
       )
     })
-  }
+  },
 )

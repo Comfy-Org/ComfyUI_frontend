@@ -8,8 +8,8 @@ const Layout = defineComponent({
     h(SplitterGroup, { direction: 'horizontal' }, () => [
       h(SplitterPanel, { defaultSize: 50 }, () => 'left'),
       h(SplitterResizeHandle, { 'data-testid': 'handle' }),
-      h(SplitterPanel, { defaultSize: 50 }, () => 'right')
-    ])
+      h(SplitterPanel, { defaultSize: 50 }, () => 'right'),
+    ]),
 })
 
 describe('reka-ui splitter pointerup on a detached target', () => {
@@ -29,7 +29,7 @@ describe('reka-ui splitter pointerup on a detached target', () => {
 
     const handle = screen.getByTestId('handle')
     handle.dispatchEvent(
-      new MouseEvent('mousedown', { bubbles: true, clientX: 0, clientY: 0 })
+      new MouseEvent('mousedown', { bubbles: true, clientX: 0, clientY: 0 }),
     )
 
     const target = document.createElement('div')
@@ -37,13 +37,13 @@ describe('reka-ui splitter pointerup on a detached target', () => {
     const detach = () => target.remove()
     window.addEventListener('mouseup', detach, { capture: true })
     cleanups.push(() =>
-      window.removeEventListener('mouseup', detach, { capture: true })
+      window.removeEventListener('mouseup', detach, { capture: true }),
     )
 
     expect(() =>
       target.dispatchEvent(
-        new MouseEvent('mouseup', { bubbles: true, clientX: 0, clientY: 0 })
-      )
+        new MouseEvent('mouseup', { bubbles: true, clientX: 0, clientY: 0 }),
+      ),
     ).not.toThrow()
     expect(target.isConnected).toBe(false)
     expect(errors).toEqual([])

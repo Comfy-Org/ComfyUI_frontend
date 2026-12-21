@@ -8,10 +8,10 @@ const renderLayout = () =>
   render(OAuthLayoutView, {
     global: {
       plugins: [
-        createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
+        createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
       ],
-      stubs: { RouterView: { template: '<div data-testid="route-outlet" />' } }
-    }
+      stubs: { RouterView: { template: '<div data-testid="route-outlet" />' } },
+    },
   })
 
 describe('OAuthLayoutView', () => {

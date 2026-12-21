@@ -1,7 +1,7 @@
 import type {
   BillingDeclineReason,
   BillingOperationKind,
-  BillingPresentation
+  BillingPresentation,
 } from '#/core/billing/operationState'
 
 /**

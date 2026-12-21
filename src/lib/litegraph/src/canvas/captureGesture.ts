@@ -11,7 +11,7 @@ function isDomException(error: unknown): boolean {
 export function captureGesture(
   element: Element,
   pointerId: number,
-  onInterrupt: () => void
+  onInterrupt: () => void,
 ): () => void {
   function onLostPointerCapture(event: Event) {
     if ('pointerId' in event && event.pointerId === pointerId) onInterrupt()

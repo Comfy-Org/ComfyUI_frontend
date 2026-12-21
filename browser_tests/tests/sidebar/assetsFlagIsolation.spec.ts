@@ -1,6 +1,6 @@
 import {
   expectHistoryOnlyAssets,
-  test
+  test,
 } from '@e2e/fixtures/assetsFlagIsolationFixture'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 
@@ -11,7 +11,7 @@ test.describe('Assets sidebar flag-off isolation', { tag: '@oss' }, () => {
 
   test('uses history without requesting the Asset API', async ({
     assetListRequests,
-    comfyPage
+    comfyPage,
   }) => {
     await expectHistoryOnlyAssets(comfyPage, assetListRequests)
   })
@@ -27,9 +27,9 @@ test.describe(
 
     test('falls back to history without Asset API controls', async ({
       assetListRequests,
-      comfyPage
+      comfyPage,
     }) => {
       await expectHistoryOnlyAssets(comfyPage, assetListRequests)
     })
-  }
+  },
 )

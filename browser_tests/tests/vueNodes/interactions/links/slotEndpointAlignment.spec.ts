@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { VueNodeFixture } from '@e2e/fixtures/utils/vueNodeFixtures'
 
@@ -22,7 +22,7 @@ test.describe(
     })
 
     test('link endpoints sit on every slot dot of fixed, content-sized and growable rows', async ({
-      comfyPage
+      comfyPage,
     }) => {
       for (const id of NODE_IDS) {
         const node = new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id))
@@ -33,10 +33,10 @@ test.describe(
     })
 
     test('link endpoints follow a widget row the user resized', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = await comfyPage.vueNodes.getFixtureByTitle(
-        'CLIP Text Encode (SDXL)'
+        'CLIP Text Encode (SDXL)',
       )
       const textG = node.widgetRow('text_g')
       const before = await textG.boundingBox()
@@ -50,10 +50,10 @@ test.describe(
 
     test('link endpoints stay on every slot dot after undoing and redoing a node move', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       const nodes = NODE_IDS.map(
-        (id) => new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id))
+        (id) => new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id)),
       )
       await comfyMouse.dragElementBy(nodes[0].header, { x: 60, y: 40 })
 
@@ -62,7 +62,7 @@ test.describe(
       for (const [i, node] of nodes.entries()) {
         await expect
           .poll(() => maxEndpointDeviation(node), {
-            message: `node ${NODE_IDS[i]} after undo`
+            message: `node ${NODE_IDS[i]} after undo`,
           })
           .toBeLessThan(1)
       }
@@ -72,25 +72,25 @@ test.describe(
       for (const [i, node] of nodes.entries()) {
         await expect
           .poll(() => maxEndpointDeviation(node), {
-            message: `node ${NODE_IDS[i]} after redo`
+            message: `node ${NODE_IDS[i]} after redo`,
           })
           .toBeLessThan(1)
       }
     })
 
     test('link endpoints sit on the slot dots of a reroute, whose input has no label', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow(
-        'links/single_connected_reroute_node'
+        'links/single_connected_reroute_node',
       )
       const rerouteId = await comfyPage.page.evaluate(() =>
         String(
-          window.app!.graph.nodes.find(({ type }) => type === 'Reroute')?.id
-        )
+          window.app!.graph.nodes.find(({ type }) => type === 'Reroute')?.id,
+        ),
       )
       const reroute = new VueNodeFixture(
-        comfyPage.vueNodes.getNodeLocator(rerouteId)
+        comfyPage.vueNodes.getNodeLocator(rerouteId),
       )
       await expect.poll(() => reroute.slotEndpointDeviations()).not.toEqual({})
       const deviations = Object.values(await reroute.slotEndpointDeviations())
@@ -99,7 +99,7 @@ test.describe(
     })
 
     test('link endpoints sit on the collapsed slot dots', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.keyboard.selectAll()
       await comfyPage.canvas.press('Alt+c')
@@ -117,19 +117,19 @@ test.describe(
         test.use({
           initialSettings: {
             'Comfy.Minimap.Visible': false,
-            'Comfy.ColorPalette': palette
-          }
+            'Comfy.ColorPalette': palette,
+          },
         })
 
         test('link endpoints sit on every expanded and collapsed slot dot', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await expect(comfyPage.page.locator(':root')).toHaveAttribute(
             'data-theme',
-            palette
+            palette,
           )
           const nodes = NODE_IDS.map(
-            (id) => new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id))
+            (id) => new VueNodeFixture(comfyPage.vueNodes.getNodeLocator(id)),
           )
 
           await test.step('expanded', async () => {
@@ -137,9 +137,9 @@ test.describe(
               .poll(() =>
                 Promise.all(
                   nodes.map(
-                    async (node) => (await maxEndpointDeviation(node)) < 1
-                  )
-                )
+                    async (node) => (await maxEndpointDeviation(node)) < 1,
+                  ),
+                ),
               )
               .toEqual(NODE_IDS.map(() => true))
           })
@@ -148,33 +148,34 @@ test.describe(
             await comfyPage.keyboard.selectAll()
             await comfyPage.canvas.press('Alt+c')
             await expect(
-              comfyPage.page.locator('[data-collapsed]')
+              comfyPage.page.locator('[data-collapsed]'),
             ).toHaveCount(3)
             await expect
               .poll(() =>
                 Promise.all(
                   nodes.map(
-                    async (node) => (await maxEndpointDeviation(node)) < 1
-                  )
-                )
+                    async (node) => (await maxEndpointDeviation(node)) < 1,
+                  ),
+                ),
               )
               .toEqual(NODE_IDS.map(() => true))
           })
         })
 
         test('link endpoints sit on the slot dots of a reroute', async ({
-          comfyPage
+          comfyPage,
         }) => {
           await comfyPage.workflow.loadWorkflow(
-            'links/single_connected_reroute_node'
+            'links/single_connected_reroute_node',
           )
           const rerouteId = await comfyPage.page.evaluate(() =>
             String(
-              window.app!.graph.nodes.find(({ type }) => type === 'Reroute')?.id
-            )
+              window.app!.graph.nodes.find(({ type }) => type === 'Reroute')
+                ?.id,
+            ),
           )
           const reroute = new VueNodeFixture(
-            comfyPage.vueNodes.getNodeLocator(rerouteId)
+            comfyPage.vueNodes.getNodeLocator(rerouteId),
           )
           await expect.poll(() => maxEndpointDeviation(reroute)).toBeLessThan(1)
         })
@@ -188,7 +189,7 @@ test.describe(
         nodeId = await comfyPage.page.evaluate(() => {
           const { LiteGraph } = window
           Object.assign(LiteGraph!.registered_node_types.KSampler, {
-            title_mode: LiteGraph!.NO_TITLE
+            title_mode: LiteGraph!.NO_TITLE,
           })
           const node = LiteGraph!.createNode('KSampler')!
           node.pos = [100, 400]
@@ -199,14 +200,14 @@ test.describe(
       })
 
       test('link endpoints sit on the slot dots of a node without a header', async ({
-        comfyPage
+        comfyPage,
       }) => {
         const node = new VueNodeFixture(
-          comfyPage.vueNodes.getNodeLocator(nodeId)
+          comfyPage.vueNodes.getNodeLocator(nodeId),
         )
         await expect(node.header).toHaveCount(0)
         await expect.poll(() => maxEndpointDeviation(node)).toBeLessThan(1)
       })
     })
-  }
+  },
 )

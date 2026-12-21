@@ -47,7 +47,7 @@
         :class="
           cn(
             'absolute inset-0 size-full object-contain',
-            showLoader && 'invisible'
+            showLoader && 'invisible',
           )
         "
         preload="metadata"
@@ -100,7 +100,7 @@
           :aria-label="
             $t('g.viewVideoOfTotal', {
               index: index + 1,
-              total: imageUrls.length
+              total: imageUrls.length,
             })
           "
           @click="setCurrentIndex(index)"
@@ -129,21 +129,21 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
-import { useToast } from '@/components/ui/toast/toastStore'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { downloadFile } from '@/base/common/downloadUtil'
+import { useToast } from '@/components/ui/toast/toastStore'
 import {
   MEDIA_LOAD_TIMEOUT,
-  videoFailureMessageKey
+  videoFailureMessageKey,
 } from '@/composables/node/useNodeImage'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
-import { useTelemetry } from '@comfyorg/telemetry'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { cn } from '@comfyorg/tailwind-utils'
 
 interface VideoPreviewProps {
   /** Array of video URLs to display */
@@ -199,7 +199,7 @@ watch(
     videoError.value = false
     showLoader.value = newUrls.length > 0
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Event handlers
@@ -231,7 +231,7 @@ const handleVideoError = (event: Event) => {
       source: 'node_video_preview',
       attempts: 1,
       timed_out: false,
-      media_error_code: mediaErrorCode
+      media_error_code: mediaErrorCode,
     })
   })
 }
@@ -253,7 +253,7 @@ const handleLoadStalled = (stalledUrl: string, video?: HTMLVideoElement) => {
       ...metadata,
       source: 'node_video_preview',
       attempts: 1,
-      timed_out: true
+      timed_out: true,
     })
   })
 }
@@ -269,10 +269,10 @@ watch(
     stallReportedUrl = undefined
     loadTimeout = setTimeout(
       () => handleLoadStalled(url, videoEl.value),
-      MEDIA_LOAD_TIMEOUT
+      MEDIA_LOAD_TIMEOUT,
     )
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 onScopeDispose(() => {
@@ -289,7 +289,7 @@ const handleDownload = () => {
   } catch (error) {
     useToast().error(t('g.error'), {
       description: t('g.failedToDownloadVideo'),
-      duration: 3000
+      duration: 3000,
     })
   }
 }
@@ -335,7 +335,7 @@ const getNavigationDotClass = (index: number) =>
     'size-2 cursor-pointer rounded-full border-0 transition-all duration-200',
     index === currentIndex.value
       ? 'bg-foreground'
-      : 'bg-foreground/50 hover:bg-foreground/80'
+      : 'bg-foreground/50 hover:bg-foreground/80',
   )
 
 const handleKeyDown = (event: KeyboardEvent) => {
@@ -347,7 +347,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
       setCurrentIndex(
         currentIndex.value > 0
           ? currentIndex.value - 1
-          : props.imageUrls.length - 1
+          : props.imageUrls.length - 1,
       )
       break
     case 'ArrowRight':
@@ -355,7 +355,7 @@ const handleKeyDown = (event: KeyboardEvent) => {
       setCurrentIndex(
         currentIndex.value < props.imageUrls.length - 1
           ? currentIndex.value + 1
-          : 0
+          : 0,
       )
       break
     case 'Home':

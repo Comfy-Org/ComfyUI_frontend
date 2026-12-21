@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
@@ -13,30 +13,30 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.Canvas.SelectionToolbox': true,
-        'Comfy.Minimap.Visible': false
-      }
+        'Comfy.Minimap.Visible': false,
+      },
     })
 
     test('displays color picker button and allows color selection', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const [offsetX, offsetY] = await comfyPage.canvasOps.getOffset()
       await comfyPage.canvasOps.setOffset([offsetX + 150, offsetY])
       const loadCheckpointNode = comfyPage.page
         .locator('[data-node-id]')
         .filter({
-          hasText: 'Load Checkpoint'
+          hasText: 'Load Checkpoint',
         })
       await loadCheckpointNode.getByText('Load Checkpoint').click()
 
       const colorPickerButton = comfyPage.selectionToolbox.getByRole('button', {
         name: 'Color',
-        exact: true
+        exact: true,
       })
       await colorPickerButton.click()
 
       const colorPickerGroup = comfyPage.page.getByRole('group').filter({
-        has: comfyPage.page.getByTestId(TestIds.selectionToolbox.colorBlue)
+        has: comfyPage.page.getByTestId(TestIds.selectionToolbox.colorBlue),
       })
       await colorPickerGroup
         .getByTestId(TestIds.selectionToolbox.colorBlue)
@@ -45,7 +45,7 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         [loadCheckpointNode],
-        'vue-node-custom-color-blue.png'
+        'vue-node-custom-color-blue.png',
       )
     })
 
@@ -55,12 +55,12 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.vueNodes.nodes.all(),
-        'vue-node-custom-colors-dark-all-colors.png'
+        'vue-node-custom-colors-dark-all-colors.png',
       )
     })
 
     test('exposes a custom node color through the deprecated background alias', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.workflow.loadWorkflow('nodes/every_node_color')
       const node = await comfyPage.vueNodes.getFixtureByTitle('KSampler')
@@ -75,14 +75,14 @@ test.describe(
         }
         return {
           alias: probe('var(--component-node-background)'),
-          node: probe('var(--node)')
+          node: probe('var(--node)'),
         }
       })
       expect(backgrounds.alias).toBe(backgrounds.node)
     })
 
     test('should show brightened node colors on light theme', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.ColorPalette', 'light')
       await comfyPage.workflow.loadWorkflow('nodes/every_node_color')
@@ -90,8 +90,8 @@ test.describe(
       await expectRegionScreenshot(
         comfyPage.page,
         await comfyPage.vueNodes.nodes.all(),
-        'vue-node-custom-colors-light-all-colors.png'
+        'vue-node-custom-colors-light-all-colors.png',
       )
     })
-  }
+  },
 )

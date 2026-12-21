@@ -1,7 +1,3 @@
-import type { Locator } from '@playwright/test'
-import { isPlainObject } from 'es-toolkit'
-
-import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import promotedWorkflow from '@e2e/assets/subgraphs/subgraph-promoted-int-text-with-primitives.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
@@ -9,11 +5,14 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
+import { comfyExpect as expect } from '@e2e/fixtures/ComfyPage'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Locator } from '@playwright/test'
+import { isPlainObject } from 'es-toolkit'
 
 const WORKFLOW_ID = 'a81718a4-02ae-41e6-ae85-c33b7bb880f6'
 const THREAD_ID = 'd4c016c4-3b8c-44cf-97de-1ae27e43e718'
@@ -34,12 +33,12 @@ test.describe(
     tag: ['@cloud', '@agent', '@canvas', '@subgraph', '@vue-nodes'],
     annotation: {
       type: 'issue',
-      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24536'
-    }
+      description: 'https://github.com/Comfy-Org/ComfyUI_frontend/pull/24536',
+    },
   },
   () => {
     test('keeps the visible text connection in the shared workflow', async ({
-      page
+      page,
     }) => {
       const host = new HostDoc(
         WORKFLOW_ID,
@@ -49,27 +48,27 @@ test.describe(
             node.id === HOST_ID
               ? {
                   ...node,
-                  inputs: node.inputs.filter(({ name }) => name !== 'text')
+                  inputs: node.inputs.filter(({ name }) => name !== 'text'),
                 }
-              : node
-          )
+              : node,
+          ),
         },
         {
           types: {
             PrimitiveInt: { widget_order: ['value'] },
             PrimitiveString: { widget_order: ['value'] },
             EmptyLatentImage: {
-              widget_order: ['width', 'height', 'batch_size']
+              widget_order: ['width', 'height', 'batch_size'],
             },
-            CLIPTextEncode: { widget_order: ['text'] }
-          }
-        }
+            CLIPTextEncode: { widget_order: ['text'] },
+          },
+        },
       )
       const hostSocket = new AgentFollowerHostSocket(
         page,
         WORKFLOW_ID,
         host,
-        'apply'
+        'apply',
       )
       const vueNodes = new VueNodeHelpers(page)
       const panel = new AgentPanel(page)
@@ -86,9 +85,9 @@ test.describe(
             await mockAgentTurnApi(page, {
               thread_id: THREAD_ID,
               message_id: MESSAGE_ID,
-              workflow_id: WORKFLOW_ID
+              workflow_id: WORKFLOW_ID,
             })
-          }
+          },
         })
         await mockWorkflowPersistence(page, WORKFLOW_ID)
         await loadSeedIntoActiveTab(page, promotedWorkflow)
@@ -97,16 +96,16 @@ test.describe(
         await hostSocket.waitForSubscribe()
         hostSocket.send({
           type: 'agent_message_done',
-          data: { thread_id: THREAD_ID, message_id: MESSAGE_ID }
+          data: { thread_id: THREAD_ID, message_id: MESSAGE_ID },
         })
 
         expect(
-          host.projection().nodes.find(({ id }) => Number(id) === HOST_ID)
+          host.projection().nodes.find(({ id }) => Number(id) === HOST_ID),
         ).toMatchObject({
           inputs: [
             expect.objectContaining({ name: 'width' }),
-            expect.objectContaining({ name: 'height' })
-          ]
+            expect.objectContaining({ name: 'height' }),
+          ],
         })
         await expect(textWidget).toBeVisible()
         await expect(textWidget).toBeEnabled()
@@ -116,7 +115,7 @@ test.describe(
         const output = vueNodes.getOutputSlotConnectionDot(String(SOURCE_ID), 0)
         const input = vueNodes.getInputSlotConnectionDot(
           String(HOST_ID),
-          TEXT_INPUT
+          TEXT_INPUT,
         )
         await expect(output).toBeVisible()
         await expect(input).toBeVisible()
@@ -136,11 +135,11 @@ test.describe(
           .poll(() => {
             const workflow = host.projection()
             const target = workflow.nodes.find(
-              ({ id }) => Number(id) === HOST_ID
+              ({ id }) => Number(id) === HOST_ID,
             )
             const inputs = target?.inputs ?? []
             const targetSlot = inputs.findIndex(
-              (input) => isPlainObject(input) && input.name === 'text'
+              (input) => isPlainObject(input) && input.name === 'text',
             )
             const textInput = inputs[targetSlot]
             if (!isPlainObject(textInput)) return undefined
@@ -151,11 +150,11 @@ test.describe(
                 link[2] === 0 &&
                 Number(link[3]) === HOST_ID &&
                 link[4] === targetSlot &&
-                textInput.link === link[0]
+                textInput.link === link[0],
             )
           })
           .toBeDefined()
       })
     })
-  }
+  },
 )

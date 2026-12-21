@@ -1,13 +1,12 @@
-import type { Locator } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import {
   cloudAppFixture as test,
-  waitForCloudApp
+  waitForCloudApp,
 } from '@e2e/fixtures/cloudAppFixture'
 import { PROJECTS_AVAILABLE } from '@e2e/fixtures/data/cloudProjects'
 import { CloudWorkspaceMockHelper } from '@e2e/fixtures/helpers/CloudWorkspaceMockHelper'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import type { Locator } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 const APP_URL = process.env.PLAYWRIGHT_TEST_URL || 'http://localhost:8188'
 
@@ -19,7 +18,7 @@ async function measureMembersInput(dialog: Locator) {
     const chipRects = chips.map((chip) => chip.getBoundingClientRect())
     const inputRect = input.getBoundingClientRect()
     const inputPaddingLeft = Number.parseFloat(
-      getComputedStyle(input).paddingLeft
+      getComputedStyle(input).paddingLeft,
     )
     const chipGap =
       chipRects.length >= 2 ? chipRects[1].left - chipRects[0].right : null
@@ -37,13 +36,13 @@ async function measureMembersInput(dialog: Locator) {
       inputPaddingLeft,
       caretGapFromLastChip,
       topDelta,
-      bottomDelta
+      bottomDelta,
     }
   })
 }
 
 function expectInlineAfterLastChip(
-  metrics: Awaited<ReturnType<typeof measureMembersInput>>
+  metrics: Awaited<ReturnType<typeof measureMembersInput>>,
 ) {
   expect(metrics.inputPaddingLeft).toBe(0)
   expect(metrics.caretGapFromLastChip).toBeGreaterThanOrEqual(0)
@@ -58,12 +57,12 @@ test.describe('Cloud project members field', { tag: '@cloud' }, () => {
   test.beforeEach(async ({ page }) => {
     await new CloudWorkspaceMockHelper(page).setup()
     await page.route('**/api/projects', (route) =>
-      route.fulfill(jsonRoute(PROJECTS_AVAILABLE))
+      route.fulfill(jsonRoute(PROJECTS_AVAILABLE)),
     )
   })
 
   test('keeps the search input right after the last chip when adding and removing members', async ({
-    page
+    page,
   }) => {
     await page.goto(APP_URL)
     await waitForCloudApp(page)
@@ -78,7 +77,7 @@ test.describe('Cloud project members field', { tag: '@cloud' }, () => {
     await expect(dialog).toBeVisible()
 
     const searchInput = dialog.getByRole('combobox', {
-      name: 'Search workspace members'
+      name: 'Search workspace members',
     })
 
     const emptyMetrics = await measureMembersInput(dialog)
@@ -102,7 +101,7 @@ test.describe('Cloud project members field', { tag: '@cloud' }, () => {
     expectInlineAfterLastChip(twoChipMetrics)
     expect(twoChipMetrics.chipGap).not.toBeNull()
     expect(
-      Math.abs(twoChipMetrics.caretGapFromLastChip! - twoChipMetrics.chipGap!)
+      Math.abs(twoChipMetrics.caretGapFromLastChip! - twoChipMetrics.chipGap!),
     ).toBeLessThanOrEqual(2)
 
     await dialog.getByRole('button', { name: 'Remove Jane' }).click()

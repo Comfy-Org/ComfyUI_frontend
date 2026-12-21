@@ -4,7 +4,7 @@ import type { ComfyApp } from '@/types/comfy'
 
 export function presentRootGraph(
   app: Pick<ComfyApp, 'activateRootGraph'>,
-  graph: LGraph
+  graph: LGraph,
 ): void {
   useSubgraphNavigationStore().suppressRootGraphHash(graph)
   app.activateRootGraph(graph)

@@ -1,14 +1,13 @@
-import { expect } from '@playwright/test'
-
 import {
   cloudAppExpect,
-  cloudAppFixture as test
+  cloudAppFixture as test,
 } from '@e2e/fixtures/cloudAppFixture'
 import { PlanChangeCheckout } from '@e2e/fixtures/components/PlanChangeCheckout'
 import { BILLING_RECONCILIATION_REQUIRED } from '@e2e/fixtures/data/planChangeRefusal'
 import { billingClient } from '@e2e/fixtures/utils/billingClient'
 import { setupRefusedPlanChange } from '@e2e/fixtures/utils/planChangeRefusalMocks'
 import { keepPricingTableInApp } from '@e2e/fixtures/utils/platformPlans'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Plan change refused until billing is reconciled',
@@ -20,11 +19,11 @@ test.describe(
 
     test('shows the contact-support message when the quote is refused', async ({
       page,
-      toast
+      toast,
     }) => {
       const requests = await setupRefusedPlanChange(page, {
         refusedCall: 'preview-subscribe',
-        refusal: BILLING_RECONCILIATION_REQUIRED
+        refusal: BILLING_RECONCILIATION_REQUIRED,
       })
       const checkout = new PlanChangeCheckout(page)
 
@@ -32,8 +31,8 @@ test.describe(
 
       await cloudAppExpect(
         toast.toastErrors.filter({
-          hasText: BILLING_RECONCILIATION_REQUIRED.message
-        })
+          hasText: BILLING_RECONCILIATION_REQUIRED.message,
+        }),
       ).toBeVisible()
       await expect(checkout.pricingHeading).toBeVisible()
       await expect(checkout.confirmHeading).toHaveCount(0)
@@ -46,17 +45,17 @@ test.describe(
       {
         rail: 'legacy',
         sdkSubscribeRouteMissing: true,
-        clients: ['sdk', 'legacy']
-      }
+        clients: ['sdk', 'legacy'],
+      },
     ]) {
       test(`shows the contact-support message and keeps the confirm step when the ${rail} subscribe is refused`, async ({
         page,
-        toast
+        toast,
       }) => {
         const requests = await setupRefusedPlanChange(page, {
           refusedCall: 'subscribe',
           refusal: BILLING_RECONCILIATION_REQUIRED,
-          sdkSubscribeRouteMissing
+          sdkSubscribeRouteMissing,
         })
         const checkout = new PlanChangeCheckout(page)
         await checkout.openCreatorAnnualUpgrade()
@@ -66,8 +65,8 @@ test.describe(
 
         await expect(
           toast.toastErrors.filter({
-            hasText: BILLING_RECONCILIATION_REQUIRED.message
-          })
+            hasText: BILLING_RECONCILIATION_REQUIRED.message,
+          }),
         ).toBeVisible()
         await expect(checkout.confirmHeading).toBeVisible()
         await expect(checkout.confirmButton).toBeEnabled()
@@ -75,5 +74,5 @@ test.describe(
         expect(requests.subscribe.map(billingClient)).toEqual(clients)
       })
     }
-  }
+  },
 )
