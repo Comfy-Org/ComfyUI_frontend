@@ -2,7 +2,7 @@ import type {
   ActivityPart,
   PartState,
   ThinkingPart,
-  ToolPart
+  ToolPart,
 } from './agentMessageParts'
 
 interface ToolRow {
@@ -30,7 +30,7 @@ export type ActivityRow = ToolRow | ThinkingRow
 
 function matchingToolStep(
   previous: ActivityRow | undefined,
-  part: ToolPart
+  part: ToolPart,
 ): ToolRow | undefined {
   if (
     previous?.kind !== 'tool' ||
@@ -45,7 +45,7 @@ function matchingToolStep(
 
 function foldCanvasConfirmed(
   previous: boolean | undefined,
-  next: boolean | undefined
+  next: boolean | undefined,
 ): boolean | undefined {
   if (previous === false || next === false) return false
   return previous ?? next
@@ -55,7 +55,7 @@ function thinkingRow(part: ThinkingPart): ThinkingRow {
   const row: ThinkingRow = {
     kind: 'thinking',
     text: part.text,
-    state: part.state
+    state: part.state,
   }
   if (part.truncated) row.truncated = true
   return row
@@ -78,7 +78,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
       else if (part.state === 'done') previous.ok = undefined
       previous.canvasConfirmed = foldCanvasConfirmed(
         previous.canvasConfirmed,
-        part.canvasConfirmed
+        part.canvasConfirmed,
       )
     } else {
       rows.push({
@@ -92,7 +92,7 @@ export function foldActivity(parts: readonly ActivityPart[]): ActivityRow[] {
         ok: part.ok,
         runApprovalBlocked: part.runApprovalBlocked,
         canvasConfirmed: part.canvasConfirmed,
-        count: 1
+        count: 1,
       })
     }
   }

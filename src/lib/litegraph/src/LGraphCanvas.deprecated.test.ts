@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { NewNodePosition } from '@/lib/litegraph/src/utils/arrange'
 import { LGraph, LGraphCanvas } from '@/lib/litegraph/src/litegraph'
+import type { NewNodePosition } from '@/lib/litegraph/src/utils/arrange'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 function createCanvas() {
@@ -17,7 +17,7 @@ describe('LGraphCanvas deprecated aliases', () => {
     const applyNodePositions = vi.fn()
     const canvas: LGraphCanvas = Object.assign(
       Object.create(LGraphCanvas.prototype),
-      { applyNodePositions }
+      { applyNodePositions },
     )
     const positions: NewNodePosition[] = []
 

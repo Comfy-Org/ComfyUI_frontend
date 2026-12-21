@@ -1,25 +1,31 @@
 import type { BrowserContext, Page, Route } from '@playwright/test'
 
-type FeaturesRouteHandler = (route: Route) => Promise<void>
+type RemoveRoute = () => Promise<void>
+
+const pageMergeRemovals = new WeakMap<Page, RemoveRoute[]>()
 
 async function mergeFeatures(
   route: Route,
-  features: Record<string, unknown>
+  features: Record<string, unknown>,
 ): Promise<void> {
   const response = await route.fetch()
   await route.fulfill({
     response,
-    json: { ...(await response.json()), ...features }
+    json: { ...(await response.json()), ...features },
   })
 }
 
-export async function mergeContextServerFeatures(
-  context: BrowserContext,
-  origin: string,
-  features: Record<string, unknown>
-): Promise<() => Promise<void>> {
-  const matches = (url: URL) =>
-    url.origin === origin && url.pathname === '/api/features'
+async function settleAll(operations: Iterable<Promise<void>>): Promise<void> {
+  const results = await Promise.allSettled(operations)
+  const failure = results.find((result) => result.status === 'rejected')
+  if (failure) throw failure.reason
+}
+
+async function routeMergedFeatures(
+  target: Page | BrowserContext,
+  url: string | ((url: URL) => boolean),
+  features: Record<string, unknown>,
+): Promise<RemoveRoute> {
   const inFlight = new Set<Promise<void>>()
   let draining = false
   const handler = (route: Route) => {
@@ -30,18 +36,37 @@ export async function mergeContextServerFeatures(
       inFlight.delete(operation)
     })
   }
-  await context.route(matches, handler)
+  await target.route(url, handler)
   return async () => {
     draining = true
-    const results = await Promise.allSettled(inFlight)
-    await context.unroute(matches, handler)
-    const failure = results.find((result) => result.status === 'rejected')
-    if (failure) throw failure.reason
+    try {
+      await settleAll(inFlight)
+    } finally {
+      await target.unroute(url, handler)
+    }
   }
 }
 
+export function mergeContextServerFeatures(
+  context: BrowserContext,
+  origin: string,
+  features: Record<string, unknown>,
+): Promise<RemoveRoute> {
+  return routeMergedFeatures(
+    context,
+    (url) => url.origin === origin && url.pathname === '/api/features',
+    features,
+  )
+}
+
+/** Drains every `mergeServerFeatures()` route on `page`, from any helper instance. */
+export async function drainPageFeatureMerges(page: Page): Promise<void> {
+  const removals = pageMergeRemovals.get(page) ?? []
+  await settleAll(removals.map((remove) => remove()))
+}
+
 export class FeatureFlagHelper {
-  private readonly featuresRouteHandlers: FeaturesRouteHandler[] = []
+  private readonly featuresRouteRemovals: RemoveRoute[] = []
 
   constructor(private readonly page: Page) {}
 
@@ -108,7 +133,7 @@ export class FeatureFlagHelper {
     await this.page.evaluate((flagMap: Record<string, unknown>) => {
       window.app!.api.serverFeatureFlags.value = {
         ...window.app!.api.serverFeatureFlags.value,
-        ...flagMap
+        ...flagMap,
       }
     }, flags)
   }
@@ -127,14 +152,14 @@ export class FeatureFlagHelper {
    * `serverFeatureFlags`.
    */
   async setServerFlagsPersistent(
-    flags: Record<string, unknown>
+    flags: Record<string, unknown>,
   ): Promise<void> {
     await this.page.evaluate((flagMap: Record<string, unknown>) => {
       const api = window.app!.api
       const apply = () => {
         api.serverFeatureFlags.value = {
           ...api.serverFeatureFlags.value,
-          ...flagMap
+          ...flagMap,
         }
       }
       apply()
@@ -205,7 +230,7 @@ export class FeatureFlagHelper {
    * app's other websocket traffic has no backend to reach in one anyway.
    */
   async serveServerFlagsOnHandshake(
-    flags: Record<string, unknown>
+    flags: Record<string, unknown>,
   ): Promise<void> {
     await this.page.routeWebSocket(/\/ws/, (socket) => {
       socket.send(JSON.stringify({ type: 'feature_flags', data: flags }))
@@ -216,35 +241,42 @@ export class FeatureFlagHelper {
    * Mock server feature flags via route interception on /api/features.
    */
   async mockServerFeatures(features: Record<string, unknown>): Promise<void> {
-    await this.routeFeatures((route) =>
+    const handler = (route: Route) =>
       route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(features)
+        body: JSON.stringify(features),
       })
+    await this.page.route('**/api/features', handler)
+    this.featuresRouteRemovals.push(() =>
+      this.page.unroute('**/api/features', handler),
     )
   }
 
-  /** Merge features into the real /api/features response. */
+  /**
+   * Merge features into the real /api/features response. The `comfyPageFixture`
+   * `page` fixture drains these routes at teardown.
+   */
   async mergeServerFeatures(features: Record<string, unknown>): Promise<void> {
-    await this.routeFeatures((route) => mergeFeatures(route, features))
+    const remove = await routeMergedFeatures(
+      this.page,
+      '**/api/features',
+      features,
+    )
+    this.featuresRouteRemovals.push(remove)
+    const removals = pageMergeRemovals.get(this.page) ?? []
+    pageMergeRemovals.set(this.page, [...removals, remove])
   }
 
   async clearMocks(): Promise<void> {
-    const handlers = this.featuresRouteHandlers.splice(0)
-    for (const handler of handlers)
-      await this.page.unroute('**/api/features', handler)
-  }
-
-  private async routeFeatures(handler: FeaturesRouteHandler): Promise<void> {
-    this.featuresRouteHandlers.push(handler)
-    await this.page.route('**/api/features', handler)
+    const removals = this.featuresRouteRemovals.splice(0)
+    await settleAll(removals.map((remove) => remove()))
   }
 }
 
 /** Init script: merges `flagMap` into every `api.serverFeatureFlags` handshake once `window.app` is assigned; later calls add to the same set. */
 export function installSeededServerFlags(
-  flagMap: Record<string, unknown>
+  flagMap: Record<string, unknown>,
 ): void {
   const seeded = (window.__seededServerFlags ??= {})
   Object.assign(seeded, flagMap)
@@ -260,11 +292,11 @@ export function installSeededServerFlags(
       const apply = () => {
         api.serverFeatureFlags.value = {
           ...api.serverFeatureFlags.value,
-          ...window.__seededServerFlags
+          ...window.__seededServerFlags,
         }
       }
       apply()
       api.addEventListener('feature_flags', apply)
-    }
+    },
   })
 }

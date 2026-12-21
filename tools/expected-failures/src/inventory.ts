@@ -16,12 +16,12 @@ interface ExpectedFailure {
 
 const baselineEntrySchema = z.object({
   id: z.string().min(1),
-  classification: z.enum(['infrastructure-assertion', 'live-defect'])
+  classification: z.enum(['infrastructure-assertion', 'live-defect']),
 })
 const baselineSchema = z.array(baselineEntrySchema)
 type BaselineEntry = z.infer<typeof baselineEntrySchema>
 
-const LIVE_DEFECT_CEILING = 10
+const LIVE_DEFECT_CEILING = 9
 
 const SOURCE_ROOTS = [
   'apps',
@@ -30,14 +30,14 @@ const SOURCE_ROOTS = [
   'packages',
   'scripts',
   'src',
-  'tools'
+  'tools',
 ]
 const TEST_FILE_PATTERN = /\.(?:spec|test)\.[cm]?tsx?$/
 const READ_BATCH_SIZE = 64
 
 function isTestExpression(
   expression: ts.Expression,
-  playwrightRunners: ReadonlySet<string>
+  playwrightRunners: ReadonlySet<string>,
 ): boolean {
   if (ts.isIdentifier(expression)) return playwrightRunners.has(expression.text)
   if (!ts.isPropertyAccessExpression(expression)) return false
@@ -60,14 +60,14 @@ function titleText(node: ts.Expression | undefined): string | undefined {
 function hasTestBody(node: ts.CallExpression): boolean {
   const body = node.arguments.at(-1)
   return Boolean(
-    body && (ts.isArrowFunction(body) || ts.isFunctionExpression(body))
+    body && (ts.isArrowFunction(body) || ts.isFunctionExpression(body)),
   )
 }
 
 function testTitle(
   node: ts.CallExpression,
   runner: string | undefined,
-  playwrightRunners: ReadonlySet<string>
+  playwrightRunners: ReadonlySet<string>,
 ): string {
   if (node.arguments.length > 1 && hasTestBody(node)) {
     const declaredTitle = titleText(node.arguments.at(0))
@@ -120,14 +120,14 @@ function importedPlaywrightRunners(node: ts.Node): string[] {
   if (!bindings || !ts.isNamedImports(bindings)) return []
   return bindings.elements
     .filter(({ propertyName, name }) =>
-      /(?:fixture|test)$/i.test((propertyName ?? name).text)
+      /(?:fixture|test)$/i.test((propertyName ?? name).text),
     )
     .map(({ name }) => name.text)
 }
 
 function createsRunner(
   initializer: ts.CallExpression,
-  runners: ReadonlySet<string>
+  runners: ReadonlySet<string>,
 ): boolean {
   const { root, properties } = callChain(initializer.expression)
   if (root !== undefined && runners.has(root) && properties.includes('extend'))
@@ -135,14 +135,14 @@ function createsRunner(
   return (
     root === 'mergeTests' &&
     initializer.arguments.some(
-      (argument) => ts.isIdentifier(argument) && runners.has(argument.text)
+      (argument) => ts.isIdentifier(argument) && runners.has(argument.text),
     )
   )
 }
 
 function derivedRunner(
   node: ts.Node,
-  runners: ReadonlySet<string>
+  runners: ReadonlySet<string>,
 ): string | undefined {
   if (
     ts.isVariableDeclaration(node) &&
@@ -156,7 +156,7 @@ function derivedRunner(
 
 function forOfRunnerAliases(
   node: ts.Node,
-  runners: ReadonlySet<string>
+  runners: ReadonlySet<string>,
 ): string[] {
   if (!ts.isForOfStatement(node)) return []
   const valuesExpression = ts.isAsExpression(node.expression)
@@ -174,11 +174,11 @@ function forOfRunnerAliases(
     if (!ts.isBindingElement(element) || !ts.isIdentifier(element.name))
       return []
     const values = valuesExpression.elements.map((value) =>
-      ts.isArrayLiteralExpression(value) ? value.elements[index] : null
+      ts.isArrayLiteralExpression(value) ? value.elements[index] : null,
     )
     return values.length > 0 &&
       values.every(
-        (value) => value && ts.isIdentifier(value) && runners.has(value.text)
+        (value) => value && ts.isIdentifier(value) && runners.has(value.text),
       )
       ? [element.name.text]
       : []
@@ -216,7 +216,7 @@ function vitestRunnerNames(sourceFile: ts.SourceFile): Set<string> {
 function isVitestFailure(
   root: string | undefined,
   properties: string[],
-  vitestRunners: ReadonlySet<string>
+  vitestRunners: ReadonlySet<string>,
 ) {
   return (
     root !== undefined &&
@@ -228,7 +228,7 @@ function isVitestFailure(
 function isPlaywrightFailure(
   root: string | undefined,
   properties: string[],
-  playwrightRunners: ReadonlySet<string>
+  playwrightRunners: ReadonlySet<string>,
 ) {
   return (
     root !== undefined &&
@@ -240,7 +240,7 @@ function isPlaywrightFailure(
 function expectedFailureKind(
   node: ts.CallExpression,
   playwrightRunners: ReadonlySet<string>,
-  vitestRunners: ReadonlySet<string>
+  vitestRunners: ReadonlySet<string>,
 ): ExpectedFailureKind | undefined {
   if (ts.isCallExpression(node.parent) && node.parent.expression === node)
     return
@@ -262,7 +262,7 @@ export function inspectSource(source: string, file: string): ExpectedFailure[] {
     file,
     source,
     ts.ScriptTarget.Latest,
-    true
+    true,
   )
   const playwrightRunners = /^(?:browser_tests|apps\/[^/]+\/e2e)\//.test(file)
     ? playwrightRunnerNames(sourceFile)
@@ -308,17 +308,17 @@ async function sourceFiles(root: string): Promise<string[]> {
       const entryPath = path.join(root, entry.name)
       if (entry.isDirectory()) return sourceFiles(entryPath)
       return TEST_FILE_PATTERN.test(entry.name) ? [entryPath] : []
-    })
+    }),
   )
   return nested.flat()
 }
 
 export async function buildInventory(
-  repositoryRoot: string
+  repositoryRoot: string,
 ): Promise<ExpectedFailure[]> {
   const files = (
     await Promise.all(
-      SOURCE_ROOTS.map((root) => sourceFiles(path.join(repositoryRoot, root)))
+      SOURCE_ROOTS.map((root) => sourceFiles(path.join(repositoryRoot, root))),
     )
   ).flat()
 
@@ -334,9 +334,9 @@ export async function buildInventory(
               .split(path.sep)
               .join('/')
             return inspectSource(await readFile(absoluteFile, 'utf8'), file)
-          })
+          }),
         )
-      ).flat()
+      ).flat(),
     )
   }
   return inventory.sort((left, right) => left.id.localeCompare(right.id))
@@ -354,36 +354,36 @@ function validateBaseline(value: unknown): BaselineEntry[] {
 export function compareBaseline(
   inventory: ExpectedFailure[],
   baselineValue: unknown,
-  ceiling = LIVE_DEFECT_CEILING
+  ceiling = LIVE_DEFECT_CEILING,
 ): { errors: string[]; liveDefects: number; infrastructure: number } {
   const baseline = validateBaseline(baselineValue)
   const actualIds = new Set(inventory.map(({ id }) => id))
   const baselineIds = new Set(baseline.map(({ id }) => id))
   const liveDefects = baseline.filter(
-    ({ classification }) => classification === 'live-defect'
+    ({ classification }) => classification === 'live-defect',
   ).length
   const errors = [
     ...inventory
       .filter(({ id }) => !baselineIds.has(id))
       .map(
         (entry) =>
-          `Unclassified expected failure: ${entry.file}:${entry.line} — ${entry.id}`
+          `Unclassified expected failure: ${entry.file}:${entry.line} — ${entry.id}`,
       ),
     ...baseline
       .filter(({ id }) => !actualIds.has(id))
       .map(
         ({ id }) =>
-          `Resolved or renamed expected failure still in baseline: ${id}`
-      )
+          `Resolved or renamed expected failure still in baseline: ${id}`,
+      ),
   ]
   if (liveDefects !== ceiling) {
     errors.push(
-      `Live-defect count ${liveDefects} must equal LIVE_DEFECT_CEILING (${ceiling}); lower it when a pin is fixed or raise it to admit a new live defect.`
+      `Live-defect count ${liveDefects} must equal LIVE_DEFECT_CEILING (${ceiling}); lower it when a pin is fixed or raise it to admit a new live defect.`,
     )
   }
   return {
     errors,
     liveDefects,
-    infrastructure: baseline.length - liveDefects
+    infrastructure: baseline.length - liveDefects,
   }
 }

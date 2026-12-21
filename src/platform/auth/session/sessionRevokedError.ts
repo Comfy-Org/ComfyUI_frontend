@@ -17,12 +17,14 @@ export class SessionRevokedError extends Error {
 export function sessionRevokedRefusal(
   message: string,
   status: number,
-  body: unknown
+  body: unknown,
 ): SessionRevokedError | undefined {
   const failure = classifyWebSessionFailure(status, body)
   if (failure.code !== 'SESSION_REVOKED') return undefined
   return new SessionRevokedError(
     message,
-    failure.serverCode === 'TOKEN_REVOKED' ? 'TOKEN_REVOKED' : 'SESSION_REVOKED'
+    failure.serverCode === 'TOKEN_REVOKED'
+      ? 'TOKEN_REVOKED'
+      : 'SESSION_REVOKED',
   )
 }

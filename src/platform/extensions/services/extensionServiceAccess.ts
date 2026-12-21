@@ -12,7 +12,7 @@ export let useExtensionServiceAccess: () => ExtensionServiceAccess
 
 /** Called by `extensionService` when it loads. */
 export function provideExtensionService(
-  useService: () => ExtensionServiceAccess
+  useService: () => ExtensionServiceAccess,
 ): void {
   useExtensionServiceAccess = useService
 }

@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 
 import ColorPicker from './ColorPicker.vue'
@@ -13,8 +13,8 @@ const labels = {
   redLabel: 'Red',
   greenLabel: 'Green',
   blueLabel: 'Blue',
-  saturationBrightnessLabel: 'Saturation and brightness',
-  formatLabel: 'Format'
+  saturationValueLabel: 'Saturation and brightness',
+  formatLabel: 'Format',
 }
 
 describe('ColorPicker', () => {
@@ -23,8 +23,8 @@ describe('ColorPicker', () => {
     const { emitted, rerender } = render(ColorPicker, {
       props: {
         modelValue: '#000000',
-        ...labels
-      }
+        ...labels,
+      },
     })
 
     await rerender({ modelValue: '#f3ebdd' })
@@ -40,13 +40,26 @@ describe('ColorPicker', () => {
     expect(screen.getByRole('spinbutton', { name: 'Blue' })).toHaveValue(221)
   })
 
+  it.for(['ff0000', '#FF0000', '#f3ebdd7f'])(
+    'does not rewrite the externally supplied non-canonical color %s',
+    async (modelValue) => {
+      const { emitted, rerender } = render(ColorPicker, {
+        props: { modelValue: '#000000', ...labels },
+      })
+
+      await rerender({ modelValue })
+
+      expect(emitted('update:modelValue')).toBeUndefined()
+    },
+  )
+
   it('preserves a hashless externally supplied color', async () => {
     const user = userEvent.setup()
     render(ColorPicker, {
       props: {
         modelValue: 'ff0000',
-        ...labels
-      }
+        ...labels,
+      },
     })
 
     expect(screen.getByRole('button')).toHaveAccessibleName('#ff0000 100%')
@@ -59,8 +72,8 @@ describe('ColorPicker', () => {
     const { emitted } = render(ColorPicker, {
       props: {
         modelValue: '#f3ebdd01',
-        ...labels
-      }
+        ...labels,
+      },
     })
 
     await user.click(screen.getByRole('button', { name: '#f3ebdd 0%' }))
@@ -76,25 +89,25 @@ describe('ColorPicker', () => {
     const { emitted } = render(ColorPicker, {
       props: {
         modelValue: '#ff0000',
-        ...labels
-      }
+        ...labels,
+      },
     })
 
     await user.click(screen.getByRole('button', { name: '#ff0000 100%' }))
     const saturationBrightness = screen.getByRole('slider', {
-      name: 'Saturation and brightness'
+      name: 'Saturation and brightness',
     })
     vi.spyOn(saturationBrightness, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 100, 100)
+      new DOMRect(0, 0, 100, 100),
     )
 
     await user.pointer({
       keys: '[MouseLeft>]',
       target: saturationBrightness,
-      coords: { clientX: 25, clientY: 60 }
+      coords: { clientX: 25, clientY: 60 },
     })
 
-    expect(emitted('update:modelValue')).toEqual([['#664c4c']])
+    expect(emitted('update:modelValue')).toEqual([['#664d4d']])
   })
 
   it('labels the trigger and panel controls with caller text', async () => {
@@ -110,54 +123,54 @@ describe('ColorPicker', () => {
         redLabel: 'Crimson channel',
         greenLabel: 'Emerald channel',
         blueLabel: 'Azure channel',
-        saturationBrightnessLabel: 'Color intensity and luminance',
-        formatLabel: 'Value representation'
-      }
+        saturationValueLabel: 'Color intensity and luminance',
+        formatLabel: 'Value representation',
+      },
     })
 
     expect(
-      screen.getByRole('button', { name: 'Light color' })
+      screen.getByRole('button', { name: 'Light color' }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Light color' }))
     expect(
-      screen.getByRole('slider', { name: 'Hue angle' })
+      screen.getByRole('slider', { name: 'Hue angle' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('slider', { name: 'Opacity level' })
+      screen.getByRole('slider', { name: 'Opacity level' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('slider', { name: 'Color intensity and luminance' })
+      screen.getByRole('slider', { name: 'Color intensity and luminance' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('textbox', { name: 'Hexadecimal value' })
+      screen.getByRole('textbox', { name: 'Hexadecimal value' }),
     ).toBeInTheDocument()
     await user.click(
-      screen.getByRole('combobox', { name: 'Value representation' })
+      screen.getByRole('combobox', { name: 'Value representation' }),
     )
     await user.click(
-      await screen.findByRole('option', { name: 'Channel values' })
+      await screen.findByRole('option', { name: 'Channel values' }),
     )
     expect(
-      screen.getByRole('spinbutton', { name: 'Crimson channel' })
+      screen.getByRole('spinbutton', { name: 'Crimson channel' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('spinbutton', { name: 'Emerald channel' })
+      screen.getByRole('spinbutton', { name: 'Emerald channel' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('spinbutton', { name: 'Azure channel' })
+      screen.getByRole('spinbutton', { name: 'Azure channel' }),
     ).toBeInTheDocument()
 
     await rerender({
       hueLabel: 'Updated hue',
       alphaLabel: 'Updated opacity',
-      saturationBrightnessLabel: 'Updated intensity'
+      saturationValueLabel: 'Updated intensity',
     })
     expect(screen.getByRole('slider', { name: 'Updated hue' })).toBeVisible()
     expect(
-      screen.getByRole('slider', { name: 'Updated opacity' })
+      screen.getByRole('slider', { name: 'Updated opacity' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('slider', { name: 'Updated intensity' })
+      screen.getByRole('slider', { name: 'Updated intensity' }),
     ).toBeVisible()
   })
   it('names the default trigger after the value it displays', async () => {
@@ -165,8 +178,8 @@ describe('ColorPicker', () => {
     render(ColorPicker, {
       props: {
         modelValue: '#ff000080',
-        ...labels
-      }
+        ...labels,
+      },
     })
 
     await user.click(screen.getByRole('button', { name: '#ff0000 50%' }))
@@ -174,7 +187,7 @@ describe('ColorPicker', () => {
     await user.click(await screen.findByRole('option', { name: 'RGBA' }))
 
     expect(
-      screen.getByRole('button', { name: '255 0 0 50%' })
+      screen.getByRole('button', { name: '255 0 0 50%' }),
     ).toBeInTheDocument()
   })
 })
@@ -186,32 +199,32 @@ describe('ColorPickerSaturationValue', () => {
       mode: 'controlled',
       modelListeners: {
         'onUpdate:saturation': () => undefined,
-        'onUpdate:value': () => undefined
+        'onUpdate:value': () => undefined,
       },
-      displayedValue: '100%, 100%'
-    }
+      displayedValue: '100%, 100%',
+    },
   ])(
     'keeps individual and atomic updates with $mode models',
     async ({ modelListeners, displayedValue }) => {
       const user = userEvent.setup()
       const { emitted } = render(ColorPickerSaturationValue, {
-        props: { hue: 0, saturation: 100, value: 100, ...modelListeners }
+        props: { hue: 0, saturation: 100, value: 100, ...modelListeners },
       })
       const slider = screen.getByRole('slider')
       vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(0, 0, 100, 100)
+        new DOMRect(0, 0, 100, 100),
       )
 
       await user.pointer({
         keys: '[MouseLeft>]',
         target: slider,
-        coords: { clientX: 25, clientY: 60 }
+        coords: { clientX: 25, clientY: 60 },
       })
 
       expect(emitted('update')).toEqual([[25, 40]])
       expect(emitted('update:saturation')).toEqual([[25]])
       expect(emitted('update:value')).toEqual([[40]])
       expect(slider).toHaveAttribute('aria-valuetext', displayedValue)
-    }
+    },
   )
 })

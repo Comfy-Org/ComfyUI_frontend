@@ -1,15 +1,14 @@
-import { expect, mergeTests } from '@playwright/test'
-
+import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   createRouteMockJob,
   jobsRouteFixture,
-  routeMockJobTimestamp
+  routeMockJobTimestamp,
 } from '@e2e/fixtures/jobsRouteFixture'
 import type { JobsScenario } from '@e2e/fixtures/jobsRouteFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
-import type { RawJobListItem } from '@comfyorg/api-client/jobs/jobTypes'
+import { expect, mergeTests } from '@playwright/test'
 
 const historyJobs: RawJobListItem[] = [
   createRouteMockJob({
@@ -23,8 +22,8 @@ const historyJobs: RawJobListItem[] = [
       subfolder: '',
       type: 'output',
       nodeId: '1',
-      mediaType: 'images'
-    }
+      mediaType: 'images',
+    },
   }),
   createRouteMockJob({
     id: 'history-failed',
@@ -40,8 +39,8 @@ const historyJobs: RawJobListItem[] = [
       exception_type: 'Error',
       traceback: [],
       current_inputs: {},
-      current_outputs: {}
-    }
+      current_outputs: {},
+    },
   }),
   createRouteMockJob({
     id: 'history-cancelled',
@@ -49,8 +48,8 @@ const historyJobs: RawJobListItem[] = [
     create_time: routeMockJobTimestamp - 180_000,
     execution_start_time: routeMockJobTimestamp - 180_000,
     execution_end_time: routeMockJobTimestamp - 179_000,
-    outputs_count: 0
-  })
+    outputs_count: 0,
+  }),
 ]
 
 const activeJobs: RawJobListItem[] = [
@@ -60,7 +59,7 @@ const activeJobs: RawJobListItem[] = [
     create_time: routeMockJobTimestamp - 10_000,
     execution_start_time: routeMockJobTimestamp - 9_000,
     execution_end_time: null,
-    outputs_count: 0
+    outputs_count: 0,
   }),
   createRouteMockJob({
     id: 'queue-pending',
@@ -68,8 +67,8 @@ const activeJobs: RawJobListItem[] = [
     create_time: routeMockJobTimestamp - 5_000,
     execution_start_time: null,
     execution_end_time: null,
-    outputs_count: 0
-  })
+    outputs_count: 0,
+  }),
 ]
 const runningOnlyJobs = activeJobs.filter((job) => job.status !== 'pending')
 
@@ -79,15 +78,15 @@ const test = mergeTests(comfyPageFixture, jobsRouteFixture).extend<{
 }>({
   initialJobsScenario: [
     { history: historyJobs, queue: activeJobs },
-    { option: true }
+    { option: true },
   ],
   mockInitialJobsScenario: [
     async ({ jobsRoutes, initialJobsScenario }, use) => {
       await jobsRoutes.mockJobsScenario(initialJobsScenario)
       await use()
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 async function openJobHistorySidebar(comfyPage: ComfyPage) {
@@ -111,7 +110,7 @@ function jobHistorySidebar(comfyPage: ComfyPage) {
 function clearQueueButton(comfyPage: ComfyPage) {
   return jobHistorySidebar(comfyPage).getByRole('button', {
     name: 'Clear queue',
-    exact: true
+    exact: true,
   })
 }
 
@@ -127,7 +126,7 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
     test.use({ initialSettings: { 'Comfy.Queue.QPOV2': false } })
 
     test('opens from the queue overlay docked history action', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.page.getByTestId(TestIds.queue.overlayToggle).click()
       await comfyPage.queuePanel.moreOptionsButton.click()
@@ -198,7 +197,7 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
 
     test('clears pending queue jobs and leaves running/history jobs', async ({
       comfyPage,
-      jobsRoutes
+      jobsRoutes,
     }) => {
       await openJobHistorySidebar(comfyPage)
 
@@ -209,7 +208,7 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
       const clearHistoryRequests = await jobsRoutes.mockClearHistory()
       await jobsRoutes.mockJobsScenario({
         history: historyJobs,
-        queue: runningOnlyJobs
+        queue: runningOnlyJobs,
       })
 
       await clearQueueButton(comfyPage).click()
@@ -225,7 +224,7 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
 
     test('clears history from the sidebar menu and keeps active jobs', async ({
       comfyPage,
-      jobsRoutes
+      jobsRoutes,
     }) => {
       await openJobHistorySidebar(comfyPage)
 
@@ -236,12 +235,12 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
       const clearQueueRequests = await jobsRoutes.mockClearQueue()
       await jobsRoutes.mockJobsScenario({
         history: [],
-        queue: activeJobs
+        queue: activeJobs,
       })
 
       await openSidebarClearHistoryDialog(comfyPage)
       await expect(
-        comfyPage.page.getByText('Clear your job queue history?')
+        comfyPage.page.getByText('Clear your job queue history?'),
       ).toBeVisible()
       await comfyPage.page
         .getByRole('button', { name: 'Clear', exact: true })
@@ -260,7 +259,7 @@ test.describe('Job history sidebar', { tag: '@ui' }, () => {
   test.describe('without pending queue jobs', () => {
     test.use({
       initialJobsScenario: { history: historyJobs, queue: runningOnlyJobs },
-      initialSettings: { 'Comfy.Queue.QPOV2': true }
+      initialSettings: { 'Comfy.Queue.QPOV2': true },
     })
 
     test('disables clear queue', async ({ comfyPage }) => {

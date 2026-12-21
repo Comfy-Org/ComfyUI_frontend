@@ -1,19 +1,19 @@
-import { describe, expect, it, vi } from 'vitest'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { render } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
-
-import { api } from '@/scripts/api'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import {
   listSkillPacks,
   publishSkillPack,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import { api } from '@/scripts/api'
+
 import { useSkillPackForm } from './useSkillPackForm'
 
 vi.mock(import('@/platform/auth/composables/useCurrentUser'))
@@ -21,7 +21,7 @@ vi.mock(import('@/scripts/api'))
 vi.mock(import('@/platform/skills/api/skillsApi'), { spy: true })
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const i18n = createI18n({
@@ -34,19 +34,14 @@ const i18n = createI18n({
       g: { unknownError: 'unknown-error' },
       skillPacks: {
         errors: {
-          nameRequired: 'name-required',
-          nameTooLong: 'name-too-long',
-          nameCharset: 'name-charset',
-          nameReserved: 'name-reserved',
-          nameAlreadyExists: 'name-already-exists',
           descriptionRequired: 'description-required',
           descriptionSingleLine: 'description-single-line',
           descriptionTooLong: 'description-too-long',
-          bodyRequired: 'body-required'
-        }
-      }
-    }
-  }
+          bodyRequired: 'body-required',
+        },
+      },
+    },
+  },
 })
 
 function makePack(overrides: Partial<SkillPack> = {}): SkillPack {
@@ -58,7 +53,7 @@ function makePack(overrides: Partial<SkillPack> = {}): SkillPack {
     body_hash: 'abc',
     created_at: '2026-08-22T00:00:00Z',
     updated_at: '2026-08-22T00:00:00Z',
-    ...overrides
+    ...overrides,
   }
 }
 
@@ -73,11 +68,11 @@ function deferred<T>() {
 }
 
 function mountForm(
-  pack?: SkillPack,
+  pack: SkillPack = makePack(),
   callbacks: Pick<
     Parameters<typeof useSkillPackForm>[0],
     'onSaved' | 'onFailed' | 'onUnavailable'
-  > = {}
+  > = {},
 ) {
   let api!: ReturnType<typeof useSkillPackForm>
   render(
@@ -85,9 +80,9 @@ function mountForm(
       setup() {
         api = useSkillPackForm({ pack: () => pack, ...callbacks })
         return () => null
-      }
+      },
     }),
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return api
 }
@@ -121,26 +116,8 @@ describe('useSkillPackForm', () => {
     expect(listSkillPacks).not.toHaveBeenCalled()
   })
 
-  it.for([
-    ['..', 'name-charset'],
-    ['bad name', 'name-charset'],
-    ['a'.repeat(65), 'name-too-long'],
-    ['building', 'name-reserved']
-  ])('rejects the name %s before sending a request', async ([name, error]) => {
-    const { form, errors, handleSubmit } = mountForm()
-    form.name = name
-    form.description = 'load me'
-    form.body = 'do the thing'
-
-    await handleSubmit()
-
-    expect(errors.name).toBe(error)
-    expect(publishSkillPack).not.toHaveBeenCalled()
-  })
-
   it('rejects a multi-line trigger description before sending a request', async () => {
     const { form, errors, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = 'line one\nline two'
     form.body = 'do the thing'
 
@@ -152,7 +129,6 @@ describe('useSkillPackForm', () => {
 
   it('rejects Unicode line separators in the trigger description', async () => {
     const { form, errors, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = 'line one\u2028line two'
     form.body = 'do the thing'
 
@@ -162,25 +138,10 @@ describe('useSkillPackForm', () => {
     expect(publishSkillPack).not.toHaveBeenCalled()
   })
 
-  it('does not silently replace an existing pack from create mode', async () => {
-    const store = useSkillPacksStore()
-    store.packs = [makePack()]
-    const { form, errors, handleSubmit } = mountForm()
-    form.name = 'my-pack'
-    form.description = 'replacement trigger'
-    form.body = 'replacement body'
-
-    await handleSubmit()
-
-    expect(errors.name).toBe('name-already-exists')
-    expect(publishSkillPack).not.toHaveBeenCalled()
-  })
-
   it('counts the description in code points, not UTF-16 units', async () => {
     const saved = makePack({ description: '😀'.repeat(700) })
     vi.mocked(publishSkillPack).mockResolvedValue(saved)
     const { form, errors, fieldError, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = '😀'.repeat(700)
     form.body = 'do the thing'
 
@@ -195,31 +156,30 @@ describe('useSkillPackForm', () => {
   it('lets the server enforce deployment-configured pack budgets', async () => {
     const store = useSkillPacksStore()
     store.packs = Array.from({ length: 5 }, (_, index) =>
-      makePack({ id: `pack-${index}`, name: `pack-${index}` })
+      makePack({ id: `pack-${index}`, name: `pack-${index}` }),
     )
-    const saved = makePack({ id: 'pack-6', name: 'a-sixth-pack' })
+    const oversizedBody = 'a'.repeat(10 * 1024 + 1)
+    const saved = makePack({ name: 'pack-0', body: oversizedBody })
     vi.mocked(publishSkillPack).mockResolvedValue(saved)
-    const { form, budgetError, handleSubmit } = mountForm()
-    form.name = 'a-sixth-pack'
+    const { form, budgetError, handleSubmit } = mountForm(store.packs[0])
     form.description = 'load me'
-    form.body = 'a'.repeat(10 * 1024 + 1)
+    form.body = oversizedBody
 
     await handleSubmit()
 
     expect(budgetError.value).toBeNull()
     expect(publishSkillPack).toHaveBeenCalledWith({
-      name: 'a-sixth-pack',
+      name: 'pack-0',
       description: 'load me',
-      body: 'a'.repeat(10 * 1024 + 1)
+      body: oversizedBody,
     })
   })
 
   it('surfaces a 409 as the limit state, carrying the server message verbatim', async () => {
     vi.mocked(publishSkillPack).mockRejectedValue(
-      new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409)
+      new SkillPacksApiError('total size 25601 exceeds 25600 by 1', 409),
     )
     const { form, fieldError, budgetError, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = 'load me'
     form.body = 'do the thing'
 
@@ -231,10 +191,9 @@ describe('useSkillPackForm', () => {
 
   it('surfaces a 400 as an editable field error, distinct from the limit state', async () => {
     vi.mocked(publishSkillPack).mockRejectedValue(
-      new SkillPacksApiError('always:true is not accepted for user packs', 400)
+      new SkillPacksApiError('always:true is not accepted for user packs', 400),
     )
     const { form, fieldError, budgetError, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = 'load me'
     form.body = 'do the thing'
 
@@ -246,11 +205,10 @@ describe('useSkillPackForm', () => {
 
   it('treats a 404 as the gate closing and hides the surface', async () => {
     vi.mocked(publishSkillPack).mockRejectedValue(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     const store = useSkillPacksStore()
     const { form, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = 'load me'
     form.body = 'do the thing'
 
@@ -263,7 +221,6 @@ describe('useSkillPackForm', () => {
     const failure = new TypeError('network unavailable')
     vi.mocked(publishSkillPack).mockRejectedValue(failure)
     const { form, fieldError, handleSubmit } = mountForm()
-    form.name = 'my-pack'
     form.description = 'load me'
     form.body = 'do the thing'
 
@@ -271,26 +228,25 @@ describe('useSkillPackForm', () => {
 
     expect(reportError).toHaveBeenCalledWith(failure, {
       errorType: 'error_publishing_agent_skill_pack',
-      surface: 'agent'
+      surface: 'agent',
     })
     expect(fieldError.value).toBe('unknown-error')
   })
 
-  it('publishes the trimmed name and stores the returned pack', async () => {
-    const saved = makePack({ name: 'my-pack' })
+  it('publishes under the locked pack name and stores the returned pack', async () => {
+    const saved = makePack({ name: 'my-pack', description: 'updated' })
     vi.mocked(publishSkillPack).mockResolvedValue(saved)
     const store = useSkillPacksStore()
-    const { form, handleSubmit } = mountForm()
-    form.name = '  my-pack  '
-    form.description = 'load me'
+    const { form, handleSubmit } = mountForm(makePack({ name: 'my-pack' }))
+    form.description = 'updated'
     form.body = 'do the thing'
 
     await handleSubmit()
 
     expect(publishSkillPack).toHaveBeenCalledWith({
       name: 'my-pack',
-      description: 'load me',
-      body: 'do the thing'
+      description: 'updated',
+      body: 'do the thing',
     })
     expect(store.packs).toEqual([saved])
   })
@@ -300,9 +256,8 @@ describe('useSkillPackForm', () => {
     vi.mocked(publishSkillPack).mockReturnValue(pending.promise)
     const { form, handleSubmit } = mountForm()
     Object.assign(form, {
-      name: 'my-pack',
       description: 'load me',
-      body: 'do it'
+      body: 'do it',
     })
 
     const first = handleSubmit()
@@ -320,16 +275,15 @@ describe('useSkillPackForm', () => {
       .mockResolvedValueOnce(saved)
     const { form, handleSubmit, fieldError } = mountForm()
     Object.assign(form, {
-      name: 'my-pack',
       description: 'load me',
-      body: 'keep this draft'
+      body: 'keep this draft',
     })
 
     await handleSubmit()
     expect(form).toEqual({
       name: 'my-pack',
       description: 'load me',
-      body: 'keep this draft'
+      body: 'keep this draft',
     })
     expect(fieldError.value).toBe('correct the request')
 
@@ -338,76 +292,68 @@ describe('useSkillPackForm', () => {
     expect(useSkillPacksStore().packs).toEqual([saved])
   })
 
-  it.for([
-    { mode: 'add' as const, existing: undefined },
-    { mode: 'edit' as const, existing: makePack() }
-  ])(
-    'reports $mode to onSaved when publish succeeds',
-    async ({ mode, existing }) => {
-      const saved = makePack({ description: 'updated trigger' })
-      vi.mocked(publishSkillPack).mockResolvedValueOnce(saved)
-      const onSaved = vi.fn()
-      const onFailed = vi.fn()
-      const { form, handleSubmit } = mountForm(existing, { onSaved, onFailed })
-      Object.assign(form, {
+  it('reports edit to onSaved when publish succeeds', async () => {
+    const saved = makePack({ description: 'updated trigger' })
+    vi.mocked(publishSkillPack).mockResolvedValueOnce(saved)
+    const onSaved = vi.fn()
+    const onFailed = vi.fn()
+    const { form, handleSubmit } = mountForm(makePack(), { onSaved, onFailed })
+    Object.assign(form, {
+      description: 'updated trigger',
+      body: 'do the thing',
+    })
+
+    await handleSubmit()
+
+    expect(onSaved).toHaveBeenCalledExactlyOnceWith(
+      saved,
+      {
         name: 'my-pack',
         description: 'updated trigger',
-        body: 'do the thing'
-      })
-
-      await handleSubmit()
-
-      expect(onSaved).toHaveBeenCalledExactlyOnceWith(
-        saved,
-        {
-          name: 'my-pack',
-          description: 'updated trigger',
-          body: 'do the thing'
-        },
-        mode
-      )
-      expect(onFailed).not.toHaveBeenCalled()
-    }
-  )
+        body: 'do the thing',
+      },
+      'edit',
+    )
+    expect(onFailed).not.toHaveBeenCalled()
+  })
 
   it.for([
     {
       label: '400 validation error',
       error: new SkillPacksApiError('too large', 400),
-      outcome: 'rejected' as const
+      outcome: 'rejected' as const,
     },
     {
       label: '409 budget limit',
       error: new SkillPacksApiError('limit reached', 409),
-      outcome: 'budget_full' as const
+      outcome: 'budget_full' as const,
     },
     {
       label: '404 gate closed',
       error: new SkillPacksApiError('not found', 404),
-      outcome: 'unavailable' as const
+      outcome: 'unavailable' as const,
     },
     {
       label: '503 server error',
       error: new SkillPacksApiError('service unavailable', 503),
-      outcome: 'other' as const
+      outcome: 'other' as const,
     },
     {
       label: 'network failure',
       error: new TypeError('network unavailable'),
-      outcome: 'other' as const
-    }
+      outcome: 'other' as const,
+    },
   ])('maps $label to $outcome in onFailed', async ({ error, outcome }) => {
     vi.mocked(publishSkillPack).mockRejectedValueOnce(error)
     const onSaved = vi.fn()
     const onFailed = vi.fn()
     const { form, handleSubmit } = mountForm(makePack(), {
       onSaved,
-      onFailed
+      onFailed,
     })
     Object.assign(form, {
-      name: 'my-pack',
       description: 'load me',
-      body: 'do the thing'
+      body: 'do the thing',
     })
 
     await handleSubmit()
@@ -419,7 +365,8 @@ describe('useSkillPackForm', () => {
   it('does not call onSaved or onFailed on local validation failure', async () => {
     const onSaved = vi.fn()
     const onFailed = vi.fn()
-    const { handleSubmit } = mountForm(undefined, { onSaved, onFailed })
+    const { form, handleSubmit } = mountForm(makePack(), { onSaved, onFailed })
+    form.description = ''
 
     await handleSubmit()
 
@@ -431,13 +378,13 @@ describe('useSkillPackForm', () => {
     {
       settlement: 'success',
       settle: (pending: ReturnType<typeof deferred<SkillPack>>) =>
-        pending.resolve(makePack())
+        pending.resolve(makePack()),
     },
     {
       settlement: 'failure',
       settle: (pending: ReturnType<typeof deferred<SkillPack>>) =>
-        pending.reject(new SkillPacksApiError('rejected', 400))
-    }
+        pending.reject(new SkillPacksApiError('rejected', 400)),
+    },
   ])(
     'does not call onSaved or onFailed when scope changes before $settlement arrives',
     async ({ settle }) => {
@@ -456,20 +403,20 @@ describe('useSkillPackForm', () => {
 
       expect(onSaved).not.toHaveBeenCalled()
       expect(onFailed).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it.for([
     {
       settlement: 'success',
       settle: (pending: ReturnType<typeof deferred<SkillPack>>) =>
-        pending.resolve(makePack())
+        pending.resolve(makePack()),
     },
     {
       settlement: 'failure',
       settle: (pending: ReturnType<typeof deferred<SkillPack>>) =>
-        pending.reject(new SkillPacksApiError('rejected', 400))
-    }
+        pending.reject(new SkillPacksApiError('rejected', 400)),
+    },
   ])(
     'ignores a $settlement from a superseded catalog even after returning to the original workspace',
     async ({ settle }) => {
@@ -491,6 +438,6 @@ describe('useSkillPackForm', () => {
       expect(onSaved).not.toHaveBeenCalled()
       expect(onFailed).not.toHaveBeenCalled()
       expect(store.packs).toEqual([])
-    }
+    },
   )
 })

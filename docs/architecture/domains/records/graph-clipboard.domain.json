@@ -16,6 +16,7 @@
     "src/core/graph/clipboard/clipboardStorage.ts",
     "src/core/graph/clipboard/vintageClipboard.ts",
     "src/core/graph/clipboard/workflowToClipboardItems.ts",
+    "src/core/graph/clipboard/subgraphDefinitionCopy.ts",
     "src/renderer/core/clipboard/useGraphClipboard.ts",
     "src/renderer/core/clipboard/clipboardTarget.ts",
     "src/renderer/core/clipboard/mediaClipboard.ts"
@@ -53,9 +54,7 @@
       ]
     }
   ],
-  "adrs": [
-    "docs/adr/GRAPH-CLIPBOARD-0059-storage-independent-graph-transfer.md"
-  ],
+  "adrs": ["docs/adr/GRAPH-CLIPBOARD-storage-independent-graph-transfer.md"],
   "compatibilityPromises": [
     "Extension-facing canvas clipboard methods retain their return values, lifecycle hooks, layout commands, and insertion behavior.",
     "Clipboard keys and modern and legacy payload formats remain compatible with earlier frontend versions.",

@@ -1,17 +1,18 @@
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+
+import { useToast } from '@/components/ui/toast/toastStore'
 import { getComfyPlatformBaseUrl } from '@/config/comfyApi'
+import { t } from '@/i18n'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
+import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import PersonalWalletCreditsDialog from '@/platform/billing/components/PersonalWalletCreditsDialog.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import type { AccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { setOutOfCreditsTopUpResume } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
-import { t } from '@/i18n'
-import { partnerNodeTokens } from '@/platform/auth/partnerNode/partnerNodeTokens'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
+import { setOutOfCreditsTopUpResume } from '@/platform/billing/subscription/composables/useTopUpUrlLoader'
+import type { AccountPrecondition } from '@/platform/workflowErrors/errorCatalog/accountPreconditionRouting'
 import type { PersonalWalletCredential } from '@/platform/workflowErrors/errorCatalog/runtimeErrorMatcher'
 import { useWorkspaceCreditsSource } from '@/platform/workspace/ports/workspaceCreditsSource'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
 
 const PERSONAL_WALLET_DIALOG_KEY = 'personal-wallet-credits'
@@ -30,11 +31,11 @@ function subscriptionDialogOptions(context: AccountPreconditionContext) {
   return {
     reason: context.source ?? 'subscription_required',
     ...(context.creditsLocked !== undefined && {
-      creditsLocked: context.creditsLocked
+      creditsLocked: context.creditsLocked,
     }),
     ...(context.refusalType && { refusalType: context.refusalType }),
     ...(context.runRefused && { runRefused: true }),
-    ...(context.googleSignInRequired && { googleSignInRequired: true })
+    ...(context.googleSignInRequired && { googleSignInRequired: true }),
   }
 }
 
@@ -62,19 +63,19 @@ export function useAccountPreconditionDialog() {
   }
 
   function showTopUpForExhaustedBalance(
-    context: AccountPreconditionContext
+    context: AccountPreconditionContext,
   ): void {
     const { fetchStatus, fetchBalance } = useBillingContext()
     void Promise.allSettled([fetchStatus(), fetchBalance()])
     void showTopUpCreditsDialog({
       isInsufficientCredits: true,
-      ...(context.source && { source: context.source })
+      ...(context.source && { source: context.source }),
     })
   }
 
   function showPersonalWalletDialog(
     credential: PersonalWalletCredential,
-    context: AccountPreconditionContext
+    context: AccountPreconditionContext,
   ): void {
     const creditsSource = useWorkspaceCreditsSource()
     closePersonalWalletDialog()
@@ -98,34 +99,34 @@ export function useAccountPreconditionDialog() {
           closePersonalWalletDialog()
           showTopUpForExhaustedBalance(context)
         },
-        onClose: closePersonalWalletDialog
+        onClose: closePersonalWalletDialog,
       },
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
   async function open(
     precondition: AccountPrecondition,
-    context: AccountPreconditionContext = {}
+    context: AccountPreconditionContext = {},
   ): Promise<boolean> {
     switch (precondition) {
       case 'sign_in':
         if (claimSignedInRetry()) {
           void partnerNodeTokens.revokeAll()
           useToast().info(t('apiNodesSignInDialog.sessionRefreshed'), {
-            duration: 6000
+            duration: 6000,
           })
           return true
         }
         void showApiNodesSignInDialog(
-          context.nodeType ? [context.nodeType] : []
+          context.nodeType ? [context.nodeType] : [],
         )
         return true
       case 'subscription':
         return showSubscriptionRequiredDialog(
-          subscriptionDialogOptions(context)
+          subscriptionDialogOptions(context),
         )
       case 'credits':
         showTopUpForExhaustedBalance(context)

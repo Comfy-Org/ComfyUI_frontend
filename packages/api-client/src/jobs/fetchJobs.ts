@@ -10,20 +10,20 @@ import type { JobId } from '@comfyorg/api-client/executionTypes'
 import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { validateComfyWorkflow } from '@comfyorg/graph-model/workflowSchema'
 
+import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import type {
   JobAssetsResult,
   JobDetail,
   JobListItem,
   JobOutputAsset,
   JobStatus,
-  RawJobListItem
+  RawJobListItem,
 } from './jobTypes'
-import { JobsAuthSuppressedError, jobsAuthBackoff } from './jobsAuthBackoff'
 import {
   zJobAssetsResponse,
   zJobDetail,
   zJobsListResponse,
-  zWorkflowContainer
+  zWorkflowContainer,
 } from './jobTypes'
 
 const AUTH_FAILURE_STATUSES = new Set([401, 403])
@@ -85,7 +85,7 @@ type JobsRequestOutcome =
 
 async function requestJobs(
   fetchApi: (url: string) => Promise<Response>,
-  url: string
+  url: string,
 ): Promise<JobsRequestOutcome> {
   if (jobsAuthBackoff.shouldSkip()) return { kind: 'suppressed' }
 
@@ -96,15 +96,15 @@ async function requestJobs(
       return {
         kind: 'failed',
         cause: new JobsApiError(
-          `Auth failure fetching jobs (${res.status}); backing off polling: ${await readErrorDetail(res)}`
-        )
+          `Auth failure fetching jobs (${res.status}); backing off polling: ${await readErrorDetail(res)}`,
+        ),
       }
     }
     jobsAuthBackoff.reset()
     if (!res.ok) {
       return {
         kind: 'failed',
-        cause: new JobsApiError(`Failed to fetch jobs: ${res.status}`)
+        cause: new JobsApiError(`Failed to fetch jobs: ${res.status}`),
       }
     }
     const data = zJobsListResponse.parse(await res.json())
@@ -115,8 +115,8 @@ async function requestJobs(
         total: data.pagination.total,
         offset: data.pagination.offset,
         limit: data.pagination.limit,
-        hasMore: data.pagination.has_more
-      }
+        hasMore: data.pagination.has_more,
+      },
     }
   } catch (cause) {
     jobsAuthBackoff.reset()
@@ -133,7 +133,7 @@ async function fetchJobsRaw(
   statuses: JobStatus[],
   maxItems: number = 200,
   offset: number = 0,
-  options?: FetchJobsOptions
+  options?: FetchJobsOptions,
 ): Promise<FetchJobsRawResult> {
   const statusParam = statuses.join(',')
   const cappedTotalParam = options?.cappedTotal ? '&capped_total=true' : ''
@@ -161,23 +161,23 @@ const QUEUE_PRIORITY_BASE = 1_000_000
  */
 function assignPriority(
   jobs: RawJobListItem[],
-  basePriority: number
+  basePriority: number,
 ): JobListItem[] {
   return jobs.map((job, index) => ({
     ...job,
-    priority: job.priority ?? basePriority - index
+    priority: job.priority ?? basePriority - index,
   }))
 }
 
 /**
- * Fetches history (terminal state jobs: completed, failed, cancelled)
+ * Fetches history (terminal state jobs: completed, failed, canceled)
  * Assigns synthetic priority starting from total (lower than queue jobs).
  */
 export async function fetchHistory(
   fetchApi: (url: string) => Promise<Response>,
   maxItems: number = 200,
   offset: number = 0,
-  options?: FetchJobsOptions
+  options?: FetchJobsOptions,
 ): Promise<JobListItem[]> {
   const { jobs } = await fetchHistoryPage(fetchApi, maxItems, offset, options)
   return jobs
@@ -190,14 +190,14 @@ export async function fetchHistoryPage(
   fetchApi: (url: string) => Promise<Response>,
   maxItems: number = 200,
   offset: number = 0,
-  options?: FetchJobsOptions
+  options?: FetchJobsOptions,
 ): Promise<FetchHistoryPageResult> {
   const result = await fetchJobsRaw(
     fetchApi,
     ['completed', 'failed', 'cancelled'],
     maxItems,
     offset,
-    options
+    options,
   )
 
   return {
@@ -205,7 +205,7 @@ export async function fetchHistoryPage(
     total: result.total,
     offset: result.offset,
     limit: result.limit,
-    hasMore: result.hasMore
+    hasMore: result.hasMore,
   }
 }
 
@@ -215,14 +215,14 @@ export async function fetchHistoryPage(
  */
 export async function fetchQueue(
   fetchApi: (url: string) => Promise<Response>,
-  options?: FetchJobsOptions
+  options?: FetchJobsOptions,
 ): Promise<{ Running: JobListItem[]; Pending: JobListItem[] }> {
   const { jobs } = await fetchJobsRaw(
     fetchApi,
     ['in_progress', 'pending'],
     200,
     0,
-    options
+    options,
   )
 
   const running = jobs.filter((j) => j.status === 'in_progress')
@@ -234,17 +234,17 @@ export async function fetchQueue(
     Running: assignPriority(running, QUEUE_PRIORITY_BASE + running.length),
     Pending: assignPriority(
       pending,
-      QUEUE_PRIORITY_BASE + running.length + pending.length
-    )
+      QUEUE_PRIORITY_BASE + running.length + pending.length,
+    ),
   }
 }
 
 /** Fetches jobs held by a hard budget cap; rejects when the read fails. */
 export async function fetchHeldJobs(
-  fetchApi: (url: string) => Promise<Response>
+  fetchApi: (url: string) => Promise<Response>,
 ): Promise<JobListItem[]> {
   const { jobs } = await fetchJobsRaw(fetchApi, ['held_budget'], 200, 0, {
-    throwOnError: true
+    throwOnError: true,
   })
   return assignPriority(jobs, QUEUE_PRIORITY_BASE)
 }
@@ -255,11 +255,11 @@ export async function fetchHeldJobs(
 export async function fetchJobDetail(
   fetchApi: (url: string, init?: RequestInit) => Promise<Response>,
   jobId: JobId,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<JobDetail | undefined> {
   try {
     const res = await fetchApi(`/jobs/${encodeURIComponent(jobId)}`, {
-      signal
+      signal,
     })
 
     if (!res.ok) {
@@ -292,7 +292,7 @@ const JOB_ASSETS_MAX_PAGES = 20
  */
 export async function fetchJobAssets(
   fetchApi: (url: string) => Promise<Response>,
-  jobId: JobId
+  jobId: JobId,
 ): Promise<JobAssetsResult> {
   const assets: JobOutputAsset[] = []
   let offset = 0
@@ -303,7 +303,7 @@ export async function fetchJobAssets(
       const res = await fetchApi(url)
       if (!res.ok) {
         console.warn(
-          `[Jobs API] Failed to fetch assets for job ${jobId}: ${res.status}`
+          `[Jobs API] Failed to fetch assets for job ${jobId}: ${res.status}`,
         )
         return { assets, complete: false }
       }
@@ -316,7 +316,7 @@ export async function fetchJobAssets(
 
       if (data.assets.length === 0) {
         console.warn(
-          `[Jobs API] Job ${jobId} assets page reported has_more with an empty page; stopping pagination`
+          `[Jobs API] Job ${jobId} assets page reported has_more with an empty page; stopping pagination`,
         )
         return { assets, complete: false }
       }
@@ -329,13 +329,13 @@ export async function fetchJobAssets(
   }
 
   console.warn(
-    `[Jobs API] Job ${jobId} assets pagination hit the ${JOB_ASSETS_MAX_PAGES}-page cap; returning a truncated list`
+    `[Jobs API] Job ${jobId} assets pagination hit the ${JOB_ASSETS_MAX_PAGES}-page cap; returning a truncated list`,
   )
   return { assets, complete: false }
 }
 
 export async function extractWorkflow(
-  job: JobDetail | undefined
+  job: JobDetail | undefined,
 ): Promise<ComfyWorkflowJSON | undefined> {
   const parsed = zWorkflowContainer.safeParse(job?.workflow)
   if (!parsed.success) return undefined

@@ -1,20 +1,21 @@
-import { t } from '@/i18n'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
 import { api } from '@/scripts/api'
 import { useApp } from '@/scripts/appInstance'
 import { uploadTempFile } from '@/services/uploadTempFile'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 class Load3dUtils {
   static async uploadTempImage(
     imageData: string,
     prefix: string,
-    fileType: string = 'png'
+    fileType: string = 'png',
   ) {
     const blob = await fetch(imageData).then((r) => r.blob())
     const name = `${prefix}_${Date.now()}.${fileType}`
     const file = new File([blob], name, {
-      type: fileType === 'mp4' ? 'video/mp4' : 'image/png'
+      type: fileType === 'mp4' ? 'video/mp4' : 'image/png',
     })
 
     const upload = await uploadTempFile(file, 'threed')
@@ -32,12 +33,12 @@ class Load3dUtils {
     if (fileSizeMB > this.MAX_UPLOAD_SIZE_MB) {
       const message = t('toastMessages.fileTooLarge', {
         size: fileSizeMB.toFixed(1),
-        maxSize: this.MAX_UPLOAD_SIZE_MB
+        maxSize: this.MAX_UPLOAD_SIZE_MB,
       })
       console.warn(
         '[Load3D] uploadFile: file too large',
         fileSizeMB.toFixed(2),
-        'MB'
+        'MB',
       )
       useToast().warning(message)
       return undefined
@@ -51,7 +52,7 @@ class Load3dUtils {
 
       const resp = await api.fetchApi('/upload/image', {
         method: 'POST',
-        body
+        body,
       })
 
       if (resp.status === 200) {
@@ -66,16 +67,16 @@ class Load3dUtils {
       } else {
         useToast().warning(
           t('g.uploadFailed', {
-            reason: `${resp.status} - ${resp.statusText}`
-          })
+            reason: `${resp.status} - ${resp.statusText}`,
+          }),
         )
       }
     } catch (error) {
       console.error('[Load3D] uploadFile: exception', error)
       useToast().warning(
         t('g.uploadFailed', {
-          reason: getErrorMessage(error) ?? t('g.unknownError')
-        })
+          reason: getErrorMessage(error) ?? t('g.unknownError'),
+        }),
       )
     }
 
@@ -89,20 +90,20 @@ class Load3dUtils {
     }
     return [
       path.substring(0, folder_separator),
-      path.substring(folder_separator + 1)
+      path.substring(folder_separator + 1),
     ]
   }
 
   static getResourceURL(
     subfolder: string,
     filename: string,
-    type: string = 'input'
+    type: string = 'input',
   ): string {
     const params = [
       'filename=' + encodeURIComponent(filename),
       'type=' + type,
       'subfolder=' + subfolder,
-      useApp().getRandParam().substring(1)
+      useApp().getRandParam().substring(1),
     ].join('&')
 
     return `/view?${params}`
@@ -121,7 +122,7 @@ class Load3dUtils {
 
   static async uploadMultipleFiles(files: FileList, subfolder: string = '3d') {
     const uploadPromises = Array.from(files).map((file) =>
-      this.uploadFile(file, subfolder)
+      this.uploadFile(file, subfolder),
     )
 
     await Promise.all(uploadPromises)
@@ -130,7 +131,7 @@ class Load3dUtils {
   static mapSceneLightIntensityToHdri(
     sceneIntensity: number,
     sceneMin: number,
-    sceneMax: number
+    sceneMax: number,
   ): number {
     const span = sceneMax - sceneMin
     const t = span > 0 ? (sceneIntensity - sceneMin) / span : 0

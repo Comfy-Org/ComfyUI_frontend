@@ -1,8 +1,9 @@
-import { expect } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { expect } from '@playwright/test'
 
 function isClear(ops: readonly RecordedGraphOperation[]): boolean {
   return ops.some((op) => op.op === 'clear')
@@ -16,7 +17,7 @@ test.describe(
       test.use({ conversationCase: 'agent-rec-add-set-delete' })
 
       test('removes the requested node while preserving the workflow', async ({
-        agentConversation
+        agentConversation,
       }) => {
         test.setTimeout(90_000)
 
@@ -25,7 +26,7 @@ test.describe(
 
         await expect(agentConversation.vueNodes.nodes).toHaveCount(5)
         await expect(
-          agentConversation.vueNodes.getNodeLocator('2785690574723683')
+          agentConversation.vueNodes.getNodeLocator('2785690574723683'),
         ).toHaveCount(0)
         expect(await agentConversation.isRecoveryGraphUnchanged()).toBe(true)
       })
@@ -35,7 +36,7 @@ test.describe(
       test.use({ conversationCase: 'agent-rec-clear-workflow' })
 
       test('leaves the canvas empty after clearing the workflow', async ({
-        agentConversation
+        agentConversation,
       }) => {
         test.setTimeout(90_000)
         const added =
@@ -45,7 +46,7 @@ test.describe(
         await agentConversation.runTurns({
           beforeGraphOps: async (ops) => {
             if (isClear(ops)) await expect(added).toHaveCount(1)
-          }
+          },
         })
 
         await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
@@ -57,7 +58,7 @@ test.describe(
 
         test('Undo restores the nodes after the Agent clears the workflow', async ({
           agentConversation,
-          page
+          page,
         }) => {
           test.setTimeout(90_000)
           const nodeId = '3802035302970761'
@@ -74,11 +75,11 @@ test.describe(
                   op: 'set_widget',
                   node_id: Number(nodeId),
                   widget: 'text',
-                  value: prompt
-                }
+                  value: prompt,
+                },
               ])
               await expect(text).toHaveValue(prompt)
-            }
+            },
           })
 
           await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
@@ -93,7 +94,7 @@ test.describe(
           await agentConversation.waitForPendingFrames(
             nodeId,
             'text',
-            'next remote frame landed'
+            'next remote frame landed',
           )
           expect(agentConversation.hostNodeIds()).toEqual([nodeId])
           await expect(agentConversation.vueNodes.nodes).toHaveCount(1)
@@ -110,7 +111,7 @@ test.describe(
                 bounding: [0, 0, 420, 260],
                 color: '#3f789e',
                 font_size: 24,
-                flags: {}
+                flags: {},
               },
               {
                 id: 9,
@@ -118,20 +119,20 @@ test.describe(
                 bounding: [520, 0, 320, 220],
                 color: '#b58b2a',
                 font_size: 24,
-                flags: {}
-              }
-            ]
-          }
+                flags: {},
+              },
+            ],
+          },
         })
 
         test('removes the groups along with the nodes', async ({
           agentConversation,
-          page
+          page,
         }) => {
           test.setTimeout(90_000)
           const groupTitles = () =>
             page.evaluate(() =>
-              window.app!.graph.groups.map((group) => group.title).sort()
+              window.app!.graph.groups.map((group) => group.title).sort(),
             )
 
           await expect
@@ -142,9 +143,9 @@ test.describe(
               if (isClear(ops))
                 expect(await groupTitles()).toEqual([
                   'Output group',
-                  'Prompt group'
+                  'Prompt group',
                 ])
-            }
+            },
           })
 
           await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
@@ -155,7 +156,7 @@ test.describe(
       // PM-1500 / PM-1504: a clear that landed while the bound tab's graph id
       // was unresolvable used to be rejected and left stale nodes on screen.
       test('clears the canvas on the clear frame even when the workflow scope is dropped', async ({
-        agentConversation
+        agentConversation,
       }) => {
         test.setTimeout(90_000)
         let restoreScope: (() => Promise<void>) | undefined
@@ -169,10 +170,9 @@ test.describe(
               await expect(agentConversation.vueNodes.nodes).not.toHaveCount(0)
               restoreScope = await agentConversation.dropWorkflowScope()
             },
-            waitForGraphOpsDelivery: isClear
+            waitForGraphOpsDelivery: isClear,
           })
-          if (!restoreScope)
-            throw new Error('the clear frame never dropped workflow scope')
+          assert(restoreScope, 'the clear frame never dropped workflow scope')
 
           await expect(agentConversation.vueNodes.nodes).toHaveCount(0)
           expect(await agentConversation.isRecoveryGraphUnchanged()).toBe(true)
@@ -181,5 +181,5 @@ test.describe(
         }
       })
     })
-  }
+  },
 )

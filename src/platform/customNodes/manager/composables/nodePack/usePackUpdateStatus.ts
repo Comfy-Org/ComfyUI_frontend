@@ -1,12 +1,12 @@
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, toValue } from 'vue'
 
-import type { components } from '@/types/comfyRegistryTypes'
-import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
 import { getPackUpdateStatus } from '@/platform/customNodes/manager/composables/nodePack/packUpdateStatus'
+import { useComfyManagerStore } from '@/platform/customNodes/manager/stores/comfyManagerStore'
+import type { components } from '@/types/comfyRegistryTypes'
 
 export const usePackUpdateStatus = (
-  nodePackSource: MaybeRefOrGetter<components['schemas']['Node']>
+  nodePackSource: MaybeRefOrGetter<components['schemas']['Node']>,
 ) => {
   const managerStore = useComfyManagerStore()
 
@@ -14,12 +14,12 @@ export const usePackUpdateStatus = (
   const nodePack = computed(() => toValue(nodePackSource))
 
   const status = computed(() =>
-    getPackUpdateStatus(nodePack.value, managerStore)
+    getPackUpdateStatus(nodePack.value, managerStore),
   )
 
   const isInstalled = computed(() => status.value.isInstalled)
   const isEnabled = computed(() =>
-    managerStore.isPackEnabled(nodePack.value.id)
+    managerStore.isPackEnabled(nodePack.value.id),
   )
   const installedVersion = computed(() => status.value.installedVersion)
   const latestVersion = computed(() => status.value.latestVersion)
@@ -32,7 +32,7 @@ export const usePackUpdateStatus = (
    * pull the latest changes from the repository.
    */
   const canTryNightlyUpdate = computed(
-    () => isInstalled.value && isEnabled.value && isNightlyPack.value
+    () => isInstalled.value && isEnabled.value && isNightlyPack.value,
   )
 
   return {
@@ -40,6 +40,6 @@ export const usePackUpdateStatus = (
     isNightlyPack,
     canTryNightlyUpdate,
     installedVersion,
-    latestVersion
+    latestVersion,
   }
 }

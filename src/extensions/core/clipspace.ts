@@ -16,13 +16,13 @@ export class ClipspaceDialog extends ComfyDialog {
   static registerButton(
     name: string,
     contextPredicate: () => boolean,
-    callback: () => void
+    callback: () => void,
   ) {
     const item = $el('button', {
       type: 'button',
       textContent: name,
       contextPredicate: contextPredicate,
-      onclick: callback
+      onclick: callback,
     })
 
     ClipspaceDialog.items.push(item)
@@ -51,7 +51,7 @@ export class ClipspaceDialog extends ComfyDialog {
       const imgSettings = self.createImgSettings()
       const children = $el('div.comfy-modal-content', [
         ...(imgSettings ? [imgSettings] : []),
-        ...self.createButtons()
+        ...self.createButtons(),
       ])
 
       self.element.replaceChildren(children)
@@ -59,8 +59,8 @@ export class ClipspaceDialog extends ComfyDialog {
       if (self.element.children[0].children.length <= 1) {
         self.element.children[0].appendChild(
           $el('p', {}, [
-            'Unable to find the features to edit content of a format stored in the current Clipspace.'
-          ])
+            'Unable to find the features to edit content of a format stored in the current Clipspace.',
+          ]),
         )
       }
 
@@ -85,8 +85,8 @@ export class ClipspaceDialog extends ComfyDialog {
         textContent: 'Close',
         onclick: () => {
           this.close()
-        }
-      })
+        },
+      }),
     )
 
     return buttons
@@ -112,14 +112,14 @@ export class ClipspaceDialog extends ComfyDialog {
               ).selectedIndex
               ClipspaceDialog.invalidatePreview()
             }
-          }
+          },
         },
-        combo_items
+        combo_items,
       )
 
       const row1 = $el('tr', {}, [
         $el('td', {}, [$el('font', { color: 'white' }, ['Select Image'])]),
-        $el('td', {}, [combo1])
+        $el('td', {}, [combo1]),
       ])
 
       const combo2 = $el(
@@ -132,24 +132,24 @@ export class ClipspaceDialog extends ComfyDialog {
                 event.target as HTMLSelectElement
               ).value
             }
-          }
+          },
         },
         [
           $el('option', { value: 'selected' }, 'selected'),
-          $el('option', { value: 'all' }, 'all')
-        ]
+          $el('option', { value: 'all' }, 'all'),
+        ],
       )
       combo2.value = ComfyApp.clipspace['img_paste_mode']
 
       const row2 = $el('tr', {}, [
         $el('td', {}, [$el('font', { color: 'white' }, ['Paste Mode'])]),
-        $el('td', {}, [combo2])
+        $el('td', {}, [combo2]),
       ])
 
       const td = $el(
         'td',
         { align: 'center', width: '100px', height: '100px', colSpan: '2' },
-        [$el('img', { id: 'clipspace_preview', ondragstart: () => false }, [])]
+        [$el('img', { id: 'clipspace_preview', ondragstart: () => false }, [])],
       )
 
       const row3 = $el('tr', {}, [td])
@@ -186,5 +186,5 @@ export const clipspaceExtension: ComfyExtension = {
         ClipspaceDialog.instance.show()
       } else useApp().ui.dialog.show('Clipspace is Empty!')
     }
-  }
+  },
 }

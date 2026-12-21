@@ -6,20 +6,20 @@ import { useRegionGate } from './regionGate'
 
 const detection = vi.hoisted(() => ({
   outcome: Promise.resolve(false),
-  probes: 0
+  probes: 0,
 }))
 vi.mock(import('./regionProbe'), () => ({
   isInChina: () => {
     detection.probes += 1
     return detection.outcome
-  }
+  },
 }))
 
 const GateHost = defineComponent({
   setup() {
     const { status } = useRegionGate()
     return () => h('output', status.value)
-  }
+  },
 })
 
 const currentStatus = () => screen.getByRole('status').textContent
@@ -40,13 +40,13 @@ describe('useRegionGate', () => {
 
     expect(
       currentStatus(),
-      'detection bounds itself, so no deadline here may answer on its behalf'
+      'detection bounds itself, so no deadline here may answer on its behalf',
     ).toBe('pending')
   })
 
   it.for([
     ['blocked', true],
-    ['allowed', false]
+    ['allowed', false],
   ] as const)('resolves to %s', async ([expected, inChina]) => {
     detection.outcome = Promise.resolve(inChina)
     render(GateHost)
@@ -69,7 +69,7 @@ describe('useRegionGate', () => {
       setup() {
         const { status } = useRegionGate(enabled)
         return () => h('output', status.value)
-      }
+      },
     })
     render(Host)
     await waitFor(() => expect(detection.probes).toBe(1))
@@ -79,7 +79,7 @@ describe('useRegionGate', () => {
     await flushPromises()
     expect(
       currentStatus(),
-      'a stale blocked answer must not publish for a gate that is off'
+      'a stale blocked answer must not publish for a gate that is off',
     ).toBe('pending')
 
     detection.outcome = Promise.resolve(false)
@@ -112,14 +112,14 @@ describe('useRegionGate', () => {
       setup() {
         const { status } = useRegionGate(enabled)
         return () => h('output', status.value)
-      }
+      },
     })
     render(Host)
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(
       detection.probes,
-      'a page the host does not show must not reach the geo edge'
+      'a page the host does not show must not reach the geo edge',
     ).toBe(0)
     expect(currentStatus()).toBe('pending')
 

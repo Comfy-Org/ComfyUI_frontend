@@ -1,10 +1,10 @@
 import type {
   HasBoundingRect,
-  RectTuple
+  RectTuple,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 import { createBounds } from '@/lib/litegraph/src/measure'
-import { parseUrl } from '@comfyorg/shared-frontend-utils/urlSafety'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -92,7 +92,7 @@ function unquote(family: string): string {
 
 async function embedFontFace(
   rule: CSSFontFaceRule,
-  base: string
+  base: string,
 ): Promise<string> {
   let text = rule.cssText
   for (const [match, , url] of text.matchAll(/url\((["']?)([^"')]+)\1\)/g)) {
@@ -108,15 +108,15 @@ async function embeddedFontFaces(sheets: CSSStyleSheet[]): Promise<string> {
   const loadedFamilies = new Set(
     [...document.fonts]
       .filter(({ status }) => status === 'loaded')
-      .map(({ family }) => unquote(family))
+      .map(({ family }) => unquote(family)),
   )
   const faces = sheets.flatMap((sheet) =>
     [...flattenRules(readableRules(sheet))]
       .filter((rule) => rule instanceof CSSFontFaceRule)
       .filter((rule) =>
-        loadedFamilies.has(unquote(rule.style.getPropertyValue('font-family')))
+        loadedFamilies.has(unquote(rule.style.getPropertyValue('font-family'))),
       )
-      .map((rule) => embedFontFace(rule, sheet.href ?? document.baseURI))
+      .map((rule) => embedFontFace(rule, sheet.href ?? document.baseURI)),
   )
   return (await Promise.all(faces)).join('')
 }
@@ -145,7 +145,7 @@ function ancestorShells(inert: Document, element: Element) {
       shell.setAttribute(name, value)
     shell.setAttribute(
       'style',
-      `${ancestor.getAttribute('style') ?? ''};display:contents;visibility:visible;clip-path:none`
+      `${ancestor.getAttribute('style') ?? ''};display:contents;visibility:visible;clip-path:none`,
     )
     return shell
   })
@@ -176,7 +176,7 @@ function hideReplacedElements(clone: Element) {
   for (const element of elements)
     element.setAttribute(
       'style',
-      `${element.getAttribute('style') ?? ''};visibility:hidden`
+      `${element.getAttribute('style') ?? ''};visibility:hidden`,
     )
 }
 
@@ -198,9 +198,9 @@ async function loadSvgWithEmbeddedFonts(src: string): Promise<ImageLoad> {
 function paddedBounds(elements: readonly PositionedElement[], padding: number) {
   const bounds = createBounds(
     elements.map<HasBoundingRect>(({ x, y, width, height }) => ({
-      boundingRect: [x, y, width, height]
+      boundingRect: [x, y, width, height],
     })),
-    padding
+    padding,
   )
   if (!bounds) return undefined
   const [left, top, width, height] = bounds
@@ -213,7 +213,7 @@ function toSvgMarkup(
   content: Element,
   width: number,
   height: number,
-  pixelRatio: number
+  pixelRatio: number,
 ): string {
   const svg = inert.createElementNS(SVG_NS, 'svg')
   svg.setAttribute('width', String(width * pixelRatio))
@@ -233,7 +233,7 @@ export function createElementRasterizer() {
 
   async function rasterize(
     elements: readonly PositionedElement[],
-    { padding, pixelRatio }: RasterizeOptions
+    { padding, pixelRatio }: RasterizeOptions,
   ): Promise<RasterizedElement> {
     const bounds = paddedBounds(elements, padding)
     if (!bounds) return { ok: false }
@@ -257,7 +257,7 @@ export function createElementRasterizer() {
         hideReplacedElements(clone)
         clone.style.setProperty(
           'transform',
-          `translate(${x - left}px, ${y - top}px)`
+          `translate(${x - left}px, ${y - top}px)`,
         )
         shells.innermost.append(clone)
       }
@@ -265,7 +265,7 @@ export function createElementRasterizer() {
       const container = inert.createElementNS(XHTML_NS, 'div')
       container.setAttribute(
         'style',
-        `position:relative;width:${width}px;height:${height}px;overflow:hidden;`
+        `position:relative;width:${width}px;height:${height}px;overflow:hidden;`,
       )
       const style = inert.createElementNS(XHTML_NS, 'style')
       style.textContent = await styles
@@ -273,7 +273,7 @@ export function createElementRasterizer() {
 
       const markup = toSvgMarkup(inert, container, width, height, pixelRatio)
       const loaded = await loadSvgWithEmbeddedFonts(
-        `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`
+        `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`,
       )
       return loaded.ok
         ? { ...loaded, bounds: [left, top, width, height] }

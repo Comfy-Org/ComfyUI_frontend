@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { composerPromptForSubmission } from './composerPrompt'
 import {
   parseSkillReferenceText,
-  serializeSkillReference
+  serializeSkillReference,
 } from './skillReferenceText'
 import {
   parseWorkflowReferences,
-  serializeWorkflowReferences
+  serializeWorkflowReferences,
 } from './workflowReferenceText'
 
 describe('skill references in ordinary message content', () => {
@@ -15,18 +15,18 @@ describe('skill references in ordinary message content', () => {
     const skill = { name: 'portrait', description: 'Original description' }
     const content = serializeSkillReference(skill)
     expect(content).toBe(
-      '[Use the saved skill /portrait](skill://portrait?description=Original%20description)'
+      '[Use the saved skill /portrait](skill://portrait?description=Original%20description)',
     )
     expect(parseSkillReferenceText(content).skillReference).toEqual({
       ...skill,
       textOffset: 0,
-      workflowIndex: 0
+      workflowIndex: 0,
     })
   })
 
   it('restores a legacy link carrying an ID as the same name-only reference', () => {
     const snapshot = parseSkillReferenceText(
-      'Use [Use the saved skill /portrait](skill://portrait?description=Original%20description&id=876ba965-32ec-4fad-9a3f-913c2f43bb57) now'
+      'Use [Use the saved skill /portrait](skill://portrait?description=Original%20description&id=876ba965-32ec-4fad-9a3f-913c2f43bb57) now',
     )
     expect(snapshot).toEqual({
       text: 'Use  now',
@@ -35,22 +35,22 @@ describe('skill references in ordinary message content', () => {
         name: 'portrait',
         description: 'Original description',
         textOffset: 4,
-        workflowIndex: 0
-      }
+        workflowIndex: 0,
+      },
     })
   })
 
   it('escapes link syntax in descriptions and roundtrips any valid name and description', () => {
     const skill = {
       name: 'Portrait.v2_Custom-Style',
-      description: 'Use (defaults) [today] & 日本語\nKeep details 🖼️'
+      description: 'Use (defaults) [today] & 日本語\nKeep details 🖼️',
     }
     const content = `Before ${serializeSkillReference(skill)} after`
     expect(content).toContain('%28defaults%29')
     expect(parseSkillReferenceText(content)).toEqual({
       text: 'Before  after',
       workflowReferences: [],
-      skillReference: { ...skill, textOffset: 7, workflowIndex: 0 }
+      skillReference: { ...skill, textOffset: 7, workflowIndex: 0 },
     })
   })
 
@@ -59,34 +59,34 @@ describe('skill references in ordinary message content', () => {
       lone: 'high surrogate',
       description: 'Keep \uD83D details',
       encoded: 'Keep%20%EF%BF%BD%20details',
-      restored: 'Keep � details'
+      restored: 'Keep � details',
     },
     {
       lone: 'low surrogate',
       description: 'Keep \uDE00 details',
       encoded: 'Keep%20%EF%BF%BD%20details',
-      restored: 'Keep � details'
+      restored: 'Keep � details',
     },
     {
       lone: 'reversed surrogate pair',
       description: '\uDE00\uD83D🖼️',
       encoded: '%EF%BF%BD%EF%BF%BD%F0%9F%96%BC%EF%B8%8F',
-      restored: '��🖼️'
-    }
+      restored: '��🖼️',
+    },
   ])(
     'serializes a description with a $lone and roundtrips its well-formed form',
     ({ description, encoded, restored }) => {
       const content = serializeSkillReference({ name: 'portrait', description })
       expect(content).toBe(
-        `[Use the saved skill /portrait](skill://portrait?description=${encoded})`
+        `[Use the saved skill /portrait](skill://portrait?description=${encoded})`,
       )
       expect(parseSkillReferenceText(content).skillReference).toEqual({
         name: 'portrait',
         description: restored,
         textOffset: 0,
-        workflowIndex: 0
+        workflowIndex: 0,
       })
-    }
+    },
   )
 
   it.for([
@@ -100,15 +100,15 @@ describe('skill references in ordinary message content', () => {
     serializeSkillReference({ name: 'a'.repeat(65), description: 'Too long' }),
     serializeSkillReference({
       name: 'portrait',
-      description: '🖼'.repeat(1025)
+      description: '🖼'.repeat(1025),
     }),
     '[Use the saved skill /portrait](skill://portrait?description=Original&id=original-id&unavailable=1)',
     '[Use the saved skill /portrait](skill://portrait?description=Original&id=)',
-    '[Use the saved skill /portrait](skill://portrait?description=Original&id=a%20b)'
+    '[Use the saved skill /portrait](skill://portrait?description=Original&id=a%20b)',
   ])('keeps ordinary or malformed content readable: %s', (content) => {
     expect(parseSkillReferenceText(content)).toEqual({
       text: content,
-      workflowReferences: []
+      workflowReferences: [],
     })
   })
 
@@ -116,7 +116,7 @@ describe('skill references in ordinary message content', () => {
     const second =
       '[Use the saved skill /landscape](skill://landscape?description=More%20defaults)'
     const snapshot = parseSkillReferenceText(
-      `[Use the saved skill /portrait](skill://portrait?description=Defaults) then ${second}`
+      `[Use the saved skill /portrait](skill://portrait?description=Defaults) then ${second}`,
     )
     expect(snapshot.text).toBe(` then ${second}`)
     expect(snapshot.skillReference?.name).toBe('portrait')
@@ -132,38 +132,38 @@ describe('skill references in ordinary message content', () => {
           name: 'portrait',
           description: 'Defaults',
           scope: 'user/workspace',
-          textOffset: 4
+          textOffset: 4,
         },
-        { kind: 'workflow', id: 'b', name: 'B', textOffset: 4 }
-      ]
+        { kind: 'workflow', id: 'b', name: 'B', textOffset: 4 },
+      ],
     })
     const content = serializeWorkflowReferences(
       sent.text,
-      sent.workflowReferences
+      sent.workflowReferences,
     )
     expect(content).toBe(
-      'Use [A](workflow://a)[Use the saved skill /portrait](skill://portrait?description=Defaults)[B](workflow://b) today'
+      'Use [A](workflow://a)[Use the saved skill /portrait](skill://portrait?description=Defaults)[B](workflow://b) today',
     )
     const workflows = parseWorkflowReferences(content, [
       { id: 'a', name: 'A' },
-      { id: 'b', name: 'B' }
+      { id: 'b', name: 'B' },
     ])
     const restored = parseSkillReferenceText(
       workflows.text,
-      workflows.references
+      workflows.references,
     )
     expect(restored).toEqual({
       text: 'Use  today',
       workflowReferences: [
         { id: 'a', name: 'A', textOffset: 4 },
-        { id: 'b', name: 'B', textOffset: 4 }
+        { id: 'b', name: 'B', textOffset: 4 },
       ],
       skillReference: {
         name: 'portrait',
         description: 'Defaults',
         textOffset: 4,
-        workflowIndex: 1
-      }
+        workflowIndex: 1,
+      },
     })
   })
 })
