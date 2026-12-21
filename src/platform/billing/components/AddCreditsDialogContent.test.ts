@@ -1110,36 +1110,94 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
     return user
   }
 
-  it.for(['loading', 'failed'])(
-    'ignores the previous workspace hosted quote while the new quote is %s',
-    async (result) => {
-      servesHostedCheckout(true)
-      vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
-      const { user } = renderDialog({ atCheckout: true })
-      await screen.findByText('10,550 credits')
-      await user.click(
-        await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+  it('drops the previous workspace hosted quote once the new quote fails', async () => {
+    servesHostedCheckout(true)
+    vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = true
+    const { user } = renderDialog({ atCheckout: true })
+    await screen.findByText('10,550 credits')
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    const quote = deferred<null>()
+    hoisted.quoteTopup.mockReturnValue(quote.promise)
+    const release = switchWorkspaceInThisTab()
+    try {
+      await waitFor(() => expect(continueButton()).toBeDisabled())
+      quote.resolve(null)
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      await user.click(continueButton())
+      await waitFor(() =>
+        expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce(),
       )
-      hoisted.quoteTopup.mockImplementation(() =>
-        result === 'failed' ? Promise.resolve(null) : new Promise(() => {}),
+      expect(hoisted.openTopupPurchase).not.toHaveBeenCalled()
+      expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stage: 'started',
+          hosted_checkout_required: undefined,
+        }),
       )
-      const release = switchWorkspaceInThisTab()
-      try {
-        await waitFor(() => expect(hoisted.quoteTopup).toHaveBeenCalledTimes(2))
-        await user.click(continueButton())
-        await waitFor(() =>
-          expect(hoisted.createHostedCheckout).toHaveBeenCalledOnce(),
-        )
-        expect(hoisted.openTopupPurchase).not.toHaveBeenCalled()
-        expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
-          expect.objectContaining({
-            stage: 'started',
-            hosted_checkout_required: undefined,
-          }),
-        )
-      } finally {
-        await release()
-      }
+    } finally {
+      await release()
+    }
+  })
+
+  it.for([
+    {
+      name: 'unified billing on',
+      unified: true,
+      enrolls: false,
+      destination: TOPUP_PAGE,
+    },
+    {
+      name: 'unified billing off',
+      unified: false,
+      enrolls: false,
+      destination: CHECKOUT_URL,
+    },
+    {
+      name: 'unified billing off with auto top-up checked',
+      unified: false,
+      enrolls: true,
+      destination: TOPUP_PAGE,
+    },
+  ])(
+    'waits for the first quote to route and report checkout with $name',
+    async ({ unified, enrolls, destination }) => {
+      vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = unified
+      vi.mocked(useTelemetry()!.trackBillingEvent).mockClear()
+      const quote =
+        deferred<Awaited<ReturnType<TopupOperation['quoteTopup']>>>()
+      hoisted.quoteTopup.mockReturnValue(quote.promise)
+      const { user } = renderDialog({ atCheckout: enrolls })
+      await Promise.all(
+        screen
+          .queryAllByRole('checkbox', { name: /Turn on auto top-up/ })
+          .map((choice) => user.click(choice)),
+      )
+
+      await user.click(continueButton())
+      expect(continueButton()).toBeDisabled()
+      expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalled()
+
+      quote.resolve({
+        credits: 10_550,
+        paymentConfigured: true,
+        hostedCheckoutRequired: true,
+      })
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      await user.click(continueButton())
+
+      await waitFor(() =>
+        expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(
+          destination,
+        ),
+      )
+      expect(useTelemetry()!.trackBillingEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stage: 'started',
+          hosted_checkout_required: true,
+        }),
+      )
     },
   )
 
