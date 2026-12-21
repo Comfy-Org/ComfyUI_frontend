@@ -360,7 +360,7 @@ describe('release-version-bump stale PR closer', () => {
         head: { ref: 'feat/unrelated' },
         base: { ref: 'main' },
         user: { login: 'comfy-pr-bot' },
-        labels: [],
+        labels: [{ name: 'nightly-bump' }],
       },
     ]
 
