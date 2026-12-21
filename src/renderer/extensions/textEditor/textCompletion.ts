@@ -1,7 +1,7 @@
 import type {
   AugmentedWidget,
   TextSuggestion,
-  WidgetAugmentation
+  WidgetAugmentation,
 } from '@/platform/extensions/widgetAugmentation'
 
 type TextCompletion = Extract<WidgetAugmentation, { kind: 'text-completion' }>
@@ -16,7 +16,7 @@ function queryStart(before: string, delimiter: string): number {
 function completionQuery(before: string, delimiters: string): string {
   const start = Math.max(
     0,
-    ...Array.from(delimiters, (delimiter) => queryStart(before, delimiter))
+    ...Array.from(delimiters, (delimiter) => queryStart(before, delimiter)),
   )
   return before.slice(start).trimStart()
 }
@@ -41,15 +41,15 @@ export function textCompletions(
   {
     text,
     caret,
-    widget
-  }: { text: string; caret: number; widget: AugmentedWidget }
+    widget,
+  }: { text: string; caret: number; widget: AugmentedWidget },
 ): { ok: true; value: TextareaCompletion[] } | { ok: false; cause: TypeError } {
   const { delimiters = ',;\n', minQueryLength = 2 } = completion
   const query = completionQuery(text.slice(0, caret), delimiters)
   if (Array.from(query).length < minQueryLength) return { ok: true, value: [] }
   const result: unknown = completion.suggest(query, {
     widget,
-    textAfter: text.slice(caret)
+    textAfter: text.slice(caret),
   })
   if (!Array.isArray(result))
     return invalid('Widget completion must return an array')
@@ -57,7 +57,7 @@ export function textCompletions(
   const valid = suggestions.filter((suggestion) => suggestion !== undefined)
   if (valid.length !== suggestions.length)
     return invalid(
-      'Widget completion must return strings or { label, insert } items'
+      'Widget completion must return strings or { label, insert } items',
     )
   const from = caret - query.length
   return {
@@ -65,6 +65,6 @@ export function textCompletions(
     value: valid
       .filter(({ label, insert }) => label !== '' && insert !== '')
       .slice(0, 8)
-      .map((suggestion) => ({ ...suggestion, from }))
+      .map((suggestion) => ({ ...suggestion, from })),
   }
 }
