@@ -65,7 +65,8 @@ function withoutQuotedText(command: string): string {
 
 function runsUnlistedCode(step: WorkflowStep): boolean {
   if (step.uses !== undefined) return !CREDENTIALED_ACTION.test(step.uses)
-  return shellCommands(step.run ?? '').some(
+  if (step.run === undefined) return true
+  return shellCommands(step.run).some(
     (command) =>
       SHELL_CONTROL.test(withoutQuotedText(command)) ||
       !CREDENTIALED_COMMANDS.has(command.split(/\s+/)[0]),
@@ -107,11 +108,21 @@ function pushJobSteps({ path, job }: PushJob) {
   return { checkout, push }
 }
 
+const ISOLATED_GIT_ENV = {
+  GIT_CONFIG_GLOBAL: '/dev/null',
+  GIT_CONFIG_SYSTEM: '/dev/null',
+}
+
 function git(cwd: string, ...args: string[]): string {
   return execFileSync(
     'git',
     ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
-    { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+    {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, ...ISOLATED_GIT_ENV },
+    },
   ).trim()
 }
 
@@ -173,6 +184,7 @@ function runPushStep(
     env: {
       PATH: process.env.PATH,
       HOME: root,
+      ...ISOLATED_GIT_ENV,
       RUNNER_TEMP: temp,
       TARGET_BRANCH: 'feature',
       BASE_SHA: base,
@@ -272,6 +284,14 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
     'pnpm lint:fix',
   ])('treats `%s` as running unlisted code', (run) => {
     expect(runsUnlistedCode({ run })).toBe(true)
+  })
+
+  it('treats a step it cannot read, such as a parallel block, as running unlisted code', () => {
+    expect(
+      runsUnlistedCode(
+        workflowStepSchema.parse({ parallel: [{ run: 'pnpm lint:fix' }] }),
+      ),
+    ).toBe(true)
   })
 
   it('generates locales on the commit the push job leases', () => {
