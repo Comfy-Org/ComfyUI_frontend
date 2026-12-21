@@ -458,7 +458,10 @@ export function registerAgentPanelExtension(): void {
             reportError(error, {
               surface: 'agent',
               errorType: 'agent_consent_setting_load_failure',
-              ...agentConsentFailureReport(error),
+              ...agentConsentFailureReport(
+                error,
+                'agent_consent_setting_load_failure',
+              ),
             })
           })
       }

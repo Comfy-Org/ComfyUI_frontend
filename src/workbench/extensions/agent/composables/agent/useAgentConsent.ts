@@ -1,6 +1,5 @@
 import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 import type {
   AgentConsentDecision,
   AgentConsentOfferExit,
@@ -14,7 +13,6 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { useDialogStore } from '@/stores/dialogStore'
@@ -71,19 +69,6 @@ const CARD_ERROR_TYPE = {
   load: 'agent_consent_setting_load_failure',
   signIn: 'agent_consent_sign_in_failure',
 } as const satisfies Record<ConsentCardError, string>
-
-function consentFailureReport(
-  error: unknown,
-): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
-  const report = agentConsentFailureReport(error)
-  return error instanceof SessionRevokedError
-    ? {
-        ...report,
-        level: 'warning',
-        tags: { ...report.tags, failure_code: error.code },
-      }
-    : report
-}
 
 export function useAgentConsent() {
   const dialogStore = useDialogStore()
@@ -163,7 +148,7 @@ export function useAgentConsent() {
         reportError(error, {
           surface: 'agent',
           errorType: CARD_ERROR_TYPE[kind],
-          ...consentFailureReport(error),
+          ...agentConsentFailureReport(error, CARD_ERROR_TYPE[kind]),
         })
         dialogStore.updateDialog({
           key: CONSENT_DIALOG_KEY,
@@ -315,7 +300,10 @@ export function useAgentConsent() {
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_consent_setting_write_failure',
-        ...consentFailureReport(error),
+        ...agentConsentFailureReport(
+          error,
+          'agent_consent_setting_write_failure',
+        ),
       })
       toast.error(t('g.error'), {
         description: t('agent.consent.saveError'),
@@ -354,7 +342,10 @@ export function useAgentConsent() {
           reportError(error, {
             surface: 'agent',
             errorType: 'agent_consent_sign_in_failure',
-            ...consentFailureReport(error),
+            ...agentConsentFailureReport(
+              error,
+              'agent_consent_sign_in_failure',
+            ),
           })
           cardError = 'signIn'
           continue
@@ -434,7 +425,10 @@ export function useAgentConsent() {
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_consent_setting_load_failure',
-        ...consentFailureReport(error),
+        ...agentConsentFailureReport(
+          error,
+          'agent_consent_setting_load_failure',
+        ),
       })
       if (!reading || !decisionIdentity) {
         reportRequestExit('scope_probe_failed', trigger)

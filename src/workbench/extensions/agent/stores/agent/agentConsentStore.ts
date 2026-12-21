@@ -7,6 +7,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
 import { AGENT_CONSENT_SETTING_ID } from '@/platform/settings/constants/agent'
 import {
   getGlobalSetting,
@@ -48,25 +50,40 @@ export function agentConsentErrorTags(
  */
 const workspaceScopeFailures = new WeakSet<object>()
 
-/** How a failed consent load or write is reported: a workspace setup failure is one grouped warning; a failed consent request keeps its error level. */
+/** Workspace setup or sign-in failures the account recovers from; anything else (a 5xx, a bug) keeps error level. */
+function isRecoverableScopeFailure(error: object): error is Error {
+  return (
+    error instanceof AuthStoreError ||
+    error instanceof SessionRevokedError ||
+    error instanceof AgentConsentAuthenticationError
+  )
+}
+
+/**
+ * How a failed consent load or write is reported. A revoked session is a
+ * warning carrying its code. A recoverable failure while resolving the
+ * workspace scope, before any consent request was sent, is a warning grouped
+ * by a stable fingerprint, since its message is translated. Every other
+ * failure keeps error level and default grouping.
+ */
 export function agentConsentFailureReport(
   error: unknown,
+  errorType: string,
 ): Pick<ReportErrorOptions, 'level' | 'tags' | 'fingerprint'> {
-  const tags = agentConsentErrorTags(error)
-  if (
-    typeof error !== 'object' ||
-    error === null ||
-    !workspaceScopeFailures.has(error)
-  ) {
-    return { tags }
-  }
+  const rail = agentConsentErrorTags(error)
+  const revoked = error instanceof SessionRevokedError
+  const tags = revoked ? { ...rail, failure_code: error.code } : rail
+  const isScopeFailure =
+    typeof error === 'object' &&
+    error !== null &&
+    workspaceScopeFailures.has(error)
+  if (!isScopeFailure) return revoked ? { level: 'warning', tags } : { tags }
+  const scopeTags = { ...tags, consent_stage: 'workspace_scope' }
+  if (!isRecoverableScopeFailure(error)) return { tags: scopeTags }
   return {
     level: 'warning',
-    tags: { ...tags, consent_stage: 'workspace_scope' },
-    fingerprint: [
-      'agent-consent-workspace-scope',
-      error instanceof Error ? error.name : 'unknown',
-    ],
+    tags: scopeTags,
+    fingerprint: ['agent-consent-workspace-scope', errorType, error.name],
   }
 }
 

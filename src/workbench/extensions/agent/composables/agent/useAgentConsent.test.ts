@@ -14,7 +14,7 @@ import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { AuthStoreError, useAuthStore } from '@/platform/auth/stores/authStore'
 import type { ComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
@@ -660,11 +660,8 @@ describe('useAgentConsent', () => {
   })
 
   it('reports a request whose workspace setup failed as one grouped warning, not a consent read error', async () => {
-    class AuthStoreErrorStub extends Error {
-      override name = 'AuthStoreError'
-    }
     Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
-    const setupFailure = new AuthStoreErrorStub('使用者未驗證')
+    const setupFailure = new AuthStoreError('使用者未驗證')
     vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
       setupFailure,
     )
@@ -677,7 +674,11 @@ describe('useAgentConsent', () => {
       errorType: 'agent_consent_setting_load_failure',
       level: 'warning',
       tags: { consent_stage: 'workspace_scope' },
-      fingerprint: ['agent-consent-workspace-scope', 'AuthStoreError'],
+      fingerprint: [
+        'agent-consent-workspace-scope',
+        'agent_consent_setting_load_failure',
+        'AuthStoreError',
+      ],
     })
   })
 
@@ -696,7 +697,11 @@ describe('useAgentConsent', () => {
         consent_stage: 'workspace_scope',
         failure_code: 'SESSION_REVOKED',
       },
-      fingerprint: ['agent-consent-workspace-scope', revoked.name],
+      fingerprint: [
+        'agent-consent-workspace-scope',
+        'agent_consent_setting_load_failure',
+        revoked.name,
+      ],
     })
   })
 
