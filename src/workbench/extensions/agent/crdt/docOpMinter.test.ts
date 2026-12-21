@@ -398,6 +398,8 @@ describe('attachDocOpMinter', () => {
   let liveBoundGraph: LGraph | null
   let heldByUnboundTab: boolean
   let endedLinkIntents: DeferredLinkInput[]
+  let boundWorkflowIdValue: string | null
+  let droppedWorkflowEdits: string[]
   let boundDoc: ReturnType<NonNullable<DocOpMinterDeps['boundDoc']>>
 
   function registeredDynamicComboScenario() {
@@ -436,6 +438,8 @@ describe('attachDocOpMinter', () => {
     liveBoundGraph = null
     heldByUnboundTab = false
     endedLinkIntents = []
+    boundWorkflowIdValue = 'workflow-bound'
+    droppedWorkflowEdits = []
     boundDoc = null
     minter = attachDocOpMinter({
       isEnabled: () => enabled,
@@ -477,6 +481,9 @@ describe('attachDocOpMinter', () => {
       onWidgetWriteRefused: (nodeId, widgetName) =>
         refusals.push([nodeId, widgetName]),
       onDeferredLinkIntentEnded: (input) => endedLinkIntents.push(input),
+      boundWorkflowId: () => boundWorkflowIdValue,
+      onWorkflowEditsDropped: (workflowId) =>
+        droppedWorkflowEdits.push(workflowId),
     })
   })
 
@@ -2052,6 +2059,78 @@ describe('attachDocOpMinter', () => {
           errorType: 'agent_crdt_link_slot_workflow_changed',
         }),
       )
+    })
+
+    describe('when the bound root graph id changes under a deferred link edit', () => {
+      async function dropDeferredDisconnect(rebind: () => void): Promise<void> {
+        const { source, resize, doc, catalog, match } =
+          registeredDynamicComboScenario()
+        expect(
+          applyMinted(
+            doc,
+            [
+              {
+                op: 'set_widget',
+                node_id: resize.id,
+                widget: 'resize_type',
+                value: 'match size',
+              },
+            ],
+            catalog,
+          ),
+        ).toEqual(['applied'])
+        docInputNames = (nodeId) =>
+          readDocSlotNames(doc, String(nodeId), 'inputs')
+        docWidgetValue = (nodeId, widgetName) =>
+          readDocWidgetValue(doc, String(nodeId), widgetName)
+
+        source.connect(0, resize, match)
+        await afterFlush()
+        const grow = [...minted]
+        expect(grow).toHaveLength(1)
+        minted.length = 0
+
+        resize.disconnectInput(match)
+        await afterFlush()
+        expect(minted).toEqual([])
+
+        rebind()
+        expect(applyMinted(doc, grow, catalog)).toEqual(['applied'])
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+        expect(minted).toEqual([])
+      }
+
+      it('marks the same workflow unsynced when a reload re-keys its root graph', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+        })
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'true' }),
+          }),
+        )
+      })
+
+      it('marks the workflow it left unsynced when another workflow binds', async () => {
+        await dropDeferredDisconnect(() => {
+          rootGraphId = toRootGraphId(new LGraph().id)
+          boundWorkflowIdValue = 'workflow-other'
+        })
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+        expect(reportError).toHaveBeenCalledWith(
+          expect.any(Error),
+          expect.objectContaining({
+            errorType: 'agent_crdt_link_slot_workflow_changed',
+            tags: expect.objectContaining({ same_workflow: 'false' }),
+          }),
+        )
+      })
     })
 
     it('cancels an unsent dynamic-combo grow when disconnected in the same tick', async () => {
