@@ -274,6 +274,49 @@ describe('useAskAgentAboutJob', () => {
     expect(attached).toHaveLength(0)
   })
 
+  it('shows no error when the agent turns off while looking up a job with no workflow', async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open'),
+    })
+    getJobWorkflowMock.mockImplementation(async () => {
+      port.canAskAgent.value = false
+      return undefined
+    })
+
+    await useAskAgentAboutJob().ask(
+      fromPartial<TaskItemImpl>({ jobId: 'job-6', errorMessage: 'boom' }),
+      'Failed job',
+    )
+
+    expect(useWorkflowService().openWorkflow).not.toHaveBeenCalled()
+    expect(useDialogService().showErrorDialog).not.toHaveBeenCalled()
+    expect(attached).toHaveLength(0)
+  })
+
+  it('does not leave a half-opened job workflow behind when the new tab is opened', async () => {
+    const store = useWorkflowStore()
+    Object.assign(store, {
+      openWorkflows: [tab('workflows/open.json', 'wf-open')],
+      activeWorkflow: tab('workflows/open.json', 'wf-open'),
+    })
+    const temp = tab('workflows/Job job-7.json', 'wf-temp')
+    vi.mocked(store.createTemporary).mockReturnValue(temp)
+    getJobWorkflowMock.mockResolvedValue({ nodes: [] })
+    vi.mocked(useWorkflowService().openWorkflow).mockResolvedValue(true)
+
+    await useAskAgentAboutJob().ask(
+      fromPartial<TaskItemImpl>({ jobId: 'job-7', errorMessage: 'boom' }),
+      'Failed job',
+    )
+
+    expect(useWorkflowService().openWorkflow).toHaveBeenCalledWith(
+      temp,
+      expect.not.objectContaining({ isCurrent: expect.anything() }),
+    )
+  })
+
   it('leaves the person on their tab when they back out of consent', async () => {
     const store = useWorkflowStore()
     Object.assign(store, {
