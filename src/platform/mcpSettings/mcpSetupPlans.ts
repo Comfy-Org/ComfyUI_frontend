@@ -33,8 +33,7 @@ export interface McpSetupPlan {
   readonly steps: readonly string[]
   readonly link?: { readonly href: string; readonly labelKey: string }
   readonly noteKey?: string
-  readonly showFallback: boolean
-  readonly showAddress?: boolean
+  readonly address?: { readonly labelKey?: string }
 }
 
 interface LocalContext {
@@ -57,7 +56,7 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
         action: { kind: 'link', href: CLAUDE_CONNECTORS_URL, labelKey: label },
         blocks: [],
         steps: cloudSteps(id),
-        showFallback: true,
+        address: { labelKey: `${CLOUD}.${id}.fallback` },
       }
     case 'chatgpt':
       return {
@@ -68,7 +67,7 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
         },
         blocks: [],
         steps: cloudSteps(id),
-        showFallback: true,
+        address: { labelKey: `${CLOUD}.${id}.fallback` },
       }
     case 'cursor':
       return {
@@ -76,7 +75,6 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
         blocks: [],
         steps: cloudSteps(id),
         link: { href: COMFY_API_KEYS_URL, labelKey: `${LOCAL}.createKey` },
-        showFallback: false,
       }
     case 'claudeCode':
       return {
@@ -87,14 +85,12 @@ function cloudPlan(id: McpAssistantId): McpSetupPlan {
         },
         blocks: [{ code: CLAUDE_CODE_PLUGIN_COMMANDS }],
         steps: cloudSteps(id),
-        showFallback: false,
       }
     case 'other':
       return {
         blocks: [],
         steps: cloudSteps(id),
-        showFallback: false,
-        showAddress: true,
+        address: {},
       }
   }
 }
@@ -126,7 +122,6 @@ function claudeCodePlan(local: LocalContext, withCloud: boolean): McpSetupPlan {
       action: { kind: 'copy', text: shell, labelKey: `${LOCAL}.copyCommand` },
       blocks: [{ code: shell }],
       steps: [`${LOCAL}.terminalRun`],
-      showFallback: false,
     }
   }
   return {
@@ -139,7 +134,6 @@ function claudeCodePlan(local: LocalContext, withCloud: boolean): McpSetupPlan {
       `${LOCAL}.pluginRun`,
       `${CLOUD}.claudeCode.step3`,
     ],
-    showFallback: false,
   }
 }
 
@@ -160,7 +154,6 @@ export function getMcpSetupPlan(
             blocks: [],
             steps: [],
             noteKey: `${LOCAL}.chatgptNoLocal`,
-            showFallback: false,
           }
     case 'claude': {
       const { json } = localConfigs(local)
@@ -175,7 +168,6 @@ export function getMcpSetupPlan(
         link: withCloud
           ? { href: CLAUDE_CONNECTORS_URL, labelKey: `${LOCAL}.connectCloud` }
           : undefined,
-        showFallback: false,
       }
     }
     case 'claudeCode':
@@ -196,7 +188,6 @@ export function getMcpSetupPlan(
         link: withCloud
           ? { href: COMFY_API_KEYS_URL, labelKey: `${LOCAL}.createKey` }
           : undefined,
-        showFallback: false,
       }
     }
     case 'other': {
@@ -212,7 +203,6 @@ export function getMcpSetupPlan(
           `${LOCAL}.restart`,
           ...(withCloud ? [`${LOCAL}.signIn`] : []),
         ],
-        showFallback: false,
       }
     }
   }

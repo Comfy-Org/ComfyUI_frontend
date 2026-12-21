@@ -8065,8 +8065,6 @@
       "copy": "Copy",
       "chooseAssistant": "Choose your assistant",
       "addTo": "Add Comfy to {assistant}",
-      "fallback": "Didn't open? {copy} and add it in {assistant}'s settings.",
-      "copyAddressInline": "Copy the server address",
       "copyAddress": "Copy server address"
     },
     "assistants": {
@@ -8076,7 +8074,8 @@
         "step1": "Claude opens the Comfy connector.",
         "step2": "Click Connect.",
         "step3": "Sign in with your Comfy account. No API key needed.",
-        "askName": "Claude"
+        "askName": "Claude",
+        "fallback": "Not listed in your Claude yet? Customize > Connectors > Add custom connector, then paste:"
       },
       "chatgpt": {
         "name": "ChatGPT",
@@ -8084,7 +8083,8 @@
         "step1": "In Apps, add a new app.",
         "step2": "Paste the server address.",
         "step3": "Sign in with your Comfy account. No API key needed.",
-        "askName": "ChatGPT"
+        "askName": "ChatGPT",
+        "fallback": "Didn't open? Add a custom connector in ChatGPT's settings, then paste:"
       },
       "cursor": {
         "name": "Cursor",
@@ -8105,7 +8105,7 @@
       "other": {
         "name": "Other",
         "step1": "Open your assistant's connector or MCP settings.",
-        "step2": "Add a server and paste the address.",
+        "step2": "Add a server and paste the address below.",
         "step3": "Sign in with your Comfy account, or add a Comfy Cloud API key if your app asks.",
         "askName": "your assistant"
       }

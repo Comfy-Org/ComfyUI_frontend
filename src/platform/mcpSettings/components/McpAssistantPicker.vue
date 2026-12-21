@@ -116,25 +116,6 @@
           >{{ block.code }}</pre>
       </div>
 
-      <div
-        v-if="plan.showAddress"
-        class="flex min-w-0 items-center gap-2"
-        data-testid="mcp-cloud-address"
-      >
-        <code class="truncate font-mono text-xs text-muted-foreground">
-          {{ CLOUD_MCP_URL }}
-        </code>
-        <Button
-          variant="muted-textonly"
-          size="icon-sm"
-          :tooltip="$t('mcpSettings.cloud.copyAddress')"
-          :aria-label="$t('mcpSettings.cloud.copyAddress')"
-          @click="copy(CLOUD_MCP_URL)"
-        >
-          <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
-        </Button>
-      </div>
-
       <ol
         v-if="plan.steps.length"
         class="m-0 flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground"
@@ -165,28 +146,34 @@
         <i class="icon-[lucide--external-link]" aria-hidden="true" />
       </Button>
 
-      <i18n-t
-        v-if="plan.showFallback"
-        keypath="mcpSettings.cloud.fallback"
-        tag="p"
-        class="m-0 text-xs text-muted-foreground"
-        data-testid="mcp-fallback"
-      >
-        <template #copy>
+      <div v-if="plan.address" class="flex flex-col gap-2">
+        <p
+          v-if="plan.address.labelKey"
+          class="m-0 text-xs text-muted-foreground"
+        >
+          {{ $t(plan.address.labelKey) }}
+        </p>
+        <div
+          class="flex min-w-0 items-center gap-2 rounded-md border border-border/60 py-1 pr-1 pl-3"
+          data-testid="mcp-cloud-address"
+        >
+          <code
+            class="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
+          >
+            {{ CLOUD_MCP_URL }}
+          </code>
           <Button
-            variant="link"
-            size="unset"
-            class="text-xs font-normal text-foreground underline underline-offset-2"
-            data-testid="mcp-fallback-copy"
+            variant="muted-textonly"
+            size="icon-sm"
+            :tooltip="$t('mcpSettings.cloud.copyAddress')"
+            :aria-label="$t('mcpSettings.cloud.copyAddress')"
+            data-testid="mcp-copy-address"
             @click="copy(CLOUD_MCP_URL)"
           >
-            {{ $t('mcpSettings.cloud.copyAddressInline') }}
+            <i class="icon-[lucide--copy] size-3.5" aria-hidden="true" />
           </Button>
-        </template>
-        <template #assistant>{{
-          $t(`mcpSettings.assistants.${selectedId}.name`)
-        }}</template>
-      </i18n-t>
+        </div>
+      </div>
     </Card>
   </section>
 </template>
