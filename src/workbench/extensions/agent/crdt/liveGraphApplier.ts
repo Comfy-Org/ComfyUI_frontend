@@ -2870,16 +2870,6 @@ export class LiveGraphApplier {
     return names
   }
 
-  /**
-   * Pairs a host array that is longer than the live promoted inputs by the
-   * document's promoted names, when the array has one value per document name
-   * and every live promoted input is one of those names. The document's
-   * definition can promote an input the live definition lacks (the Agent
-   * converts a template's legacy proxy entry into a new input; the tab keeps
-   * its own definition), and that value has no live widget to land on. An
-   * extra name the live definition declares but does not promote still
-   * refuses, because that input should have shown a widget.
-   */
   private docNamedHostEntries(
     node: LGraphNode,
     widgets: readonly unknown[],
@@ -2982,8 +2972,6 @@ export class LiveGraphApplier {
     try {
       this.setPromotedWidgetValue(node, widget, value)
     } catch (error) {
-      // A document-name mapped array replaces a refusal the frame already
-      // counted, so a callback failure there keeps the frame for retry.
       if (countFailure) this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
         surface: 'agent',

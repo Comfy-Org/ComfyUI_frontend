@@ -50,11 +50,6 @@ function buildHost() {
   return { graph, host }
 }
 
-/**
- * The document's copy of the definition promotes one more input than the live
- * one, between the two the live node has, as when the Agent converted a
- * template's legacy proxy entry into a new input.
- */
 function mintHostDocWithExtraInput(host: SubgraphNode, docNames: string[]) {
   const definition = host.subgraph.asSerialisable()
   const template = definition.inputs?.[0]
