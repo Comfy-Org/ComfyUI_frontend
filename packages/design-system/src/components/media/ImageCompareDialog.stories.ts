@@ -6,15 +6,15 @@ import ImageCompareDialog from './ImageCompareDialog.vue'
 
 const upscaleAfter = new URL(
   './__fixtures__/compare/alhambra-after.webp',
-  import.meta.url
+  import.meta.url,
 ).href
 const upscaleBefore = new URL(
   './__fixtures__/compare/alhambra-before-quarter.webp',
-  import.meta.url
+  import.meta.url,
 ).href
 const kontextAfter = new URL(
   './__fixtures__/compare/alhambra-kontext-graded.webp',
-  import.meta.url
+  import.meta.url,
 ).href
 
 const meta = {
@@ -34,10 +34,10 @@ const meta = {
     closeLabel: 'Close',
     'onUpdate:open': fn(),
     'onUpdate:position': fn(),
-    onUnavailable: fn()
+    onUnavailable: fn(),
   },
   argTypes: {
-    align: { control: 'select', options: ['exact', 'cover'] }
+    align: { control: 'select', options: ['exact', 'cover'] },
   },
   render: (args) => ({
     components: { ImageCompareDialog },
@@ -45,8 +45,8 @@ const meta = {
       return { args, open: ref(args.open), position: ref(args.position) }
     },
     template:
-      '<ImageCompareDialog v-bind="args" v-model:open="open" v-model:position="position" />'
-  })
+      '<ImageCompareDialog v-bind="args" v-model:open="open" v-model:position="position" />',
+  }),
 } satisfies Meta<typeof ImageCompareDialog>
 
 export default meta
@@ -58,15 +58,15 @@ export const Default: Story = {
     docs: {
       description: {
         story:
-          'After is a real photo (CC0, Alhambra) at native resolution; Before is the same photo downscaled 4×, a stand-in for the low-resolution input an upscale starts from.'
-      }
-    }
+          'After is a real photo (CC0, Alhambra) at native resolution; Before is the same photo downscaled 4×, a stand-in for the low-resolution input an upscale starts from.',
+      },
+    },
   },
   args: {
     afterUrl: upscaleAfter,
     beforeUrl: upscaleBefore,
-    afterAlt: 'Upscaled Alhambra courtyard'
-  }
+    afterAlt: 'Upscaled Alhambra courtyard',
+  },
 }
 
 export const KontextCover: Story = {
@@ -75,14 +75,14 @@ export const KontextCover: Story = {
     docs: {
       description: {
         story:
-          'Before is the full photo; After is its centre square, colour-graded, standing in for a Kontext edit that centre-crops. Before is drawn with centred object-fit: cover so the two line up.'
-      }
-    }
+          'Before is the full photo; After is its centre square, colour-graded, standing in for a Kontext edit that centre-crops. Before is drawn with centred object-fit: cover so the two line up.',
+      },
+    },
   },
   args: {
     afterUrl: kontextAfter,
     beforeUrl: upscaleAfter,
     align: 'cover',
-    afterAlt: 'Color-graded Alhambra courtyard'
-  }
+    afterAlt: 'Color-graded Alhambra courtyard',
+  },
 }

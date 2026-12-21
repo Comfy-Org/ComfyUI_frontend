@@ -1,8 +1,7 @@
+import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 import { expect } from '@playwright/test'
 
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
-import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
 
 test.describe(
   'Agent composer placeholder reset (PM-1331)',
@@ -22,19 +21,19 @@ test.describe(
 
     test('restores the placeholder after removing the only node reference from an empty composer', async ({
       agentPanel,
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.nodeOps.clearGraph()
       const node = await comfyPage.nodeOps.addNode('KSampler', undefined, {
         x: 400,
-        y: 300
+        y: 300,
       })
       await comfyPage.nextFrame()
 
       await agentPanel.open()
       const panel = agentPanel.root
       const placeholder = panel.getByText(enMessages.agent.placeholder, {
-        exact: true
+        exact: true,
       })
       await expect(placeholder).toBeVisible()
 
@@ -45,21 +44,21 @@ test.describe(
         .getByRole('menuitem', { name: enMessages.agent.nodes })
         .click()
       await expect(
-        comfyPage.page.getByTestId('node-selection-mode-banner')
+        comfyPage.page.getByTestId('node-selection-mode-banner'),
       ).toBeVisible()
       await comfyPage.canvasOps.waitForViewToSettle()
 
       const [{ x, y }, { width, height }] = await Promise.all([
         node.getPosition(),
-        node.getSize()
+        node.getSize(),
       ])
       await comfyPage.canvasOps.mouseClickAt({
         x: x + width / 2,
-        y: y + height / 2
+        y: y + height / 2,
       })
 
       const removeButton = panel.getByRole('button', {
-        name: `Remove KSampler #${node.id} reference`
+        name: `Remove KSampler #${node.id} reference`,
       })
       await expect(placeholder).toBeHidden()
 
@@ -72,11 +71,11 @@ test.describe(
         path: test
           .info()
           .outputPath(
-            'pm-1331-composer-placeholder-missing-after-chip-removal.png'
-          )
+            'pm-1331-composer-placeholder-missing-after-chip-removal.png',
+          ),
       })
 
       await expect(placeholder).toBeVisible()
     })
-  }
+  },
 )

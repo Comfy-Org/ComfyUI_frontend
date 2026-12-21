@@ -54,7 +54,7 @@
       :class="
         cn(
           'grid shrink-0 gap-1',
-          compact ? 'grid-cols-1' : 'grid-cols-[auto_1fr]'
+          compact ? 'grid-cols-1' : 'grid-cols-[auto_1fr]',
         )
       "
     >
@@ -72,7 +72,7 @@
               'flex-1 self-stretch px-2 text-xs',
               tool === PAINTER_TOOLS.BRUSH
                 ? 'rounded-sm bg-muted'
-                : 'text-muted-foreground hover:text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )
           "
           @click="tool = PAINTER_TOOLS.BRUSH"
@@ -87,7 +87,7 @@
               'flex-1 self-stretch px-2 text-xs',
               tool === PAINTER_TOOLS.ERASER
                 ? 'rounded-sm bg-muted'
-                : 'text-muted-foreground hover:text-foreground'
+                : 'text-muted-foreground hover:text-foreground',
             )
           "
           @click="tool = PAINTER_TOOLS.ERASER"
@@ -153,7 +153,7 @@
                 (e) => {
                   const val = Math.min(
                     100,
-                    Math.max(0, Number((e.target as HTMLInputElement).value))
+                    Math.max(0, Number((e.target as HTMLInputElement).value)),
                   )
                   brushOpacityPercent = val
                   ;(e.target as HTMLInputElement).value = String(val)
@@ -275,21 +275,21 @@
 </template>
 
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core'
-import { computed, useTemplateRef } from 'vue'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Slider from '@comfyorg/design-system/slider/Slider'
-import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
-import {
-  PAINTER_TOOLS,
-  usePainter
-} from '@/renderer/extensions/painter/composables/usePainter'
-import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { toHexFromFormat } from '@comfyorg/shared-frontend-utils/colorUtil'
 import { cn } from '@comfyorg/tailwind-utils'
+import { useElementSize } from '@vueuse/core'
+import { computed, useTemplateRef } from 'vue'
+
+import WidgetHistoryButtons from '@/components/widgetHistory/WidgetHistoryButtons.vue'
+import { widgetHistoryScope } from '@/composables/widgetHistoryScope'
+import {
+  PAINTER_TOOLS,
+  usePainter,
+} from '@/renderer/extensions/painter/composables/usePainter'
 
 const { nodeId, widgetId } = defineProps<{
   nodeId: NodeId
@@ -303,7 +303,7 @@ const cursorEl = useTemplateRef<HTMLElement>('cursorEl')
 const controlsEl = useTemplateRef<HTMLDivElement>('controlsEl')
 const { width: controlsWidth } = useElementSize(controlsEl)
 const compact = computed(
-  () => controlsWidth.value > 0 && controlsWidth.value < 350
+  () => controlsWidth.value > 0 && controlsWidth.value < 350,
 )
 
 const {
@@ -329,52 +329,52 @@ const {
   canUndo,
   canRedo,
   undo,
-  redo
+  redo,
 } = usePainter(nodeId, {
   widgetId: () => widgetId,
   canvasEl,
   cursorEl,
   modelValue,
-  historyScope: () => widgetHistoryScope(widgetId, nodeId)
+  historyScope: () => widgetHistoryScope(widgetId, nodeId),
 })
 
 const canvasContainerStyle = computed(() => ({
   aspectRatio: `${canvasWidth.value} / ${canvasHeight.value}`,
   backgroundColor: isImageInputConnected.value
     ? undefined
-    : backgroundColor.value
+    : backgroundColor.value,
 }))
 
 const cursorSizeStyle = computed(() => ({
   width: `${displayBrushSize.value}px`,
-  height: `${displayBrushSize.value}px`
+  height: `${displayBrushSize.value}px`,
 }))
 
 const brushOpacityPercent = computed({
   get: () => Math.round(brushOpacity.value * 100),
   set: (val: number) => {
     brushOpacity.value = val / 100
-  }
+  },
 })
 
 const brushHardnessPercent = computed({
   get: () => Math.round(brushHardness.value * 100),
   set: (val: number) => {
     brushHardness.value = val / 100
-  }
+  },
 })
 
 const brushColorDisplay = computed({
   get: () => toHexFromFormat(brushColor.value, 'hex'),
   set: (val: unknown) => {
     brushColor.value = toHexFromFormat(val, 'hex')
-  }
+  },
 })
 
 const backgroundColorDisplay = computed({
   get: () => toHexFromFormat(backgroundColor.value, 'hex'),
   set: (val: unknown) => {
     backgroundColor.value = toHexFromFormat(val, 'hex')
-  }
+  },
 })
 </script>

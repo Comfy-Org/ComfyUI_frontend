@@ -3,7 +3,7 @@
     :class="
       cn(
         'flex items-start justify-between gap-3 rounded-lg p-4 text-sm',
-        pageLayout ? 'bg-background' : 'bg-secondary'
+        pageLayout ? 'bg-background' : 'bg-secondary',
       )
     "
   >
@@ -25,10 +25,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-
 import type { SubscriptionPreview } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
 
 import CheckoutButton from '#/billing/checkout/CheckoutButton.vue'
 

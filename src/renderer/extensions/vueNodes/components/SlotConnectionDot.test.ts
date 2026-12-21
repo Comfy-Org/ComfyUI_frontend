@@ -1,29 +1,28 @@
-import { describe, expect, it } from 'vitest'
-
-import { render, screen } from '@testing-library/vue'
-
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { slotId } from '@comfyorg/graph-model/slotId'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it } from 'vitest'
+
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 import SlotConnectionDot from './SlotConnectionDot.vue'
 
 const defaultSlot: INodeSlot = {
   name: 'output',
   type: 'IMAGE',
-  boundingRect: [0, 0, 0, 0]
+  boundingRect: [0, 0, 0, 0],
 }
 
 function renderDot({
   slotData,
-  connected = false
+  connected = false,
 }: {
   slotData?: INodeSlot
   connected?: boolean
 }) {
   return render(SlotConnectionDot, {
-    props: { slotData, connected }
+    props: { slotData, connected },
   })
 }
 
@@ -48,18 +47,18 @@ describe('SlotConnectionDot', () => {
   it('identifies the visual dot as the measured slot element', () => {
     const slotKey = slotId(toNodeId('node-with-hyphen'), 'input', 2)
     render(SlotConnectionDot, {
-      props: { slotData: defaultSlot, slotKey }
+      props: { slotData: defaultSlot, slotKey },
     })
 
     expect(screen.getByTestId('slot-dot')).toHaveAttribute(
       'data-slot-key',
-      slotKey
+      slotKey,
     )
   })
 
   it.for([
     { name: 'ARROW', shape: RenderShape.ARROW, fillTestId: 'slot-arrow' },
-    { name: 'BOX', shape: RenderShape.BOX, fillTestId: 'slot-fill' }
+    { name: 'BOX', shape: RenderShape.BOX, fillTestId: 'slot-fill' },
   ])(
     'fills a multi-type $name with the slot color, as the canvas does',
     ({ shape, fillTestId }) => {
@@ -68,23 +67,23 @@ describe('SlotConnectionDot', () => {
           ...defaultSlot,
           type: 'IMAGE,MASK',
           shape,
-          color_on: '#f00'
+          color_on: '#f00',
         },
-        connected: true
+        connected: true,
       })
 
       expect(screen.getByTestId(fillTestId)).toHaveAttribute('fill', '#f00')
-    }
+    },
   )
 
   it('fills a "*" ARROW with the ink fallback color', () => {
     renderDot({
-      slotData: { ...defaultSlot, type: '*', shape: RenderShape.ARROW }
+      slotData: { ...defaultSlot, type: '*', shape: RenderShape.ARROW },
     })
 
     expect(screen.getByTestId('slot-arrow')).toHaveAttribute(
       'fill',
-      'var(--color-ink-100)'
+      'var(--color-ink-100)',
     )
   })
 
@@ -94,13 +93,13 @@ describe('SlotConnectionDot', () => {
         ...defaultSlot,
         type: 'IMAGE,MASK',
         shape: RenderShape.GRID,
-        color_on: '#f00'
+        color_on: '#f00',
       },
-      connected: true
+      connected: true,
     })
 
     expect(screen.getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#f00'
+      backgroundColor: '#f00',
     })
   })
 
@@ -109,7 +108,7 @@ describe('SlotConnectionDot', () => {
 
     expect(screen.getByTestId('slot-dot')).toHaveAttribute(
       'style',
-      expect.stringContaining('--color-datatype-IMAGE')
+      expect.stringContaining('--color-datatype-IMAGE'),
     )
   })
 
@@ -118,29 +117,29 @@ describe('SlotConnectionDot', () => {
       props: {
         slotData: { ...defaultSlot, color_on: '#f00' },
         connected: true,
-        hasError: true
-      }
+        hasError: true,
+      },
     })
 
     expect(screen.getByTestId('slot-dot')).toHaveAttribute(
       'style',
-      'background-color: var(--destructive);'
+      'background-color: var(--destructive);',
     )
   })
 
   it('keeps one slice per type for a multi-type dot, as the canvas does', () => {
     renderDot({
       slotData: { ...defaultSlot, type: 'IMAGE,MASK', color_on: '#f00' },
-      connected: true
+      connected: true,
     })
 
     expect(
       screen
         .getAllByTestId('slot-slice')
-        .map((slice) => slice.getAttribute('fill'))
+        .map((slice) => slice.getAttribute('fill')),
     ).toEqual([
       expect.stringContaining('--color-datatype-IMAGE'),
-      expect.stringContaining('--color-datatype-MASK')
+      expect.stringContaining('--color-datatype-MASK'),
     ])
   })
 })

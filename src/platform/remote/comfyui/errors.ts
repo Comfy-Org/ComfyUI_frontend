@@ -1,6 +1,5 @@
-import { isPlainObject } from 'es-toolkit'
-
 import type { ErrorResponse } from '@comfyorg/ingest-types'
+import { isPlainObject } from 'es-toolkit'
 
 /** Code reported when an error payload carries no machine-readable code. */
 export const UNKNOWN_ERROR_CODE = 'UNKNOWN_ERROR'
@@ -60,12 +59,12 @@ function usableText(body: string, fallbackMessage: string): string {
  */
 export function errorResponseFromBody(
   body: unknown,
-  fallbackMessage: string
+  fallbackMessage: string,
 ): ErrorResponse {
   if (typeof body === 'string') {
     return {
       code: UNKNOWN_ERROR_CODE,
-      message: usableText(body, fallbackMessage)
+      message: usableText(body, fallbackMessage),
     }
   }
   const record: Record<PropertyKey, unknown> = isPlainObject(body) ? body : {}
@@ -102,7 +101,7 @@ function parseJsonOrText(text: string): unknown {
  * `UNKNOWN_ERROR` code.
  */
 export async function parseErrorResponse(
-  response: Response
+  response: Response,
 ): Promise<ErrorResponse> {
   const fallbackMessage = response.statusText || `HTTP ${response.status}`
   const text = await response.text().catch((err: unknown) => {

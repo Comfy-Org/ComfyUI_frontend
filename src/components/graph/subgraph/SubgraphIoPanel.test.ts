@@ -1,28 +1,30 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import { RenderShape } from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { getActivePinia } from 'pinia'
 import { assert, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
-import { getActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import {
+  connectGetter,
+  getOutputLabels,
+  setOutputName,
+} from '@/core/graph/namedOutputs/namedOutputs'
 import type { Subgraph, SubgraphNode } from '@/lib/litegraph/src/litegraph'
 import {
   LGraphCanvas,
   LGraphNode,
-  LiteGraph
+  LiteGraph,
 } from '@/lib/litegraph/src/litegraph'
 import {
   createTestRootGraph,
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { reorderSubgraphInputs } from '@/lib/litegraph/src/subgraph/subgraphUtils'
-import {
-  connectGetter,
-  getOutputLabels,
-  setOutputName
-} from '@/core/graph/namedOutputs/namedOutputs'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { app } from '@/scripts/app'
 import { useDialogService } from '@/services/dialogService'
@@ -30,8 +32,6 @@ import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
 import { stubCanvasGetContext } from '@/utils/__tests__/canvasTestUtils'
 import { testI18n } from '@/utils/__tests__/testI18n'
 import { isSubgraph } from '@/utils/typeGuardUtil'
-import { RenderShape } from '@comfyorg/graph-model/globalEnums'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 
 import SubgraphIoPanel from './SubgraphIoPanel.vue'
 
@@ -48,46 +48,47 @@ const edits: {
     apply: (host) => {
       host.subgraph.addInput('third', 'STRING')
     },
-    expected: ['first', 'second', 'third']
+    expected: ['first', 'second', 'third'],
   },
   {
     name: 'removal',
     apply: (host) => {
       host.subgraph.removeInput(host.subgraph.inputs[0])
     },
-    expected: ['second']
+    expected: ['second'],
   },
   {
     name: 'rename',
     apply: (host) => {
       host.subgraph.renameInput(host.subgraph.inputs[0], 'Renamed')
     },
-    expected: ['Renamed', 'second']
+    expected: ['Renamed', 'second'],
   },
   {
     name: 'reorder',
     apply: (host) => {
       reorderSubgraphInputs(host.subgraph, [1, 0])
     },
-    expected: ['second', 'first']
-  }
+    expected: ['second', 'first'],
+  },
 ]
 
 async function renderInputNode(
   side: 'inputNode' | 'outputNode' = 'inputNode',
   inputs = ['first', 'second'],
-  widgetInputs: string[] = []
+  widgetInputs: string[] = [],
 ) {
   stubCanvasGetContext()
   const graph = createTestSubgraph({
     inputs: inputs.map((name) => ({ name, type: 'STRING' })),
     outputs: [
       { name: 'image', type: 'IMAGE' },
-      { name: 'mask', type: 'MASK' }
-    ]
+      { name: 'mask', type: 'MASK' },
+    ],
   })
   for (const name of widgetInputs) {
     const interior = new WidgetNode()
+    interior.title = `Interior ${name}`
     graph.add(interior)
     graph.inputs
       .find((input) => input.name === name)
@@ -106,7 +107,7 @@ class WidgetNode extends LGraphNode {
 
 async function mountPanel(
   graph: Subgraph,
-  side: 'inputNode' | 'outputNode' = 'inputNode'
+  side: 'inputNode' | 'outputNode' = 'inputNode',
 ) {
   const host = createTestSubgraphNode(graph)
   graph.rootGraph.add(host)
@@ -114,7 +115,7 @@ async function mountPanel(
   const store = useCanvasStore()
   store.canvas = new LGraphCanvas(document.createElement('canvas'), graph, {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   store.currentGraph = graph
   const Probe = defineComponent({
@@ -125,16 +126,16 @@ async function mountPanel(
         return h(TooltipProvider, null, {
           default: () =>
             isSubgraph(current) &&
-            h(SubgraphIoPanel, { key: current.id, ioNode: current[side] })
+            h(SubgraphIoPanel, { key: current.id, ioNode: current[side] }),
         })
       }
-    }
+    },
   })
   const pinia = getActivePinia()
   assert.exists(pinia)
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: defineComponent(() => () => null) }]
+    routes: [{ path: '/', component: defineComponent(() => () => null) }],
   })
   await router.push('/')
   await router.isReady()
@@ -149,18 +150,18 @@ describe('subgraph input node ports', () => {
     graph.inputNode.pinned = true
     const before = graph.inputNode.asSerialisable()
     const handle = screen.getByRole('button', {
-      name: 'Resize from bottom-right corner'
+      name: 'Resize from bottom-right corner',
     })
     vi.advanceTimersByTime(1)
 
     await user.pointer({
       keys: '[MouseLeft>]',
       target: handle,
-      coords: { x: 500, y: 500 }
+      coords: { x: 500, y: 500 },
     })
     await user.pointer({
       target: handle,
-      coords: { x: 620, y: 600 }
+      coords: { x: 620, y: 600 },
     })
     await user.pointer({ keys: '[/MouseLeft]', target: handle })
 
@@ -174,17 +175,17 @@ describe('subgraph input node ports', () => {
     const before = graph.inputNode.asSerialisable()
     const targetBefore = target.inputNode.asSerialisable()
     const handle = screen.getByRole('button', {
-      name: 'Resize from bottom-right corner'
+      name: 'Resize from bottom-right corner',
     })
     vi.advanceTimersByTime(1)
     await user.pointer({
       keys: '[MouseLeft>]',
       target: handle,
-      coords: { x: 500, y: 500 }
+      coords: { x: 500, y: 500 },
     })
     await user.pointer({
       target: handle,
-      coords: { x: 760, y: 700 }
+      coords: { x: 760, y: 700 },
     })
     const resized = graph.inputNode.asSerialisable()
     expect(resized.bounding).not.toEqual(before.bounding)
@@ -193,7 +194,7 @@ describe('subgraph input node ports', () => {
     await nextTick()
     await user.pointer({
       target: handle,
-      coords: { x: 900, y: 800 }
+      coords: { x: 900, y: 800 },
     })
     await user.pointer({ keys: '[/MouseLeft]', target: handle })
 
@@ -213,10 +214,10 @@ describe('subgraph input node ports', () => {
       expect(
         screen
           .getAllByTestId('subgraph-input-port')
-          .map((port) => port.getAttribute('aria-label'))
+          .map((port) => port.getAttribute('aria-label')),
       ).toEqual(expected)
       expect(screen.getByTestId('subgraph-add-input')).toBeVisible()
-    }
+    },
   )
 
   it.for([
@@ -224,14 +225,14 @@ describe('subgraph input node ports', () => {
       side: 'inputNode',
       portTestId: 'subgraph-input-port',
       hostNames: (host: SubgraphNode) => host.inputs.map(({ name }) => name),
-      expected: ['second', 'first']
+      expected: ['second', 'first'],
     },
     {
       side: 'outputNode',
       portTestId: 'subgraph-output-port',
       hostNames: (host: SubgraphNode) => host.outputs.map(({ name }) => name),
-      expected: ['mask', 'image']
-    }
+      expected: ['mask', 'image'],
+    },
   ] as const)(
     'moves a port and its instance slot with Alt+ArrowDown on the $side handle',
     async ({ side, portTestId, hostNames, expected }) => {
@@ -245,11 +246,11 @@ describe('subgraph input node ports', () => {
       expect(
         screen
           .getAllByTestId(portTestId)
-          .map((port) => port.getAttribute('aria-label'))
+          .map((port) => port.getAttribute('aria-label')),
       ).toEqual(expected)
       expect(hostNames(host)).toEqual(expected)
       expect(firstHandle).toHaveFocus()
-    }
+    },
   )
 
   it.for([
@@ -261,7 +262,7 @@ describe('subgraph input node ports', () => {
         subgraph.add(interior)
         const input = interior.addInput('value', 'STRING')
         subgraph.inputNode.slots[1].connect(input, interior)
-      }
+      },
     },
     {
       side: 'outputNode',
@@ -271,8 +272,8 @@ describe('subgraph input node ports', () => {
         subgraph.add(interior)
         const output = interior.addOutput('mask', 'MASK')
         subgraph.outputNode.slots[1].connect(output, interior)
-      }
-    }
+      },
+    },
   ] as const)(
     'paints the $side port dot with its connected and disconnected colors',
     async ({ side, portTestId, connect }) => {
@@ -284,15 +285,15 @@ describe('subgraph input node ports', () => {
       connect(graph)
       await nextTick()
       expect(portRow.getByTestId('slot-dot')).toHaveStyle({
-        backgroundColor: '#f00'
+        backgroundColor: '#f00',
       })
 
       port.disconnect()
       await nextTick()
       expect(portRow.getByTestId('slot-dot')).toHaveStyle({
-        backgroundColor: '#0f0'
+        backgroundColor: '#0f0',
       })
-    }
+    },
   )
 
   it('paints each port dot by its own slot when a pasted definition lists a widget input first', async () => {
@@ -301,8 +302,8 @@ describe('subgraph input node ports', () => {
     const source = createTestSubgraph({
       inputs: [
         { name: 'image', type: 'STRING' },
-        { name: 'seed', type: 'STRING' }
-      ]
+        { name: 'seed', type: 'STRING' },
+      ],
     })
     const interior = LiteGraph.createNode('test/WidgetNode')
     assert.exists(interior)
@@ -311,26 +312,27 @@ describe('subgraph input node ports', () => {
     const exported = structuredClone(source.asSerialisable())
     exported.id = crypto.randomUUID()
     exported.inputs = [...(exported.inputs ?? [])].reverse()
-    for (const link of exported.links ?? []) {
-      if ('origin_slot' in link) link.origin_slot = 0
-    }
+    const link = exported.links?.[0]
+    assert.exists(link)
+    assert('origin_slot' in link)
+    link.origin_slot = 0
 
     const pasted = createTestRootGraph().createSubgraph(exported)
-    for (const input of pasted.inputs)
-      Object.assign(input, { color_on: '#f00', color_off: '#0f0' })
+    Object.assign(pasted.inputs[0], { color_on: '#f00', color_off: '#0f0' })
+    Object.assign(pasted.inputs[1], { color_on: '#f00', color_off: '#0f0' })
     await mountPanel(pasted)
 
     expect(pasted.inputs.map(({ name }) => name)).toEqual(['seed', 'image'])
     const rows = screen.getAllByTestId('subgraph-input-port')
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
       'image',
-      'seed'
+      'seed',
     ])
     expect(within(rows[0]).getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#0f0'
+      backgroundColor: '#0f0',
     })
     expect(within(rows[1]).getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#f00'
+      backgroundColor: '#f00',
     })
   })
 
@@ -351,7 +353,7 @@ describe('subgraph input node ports', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByText('second')
+      target: screen.getByText('second'),
     })
     await user.click(screen.getByRole('menuitem', { name: 'Remove Slot' }))
 
@@ -367,18 +369,18 @@ describe('subgraph input node ports', () => {
     connectGetter(graph, input, { node: reader, slot: 0 }, 'prompt')
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
-      pointerEventsCheck: 0
+      pointerEventsCheck: 0,
     })
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByText('first')
+      target: screen.getByText('first'),
     })
     await user.click(screen.getByRole('menuitem', { name: 'Remove Name' }))
 
     expect([graph.inputs[0].linkIds, getOutputLabels(graph, input)]).toEqual([
       [],
-      []
+      [],
     ])
   })
 
@@ -392,27 +394,51 @@ describe('subgraph input node ports', () => {
     setOutputName(canvas, graph, { node: render, slot: 0 }, 'picture')
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
-      pointerEventsCheck: 0
+      pointerEventsCheck: 0,
     })
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByText('image')
+      target: screen.getByText('image'),
     })
     await user.hover(
-      screen.getByRole('menuitem', { name: 'Connect to Named Output' })
+      screen.getByRole('menuitem', { name: 'Connect to Named Output' }),
     )
     await user.click(
       await screen.findByRole('menuitem', {
-        name: `picture (Render #${render.id})`
-      })
+        name: `picture (Render #${render.id})`,
+      }),
     )
 
     const [linkId] = graph.outputs[0].linkIds
     expect([
       graph.getLink(linkId)?.origin_id,
-      useLinkPresentationStore().getPresentation(graphScopeOf(graph), linkId)
+      useLinkPresentationStore().getPresentation(graphScopeOf(graph), linkId),
     ]).toEqual([render.id, { hidden: true, label: 'picture' }])
+  })
+
+  it('keeps the original port entries above the link entries', async () => {
+    await renderInputNode('inputNode', ['first'], ['first'])
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('node-widget'),
+    })
+
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent.trim()),
+    ).toEqual([
+      'Disconnect Links',
+      'Rename Slot',
+      'Remove Slot',
+      'Go to Interior first #1',
+      'Hide Links',
+      'Name Output',
+      'Connect to Input',
+      'Make Setter',
+      'Remove Name',
+    ])
   })
 
   it('hides the links of the port whose widget is right-clicked', async () => {
@@ -421,15 +447,15 @@ describe('subgraph input node ports', () => {
 
     await user.pointer({
       keys: '[MouseRight]',
-      target: screen.getByTestId('node-widget')
+      target: screen.getByTestId('node-widget'),
     })
     await user.click(screen.getByRole('menuitem', { name: 'Hide Links' }))
 
     const store = useLinkPresentationStore()
     expect(
       graph.inputs[0].linkIds.map(
-        (linkId) => store.getPresentation(graphScopeOf(graph), linkId)?.hidden
-      )
+        (linkId) => store.getPresentation(graphScopeOf(graph), linkId)?.hidden,
+      ),
     ).toEqual([true])
   })
 
@@ -439,15 +465,15 @@ describe('subgraph input node ports', () => {
       widgetInputs: [],
       target: () => screen.getByText('first'),
       prompts: 1,
-      expected: ['renamed']
+      expected: ['renamed'],
     },
     {
       pressed: 'widget',
       widgetInputs: ['first'],
       target: () => screen.getByTestId('node-widget'),
       prompts: 0,
-      expected: ['first']
-    }
+      expected: ['first'],
+    },
   ])(
     'prompts $prompts time(s) to rename when the port $pressed is double-pressed',
     async ({ widgetInputs, target, prompts, expected }) => {
@@ -455,7 +481,7 @@ describe('subgraph input node ports', () => {
       const { graph } = await renderInputNode(
         'inputNode',
         ['first'],
-        widgetInputs
+        widgetInputs,
       )
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
@@ -464,9 +490,11 @@ describe('subgraph input node ports', () => {
 
       expect(useDialogService().prompt).toHaveBeenCalledTimes(prompts)
       await vi.waitFor(() =>
-        expect(graph.inputs.map((input) => input.displayName)).toEqual(expected)
+        expect(graph.inputs.map((input) => input.displayName)).toEqual(
+          expected,
+        ),
       )
-    }
+    },
   )
 
   it('leaves a Ctrl+Alt press after a click to break links instead of renaming', async () => {
@@ -494,7 +522,7 @@ describe('subgraph input node ports', () => {
       { target: label, coords: { x: 40, y: 0 } },
       { target: label, coords: { x: 0, y: 0 } },
       { keys: '[/MouseLeft]', target: label },
-      { keys: '[MouseLeft]', target: label, coords: { x: 0, y: 0 } }
+      { keys: '[MouseLeft]', target: label, coords: { x: 0, y: 0 } },
     ])
 
     expect(useDialogService().prompt).not.toHaveBeenCalled()
@@ -509,7 +537,7 @@ describe('subgraph input node ports', () => {
 
     await user.pointer([
       { keys: '[MouseLeft>]', target: firstHandle, coords: { y: 0 } },
-      { target: firstHandle, coords: { y: 30 } }
+      { target: firstHandle, coords: { y: 30 } },
     ])
     firstHandle.focus()
     await user.keyboard('{Alt>}{ArrowDown}{/Alt}')
@@ -527,7 +555,7 @@ describe('subgraph input node ports', () => {
 
     await user.pointer([
       { keys: '[MouseLeft>]', target: firstHandle, coords: { y: 0 } },
-      { target: firstHandle, coords: { y: 30 } }
+      { target: firstHandle, coords: { y: 30 } },
     ])
     reorderSubgraphInputs(host.subgraph, [1, 0])
     await nextTick()
@@ -545,7 +573,7 @@ describe('subgraph input node ports', () => {
 
     await user.pointer([
       { keys: '[MouseLeft>]', target: firstHandle, coords: { y: 0 } },
-      { target: firstHandle, coords: { y: 30 } }
+      { target: firstHandle, coords: { y: 30 } },
     ])
     useCanvasStore().isReadOnly = true
     await nextTick()
@@ -558,13 +586,13 @@ describe('subgraph input node ports', () => {
     await renderInputNode(
       'inputNode',
       ['image', 'seed', 'mask', 'steps'],
-      ['seed', 'steps']
+      ['seed', 'steps'],
     )
 
     expect(
       screen
         .getAllByTestId('subgraph-input-port')
-        .map((port) => port.getAttribute('aria-label'))
+        .map((port) => port.getAttribute('aria-label')),
     ).toEqual(['image', 'mask', 'seed', 'steps'])
   })
 
@@ -572,18 +600,18 @@ describe('subgraph input node ports', () => {
     {
       name: 'a widgetless input down into the widget inputs',
       handle: 'mask',
-      key: 'ArrowDown'
+      key: 'ArrowDown',
     },
     {
       name: 'a widget input up into the widgetless inputs',
       handle: 'seed',
-      key: 'ArrowUp'
-    }
+      key: 'ArrowUp',
+    },
   ])('does not move $name with Alt+arrow', async ({ handle, key }) => {
     const { graph } = await renderInputNode(
       'inputNode',
       ['image', 'seed', 'mask', 'steps'],
-      ['seed', 'steps']
+      ['seed', 'steps'],
     )
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
@@ -594,7 +622,7 @@ describe('subgraph input node ports', () => {
       'image',
       'mask',
       'seed',
-      'steps'
+      'steps',
     ])
   })
 
@@ -602,7 +630,7 @@ describe('subgraph input node ports', () => {
     const { graph } = await renderInputNode(
       'inputNode',
       ['image', 'seed', 'mask', 'steps'],
-      ['seed', 'steps']
+      ['seed', 'steps'],
     )
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
@@ -613,7 +641,7 @@ describe('subgraph input node ports', () => {
       'image',
       'mask',
       'steps',
-      'seed'
+      'seed',
     ])
   })
 
@@ -622,7 +650,7 @@ describe('subgraph input node ports', () => {
     const { graph } = await renderInputNode(
       'inputNode',
       ['first', 'second', 'seed'],
-      ['seed']
+      ['seed'],
     )
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     const handle = screen.getByRole('button', { name: 'Reorder first' })
@@ -631,13 +659,13 @@ describe('subgraph input node ports', () => {
     await user.pointer([
       { keys: '[MouseLeft>]', target: handle, coords: { y: 0 } },
       { target: handle, coords: { y: 100 } },
-      { keys: '[/MouseLeft]', target: handle, coords: { y: 100 } }
+      { keys: '[/MouseLeft]', target: handle, coords: { y: 100 } },
     ])
 
     expect(graph.inputs.map(({ name }) => name)).toEqual([
       'second',
       'first',
-      'seed'
+      'seed',
     ])
   })
 })

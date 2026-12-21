@@ -35,7 +35,7 @@ interface GtagFunction {
     command: 'get',
     targetId: string,
     fieldName: TField,
-    callback: (value: GtagGetFieldValueMap[TField]) => void
+    callback: (value: GtagGetFieldValueMap[TField]) => void,
   ): void
   (...args: unknown[]): void
 }

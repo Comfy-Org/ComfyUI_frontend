@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   explainCoreNodeCases,
   rankCoreNodeCases,
-  searchCoreNodes
+  searchCoreNodes,
 } from '@/platform/searchRanking/nodeRankingCases'
 
 describe('node search ranking for common queries over the core nodes', () => {
@@ -15,7 +15,7 @@ describe('node search ranking for common queries over the core nodes', () => {
     'prints the scores and reasons behind the top results of every case',
     () => {
       process.stdout.write(`\n${explainCoreNodeCases()}\n`)
-    }
+    },
   )
 
   it.for(['crop image', 'batch', 'resize image'])(
@@ -24,8 +24,8 @@ describe('node search ranking for common queries over the core nodes', () => {
       expect(
         searchCoreNodes()(query)
           .slice(0, 2)
-          .filter(({ display_name }) => display_name.includes('DEPRECATED'))
+          .filter(({ display_name }) => display_name.includes('DEPRECATED')),
       ).toEqual([])
-    }
+    },
   )
 })

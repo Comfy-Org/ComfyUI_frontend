@@ -85,7 +85,7 @@ type LiveEvent = Exclude<
 
 function commitTour(
   state: TourState,
-  event: Extract<TourEvent, { type: 'committed' }>
+  event: Extract<TourEvent, { type: 'committed' }>,
 ): TourState {
   return state.phase === 'idle'
     ? { phase: 'committed', tour: event.tour, run: event.run }
@@ -94,7 +94,7 @@ function commitTour(
 
 function requestTour(
   state: TourState,
-  event: Extract<TourEvent, { type: 'requested' }>
+  event: Extract<TourEvent, { type: 'requested' }>,
 ): TourState {
   if (state.phase === 'idle')
     return { phase: 'resolving', tour: event.tour, run: event.run }
@@ -107,7 +107,7 @@ function requestTour(
 
 function applyStepsUpdated(
   state: LiveState,
-  event: Extract<TourEvent, { type: 'stepsUpdated' }>
+  event: Extract<TourEvent, { type: 'stepsUpdated' }>,
 ): TourState {
   if (!isRunning(state)) return state
   if (state.phase === 'showing') {
@@ -120,7 +120,7 @@ function applyStepsUpdated(
       ...state,
       steps: event.steps,
       toIdx: event.idx ?? state.toIdx,
-      fromIdx: nextFromIdx
+      fromIdx: nextFromIdx,
     }
   }
   return { ...state, steps: event.steps, fromIdx: nextFromIdx }
@@ -138,7 +138,7 @@ function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
             run: state.run,
             steps: event.steps,
             fromIdx: null,
-            toIdx: 0
+            toIdx: 0,
           }
         : state
     case 'resolvedEmpty':
@@ -150,7 +150,7 @@ function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
             tour: state.tour,
             run: state.run,
             steps: state.steps,
-            fromIdx: event.fromIdx
+            fromIdx: event.fromIdx,
           }
         : state
     case 'stepEntering':
@@ -161,7 +161,7 @@ function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
             run: state.run,
             steps: state.steps,
             fromIdx: shownIdx(state),
-            toIdx: event.toIdx
+            toIdx: event.toIdx,
           }
         : state
     case 'stepShown':
@@ -171,7 +171,7 @@ function transitionLiveTour(state: LiveState, event: LiveEvent): TourState {
             tour: state.tour,
             run: state.run,
             steps: state.steps,
-            idx: event.idx
+            idx: event.idx,
           }
         : state
     case 'stepsUpdated':

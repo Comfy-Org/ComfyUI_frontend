@@ -1,14 +1,14 @@
 const REQUIRED_FLAG: Partial<Record<string, string>> = {
   asset_folders: 'asset_management',
-  asset_search: 'asset_management'
+  asset_search: 'asset_management',
 }
 
 function isRequiredByAnOverrideTurnedOn(
   flagKey: string,
-  read: (flagKey: string) => unknown
+  read: (flagKey: string) => unknown,
 ): boolean {
   return Object.entries(REQUIRED_FLAG).some(
-    ([dependent, required]) => required === flagKey && read(dependent) === true
+    ([dependent, required]) => required === flagKey && read(dependent) === true,
   )
 }
 
@@ -19,7 +19,7 @@ function isRequiredByAnOverrideTurnedOn(
  */
 export function resolveOverrideWithRequirements(
   flagKey: string,
-  read: (flagKey: string) => unknown
+  read: (flagKey: string) => unknown,
 ): unknown {
   const required = REQUIRED_FLAG[flagKey]
   const requiredOverride = required === undefined ? undefined : read(required)

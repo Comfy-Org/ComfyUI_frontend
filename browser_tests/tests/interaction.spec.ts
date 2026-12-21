@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Position } from '@vueuse/core'
+import assert from 'node:assert/strict'
 
 import {
   comfyPageFixture as test,
-  testComfySnapToGridGridSize
+  testComfySnapToGridGridSize,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { DefaultGraphPositions } from '@e2e/fixtures/constants/defaultGraphPositions'
@@ -13,9 +12,11 @@ import {
   expectElementScreenshot,
   expectRegionScreenshot,
   graphItems,
-  screenshotRegion
+  screenshotRegion,
 } from '@e2e/fixtures/utils/screenshotRegion'
 import type { WorkspaceStore } from '@e2e/types/globals'
+import { expect } from '@playwright/test'
+import type { Position } from '@vueuse/core'
 
 test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Disabled' } })
 
@@ -26,7 +27,7 @@ async function clipLinkTargets(
   return [
     await comfyPage.nodeOps.getNodeRefByType('CheckpointLoaderSimple'),
     ...(await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')),
-    ...extraPoints
+    ...extraPoints,
   ]
 }
 
@@ -37,17 +38,17 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('groups/mixed_graph_items')
       const region = await screenshotRegion(comfyPage.page, [
-        graphItems(comfyPage.page, 'all')
+        graphItems(comfyPage.page, 'all'),
       ])
       await comfyPage.canvas.press('Control+a')
       await region.expectScreenshot('selected-all.png')
       await comfyPage.canvas.press('Delete')
       await region.expectScreenshot('deleted-all.png')
-    }
+    },
   )
 
   test('A pinned node resists dragging and stays pinned across a reload', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
 
@@ -65,7 +66,7 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
     await test.step('Pinned node resists dragging', async () => {
       await comfyPage.nodeOps.selectNodes([title])
       await comfyPage.command.executeCommand(
-        'Comfy.Canvas.ToggleSelectedNodes.Pin'
+        'Comfy.Canvas.ToggleSelectedNodes.Pin',
       )
       await expect.poll(() => node.isPinned()).toBe(true)
 
@@ -78,7 +79,7 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
         // Control: the same gesture must move the node once it is unpinned.
         // Without this, "did not move" could simply mean the drag never landed.
         await comfyPage.command.executeCommand(
-          'Comfy.Canvas.ToggleSelectedNodes.Pin'
+          'Comfy.Canvas.ToggleSelectedNodes.Pin',
         )
         await expect.poll(() => node.isPinned()).toBe(false)
         await node.dragBy(dragDelta)
@@ -89,7 +90,7 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
     await test.step('Repin and save the moved node', async () => {
       const beforeRepin = Date.now()
       await comfyPage.command.executeCommand(
-        'Comfy.Canvas.ToggleSelectedNodes.Pin'
+        'Comfy.Canvas.ToggleSelectedNodes.Pin',
       )
       await expect.poll(() => node.isPinned()).toBe(true)
       await comfyPage.workflow.waitForDraftIndexUpdatedSince(beforeRepin)
@@ -106,20 +107,20 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
   })
 
   test('A node dragged in small steps follows the full pointer travel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
     const [node] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
     const origin = await node.getProperty<[number, number]>('pos')
     const scale = await comfyPage.canvasOps.getScale()
     const start = await comfyPage.canvasOps.toAbsolute(
-      await node.getTitlePosition()
+      await node.getTitlePosition(),
     )
 
     await comfyPage.page.mouse.move(start.x, start.y)
     await comfyPage.page.mouse.down()
     await comfyPage.page.mouse.move(start.x - 215, start.y + 43, {
-      steps: 40
+      steps: 40,
     })
     await comfyPage.page.mouse.up()
     await comfyPage.nextFrame()
@@ -133,14 +134,14 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
   })
 
   test('A node drag after a Space pan does not replay the panned travel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('default')
     const [node] = await comfyPage.nodeOps.getNodeRefsByType('KSampler')
     const origin = await node.getProperty<[number, number]>('pos')
     const scale = await comfyPage.canvasOps.getScale()
     const start = await comfyPage.canvasOps.toAbsolute(
-      await node.getTitlePosition()
+      await node.getTitlePosition(),
     )
 
     await comfyPage.canvas.focus()
@@ -150,7 +151,7 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
     await comfyPage.page.mouse.move(start.x - 4, start.y + 3)
     await comfyPage.page.keyboard.up('Space')
     await comfyPage.page.mouse.move(start.x - 215, start.y + 43, {
-      steps: 40
+      steps: 40,
     })
     await comfyPage.page.mouse.up()
     await comfyPage.nextFrame()
@@ -169,14 +170,14 @@ test.describe('Item Interaction', { tag: ['@node'] }, () => {
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('groups/mixed_graph_items')
       const region = await screenshotRegion(comfyPage.page, [
-        graphItems(comfyPage.page, 'all')
+        graphItems(comfyPage.page, 'all'),
       ])
       await comfyPage.canvas.press('Control+a')
       await comfyPage.keyboard.press('KeyP')
       await region.expectScreenshot('pinned-all.png')
       await comfyPage.keyboard.press('KeyP')
       await region.expectScreenshot('unpinned-all.png')
-    }
+    },
   )
 })
 
@@ -195,7 +196,7 @@ test.describe('Node Interaction', () => {
 
     multiSelectModifiers.forEach((modifier) => {
       test(`Can add multiple nodes to selection using ${modifier}+Click`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const clipNodes =
           await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
@@ -214,23 +215,23 @@ test.describe('Node Interaction', () => {
       async ({ comfyPage }) => {
         const region = await screenshotRegion(
           comfyPage.page,
-          await clipLinkTargets(comfyPage)
+          await clipLinkTargets(comfyPage),
         )
         await region.expectScreenshot('default.png')
         await comfyPage.canvas.click({
-          position: DefaultGraphPositions.textEncodeNode1
+          position: DefaultGraphPositions.textEncodeNode1,
         })
         await region.expectScreenshot('selected-node1.png')
         await comfyPage.canvas.click({
-          position: DefaultGraphPositions.textEncodeNode2
+          position: DefaultGraphPositions.textEncodeNode2,
         })
         await region.expectScreenshot('selected-node2.png')
-      }
+      },
     )
 
     const dragSelectNodes = async (
       comfyPage: ComfyPage,
-      clipNodes: NodeReference[]
+      clipNodes: NodeReference[],
     ) => {
       const clipNode1Pos = await clipNodes[0].getPosition()
       const clipNode2Pos = await clipNodes[1].getPosition()
@@ -239,12 +240,12 @@ test.describe('Node Interaction', () => {
       await comfyPage.canvasOps.dragAndDrop(
         {
           x: Math.min(clipNode1Pos.x, clipNode2Pos.x) - offset,
-          y: Math.min(clipNode1Pos.y, clipNode2Pos.y) - offset
+          y: Math.min(clipNode1Pos.y, clipNode2Pos.y) - offset,
         },
         {
           x: Math.max(clipNode1Pos.x, clipNode2Pos.x) + offset,
-          y: Math.max(clipNode1Pos.y, clipNode2Pos.y) + offset
-        }
+          y: Math.max(clipNode1Pos.y, clipNode2Pos.y) + offset,
+        },
       )
       await comfyPage.page.keyboard.up('Meta')
     }
@@ -259,7 +260,7 @@ test.describe('Node Interaction', () => {
     })
 
     test('Can move selected nodes using the Comfy.Canvas.MoveSelectedNodes.{Up|Down|Left|Right} commands', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const clipNodes =
         await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
@@ -267,7 +268,7 @@ test.describe('Node Interaction', () => {
         Promise.all(clipNodes.map((node) => node.getPosition()))
       const testDirection = async ({
         direction,
-        expectedPosition
+        expectedPosition,
       }: {
         direction: string
         expectedPosition: (originalPosition: Position) => Position
@@ -275,7 +276,7 @@ test.describe('Node Interaction', () => {
         const originalPositions = await getPositions()
         await dragSelectNodes(comfyPage, clipNodes)
         await comfyPage.command.executeCommand(
-          `Comfy.Canvas.MoveSelectedNodes.${direction}`
+          `Comfy.Canvas.MoveSelectedNodes.${direction}`,
         )
         await comfyPage.canvas.press(`Control+Arrow${direction}`)
         const newPositions = await getPositions()
@@ -285,29 +286,29 @@ test.describe('Node Interaction', () => {
         direction: 'Down',
         expectedPosition: (originalPosition) => ({
           ...originalPosition,
-          y: originalPosition.y + testComfySnapToGridGridSize
-        })
+          y: originalPosition.y + testComfySnapToGridGridSize,
+        }),
       })
       await testDirection({
         direction: 'Right',
         expectedPosition: (originalPosition) => ({
           ...originalPosition,
-          x: originalPosition.x + testComfySnapToGridGridSize
-        })
+          x: originalPosition.x + testComfySnapToGridGridSize,
+        }),
       })
       await testDirection({
         direction: 'Up',
         expectedPosition: (originalPosition) => ({
           ...originalPosition,
-          y: originalPosition.y - testComfySnapToGridGridSize
-        })
+          y: originalPosition.y - testComfySnapToGridGridSize,
+        }),
       })
       await testDirection({
         direction: 'Left',
         expectedPosition: (originalPosition) => ({
           ...originalPosition,
-          x: originalPosition.x - testComfySnapToGridGridSize
-        })
+          x: originalPosition.x - testComfySnapToGridGridSize,
+        }),
       })
     })
   })
@@ -317,7 +318,7 @@ test.describe('Node Interaction', () => {
       const before = await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
       expect(
         before,
-        'Expected exactly 2 CLIPTextEncode nodes in default graph'
+        'Expected exactly 2 CLIPTextEncode nodes in default graph',
       ).toHaveLength(2)
 
       const target = before[0]
@@ -340,7 +341,8 @@ test.describe('Node Interaction', () => {
       await expect
         .poll(
           async () =>
-            (await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')).length
+            (await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'))
+              .length,
         )
         .toBe(3)
       expect(await target.exists()).toBe(true)
@@ -352,17 +354,17 @@ test.describe('Node Interaction', () => {
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
         'Comfy.LinkRelease.Action': 'no action',
-        'Comfy.LinkRelease.ActionShift': 'no action'
-      }
+        'Comfy.LinkRelease.ActionShift': 'no action',
+      },
     })
 
     ;[{ reverse: false }, { reverse: true }].forEach(({ reverse }) => {
       test(`Can disconnect/connect edge ${reverse ? 'reverse' : 'normal'}`, async ({
-        comfyPage
+        comfyPage,
       }) => {
         const region = await screenshotRegion(
           comfyPage.page,
-          await clipLinkTargets(comfyPage)
+          await clipLinkTargets(comfyPage),
         )
         await comfyPage.canvasOps.disconnectEdge()
         await region.expectScreenshot('disconnected-edge.png')
@@ -373,25 +375,25 @@ test.describe('Node Interaction', () => {
     })
 
     test('Repeated disconnect/connect leaves exactly one link', async ({
-      comfyPage
+      comfyPage,
     }) => {
       test.slow()
       await comfyPage.workflow.loadWorkflow('default')
 
       const checkpoint = await comfyPage.nodeOps.getNodeRefByType(
-        'CheckpointLoaderSimple'
+        'CheckpointLoaderSimple',
       )
       const clipOutput = await checkpoint.getOutput(1)
       const targetNode = await comfyPage.nodeOps.getNodeRefById(6)
       const targetInput = await targetNode.getInputByName('clip')
       const targetLink = await targetInput.getLink()
-      if (!targetLink) throw new Error('Default workflow link not found')
+      assert(targetLink, 'Default workflow link not found')
 
       const targetEndpoints = {
         origin_id: targetLink.origin_id,
         origin_slot: targetLink.origin_slot,
         target_id: targetLink.target_id,
-        target_slot: targetLink.target_slot
+        target_slot: targetLink.target_slot,
       }
       const initial = await clipOutput.getLinkCount()
       expect(initial, 'default workflow should have links').toBeGreaterThan(0)
@@ -422,16 +424,16 @@ test.describe('Node Interaction', () => {
     test('Can move link', async ({ comfyPage }) => {
       const region = await screenshotRegion(
         comfyPage.page,
-        await clipLinkTargets(comfyPage)
+        await clipLinkTargets(comfyPage),
       )
       await comfyPage.canvasOps.dragAndDrop(
         DefaultGraphPositions.clipTextEncodeNode1InputSlot,
-        DefaultGraphPositions.emptySpace
+        DefaultGraphPositions.emptySpace,
       )
       await region.expectScreenshot('disconnected-edge.png')
       await comfyPage.canvasOps.dragAndDrop(
         DefaultGraphPositions.clipTextEncodeNode2InputSlot,
-        DefaultGraphPositions.clipTextEncodeNode1InputSlot
+        DefaultGraphPositions.clipTextEncodeNode1InputSlot,
       )
       await region.expectScreenshot('moved-link.png')
     })
@@ -439,17 +441,17 @@ test.describe('Node Interaction', () => {
     test('Can copy link by shift-drag existing link', async ({ comfyPage }) => {
       const region = await screenshotRegion(
         comfyPage.page,
-        await clipLinkTargets(comfyPage)
+        await clipLinkTargets(comfyPage),
       )
       await comfyPage.canvasOps.dragAndDrop(
         DefaultGraphPositions.clipTextEncodeNode1InputSlot,
-        DefaultGraphPositions.emptySpace
+        DefaultGraphPositions.emptySpace,
       )
       await region.expectScreenshot('disconnected-edge.png')
       await comfyPage.page.keyboard.down('Shift')
       await comfyPage.canvasOps.dragAndDrop(
         DefaultGraphPositions.clipTextEncodeNode2InputLinkPath,
-        DefaultGraphPositions.clipTextEncodeNode1InputSlot
+        DefaultGraphPositions.clipTextEncodeNode1InputSlot,
       )
       await comfyPage.page.keyboard.up('Shift')
       await region.expectScreenshot('copied-link.png')
@@ -457,14 +459,14 @@ test.describe('Node Interaction', () => {
 
     test('Auto snap&highlight when dragging link over node', async ({
       comfyPage,
-      comfyMouse
+      comfyMouse,
     }) => {
       await comfyPage.settings.setSetting('Comfy.Node.AutoSnapLinkToSlot', true)
       await comfyPage.settings.setSetting('Comfy.Node.SnapHighlightsNode', true)
 
       const region = await screenshotRegion(
         comfyPage.page,
-        await clipLinkTargets(comfyPage)
+        await clipLinkTargets(comfyPage),
       )
       await comfyMouse.move(DefaultGraphPositions.clipTextEncodeNode1InputSlot)
       await comfyMouse.drag(DefaultGraphPositions.clipTextEncodeNode2InputSlot)
@@ -480,25 +482,25 @@ test.describe('Node Interaction', () => {
       await expectRegionScreenshot(
         comfyPage.page,
         [await comfyPage.nodeOps.getNodeRefByType('EmptyLatentImage')],
-        'adjusted-widget-value.png'
+        'adjusted-widget-value.png',
       )
-    }
+    },
   )
 
   test('Link snap to slot', { tag: '@screenshot' }, async ({ comfyPage }) => {
     await comfyPage.workflow.loadWorkflow('links/snap_to_slot')
     const region = await screenshotRegion(comfyPage.page, [
-      graphItems(comfyPage.page, 'all')
+      graphItems(comfyPage.page, 'all'),
     ])
     await region.expectScreenshot('snap_to_slot.png')
 
     const outputSlotPos = {
       x: 406,
-      y: 333
+      y: 333,
     }
     const samplerNodeCenterPos = {
       x: 748,
-      y: 77
+      y: 77,
     }
     await comfyPage.canvasOps.dragAndDrop(outputSlotPos, samplerNodeCenterPos)
 
@@ -511,17 +513,17 @@ test.describe('Node Interaction', () => {
     async ({ comfyPage }) => {
       await comfyPage.workflow.loadWorkflow('links/batch_move_links')
       const region = await screenshotRegion(comfyPage.page, [
-        graphItems(comfyPage.page, 'all')
+        graphItems(comfyPage.page, 'all'),
       ])
       await region.expectScreenshot('batch_move_links.png')
 
       const outputSlot1Pos = {
         x: 304,
-        y: 127
+        y: 127,
       }
       const outputSlot2Pos = {
         x: 307,
-        y: 310
+        y: 310,
       }
 
       await comfyPage.page.keyboard.down('Shift')
@@ -529,7 +531,7 @@ test.describe('Node Interaction', () => {
       await comfyPage.page.keyboard.up('Shift')
 
       await region.expectScreenshot('batch_move_links_moved.png')
-    }
+    },
   )
 
   test(
@@ -538,18 +540,18 @@ test.describe('Node Interaction', () => {
     async ({ comfyPage }) => {
       const region = await screenshotRegion(
         comfyPage.page,
-        await clipLinkTargets(comfyPage)
+        await clipLinkTargets(comfyPage),
       )
       const loadCheckpointClipSlotPos = {
         x: 332,
-        y: 508
+        y: 508,
       }
       await comfyPage.canvas.click({
         modifiers: ['Control', 'Alt'],
-        position: loadCheckpointClipSlotPos
+        position: loadCheckpointClipSlotPos,
       })
       await region.expectScreenshot('batch-disconnect-links-disconnected.png')
-    }
+    },
   )
 
   test(
@@ -559,7 +561,7 @@ test.describe('Node Interaction', () => {
       const DOUBLE_CLICK_TIME = 100
       await comfyPage.settings.setSetting(
         'Comfy.Pointer.DoubleClickTime',
-        DOUBLE_CLICK_TIME
+        DOUBLE_CLICK_TIME,
       )
       // Find the node whose collapse toggler matches the hardcoded position.
       // getNodeRefsByType order is non-deterministic, so identify by proximity.
@@ -578,14 +580,14 @@ test.describe('Node Interaction', () => {
 
       const region = await screenshotRegion(
         comfyPage.page,
-        await clipLinkTargets(comfyPage)
+        await clipLinkTargets(comfyPage),
       )
       await region.expectScreenshot('default.png')
       await comfyPage.canvas.click({
-        position: togglerPos
+        position: togglerPos,
       })
       const firstClickAt = await comfyPage.page.evaluate(() =>
-        performance.now()
+        performance.now(),
       )
       await expect.poll(() => targetNode.isCollapsed()).toBe(true)
       await region.expectScreenshot('text-encode-toggled-off.png')
@@ -594,29 +596,29 @@ test.describe('Node Interaction', () => {
           () =>
             comfyPage.page.evaluate(
               (since) => performance.now() - since,
-              firstClickAt
+              firstClickAt,
             ),
-          { message: 'double-click window after the first toggle has elapsed' }
+          { message: 'double-click window after the first toggle has elapsed' },
         )
         .toBeGreaterThan(DOUBLE_CLICK_TIME)
       await comfyPage.canvas.click({
-        position: togglerPos
+        position: togglerPos,
       })
       await expect.poll(() => targetNode.isCollapsed()).toBe(false)
       await comfyPage.canvasOps.moveMouseToEmptyArea()
       await region.expectScreenshot('text-encode-toggled-back-open.png')
-    }
+    },
   )
 
   test('Can close prompt dialog with canvas click (number widget)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const numberWidgetPos = {
       x: 724,
-      y: 645
+      y: 645,
     }
     await comfyPage.canvas.click({
-      position: numberWidgetPos
+      position: numberWidgetPos,
     })
     const legacyPrompt = comfyPage.page.locator('.graphdialog')
     await expect(legacyPrompt).toBeVisible()
@@ -626,23 +628,23 @@ test.describe('Node Interaction', () => {
       await comfyPage.canvas.click({
         position: {
           x: 10,
-          y: 10
-        }
+          y: 10,
+        },
       })
       await expect(legacyPrompt).toBeHidden({ timeout: 500 })
     }).toPass({ timeout: 5000 })
   })
 
   test('Can close prompt dialog with canvas click (text widget)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const textWidgetPos = {
       x: 167,
-      y: 143
+      y: 143,
     }
     await comfyPage.workflow.loadWorkflow('nodes/single_save_image_node')
     await comfyPage.canvas.click({
-      position: textWidgetPos
+      position: textWidgetPos,
     })
     const legacyPrompt = comfyPage.page.locator('.graphdialog')
     await expect(legacyPrompt).toBeVisible()
@@ -652,8 +654,8 @@ test.describe('Node Interaction', () => {
       await comfyPage.canvas.click({
         position: {
           x: 10,
-          y: 10
-        }
+          y: 10,
+        },
       })
       await expect(legacyPrompt).toBeHidden({ timeout: 500 })
     }).toPass({ timeout: 5000 })
@@ -667,30 +669,30 @@ test.describe('Node Interaction', () => {
       await comfyPage.canvas.dblclick({
         position: {
           x: 50,
-          y: 10
+          y: 10,
         },
-        delay: 5
+        delay: 5,
       })
       await comfyPage.page.keyboard.type('Hello World')
       await comfyPage.page.keyboard.press('Enter')
       await expectRegionScreenshot(
         comfyPage.page,
         [graphItems(comfyPage.page, 'all')],
-        'node-title-edited.png'
+        'node-title-edited.png',
       )
-    }
+    },
   )
 
   test('Double click node body does not trigger edit', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await comfyPage.canvas.dblclick({
       position: {
         x: 50,
-        y: 50
+        y: 50,
       },
-      delay: 5
+      delay: 5,
     })
     await expect(comfyPage.page.locator('.node-title-editor')).toHaveCount(0)
   })
@@ -701,7 +703,7 @@ test.describe('Node Interaction', () => {
     async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.GroupSelectedNodes.Padding',
-        10
+        10,
       )
       await comfyPage.nodeOps.selectNodes(['CLIP Text Encode (Prompt)'])
       await comfyPage.page.keyboard.down('Control')
@@ -712,9 +714,9 @@ test.describe('Node Interaction', () => {
       await expectRegionScreenshot(
         comfyPage.page,
         [graphItems(comfyPage.page, 'groups')],
-        'group-selected-nodes.png'
+        'group-selected-nodes.png',
       )
-    }
+    },
   )
 
   test(
@@ -727,7 +729,7 @@ test.describe('Node Interaction', () => {
           comfyPage.page.evaluate(() => {
             const group = window.app!.graph.groups[0]
             return [group.size[0], group.size[1]]
-          })
+          }),
         )
         .not.toBeNull()
 
@@ -744,15 +746,15 @@ test.describe('Node Interaction', () => {
           comfyPage.page.evaluate(() => {
             const group = window.app!.graph.groups[0]
             return [group.size[0], group.size[1]]
-          })
+          }),
         )
         .not.toEqual(initialGroupSize)
       await expectRegionScreenshot(
         comfyPage.page,
         [graphItems(comfyPage.page, 'all')],
-        'group-fit-to-contents.png'
+        'group-fit-to-contents.png',
       )
-    }
+    },
   )
 
   test('Can pin/unpin nodes', { tag: '@screenshot' }, async ({ comfyPage }) => {
@@ -762,16 +764,16 @@ test.describe('Node Interaction', () => {
     )[0]
 
     await comfyPage.command.executeCommand(
-      'Comfy.Canvas.ToggleSelectedNodes.Pin'
+      'Comfy.Canvas.ToggleSelectedNodes.Pin',
     )
     const region = await screenshotRegion(
       comfyPage.page,
-      await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
+      await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'),
     )
     await expect.poll(() => nodeRef.isPinned()).toBe(true)
     await region.expectScreenshot('nodes-pinned.png')
     await comfyPage.command.executeCommand(
-      'Comfy.Canvas.ToggleSelectedNodes.Pin'
+      'Comfy.Canvas.ToggleSelectedNodes.Pin',
     )
     await expect.poll(() => nodeRef.isPinned()).toBe(false)
     await region.expectScreenshot('nodes-unpinned.png')
@@ -788,7 +790,7 @@ test.describe('Node Interaction', () => {
 
       const region = await screenshotRegion(
         comfyPage.page,
-        await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
+        await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode'),
       )
       await comfyPage.canvas.press('Control+b')
       await expect.poll(() => nodeRef.isBypassed()).toBe(true)
@@ -796,7 +798,7 @@ test.describe('Node Interaction', () => {
       await comfyPage.canvas.press('Control+b')
       await expect.poll(() => nodeRef.isBypassed()).toBe(false)
       await region.expectScreenshot('nodes-unbypassed.png')
-    }
+    },
   )
 })
 
@@ -806,27 +808,27 @@ test.describe('Group Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.canvas.dblclick({
       position: {
         x: 50,
-        y: 10
+        y: 10,
       },
-      delay: 5
+      delay: 5,
     })
     await comfyPage.page.keyboard.type('Hello World')
     await comfyPage.page.keyboard.press('Enter')
     await expectRegionScreenshot(
       comfyPage.page,
       [graphItems(comfyPage.page, 'all')],
-      'group-title-edited.png'
+      'group-title-edited.png',
     )
   })
 })
 
 test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
   test('Settings and input transform the rendered graph', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'Comfy.Canvas.NavigationMode',
-      'standard'
+      'standard',
     )
     const before = await comfyPage.canvasOps.snapshotNavigation()
     await comfyPage.page.mouse.move(400, 300)
@@ -835,7 +837,7 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.page.keyboard.up('Control')
     await comfyPage.canvasOps.expectNavigationTransform(before, {
       ratio: 1.1,
-      anchor: [400, 300]
+      anchor: [400, 300],
     })
     await expectElementScreenshot(comfyPage.canvas, 'legacy-wheel-zoom-in.png')
 
@@ -846,12 +848,12 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.canvasOps.expectNavigationTransform(before, {
       ratio: 1.1,
       anchor: [400, 300],
-      pan: [137, 83]
+      pan: [137, 83],
     })
   })
 
   test('A middle-button pan in small steps follows the full pointer travel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const before = await comfyPage.canvasOps.snapshotNavigation()
 
@@ -862,16 +864,16 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.nextFrame()
 
     await comfyPage.canvasOps.expectNavigationTransform(before, {
-      pan: [137, 83]
+      pan: [137, 83],
     })
   })
 
   test('A middle-button pan keeps a wheel scroll made before the drag threshold', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.settings.setSetting(
       'Comfy.Canvas.NavigationMode',
-      'standard'
+      'standard',
     )
     await comfyPage.page.mouse.move(50, 50)
     await comfyPage.page.mouse.down({ button: 'middle' })
@@ -883,12 +885,12 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.nextFrame()
 
     await comfyPage.canvasOps.expectNavigationTransform(afterWheel, {
-      pan: [137, 83]
+      pan: [137, 83],
     })
   })
 
   test('A middle-button pan after a Space pan does not replay the panned travel', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const before = await comfyPage.canvasOps.snapshotNavigation()
 
@@ -903,12 +905,12 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.nextFrame()
 
     await comfyPage.canvasOps.expectNavigationTransform(before, {
-      pan: [137, 83]
+      pan: [137, 83],
     })
   })
 
   test('Widgets recover after a low-quality zoom round trip', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const before = await comfyPage.canvasOps.snapshotNavigation()
     const prompts = comfyPage.canvasOps.textareaWidgets
@@ -927,13 +929,13 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
       canvas.setDirty(true, true)
     })
     await comfyPage.canvasOps.expectNavigationTransform(before, {
-      pan: [37, -23]
+      pan: [37, -23],
     })
     await expect
       .poll(() => comfyPage.canvasOps.getNavigationWidgetHitTargets())
       .toEqual([
         { visible: true, leftClipped: false, hits: [true, true] },
-        { visible: true, leftClipped: false, hits: [true, true] }
+        { visible: true, leftClipped: false, hits: [true, true] },
       ])
   })
 
@@ -968,7 +970,7 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
 
   // https://github.com/Comfy-Org/litegraph.js/pull/424
   test('Properly resets dragging state after pan mode sequence', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const getCursorStyle = async () => {
       return await comfyPage.page.evaluate(() => {
@@ -1011,38 +1013,38 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       await clipLinkTargets(comfyPage, posEmpty),
-      'dragging-link1.png'
+      'dragging-link1.png',
     )
 
     await comfyPage.page.keyboard.down('Space')
     await comfyMouse.mouse.move(posEmpty.x + 100, posEmpty.y + 100)
     await expectElementScreenshot(
       comfyPage.canvas,
-      'panning-when-dragging-link.png'
+      'panning-when-dragging-link.png',
     )
     await comfyPage.page.keyboard.up('Space')
     await comfyMouse.move(posEmpty)
     await expectRegionScreenshot(
       comfyPage.page,
       await clipLinkTargets(comfyPage, posEmpty),
-      'dragging-link2.png'
+      'dragging-link2.png',
     )
     await comfyMouse.drop()
   })
 
   test('Rendering clears offscreen content and restores clipped widgets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const before = await comfyPage.canvasOps.snapshotNavigation()
     await comfyPage.canvasOps.setOffset([-600, -100])
     await comfyPage.canvasOps.expectNavigationTransform(before, {
-      pan: [-600, -100]
+      pan: [-600, -100],
     })
     await expect
       .poll(() => comfyPage.canvasOps.getNavigationWidgetHitTargets())
       .toEqual([
         { visible: true, leftClipped: true, hits: [true, true] },
-        { visible: true, leftClipped: true, hits: [true, true] }
+        { visible: true, leftClipped: true, hits: [true, true] },
       ])
     await comfyPage.canvasOps.setOffset([-3200, -2500])
     const prompts = comfyPage.canvasOps.textareaWidgets
@@ -1051,13 +1053,13 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await expectElementScreenshot(comfyPage.canvas, 'panned-far-away.png')
     await comfyPage.canvasOps.setOffset([-600, -100])
     await comfyPage.canvasOps.expectNavigationTransform(before, {
-      pan: [-600, -100]
+      pan: [-600, -100],
     })
     await expect
       .poll(() => comfyPage.canvasOps.getNavigationWidgetHitTargets())
       .toEqual([
         { visible: true, leftClipped: true, hits: [true, true] },
-        { visible: true, leftClipped: true, hits: [true, true] }
+        { visible: true, leftClipped: true, hits: [true, true] },
       ])
   })
 
@@ -1068,10 +1070,10 @@ test.describe('Canvas Interaction', { tag: '@screenshot' }, () => {
     await comfyPage.canvasOps.panWithTouch(
       { x: 83, y: 137 },
       { x: 30, y: 50 },
-      10
+      10,
     )
     await comfyPage.canvasOps.expectNavigationTransform(before, {
-      pan: [83, 137]
+      pan: [83, 137],
     })
   })
 })
@@ -1108,18 +1110,18 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       [graphItems(comfyPage.page, 'all')],
-      'string_node_id.png'
+      'string_node_id.png',
     )
   })
 
   test('Can load workflow with ("STRING",) input node', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('inputs/string_input')
     await expectRegionScreenshot(
       comfyPage.page,
       [graphItems(comfyPage.page, 'all')],
-      'string_input.png'
+      'string_input.png',
     )
   })
 
@@ -1127,30 +1129,30 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.Workflow.Persist': false
-      }
+        'Comfy.Workflow.Persist': false,
+      },
     })
 
     test('Creates initial workflow tab when persistence is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await expect
         .poll(() =>
           comfyPage.page.evaluate(() => {
             return (window.app!.extensionManager as WorkspaceStore).workflow
               .openWorkflows.length
-          })
+          }),
         )
         .toBeGreaterThanOrEqual(1)
     })
   })
 
   test('Restore workflow on reload (switch workflow)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     const region = await screenshotRegion(comfyPage.page, [
-      graphItems(comfyPage.page, 'all')
+      graphItems(comfyPage.page, 'all'),
     ])
     await region.expectScreenshot('single_ksampler.png')
     // oxlint-disable-next-line comfy/no-comfy-page-setup-call -- pre-existing call, tracked by evfail-23; not fixed in this pass
@@ -1159,12 +1161,12 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
   })
 
   test('Restore workflow on reload (modify workflow)', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     const node = (await comfyPage.nodeOps.getFirstNodeRef())!
     const region = await screenshotRegion(comfyPage.page, [
-      graphItems(comfyPage.page, 'all')
+      graphItems(comfyPage.page, 'all'),
     ])
     const draftSaveStartedAt = Date.now()
     await node.click('collapse')
@@ -1209,11 +1211,11 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
     })
 
     test('Restores topbar workflow tabs after reload', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.WorkflowTabsPosition',
-        'Topbar'
+        'Topbar',
       )
 
       await expect
@@ -1231,14 +1233,14 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         .toBe(true)
 
       await expect(comfyPage.menu.topbar.getActiveTab()).toContainText(
-        workflowB
+        workflowB,
       )
     })
 
     test('Restores sidebar workflows after reload', async ({ comfyPage }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.WorkflowTabsPosition',
-        'Sidebar'
+        'Sidebar',
       )
       await comfyPage.menu.workflowsTab.open()
       await expect
@@ -1251,7 +1253,7 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         })
         .toBe(true)
       await expect(comfyPage.menu.workflowsTab.activeWorkflowLabel).toHaveText(
-        workflowB
+        workflowB,
       )
     })
   })
@@ -1291,17 +1293,17 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
     })
 
     test('Restores topbar workflow tabs after browser restart', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.WorkflowTabsPosition',
-        'Topbar'
+        'Topbar',
       )
       // Wait for both restored tabs to render (localStorage fallback is async)
       await expect(
         comfyPage.page.locator('.workflow-tabs .workflow-label', {
-          hasText: workflowA
-        })
+          hasText: workflowA,
+        }),
       ).toBeVisible()
 
       await expect
@@ -1316,16 +1318,16 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         .toBe(true)
 
       await expect(comfyPage.menu.topbar.getActiveTab()).toContainText(
-        workflowB
+        workflowB,
       )
     })
 
     test('Restores sidebar workflows after browser restart', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting(
         'Comfy.Workflow.WorkflowTabsPosition',
-        'Sidebar'
+        'Sidebar',
       )
       await comfyPage.menu.workflowsTab.open()
       await expect
@@ -1338,7 +1340,7 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
         })
         .toBe(true)
       await expect(comfyPage.menu.workflowsTab.activeWorkflowLabel).toHaveText(
-        workflowB
+        workflowB,
       )
     })
   })
@@ -1346,7 +1348,7 @@ test.describe('Load workflow', { tag: '@screenshot' }, () => {
   test('Auto fit view after loading workflow', async ({ comfyPage }) => {
     await comfyPage.settings.setSetting(
       'Comfy.EnableWorkflowViewRestore',
-      false
+      false,
     )
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await expectElementScreenshot(comfyPage.canvas, 'single_ksampler_fit.png')
@@ -1357,7 +1359,7 @@ test.describe('Load duplicate workflow', () => {
   test.use({ initialSettings: { 'Comfy.UseNewMenu': 'Top' } })
 
   test('A workflow can be loaded multiple times in a row', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('nodes/single_ksampler')
     await comfyPage.menu.workflowsTab.open()
@@ -1370,8 +1372,8 @@ test.describe('Load duplicate workflow', () => {
 test.describe('Viewport settings', () => {
   test.use({
     initialSettings: {
-      'Comfy.UseNewMenu': 'Top'
-    }
+      'Comfy.UseNewMenu': 'Top',
+    },
   })
 
   test.beforeEach(async ({ comfyPage }) => {
@@ -1380,11 +1382,11 @@ test.describe('Viewport settings', () => {
 
   test('Keeps viewport settings when changing tabs', async ({
     comfyPage,
-    comfyMouse
+    comfyMouse,
   }) => {
     const getViewport = async () => ({
       scale: await comfyPage.canvasOps.getScale(),
-      offset: await comfyPage.canvasOps.getOffset()
+      offset: await comfyPage.canvasOps.getOffset(),
     })
 
     const changeTab = async (workflowName: string) => {
@@ -1396,7 +1398,7 @@ test.describe('Viewport settings', () => {
       await comfyMouse.move(DefaultGraphPositions.emptySpace)
 
       await expect(
-        comfyPage.page.locator('.workflow-popover-fade')
+        comfyPage.page.locator('.workflow-popover-fade'),
       ).toHaveCount(0)
     }
 
@@ -1444,12 +1446,12 @@ test.describe('Canvas Navigation', { tag: '@screenshot' }, () => {
   test.use({
     initialSettings: {
       'Comfy.UseNewMenu': 'Disabled',
-      'Comfy.Canvas.NavigationMode': 'standard'
-    }
+      'Comfy.Canvas.NavigationMode': 'standard',
+    },
   })
 
   test('Left-click drag in empty area should select nodes', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const clipNodes =
       await comfyPage.nodeOps.getNodeRefsByType('CLIPTextEncode')
@@ -1458,11 +1460,11 @@ test.describe('Canvas Navigation', { tag: '@screenshot' }, () => {
     const offset = 64
     const dragFrom = {
       x: Math.min(clipNode1Pos.x, clipNode2Pos.x) - offset,
-      y: Math.min(clipNode1Pos.y, clipNode2Pos.y) - offset
+      y: Math.min(clipNode1Pos.y, clipNode2Pos.y) - offset,
     }
     const dragTo = {
       x: Math.max(clipNode1Pos.x, clipNode2Pos.x) + offset,
-      y: Math.max(clipNode1Pos.y, clipNode2Pos.y) + offset
+      y: Math.max(clipNode1Pos.y, clipNode2Pos.y) + offset,
     }
 
     await comfyPage.canvasOps.dragAndDrop(dragFrom, dragTo)
@@ -1473,7 +1475,7 @@ test.describe('Canvas Navigation', { tag: '@screenshot' }, () => {
     await expectRegionScreenshot(
       comfyPage.page,
       [...clipNodes, dragFrom, dragTo],
-      'standard-left-drag-select.png'
+      'standard-left-drag-select.png',
     )
   })
 })

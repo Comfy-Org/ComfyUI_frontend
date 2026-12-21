@@ -4,7 +4,7 @@ import Load3dUtils from '@/extensions/core/load3d/Load3dUtils'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
 import {
   findOutputAsset,
-  isAssetPreviewSupported
+  isAssetPreviewSupported,
 } from '@/platform/assets/utils/assetPreviewUtil'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import { api } from '@/scripts/api'
@@ -20,7 +20,7 @@ function resolveImageURL(uploadPath: string): string {
 }
 
 function getDisplayFileName(
-  servedFileName: string
+  servedFileName: string,
 ): string | Promise<string | undefined> {
   const storedName = useAssetsStore().getInputName(servedFileName)
   if (storedName !== servedFileName || !isAssetPreviewSupported()) {
@@ -33,5 +33,5 @@ export const load3dHost: Load3dHost = {
   fetchApi: (route, init) => api.fetchApi(route, init),
   getPLYEngine: () => useSettingStore().get('Comfy.Load3D.PLYEngine'),
   resolveImageURL,
-  getDisplayFileName
+  getDisplayFileName,
 }

@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
-import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import { useMinimapViewport } from '@/renderer/extensions/minimap/composables/useMinimapViewport'
+import { MinimapDataSource } from '@/renderer/extensions/minimap/data/MinimapDataSource'
 import type { MinimapCanvas } from '@/renderer/extensions/minimap/types'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 import {
   createMockLGraph,
-  createMockLGraphNode
+  createMockLGraphNode,
 } from '@/utils/__tests__/litegraphTestUtils'
 
 vi.mock(import('@vueuse/core'), { spy: true })
@@ -23,26 +23,26 @@ describe('useMinimapViewport', () => {
       canvas: createTestCanvasElement({
         width: 1600,
         height: 1200,
-        cssSize: [800, 600]
+        cssSize: [800, 600],
       }),
       dpr: 2,
       ds: {
         scale: 1,
-        offset: [0, 0]
+        offset: [0, 0],
       },
-      setDirty: vi.fn()
+      setDirty: vi.fn(),
     }
 
     mockGraph = createMockLGraph({
       _nodes: [
         createMockLGraphNode({ pos: [100, 100], renderingSize: [150, 80] }),
-        createMockLGraphNode({ pos: [300, 200], renderingSize: [120, 60] })
-      ]
+        createMockLGraphNode({ pos: [300, 200], renderingSize: [120, 60] }),
+      ],
     })
 
     vi.mocked(useRafFn, { partial: true }).mockReturnValue({
       resume: vi.fn(),
-      pause: vi.fn()
+      pause: vi.fn(),
     })
   })
 
@@ -57,7 +57,7 @@ describe('useMinimapViewport', () => {
       maxX: 0,
       maxY: 0,
       width: 0,
-      height: 0
+      height: 0,
     })
 
     expect(viewport.scale.value).toBe(1)
@@ -76,7 +76,7 @@ describe('useMinimapViewport', () => {
       maxX: 1510,
       maxY: 1180,
       width: 2500,
-      height: 2000
+      height: 2000,
     })
     expect(viewport.scale.value).toBeCloseTo(0.09)
   })
@@ -86,7 +86,7 @@ describe('useMinimapViewport', () => {
     const viewport = useMinimapViewport(canvasRef, 250, 200)
 
     viewport.updateBounds(
-      new MinimapDataSource(createMockLGraph({ _nodes: [] }))
+      new MinimapDataSource(createMockLGraph({ _nodes: [] })),
     )
 
     expect(viewport.bounds.value).toEqual({
@@ -95,7 +95,7 @@ describe('useMinimapViewport', () => {
       maxX: 100,
       maxY: 100,
       width: 100,
-      height: 100
+      height: 100,
     })
     expect(viewport.scale.value).toBeCloseTo(1.8)
   })
@@ -109,7 +109,7 @@ describe('useMinimapViewport', () => {
 
     expect(viewport.canvasDimensions.value).toEqual({
       width: 800,
-      height: 600
+      height: 600,
     })
   })
 
@@ -180,7 +180,7 @@ describe('useMinimapViewport', () => {
 
     vi.mocked(useRafFn, { partial: true }).mockReturnValue({
       resume: startSyncMock,
-      pause: stopSyncMock
+      pause: stopSyncMock,
     })
 
     const canvasRef = ref<MinimapCanvas | null>(mockCanvas)
@@ -208,8 +208,8 @@ describe('useMinimapViewport', () => {
     const canvasRef = ref<MinimapCanvas | null>(mockCanvas)
     const graph = createMockLGraph({
       _nodes: [
-        createMockLGraphNode({ pos: [0, 0], renderingSize: [5000, 2500] })
-      ]
+        createMockLGraphNode({ pos: [0, 0], renderingSize: [5000, 2500] }),
+      ],
     })
 
     const viewport = useMinimapViewport(canvasRef, 250, 200)
@@ -223,7 +223,7 @@ describe('useMinimapViewport', () => {
     const originalDPR = window.devicePixelRatio
     Object.defineProperty(window, 'devicePixelRatio', {
       value: 2,
-      configurable: true
+      configurable: true,
     })
 
     const canvasRef = ref<MinimapCanvas | null>(mockCanvas)
@@ -237,7 +237,7 @@ describe('useMinimapViewport', () => {
 
     Object.defineProperty(window, 'devicePixelRatio', {
       value: originalDPR,
-      configurable: true
+      configurable: true,
     })
   })
 })

@@ -1,6 +1,5 @@
-import { useDialogStore } from '@/stores/dialogStore'
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -8,6 +7,7 @@ import { createI18n } from 'vue-i18n'
 import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import SecretsPanel from '@/platform/secrets/components/SecretsPanel.vue'
 import type { SecretMetadata } from '@/platform/secrets/types'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_HANDLE = { key: 'confirm-delete-secret' }
 const mockDeleteSecret = vi.fn().mockResolvedValue(undefined)
@@ -20,7 +20,7 @@ const mockSecret: SecretMetadata = {
   name: 'My API Key',
   provider: 'huggingface',
   created_at: '2024-01-15T10:00:00Z',
-  updated_at: '2024-01-15T10:00:00Z'
+  updated_at: '2024-01-15T10:00:00Z',
 }
 
 vi.mock<unknown>(import('@/platform/secrets/composables/useSecrets'), () => ({
@@ -32,8 +32,8 @@ vi.mock<unknown>(import('@/platform/secrets/composables/useSecrets'), () => ({
     existingProviders: ref([]),
     fetchSecrets: mockFetchSecrets,
     fetchProviders: mockFetchProviders,
-    deleteSecret: mockDeleteSecret
-  })
+    deleteSecret: mockDeleteSecret,
+  }),
 }))
 
 vi.mock(import('@/components/dialog/confirm/confirmDialog'))
@@ -41,8 +41,8 @@ vi.mock(import('@/components/dialog/confirm/confirmDialog'))
 vi.mock<unknown>(
   import('@/platform/secrets/components/SecretFormDialog.vue'),
   () => ({
-    default: { name: 'SecretFormDialog', template: '<div />' }
-  })
+    default: { name: 'SecretFormDialog', template: '<div />' },
+  }),
 )
 
 const mockShowConfirmDialog = vi.mocked(showConfirmDialog)
@@ -77,10 +77,10 @@ const i18n = createI18n({
         addSecret: 'Add Secret',
         noSecrets: 'No secrets',
         deleteConfirmTitle: 'Delete secret',
-        deleteConfirmMessage: 'Delete {name}?'
-      }
-    }
-  }
+        deleteConfirmMessage: 'Delete {name}?',
+      },
+    },
+  },
 })
 
 function renderPanel() {
@@ -93,10 +93,10 @@ function renderPanel() {
           template:
             '<button data-testid="delete-trigger" @click="$emit(\'delete\')">delete</button>',
           props: ['secret', 'loading', 'disabled'],
-          emits: ['edit', 'delete']
-        }
-      }
-    }
+          emits: ['edit', 'delete'],
+        },
+      },
+    },
   })
 }
 
@@ -107,7 +107,7 @@ beforeEach(() => {
 describe('SecretsPanel', () => {
   beforeEach(() => {
     mockShowConfirmDialog.mockReturnValue(
-      DIALOG_HANDLE as ReturnType<typeof showConfirmDialog>
+      DIALOG_HANDLE as ReturnType<typeof showConfirmDialog>,
     )
   })
 

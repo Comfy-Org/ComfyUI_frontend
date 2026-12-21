@@ -55,7 +55,7 @@ export const PLACEMENT_POLL_MS = 100
 export function waitForTarget(
   id: CoachId,
   signal: AbortSignal,
-  timeoutMs: number
+  timeoutMs: number,
 ): Promise<boolean> {
   if (targetMounted(id)) return Promise.resolve(true)
   // An already-aborted signal never fires 'abort', so resolve up front.
@@ -88,7 +88,7 @@ export function waitForTarget(
         clearTimeout(poll)
         samplePlacement()
       },
-      { flush: 'post' }
+      { flush: 'post' },
     )
     const timer = setTimeout(() => finish(false), timeoutMs)
     signal.addEventListener('abort', onAbort)

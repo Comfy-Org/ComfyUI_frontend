@@ -1,14 +1,15 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import { ref } from 'vue'
+
+import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { useAppMode } from '@/composables/useAppMode'
 import { useErrorHandling } from '@/composables/useErrorHandling'
-import { showConfirmDialog } from '@/components/dialog/confirm/confirmDialog'
 import { t } from '@/i18n'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useDialogService } from '@/services/dialogService'
 import { useAppModeStore } from '@/stores/appModeStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { ref } from 'vue'
 
 import BuilderSaveDialogContent from './BuilderSaveDialogContent.vue'
 
@@ -57,8 +58,8 @@ export function useBuilderSave() {
         defaultFilename: workflow.filename,
         defaultOpenAsApp: workflow.initialMode !== 'graph',
         onSave: handleSaveAs,
-        onClose: () => closeDialog(SAVE_DIALOG_KEY)
-      }
+        onClose: () => closeDialog(SAVE_DIALOG_KEY),
+      },
     })
   }
 
@@ -71,12 +72,12 @@ export function useBuilderSave() {
 
       const saved = await workflowService.saveWorkflowAs(workflow, {
         filename,
-        isApp: openAsApp
+        isApp: openAsApp,
       })
 
       if (!saved) return
       useTelemetry()?.trackDefaultViewSet({
-        default_view: openAsApp ? 'app' : 'graph'
+        default_view: openAsApp ? 'app' : 'graph',
       })
       closeDialog(SAVE_DIALOG_KEY)
       showSuccessDialog(openAsApp ? 'app' : 'graph')
@@ -98,7 +99,7 @@ export function useBuilderSave() {
       key: SUCCESS_DIALOG_KEY,
       headerProps: {
         title: t('builderSave.successTitle'),
-        icon: 'icon-[lucide--circle-check-big] text-green-500'
+        icon: 'icon-[lucide--circle-check-big] text-green-500',
       },
       props: { promptText, preserveNewlines: true },
       footerProps:
@@ -115,7 +116,7 @@ export function useBuilderSave() {
               onConfirm: () => {
                 closeDialog(SUCCESS_DIALOG_KEY)
                 appModeStore.exitBuilder()
-              }
+              },
             }
           : {
               cancelText: t('g.close'),
@@ -126,8 +127,8 @@ export function useBuilderSave() {
                 closeDialog(SUCCESS_DIALOG_KEY)
                 useTelemetry()?.trackEnterLinear({ source: 'app_builder' })
                 setMode('app')
-              }
-            }
+              },
+            },
     })
   }
 

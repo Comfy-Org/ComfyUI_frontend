@@ -13,7 +13,7 @@ import { lintSnapshot } from '../server-fact-oxlint'
 const hookEventSchema = z.object({
   tool_name: z.string(),
   tool_input: z.unknown().optional(),
-  cwd: z.string().optional()
+  cwd: z.string().optional(),
 })
 
 export type HookEvent = z.infer<typeof hookEventSchema>
@@ -24,7 +24,7 @@ export type HookDecision =
   | { kind: 'warn'; warning: string }
 
 export type SnapshotLint = (
-  contents: ReadonlyMap<string, string>
+  contents: ReadonlyMap<string, string>,
 ) => LintOutcome
 
 export type SnapshotReview =
@@ -37,16 +37,16 @@ const AGENT_GUIDANCE = [
   'Local UI state (loading, in-flight, validity) may only narrow it, as in canTopUp && !isLoading.',
   "If the UI needs a fact the API does not emit, open a backend ticket and wrap the interim expression in pendingServerFact('BE-xxxx', ...).",
   'Never substitute another field: can_change_seats is not member management.',
-  'See docs/adr/API-SERVER-FACTS-0042-server-facts-are-rendered-not-derived.md'
+  'See docs/adr/API-SERVER-FACTS-server-facts-are-rendered-not-derived.md',
 ].join('\n')
 
 export function reviewSnapshot(
   rangesByFile: ReadonlyMap<string, readonly ChangedRange[]>,
   textOf: (file: string) => string,
-  lint: SnapshotLint = lintSnapshot
+  lint: SnapshotLint = lintSnapshot,
 ): SnapshotReview {
   const contents = new Map(
-    [...rangesByFile.keys()].map((file) => [file, textOf(file)])
+    [...rangesByFile.keys()].map((file) => [file, textOf(file)]),
   )
   const result = lint(contents)
   if (!result.ok) return result
@@ -55,18 +55,18 @@ export function reviewSnapshot(
     findings: findingsInFiles(
       rangesByFile,
       result.diagnostics,
-      (file) => contents.get(file) ?? ''
-    )
+      (file) => contents.get(file) ?? '',
+    ),
   }
 }
 
 export function findingsReport(
   findings: readonly Finding[],
-  verdict?: string
+  verdict?: string,
 ): string {
   const lines = findings.map(
     ({ filename, line, message }) =>
-      `server-fact: ${filename}:${line} ${message.replace(` ${GUIDANCE}`, '')}`
+      `server-fact: ${filename}:${line} ${message.replace(` ${GUIDANCE}`, '')}`,
   )
   return [...lines, ...(verdict ? [verdict] : []), AGENT_GUIDANCE].join('\n')
 }
@@ -89,7 +89,7 @@ export function recentSkipCount(logText: string, now: Date): number {
     .filter(
       (entry) =>
         entry.success &&
-        now.getTime() - Date.parse(entry.data.ts) < SKIP_WINDOW_MS
+        now.getTime() - Date.parse(entry.data.ts) < SKIP_WINDOW_MS,
     ).length
 }
 
@@ -115,13 +115,13 @@ function recordSkip(hook: string, reason: string, cwd: string): string {
     const gitDir = execFileSync(
       'git',
       ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+      { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     ).trim()
     const logPath = path.join(gitDir, SKIP_LOG)
     const now = new Date()
     appendFileSync(
       logPath,
-      `${JSON.stringify({ ts: now.toISOString(), hook, reason })}\n`
+      `${JSON.stringify({ ts: now.toISOString(), hook, reason })}\n`,
     )
     const count = recentSkipCount(readOptional(logPath), now)
     return `${count} ${count === 1 ? 'skip' : 'skips'} in the last 7 days, see ${logPath}`
@@ -138,7 +138,7 @@ function exitWith(decision: HookDecision, hook: string, cwd: string): never {
   if (decision.kind === 'warn') {
     const record = recordSkip(hook, decision.warning, cwd)
     process.stderr.write(
-      `server-fact guard skipped (${record}): ${decision.warning}\n`
+      `server-fact guard skipped (${record}): ${decision.warning}\n`,
     )
   }
   process.exit(0)
@@ -150,7 +150,7 @@ function exitWith(decision: HookDecision, hook: string, cwd: string): never {
  */
 export async function runHook(
   hook: string,
-  decide: (event: HookEvent) => HookDecision
+  decide: (event: HookEvent) => HookDecision,
 ): Promise<never> {
   let cwd = process.cwd()
   try {
@@ -159,7 +159,7 @@ export async function runHook(
       return exitWith(
         { kind: 'warn', warning: 'unreadable hook event' },
         hook,
-        cwd
+        cwd,
       )
     }
     cwd = event.data.cwd ?? cwd

@@ -1,11 +1,11 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
 
 import type * as NodePreviewModule from '@/renderer/extensions/vueNodes/components/LGraphNodePreview.vue'
 import { useExecutionStore } from '@/stores/executionStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 import TextPreviewWidget from './TextPreviewWidget.vue'
 vi.mock(import('@/scripts/app'))
@@ -14,18 +14,18 @@ vi.mock(
   async () => {
     const { fromPartial } = await import('@total-typescript/shoehorn')
     return fromPartial<typeof NodePreviewModule>({ default: {} })
-  }
+  },
 )
 
 function renderPreview(
   text: string,
-  { nodeId = toNodeId('node-1') }: { nodeId?: NodeId } = {}
+  { nodeId = toNodeId('node-1') }: { nodeId?: NodeId } = {},
 ) {
   const value = ref(text)
   const Harness = defineComponent({
     components: { TextPreviewWidget },
     setup: () => ({ value, nodeId }),
-    template: '<TextPreviewWidget v-model="value" :node-id="nodeId" />'
+    template: '<TextPreviewWidget v-model="value" :node-id="nodeId" />',
   })
   return render(Harness)
 }
@@ -63,7 +63,7 @@ describe('TextPreviewWidget', () => {
   describe('Bracketed link tokens [[label|url]]', () => {
     it('renders an http link with the supplied label', () => {
       const { container } = renderPreview(
-        'see [[Docs|https://docs.example.com]]'
+        'see [[Docs|https://docs.example.com]]',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const anchor = container.querySelector('a')
@@ -90,7 +90,7 @@ describe('TextPreviewWidget', () => {
 
     it('escapes HTML in the label to prevent XSS', () => {
       const { container } = renderPreview(
-        '[[<img src=x>|https://x.example.com]]'
+        '[[<img src=x>|https://x.example.com]]',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const span = container.querySelector('span')
@@ -109,7 +109,7 @@ describe('TextPreviewWidget', () => {
 
     it('drops script tags from raw HTML in modelValue', () => {
       const { container } = renderPreview(
-        'hello<script>window.__xss = true</script>world'
+        'hello<script>window.__xss = true</script>world',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('script')).toBeNull()
@@ -117,7 +117,7 @@ describe('TextPreviewWidget', () => {
 
     it('drops iframe tags', () => {
       const { container } = renderPreview(
-        '<iframe src="https://evil.example.com"></iframe>'
+        '<iframe src="https://evil.example.com"></iframe>',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('iframe')).toBeNull()
@@ -129,13 +129,13 @@ describe('TextPreviewWidget', () => {
       // rather than parsed into a clickable (and previously exploitable)
       // anchor element.
       const { container } = renderPreview(
-        '<a href="javascript:alert(1)">click</a>'
+        '<a href="javascript:alert(1)">click</a>',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('a')).toBeNull()
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       expect(container.querySelector('span')?.textContent).toContain(
-        '<a href="javascript:alert(1)">click</a>'
+        '<a href="javascript:alert(1)">click</a>',
       )
     })
 
@@ -149,18 +149,18 @@ describe('TextPreviewWidget', () => {
   describe('Bracket-delimited raw text (e.g. LoRA/embedding syntax)', () => {
     it('preserves <lora:name:weight>-style text instead of parsing it as a tag', () => {
       const { container } = renderPreview(
-        'Loaded lora: <lora:my_style_v2:0.8> applied successfully'
+        'Loaded lora: <lora:my_style_v2:0.8> applied successfully',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const span = container.querySelector('span')
       expect(span?.textContent).toContain(
-        'Loaded lora: <lora:my_style_v2:0.8> applied successfully'
+        'Loaded lora: <lora:my_style_v2:0.8> applied successfully',
       )
     })
 
     it('still linkifies URLs and turns newlines into <br> alongside bracket text', () => {
       const { container } = renderPreview(
-        '<lora:foo:1.0>\nvisit https://example.com for details'
+        '<lora:foo:1.0>\nvisit https://example.com for details',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const span = container.querySelector('span')
@@ -174,7 +174,7 @@ describe('TextPreviewWidget', () => {
 
     it('keeps the [[label|url]] custom link syntax working next to bracket text', () => {
       const { container } = renderPreview(
-        '<lora:foo:1.0> see [[Docs|https://docs.example.com]]'
+        '<lora:foo:1.0> see [[Docs|https://docs.example.com]]',
       )
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access
       const span = container.querySelector('span')

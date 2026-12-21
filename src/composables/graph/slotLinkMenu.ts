@@ -1,44 +1,16 @@
-import { groupBy, partition } from 'es-toolkit'
-import { truncate } from 'es-toolkit/compat'
-
 import type {
   LGraph,
   LGraphNode,
-  LLink
+  LLink,
 } from '@comfyorg/graph-model/entityRegistry'
-import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import { groupBy, partition } from 'es-toolkit'
+import { truncate } from 'es-toolkit/compat'
 
-import type {
-  MenuOption,
-  SubMenuOption
-} from '@/renderer/extensions/graphContextMenu/menuOption'
-import { t } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
-import {
-  clearLinkSelection,
-  deleteSocketLinks,
-  getLinkDestinations
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import {
-  getSlotLinksToHide,
-  hideLinks,
-  showLinks
-} from '@/lib/litegraph/src/canvas/linkVisibility'
-import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import {
-  inputHasLink,
-  slotLinkIds,
-  slotLinks
-} from '@/lib/litegraph/src/node/slotLinks'
-import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-
-import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
-import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
 import {
   canConnect,
   canHoldName,
@@ -49,31 +21,60 @@ import {
   getSetterCandidateNames,
   getterLabel,
   removeOutputName,
-  makeSetter
+  makeSetter,
 } from '@/core/graph/namedOutputs/namedOutputs'
 import type {
   NamedSource,
   NameTakeover,
   SourceRef,
-  TargetRef
+  TargetRef,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
+import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
+import { t } from '@/i18n'
+import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
+import {
+  clearLinkSelection,
+  deleteSocketLinks,
+  getLinkDestinations,
+} from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSlotLinksToHide,
+  hideLinks,
+  showLinks,
+} from '@/lib/litegraph/src/canvas/linkVisibility'
+import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
+import type {
+  SlotMenuSections,
+  SlotMenuTarget,
+} from '@/lib/litegraph/src/canvas/slotMenuSource'
+import {
+  inputHasLink,
+  slotLinkIds,
+  slotLinks,
+} from '@/lib/litegraph/src/node/slotLinks'
 import {
   isSubgraphInputNode,
   isSubgraphOutputNode,
   sourceSlots,
-  targetSlots
+  targetSlots,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import type {
   SourceNode,
-  TargetNode
+  TargetNode,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import { isSubgraph } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import type {
+  MenuOption,
+  SubMenuOption,
+} from '@/renderer/extensions/graphContextMenu/menuOption'
 
 /** Tells the user when taking over a name was refused or disconnected getters whose nodes refused the new source. */
 export function reportNameTakeover(takeover: NameTakeover): void {
   if (!takeover.ok) {
     useToast().error(t('g.error'), {
-      description: t('namedLinks.takeoverRefused')
+      description: t('namedLinks.takeoverRefused'),
     })
     return
   }
@@ -83,8 +84,8 @@ export function reportNameTakeover(takeover: NameTakeover): void {
     description: t(
       'namedLinks.gettersDisconnected',
       { count: disconnected.length, nodes: disconnected.join(', ') },
-      disconnected.length
-    )
+      disconnected.length,
+    ),
   })
 }
 
@@ -115,18 +116,18 @@ function byLabel(a: { label: string }, b: { label: string }): number {
 function namedOutputPicker(
   graph: LGraph,
   input: TargetRef,
-  pick: (output: NamedSource) => void
+  pick: (output: NamedSource) => void,
 ): SubMenuOption[] {
   const sources = getConnectableNames(graph, input).map((named) => ({
     name: named.label,
     ...sourceEntry(named.node),
-    action: () => pick(named)
+    action: () => pick(named),
   }))
   return Object.entries(groupBy(sources, ({ name }) => name))
     .map(([name, [first, ...rest]]): SubMenuOption =>
       rest.length
         ? { label: name, submenu: [first, ...rest].sort(byLabel) }
-        : { label: `${name} (${plainLabel(first)})`, action: first.action }
+        : { label: `${name} (${plainLabel(first)})`, action: first.action },
     )
     .sort(byLabel)
 }
@@ -144,7 +145,7 @@ function targets(graph: LGraph): TargetNode[] {
 function inputTargetPicker(
   graph: LGraph,
   output: SourceRef,
-  pick: (input: TargetRef) => void
+  pick: (input: TargetRef) => void,
 ): SubMenuOption[] {
   return targets(graph)
     .filter(canTakeGetter)
@@ -154,8 +155,8 @@ function inputTargetPicker(
         !inputHasLink(graph, node.id, slot) &&
         canConnect(output, { node, slot })
           ? [{ label: slotLabel(input), action: () => pick({ node, slot }) }]
-          : []
-      )
+          : [],
+      ),
     }))
     .filter(({ submenu }) => submenu.length)
     .sort(byLabel)
@@ -164,14 +165,14 @@ function inputTargetPicker(
 function getterTargetPicker(
   graph: LGraph,
   output: SourceRef,
-  pick: (input: TargetRef, label?: string) => void
+  pick: (input: TargetRef, label?: string) => void,
 ): SubMenuOption[] {
   const labels = getOutputLabels(graph, output)
   if (labels.length < 2) return inputTargetPicker(graph, output, pick)
   return labels
     .map((label) => ({
       label,
-      submenu: inputTargetPicker(graph, output, (input) => pick(input, label))
+      submenu: inputTargetPicker(graph, output, (input) => pick(input, label)),
     }))
     .filter(({ submenu }) => submenu.length)
 }
@@ -179,12 +180,12 @@ function getterTargetPicker(
 function setterNamePicker(
   graph: LGraph,
   output: SourceRef,
-  pick: (holder: NamedSource) => void
+  pick: (holder: NamedSource) => void,
 ): SubMenuOption[] {
   return getSetterCandidateNames(graph, output)
     .map((holder) => ({
       label: `${holder.label} (${plainLabel(sourceEntry(holder.node))})`,
-      action: () => pick(holder)
+      action: () => pick(holder),
     }))
     .sort(byLabel)
 }
@@ -192,11 +193,11 @@ function setterNamePicker(
 function removeNamePicker(
   graph: LGraph,
   output: SourceRef,
-  pick: (named: NamedSource) => void
+  pick: (named: NamedSource) => void,
 ): SubMenuOption[] {
   return getOutputLabels(graph, output).map((label) => ({
     label,
-    action: () => pick({ ...output, label })
+    action: () => pick({ ...output, label }),
   }))
 }
 
@@ -210,7 +211,7 @@ function picker(
     | 'goToLinkedNode',
   label: string,
   icon: string,
-  submenu: SubMenuOption[]
+  submenu: SubMenuOption[],
 ): MenuOption {
   return {
     id,
@@ -218,7 +219,7 @@ function picker(
     icon,
     hasSubmenu: true,
     submenu,
-    disabled: !submenu.length
+    disabled: !submenu.length,
   }
 }
 
@@ -244,11 +245,11 @@ function destinationPicker(
   graph: LGraph,
   links: readonly LLink[],
   slot: SlotMenuTarget,
-  goTo: (nodeId: NodeId) => void
+  goTo: (nodeId: NodeId) => void,
 ): SubMenuOption[] {
   return getLinkDestinations(graph, links, slot.direction).map((end) => ({
     ...destinationEntry(end),
-    action: () => goTo(end.node.id)
+    action: () => goTo(end.node.id),
   }))
 }
 
@@ -256,16 +257,16 @@ function getterPicker(
   graph: LGraph,
   getters: readonly LLink[],
   slot: SlotMenuTarget,
-  goTo: (nodeId: NodeId) => void
+  goTo: (nodeId: NodeId) => void,
 ): SubMenuOption[] {
   const byName = Object.entries(
-    groupBy(getters, (link) => getterLabel(graph, link) ?? '')
+    groupBy(getters, (link) => getterLabel(graph, link) ?? ''),
   )
   if (byName.length === 1) return destinationPicker(graph, getters, slot, goTo)
   return byName
     .map(([label, links]) => ({
       label,
-      submenu: destinationPicker(graph, links, slot, goTo)
+      submenu: destinationPicker(graph, links, slot, goTo),
     }))
     .sort(byLabel)
 }
@@ -274,12 +275,12 @@ function goToOptions(
   graph: LGraph,
   links: readonly LLink[],
   slot: SlotMenuTarget,
-  goTo: (nodeId: NodeId) => void
+  goTo: (nodeId: NodeId) => void,
 ): MenuOption[] {
   const icon = 'icon-[lucide--locate]'
   const [getters, plain] = partition(
     links,
-    (link) => getterLabel(graph, link) !== undefined
+    (link) => getterLabel(graph, link) !== undefined,
   )
   const options: MenuOption[] = []
   if (getters.length) {
@@ -290,9 +291,9 @@ function goToOptions(
             id: 'goToSetter',
             label: t('contextMenu.Go to Setter'),
             icon,
-            action: submenu[0]?.action
+            action: submenu[0]?.action,
           }
-        : picker('goToGetters', t('contextMenu.Getters'), icon, submenu)
+        : picker('goToGetters', t('contextMenu.Getters'), icon, submenu),
     )
   }
   const destinations = destinationPicker(graph, plain, slot, goTo)
@@ -300,10 +301,10 @@ function goToOptions(
     options.push({
       id: 'goToLinkedNode',
       label: t('selectionToolbox.linkDestinations.goTo', {
-        node: plainLabel(destinations[0])
+        node: plainLabel(destinations[0]),
       }),
       icon,
-      action: destinations[0].action
+      action: destinations[0].action,
     })
   else if (destinations.length)
     options.push(
@@ -311,8 +312,8 @@ function goToOptions(
         'goToLinkedNode',
         t('selectionToolbox.linkDestinations.goToLinkedNode'),
         icon,
-        destinations
-      )
+        destinations,
+      ),
     )
   return options
 }
@@ -321,14 +322,14 @@ function linkOptions(
   host: LinkMutationHost,
   graph: LGraph,
   slot: SlotMenuTarget,
-  navigate: SlotLinkOptionsHost['goTo']
+  navigate: SlotLinkOptionsHost['goTo'],
 ): MenuOption[] {
   const links = slotLinks(graph, slot.node.id, slot.direction, slot.slot)
   if (!links.length) return []
   const socket = {
     nodeId: slot.node.id,
     slot: slot.slot,
-    direction: slot.direction
+    direction: slot.direction,
   }
   const goTo = (nodeId: NodeId) => navigate(socket, nodeId)
   const scope = graphScopeOf(graph)
@@ -349,20 +350,20 @@ function linkOptions(
             if (!current) return
             hideLinks(host, scope, current.linkIds)
             clearLinkSelection()
-          }
+          },
         }
       : {
           id: 'showSlotLinks',
           label: t(`contextMenu.${showLabel}`),
           icon: 'icon-[lucide--eye]',
-          action: () => showLinks(host, scope, linkIds())
+          action: () => showLinks(host, scope, linkIds()),
         },
     {
       id: 'disconnectSlotLinks',
       label: t('contextMenu.Disconnect Links'),
       icon: 'icon-[lucide--trash-2]',
-      action: () => deleteSocketLinks(host, graph, socket)
-    }
+      action: () => deleteSocketLinks(host, graph, socket),
+    },
   ]
 }
 
@@ -371,12 +372,12 @@ export function getSlotLinkOptions(
   host: NameFieldHost,
   graph: LGraph,
   slot: SlotMenuTarget,
-  { goTo }: SlotLinkOptionsHost
+  { goTo }: SlotLinkOptionsHost,
 ): MenuOption[] {
   if (!slotExists(slot)) return []
   return [
     ...linkOptions(host, graph, slot, goTo),
-    ...namedLinkOptions(host, graph, slot)
+    ...namedLinkOptions(host, graph, slot),
   ]
 }
 
@@ -388,7 +389,7 @@ function slotExists({ node, slot, direction }: SlotMenuTarget): boolean {
 function namedLinkOptions(
   host: NameFieldHost,
   graph: LGraph,
-  slot: SlotMenuTarget
+  slot: SlotMenuTarget,
 ): MenuOption[] {
   if (slot.direction === 'input') {
     const input = { node: slot.node, slot: slot.slot }
@@ -399,9 +400,9 @@ function namedLinkOptions(
         t('contextMenu.Connect to Named Output'),
         'icon-[lucide--link]',
         namedOutputPicker(graph, input, (output) =>
-          connectWithHiddenLink(host, graph, output, input, output.label)
-        )
-      )
+          connectWithHiddenLink(host, graph, output, input, output.label),
+        ),
+      ),
     ]
   }
   const ref = { node: slot.node, slot: slot.slot }
@@ -411,23 +412,23 @@ function namedLinkOptions(
       id: 'nameOutput',
       label: t('contextMenu.Name Output'),
       icon: 'icon-[lucide--tag]',
-      action: () => openOutputNameField(host, graph, ref)
+      action: () => openOutputNameField(host, graph, ref),
     },
     picker(
       'connectToInput',
       t('contextMenu.Connect to Input'),
       'icon-[lucide--cable]',
       getterTargetPicker(graph, ref, (input, label) =>
-        connectWithHiddenLink(host, graph, ref, input, label)
-      )
+        connectWithHiddenLink(host, graph, ref, input, label),
+      ),
     ),
     picker(
       'makeSetter',
       t('contextMenu.Make Setter'),
       'icon-[lucide--arrow-down-to-dot]',
       setterNamePicker(graph, ref, (holder) =>
-        reportNameTakeover(makeSetter(host, graph, holder, ref))
-      )
+        reportNameTakeover(makeSetter(host, graph, holder, ref)),
+      ),
     ),
     singleOrPicker(
       picker(
@@ -435,10 +436,10 @@ function namedLinkOptions(
         t('contextMenu.Remove Name'),
         'icon-[lucide--tag-x]',
         removeNamePicker(graph, ref, (named) =>
-          removeOutputName(host, graph, named)
-        )
-      )
-    )
+          removeOutputName(host, graph, named),
+        ),
+      ),
+    ),
   ]
 }
 
@@ -453,7 +454,7 @@ function toCanvasMenu(
   options: readonly (Pick<
     MenuOption,
     'label' | 'action' | 'submenu' | 'disabled'
-  > & { detail?: string })[]
+  > & { detail?: string })[],
 ): IContextMenuValue[] {
   return options.map(({ label = '', detail, action, submenu, disabled }) => {
     const content = plainLabel({ label, detail })
@@ -462,7 +463,7 @@ function toCanvasMenu(
           content,
           disabled,
           has_submenu: true,
-          submenu: { options: toCanvasMenu(submenu) }
+          submenu: { options: toCanvasMenu(submenu) },
         }
       : {
           content,
@@ -470,9 +471,18 @@ function toCanvasMenu(
             action &&
             (() => {
               action()
-            })
+            }),
         }
   })
+}
+
+/** Splits a slot link section around a slot menu's Rename and Remove entries: Disconnect Links stays above them, the newer entries go below. */
+export function splitAroundSlotEntries(options: MenuOption[]) {
+  const [leading, trailing] = partition(
+    options,
+    ({ id }) => id === 'disconnectSlotLinks',
+  )
+  return { leading, trailing }
 }
 
 /** The slot link section as classic canvas menu entries. */
@@ -480,7 +490,10 @@ export function getSlotLinkCanvasMenu(
   canvas: NameFieldHost,
   graph: LGraph,
   slot: SlotMenuTarget,
-  goTo: SlotLinkOptionsHost['goTo']
-): IContextMenuValue[] {
-  return toCanvasMenu(getSlotLinkOptions(canvas, graph, slot, { goTo }))
+  goTo: SlotLinkOptionsHost['goTo'],
+): SlotMenuSections {
+  const { leading, trailing } = splitAroundSlotEntries(
+    getSlotLinkOptions(canvas, graph, slot, { goTo }),
+  )
+  return { leading: toCanvasMenu(leading), trailing: toCanvasMenu(trailing) }
 }

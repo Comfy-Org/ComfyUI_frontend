@@ -3,17 +3,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import {
   capRepeatedSentryEvent,
-  resetSentryRepeatCapForTests
+  resetSentryRepeatCapForTests,
 } from './sentryRepeatCap'
 
 function errorEvent(
   value: string,
-  extra: Partial<ErrorEvent> = {}
+  extra: Partial<ErrorEvent> = {},
 ): ErrorEvent {
   return {
     type: undefined,
     exception: { values: [{ type: 'Error', value }] },
-    ...extra
+    ...extra,
   }
 }
 
@@ -30,7 +30,7 @@ describe('capRepeatedSentryEvent', () => {
 
   it('sends the first repeats of an error and drops the rest of the storm', () => {
     expect(
-      sendTimes(50, () => errorEvent('Graph serialization state mismatch'))
+      sendTimes(50, () => errorEvent('Graph serialization state mismatch')),
     ).toBe(3)
   })
 
@@ -52,13 +52,13 @@ describe('capRepeatedSentryEvent', () => {
 
   it('separates the same message reported under different error types', () => {
     sendTimes(10, () =>
-      errorEvent('Failed to fetch', { tags: { error_type: 'a' } })
+      errorEvent('Failed to fetch', { tags: { error_type: 'a' } }),
     )
 
     expect(
       capRepeatedSentryEvent(
-        errorEvent('Failed to fetch', { tags: { error_type: 'b' } })
-      )
+        errorEvent('Failed to fetch', { tags: { error_type: 'b' } }),
+      ),
     ).not.toBeUndefined()
   })
 
@@ -67,7 +67,7 @@ describe('capRepeatedSentryEvent', () => {
     sendTimes(10, () => errorEvent('one', { fingerprint }))
 
     expect(
-      capRepeatedSentryEvent(errorEvent('two', { fingerprint }))
+      capRepeatedSentryEvent(errorEvent('two', { fingerprint })),
     ).toBeUndefined()
   })
 
@@ -75,32 +75,34 @@ describe('capRepeatedSentryEvent', () => {
     sendTimes(3, () => errorEvent('one', { fingerprint: ['a|b', 'c'] }))
 
     expect(
-      capRepeatedSentryEvent(errorEvent('two', { fingerprint: ['a', 'b|c'] }))
+      capRepeatedSentryEvent(errorEvent('two', { fingerprint: ['a', 'b|c'] })),
     ).not.toBeUndefined()
     expect(
-      capRepeatedSentryEvent(errorEvent('three', { fingerprint: ['a|b', 'c'] }))
+      capRepeatedSentryEvent(
+        errorEvent('three', { fingerprint: ['a|b', 'c'] }),
+      ),
     ).toBeUndefined()
   })
 
   it('preserves exception type/value boundaries against colon ambiguity', () => {
     const exceptionEvent = (type: string, value: string): ErrorEvent => ({
       type: undefined,
-      exception: { values: [{ type, value }] }
+      exception: { values: [{ type, value }] },
     })
 
     sendTimes(3, () => exceptionEvent('Error:phase', 'failed'))
 
     expect(
-      capRepeatedSentryEvent(exceptionEvent('Error', 'phase:failed'))
+      capRepeatedSentryEvent(exceptionEvent('Error', 'phase:failed')),
     ).not.toBeUndefined()
     expect(
-      capRepeatedSentryEvent(exceptionEvent('Error:phase', 'failed'))
+      capRepeatedSentryEvent(exceptionEvent('Error:phase', 'failed')),
     ).toBeUndefined()
   })
 
   it('caps message-only events by their message', () => {
     expect(
-      sendTimes(10, () => ({ type: undefined, message: 'assert failed' }))
+      sendTimes(10, () => ({ type: undefined, message: 'assert failed' })),
     ).toBe(3)
   })
 
@@ -112,21 +114,21 @@ describe('capRepeatedSentryEvent', () => {
     sendTimes(10, () => ({
       type: undefined,
       exception: { values: [{}] },
-      message: 'first'
+      message: 'first',
     }))
 
     expect(
       capRepeatedSentryEvent({
         type: undefined,
         exception: { values: [{}] },
-        message: 'second'
-      })
+        message: 'second',
+      }),
     ).not.toBeUndefined()
   })
 
   it('keeps an empty-exception event with no message, same as an unidentifiable one', () => {
     expect(
-      sendTimes(10, () => ({ type: undefined, exception: { values: [{}] } }))
+      sendTimes(10, () => ({ type: undefined, exception: { values: [{}] } })),
     ).toBe(10)
   })
 })

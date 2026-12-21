@@ -11,5 +11,5 @@ assert.match(css, /\.inline-flex\s*\{/)
 assert.match(css, /\.dot-animation\[data-v-/)
 assert.match(css, /@keyframes/)
 process.stdout.write(
-  'Packed theme utilities and scoped animation styles compile.\n'
+  'Packed theme utilities and scoped animation styles compile.\n',
 )

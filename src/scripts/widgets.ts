@@ -1,24 +1,26 @@
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+
 import { dynamicWidgets } from '@/core/graph/widgets/dynamicWidgets'
 import {
   addValueControlWidget as _addValueControlWidget,
   addValueControlWidgets as _addValueControlWidgets,
-  updateControlWidgetLabel as _updateControlWidgetLabel
+  updateControlWidgetLabel as _updateControlWidgetLabel,
 } from '@/core/graph/widgets/valueControlWidgets'
 import { useBooleanWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBooleanWidget'
+import { useBoundingBoxesWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxesWidget'
 import { useBoundingBoxWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxWidget'
-import { useCurveWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useCurveWidget'
 import { useChartWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useChartWidget'
+import { useColorsWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useColorsWidget'
 import { useColorWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useColorWidget'
 import { useComboWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useComboWidget'
 import { useCompositorWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useCompositorWidget'
+import { useCurveWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useCurveWidget'
 import { useFloatWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useFloatWidget'
 import { useGalleriaWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useGalleriaWidget'
-import { useBoundingBoxesWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxesWidget'
-import { useLightInfoWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useLightInfoWidget'
-import { useColorsWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useColorsWidget'
 import { useImageCompareWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageCompareWidget'
 import { useImageUploadWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useImageUploadWidget'
 import { useIntWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useIntWidget'
+import { useLightInfoWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useLightInfoWidget'
 import { useMarkdownWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useMarkdownWidget'
 import { usePainterWidget } from '@/renderer/extensions/vueNodes/widgets/composables/usePainterWidget'
 import { useRangeWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useRangeWidget'
@@ -27,10 +29,8 @@ import { useStringWidget } from '@/renderer/extensions/vueNodes/widgets/composab
 import { useTextareaWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useTextareaWidget'
 import { useVideoConcatWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useVideoConcatWidget'
 import { useVideoEditWidget } from '@/renderer/extensions/vueNodes/widgets/composables/useVideoEditWidget'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
-
 import type { ComfyWidgetConstructor } from '@/types/comfy'
+import type { ComfyWidgetConstructorV2 } from '@/types/widgetConstructor'
 
 import './domWidget'
 
@@ -40,17 +40,17 @@ import './domWidget'
  * @returns The transformed V1 widget constructor.
  */
 const transformWidgetConstructorV2ToV1 = (
-  widgetConstructorV2: ComfyWidgetConstructorV2
+  widgetConstructorV2: ComfyWidgetConstructorV2,
 ): ComfyWidgetConstructor => {
   return (node, inputName, inputData) => {
     const inputSpec = transformInputSpecV1ToV2(inputData, {
-      name: inputName
+      name: inputName,
     })
     const widget = widgetConstructorV2(node, inputSpec)
     return {
       widget,
       minWidth: widget.options.minNodeSize?.[0],
-      minHeight: widget.options.minNodeSize?.[1]
+      minHeight: widget.options.minNodeSize?.[1],
     }
   }
 }
@@ -76,16 +76,16 @@ export const ComfyWidgets = {
   VIDEO_EDIT: transformWidgetConstructorV2ToV1(useVideoEditWidget()),
   VIDEO_CONCAT: transformWidgetConstructorV2ToV1(useVideoConcatWidget()),
   RESOLUTION_PREVIEW: transformWidgetConstructorV2ToV1(
-    useResolutionPreviewWidget()
+    useResolutionPreviewWidget(),
   ),
   BOUNDING_BOXES: transformWidgetConstructorV2ToV1(useBoundingBoxesWidget()),
   LIGHT_INFO_PREVIEW: transformWidgetConstructorV2ToV1(useLightInfoWidget()),
   COLORS: transformWidgetConstructorV2ToV1(useColorsWidget()),
-  ...dynamicWidgets
+  ...dynamicWidgets,
 } as const
 
 export function isValidWidgetType(
-  key: unknown
+  key: unknown,
 ): key is keyof typeof ComfyWidgets {
   return typeof key === 'string' && Object.hasOwn(ComfyWidgets, key)
 }

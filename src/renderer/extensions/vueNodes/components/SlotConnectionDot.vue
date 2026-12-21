@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-
-import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
-import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 import { RenderShape } from '@comfyorg/graph-model/globalEnums'
 import type { SlotId } from '@comfyorg/graph-model/slotId'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { ClassValue } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+
+import { getSlotColor, MAX_MULTITYPE_SLICES } from '@/constants/slotColors'
+import type { INodeSlot } from '@/lib/litegraph/src/litegraph'
 
 const props = defineProps<{
   slotData?: INodeSlot
@@ -35,7 +35,7 @@ const isArrow = computed(() => drawnShape.value === RenderShape.ARROW)
 const isListShape = computed(() => drawnShape.value === RenderShape.GRID)
 const isSingleFillShape = computed(
   () =>
-    drawnShape.value === RenderShape.BOX || isArrow.value || isListShape.value
+    drawnShape.value === RenderShape.BOX || isArrow.value || isListShape.value,
 )
 
 const slotColor = computed(() => {
@@ -72,8 +72,8 @@ const slotClass = computed(() =>
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
-      : cn(pointerClass, 'group-hover/slot:border-foreground/50')
-  )
+      : cn(pointerClass, 'group-hover/slot:border-foreground/50'),
+  ),
 )
 </script>
 
@@ -84,7 +84,7 @@ const slotClass = computed(() =>
     :class="
       cn(
         'group/slot relative flex size-6 items-center justify-center [--slot-fallback-color:#AAA] after:absolute after:inset-y-0 after:w-5/2',
-        props.class
+        props.class,
       )
     "
   >
