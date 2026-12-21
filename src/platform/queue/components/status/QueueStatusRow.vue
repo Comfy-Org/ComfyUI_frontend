@@ -1,6 +1,11 @@
 <template>
   <div
-    class="queue-status-row group relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden rounded-lg bg-secondary/60 pr-1.5 pl-3 transition-colors focus-within:bg-secondary/80 hover:bg-secondary/80"
+    :class="
+      cn(
+        'queue-status-row group relative flex h-12 w-full shrink-0 items-center gap-3 overflow-hidden rounded-lg pr-1.5 pl-3 transition-colors focus-within:bg-secondary/80 hover:bg-secondary/80',
+        isRunning && 'bg-foreground/4',
+      )
+    "
     :style="{ '--row-delay': `${delayMs}ms` }"
     :data-status="run.held ? 'held' : run.status"
     data-testid="queue-status-row"
@@ -40,18 +45,14 @@
         data-testid="queue-status-row-cancel"
         @click="emit('cancel')"
       >
-        <i
-          v-if="isRunning"
-          class="icon-[lucide--square] size-3.5"
-          aria-hidden
-        />
-        <i v-else class="icon-[lucide--x]" aria-hidden />
+        <i :class="actionIcon" aria-hidden />
       </Button>
     </TextTooltip>
 
+    <!-- Clipped by the row's corners, so it reads as the edge of the run. -->
     <span
       v-if="isRunning"
-      class="pointer-events-none absolute bottom-0 left-0 h-0.5 w-full origin-left bg-foreground/70 transition-transform duration-200 ease-out"
+      class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left bg-foreground/60 transition-transform duration-200 ease-out"
       :style="{ transform: `scaleX(${run.progress / 100})` }"
       data-testid="queue-status-row-progress"
       aria-hidden
@@ -62,6 +63,7 @@
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
 import TextTooltip from '@comfyorg/design-system/tooltip/TextTooltip'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -79,6 +81,9 @@ const { t } = useI18n()
 
 const isRunning = computed(() => run.status === 'running')
 const isFailed = computed(() => run.status === 'failed')
+const actionIcon = computed(() =>
+  isRunning.value ? 'icon-[lucide--square] size-3.5' : 'icon-[lucide--x]',
+)
 const actionTooltip = computed(() =>
   isRunning.value
     ? t('queueStatus.stopRunTooltip')

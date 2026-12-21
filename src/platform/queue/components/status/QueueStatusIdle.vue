@@ -1,7 +1,7 @@
 <template>
   <Popover v-model:open="open">
     <div
-      class="pointer-events-auto flex h-9 overflow-hidden rounded-lg border border-border/50 bg-background shadow-md has-focus-visible:border-ring"
+      class="pointer-events-auto flex h-7 overflow-hidden rounded-lg border border-border/50 bg-background shadow-sm has-focus-visible:border-ring"
     >
       <PopoverTrigger as-child>
         <Button
@@ -9,11 +9,11 @@
           size="unset"
           data-testid="queue-status-idle"
           :aria-expanded="open"
-          class="group h-full gap-1.5 rounded-none bg-transparent pr-2.5 pl-3 text-sm/5 font-normal hover:bg-secondary/80 focus-visible:ring-0 data-[state=open]:bg-secondary/90"
+          class="group h-full gap-1 rounded-none bg-transparent pr-1.5 pl-2.5 text-xs/4 font-normal text-muted-foreground hover:bg-secondary/80 hover:text-foreground focus-visible:ring-0 data-[state=open]:bg-secondary/90"
         >
           {{ label }}
           <i
-            class="icon-[lucide--chevron-down] size-3.5 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
+            class="icon-[lucide--chevron-down] size-3 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180"
             aria-hidden
           />
         </Button>

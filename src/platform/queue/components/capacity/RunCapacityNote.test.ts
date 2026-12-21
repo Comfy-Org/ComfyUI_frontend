@@ -61,11 +61,16 @@ describe('RunCapacityNote', () => {
     expect(emitted('upgrade')).toHaveLength(1)
   })
 
-  it('emits dismiss from Not now', async () => {
+  it.for([
+    ['an upgrade', {}],
+    ['a shared limit', { scope: 'workspace', offer: { kind: 'askOwner' } }],
+    ['sales', { scope: 'workspace', offer: { kind: 'contactSales' } }],
+    ['a partner node limit', { scope: 'partner', offer: { kind: 'none' } }],
+  ] as const)('can be closed when it is about %s', async ([, overrides]) => {
     const user = userEvent.setup()
-    const { emitted } = renderNote({ capacity: capacity() })
+    const { emitted } = renderNote({ capacity: capacity(overrides) })
 
-    await user.click(screen.getByRole('button', { name: 'Not now' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(emitted('dismiss')).toHaveLength(1)
   })

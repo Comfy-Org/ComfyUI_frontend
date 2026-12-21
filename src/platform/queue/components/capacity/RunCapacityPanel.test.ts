@@ -67,10 +67,10 @@ describe('RunCapacityPanel', () => {
     expect(screen.getByRole('status')).toBeInTheDocument()
   })
 
-  it('hides the note after Not now and keeps the meter', async () => {
+  it('hides the note after Close and keeps the meter', async () => {
     const { user } = renderPanel()
 
-    await user.click(screen.getByRole('button', { name: 'Not now' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
 
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getByRole('meter')).toBeInTheDocument()

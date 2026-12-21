@@ -35,12 +35,10 @@ function renderRow(row: RunRow, canCancel = true) {
 }
 
 describe('QueueStatusRow', () => {
-  it('shows progress as a bar on the bottom edge while running', () => {
+  it('shows progress along the bottom edge while running', () => {
     renderRow(run('running', { progress: 40, subtitle: '40% · 0:52' }))
     const bar = screen.getByTestId('queue-status-row-progress')
     expect(bar).toHaveStyle({ transform: 'scaleX(0.4)' })
-    expect(bar.className).toContain('bottom-0')
-    expect(bar.className).toContain('left-0')
     expect(screen.getByTestId('queue-status-row')).toContainElement(bar)
     expect(screen.getByText('40% · 0:52')).toBeInTheDocument()
   })
@@ -78,10 +76,9 @@ describe('QueueStatusRow', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('keeps a failed row on the same surface as the others', () => {
+  it('marks a failed row with its icon, not with a red surface', () => {
     renderRow(run('failed', { subtitle: 'Failed' }))
     const row = screen.getByTestId('queue-status-row')
-    expect(row).toHaveClass('bg-secondary/60')
     expect(row.className).not.toContain('bg-destructive')
     expect(screen.getByText('Failed')).toBeInTheDocument()
     expect(screen.getByTestId('queue-status-row-failed-icon')).toHaveClass(

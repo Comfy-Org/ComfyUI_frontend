@@ -2,34 +2,21 @@
   <div
     v-if="state"
     role="status"
-    :class="
-      cn(
-        'relative flex w-full gap-3',
-        !flat && 'rounded-lg border p-3',
-        !flat &&
-          (action === 'upgrade'
-            ? 'border-credit/40 bg-credit/10'
-            : 'border-border/50 bg-secondary/50'),
-      )
-    "
+    :class="cn('relative flex w-full gap-3', boxClass)"
     :data-kind="state"
     data-testid="run-capacity-note"
   >
     <i
-      v-if="!flat || state === 'upgraded'"
+      v-if="showIcon"
       :class="cn('size-4 shrink-0', iconClass)"
       aria-hidden="true"
     />
     <div class="flex min-w-0 flex-1 flex-col gap-1">
-      <p
-        :class="
-          cn('m-0 text-sm/4 font-medium text-foreground', !sells && 'pr-6')
-        "
-      >
+      <p class="m-0 pr-6 text-sm/4 font-medium text-foreground">
         {{ title }}
       </p>
       <p class="m-0 text-xs/4 text-muted-foreground">{{ body }}</p>
-      <div v-if="action" class="mt-2 flex flex-wrap items-center gap-2">
+      <div v-if="action" class="mt-2 flex">
         <Button
           :variant="actionVariant"
           size="sm"
@@ -38,19 +25,9 @@
         >
           {{ actionLabel }}
         </Button>
-        <Button
-          v-if="sells"
-          variant="muted-textonly"
-          size="sm"
-          data-testid="run-capacity-note-not-now"
-          @click="emit('dismiss')"
-        >
-          {{ t('queue.capacity.notNow') }}
-        </Button>
       </div>
     </div>
     <Button
-      v-if="!sells"
       variant="muted-textonly"
       size="icon-sm"
       :class="cn('absolute', flat ? '-top-1 -right-1' : 'top-2 right-2')"
@@ -106,6 +83,14 @@ const ICON_CLASS: Record<NonNullable<typeof state.value>, string> = {
 }
 const iconClass = computed(() => (state.value ? ICON_CLASS[state.value] : ''))
 
+const showIcon = computed(() => !flat || state.value === 'upgraded')
+const boxClass = computed(() => {
+  if (flat) return ''
+  return action.value === 'upgrade'
+    ? 'rounded-lg border border-credit/40 bg-credit/10 p-3'
+    : 'rounded-lg border border-border/50 bg-secondary/50 p-3'
+})
+
 const limitTitle = computed(() => {
   if (capacity.scope === 'workspace')
     return t('queue.capacity.workspaceTitle', { limit: capacity.limit })
@@ -159,14 +144,11 @@ const action = computed(() => {
   }
 })
 
-/** A limit the reader can raise, by upgrading or through sales. */
-const sells = computed(
-  () => action.value === 'upgrade' || action.value === 'contactSales',
-)
 /** Yellow is for plans the reader can buy here; sales is a conversation. */
 const actionVariant = computed(() => {
   if (action.value === 'upgrade') return 'subscribe'
-  return action.value === 'contactSales' ? 'inverted' : 'secondary'
+  if (action.value === 'contactSales') return 'inverted'
+  return flat ? 'outline' : 'secondary'
 })
 
 const actionLabel = computed(() => {
