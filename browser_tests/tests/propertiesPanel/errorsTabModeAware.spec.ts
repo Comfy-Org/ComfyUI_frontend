@@ -889,6 +889,7 @@ test.describe('Errors tab - Mode-aware errors', { tag: '@ui' }, () => {
     })
 
     test.beforeEach(async ({ comfyPage }) => {
+      await waitForErrorOverlay(comfyPage)
       await comfyPage.menu.workflowsTab.open()
     })
 

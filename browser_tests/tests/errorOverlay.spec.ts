@@ -101,6 +101,7 @@ test.describe('Error overlay', { tag: '@ui' }, () => {
         'Comfy.Workflow.WorkflowTabsPosition',
         'Sidebar',
       )
+      await waitForErrorOverlay(comfyPage)
       await comfyPage.menu.workflowsTab.open()
 
       await comfyPage.workflow.loadWorkflow('missing/missing_nodes')
