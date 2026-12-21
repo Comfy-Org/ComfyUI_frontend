@@ -1,3 +1,5 @@
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import { assert, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
@@ -6,10 +8,8 @@ import {
   setNodeWidgetValue,
 } from '@/core/graph/widgets/nodeWidgetValues'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { api } from '@/scripts/api'
 import { usePainterDraftStore } from '@/renderer/extensions/painter/painterDraftStore'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { api } from '@/scripts/api'
 
 import { usePainterWidget } from './usePainterWidget'
 

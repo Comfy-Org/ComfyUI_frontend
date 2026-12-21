@@ -3,26 +3,32 @@
   lang="ts"
   generic="TNode extends SubgraphInputNode | SubgraphOutputNode"
 >
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import type { NodeState } from '@comfyorg/graph-model/nodeState'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computedWithControl, useEventListener } from '@vueuse/core'
 import { partition } from 'es-toolkit'
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Menu from '@comfyorg/design-system/menu/Menu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
 import { useFocusNode } from '@/composables/canvas/useFocusNode'
-import { getSlotLinkOptions } from '@/composables/graph/slotLinkMenu'
+import {
+  getSlotLinkOptions,
+  splitAroundSlotEntries,
+} from '@/composables/graph/slotLinkMenu'
 import { resolveInputValueSources } from '@/core/graph/subgraph/resolveInputValueSource'
 import type {
   EditableInputValueSource,
   InputValueSource,
 } from '@/core/graph/subgraph/resolveInputValueSource'
+import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
 import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
 import { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { isBreakLinkClick } from '@/lib/litegraph/src/canvas/breakLinkClick'
-import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphInputNode } from '@/lib/litegraph/src/subgraph/SubgraphInputNode'
+import { SubgraphIONodeBase } from '@/lib/litegraph/src/subgraph/SubgraphIONodeBase'
 import type { SubgraphOutputNode } from '@/lib/litegraph/src/subgraph/SubgraphOutputNode'
 import {
   isSubgraphInput,
@@ -31,19 +37,17 @@ import {
 } from '@/lib/litegraph/src/subgraph/subgraphUtils'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useLinkDestinationNavigation } from '@/renderer/core/canvas/useLinkDestinationNavigation'
 import { toMenuItems } from '@/renderer/extensions/graphContextMenu/menuOption'
-import { useSlotLinkDragUIState } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 import NodeResizeHandle from '@/renderer/extensions/vueNodes/components/NodeResizeHandle.vue'
 import SlotConnectionDot from '@/renderer/extensions/vueNodes/components/SlotConnectionDot.vue'
 import { RESIZE_HANDLES } from '@/renderer/extensions/vueNodes/interactions/resize/resizeHandleConfig'
 import { useDialogService } from '@/services/dialogService'
 import { useSubgraphNavigationStore } from '@/stores/subgraphNavigationStore'
 import { getNodeByState } from '@/utils/graphTraversalUtil'
-import type { NodeState } from '@comfyorg/graph-model/nodeState'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { cn } from '@comfyorg/tailwind-utils'
+
 import SubgraphInputValue from './SubgraphInputValue.vue'
 import { useSubgraphIoLayout } from './useSubgraphIoLayout'
 import { useSubgraphIoReorder } from './useSubgraphIoReorder'
@@ -258,22 +262,23 @@ function portTarget(port: Port): SlotMenuTarget | undefined {
     return { node: outputNode, slot: output, direction: 'input' }
 }
 
-function portLinkItems(port: Port): MenuItem[] {
+function portLinkOptions(port: Port) {
   const { canvas } = canvasStore
   const target = portTarget(port)
   if (!canvas || !target) return []
-  return toMenuItems(
-    getSlotLinkOptions(canvas, ioNode.subgraph, target, {
-      goTo: goToSocketLinkDestination,
-    }),
-  )
+  return getSlotLinkOptions(canvas, ioNode.subgraph, target, {
+    goTo: goToSocketLinkDestination,
+  })
 }
 
 function portMenu(port: Port): MenuItem[] {
   if (!isEditable(port)) return []
+  const { leading, trailing } = splitAroundSlotEntries(portLinkOptions(port))
+  const trailingItems: MenuItem[] = trailing.length
+    ? [{ separator: true }, ...toMenuItems(trailing)]
+    : []
   return [
-    ...portLinkItems(port),
-    { separator: true },
+    ...toMenuItems(leading),
     { label: t('contextMenu.Rename Slot'), command: () => renamePort(port) },
     { separator: true },
     {
@@ -281,6 +286,7 @@ function portMenu(port: Port): MenuItem[] {
       variant: 'destructive',
       command: () => editPort((node) => node.removeSlot(port)),
     },
+    ...trailingItems,
   ]
 }
 

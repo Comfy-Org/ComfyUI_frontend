@@ -40,6 +40,7 @@ import {
 import type { AccountIdentity } from '#/core/identity'
 import { brandIdentity } from '#/core/identity'
 import { isFirebaseAuthErrorLike } from '#/firebaseAuthError'
+
 import type { CloudFeatures } from './configSource'
 import { fetchCloudFeatures } from './configSource'
 import { runWatchedPopup, watchedPopupRedirectResolver } from './popupWatch'

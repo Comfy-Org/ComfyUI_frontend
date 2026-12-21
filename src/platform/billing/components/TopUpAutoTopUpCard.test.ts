@@ -1,12 +1,13 @@
 import type { AutoTopUpSetup } from '@comfyorg/ingest-types'
-import { render, screen } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import enMessages from '@/locales/en/main.json'
-import { useTelemetry } from '@comfyorg/telemetry'
+import TopUpAutoTopUpCard from '@/platform/billing/components/TopUpAutoTopUpCard.vue'
 import {
   autoTopUpCard,
   loadedAutoTopUp,
@@ -15,12 +16,10 @@ import {
   autoTopUpEnabledFact,
   canManageAutoTopUpFact,
 } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingAutoTopUpCard } from '@/platform/billing/legacy160/platform/billing/composables/useBillingAutoTopUpCard'
 import { openPlatformBillingHandoff } from '@/platform/billing/localBillingHandoff'
 import { setLocalBillingWebEnabled } from '@/platform/billing/localBillingWebEnabled'
-
-import TopUpAutoTopUpCard from '@/platform/billing/components/TopUpAutoTopUpCard.vue'
 
 vi.mock(import('@/platform/billing/composables/useBillingCapabilities'))
 vi.mock(

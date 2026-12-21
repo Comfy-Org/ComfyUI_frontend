@@ -1,5 +1,5 @@
-import userEvent from '@testing-library/user-event'
 import { reportError } from '@comfyorg/telemetry/reportError'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { cancelGhostPlacement } from '@/lib/litegraph/src/canvas/ghostPlacement'

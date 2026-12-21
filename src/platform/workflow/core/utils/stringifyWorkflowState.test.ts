@@ -1,7 +1,6 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 import {
   cloneWorkflowState,

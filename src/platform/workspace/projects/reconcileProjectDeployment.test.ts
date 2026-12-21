@@ -1,35 +1,34 @@
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { Project } from '@comfyorg/ingest-types'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { Project } from '@comfyorg/ingest-types'
-import type {
-  WorkspaceDeployment,
-  WorkspaceDeploymentList,
-} from '@/platform/workspace/api/workspaceApi'
-
+import { useToast } from '@/components/ui/toast/toastStore'
 import enMessages from '@/locales/en/main.json'
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import type {
+  WorkspaceDeployment,
+  WorkspaceDeploymentList,
+} from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 import ProjectDeploymentPickDialogContent from '@/platform/workspace/components/dialogs/ProjectDeploymentPickDialogContent.vue'
 import ProjectDeploymentUnavailableDialogContent from '@/platform/workspace/components/dialogs/ProjectDeploymentUnavailableDialogContent.vue'
-import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
 import { useDeploymentPickAtBoot } from '@/platform/workspace/composables/useDeploymentPickAtBoot'
 import { useUnreadyDeploymentRun } from '@/platform/workspace/composables/useUnreadyDeploymentRun'
-import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
+import { confirmUnsavedWorkBeforeSwitch } from '@/platform/workspace/confirmUnsavedWorkBeforeSwitch'
+import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
 import {
   trackRunTargetFallbackApplied,
   trackRunTargetRepicked,
   trackRunTargetUnavailable,
 } from '@/platform/workspace/projects/projectsTelemetry'
-import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
+import { useProjectSwitchStore } from '@/platform/workspace/projects/projectSwitchStore'
 import {
   reconcileProjectDeploymentOnSwitch,
   snapshotDeploymentPick,

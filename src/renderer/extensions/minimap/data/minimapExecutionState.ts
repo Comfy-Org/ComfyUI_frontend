@@ -1,9 +1,10 @@
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
+
 import type {
   MinimapNodeExecutionState,
   MinimapNodeProgressStates,
 } from '@/renderer/extensions/minimap/types'
-import { parseNodeLocatorId } from '@comfyorg/graph-model/nodeIdentification'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 
 export function getMinimapExecutionStates(
   progressStates: MinimapNodeProgressStates,

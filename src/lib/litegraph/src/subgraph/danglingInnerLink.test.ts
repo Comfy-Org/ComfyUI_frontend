@@ -1,3 +1,11 @@
+import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type {
+  ExportedSubgraph,
+  ISerialisedNode,
+  SerialisableLLink,
+} from '@comfyorg/graph-model/serialisation'
 import {
   assert,
   beforeEach,
@@ -12,23 +20,14 @@ import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
+import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
+import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 import {
   LGraphNode,
   LiteGraph,
   SubgraphNode,
 } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
-import { NodeSlotType } from '@comfyorg/graph-model/globalEnums'
-import type {
-  ExportedSubgraph,
-  ISerialisedNode,
-  SerialisableLLink,
-} from '@comfyorg/graph-model/serialisation'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import { onGraphIntent } from '@/lib/litegraph/src/graphIntents'
-import type { GraphIntentEvent } from '@/lib/litegraph/src/graphIntents'
 
 import {
   createTestRootGraph,

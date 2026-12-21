@@ -1,9 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutocomplete'
 import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { h } from 'vue'
-
-import SearchAutocomplete from '@comfyorg/design-system/search-input/SearchAutocomplete'
 
 describe('SearchAutocomplete', () => {
   it('renders caller labels without an i18n plugin', () => {

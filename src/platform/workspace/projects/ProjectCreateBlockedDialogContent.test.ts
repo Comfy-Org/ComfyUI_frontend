@@ -5,8 +5,8 @@ import { defineComponent } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import ProjectCreateBlockedDialogContent from '@/platform/workspace/projects/ProjectCreateBlockedDialogContent.vue'
 import { useSubscriptionDialog } from '@/platform/billing/subscription/composables/useSubscriptionDialog'
+import ProjectCreateBlockedDialogContent from '@/platform/workspace/projects/ProjectCreateBlockedDialogContent.vue'
 import { useDialogStore } from '@/stores/dialogStore'
 
 vi.mock(

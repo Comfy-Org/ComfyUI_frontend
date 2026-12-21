@@ -1,9 +1,9 @@
 import { globSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import ts from 'typescript'
 
 import { normalizeI18nKey } from '@comfyorg/shared-frontend-utils/formatUtil'
+import ts from 'typescript'
 
 export const COMMAND_SOURCE_GLOB = 'src/**/*.ts'
 

@@ -1,4 +1,3 @@
-import { expect } from '@playwright/test'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { AutogrowHandWiredLinkContext } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
 import {
@@ -11,8 +10,8 @@ import {
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
 } from '@e2e/fixtures/agentAutogrowHandWiredLinkFixture'
-
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import { expect } from '@playwright/test'
 
 const connected = /lg-slot--connected/
 

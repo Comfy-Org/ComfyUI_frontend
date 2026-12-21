@@ -1,7 +1,3 @@
-import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
-import { tryOnScopeDispose, useDebounceFn } from '@vueuse/core'
-import { computed, shallowRef, watch } from 'vue'
-
 import type {
   PreviewSubscribeInput,
   PreviewSubscribeResult,
@@ -9,6 +5,9 @@ import type {
 } from '@comfyorg/account-core/billing'
 import { usePreviewSubscribe } from '@comfyorg/account-ui/billing'
 import type { BillingAddress } from '@comfyorg/ingest-types'
+import type { StripeAddressElementChangeEvent } from '@stripe/stripe-js'
+import { tryOnScopeDispose, useDebounceFn } from '@vueuse/core'
+import { computed, shallowRef, watch } from 'vue'
 
 import { promoRejectionOf } from '@/checkout/promoEntry'
 import { requiresSubscriptionTax } from '@/checkout/subscriptionTax'

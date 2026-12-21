@@ -1,16 +1,15 @@
-import { useModelToNodeStore } from '@/stores/modelToNodeStore'
-import { render, screen, waitFor } from '@testing-library/vue'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { ref } from 'vue'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import { i18n } from '@/i18n'
-import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
 import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vue'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { useAssetsStore } from '@/platform/assets/stores/assetsStore'
+import { AskAgentPortKey } from '@/platform/workflowErrors/askAgentPort'
+import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 
 const mockAssetsByKey = vi.hoisted(() => new Map<string, AssetItem[]>())
 const mockLoadingByKey = vi.hoisted(() => new Map<string, boolean>())

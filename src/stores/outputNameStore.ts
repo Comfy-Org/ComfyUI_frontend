@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import type {
   LGraph,
   LGraphNode,
@@ -9,6 +7,7 @@ import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { uniqueNames, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { z } from 'zod'
 
 import { defineWidgetComponentStore } from './widgetComponentStore'
 

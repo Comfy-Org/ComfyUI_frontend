@@ -76,9 +76,9 @@ import {
   formatCredits,
   formatCreditsFromCents,
 } from '@/base/credits/comfyCredits'
+import { useLongDate } from '@/platform/billing/composables/useLongDate'
 import BillingInfoTip from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingInfoTip.vue'
 import type { PlanCreditsState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/creditsCard'
-import { useLongDate } from '@/platform/billing/composables/useLongDate'
 
 const { plan } = defineProps<{ plan: PlanCreditsState }>()
 

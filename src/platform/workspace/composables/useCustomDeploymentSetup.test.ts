@@ -1,8 +1,8 @@
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, markRaw, ref } from 'vue'
 
 import { LGraph } from '@/lib/litegraph/src/litegraph'
-
 import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
 import { useWorkflowNeedsDeployment } from '@/platform/workspace/composables/useCustomDeploymentOffered'
 import { useCustomDeploymentSetup } from '@/platform/workspace/composables/useCustomDeploymentSetup'
@@ -17,7 +17,6 @@ import { NEW_DEPLOYMENT_FOR_WORKFLOW } from '@/platform/workspace/platformFrame/
 import { useCustomDeploymentOfferStore } from '@/platform/workspace/stores/customDeploymentOfferStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
 import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 vi.mock(import('@/platform/workspace/composables/useCustomDeploymentOffered'))
 vi.mock(

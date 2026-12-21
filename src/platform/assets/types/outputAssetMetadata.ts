@@ -1,5 +1,5 @@
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 /**
  * Metadata for output assets from queue store

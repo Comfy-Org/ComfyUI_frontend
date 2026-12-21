@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
+import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 import { jobOutputInsertionCases } from '@e2e/fixtures/data/jobOutputInsertion'
 import { expectNoErrorUiAfterVerification } from '@e2e/fixtures/helpers/ErrorsTabHelper'
 import { jobOutputInsertionTest as test } from '@e2e/fixtures/jobOutputInsertionFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
-import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Job output insertion',

@@ -19,11 +19,11 @@
 </template>
 
 <script setup lang="ts">
+import type { AssetMeta } from '@comfyorg/assets-core/media'
+import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 import { whenever } from '@vueuse/core'
 
 import { useImageQuiet } from '@/composables/useImageQuiet'
-import type { AssetMeta } from '@comfyorg/assets-core/media'
-import { getAssetDisplayName } from '@comfyorg/assets-core/metadata'
 
 const { asset } = defineProps<{
   asset: AssetMeta

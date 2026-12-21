@@ -1,3 +1,6 @@
+import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
+
+import type { CatalogParams } from './catalogI18n'
 import {
   ACCESS_REQUIRED_CATALOG_ID,
   BUDGET_EXCEEDED_CATALOG_ID,
@@ -32,11 +35,7 @@ import {
   UNEXPECTED_SERVICE_ERROR_CATALOG_ID,
   WORKSPACE_INSUFFICIENT_CREDITS_CATALOG_ID,
 } from './catalogIds'
-import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
-
 import { resolveLocalRuntimeCatalogId } from './localRuntimeErrorRules'
-
-import type { CatalogParams } from './catalogI18n'
 
 // Runtime errors can share generic exception labels, so targeted cataloging
 // relies on narrow stable messages. Keep these matches exact or prefix-based.

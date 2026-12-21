@@ -8,6 +8,7 @@ import { assetPath } from '@e2e/fixtures/utils/paths'
 import { expectPngsToMatch } from '@e2e/fixtures/utils/pngComparison'
 import { mockViewFiles } from '@e2e/fixtures/utils/viewFileMocks'
 import { alignCanvasWithExport } from '@e2e/fixtures/utils/workflowImageExport'
+
 import { getFromPngBuffer } from '@/scripts/metadata/png'
 
 test.use({ launchOptions: { args: ['--disable-lcd-text'] } })
