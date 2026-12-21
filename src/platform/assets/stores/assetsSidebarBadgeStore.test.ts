@@ -1,11 +1,12 @@
-import { nextTick } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'))
 
 import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
-import { useQueueStore } from '@/platform/queue/stores/queueStore'
+
 import { useAssetsSidebarBadgeStore } from '@/platform/assets/stores/assetsSidebarBadgeStore'
+import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { useSidebarTabStore } from '@/stores/workspace/sidebarTabStore'
 
 const createHistoryTask = ({

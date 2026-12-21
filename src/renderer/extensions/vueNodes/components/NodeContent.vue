@@ -30,16 +30,16 @@
 </template>
 
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import AudioPreview from '@comfyorg/design-system/media/AudioPreview'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { computed, onErrorCaptured, ref } from 'vue'
 
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { st } from '@/i18n'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import { resultItemPreviewUrl } from '@/utils/resultItemUrl'
 
-import AudioPreview from '@comfyorg/design-system/media/AudioPreview'
-import VideoPreview from '@/renderer/extensions/vueNodes/VideoPreview.vue'
 import ImagePreview from './ImagePreview.vue'
 import { IMAGE_PREVIEW_MARGIN_TOP } from './imagePreviewLayout'
 

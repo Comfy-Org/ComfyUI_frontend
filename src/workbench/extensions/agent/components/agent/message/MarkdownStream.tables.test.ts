@@ -1,5 +1,5 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import { i18n } from '@/i18n'

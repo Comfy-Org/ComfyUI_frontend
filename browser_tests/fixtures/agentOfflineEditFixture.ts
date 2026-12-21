@@ -1,31 +1,29 @@
-import { expect } from '@playwright/test'
-import type { APIRequestContext, Locator, Page } from '@playwright/test'
-
 import type { WidgetCatalog } from '@comfyorg/comfy-multi-player'
-import type { AgentPostMessageRequest } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
-import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
-
+import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
+import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
 import {
   agentTest,
   bootAgentApp,
   mockAgentTurnApi,
 } from '@e2e/fixtures/agentPanelFixture'
-import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
-import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { ComfyPage } from '@e2e/fixtures/ComfyPage'
-import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
+import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import {
   AGENT_NODE_IDS,
   emptySeed,
 } from '@e2e/fixtures/data/agent/agentRemoteApply'
+import type { RecordedGraphOperation } from '@e2e/fixtures/data/agent/recordedGraphOperation'
 import { agentReplayNodeDefs } from '@e2e/fixtures/data/agentReplayNodeDefs'
+import { mockAgentSavedWorkflowSidebarFile } from '@e2e/fixtures/helpers/agentSavedWorkflowSidebarFile'
+import type { ParsedAgentPostMessageRequest } from '@e2e/fixtures/parsedAgentPostMessageRequest'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { mockSavedWorkflowPersistence } from '@e2e/fixtures/utils/savedWorkflowPersistence'
+import { expect } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
+
+import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 
 const WORKFLOW_ID = '5a41f0b2-9c6e-4a71-8f03-2b6de4c10001'
 const THREAD_ID = '5a41f0b2-9c6e-4a71-8f03-2b6de4c10002'
@@ -57,7 +55,7 @@ class AgentOfflineEditScenario {
     private readonly host: HostDoc,
     private readonly hostSocket: AgentFollowerHostSocket,
     private readonly saved: SavedWorkflow,
-    private readonly posts: AgentPostMessageRequest[],
+    private readonly posts: ParsedAgentPostMessageRequest[],
   ) {
     this.comfyPage = new ComfyPage(page, request)
     this.panel = new AgentPanel(page)
@@ -257,7 +255,7 @@ export const agentOfflineEditTest = agentTest.extend<AgentOfflineEditFixtures>({
       workflow_id: WORKFLOW_ID,
     })
 
-    const posts: AgentPostMessageRequest[] = []
+    const posts: ParsedAgentPostMessageRequest[] = []
     await page.route('**/api/agent/threads/*/messages', (route) => {
       if (route.request().method() !== 'POST') return route.fallback()
       const parsed: unknown = JSON.parse(route.request().postData() ?? '{}')

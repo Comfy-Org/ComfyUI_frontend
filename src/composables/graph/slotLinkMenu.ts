@@ -1,44 +1,16 @@
-import { groupBy, partition } from 'es-toolkit'
-import { truncate } from 'es-toolkit/compat'
-
 import type {
   LGraph,
   LGraphNode,
   LLink,
 } from '@comfyorg/graph-model/entityRegistry'
-import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type { INodeSlot } from '@comfyorg/graph-model/interfaces'
 import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { SlotDirection } from '@comfyorg/graph-model/slotId'
+import { groupBy, partition } from 'es-toolkit'
+import { truncate } from 'es-toolkit/compat'
 
-import type {
-  MenuOption,
-  SubMenuOption,
-} from '@/renderer/extensions/graphContextMenu/menuOption'
-import { t } from '@/i18n'
 import { useToast } from '@/components/ui/toast/toastStore'
-import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
-import {
-  clearLinkSelection,
-  deleteSocketLinks,
-  getLinkDestinations,
-} from '@/lib/litegraph/src/canvas/linkSelection'
-import {
-  getSlotLinksToHide,
-  hideLinks,
-  showLinks,
-} from '@/lib/litegraph/src/canvas/linkVisibility'
-import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
-import {
-  inputHasLink,
-  slotLinkIds,
-  slotLinks,
-} from '@/lib/litegraph/src/node/slotLinks'
-import type { SlotMenuTarget } from '@/lib/litegraph/src/canvas/slotMenuSource'
-import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
-
-import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
-import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
 import {
   canConnect,
   canHoldName,
@@ -57,6 +29,30 @@ import type {
   SourceRef,
   TargetRef,
 } from '@/core/graph/namedOutputs/namedOutputs'
+import { openOutputNameField } from '@/core/graph/namedOutputs/nameField'
+import type { NameFieldHost } from '@/core/graph/namedOutputs/nameField'
+import { t } from '@/i18n'
+import type { LinkEnd } from '@/lib/litegraph/src/canvas/linkGeometry'
+import {
+  clearLinkSelection,
+  deleteSocketLinks,
+  getLinkDestinations,
+} from '@/lib/litegraph/src/canvas/linkSelection'
+import {
+  getSlotLinksToHide,
+  hideLinks,
+  showLinks,
+} from '@/lib/litegraph/src/canvas/linkVisibility'
+import type { LinkMutationHost } from '@/lib/litegraph/src/canvas/linkVisibility'
+import type {
+  SlotMenuSections,
+  SlotMenuTarget,
+} from '@/lib/litegraph/src/canvas/slotMenuSource'
+import {
+  inputHasLink,
+  slotLinkIds,
+  slotLinks,
+} from '@/lib/litegraph/src/node/slotLinks'
 import {
   isSubgraphInputNode,
   isSubgraphOutputNode,
@@ -68,6 +64,11 @@ import type {
   TargetNode,
 } from '@/lib/litegraph/src/subgraph/linkEndNodes'
 import { isSubgraph } from '@/lib/litegraph/src/subgraph/subgraphTypeGuards'
+import type { IContextMenuValue } from '@/lib/litegraph/src/types/contextMenu'
+import type {
+  MenuOption,
+  SubMenuOption,
+} from '@/renderer/extensions/graphContextMenu/menuOption'
 
 /** Tells the user when taking over a name was refused or disconnected getters whose nodes refused the new source. */
 export function reportNameTakeover(takeover: NameTakeover): void {
@@ -475,12 +476,24 @@ function toCanvasMenu(
   })
 }
 
+/** Splits a slot link section around a slot menu's Rename and Remove entries: Disconnect Links stays above them, the newer entries go below. */
+export function splitAroundSlotEntries(options: MenuOption[]) {
+  const [leading, trailing] = partition(
+    options,
+    ({ id }) => id === 'disconnectSlotLinks',
+  )
+  return { leading, trailing }
+}
+
 /** The slot link section as classic canvas menu entries. */
 export function getSlotLinkCanvasMenu(
   canvas: NameFieldHost,
   graph: LGraph,
   slot: SlotMenuTarget,
   goTo: SlotLinkOptionsHost['goTo'],
-): IContextMenuValue[] {
-  return toCanvasMenu(getSlotLinkOptions(canvas, graph, slot, { goTo }))
+): SlotMenuSections {
+  const { leading, trailing } = splitAroundSlotEntries(
+    getSlotLinkOptions(canvas, graph, slot, { goTo }),
+  )
+  return { leading: toCanvasMenu(leading), trailing: toCanvasMenu(trailing) }
 }

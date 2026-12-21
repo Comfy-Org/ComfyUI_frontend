@@ -8,17 +8,18 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
+import { isAccountScheduledForDeletion } from '@/platform/remote/ingest/ingestApiError'
+import {
+  currentProjectId,
+  onProjectNotFound,
+  setSelectedProjectId,
+} from '@/platform/remote/ingest/selectedProject'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import {
   hasPendingDeploymentSwitchProject,
   takeDeploymentSwitchProject,
 } from '@/platform/workspace/deploymentSwitchProject'
 import { projectFailureFrom } from '@/platform/workspace/projects/projectFailure'
-import {
-  currentProjectId,
-  onProjectNotFound,
-  setSelectedProjectId,
-} from '@/platform/remote/ingest/selectedProject'
 import type { ProjectFailure } from '@/platform/workspace/projects/projectFailure'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
@@ -163,7 +164,7 @@ export const useProjectsStore = defineStore('projects', () => {
       unavailableFor = workspaceId
       return 'not_available'
     }
-    if (reportFailure) {
+    if (reportFailure && !isAccountScheduledForDeletion(cause)) {
       reportError(cause, {
         errorType: 'failure_loading_projects',
         surface: 'workspace',
@@ -229,7 +230,7 @@ export const useProjectsStore = defineStore('projects', () => {
       return { ok: true, project: await request }
     } catch (cause) {
       const failure = projectFailureFrom(cause)
-      if (failure.kind === 'unknown') {
+      if (failure.kind === 'unknown' && !isAccountScheduledForDeletion(cause)) {
         reportError(cause, {
           errorType: 'failure_saving_project',
           surface: 'workspace',

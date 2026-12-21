@@ -1,9 +1,8 @@
-import { describe, expect, it } from 'vitest'
-
 import type {
   SubscriptionCommandResult,
   TerminalBillingOperation,
 } from '@comfyorg/account-core/billing'
+import { describe, expect, it } from 'vitest'
 
 import type { AttemptOutcome } from '@/telemetry/attemptTelemetry'
 import { outcomeOfCommandResult } from '@/telemetry/attemptTelemetry'

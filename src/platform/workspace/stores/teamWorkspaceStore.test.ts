@@ -1,14 +1,10 @@
-import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
 import type {
   ListInvitesResponse,
   ListMembersResponse,
 } from '@comfyorg/ingest-types'
-import { computed, nextTick } from 'vue'
-
+import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
-import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 import {
   afterEach,
   beforeEach,
@@ -18,13 +14,11 @@ import {
   onTestFinished,
   vi,
 } from 'vitest'
+import { computed, nextTick } from 'vue'
 
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import {
-  captureSafeExtensionBoot,
-  isSafeExtensionBootActive,
-} from '@/platform/customNodes/safeExtensionBoot'
+import { stubAccountIdentityPort } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import type {
   DesktopHostAuthBridge,
   DesktopHostAuthState,
@@ -33,21 +27,25 @@ import {
   startDesktopHostSession,
   stopDesktopHostSession,
 } from '@/platform/auth/desktopHost/desktopHostSession'
-import { ssoFlowStore } from '@comfyorg/account-core/telemetry'
-
 import { provideEnsureSessionCookie } from '@/platform/auth/session/sessionCookieAccess'
-import { trackSsoSignInCompleted } from '@/platform/auth/sso/ssoTelemetry'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
+import { trackSsoSignInCompleted } from '@/platform/auth/sso/ssoTelemetry'
 import { WorkspaceAuthError } from '@/platform/auth/workspace/workspaceAuthError'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
+import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
+import {
+  captureSafeExtensionBoot,
+  isSafeExtensionBootActive,
+} from '@/platform/customNodes/safeExtensionBoot'
 import {
   NoWorkspaceAccessError,
   WorkspaceApiError as mockWorkspaceApiError,
 } from '@/platform/remote/ingest/ingestApiError'
+import { projectsApi } from '@/platform/workspace/api/projectsApi'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
 import { WORKSPACE_STORAGE_KEYS } from '@/platform/workspace/workspaceConstants'
 
 import { sortWorkspaces, useTeamWorkspaceStore } from './teamWorkspaceStore'
-import { projectsApi } from '@/platform/workspace/api/projectsApi'
 
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -849,6 +847,23 @@ describe('useTeamWorkspaceStore', () => {
       expect(store.error).toBeInstanceOf(Error)
       // Should have been called 4 times (initial + 3 retries)
       expect(mockWorkspaceApi.list).toHaveBeenCalledTimes(4)
+    })
+
+    it('gives up at once when the account is scheduled for deletion', async () => {
+      const refusal = new mockWorkspaceApiError(
+        'Account has been scheduled for deletion',
+        403,
+        'FORBIDDEN',
+      )
+      mockWorkspaceApi.list.mockRejectedValue(refusal)
+
+      const store = useTeamWorkspaceStore()
+      const initialization = store.initialize().catch((e: unknown) => e)
+      await vi.advanceTimersByTimeAsync(7000)
+
+      expect(await initialization).toBe(refusal)
+      expect(mockWorkspaceApi.list).toHaveBeenCalledOnce()
+      expect(store.initState).toBe('error')
     })
 
     it.for([

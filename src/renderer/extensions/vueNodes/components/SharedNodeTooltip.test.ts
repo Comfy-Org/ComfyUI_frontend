@@ -1,9 +1,8 @@
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick, ref } from 'vue'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 
 import SharedNodeTooltip from './SharedNodeTooltip.vue'
 

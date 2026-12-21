@@ -1,15 +1,13 @@
-import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { defineComponent, ref } from 'vue'
-
-import { DialogPortal, ToolbarButton, ToolbarRoot } from 'reka-ui'
-
+import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
 import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
 import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
 import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
 import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import { appTooltipProviderDefaults } from '@comfyorg/design-system/lib/tooltip/tooltipConfig'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen } from '@testing-library/vue'
+import { DialogPortal, ToolbarButton, ToolbarRoot } from 'reka-ui'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { defineComponent, ref } from 'vue'
 
 const TooltipHarness = defineComponent({
   components: {

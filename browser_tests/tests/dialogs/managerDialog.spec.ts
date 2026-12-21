@@ -1,13 +1,8 @@
-import type { Locator } from '@playwright/test'
-import { mergeTests } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type { components as ManagerComponents } from '@comfyorg/api-client/generatedManagerTypes'
 import type {
   components as RegistryComponents,
   operations as RegistryOperations,
 } from '@comfyorg/registry-types'
-
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import {
   comfyExpect as expect,
@@ -33,6 +28,10 @@ import {
 import { mockSystemStats } from '@e2e/fixtures/data/systemStats'
 import { FeatureFlagHelper } from '@e2e/fixtures/helpers/FeatureFlagHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
+import type { Locator } from '@playwright/test'
+import { mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
 
@@ -54,6 +53,64 @@ function measureGridOverflow(panelElement: HTMLElement) {
     gridOverflowPx: grid ? overflowPx(grid) : -1,
     clippedCards: cards.filter((card) => overflowPx(card) > 0).length,
   }
+}
+
+async function queueFlaggedInstall(comfyPage: ComfyPage) {
+  const managerDialog = new ManagerDialog(comfyPage)
+  await managerDialog.open()
+  const manager = managerDialog.root
+  const info = await managerDialog.showPackInfo('Test Pack B')
+  const versionBadge = info.getByRole('button', { name: /^2\.1\.0/ })
+  await versionBadge.scrollIntoViewIfNeeded()
+  await expect
+    .poll(() =>
+      manager.evaluate(
+        (element) => element.getAnimations({ subtree: true }).length,
+      ),
+    )
+    .toBe(0)
+  await versionBadge.click()
+
+  const versions = comfyPage.page.getByRole('dialog').filter({
+    has: comfyPage.page.getByRole('listbox'),
+  })
+  const latest = versions.getByRole('option', {
+    name: `${enMessages.manager.status.verified} Latest stable (2.0.0)`,
+    exact: true,
+  })
+  const flagged = versions.getByRole('option', {
+    name: 'Latest (2.1.0)',
+    exact: true,
+  })
+  await expect(latest).toHaveAttribute('aria-selected', 'true')
+  await expect(flagged.getByRole('img')).toHaveCount(0)
+  await flagged.click()
+
+  const taskRequestPromise = comfyPage.page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/v2/manager/queue/task') &&
+      request.method() === 'POST',
+  )
+  const queueStartPromise = comfyPage.page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/v2/manager/queue/start') &&
+      request.method() === 'POST',
+  )
+  await versions.getByRole('button', { name: 'Install', exact: true }).click()
+  const request = await taskRequestPromise
+  const task: ManagerComponents['schemas']['QueueTaskItem'] =
+    request.postDataJSON()
+  expect(task).toMatchObject({
+    kind: 'install',
+    params: {
+      id: 'test-pack-b',
+      version: '2.1.0',
+      selected_version: '2.1.0',
+    },
+  })
+  await queueStartPromise
+  await expect(info.getByRole('button', { name: 'Installing' })).toBeDisabled()
+  return { task, info, manager }
 }
 
 test.describe('ManagerDialog', { tag: '@ui' }, () => {
@@ -218,64 +275,7 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       comfyPage,
       getWebSocket,
     }) => {
-      const managerDialog = new ManagerDialog(comfyPage)
-      await managerDialog.open()
-      const manager = managerDialog.root
-      const info = await managerDialog.showPackInfo('Test Pack B')
-      const versionBadge = info.getByRole('button', { name: /^2\.1\.0/ })
-      await versionBadge.scrollIntoViewIfNeeded()
-      await expect
-        .poll(() =>
-          manager.evaluate(
-            (element) => element.getAnimations({ subtree: true }).length,
-          ),
-        )
-        .toBe(0)
-      await versionBadge.click()
-
-      const versions = comfyPage.page.getByRole('dialog').filter({
-        has: comfyPage.page.getByRole('listbox'),
-      })
-      const latest = versions.getByRole('option', {
-        name: `${enMessages.manager.status.verified} Latest stable (2.0.0)`,
-        exact: true,
-      })
-      const flagged = versions.getByRole('option', {
-        name: 'Latest (2.1.0)',
-        exact: true,
-      })
-      await expect(latest).toHaveAttribute('aria-selected', 'true')
-      await expect(flagged.getByRole('img')).toHaveCount(0)
-      await flagged.click()
-
-      const taskRequestPromise = comfyPage.page.waitForRequest(
-        (request) =>
-          request.url().endsWith('/v2/manager/queue/task') &&
-          request.method() === 'POST',
-      )
-      const queueStartPromise = comfyPage.page.waitForRequest(
-        (request) =>
-          request.url().endsWith('/v2/manager/queue/start') &&
-          request.method() === 'POST',
-      )
-      await versions
-        .getByRole('button', { name: 'Install', exact: true })
-        .click()
-      const request = await taskRequestPromise
-      const task: ManagerComponents['schemas']['QueueTaskItem'] =
-        request.postDataJSON()
-      expect(task).toMatchObject({
-        kind: 'install',
-        params: {
-          id: 'test-pack-b',
-          version: '2.1.0',
-          selected_version: '2.1.0',
-        },
-      })
-      await queueStartPromise
-      await expect(
-        info.getByRole('button', { name: 'Installing' }),
-      ).toBeDisabled()
+      const { task, info, manager } = await queueFlaggedInstall(comfyPage)
 
       const socket = await getWebSocket()
       const result: ManagerComponents['schemas']['TaskHistoryItem'] = {
@@ -320,6 +320,64 @@ test.describe('ManagerDialog', { tag: '@ui' }, () => {
       await expect(
         comfyPage.page.getByText('To apply changes, please restart ComfyUI'),
       ).toHaveCount(0)
+    })
+
+    test('reports the failed task next to Apply Changes when another task succeeded', async ({
+      comfyPage,
+      getWebSocket,
+    }) => {
+      const { task, manager } = await queueFlaggedInstall(comfyPage)
+      const timestamp = new Date().toISOString()
+      const failed: ManagerComponents['schemas']['TaskHistoryItem'] = {
+        ui_id: task.ui_id,
+        client_id: task.client_id,
+        kind: task.kind,
+        timestamp,
+        result: 'Install denied',
+        status: { status_str: 'error', completed: true, messages: [] },
+      }
+      const succeeded: ManagerComponents['schemas']['TaskHistoryItem'] = {
+        ui_id: `${task.ui_id}-other`,
+        client_id: task.client_id,
+        kind: 'install',
+        timestamp,
+        result: 'Installed',
+        status: { status_str: 'success', completed: true, messages: [] },
+      }
+      const socket = await getWebSocket()
+      socket.send(
+        JSON.stringify({
+          type: 'cm-task-completed',
+          data: {
+            ...succeeded,
+            state: {
+              history: {
+                [failed.ui_id]: failed,
+                [succeeded.ui_id]: succeeded,
+              },
+              running_queue: [],
+              pending_queue: [],
+              installed_packs: MOCK_INSTALLED_PACKS,
+            },
+          } satisfies ManagerComponents['schemas']['MessageTaskDone'],
+        }),
+      )
+
+      await expect(
+        comfyPage.toast.panels.getByText(
+          enMessages.manager.restartToApplyChanges,
+        ),
+      ).toBeVisible()
+      await expect(
+        comfyPage.toast.panels.getByText('1 task failed', { exact: true }),
+      ).toBeVisible()
+      await expect(async () => {
+        await comfyPage.page.keyboard.press('Escape')
+        await expect(manager).toBeHidden({ timeout: 1000 })
+      }).toPass({ timeout: 5000 })
+      await expect(
+        comfyPage.page.getByRole('button', { name: 'Apply Changes' }),
+      ).toBeVisible()
     })
   })
 

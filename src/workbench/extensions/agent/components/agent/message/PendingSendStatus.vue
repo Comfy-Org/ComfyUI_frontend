@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
 import type { AgentPaywallSurface } from '@comfyorg/telemetry/types'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-import Button from '@comfyorg/design-system/button/Button'
 
 import { DEFAULT_AGENT_PAYWALL_PRESENTATION } from '@/workbench/extensions/agent/services/agent/agentPaywallPresentation'
 import type {

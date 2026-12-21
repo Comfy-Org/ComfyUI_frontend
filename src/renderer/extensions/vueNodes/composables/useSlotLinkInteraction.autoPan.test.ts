@@ -1,8 +1,8 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
-
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { tryOnScopeDispose, useEventListener } from '@vueuse/core'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
 import type { SlotDropCandidate } from '@/renderer/core/canvas/links/slotLinkDragUIState'
 
 const {
@@ -234,8 +234,8 @@ vi.mock<unknown>(import('@/utils/rafBatch'), () => ({
 }))
 
 import { selectSlotLinks } from '@/lib/litegraph/src/canvas/linkSelection'
-import { resolveNodeSurfaceSlotCandidate } from '@/renderer/core/canvas/links/linkDropOrchestrator'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import { resolveNodeSurfaceSlotCandidate } from '@/renderer/core/canvas/links/linkDropOrchestrator'
 import { useSlotLinkInteraction } from '@/renderer/extensions/vueNodes/composables/useSlotLinkInteraction'
 
 function pointerEvent(

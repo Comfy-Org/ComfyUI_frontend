@@ -1,8 +1,3 @@
-import type { Locator, Page } from '@playwright/test'
-import { expect, mergeTests } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import type { AskTurnOptions } from '@e2e/fixtures/agentAskTurnFixture'
 import { agentAskTest } from '@e2e/fixtures/agentAskTurnFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
@@ -25,6 +20,10 @@ import {
 import { TestIds } from '@e2e/fixtures/selectors'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { nextFrame } from '@e2e/fixtures/utils/timing'
+import type { Locator, Page } from '@playwright/test'
+import { expect, mergeTests } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const test = mergeTests(agentAskTest, hostTelemetryFixture)
 const origin = 'Landscape chat'

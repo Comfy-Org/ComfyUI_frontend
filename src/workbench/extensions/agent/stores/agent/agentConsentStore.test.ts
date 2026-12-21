@@ -1,19 +1,22 @@
 vi.mock(import('firebase/auth'))
-import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
-import type { GlobalSetting } from '@comfyorg/ingest-types'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { computed, ref } from 'vue'
-
-import { fromPartial } from '@total-typescript/shoehorn'
 import { provideWebSessionRequests } from '@comfyorg/api-client/webSessionFetch'
 import type {
   WebSessionRequestScope,
   WebSessionRequests,
 } from '@comfyorg/api-client/webSessionFetch'
+import type { GlobalSetting } from '@comfyorg/ingest-types'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, ref } from 'vue'
+
 import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { AuthStoreError } from '@/platform/auth/stores/authStore'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
+import type { AgentCredentialRail } from '@/workbench/extensions/agent/services/agent/agentAuth'
+
 import {
   agentConsentErrorTags,
+  agentConsentFailureReport,
   useAgentConsentStore,
 } from './agentConsentStore'
 
@@ -51,6 +54,8 @@ function deferred<T>() {
   })
   return { promise, resolve, reject }
 }
+
+const LOAD = 'agent_consent_setting_load_failure'
 
 describe('agentConsentStore', () => {
   beforeEach(() => {
@@ -109,6 +114,60 @@ describe('agentConsentStore', () => {
     const error = await store.load().catch((caught: unknown) => caught)
 
     expect(agentConsentErrorTags(error)).toBeUndefined()
+  })
+
+  it('reports a load that never reached the consent read, because workspace setup failed, as a grouped warning', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new AuthStoreError('Пользователь не аутентифицирован'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(accountApi.get).not.toHaveBeenCalled()
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      level: 'warning',
+      tags: { consent_stage: 'workspace_scope' },
+      fingerprint: ['agent-consent-workspace-scope', LOAD, 'AuthStoreError'],
+    })
+  })
+
+  it('keeps an unexpected workspace setup failure at error level with default grouping', async () => {
+    Object.assign(useTeamWorkspaceStore(), { activeWorkspaceId: null })
+    vi.mocked(useTeamWorkspaceStore().initialize).mockRejectedValueOnce(
+      new TypeError('boom'),
+    )
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: { consent_stage: 'workspace_scope' },
+    })
+  })
+
+  it('keeps a failed consent read at error level with its own grouping', async () => {
+    accountApi.get.mockRejectedValueOnce(new Error('offline'))
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: undefined,
+    })
+  })
+
+  it('keeps the credential rail on a consent read left without auth', async () => {
+    accountApi.header.mockResolvedValueOnce(null)
+    accountApi.rail.mockReturnValueOnce('desktop_host')
+    const store = useAgentConsentStore()
+
+    const error = await store.load().catch((caught: unknown) => caught)
+
+    expect(agentConsentFailureReport(error, LOAD)).toEqual({
+      tags: { credential_rail: 'desktop_host' },
+    })
   })
 
   it('settles a failed scope probe, so a direct caller is not reported as still checking', async () => {

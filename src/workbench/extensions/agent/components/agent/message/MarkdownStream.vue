@@ -1,24 +1,22 @@
 <script setup lang="ts">
+import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
+import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
+import { cn } from '@comfyorg/tailwind-utils'
 import { escape } from 'es-toolkit'
 import { Renderer } from 'marked'
 import type { Token, Tokens } from 'marked'
 import { computed, onBeforeUpdate, onUpdated, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-import SanitizedHtml from '@comfyorg/design-system/common/SanitizedHtml'
 import MediaLightbox from '@/components/sidebar/tabs/queue/MediaLightbox.vue'
 import { useCanvasActionShortcutKeys } from '@/platform/keybindings/canvasActionShortcuts'
 import { api } from '@/scripts/api'
-import type { AugmentedResultItem } from '@comfyorg/api-client/results/resultItem'
 import { resolveMarkdownUrl } from '@/utils/markdownRendererUtil'
-
-import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
   lexAgentMarkdown,
   renderAgentMarkdownToHtml,
 } from '@/workbench/extensions/agent/utils/renderAgentMarkdownToHtml'
+import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 import {
   classifyAssetUrl,
   replyAssetResultItem,
@@ -28,6 +26,7 @@ import {
   tokenReplyAssets,
 } from '@/workbench/extensions/agent/utils/replyAssets'
 import { renderShortcutKeycaps } from '@/workbench/extensions/agent/utils/shortcutKeycaps'
+
 import CodeBlock from './CodeBlock.vue'
 import MarkdownTableBlock from './MarkdownTableBlock.vue'
 import ReplyAssetGroup from './ReplyAssetGroup.vue'

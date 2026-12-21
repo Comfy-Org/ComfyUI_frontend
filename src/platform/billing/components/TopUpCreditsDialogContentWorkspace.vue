@@ -384,9 +384,6 @@
 </template>
 
 <script setup lang="ts">
-import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
-import Card from '@comfyorg/design-system/card/Card'
-import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
 import type {
   BillingOperationTerminal,
   TopupBalanceAfter,
@@ -396,7 +393,14 @@ import {
   getTopupAmountPreset,
   PURCHASE_REFUSAL_SERVER_CODES,
 } from '@comfyorg/account-core/billing'
-import { useToast } from '@/components/ui/toast/toastStore'
+import type { CreateTopupResponse } from '@comfyorg/billing-core'
+import Button from '@comfyorg/design-system/button/Button'
+import Card from '@comfyorg/design-system/card/Card'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
+import { cn } from '@comfyorg/tailwind-utils'
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
 import { watchDebounced } from '@vueuse/core'
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -407,35 +411,29 @@ import {
   formatUsdFromCents,
   usdToCredits,
 } from '@/base/credits/comfyCredits'
-import Button from '@comfyorg/design-system/button/Button'
-import { cn } from '@comfyorg/tailwind-utils'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { useToast } from '@/components/ui/toast/toastStore'
+import { useExternalLink } from '@/composables/useExternalLink'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { topupCheckoutFailure } from '@/platform/billing/addCredits/addCreditsFacts'
+import { billingApi } from '@/platform/billing/api/billingApi'
+import type { BillingTab } from '@/platform/billing/billingTab'
+import { reserveBillingTab } from '@/platform/billing/billingTab'
 import TopUpAmountFields from '@/platform/billing/components/TopUpAmountFields.vue'
 import TopUpAutoTopUpCard from '@/platform/billing/components/TopUpAutoTopUpCard.vue'
 import { watchForTopupBalanceUpdate } from '@/platform/billing/composables/topupBalanceRefresh'
-import { useTopUpPlanCreditCopy } from '@/platform/billing/legacy160/platform/billing/composables/useTopUpPlanCreditCopy'
-import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { useExternalLink } from '@/composables/useExternalLink'
-import { useTelemetry } from '@comfyorg/telemetry'
-import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
-import { isCloud } from '@/platform/distribution/types'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import type { CreateTopupResponse } from '@comfyorg/billing-core'
-import { billingApi } from '@/platform/billing/api/billingApi'
-import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
-import type { BillingTab } from '@/platform/billing/billingTab'
-import { reserveBillingTab } from '@/platform/billing/billingTab'
-import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
-import { topupCheckoutReturnUrl } from '@/platform/billing/topupCheckoutReturnUrl'
-import { isBlockedOnCustomerPhase } from '@/platform/billing/customerAttention'
-import { UncreditedTopupResponse } from '@/platform/billing/sdk/topupOperationView'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
+import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
+import { usePendingTopup } from '@/platform/billing/composables/usePendingTopup'
 import { useProcessingTopupPayment } from '@/platform/billing/composables/useProcessingTopupPayment'
 import { useTopupOperation } from '@/platform/billing/composables/useTopupOperation'
-import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
+import { isBlockedOnCustomerPhase } from '@/platform/billing/customerAttention'
+import { useTopUpPlanCreditCopy } from '@/platform/billing/legacy160/platform/billing/composables/useTopUpPlanCreditCopy'
+import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
+import { UncreditedTopupResponse } from '@/platform/billing/sdk/topupOperationView'
+import { ENTERPRISE_URL } from '@/platform/billing/subscription/constants/tierPricing'
+import { topupCheckoutReturnUrl } from '@/platform/billing/topupCheckoutReturnUrl'
+import { BILLING_ACTION_NAME } from '@/platform/billing/utils/billingActionNames'
+import { categorizeBillingApiError } from '@/platform/billing/utils/billingFailureCategory'
 import {
   bindOperationToCheckoutJourney,
   clearCheckoutJourney,
@@ -448,10 +446,12 @@ import {
   trackCheckoutJourneyPhase,
   useCheckoutJourneyExit,
 } from '@/platform/billing/utils/checkoutJourneyTelemetry'
+import { isCloud } from '@/platform/distribution/types'
+import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useWorkspaceIdentity } from '@/platform/workspace/ports/workspaceIdentity'
 import { api } from '@/scripts/api'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useDialogStore } from '@/stores/dialogStore'
-import { getErrorMessage } from '@comfyorg/shared-frontend-utils/errorUtil'
 
 const { isInsufficientCredits = false, source } = defineProps<{
   isInsufficientCredits?: boolean

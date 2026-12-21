@@ -1,11 +1,11 @@
+import * as assetMetadataUtils from '@comfyorg/assets-core/metadata'
+import type { AssetItem } from '@comfyorg/assets-core/schema'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { App } from 'vue'
 import { createApp, defineComponent, nextTick, ref } from 'vue'
 
 import { i18n } from '@/i18n'
 import { useAssetBrowser as createAssetBrowser } from '@/platform/assets/composables/useAssetBrowser'
-import type { AssetItem } from '@comfyorg/assets-core/schema'
-import * as assetMetadataUtils from '@comfyorg/assets-core/metadata'
 
 const ASSET_COUNT = 200
 const CATEGORIES = ['inputs', 'outputs'] as const

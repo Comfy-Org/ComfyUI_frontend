@@ -1,8 +1,8 @@
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { describe, expect, it, vi } from 'vitest'
 
-import type { JobDetail } from './jobTypes'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { extractWorkflow, fetchJobDetail } from './fetchJobs'
+import type { JobDetail } from './jobTypes'
 
 const mockWorkflow: ComfyWorkflowJSON = {
   last_node_id: 5,

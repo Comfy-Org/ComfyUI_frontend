@@ -6,8 +6,9 @@ import { AuthErrorCodes } from 'firebase/auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useToast } from '@/components/ui/toast/toastStore'
-import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import { getComfyCloudBaseUrl } from '@/config/comfyApi'
+import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
+import { useAuthDialogs } from '@/platform/auth/composables/useAuthDialogs'
 import type {
   DesktopHostAuthBridge,
   DesktopHostAuthState,
@@ -24,7 +25,6 @@ import {
 } from '@/platform/billing/localBillingHandoff'
 import { registerRefreshOnReturn } from '@/platform/billing/refreshOnReturn'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { signInFirebaseUser } from '@/platform/auth/__tests__/stubAccountIdentityPort'
 
 vi.mock(import('firebase/auth'))
 vi.mock(import('@/i18n'))

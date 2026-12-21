@@ -1,8 +1,4 @@
 import '@testing-library/jest-dom/vitest'
-import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor, within } from '@testing-library/vue'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import type {
   AddCreditsAutoTopUpOffer,
   AddCreditsRefusal,
@@ -10,15 +6,18 @@ import type {
   AutoTopUpActivationOutcome,
   TopupBalanceAfter,
 } from '@comfyorg/account-core/billing'
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 import AddCreditsDialog from './AddCreditsDialog.vue'
+import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 import type {
   AddCreditsCheckoutResult,
   AddCreditsCheckoutTab,
   AddCreditsPorts,
   AddCreditsQuoteResult,
 } from './useAddCreditsDialog'
-import type { AutoTopUpEdit } from './useAddCreditsAutoTopUp'
 
 expectTypeOf<['threshold', true]>().not.toExtend<AutoTopUpEdit>()
 expectTypeOf<['limitOn', 'false']>().not.toExtend<AutoTopUpEdit>()
@@ -41,6 +40,12 @@ class FakeTab implements AddCreditsCheckoutTab {
   }
 }
 
+interface HeldQuote {
+  readonly amountCents: number
+  readonly signal: AbortSignal
+  readonly answer: (result: AddCreditsQuoteResult) => void
+}
+
 class FakePorts implements AddCreditsPorts {
   quotes: number[] = []
   checkouts: number[] = []
@@ -49,6 +54,7 @@ class FakePorts implements AddCreditsPorts {
   popupsBlocked = false
   quoteFails = false
   quoteHeld = false
+  heldQuotes: HeldQuote[] = []
   checkoutAnswer: AddCreditsCheckoutResult | undefined = {
     status: 'ok',
     url: CHECKOUT_URL,
@@ -65,9 +71,15 @@ class FakePorts implements AddCreditsPorts {
   balanceAfter: TopupBalanceAfter | undefined
   hostedCheckoutRequired: boolean | undefined
 
-  quote = (amountCents: number): Promise<AddCreditsQuoteResult> => {
+  quote = (
+    amountCents: number,
+    signal: AbortSignal,
+  ): Promise<AddCreditsQuoteResult> => {
     this.quotes.push(amountCents)
-    if (this.quoteHeld) return new Promise(() => {})
+    if (this.quoteHeld)
+      return new Promise((answer) => {
+        this.heldQuotes.push({ amountCents, signal, answer })
+      })
     if (this.quoteRejects)
       return Promise.reject(new TypeError('Failed to fetch'))
     if (this.quoteFails) return Promise.resolve({ status: 'error' })
@@ -127,7 +139,7 @@ function renderDialog(
   balanceAfter?: TopupBalanceAfter,
   hostedCheckoutRequired?: boolean,
 ) {
-  const ports = new FakePorts()
+  const ports = props.ports instanceof FakePorts ? props.ports : new FakePorts()
   ports.balanceAfter = balanceAfter
   ports.hostedCheckoutRequired = hostedCheckoutRequired
   const user = userEvent.setup()
@@ -169,7 +181,7 @@ describe('AddCreditsDialog amount step', () => {
       expect(
         await within(summary()).findByText(`${row.summary}, paid at checkout`),
       ).toBeVisible()
-      expect(continueButton()).toBeEnabled()
+      await waitFor(() => expect(continueButton()).toBeEnabled())
     },
   )
 
@@ -184,7 +196,7 @@ describe('AddCreditsDialog amount step', () => {
     expect(
       await within(summary()).findByText('$50.00, paid at checkout'),
     ).toBeVisible()
-    expect(continueButton()).toBeEnabled()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
   it.for([
@@ -228,7 +240,7 @@ describe('AddCreditsDialog amount step', () => {
     expect(
       await within(summary()).findByText(`${row.summary}, paid at checkout`),
     ).toBeVisible()
-    expect(continueButton()).toBeEnabled()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
   it('opens on $50 with its quoted credits', async () => {
@@ -509,12 +521,153 @@ describe('AddCreditsDialog amount step', () => {
     expect(await within(summary()).findByText('— credits')).toBeVisible()
   })
 
-  it('an earlier payment still processing keeps Continue enabled', () => {
+  it('an earlier payment still processing keeps Continue enabled', async () => {
     renderDialog({ pendingTopup: { kind: 'processing', amountCents: 2500 } })
 
     expect(notice()).toHaveTextContent('A $25 payment is still processing')
     expect(notice()).toHaveTextContent('No need to pay again.')
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+  })
+})
+
+describe('AddCreditsDialog Continue while a quote is loading', () => {
+  const ANSWER = { status: 'ok', credits: 4_220 } as const
+
+  function renderHeld(props: Partial<Props> = {}) {
+    const ports = new FakePorts()
+    ports.quoteHeld = true
+    return { ...renderDialog({ ports, ...props }), ports }
+  }
+
+  it('holds Continue until the first quote arrives', async () => {
+    const { ports, user } = renderHeld()
+
+    expect(continueButton()).toBeDisabled()
+    await user.click(continueButton())
+    expect(ports.checkouts).toEqual([])
+
+    ports.heldQuotes[0].answer(ANSWER)
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([5000])
+  })
+
+  it.for<{ change: string; props: Partial<Props> }>([
+    { change: 'balance', props: { negativeBalanceCredits: 5_060 } },
+    { change: 'workspace', props: { quoteScope: 'workspace-b' } },
+  ])(
+    'holds a focused Continue against Enter and Space while the $change change is quoted again',
+    async ({ props }) => {
+      const { ports, user, rerender } = renderDialog({
+        negativeBalanceCredits: 1_895,
+        quoteScope: 'workspace-a',
+      })
+      await within(summary()).findByText('10,550 credits')
+      continueButton().focus()
+      ports.quoteHeld = true
+
+      await rerender(props)
+      await user.keyboard('{Enter}')
+      await user.keyboard(' ')
+
+      expect(continueButton()).toBeDisabled()
+      expect(ports.checkouts).toEqual([])
+
+      ports.heldQuotes[0].answer(ANSWER)
+      await waitFor(() => expect(continueButton()).toBeEnabled())
+      await user.click(continueButton())
+
+      expect(ports.checkouts).toEqual([5000])
+    },
+  )
+
+  it('waits for the edited amount quote and ignores the superseded one', async () => {
+    const { ports, user } = renderHeld()
+    await user.click(preset('$25'))
+
+    ports.heldQuotes[0].answer({ status: 'ok', credits: 10_550 })
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(continueButton()).toBeDisabled()
+    expect(screen.getByTestId('add-credits-credits-loading')).toBeVisible()
+
+    ports.heldQuotes[1].answer({ status: 'ok', credits: 5_275 })
+    expect(await within(summary()).findByText('5,275 credits')).toBeVisible()
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([2500])
+  })
+
+  it('holds Continue again when the customer returns to an amount whose quote failed', async () => {
+    const { ports, user } = renderDialog()
+    ports.quoteFails = true
+    await user.click(preset('$10'))
+    await within(summary()).findByText('— credits')
+    ports.quoteHeld = true
+    await user.click(preset('$25'))
+
+    await user.click(preset('$10'))
+
+    expect(continueButton()).toBeDisabled()
+  })
+
+  it('releases Continue when the quote never answers, and drops its late answer', async () => {
+    const { ports, user } = renderHeld()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(within(summary()).getByText('— credits')).toBeVisible()
     expect(continueButton()).toBeEnabled()
+    expect(ports.heldQuotes[0].signal.aborted).toBe(true)
+
+    ports.heldQuotes[0].answer(ANSWER)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(within(summary()).getByText('— credits')).toBeVisible()
+
+    await user.click(continueButton())
+    expect(ports.checkouts).toEqual([5000])
+  })
+
+  it('lets the customer retry a refused checkout after the quote failed', async () => {
+    const { ports, user } = renderHeld()
+    ports.heldQuotes[0].answer({ status: 'error' })
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    ports.refuse({ kind: 'checkout_failed' })
+    await user.click(continueButton())
+    expect(notice()).toHaveTextContent("Couldn't open checkout")
+
+    ports.checkoutAnswer = { status: 'ok', url: CHECKOUT_URL }
+    await user.click(continueButton())
+
+    expect(ports.checkouts).toEqual([5000, 5000])
+    expect(
+      screen.getByRole('heading', { name: 'Checkout opened in a new tab' }),
+    ).toBeVisible()
+  })
+
+  it.for([
+    { refresh: 'pending', settle: () => {} },
+    {
+      refresh: 'failed',
+      settle: (ports: FakePorts) =>
+        ports.heldQuotes[0].answer({ status: 'error' }),
+    },
+  ])('reopens checkout during a $refresh refresh', async ({ settle }) => {
+    const { ports, user, rerender } = renderDialog({
+      negativeBalanceCredits: 1_895,
+    })
+    await within(summary()).findByText('10,550 credits')
+    await user.click(continueButton())
+    ports.quoteHeld = true
+    await rerender({ negativeBalanceCredits: 5_060 })
+    settle(ports)
+    await vi.advanceTimersByTimeAsync(0)
+
+    await user.click(screen.getByRole('button', { name: 'Reopen checkout' }))
+
+    expect(ports.quotes).toEqual([5000, 5000])
+    expect(ports.checkouts).toEqual([5000, 5000])
   })
 })
 
@@ -754,16 +907,17 @@ describe('AddCreditsDialog when tax is added at checkout', () => {
     expectTaxRows('$50.00')
   })
 
-  it('keeps another workspace quote out of a checkout continued while its own quote loaded', async () => {
+  it('keeps another workspace quote out of a checkout continued after its own quote failed', async () => {
     const { ports, user, rerender } = renderTaxDialog(true, {
       quoteScope: 'workspace-a',
     })
     await within(summary()).findByText('$50.00 plus tax at checkout')
-    ports.quoteHeld = true
+    ports.quoteFails = true
     await user.click(preset('$10'))
+    await within(summary()).findByText('— credits')
     await user.click(continueButton())
 
-    ports.quoteHeld = false
+    ports.quoteFails = false
     await rerender({ quoteScope: 'workspace-b' })
 
     await waitFor(() => expect(ports.quotes).toEqual([5000, 1000, 1000]))

@@ -1,9 +1,9 @@
+import Tabs from '@comfyorg/design-system/tabs/Tabs'
+import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { markRaw } from 'vue'
 
-import Tabs from '@comfyorg/design-system/tabs/Tabs'
-import TabsList from '@comfyorg/design-system/tabs/TabsList'
 import type { LoadedComfyWorkflow } from '@/platform/workflow/management/stores/comfyWorkflow'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'

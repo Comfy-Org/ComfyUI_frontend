@@ -1,6 +1,7 @@
 import type { MessageVariants } from '@comfyorg/design-system/lib/message/message.variants'
-import type { components } from '@/types/comfyRegistryTypes'
+
 import { deriveStatusFlags } from '@/platform/customNodes/manager/utils/conflictUtils'
+import type { components } from '@/types/comfyRegistryTypes'
 
 type PackVersionStatus = components['schemas']['NodeVersionStatus']
 type PackStatus = components['schemas']['NodeStatus']

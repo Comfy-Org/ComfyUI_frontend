@@ -1,12 +1,12 @@
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { computed, ref } from 'vue'
 
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
+import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import type {
   JobGroup,
   JobListItem,
   JobSortMode,
 } from '@/platform/queue/presentation/queueDisplay'
-import type { JobTab } from '@/platform/queue/composables/jobTabs'
 
 const jobItems = ref<JobListItem[]>([])
 

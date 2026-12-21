@@ -1,5 +1,3 @@
-import { expect } from '@playwright/test'
-
 import { test } from '@e2e/fixtures/cloudAccountDeletionFixture'
 import {
   DELETABLE_ACCOUNT,
@@ -8,6 +6,7 @@ import {
   TEAM_OWNER_REFUSAL,
 } from '@e2e/fixtures/data/accountDeletion'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
+import { expect } from '@playwright/test'
 
 test.describe('Cloud account deletion', { tag: '@cloud' }, () => {
   test('lists the blockers ingest returns and offers no way to confirm', async ({

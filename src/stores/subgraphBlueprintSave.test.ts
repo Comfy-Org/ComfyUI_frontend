@@ -16,19 +16,19 @@ vi.mock(import('@/scripts/app'))
 vi.mock(import('@/services/dialogService'))
 
 import {
-  bindCanvasTracker,
-  resetCanvasTrackerForTest,
-} from '@/platform/workflow/core/canvasTrackerOwnership'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import {
   createTestSubgraphData,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { useSettingStore } from '@/platform/settings/settingStore'
+import {
+  bindCanvasTracker,
+  resetCanvasTrackerForTest,
+} from '@/platform/workflow/core/canvasTrackerOwnership'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
-import { useSubgraphStore } from '@/stores/subgraphStore'
 import { ChangeTracker } from '@/scripts/changeTracker'
+import { useSubgraphStore } from '@/stores/subgraphStore'
 
 function putBlueprintOnCanvas() {
   const graph = app.rootGraph
@@ -116,5 +116,29 @@ describe('subgraph blueprint save on the canvas', () => {
     expect(activeTracker().activeState.definitions?.subgraphs[0].name).toBe(
       'mine',
     )
+  })
+
+  it.for([
+    { name: 'save', persist: (blueprint: OpenBlueprint) => blueprint.save() },
+    {
+      name: 'saveAs',
+      persist: (blueprint: OpenBlueprint) =>
+        blueprint.saveAs('subgraphs/renamed.json'),
+    },
+  ])('keeps an edit captured during a failed $name', async ({ persist }) => {
+    const blueprint = await openBlueprintOnCanvas()
+    let fail: (reason: Error) => void = () => {}
+    vi.mocked(api.storeUserData).mockImplementation(
+      () => new Promise((_resolve, reject) => (fail = reject)),
+    )
+
+    const outcome = persist(blueprint).catch((error: unknown) => error)
+    await vi.waitFor(() => expect(api.storeUserData).toHaveBeenCalled())
+    app.rootGraph.nodes[0].pos = [40, 60]
+    activeTracker().captureCanvasState()
+    fail(new Error('storage down'))
+
+    expect(await outcome).toEqual(new Error('storage down'))
+    expect(blueprint.changeTracker.activeState.nodes[0].pos).toEqual([40, 60])
   })
 })

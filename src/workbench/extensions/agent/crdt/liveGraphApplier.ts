@@ -5,10 +5,46 @@ import {
   readStamps,
   WIDGET_FORM_KEY,
 } from '@comfyorg/comfy-multi-player'
+import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
+import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
+import type {
+  ExportedSubgraph,
+  ISerialisableNodeInput,
+  ISerialisableNodeOutput,
+  ISerialisedGroup,
+  ISerialisedNode,
+} from '@comfyorg/graph-model/serialisation'
+import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import { isWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
+import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
+import {
+  zDynamicComboOption,
+  zDynamicComboSpecV2,
+} from '@comfyorg/object-info-parser'
+import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
+import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
+import type {
+  Bounds as PlacementRect,
+  ReadOnlyRect,
+  Rect,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { isEqual, isPlainObject, omit } from 'es-toolkit'
 import * as Y from 'yjs'
 import { z } from 'zod'
 
+import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
+import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
+import {
+  liveOutputSlot,
+  resolveLiveInputSlot,
+} from '@/core/graph/widgets/documentSlots'
 import {
   applyRemoteDynamicGroupRowCount,
   dynamicGroupRowAllocationBound,
@@ -16,25 +52,13 @@ import {
   reachesDynamicGroupRowCount,
   reportRemoteDynamicGroupRowMismatch,
 } from '@/core/graph/widgets/dynamicGroupDiagnostics'
-import {
-  liveOutputSlot,
-  resolveLiveInputSlot,
-} from '@/core/graph/widgets/documentSlots'
-import type { INodeFlags } from '@comfyorg/graph-model/interfaces'
-import type { INodeInputSlot } from '@comfyorg/graph-model/slots'
-import { isValueControlMode } from '@/core/graph/widgets/controlWidget'
 import { isValueControlWidget } from '@/core/graph/widgets/valueControl'
 import {
   SUBGRAPH_INPUT_ID,
   SUBGRAPH_OUTPUT_ID,
 } from '@/lib/litegraph/src/constants'
-import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
-import {
-  nodeDefinition,
-  prepareNodeConstruction,
-} from '@/lib/litegraph/src/nodeConstruction'
-import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
 import { withGraphIntentSource } from '@/lib/litegraph/src/graphIntents'
+import { LGraphCanvas } from '@/lib/litegraph/src/LGraphCanvas'
 import { detachSerializedLinks } from '@/lib/litegraph/src/linkDeduplication'
 import {
   LGraphGroup,
@@ -43,32 +67,14 @@ import {
 } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LLink } from '@/lib/litegraph/src/litegraph'
 import { containsCenter } from '@/lib/litegraph/src/measure'
-import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
-import type {
-  ExportedSubgraph,
-  ISerialisableNodeInput,
-  ISerialisableNodeOutput,
-  ISerialisedGroup,
-  ISerialisedNode,
-} from '@comfyorg/graph-model/serialisation'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
-import { isWidgetValue } from '@comfyorg/graph-model/widgets'
-import type { ComfyInputsSpec } from '@comfyorg/object-info-parser'
 import {
-  zDynamicComboOption,
-  zDynamicComboSpecV2,
-} from '@comfyorg/object-info-parser'
-import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
-import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import { zComfyNode, zGroup } from '@comfyorg/graph-model/workflowSchema'
+  nodeDefinition,
+  prepareNodeConstruction,
+} from '@/lib/litegraph/src/nodeConstruction'
+import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
+import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
+import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
-import { inputSpecTree } from '@/core/graph/nodeDef/inputSpecInterpreter'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import { parseLinkId, toLinkId } from '@comfyorg/graph-model/linkId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import { toNodeId, UNASSIGNED_NODE_ID } from '@comfyorg/graph-model/nodeId'
-import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 
 import { withLiveAgentTurnWrites } from './agentRemoteProvenance'
 import {
@@ -86,11 +92,6 @@ import type {
   InteriorLink,
   InteriorSlotNames,
 } from './agentSubgraphDefinitions'
-import type {
-  Bounds as PlacementRect,
-  ReadOnlyRect,
-  Rect,
-} from '@comfyorg/shared-frontend-utils/geometry'
 import {
   MAX_SEPARATED_BATCH,
   placementOffset,
@@ -133,6 +134,12 @@ export interface FrameChanges {
 
   /** Interior link keys each definition's document `links` map gained. */
   interiorLinkAdds?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Interior link keys to drop from the canvas unless the document holds them on the same nodes. */
+  interiorLinkDeletes?: ReadonlyMap<string, ReadonlySet<string>>
+
+  /** Live interior node ids to drop when no document node is paired to them. */
+  interiorUnpairedDeletes?: ReadonlyMap<string, ReadonlySet<string>>
 
   /** Root group ids that `meta.groups` gained or lost. */
   groups?: ReadonlySet<string>
@@ -1321,6 +1328,7 @@ export class LiveGraphApplier {
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
   >()
+  private readonly mappedFailureHosts = new WeakSet<LGraphNode>()
   private readonly unappliedRegrownRows = new WeakMap<
     LGraphNode,
     ReadonlySet<string>
@@ -1348,6 +1356,18 @@ export class LiveGraphApplier {
         const created: NodeId[] = []
         const touchedNodes = new Set<string>()
         this.applyInteriorDeletes(graph, doc, changes.interiorDeletes, context)
+        this.applyInteriorLinkDeletes(
+          graph,
+          doc,
+          changes.interiorLinkDeletes,
+          context,
+        )
+        this.applyInteriorUnpairedDeletes(
+          graph,
+          doc,
+          changes.interiorUnpairedDeletes,
+          context,
+        )
         this.registerDefinitions(graph, doc)
 
         for (const [id, change] of changes.nodes) {
@@ -1381,6 +1401,7 @@ export class LiveGraphApplier {
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
+        this.reapplyHiddenInputs(graph, doc, changes, touchedNodes, context)
         const createdGroups = this.applyGroups(
           graph,
           doc,
@@ -1400,6 +1421,30 @@ export class LiveGraphApplier {
     } finally {
       this.frameFailures.pop()
       this.frameDocs.pop()
+    }
+  }
+
+  private reapplyHiddenInputs(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    touchedNodes: ReadonlySet<string>,
+    context: RemoteApplyContext,
+  ): void {
+    const ids = new Set(touchedNodes)
+    for (const [id, keys] of changes.resyncNodes)
+      if (keys.has('properties')) ids.add(id)
+    for (const id of ids) {
+      this.try(context, () => {
+        const node = graph.getNodeById(toNodeId(id))
+        const docNode = this.readDocNode(doc, id)
+        if (!node?.isSubgraphNode() || !docNode || node.type !== docNode.type)
+          return
+        node.setProperty(
+          HIDDEN_INPUTS_PROPERTY,
+          docNode.serialised.properties?.[HIDDEN_INPUTS_PROPERTY] ?? [],
+        )
+      })
     }
   }
 
@@ -2084,7 +2129,88 @@ export class LiveGraphApplier {
       for (const nodeId of nodeIds) {
         if (kept?.has(nodeId)) continue
         const live = this.takeInteriorNode(subgraph, definitionId, nodeId)
-        if (live) this.try(context, () => subgraph?.remove(live))
+        if (live)
+          this.try(context, () => subgraph?.remove(live, { force: true }))
+      }
+    }
+  }
+
+  private applyInteriorLinkDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorLinkDeletes'],
+    context: RemoteApplyContext,
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docLinks = readSubgraphInteriorLinks(doc)
+    const slotNames = readSubgraphInteriorSlotNames(doc)
+    for (const [definitionId, linkKeys] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const kept = docLinks.get(definitionId)
+      const names = slotNames.get(definitionId)
+      for (const key of linkKeys) {
+        const linkId = parseLinkId(key)
+        const live =
+          linkId === undefined ? undefined : subgraph.links.get(linkId)
+        if (
+          !live ||
+          this.joinsDocLink(subgraph, definitionId, live, kept?.get(key), names)
+        )
+          continue
+        this.try(context, () => subgraph.removeLink(live.id))
+      }
+    }
+  }
+
+  /** Whether `live` joins the same nodes and slots as document `link`. */
+  private joinsDocLink(
+    subgraph: LGraph,
+    definitionId: string,
+    live: LLink,
+    link: InteriorLink | undefined,
+    slotNames: ReadonlyMap<string, InteriorSlotNames> | undefined,
+  ): boolean {
+    if (!link || isInteriorIoEndpoint(link)) return false
+    const origin = this.liveInteriorNode(subgraph, definitionId, link.origin)
+    const target = this.liveInteriorNode(subgraph, definitionId, link.target)
+    if (!origin || !target) return false
+    return (
+      live.origin_id === origin.id &&
+      live.target_id === target.id &&
+      live.origin_slot ===
+        liveOutputSlot(
+          origin,
+          slotNames?.get(link.origin)?.outputs,
+          link.originSlot,
+        ) &&
+      live.target_slot ===
+        resolveLiveInputSlot(
+          target,
+          slotNames?.get(link.target)?.inputs,
+          link.targetSlot,
+        )
+    )
+  }
+
+  private applyInteriorUnpairedDeletes(
+    graph: LGraph,
+    doc: Y.Doc,
+    deletes: FrameChanges['interiorUnpairedDeletes'],
+    context: RemoteApplyContext,
+  ): void {
+    if (!deletes || deletes.size === 0) return
+    const docTypes = readSubgraphInteriorTypes(doc)
+    for (const [definitionId, liveIds] of deletes) {
+      const subgraph = graph.rootGraph.subgraphs.get(definitionId)
+      if (!subgraph) continue
+      const types = docTypes.get(definitionId)
+      for (const liveId of liveIds) {
+        if (this.docInteriorId(definitionId, liveId, types) !== undefined)
+          continue
+        const live = subgraph.getNodeById(toNodeId(liveId))
+        if (live)
+          this.try(context, () => subgraph.remove(live, { force: true }))
       }
     }
   }
@@ -2661,8 +2787,9 @@ export class LiveGraphApplier {
     const afterConfigurePromotedKeys = promotedInputKeys(node)
     if (
       Array.isArray(widgets) &&
-      (widgets.length !== afterConfigurePromotedKeys.length ||
-        !isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys))
+      (!isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys) ||
+        (widgets.length !== afterConfigurePromotedKeys.length &&
+          !this.docNamedHostEntries(node, widgets)))
     ) {
       this.reportHostWidgetDrift(
         node,
@@ -2740,18 +2867,92 @@ export class LiveGraphApplier {
   ): void {
     const promoted =
       this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
-    if (Array.isArray(widgets) && widgets.length !== promoted.length) {
-      this.reportHostWidgetDrift(node, widgets.length, promoted.length, mode)
+    const mappedByDocName =
+      Array.isArray(widgets) && widgets.length !== promoted.length
+    const entries = mappedByDocName
+      ? this.docNamedHostEntries(node, widgets)
+      : hostWidgetEntries(promoted, widgets)
+    if (!entries) {
+      const count = Array.isArray(widgets) ? widgets.length : 0
+      this.reportHostWidgetDrift(node, count, promoted.length, mode)
       return
     }
     const keysAtEntry = promotedInputKeys(node)
     if (this.refusesRebuiltHostArray(node, widgets, keysAtEntry, mode)) return
-    for (const [name, value] of hostWidgetEntries(promoted, widgets)) {
+    const countFailure = mappedByDocName || this.mappedFailureHosts.has(node)
+    const failuresBefore = this.frameFailureCount()
+    this.applyHostEntries(node, widgets, entries, {
+      keysAtEntry,
+      mode,
+      countFailure,
+    })
+    if (countFailure && this.frameFailureCount() > failuresBefore)
+      this.mappedFailureHosts.add(node)
+    else this.mappedFailureHosts.delete(node)
+  }
+
+  private frameFailureCount(): number {
+    return this.frameFailures.at(-1)?.count ?? 0
+  }
+
+  private applyHostEntries(
+    node: LGraphNode,
+    widgets: DocNode['widgets'],
+    entries: readonly [string, unknown][],
+    options: {
+      keysAtEntry: readonly string[]
+      mode: ApplyMode
+      countFailure: boolean
+    },
+  ): void {
+    for (const [name, value] of entries) {
       if (!isWidgetValue(value)) continue
       if (this.holdsLocalWrite(node, name, value)) continue
-      this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
-      this.applyHostWidget(node, name, value)
+      this.noteHostLayoutRebuild(
+        node,
+        widgets,
+        options.keysAtEntry,
+        options.mode,
+      )
+      this.applyHostWidget(node, name, value, options.countFailure)
     }
+  }
+
+  private docPromotedNames(node: LGraphNode): readonly string[] | null {
+    const doc = this.frameDocs.at(-1)
+    if (!doc || !node.graph?.isRootGraph) return null
+    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
+      return null
+    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    if (!names || new Set(names).size !== names.length) return null
+    return names
+  }
+
+  private docNamedHostEntries(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): [string, unknown][] | null {
+    if (!node.isSubgraphNode()) return null
+    const live = promotedInputs(node)
+    const names = this.docPromotedNames(node)
+    if (!names || names.length !== widgets.length) return null
+    if (names.length <= live.length) return null
+    const liveNames = live.map((input) => input.name)
+    if (new Set(liveNames).size !== liveNames.length) return null
+    const declaredLive = new Set(
+      node.subgraph.inputs.map((input) => input.name),
+    )
+    const promotedLive = new Set(liveNames)
+    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+      return null
+    const indexByName = new Map(names.map((name, index) => [name, index]))
+    const entries: [string, unknown][] = []
+    for (const name of liveNames) {
+      const index = indexByName.get(name)
+      if (index === undefined) return null
+      entries.push([name, widgets[index]])
+    }
+    return entries
   }
 
   private docOrderedPromotedInputs(
@@ -2761,15 +2962,10 @@ export class LiveGraphApplier {
     if (!Array.isArray(widgets)) return null
     const live = promotedInputs(node)
     if (live.length !== widgets.length) return null
-    const doc = this.frameDocs.at(-1)
-    if (!doc || !node.graph?.isRootGraph) return null
-    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
-      return null
-    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    const names = this.docPromotedNames(node)
     if (!names || names.length !== live.length) return null
     const byName = new Map(live.map((input) => [input.name, input]))
-    if (byName.size !== live.length || new Set(names).size !== names.length)
-      return null
+    if (byName.size !== live.length) return null
     const ordered = names.flatMap((name) => byName.get(name) ?? [])
     return ordered.length === live.length ? ordered : null
   }
@@ -2813,6 +3009,7 @@ export class LiveGraphApplier {
     node: LGraphNode,
     name: string,
     value: WidgetValue,
+    countFailure = false,
   ): void {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name,
@@ -2833,6 +3030,7 @@ export class LiveGraphApplier {
     try {
       this.setPromotedWidgetValue(node, widget, value)
     } catch (error) {
+      if (countFailure) this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_graph_apply_failed',
@@ -3563,6 +3761,8 @@ function applyProperties(
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
+  if (node.isSubgraphNode() && !(HIDDEN_INPUTS_PROPERTY in (properties ?? {})))
+    node.setProperty(HIDDEN_INPUTS_PROPERTY, [])
 }
 
 function applyAppearance(

@@ -1,20 +1,22 @@
-import userEvent from '@testing-library/user-event'
-import { render, screen } from '@testing-library/vue'
-import { describe, expect, it, vi } from 'vitest'
-import { h } from 'vue'
-
-import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
-
 import type {
   AutoTopUpCardAction,
   AutoTopUpCardState,
   AutoTopUpOffView,
   AutoTopUpOffViewFacts,
 } from '@comfyorg/account-core/billing'
+import TooltipProvider from '@comfyorg/design-system/tooltip/TooltipProvider'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 
-import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 import { autoTopUpCardCopy } from './__fixtures__/autoTopUpCopy'
-import { loaded, notConfiguredSettings } from './__fixtures__/autoTopUpSettings'
+import {
+  loaded,
+  notConfiguredSettings,
+  skippedOverLimitSettings,
+} from './__fixtures__/autoTopUpSettings'
+import BillingAutoTopUpCard from './BillingAutoTopUpCard.vue'
 
 const RULE = 'Tops up to 6,275 credits when below 1,000 credits.'
 const OPEN = 'icon-[lucide--arrow-up-right]'
@@ -264,6 +266,73 @@ describe('BillingAutoTopUpCard', () => {
       renderCard(state, { limitIncludesTax: true })
 
       expect(lines()).toEqual(expected)
+    })
+
+    it('keeps a single usage line when a smaller reload can still fit', () => {
+      renderCard(
+        loaded({
+          ...skippedOverLimitSettings,
+          status: 'on',
+          paused_by_budget: false,
+          paused_by_budget_remainder: false,
+          reload_amount_cents: 1527,
+          reload_credits: 3220,
+          target_credits: 4220,
+        }),
+        { limitIncludesTax: true },
+      )
+
+      expect(lines()).toEqual([
+        'Tops up to 4,220 credits when below 1,000 credits.',
+        'Monthly limit: $178.28 of $200 used',
+      ])
+    })
+
+    it('shows the current spend and limit after a tax-inclusive reload is blocked', () => {
+      renderCard(loaded(skippedOverLimitSettings), { limitIncludesTax: true })
+
+      expect(lines()).toEqual([
+        'Tops up to 5,219 credits when below 1,000 credits.',
+        'Next top-up would go over your monthly limit. Resumes November 28.',
+        'Monthly limit: $178.28 of $200.00 used',
+      ])
+    })
+
+    it.for([
+      {
+        name: 'tax notices disabled',
+        settings: skippedOverLimitSettings,
+        limitIncludesTax: false,
+      },
+      {
+        name: 'no served budget',
+        settings: { ...skippedOverLimitSettings, monthly_budget_cents: null },
+        limitIncludesTax: true,
+      },
+      {
+        name: 'the workspace maximum',
+        settings: {
+          ...skippedOverLimitSettings,
+          monthly_budget_is_default: true,
+        },
+        limitIncludesTax: true,
+      },
+      {
+        name: 'a different skip',
+        settings: {
+          ...skippedOverLimitSettings,
+          last_skipped_reload: {
+            id: 'skip_no_address',
+            skipped_at: '2026-11-20T08:00:00Z',
+            reason: 'billing_address_missing' as const,
+            action: null,
+          },
+        },
+        limitIncludesTax: true,
+      },
+    ])('omits monthly usage with $name', ({ settings, limitIncludesTax }) => {
+      renderCard(loaded(settings), { limitIncludesTax })
+      expect(screen.queryByText(/^Monthly limit:/)).toBeNull()
     })
 
     it('counts tax in the monthly limit tooltip', () => {

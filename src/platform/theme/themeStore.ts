@@ -1,6 +1,4 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-
+import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import {
   BUILT_IN_THEME_PRESETS,
   DEFAULT_DARK_THEME_PRESET,
@@ -8,11 +6,12 @@ import {
   DEFAULT_THEME_PRESET,
 } from '@comfyorg/theme-core/builtInThemePresets'
 import { resolveTheme } from '@comfyorg/theme-core/resolveTheme'
-import { adjustColor } from '@comfyorg/shared-frontend-utils/colorUtil'
 import type {
   ThemePreset,
   ThemePresets,
 } from '@comfyorg/theme-core/themePresetSchema'
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
 
 const SELECTABLE_BUILT_IN_PRESET_IDS = [
   DEFAULT_DARK_THEME_PRESET.id,

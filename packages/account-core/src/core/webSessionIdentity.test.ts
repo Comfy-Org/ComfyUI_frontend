@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { FakeWebSessionState } from '#/testing'
 import { createFakeWebSessionEndpoint, fakeWebSessionUser } from '#/testing'
+
 import type { WebSessionFailure } from './sessionContracts'
 import type {
   RememberedLogin,

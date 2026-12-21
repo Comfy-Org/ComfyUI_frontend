@@ -1,6 +1,7 @@
-import { fromPartial } from '@total-typescript/shoehorn'
-import { render, screen, waitFor } from '@testing-library/vue'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, defineComponent, h, markRaw } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -14,7 +15,6 @@ import en from '@/locales/en/main.json'
 import { consultEscapeOverride } from '@/platform/keybindings/escapeOverride'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { createTestCanvasElement } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/components/graph/selectionGrid/useSelectionGrid'), {

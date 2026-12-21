@@ -1,4 +1,69 @@
 import {
+  resizeBox,
+  resizeCornerAt,
+} from '@comfyorg/graph-model/arrange/cornerResize'
+import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
+import type {
+  ContextMenu,
+  LGraph,
+  SlotTypeDefaultNodeOpts,
+  Subgraph,
+} from '@comfyorg/graph-model/entityRegistry'
+import type {
+  CanvasPointerEvent,
+  CanvasPointerExtensions,
+} from '@comfyorg/graph-model/events'
+import {
+  CanvasItem,
+  LGraphEventMode,
+  LinkDirection,
+  LinkMarkerShape,
+  LinkRenderType,
+  RenderShape,
+  TitleMode,
+} from '@comfyorg/graph-model/globalEnums'
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import type {
+  CanvasColour,
+  ColorOption,
+  DefaultConnectionColors,
+  Dictionary,
+  ISlotType,
+  LinkSegment,
+  NullableProperties,
+  Positionable,
+} from '@comfyorg/graph-model/interfaces'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
+import type {
+  ClipboardItems,
+  SubgraphIO,
+} from '@comfyorg/graph-model/serialisation'
+import type {
+  ConnectingLink,
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type {
+  RectSide as Direction,
+  PointTuple as Point,
+  ReadOnlyRect,
+  Rect,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { default as DOMPurify } from 'dompurify'
+import { toString } from 'es-toolkit/compat'
+import { toValue } from 'vue'
+
+import { isMiddleButtonEvent } from '@/base/pointerUtils'
+import {
+  copyToCanvasClipboard,
+  pasteFromCanvasClipboard,
+} from '@/core/graph/clipboard/canvasClipboard'
+import {
   serializeItems,
   insertItems,
 } from '@/core/graph/clipboard/graphTransfer'
@@ -6,47 +71,32 @@ import type {
   InsertOptions as IPasteFromClipboardOptions,
   InsertResult as ClipboardPasteResult,
 } from '@/core/graph/clipboard/graphTransfer'
-import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+import { openLinkNameField } from '@/core/graph/namedOutputs/nameField'
 import {
-  isHiddenAutogrowGroupInput,
-  setSubgraphInputDragType,
-} from '@/lib/litegraph/src/node/autogrowGroupInput'
-import type {
-  ContextMenu,
-  LGraph,
-  SlotTypeDefaultNodeOpts,
-  Subgraph,
-} from '@comfyorg/graph-model/entityRegistry'
-import { default as DOMPurify } from 'dompurify'
-import { toString } from 'es-toolkit/compat'
-import { toValue } from 'vue'
-import { provideCanvasClass } from './canvas/canvasClassAccess'
-import { getNodeMenuSource } from './canvas/nodeMenuSource'
-import { getSlotMenuSource } from './canvas/slotMenuSource'
-import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
-import {
-  graphMenuHooks,
-  showAppMenu,
-  withNodeMenuHookItems,
-} from './canvas/graphMenuHooks'
-import { colorMenuEntries } from './canvas/colorMenuEntries'
-
-import { isMiddleButtonEvent } from '@/base/pointerUtils'
-import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
-import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
+  applyMarqueeSelection,
+  resolveClickSelection,
+  resolveMarqueeSelection,
+} from '@/core/selection/selectionIntent'
+import { useSelectionStore } from '@/core/selection/selectionStore'
 import {
   onCanvasFrame,
   runCanvasFramePhase,
 } from '@/lib/litegraph/src/canvas/canvasFrame'
-import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
+import { drawGraphBackground } from '@/lib/litegraph/src/canvas/drawGraphBackground'
+import { MovingInputLink } from '@/lib/litegraph/src/canvas/MovingInputLink'
+import type { RenderLink } from '@/lib/litegraph/src/canvas/RenderLink'
+import { setSubgraphInputDragType } from '@/lib/litegraph/src/node/autogrowGroupInput'
+import { isHiddenInputSlot } from '@/lib/litegraph/src/node/hiddenInputSlot'
+import {
+  applyLogicalCanvasStyle,
+  applyViewport,
+  measureViewport,
+  measureViewportFromElement,
+  readBrowserDpr,
+} from '@/renderer/core/canvas/canvasViewport'
+import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
 import { LitegraphLinkAdapter } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
 import type { LinkRenderContext } from '@/renderer/core/canvas/litegraph/litegraphLinkAdapter'
-import { nodesInRenderOrder } from '@/renderer/core/canvas/litegraph/arrangeForLegacyRender'
-import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
-import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { LayoutSource } from '@/renderer/core/layout/types'
-import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   applyCanvasSelection,
   applyClickSelection,
@@ -61,68 +111,40 @@ import {
   selectedCanvasNodes,
   resolveSelectable,
 } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import {
-  applyMarqueeSelection,
-  resolveClickSelection,
-  resolveMarqueeSelection,
-} from '@/core/selection/selectionIntent'
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import {
-  applyLogicalCanvasStyle,
-  applyViewport,
-  measureViewport,
-  measureViewportFromElement,
-  readBrowserDpr,
-} from '@/renderer/core/canvas/canvasViewport'
+import { getSlotPosition } from '@/renderer/core/canvas/litegraph/slotCalculations'
+import { AutoPanController } from '@/renderer/core/canvas/useAutoPan'
+import { useLayoutMutations } from '@/renderer/core/layout/operations/layoutMutations'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { LayoutSource } from '@/renderer/core/layout/types'
 import { useLinkStore } from '@/stores/linkStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
 
-import { CanvasPointer } from './CanvasPointer'
-import {
-  clearRevealedLinks,
-  clearRootLinkReveals,
-  isLinkRevealed,
-  setRevealedLinks,
-} from './canvas/linkRevealState'
-import {
-  cancelLinkHideTransition,
-  clearRootLinkHideTransitions,
-  hasLinkHideTransitions,
-  linkHideLabelScale,
-  linkHideSnap,
-} from './canvas/linkHideTransition'
-import {
-  chainHead,
-  chainTail,
-  linkSplineChain,
-} from './canvas/linkSnapGeometry'
-import { SelectedItemsView } from './canvas/SelectedItemsView'
-import {
-  copyToCanvasClipboard,
-  pasteFromCanvasClipboard,
-} from '@/core/graph/clipboard/canvasClipboard'
-
-import { createCursorCache } from './cursorCache'
-import { DragAndScale } from './DragAndScale'
-import type { AnimationOptions } from './DragAndScale'
-
-import { LGraphGroup } from './LGraphGroup'
-
-import { LGraphNode } from './LGraphNode'
-import type { SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-import { LLink, slotFloatingLinks } from './LLink'
-import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
-import { Reroute } from './Reroute'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { CanvasInteractionModeReader } from '@comfyorg/graph-model/CanvasInteractionMode'
-import { LinkConnector } from './canvas/LinkConnector'
+import { addNodeMenuEntries, createAddNodeMenuItem } from './canvas/addNodeMenu'
 import { isBreakLinkClick } from './canvas/breakLinkClick'
+import { provideCanvasClass } from './canvas/canvasClassAccess'
+import { colorMenuEntries } from './canvas/colorMenuEntries'
+import {
+  beginIncrementalDragSnap,
+  endIncrementalDragSnap,
+  retargetIncrementalDragSnap,
+  snapIncrementalDragStep,
+  startResizeSnap,
+} from './canvas/gestureSnap'
+import type { ResizeSnap } from './canvas/gestureSnap'
+import { getCanvasContextMenuTarget } from './canvas/getCanvasContextMenuTarget'
+import { cancelGhostPlacement } from './canvas/ghostPlacement'
+import {
+  graphMenuHooks,
+  showAppMenu,
+  withNodeMenuHookItems,
+} from './canvas/graphMenuHooks'
 import {
   findRerouteAtPoint,
   getNodeOrSlotOwnerOnPos,
 } from './canvas/hitTesting'
-import { getCanvasContextMenuTarget } from './canvas/getCanvasContextMenuTarget'
+import {
+  layoutGraphLinkBadges,
+  moveBadgeLinks,
+} from './canvas/linkBadgeRenderer'
 import {
   cancelPendingLinkBadgeStackExpansion,
   clearLinkBadgeHitAreas,
@@ -131,10 +153,32 @@ import {
   queryLinkBadgeHitAtPoint,
   requestLinkBadgeStackToggle,
 } from './canvas/linkBadges'
+import { LinkConnector } from './canvas/LinkConnector'
 import {
-  layoutGraphLinkBadges,
-  moveBadgeLinks,
-} from './canvas/linkBadgeRenderer'
+  cancelLinkHideTransition,
+  clearRootLinkHideTransitions,
+  hasLinkHideTransitions,
+  linkHideLabelScale,
+  linkHideSnap,
+} from './canvas/linkHideTransition'
+import {
+  clearRevealedLinks,
+  clearRootLinkReveals,
+  isLinkRevealed,
+  setRevealedLinks,
+} from './canvas/linkRevealState'
+import {
+  clearLinkSelection,
+  getSelectedLinkIds,
+  hasModifierKey,
+  selectLinksInMarquee,
+  selectSlotLinks,
+} from './canvas/linkSelection'
+import {
+  chainHead,
+  chainTail,
+  linkSplineChain,
+} from './canvas/linkSnapGeometry'
 import {
   getLinkMenuOptions,
   getLinkStackMenuOptions,
@@ -144,26 +188,19 @@ import {
   showLink,
   showLinks,
 } from './canvas/linkVisibility'
-import { openLinkNameField } from '@/core/graph/namedOutputs/nameField'
-import { cancelGhostPlacement } from './canvas/ghostPlacement'
-import {
-  clearLinkSelection,
-  getSelectedLinkIds,
-  hasModifierKey,
-  selectLinksInMarquee,
-  selectSlotLinks,
-} from './canvas/linkSelection'
+import { isOverNodeInput, isOverNodeOutput } from './canvas/measureSlots'
+import { getNodeMenuSource } from './canvas/nodeMenuSource'
 import {
   resolvePointerTarget,
   resolveSelectableTarget,
 } from './canvas/resolvePointerTarget'
-import { isOverNodeInput, isOverNodeOutput } from './canvas/measureSlots'
+import { SelectedItemsView } from './canvas/SelectedItemsView'
+import { getSlotMenuSource } from './canvas/slotMenuSource'
+import { CanvasPointer } from './CanvasPointer'
+import { createCursorCache } from './cursorCache'
+import { DragAndScale } from './DragAndScale'
+import type { AnimationOptions } from './DragAndScale'
 import { strokeShape } from './draw'
-import { defineDeprecatedProperty, warnDeprecated } from './utils/feedback'
-import {
-  cachedMeasureText,
-  clearTextMeasureCache,
-} from './utils/textMeasureCache'
 import type {
   CustomEventDispatcher,
   ICustomEventTarget,
@@ -171,41 +208,10 @@ import type {
 import type { LGraphCanvasEventMap } from './infrastructure/LGraphCanvasEventMap'
 import { NullGraphError } from './infrastructure/NullGraphError'
 import { Rectangle } from './infrastructure/Rectangle'
-import type {
-  CanvasColour,
-  ColorOption,
-  DefaultConnectionColors,
-  Dictionary,
-  ISlotType,
-  LinkSegment,
-  NullableProperties,
-  Positionable,
-} from '@comfyorg/graph-model/interfaces'
-import type {
-  RectSide as Direction,
-  PointTuple as Point,
-  ReadOnlyRect,
-  Rect,
-  SizeTuple as Size,
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type {
-  ConnectingLink,
-  INodeInputSlot,
-  INodeOutputSlot,
-} from '@comfyorg/graph-model/slots'
-import type {
-  IContextMenuOptions,
-  IContextMenuValue,
-} from './types/contextMenu'
-import type { IBoundaryNodes, NewNodePosition } from './utils/arrange'
-import type {
-  Panel,
-  PanelButton,
-  PanelWidget,
-  PanelWidgetCallback,
-  PanelWidgetOptions,
-} from './types/panel'
+import { LGraphGroup } from './LGraphGroup'
+import { LGraphNode } from './LGraphNode'
 import { LiteGraph } from './litegraphInstance'
+import { LLink, slotFloatingLinks } from './LLink'
 import {
   containsRect,
   createBounds,
@@ -217,46 +223,34 @@ import {
   snapPoint,
 } from './measure'
 import { NodeInputSlot } from './node/NodeInputSlot'
-
-import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
+import { inputHasLink, nodeLinkIds, outputLinks } from './node/slotLinks'
+import { Reroute } from './Reroute'
 import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
+import { SubgraphIONodeBase } from './subgraph/SubgraphIONodeBase'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { SubgraphOutputNode } from './subgraph/SubgraphOutputNode'
 import { isSubgraphInput, isSubgraphOutput } from './subgraph/subgraphUtils'
 import type {
-  CanvasPointerEvent,
-  CanvasPointerExtensions,
-} from '@comfyorg/graph-model/events'
-import {
-  CanvasItem,
-  LGraphEventMode,
-  LinkDirection,
-  LinkMarkerShape,
-  LinkRenderType,
-  RenderShape,
-  TitleMode,
-} from '@comfyorg/graph-model/globalEnums'
+  IContextMenuOptions,
+  IContextMenuValue,
+} from './types/contextMenu'
 import type {
-  ClipboardItems,
-  SubgraphIO,
-} from '@comfyorg/graph-model/serialisation'
+  Panel,
+  PanelButton,
+  PanelWidget,
+  PanelWidgetCallback,
+  PanelWidgetOptions,
+} from './types/panel'
 import type { NeverNever, PickNevers } from './types/utility'
-import type { IBaseWidget, TWidgetValue } from '@comfyorg/graph-model/widgets'
+import type { IBoundaryNodes, NewNodePosition } from './utils/arrange'
 import { alignNodes, getBoundaryNodes } from './utils/arrange'
 import { findFirstNode, getDraggedItems } from './utils/collections'
-import {
-  beginIncrementalDragSnap,
-  endIncrementalDragSnap,
-  retargetIncrementalDragSnap,
-  snapIncrementalDragStep,
-  startResizeSnap,
-} from './canvas/gestureSnap'
-import type { ResizeSnap } from './canvas/gestureSnap'
-import {
-  resizeBox,
-  resizeCornerAt,
-} from '@comfyorg/graph-model/arrange/cornerResize'
+import { defineDeprecatedProperty, warnDeprecated } from './utils/feedback'
 import { resolveConnectingLinkColor } from './utils/linkColors'
+import {
+  cachedMeasureText,
+  clearTextMeasureCache,
+} from './utils/textMeasureCache'
 import { slotTypeKey } from './utils/type'
 import { BaseWidget } from './widgets/BaseWidget'
 import { toConcreteWidget } from './widgets/widgetMap'
@@ -2840,7 +2834,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         const isInSlot =
           input instanceof NodeInputSlot
@@ -3111,7 +3105,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       }
 
       for (const [i, input] of inputs.entries()) {
-        if (isHiddenAutogrowGroupInput(node, input)) continue
+        if (isHiddenInputSlot(node, input)) continue
         const link_pos = node.getInputPos(i)
         if (
           isInRectangle(
@@ -7913,15 +7907,14 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       } else {
         const { graph } = node
         const slotMenu = getSlotMenuSource(this)
-        if (graph && slotMenu) {
-          menu_info.push(
-            ...slotMenu(graph, {
-              node,
-              slot: slot.slot,
-              direction: slot.output ? 'output' : 'input',
-            }),
-          )
-        }
+        const appEntries =
+          graph &&
+          slotMenu?.(graph, {
+            node,
+            slot: slot.slot,
+            direction: slot.output ? 'output' : 'input',
+          })
+        if (appEntries) menu_info.push(...appEntries.leading)
 
         const _slot = slot.input || slot.output
         if (!_slot)
@@ -7944,6 +7937,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
         if (node.getExtraSlotMenuOptions) {
           menu_info.push(...node.getExtraSlotMenuOptions(slot))
+        }
+
+        if (appEntries?.trailing.length) {
+          if (menu_info.length) menu_info.push(null)
+          menu_info.push(...appEntries.trailing)
         }
       }
       options.title = String(

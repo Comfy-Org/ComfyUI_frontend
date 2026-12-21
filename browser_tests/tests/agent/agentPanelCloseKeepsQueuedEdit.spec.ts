@@ -1,7 +1,6 @@
-import { expect } from '@playwright/test'
-
 import { agentOfflineEditTest as test } from '@e2e/fixtures/agentOfflineEditFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Hand edits queued behind a stalled transport when the Agent panel closes',

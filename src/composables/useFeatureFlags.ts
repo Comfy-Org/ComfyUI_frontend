@@ -1,4 +1,5 @@
 import type { GetFeaturesResponse } from '@comfyorg/ingest-types'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { getActivePinia } from 'pinia'
 import { computed, reactive, readonly, watchEffect } from 'vue'
 
@@ -11,7 +12,6 @@ import { isCloud, isNightly } from '@/platform/distribution/types'
 import { localOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { ServerFeatureFlag } from '@/platform/remoteConfig/serverFeatureFlag'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { api } from '@/scripts/api'
 import { getDevOverride } from '@/utils/devFeatureFlagOverride'
 import { getSessionOverride } from '@/utils/sessionFeatureFlagOverride'
@@ -444,6 +444,14 @@ export function useFeatureFlags() {
     get assetSearchEnabled(): boolean {
       return resolveStrictBooleanFlag(ServerFeatureFlag.ASSET_SEARCH, undefined)
     },
+    get lineagePanelEnabled() {
+      if (!isCloud) return false
+
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.LINEAGE_PANEL_ENABLED,
+        remoteConfig().lineage_panel_enabled,
+      )
+    },
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,
@@ -534,6 +542,7 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
       [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
       [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
+      [ServerFeatureFlag.LINEAGE_PANEL_ENABLED]: flags.lineagePanelEnabled,
       assets: flags.assetsEnabled,
     }
 

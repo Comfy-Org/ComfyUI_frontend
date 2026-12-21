@@ -1,5 +1,3 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
 import type { ComfyDesktop2TelemetryBridge } from '@comfyorg/comfyui-desktop-bridge-types'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
@@ -8,6 +6,7 @@ import type {
   RunOnCloudTelemetryEvent,
 } from '@comfyorg/telemetry/types'
 import { TelemetryEvents } from '@comfyorg/telemetry/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   HostTelemetrySink,

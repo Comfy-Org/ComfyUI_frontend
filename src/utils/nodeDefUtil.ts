@@ -1,5 +1,3 @@
-import { intersection, isNil, keys, union } from 'es-toolkit/compat'
-
 import type {
   ComboInputSpec,
   ComboInputSpecV2,
@@ -15,6 +13,7 @@ import {
   isFloatInputSpec,
   isIntInputSpec,
 } from '@comfyorg/object-info-parser'
+import { intersection, isNil, keys, union } from 'es-toolkit/compat'
 
 import { lcm } from './mathUtil'
 

@@ -1,11 +1,9 @@
-import { expect, mergeTests } from '@playwright/test'
-
 import type { ListAssetsResponse } from '@comfyorg/ingest-types'
-
 import { comfyPageFixture } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { createMockJob } from '@e2e/fixtures/helpers/AssetsHelper'
 import { networkIsolationFixture as base } from '@e2e/fixtures/networkIsolationFixture'
+import { expect, mergeTests } from '@playwright/test'
 
 const emptyAssetsResponse: ListAssetsResponse = {
   assets: [],
