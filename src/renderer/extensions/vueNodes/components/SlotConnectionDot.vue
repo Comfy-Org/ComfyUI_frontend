@@ -22,42 +22,36 @@ const drawnShape = computed(() => props.shape ?? props.slotData?.shape)
 
 const clipPath = computed(() => {
   switch (drawnShape.value) {
-    case 6:
+    case RenderShape.GRID:
       return 'url(#square)'
-    case 7:
+    case RenderShape.HollowCircle:
       return 'url(#hollow)'
     default:
       return undefined
   }
 })
 
-const isArrow = computed(() => drawnShape.value === RenderShape.ARROW)
-const isListShape = computed(() => drawnShape.value === RenderShape.GRID)
-const isSingleFillShape = computed(
-  () =>
-    drawnShape.value === RenderShape.BOX || isArrow.value || isListShape.value,
-)
-
-const slotColor = computed(() => {
-  const color = props.connected
-    ? props.slotData?.color_on
-    : props.slotData?.color_off
-  return typeof color === 'string' && color ? color : undefined
-})
-
 const fillColors = computed(() => {
   if (props.hasError) return ['var(--destructive)']
   const fallback = 'var(--slot-fallback-color)'
-  if (!props.slotData) return [getSlotColor(undefined, fallback)]
+  const { slotData, connected } = props
+  if (!slotData) return [getSlotColor(undefined, fallback)]
   const typeColors =
-    props.slotData.type === '*'
+    slotData.type === '*'
       ? ['']
-      : `${props.slotData.type}`
+      : `${slotData.type}`
           .split(',')
           .map((type) => getSlotColor(type, fallback))
           .slice(0, MAX_MULTITYPE_SLICES)
-  if (slotColor.value && (typeColors.length === 1 || isSingleFillShape.value))
-    return [slotColor.value]
+  const slotColor = connected ? slotData.color_on : slotData.color_off
+  const shape = drawnShape.value
+  const fillsWhole =
+    typeColors.length === 1 ||
+    shape === RenderShape.BOX ||
+    shape === RenderShape.ARROW ||
+    shape === RenderShape.GRID
+  if (typeof slotColor === 'string' && slotColor && fillsWhole)
+    return [slotColor]
   return typeColors
 })
 
@@ -68,7 +62,7 @@ const slotClass = computed(() =>
   cn(
     dotClass,
     'bg-ink-100',
-    isListShape.value ? 'rounded-[1px]' : 'rounded-full',
+    drawnShape.value === RenderShape.GRID ? 'rounded-[1px]' : 'rounded-full',
     'border border-solid border-foreground/10',
     props.multi
       ? 'h-5 w-2'
@@ -89,14 +83,17 @@ const slotClass = computed(() =>
     "
   >
     <div
-      v-if="fillColors.length === 1 && (drawnShape == undefined || isListShape)"
+      v-if="
+        fillColors.length === 1 &&
+        (drawnShape == undefined || drawnShape === RenderShape.GRID)
+      "
       :data-slot-key="slotKey"
       :style="{ backgroundColor: fillColors[0] }"
       :class="slotClass"
       data-testid="slot-dot"
     />
     <svg
-      v-else-if="isArrow"
+      v-else-if="drawnShape === RenderShape.ARROW"
       :data-slot-key="slotKey"
       :class="cn(dotClass, pointerClass)"
       data-testid="slot-dot"

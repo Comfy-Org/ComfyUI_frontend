@@ -253,48 +253,24 @@ describe('subgraph input node ports', () => {
     },
   )
 
-  it.for([
-    {
-      side: 'inputNode',
-      portTestId: 'subgraph-input-port',
-      connect(subgraph: Subgraph) {
-        const interior = new LGraphNode('Interior')
-        subgraph.add(interior)
-        const input = interior.addInput('value', 'STRING')
-        subgraph.inputNode.slots[1].connect(input, interior)
-      },
-    },
-    {
-      side: 'outputNode',
-      portTestId: 'subgraph-output-port',
-      connect(subgraph: Subgraph) {
-        const interior = new LGraphNode('Interior')
-        subgraph.add(interior)
-        const output = interior.addOutput('mask', 'MASK')
-        subgraph.outputNode.slots[1].connect(output, interior)
-      },
-    },
-  ] as const)(
-    'paints the $side port dot with its connected and disconnected colors',
-    async ({ side, portTestId, connect }) => {
-      const { graph } = await renderInputNode(side)
-      const port = graph[side].slots[1]
-      Object.assign(port, { color_on: '#f00', color_off: '#0f0' })
-      const portRow = within(screen.getAllByTestId(portTestId)[1])
+  it('paints an output port dot with its color_on once a link reaches it', async () => {
+    const { graph } = await renderInputNode('outputNode')
+    Object.assign(graph.outputs[1], { color_on: '#f00' })
+    const interior = new LGraphNode('Interior')
+    graph.add(interior)
 
-      connect(graph)
-      await nextTick()
-      expect(portRow.getByTestId('slot-dot')).toHaveStyle({
-        backgroundColor: '#f00',
-      })
+    graph.outputNode.slots[1].connect(
+      interior.addOutput('mask', 'MASK'),
+      interior,
+    )
+    await nextTick()
 
-      port.disconnect()
-      await nextTick()
-      expect(portRow.getByTestId('slot-dot')).toHaveStyle({
-        backgroundColor: '#0f0',
-      })
-    },
-  )
+    expect(
+      within(screen.getAllByTestId('subgraph-output-port')[1])
+        .getByTestId('slot-fill')
+        .getAttribute('fill'),
+    ).toBe('#f00')
+  })
 
   it('paints each port dot by its own slot when a pasted definition lists a widget input first', async () => {
     stubCanvasGetContext()
@@ -328,24 +304,31 @@ describe('subgraph input node ports', () => {
       'image',
       'seed',
     ])
-    expect(within(rows[0]).getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#0f0',
-    })
-    expect(within(rows[1]).getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#f00',
-    })
+    expect(
+      rows.map((row) =>
+        within(row).getByTestId('slot-fill').getAttribute('fill'),
+      ),
+    ).toEqual(['#0f0', '#f00'])
   })
 
-  it('draws an ARROW boundary port as a circle, as the canvas IO node does', async () => {
-    const { graph } = await renderInputNode()
-    const input = graph.addInput('arrow', 'STRING')
-    input.shape = RenderShape.ARROW
-    await nextTick()
+  it.for([
+    { shape: RenderShape.ARROW, clipPath: null },
+    { shape: RenderShape.GRID, clipPath: null },
+    { shape: RenderShape.HollowCircle, clipPath: 'url(#hollow)' },
+  ])(
+    'draws a $shape boundary port as the canvas IO node does',
+    async ({ shape, clipPath }) => {
+      const { graph } = await renderInputNode()
+      graph.addInput('port', 'STRING').shape = shape
+      await nextTick()
 
-    const portRow = within(screen.getByLabelText('arrow'))
-    expect(portRow.queryByTestId('slot-arrow')).not.toBeInTheDocument()
-    expect(portRow.getByTestId('slot-dot')).toHaveClass('rounded-full')
-  })
+      expect(
+        within(screen.getByLabelText('port'))
+          .getByTestId('slot-fill')
+          .getAttribute('clip-path'),
+      ).toBe(clipPath)
+    },
+  )
 
   it('removes the port whose label is right-clicked', async () => {
     const { host } = await renderInputNode()

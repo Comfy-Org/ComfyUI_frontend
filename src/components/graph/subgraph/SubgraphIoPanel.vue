@@ -162,7 +162,9 @@ function portFieldsOf(port: Port) {
       : `subgraph-${direction}-port`,
     portLabel: isAddPort ? undefined : port.displayName,
     dotShape:
-      port.shape === RenderShape.ARROW ? RenderShape.CIRCLE : port.shape,
+      port.shape === RenderShape.HollowCircle
+        ? RenderShape.HollowCircle
+        : RenderShape.CIRCLE,
   }
 }
 

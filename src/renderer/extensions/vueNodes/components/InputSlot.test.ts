@@ -216,32 +216,25 @@ describe('InputSlot', () => {
     )
   })
 
-  it.for([
-    { connected: true, fill: '#f00' },
-    { connected: false, fill: '#0f0' },
-  ])(
-    'fills the dot with the slot color when connected is $connected, as the canvas does',
-    ({ connected, fill }) => {
-      const pinia = getActivePinia()
-      assert.exists(pinia)
-      render(InputSlot, {
-        props: {
-          slotData: {
-            name: 'raw_seed',
-            type: 'INT',
-            color_on: '#f00',
-            color_off: '#0f0',
-            boundingRect: [0, 0, 0, 0],
-          },
-          index: 0,
-          connected,
+  it('fills the dot with color_on when connected, as the canvas does', () => {
+    const pinia = getActivePinia()
+    assert.exists(pinia)
+    render(InputSlot, {
+      props: {
+        slotData: {
+          name: 'raw_seed',
+          type: 'INT',
+          color_on: '#f00',
+          boundingRect: [0, 0, 0, 0],
         },
-        global: { plugins: [i18n, pinia] },
-      })
+        index: 0,
+        connected: true,
+      },
+      global: { plugins: [i18n, pinia] },
+    })
 
-      expect(screen.getByTestId('slot-dot')).toHaveStyle({
-        backgroundColor: fill,
-      })
-    },
-  )
+    expect(screen.getByTestId('slot-dot')).toHaveStyle({
+      backgroundColor: '#f00',
+    })
+  })
 })

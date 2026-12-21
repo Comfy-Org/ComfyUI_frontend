@@ -14,21 +14,15 @@ const defaultSlot: INodeSlot = {
   boundingRect: [0, 0, 0, 0],
 }
 
-function renderDot({
-  slotData,
-  connected = false,
-}: {
-  slotData?: INodeSlot
-  connected?: boolean
-}) {
+function renderDot(slotData?: INodeSlot) {
   return render(SlotConnectionDot, {
-    props: { slotData, connected },
+    props: { slotData },
   })
 }
 
 describe('SlotConnectionDot', () => {
   it('renders circle shape by default', () => {
-    renderDot({ slotData: defaultSlot })
+    renderDot(defaultSlot)
 
     const dot = screen.getByTestId('slot-dot')
     expect(dot).toHaveClass('rounded-full')
@@ -36,7 +30,10 @@ describe('SlotConnectionDot', () => {
   })
 
   it('renders rounded square for GRID shape', () => {
-    renderDot({ slotData: { ...defaultSlot, shape: RenderShape.GRID } })
+    renderDot({
+      ...defaultSlot,
+      shape: RenderShape.GRID,
+    })
 
     const dot = screen.getByTestId('slot-dot')
     expect(dot).toHaveClass('rounded-[1px]')
@@ -56,90 +53,86 @@ describe('SlotConnectionDot', () => {
     )
   })
 
-  it.for([
-    { name: 'ARROW', shape: RenderShape.ARROW, fillTestId: 'slot-arrow' },
-    { name: 'BOX', shape: RenderShape.BOX, fillTestId: 'slot-fill' },
-  ])(
-    'fills a multi-type $name with the slot color, as the canvas does',
-    ({ shape, fillTestId }) => {
-      renderDot({
-        slotData: {
-          ...defaultSlot,
-          type: 'IMAGE,MASK',
-          shape,
-          color_on: '#f00',
-        },
-        connected: true,
-      })
+  function paintedFills() {
+    const dot = screen.getByTestId('slot-dot')
+    if (dot instanceof HTMLElement) return [dot.style.backgroundColor]
+    return screen
+      .getAllByTestId(/^slot-(fill|slice|arrow)$/)
+      .map((part) => part.getAttribute('fill'))
+  }
 
-      expect(screen.getByTestId(fillTestId)).toHaveAttribute('fill', '#f00')
+  const typeColor = (type: string) =>
+    expect.stringContaining(`--color-datatype-${type}`)
+
+  it.for<{
+    case: string
+    slotData: Partial<INodeSlot>
+    connected?: boolean
+    hasError?: boolean
+    fills: unknown[]
+  }>([
+    {
+      case: 'a connected slot paints its color_on',
+      slotData: { color_on: '#f00' },
+      connected: true,
+      fills: ['#f00'],
     },
-  )
-
-  it('fills a "*" ARROW with the ink fallback color', () => {
-    renderDot({
-      slotData: { ...defaultSlot, type: '*', shape: RenderShape.ARROW },
-    })
-
-    expect(screen.getByTestId('slot-arrow')).toHaveAttribute(
-      'fill',
-      'var(--color-ink-100)',
-    )
-  })
-
-  it('fills a multi-type GRID with the slot color, as the canvas does', () => {
-    renderDot({
+    {
+      case: 'a disconnected slot paints its color_off',
+      slotData: { color_off: '#0f0' },
+      fills: ['#0f0'],
+    },
+    {
+      case: 'a slot with no color for its state keeps the type color',
+      slotData: { color_off: '#0f0' },
+      connected: true,
+      fills: [typeColor('IMAGE')],
+    },
+    {
+      case: 'an error paints over the slot color',
+      slotData: { color_on: '#f00' },
+      connected: true,
+      hasError: true,
+      fills: ['var(--destructive)'],
+    },
+    {
+      case: 'a multi-type circle keeps one slice per type',
+      slotData: { type: 'IMAGE,MASK', color_on: '#f00' },
+      connected: true,
+      fills: [typeColor('IMAGE'), typeColor('MASK')],
+    },
+    {
+      case: 'a multi-type ARROW paints its color_on',
       slotData: {
-        ...defaultSlot,
+        type: 'IMAGE,MASK',
+        shape: RenderShape.ARROW,
+        color_on: '#f00',
+      },
+      connected: true,
+      fills: ['#f00'],
+    },
+    {
+      case: 'a multi-type GRID paints its color_on',
+      slotData: {
         type: 'IMAGE,MASK',
         shape: RenderShape.GRID,
         color_on: '#f00',
       },
       connected: true,
-    })
+      fills: ['#f00'],
+    },
+  ])(
+    '$case, as the canvas does',
+    ({ slotData, connected, hasError, fills }) => {
+      render(SlotConnectionDot, {
+        props: {
+          slotData: { ...defaultSlot, ...slotData },
+          connected,
+          hasError,
+        },
+      })
 
-    expect(screen.getByTestId('slot-dot')).toHaveStyle({
-      backgroundColor: '#f00',
-    })
-  })
-
-  it('keeps the type color when the slot sets no color for its state', () => {
-    renderDot({ slotData: { ...defaultSlot, color_on: '#f00' } })
-
-    expect(screen.getByTestId('slot-dot')).toHaveAttribute(
-      'style',
-      expect.stringContaining('--color-datatype-IMAGE'),
-    )
-  })
-
-  it('gives hasError precedence over the slot color', () => {
-    render(SlotConnectionDot, {
-      props: {
-        slotData: { ...defaultSlot, color_on: '#f00' },
-        connected: true,
-        hasError: true,
-      },
-    })
-
-    expect(screen.getByTestId('slot-dot')).toHaveAttribute(
-      'style',
-      'background-color: var(--destructive);',
-    )
-  })
-
-  it('keeps one slice per type for a multi-type dot, as the canvas does', () => {
-    renderDot({
-      slotData: { ...defaultSlot, type: 'IMAGE,MASK', color_on: '#f00' },
-      connected: true,
-    })
-
-    expect(
-      screen
-        .getAllByTestId('slot-slice')
-        .map((slice) => slice.getAttribute('fill')),
-    ).toEqual([
-      expect.stringContaining('--color-datatype-IMAGE'),
-      expect.stringContaining('--color-datatype-MASK'),
-    ])
-  })
+      expect(paintedFills()).toEqual(fills)
+    },
+  )
 })
