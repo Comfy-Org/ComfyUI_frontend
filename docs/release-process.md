@@ -212,7 +212,8 @@ trigger `release-draft-create.yaml`, publishing to GitHub Releases (`dist.zip`
 and `dist-desktop.zip`) and npm (`@comfyorg/comfyui-frontend-types`). A merge
 that leaves `version` unchanged publishes nothing. Only PRs labelled
 `nightly-bump` build with the nightly channel; every other release builds
-stable.
+stable. `release-recover-tag.yaml` builds stable by default, so recovering a
+`nightly-bump` release needs `release_channel=nightly`.
 
 Stable PyPI versions of `comfyui-frontend-package` are published only by
 `release-weekly-comfyui.yaml`, for the version each run targets
