@@ -42,15 +42,15 @@ const hasNoSize = ref(false)
 const zoom = useImageZoom(
   viewport,
   naturalSize,
-  computed(() => !failed.value)
+  computed(() => !failed.value),
 )
 
 const viewportClass = computed(() =>
   cn(
     'relative flex size-full touch-none items-center justify-center overflow-hidden',
     zoom.canPan.value &&
-      (zoom.dragging.value ? 'cursor-grabbing' : 'cursor-grab')
-  )
+      (zoom.dragging.value ? 'cursor-grabbing' : 'cursor-grab'),
+  ),
 )
 
 const imageStyle = computed(() => {
@@ -60,7 +60,7 @@ const imageStyle = computed(() => {
   return {
     width: `${size.width}px`,
     height: `${size.height}px`,
-    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`
+    transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
   }
 })
 
@@ -69,9 +69,9 @@ const imageClass = computed(() =>
     ? cn(
         'absolute top-0 left-0 max-w-none origin-top-left select-none',
         zoom.animate.value &&
-          'transition-transform duration-200 ease-out motion-reduce:transition-none'
+          'transition-transform duration-200 ease-out motion-reduce:transition-none',
       )
-    : 'max-h-full max-w-full object-contain'
+    : 'max-h-full max-w-full object-contain',
 )
 
 function onLoad(event: Event) {
@@ -89,6 +89,6 @@ defineExpose({
   scale: zoom.scale,
   fit: () => zoom.fit(true),
   zoomTo: (scale: number) => zoom.zoomTo(scale, undefined, true),
-  onKey: zoom.onKey
+  onKey: zoom.onKey,
 })
 </script>

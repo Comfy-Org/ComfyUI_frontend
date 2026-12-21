@@ -3,20 +3,21 @@ import { noBritishSpelling } from './britishSpelling.ts'
 import { noDuplicateIngestType } from './comfyIngestTypes.ts'
 import {
   noComfyPageSetupCall,
-  preferInitialSettings
+  preferInitialSettings,
 } from './comfyPageSetup.ts'
+import { noConditionalTestLogic } from './conditionalTestLogic.ts'
+import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
 import { useGlobalPinia } from './globalPinia.ts'
 import {
   noJsExtensionImports,
   noRelativePackages,
   noRelativeParentPaths,
   noRestrictedPaths,
-  noUselessPathSegments
+  noUselessPathSegments,
 } from './importPaths.ts'
 import { noAppSingletonImport } from './noAppSingletonImport.ts'
-import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noDirectWebStorage } from './noDirectWebStorage.ts'
-import { noDirectErrorSinkCall } from './errorSinkCalls.ts'
+import { noFloatingSettingWrite } from './noFloatingSettingWrite.ts'
 import { noNewErrorThrow } from './noNewErrorThrow.ts'
 import { noReexports } from './noReexports.ts'
 import { noThrowInExpectPoll } from './playwrightPoll.ts'
@@ -36,8 +37,9 @@ import {
   noStaticallyDisabledTest,
   noUnitTestFilesInBrowserTests,
   noUnsafeErrorAssertion,
-  noVitestMockMethodNames
+  noVitestMockMethodNames,
 } from './restrictedSyntax.ts'
+import { tsExpectErrorAssertsCompilerError } from './tsExpectError.ts'
 import {
   noImportActual,
   noMockedInExpect,
@@ -46,9 +48,8 @@ import {
   noRedundantConsoleSpy,
   noRedundantFetchStub,
   noRedundantLiteGraphCleanup,
-  noRedundantVitestCleanup
+  noRedundantVitestCleanup,
 } from './vitestCleanup.ts'
-import { tsExpectErrorAssertsCompilerError } from './tsExpectError.ts'
 import { noUnreadHoistedMockState } from './vitestHoisted.ts'
 import { noRenderInWatchEffect } from './watchEffectRendering.ts'
 
@@ -58,6 +59,7 @@ export default {
     'no-app-singleton-import': noAppSingletonImport,
     'no-british-spelling': noBritishSpelling,
     'no-comfy-page-setup-call': noComfyPageSetupCall,
+    'no-conditional-test-logic': noConditionalTestLogic,
     'no-deprecated-api-schema': noDeprecatedApiSchema,
     'no-direct-error-sink-call': noDirectErrorSinkCall,
     'no-direct-selection-write': noDirectSelectionWrite,
@@ -99,6 +101,6 @@ export default {
     'prefer-array-containing': preferArrayContaining,
     'prefer-initial-settings': preferInitialSettings,
     'ts-expect-error-asserts-compiler-error': tsExpectErrorAssertsCompilerError,
-    'use-global-pinia': useGlobalPinia
-  }
+    'use-global-pinia': useGlobalPinia,
+  },
 }

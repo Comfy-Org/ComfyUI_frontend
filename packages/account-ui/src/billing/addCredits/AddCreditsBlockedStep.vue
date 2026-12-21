@@ -50,7 +50,7 @@ const {
   reissues = false,
   canReissue = true,
   translate,
-  ui
+  ui,
 } = defineProps<{
   checkoutUrl: string | undefined
   reissues?: boolean

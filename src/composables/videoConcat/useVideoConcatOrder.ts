@@ -1,22 +1,22 @@
+import type { VideoConcatValue } from '@comfyorg/graph-model/widgets'
 import { isEqual } from 'es-toolkit'
 import { computed } from 'vue'
 import type { Ref } from 'vue'
 
 import {
   arrangeClips,
-  moveItem
+  moveItem,
 } from '@/composables/videoConcat/videoConcatOrder'
 import type { ConcatClipSlot } from '@/composables/videoConcat/videoConcatOrder'
-import type { VideoConcatValue } from '@comfyorg/graph-model/widgets'
 
 export function useVideoConcatOrder<T extends ConcatClipSlot>(
   modelValue: Ref<VideoConcatValue>,
-  clips: Ref<T[]>
+  clips: Ref<T[]>,
 ) {
   const savedOrder = computed(() => modelValue.value.order ?? [])
 
   const orderedClips = computed(() =>
-    arrangeClips(savedOrder.value, clips.value)
+    arrangeClips(savedOrder.value, clips.value),
   )
 
   function writeOrder(order: string[]) {

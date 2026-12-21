@@ -3,57 +3,54 @@ import type {
   SubgraphOutput,
   LGraph,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@comfyorg/graph-model/entityRegistry'
 import {
-  SUBGRAPH_INPUT_ID,
-  SUBGRAPH_OUTPUT_ID
-} from '@/lib/litegraph/src/constants'
-
-import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
-import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
-import { useLinkStore } from '@/stores/linkStore'
-import {
   graphScopeOf,
-  toOwningGraphId
+  toOwningGraphId,
 } from '@comfyorg/graph-model/graphScopeId'
 import type { GraphScope } from '@comfyorg/graph-model/graphScopeId'
-import { zeroUuid } from '@comfyorg/graph-model/uuid'
-import { toLinkId } from '@comfyorg/graph-model/linkId'
-import {
-  UNASSIGNED_NODE_ID,
-  toNodeId,
-  serializeNodeId
-} from '@comfyorg/graph-model/nodeId'
-import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
-
-import type { EndpointPatch } from '@/stores/linkStore'
-import type { LinkId } from '@comfyorg/graph-model/linkId'
-import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
-import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-
-import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
-
 import type {
   CanvasColour,
   ISlotType,
-  LinkSegment
+  LinkSegment,
 } from '@comfyorg/graph-model/interfaces'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
-import type {
-  INodeInputSlot,
-  INodeOutputSlot
-} from '@comfyorg/graph-model/slots'
+import { toLinkId } from '@comfyorg/graph-model/linkId'
+import type { LinkId } from '@comfyorg/graph-model/linkId'
 import type {
   LinkNetwork,
-  ReadonlyLinkNetwork
+  ReadonlyLinkNetwork,
 } from '@comfyorg/graph-model/linkNetwork'
+import type { LinkTopology } from '@comfyorg/graph-model/linkTopology'
+import {
+  UNASSIGNED_NODE_ID,
+  toNodeId,
+  serializeNodeId,
+} from '@comfyorg/graph-model/nodeId'
+import type { NodeId, SerializedNodeId } from '@comfyorg/graph-model/nodeId'
+import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
+import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
 import type {
   Serializable,
-  SerialisableLLink
+  SerialisableLLink,
 } from '@comfyorg/graph-model/serialisation'
 import type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
+import type {
+  INodeInputSlot,
+  INodeOutputSlot,
+} from '@comfyorg/graph-model/slots'
+import { zeroUuid } from '@comfyorg/graph-model/uuid'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import { toRaw } from 'vue'
+
+import {
+  SUBGRAPH_INPUT_ID,
+  SUBGRAPH_OUTPUT_ID,
+} from '@/lib/litegraph/src/constants'
+import { layoutStore } from '@/renderer/core/layout/store/layoutStore'
+import { useLinkPresentationStore } from '@/stores/linkPresentationStore'
+import { useLinkStore } from '@/stores/linkStore'
+import type { EndpointPatch } from '@/stores/linkStore'
 
 export type { LinkId } from '@comfyorg/graph-model/linkId'
 export type { SerializedLLinkArray } from '@comfyorg/graph-model/serialisedLinkTuple'
@@ -79,7 +76,7 @@ function defineEnumerableTopologyFacade(link: LLink): void {
     'origin_slot',
     'target_id',
     'target_slot',
-    'parentId'
+    'parentId',
   ].reduce<PropertyDescriptorMap>((descriptors, key) => {
     const descriptor = Object.getOwnPropertyDescriptor(LLink.prototype, key)
     if (descriptor) descriptors[key] = { ...descriptor, enumerable: true }
@@ -223,7 +220,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
     const result = useLinkStore().updateEndpoint(
       this._graphScope,
       this._state,
-      patch
+      patch,
     )
     if (!result.ok)
       console.error('Failed to update link endpoints', result.error)
@@ -290,7 +287,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
     origin_slot: number,
     target_id: SerializedNodeId,
     target_slot: number,
-    parentId?: RerouteId
+    parentId?: RerouteId,
   ) {
     this._state = {
       id,
@@ -300,7 +297,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
       originSlot: origin_slot,
       targetNodeId: toNodeId(target_id),
       targetSlot: target_slot,
-      parentId
+      parentId,
     }
     this._data = null
     this._pos = [0, 0]
@@ -315,7 +312,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
       data[1],
       data[2],
       data[3],
-      data[4]
+      data[4],
     )
   }
 
@@ -332,7 +329,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
       data.origin_slot,
       data.target_id,
       data.target_slot,
-      data.parentId === undefined ? undefined : toRerouteId(data.parentId)
+      data.parentId === undefined ? undefined : toRerouteId(data.parentId),
     )
   }
 
@@ -343,7 +340,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
    */
   static getReroutes(
     network: Pick<ReadonlyLinkNetwork, 'reroutes'>,
-    linkSegment: LinkSegment
+    linkSegment: LinkSegment,
   ): Reroute[] {
     if (linkSegment.parentId === undefined) return []
     return network.reroutes.get(linkSegment.parentId)?.getReroutes() ?? []
@@ -351,7 +348,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
 
   static getFirstReroute(
     network: Pick<ReadonlyLinkNetwork, 'reroutes'>,
-    linkSegment: LinkSegment
+    linkSegment: LinkSegment,
   ): Reroute | undefined {
     return LLink.getReroutes(network, linkSegment).at(0)
   }
@@ -367,7 +364,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
   static findNextReroute(
     network: Pick<ReadonlyLinkNetwork, 'reroutes'>,
     linkSegment: LinkSegment,
-    rerouteId: RerouteId
+    rerouteId: RerouteId,
   ): Reroute | null | undefined {
     if (linkSegment.parentId === undefined) return
     return network.reroutes
@@ -383,7 +380,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
    */
   static getOriginNode(
     network: BasicReadonlyNetwork,
-    linkId: LinkId
+    linkId: LinkId,
   ): LGraphNode | undefined {
     const id = network.links.get(linkId)?.origin_id
     return network.getNodeById(id) ?? undefined
@@ -397,7 +394,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
    */
   static getTargetNode(
     network: BasicReadonlyNetwork,
-    linkId: LinkId
+    linkId: LinkId,
   ): LGraphNode | undefined {
     const id = network.links.get(linkId)?.target_id
     return network.getNodeById(id) ?? undefined
@@ -414,7 +411,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
    */
   static resolve(
     linkId: LinkId | null | undefined,
-    network: BasicReadonlyNetwork
+    network: BasicReadonlyNetwork,
   ): ResolvedConnection | undefined {
     return network.getLink(linkId)?.resolve(network)
   }
@@ -429,7 +426,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
    */
   static resolveMany(
     linkIds: Iterable<LinkId>,
-    network: BasicReadonlyNetwork
+    network: BasicReadonlyNetwork,
   ): ResolvedConnection[] {
     const resolved: ResolvedConnection[] = []
     for (const id of linkIds) {
@@ -474,7 +471,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
         output,
         subgraphInput: undefined,
         subgraphOutput,
-        link: this
+        link: this,
       }
     }
 
@@ -485,7 +482,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
       output,
       subgraphInput,
       subgraphOutput,
-      link: this
+      link: this,
     }
   }
 
@@ -496,7 +493,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
         originNodeId: toNodeId(o[1]),
         originSlot: o[2],
         targetNodeId: toNodeId(o[3]),
-        targetSlot: o[4]
+        targetSlot: o[4],
       })
       this.type = o[5]
     } else {
@@ -506,7 +503,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
         originNodeId: o.origin_id,
         originSlot: o.origin_slot,
         targetNodeId: o.target_id,
-        targetSlot: o.target_slot
+        targetSlot: o.target_slot,
       })
       this.parentId = o.parentId
     }
@@ -619,7 +616,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
       this.origin_slot,
       serializeNodeId(this.target_id),
       this.target_slot,
-      serializableLinkType(this.type)
+      serializableLinkType(this.type),
     ]
   }
 
@@ -630,7 +627,7 @@ export class LLink implements LinkSegment, Serializable<SerialisableLLink> {
       origin_slot: this.origin_slot,
       target_id: serializeNodeId(this.target_id),
       target_slot: this.target_slot,
-      type: serializableLinkType(this.type)
+      type: serializableLinkType(this.type),
     }
     if (this.parentId !== undefined) copy.parentId = this.parentId
     return copy
@@ -650,7 +647,7 @@ export function slotFloatingLinks(
   network: Pick<ReadonlyLinkNetwork, 'floatingLinks'>,
   side: 'input' | 'output',
   nodeId: NodeId,
-  slot: number
+  slot: number,
 ): LLink[] {
   const result: LLink[] = []
   for (const link of network.floatingLinks.values()) {
@@ -677,7 +674,7 @@ export function slotFloatingLinks(
  */
 export function registerLinkTopology(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
-  link: LLink
+  link: LLink,
 ): boolean {
   if (link.id === toLinkId(-1)) return false
   const scope = graphScopeOf(graph)
@@ -690,14 +687,14 @@ export function registerLinkTopology(
 export function replaceLinkTopology(
   graph: Pick<LGraph, 'rootGraph' | 'id'>,
   incumbent: LLink | undefined,
-  replacement: LLink
+  replacement: LLink,
 ): boolean {
   if (replacement.id === toLinkId(-1)) return false
   const scope = graphScopeOf(graph)
   const registered = useLinkStore().replaceLink(
     scope,
     incumbent?._state,
-    replacement._state
+    replacement._state,
   )
   if (!registered) return false
   if (incumbent) {
@@ -714,7 +711,7 @@ export function replaceLinkTopology(
 function adoptLinkTopology(
   link: LLink,
   scope: GraphScope,
-  registered: LinkTopology
+  registered: LinkTopology,
 ): void {
   link._state = registered
   link._graphScope = scope
@@ -743,11 +740,11 @@ export function unregisterLinkTopology(link: LLink): void {
  * @param graph The graph whose links should be unregistered
  */
 export function unregisterAllLinkTopologies(
-  graph: Pick<LGraph, 'links' | 'floatingLinks'>
+  graph: Pick<LGraph, 'links' | 'floatingLinks'>,
 ): void {
   for (const link of [
     ...graph.links.values(),
-    ...graph.floatingLinks.values()
+    ...graph.floatingLinks.values(),
   ]) {
     unregisterLinkTopology(link)
   }

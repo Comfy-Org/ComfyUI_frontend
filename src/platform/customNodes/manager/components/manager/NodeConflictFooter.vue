@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+
 import { useExternalLink } from '@/composables/useExternalLink'
 import { useDialogStore } from '@/stores/dialogStore'
 
@@ -38,9 +39,9 @@ const handleConflictInfoClick = () => {
   window.open(
     buildDocsUrl('/troubleshooting/custom-node-issues', {
       campaign: 'node_conflict_footer',
-      includeLocale: true
+      includeLocale: true,
     }),
-    '_blank'
+    '_blank',
   )
 }
 const handleButtonClick = () => {

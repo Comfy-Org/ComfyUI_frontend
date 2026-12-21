@@ -3,15 +3,14 @@ import {
   NODE_INCARNATION_KEY,
   OPAQUE_WIDGETS_KEY,
   linksMap,
-  nodesMap
+  nodesMap,
 } from '@comfyorg/comfy-multi-player'
-import * as Y from 'yjs'
-
 import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import {
   zComfyLink,
-  zSparseSubgraphDefinition
+  zSparseSubgraphDefinition,
 } from '@comfyorg/graph-model/workflowSchema'
+import * as Y from 'yjs'
 
 import { omitDocumentBookkeeping } from './omitDocumentBookkeeping'
 
@@ -47,8 +46,8 @@ function withoutUnsafeKeys(value: unknown): unknown {
   if (prototype !== Object.prototype && prototype !== null) return value
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, nested]) =>
-      isReadableKey(key) ? [[key, withoutUnsafeKeys(nested)]] : []
-    )
+      isReadableKey(key) ? [[key, withoutUnsafeKeys(nested)]] : [],
+    ),
   )
 }
 
@@ -75,7 +74,7 @@ function withoutDefinitionBookkeeping(source: unknown): unknown {
       if (isDefinitionBookkeeping(key)) return []
       if (key !== 'definitions') return [[key, value]]
       return [[key, withoutNestedDefinitionBookkeeping(value)]]
-    })
+    }),
   )
 }
 
@@ -88,8 +87,8 @@ function withoutNestedDefinitionBookkeeping(source: unknown): unknown {
       key,
       key === 'subgraphs' && Array.isArray(value)
         ? value.map(withoutDefinitionBookkeeping)
-        : value
-    ])
+        : value,
+    ]),
   )
 }
 
@@ -115,8 +114,8 @@ function readInteriorNode(source: unknown): Record<string, unknown> | null {
     if (key === 'widgets' && value instanceof Y.Map) {
       node.widgets_values_named = Object.fromEntries(
         [...value.entries()].flatMap(([name, widgetValue]) =>
-          isReadableKey(name) ? [[name, plain(widgetValue)]] : []
-        )
+          isReadableKey(name) ? [[name, plain(widgetValue)]] : [],
+        ),
       )
     } else if (key === OPAQUE_WIDGETS_KEY) {
       node.widgets_values = plain(value)
@@ -138,7 +137,7 @@ function isSkippedDefinitionKey(key: string): boolean {
 
 function projectDefinitionNodes(
   source: Y.Map<unknown>,
-  nodes: Y.Map<unknown>
+  nodes: Y.Map<unknown>,
 ): Record<string, unknown>[] {
   return orderedKeys(source.get(NODE_ORDER), nodes).flatMap((id) => {
     const node = readInteriorNode(nodes.get(id))
@@ -148,10 +147,10 @@ function projectDefinitionNodes(
 
 function projectDefinitionLinks(
   source: Y.Map<unknown>,
-  links: Y.Map<unknown>
+  links: Y.Map<unknown>,
 ): unknown[] {
   return orderedKeys(source.get(LINK_ORDER), links).map((id) =>
-    plain(links.get(id))
+    plain(links.get(id)),
   )
 }
 
@@ -183,7 +182,7 @@ function withObjectFormLinks(definition: unknown): unknown {
     const subgraphs: unknown[] = Reflect.get(nested, 'subgraphs')
     result.definitions = {
       ...nested,
-      subgraphs: subgraphs.map(withObjectFormLinks)
+      subgraphs: subgraphs.map(withObjectFormLinks),
     }
   }
   return result
@@ -193,7 +192,7 @@ function projectDefinitionEntry(
   source: Y.Map<unknown>,
   key: string,
   value: unknown,
-  excludedDefinitionIds: ReadonlySet<string>
+  excludedDefinitionIds: ReadonlySet<string>,
 ): Array<[string, unknown]> {
   if (isSkippedDefinitionKey(key)) return []
   if (key === 'nodes' && value instanceof Y.Map) {
@@ -213,21 +212,21 @@ function projectDefinitionEntry(
 
 function projectSubgraphDefinition(
   source: Y.Map<unknown>,
-  excludedDefinitionIds: ReadonlySet<string>
+  excludedDefinitionIds: ReadonlySet<string>,
 ): ExportedSubgraph {
   const definition = withObjectFormLinks(
     Object.fromEntries(
       [...source.entries()].flatMap(([key, value]) =>
-        projectDefinitionEntry(source, key, value, excludedDefinitionIds)
-      )
-    )
+        projectDefinitionEntry(source, key, value, excludedDefinitionIds),
+      ),
+    ),
   )
   return definition as ExportedSubgraph
 }
 
 function isExcludedDefinition(
   source: Y.Map<unknown>,
-  excludedDefinitionIds: ReadonlySet<string>
+  excludedDefinitionIds: ReadonlySet<string>,
 ): boolean {
   const id = plain(source.get('id'))
   return typeof id === 'string' && excludedDefinitionIds.has(id)
@@ -235,7 +234,7 @@ function isExcludedDefinition(
 
 function readNestedDefinitions(
   source: Y.Map<unknown>,
-  excludedDefinitionIds: ReadonlySet<string>
+  excludedDefinitionIds: ReadonlySet<string>,
 ): Record<string, unknown> {
   const definitions: Record<string, unknown> = {}
   source.forEach((value, key) => {
@@ -243,7 +242,7 @@ function readNestedDefinitions(
     if (key === 'subgraphs' && value instanceof Y.Map) {
       definitions.subgraphs = orderedKeys(
         source.get('subgraph_order'),
-        value
+        value,
       ).flatMap((id) => {
         const definition = value.get(id)
         if (
@@ -255,7 +254,7 @@ function readNestedDefinitions(
         return [
           definition instanceof Y.Map
             ? projectSubgraphDefinition(definition, excludedDefinitionIds)
-            : null
+            : null,
         ]
       })
     } else {
@@ -294,7 +293,7 @@ function collectDefinitionIds(source: unknown, ids: string[]): void {
     const definitions =
       nested instanceof Y.Map
         ? orderedKeys(readField(container, 'subgraph_order'), nested).map(
-            (key) => nested.get(key)
+            (key) => nested.get(key),
           )
         : readList(nested)
     for (let index = definitions.length - 1; index >= 0; index--) {
@@ -327,8 +326,8 @@ function readInteriorWidgets(source: Y.Map<unknown>): InteriorWidgetValues {
   if (widgets instanceof Y.Map) {
     return Object.fromEntries(
       [...widgets.entries()].flatMap(([name, value]) =>
-        isReadableKey(name) ? [[name, plain(value)]] : []
-      )
+        isReadableKey(name) ? [[name, plain(value)]] : [],
+      ),
     )
   }
   const opaque = source.get(OPAQUE_WIDGETS_KEY)
@@ -342,7 +341,7 @@ function readInteriorWidgets(source: Y.Map<unknown>): InteriorWidgetValues {
 function collectInteriors<T>(
   source: Y.Map<unknown>,
   read: (node: Y.Map<unknown>) => T,
-  into: Map<string, Map<string, T>>
+  into: Map<string, Map<string, T>>,
 ): void {
   const id = plain(source.get('id'))
   const nodes = source.get('nodes')
@@ -367,7 +366,7 @@ function collectInteriors<T>(
 
 function readAllInteriors<T>(
   doc: Y.Doc,
-  read: (node: Y.Map<unknown>) => T
+  read: (node: Y.Map<unknown>) => T,
 ): Map<string, Map<string, T>> {
   const result = new Map<string, Map<string, T>>()
   const root = definitionsMap(doc)
@@ -380,13 +379,93 @@ function readAllInteriors<T>(
 
 /** Every definition's interior widget values, in mint order. */
 export function readSubgraphInteriorWidgets(
-  doc: Y.Doc
+  doc: Y.Doc,
 ): Map<string, Map<string, InteriorWidgetValues>> {
   return readAllInteriors(doc, readInteriorWidgets)
 }
 
+/** Every definition's interior nodes as serialized records, in mint order. */
+export function readSubgraphInteriorNodes(
+  doc: Y.Doc,
+): Map<string, Map<string, Record<string, unknown> | null>> {
+  return readAllInteriors(doc, readInteriorNode)
+}
+
+/** One interior link: endpoints and slots in the document's slot order. */
+export interface InteriorLink {
+  id: number
+  origin: string
+  originSlot: number
+  target: string
+  targetSlot: number
+}
+
+function isSlotIndex(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function isEndpointId(value: unknown): value is string | number {
+  return typeof value === 'string' || typeof value === 'number'
+}
+
+function readInteriorLink(key: string, source: unknown): InteriorLink | null {
+  const link = objectFormLink(plain(source))
+  if (typeof link !== 'object' || link === null) return null
+  const rawId: unknown = Reflect.get(link, 'id')
+  const id: unknown =
+    typeof rawId === 'string' && /^\d+$/.test(rawId) ? Number(rawId) : rawId
+  const origin: unknown = Reflect.get(link, 'origin_id')
+  const target: unknown = Reflect.get(link, 'target_id')
+  const originSlot: unknown = Reflect.get(link, 'origin_slot')
+  const targetSlot: unknown = Reflect.get(link, 'target_slot')
+  if (!isSlotIndex(id) || String(id) !== key) return null
+  if (!isEndpointId(origin) || !isEndpointId(target)) return null
+  if (!isSlotIndex(originSlot) || !isSlotIndex(targetSlot)) return null
+  return {
+    id,
+    origin: String(origin),
+    originSlot,
+    target: String(target),
+    targetSlot,
+  }
+}
+
+function collectInteriorLinks(
+  source: Y.Map<unknown>,
+  into: Map<string, Map<string, InteriorLink>>,
+): void {
+  const id = plain(source.get('id'))
+  const links = source.get('links')
+  if (typeof id === 'string' && links instanceof Y.Map) {
+    const interiors = new Map<string, InteriorLink>()
+    links.forEach((value, key) => {
+      const link = readInteriorLink(key, value)
+      if (link) interiors.set(key, link)
+    })
+    into.set(id, interiors)
+  }
+  const nested = source.get('definitions')
+  if (!(nested instanceof Y.Map)) return
+  const subgraphs = nested.get('subgraphs')
+  if (!(subgraphs instanceof Y.Map)) return
+  subgraphs.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriorLinks(value, into)
+  })
+}
+
+/** Every definition's interior links, keyed by the document link key. */
+export function readSubgraphInteriorLinks(
+  doc: Y.Doc,
+): Map<string, Map<string, InteriorLink>> {
+  const result = new Map<string, Map<string, InteriorLink>>()
+  definitionsMap(doc)?.forEach((value) => {
+    if (value instanceof Y.Map) collectInteriorLinks(value, result)
+  })
+  return result
+}
+
 export function readSubgraphInteriorTypes(
-  doc: Y.Doc
+  doc: Y.Doc,
 ): Map<string, Map<string, string | undefined>> {
   return readAllInteriors(doc, (node) => {
     const type = plain(node.get('type'))
@@ -395,13 +474,13 @@ export function readSubgraphInteriorTypes(
 }
 
 export function allSubgraphDefinitions(
-  definitions: readonly ExportedSubgraph[]
+  definitions: readonly ExportedSubgraph[],
 ): ExportedSubgraph[] {
   return [
     ...definitions,
     ...definitions.flatMap((definition) =>
-      allSubgraphDefinitions(definition.definitions?.subgraphs ?? [])
-    )
+      allSubgraphDefinitions(definition.definitions?.subgraphs ?? []),
+    ),
   ]
 }
 
@@ -415,7 +494,7 @@ export function docRoutesInteriorThroughHost(
   hostId: string,
   definitionId: string,
   interiorNodeId: string,
-  interiorLinkIds: readonly string[] = []
+  interiorLinkIds: readonly string[] = [],
 ): boolean {
   const nodes = nodesMap(doc)
   if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
@@ -442,7 +521,7 @@ export interface InteriorNodeRoute {
 /** Whether the applier accepts a new interior node's `add_node` routed through `hostId`. */
 export function docAddsInteriorThroughHost(
   doc: Y.Doc,
-  { hostId, definitionId, interiorNodeId }: InteriorNodeRoute
+  { hostId, definitionId, interiorNodeId }: InteriorNodeRoute,
 ): boolean {
   if (!docAdmitsInteriorHost(doc, hostId, definitionId)) return false
   if (nodesMap(doc).has(interiorNodeId)) return false
@@ -455,7 +534,7 @@ export function docAddsInteriorThroughHost(
 export function docAdmitsInteriorHost(
   doc: Y.Doc,
   hostId: string,
-  definitionId: string
+  definitionId: string,
 ): boolean {
   const nodes = nodesMap(doc)
   if (!isLegacyInstanceOf(nodes.get(hostId), definitionId)) return false
@@ -472,7 +551,7 @@ export function docAdmitsInteriorHost(
 export function docHoldsInteriorNode(
   doc: Y.Doc,
   definitionId: string,
-  interiorNodeId: string
+  interiorNodeId: string,
 ): boolean {
   return (
     readSubgraphInteriorTypes(doc).get(definitionId)?.has(interiorNodeId) ??
@@ -484,23 +563,44 @@ export function docHoldsInteriorNode(
 export function readInteriorInputNames(
   doc: Y.Doc,
   definitionId: string,
-  interiorNodeId: string
+  interiorNodeId: string,
 ): readonly (string | undefined)[] | null {
   return (
-    readAllInteriors(doc, (node) => {
-      const inputs = plain(node.get('inputs'))
-      if (!Array.isArray(inputs)) return null
-      return inputs.map((input: unknown) => {
-        const name =
-          typeof input === 'object' && input !== null && 'name' in input
-            ? input.name
-            : undefined
-        return typeof name === 'string' ? name : undefined
-      })
-    })
+    readAllInteriors(doc, (node) => readSlotNames(node, 'inputs'))
       .get(definitionId)
       ?.get(interiorNodeId) ?? null
   )
+}
+
+/** Interior slot names, in the document's slot order. */
+export interface InteriorSlotNames {
+  inputs: readonly (string | undefined)[] | null
+  outputs: readonly (string | undefined)[] | null
+}
+
+/** Every definition's interior slot names, read in one pass. */
+export function readSubgraphInteriorSlotNames(
+  doc: Y.Doc,
+): Map<string, Map<string, InteriorSlotNames>> {
+  return readAllInteriors(doc, (node) => ({
+    inputs: readSlotNames(node, 'inputs'),
+    outputs: readSlotNames(node, 'outputs'),
+  }))
+}
+
+function readSlotNames(
+  node: Y.Map<unknown>,
+  kind: 'inputs' | 'outputs',
+): (string | undefined)[] | null {
+  const slots = plain(node.get(kind))
+  if (!Array.isArray(slots)) return null
+  return slots.map((slot: unknown) => {
+    const name =
+      typeof slot === 'object' && slot !== null && 'name' in slot
+        ? slot.name
+        : undefined
+    return typeof name === 'string' ? name : undefined
+  })
 }
 
 function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
@@ -516,7 +616,7 @@ function isLegacyInstanceOf(host: unknown, definitionId: string): boolean {
 
 function collectDefinitionLinkIds(
   source: Y.Map<unknown>,
-  into: Map<string, Set<string>>
+  into: Map<string, Set<string>>,
 ): void {
   const id = plain(source.get('id'))
   const links = source.get('links')
@@ -533,7 +633,7 @@ function collectDefinitionLinkIds(
 function areUniqueInteriorLinkIds(
   doc: Y.Doc,
   definitionId: string,
-  linkIds: readonly string[]
+  linkIds: readonly string[],
 ): boolean {
   if (linkIds.length === 0) return true
   const byDefinition = new Map<string, Set<string>>()
@@ -545,8 +645,8 @@ function areUniqueInteriorLinkIds(
     (linkId) =>
       !rootLinks.has(linkId) &&
       [...byDefinition].every(
-        ([otherId, ids]) => otherId === definitionId || !ids.has(linkId)
-      )
+        ([otherId, ids]) => otherId === definitionId || !ids.has(linkId),
+      ),
   )
 }
 
@@ -554,7 +654,7 @@ function isUniqueInteriorId(
   nodes: ReturnType<typeof nodesMap>,
   interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
   definitionId: string,
-  interiorNodeId: string
+  interiorNodeId: string,
 ): boolean {
   if (!interiorTypes.get(definitionId)?.has(interiorNodeId)) return false
   if (nodes.has(interiorNodeId)) return false
@@ -567,7 +667,7 @@ function definitionInstanceCount(
   nodes: ReturnType<typeof nodesMap>,
   interiorTypes: ReadonlyMap<string, ReadonlyMap<string, unknown>>,
   definitionId: string,
-  definition: Y.Map<unknown>
+  definition: Y.Map<unknown>,
 ): number {
   const name = plain(definition.get('name'))
   const aliases = new Set<unknown>([definitionId])
@@ -606,7 +706,7 @@ interface MalformedSubgraphDefinition {
  */
 export function readSubgraphDefinitions(
   doc: Y.Doc,
-  excludedDefinitionIds: ReadonlySet<string> = new Set()
+  excludedDefinitionIds: ReadonlySet<string> = new Set(),
 ): {
   definitions: ExportedSubgraph[]
   malformed: MalformedSubgraphDefinition[]
@@ -626,7 +726,7 @@ export function readSubgraphDefinitions(
       id: definition.id,
       issues: parsed.error.issues
         .map((issue) => `${issue.path.join('.')} ${issue.message}`)
-        .join('; ')
+        .join('; '),
     })
   })
   return { definitions, malformed }
@@ -659,7 +759,7 @@ export interface DocPromotedWidgets {
 /** Null when the document holds no such node. */
 export function readDocPromotedWidgets(
   doc: Y.Doc,
-  nodeId: string
+  nodeId: string,
 ): DocPromotedWidgets | null {
   const node = nodesMap(doc).get(nodeId)
   if (!(node instanceof Y.Map)) return null
@@ -672,7 +772,11 @@ export function readDocPromotedWidgets(
           ? stored.length
           : null,
     declaredNames: declaredInputNames(doc, String(node.get('type') ?? '')),
-    promotedNames: promotedInputNames(doc, node, String(node.get('type') ?? ''))
+    promotedNames: promotedInputNames(
+      doc,
+      node,
+      String(node.get('type') ?? ''),
+    ),
   }
 }
 
@@ -696,7 +800,7 @@ function namedInputs(source: unknown): Array<[string, unknown]> | null {
 function promotedInputNames(
   doc: Y.Doc,
   node: Y.Map<unknown>,
-  definitionId: string
+  definitionId: string,
 ): string[] | null | undefined {
   const definition = definitionsMap(doc)?.get(definitionId)
   if (!(definition instanceof Y.Map)) return undefined
@@ -715,7 +819,7 @@ function promotedInputNames(
       !declaredNames.has(child) &&
       readField(input, 'widget') !== undefined
         ? [child]
-        : []
+        : [],
     )
   return declared.flatMap(([name]) => {
     const input = instanceByName.get(name)

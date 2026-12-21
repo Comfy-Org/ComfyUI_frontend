@@ -25,17 +25,16 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
-
 import Textarea from '@comfyorg/design-system/textarea/Textarea'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { nextTick, ref } from 'vue'
 
 import { useWidgetEditSession } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetEditSession'
 import {
   beginWidgetValueEdit,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 
 import MarkdownView from './MarkdownView.vue'
 

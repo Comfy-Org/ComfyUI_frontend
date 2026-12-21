@@ -10,7 +10,7 @@
       cn(
         !isReadOnly && 'hover:bg-muted',
         size === 'large' && 'py-3 text-sm',
-        invalid && 'border border-destructive'
+        invalid && 'border border-destructive',
       )
     "
   >
@@ -29,7 +29,7 @@
           'h-auto min-w-[4ch] truncate',
           size === 'large' ? 'py-3' : 'text-xs',
           'absolute inset-0 h-full px-2 text-right not-disabled:bg-transparent focus-visible:ring-0 aria-invalid:ring-0',
-          loading && 'pl-9'
+          loading && 'pl-9',
         )
       "
       :size="1"
@@ -46,21 +46,21 @@
 </template>
 
 <script setup lang="ts">
+import Input from '@comfyorg/design-system/input/Input'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { cn } from '@comfyorg/tailwind-utils'
 import { computed, useId } from 'vue'
 
 import Loader from '@/components/loader/Loader.vue'
-import Input from '@comfyorg/design-system/input/Input'
 import { useWidgetEditSession } from '@/renderer/extensions/vueNodes/widgets/composables/useWidgetEditSession'
 import {
   beginWidgetValueEdit,
   widgetName,
-  widgetOptions
+  widgetOptions,
 } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
-import { cn } from '@comfyorg/tailwind-utils'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   INPUT_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 
 import { WidgetInputBaseClass } from './layout'
@@ -71,7 +71,7 @@ const {
   displayLabel,
   size = 'medium',
   invalid = false,
-  loading = false
+  loading = false,
 } = defineProps<{
   widgetId: WidgetId
   displayLabel?: string
@@ -88,10 +88,10 @@ const inputId = useId()
 const editSession = useWidgetEditSession(() => beginWidgetValueEdit(widgetId))
 
 const filteredProps = computed(() =>
-  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS)
+  filterWidgetProps(options.value, INPUT_EXCLUDED_PROPS),
 )
 
 const isReadOnly = computed(() =>
-  Boolean(options.value.read_only || options.value.disabled)
+  Boolean(options.value.read_only || options.value.disabled),
 )
 </script>

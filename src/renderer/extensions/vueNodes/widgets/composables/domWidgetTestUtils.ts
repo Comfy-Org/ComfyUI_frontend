@@ -1,8 +1,8 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { beforeEach } from 'vitest'
 
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { DOMWidgetImpl } from '@/scripts/domWidget'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 
 type NodeOverrides = Partial<
   Pick<LGraphNode, 'id' | 'type' | 'size' | 'imgs' | 'graph'>
@@ -34,7 +34,7 @@ export function useDOMWidgetTestNodes() {
 
 class SilentValueDOMWidget<
   T extends HTMLElement,
-  V extends object | string
+  V extends object | string,
 > extends DOMWidgetImpl<T, V> {
   override get value(): V {
     return super.value
@@ -52,7 +52,7 @@ export function stubWidgetValueCallbacks(node: LGraphNode) {
       name,
       type,
       element,
-      options
+      options,
     })
     node.addCustomWidget(widget)
     return widget

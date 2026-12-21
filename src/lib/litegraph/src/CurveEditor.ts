@@ -1,10 +1,9 @@
 import type { LGraphCanvas } from '@comfyorg/graph-model/entityRegistry'
-import { clamp } from 'es-toolkit/compat'
-
 import type {
   PointTuple as Point,
-  Rect
+  Rect,
 } from '@comfyorg/shared-frontend-utils/geometry'
+import { clamp } from 'es-toolkit/compat'
 
 import { distance } from './measure'
 
@@ -50,7 +49,7 @@ export class CurveEditor {
     _graphcanvas?: LGraphCanvas,
     background_color?: string,
     line_color?: string,
-    inactive = false
+    inactive = false,
   ): void {
     const points = this.points
 
@@ -136,7 +135,7 @@ export class CurveEditor {
     const y = (localpos[1] - this.margin) / (this.size[1] - this.margin * 2)
     const curvepos: Point = [
       localpos[0] - this.margin,
-      localpos[1] - this.margin
+      localpos[1] - this.margin,
     ]
     const max_dist = 30 / graphcanvas.ds.scale
     this._nearest = this.getCloserPoint(curvepos, max_dist)

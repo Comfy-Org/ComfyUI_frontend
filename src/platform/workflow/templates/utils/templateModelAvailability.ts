@@ -1,5 +1,6 @@
 import type { ModelFile } from '@comfyorg/graph-model/workflowSchema'
 import type { AutomaticModelReplacement } from '@comfyorg/settings-core/types'
+
 import { resolveModelOption } from '@/platform/workflowErrors/missingModel/modelReplacements'
 
 type TemplateModelInventoryEntry = {
@@ -26,7 +27,7 @@ export type ResolvedTemplateModelAvailability =
 export function resolveTemplateModelAvailability(
   models: readonly ModelFile[],
   inventory: TemplateModelInventorySnapshot,
-  replacementMode: AutomaticModelReplacement
+  replacementMode: AutomaticModelReplacement,
 ): ResolvedTemplateModelAvailability[] {
   return models.map((model) => {
     const resolution = resolveModelOption(
@@ -34,7 +35,7 @@ export function resolveTemplateModelAvailability(
       inventory.models
         .filter(({ directory }) => directory === model.directory)
         .map(({ name }) => name),
-      replacementMode
+      replacementMode,
     )
     if (resolution.status === 'listed') return { model, status: 'installed' }
     if (resolution.status === 'replaced')

@@ -1,7 +1,10 @@
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
+import userEvent from '@testing-library/user-event'
 /* oxlint-disable testing-library/no-container, testing-library/no-node-access */
 /* oxlint-disable testing-library/prefer-user-event */
 import { fireEvent, render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -10,9 +13,6 @@ import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import enMessages from '@/locales/en/main.json'
 import { setWidgetValue } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { app } from '@/scripts/app'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import type { IWidgetOptions } from '@comfyorg/graph-model/widgets'
 
 import WidgetMarkdown from './WidgetMarkdown.vue'
 import { registerTestWidget } from './widgetTestUtils'
@@ -29,53 +29,53 @@ vi.mock(import('@/utils/markdownRendererUtil'), () => ({
       .replace(/^# (.*)$/gm, '<h1>$1</h1>')
       .replace(/^## (.*)$/gm, '<h2>$1</h2>')
       .replace(/\n/g, '<br>')
-  })
+  }),
 }))
 
 describe('WidgetMarkdown Dual Mode Display', () => {
   const createMarkdownWidget = (
     value: string = '# Default Heading\nSome **bold** text.',
-    options: IWidgetOptions = {}
+    options: IWidgetOptions = {},
   ) =>
     registerTestWidget({
       value,
       name: 'test_markdown',
       type: 'string',
-      options
+      options,
     })
 
   function renderComponent(
     widgetId: WidgetId,
     modelValue: string,
-    onUpdateModelValue?: (...args: unknown[]) => void
+    onUpdateModelValue?: (...args: unknown[]) => void,
   ) {
     const i18n = createI18n({
       legacy: false,
       locale: 'en',
       messages: {
         en: {
-          ...enMessages
-        }
-      }
+          ...enMessages,
+        },
+      },
     })
 
     return render(WidgetMarkdown, {
       global: {
-        plugins: [i18n]
+        plugins: [i18n],
       },
       props: {
         widgetId,
         modelValue,
         ...(onUpdateModelValue
           ? { 'onUpdate:modelValue': onUpdateModelValue }
-          : {})
-      }
+          : {}),
+      },
     })
   }
 
   async function dblClickToEdit(container: Element) {
     const widgetMarkdown = container.querySelector(
-      '.widget-markdown'
+      '.widget-markdown',
     ) as HTMLElement
     await userEvent.dblClick(widgetMarkdown)
     await nextTick()
@@ -120,7 +120,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container } = renderComponent(widget, '# Test')
 
       const displayContent = screen.getByRole('region', {
-        name: 'test_markdown'
+        name: 'test_markdown',
       })
       expect(displayContent).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container } = renderComponent(widget, '# Test')
 
       const displayContent = screen.getByRole('region', {
-        name: 'test_markdown'
+        name: 'test_markdown',
       })
 
       await dblClickToEdit(container)
@@ -257,7 +257,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container } = renderComponent(
         widget,
         '# Original',
-        onUpdateModelValue
+        onUpdateModelValue,
       )
 
       await dblClickToEdit(container)
@@ -282,7 +282,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       graph.add(node)
       const id = widgetId(graph.id, node.id, 'notes')
       const { container } = renderComponent(id, '# A', (value) =>
-        setWidgetValue(id, String(value))
+        setWidgetValue(id, String(value)),
       )
 
       await dblClickToEdit(container)
@@ -297,7 +297,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
         'notes',
         '# ABC',
         '# A',
-        expect.anything()
+        expect.anything(),
       )
     })
 
@@ -307,7 +307,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container, rerender } = renderComponent(
         widget,
         '# Original',
-        onUpdateModelValue
+        onUpdateModelValue,
       )
 
       await dblClickToEdit(container)
@@ -317,7 +317,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       await fireEvent.input(textarea)
 
       await rerender({
-        modelValue: '## New Heading\nWith **bold** text'
+        modelValue: '## New Heading\nWith **bold** text',
       })
 
       await blurTextarea()
@@ -333,7 +333,7 @@ describe('WidgetMarkdown Dual Mode Display', () => {
       const { container } = renderComponent(
         widget,
         '# Test',
-        onUpdateModelValue
+        onUpdateModelValue,
       )
 
       await dblClickToEdit(container)
@@ -428,7 +428,7 @@ Another line with more content.`
 
       await blurTextarea()
       expect(
-        screen.getByRole('region', { name: 'test_markdown' })
+        screen.getByRole('region', { name: 'test_markdown' }),
       ).not.toHaveClass('invisible')
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
 

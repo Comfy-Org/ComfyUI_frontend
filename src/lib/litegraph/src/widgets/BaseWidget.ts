@@ -1,42 +1,41 @@
 import type {
   LGraphCanvas,
-  LGraphNode
+  LGraphNode,
 } from '@comfyorg/graph-model/entityRegistry'
-import { reactive } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
-
-import { t } from '@/i18n'
-import { drawTextInArea } from '@/lib/litegraph/src/draw'
-import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
-import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
-import type {
-  PointTuple as Point,
-  SizeTuple as Size
-} from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
-import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
 import type { CanvasPointerEvent } from '@comfyorg/graph-model/events'
-import type {
-  IBaseWidget,
-  WidgetLayoutSize
-} from '@comfyorg/graph-model/widgets'
-import type { NodeBindable } from '@/lib/litegraph/src/utils/type'
-import {
-  controlWidgetId,
-  deriveWidgetRenderState
-} from '@/lib/litegraph/src/utils/widget'
-import { getWidgetSizing } from '@/lib/litegraph/src/utils/widgetLayout'
-import { useWidgetValueStore } from '@/stores/widgetValueStore'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { WidgetId } from '@comfyorg/graph-model/widgetId'
 import {
   ensureUniqueWidgetNames,
   ownedWidgetNameKey,
   widgetId,
-  widgetNameKey
+  widgetNameKey,
 } from '@comfyorg/graph-model/widgetId'
+import type {
+  IBaseWidget,
+  WidgetLayoutSize,
+} from '@comfyorg/graph-model/widgets'
 import type { WidgetState } from '@comfyorg/graph-model/widgetState'
+import type {
+  PointTuple as Point,
+  SizeTuple as Size,
+} from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import { reactive } from 'vue'
+
+import { t } from '@/i18n'
+import type { CanvasPointer } from '@/lib/litegraph/src/CanvasPointer'
+import { drawTextInArea } from '@/lib/litegraph/src/draw'
+import { Rectangle } from '@/lib/litegraph/src/infrastructure/Rectangle'
+import { litegraph } from '@/lib/litegraph/src/litegraphInstance'
+import { cachedMeasureText } from '@/lib/litegraph/src/utils/textMeasureCache'
+import type { NodeBindable } from '@/lib/litegraph/src/utils/type'
+import {
+  controlWidgetId,
+  deriveWidgetRenderState,
+} from '@/lib/litegraph/src/utils/widget'
+import { getWidgetSizing } from '@/lib/litegraph/src/utils/widgetLayout'
+import { useWidgetValueStore } from '@/stores/widgetValueStore'
 import {
   applyLegacyAdvancedWrite,
   applyLegacyCanvasOnlyWrite,
@@ -48,7 +47,7 @@ import {
   isWidgetHidden,
   isWidgetHiddenInPanel,
   setWidgetAdvanced,
-  setWidgetHiddenInPanel
+  setWidgetHiddenInPanel,
 } from '@/types/widgetVisibility'
 import type { WidgetVisibilityComponent } from '@/types/widgetVisibility'
 
@@ -75,7 +74,7 @@ const rawOptionsByShim = new WeakMap<object, object>()
 function isPlainDataWrite(
   target: object,
   property: string | symbol,
-  descriptor: PropertyDescriptor
+  descriptor: PropertyDescriptor,
 ): descriptor is PropertyDescriptor & { value: unknown } {
   if (!('value' in descriptor) || typeof property === 'symbol') return false
   const existing = Object.getOwnPropertyDescriptor(target, property)
@@ -100,7 +99,7 @@ function isPlainDataWrite(
  * hidden-mirror write in the `hidden` setter recurse through the set trap.
  */
 function unwrapOptionsShim<TOptions extends object>(
-  options: TOptions | undefined
+  options: TOptions | undefined,
 ): TOptions | undefined {
   if (!options) return options
   return (rawOptionsByShim.get(options) ?? options) as TOptions
@@ -111,7 +110,7 @@ const LEGACY_VISIBILITY_KEYS: readonly LegacyVisibilityKey[] = [
   'hidden',
   'hideInPanel',
   'advanced',
-  'canvasOnly'
+  'canvasOnly',
 ]
 
 type BaseWidgetState<TWidget extends IBaseWidget> = WidgetState<
@@ -139,7 +138,7 @@ type WidgetChangeHook = 'callback' | 'setProperty' | 'onWidgetChanged'
 type HookRunner = (
   hook: WidgetChangeHook,
   node: LGraphNode,
-  call: () => void
+  call: () => void,
 ) => void
 
 const propagateHookFailure: HookRunner = (_hook, _node, call) => call()
@@ -160,7 +159,7 @@ export const callNodeHook: HookRunner = (hook, node, call) => {
     reportError(error, {
       surface: 'graph',
       errorType: 'failure_invoking_widget_change_hook',
-      context: { hook, nodeType: node.type }
+      context: { hook, nodeType: node.type },
     })
   }
 }
@@ -176,11 +175,11 @@ export function notifyWidgetValueChanged(
   value: IBaseWidget['value'],
   oldValue: unknown,
   { e, node, canvas, pos }: WidgetValueOptions & { pos?: Point },
-  runHook: HookRunner = propagateHookFailure
+  runHook: HookRunner = propagateHookFailure,
 ): void {
   syncBoundProperty(widget, value, node, runHook)
   runHook('callback', node, () =>
-    widget.callback?.(widget.value, canvas, node, pos, e)
+    widget.callback?.(widget.value, canvas, node, pos, e),
   )
   reportChangeToNode(widget, value, oldValue, node, runHook)
 }
@@ -190,7 +189,7 @@ export function notifyWidgetEditCommitted(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
   oldValue: unknown,
-  node: LGraphNode
+  node: LGraphNode,
 ): void {
   syncBoundProperty(widget, value, node, callNodeHook)
   reportChangeToNode(widget, value, oldValue, node, callNodeHook)
@@ -200,7 +199,7 @@ function syncBoundProperty(
   widget: IBaseWidget,
   value: IBaseWidget['value'],
   node: LGraphNode,
-  runHook: HookRunner
+  runHook: HookRunner,
 ) {
   const property = extensionValue(widget.options)?.property
   if (property && node.properties[property] !== undefined) {
@@ -213,15 +212,15 @@ function reportChangeToNode(
   value: IBaseWidget['value'],
   oldValue: unknown,
   node: LGraphNode,
-  runHook: HookRunner
+  runHook: HookRunner,
 ) {
   runHook('onWidgetChanged', node, () =>
     node.onWidgetChanged?.(
       extensionValue(widget.name) ?? '',
       value,
       oldValue,
-      widget
-    )
+      widget,
+    ),
   )
   if (node.graph) node.graph.incrementVersion()
 }
@@ -263,7 +262,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     if (!graphId || nodeId === undefined) return
     const id = widgetId(graphId, nodeId, this.name)
     useWidgetValueStore().setWidgetRenderFacts(id, {
-      control: controlWidgetId(this, id)
+      control: controlWidgetId(this, id),
     })
   }
   private _name!: string
@@ -299,7 +298,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
     const moved = store.renameWidget(
       previousId,
-      widgetId(graphId, nodeId, value)
+      widgetId(graphId, nodeId, value),
     )
     if (!moved) return
 
@@ -326,7 +325,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     const visibility = deriveWidgetVisibility({
       type: this.type,
       advanced: this._visibility.surfaces.canvas === 'advanced',
-      options: this._rawOptions
+      options: this._rawOptions,
     })
     Object.assign(this._visibility.surfaces, visibility.surfaces)
     this._visibility.suppression.byExtension =
@@ -342,7 +341,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private applyLegacyVisibilityKey(
     key: LegacyVisibilityKey,
-    value: unknown
+    value: unknown,
   ): void {
     const enabled = value === true
     if (key === 'hidden') {
@@ -352,7 +351,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     } else if (key === 'canvasOnly') {
       applyLegacyCanvasOnlyWrite(this._visibility, {
         type: this.type,
-        options: { ...this._rawOptions, canvasOnly: enabled }
+        options: { ...this._rawOptions, canvasOnly: enabled },
       })
     } else {
       setWidgetAdvanced(this._visibility, enabled, ['vueNode', 'panel'])
@@ -394,13 +393,13 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
           this.applyLegacyVisibilityKey(property, undefined)
         }
         return Reflect.deleteProperty(target, property)
-      }
+      },
     })
     rawOptionsByShim.set(this._options, this._rawOptions)
   }
 
   private isLegacyVisibilityKey(
-    property: PropertyKey
+    property: PropertyKey,
   ): property is LegacyVisibilityKey {
     return (
       property === 'hidden' ||
@@ -441,7 +440,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       set: (value: TWidget['type']) => {
         this.setWidgetType(value)
         this._state.type = extensionValue(value) ?? this._state.type
-      }
+      },
     })
   }
   y: number = 0
@@ -464,11 +463,16 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private _visibility: WidgetVisibilityComponent = {
     surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'shown' },
-    suppression: { byExtension: false, byConnection: false }
+    suppression: { byExtension: false, byConnection: false, byUser: false },
   }
 
   get visibility(): WidgetVisibilityComponent {
     return this._visibility
+  }
+
+  // fallow-ignore-next-line unused-class-member
+  bindVisibility(visibility: WidgetVisibilityComponent): void {
+    this._visibility = visibility
   }
 
   get hidden(): boolean {
@@ -492,7 +496,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     applyLegacyAdvancedWrite(
       this._visibility,
       value,
-      this._rawOptions.advanced !== undefined
+      this._rawOptions.advanced !== undefined,
     )
   }
 
@@ -521,18 +525,18 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     canvas?: LGraphCanvas,
     node?: LGraphNode,
     pos?: Point,
-    e?: CanvasPointerEvent
+    e?: CanvasPointerEvent,
   ): void
   mouse?(
     event: CanvasPointerEvent,
     pointerOffset: Point,
-    node: LGraphNode
+    node: LGraphNode,
   ): boolean
   computeSize?(width?: number): Size
   onPointerDown?(
     pointer: CanvasPointer,
     node: LGraphNode,
-    canvas: LGraphCanvas
+    canvas: LGraphCanvas,
   ): boolean
 
   get value(): TWidget['value'] {
@@ -601,13 +605,13 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
         serialize: this.serialize,
         type: this.type,
         value: this.value,
-        y: this.y
+        y: this.y,
       },
       {
         ...deriveWidgetRenderState(this, id),
-        sizing: getWidgetSizing(this, this.node)
+        sizing: getWidgetSizing(this, this.node),
       },
-      this._visibility
+      this._visibility,
     )
     if (!registered) return
     this.bindRegisteredState(nodeId, name)
@@ -615,13 +619,13 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
   private nodeBindsStateElsewhere(
     widgets: readonly IBaseWidget[],
-    state: WidgetState
+    state: WidgetState,
   ): boolean {
     return widgets.some(
       (candidate) =>
         candidate !== this &&
         candidate instanceof BaseWidget &&
-        candidate._state === state
+        candidate._state === state,
     )
   }
 
@@ -685,7 +689,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       'linkedWidgets',
       'name',
       'options',
-      'type'
+      'type',
     ]) {
       delete safeValues[key]
     }
@@ -700,7 +704,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       disabled: disabled ?? false,
       serialize: this.serialize,
       options: this._rawOptions,
-      y: this.y
+      y: this.y,
     }
     if (hidden !== undefined) this.hidden = hidden
   }
@@ -757,7 +761,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   abstract drawWidget(
     ctx: CanvasRenderingContext2D,
-    options: DrawWidgetOptions
+    options: DrawWidgetOptions,
   ): void
 
   /**
@@ -769,7 +773,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   protected drawWidgetShape(
     ctx: CanvasRenderingContext2D,
-    { width, showText }: DrawWidgetOptions
+    { width, showText }: DrawWidgetOptions,
   ): void {
     const { height, y } = this
     const { margin } = BaseWidget
@@ -797,7 +801,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
   protected drawVueOnlyWarning(
     ctx: CanvasRenderingContext2D,
     { width }: DrawWidgetOptions,
-    label: string
+    label: string,
   ): void {
     const { y, height } = this
 
@@ -817,7 +821,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     ctx.fillText(
       `${label}: ${t('widgets.node2only')}`,
       width / 2,
-      y + height / 2
+      y + height / 2,
     )
 
     ctx.restore()
@@ -830,7 +834,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   drawSuppressedRowLabel(
     ctx: CanvasRenderingContext2D,
-    { width }: DrawWidgetOptions
+    { width }: DrawWidgetOptions,
   ): void {
     const { margin } = BaseWidget
     const x = margin * 2 + 5
@@ -838,7 +842,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       x,
       this.y,
       width - x - 2 * margin,
-      this.height * 0.7
+      this.height * 0.7,
     )
     ctx.fillStyle = this.secondary_text_color
     drawTextInArea({ ctx, text: this.displayName, area, align: 'left' })
@@ -852,7 +856,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
     ctx,
     width,
     leftPadding = 5,
-    rightPadding = 20
+    rightPadding = 20,
   }: DrawTruncatingTextOptions): void {
     const { height, y } = this
     const { margin } = BaseWidget
@@ -894,7 +898,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
 
       area.right = x + totalWidth
       area.setWidthRightAnchored(
-        Math.max(totalWidth - gap - cappedLabelWidth, 0)
+        Math.max(totalWidth - gap - cappedLabelWidth, 0),
       )
     } else {
       // Label + value will not fit - scale label first
@@ -929,7 +933,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
    */
   setValue(
     value: TWidget['value'],
-    { e, node, canvas }: WidgetValueOptions = { node: this.node }
+    { e, node, canvas }: WidgetValueOptions = { node: this.node },
   ): void {
     const oldValue = this.value
     const isNumber = this.type === 'number'
@@ -941,7 +945,7 @@ export abstract class BaseWidget<TWidget extends IBaseWidget = IBaseWidget>
       e,
       node,
       canvas,
-      pos: canvas?.graph_mouse
+      pos: canvas?.graph_mouse,
     })
   }
 }

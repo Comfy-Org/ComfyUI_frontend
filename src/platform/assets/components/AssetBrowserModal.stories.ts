@@ -4,7 +4,7 @@ import AssetBrowserModal from '@/platform/assets/components/AssetBrowserModal.vu
 import type { AssetDisplayItem } from '@/platform/assets/composables/useAssetBrowser'
 import {
   createMockAssets,
-  mockAssets
+  mockAssets,
 } from '@/platform/assets/fixtures/ui-mock-assets'
 
 // Story arguments interface
@@ -19,28 +19,28 @@ const meta: Meta<StoryArgs> = {
   title: 'Platform/Assets/AssetBrowserModal',
   component: AssetBrowserModal,
   parameters: {
-    layout: 'fullscreen'
+    layout: 'fullscreen',
   },
   argTypes: {
     nodeType: {
       control: 'select',
       options: ['CheckpointLoaderSimple', 'VAELoader', 'ControlNetLoader'],
-      description: 'ComfyUI node type for context'
+      description: 'ComfyUI node type for context',
     },
     inputName: {
       control: 'select',
       options: ['ckpt_name', 'vae_name', 'control_net_name'],
-      description: 'Widget input name'
+      description: 'Widget input name',
     },
     currentValue: {
       control: 'text',
-      description: 'Current selected asset value'
+      description: 'Current selected asset value',
     },
     showLeftPanel: {
       control: 'boolean',
-      description: 'Whether to show the left panel with categories'
-    }
-  }
+      description: 'Whether to show the left panel with categories',
+    },
+  },
 }
 
 export default meta
@@ -52,7 +52,7 @@ export const Default: Story = {
     nodeType: 'CheckpointLoaderSimple',
     inputName: 'ckpt_name',
     currentValue: '',
-    showLeftPanel: true
+    showLeftPanel: true,
   },
   render: (args) => ({
     components: { AssetBrowserModal },
@@ -66,7 +66,7 @@ export const Default: Story = {
         ...args,
         onAssetSelect,
         onClose,
-        assets: mockAssets
+        assets: mockAssets,
       }
     },
     template: `
@@ -80,8 +80,8 @@ export const Default: Story = {
           @close="onClose"
         />
       </div>
-    `
-  })
+    `,
+  }),
 }
 
 // Story demonstrating single asset type (auto-hides left panel)
@@ -90,7 +90,7 @@ export const SingleAssetType: Story = {
     nodeType: 'CheckpointLoaderSimple',
     inputName: 'ckpt_name',
     currentValue: '',
-    showLeftPanel: false
+    showLeftPanel: false,
   },
   render: (args) => ({
     components: { AssetBrowserModal },
@@ -105,7 +105,7 @@ export const SingleAssetType: Story = {
       // Create assets with only one type (checkpoints)
       const singleTypeAssets = createMockAssets(15).map((asset) => ({
         ...asset,
-        type: 'checkpoint'
+        type: 'checkpoint',
       }))
 
       return { ...args, onAssetSelect, onClose, assets: singleTypeAssets }
@@ -121,16 +121,16 @@ export const SingleAssetType: Story = {
           @close="onClose"
         />
       </div>
-    `
+    `,
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Modal with assets of only one type (checkpoint) - left panel auto-hidden.'
-      }
-    }
-  }
+          'Modal with assets of only one type (checkpoint) - left panel auto-hidden.',
+      },
+    },
+  },
 }
 
 // Story with left panel explicitly hidden
@@ -139,7 +139,7 @@ export const NoLeftPanel: Story = {
     nodeType: 'CheckpointLoaderSimple',
     inputName: 'ckpt_name',
     currentValue: '',
-    showLeftPanel: false
+    showLeftPanel: false,
   },
   render: (args) => ({
     components: { AssetBrowserModal },
@@ -164,14 +164,14 @@ export const NoLeftPanel: Story = {
           @close="onClose"
         />
       </div>
-    `
+    `,
   }),
   parameters: {
     docs: {
       description: {
         story:
-          'Modal with left panel explicitly disabled via showLeftPanel=false.'
-      }
-    }
-  }
+          'Modal with left panel explicitly disabled via showLeftPanel=false.',
+      },
+    },
+  },
 }

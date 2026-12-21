@@ -1,30 +1,30 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
+import { widgetId } from '@comfyorg/graph-model/widgetId'
+import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
+import type { WidgetState } from '@comfyorg/graph-model/widgetState'
 import { omit } from 'es-toolkit'
 
 import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type { IBaseWidget } from '@comfyorg/graph-model/widgets'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { reportWidgetWrite } from '@/renderer/extensions/vueNodes/widgets/widgetEntity'
 import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useLinkStore } from '@/stores/linkStore'
 import {
   stripGraphPrefix,
-  useWidgetValueStore
+  useWidgetValueStore,
 } from '@/stores/widgetValueStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
-import type { WidgetState } from '@comfyorg/graph-model/widgetState'
-import { widgetId } from '@comfyorg/graph-model/widgetId'
 import { getExecutionIdByNode } from '@/utils/graphTraversalUtil'
 import {
   INPUT_EXCLUDED_PROPS,
-  filterWidgetProps
+  filterWidgetProps,
 } from '@/utils/widgetPropFilter'
 import type { WidgetValue } from '@/utils/widgetUtil'
 
 /** The store state behind a widget shown in the properties panel. */
 export function getWidgetState(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): WidgetState | undefined {
   const widgetValueStore = useWidgetValueStore()
   if (widget.widgetId) return widgetValueStore.getWidget(widget.widgetId)
@@ -43,7 +43,7 @@ export function isWidgetAttached(node: LGraphNode, widget: IBaseWidget) {
 function isWidgetLinked(node: LGraphNode, widget: IBaseWidget) {
   const graph = node.graph
   const slot = node.inputs.findIndex(
-    (input) => input.widget?.name === widget.name
+    (input) => input.widget?.name === widget.name,
   )
   if (!graph || slot < 0) return false
   return useLinkStore().isInputSlotConnected(graphScopeOf(graph), node.id, slot)
@@ -52,7 +52,7 @@ function isWidgetLinked(node: LGraphNode, widget: IBaseWidget) {
 /** Whether a widget shown in the properties panel can only be read. */
 export function isWidgetReadOnly(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ): boolean {
   const state = getWidgetState(node, widget)
   const options = state?.options ?? widget.options
@@ -62,7 +62,7 @@ export function isWidgetReadOnly(
     options.disabled ||
     state?.disabled ||
     widget.disabled ||
-    widget.computedDisabled
+    widget.computedDisabled,
   )
   return isLinked || isMarkedReadOnly
 }
@@ -76,7 +76,7 @@ export function useSetWidgetValue() {
   function clearWidgetErrors(
     widgetNode: LGraphNode,
     widget: IBaseWidget,
-    value: WidgetValue
+    value: WidgetValue,
   ) {
     const rootGraph = widgetNode.graph?.rootGraph
     if (!rootGraph) return
@@ -84,34 +84,35 @@ export function useSetWidgetValue() {
     const executionId = getExecutionIdByNode(rootGraph, widgetNode)
     if (!executionId) return
 
-    const options = { min: widget.options.min, max: widget.options.max }
     const source = resolvePromotedWidgetSource(rootGraph, widgetNode, widget)
     if (source?.sourceExecutionId) {
-      executionErrorStore.clearWidgetRelatedErrors(
-        source.sourceExecutionId,
-        source.sourceWidgetName,
-        source.sourceWidgetName,
-        value,
-        {
+      executionErrorStore.clearWidgetRelatedErrors({
+        rootGraph,
+        executionId: source.sourceExecutionId,
+        errorInputName: source.sourceWidgetName,
+        widgetName: source.sourceWidgetName,
+        newValue: value,
+        bounds: {
           min: source.sourceWidget.options.min,
-          max: source.sourceWidget.options.max
-        }
-      )
+          max: source.sourceWidget.options.max,
+        },
+      })
     }
 
-    executionErrorStore.clearWidgetRelatedErrors(
+    executionErrorStore.clearWidgetRelatedErrors({
+      rootGraph,
       executionId,
-      widget.name,
-      widget.name,
-      value,
-      options
-    )
+      errorInputName: widget.name,
+      widgetName: widget.name,
+      newValue: value,
+      bounds: { min: widget.options.min, max: widget.options.max },
+    })
   }
 
   return function setWidgetValue(
     widgetNode: LGraphNode,
     widget: IBaseWidget,
-    value: WidgetValue
+    value: WidgetValue,
   ) {
     const oldValue = widget.value
     if (widget.widgetId) widgetValueStore.setValue(widget.widgetId, value)
@@ -124,13 +125,13 @@ export function useSetWidgetValue() {
 
 export function getWidgetTextareaAttributes(
   node: LGraphNode,
-  widget: IBaseWidget
+  widget: IBaseWidget,
 ) {
   return omit(
     filterWidgetProps(
       getWidgetState(node, widget)?.options ?? widget.options,
-      INPUT_EXCLUDED_PROPS
+      INPUT_EXCLUDED_PROPS,
     ),
-    ['disabled']
+    ['disabled'],
   )
 }

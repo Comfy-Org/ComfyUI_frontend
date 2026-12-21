@@ -19,7 +19,7 @@ describe('layoutStore cold import', () => {
       windowListeners: windowListeners.mock.calls.length,
       documentListeners: documentListeners.mock.calls.length,
       fetches: vi.mocked(fetch).mock.calls.length,
-      activePinia: getActivePinia()
+      activePinia: getActivePinia(),
     }).toEqual({
       nodeCount: 0,
       layoutVersion: 0,
@@ -27,7 +27,7 @@ describe('layoutStore cold import', () => {
       windowListeners: 0,
       documentListeners: 0,
       fetches: 0,
-      activePinia: undefined
+      activePinia: undefined,
     })
   })
 })
