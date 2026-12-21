@@ -51,22 +51,25 @@
       </div>
       <slot name="topUpNote" />
     </div>
+    <p v-if="pendingUsage" class="m-0 text-xs text-muted-foreground">
+      {{ pendingUsage }}
+    </p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { HTMLAttributes } from 'vue'
-
 import type { CreditsFlyoutState } from '@comfyorg/account-core/billing'
 import { cn } from '@comfyorg/tailwind-utils'
+import { computed } from 'vue'
+import type { HTMLAttributes } from 'vue'
 
 import {
   centsToCredits,
   formatWholeCredits,
+  pendingUsageLine,
   planDateLine,
   planUsedPercent,
-  splitPlanOfPool
+  splitPlanOfPool,
 } from './creditsCardCopy'
 import type { CreditsBreakdownCopy } from './creditsCardCopy'
 
@@ -74,7 +77,7 @@ const {
   state,
   copy,
   locale,
-  class: className
+  class: className,
 } = defineProps<{
   state: CreditsFlyoutState
   copy: CreditsBreakdownCopy
@@ -86,6 +89,11 @@ const SKELETON = 'h-3 animate-pulse rounded-sm bg-secondary'
 
 const loading = computed(() => state.kind === 'loading')
 const plan = computed(() => (state.kind === 'plan' ? state : null))
+const pendingUsage = computed(() =>
+  state.kind === 'plan' || state.kind === 'noPlan'
+    ? pendingUsageLine(state.pendingChargesCents, copy, locale)
+    : undefined,
+)
 
 const credits = (cents: number) =>
   formatWholeCredits(centsToCredits(cents), locale)
@@ -97,12 +105,12 @@ const planLine = computed(() => {
   if (!total) return { before: '', value, after: '' }
   return {
     ...splitPlanOfPool(copy.planOfPool, formatWholeCredits(total, locale)),
-    value
+    value,
   }
 })
 
 const usedPercent = computed(() =>
-  plan.value ? planUsedPercent(plan.value) : null
+  plan.value ? planUsedPercent(plan.value) : null,
 )
 
 const meterAttrs = computed<HTMLAttributes>(() =>
@@ -113,8 +121,8 @@ const meterAttrs = computed<HTMLAttributes>(() =>
         'aria-label': copy.planCredits,
         'aria-valuemin': 0,
         'aria-valuemax': 100,
-        'aria-valuenow': usedPercent.value
-      }
+        'aria-valuenow': usedPercent.value,
+      },
 )
 
 const planNote = computed(() => {
@@ -127,6 +135,6 @@ const planNote = computed(() => {
 const topUp = computed(() =>
   state.kind === 'plan' || state.kind === 'noPlan'
     ? credits(state.topUpCents)
-    : '—'
+    : '—',
 )
 </script>

@@ -6,8 +6,9 @@ graph edits land on the canvas.
 ## What this proves
 
 Agent turn (backend) -> semantic ops -> doc-host applier -> host Yjs `update_b64`
--> relayed over `/ws` -> FE follower Y.Doc -> `layoutStore` -> canvas moves. The
-follower is read-only: it never writes the shared doc (host is the sole writer).
+-> relayed over `/api/agent/events` -> FE follower Y.Doc -> `layoutStore` ->
+canvas moves. The follower is read-only: it never writes the shared doc (host
+is the sole writer).
 
 ## Prerequisites
 
@@ -24,11 +25,11 @@ follower is read-only: it never writes the shared doc (host is the sole writer).
     DEV_SERVER_COMFYUI_URL=https://pr-6711.testenvs.comfy.org/ pnpm dev
 
 Any `*.comfy.org` `DEV_SERVER_COMFYUI_URL` auto-selects the cloud distribution and
-proxies `/api` + `/ws` to that host, so no other flag is needed to retarget a
-different ephemeral. The follower itself has no dedicated flag: it mounts with the
-agent panel, whose visibility requires the product flag, open intent and saved
-consent for the current user and workspace. Development mode forces the product
-flag on; it does not bypass consent.
+proxies `/api`, `/ws` and the `/api/agent/events` socket to that host, so no
+other flag is needed to retarget a different ephemeral. The follower itself has
+no dedicated flag: it mounts with the agent panel, whose visibility requires the
+product flag, open intent and saved consent for the current user and workspace.
+Development mode forces the product flag on; it does not bypass consent.
 
 ## Verify
 

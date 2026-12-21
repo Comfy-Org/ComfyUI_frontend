@@ -7,7 +7,7 @@ import {
   DESKTOP_HANDOFF_HASH,
   DESKTOP_HANDOFF_LIFETIME_MS,
   desktopWorkflowUrl,
-  takeDesktopWorkflowHandoff
+  takeDesktopWorkflowHandoff,
 } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 import { defaultGraph } from '@/scripts/defaultGraph'
 
@@ -17,8 +17,8 @@ describe('Desktop workflow transfer through the external browser', () => {
       await desktopWorkflowUrl(crypto.randomUUID(), {
         filename: 'oversized',
         workflow: { data: 'x'.repeat(2 * 1024 * 1024) },
-        expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
-      })
+        expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
+      }),
     ).toBeUndefined()
   })
 
@@ -27,7 +27,7 @@ describe('Desktop workflow transfer through the external browser', () => {
     const handoff = {
       filename: 'my-workflow',
       workflow: defaultGraph,
-      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
     }
     const destination = await desktopWorkflowUrl(nonce, handoff)
     assert.isDefined(destination)
@@ -42,9 +42,54 @@ describe('Desktop workflow transfer through the external browser', () => {
     expect(replace).toHaveBeenCalledWith(
       null,
       '',
-      expect.not.stringContaining(DESKTOP_HANDOFF_HASH)
+      expect.not.stringContaining(DESKTOP_HANDOFF_HASH),
     )
     expect(takeDesktopWorkflowHandoff(nonce)).toEqual(handoff)
+    expect(takeDesktopWorkflowHandoff(nonce)).toBeUndefined()
+  })
+
+  it('withholds a handoff whose removal cannot be confirmed', async () => {
+    const nonce = crypto.randomUUID()
+    const destination = await desktopWorkflowUrl(nonce, {
+      filename: 'my-workflow',
+      workflow: defaultGraph,
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
+    })
+    assert.isDefined(destination)
+    vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
+    expect(await captureDesktopWorkflowHandoff(new URL(destination))).toBe(true)
+    const realGetItem = sessionStorage.getItem.bind(sessionStorage)
+    let reads = 0
+    vi.spyOn(sessionStorage, 'removeItem').mockImplementation(() => {
+      throw new DOMException('busy', 'InvalidStateError')
+    })
+    vi.spyOn(sessionStorage, 'getItem').mockImplementation((key) => {
+      reads++
+      if (reads > 1) throw new DOMException('busy', 'InvalidStateError')
+      return realGetItem(key)
+    })
+
+    expect(takeDesktopWorkflowHandoff(nonce)).toBeUndefined()
+  })
+
+  it('withholds a handoff whose removal cannot be verified', async () => {
+    const nonce = crypto.randomUUID()
+    const destination = await desktopWorkflowUrl(nonce, {
+      filename: 'my-workflow',
+      workflow: defaultGraph,
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
+    })
+    assert.isDefined(destination)
+    vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
+    expect(await captureDesktopWorkflowHandoff(new URL(destination))).toBe(true)
+    const realGetItem = sessionStorage.getItem.bind(sessionStorage)
+    let reads = 0
+    vi.spyOn(sessionStorage, 'getItem').mockImplementation((key) => {
+      reads++
+      if (reads > 1) throw new DOMException('busy', 'InvalidStateError')
+      return realGetItem(key)
+    })
+
     expect(takeDesktopWorkflowHandoff(nonce)).toBeUndefined()
   })
 
@@ -53,7 +98,7 @@ describe('Desktop workflow transfer through the external browser', () => {
     const destination = await desktopWorkflowUrl(nonce, {
       filename: 'expired-workflow',
       workflow: defaultGraph,
-      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
     })
     assert.isDefined(destination)
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -70,8 +115,8 @@ describe('Desktop workflow transfer through the external browser', () => {
       JSON.stringify({
         filename: 'oversized',
         workflow: { data: 'x'.repeat(2 * 1024 * 1024) },
-        expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
-      })
+        expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
+      }),
     ).toString('base64')
     const url = new URL(window.location.href)
     url.searchParams.set('from_local', nonce)
@@ -86,7 +131,7 @@ describe('Desktop workflow transfer through the external browser', () => {
     const destination = await desktopWorkflowUrl(nonce, {
       filename: 'my-workflow',
       workflow: defaultGraph,
-      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS
+      expiresAt: Date.now() + DESKTOP_HANDOFF_LIFETIME_MS,
     })
     assert.isDefined(destination)
     vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
@@ -94,7 +139,7 @@ describe('Desktop workflow transfer through the external browser', () => {
     })
 
     await expect(
-      captureDesktopWorkflowHandoff(new URL(destination))
+      captureDesktopWorkflowHandoff(new URL(destination)),
     ).resolves.toBe(false)
     expect(takeDesktopWorkflowHandoff(nonce)).toBeUndefined()
   })

@@ -1,18 +1,17 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
-import { fromPartial } from '@total-typescript/shoehorn'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import LayerEditorContent from '@/renderer/extensions/layerEditor/components/LayerEditorContent.vue'
-import TopBarHeader from '@/renderer/extensions/layerEditor/components/dialog/TopBarHeader.vue'
-import { useCompositorAutoSave } from '@/renderer/extensions/layerEditor/compositor/useCompositorAutoSave'
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import TopBarHeader from '@/renderer/extensions/layerEditor/components/dialog/TopBarHeader.vue'
+import LayerEditorContent from '@/renderer/extensions/layerEditor/components/LayerEditorContent.vue'
+import { useCompositorAutoSave } from '@/renderer/extensions/layerEditor/compositor/useCompositorAutoSave'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 const {
   afterChange,
@@ -21,7 +20,7 @@ const {
   loadCompositorSession,
   saveLayerState,
   savePreview,
-  session
+  session,
 } = vi.hoisted(() => ({
   afterChange: vi.fn(),
   autoSaveStop: vi.fn(),
@@ -39,46 +38,46 @@ const {
       history: {
         canRedo: vi.fn(() => false),
         canUndo: vi.fn(() => false),
-        clear: vi.fn()
-      }
+        clear: vi.fn(),
+      },
     },
     imageLayers: { value: [] },
     loadImages: vi.fn().mockResolvedValue(undefined),
     redo: vi.fn(),
-    undo: vi.fn()
-  }
+    undo: vi.fn(),
+  },
 }))
 
 vi.mock<unknown>(import('@comfyorg/design-system/dialog/DialogClose'), () => ({
   default: (
     _props: unknown,
-    { slots }: { slots: { default?: () => unknown } }
-  ) => slots.default?.()
+    { slots }: { slots: { default?: () => unknown } },
+  ) => slots.default?.(),
 }))
 
 vi.mock<unknown>(import('@comfyorg/layer-editor/vue'), () => ({
   isTextEditingTarget: (target: EventTarget | null) =>
     (target as HTMLElement | null)?.tagName === 'INPUT',
-  useLayerEditorSession: () => session
+  useLayerEditorSession: () => session,
 }))
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/compositorSave'),
   () => ({
     saveCompositorLayerState: saveLayerState,
-    saveCompositorPreview: savePreview
-  })
+    saveCompositorPreview: savePreview,
+  }),
 )
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/useCompositorAutoSave'),
   () => ({
-    useCompositorAutoSave: vi.fn(() => ({ stop: autoSaveStop }))
-  })
+    useCompositorAutoSave: vi.fn(() => ({ stop: autoSaveStop })),
+  }),
 )
 vi.mock(
   import('@/renderer/extensions/layerEditor/compositor/compositorSession'),
   () => ({
-    loadCompositorSession
-  })
+    loadCompositorSession,
+  }),
 )
 
 const i18n = createI18n({
@@ -92,10 +91,10 @@ const i18n = createI18n({
         title: 'Layer Editor',
         loadFailed: 'Failed to load layers',
         layersFailedToLoad:
-          'One layer failed to load | {count} layers failed to load'
-      }
-    }
-  }
+          'One layer failed to load | {count} layers failed to load',
+      },
+    },
+  },
 })
 
 function renderEditor(mode: 'images' | 'compositor') {
@@ -109,15 +108,15 @@ function renderEditor(mode: 'images' | 'compositor') {
         LayerEditorCanvas: true,
         LayerEditorToolbar: true,
         LayerPanel: true,
-        LayerPropertiesPanel: true
-      }
-    }
+        LayerPropertiesPanel: true,
+      },
+    },
   })
 }
 
 function findRestoreButton() {
   return within(screen.getByRole('group')).findByRole('button', {
-    name: 'Restore'
+    name: 'Restore',
   })
 }
 
@@ -127,7 +126,7 @@ async function waitForAutoSaveStart() {
 
 beforeEach(() => {
   useWorkflowStore().activeWorkflow = fromPartial({
-    changeTracker: { afterChange, beforeChange }
+    changeTracker: { afterChange, beforeChange },
   })
 
   vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([])
@@ -222,9 +221,9 @@ describe('LayerEditorContent', () => {
         expect.objectContaining({
           description: '2 layers failed to load',
           kind: 'warning',
-          title: 'Layer Editor'
-        })
-      ])
+          title: 'Layer Editor',
+        }),
+      ]),
     )
     expect(useCompositorAutoSave).not.toHaveBeenCalled()
   })
@@ -242,8 +241,8 @@ describe('LayerEditorContent', () => {
       expect.objectContaining({
         description: 'Failed to save composite',
         kind: 'error',
-        title: 'Error'
-      })
+        title: 'Error',
+      }),
     )
   })
 
@@ -256,9 +255,9 @@ describe('LayerEditorContent', () => {
         expect.objectContaining({
           description: 'Failed to load layers',
           kind: 'error',
-          title: 'Error'
-        })
-      ])
+          title: 'Error',
+        }),
+      ]),
     )
     expect(useCompositorAutoSave).not.toHaveBeenCalled()
   })
@@ -266,7 +265,7 @@ describe('LayerEditorContent', () => {
   it('does not start auto-save when closed while layers are loading', async () => {
     let resolveLoad!: () => void
     loadCompositorSession.mockImplementationOnce(
-      () => new Promise<void>((resolve) => (resolveLoad = resolve))
+      () => new Promise<void>((resolve) => (resolveLoad = resolve)),
     )
     const { unmount } = renderEditor('compositor')
 

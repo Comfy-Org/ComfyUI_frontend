@@ -10,7 +10,7 @@
       :class="
         cn(
           buttonVariants({ variant: 'muted-textonly', size: 'lg' }),
-          ui.secondary
+          ui.secondary,
         )
       "
       @click="emit('close')"
@@ -37,7 +37,7 @@ import { cn } from '@comfyorg/tailwind-utils'
 import AddCreditsBillingLink from './AddCreditsBillingLink.vue'
 import type {
   AddCreditsBillingLinkTarget,
-  AddCreditsUi
+  AddCreditsUi,
 } from './addCreditsPresentation'
 import { footerBarClass, primaryActionClass } from './addCreditsPresentation'
 

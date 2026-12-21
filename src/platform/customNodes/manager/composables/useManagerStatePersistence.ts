@@ -1,10 +1,15 @@
+import { reportError } from '@comfyorg/telemetry/reportError'
+
+import { safeLocalStorage } from '@/base/storage/safeStorage'
 import type { ManagerState } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 import {
   ManagerTab,
-  SortableAlgoliaField
+  SortableAlgoliaField,
 } from '@/platform/customNodes/manager/types/comfyManagerTypes'
 
 const STORAGE_KEY = 'Comfy.Manager.UI.State'
+
+let writeFailureReported = false
 
 export const useManagerStatePersistence = () => {
   /**
@@ -12,7 +17,7 @@ export const useManagerStatePersistence = () => {
    */
   const loadStoredState = (): ManagerState => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY)
+      const stored = safeLocalStorage.getItem(STORAGE_KEY)
       if (stored) {
         return JSON.parse(stored)
       }
@@ -23,7 +28,7 @@ export const useManagerStatePersistence = () => {
       selectedTabId: ManagerTab.All,
       searchQuery: '',
       searchMode: 'packs',
-      sortField: SortableAlgoliaField.Downloads
+      sortField: SortableAlgoliaField.Downloads,
     }
   }
 
@@ -31,7 +36,19 @@ export const useManagerStatePersistence = () => {
    * Persist the UI state to localStorage.
    */
   const persistState = (state: ManagerState) => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    const outcome = safeLocalStorage.write(STORAGE_KEY, JSON.stringify(state))
+    if (outcome.result !== 'failed' || writeFailureReported) return
+    if (
+      outcome.error instanceof DOMException &&
+      outcome.error.name === 'SecurityError'
+    )
+      return
+    writeFailureReported = true
+    reportError(outcome.error, {
+      surface: 'platform',
+      errorType: 'error_persisting_manager_ui_state',
+      level: 'warning',
+    })
   }
 
   /**
@@ -42,13 +59,13 @@ export const useManagerStatePersistence = () => {
       selectedTabId: ManagerTab.All,
       searchQuery: '',
       searchMode: 'packs',
-      sortField: SortableAlgoliaField.Downloads
+      sortField: SortableAlgoliaField.Downloads,
     })
   }
 
   return {
     loadStoredState,
     persistState,
-    reset
+    reset,
   }
 }

@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import { PropertiesPanel } from '@e2e/fixtures/components/PropertiesPanel'
 
@@ -34,7 +34,7 @@ test.describe('Focus Mode', { tag: '@ui' }, () => {
   test('Focus mode hides topbar', async ({ comfyPage }) => {
     const topMenu = comfyPage.page.getByRole('button', {
       name: 'Menu',
-      exact: true
+      exact: true,
     })
     await expect(topMenu).toBeVisible()
 
@@ -61,7 +61,7 @@ test.describe('Focus Mode', { tag: '@ui' }, () => {
   })
 
   test('Focus mode preserves side-panel filters and width', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const sidebar = comfyPage.menu.nodeLibraryTabV2
     const properties = new PropertiesPanel(comfyPage.page)

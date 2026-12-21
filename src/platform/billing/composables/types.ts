@@ -1,16 +1,4 @@
 import type {
-  PeriodCreditGrant,
-  SubscriptionPaymentRecovery,
-  SubscriptionState
-} from '@comfyorg/ingest-types'
-import type { ComputedRef, Ref } from 'vue'
-
-import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
-import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
-import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
-import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
-import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
-import type {
   BillingStatus,
   BillingSubscriptionStatus,
   CreateTopupResponse,
@@ -24,8 +12,20 @@ import type {
   SubscriptionDuration,
   SubscriptionTier,
   TeamCreditStops,
-  TeamCreditStopSummary
+  TeamCreditStopSummary,
 } from '@comfyorg/billing-core'
+import type {
+  PeriodCreditGrant,
+  SubscriptionPaymentRecovery,
+  SubscriptionState,
+} from '@comfyorg/ingest-types'
+import type { PaymentIntentSource } from '@comfyorg/telemetry/types'
+import type { ComputedRef, Ref } from 'vue'
+
+import type { SettledSubscribeResponse } from '@/platform/billing/sdk/subscriptionOperationView'
+import type { TeamPlanSelection } from '@/platform/billing/subscription/constants/teamPlanCreditStops'
+import type { TierKey } from '@/platform/billing/subscription/constants/tierPricing'
+import type { BillingCycle } from '@/platform/billing/subscription/utils/subscriptionTierRank'
 
 /** `unknown` until the active workspace has loaded; no billing call may be made yet. */
 export type BillingType = 'workspace' | 'unknown'
@@ -64,6 +64,8 @@ export interface SubscriptionDialogOptions {
   resumingCheckout?: boolean
   /** A run was refused without a click, so a dialog explains why and links to the Plans page. */
   runRefused?: boolean
+  /** The refused run's free allowance was withheld because the session did not sign in with Google. */
+  googleSignInRequired?: boolean
   /** Opened on page load, so the Plans page replaces this tab. */
   sameTab?: boolean
 }
@@ -118,6 +120,7 @@ export interface BalanceInfo {
   currency: string
   effectiveBalanceMicros?: number
   effectiveBalanceAuthoritative?: boolean
+  pendingChargesCents?: number
   prepaidBalanceMicros?: number
   cloudCreditBalanceMicros?: number
   /** Served display-only plan remainder in cents; absent when omitted. */
@@ -134,6 +137,12 @@ export interface BalanceInfo {
   maxTopupCredits?: number
   /** Served `low_balance`. Absent when the balance response omits it. */
   lowBalance?: boolean
+  /**
+   * Served `scoped_balance_cents.agent`: what is left of the Agent's own pot
+   * (free allowance and Agent promo credit), in cents. Not part of any total
+   * above. Absent when the pot was never held or the server omits the field.
+   */
+  agentScopedBalanceCents?: number
 }
 
 /** Whether the billing portal opened, and why not when it did not. */
@@ -152,19 +161,21 @@ export interface BillingStatusReadOptions {
 export interface BillingActions {
   initialize: () => Promise<void>
   fetchStatus: (options?: BillingStatusReadOptions) => Promise<void>
+  /** True only when this call's status response was adopted for the active billing scope. */
+  fetchStatusFresh?: (options?: BillingStatusReadOptions) => Promise<boolean>
   fetchBalance: (options?: BillingStatusReadOptions) => Promise<void>
   subscribe: (
     planSlug: string,
-    options?: SubscribeOptions
+    options?: SubscribeOptions,
   ) => Promise<SubscribeResponse | void>
   previewSubscribe: (
     planSlug: string,
-    options?: PreviewSubscribeOptions
+    options?: PreviewSubscribeOptions,
   ) => Promise<PreviewSubscribeResponse | null>
   manageSubscription: () => Promise<BillingPortalOutcome>
   cancelSubscription: (isScopeCurrent?: () => boolean) => Promise<void>
   /**
-   * Reactivates a cancelled-but-still-active subscription. The adapter
+   * Reactivates a canceled-but-still-active subscription. The adapter
    * refreshes status and balance internally on success.
    *
    * `source` identifies the click-time UI surface; the adapter ignores it

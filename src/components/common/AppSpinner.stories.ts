@@ -8,8 +8,8 @@ const meta: Meta<typeof AppSpinner> = {
   tags: ['autodocs'],
   args: { variant: 'ring', label: false },
   argTypes: {
-    variant: { control: 'select', options: ['ring', 'dots'] }
-  }
+    variant: { control: 'select', options: ['ring', 'dots'] },
+  },
 }
 
 export default meta
@@ -26,6 +26,6 @@ export const AllVariants: Story = {
         <AppSpinner label />
         <AppSpinner variant="dots" />
         <AppSpinner variant="dots" label />
-      </div>`
-  })
+      </div>`,
+  }),
 }

@@ -14,35 +14,27 @@ export const RESIZE_HANDLES: ResizeHandle[] = [
     positionClasses: '-right-1 -bottom-1',
     cursorClass: 'cursor-se-resize',
     i18nKey: 'g.resizeFromBottomRight',
-    svgPositionClasses: 'top-1 left-1'
+    svgPositionClasses: 'top-1 left-1',
   },
   {
     corner: 'NE',
     positionClasses: '-right-1 -top-1',
     cursorClass: 'cursor-ne-resize',
     i18nKey: 'g.resizeFromTopRight',
-    svgPositionClasses: 'bottom-1 left-1 -scale-y-100'
+    svgPositionClasses: 'bottom-1 left-1 -scale-y-100',
   },
   {
     corner: 'SW',
     positionClasses: '-left-1 -bottom-1',
     cursorClass: 'cursor-sw-resize',
     i18nKey: 'g.resizeFromBottomLeft',
-    svgPositionClasses: 'top-1 right-1 -scale-x-100'
+    svgPositionClasses: 'top-1 right-1 -scale-x-100',
   },
   {
     corner: 'NW',
     positionClasses: '-left-1 -top-1',
     cursorClass: 'cursor-nw-resize',
     i18nKey: 'g.resizeFromTopLeft',
-    svgPositionClasses: 'bottom-1 right-1 -scale-100'
-  }
+    svgPositionClasses: 'bottom-1 right-1 -scale-100',
+  },
 ] as const
-
-/** True for corners on the left edge of a node (SW, NW) — these move the x-origin when dragged. */
-export const hasWestEdge = (corner: CompassCorners): boolean =>
-  corner === 'SW' || corner === 'NW'
-
-/** True for corners on the top edge of a node (NE, NW) — these move the y-origin when dragged. */
-export const hasNorthEdge = (corner: CompassCorners): boolean =>
-  corner === 'NE' || corner === 'NW'

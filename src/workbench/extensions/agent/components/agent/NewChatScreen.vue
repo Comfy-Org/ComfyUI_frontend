@@ -1,12 +1,16 @@
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
+import { useTelemetry } from '@comfyorg/telemetry'
 import { useTimeout } from '@vueuse/core'
+import { v4 as uuidv4 } from 'uuid'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Button from '@comfyorg/design-system/button/Button'
-import Skeleton from '@comfyorg/design-system/skeleton/Skeleton'
-
+import { useAskAgentPort } from '@/platform/workflowErrors/askAgentPort'
+import { useErrorOverlayState } from '@/platform/workflowErrors/overlay/useErrorOverlayState'
 import type { FollowLanding } from '@/workbench/extensions/agent/composables/agent/useAgentWorkflowChatFollow'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import type { AgentGreeting } from '@/workbench/extensions/agent/types/proactiveGreeting'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
 
@@ -19,7 +23,7 @@ const {
   landing = null,
   userName,
   hasSelection = false,
-  greeting
+  greeting,
 } = defineProps<{
   openingWorkflowName?: string
   landing?: FollowLanding | null
@@ -35,18 +39,45 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 
+const askAgentPort = useAskAgentPort()
+const { totalErrorCount, askAgentContext } = useErrorOverlayState()
+const fixableIssueCount = computed(() =>
+  askAgentPort.canAskAgent.value && askAgentContext.value
+    ? totalErrorCount.value
+    : 0,
+)
+const composerStore = useAgentComposerStore()
+function askAgentAboutIssues(prompt: AgentStarterPromptAttribution): void {
+  const context = askAgentContext.value
+  if (!context) return
+  useTelemetry()?.trackAgentStarterPromptClicked({
+    prompt_id: prompt.promptId,
+    prompt_index: prompt.promptIndex,
+    prompt_count: prompt.promptCount,
+    visible_prompt_count: prompt.visiblePromptCount,
+    prompt_text_hash: prompt.promptTextHash,
+    locale: prompt.locale,
+    click_id: uuidv4(),
+    draft_was_empty: !composerStore.hasDraft,
+  })
+  void askAgentPort.askAgentAboutIssues({
+    ...context,
+    entryPoint: 'workflow_issues',
+  })
+}
+
 const openingTabChat = computed(() => openingWorkflowName !== undefined)
 
 const retryImmediate = ref(false)
 const {
   ready: loadingStateReady,
   start: startLoadingDelay,
-  stop: stopLoadingDelay
+  stop: stopLoadingDelay,
 } = useTimeout(LOADING_STATE_DELAY_MS, { controls: true, immediate: false })
 const showLandingLoading = computed(
   () =>
     landing?.status === 'loading' &&
-    (loadingStateReady.value || retryImmediate.value)
+    (loadingStateReady.value || retryImmediate.value),
 )
 watch(
   [openingTabChat, () => landing],
@@ -75,7 +106,7 @@ watch(
       startLoadingDelay()
     }
   },
-  { immediate: true, flush: 'sync' }
+  { immediate: true, flush: 'sync' },
 )
 </script>
 
@@ -133,7 +164,7 @@ watch(
       <span class="min-w-0 flex-1 text-destructive">
         {{
           t('agent.followedChatOpenFailed', {
-            workflowName: landing.workflowName
+            workflowName: landing.workflowName,
           })
         }}
       </span>
@@ -156,6 +187,8 @@ watch(
     :user-name
     :greeting
     :has-selection
+    :issue-count="fixableIssueCount"
+    @fix-issues="askAgentAboutIssues"
     @prefilled="emit('prefilled', $event)"
     @insert="(text, prompt) => emit('insert', text, prompt)"
   />

@@ -38,6 +38,6 @@ export function useSettingsHeaderCollapse() {
   return {
     isHeaderCollapsed: readonly(isHeaderCollapsed),
     handlePanelScroll,
-    resetHeaderCollapse
+    resetHeaderCollapse,
   }
 }

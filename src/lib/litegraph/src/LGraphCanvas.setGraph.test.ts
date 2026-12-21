@@ -1,16 +1,16 @@
+import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { SelectableKey } from '@/core/selection/selectionState'
-
+import { useSelectionStore } from '@/core/selection/selectionStore'
+import { runCanvasFramePhase } from '@/lib/litegraph/src/canvas/canvasFrame'
 import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import type { Subgraph } from '@/lib/litegraph/src/litegraph'
 import {
   createTestSubgraph,
-  createTestSubgraphNode
+  createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
 import { selectableKeyOf } from '@/renderer/core/canvas/litegraph/selectionAdapter'
-import { useSelectionStore } from '@/core/selection/selectionStore'
-import { graphScopeOf } from '@comfyorg/graph-model/graphScopeId'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
 
 vi.mock(import('@/renderer/core/layout/store/layoutStore'))
@@ -44,9 +44,11 @@ function createCanvasWithSelectedNode() {
         newGraph: event.detail.newGraph,
         attachedGraph: canvas.graph,
         selectionSize: canvas.selectedItems.size,
-        savedOutgoingKeys: useSelectionStore().selectedKeys(graphScopeOf(graph))
+        savedOutgoingKeys: useSelectionStore().selectedKeys(
+          graphScopeOf(graph),
+        ),
       })
-    }
+    },
   )
   return { canvas, graph, node, announcements }
 }
@@ -57,13 +59,13 @@ describe('LGraphCanvas graph replacement', () => {
       name: 'setGraph() to a root graph',
       target: (_graph: LGraph) => new LGraph(),
       replace: (canvas: LGraphCanvas, target: LGraph | Subgraph) =>
-        canvas.setGraph(target)
+        canvas.setGraph(target),
     },
     {
       name: 'setGraph() to a subgraph',
       target: (graph: LGraph) => createTestSubgraph({ rootGraph: graph }),
       replace: (canvas: LGraphCanvas, target: LGraph | Subgraph) =>
-        canvas.setGraph(target)
+        canvas.setGraph(target),
     },
     {
       name: 'openSubgraph()',
@@ -71,8 +73,8 @@ describe('LGraphCanvas graph replacement', () => {
       replace: (canvas: LGraphCanvas, target: LGraph | Subgraph) => {
         if (!('inputNode' in target)) throw new Error('expected a subgraph')
         canvas.openSubgraph(target, createTestSubgraphNode(target))
-      }
-    }
+      },
+    },
   ]
 
   it.for(replacements)(
@@ -90,34 +92,13 @@ describe('LGraphCanvas graph replacement', () => {
       expect(announcements[0].attachedGraph).toBe(newGraph)
       expect(announcements[0].selectionSize).toBe(0)
       expect(announcements[0].savedOutgoingKeys).toEqual([
-        selectableKeyOf(node)
+        selectableKeyOf(node),
       ])
       expect(canvas.graph).toBe(newGraph)
       expect(canvas.selectedItems.size).toBe(0)
       expect(useSelectionStore().selectedKeys(graphScopeOf(graph))).toEqual([])
-    }
+    },
   )
-
-  it.for([
-    { name: 'another graph', target: () => new LGraph() },
-    { name: 'the same graph', target: (graph: LGraph) => graph }
-  ])('stops a running camera animation when set to $name', ({ target }) => {
-    let pendingFrame: FrameRequestCallback | undefined
-    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
-      pendingFrame = callback
-      return 1
-    })
-    vi.stubGlobal('cancelAnimationFrame', () => {
-      pendingFrame = undefined
-    })
-    const { canvas, graph } = createCanvasWithSelectedNode()
-    canvas.animateToBounds([3000, 3000, 100, 100], { zoom: 0 })
-
-    canvas.setGraph(target(graph))
-    pendingFrame?.(performance.now() + 1000)
-
-    expect([...canvas.ds.offset]).toEqual([0, 0])
-  })
 
   it('records the opened subgraph on the canvas', () => {
     const { canvas, graph } = createCanvasWithSelectedNode()
@@ -132,8 +113,8 @@ describe('LGraphCanvas graph replacement', () => {
     { name: 'with no listener', deselectDuringEvent: false },
     {
       name: 'when a listener deselects during the announcement',
-      deselectDuringEvent: true
-    }
+      deselectDuringEvent: true,
+    },
   ])(
     'drops the outgoing selection and keeps the incoming graph selection $name',
     ({ deselectDuringEvent }) => {
@@ -143,21 +124,69 @@ describe('LGraphCanvas graph replacement', () => {
       newGraph.add(incoming)
       useSelectionStore().apply(graphScopeOf(newGraph), {
         type: 'selection.add',
-        key: selectableKeyOf(incoming)
+        key: selectableKeyOf(incoming),
       })
       if (deselectDuringEvent)
         canvas.canvas.addEventListener('litegraph:set-graph', () =>
-          canvas.deselectAll()
+          canvas.deselectAll(),
         )
 
       canvas.setGraph(newGraph)
 
       expect(useSelectionStore().selectedKeys(graphScopeOf(graph))).toEqual([])
       expect(useSelectionStore().selectedKeys(graphScopeOf(newGraph))).toEqual([
-        selectableKeyOf(incoming)
+        selectableKeyOf(incoming),
       ])
       expect(node.selected).toBeFalsy()
       expect([...canvas.selectedItems]).toEqual([incoming])
-    }
+    },
   )
+})
+
+describe('LGraphCanvas camera animation', () => {
+  it.for([
+    {
+      name: 'setting another graph',
+      act: (canvas: LGraphCanvas) => canvas.setGraph(new LGraph()),
+    },
+    {
+      name: 'setting the same graph',
+      act: (canvas: LGraphCanvas, graph: LGraph) => canvas.setGraph(graph),
+    },
+    {
+      name: 'unbinding its events',
+      act: (canvas: LGraphCanvas) => canvas.unbindEvents(),
+    },
+  ])('stops a running camera animation on $name', ({ act }) => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { canvas, graph } = createCanvasWithSelectedNode()
+    canvas.animateToBounds([3000, 3000, 100, 100], { zoom: 0 })
+
+    act(canvas, graph)
+    now.mockReturnValue(2000)
+    runCanvasFramePhase(canvas, 'update')
+
+    expect([...canvas.ds.offset]).toEqual([0, 0])
+  })
+
+  it('moves and redraws the camera on its update frames until it lands', () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+    const { canvas } = createCanvasWithSelectedNode()
+    canvas.animateToBounds([3000, 3000, 100, 100], {
+      zoom: 0,
+      viewport: [0, 0, 800, 600],
+    })
+
+    canvas.dirty_canvas = false
+    now.mockReturnValue(1100)
+    runCanvasFramePhase(canvas, 'update')
+    const midway = [...canvas.ds.offset]
+    const redrawn = canvas.dirty_canvas
+    now.mockReturnValue(2000)
+    runCanvasFramePhase(canvas, 'update')
+
+    expect(midway).not.toEqual([0, 0])
+    expect(redrawn).toBe(true)
+    expect([...canvas.ds.offset]).toEqual([-2650, -2750])
+  })
 })

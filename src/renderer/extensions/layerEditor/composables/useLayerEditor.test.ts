@@ -1,10 +1,9 @@
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useDialogStore } from '@/stores/dialogStore'
-
-import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
+import { useDialogStore } from '@/stores/dialogStore'
+import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 
 import { useLayerEditor } from './useLayerEditor'
 
@@ -12,7 +11,7 @@ vi.mock(import('@/i18n'))
 
 beforeEach(() => {
   vi.mocked(useNodeOutputStore().getNodeImageUrls).mockImplementation(
-    () => undefined
+    () => undefined,
   )
 })
 
@@ -25,13 +24,13 @@ describe('useLayerEditor', () => {
   it('toasts instead of opening when the node has fewer than 2 output images', () => {
     const node = {} as LGraphNode
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
-      'only-one.png'
+      'only-one.png',
     ])
     useLayerEditor().openLayerEditor(node)
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
     expect(useToast().info).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ description: 'layerEditor.needsTwoImages' })
+      expect.objectContaining({ description: 'layerEditor.needsTwoImages' }),
     )
   })
 
@@ -39,14 +38,14 @@ describe('useLayerEditor', () => {
     const node = {} as LGraphNode
     vi.mocked(useNodeOutputStore().getNodeImageUrls).mockReturnValue([
       'a.png',
-      'b.png'
+      'b.png',
     ])
     useLayerEditor().openLayerEditor(node)
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         key: 'global-layer-editor',
-        props: { node }
-      })
+        props: { node },
+      }),
     )
   })
 })

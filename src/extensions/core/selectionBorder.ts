@@ -10,7 +10,7 @@ import type { ComfyExtension } from '@/types/comfy'
  */
 function drawSelectionBorder(
   ctx: CanvasRenderingContext2D,
-  canvas: LGraphCanvas
+  canvas: LGraphCanvas,
 ) {
   const selectedItems = canvas.selectedItems
 
@@ -59,7 +59,7 @@ export const selectionBorderExtension: ComfyExtension = {
 
     useApp().canvas.onDrawForeground = function (
       ctx: CanvasRenderingContext2D,
-      visibleArea: Rectangle
+      visibleArea: Rectangle,
     ) {
       // Call original if it exists
       originalDrawForeground?.call(this, ctx, visibleArea)
@@ -67,5 +67,5 @@ export const selectionBorderExtension: ComfyExtension = {
       // Draw our selection border
       drawSelectionBorder(ctx, useApp().canvas)
     }
-  }
+  },
 }

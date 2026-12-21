@@ -1,10 +1,25 @@
+import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import {
+  readableTextColor,
+  textOnColor,
+} from '@comfyorg/shared-frontend-utils/colorUtil'
 import type { Point2D } from '@comfyorg/shared-frontend-utils/geometry'
 import { useElementSize, useEventBus } from '@vueuse/core'
 import type { EventBusKey } from '@vueuse/core'
 import { cloneDeep, isEqual } from 'es-toolkit'
 import { storeToRefs } from 'pinia'
-import type { Ref, ShallowRef } from 'vue'
-import { computed, nextTick, onBeforeUnmount, readonly, ref, watch } from 'vue'
+import type { MaybeRefOrGetter, Ref, ShallowRef } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  readonly,
+  ref,
+  toValue,
+  watch,
+} from 'vue'
 
 import {
   applyDrag,
@@ -14,28 +29,21 @@ import {
   isRegionList,
   regionColor,
   tagRects,
-  toBoundingBoxes
+  toBoundingBoxes,
 } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import type {
   BoundingBoxInput,
   HitMode,
-  Region
+  Region,
 } from '@/composables/boundingBoxes/boundingBoxesUtil'
 import { useLiveGraphNode } from '@/composables/useLiveGraphNode'
 import { useWidgetValueHistory } from '@/composables/useWidgetValueHistory'
 import {
   locateWidgetNode,
-  widgetHistoryScope
+  widgetHistoryScope,
 } from '@/composables/widgetHistoryScope'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { useBoundingBoxesSources } from '@/renderer/extensions/vueNodes/widgets/composables/useBoundingBoxesSources'
-import type { BoundingBox } from '@comfyorg/graph-model/boundingBoxes'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
-import type { SimplifiedWidget } from '@/types/simplifiedWidget'
-import {
-  readableTextColor,
-  textOnColor
-} from '@comfyorg/shared-frontend-utils/colorUtil'
 
 const HANDLE_PX = 8
 const DIMENSION_STEP = 16
@@ -47,7 +55,7 @@ const DOT_ALPHA = 0.18
 const DOT_RADIUS = 1
 
 const gridBusKey: EventBusKey<{ widgetId: string; enabled: boolean }> = Symbol(
-  'bounding-boxes-grid'
+  'bounding-boxes-grid',
 )
 
 type RegionField = 'type' | 'text' | 'desc' | 'palette'
@@ -61,8 +69,8 @@ interface InlineEditorState {
 interface UseBoundingBoxesOptions {
   canvasEl: Readonly<ShallowRef<HTMLCanvasElement | null>>
   inlineEditorEl: Readonly<ShallowRef<HTMLTextAreaElement | null>>
-  modelValue: Ref<BoundingBox[]>
-  widget: Pick<SimplifiedWidget, 'name' | 'nodeLocatorId'>
+  modelValue: Ref<unknown, BoundingBox[]>
+  widgetId: MaybeRefOrGetter<WidgetId>
   alwaysShowActive?: boolean
   maxBoxes?: number
 }
@@ -73,10 +81,10 @@ export function useBoundingBoxes(
     canvasEl,
     inlineEditorEl,
     modelValue,
-    widget,
+    widgetId: id,
     alwaysShowActive = false,
-    maxBoxes
-  }: UseBoundingBoxesOptions
+    maxBoxes,
+  }: UseBoundingBoxesOptions,
 ) {
   const focused = ref(false)
   const drawing = ref(false)
@@ -94,7 +102,7 @@ export function useBoundingBoxes(
   const { width: canvasWidth, height: canvasHeight } = useElementSize(canvasEl)
 
   const litegraphNode = useLiveGraphNode(() => {
-    const location = locateWidgetNode(widget, nodeId)
+    const location = locateWidgetNode(toValue(id), nodeId)
     return location?.graph.getNodeById(location.nodeId)
   })
   const { selectedNodeIds } = storeToRefs(useCanvasStore())
@@ -107,10 +115,10 @@ export function useBoundingBoxes(
   const widthValue = computed(() => dimWidget('width') ?? 1024)
   const heightValue = computed(() => dimWidget('height') ?? 1024)
 
-  function regionsWithinLimit(boxes: readonly unknown[]) {
+  function regionsWithinLimit(boxes: unknown) {
     return fromBoundingBoxes(boxes, widthValue.value, heightValue.value).slice(
       0,
-      maxBoxes
+      maxBoxes,
     )
   }
 
@@ -118,16 +126,16 @@ export function useBoundingBoxes(
   const activeIndex = ref(state.value.regions.length ? 0 : -1)
 
   const aspectRatio = computed(
-    () => `${widthValue.value} / ${heightValue.value}`
+    () => `${widthValue.value} / ${heightValue.value}`,
   )
   const canvasStyle = computed(() => ({ aspectRatio: aspectRatio.value }))
   const containedCanvasStyle = computed(() => ({
     aspectRatio: aspectRatio.value,
-    width: `min(100cqw, 100cqh * ${widthValue.value} / ${heightValue.value})`
+    width: `min(100cqw, 100cqh * ${widthValue.value} / ${heightValue.value})`,
   }))
 
   const activeRegion = computed(() =>
-    activeIndex.value >= 0 ? state.value.regions[activeIndex.value] : null
+    activeIndex.value >= 0 ? state.value.regions[activeIndex.value] : null,
   )
   const hasRegions = computed(() => state.value.regions.length > 0)
 
@@ -140,7 +148,7 @@ export function useBoundingBoxes(
       Math.max(GRID_PX, Math.ceil(size / MAX_GRID_CELLS)) / size
     return {
       fx: axisFraction(widthValue.value),
-      fy: axisFraction(heightValue.value)
+      fy: axisFraction(heightValue.value),
     }
   }
 
@@ -155,7 +163,7 @@ export function useBoundingBoxes(
       return {
         ...region,
         x: Math.min(snapFraction(region.x, fx), 1 - region.w),
-        y: Math.min(snapFraction(region.y, fy), 1 - region.h)
+        y: Math.min(snapFraction(region.y, fy), 1 - region.h),
       }
     }
     const snapLeft =
@@ -191,7 +199,7 @@ export function useBoundingBoxes(
       x: x1,
       y: y1,
       w: Math.max(0, x2 - x1),
-      h: Math.max(0, y2 - y1)
+      h: Math.max(0, y2 - y1),
     }
   }
 
@@ -229,7 +237,7 @@ export function useBoundingBoxes(
     const r = el.getBoundingClientRect()
     return {
       x: clampToCanvas((e.clientX - r.left) / r.width),
-      y: clampToCanvas((e.clientY - r.top) / r.height)
+      y: clampToCanvas((e.clientY - r.top) / r.height),
     }
   }
 
@@ -280,7 +288,7 @@ export function useBoundingBoxes(
 
     ctx.font = 'bold 11px monospace'
     const tag_rects = tagRects(state.value.regions, W, H, (s) =>
-      measureWidth(ctx, s)
+      measureWidth(ctx, s),
     )
 
     for (const i of order) {
@@ -359,7 +367,7 @@ export function useBoundingBoxes(
   function wrapLines(
     ctx: CanvasRenderingContext2D,
     text: string,
-    maxW: number
+    maxW: number,
   ): string[] {
     const out: string[] = []
     for (const para of text.split('\n')) {
@@ -388,7 +396,7 @@ export function useBoundingBoxes(
       HANDLE_PX,
       W,
       H,
-      activeIndex.value
+      activeIndex.value,
     )
     if (!cands.length) return null
     return (
@@ -404,7 +412,7 @@ export function useBoundingBoxes(
     if (!ctx) return null
     const { w: W, h: H } = logicalSize()
     const rects = tagRects(state.value.regions, W, H, (s) =>
-      measureWidth(ctx, s)
+      measureWidth(ctx, s),
     )
     const px = mN.x * W
     const py = mN.y * H
@@ -424,11 +432,11 @@ export function useBoundingBoxes(
       HANDLE_PX,
       W,
       H,
-      activeIndex.value
+      activeIndex.value,
     )
     if (!cands.length) return null
     const activeResize = cands.find(
-      (c) => c.index === activeIndex.value && c.mode !== 'move'
+      (c) => c.index === activeIndex.value && c.mode !== 'move',
     )
     if (activeResize && !cycle) return activeResize
     const ti = titleAt(mN)
@@ -465,7 +473,7 @@ export function useBoundingBoxes(
         type: 'obj',
         text: '',
         desc: '',
-        palette: []
+        palette: [],
       }
       state.value.regions.push(nb)
       activeIndex.value = state.value.regions.length - 1
@@ -533,7 +541,7 @@ export function useBoundingBoxes(
   }
 
   const atBoxLimit = computed(
-    () => maxBoxes !== undefined && state.value.regions.length >= maxBoxes
+    () => maxBoxes !== undefined && state.value.regions.length >= maxBoxes,
   )
 
   const canvasCursor = computed(() => {
@@ -553,9 +561,11 @@ export function useBoundingBoxes(
       HANDLE_PX,
       W,
       H,
-      activeIndex.value
+      activeIndex.value,
     )
-    const target = cands.find((c) => c.index === activeIndex.value) || cands[0]
+    const target =
+      cands.find((c) => c.index === activeIndex.value) ?? cands.at(0)
+    if (!target) return
     openInlineEditor(target.index)
   }
 
@@ -565,7 +575,7 @@ export function useBoundingBoxes(
     const r = el.getBoundingClientRect()
     return {
       x: clampToCanvas((e.clientX - r.left) / r.width),
-      y: clampToCanvas((e.clientY - r.top) / r.height)
+      y: clampToCanvas((e.clientY - r.top) / r.height),
     }
   }
 
@@ -585,8 +595,8 @@ export function useBoundingBoxes(
         top: `${top}px`,
         width: `${w}px`,
         height: `${h}px`,
-        borderColor: b.palette.find(Boolean) || '#46b4e6'
-      }
+        borderColor: b.palette.find(Boolean) || '#46b4e6',
+      },
     }
     void nextTick(() => {
       inlineEditorEl.value?.focus()
@@ -632,7 +642,7 @@ export function useBoundingBoxes(
   function updateRegion<K extends RegionField>(
     index: number,
     field: K,
-    value: Region[K]
+    value: Region[K],
   ) {
     if (!hasRegion(index)) return
     state.value.regions[index][field] = value
@@ -665,7 +675,7 @@ export function useBoundingBoxes(
     modelValue.value = toBoundingBoxes(
       state.value.regions,
       widthValue.value,
-      heightValue.value
+      heightValue.value,
     )
     requestDraw()
   }
@@ -680,31 +690,31 @@ export function useBoundingBoxes(
     state.value.regions = regions
     activeIndex.value = Math.min(
       Math.max(activeIndex.value, regions.length ? 0 : -1),
-      regions.length - 1
+      regions.length - 1,
     )
     inlineEditor.value = null
   }
 
-  function adoptExternalValue(boxes: BoundingBox[]) {
+  function adoptExternalValue(boxes: unknown) {
     if (drawing.value) return
     const current = toBoundingBoxes(
       state.value.regions,
       widthValue.value,
-      heightValue.value
+      heightValue.value,
     )
     if (isEqual(boxes, current)) return
     const regions = regionsWithinLimit(boxes)
     replaceRegions(regions)
-    if (regions.length < boxes.length) syncState()
+    if (Array.isArray(boxes) && regions.length < boxes.length) syncState()
     syncBaseline()
     requestDraw()
   }
 
   const { canUndo, canRedo, undo, redo, commit, syncBaseline } =
     useWidgetValueHistory({
-      scope: () => widgetHistoryScope(widget, nodeId),
+      scope: () => widgetHistoryScope(toValue(id), nodeId),
       read: () => state.value.regions,
-      apply: restoreRegions
+      apply: restoreRegions,
     })
 
   function commitEdit(mergeKey?: string) {
@@ -716,10 +726,16 @@ export function useBoundingBoxes(
   watch(modelValue, adoptExternalValue)
   watch(
     () => state.value.regions.length,
-    () => requestDraw()
+    () => requestDraw(),
   )
   watch([isNodeSelected, activeIndex], () => requestDraw())
-  watch([widthValue, heightValue], () => syncState(), { flush: 'post' })
+  watch(
+    [widthValue, heightValue],
+    () => {
+      if (Array.isArray(modelValue.value)) syncState()
+    },
+    { flush: 'post' },
+  )
 
   watch(
     litegraphNode,
@@ -728,11 +744,11 @@ export function useBoundingBoxes(
       if (props && typeof props.bboxGrid === 'boolean')
         grid.value = props.bboxGrid
     },
-    { immediate: true }
+    { immediate: true },
   )
   const gridBus = useEventBus(gridBusKey)
   gridBus.on(({ widgetId, enabled }) => {
-    if (widgetId === widgetHistoryScope(widget, nodeId)?.widgetId)
+    if (widgetId === widgetHistoryScope(toValue(id), nodeId)?.widgetId)
       grid.value = enabled
   })
   watch(grid, (enabled) => {
@@ -740,7 +756,7 @@ export function useBoundingBoxes(
       | Record<string, unknown>
       | undefined
     if (props) props.bboxGrid = enabled
-    const widgetId = widgetHistoryScope(widget, nodeId)?.widgetId
+    const widgetId = widgetHistoryScope(toValue(id), nodeId)?.widgetId
     if (widgetId) gridBus.emit({ widgetId, enabled })
     requestDraw()
   })
@@ -756,7 +772,7 @@ export function useBoundingBoxes(
           widget.hidden = hidden
       }
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   function applyImageDimensions(naturalWidth: number, naturalHeight: number) {
@@ -806,7 +822,7 @@ export function useBoundingBoxes(
       }
       img.src = url
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   function lastIncomingWidget() {
@@ -828,7 +844,7 @@ export function useBoundingBoxes(
 
   function applyIncomingBoxes(
     incoming: BoundingBoxInput[] | undefined,
-    apply = true
+    apply = true,
   ) {
     if (!incoming || drawing.value) return
     const applied = lastIncomingValue()
@@ -844,7 +860,11 @@ export function useBoundingBoxes(
     commitEdit()
   }
 
-  if (state.value.regions.length < modelValue.value.length) syncState()
+  if (
+    Array.isArray(modelValue.value) &&
+    state.value.regions.length < modelValue.value.length
+  )
+    syncState()
   applyIncomingBoxes(incomingBoxes.value, false)
   watch(incomingBoxes, (incoming) => {
     if (backgroundLoading.value) incomingPending.value = true
@@ -888,6 +908,6 @@ export function useBoundingBoxes(
     canRedo,
     undo,
     redo,
-    grid
+    grid,
   }
 }

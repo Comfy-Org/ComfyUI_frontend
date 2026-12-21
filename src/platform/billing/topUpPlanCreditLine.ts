@@ -18,7 +18,7 @@ interface TopUpPlanCreditFacts {
 
 /** Add credits line on Cloud for a served `subscription_state` that has no plan. */
 export function topUpPlanCreditLine(
-  facts: TopUpPlanCreditFacts
+  facts: TopUpPlanCreditFacts,
 ): TopUpPlanCreditLine | null {
   if (!facts.isCloud) return null
   if (!facts.isBillingInitialized) return null
@@ -33,7 +33,7 @@ export function topUpPlanCreditLine(
 
 /** The same line, sending an ended plan to sales when the served `plan_kind` is `sales_managed`. */
 export function planCreditLine(
-  facts: TopUpPlanCreditFacts & { planKind: PlanKind | null }
+  facts: TopUpPlanCreditFacts & { planKind: PlanKind | null },
 ): PlanCreditLine | null {
   const line = topUpPlanCreditLine(facts)
   return line === 'planRequiredResubscribe' &&

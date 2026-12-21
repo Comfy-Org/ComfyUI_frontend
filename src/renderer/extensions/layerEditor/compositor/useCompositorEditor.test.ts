@@ -1,16 +1,16 @@
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { render } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { useDialogStore } from '@/stores/dialogStore'
-import { useToast } from '@/components/ui/toast/toastStore'
 import { createI18n } from 'vue-i18n'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import type { LGraphNode } from '@/lib/litegraph/src/LGraphNode'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useDialogStore } from '@/stores/dialogStore'
 
 import { useCompositorEditor } from './useCompositorEditor'
 import {
   clearCompositorLayers,
-  setCompositorLayers
+  setCompositorLayers,
 } from './useCompositorLayers'
 
 const i18n = createI18n({
@@ -19,9 +19,9 @@ const i18n = createI18n({
   messages: {
     en: {
       layerEditor: { title: 'Layer editor' },
-      compositor: { runWorkflowFirst: 'Run the workflow first' }
-    }
-  }
+      compositor: { runWorkflowFirst: 'Run the workflow first' },
+    },
+  },
 })
 
 function mountComposable(): ReturnType<typeof useCompositorEditor> {
@@ -31,9 +31,9 @@ function mountComposable(): ReturnType<typeof useCompositorEditor> {
       setup() {
         composable = useCompositorEditor()
         return () => null
-      }
+      },
     },
-    { global: { plugins: [i18n] } }
+    { global: { plugins: [i18n] } },
   )
   return composable
 }
@@ -50,21 +50,21 @@ describe('useCompositorEditor', () => {
 
     expect(useToast().info).toHaveBeenCalledWith(
       'Layer editor',
-      expect.objectContaining({ description: 'Run the workflow first' })
+      expect.objectContaining({ description: 'Run the workflow first' }),
     )
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })
 
   it('shows a toast when layers are cached without a fingerprint', () => {
     setCompositorLayers(node, [
-      { filename: 'a.png', subfolder: '', type: 'temp' }
+      { filename: 'a.png', subfolder: '', type: 'temp' },
     ])
 
     mountComposable().openCompositorEditor(node)
 
     expect(useToast().info).toHaveBeenCalledWith(
       'Layer editor',
-      expect.objectContaining({ description: 'Run the workflow first' })
+      expect.objectContaining({ description: 'Run the workflow first' }),
     )
     expect(useDialogStore().showDialog).not.toHaveBeenCalled()
   })
@@ -73,7 +73,7 @@ describe('useCompositorEditor', () => {
     setCompositorLayers(
       node,
       [{ filename: 'a.png', subfolder: '', type: 'temp' }],
-      ['hash-a']
+      ['hash-a'],
     )
 
     mountComposable().openCompositorEditor(node)
@@ -82,8 +82,8 @@ describe('useCompositorEditor', () => {
     expect(useDialogStore().showDialog).toHaveBeenCalledWith(
       expect.objectContaining({
         key: 'global-layer-editor',
-        props: { node, mode: 'compositor' }
-      })
+        props: { node, mode: 'compositor' },
+      }),
     )
   })
 })

@@ -9,13 +9,23 @@
     @dismiss="emit('dismiss')"
   >
     <template #actions>
+      <label
+        v-if="needsConsent && !checking"
+        class="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground @xl:mr-4"
+      >
+        <Checkbox
+          v-model="dontAskAgain"
+          data-testid="run-on-cloud-dont-ask-again"
+        />
+        {{ t('openOnCloud.runDialog.dontAskAgain') }}
+      </label>
       <Button
         variant="inverted"
         size="lg"
         class="w-full @xl:w-auto"
         data-testid="run-on-cloud-primary"
         :disabled="checking"
-        @click="needsConsent ? emit('check') : openOnCloud()"
+        @click="needsConsent ? emit('check', dontAskAgain) : openOnCloud()"
       >
         {{ primaryLabel }}
         <i
@@ -30,8 +40,9 @@
 
 <script setup lang="ts">
 import Button from '@comfyorg/design-system/button/Button'
+import Checkbox from '@comfyorg/design-system/checkbox/Checkbox'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { UncheckedModelInput } from '@/platform/openOnCloud/cloudWorkflowCheck'
@@ -39,7 +50,7 @@ import DeploySetupCard from '@/platform/openOnCloud/components/DeploySetupCard.v
 import { openWorkflowOnCloud } from '@/platform/openOnCloud/openWorkflowOnCloud'
 import {
   DEPLOY_VIDEO_POSTER_SRC,
-  DEPLOY_VIDEO_SOURCES
+  DEPLOY_VIDEO_SOURCES,
 } from '@/platform/workflow/deploy/constants'
 
 const {
@@ -47,7 +58,7 @@ const {
   workspaceId,
   uncheckedInputs = [],
   needsConsent = false,
-  checking = false
+  checking = false,
 } = defineProps<{
   asksToSignIn: boolean
   workspaceId?: string
@@ -57,11 +68,12 @@ const {
 }>()
 
 const { t } = useI18n()
+const dontAskAgain = ref(false)
 
 const points = [
   t('openOnCloud.deploySetupDialog.pointNodes'),
   t('openOnCloud.deploySetupDialog.pointGpu'),
-  t('openOnCloud.runDialog.pointApi')
+  t('openOnCloud.runDialog.pointApi'),
 ]
 
 const body = computed(() => {
@@ -70,9 +82,9 @@ const body = computed(() => {
     ? t('openOnCloud.runDialog.readyWithUncheckedInputs', {
         inputs: uncheckedInputs
           .map(({ nodeType, input }) =>
-            t('openOnCloud.runDialog.uncheckedInput', { nodeType, input })
+            t('openOnCloud.runDialog.uncheckedInput', { nodeType, input }),
           )
-          .join(', ')
+          .join(', '),
       })
     : t('openOnCloud.runDialog.ready')
 })
@@ -85,7 +97,7 @@ const primaryLabel = computed(() => {
 })
 
 const emit = defineEmits<{
-  check: []
+  check: [dontAskAgain: boolean]
   done: []
   dismiss: []
 }>()
@@ -93,7 +105,7 @@ const emit = defineEmits<{
 function openOnCloud() {
   useTelemetry()?.trackUiButtonClicked({
     button_id: 'run_on_cloud_open_on_cloud_clicked',
-    element_group: 'run_on_cloud'
+    element_group: 'run_on_cloud',
   })
   void openWorkflowOnCloud(undefined, asksToSignIn ? undefined : workspaceId)
   emit('done')

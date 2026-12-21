@@ -1,13 +1,12 @@
+import type {
+  CreditsFlyoutPlan,
+  CreditsFlyoutState,
+} from '@comfyorg/account-core/billing'
 import { render, screen } from '@testing-library/vue'
 import { describe, expect, it } from 'vitest'
 
-import type {
-  CreditsFlyoutPlan,
-  CreditsFlyoutState
-} from '@comfyorg/account-core/billing'
-
-import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
 import { creditsBreakdownCopy } from './__fixtures__/creditsCardCopy'
+import BillingCreditsBreakdown from './BillingCreditsBreakdown.vue'
 
 const PLAN: CreditsFlyoutPlan = {
   kind: 'plan',
@@ -18,13 +17,13 @@ const PLAN: CreditsFlyoutPlan = {
   topUpInUse: false,
   showUsage: true,
   planDate: { kind: 'refills', date: '2026-10-28T00:00:00Z' },
-  cadence: 'monthly'
+  cadence: 'monthly',
 }
 
 function renderBreakdown(state: CreditsFlyoutState, note?: string) {
   render(BillingCreditsBreakdown, {
     props: { state, copy: creditsBreakdownCopy, locale: 'en' },
-    slots: note ? { topUpNote: `<p>${note}</p>` } : {}
+    slots: note ? { topUpNote: `<p>${note}</p>` } : {},
   })
 }
 
@@ -68,7 +67,7 @@ describe('BillingCreditsBreakdown', () => {
 
   it.for([
     { case: 'not served', planPoolCredits: null },
-    { case: 'zero', planPoolCredits: 0 }
+    { case: 'zero', planPoolCredits: 0 },
   ])(
     'shows remaining plan credits without a total or bar when the total is $case',
     ({ planPoolCredits }) => {
@@ -76,18 +75,19 @@ describe('BillingCreditsBreakdown', () => {
 
       expect(plan()).toBe('2,110')
       expect(meter()).toBeNull()
-    }
+    },
   )
 
-  it('shows top-up credits only, with the host note, when there is no plan', () => {
+  it('shows top-up credits with pending usage and the host note when there is no plan', () => {
     renderBreakdown(
-      { kind: 'noPlan', topUpCents: 100 },
-      "Buying credits doesn't start a Cloud plan."
+      { kind: 'noPlan', topUpCents: 373.5, pendingChargesCents: 135.5 },
+      "Buying credits doesn't start a Cloud plan.",
     )
 
     expect(shows('Plan credits')).toBe(false)
     expect(meter()).toBeNull()
-    expect(topUp()).toBe('211')
+    expect(topUp()).toBe('788')
+    expect(shows('Pending usage deducted: 286 credits')).toBe(true)
     expect(shows("Buying credits doesn't start a Cloud plan.")).toBe(true)
   })
 
@@ -98,7 +98,7 @@ describe('BillingCreditsBreakdown', () => {
     expect(topUp()).toBe('—')
     expect(meter()).toBeNull()
     expect(screen.getByRole('alert').textContent.trim()).toBe(
-      "Couldn't load your balance."
+      "Couldn't load your balance.",
     )
   })
 

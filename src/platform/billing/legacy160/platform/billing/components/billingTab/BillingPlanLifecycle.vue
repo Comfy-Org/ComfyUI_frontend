@@ -9,7 +9,7 @@
     >
       {{
         $t('workspacePanel.billingTab.plan.actions.stay', {
-          plan: stay.planName
+          plan: stay.planName,
         })
       }}
     </Button>
@@ -66,9 +66,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
-import { useI18n } from 'vue-i18n'
-
 import Button from '@comfyorg/design-system/button/Button'
 import Dialog from '@comfyorg/design-system/dialog/Dialog'
 import DialogClose from '@comfyorg/design-system/dialog/DialogClose'
@@ -79,21 +76,24 @@ import DialogHeader from '@comfyorg/design-system/dialog/DialogHeader'
 import DialogOverlay from '@comfyorg/design-system/dialog/DialogOverlay'
 import DialogPortal from '@comfyorg/design-system/dialog/DialogPortal'
 import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import { computed, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import {
   PLAN_CONFIRM_CLOSED,
   reducePlanConfirm,
   resumeIntent,
-  stayIntent
+  stayIntent,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planLifecycle'
 import type {
   PlanConfirmEvent,
   PlanConfirmState,
-  PlanLifecycleIntent
+  PlanLifecycleIntent,
 } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planLifecycle'
 import { formatPlanDate } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import type { PlanRowState } from '@/platform/billing/legacy160/platform/billing/components/billingTab/planRow'
 import { usePlanLifecycleCommands } from '@/platform/billing/legacy160/platform/billing/components/billingTab/usePlanLifecycleCommands'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 
 const { state } = defineProps<{ state: PlanRowState }>()
 
@@ -116,22 +116,22 @@ function copyFor(intent: PlanLifecycleIntent) {
     return {
       title: t(`${key}.stayConfirm.title`, { plan: intent.targetPlanName }),
       body: t(`${key}.stayConfirm.bodyNoAmount`, { current: intent.planName }),
-      confirm: t(`${key}.actions.stay`, { plan: intent.planName })
+      confirm: t(`${key}.actions.stay`, { plan: intent.planName }),
     }
   }
   return {
     title: t(`${key}.resumeConfirm.title`, { plan: intent.planName }),
     body: t(`${key}.resumeConfirm.body`, {
-      date: formatPlanDate(intent.renewsAt, locale.value, null)
+      date: formatPlanDate(intent.renewsAt, locale.value, null),
     }),
-    confirm: t(`${key}.actions.resume`)
+    confirm: t(`${key}.actions.resume`),
   }
 }
 
 const copy = computed(() =>
   confirm.value.phase === 'closed'
     ? { title: '', body: '', confirm: '' }
-    : copyFor(confirm.value.intent)
+    : copyFor(confirm.value.intent),
 )
 
 function onOpenChange(open: boolean) {

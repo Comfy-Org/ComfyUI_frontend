@@ -59,6 +59,28 @@
     "name": "Mostrar caja de herramientas de selección",
     "tooltip": "Muestra una barra de herramientas flotante cuando se seleccionan nodos, proporcionando acceso rápido a acciones comunes."
   },
+  "Comfy_Canvas_SmartGuides_Enabled": {
+    "name": "Ajustar a nodos, grupos y conexiones cercanos al arrastrar y redimensionar",
+    "tooltip": "Muestra líneas guía y ajusta a bordes alineados, espaciado uniforme y conexiones rectas. Mantén pulsada Mayús para ajustar a la cuadrícula en su lugar."
+  },
+  "Comfy_Canvas_SmartGuides_Gap": {
+    "name": "Separación al ajustar junto a otro nodo"
+  },
+  "Comfy_Canvas_SmartGuides_SnapDistance": {
+    "name": "Distancia de ajuste (píxeles de pantalla)"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToEdges": {
+    "name": "Ajustar a los bordes de otros nodos y grupos"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToSpacing": {
+    "name": "Ajustar a un espaciado uniforme entre nodos"
+  },
+  "Comfy_Canvas_SmartGuides_SnapToWires": {
+    "name": "Ajustar para que las conexiones queden rectas"
+  },
+  "Comfy_Cloud_AskBeforeCompatibilityCheck": {
+    "name": "Preguntar antes de enviar los nombres de nodos y modelos para comprobar la compatibilidad con Comfy Cloud"
+  },
   "Comfy_ConfirmClear": {
     "name": "Requerir confirmación al borrar el flujo de trabajo"
   },
@@ -69,8 +91,8 @@
     "name": "Habilitar opciones de modo de desarrollo (guardar API, etc.)"
   },
   "Comfy_DisableFloatRounding": {
-    "name": "Desactivar el redondeo predeterminado del widget de valores flotantes (obsoleto).",
-    "tooltip": "(requiere recargar la página) Obsoleto y activado de forma predeterminada. Al desactivarlo, los valores flotantes editados se redondean a las posiciones decimales del paso del widget. El redondeo declarado por el nodo siempre se aplica."
+    "name": "Desactivar el redondeo predeterminado de los widgets de números de coma flotante (obsoleto)",
+    "tooltip": "Obsoleto: ya no tiene ningún efecto. Los widgets de números de coma flotante toman sus decimales y redondeo del nodo."
   },
   "Comfy_DisableSliders": {
     "name": "Desactivar los deslizadores del widget del nodo"
@@ -84,9 +106,22 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "Guardar y restaurar la posición del lienzo y el nivel de zoom en los flujos de trabajo"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "Reemplazar automáticamente los modelos que faltan",
+    "options": {
+      "Alternative quantization": "Cuantización alternativa",
+      "Exact name": "Nombre exacto",
+      "Never": "Nunca"
+    },
+    "tooltip": "Cuando un flujo de trabajo hace referencia a un modelo que no se encuentra y coincide exactamente un único modelo disponible, úsalo y muestra el cambio en una notificación. «Nombre exacto» coincide con el mismo nombre de archivo trasladado a una subcarpeta o fuera de ella. «Cuantización alternativa» también coincide con el mismo modelo con una cuantización diferente."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "Mostrar los modelos que faltan en la pestaña de incidencias",
     "tooltip": "Cuando se desactiva, los archivos de modelo que no se encuentran no se muestran en la pestaña de incidencias y sus nodos no se resaltan."
+  },
+  "Comfy_ErrorSystem_ShowMissingNodes": {
+    "name": "Mostrar los nodos faltantes en la pestaña de problemas",
+    "tooltip": "Cuando está desactivado, los paquetes de nodos faltantes no se muestran en la pestaña de problemas y sus nodos no se resaltan. El flujo de trabajo seguirá sin poder ejecutarse hasta que se instalen."
   },
   "Comfy_Execution_PreviewMethod": {
     "name": "Método de vista previa en vivo",
@@ -100,8 +135,8 @@
     "tooltip": "Método de vista previa en vivo durante la generación de imágenes. \"default\" utiliza la configuración CLI del servidor."
   },
   "Comfy_FloatRoundingPrecision": {
-    "name": "Decimales de redondeo del widget de coma flotante [0 = automático].",
-    "tooltip": "(requiere recargar la página)"
+    "name": "Anulación de decimales de los widgets de números de coma flotante (obsoleto)",
+    "tooltip": "Obsoleto: ya no tiene ningún efecto. Los widgets de números de coma flotante toman sus decimales y redondeo del nodo."
   },
   "Comfy_Graph_AutoPanSpeed": {
     "name": "Velocidad de auto-desplazamiento",
@@ -411,6 +446,10 @@
   "Comfy_TreeExplorer_ItemPadding": {
     "name": "Relleno del elemento del explorador de árboles"
   },
+  "Comfy_TrimFloatTrailingZeros": {
+    "name": "Ocultar ceros finales en los widgets de números de coma flotante",
+    "tooltip": "Muestra 1.50 como 1.5 y 2.00 como 2."
+  },
   "Comfy_UI_TabBarLayout": {
     "name": "Diseño de barra de pestañas",
     "options": {
@@ -430,9 +469,26 @@
   "Comfy_Validation_Workflows": {
     "name": "Validar flujos de trabajo"
   },
+  "Comfy_VueNodes_CaseInsensitiveModelSort": {
+    "name": "Ordenación sin distinción entre mayúsculas y minúsculas",
+    "tooltip": "Solo Nodos 2.0. Ordena alfabéticamente las listas de archivos, como los modelos, sin distinguir entre mayúsculas y minúsculas, incluido para el control posterior a la generación. Las listas que el servidor envía en un orden deliberado lo conservan."
+  },
   "Comfy_VueNodes_Enabled": {
     "name": "Diseño moderno de nodos (Nodos 2.0)",
     "tooltip": "Moderno: Renderizado basado en DOM con interactividad mejorada, funciones nativas del navegador y diseño visual actualizado. Clásico: Renderizado tradicional en lienzo."
+  },
+  "Comfy_VueNodes_HideSafeModelExtensions": {
+    "name": "Ocultar las extensiones .safetensors y .sft",
+    "tooltip": "Solo para Nodes 2.0. Oculta estas extensiones en los widgets de modelo cerrados. Las demás extensiones permanecen visibles; las opciones de los menús desplegables y los valores guardados conservan los nombres de archivo completos."
+  },
+  "Comfy_VueNodes_ShowNestedValuePath": {
+    "name": "Mostrar la ruta contenedora de los valores anidados",
+    "options": {
+      "Always": "Siempre",
+      "Never": "Nunca",
+      "When Locked": "Cuando está bloqueado"
+    },
+    "tooltip": "Solo Nodos 2.0. Muestra la ruta de la carpeta antes del nombre de archivo en los widgets de modelo cerrados. \"Cuando está bloqueado\" la muestra solo mientras el widget está bloqueado en una carpeta. Mientras está bloqueado, los valores dentro de la carpeta bloqueada muestran la ruta relativa a ella; los demás valores muestran la ruta completa."
   },
   "Comfy_WidgetControlMode": {
     "name": "Modo de control del widget",
@@ -459,6 +515,15 @@
   "Comfy_Workflow_ConfirmDelete": {
     "name": "Mostrar confirmación al eliminar flujos de trabajo"
   },
+  "Comfy_Workflow_DefaultGraph": {
+    "name": "Grafo cargado cuando no hay ningún flujo de trabajo abierto",
+    "options": {
+      "Default": "Predeterminado",
+      "Empty": "Vacío",
+      "Stable Diffusion 1_5": "Stable Diffusion 1.5",
+      "Z-Image Turbo": "Z-Image Turbo"
+    }
+  },
   "Comfy_Workflow_NamedValuesRestore": {
     "name": "Restaurar valores de widget por nombre"
   },
@@ -468,10 +533,6 @@
   "Comfy_Workflow_ShowMissingMediaWarning": {
     "name": "Mostrar los medios que faltan en la pestaña de incidencias",
     "tooltip": "Cuando se desactiva, las imágenes, los vídeos y el audio de entrada que no se encuentran no se muestran en la pestaña de incidencias y sus nodos no se resaltan."
-  },
-  "Comfy_ErrorSystem_ShowMissingNodes": {
-    "name": "Mostrar los nodos que faltan en la pestaña de incidencias",
-    "tooltip": "Cuando se desactiva, los paquetes de nodos que faltan no se muestran en la pestaña de incidencias y sus nodos no se resaltan. El flujo de trabajo seguirá sin poder ejecutarse hasta que se instalen."
   },
   "Comfy_Workflow_SortNodeIdOnSave": {
     "name": "Ordenar IDs de nodos al guardar el flujo de trabajo"
@@ -508,9 +569,13 @@
   "LiteGraph_Node_TooltipDelay": {
     "name": "Retraso de la información sobre herramientas"
   },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Usar redirecciones de enlace en lugar de nodos Reroute",
+    "tooltip": "Convierte los nodos Reroute compatibles en redirecciones de enlace cuando se carga un flujo de trabajo, oculta el nodo Reroute de la búsqueda de nodos y hace que los atajos de redirección creen redirecciones de enlace."
+  },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "Desplazamiento de spline de reenrutamiento",
-    "tooltip": "El punto de control bézier desplazado desde el punto central de reenrutamiento"
+    "tooltip": "El desplazamiento del punto de control de Bézier desde el punto central de redirección"
   },
   "pysssss_SnapToGrid": {
     "name": "Siempre ajustar a la cuadrícula",

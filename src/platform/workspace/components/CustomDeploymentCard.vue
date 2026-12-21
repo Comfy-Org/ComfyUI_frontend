@@ -37,12 +37,16 @@
       :class="
         cn(
           'flex flex-col gap-7 px-6 pt-5 pb-6 @xl:px-9 @xl:pb-8',
-          videoSources.length === 0 && 'pt-9'
+          videoSources.length === 0 && 'pt-9',
         )
       "
     >
       <div class="flex flex-col gap-3">
-        <DialogTitle class="my-0 pr-8 text-xl @xl:text-2xl">
+        <DialogTitle
+          class="my-0 pr-8 text-xl outline-none @xl:text-2xl"
+          tabindex="-1"
+          autofocus
+        >
           {{ pitch.title }}
         </DialogTitle>
         <MissingItemsTable
@@ -50,18 +54,7 @@
           data-testid="custom-deployment-missing"
           :rows="pitch.missing"
         />
-        <p
-          v-if="pitch.note"
-          data-testid="custom-deployment-note"
-          class="my-0 flex items-start gap-2 text-sm/5 text-foreground/75"
-        >
-          <i
-            class="mt-0.75 icon-[lucide--info] size-3.5 text-muted-foreground"
-            aria-hidden="true"
-          />
-          {{ pitch.note }}
-        </p>
-        <p class="my-0 text-sm/5 text-muted-foreground">
+        <p v-if="pitch.body" class="my-0 text-sm/5 text-muted-foreground">
           {{ pitch.body }}
         </p>
         <ul class="my-0 flex list-none flex-col gap-2 p-0">
@@ -85,6 +78,7 @@
       >
         <DeploymentDocsLink class="hidden @xl:mr-auto @xl:inline-flex" />
         <AgentMenu
+          v-if="offersAgent"
           variant="secondary"
           data-testid="custom-deployment-agent"
           :copy-brief="copyBrief"
@@ -119,16 +113,16 @@
 </template>
 
 <script setup lang="ts">
+import Button from '@comfyorg/design-system/button/Button'
+import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
+import Video from '@comfyorg/design-system/media/Video'
 import { cn } from '@comfyorg/tailwind-utils'
 import type { CustomDeploymentEntry } from '@comfyorg/telemetry/types'
 import { computed } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import Video from '@comfyorg/design-system/media/Video'
-import Button from '@comfyorg/design-system/button/Button'
-import DialogTitle from '@comfyorg/design-system/dialog/DialogTitle'
-import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
 import AgentMarks from '@/platform/workflow/deploy/components/AgentMarks.vue'
+import AgentMenu from '@/platform/workflow/deploy/components/AgentMenu.vue'
 import DeploymentDialogFrame from '@/platform/workspace/components/DeploymentDialogFrame.vue'
 import DeploymentDocsLink from '@/platform/workspace/components/DeploymentDocsLink.vue'
 import MissingItemsTable from '@/platform/workspace/components/MissingItemsTable.vue'
@@ -146,11 +140,13 @@ const {
   videoSources = [],
   posterSrc = '',
   handsOverWorkflow = false,
+  offersAgent = true,
   frameRequest,
-  frameEntry
+  frameEntry,
 } = defineProps<{
   pitch: CustomDeploymentPitch
   handsOverWorkflow?: boolean
+  offersAgent?: boolean
   frameRequest?: PlatformFrameRequest
   frameEntry?: CustomDeploymentEntry
   videoSources?: ComponentProps<typeof Video>['sources']
@@ -168,7 +164,7 @@ defineOptions({ inheritAttrs: false })
 const { copyBrief, openBriefIn } = useDeploymentBriefHandoff(() => pitch)
 
 const createDeploymentUrl = computed(() =>
-  customDeploymentCreateUrl('custom-deployment-card')
+  customDeploymentCreateUrl('custom-deployment-card'),
 )
 
 const frames = usePlatformFrameStore()
@@ -176,7 +172,7 @@ const opensInEditor = computed(
   () =>
     frameRequest !== undefined &&
     frameEntry !== undefined &&
-    frames.isAvailable()
+    frames.isAvailable(),
 )
 
 function createOnPlatform(event: MouseEvent) {

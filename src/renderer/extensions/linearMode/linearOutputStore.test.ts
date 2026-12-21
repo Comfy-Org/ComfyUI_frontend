@@ -1,7 +1,4 @@
-import { useExecutionStore } from '@/stores/executionStore'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { useAppModeStore } from '@/stores/appModeStore'
-import { useJobPreviewStore } from '@/stores/jobPreviewStore'
+import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,10 +6,12 @@ import { computed, ref } from 'vue'
 import type { Ref } from 'vue'
 
 import { useAppMode } from '@/composables/useAppMode'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useLinearOutputStore } from '@/renderer/extensions/linearMode/linearOutputStore'
-import type { ExecutedWsMessage } from '@comfyorg/api-client/executionTypes'
-
 import { api as apiTarget } from '@/scripts/api'
+import { useAppModeStore } from '@/stores/appModeStore'
+import { useExecutionStore } from '@/stores/executionStore'
+import { useJobPreviewStore } from '@/stores/jobPreviewStore'
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 
@@ -32,22 +31,22 @@ function setJobWorkflowPath(jobId: string, path: string) {
 
 function setLiveJobs(...jobIds: string[]) {
   useExecutionStore().queuedJobs = Object.fromEntries(
-    jobIds.map((jobId) => [jobId, { nodes: {} }])
+    jobIds.map((jobId) => [jobId, { nodes: {} }]),
   )
 }
 
 function makeExecutedDetail(
   promptId: string,
   images: Array<Record<string, string>> = [
-    { filename: 'out.png', subfolder: '', type: 'output' }
+    { filename: 'out.png', subfolder: '', type: 'output' },
   ],
-  nodeId = '1'
+  nodeId = '1',
 ): ExecutedWsMessage {
   return {
     prompt_id: promptId,
     node: nodeId,
     display_node: nodeId,
-    output: { images }
+    output: { images },
   }
 }
 
@@ -61,7 +60,7 @@ describe('linearOutputStore', () => {
     setLiveJobs()
     useJobPreviewStore().clearAllPreviews()
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/test-workflow.json'
+      path: 'workflows/test-workflow.json',
     })
     useExecutionStore().jobIdToSessionWorkflowPath = new Map()
     useAppModeStore().selectedOutputs = []
@@ -115,7 +114,7 @@ describe('linearOutputStore', () => {
 
     expect(store.inProgressItems.map((i) => i.jobId)).toEqual([
       'job-2',
-      'job-1'
+      'job-1',
     ])
   })
 
@@ -148,8 +147,8 @@ describe('linearOutputStore', () => {
       'job-1',
       makeExecutedDetail('job-1', [
         { filename: 'a.png', subfolder: '', type: 'output' },
-        { filename: 'b.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'b.png', subfolder: '', type: 'output' },
+      ]),
     )
 
     const imageItems = store.inProgressItems.filter((i) => i.state === 'image')
@@ -271,7 +270,7 @@ describe('linearOutputStore', () => {
 
     // No skeleton after execute
     expect(
-      store.inProgressItems.filter((i) => i.state === 'skeleton')
+      store.inProgressItems.filter((i) => i.state === 'skeleton'),
     ).toHaveLength(0)
 
     // Next node sends latent preview — skeleton created on demand
@@ -295,8 +294,8 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted(
       'job-1',
       makeExecutedDetail('job-1', [
-        { filename: 'b.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'b.png', subfolder: '', type: 'output' },
+      ]),
     )
 
     const images = store.inProgressItems.filter((i) => i.state === 'image')
@@ -373,14 +372,14 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted(
       'job-1',
       makeExecutedDetail('job-1', [
-        { filename: 'b.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'b.png', subfolder: '', type: 'output' },
+      ]),
     )
     store.onNodeExecuted(
       'job-1',
       makeExecutedDetail('job-1', [
-        { filename: 'c.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'c.png', subfolder: '', type: 'output' },
+      ]),
     )
 
     const run1Images = store.inProgressItems.filter((i) => i.state === 'image')
@@ -400,14 +399,14 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted(
       'job-2',
       makeExecutedDetail('job-2', [
-        { filename: 'e.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'e.png', subfolder: '', type: 'output' },
+      ]),
     )
     store.onNodeExecuted(
       'job-2',
       makeExecutedDetail('job-2', [
-        { filename: 'f.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'f.png', subfolder: '', type: 'output' },
+      ]),
     )
 
     const run2Images = store.inProgressItems.filter((i) => i.state === 'image')
@@ -430,8 +429,8 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted(
       'job-1',
       makeExecutedDetail('job-1', [
-        { filename: 'b.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'b.png', subfolder: '', type: 'output' },
+      ]),
     )
     store.onJobComplete('job-1')
 
@@ -457,14 +456,14 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted(
       'job-1',
       makeExecutedDetail('job-1', [
-        { filename: 'b.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'b.png', subfolder: '', type: 'output' },
+      ]),
     )
     store.onNodeExecuted(
       'job-1',
       makeExecutedDetail('job-1', [
-        { filename: 'c.png', subfolder: '', type: 'output' }
-      ])
+        { filename: 'c.png', subfolder: '', type: 'output' },
+      ]),
     )
     store.onJobComplete('job-1')
 
@@ -497,7 +496,7 @@ describe('linearOutputStore', () => {
 
     // Should not create a new latent item for the executed node
     expect(
-      store.inProgressItems.filter((i) => i.state === 'latent')
+      store.inProgressItems.filter((i) => i.state === 'latent'),
     ).toHaveLength(0)
   })
 
@@ -513,7 +512,7 @@ describe('linearOutputStore', () => {
     vi.advanceTimersByTime(16)
 
     expect(
-      store.inProgressItems.filter((i) => i.state === 'latent')
+      store.inProgressItems.filter((i) => i.state === 'latent'),
     ).toHaveLength(1)
     expect(store.inProgressItems[0].latentPreviewUrl).toBe('blob:node2-latent')
   })
@@ -530,10 +529,10 @@ describe('linearOutputStore', () => {
 
     // Only the image item, no latent
     expect(
-      store.inProgressItems.filter((i) => i.state === 'latent')
+      store.inProgressItems.filter((i) => i.state === 'latent'),
     ).toHaveLength(0)
     expect(
-      store.inProgressItems.filter((i) => i.state === 'image')
+      store.inProgressItems.filter((i) => i.state === 'image'),
     ).toHaveLength(1)
   })
 
@@ -546,12 +545,12 @@ describe('linearOutputStore', () => {
     store.onLatentPreview('job-1', 'blob:late')
     store.onJobComplete('job-1')
 
-    // RAF fires after completion — should be cancelled
+    // RAF fires after completion — should be canceled
     vi.advanceTimersByTime(16)
 
     // No new latent items should have been created
     expect(
-      store.inProgressItems.filter((i) => i.state === 'latent')
+      store.inProgressItems.filter((i) => i.state === 'latent'),
     ).toHaveLength(0)
   })
 
@@ -566,7 +565,7 @@ describe('linearOutputStore', () => {
     vi.advanceTimersByTime(16)
 
     expect(
-      store.inProgressItems.filter((i) => i.state === 'latent')
+      store.inProgressItems.filter((i) => i.state === 'latent'),
     ).toHaveLength(0)
   })
 
@@ -577,7 +576,7 @@ describe('linearOutputStore', () => {
     store.onNodeExecuted('job-other', makeExecutedDetail('job-other'))
 
     expect(store.inProgressItems.every((i) => i.state === 'skeleton')).toBe(
-      true
+      true,
     )
   })
 
@@ -638,7 +637,7 @@ describe('linearOutputStore', () => {
     useJobPreviewStore().setPreviewUrl(
       'job-1',
       'blob:preview-while-away',
-      'node-2'
+      'node-2',
     )
     await nextTick()
 
@@ -648,7 +647,7 @@ describe('linearOutputStore', () => {
     vi.advanceTimersByTime(16)
 
     const latentItems = store.inProgressItems.filter(
-      (i) => i.state === 'latent'
+      (i) => i.state === 'latent',
     )
     expect(latentItems).toHaveLength(1)
     expect(latentItems[0].latentPreviewUrl).toBe('blob:preview-while-away')
@@ -659,20 +658,20 @@ describe('linearOutputStore', () => {
 
     // Job-1 submitted from workflow-a
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-a.json'
+      path: 'workflows/app-a.json',
     })
     setJobWorkflowPath('job-1', 'workflows/app-a.json')
     store.onJobStart('job-1')
 
     // User switches to workflow-b: job-1 should NOT appear
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-b.json'
+      path: 'workflows/app-b.json',
     })
     expect(store.activeWorkflowInProgressItems).toHaveLength(0)
 
     // Back on workflow-a: job-1 should appear
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-a.json'
+      path: 'workflows/app-a.json',
     })
     expect(store.activeWorkflowInProgressItems).toHaveLength(1)
     expect(store.activeWorkflowInProgressItems[0].jobId).toBe('job-1')
@@ -687,7 +686,7 @@ describe('linearOutputStore', () => {
 
     // User switches to workflow-b before execution starts
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-b.json'
+      path: 'workflows/app-b.json',
     })
 
     store.onJobStart('job-1')
@@ -698,7 +697,7 @@ describe('linearOutputStore', () => {
 
     // On workflow-a: both jobs should appear
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-a.json'
+      path: 'workflows/app-a.json',
     })
     expect(store.activeWorkflowInProgressItems).toHaveLength(2)
   })
@@ -708,7 +707,7 @@ describe('linearOutputStore', () => {
 
     // Job-1 on workflow-a (dog)
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-a.json'
+      path: 'workflows/app-a.json',
     })
     setJobWorkflowPath('job-1', 'workflows/app-a.json')
     store.onJobStart('job-1')
@@ -717,7 +716,7 @@ describe('linearOutputStore', () => {
 
     // User switches to workflow-b, runs job-2
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-b.json'
+      path: 'workflows/app-b.json',
     })
     setJobWorkflowPath('job-2', 'workflows/app-b.json')
 
@@ -744,7 +743,7 @@ describe('linearOutputStore', () => {
 
     // Skeleton should still be there (not consumed by non-output node)
     expect(
-      store.inProgressItems.filter((i) => i.state === 'image')
+      store.inProgressItems.filter((i) => i.state === 'image'),
     ).toHaveLength(0)
 
     // Node 2 executes — in selectedOutputs, should create image item
@@ -753,8 +752,8 @@ describe('linearOutputStore', () => {
       makeExecutedDetail(
         'job-1',
         [{ filename: 'out.png', subfolder: '', type: 'output' }],
-        '2'
-      )
+        '2',
+      ),
     )
 
     const imageItems = store.inProgressItems.filter((i) => i.state === 'image')
@@ -767,7 +766,7 @@ describe('linearOutputStore', () => {
 
     // User is on workflow-b, following latest
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-b.json'
+      path: 'workflows/app-b.json',
     })
     store.selectAsLatest('history:asset-b:0')
 
@@ -783,7 +782,7 @@ describe('linearOutputStore', () => {
     const store = useLinearOutputStore()
 
     useWorkflowStore().activeWorkflow = fromPartial({
-      path: 'workflows/app-a.json'
+      path: 'workflows/app-a.json',
     })
     store.selectAsLatest('history:asset-a:0')
 
@@ -820,7 +819,7 @@ describe('linearOutputStore', () => {
 
       // Workflow A: start job, produce 1 image + 1 latent
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       setLiveJobs('job-a')
@@ -832,32 +831,32 @@ describe('linearOutputStore', () => {
       vi.advanceTimersByTime(16)
 
       const imagesBefore = store.inProgressItems.filter(
-        (i) => i.state === 'image'
+        (i) => i.state === 'image',
       )
       const latentsBefore = store.inProgressItems.filter(
-        (i) => i.state === 'latent'
+        (i) => i.state === 'latent',
       )
       expect(imagesBefore).toHaveLength(1)
       expect(latentsBefore).toHaveLength(1)
 
       // Switch to workflow B (graph mode)
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/graph-b.json'
+        path: 'workflows/graph-b.json',
       })
       isAppModeRef.value = false
       await nextTick()
 
       // Items still in store (not reset)
       expect(store.inProgressItems.filter((i) => i.state === 'image')).toEqual(
-        imagesBefore
+        imagesBefore,
       )
       expect(store.inProgressItems.filter((i) => i.state === 'latent')).toEqual(
-        latentsBefore
+        latentsBefore,
       )
 
       // Switch back to workflow A
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       isAppModeRef.value = true
       await nextTick()
@@ -866,7 +865,7 @@ describe('linearOutputStore', () => {
       // Items visible via activeWorkflowInProgressItems
       expect(store.activeWorkflowInProgressItems).toHaveLength(2)
       expect(
-        store.activeWorkflowInProgressItems.some((i) => i.state === 'image')
+        store.activeWorkflowInProgressItems.some((i) => i.state === 'image'),
       ).toBe(true)
     })
 
@@ -875,7 +874,7 @@ describe('linearOutputStore', () => {
 
       // Workflow A: start job, produce 1 image
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -883,12 +882,12 @@ describe('linearOutputStore', () => {
 
       store.onNodeExecuted('job-a', makeExecutedDetail('job-a', undefined, '1'))
       expect(
-        store.inProgressItems.filter((i) => i.state === 'image')
+        store.inProgressItems.filter((i) => i.state === 'image'),
       ).toHaveLength(1)
 
       // Switch away
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/graph-b.json'
+        path: 'workflows/graph-b.json',
       })
       isAppModeRef.value = false
       await nextTick()
@@ -900,7 +899,7 @@ describe('linearOutputStore', () => {
 
       // Switch back
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       isAppModeRef.value = true
       await nextTick()
@@ -908,13 +907,13 @@ describe('linearOutputStore', () => {
 
       // Original image preserved + latent preview recovered
       expect(
-        store.inProgressItems.filter((i) => i.state === 'image')
+        store.inProgressItems.filter((i) => i.state === 'image'),
       ).toHaveLength(1)
       expect(
-        store.inProgressItems.filter((i) => i.state === 'latent')
+        store.inProgressItems.filter((i) => i.state === 'latent'),
       ).toHaveLength(1)
       expect(store.inProgressItems[0].latentPreviewUrl).toBe(
-        'blob:node3-latent'
+        'blob:node3-latent',
       )
     })
 
@@ -923,7 +922,7 @@ describe('linearOutputStore', () => {
 
       // Workflow A: start job
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -933,7 +932,7 @@ describe('linearOutputStore', () => {
 
       // Switch to workflow B
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-b.json'
+        path: 'workflows/app-b.json',
       })
 
       // Workflow A items should NOT appear for workflow B
@@ -941,7 +940,7 @@ describe('linearOutputStore', () => {
 
       // Switch back to workflow A
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
 
       // Workflow A items should reappear
@@ -955,7 +954,7 @@ describe('linearOutputStore', () => {
 
       // Workflow A: start and partially generate
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -965,7 +964,7 @@ describe('linearOutputStore', () => {
 
       // Switch to workflow B (graph mode)
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/graph-b.json'
+        path: 'workflows/graph-b.json',
       })
       isAppModeRef.value = false
       await nextTick()
@@ -977,7 +976,7 @@ describe('linearOutputStore', () => {
 
       // Switch back to workflow A
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       isAppModeRef.value = true
       await nextTick()
@@ -993,7 +992,7 @@ describe('linearOutputStore', () => {
       const { store, nextTick } = await setup()
 
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -1017,7 +1016,7 @@ describe('linearOutputStore', () => {
       expect(store.pendingResolve.has('job-a')).toBe(true)
       // No new skeleton should have been created (no active job)
       expect(
-        store.inProgressItems.filter((i) => i.state === 'skeleton')
+        store.inProgressItems.filter((i) => i.state === 'skeleton'),
       ).toHaveLength(0)
     })
 
@@ -1026,7 +1025,7 @@ describe('linearOutputStore', () => {
 
       // Workflow A: two images
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -1038,18 +1037,18 @@ describe('linearOutputStore', () => {
         makeExecutedDetail(
           'job-a',
           [{ filename: 'b.png', subfolder: '', type: 'output' }],
-          '2'
-        )
+          '2',
+        ),
       )
 
       // Items exist in the global list
       expect(
-        store.inProgressItems.filter((i) => i.state === 'image')
+        store.inProgressItems.filter((i) => i.state === 'image'),
       ).toHaveLength(2)
 
       // Switch to workflow B (also app mode)
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-b.json'
+        path: 'workflows/app-b.json',
       })
 
       // Workflow B should see nothing from job-a
@@ -1057,7 +1056,7 @@ describe('linearOutputStore', () => {
 
       // Global list still has them
       expect(
-        store.inProgressItems.filter((i) => i.state === 'image')
+        store.inProgressItems.filter((i) => i.state === 'image'),
       ).toHaveLength(2)
     })
 
@@ -1065,7 +1064,7 @@ describe('linearOutputStore', () => {
       const { store, nextTick } = await setup()
 
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -1114,7 +1113,7 @@ describe('linearOutputStore', () => {
       const { store, nextTick } = await setup()
 
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       setLiveJobs('job-a')
@@ -1159,7 +1158,7 @@ describe('linearOutputStore', () => {
 
       // Tab A: queue "cat"
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-cat', 'workflows/app-a.json')
       setLiveJobs('job-cat', 'job-dog')
@@ -1168,14 +1167,14 @@ describe('linearOutputStore', () => {
 
       store.onNodeExecuted(
         'job-cat',
-        makeExecutedDetail('job-cat', undefined, '1')
+        makeExecutedDetail('job-cat', undefined, '1'),
       )
       expect(store.activeWorkflowInProgressItems).toHaveLength(1)
       expect(store.activeWorkflowInProgressItems[0].jobId).toBe('job-cat')
 
       // Switch to tab B (different workflow, also app mode): queue "dog"
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-b.json'
+        path: 'workflows/app-b.json',
       })
       isAppModeRef.value = false
       await nextTick()
@@ -1188,12 +1187,12 @@ describe('linearOutputStore', () => {
 
       // Tab B should see dog, not cat
       expect(
-        store.activeWorkflowInProgressItems.every((i) => i.jobId === 'job-dog')
+        store.activeWorkflowInProgressItems.every((i) => i.jobId === 'job-dog'),
       ).toBe(true)
 
       // Switch back to tab A
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       isAppModeRef.value = false
       await nextTick()
@@ -1206,8 +1205,8 @@ describe('linearOutputStore', () => {
         detail: makeExecutedDetail(
           'job-dog',
           [{ filename: 'dog.png', subfolder: '', type: 'output' }],
-          '1'
-        )
+          '1',
+        ),
       })
       apiTarget.dispatchCustomEvent('executed', event.detail)
 
@@ -1226,7 +1225,7 @@ describe('linearOutputStore', () => {
 
       // Dog should still exist globally (scoped to tab B)
       expect(store.inProgressItems.some((i) => i.jobId === 'job-dog')).toBe(
-        true
+        true,
       )
     })
 
@@ -1235,7 +1234,7 @@ describe('linearOutputStore', () => {
 
       // Run dog on dog tab
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/dog.json'
+        path: 'workflows/dog.json',
       })
       setJobWorkflowPath('job-dog', 'workflows/dog.json')
       setLiveJobs('job-dog')
@@ -1244,7 +1243,7 @@ describe('linearOutputStore', () => {
 
       // Swap to cat tab, queue cat (dog still running)
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/cat.json'
+        path: 'workflows/cat.json',
       })
       isAppModeRef.value = false
       await nextTick()
@@ -1255,7 +1254,7 @@ describe('linearOutputStore', () => {
 
       // Swap back to dog tab
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/dog.json'
+        path: 'workflows/dog.json',
       })
       isAppModeRef.value = false
       await nextTick()
@@ -1272,8 +1271,8 @@ describe('linearOutputStore', () => {
       // No skeleton for cat should have been created at all
       expect(
         store.inProgressItems.some(
-          (i) => i.jobId === 'job-cat' && i.state === 'skeleton'
-        )
+          (i) => i.jobId === 'job-cat' && i.state === 'skeleton',
+        ),
       ).toBe(false)
     })
 
@@ -1281,7 +1280,7 @@ describe('linearOutputStore', () => {
       const { store, nextTick } = await setup()
 
       useWorkflowStore().activeWorkflow = fromPartial({
-        path: 'workflows/app-a.json'
+        path: 'workflows/app-a.json',
       })
       setJobWorkflowPath('job-a', 'workflows/app-a.json')
       useExecutionStore().activeJobId = 'job-a'
@@ -1300,13 +1299,13 @@ describe('linearOutputStore', () => {
         detail: makeExecutedDetail(
           'job-a',
           [{ filename: 'c.png', subfolder: '', type: 'output' }],
-          '3'
-        )
+          '3',
+        ),
       })
       apiTarget.dispatchCustomEvent('executed', event.detail)
 
       expect(
-        store.inProgressItems.filter((i) => i.state === 'image')
+        store.inProgressItems.filter((i) => i.state === 'image'),
       ).toHaveLength(2)
     })
   })
@@ -1347,7 +1346,7 @@ describe('linearOutputStore', () => {
       store.onNodeExecuted('job-1', makeExecutedDetail('job-1'))
 
       const imageItems = store.inProgressItems.filter(
-        (i) => i.state === 'image'
+        (i) => i.state === 'image',
       )
       expect(imageItems).toHaveLength(1)
     })

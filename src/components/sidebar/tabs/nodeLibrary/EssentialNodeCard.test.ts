@@ -1,3 +1,4 @@
+import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import userEvent from '@testing-library/user-event'
 import { fireEvent, render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +7,6 @@ import { createI18n } from 'vue-i18n'
 import { useNodeDragToCanvas } from '@/composables/node/useNodeDragToCanvas'
 import type { EssentialTile } from '@/constants/essentialsNodes'
 import { useSettingStore } from '@/platform/settings/settingStore'
-import type { ComfyNodeDef as ComfyNodeDefV1 } from '@comfyorg/object-info-parser'
 import { useNodeDefStore } from '@/stores/nodeDefStore'
 
 import EssentialNodeCard from './EssentialNodeCard.vue'
@@ -19,8 +19,8 @@ vi.mock(import('@/composables/node/useNodeDragToCanvas'))
 
 vi.mock<unknown>(import('@/components/node/NodePreviewCard.vue'), () => ({
   default: {
-    template: '<div class="mock-preview" data-testid="node-preview" />'
-  }
+    template: '<div class="mock-preview" data-testid="node-preview" />',
+  },
 }))
 
 const i18n = createI18n({
@@ -29,10 +29,10 @@ const i18n = createI18n({
   messages: {
     en: {
       essentials: {
-        LoadImage: 'Load Image'
-      }
-    }
-  }
+        LoadImage: 'Load Image',
+      },
+    },
+  },
 })
 
 function createNodeDef(name: string): ComfyNodeDefV1 {
@@ -46,19 +46,19 @@ function createNodeDef(name: string): ComfyNodeDefV1 {
     output: [],
     output_name: [],
     output_is_list: [],
-    output_node: false
+    output_node: false,
   }
 }
 
 const REGISTERED_TILE: EssentialTile = {
   icon: 'icon-s1.5-[lucide--image-up]',
   media: 'image',
-  nodeName: 'LoadImage'
+  nodeName: 'LoadImage',
 }
 
 const UNRESOLVED_TILE: EssentialTile = {
   icon: 'icon-[comfy--node]',
-  nodeName: 'NotARegisteredNode'
+  nodeName: 'NotARegisteredNode',
 }
 
 describe('EssentialNodeCard', () => {
@@ -73,9 +73,9 @@ describe('EssentialNodeCard', () => {
       global: {
         plugins: [i18n],
         stubs: {
-          Teleport: true
-        }
-      }
+          Teleport: true,
+        },
+      },
     })
     return { user, container }
   }
@@ -123,7 +123,7 @@ describe('EssentialNodeCard', () => {
       await user.click(getCard(container))
 
       expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(
-        expect.objectContaining({ name: 'LoadImage' })
+        expect.objectContaining({ name: 'LoadImage' }),
       )
     })
 
@@ -144,7 +144,7 @@ describe('EssentialNodeCard', () => {
 
       expect(useNodeDragToCanvas().startDrag).toHaveBeenCalledWith(
         expect.objectContaining({ name: 'LoadImage' }),
-        { mode: 'native' }
+        { mode: 'native' },
       )
     })
 

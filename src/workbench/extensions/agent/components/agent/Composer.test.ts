@@ -1,20 +1,13 @@
-import type {
-  WorkflowReference,
-  WorkflowReferenceMetadata,
-  WorkflowReferenceOption
-} from '@/workbench/extensions/agent/types/workflowReference'
-import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
-import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
-import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
-import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import { useTelemetry } from '@comfyorg/telemetry'
+import userEvent from '@testing-library/user-event'
 import {
   isInaccessible,
   render,
   screen,
   waitFor,
-  within
+  within,
 } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
 import {
   assert,
   beforeEach,
@@ -22,28 +15,38 @@ import {
   expect,
   it,
   onTestFinished,
-  vi
+  vi,
 } from 'vitest'
 import { defineComponent, h, nextTick, ref, shallowRef } from 'vue'
 import type { ShallowRef } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
+import { useToast } from '@/components/ui/toast/toastStore'
 import { i18n } from '@/i18n'
 import { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
 import { consultEscapeOverride } from '@/platform/keybindings/escapeOverride'
-import { useToast } from '@/components/ui/toast/toastStore'
-import { useTelemetry } from '@comfyorg/telemetry'
+import { buildEntryPointContext } from '@/platform/workflowErrors/agentEntryPoint'
+import type { AgentErrorContext } from '@/platform/workflowErrors/agentErrorContext'
 import { api } from '@/scripts/api'
+import { isNodeEmphasized } from '@/systems/nodeEmphasisSystem'
+import { selectedNodeKey } from '@/workbench/extensions/agent/composables/agent/useCanvasSelection'
+import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
+import { useAgentPanelStore } from '@/workbench/extensions/agent/stores/agent/agentPanelStore'
+import { useAgentPromptQueueStore } from '@/workbench/extensions/agent/stores/agent/agentPromptQueueStore'
 import { useAgentRunModeStore } from '@/workbench/extensions/agent/stores/agent/agentRunModeStore'
+import type {
+  WorkflowReference,
+  WorkflowReferenceMetadata,
+  WorkflowReferenceOption,
+} from '@/workbench/extensions/agent/types/workflowReference'
 import type { AgentStarterPromptAttribution } from '@/workbench/extensions/agent/utils/starterPrompts'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 
 setupInlinePromptEditorDom()
 
-vi.mock(import('@/composables/auth/useCurrentUser'))
+vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/scripts/api'))
 vi.mock(import('@comfyorg/telemetry'))
 vi.mock(import('@/workbench/extensions/agent/services/agent/agentAuth'))
@@ -55,7 +58,7 @@ const telemetry = vi.mocked(telemetryProvider)
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' }
+    headers: { 'Content-Type': 'application/json' },
   })
 }
 
@@ -66,22 +69,22 @@ function mount(
   }: ComponentProps<typeof Composer> & {
     workflowReferences?: WorkflowReference[]
   } = {},
-  attrs: Record<string, unknown> = {}
+  attrs: Record<string, unknown> = {},
 ) {
   if (workflowReferences)
     useAgentComposerStore().setWorkflowReferences(workflowReferences)
   const selectWorkflowReference = vi.fn(
     async (workflow: WorkflowReferenceOption) => ({
       id: workflow.id ?? 'saved-scratch',
-      name: workflow.name
-    })
+      name: workflow.name,
+    }),
   )
   const view = render(Composer, {
     props: { hasWorkflowTarget: true, selectWorkflowReference, ...props },
     attrs,
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...view, selectWorkflowReference }
 }
@@ -101,7 +104,7 @@ describe('Composer', () => {
     const queued = screen.getByTestId('agent-prompt-queue')
     expect(queued).toBeVisible()
     expect(
-      within(queued).queryByTestId('composer-input-box')
+      within(queued).queryByTestId('composer-input-box'),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('composer-input-box')).toBeVisible()
   })
@@ -134,7 +137,7 @@ describe('Composer', () => {
     assert.exists(release)
     await nextTick()
     expect(screen.getByRole('textbox')).toHaveTextContent(
-      'Help me improve this workflow'
+      'Help me improve this workflow',
     )
 
     release()
@@ -171,12 +174,12 @@ describe('Composer', () => {
       await userEvent.paste(text)
       await userEvent.keyboard('{Enter}')
       expect(view.emitted().send).toHaveLength(1)
-    }
+    },
   )
   it('skips the disabled Nodes section during keyboard selection', async () => {
     mount({
       nodeReferenceDisabledReason: 'Please select a workflow first',
-      availableWorkflows: [{ id: 'ref', name: 'Reference' }]
+      availableWorkflows: [{ id: 'ref', name: 'Reference' }],
     })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('@')
@@ -191,18 +194,18 @@ describe('Composer', () => {
         observe() {}
         unobserve() {}
         disconnect() {}
-      }
+      },
     )
   })
 
-  it('preserves new input on Enter while a previous send is submitting', async () => {
+  it('submits a follow-up draft on Enter while a previous send is submitting, so it can be queued', async () => {
     useAgentComposerStore().setText('Next draft')
     const { emitted } = mount({ submitting: true })
     const textbox = screen.getByRole('textbox')
     await userEvent.click(textbox)
     await userEvent.keyboard('{Enter}')
-    expect(useAgentComposerStore().draft).toBe('Next draft')
-    expect(emitted().send).toBeUndefined()
+    expect(emitted().stop).toBeUndefined()
+    expect(emitted().send).toEqual([['Next draft', []]])
   })
 
   it('sends a Send click while a previous send is still submitting, so it can be queued', async () => {
@@ -210,7 +213,7 @@ describe('Composer', () => {
     const { emitted } = mount({ submitting: true })
 
     await userEvent.click(
-      screen.getByRole('button', { name: i18n.global.t('agent.send') })
+      screen.getByRole('button', { name: i18n.global.t('agent.send') }),
     )
 
     expect(emitted().send).toHaveLength(1)
@@ -221,7 +224,7 @@ describe('Composer', () => {
     mount({ streaming: true, derivingWorkflow: true })
 
     expect(
-      screen.getByRole('button', { name: i18n.global.t('agent.stop') })
+      screen.getByRole('button', { name: i18n.global.t('agent.stop') }),
     ).toBeEnabled()
   })
 
@@ -233,7 +236,7 @@ describe('Composer', () => {
     composer.setText('original')
     const { rerender } = mount({ derivingWorkflow: true })
     const edit = screen.getByRole('button', {
-      name: i18n.global.t('agent.queue.edit')
+      name: i18n.global.t('agent.queue.edit'),
     })
 
     expect(edit).toBeDisabled()
@@ -257,8 +260,8 @@ describe('Composer', () => {
 
     expect(
       screen.getByRole('button', {
-        name: i18n.global.t('agent.queue.cancelEdit')
-      })
+        name: i18n.global.t('agent.queue.cancelEdit'),
+      }),
     ).toBeDisabled()
   })
 
@@ -281,14 +284,65 @@ describe('Composer', () => {
     expect(emitted().send).toBeUndefined()
   })
 
-  it('preserves new input on Enter without stopping an active run', async () => {
+  it('submits a non-empty queued prompt edit on Enter while running without stopping the active run', async () => {
+    const composer = useAgentComposerStore()
+    const queue = useAgentPromptQueueStore()
+    composer.setText('first')
+    queue.enqueueFromComposer('first', [], [])
+    queue.begin(queue.items[0].id)
+    composer.setText('second')
+    queue.enqueueFromComposer('second', [], [])
+    composer.clearDraft()
+    expect(queue.startEdit(queue.items[1].id)).toBe(true)
+    composer.setText('revised second')
+    const { emitted } = mount({ streaming: true })
+
+    await userEvent.type(screen.getByRole('textbox'), '{Enter}')
+
+    expect(emitted().stop).toBeUndefined()
+    expect(emitted().send).toEqual([['revised second', []]])
+  })
+
+  it('submits a follow-up draft on Enter while running without stopping the active run', async () => {
     const { emitted } = mount({ streaming: true })
     const textbox = screen.getByRole('textbox')
     await userEvent.type(textbox, 'Next draft{Enter}')
-    expect(textbox).toHaveTextContent('Next draft')
     expect(emitted().stop).toBeUndefined()
-    expect(emitted().send).toBeUndefined()
+    expect(emitted().send).toEqual([['Next draft', []]])
   })
+
+  it.for([
+    { label: 'empty draft', props: { streaming: true }, text: '' },
+    {
+      label: 'derivingWorkflow',
+      props: { streaming: true, derivingWorkflow: true },
+      text: 'Next draft',
+    },
+    {
+      label: 'workflowSelecting',
+      props: { streaming: true, workflowSelecting: true },
+      text: 'Next draft',
+    },
+    {
+      label: 'missing workflow target',
+      props: { streaming: true, hasWorkflowTarget: false },
+      text: 'Next draft',
+    },
+    {
+      label: 'openingChat',
+      props: { streaming: true, openingChat: true },
+      text: 'Next draft',
+    },
+  ])(
+    'ignores Enter while running when blocked by $label without stopping the active run',
+    async ({ props, text }) => {
+      const { emitted } = mount(props)
+      const textbox = screen.getByRole('textbox')
+      await userEvent.type(textbox, `${text}{Enter}`)
+      expect(emitted().stop).toBeUndefined()
+      expect(emitted().send).toBeUndefined()
+    },
+  )
 
   it('attaches the error context as an inline reference and serializes it into the sent message', async () => {
     useAgentComposerStore().setErrorContext({
@@ -301,9 +355,9 @@ describe('Composer', () => {
           category: 'execution_failure',
           message: 'RuntimeError: boom',
           nodeId: '5',
-          nodeType: 'KSampler'
-        }
-      ]
+          nodeType: 'KSampler',
+        },
+      ],
     })
     const view = mount()
 
@@ -328,13 +382,13 @@ describe('Composer', () => {
       severity: 'warning',
       problems: [
         { category: 'missing_media', message: 'image missing' },
-        { category: 'missing_media', message: 'video missing' }
-      ]
+        { category: 'missing_media', message: 'video missing' },
+      ],
     })
     mount()
 
     expect(
-      await screen.findByTestId('error-reference-count')
+      await screen.findByTestId('error-reference-count'),
     ).toHaveTextContent('2')
     await userEvent.click(screen.getByTestId('error-reference-remove'))
 
@@ -348,7 +402,7 @@ describe('Composer', () => {
       count: 1,
       label: 'Execution failed',
       severity: 'error',
-      problems: [{ category: 'execution_failure', message: 'boom' }]
+      problems: [{ category: 'execution_failure', message: 'boom' }],
     })
     mount()
 
@@ -365,8 +419,8 @@ describe('Composer', () => {
     const selectWorkflowReference = vi.fn(
       async (workflow: WorkflowReferenceOption) => ({
         id: workflow.id ?? 'saved-scratch',
-        name: workflow.name
-      })
+        name: workflow.name,
+      }),
     )
     const Harness = defineComponent({
       setup() {
@@ -377,14 +431,46 @@ describe('Composer', () => {
             panel.isOpen
               ? h(Composer, {
                   hasWorkflowTarget: true,
-                  selectWorkflowReference
+                  selectWorkflowReference,
                 })
-              : null
+              : null,
           ])
-      }
+      },
     })
     render(Harness, { global: { plugins: [i18n] } })
   }
+
+  it('replaces an untouched entry point ask after it round-trips through the editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    const store = useAgentComposerStore()
+
+    store.setErrorContext(
+      buildEntryPointContext('template_search', {
+        label: 'gguf',
+        problems: [{ message: 'gguf' }],
+      }),
+      'Help me find or build a workflow for this.',
+    )
+    await nextTick()
+    await nextTick()
+    store.setErrorContext(
+      buildEntryPointContext('node_search', {
+        label: 'ipadapter',
+        problems: [{ message: 'ipadapter' }],
+      }),
+      'Find the node pack for this and install it.',
+    )
+    await nextTick()
+
+    expect(store.prompt.text).toBe(
+      ' Find the node pack for this and install it.',
+    )
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'ipadapter Find the node pack for this and install it.',
+    )
+  })
 
   it.for(['closed', 'open'] as const)(
     'an error attachment focuses the %s composer after the chip',
@@ -396,7 +482,7 @@ describe('Composer', () => {
         label: 'SaveImage failed',
         count: 1,
         severity: 'error',
-        problems: [{ category: 'execution_failure', message: 'boom' }]
+        problems: [{ category: 'execution_failure', message: 'boom' }],
       }
       renderComposerWhenPanelOpens()
       await nextTick()
@@ -413,17 +499,66 @@ describe('Composer', () => {
       expect(prompt.text).toBe(' now')
       expect(prompt.references[0]).toMatchObject({
         kind: 'error',
-        textOffset: 0
+        textOffset: 0,
       })
       expect(useAgentComposerStore().pendingCaret).toBeNull()
-    }
+    },
   )
+
+  it('a focus request focuses the already open composer at the end of the draft', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().applyEditorPrompt({ text: 'draft', references: [] })
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+
+    const textbox = screen.getByRole('textbox')
+    expect(textbox).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('draft!')
+  })
+
+  it('a focus request made before the draft is restored lands at the end of the restored draft', async () => {
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    await userEvent.click(screen.getByRole('button', { name: 'Elsewhere' }))
+
+    useAgentComposerStore().focusAtEnd()
+    useAgentComposerStore().applyEditorPrompt({ text: 'hello', references: [] })
+    useAgentPanelStore().open('topbar_button')
+    await nextTick()
+
+    expect(screen.getByRole('textbox')).toHaveFocus()
+    await userEvent.keyboard('!')
+    expect(useAgentComposerStore().prompt.text).toBe('hello!')
+  })
+
+  it('puts the caret at the end of a draft restored into the empty editor', async () => {
+    useAgentPanelStore().open('topbar_button')
+    renderComposerWhenPanelOpens()
+    await nextTick()
+    useAgentComposerStore().focusAtEnd()
+    await nextTick()
+    expect(screen.getByRole('textbox')).toHaveFocus()
+
+    const store = useAgentComposerStore()
+    store.setText('hello')
+    store.resetPromptHistory()
+    await nextTick()
+
+    await userEvent.keyboard('!')
+    expect(store.prompt.text).toBe('hello!')
+  })
 
   it('blocks all node entry points and explains why while workflow references remain available', async () => {
     const reason = 'Please select a workflow first'
     const props = {
       nodeReferenceDisabledReason: reason,
-      getMentionNodes: () => [{ id: '7', title: 'KSampler' }]
+      getMentionNodes: () => [{ id: '7', title: 'KSampler' }],
     }
     const { emitted } = mount(props)
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
@@ -452,7 +587,7 @@ describe('Composer', () => {
       entryPoint: 'add menu',
       open: () =>
         userEvent.click(screen.getByRole('button', { name: 'Add to prompt' })),
-      target: () => screen.getByRole('menuitem', { name: 'Nodes' })
+      target: () => screen.getByRole('menuitem', { name: 'Nodes' }),
     },
     {
       entryPoint: 'mention menu',
@@ -460,8 +595,8 @@ describe('Composer', () => {
         await userEvent.click(screen.getByRole('textbox'))
         await userEvent.paste('@')
       },
-      target: () => screen.getByRole('menuitem', { name: 'Nodes' })
-    }
+      target: () => screen.getByRole('menuitem', { name: 'Nodes' }),
+    },
   ])(
     'shows why nodes are blocked in a tooltip on the $entryPoint',
     async ({ open, target }) => {
@@ -472,24 +607,24 @@ describe('Composer', () => {
       await userEvent.hover(target())
 
       expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
-    }
+    },
   )
 
   it('invalidates an open Nodes submenu when the viewed workflow becomes ineligible', async () => {
     const { rerender, emitted } = mount({
-      getMentionNodes: () => [{ id: '7', title: 'KSampler' }]
+      getMentionNodes: () => [{ id: '7', title: 'KSampler' }],
     })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('@')
     await userEvent.keyboard('{Enter}')
     expect(screen.getByRole('menuitem', { name: 'KSampler' })).toBeVisible()
     await rerender({
-      nodeReferenceDisabledReason: 'Switch to Portrait to add nodes.'
+      nodeReferenceDisabledReason: 'Switch to Portrait to add nodes.',
     })
     expect(screen.queryByRole('menuitem', { name: 'KSampler' })).toBeNull()
     expect(screen.getByRole('menuitem', { name: 'Nodes' })).toHaveAttribute(
       'aria-disabled',
-      'true'
+      'true',
     )
     await userEvent.keyboard('{Enter}')
     expect(emitted().mentionPick).toBeUndefined()
@@ -505,8 +640,8 @@ describe('Composer', () => {
     { tray: 'empty', attachments: [] },
     {
       tray: 'with an asset',
-      attachments: [{ id: 'asset', name: 'cat.png', ref: 'cat.png' }]
-    }
+      attachments: [{ id: 'asset', name: 'cat.png', ref: 'cat.png' }],
+    },
   ])(
     'hides the hint while typing and restores it after clearing (tray=$tray)',
     async ({ attachments }) => {
@@ -521,14 +656,14 @@ describe('Composer', () => {
 
       expect(store.draft).toBe('hello')
       expect(
-        isInaccessible(screen.getByText('Describe what you want to create'))
+        isInaccessible(screen.getByText('Describe what you want to create')),
       ).toBe(true)
 
       await userEvent.keyboard('{Control>}a{/Control}{Backspace}')
       expect(store.draft).toBe('')
       expect(screen.getByText('Describe what you want to create')).toBeVisible()
       expect(store.attachments).toEqual(attachments)
-    }
+    },
   )
 
   it('enters graph selection mode with the keyboard from Add to prompt', async () => {
@@ -542,11 +677,12 @@ describe('Composer', () => {
     expect(getMentionNodes).not.toHaveBeenCalled()
   })
 
-  it('opens the node and workflow reference picker from the @ control', async () => {
+  it('opens the node and workflow reference picker when typing @', async () => {
     mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
     const textbox = screen.getByRole('textbox')
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.click(textbox)
+    await userEvent.keyboard('@')
 
     expect(textbox).toHaveTextContent('@')
     expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
@@ -566,41 +702,50 @@ describe('Composer', () => {
   })
 
   it.for([
-    { preceding: 'a word', text: 'edit this', draft: 'edit this @' },
-    { preceding: 'a space', text: 'edit this ', draft: 'edit this @' }
+    {
+      preceding: 'a word followed by a space',
+      text: 'edit this',
+      typed: ' @',
+      draft: 'edit this @',
+    },
+    {
+      preceding: 'a space',
+      text: 'edit this ',
+      typed: '@',
+      draft: 'edit this @',
+    },
   ])(
-    'inserts a Reference trigger after $preceding',
-    async ({ text, draft }) => {
+    'opens the Reference menu when typing @ after $preceding',
+    async ({ text, typed, draft }) => {
       mount({ getMentionNodes: () => [{ id: '7', title: 'KSampler' }] })
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.paste(text)
 
-      await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+      await userEvent.keyboard(typed)
 
       expect(useAgentComposerStore().draft).toBe(draft)
       expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
-    }
+    },
   )
 
-  it('replaces selected text with a Reference trigger', async () => {
+  it('replaces selected text with a Reference trigger when typing @', async () => {
     mount()
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('edit this')
-    await userEvent.keyboard('{Control>}a{/Control}')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard('{Control>}a{/Control}@')
 
     expect(useAgentComposerStore().draft).toBe('@')
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
-  it('inserts a Reference trigger before an adjacent reference chip', async () => {
+  it('opens the Reference picker when typing @ before an adjacent reference chip', async () => {
     const store = useAgentComposerStore()
     store.replaceDraft({
       text: 'hello world',
       workflowReferences: [
-        { id: 'workflow', name: 'Reference', textOffset: 5 }
+        { id: 'workflow', name: 'Reference', textOffset: 5 },
       ],
-      attachments: []
+      attachments: [],
     })
     mount()
     const textbox = screen.getByRole('textbox')
@@ -613,12 +758,13 @@ describe('Composer', () => {
     document.getSelection()?.addRange(caret)
     document.dispatchEvent(new Event('selectionchange'))
 
-    await userEvent.click(screen.getByRole('button', { name: 'Reference' }))
+    await userEvent.keyboard(' @')
 
     expect(store.draft).toBe('hello @ world')
     expect(store.workflowReferences).toEqual([
-      { id: 'workflow', name: 'Reference', textOffset: 7 }
+      { id: 'workflow', name: 'Reference', textOffset: 7 },
     ])
+    expect(screen.getByRole('menuitem', { name: 'Nodes' })).toBeVisible()
   })
 
   it('retains the draft on Enter while a workflow selection is saving', async () => {
@@ -662,7 +808,7 @@ describe('Composer', () => {
 
     await userEvent.hover(send)
     expect(await screen.findByTestId('tooltip-content')).toHaveTextContent(
-      'Send'
+      'Send',
     )
   })
 
@@ -704,7 +850,7 @@ describe('Composer', () => {
     // Unescaped syntax characters (@, |, {) in a locale message compile to an
     // error and silently fall back to the raw string.
     expect(vi.mocked(console.error).mock.calls.flat().join(' ')).not.toContain(
-      'Message compilation error'
+      'Message compilation error',
     )
   })
 
@@ -744,6 +890,40 @@ describe('Composer', () => {
     expect(emitted().stop).toBeUndefined()
   })
 
+  it('keeps the same Stop control as a draft is typed during a turn', async () => {
+    const { emitted } = mount({ streaming: true })
+    const stop = screen.getByRole('button', { name: 'Stop' })
+    await userEvent.type(screen.getByRole('textbox'), 'stop')
+
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBe(stop)
+    await userEvent.click(stop)
+
+    expect(emitted().stop).toEqual([['button']])
+    expect(emitted().send).toBeUndefined()
+    expect(screen.getByRole('textbox')).toHaveTextContent('stop')
+    expect(screen.getByRole('textbox')).toHaveFocus()
+  })
+
+  it('still queues a typed draft on Enter while running, even when it reads "stop"', async () => {
+    const { emitted } = mount({ streaming: true })
+    await userEvent.type(screen.getByRole('textbox'), 'stop{Enter}')
+
+    expect(emitted().send).toEqual([['stop', []]])
+    expect(emitted().stop).toBeUndefined()
+  })
+
+  it('shows a single Stop while running with an empty draft and no Stop when idle', async () => {
+    const { rerender } = mount({ streaming: true })
+    expect(screen.getAllByRole('button', { name: 'Stop' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+
+    await rerender({ streaming: false })
+    await userEvent.type(screen.getByRole('textbox'), 'next')
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled()
+  })
+
   it('keeps Stop available while a workflow reference is saving', async () => {
     const { emitted } = mount({ streaming: true, workflowSelecting: true })
     const stop = screen.getByRole('button', { name: 'Stop' })
@@ -767,20 +947,17 @@ describe('Composer', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Stop Esc')
   })
 
-  it('emits stop on Escape while running and ignores Enter', async () => {
+  it('emits stop on Escape while running and ignores empty Enter', async () => {
     const { emitted } = mount({ submitting: true })
     const box = screen.getByRole('textbox')
-    await userEvent.type(box, 'hello{Enter}')
+    await userEvent.type(box, '{Enter}')
     expect(emitted().stop).toBeUndefined()
     expect(emitted().send).toBeUndefined()
 
-    // An auto-repeated Escape is still contained by the registered override
-    // (which keybindHandler would otherwise let dispatch ExitSubgraph), but
-    // it doesn't itself trigger a stop.
     const repeatedEscapeEvent = new KeyboardEvent('keydown', {
       key: 'Escape',
       repeat: true,
-      cancelable: true
+      cancelable: true,
     })
     expect(consultEscapeOverride(repeatedEscapeEvent)).toBe(true)
     expect(repeatedEscapeEvent.defaultPrevented).toBe(true)
@@ -802,7 +979,7 @@ describe('Composer', () => {
 
       await userEvent.type(box, '{Escape}')
       expect(emitted().stop).toHaveLength(1)
-    }
+    },
   )
 
   it('ignores a modified Escape dispatched through the registered override', () => {
@@ -810,28 +987,28 @@ describe('Composer', () => {
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
       shiftKey: true,
-      cancelable: true
+      cancelable: true,
     })
     expect(consultEscapeOverride(event)).toBe(false)
     expect(event.defaultPrevented).toBe(false)
   })
 
-  it('stops the run on Escape after submitting by clicking Send with the mouse', async () => {
-    // A plain click moves focus onto the Send button (Chrome's behavior), so
-    // the event never reaches the editor-scoped keydown handler. This is
-    // exactly the case the registered Escape override exists for, so it's
-    // consulted directly rather than dispatched through the DOM - the same
-    // way `keybindHandler` consults it in the real app.
+  it('keeps focus in the composer after clicking Send and stops on Escape', async () => {
     useAgentComposerStore().setText('run this')
     const { rerender, emitted } = mount()
 
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toHaveLength(1)
 
+    useAgentComposerStore().setText('')
     await rerender({ streaming: true })
+    expect(
+      screen.queryByRole('button', { name: 'Send' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox')).toHaveFocus()
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
-      cancelable: true
+      cancelable: true,
     })
     expect(consultEscapeOverride(event)).toBe(true)
     expect(emitted().stop).toHaveLength(1)
@@ -847,7 +1024,7 @@ describe('Composer', () => {
 
     const sendButton = screen.getByRole('button', { name: 'Send' })
     sendButton.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true })
+      new MouseEvent('click', { bubbles: true, cancelable: true }),
     )
     await nextTick()
     expect(emitted().send).toHaveLength(1)
@@ -857,7 +1034,7 @@ describe('Composer', () => {
     await rerender({ streaming: true })
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
-      cancelable: true
+      cancelable: true,
     })
     expect(consultEscapeOverride(event)).toBe(true)
     expect(emitted().stop).toHaveLength(1)
@@ -870,12 +1047,12 @@ describe('Composer', () => {
       const { emitted } = mount({ openingChat: true, streaming })
       const event = new KeyboardEvent('keydown', {
         key: 'Escape',
-        cancelable: true
+        cancelable: true,
       })
 
       expect(consultEscapeOverride(event)).toBe(false)
       const action = screen.getByRole('button', {
-        name: streaming ? 'Stop' : 'Send'
+        name: streaming ? 'Stop' : 'Send',
       })
       expect(action).toBeDisabled()
       await userEvent.click(action)
@@ -885,7 +1062,7 @@ describe('Composer', () => {
       expect(emitted().send).toBeUndefined()
       expect(emitted().stop).toBeUndefined()
       expect(useAgentComposerStore().draft).toBe('Keep this draft')
-    }
+    },
   )
 
   it('does not stop the run on Escape once focus has left the composer entirely', async () => {
@@ -894,22 +1071,22 @@ describe('Composer', () => {
       setup: () => () =>
         h('div', [
           h(Composer, { hasWorkflowTarget: true, streaming: true, onStop }),
-          h('button', { type: 'button' }, 'Elsewhere on the page')
-        ])
+          h('button', { type: 'button' }, 'Elsewhere on the page'),
+        ]),
     })
     render(Host, {
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
     const box = screen.getByRole('textbox')
     await userEvent.click(box)
     await userEvent.click(
-      screen.getByRole('button', { name: 'Elsewhere on the page' })
+      screen.getByRole('button', { name: 'Elsewhere on the page' }),
     )
     const event = new KeyboardEvent('keydown', {
       key: 'Escape',
-      cancelable: true
+      cancelable: true,
     })
     expect(consultEscapeOverride(event)).toBe(false)
     expect(onStop).not.toHaveBeenCalled()
@@ -923,7 +1100,7 @@ describe('Composer', () => {
 
     const { emitted } = mount({ streaming: true })
     const box = screen.getByRole('textbox')
-    await userEvent.type(box, 'hello{Enter}')
+    await userEvent.type(box, '{Enter}')
     expect(emitted().send).toBeUndefined()
     expect(emitted().stop).toBeUndefined()
     await userEvent.type(box, '{Escape}')
@@ -939,8 +1116,8 @@ describe('Composer', () => {
         key: 'Escape',
         isComposing: true,
         bubbles: true,
-        cancelable: true
-      })
+        cancelable: true,
+      }),
     )
     expect(notCanceled).toBe(true)
     expect(emitted().stop).toBeUndefined()
@@ -957,8 +1134,8 @@ describe('Composer', () => {
         key: 'Enter',
         bubbles: true,
         cancelable: true,
-        ...init
-      })
+        ...init,
+      }),
     )
     return { pageKeydown, notCanceled }
   }
@@ -969,13 +1146,13 @@ describe('Composer', () => {
     {
       chord: 'Ctrl+Shift+Enter',
       init: { ctrlKey: true, shiftKey: true },
-      props: {}
+      props: {},
     },
     {
       chord: 'Ctrl+Enter while a chat is opening',
       init: { ctrlKey: true },
-      props: { openingChat: true }
-    }
+      props: { openingChat: true },
+    },
   ])('keeps $chord away from page keybindings', ({ init, props }) => {
     mount(props)
     const { pageKeydown } = dispatchComposerEnter(init)
@@ -986,7 +1163,7 @@ describe('Composer', () => {
     mount()
     const { pageKeydown, notCanceled } = dispatchComposerEnter({
       ctrlKey: true,
-      isComposing: true
+      isComposing: true,
     })
     expect(pageKeydown).not.toHaveBeenCalled()
     expect(notCanceled).toBe(true)
@@ -995,7 +1172,7 @@ describe('Composer', () => {
   it('lets Escape close the mention list before it stops a run', async () => {
     const { emitted } = mount({
       streaming: true,
-      getMentionNodes: () => [{ id: '2', title: 'KSampler' }]
+      getMentionNodes: () => [{ id: '2', title: 'KSampler' }],
     })
     const box = screen.getByRole('textbox')
     await userEvent.type(box, '@')
@@ -1016,21 +1193,21 @@ describe('Composer', () => {
           ref: composer,
           hasWorkflowTarget: true,
           streaming: true,
-          onStop
-        })
+          onStop,
+        }),
     })
     render(Host, { global: { plugins: [i18n] } })
     composer.value?.addAttachment({
       id: 'attachment-1',
       name: 'cat.png',
       ref: 'uploaded_cat.png',
-      previewUrl: 'https://example.com/cat.png'
+      previewUrl: 'https://example.com/cat.png',
     })
     await nextTick()
     return {
       user: userEvent.setup({ advanceTimers: vi.advanceTimersByTimeAsync }),
       trigger: screen.getByRole('button', { name: 'Preview cat.png' }),
-      previewed: () => screen.queryByRole('dialog', { name: 'cat.png' })
+      previewed: () => screen.queryByRole('dialog', { name: 'cat.png' }),
     }
   }
 
@@ -1104,14 +1281,14 @@ describe('Composer', () => {
             hasWorkflowTarget: true,
             streaming: streaming.value,
             getMentionNodes: () => mentionNodes,
-            onStop
-          })
-        ])
+            onStop,
+          }),
+        ]),
     })
     render(Host, {
       global: {
-        plugins: [i18n]
-      }
+        plugins: [i18n],
+      },
     })
     const box = screen.getByRole('textbox')
 
@@ -1138,7 +1315,7 @@ describe('Composer', () => {
       localStorage.clear()
       vi.mocked(api.fetchApi).mockReset()
       vi.mocked(api.fetchApi).mockImplementation(async () =>
-        jsonResponse(404, { error: 'not found' })
+        jsonResponse(404, { error: 'not found' }),
       )
     })
 
@@ -1148,22 +1325,22 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
 
       expect(
-        await screen.findByText('Choose when the agent needs your consent')
+        await screen.findByText('Choose when the agent needs your consent'),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('menuitemradio', {
-          name: /Ask before a workflow runs/
-        })
+          name: /Ask before a workflow runs/,
+        }),
       ).toBeChecked()
       expect(screen.getAllByRole('menuitemradio')).toHaveLength(2)
       expect(
-        screen.queryByRole('menuitemradio', { name: /Auto-run with limits/ })
+        screen.queryByRole('menuitemradio', { name: /Auto-run with limits/ }),
       ).not.toBeInTheDocument()
 
       const menu = screen.getByRole('menu')
       expect(within(menu).queryAllByRole('button')).toHaveLength(0)
       expect(menu).toHaveAccessibleDescription(
-        'Choose when the agent needs your consent'
+        'Choose when the agent needs your consent',
       )
       expect(menu).not.toContainElement(screen.getByRole('status'))
     })
@@ -1176,24 +1353,24 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       )
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
       await nextTick()
 
       expect(
-        screen.queryByText('Choose when the agent needs your consent')
+        screen.queryByText('Choose when the agent needs your consent'),
       ).toBeNull()
       expect(
-        await screen.findByRole('button', { name: 'Auto' })
+        await screen.findByRole('button', { name: 'Auto' }),
       ).toBeInTheDocument()
       expect(store.creditLimit).toBeNull()
       expect(
-        telemetry.trackAgentRunModeChanged
+        telemetry.trackAgentRunModeChanged,
       ).toHaveBeenCalledExactlyOnceWith({
         from: 'ask_approval',
-        to: 'auto'
+        to: 'auto',
       })
     })
 
@@ -1203,17 +1380,17 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Ask before a workflow runs/
-        })
+          name: /Ask before a workflow runs/,
+        }),
       )
 
       expect(
-        screen.queryByText('Choose when the agent needs your consent')
+        screen.queryByText('Choose when the agent needs your consent'),
       ).toBeNull()
       expect(
         vi
           .mocked(api.fetchApi)
-          .mock.calls.filter(([, init]) => init?.method === 'PUT')
+          .mock.calls.filter(([, init]) => init?.method === 'PUT'),
       ).toHaveLength(1)
       expect(useAgentRunModeStore().mode).toBe('ask_approval')
     })
@@ -1226,27 +1403,27 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       )
 
       expect(
-        await screen.findByText('Choose when the agent needs your consent')
+        await screen.findByText('Choose when the agent needs your consent'),
       ).toBeInTheDocument()
       expect(useAgentRunModeStore().mode).toBe('ask_approval')
       await vi.waitFor(() =>
         expect(
           screen.getByRole('menuitemradio', {
-            name: /Ask before a workflow runs/
-          })
-        ).toBeChecked()
+            name: /Ask before a workflow runs/,
+          }),
+        ).toBeChecked(),
       )
       expect(screen.getByRole('status')).toBeEmptyDOMElement()
       expect(useToast().toasts).toContainEqual(
         expect.objectContaining({
           kind: 'error',
-          title: i18n.global.t('agent.runModeSaveFailed')
-        })
+          title: i18n.global.t('agent.runModeSaveFailed'),
+        }),
       )
       expect(telemetry.trackAgentRunModeChanged).not.toHaveBeenCalled()
     })
@@ -1256,7 +1433,7 @@ describe('Composer', () => {
       vi.mocked(api.fetchApi).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolvePut = resolve
-        })
+        }),
       )
       mount()
       const store = useAgentRunModeStore()
@@ -1264,15 +1441,15 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       )
 
       const ask = screen.getByRole('menuitemradio', {
-        name: /Ask before a workflow runs/
+        name: /Ask before a workflow runs/,
       })
       const auto = screen.getByRole('menuitemradio', {
-        name: /Auto-run without approval/
+        name: /Auto-run without approval/,
       })
       expect(screen.getByRole('status')).toHaveTextContent('Saving')
       expect(ask).toHaveAttribute('aria-disabled', 'true')
@@ -1287,20 +1464,20 @@ describe('Composer', () => {
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
       expect(api.fetchApi).toHaveBeenCalledTimes(1)
       expect(
-        screen.queryByText('Choose when the agent needs your consent')
+        screen.queryByText('Choose when the agent needs your consent'),
       ).toBeNull()
     })
 
     it('takes a retry after a failed save', async () => {
       vi.mocked(api.fetchApi).mockResolvedValueOnce(
-        jsonResponse(500, { error: 'failed' })
+        jsonResponse(500, { error: 'failed' }),
       )
       mount()
       const store = useAgentRunModeStore()
 
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       const auto = await screen.findByRole('menuitemradio', {
-        name: /Auto-run without approval/
+        name: /Auto-run without approval/,
       })
       await userEvent.click(auto)
       await vi.waitFor(() => expect(auto).not.toHaveAttribute('aria-disabled'))
@@ -1318,7 +1495,7 @@ describe('Composer', () => {
       await screen.findByRole('menu')
       screen
         .getByRole('menuitemradio', {
-          name: /Auto-run without approval/
+          name: /Auto-run without approval/,
         })
         .focus()
       await userEvent.keyboard('{Enter}')
@@ -1334,11 +1511,11 @@ describe('Composer', () => {
       vi.mocked(api.fetchApi).mockImplementation(async (_route, init) =>
         init?.method === 'PUT'
           ? jsonResponse(200, { mode: 'auto', credit_limit: null })
-          : pendingGet
+          : pendingGet,
       )
       localStorage.setItem(
         'Comfy.Agent.RunModePreference',
-        JSON.stringify({ mode: 'auto', credit_limit: null })
+        JSON.stringify({ mode: 'auto', credit_limit: null }),
       )
       mount()
       const store = useAgentRunModeStore()
@@ -1347,11 +1524,11 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Auto' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       )
       resolveGet(
-        jsonResponse(200, { mode: 'ask_approval', credit_limit: null })
+        jsonResponse(200, { mode: 'ask_approval', credit_limit: null }),
       )
       await load
 
@@ -1366,28 +1543,28 @@ describe('Composer', () => {
 
       expect(screen.getByRole('button', { name: 'Auto' })).toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Auto (limited)' })
+        screen.queryByRole('button', { name: 'Auto (limited)' }),
       ).not.toBeInTheDocument()
     })
 
     it.for([
       ['ask_approval', 'Ask', 'Ask for permission'],
       ['auto', 'Auto', 'Run workflow without permission'],
-      ['auto_limited', 'Auto (limited)', 'Ask when credit limit is reached']
+      ['auto_limited', 'Auto (limited)', 'Ask when credit limit is reached'],
     ] as const)(
       'shows the %s mode tooltip copy',
       async ([mode, triggerName, tooltipCopy]) => {
         await useAgentRunModeStore().save(
           mode,
-          mode === 'auto_limited' ? 450 : null
+          mode === 'auto_limited' ? 450 : null,
         )
         mount()
 
         await userEvent.hover(screen.getByRole('button', { name: triggerName }))
         expect(await screen.findByRole('tooltip')).toHaveTextContent(
-          tooltipCopy
+          tooltipCopy,
         )
-      }
+      },
     )
 
     it('leaves a menu reopened during the write open once it settles', async () => {
@@ -1395,7 +1572,7 @@ describe('Composer', () => {
       vi.mocked(api.fetchApi).mockReturnValueOnce(
         new Promise<Response>((resolve) => {
           resolvePut = resolve
-        })
+        }),
       )
       mount()
       const store = useAgentRunModeStore()
@@ -1403,19 +1580,19 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       )
       await userEvent.keyboard('{Escape}')
       await waitFor(() =>
         expect(
-          screen.queryByText('Choose when the agent needs your consent')
-        ).toBeNull()
+          screen.queryByText('Choose when the agent needs your consent'),
+        ).toBeNull(),
       )
 
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       expect(
-        await screen.findByText('Choose when the agent needs your consent')
+        await screen.findByText('Choose when the agent needs your consent'),
       ).toBeInTheDocument()
 
       resolvePut(jsonResponse(200, { mode: 'auto', credit_limit: null }))
@@ -1423,7 +1600,7 @@ describe('Composer', () => {
       await nextTick()
 
       expect(
-        screen.getByText('Choose when the agent needs your consent')
+        screen.getByText('Choose when the agent needs your consent'),
       ).toBeInTheDocument()
     })
 
@@ -1434,16 +1611,16 @@ describe('Composer', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
       await userEvent.click(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       )
       await vi.waitFor(() => expect(store.mode).toBe('auto'))
 
       await userEvent.click(await screen.findByRole('button', { name: 'Auto' }))
       expect(
         await screen.findByRole('menuitemradio', {
-          name: /Auto-run without approval/
-        })
+          name: /Auto-run without approval/,
+        }),
       ).toBeChecked()
     })
   })
@@ -1452,7 +1629,7 @@ describe('Composer', () => {
     const NODES = [
       { id: '5', title: 'KSampler' },
       { id: '7', title: 'KSampler' },
-      { id: '9', title: 'VAE Decode' }
+      { id: '9', title: 'VAE Decode' },
     ]
 
     async function openReferenceRoot(text = '@') {
@@ -1463,11 +1640,11 @@ describe('Composer', () => {
 
     async function openReferenceSection(
       section: 'Nodes' | 'Workflows',
-      text = '@'
+      text = '@',
     ) {
       const menu = await openReferenceRoot()
       await userEvent.click(
-        within(menu).getByRole('menuitem', { name: section })
+        within(menu).getByRole('menuitem', { name: section }),
       )
       if (text !== '@') await userEvent.paste(text.slice(1))
       return screen.getByRole('menu', { name: 'Add to prompt' })
@@ -1477,7 +1654,7 @@ describe('Composer', () => {
       mount({
         getMentionNodes: () => NODES,
         availableWorkflows: [{ id: 'wf-water', name: 'Water world' }],
-        canOpenAssets: true
+        canOpenAssets: true,
       })
 
       const menu = await openReferenceRoot()
@@ -1486,7 +1663,7 @@ describe('Composer', () => {
       expect(
         within(menu)
           .getAllByRole('menuitem')
-          .map((item) => item.textContent.trim())
+          .map((item) => item.textContent.trim()),
       ).toEqual(['Nodes', 'Workflows'])
       expect(within(menu).queryByText('KSampler')).toBeNull()
       expect(within(menu).queryByText('Water world')).toBeNull()
@@ -1497,7 +1674,7 @@ describe('Composer', () => {
       const mentionNodes = [
         { id: '3', title: 'VAE Decode' },
         { id: '1', title: 'Alpha' },
-        { id: '2', title: 'KSampler' }
+        { id: '2', title: 'KSampler' },
       ]
       mount({ getMentionNodes: () => mentionNodes })
 
@@ -1506,12 +1683,12 @@ describe('Composer', () => {
       expect(
         within(menu)
           .getAllByRole('menuitem')
-          .map((item) => item.textContent.trim())
+          .map((item) => item.textContent.trim()),
       ).toEqual(['Back', 'Alpha', 'KSampler', 'VAE Decode'])
       expect(mentionNodes.map(({ title }) => title)).toEqual([
         'VAE Decode',
         'Alpha',
-        'KSampler'
+        'KSampler',
       ])
     })
 
@@ -1557,19 +1734,19 @@ describe('Composer', () => {
       {
         event: 'adding a node',
         act: (graph) => graph.value.add(new LGraphNode('Alpha')),
-        labels: ['Back', 'Alpha', 'KSampler']
+        labels: ['Back', 'Alpha', 'KSampler'],
       },
       {
         event: 'renaming a node',
         act: (_graph, node) => {
           node.title = 'Alpha'
         },
-        labels: ['Back', 'Alpha']
+        labels: ['Back', 'Alpha'],
       },
       {
         event: 'removing a node',
         act: (graph, node) => graph.value.remove(node),
-        labels: ['Back']
+        labels: ['Back'],
       },
       {
         event: 'replacing the viewed graph',
@@ -1578,8 +1755,8 @@ describe('Composer', () => {
           replacement.add(new LGraphNode('VAE Decode'))
           graph.value = replacement
         },
-        labels: ['Back', 'VAE Decode']
-      }
+        labels: ['Back', 'VAE Decode'],
+      },
     ])(
       'updates the open Nodes submenu after $event without typing',
       async ({ act, labels }) => {
@@ -1590,8 +1767,8 @@ describe('Composer', () => {
           getMentionNodes: () =>
             graph.value.nodes.map((item) => ({
               id: String(item.id),
-              title: item.title
-            }))
+              title: item.title,
+            })),
         })
         await openReferenceSection('Nodes')
         expect(screen.getByRole('menuitem', { name: 'KSampler' })).toBeVisible()
@@ -1602,13 +1779,13 @@ describe('Composer', () => {
           expect(
             within(screen.getByRole('menu', { name: 'Add to prompt' }))
               .getAllByRole('menuitem')
-              .map((item) => item.textContent.trim())
-          ).toEqual(labels)
+              .map((item) => item.textContent.trim()),
+          ).toEqual(labels),
         )
         expect(useAgentComposerStore().draft).toBe('@')
         expect(emitted().mentionPick).toBeUndefined()
         expect(emitted().send).toBeUndefined()
-      }
+      },
     )
 
     it('emphasizes the active node on the canvas for pointer and keyboard browsing', async () => {
@@ -1626,12 +1803,12 @@ describe('Composer', () => {
       expect(emphasized()).toEqual([NODES[1]])
 
       await userEvent.hover(
-        within(menu).getByRole('menuitem', { name: 'Back' })
+        within(menu).getByRole('menuitem', { name: 'Back' }),
       )
       expect(emphasized()).toEqual([])
 
       await userEvent.hover(
-        within(menu).getByRole('menuitem', { name: 'VAE Decode' })
+        within(menu).getByRole('menuitem', { name: 'VAE Decode' }),
       )
       expect(emphasized()).toEqual([NODES[2]])
 
@@ -1655,7 +1832,7 @@ describe('Composer', () => {
     it('hides nodes already in the basket', async () => {
       mount({
         getMentionNodes: () => NODES,
-        selectionTags: [NODES[0]]
+        selectionTags: [NODES[0]],
       })
 
       const menu = await openReferenceSection('Nodes')
@@ -1674,16 +1851,16 @@ describe('Composer', () => {
       store.setNodes([NODES[0]])
       mount({
         getMentionNodes: () => [...NODES, twin],
-        selectionTags: [NODES[0]]
+        selectionTags: [NODES[0]],
       })
 
       await openReferenceSection('Nodes')
 
       expect(screen.getByTestId('node-reference-chip')).toHaveTextContent(
-        'KSampler #5'
+        'KSampler #5',
       )
       expect(
-        screen.queryByTestId('composer-node-section')
+        screen.queryByTestId('composer-node-section'),
       ).not.toBeInTheDocument()
     })
 
@@ -1693,7 +1870,7 @@ describe('Composer', () => {
       const menu = await openReferenceSection('Nodes', '@vae de')
       expect(within(menu).getAllByRole('menuitem')).toHaveLength(2)
       expect(
-        within(menu).getByRole('menuitem', { name: 'VAE Decode' })
+        within(menu).getByRole('menuitem', { name: 'VAE Decode' }),
       ).toHaveAttribute('data-active', 'true')
 
       await userEvent.keyboard('{Enter}')
@@ -1705,7 +1882,7 @@ describe('Composer', () => {
     it('navigates categories and submenu items with the keyboard', async () => {
       const workflow = { id: 'wf-water', name: 'Water world' }
       const { emitted, selectWorkflowReference } = mount({
-        availableWorkflows: [workflow]
+        availableWorkflows: [workflow],
       })
 
       const root = await openReferenceRoot()
@@ -1717,7 +1894,7 @@ describe('Composer', () => {
 
       const submenu = screen.getByRole('menu', { name: 'Add to prompt' })
       expect(
-        within(submenu).getByRole('menuitem', { name: 'Back' })
+        within(submenu).getByRole('menuitem', { name: 'Back' }),
       ).toHaveAttribute('data-active', 'true')
       await userEvent.keyboard('{ArrowDown}{Tab}')
 
@@ -1730,14 +1907,14 @@ describe('Composer', () => {
       const { selectWorkflowReference } = mount({
         availableWorkflows: [
           { id: 'wf-edit', name: 'Editable workflow' },
-          workflow
+          workflow,
         ],
-        editableWorkflowId: 'wf-edit'
+        editableWorkflowId: 'wf-edit',
       })
 
       const menu = await openReferenceSection('Workflows', '@water')
       await userEvent.click(
-        within(menu).getByRole('menuitem', { name: 'Water world' })
+        within(menu).getByRole('menuitem', { name: 'Water world' }),
       )
 
       expect(selectWorkflowReference).toHaveBeenCalledWith(workflow)
@@ -1755,7 +1932,7 @@ describe('Composer', () => {
     it('reopens at the root after closing a filtered workflow submenu', async () => {
       const { emitted } = mount({
         getMentionNodes: () => NODES,
-        availableWorkflows: [{ id: 'wf-water', name: 'Water world' }]
+        availableWorkflows: [{ id: 'wf-water', name: 'Water world' }],
       })
       await openReferenceSection('Workflows', '@water')
       await userEvent.keyboard('{Escape}')
@@ -1773,18 +1950,18 @@ describe('Composer', () => {
       const selectWorkflowReference = vi
         .fn(async (): Promise<WorkflowReferenceMetadata | undefined> => ({
           id: 'saved-scratch',
-          name: 'Scratch'
+          name: 'Scratch',
         }))
         .mockResolvedValueOnce(undefined)
       mount({
         availableWorkflows: [{ tabPath: 'scratch.json', name: 'Scratch' }],
-        selectWorkflowReference
+        selectWorkflowReference,
       })
       await openReferenceSection('Workflows', '@scratch')
       await userEvent.keyboard('{Enter}')
       expect(useAgentComposerStore().draft).toBe('@scratch')
       expect(
-        screen.getByRole('menuitem', { name: /^Scratch\s*Unsaved$/ })
+        screen.getByRole('menuitem', { name: /^Scratch\s*Unsaved$/ }),
       ).toBeVisible()
 
       await userEvent.keyboard('{Enter}')
@@ -1803,28 +1980,28 @@ describe('Composer', () => {
         await userEvent.pointer({
           keys: '[MouseLeft]',
           target: textbox,
-          offset: 'Before @'.length
+          offset: 'Before @'.length,
         })
         await userEvent.click(
-          screen.getByRole('menuitem', { name: 'Workflows' })
+          screen.getByRole('menuitem', { name: 'Workflows' }),
         )
         await userEvent.keyboard('{ArrowDown}{Enter}')
         expect(useAgentComposerStore().draft).toBe(
-          `Before  ${suffix.trimStart()}`
+          `Before  ${suffix.trimStart()}`,
         )
         await userEvent.paste('next ')
         expect(useAgentComposerStore().draft).toBe(
-          `Before  next ${suffix.trimStart()}`
+          `Before  next ${suffix.trimStart()}`,
         )
         expect(textbox).toHaveTextContent(
-          `Before Water world next ${suffix.trimStart()}`.trim()
+          `Before Water world next ${suffix.trimStart()}`.trim(),
         )
-      }
+      },
     )
 
     it('removes the chosen mention while retaining the text on both sides', async () => {
       const { selectWorkflowReference } = mount({
-        availableWorkflows: [{ id: 'wf-water', name: 'Water world' }]
+        availableWorkflows: [{ id: 'wf-water', name: 'Water world' }],
       })
       const textbox = screen.getByRole('textbox')
       await userEvent.click(textbox)
@@ -1832,14 +2009,14 @@ describe('Composer', () => {
       await userEvent.pointer({
         keys: '[MouseLeft]',
         target: textbox,
-        offset: 'Compare @'.length
+        offset: 'Compare @'.length,
       })
       await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
       await userEvent.keyboard('{ArrowDown}{Enter}')
 
       expect(selectWorkflowReference).toHaveBeenCalledWith({
         id: 'wf-water',
-        name: 'Water world'
+        name: 'Water world',
       })
       expect(useAgentComposerStore().draft).toBe('Compare  with target')
       expect(textbox).toHaveTextContent('Compare Water world with target')
@@ -1851,22 +2028,22 @@ describe('Composer', () => {
       const menu = await openReferenceSection('Nodes')
 
       await userEvent.click(
-        within(menu).getByRole('menuitem', { name: 'Back' })
+        within(menu).getByRole('menuitem', { name: 'Back' }),
       )
 
       const root = screen.getByRole('menu', { name: 'Add to prompt' })
       expect(within(root).getByText('Reference')).toBeVisible()
       expect(
-        within(root).getByRole('menuitem', { name: 'Nodes' })
+        within(root).getByRole('menuitem', { name: 'Nodes' }),
       ).toBeVisible()
       expect(
-        within(root).getByRole('menuitem', { name: 'Workflows' })
+        within(root).getByRole('menuitem', { name: 'Workflows' }),
       ).toBeVisible()
     })
 
     it('includes selected workflow references in the send snapshot', async () => {
       const references = [
-        { id: 'wf-water', name: 'Water world', textOffset: 0 }
+        { id: 'wf-water', name: 'Water world', textOffset: 0 },
       ]
       useAgentComposerStore().setText('use this workflow')
       const { emitted } = mount({ workflowReferences: references })
@@ -1881,8 +2058,8 @@ describe('Composer', () => {
       const { emitted } = mount({
         workflowReferences: [
           { id: 'a', name: 'A', textOffset: 7 },
-          { id: 'b', name: 'B', textOffset: 13 }
-        ]
+          { id: 'b', name: 'B', textOffset: 13 },
+        ],
       })
 
       await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -1892,8 +2069,8 @@ describe('Composer', () => {
         [],
         [
           { id: 'a', name: 'A', textOffset: 5 },
-          { id: 'b', name: 'B', textOffset: 11 }
-        ]
+          { id: 'b', name: 'B', textOffset: 11 },
+        ],
       ])
     })
 
@@ -2021,51 +2198,51 @@ describe('Composer', () => {
       availableWorkflows: [
         { id: 'wf-edit', name: 'Editable workflow' },
         { id: 'wf-selected', name: 'Already selected' },
-        { id: 'wf-eligible', name: 'Water world' }
+        { id: 'wf-eligible', name: 'Water world' },
       ],
       workflowReferences: [
-        { id: 'wf-selected', name: 'Already selected', textOffset: 0 }
+        { id: 'wf-selected', name: 'Already selected', textOffset: 0 },
       ],
-      editableWorkflowId: 'wf-edit'
+      editableWorkflowId: 'wf-edit',
     })
 
     await openAddMenu()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Editable workflow' })
+      screen.queryByRole('menuitem', { name: 'Editable workflow' }),
     ).toBeNull()
     expect(
-      screen.queryByRole('menuitem', { name: 'Already selected' })
+      screen.queryByRole('menuitem', { name: 'Already selected' }),
     ).toBeNull()
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Water world' })
+      await screen.findByRole('menuitem', { name: 'Water world' }),
     )
 
     expect(selectWorkflowReference.mock.calls).toEqual([
-      [{ id: 'wf-eligible', name: 'Water world' }]
+      [{ id: 'wf-eligible', name: 'Water world' }],
     ])
   })
 
   it('preserves typing done while a reference selection is saving', async () => {
     let resolve: (
-      saved: WorkflowReferenceMetadata | undefined
+      saved: WorkflowReferenceMetadata | undefined,
     ) => void = () => {}
     const promise = new Promise<WorkflowReferenceMetadata | undefined>(
       (done) => {
         resolve = done
-      }
+      },
     )
     mount({
       availableWorkflows: [{ tabPath: 'scratch.json', name: 'Scratch' }],
-      selectWorkflowReference: () => promise
+      selectWorkflowReference: () => promise,
     })
     const textbox = screen.getByRole('textbox')
     await userEvent.click(textbox)
     await userEvent.paste('Compare @')
     await userEvent.click(screen.getByRole('menuitem', { name: 'Workflows' }))
     await userEvent.click(
-      screen.getByRole('menuitem', { name: /^Scratch\s*Unsaved$/ })
+      screen.getByRole('menuitem', { name: /^Scratch\s*Unsaved$/ }),
     )
     await userEvent.paste(' more detail')
     resolve({ id: 'saved-scratch', name: 'Scratch' })
@@ -2084,9 +2261,9 @@ describe('Composer', () => {
       store.setNodes([{ id: '5', title: 'KSampler' }])
       const { emitted } = mount({
         workflowReferences: [
-          { id: 'wf-1', name: 'Water world', textOffset: 0 }
+          { id: 'wf-1', name: 'Water world', textOffset: 0 },
         ],
-        selectionTags: [{ id: '5', title: 'KSampler' }]
+        selectionTags: [{ id: '5', title: 'KSampler' }],
       })
       const chip = screen.getByRole('button', { name: 'Open Water world' })
       if (interaction === 'pointer') await userEvent.click(chip)
@@ -2101,32 +2278,32 @@ describe('Composer', () => {
       expect(store.draft).toBe('Keep this prompt ')
       expect(store.nodes).toEqual([{ id: '5', title: 'KSampler' }])
       expect(screen.getByTestId('node-reference-chip')).toHaveTextContent(
-        'KSampler #5'
+        'KSampler #5',
       )
-    }
+    },
   )
 
   it('preserves unavailable references while editing and permits their removal', async () => {
     useAgentComposerStore().setText('Keep this prompt')
     const { emitted } = mount({
       workflowReferences: [
-        { id: 'missing', name: 'Missing', textOffset: 16, unavailable: true }
-      ]
+        { id: 'missing', name: 'Missing', textOffset: 16, unavailable: true },
+      ],
     })
     const chip = screen.getByRole('button', { name: 'Missing (unavailable)' })
     expect(chip).toHaveAttribute('aria-disabled', 'true')
     expect(chip).toHaveAttribute(
       'aria-description',
-      i18n.global.t('agent.workflowReferenceUnavailableReason')
+      i18n.global.t('agent.workflowReferenceUnavailableReason'),
     )
     await userEvent.click(chip)
     await userEvent.keyboard('{Enter} ')
     expect(emitted().openReferenceWorkflow).toBeUndefined()
     expect(useAgentComposerStore().workflowReferences).toEqual([
-      { id: 'missing', name: 'Missing', textOffset: 16, unavailable: true }
+      { id: 'missing', name: 'Missing', textOffset: 16, unavailable: true },
     ])
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove Missing reference' })
+      screen.getByRole('button', { name: 'Remove Missing reference' }),
     )
     expect(useAgentComposerStore().workflowReferences).toEqual([])
     expect(useAgentComposerStore().draft).toBe('Keep this prompt')
@@ -2139,11 +2316,11 @@ describe('Composer', () => {
       const { emitted } = mount({
         workflowReferences: [
           { id: 'wf-1', name: 'Water world', textOffset: 0 },
-          { id: 'wf-2', name: 'Portrait lighting', textOffset: 0 }
-        ]
+          { id: 'wf-2', name: 'Portrait lighting', textOffset: 0 },
+        ],
       })
       const remove = screen.getByRole('button', {
-        name: 'Remove Water world reference'
+        name: 'Remove Water world reference',
       })
       if (interaction === 'pointer') await userEvent.click(remove)
       else {
@@ -2155,7 +2332,7 @@ describe('Composer', () => {
       expect(emitted().openReferenceWorkflow).toBeUndefined()
       expect(emitted().send).toBeUndefined()
       expect(useAgentComposerStore().draft).toBe('Keep this prompt')
-    }
+    },
   )
 
   it.for([
@@ -2165,7 +2342,7 @@ describe('Composer', () => {
       insertedText: 'again ',
       expectedText:
         'again Before Unsaved Workflow between Unsaved Workflow (2) after',
-      expectedOffsets: [13, 22] as const
+      expectedOffsets: [13, 22] as const,
     },
     {
       direction: 'ArrowRight',
@@ -2173,8 +2350,8 @@ describe('Composer', () => {
       insertedText: ' again',
       expectedText:
         'Before Unsaved Workflow between Unsaved Workflow (2) after again',
-      expectedOffsets: [7, 16] as const
-    }
+      expectedOffsets: [7, 16] as const,
+    },
   ])(
     'keeps restored workflow chips when $direction collapses Select All',
     async ({ key, insertedText, expectedText, expectedOffsets }) => {
@@ -2182,8 +2359,8 @@ describe('Composer', () => {
         text: 'Before  between  after',
         workflowReferences: [
           { id: 'wf-1', name: 'Unsaved Workflow', textOffset: 7 },
-          { id: 'wf-2', name: 'Unsaved Workflow (2)', textOffset: 16 }
-        ]
+          { id: 'wf-2', name: 'Unsaved Workflow (2)', textOffset: 16 },
+        ],
       })
       mount()
       const store = useAgentComposerStore()
@@ -2193,10 +2370,10 @@ describe('Composer', () => {
 
       const textbox = screen.getByRole('textbox')
       expect(textbox).toHaveTextContent(
-        'Before Unsaved Workflow between Unsaved Workflow (2) after'
+        'Before Unsaved Workflow between Unsaved Workflow (2) after',
       )
       expect(
-        within(textbox).getAllByTestId('workflow-reference-chip')
+        within(textbox).getAllByTestId('workflow-reference-chip'),
       ).toHaveLength(2)
 
       await userEvent.click(textbox)
@@ -2205,21 +2382,21 @@ describe('Composer', () => {
 
       expect(textbox).toHaveTextContent(expectedText)
       expect(
-        within(textbox).getAllByTestId('workflow-reference-chip')
+        within(textbox).getAllByTestId('workflow-reference-chip'),
       ).toHaveLength(2)
       expect(store.workflowReferences).toEqual([
         {
           id: 'wf-1',
           name: 'Unsaved Workflow',
-          textOffset: expectedOffsets[0]
+          textOffset: expectedOffsets[0],
         },
         {
           id: 'wf-2',
           name: 'Unsaved Workflow (2)',
-          textOffset: expectedOffsets[1]
-        }
+          textOffset: expectedOffsets[1],
+        },
       ])
-    }
+    },
   )
 
   it('removes the workflow reference before the text caret with Backspace', async () => {
@@ -2227,13 +2404,13 @@ describe('Composer', () => {
     const { emitted } = mount({
       workflowReferences: [
         { id: 'wf-1', name: 'Water world', textOffset: 0 },
-        { id: 'wf-2', name: 'Portrait lighting', textOffset: 0 }
-      ]
+        { id: 'wf-2', name: 'Portrait lighting', textOffset: 0 },
+      ],
     })
 
     const inlineInput = screen.getByTestId('composer-inline-input')
     const workflowChips = within(inlineInput).getAllByTestId(
-      'workflow-reference-chip'
+      'workflow-reference-chip',
     )
     expect(workflowChips).toHaveLength(2)
     expect(inlineInput).toContainElement(screen.getByRole('textbox'))
@@ -2252,17 +2429,28 @@ describe('Composer', () => {
   })
 
   it('keeps normal text deletion when the caret is not at the start', async () => {
+    vi.useFakeTimers()
+    const user = userEvent.setup({
+      advanceTimers: vi.advanceTimersByTimeAsync,
+    })
     useAgentComposerStore().setText('text')
     const { emitted } = mount({
-      workflowReferences: [{ id: 'wf-1', name: 'Water world', textOffset: 0 }]
+      workflowReferences: [{ id: 'wf-1', name: 'Water world', textOffset: 0 }],
     })
 
     const textarea = screen.getByRole('textbox')
-    await userEvent.click(textarea)
-    await userEvent.keyboard('{ArrowRight>4/}{Backspace}')
+    textarea.focus()
+    await user.click(textarea)
+    await vi.advanceTimersByTimeAsync(30)
+    await user.keyboard('{ArrowLeft>2/}{Backspace}')
 
     expect(emitted().removeWorkflowReference).toBeUndefined()
-    expect(useAgentComposerStore().draft).toBe('tex')
+    expect(useAgentComposerStore().draft).toBe('txt')
+    expect(
+      within(screen.getByTestId('composer-inline-input')).getAllByTestId(
+        'workflow-reference-chip',
+      ),
+    ).toHaveLength(1)
   })
 
   it('keeps selected nodes inline alongside workflow references', () => {
@@ -2271,27 +2459,27 @@ describe('Composer', () => {
     store.setNodes([{ id: '5', title: 'KSampler' }])
     mount({
       selectionTags: store.nodes,
-      workflowReferences: [{ id: 'wf-1', name: 'Water world', textOffset: 0 }]
+      workflowReferences: [{ id: 'wf-1', name: 'Water world', textOffset: 0 }],
     })
     expect(
-      screen.queryByTestId('composer-node-section')
+      screen.queryByTestId('composer-node-section'),
     ).not.toBeInTheDocument()
     expect(screen.getByRole('textbox')).toHaveTextContent(
-      'Water worldKSampler #5'
+      'Water worldKSampler #5',
     )
   })
 
   it('keeps added assets in a separate padded section above the prompt', async () => {
     const composer = ref<InstanceType<typeof Composer> | null>(null)
     const Host = defineComponent({
-      setup: () => () => h(Composer, { ref: composer })
+      setup: () => () => h(Composer, { ref: composer }),
     })
     render(Host, { global: { plugins: [i18n] } })
     composer.value?.addAttachment({
       id: 'attachment-1',
       name: 'cat.png',
       ref: 'uploaded_cat.png',
-      previewUrl: 'https://example.com/cat.png'
+      previewUrl: 'https://example.com/cat.png',
     })
     await nextTick()
 
@@ -2300,16 +2488,16 @@ describe('Composer', () => {
 
     expect(assetSection).toHaveClass('p-3')
     expect(assetSection).toContainElement(
-      screen.getByRole('img', { name: 'cat.png' })
+      screen.getByRole('img', { name: 'cat.png' }),
     )
     expect(inlineInput).not.toContainElement(
-      screen.getByRole('img', { name: 'cat.png' })
+      screen.getByRole('img', { name: 'cat.png' }),
     )
   })
 
   it('keeps uploaded attachments when navigating from a staged workflow', async () => {
     useAgentComposerStore().setWorkflowReferences([
-      { id: 'wf-1', name: 'Water world', textOffset: 0 }
+      { id: 'wf-1', name: 'Water world', textOffset: 0 },
     ])
     const composer = ref<InstanceType<typeof Composer> | null>(null)
     const onOpenReferenceWorkflow = vi.fn()
@@ -2317,24 +2505,24 @@ describe('Composer', () => {
       setup: () => () =>
         h(Composer, {
           ref: composer,
-          onOpenReferenceWorkflow
-        })
+          onOpenReferenceWorkflow,
+        }),
     })
     render(Host, { global: { plugins: [i18n] } })
     composer.value?.addAttachment({
       id: 'attachment-1',
       name: 'cat.png',
-      ref: 'uploaded_cat.png'
+      ref: 'uploaded_cat.png',
     })
     await nextTick()
     await userEvent.click(
-      screen.getByRole('button', { name: 'Open Water world' })
+      screen.getByRole('button', { name: 'Open Water world' }),
     )
     expect(onOpenReferenceWorkflow).toHaveBeenCalledWith('wf-1', 'Water world')
     expect(
       within(screen.getByTestId('composer-asset-section')).getByRole('group', {
-        name: 'cat.png'
-      })
+        name: 'cat.png',
+      }),
     ).toBeVisible()
   })
 
@@ -2350,10 +2538,12 @@ describe('Composer', () => {
     await openAddMenu()
 
     expect(
-      screen.queryByRole('menuitem', { name: 'Upload images or files' })
+      screen.queryByRole('menuitem', { name: 'Upload images or files' }),
     ).toBeNull()
     expect(
-      screen.queryByRole('menuitem', { name: 'Drag in asset from asset panel' })
+      screen.queryByRole('menuitem', {
+        name: 'Drag in asset from asset panel',
+      }),
     ).toBeNull()
   })
 
@@ -2363,7 +2553,7 @@ describe('Composer', () => {
     await openAddMenu()
     expect(screen.getByRole('separator')).toBeVisible()
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Upload images or files' })
+      await screen.findByRole('menuitem', { name: 'Upload images or files' }),
     )
 
     expect(emitted().attach).toHaveLength(1)
@@ -2374,12 +2564,12 @@ describe('Composer', () => {
 
     await openAddMenu()
     expect(
-      screen.getAllByRole('menuitem').map((item) => item.textContent.trim())
+      screen.getAllByRole('menuitem').map((item) => item.textContent.trim()),
     ).toEqual(['Drag in asset from asset panel', 'Nodes', 'Workflows'])
     await userEvent.click(
       await screen.findByRole('menuitem', {
-        name: 'Drag in asset from asset panel'
-      })
+        name: 'Drag in asset from asset panel',
+      }),
     )
 
     expect(emitted().openAssets).toHaveLength(1)
@@ -2399,16 +2589,16 @@ describe('Composer', () => {
     {
       label: 'unique title',
       nodes: [{ id: '5', title: 'KSampler' }],
-      labels: ['KSampler #5']
+      labels: ['KSampler #5'],
     },
     {
       label: 'duplicate titles',
       nodes: [
         { id: '5', title: 'KSampler' },
-        { id: '7', title: 'KSampler' }
+        { id: '7', title: 'KSampler' },
       ],
-      labels: ['KSampler #5', 'KSampler #7']
-    }
+      labels: ['KSampler #5', 'KSampler #7'],
+    },
   ])(
     'identifies inline nodes with $label by their IDs',
     ({ nodes, labels }) => {
@@ -2419,25 +2609,26 @@ describe('Composer', () => {
       expect(
         screen
           .getAllByTestId('node-reference-chip')
-          .map((chip) => chip.textContent)
+          .map((chip) => chip.textContent),
       ).toEqual(labels)
       expect(
-        screen.queryByTestId('composer-node-section')
+        screen.queryByTestId('composer-node-section'),
       ).not.toBeInTheDocument()
       expect(
-        screen.queryByRole('button', { name: 'Show KSampler #5 on canvas' })
+        screen.queryByRole('button', { name: 'Show KSampler #5 on canvas' }),
       ).toBeNull()
-    }
+    },
   )
 
   it('removes an inline node without focusing its canvas node', async () => {
     const store = useAgentComposerStore()
     store.setNodeScope('workflow-a')
-    store.setNodes([{ id: '5', title: 'KSampler' }])
+    const node = { id: '5', title: 'KSampler' }
+    store.setNodes([node])
     const { emitted } = mount({ selectionTags: store.nodes })
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.keyboard('{Control>}a{/Control}{Backspace}')
-    expect(emitted().removeTag).toEqual([['5']])
+    expect(emitted().removeTag).toEqual([[selectedNodeKey(node)]])
     expect(emitted().focusTag).toBeUndefined()
     expect(store.nodes).toEqual([])
   })
@@ -2445,24 +2636,24 @@ describe('Composer', () => {
   it('renders an attachment preview and removes it from the composer', async () => {
     const composer = ref<InstanceType<typeof Composer> | null>(null)
     const Host = defineComponent({
-      setup: () => () => h(Composer, { ref: composer })
+      setup: () => () => h(Composer, { ref: composer }),
     })
     render(Host, { global: { plugins: [i18n] } })
     composer.value?.addAttachment({
       id: 'attachment-1',
       name: 'cat.png',
       ref: 'uploaded_cat.png',
-      previewUrl: 'https://example.com/cat.png'
+      previewUrl: 'https://example.com/cat.png',
     })
     await nextTick()
 
     expect(screen.getByRole('img', { name: 'cat.png' })).toHaveAttribute(
       'src',
-      'https://example.com/cat.png'
+      'https://example.com/cat.png',
     )
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Remove cat.png' })
+      screen.getByRole('button', { name: 'Remove cat.png' }),
     )
     expect(screen.queryByRole('img', { name: 'cat.png' })).toBeNull()
   })
@@ -2475,7 +2666,7 @@ describe('Composer', () => {
     function mountWithInsert() {
       const composer = ref<InstanceType<typeof Composer> | null>(null)
       const Host = defineComponent({
-        setup: () => () => h(Composer, { ref: composer })
+        setup: () => () => h(Composer, { ref: composer }),
       })
       render(Host, { global: { plugins: [i18n] } })
       return {
@@ -2489,9 +2680,9 @@ describe('Composer', () => {
               promptCount: 5,
               visiblePromptCount: 5,
               promptTextHash: 'deadbeef',
-              locale: 'en'
-            }
-          )
+              locale: 'en',
+            },
+          ),
       }
     }
 

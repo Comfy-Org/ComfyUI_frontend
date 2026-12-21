@@ -7,6 +7,7 @@ export type AddCreditsRefusal =
   | { readonly kind: 'rate_limited'; readonly retryAfterSeconds?: number }
   | { readonly kind: 'purchases_paused' }
   | { readonly kind: 'not_allowed' }
+  | { readonly kind: 'amount_above_max' }
   | { readonly kind: 'checkout_failed'; readonly serverMessage?: string }
 
 export type AddCreditsWait =
@@ -16,11 +17,21 @@ export type AddCreditsWait =
 const RATE_LIMITED = 'TOPUP_RATE_LIMITED'
 const PURCHASES_PAUSED = 'TOPUP_PURCHASES_PAUSED'
 const PURCHASES_PAUSED_DENIAL: CapabilityDenialReason = 'topup_purchases_paused'
+const ABOVE_MAX_REASON = 'above_max'
 
 /** Maps a failed checkout to its notice; codes the dialog does not know read as "couldn't open checkout". */
 export function addCreditsRefusalFor(
-  failure: HostedTopupCheckoutFailure
+  failure: HostedTopupCheckoutFailure,
 ): AddCreditsRefusal {
+  if (
+    (failure.code === 'INVALID_AMOUNT' ||
+      ('serverCode' in failure &&
+        matchesServerCode(failure, 'INVALID_AMOUNT'))) &&
+    'details' in failure &&
+    failure.details?.reason === ABOVE_MAX_REASON
+  ) {
+    return { kind: 'amount_above_max' }
+  }
   if ('serverCode' in failure && matchesServerCode(failure, RATE_LIMITED)) {
     return failure.retryAfterSeconds === undefined
       ? { kind: 'rate_limited' }
@@ -31,7 +42,7 @@ export function addCreditsRefusalFor(
   }
   if (failure.code === 'ACCESS_DENIED') {
     return addCreditsRefusalForDenial(
-      'denial' in failure ? failure.denial : undefined
+      'denial' in failure ? failure.denial : undefined,
     )
   }
   return { kind: 'checkout_failed' }
@@ -39,7 +50,7 @@ export function addCreditsRefusalFor(
 
 /** The served `can_top_up` refusal the dialog shows while it is open. */
 export function addCreditsRefusalForDenial(
-  denial: CapabilityDenialReason | undefined
+  denial: CapabilityDenialReason | undefined,
 ): AddCreditsRefusal {
   return denial === PURCHASES_PAUSED_DENIAL
     ? { kind: 'purchases_paused' }

@@ -7,7 +7,7 @@
           'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center transition-colors focus-within:border-muted-foreground',
           isOverDropZone
             ? 'border-muted-foreground'
-            : 'border-border hover:border-muted-foreground'
+            : 'border-border hover:border-muted-foreground',
         )
       "
       data-attr="upload-model-file-drop"
@@ -24,7 +24,13 @@
         @change="onFileChange"
       />
       <span class="text-muted-foreground">
-        {{ $t('assetBrowser.fileUpload.drop') }}
+        {{
+          $t(
+            fileOnly
+              ? 'assetBrowser.fileUpload.dropAlone'
+              : 'assetBrowser.fileUpload.drop',
+          )
+        }}
       </span>
       <span
         class="rounded-md bg-secondary px-3 py-1.5 font-medium text-foreground"
@@ -39,13 +45,13 @@
 </template>
 
 <script setup lang="ts">
+import { cn } from '@comfyorg/tailwind-utils'
 import { useDropZone } from '@vueuse/core'
 import { ref } from 'vue'
 
-import { cn } from '@comfyorg/tailwind-utils'
-
-const { error } = defineProps<{
+const { error, fileOnly = false } = defineProps<{
   error?: string
+  fileOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -59,7 +65,7 @@ const { isOverDropZone } = useDropZone(dropRef, {
   onDrop(files) {
     const file = files?.[0]
     if (file) emit('choose', file)
-  }
+  },
 })
 
 function onFileChange(event: Event) {

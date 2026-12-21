@@ -13,7 +13,7 @@ const LARGE_VALUE = 'я'.repeat(1024 * 1024)
 function runCheck(cwd: string) {
   return spawnSync(join(ROOT, 'node_modules/.bin/tsx'), [SCRIPT], {
     cwd,
-    encoding: 'utf8'
+    encoding: 'utf8',
   })
 }
 
@@ -44,23 +44,23 @@ const test = base.extend<{ repo: ReturnType<typeof createRepo> }>({
     repo.git('config', 'user.email', 'hook@test.invalid')
     repo.git('config', 'core.hooksPath', '/dev/null')
     await use(repo)
-  }
+  },
 })
 
 test.for([
   {
     name: 'added file without HEAD',
     head: '',
-    staged: JSON.stringify({ freshUnusedKey: LARGE_VALUE })
+    staged: JSON.stringify({ freshUnusedKey: LARGE_VALUE }),
   },
   {
     name: 'modified file with large HEAD',
     head: JSON.stringify({ retained: LARGE_VALUE }),
     staged: JSON.stringify({
       retained: LARGE_VALUE,
-      freshUnusedKey: LARGE_VALUE
-    })
-  }
+      freshUnusedKey: LARGE_VALUE,
+    }),
+  },
 ])('checks large staged locales: $name', ({ head, staged }, { repo }) => {
   repo.commitBaseline(head)
   repo.write(staged)
@@ -77,7 +77,7 @@ test.for([
 
 test.for([
   { name: 'staged JSON', head: '{}', staged: '{' },
-  { name: 'HEAD JSON', head: '{', staged: '{"freshUnusedKey":"new"}' }
+  { name: 'HEAD JSON', head: '{', staged: '{"freshUnusedKey":"new"}' },
 ])('fails when it cannot parse $name', ({ head, staged }, { repo }) => {
   repo.commitBaseline(head)
   repo.write(staged)
@@ -102,7 +102,7 @@ test.for(['HEAD:', ':'])(
 
     expect(result.status).toBe(1)
     expect(result.stderr).toContain(LOCALE)
-  }
+  },
 )
 
 test('fails if staged files cannot be listed', ({ repo }) => {

@@ -27,7 +27,7 @@ export function defaultFillSpec(): FillSpec {
 export function defaultGradientStops(): GradientStop[] {
   return [
     { offset: 0, color: '#000000' },
-    { offset: 1, color: '#ffffff' }
+    { offset: 1, color: '#ffffff' },
   ]
 }
 
@@ -40,7 +40,7 @@ function normalizeStops(raw: unknown): GradientStop[] {
     stops.push({
       offset: clamp01(num(r.offset, 0)),
       color: r.color,
-      alpha: r.alpha === undefined ? undefined : clamp01(num(r.alpha, 1))
+      alpha: r.alpha === undefined ? undefined : clamp01(num(r.alpha, 1)),
     })
   }
   stops.sort((a, b) => a.offset - b.offset)
@@ -53,7 +53,7 @@ export function normalizeFillSpec(raw: unknown): FillSpec {
     return {
       type: 'linear',
       angle: num(r.angle, 0) % 360,
-      stops: normalizeStops(r.stops)
+      stops: normalizeStops(r.stops),
     }
   }
   if (r.type === 'radial') {
@@ -62,12 +62,12 @@ export function normalizeFillSpec(raw: unknown): FillSpec {
       cx: clamp01(num(r.cx, 0.5)),
       cy: clamp01(num(r.cy, 0.5)),
       radius: Math.max(0.01, Math.min(4, num(r.radius, 1))),
-      stops: normalizeStops(r.stops)
+      stops: normalizeStops(r.stops),
     }
   }
   return {
     type: 'solid',
-    color: typeof r.color === 'string' ? r.color : '#808080'
+    color: typeof r.color === 'string' ? r.color : '#808080',
   }
 }
 
@@ -85,7 +85,7 @@ export function fillSpecStamp(spec: FillSpec): string {
 export function linearEndpoints(
   angle: number,
   w: number,
-  h: number
+  h: number,
 ): { from: Point2D; to: Point2D } {
   const a = (angle * Math.PI) / 180
   const dx = Math.cos(a)
@@ -95,7 +95,7 @@ export function linearEndpoints(
   const cy = h / 2
   return {
     from: { x: cx - dx * half, y: cy - dy * half },
-    to: { x: cx + dx * half, y: cy + dy * half }
+    to: { x: cx + dx * half, y: cy + dy * half },
   }
 }
 
@@ -119,7 +119,7 @@ export function paintFillInto(
   g: CanvasRenderingContext2D,
   spec: FillSpec,
   w: number,
-  h: number
+  h: number,
 ): void {
   if (spec.type === 'solid') {
     g.fillStyle = spec.color
@@ -145,7 +145,7 @@ export function paintFillInto(
 export function renderFillBitmap(
   spec: FillSpec,
   w: number,
-  h: number
+  h: number,
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, w)
