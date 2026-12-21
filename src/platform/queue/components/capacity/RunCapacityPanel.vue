@@ -7,7 +7,6 @@
     <RunCapacityNote
       v-if="!dismissed || upgradedTo"
       :capacity
-      :flush
       :upgraded-to="upgradedTo"
       @upgrade="onUpgrade"
       @contact-sales="openLink(CONTACT_SALES_URL)"
@@ -39,12 +38,10 @@ const {
   capacity,
   queued = 0,
   noteOnly,
-  flush,
 } = defineProps<{
   capacity: RunCapacity
   queued?: number
   noteOnly?: boolean
-  flush?: boolean
 }>()
 
 const emit = defineEmits<{ upgrade: [] }>()

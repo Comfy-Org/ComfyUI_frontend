@@ -30,8 +30,7 @@
       v-if="capacity"
       :capacity
       note-only
-      flush
-      class="mt-1 shrink-0"
+      class="mt-2 shrink-0"
       @upgrade="emit('upgrade')"
     />
 

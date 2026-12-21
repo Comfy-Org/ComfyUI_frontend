@@ -4,8 +4,10 @@
     role="status"
     :class="
       cn(
-        'relative flex w-full p-3',
-        flush ? 'gap-3' : 'gap-2 rounded-lg border bg-background',
+        'relative flex w-full gap-3 rounded-lg border p-3',
+        sells
+          ? 'border-credit/40 bg-credit/10'
+          : 'border-foreground/10 bg-secondary/50',
       )
     "
     :data-kind="state"
@@ -15,10 +17,7 @@
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <p
         :class="
-          cn(
-            'm-0 text-sm/4 font-medium text-foreground',
-            !canPostpone && 'pr-6',
-          )
+          cn('m-0 text-sm/4 font-medium text-foreground', !sells && 'pr-6')
         "
       >
         {{ title }}
@@ -34,7 +33,7 @@
           {{ actionLabel }}
         </Button>
         <Button
-          v-if="canPostpone"
+          v-if="sells"
           variant="muted-textonly"
           size="sm"
           data-testid="run-capacity-note-not-now"
@@ -45,7 +44,7 @@
       </div>
     </div>
     <Button
-      v-if="!canPostpone"
+      v-if="!sells"
       variant="muted-textonly"
       size="icon-sm"
       class="absolute top-2 right-2"
@@ -67,10 +66,8 @@ import { useI18n } from 'vue-i18n'
 import type { RunCapacity } from './runCapacity'
 import { capacityNoteKind, runsStartedByUpgrade } from './runCapacity'
 
-const { capacity, upgradedTo, flush } = defineProps<{
+const { capacity, upgradedTo } = defineProps<{
   capacity: RunCapacity
-  /** Sits on its host's surface, lined up with the rows around it. */
-  flush?: boolean
   upgradedTo?: number
 }>()
 
@@ -91,9 +88,9 @@ const state = computed(() =>
 const ICON_CLASS: Record<NonNullable<typeof state.value>, string> = {
   upgraded: 'icon-[lucide--circle-check] text-success',
   partnerInfo: 'icon-[lucide--plug-zap] text-muted-foreground',
-  upgrade: 'icon-[lucide--gauge] text-muted-foreground',
+  upgrade: 'icon-[lucide--gauge] text-credit',
   askOwner: 'icon-[lucide--gauge] text-muted-foreground',
-  contactSales: 'icon-[lucide--gauge] text-muted-foreground',
+  contactSales: 'icon-[lucide--gauge] text-credit',
 }
 const iconClass = computed(() => (state.value ? ICON_CLASS[state.value] : ''))
 
@@ -150,12 +147,11 @@ const action = computed(() => {
   }
 })
 
-const actionVariant = computed(() =>
-  action.value === 'upgrade' ? 'subscribe' : 'secondary',
-)
-const canPostpone = computed(
+/** Yellow marks a limit the reader can pay to raise. */
+const sells = computed(
   () => action.value === 'upgrade' || action.value === 'contactSales',
 )
+const actionVariant = computed(() => (sells.value ? 'subscribe' : 'secondary'))
 
 const actionLabel = computed(() => {
   switch (action.value) {

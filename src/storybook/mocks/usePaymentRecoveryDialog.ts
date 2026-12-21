@@ -13,3 +13,8 @@ export function usePaymentRecoveryDialog() {
     showPaymentRecoveryDialog: () => undefined,
   }
 }
+
+/** No story has a past-due account. */
+export function isTopUpDeniedPastDue(): boolean {
+  return false
+}

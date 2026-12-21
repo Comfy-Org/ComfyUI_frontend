@@ -58,7 +58,7 @@ const PLANS = {
     offer: { kind: 'contactSales' },
   },
   Enterprise: {
-    limit: 50,
+    limit: 40,
     scope: 'workspace',
     offer: { kind: 'contactSales' },
   },
@@ -247,7 +247,7 @@ const meta: Meta<Args> = {
   parameters: { layout: 'fullscreen' },
   argTypes: {
     plan: { control: 'select', options: Object.keys(PLANS) },
-    running: { control: { type: 'number', min: 0, max: 50 } },
+    running: { control: { type: 'number', min: 0, max: 40 } },
     waiting: { control: { type: 'number', min: 0, max: 20 } },
     waitingElsewhere: { control: 'check', options: ['provider', 'machine'] },
   },
@@ -407,7 +407,7 @@ export const TeamOwner: Story = {
 
 /** No bigger plan to offer: the count and the reasons, no note. */
 export const Enterprise: Story = {
-  args: { plan: 'Enterprise', running: 50, waiting: 2 },
+  args: { plan: 'Enterprise', running: 40, waiting: 2 },
 }
 
 export const PartnerNodeLimit: Story = {

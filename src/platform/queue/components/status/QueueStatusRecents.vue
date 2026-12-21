@@ -50,7 +50,7 @@
             {{ result.meta }}
           </span>
         </span>
-        <TextTooltip :text="t('queueStatus.openWorkflowTooltip')" side="left">
+        <TextTooltip :text="t('queueStatus.openWorkflowTooltip')" side="top">
           <Button
             variant="muted-textonly"
             size="unset"
@@ -59,7 +59,7 @@
             data-testid="queue-status-recent-workflow"
             @click="emit('openWorkflow', result.job)"
           >
-            <i class="icon-[lucide--workflow] size-3.5" aria-hidden />
+            <i class="icon-[lucide--arrow-up-right]" aria-hidden />
           </Button>
         </TextTooltip>
       </div>
