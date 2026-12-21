@@ -77,20 +77,36 @@ const PUSH_JOBS = [
   {
     path: '.github/workflows/ci-lint-format.yaml',
     job: 'push-autofix',
-    patch: 'autofix.patch',
     allowedFile: 'src/app.ts',
     blockedFile: '.github/workflows/ci.yaml',
-    sha: '${{ github.event.pull_request.head.sha }}',
-    branch: '${{ github.head_ref }}',
+    checkoutRef: '${{ github.event.pull_request.head.sha }}',
+    pushEnv: {
+      BASE_SHA: '${{ github.event.pull_request.head.sha }}',
+      TARGET_BRANCH: '${{ github.head_ref }}',
+    },
+    runEnv: (temp: string, base: string) => ({
+      RUNNER_TEMP: temp,
+      BASE_SHA: base,
+      TARGET_BRANCH: 'feature',
+    }),
+    patch: 'autofix.patch',
   },
   {
-    path: '.github/workflows/i18n-update-core.yaml',
-    job: 'push-locales',
-    patch: 'locales.patch',
+    path: '.github/workflows/pr-i18n-push.yaml',
+    job: 'push',
     allowedFile: 'src/locales/en.json',
     blockedFile: 'src/app.ts',
-    sha: '${{ github.event.pull_request.head.sha || github.sha }}',
-    branch: '${{ github.head_ref || github.ref_name }}',
+    checkoutRef: '${{ steps.target.outputs.sha }}',
+    pushEnv: {
+      TARGET_SHA: '${{ steps.target.outputs.sha }}',
+      TARGET_BRANCH: '${{ steps.target.outputs.branch }}',
+    },
+    runEnv: (temp: string, base: string) => ({
+      PATCH: join(temp, 'locales.patch'),
+      TARGET_SHA: base,
+      TARGET_BRANCH: 'feature',
+    }),
+    patch: 'locales.patch',
   },
 ] as const
 
@@ -99,13 +115,18 @@ type RemoteChange = 'none' | 'moved' | 'deleted'
 
 function pushJobSteps({ path, job }: PushJob) {
   const { steps } = loadWorkflow(path).jobs[job]
-  const checkout = steps.find((step) =>
-    step.uses?.startsWith('actions/checkout@'),
+  const checkoutIndex = steps.findIndex(
+    (step) =>
+      step.uses?.startsWith('actions/checkout@') &&
+      JSON.stringify(step.with).includes('PR_GH_TOKEN'),
   )
+  const runs = steps
+    .slice(checkoutIndex + 1)
+    .flatMap((step) => (step.run === undefined ? [] : [step.run]))
   const push = steps.find((step) => step.run?.includes('git push'))
-  assert.isDefined(checkout)
+  assert.isAtLeast(checkoutIndex, 0)
   assert.isDefined(push)
-  return { checkout, push }
+  return { checkout: steps[checkoutIndex], push, runs }
 }
 
 const ISOLATED_GIT_ENV = {
@@ -178,18 +199,17 @@ function runPushStep(
   remoteMoves[remoteChange]()
   const moved = git(seed, 'rev-parse', 'HEAD')
 
-  const result = spawnSync('bash', ['-c', pushJobSteps(pushJob).push.run!], {
-    cwd: work,
-    encoding: 'utf8',
-    env: {
-      PATH: process.env.PATH,
-      HOME: root,
-      ...ISOLATED_GIT_ENV,
-      RUNNER_TEMP: temp,
-      TARGET_BRANCH: 'feature',
-      BASE_SHA: base,
-    },
-  })
+  const env = {
+    PATH: process.env.PATH,
+    HOME: root,
+    ...ISOLATED_GIT_ENV,
+    ...pushJob.runEnv(temp, base),
+  }
+  const pushed = pushJobSteps(pushJob).runs.every(
+    (run) =>
+      spawnSync('bash', ['-eo', 'pipefail', '-c', run], { cwd: work, env })
+        .status === 0,
+  )
 
   const head = git(
     remote,
@@ -204,7 +224,7 @@ function runPushStep(
     [moved]: moved === base ? 'base' : 'moved',
   }
   return {
-    pushed: result.status === 0,
+    pushed,
     remote: states[head] ?? (parent === base ? 'patched' : 'unexpected'),
     output: `${result.stdout}${result.stderr}`,
   }
@@ -242,10 +262,13 @@ const PUSH_SCENARIOS = PUSH_JOBS.flatMap((pushJob) => [
 ])
 
 describe('PR_GH_TOKEN isolation from PR code', () => {
-  it.for([
-    '.github/workflows/ci-lint-format.yaml',
-    '.github/workflows/i18n-update-core.yaml',
-  ])(
+  it('keeps PR_GH_TOKEN out of the pull_request locale workflow', () => {
+    expect(
+      readFileSync('.github/workflows/i18n-update-core.yaml', 'utf8'),
+    ).not.toContain('PR_GH_TOKEN')
+  })
+
+  it.for(['.github/workflows/ci-lint-format.yaml'])(
     '%s exposes PR_GH_TOKEN only to jobs that run allowlisted steps on the event SHA',
     (path) => {
       const workflow = loadWorkflow(path)
@@ -295,7 +318,7 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
     ).toBe(true)
   })
 
-  it('generates locales on the commit the push job leases', () => {
+  it('generates locales on the PR head commit the push consumer requires', () => {
     const checkout = loadWorkflow(
       '.github/workflows/i18n-update-core.yaml',
     ).jobs['update-locales'].steps.find((step) =>
@@ -310,11 +333,8 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
     '$job checks out and leases the event SHA on the PR branch',
     (pushJob) => {
       const { checkout, push } = pushJobSteps(pushJob)
-      expect(checkout.with?.ref).toBe(pushJob.sha)
-      expect(push.env).toMatchObject({
-        BASE_SHA: pushJob.sha,
-        TARGET_BRANCH: pushJob.branch,
-      })
+      expect(checkout.with?.ref).toBe(pushJob.checkoutRef)
+      expect(push.env).toMatchObject(pushJob.pushEnv)
     },
   )
 

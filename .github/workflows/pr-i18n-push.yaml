@@ -1,0 +1,155 @@
+name: 'PR: Push Core Locales'
+
+on:
+  workflow_run:
+    workflows: ['i18n: Update Core']
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: i18n-push-core-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  push:
+    if: >
+      github.repository == 'Comfy-Org/ComfyUI_frontend' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion) &&
+      (github.event.workflow_run.event == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+          startsWith(github.event.workflow_run.head_branch, 'version-bump-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve pull request
+        id: pr
+        if: github.event.workflow_run.event == 'pull_request'
+        uses: ./.github/actions/resolve-pr-from-workflow-run
+
+      - name: Resolve push target
+        id: target
+        env:
+          EVENT: ${{ github.event.workflow_run.event }}
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_SKIP: ${{ steps.pr.outputs.skip }}
+          PR_HEAD_REF: ${{ steps.pr.outputs.head-ref }}
+          PR_HEAD_REPOSITORY: ${{ steps.pr.outputs.head-repository }}
+        run: |
+          if [ "$EVENT" = 'workflow_dispatch' ]; then
+            echo "branch=$RUN_BRANCH" >> "$GITHUB_OUTPUT"
+          elif [ "$PR_SKIP" = 'false' ] && \
+               [ "$PR_HEAD_REPOSITORY" = "$GITHUB_REPOSITORY" ] && \
+               [ "$PR_HEAD_REF" = "$RUN_BRANCH" ]; then
+            echo "branch=$PR_HEAD_REF" >> "$GITHUB_OUTPUT"
+          else
+            exit 0
+          fi
+          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: List locale patch artifact
+        id: artifact
+        if: steps.target.outputs.sha != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              run_id: context.payload.workflow_run.id,
+              name: 'locales-patch',
+            });
+            core.setOutput('present', String(data.artifacts.some((a) => !a.expired)));
+
+      - name: Download locale patch
+        if: steps.artifact.outputs.present == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: locales-patch
+          path: ${{ runner.temp }}/locales-patch
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Validate locale patch base
+        id: patch
+        if: steps.artifact.outputs.present == 'true'
+        env:
+          PATCH_DIR: ${{ runner.temp }}/locales-patch
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          for file in locales.patch base-sha; do
+            test -f "$PATCH_DIR/$file"
+            test ! -L "$PATCH_DIR/$file"
+          done
+          if [ "$(cat "$PATCH_DIR/base-sha")" = "$TARGET_SHA" ]; then
+            echo 'valid=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout translated commit
+        if: steps.patch.outputs.valid == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          path: translated
+          token: ${{ secrets.PR_GH_TOKEN }}
+
+      - name: Apply locale patch
+        if: steps.patch.outputs.valid == 'true'
+        env:
+          PATCH: ${{ runner.temp }}/locales-patch/locales.patch
+        working-directory: translated
+        run: |
+          git apply --index "$PATCH"
+          git diff --cached --quiet --no-renames -- . ':(exclude)src/locales/'
+          case "$(git diff --cached --no-renames --raw)" in
+            *' 120000 '*) exit 1 ;;
+          esac
+
+      - name: Revalidate pull request before push
+        id: final-pr
+        if: >
+          steps.patch.outputs.valid == 'true' &&
+          github.event.workflow_run.event == 'pull_request'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          EXPECTED_HEAD_REF: ${{ steps.target.outputs.branch }}
+          EXPECTED_HEAD_SHA: ${{ steps.target.outputs.sha }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        with:
+          script: |
+            const { data: pull } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: Number(process.env.PR_NUMBER),
+            });
+            const valid =
+              pull.state === 'open' &&
+              pull.head.sha === process.env.EXPECTED_HEAD_SHA &&
+              pull.head.repo?.full_name === process.env.GITHUB_REPOSITORY &&
+              pull.head.ref === process.env.EXPECTED_HEAD_REF;
+            core.setOutput('valid', String(valid));
+
+      - name: Commit and push updated locales
+        if: >
+          steps.patch.outputs.valid == 'true' &&
+          (github.event.workflow_run.event == 'workflow_dispatch' ||
+            steps.final-pr.outputs.valid == 'true')
+        env:
+          TARGET_BRANCH: ${{ steps.target.outputs.branch }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        working-directory: translated
+        run: |
+          git -c user.name=github-actions -c user.email=github-actions@github.com \
+            commit -m 'Update locales'
+          git push --force-with-lease="refs/heads/$TARGET_BRANCH:$TARGET_SHA" \
+            origin "HEAD:refs/heads/$TARGET_BRANCH"
