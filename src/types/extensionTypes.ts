@@ -22,6 +22,8 @@ interface BaseSidebarTabExtension {
   iconBadge?: string | (() => string | null)
   tooltip?: string
   label?: string
+  /** Sidebar group the tab button renders in. Defaults to `top`. */
+  placement?: 'top' | 'bottom'
   onToggle?: () => boolean | Promise<boolean>
 }
 
