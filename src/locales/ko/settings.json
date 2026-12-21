@@ -106,6 +106,15 @@
   "Comfy_EnableWorkflowViewRestore": {
     "name": "워크플로에서 캔버스 위치 및 확대/축소 수준 저장 및 복원"
   },
+  "Comfy_ErrorSystem_AutoReplaceMissingModels": {
+    "name": "누락된 모델 자동 대체",
+    "options": {
+      "Alternative quantization": "대체 양자화",
+      "Exact name": "정확한 이름",
+      "Never": "안 함"
+    },
+    "tooltip": "워크플로에서 찾을 수 없는 모델을 참조하고 사용 가능한 모델 중 정확히 하나가 일치하는 경우, 해당 모델을 사용하고 변경 사항을 알림에 표시합니다. \"정확한 이름\"은 하위 폴더로 이동했거나 하위 폴더에서 이동된 동일한 파일 이름과 일치합니다. \"대체 양자화\"는 양자화가 다른 동일한 모델과도 일치합니다."
+  },
   "Comfy_ErrorSystem_ShowMissingModels": {
     "name": "문제 탭에 누락된 모델 표시",
     "tooltip": "비활성화하면 찾을 수 없는 모델 파일이 문제 탭에 나열되지 않으며 해당 노드가 강조 표시되지 않습니다."
@@ -560,9 +569,13 @@
   "LiteGraph_Node_TooltipDelay": {
     "name": "툴팁 지연"
   },
+  "LiteGraph_Reroute_PreferLinkReroutes": {
+    "name": "Reroute 노드 대신 링크 리라우트 사용",
+    "tooltip": "워크플로를 불러올 때 지원되는 Reroute 노드를 링크 리라우트로 변환하고, 노드 검색에서 Reroute 노드를 숨기며, 리라우트 단축키가 링크 리라우트를 생성하도록 합니다."
+  },
   "LiteGraph_Reroute_SplineOffset": {
     "name": "경유점 스플라인 오프셋",
-    "tooltip": "경유점 중심에서 베지어 제어점까지의 오프셋"
+    "tooltip": "재경로 중심점에서 베지어 제어점까지의 오프셋"
   },
   "pysssss_SnapToGrid": {
     "name": "항상 그리드에 스냅",

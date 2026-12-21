@@ -1,22 +1,22 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type {
   ComponentPropsAndSlots,
   Meta,
-  StoryObj
+  StoryObj,
 } from '@storybook/vue3-vite'
 
-import Button from '@comfyorg/design-system/button/Button'
 import Notice from './Notice.vue'
 
-/** Panel notice: a card with a coloured left band, an icon, text, and an optional link, action row and dismiss. */
+/** Panel notice: a card with a colored left band, an icon, text, and an optional link, action row and dismiss. */
 const meta: Meta<ComponentPropsAndSlots<typeof Notice>> = {
   title: 'Components/Notice',
   component: Notice,
   tags: ['autodocs'],
   args: { band: 'info', dismissible: true, dismissLabel: 'Dismiss' },
   argTypes: {
-    band: { control: 'select', options: ['info', 'warning', 'muted'] }
+    band: { control: 'select', options: ['info', 'warning', 'muted'] },
   },
-  decorators: [() => ({ template: '<div class="w-93"><story /></div>' })]
+  decorators: [() => ({ template: '<div class="w-93"><story /></div>' })],
 }
 
 export default meta
@@ -30,8 +30,8 @@ export const Default: Story = {
   render: (args: ComponentPropsAndSlots<typeof Notice>) => ({
     components: { Notice, Button },
     setup: () => ({ args }),
-    template: `<Notice v-bind="args">Comfy Agent uses your workspace credits. Costs vary by model and request.${learnMore}</Notice>`
-  })
+    template: `<Notice v-bind="args">Comfy Agent uses your workspace credits. Costs vary by model and request.${learnMore}</Notice>`,
+  }),
 }
 
 /** Right-aligned action on its own row: for the thing to click. */
@@ -43,11 +43,11 @@ export const WithAction: Story = {
     template: `<Notice v-bind="args">
       You're viewing a different workflow from the target.
       <template #actions><Button variant="outline" size="sm">Show target</Button></template>
-    </Notice>`
-  })
+    </Notice>`,
+  }),
 }
 
-/** Icon swapped through the icon slot; it takes the band colour. */
+/** Icon swapped through the icon slot; it takes the band color. */
 export const CustomIcon: Story = {
   args: { band: 'muted' },
   render: (args: ComponentPropsAndSlots<typeof Notice>) => ({
@@ -56,8 +56,8 @@ export const CustomIcon: Story = {
     template: `<Notice v-bind="args">
       <template #icon><i class="icon-[lucide--hourglass]" /></template>
       You've reached today's agent limit.
-    </Notice>`
-  })
+    </Notice>`,
+  }),
 }
 
 export const AllBands: Story = {
@@ -68,14 +68,14 @@ export const AllBands: Story = {
         <Notice band="info" dismissible dismiss-label="Dismiss">Info band</Notice>
         <Notice band="warning" dismissible dismiss-label="Dismiss">Warning band</Notice>
         <Notice band="muted" dismissible dismiss-label="Dismiss">Muted band</Notice>
-      </div>`
-  })
+      </div>`,
+  }),
 }
 
 export const LongText: Story = {
   render: (args: ComponentPropsAndSlots<typeof Notice>) => ({
     components: { Notice, Button },
     setup: () => ({ args }),
-    template: `<Notice v-bind="args">You've used your free agent credits. Further agent activity uses your workspace credits, which may include paid credits. Costs vary by model, request length and the tools the agent calls.${learnMore}</Notice>`
-  })
+    template: `<Notice v-bind="args">You've used your free agent credits. Further agent activity uses your workspace credits, which may include paid credits. Costs vary by model, request length and the tools the agent calls.${learnMore}</Notice>`,
+  }),
 }

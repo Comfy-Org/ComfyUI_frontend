@@ -1,10 +1,9 @@
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import { localSignedOutFixture as test } from '@e2e/fixtures/localSignedOutFixture'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 /**
  * Live sign-in/sign-up/forgot-password through the local dialog
@@ -30,16 +29,16 @@ test.describe('Sign In dialog — live auth', () => {
 
     await expect(dialog.root).toBeHidden()
     await expect(
-      comfyPage.page.getByRole('button', { name: 'Current user' })
+      comfyPage.page.getByRole('button', { name: 'Current user' }),
     ).toBeVisible()
   })
 
   test('shows an inline error and stays open on a wrong password', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignInFailure({
       code: 400,
-      message: 'INVALID_LOGIN_CREDENTIALS'
+      message: 'INVALID_LOGIN_CREDENTIALS',
     })
 
     const dialog = new SignInDialog(comfyPage.page)
@@ -52,12 +51,12 @@ test.describe('Sign In dialog — live auth', () => {
 
     await expect(dialog.root).toBeVisible()
     await expect(
-      comfyPage.toast.withText('Invalid login credentials')
+      comfyPage.toast.withText('Invalid login credentials'),
     ).toBeVisible()
   })
 
   test('creates an account with email, password, and confirmation', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const newEmail = 'new-user@test.comfy.org'
     await comfyPage.cloudAuth.mockLiveEmailSignUp(newEmail)
@@ -66,7 +65,7 @@ test.describe('Sign In dialog — live auth', () => {
     await dialog.open()
     await dialog.signUpLink.click()
     await expect(
-      dialog.root.getByRole('heading', { name: 'Create an account' })
+      dialog.root.getByRole('heading', { name: 'Create an account' }),
     ).toBeVisible()
 
     await dialog.signUpEmailInput.fill(newEmail)
@@ -76,12 +75,12 @@ test.describe('Sign In dialog — live auth', () => {
 
     await expect(dialog.root).toBeHidden()
     await expect(
-      comfyPage.page.getByRole('button', { name: 'Current user' })
+      comfyPage.page.getByRole('button', { name: 'Current user' }),
     ).toBeVisible()
   })
 
   test('does not sign up when the passwords do not match', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLiveEmailSignUp()
 
@@ -96,12 +95,12 @@ test.describe('Sign In dialog — live auth', () => {
 
     await expect(
       dialog.signUpButton,
-      'a mismatched confirmation must keep the submit button disabled, never allow the request to fire'
+      'a mismatched confirmation must keep the submit button disabled, never allow the request to fire',
     ).toBeDisabled()
   })
 
   test('keeps the just-created Firebase user out of a signed-in state when provisioning fails', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const email = 'orphan-rollback@test.comfy.org'
     await comfyPage.cloudAuth.mockLiveEmailSignUp(email)
@@ -114,7 +113,7 @@ test.describe('Sign In dialog — live auth', () => {
           return
         }
         await route.fallback()
-      }
+      },
     )
 
     const dialog = new SignInDialog(comfyPage.page)
@@ -127,10 +126,10 @@ test.describe('Sign In dialog — live auth', () => {
     const provisioningFailed = comfyPage.page.waitForResponse(
       (response) =>
         response.url().includes('/customers') &&
-        response.request().method() === 'POST'
+        response.request().method() === 'POST',
     )
     const rollbackDelete = comfyPage.page.waitForResponse((response) =>
-      response.url().includes('accounts:delete')
+      response.url().includes('accounts:delete'),
     )
     await dialog.signUpButton.click()
     await provisioningFailed
@@ -138,16 +137,16 @@ test.describe('Sign In dialog — live auth', () => {
 
     await expect(
       dialog.root,
-      'the dialog stays open on a failed signup, never advancing to a signed-in app'
+      'the dialog stays open on a failed signup, never advancing to a signed-in app',
     ).toBeVisible()
     await expect(
       comfyPage.page.getByRole('button', { name: 'Current user' }),
-      'a failed customer-provisioning step must not leave the app signed in'
+      'a failed customer-provisioning step must not leave the app signed in',
     ).toBeHidden()
   })
 
   test('sends a password reset email and shows the confirmation toast', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLivePasswordReset()
 
@@ -158,12 +157,12 @@ test.describe('Sign In dialog — live auth', () => {
     await dialog.forgotPasswordLink.click()
 
     await expect(
-      comfyPage.toast.withText('Password reset email sent')
+      comfyPage.toast.withText('Password reset email sent'),
     ).toBeVisible()
   })
 
   test('flags the empty email field instead of sending a reset', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const dialog = new SignInDialog(comfyPage.page)
     await dialog.open()
@@ -172,14 +171,14 @@ test.describe('Sign In dialog — live auth', () => {
 
     await expect(dialog.emailInput).toHaveAttribute('aria-invalid', 'true')
     await expect(
-      dialog.root.getByText(enMessages.validation.invalidEmail)
+      dialog.root.getByText(enMessages.validation.invalidEmail),
     ).toBeVisible()
     await expect(dialog.emailInput).toBeFocused()
     await expect(comfyPage.toast.visibleToasts).toHaveCount(0)
   })
 
   test('reports a real transport failure on password reset without claiming success', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.cloudAuth.mockLivePasswordResetTransportFailure()
 
@@ -188,20 +187,20 @@ test.describe('Sign In dialog — live auth', () => {
 
     await dialog.emailInput.fill(CLOUD_SELF_EMAIL)
     const resetFailed = comfyPage.page.waitForEvent('requestfailed', {
-      predicate: (request) => request.url().includes('accounts:sendOobCode')
+      predicate: (request) => request.url().includes('accounts:sendOobCode'),
     })
     await dialog.forgotPasswordLink.click()
     await resetFailed
 
     await expect(
       comfyPage.toast.withText(
-        'Network error. Please check your connection and try again.'
+        'Network error. Please check your connection and try again.',
       ),
-      'a dropped connection must surface the network error, not a silent failure'
+      'a dropped connection must surface the network error, not a silent failure',
     ).toBeVisible()
     await expect(
       comfyPage.toast.withText('Password reset email sent'),
-      'a real transport failure must not show the success confirmation'
+      'a real transport failure must not show the success confirmation',
     ).toBeHidden()
   })
 })

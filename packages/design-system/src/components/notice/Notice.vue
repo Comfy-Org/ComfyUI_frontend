@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import type { HTMLAttributes } from 'vue'
-
-import { cn } from '@comfyorg/tailwind-utils'
-
 import Button from '@comfyorg/design-system/button/Button'
+import { cn } from '@comfyorg/tailwind-utils'
+import type { HTMLAttributes } from 'vue'
 
 import type { NoticeVariants } from './notice.variants'
 import { noticeIconVariants, noticeVariants } from './notice.variants'
@@ -12,7 +10,7 @@ const {
   band,
   dismissible,
   dismissLabel,
-  class: customClass = ''
+  class: customClass = '',
 } = defineProps<
   {
     band?: NoticeVariants['band']

@@ -1,8 +1,7 @@
-import { expect } from '@playwright/test'
-
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { openMoreOptionsMenu } from '@e2e/fixtures/utils/selectionToolboxMoreOptions'
+import { expect } from '@playwright/test'
 
 test.describe(
   'Selection Toolbox - More Options Submenus',
@@ -11,8 +10,8 @@ test.describe(
     test.use({
       initialSettings: {
         'Comfy.UseNewMenu': 'Disabled',
-        'Comfy.Canvas.SelectionToolbox': true
-      }
+        'Comfy.Canvas.SelectionToolbox': true,
+      },
     })
 
     test.beforeEach(async ({ comfyPage }) => {
@@ -25,13 +24,13 @@ test.describe(
       openMoreOptionsMenu(comfyPage, 'KSampler')
 
     test('hides Node Info from More Options menu when the new menu is disabled', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await comfyPage.settings.setSetting('Comfy.NodeLibrary.NewDesign', false)
 
       await openMoreOptions(comfyPage)
       const nodeInfoButton = comfyPage.page.getByRole('menuitem', {
-        name: 'Node Info'
+        name: 'Node Info',
       })
       await expect(nodeInfoButton).toBeHidden()
     })
@@ -49,7 +48,7 @@ test.describe(
     })
 
     test('changes node color via Color submenu swatch', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const nodeRef = (
         await comfyPage.nodeOps.getNodeRefsByTitle('KSampler')
@@ -59,7 +58,7 @@ test.describe(
       const colorSubmenu = await comfyPage.contextMenu.openColorSubmenu()
       const blueSwatch = colorSubmenu.getByRole('menuitem', {
         name: 'Blue',
-        exact: true
+        exact: true,
       })
       await blueSwatch.click()
       await comfyPage.nextFrame()
@@ -76,7 +75,7 @@ test.describe(
       await openMoreOptions(comfyPage)
       await comfyPage.page.getByText('Rename', { exact: true }).click()
       const input = comfyPage.page.locator(
-        '.group-title-editor.node-title-editor input.editable-text'
+        '.group-title-editor.node-title-editor input.editable-text',
       )
       await expect(input).toBeVisible()
       await input.fill('RenamedNode')
@@ -88,7 +87,7 @@ test.describe(
     })
 
     test('closes More Options menu when clicking outside', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMoreOptions(comfyPage)
       const renameItem = comfyPage.page.getByText('Rename', { exact: true })
@@ -96,29 +95,29 @@ test.describe(
 
       await comfyPage.canvasOps.mouseClickAt({ x: 0, y: 50 })
       await expect(
-        comfyPage.page.getByText('Rename', { exact: true })
+        comfyPage.page.getByText('Rename', { exact: true }),
       ).toBeHidden()
     })
 
     test('closes More Options menu when clicking the button again (toggle)', async ({
-      comfyPage
+      comfyPage,
     }) => {
       await openMoreOptions(comfyPage)
       await expect(
-        comfyPage.page.getByText('Rename', { exact: true })
+        comfyPage.page.getByText('Rename', { exact: true }),
       ).toBeVisible()
 
       await comfyPage.selectionToolbox
         .getByRole('button', {
           name: 'More Options',
-          exact: true
+          exact: true,
         })
         .dispatchEvent('click')
       await comfyPage.nextFrame()
 
       await expect(
-        comfyPage.page.getByText('Rename', { exact: true })
+        comfyPage.page.getByText('Rename', { exact: true }),
       ).toBeHidden()
     })
-  }
+  },
 )

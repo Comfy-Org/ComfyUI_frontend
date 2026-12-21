@@ -1,25 +1,25 @@
-import { render, screen, waitFor, within } from '@testing-library/vue'
+import { useTelemetry } from '@comfyorg/telemetry'
 import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor, within } from '@testing-library/vue'
 import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { ComponentProps } from 'vue-component-type-helpers'
 
-import { useTelemetry } from '@comfyorg/telemetry'
 import { i18n } from '@/i18n'
 import {
   listBuiltinSkills,
   listSkillPacks,
-  SkillPacksApiError
+  SkillPacksApiError,
 } from '@/platform/skills/api/skillsApi'
 import type { BuiltinSkillsListResult } from '@/platform/skills/api/skillsApi'
 import { useBuiltinSkillsStore } from '@/platform/skills/stores/builtinSkillsStore'
 import { useSkillPacksStore } from '@/platform/skills/stores/skillPacksStore'
 import type { SkillPack } from '@/platform/skills/types'
-import { api } from '@/scripts/api'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-
+import { api } from '@/scripts/api'
 import { useAgentComposerStore } from '@/workbench/extensions/agent/stores/agent/agentComposerStore'
 import { parseSkillReferenceText } from '@/workbench/extensions/agent/utils/skillReferenceText'
+
 import Composer from './Composer.vue'
 import { setupInlinePromptEditorDom } from './composer/inlinePromptEditorTestSetup'
 import UserMessage from './message/UserMessage.vue'
@@ -43,7 +43,7 @@ function pack(name: string, description: string): SkillPack {
     body: 'Private instructions never needed by the picker',
     body_hash: 'hash',
     created_at: '2026-10-06T00:00:00Z',
-    updated_at: '2026-10-06T00:00:00Z'
+    updated_at: '2026-10-06T00:00:00Z',
   }
 }
 
@@ -54,12 +54,12 @@ function mount(props: ComponentProps<typeof Composer> = {}) {
   skills.catalogConfirmed = true
   skills.packs = [
     pack('landscape', 'Compose a landscape'),
-    pack('portrait', PORTRAIT)
+    pack('portrait', PORTRAIT),
   ]
   vi.spyOn(skills, 'startFlagGate').mockResolvedValue()
   const view = render(Composer, {
     props: { hasWorkflowTarget: true, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...view, skills, composer: useAgentComposerStore() }
 }
@@ -72,7 +72,7 @@ async function type(text: string) {
 function copiedPortrait(description: string) {
   const copied = userMessageClipboard({
     text: ' next',
-    skillReference: { name: 'portrait', description, textOffset: 0 }
+    skillReference: { name: 'portrait', description, textOffset: 0 },
   })
   const clipboard = new DataTransfer()
   clipboard.setData('text/plain', copied.text)
@@ -85,7 +85,7 @@ function pendingListing() {
   vi.mocked(listSkillPacks).mockReturnValueOnce(
     new Promise<SkillPack[]>((settle) => {
       resolve = settle
-    })
+    }),
   )
   return (packs: SkillPack[]) => resolve(packs)
 }
@@ -94,7 +94,7 @@ describe('Composer skill selection', () => {
   beforeEach(() => {
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('landscape', 'Compose a landscape'),
-      pack('portrait', PORTRAIT)
+      pack('portrait', PORTRAIT),
     ])
     vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
@@ -108,7 +108,7 @@ describe('Composer skill selection', () => {
     await userEvent.keyboard('POR')
     expect(within(menu).getAllByRole('menuitem')).toHaveLength(1)
     expect(
-      within(menu).getByRole('menuitem', { name: 'portrait' })
+      within(menu).getByRole('menuitem', { name: 'portrait' }),
     ).toBeVisible()
   })
 
@@ -119,17 +119,17 @@ describe('Composer skill selection', () => {
     expect(screen.getByRole('menuitem', { name: 'portrait' })).toBeVisible()
     resolve([pack('created-by-agent', 'A newly authored skill')])
     expect(
-      await screen.findByRole('menuitem', { name: 'created-by-agent' })
+      await screen.findByRole('menuitem', { name: 'created-by-agent' }),
     ).toBeVisible()
     await userEvent.keyboard('created')
     expect(listSkillPacks).toHaveBeenCalledOnce()
     await userEvent.keyboard('{Escape}{Control>}a{/Control}{Backspace}')
     vi.mocked(listSkillPacks).mockResolvedValueOnce([
-      pack('latest-skill', 'Another new skill')
+      pack('latest-skill', 'Another new skill'),
     ])
     await userEvent.keyboard('/')
     expect(
-      await screen.findByRole('menuitem', { name: 'latest-skill' })
+      await screen.findByRole('menuitem', { name: 'latest-skill' }),
     ).toBeVisible()
     expect(listSkillPacks).toHaveBeenCalledTimes(2)
   })
@@ -138,17 +138,17 @@ describe('Composer skill selection', () => {
     {
       change: 'removed',
       refreshed: [pack('created-by-agent', 'New skill')],
-      picked: '/created-by-agent'
+      picked: '/created-by-agent',
     },
     {
       change: 'reordered',
       refreshed: [
         pack('created-by-agent', 'New skill'),
         pack('landscape', 'Landscape'),
-        pack('portrait', 'Portrait')
+        pack('portrait', 'Portrait'),
       ],
-      picked: '/portrait'
-    }
+      picked: '/portrait',
+    },
   ])(
     'keeps keyboard selection usable when the highlighted cached skill is $change by refresh',
     async ({ refreshed, picked }) => {
@@ -160,7 +160,7 @@ describe('Composer skill selection', () => {
       await screen.findByRole('menuitem', { name: 'created-by-agent' })
       await userEvent.keyboard('{Enter}')
       expect(screen.getByTestId('skill-reference')).toHaveTextContent(picked)
-    }
+    },
   )
 
   it('highlights nothing for a slash query without matches until arrows reach a skill that appears', async () => {
@@ -177,11 +177,11 @@ describe('Composer skill selection', () => {
     await userEvent.keyboard('{ArrowDown}')
     expect(textbox).toHaveAttribute(
       'aria-activedescendant',
-      'agent-reference-item-0'
+      'agent-reference-item-0',
     )
     await userEvent.keyboard('{Enter}')
     expect(screen.getByTestId('skill-reference')).toHaveTextContent(
-      '/zzz-sketch'
+      '/zzz-sketch',
     )
   })
 
@@ -192,11 +192,11 @@ describe('Composer skill selection', () => {
     const textbox = screen.getByRole('textbox')
     expect(textbox).toHaveAttribute(
       'aria-activedescendant',
-      'agent-reference-item-0'
+      'agent-reference-item-0',
     )
     resolve([pack('landscape', 'Compose a landscape')])
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'No skills found'
+      'No skills found',
     )
     expect(textbox).not.toHaveAttribute('aria-activedescendant')
     await userEvent.keyboard('{ArrowDown}{Enter}')
@@ -207,7 +207,7 @@ describe('Composer skill selection', () => {
 
   it('says skills are unavailable after a first-listing 404, then lists them again when / reopens', async () => {
     vi.mocked(listSkillPacks).mockRejectedValueOnce(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     const { skills } = mount()
     skills.packs = []
@@ -215,7 +215,7 @@ describe('Composer skill selection', () => {
     skills.catalogConfirmed = false
     await type('/')
     expect(await screen.findByRole('status')).toHaveTextContent(
-      "Skills aren't available right now."
+      "Skills aren't available right now.",
     )
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
 
@@ -223,7 +223,7 @@ describe('Composer skill selection', () => {
     await type('/')
 
     expect(
-      await screen.findByRole('menuitem', { name: 'portrait' })
+      await screen.findByRole('menuitem', { name: 'portrait' }),
     ).toBeVisible()
     expect(listSkillPacks).toHaveBeenCalledTimes(2)
   })
@@ -233,8 +233,8 @@ describe('Composer skill selection', () => {
       new SkillPacksApiError(
         'Open http://127.0.0.1:8188 to use the agent.',
         403,
-        'agent_loopback_only'
-      )
+        'agent_loopback_only',
+      ),
     )
     const { skills } = mount()
     skills.packs = []
@@ -244,7 +244,7 @@ describe('Composer skill selection', () => {
     await type('/')
 
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'Open http://127.0.0.1:8188 to use the agent.'
+      'Open http://127.0.0.1:8188 to use the agent.',
     )
     expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
   })
@@ -256,7 +256,7 @@ describe('Composer skill selection', () => {
       vi.mocked(listSkillPacks).mockReturnValueOnce(
         new Promise<SkillPack[]>((_resolve, fail) => {
           reject = fail
-        })
+        }),
       )
       const { skills } = mount()
       skills.packs = []
@@ -265,13 +265,13 @@ describe('Composer skill selection', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Loading skills')
       reject(new SkillPacksApiError('unavailable', status))
       await userEvent.click(
-        await screen.findByRole('button', { name: 'Retry' })
+        await screen.findByRole('button', { name: 'Retry' }),
       )
       expect(
-        await screen.findByRole('menuitem', { name: 'portrait' })
+        await screen.findByRole('menuitem', { name: 'portrait' }),
       ).toBeVisible()
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-    }
+    },
   )
 
   it('hints to type after a bare slash, outside the draft and the accessibility tree', async () => {
@@ -279,7 +279,7 @@ describe('Composer skill selection', () => {
     await type('/')
     expect(screen.getByText('type to search')).toHaveAttribute(
       'aria-hidden',
-      'true'
+      'true',
     )
     expect(composer.draft).toBe('/')
     await userEvent.keyboard('p')
@@ -298,10 +298,10 @@ describe('Composer skill selection', () => {
     expect(
       within(menu)
         .getAllByRole('menuitem')
-        .map((row) => row.getAttribute('data-active'))
+        .map((row) => row.getAttribute('data-active')),
     ).toEqual(['false', 'false'])
     expect(screen.getByRole('textbox')).not.toHaveAttribute(
-      'aria-activedescendant'
+      'aria-activedescendant',
     )
     await userEvent.keyboard('{Enter}{Tab}')
     expect(view.emitted().send).toBeUndefined()
@@ -319,8 +319,8 @@ describe('Composer skill selection', () => {
       expect.objectContaining({
         kind: 'skill',
         name: 'portrait',
-        textOffset: 0
-      })
+        textOffset: 0,
+      }),
     ])
     expect(screen.getByTestId('skill-reference')).toHaveTextContent('/portrait')
     expect(screen.queryByRole('menu')).toBeNull()
@@ -354,20 +354,20 @@ describe('Composer skill selection', () => {
     await userEvent.keyboard('/por{Enter}')
     expect(screen.getByTestId('skill-reference')).toHaveTextContent('/portrait')
     expect(
-      composer.prompt.references.filter((item) => item.kind === 'skill')
+      composer.prompt.references.filter((item) => item.kind === 'skill'),
     ).toHaveLength(1)
     expect(composer.attachments).toHaveLength(1)
     expect(screen.getByTestId('asset-reference-chip')).toBeVisible()
     await userEvent.keyboard('{Control>}z{/Control}')
     expect(screen.getByTestId('skill-reference')).toHaveTextContent(
-      '/landscape'
+      '/landscape',
     )
     expect(screen.getByTestId('asset-reference-chip')).toBeVisible()
   })
 
   it.for([
     { key: 'Backspace', keys: '{Enter}{Backspace}{Backspace}' },
-    { key: 'Delete', keys: '{Enter}{Control>}a{/Control}{ArrowLeft}{Delete}' }
+    { key: 'Delete', keys: '{Enter}{Control>}a{/Control}{ArrowLeft}{Delete}' },
   ])(
     'removes a skill with $key and restores it through undo and redo',
     async ({ keys }) => {
@@ -378,11 +378,11 @@ describe('Composer skill selection', () => {
       expect(composer.prompt.references).toEqual([])
       await userEvent.keyboard('{Control>}z{/Control}')
       expect(screen.getByTestId('skill-reference')).toHaveTextContent(
-        '/portrait'
+        '/portrait',
       )
       await userEvent.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
       expect(screen.queryByTestId('skill-reference')).toBeNull()
-    }
+    },
   )
 
   it('describes an underlined inline reference to assistive technology and shows only the description on hover', async () => {
@@ -394,7 +394,7 @@ describe('Composer skill selection', () => {
     expect(reference).toHaveAccessibleDescription(PORTRAIT)
     await userEvent.hover(reference)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      /^Compose a portrait\s+Keep the subject recognizable$/
+      /^Compose a portrait\s+Keep the subject recognizable$/,
     )
   })
 
@@ -410,18 +410,18 @@ describe('Composer skill selection', () => {
             kind: 'workflow',
             id: 'workflow',
             name: 'Reference',
-            textOffset: 0
+            textOffset: 0,
           },
           {
             kind: 'node',
             scope: 'target',
             node: { id: '12', title: 'Sampler' },
-            textOffset: 0
+            textOffset: 0,
           },
-          { kind: 'asset', attachment, textOffset: 0 }
-        ]
+          { kind: 'asset', attachment, textOffset: 0 },
+        ],
       },
-      [attachment]
+      [attachment],
     )
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.keyboard('{Control>}a{/Control}{ArrowLeft}/por{Enter}')
@@ -429,7 +429,7 @@ describe('Composer skill selection', () => {
       'skill',
       'workflow',
       'node',
-      'asset'
+      'asset',
     ])
     await userEvent.click(screen.getByRole('button', { name: 'Send' }))
     expect(emitted().send).toEqual([
@@ -440,10 +440,10 @@ describe('Composer skill selection', () => {
           {
             id: 'workflow',
             name: 'Reference',
-            textOffset: PORTRAIT_LINK.length + 1
-          }
-        ]
-      ]
+            textOffset: PORTRAIT_LINK.length + 1,
+          },
+        ],
+      ],
     ])
   })
 
@@ -462,7 +462,7 @@ describe('Composer skill selection', () => {
     await waitFor(() => expect(skill).toHaveClass('text-warning'))
     expect(skill).toHaveAccessibleDescription(PORTRAIT)
     expect(composer.prompt.references).toMatchObject([
-      { name: 'portrait', description: PORTRAIT }
+      { name: 'portrait', description: PORTRAIT },
     ])
   })
 
@@ -472,7 +472,7 @@ describe('Composer skill selection', () => {
     await userEvent.keyboard('{Enter}')
     expect(screen.getByTestId('skill-reference')).toBeVisible()
     Object.assign(useTeamWorkspaceStore(), {
-      workspaceId: 'another-workspace'
+      workspaceId: 'another-workspace',
     })
     await nextTick()
     expect(screen.queryByTestId('skill-reference')).toBeNull()
@@ -486,12 +486,12 @@ describe('Composer skill selection', () => {
     render(UserMessage, {
       props: {
         ...parseSkillReferenceText(
-          '[Use the saved skill /portrait](skill://portrait?description=Original%20description&id=stale-id) render it'
+          '[Use the saved skill /portrait](skill://portrait?description=Original%20description&id=stale-id) render it',
         ),
         editable: true,
-        onEdit: composer.replacePrompt
+        onEdit: composer.replacePrompt,
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
     await waitFor(() => expect(listSkillPacks).toHaveBeenCalledOnce())
@@ -501,8 +501,8 @@ describe('Composer skill selection', () => {
     expect(emitted().send).toEqual([
       [
         '[Use the saved skill /portrait](skill://portrait?description=Original%20description) render it more',
-        []
-      ]
+        [],
+      ],
     ])
   })
 
@@ -513,8 +513,8 @@ describe('Composer skill selection', () => {
       new KeyboardEvent('keydown', {
         key: 'Enter',
         isComposing: true,
-        bubbles: true
-      })
+        bubbles: true,
+      }),
     )
     expect(composer.prompt.references).toEqual([])
     await userEvent.keyboard('{Escape}')
@@ -542,7 +542,7 @@ describe('Composer skill selection', () => {
       expect(screen.queryByRole('menu')).toBeNull()
       expect(composer.prompt.references).toEqual([])
       expect(composer.draft).toBe(text)
-    }
+    },
   )
 
   it('shows an empty result instead of sending a slash search', async () => {
@@ -561,7 +561,7 @@ describe('Composer skill selection', () => {
     const menu = screen.getByRole('menu', { name: 'Add to prompt' })
     expect(within(menu).getByRole('menuitem', { name: 'Back' })).toBeVisible()
     expect(
-      within(menu).getByRole('menuitem', { name: 'Flux / SDXL' })
+      within(menu).getByRole('menuitem', { name: 'Flux / SDXL' }),
     ).toBeVisible()
     expect(screen.queryByRole('menu', { name: 'Skills' })).toBeNull()
   })
@@ -586,7 +586,7 @@ describe('Composer skill selection', () => {
 
   it.for([
     { format: 'plain', clipboard: () => '/portrait next' },
-    { format: 'rich', clipboard: () => copiedPortrait('Original') }
+    { format: 'rich', clipboard: () => copiedPortrait('Original') },
   ])(
     'keeps $format pasted skills as text when skills are disabled',
     async ({ clipboard }) => {
@@ -596,9 +596,9 @@ describe('Composer skill selection', () => {
       await userEvent.paste(clipboard())
       expect(composer.prompt).toEqual({
         text: '/portrait next',
-        references: []
+        references: [],
       })
-    }
+    },
   )
 
   it.for([
@@ -607,43 +607,43 @@ describe('Composer skill selection', () => {
       typed: 'Before ',
       pasted: '/portrait next',
       text: 'Before  next',
-      references: [{ kind: 'skill', name: 'portrait', textOffset: 7 }]
+      references: [{ kind: 'skill', name: 'portrait', textOffset: 7 }],
     },
     {
       when: 'right after text',
       typed: 'src',
       pasted: '/portrait next',
       text: 'src/portrait next',
-      references: []
+      references: [],
     },
     {
       when: 'with a valid name the catalog lacks',
       typed: 'Before ',
       pasted: '/portrait.v2 next',
       text: 'Before  next',
-      references: [{ kind: 'skill', name: 'portrait.v2', textOffset: 7 }]
+      references: [{ kind: 'skill', name: 'portrait.v2', textOffset: 7 }],
     },
     {
       when: 'with a 64-character name',
       typed: 'Before ',
       pasted: `/${'a'.repeat(64)} next`,
       text: 'Before  next',
-      references: [{ kind: 'skill', name: 'a'.repeat(64), textOffset: 7 }]
+      references: [{ kind: 'skill', name: 'a'.repeat(64), textOffset: 7 }],
     },
     {
       when: 'with a 65-character name',
       typed: 'Before ',
       pasted: `/${'a'.repeat(65)} next`,
       text: `Before /${'a'.repeat(65)} next`,
-      references: []
+      references: [],
     },
     {
       when: 'with a slash inside the name',
       typed: 'Before ',
       pasted: '/portrait/path next',
       text: 'Before /portrait/path next',
-      references: []
-    }
+      references: [],
+    },
   ])(
     'pastes a leading /name $when',
     async ({ typed, pasted, text, references }) => {
@@ -651,7 +651,7 @@ describe('Composer skill selection', () => {
       await type(typed)
       await userEvent.paste(pasted)
       expect(composer.prompt).toMatchObject({ text, references })
-    }
+    },
   )
 
   it('takes the catalog description and isolates the paste in one undo step', async () => {
@@ -659,7 +659,7 @@ describe('Composer skill selection', () => {
     await type('Before ')
     await userEvent.paste('/portrait  colors')
     expect(composer.prompt.references).toMatchObject([
-      { name: 'portrait', description: PORTRAIT }
+      { name: 'portrait', description: PORTRAIT },
     ])
     await userEvent.keyboard(' afterward')
     await userEvent.keyboard('{Control>}z{/Control}')
@@ -680,19 +680,19 @@ describe('Composer skill selection', () => {
     await userEvent.paste('/portrait colors')
     expect(composer.prompt).toMatchObject({
       text: ' colors',
-      references: [{ name: 'portrait', description: '', textOffset: 0 }]
+      references: [{ name: 'portrait', description: '', textOffset: 0 }],
     })
     resolve([pack('portrait', 'Fresh description')])
     await waitFor(() =>
       expect(composer.prompt.references).toMatchObject([
-        { description: 'Fresh description' }
-      ])
+        { description: 'Fresh description' },
+      ]),
     )
     await userEvent.keyboard('{Control>}z{/Control}')
     expect(composer.prompt).toEqual({ text: '', references: [] })
     await userEvent.keyboard('{Control>}{Shift>}z{/Shift}{/Control}')
     expect(composer.prompt.references).toMatchObject([
-      { description: 'Fresh description' }
+      { description: 'Fresh description' },
     ])
   })
 
@@ -701,7 +701,7 @@ describe('Composer skill selection', () => {
     vi.mocked(listBuiltinSkills).mockReturnValueOnce(
       new Promise<BuiltinSkillsListResult>((settle) => {
         resolveBuiltins = settle
-      })
+      }),
     )
     const { composer } = mount()
     expect(listBuiltinSkills).toHaveBeenCalledOnce()
@@ -709,26 +709,26 @@ describe('Composer skill selection', () => {
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('/batch-generation now')
     expect(composer.prompt.references).toMatchObject([
-      { name: 'batch-generation', description: '' }
+      { name: 'batch-generation', description: '' },
     ])
 
     resolveBuiltins({
       status: 'ok',
       skills: [
-        { name: 'batch-generation', description: 'Built-in batch generation' }
-      ]
+        { name: 'batch-generation', description: 'Built-in batch generation' },
+      ],
     })
     await waitFor(() =>
       expect(composer.prompt.references).toMatchObject([
-        { name: 'batch-generation', description: 'Built-in batch generation' }
-      ])
+        { name: 'batch-generation', description: 'Built-in batch generation' },
+      ]),
     )
   })
 
   it('prefers the user pack description over a built-in skill of the same name when pasting', async () => {
     vi.mocked(listBuiltinSkills).mockResolvedValueOnce({
       status: 'ok',
-      skills: [{ name: 'portrait', description: 'Built-in portrait' }]
+      skills: [{ name: 'portrait', description: 'Built-in portrait' }],
     })
     const { composer } = mount()
     const builtinSkills = useBuiltinSkillsStore()
@@ -736,7 +736,7 @@ describe('Composer skill selection', () => {
     await userEvent.click(screen.getByRole('textbox'))
     await userEvent.paste('/portrait now')
     expect(composer.prompt.references).toMatchObject([
-      { name: 'portrait', description: PORTRAIT }
+      { name: 'portrait', description: PORTRAIT },
     ])
   })
 
@@ -753,13 +753,13 @@ describe('Composer skill selection', () => {
           name: 'portrait',
           description: 'Copied description',
           scope: skills.scope,
-          textOffset: 0
-        }
-      ]
+          textOffset: 0,
+        },
+      ],
     })
     await userEvent.hover(screen.getByTestId('skill-reference'))
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      /^Copied description$/
+      /^Copied description$/,
     )
   })
 
@@ -768,7 +768,7 @@ describe('Composer skill selection', () => {
       source: 'a plain paste after a picked skill',
       typed: '/por{Enter}',
       clipboard: () => '/landscape hello',
-      text: ' /landscape hello'
+      text: ' /landscape hello',
     },
     {
       source: 'a rich paste holding two skills',
@@ -778,12 +778,12 @@ describe('Composer skill selection', () => {
         clipboard.setData('text/plain', '/portrait\t/landscape')
         clipboard.setData(
           'text/html',
-          '<span data-comfy-skill="1" data-skill-name="portrait" data-skill-description="Original">/portrait</span>\t<span data-comfy-skill="1" data-skill-name="landscape" data-skill-description="Landscape">/landscape</span>'
+          '<span data-comfy-skill="1" data-skill-name="portrait" data-skill-description="Original">/portrait</span>\t<span data-comfy-skill="1" data-skill-name="landscape" data-skill-description="Landscape">/landscape</span>',
         )
         return clipboard
       },
-      text: 'Before \t/landscape'
-    }
+      text: 'Before \t/landscape',
+    },
   ])(
     'keeps one skill per message and leaves the extra one as text from $source',
     async ({ typed, clipboard, text }) => {
@@ -792,18 +792,18 @@ describe('Composer skill selection', () => {
       await userEvent.paste(clipboard())
       expect(composer.prompt).toMatchObject({
         text,
-        references: [{ kind: 'skill', name: 'portrait' }]
+        references: [{ kind: 'skill', name: 'portrait' }],
       })
-    }
+    },
   )
 
   describe('from the add menu', () => {
     async function openSkillsSubmenu() {
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add to prompt' })
+        screen.getByRole('button', { name: 'Add to prompt' }),
       )
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'Skills' })
+        await screen.findByRole('menuitem', { name: 'Skills' }),
       )
     }
 
@@ -821,10 +821,10 @@ describe('Composer skill selection', () => {
     it('offers Skills right after Workflows', async () => {
       mount()
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add to prompt' })
+        screen.getByRole('button', { name: 'Add to prompt' }),
       )
       expect(
-        screen.getAllByRole('menuitem').map((item) => item.textContent.trim())
+        screen.getAllByRole('menuitem').map((item) => item.textContent.trim()),
       ).toEqual(['Nodes', 'Workflows', 'Skills'])
     })
 
@@ -833,14 +833,14 @@ describe('Composer skill selection', () => {
       await openSkillsSubmenu()
 
       const portrait = await screen.findByRole('menuitem', {
-        name: 'portrait'
+        name: 'portrait',
       })
       expect(portrait).toHaveAccessibleDescription(PORTRAIT)
       expect(portrait).toHaveTextContent(
-        'Compose a portrait Keep the subject recognizable'
+        'Compose a portrait Keep the subject recognizable',
       )
       expect(
-        screen.getByRole('menuitem', { name: 'landscape' })
+        screen.getByRole('menuitem', { name: 'landscape' }),
       ).toHaveTextContent('Compose a landscape')
       expect(screen.getByRole('menuitem', { name: 'Back' })).toBeVisible()
     })
@@ -851,7 +851,7 @@ describe('Composer skill selection', () => {
       skills.packs = [pack('bare', '')]
       await openSkillsSubmenu()
       expect(
-        await screen.findByRole('menuitem', { name: 'bare' })
+        await screen.findByRole('menuitem', { name: 'bare' }),
       ).toHaveTextContent(/^bare$/)
     })
 
@@ -859,10 +859,10 @@ describe('Composer skill selection', () => {
       const { skills } = mount()
       skills.flagsEnabled = false
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add to prompt' })
+        screen.getByRole('button', { name: 'Add to prompt' }),
       )
       expect(
-        await screen.findByRole('menuitem', { name: 'Workflows' })
+        await screen.findByRole('menuitem', { name: 'Workflows' }),
       ).toBeVisible()
       expect(screen.queryByRole('menuitem', { name: 'Skills' })).toBeNull()
     })
@@ -872,7 +872,7 @@ describe('Composer skill selection', () => {
       await type('Compare ')
       await pickSkill('portrait')
       expect(screen.getByTestId('skill-reference')).toHaveTextContent(
-        '/portrait'
+        '/portrait',
       )
       expect(composer.prompt).toMatchObject({
         text: 'Compare  ',
@@ -881,9 +881,9 @@ describe('Composer skill selection', () => {
             kind: 'skill',
             name: 'portrait',
             description: PORTRAIT,
-            textOffset: 8
-          }
-        ]
+            textOffset: 8,
+          },
+        ],
       })
       expect(emitted().send).toBeUndefined()
     })
@@ -899,17 +899,17 @@ describe('Composer skill selection', () => {
     it('picks a skill with the keyboard alone', async () => {
       const { composer } = mount()
       await userEvent.click(
-        screen.getByRole('button', { name: 'Add to prompt' })
+        screen.getByRole('button', { name: 'Add to prompt' }),
       )
       screen.getByRole('menuitem', { name: 'Skills' }).focus()
       await userEvent.keyboard('{ArrowRight}')
       const landscape = await screen.findByRole('menuitem', {
-        name: 'landscape'
+        name: 'landscape',
       })
       landscape.focus()
       await userEvent.keyboard('{Enter}')
       expect(composer.prompt.references).toMatchObject([
-        { kind: 'skill', name: 'landscape' }
+        { kind: 'skill', name: 'landscape' },
       ])
     })
 
@@ -923,18 +923,18 @@ describe('Composer skill selection', () => {
               kind: 'workflow',
               id: 'workflow',
               name: 'Reference',
-              textOffset: 0
-            }
-          ]
+              textOffset: 0,
+            },
+          ],
         },
-        []
+        [],
       )
       await userEvent.click(screen.getByRole('textbox'))
       await userEvent.keyboard('{Control>}a{/Control}{ArrowLeft}')
       await pickSkill('portrait')
       expect(composer.prompt.references.map((item) => item.kind)).toEqual([
         'skill',
-        'workflow'
+        'workflow',
       ])
     })
 
@@ -945,7 +945,7 @@ describe('Composer skill selection', () => {
       await pickSkill('portrait')
       expect(composer.prompt).toMatchObject({
         text: ' ',
-        references: [{ kind: 'skill', name: 'portrait', textOffset: 0 }]
+        references: [{ kind: 'skill', name: 'portrait', textOffset: 0 }],
       })
     })
 
@@ -955,14 +955,14 @@ describe('Composer skill selection', () => {
       await userEvent.keyboard('{Enter}')
       await pickSkill('portrait')
       expect(screen.getByTestId('skill-reference')).toHaveTextContent(
-        '/portrait'
+        '/portrait',
       )
       expect(composer.prompt.references).toMatchObject([
-        { kind: 'skill', name: 'portrait' }
+        { kind: 'skill', name: 'portrait' },
       ])
       await userEvent.keyboard('{Control>}z{/Control}')
       expect(screen.getByTestId('skill-reference')).toHaveTextContent(
-        '/landscape'
+        '/landscape',
       )
     })
 
@@ -973,18 +973,18 @@ describe('Composer skill selection', () => {
       expect(screen.getByRole('menuitem', { name: 'portrait' })).toBeVisible()
       resolve([pack('created-by-agent', 'A newly authored skill')])
       expect(
-        await screen.findByRole('menuitem', { name: 'created-by-agent' })
+        await screen.findByRole('menuitem', { name: 'created-by-agent' }),
       ).toBeVisible()
       expect(screen.queryByRole('menuitem', { name: 'portrait' })).toBeNull()
       expect(listSkillPacks).toHaveBeenCalledOnce()
 
       vi.mocked(listSkillPacks).mockResolvedValueOnce([
-        pack('latest-skill', 'Another new skill')
+        pack('latest-skill', 'Another new skill'),
       ])
       await userEvent.click(screen.getByRole('menuitem', { name: 'Back' }))
       await userEvent.click(screen.getByRole('menuitem', { name: 'Skills' }))
       expect(
-        await screen.findByRole('menuitem', { name: 'latest-skill' })
+        await screen.findByRole('menuitem', { name: 'latest-skill' }),
       ).toBeVisible()
       expect(listSkillPacks).toHaveBeenCalledTimes(2)
     })
@@ -998,27 +998,27 @@ describe('Composer skill selection', () => {
       expect(screen.queryByText('No skills yet')).toBeNull()
       resolve([pack('portrait', PORTRAIT)])
       expect(
-        await screen.findByRole('menuitem', { name: 'portrait' })
+        await screen.findByRole('menuitem', { name: 'portrait' }),
       ).toBeVisible()
       expect(screen.queryByRole('status')).toBeNull()
     })
 
     it('offers a retry after a failed load instead of saying there are no skills', async () => {
       vi.mocked(listSkillPacks).mockRejectedValueOnce(
-        new SkillPacksApiError('unavailable', 503)
+        new SkillPacksApiError('unavailable', 503),
       )
       const { skills } = mount()
       forgetCatalog(skills)
       await openSkillsSubmenu()
       expect(await screen.findByRole('status')).toHaveTextContent(
-        'Could not load skills. Try again.'
+        'Could not load skills. Try again.',
       )
       expect(screen.queryByText('No skills yet')).toBeNull()
 
       await userEvent.click(screen.getByRole('menuitem', { name: 'Retry' }))
 
       expect(
-        await screen.findByRole('menuitem', { name: 'portrait' })
+        await screen.findByRole('menuitem', { name: 'portrait' }),
       ).toBeVisible()
       expect(screen.getByRole('menuitem', { name: 'Back' })).toBeVisible()
     })
@@ -1028,8 +1028,8 @@ describe('Composer skill selection', () => {
         new SkillPacksApiError(
           'Open http://127.0.0.1:8188 to use the agent.',
           403,
-          'agent_loopback_only'
-        )
+          'agent_loopback_only',
+        ),
       )
       const { skills } = mount()
       forgetCatalog(skills)
@@ -1037,7 +1037,7 @@ describe('Composer skill selection', () => {
       await openSkillsSubmenu()
 
       expect(await screen.findByRole('status')).toHaveTextContent(
-        'Open http://127.0.0.1:8188 to use the agent.'
+        'Open http://127.0.0.1:8188 to use the agent.',
       )
       expect(screen.getByRole('menuitem', { name: 'Retry' })).toBeVisible()
     })
@@ -1056,7 +1056,7 @@ describe('Composer skill selection', () => {
 
     it('keeps the cached skills when the refresh fails', async () => {
       vi.mocked(listSkillPacks).mockRejectedValueOnce(
-        new SkillPacksApiError('unavailable', 503)
+        new SkillPacksApiError('unavailable', 503),
       )
       const { skills } = mount()
       await openSkillsSubmenu()
@@ -1067,7 +1067,7 @@ describe('Composer skill selection', () => {
 
     it('keeps Skills in the add menu after a listing 404', async () => {
       vi.mocked(listSkillPacks).mockRejectedValueOnce(
-        new SkillPacksApiError('missing', 404)
+        new SkillPacksApiError('missing', 404),
       )
       const { skills } = mount()
       await openSkillsSubmenu()
@@ -1081,7 +1081,7 @@ describe('Composer skill selection', () => {
       await openSkillsSubmenu()
       skills.markUnavailable()
       await waitFor(() =>
-        expect(screen.queryByRole('menuitem', { name: 'Skills' })).toBeNull()
+        expect(screen.queryByRole('menuitem', { name: 'Skills' })).toBeNull(),
       )
       expect(screen.queryByRole('menuitem', { name: 'portrait' })).toBeNull()
       expect(screen.getByRole('menuitem', { name: 'Workflows' })).toBeVisible()
@@ -1090,30 +1090,30 @@ describe('Composer skill selection', () => {
     it.for([
       {
         list: 'loaded',
-        arrange: () => {}
+        arrange: () => {},
       },
       {
         list: 'confirmed empty',
         arrange: (skills: ReturnType<typeof useSkillPacksStore>) => {
           skills.packs = []
-        }
+        },
       },
       {
         list: 'still loading',
         arrange: (skills: ReturnType<typeof useSkillPacksStore>) => {
           forgetCatalog(skills)
           pendingListing()
-        }
+        },
       },
       {
         list: 'failed to load',
         arrange: (skills: ReturnType<typeof useSkillPacksStore>) => {
           forgetCatalog(skills)
           vi.mocked(listSkillPacks).mockRejectedValueOnce(
-            new SkillPacksApiError('unavailable', 503)
+            new SkillPacksApiError('unavailable', 503),
           )
-        }
-      }
+        },
+      },
     ])(
       'offers Manage skills below the skills when the list is $list',
       async ({ arrange }) => {
@@ -1122,7 +1122,7 @@ describe('Composer skill selection', () => {
         await openSkillsSubmenu()
 
         const manage = await screen.findByRole('menuitem', {
-          name: 'Manage skills'
+          name: 'Manage skills',
         })
 
         expect(manage).toBeVisible()
@@ -1131,9 +1131,9 @@ describe('Composer skill selection', () => {
           screen
             .getAllByRole('menuitem')
             .map((item) => item.textContent.trim())
-            .at(-1)
+            .at(-1),
         ).toBe('Manage skills')
-      }
+      },
     )
 
     it('asks to manage skills, closes the menus and leaves the draft alone', async () => {
@@ -1142,14 +1142,14 @@ describe('Composer skill selection', () => {
       await openSkillsSubmenu()
 
       await userEvent.click(
-        await screen.findByRole('menuitem', { name: 'Manage skills' })
+        await screen.findByRole('menuitem', { name: 'Manage skills' }),
       )
 
       expect(emitted().manageSkills).toHaveLength(1)
       await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
       expect(composer.prompt).toMatchObject({
         text: 'Compare ',
-        references: []
+        references: [],
       })
       expect(emitted().send).toBeUndefined()
     })
@@ -1163,28 +1163,28 @@ describe('Composer skill catalog preload', () => {
 
   it('lists the skills when the composer appears, so the submenu opens with rows and no loading line', async () => {
     vi.mocked(listSkillPacks).mockResolvedValue([
-      pack('landscape', 'Compose a landscape')
+      pack('landscape', 'Compose a landscape'),
     ])
     vi.mocked(api.getServerFeature).mockImplementation(
       <T>(name: string, fallback?: T) =>
-        name === 'agent' ? { state: 'ready' } : fallback
+        name === 'agent' ? { state: 'ready' } : fallback,
     )
     const skills = useSkillPacksStore()
 
     render(Composer, {
       props: { hasWorkflowTarget: true },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     await waitFor(() => expect(skills.packs).toHaveLength(1))
     expect(listSkillPacks).toHaveBeenCalledOnce()
 
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Skills' })
+      await screen.findByRole('menuitem', { name: 'Skills' }),
     )
 
     expect(
-      await screen.findByRole('menuitem', { name: 'landscape' })
+      await screen.findByRole('menuitem', { name: 'landscape' }),
     ).toBeVisible()
     expect(screen.queryByRole('status')).toBeNull()
   })
@@ -1192,15 +1192,15 @@ describe('Composer skill catalog preload', () => {
   it('asks an unavailable skills service again each time the composer reappears', async () => {
     vi.mocked(api.getServerFeature).mockImplementation(
       <T>(name: string, fallback?: T) =>
-        name === 'agent' ? { state: 'ready' } : fallback
+        name === 'agent' ? { state: 'ready' } : fallback,
     )
     vi.mocked(listSkillPacks).mockRejectedValue(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     const skills = useSkillPacksStore()
     const options = {
       props: { hasWorkflowTarget: true },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     }
 
     const first = render(Composer, options)
@@ -1214,15 +1214,15 @@ describe('Composer skill catalog preload', () => {
   it('stops asking the skills service once its routes are unavailable', async () => {
     vi.mocked(api.getServerFeature).mockImplementation(
       <T>(name: string, fallback?: T) =>
-        name === 'agent' ? { state: 'ready' } : fallback
+        name === 'agent' ? { state: 'ready' } : fallback,
     )
     vi.mocked(listSkillPacks).mockRejectedValue(
-      new SkillPacksApiError('not found', 404)
+      new SkillPacksApiError('not found', 404),
     )
     const skills = useSkillPacksStore()
     const options = {
       props: { hasWorkflowTarget: true },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     }
 
     const first = render(Composer, options)
@@ -1249,27 +1249,28 @@ describe('Composer skill selection telemetry', () => {
     telemetry.trackAgentSkillSelected.mockClear()
     vi.mocked(listSkillPacks).mockResolvedValue([
       pack('landscape', 'Compose a landscape'),
-      pack('portrait', PORTRAIT)
+      pack('portrait', PORTRAIT),
     ])
     vi.mocked(listBuiltinSkills).mockResolvedValue({ status: 'ok', skills: [] })
   })
 
-  it('reports add_menu once with only the source field when picking from the add submenu', async () => {
+  it('reports add_menu once with only source and skill_kind when picking from the add submenu', async () => {
     mount()
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Skills' })
+      await screen.findByRole('menuitem', { name: 'Skills' }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'portrait' })
+      await screen.findByRole('menuitem', { name: 'portrait' }),
     )
 
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'add_menu'
+      source: 'add_menu',
+      skill_kind: 'user',
     })
     expect(
-      Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0])
-    ).toEqual(['source'])
+      Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0]),
+    ).toEqual(['source', 'skill_kind'])
   })
 
   it.for([
@@ -1277,18 +1278,18 @@ describe('Composer skill selection telemetry', () => {
       via: 'click',
       select: async () => {
         await userEvent.click(
-          screen.getByRole('menuitem', { name: 'portrait' })
+          screen.getByRole('menuitem', { name: 'portrait' }),
         )
-      }
+      },
     },
     {
       via: 'Enter',
       select: async () => {
         await userEvent.keyboard('{Enter}')
-      }
-    }
+      },
+    },
   ])(
-    'reports slash_picker once with only the source field when picking by $via',
+    'reports slash_picker once with only source and skill_kind when picking by $via',
     async ({ select }) => {
       mount()
       await type('/por')
@@ -1296,13 +1297,14 @@ describe('Composer skill selection telemetry', () => {
 
       expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith(
         {
-          source: 'slash_picker'
-        }
+          source: 'slash_picker',
+          skill_kind: 'user',
+        },
       )
       expect(
-        Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0])
-      ).toEqual(['source'])
-    }
+        Object.keys(telemetry.trackAgentSkillSelected.mock.calls[0][0]),
+      ).toEqual(['source', 'skill_kind'])
+    },
   )
 
   it.for([
@@ -1311,20 +1313,20 @@ describe('Composer skill selection telemetry', () => {
       perform: async () => {
         await userEvent.click(screen.getByRole('textbox'))
         await userEvent.paste('/portrait next')
-      }
+      },
     },
     {
       action: 'pasting a copied skill reference',
       perform: async () => {
         await userEvent.click(screen.getByRole('textbox'))
         await userEvent.paste(copiedPortrait(PORTRAIT))
-      }
+      },
     },
     {
       action: 'restoring a failed send with a skill reference',
       perform: async (
         composer: ReturnType<typeof useAgentComposerStore>,
-        skills: ReturnType<typeof useSkillPacksStore>
+        skills: ReturnType<typeof useSkillPacksStore>,
       ) => {
         composer.restorePrompt(
           {
@@ -1335,20 +1337,20 @@ describe('Composer skill selection telemetry', () => {
                 name: 'portrait',
                 description: PORTRAIT,
                 scope: skills.scope,
-                textOffset: 0
-              }
-            ]
+                textOffset: 0,
+              },
+            ],
           },
-          []
+          [],
         )
         await nextTick()
-      }
+      },
     },
     {
       action: 'reopening a sent prompt to edit',
       perform: async (
         composer: ReturnType<typeof useAgentComposerStore>,
-        _skills: ReturnType<typeof useSkillPacksStore>
+        _skills: ReturnType<typeof useSkillPacksStore>,
       ) => {
         composer.replacePrompt({
           text: ' next',
@@ -1356,12 +1358,12 @@ describe('Composer skill selection telemetry', () => {
           skillReference: {
             name: 'portrait',
             description: PORTRAIT,
-            textOffset: 0
-          }
+            textOffset: 0,
+          },
         })
         await nextTick()
-      }
-    }
+      },
+    },
   ])('does not report a pick when $action', async ({ perform }) => {
     const { composer, skills } = mount()
     await perform(composer, skills)
@@ -1370,15 +1372,15 @@ describe('Composer skill selection telemetry', () => {
     expect(telemetry.trackAgentSkillSelected).not.toHaveBeenCalled()
   })
 
-  it('reports add_menu and slash_picker when picking a Comfy skill', async () => {
+  it('reports add_menu and slash_picker as built_in when picking a Comfy skill', async () => {
     vi.mocked(listBuiltinSkills).mockResolvedValue({
       status: 'ok',
       skills: [
         {
           name: 'batch-generation',
-          description: 'Generate images in a batch'
-        }
-      ]
+          description: 'Generate images in a batch',
+        },
+      ],
     })
     const { skills } = mount()
     const builtin = useBuiltinSkillsStore()
@@ -1386,13 +1388,14 @@ describe('Composer skill selection telemetry', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Skills' })
+      await screen.findByRole('menuitem', { name: 'Skills' }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'batch-generation' })
+      await screen.findByRole('menuitem', { name: 'batch-generation' }),
     )
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'add_menu'
+      source: 'add_menu',
+      skill_kind: 'built_in',
     })
 
     telemetry.trackAgentSkillSelected.mockClear()
@@ -1400,7 +1403,8 @@ describe('Composer skill selection telemetry', () => {
     await type('/batch')
     await userEvent.keyboard('{Enter}')
     expect(telemetry.trackAgentSkillSelected).toHaveBeenCalledExactlyOnceWith({
-      source: 'slash_picker'
+      source: 'slash_picker',
+      skill_kind: 'built_in',
     })
   })
 
@@ -1411,18 +1415,18 @@ describe('Composer skill selection telemetry', () => {
     await type('/por')
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByTestId('skill-reference')).toHaveTextContent(
-      '/portrait'
+      '/portrait',
     )
 
     await userEvent.click(screen.getByRole('button', { name: 'Add to prompt' }))
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'Skills' })
+      await screen.findByRole('menuitem', { name: 'Skills' }),
     )
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'landscape' })
+      await screen.findByRole('menuitem', { name: 'landscape' }),
     )
     expect(await screen.findByTestId('skill-reference')).toHaveTextContent(
-      '/landscape'
+      '/landscape',
     )
   })
 })

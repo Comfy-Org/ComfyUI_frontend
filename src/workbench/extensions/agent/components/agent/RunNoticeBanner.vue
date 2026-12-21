@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import Notice from '@comfyorg/design-system/notice/Notice'
 import { computed } from 'vue'
 
-import Notice from '@comfyorg/design-system/notice/Notice'
 import { useSafeLocalStorage } from '@/platform/storage/useSafeStorage'
 
 import RunNoticeAction from './RunNoticeAction.vue'
@@ -11,7 +11,7 @@ const {
   workflowName,
   genericNoticeReady = false,
   hideIntro = false,
-  context
+  context,
 } = defineProps<{
   expanded?: boolean
   workflowName?: string
@@ -24,22 +24,22 @@ const emit = defineEmits<{ showTarget: []; newChat: [] }>()
 const dismissed = useSafeLocalStorage(
   'Comfy.AgentPanel.runNoticeDismissed',
   false,
-  { writeDefaults: false }
+  { writeDefaults: false },
 )
 const contextMessages = {
   mismatch: 'agent.viewingDifferentWorkflow',
   unavailable: 'agent.targetWorkflowUnavailable',
-  emptyCanvas: 'agent.canvasIsEmptyAfterTurn'
+  emptyCanvas: 'agent.canvasIsEmptyAfterTurn',
 } as const satisfies Record<NonNullable<typeof context>, string>
 const defaultNotice = computed(() =>
-  expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice'
+  expanded ? 'agent.runNoticeExpanded' : 'agent.runNotice',
 )
 const canShowGenericNotice = computed(
-  () => !context && !hideIntro && genericNoticeReady
+  () => !context && !hideIntro && genericNoticeReady,
 )
 
 const visible = computed(
-  () => Boolean(context) || (canShowGenericNotice.value && !dismissed.value)
+  () => Boolean(context) || (canShowGenericNotice.value && !dismissed.value),
 )
 const liveness = computed(() => (context ? 'polite' : undefined))
 const contextAction = computed(() => {
@@ -49,13 +49,13 @@ const contextAction = computed(() => {
         label: 'agent.showTarget',
         name: 'agent.showTargetWorkflow',
         workflowName,
-        run: () => emit('showTarget')
+        run: () => emit('showTarget'),
       }
     case 'unavailable':
       return {
         label: 'agent.newChat',
         name: 'agent.startNewChat',
-        run: () => emit('newChat')
+        run: () => emit('newChat'),
       }
     default:
       return undefined

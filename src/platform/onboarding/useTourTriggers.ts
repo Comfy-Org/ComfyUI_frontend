@@ -23,8 +23,8 @@ export function useTourTriggers(): [EntryPath, TourTrigger][] {
       'appMode',
       {
         holds: inAppMode,
-        autoOpen: computed(() => inAppMode.value && appModeStore.hasOutputs)
-      }
-    ]
+        autoOpen: computed(() => inAppMode.value && appModeStore.hasOutputs),
+      },
+    ],
   ]
 }

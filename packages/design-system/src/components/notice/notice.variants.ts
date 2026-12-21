@@ -7,10 +7,10 @@ export const noticeVariants = cva({
     band: {
       info: 'before:bg-primary',
       warning: 'before:bg-warning',
-      muted: 'before:bg-muted'
-    }
+      muted: 'before:bg-muted',
+    },
   },
-  defaultVariants: { band: 'info' }
+  defaultVariants: { band: 'info' },
 })
 
 export const noticeIconVariants = cva({
@@ -19,10 +19,10 @@ export const noticeIconVariants = cva({
     band: {
       info: 'text-primary',
       warning: 'text-warning',
-      muted: 'text-muted-foreground'
-    }
+      muted: 'text-muted-foreground',
+    },
   },
-  defaultVariants: { band: 'info' }
+  defaultVariants: { band: 'info' },
 })
 
 export type NoticeVariants = VariantProps<typeof noticeVariants>

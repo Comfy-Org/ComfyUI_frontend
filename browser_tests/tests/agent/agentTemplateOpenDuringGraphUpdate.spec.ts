@@ -1,8 +1,9 @@
-import { expect } from '@playwright/test'
+import assert from 'node:assert/strict'
 
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import type { ClickedTemplate } from '@e2e/tests/agent/agentTemplates'
 import { AgentTemplates } from '@e2e/tests/agent/agentTemplates'
+import { expect } from '@playwright/test'
 
 test.describe(
   'PM-2126: opening a template while the agent is updating the graph',
@@ -13,7 +14,7 @@ test.describe(
     test('opens the template without the load-failure toast', async ({
       agentConversation,
       page,
-      toast
+      toast,
     }) => {
       const templates = new AgentTemplates(page)
       let graphOpsSeen = 0
@@ -30,7 +31,7 @@ test.describe(
           if (graphOpsSeen === 2) {
             await test.step('template is clicked while the agent is updating the graph', async () => {
               await expect(
-                page.getByTestId('agent-graph-activity-bar')
+                page.getByTestId('agent-graph-activity-bar'),
               ).toBeVisible()
               clicked = await templates.clickFirstTemplate(templateHeld)
             })
@@ -43,9 +44,9 @@ test.describe(
             releaseTemplate()
           }
         },
-        waitForGraphOpsDelivery: () => graphOpsSeen === 2
+        waitForGraphOpsDelivery: () => graphOpsSeen === 2,
       })
-      if (!clicked) throw new Error('the template was never clicked')
+      assert(clicked, 'the template was never clicked')
       const template = await clicked.opened
 
       await test.step('template opens fully once its file is released', async () => {
@@ -64,11 +65,11 @@ test.describe(
         await expect(
           agentConversation.topbar
             .getTab(0)
-            .and(agentConversation.topbar.getActiveTab())
+            .and(agentConversation.topbar.getActiveTab()),
         ).toBeVisible()
         await agentConversation.expectCanvasReplayed(0)
         await expect(toast.toastErrors).toHaveCount(0)
       })
     })
-  }
+  },
 )

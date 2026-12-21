@@ -1,3 +1,4 @@
+import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
 /**
  * Everything between Pay and a terminal on the full page: the two submit
  * phases, the 3DS challenge and its refusal, a reload while the bank is
@@ -5,15 +6,13 @@
  */
 import type { Page } from '@playwright/test'
 
-import type { BillingOpStatusResponse } from '@comfyorg/ingest-types'
-
 import type { MockCloud } from './fixtures/cloud'
 import { PORTAL_URL } from './fixtures/env'
 import {
   PRO_MONTHLY_OP_PLAN,
   challengeRequiredOperation,
   pendingOperation,
-  succeededOperation
+  succeededOperation,
 } from './fixtures/scenario'
 import { installFakeStripe } from './fixtures/stripe'
 import { entryPath, expect, test as base } from './fixtures/test'
@@ -25,12 +24,12 @@ const test = base.extend<{ fullPage: void }>({
       cloud.scenario.checkoutUi = 'full_page'
       cloud.scenario.preview = {
         ...cloud.scenario.preview,
-        payment_method_configuration_id: 'pmc_e2e'
+        payment_method_configuration_id: 'pmc_e2e',
       }
       await use(undefined)
     },
-    { auto: true }
-  ]
+    { auto: true },
+  ],
 })
 
 const CHECKOUT = entryPath('checkout', { plan: 'pro_monthly' })
@@ -54,7 +53,7 @@ const cancelPayment = (page: Page) =>
 function scriptOperation(cloud: MockCloud) {
   const state = { reply: challengeRequiredOperation(OPERATION, CLIENT_SECRET) }
   cloud.reply('GET', `/billing/ops/${OPERATION}`, () => ({
-    body: state.reply
+    body: state.reply,
   }))
   return (reply: BillingOpStatusResponse) => {
     state.reply = reply
@@ -64,7 +63,7 @@ function scriptOperation(cloud: MockCloud) {
 const processing = (): BillingOpStatusResponse => ({
   ...challengeRequiredOperation(OPERATION, CLIENT_SECRET),
   cancelable: false,
-  authentication_state: 'processing'
+  authentication_state: 'processing',
 })
 
 /** The bank asks for a challenge the server has not handed this page yet. */
@@ -83,7 +82,7 @@ function holdChallenge(page: Page) {
 /** Settles the held challenge the way Stripe would, with the intent's status. */
 function releaseChallenge(page: Page, intentStatus: string) {
   return page.evaluate(
-    `window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: '${intentStatus}' } })`
+    `window.__e2eFakeStripe.releaseNextAction({ paymentIntent: { status: '${intentStatus}' } })`,
   )
 }
 
@@ -112,7 +111,7 @@ const canceledOperation = (): BillingOpStatusResponse => {
     retryable: true,
     recovery_action: 'retry',
     started_at: now,
-    completed_at: now
+    completed_at: now,
   }
 }
 
@@ -120,7 +119,7 @@ const canceledOperation = (): BillingOpStatusResponse => {
 async function payIntoPhaseA(
   page: Page,
   signIn: (path: string) => Promise<void>,
-  moveOperation: (reply: BillingOpStatusResponse) => void
+  moveOperation: (reply: BillingOpStatusResponse) => void,
 ) {
   moveOperation(awaitingChallenge())
   await signIn(CHECKOUT)
@@ -131,13 +130,13 @@ async function payIntoPhaseA(
 const operationReads = (cloud: MockCloud) =>
   cloud.requests.filter(
     (request) =>
-      request.method === 'GET' && request.path === `/billing/ops/${OPERATION}`
+      request.method === 'GET' && request.path === `/billing/ops/${OPERATION}`,
   ).length
 
 test('145-4584 → 342-4767: Pay walks Phase A, locked with nothing charged, into Phase B once the bank answers, then to success', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
@@ -164,7 +163,7 @@ test('145-4584 → 342-4767: Pay walks Phase A, locked with nothing charged, int
   moveOperation(succeededOperation(OPERATION))
 
   await expect(
-    page.getByRole('heading', { name: "You're all set" })
+    page.getByRole('heading', { name: "You're all set" }),
   ).toBeVisible()
   expect(subscribeRequests(cloud)).toHaveLength(1)
 })
@@ -172,7 +171,7 @@ test('145-4584 → 342-4767: Pay walks Phase A, locked with nothing charged, int
 test('on a phone, Phase A hides the back arrow without moving the logo', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   cloud.scenario.paymentMethods = []
@@ -192,7 +191,7 @@ test('on a phone, Phase A hides the back arrow without moving the logo', async (
 test('a card Pay shows only the spinner while the server is still confirming it, never Phase B before the challenge', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
@@ -221,7 +220,7 @@ test('a card Pay shows only the spinner while the server is still confirming it,
 test('a saved-method Pay keeps the tabs and the list inert through Phase A', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   scriptOperation(cloud)
   await holdChallenge(page)
@@ -238,7 +237,7 @@ test('a saved-method Pay keeps the tabs and the list inert through Phase A', asy
 test('314-10555: a challenge the bank refuses lands on capture with Payment not verified, the form still mounted and Pay live', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   scriptOperation(cloud)
@@ -258,10 +257,10 @@ test('314-10555: a challenge the bank refuses lands on capture with Payment not 
   await expect(payButton(page)).toBeEnabled()
   await expect(backArrow(page)).toBeVisible()
   await expect(
-    page.getByRole('link', { name: 'Contact support' })
+    page.getByRole('link', { name: 'Contact support' }),
   ).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: "You're all set" })
+    page.getByRole('heading', { name: "You're all set" }),
   ).toBeHidden()
   await expect(page).toHaveURL(/\/v1\/checkout\?/)
   expect(await nextActionCalls(page)).toHaveLength(1)
@@ -270,14 +269,14 @@ test('314-10555: a challenge the bank refuses lands on capture with Payment not 
 test('a reload during Phase A renders the verify state and re-opens the challenge from the secret the server still holds', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
     pending_billing_op_type: 'subscription',
-    payment_intent_client_secret: CLIENT_SECRET
+    payment_intent_client_secret: CLIENT_SECRET,
   }
   const moveOperation = scriptOperation(cloud)
   await holdChallenge(page)
@@ -296,21 +295,21 @@ test('a reload during Phase A renders the verify state and re-opens the challeng
 
   moveOperation(succeededOperation(OPERATION))
   await expect(
-    page.getByRole('heading', { name: 'Already completed' })
+    page.getByRole('heading', { name: 'Already completed' }),
   ).toBeVisible()
 })
 
 test('312-9930: coming back from Alipay without paying stays on the checkout and offers Complete verification instead of sending the customer straight back', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
     pending_billing_op_type: 'subscription',
-    payment_intent_client_secret: CLIENT_SECRET
+    payment_intent_client_secret: CLIENT_SECRET,
   }
   scriptOperation(cloud)
   await page.addInitScript((redirectTo) => {
@@ -333,7 +332,7 @@ test('312-9930: coming back from Alipay without paying stays on the checkout and
 test('312-9930: an Alipay checkout restored from the back-forward cache loads afresh and offers Complete verification', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   scriptOperation(cloud)
@@ -344,7 +343,7 @@ test('312-9930: an Alipay checkout restored from the back-forward cache loads af
       entry instanceof PerformanceNavigationTiming && entry.type === 'reload'
     Object.assign(window, {
       __e2eStripeMethodType: 'alipay',
-      ...(reloaded ? { __e2eStripeRedirectTo: redirectTo } : {})
+      ...(reloaded ? { __e2eStripeRedirectTo: redirectTo } : {}),
     })
   }, PORTAL_URL)
   await signIn(CHECKOUT)
@@ -358,7 +357,7 @@ test('312-9930: an Alipay checkout restored from the back-forward cache loads af
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
     pending_billing_op_type: 'subscription',
-    payment_intent_client_secret: CLIENT_SECRET
+    payment_intent_client_secret: CLIENT_SECRET,
   }
   await page.evaluate(() => {
     const event = new Event('pageshow')
@@ -375,14 +374,14 @@ test('312-9930: an Alipay checkout restored from the back-forward cache loads af
 test('340-12967: a reload during Phase A shows the locked form, never Complete verification, while the challenge re-opens', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
     pending_billing_op_type: 'subscription',
-    payment_intent_client_secret: CLIENT_SECRET
+    payment_intent_client_secret: CLIENT_SECRET,
   }
   scriptOperation(cloud)
   await holdChallenge(page)
@@ -403,7 +402,7 @@ test('340-12967: a reload during Phase A shows the locked form, never Complete v
   await expect(footnote(page)).toHaveText(PHASE_A)
   await expect(page.getByTestId('checkout-skeleton')).toHaveCount(0)
   await expect(page.getByTestId('checkout-waiting')).not.toHaveAttribute(
-    'aria-busy'
+    'aria-busy',
   )
   expect(await page.evaluate('window.__e2eVerifyOffered.seen')).toBe(false)
 })
@@ -411,13 +410,13 @@ test('340-12967: a reload during Phase A shows the locked form, never Complete v
 test('340-13834: coming back from an Alipay payment the server ended unpaid opens capture on Payment not completed, never a decline', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
-    pending_billing_op_type: 'subscription'
+    pending_billing_op_type: 'subscription',
   }
   const moveOperation = scriptOperation(cloud)
   const now = new Date().toISOString()
@@ -427,7 +426,7 @@ test('340-13834: coming back from an Alipay payment the server ended unpaid open
     retryable: true,
     recovery_action: 'retry',
     started_at: now,
-    completed_at: now
+    completed_at: now,
   })
   await signIn(CHECKOUT)
 
@@ -441,14 +440,14 @@ test('340-13834: coming back from an Alipay payment the server ended unpaid open
 test('447-6886: a redirect method shows the pre-money line, never Phase B, and leaves for the provider with the checkout as its return', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   scriptOperation(cloud)
   await page.addInitScript((redirectTo) => {
     Object.assign(window, {
       __e2eStripeMethodType: 'alipay',
-      __e2eStripeRedirectTo: redirectTo
+      __e2eStripeRedirectTo: redirectTo,
     })
   }, PORTAL_URL)
   await signIn(CHECKOUT)
@@ -461,21 +460,21 @@ test('447-6886: a redirect method shows the pre-money line, never Phase B, and l
   const [subscribe] = subscribeRequests(cloud)
   expect(subscribe.body).toMatchObject({
     confirmation_token: 'ctok_e2e_fake',
-    return_url: expect.stringMatching(/\/v1\/checkout\?/)
+    return_url: expect.stringMatching(/\/v1\/checkout\?/),
   })
 })
 
 test('coming back from Alipay after its own payment went through is Success, naming the plan the server reports for it', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
   await page.addInitScript((redirectTo) => {
     Object.assign(window, {
       __e2eStripeMethodType: 'alipay',
-      __e2eStripeRedirectTo: redirectTo
+      __e2eStripeRedirectTo: redirectTo,
     })
   }, PORTAL_URL)
   await signIn(CHECKOUT)
@@ -486,19 +485,19 @@ test('coming back from Alipay after its own payment went through is Success, nam
   cloud.scenario.status = {
     ...cloud.scenario.status,
     plan_slug: 'pro_monthly',
-    subscription_tier: 'PRO'
+    subscription_tier: 'PRO',
   }
   cloud.scenario.preview = { ...cloud.scenario.preview, allowed: false }
   await page.goBack()
 
   await expect(
-    page.getByRole('heading', { name: "You're all set" })
+    page.getByRole('heading', { name: "You're all set" }),
   ).toBeVisible()
   const plan = page.getByTestId('checkout-ending-plan')
   await expect(plan).toContainText('Pro')
   await expect(plan).toContainText('$50.00')
   await expect(
-    page.getByRole('heading', { name: 'Already completed' })
+    page.getByRole('heading', { name: 'Already completed' }),
   ).toBeHidden()
   expect(subscribeRequests(cloud)).toHaveLength(1)
 })
@@ -506,13 +505,13 @@ test('coming back from Alipay after its own payment went through is Success, nam
 test('446-10925: coming back from the provider is a fresh mount on Phase B, then the terminal', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
-    pending_billing_op_type: 'subscription'
+    pending_billing_op_type: 'subscription',
   }
   const moveOperation = scriptOperation(cloud)
   moveOperation(processing())
@@ -524,7 +523,7 @@ test('446-10925: coming back from the provider is a fresh mount on Phase B, then
 
   moveOperation(succeededOperation(OPERATION))
   await expect(
-    page.getByRole('heading', { name: 'Already completed' })
+    page.getByRole('heading', { name: 'Already completed' }),
   ).toBeVisible()
   expect(subscribeRequests(cloud)).toHaveLength(0)
 })
@@ -532,7 +531,7 @@ test('446-10925: coming back from the provider is a fresh mount on Phase B, then
 test('145-4326: Cancel payment during Phase A goes back to the form as typed, with no card, Pay live and no challenge window', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
@@ -558,7 +557,7 @@ test('145-4326: Cancel payment during Phase A goes back to the form as typed, wi
 test('342-4767: a cancel the payment won the race against shows Phase B and follows the payment to success', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
@@ -568,8 +567,8 @@ test('342-4767: a cancel the payment won the race against shows Phase B and foll
       status: 409,
       body: {
         code: 'PAYMENT_IN_FLIGHT',
-        message: 'billing operation has applied or its payment is in progress'
-      }
+        message: 'billing operation has applied or its payment is in progress',
+      },
     }
   })
   await payIntoPhaseA(page, signIn, moveOperation)
@@ -584,7 +583,7 @@ test('342-4767: a cancel the payment won the race against shows Phase B and foll
   moveOperation(succeededOperation(OPERATION))
 
   await expect(
-    page.getByRole('heading', { name: "You're all set" })
+    page.getByRole('heading', { name: "You're all set" }),
   ).toBeVisible()
   expect(cancelRequests(cloud)).toHaveLength(1)
 })
@@ -592,13 +591,13 @@ test('342-4767: a cancel the payment won the race against shows Phase B and foll
 test('786-16245: a second click while the cancel is settling sends nothing more, and the page polls until it settles', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
   cloud.reply('POST', CANCEL_PATH, () => ({
     status: 202,
-    body: { billing_op_id: OPERATION, status: 'cancel_requested' }
+    body: { billing_op_id: OPERATION, status: 'cancel_requested' },
   }))
   await payIntoPhaseA(page, signIn, moveOperation)
 
@@ -618,7 +617,7 @@ test('786-16245: a second click while the cancel is settling sends nothing more,
 test('786-16314: a payment the server will not cancel hides Cancel payment and says why', async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
@@ -626,8 +625,8 @@ test('786-16314: a payment the server will not cancel hides Cancel payment and s
     status: 409,
     body: {
       code: 'NOT_CANCELABLE',
-      message: 'billing operation is not waiting on authentication'
-    }
+      message: 'billing operation is not waiting on authentication',
+    },
   }))
   await payIntoPhaseA(page, signIn, moveOperation)
 
@@ -635,20 +634,20 @@ test('786-16314: a payment the server will not cancel hides Cancel payment and s
 
   await expect(
     page.getByText(
-      "This payment can't be canceled right now. Finish verifying, or contact support if it doesn't go through."
-    )
+      "This payment can't be canceled right now. Finish verifying, or contact support if it doesn't go through.",
+    ),
   ).toBeVisible()
   await expect(cancelPayment(page)).toBeHidden()
   await expect(footnote(page)).toHaveText(PHASE_A)
   await expect(
-    page.getByRole('heading', { name: "You're all set" })
+    page.getByRole('heading', { name: "You're all set" }),
   ).toBeHidden()
 })
 
 /** Answers the first cancel as still settling and the next as canceled. */
 function cancelSettlingOnce(
   cloud: MockCloud,
-  moveOperation: (reply: BillingOpStatusResponse) => void
+  moveOperation: (reply: BillingOpStatusResponse) => void,
 ) {
   const asked = { times: 0 }
   cloud.reply('POST', CANCEL_PATH, () => {
@@ -656,7 +655,7 @@ function cancelSettlingOnce(
     if (asked.times === 1)
       return {
         status: 202,
-        body: { billing_op_id: OPERATION, status: 'cancel_requested' }
+        body: { billing_op_id: OPERATION, status: 'cancel_requested' },
       }
     moveOperation(canceledOperation())
     return { body: { billing_op_id: OPERATION, status: 'canceled' } }
@@ -666,7 +665,7 @@ function cancelSettlingOnce(
 test("closing Stripe's challenge window cancels the payment on the server before another Pay is sent", async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   const moveOperation = scriptOperation(cloud)
@@ -687,26 +686,26 @@ test("closing Stripe's challenge window cancels the payment on the server before
   const paths = cloud.requests.map((request) => request.path)
   expect(cancelRequests(cloud)).toHaveLength(2)
   expect(paths.lastIndexOf(CANCEL_PATH)).toBeLessThan(
-    paths.lastIndexOf('/billing/subscribe')
+    paths.lastIndexOf('/billing/subscribe'),
   )
 })
 
 test("Cancel payment while the page is about to re-open the challenge keeps Stripe's window closed", async ({
   page,
   cloud,
-  signIn
+  signIn,
 }) => {
   cloud.scenario.paymentMethods = []
   cloud.scenario.status = {
     ...cloud.scenario.status,
     pending_billing_op_id: OPERATION,
     pending_billing_op_type: 'subscription',
-    payment_intent_client_secret: CLIENT_SECRET
+    payment_intent_client_secret: CLIENT_SECRET,
   }
   const moveOperation = scriptOperation(cloud)
   cloud.reply('POST', CANCEL_PATH, () => ({
     status: 202,
-    body: { billing_op_id: OPERATION, status: 'cancel_requested' }
+    body: { billing_op_id: OPERATION, status: 'cancel_requested' },
   }))
   await page.addInitScript(() => {
     Object.assign(window, { __e2eStripeHoldRetrieve: true })

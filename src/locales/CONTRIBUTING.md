@@ -32,8 +32,8 @@ outputLocales: [
   {
     code: 'zh-TW',
     name: 'Traditional Chinese (Taiwan)',
-    guidance: chineseTraditionalGuidance
-  }
+    guidance: chineseTraditionalGuidance,
+  },
 ]
 ```
 

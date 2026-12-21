@@ -1,82 +1,119 @@
 import type {
   LGraph,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@comfyorg/graph-model/entityRegistry'
 import {
   LGraphEventMode,
-  NodeSlotType
+  NodeSlotType,
 } from '@comfyorg/graph-model/globalEnums'
 import { toLinkId } from '@comfyorg/graph-model/linkId'
 import type { LinkId } from '@comfyorg/graph-model/linkId'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
-import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
 import type {
   INodeInputSlot,
-  INodeOutputSlot
+  INodeOutputSlot,
 } from '@comfyorg/graph-model/slots'
+import type { PointTuple as Point } from '@comfyorg/shared-frontend-utils/geometry'
+import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { SUBGRAPH_INPUT_ID, SUBGRAPH_OUTPUT_ID } from './constants'
+import { idMintModeFor } from './docBoundGraphs'
 import { linkIdReservations, mintLinkId } from './idAllocation'
 import { NullGraphError } from './infrastructure/NullGraphError'
-import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
 import { LiteGraph } from './litegraphInstance'
+import { LLink, replaceLinkTopology, slotFloatingLinks } from './LLink'
 import { NodeOutputSlot } from './node/NodeOutputSlot'
 import {
   finalizeInputLinkRemoval,
   inputLink,
   inputLinkId,
   outputHasLinks,
-  outputLinks
+  outputLinks,
 } from './node/slotLinks'
 import { anchorRerouteChain } from './Reroute'
 import { isSubgraph } from './subgraph/subgraphTypeGuards'
 import { legacyArrayItem } from './utils/collections'
 import { commonType } from './utils/type'
 
+const reportedMissingTargets = new WeakMap<LGraph, Set<string>>()
+
+function shouldReportMissingTarget(graph: LGraph, key: string): boolean {
+  let seen = reportedMissingTargets.get(graph)
+  if (!seen) reportedMissingTargets.set(graph, (seen = new Set()))
+  if (seen.has(key)) return false
+  seen.add(key)
+  return true
+}
+
+export interface ConnectSlotsOptions {
+  requestedId?: LinkId
+  /** Runs once the connection is accepted, immediately before it commits. */
+  beforeCommit?: () => void
+}
+
 export function connect(
   node: LGraphNode,
   slot: number | string,
-  target_node: LGraphNode | number | null,
+  target_node: LGraphNode | NodeId | number | null,
   target_slot: number | string,
   afterRerouteId?: RerouteId,
-  options?: { requestedId: LinkId }
+  options?: { requestedId: LinkId },
 ): LLink | null {
   let targetIndex: number | null
 
   const { graph, outputs } = node
   if (!graph) {
     console.error(
-      "Connect: Error, node doesn't belong to any graph. Nodes must be added first to a graph before connecting them."
+      "Connect: Error, node doesn't belong to any graph. Nodes must be added first to a graph before connecting them.",
     )
     return null
   }
 
+  const outputIndex =
+    typeof slot === 'string' ? node.findOutputSlot(slot) : slot
   if (typeof slot === 'string') {
-    slot = node.findOutputSlot(slot)
-    if (slot == -1) {
+    if (outputIndex == -1) {
       if (LiteGraph.debug)
-        console.error(`Connect: Error, no slot of name ${slot}`)
+        console.error(`Connect: Error, no slot of name ${outputIndex}`)
       return null
     }
-  } else if (slot >= outputs.length) {
+  } else if (outputIndex >= outputs.length) {
     if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
     return null
   }
 
-  if (typeof target_node === 'number') {
-    const nodeById = graph.getNodeById(toNodeId(target_node))
-    if (!nodeById) throw 'target node is null'
-
-    target_node = nodeById
+  const targetId =
+    typeof target_node === 'number'
+      ? toNodeId(target_node)
+      : typeof target_node === 'string'
+        ? target_node
+        : null
+  const targetNode =
+    typeof target_node === 'object' ? target_node : graph.getNodeById(targetId)
+  if (!targetNode) {
+    if (!shouldReportMissingTarget(graph, String(targetId))) return null
+    reportError(
+      new Error(
+        targetId === null
+          ? 'Connect: target node is null'
+          : `Connect: no node with id ${targetId} in this graph`,
+      ),
+      {
+        errorType: 'error_connecting_node',
+        surface: 'graph',
+        context: { sourceNodeId: node.id, targetNodeId: targetId },
+      },
+    )
+    return null
   }
-  if (!target_node) throw 'target node is null'
 
-  if (target_node == node) return null
+  if (targetNode == node) return null
 
   if (typeof target_slot === 'string') {
-    targetIndex = target_node.findInputSlot(target_slot)
+    targetIndex = targetNode.findInputSlot(target_slot)
     if (targetIndex == -1) {
       if (LiteGraph.debug)
         console.error(`Connect: Error, no slot of name ${targetIndex}`)
@@ -84,8 +121,8 @@ export function connect(
     }
   } else if (target_slot === LiteGraph.EVENT) {
     if (LiteGraph.do_add_triggers_slots) {
-      target_node.changeMode(LGraphEventMode.ON_TRIGGER)
-      targetIndex = target_node.findInputSlot('onTrigger')
+      targetNode.changeMode(LGraphEventMode.ON_TRIGGER)
+      targetIndex = targetNode.findInputSlot('onTrigger')
     } else {
       return null
     }
@@ -95,41 +132,38 @@ export function connect(
     targetIndex = 0
   }
 
-  if (target_node.onBeforeConnectInput) {
-    const requestedIndex = target_node.onBeforeConnectInput(
+  if (targetNode.onBeforeConnectInput) {
+    const requestedIndex = targetNode.onBeforeConnectInput(
       targetIndex,
-      target_slot
+      target_slot,
     )
     targetIndex = typeof requestedIndex === 'number' ? requestedIndex : null
   }
 
-  if (targetIndex === null || targetIndex >= target_node.inputs.length) {
+  if (targetIndex === null || targetIndex >= targetNode.inputs.length) {
     if (LiteGraph.debug) console.error('Connect: Error, slot number not found')
     return null
   }
 
-  const input = target_node.inputs[targetIndex]
-  const output = legacyArrayItem(outputs, slot)
+  const input = targetNode.inputs[targetIndex]
+  const output = legacyArrayItem(outputs, outputIndex)
 
   if (!output) return null
 
-  if (outputHasLinks(graph, node.id, slot)) {
-    if (
-      output.type === LiteGraph.EVENT &&
-      !LiteGraph.allow_multi_output_for_events
-    ) {
-      graph.beforeChange()
-      node.disconnectOutput(slot)
-    }
-  }
+  const replacesEventLink =
+    output.type === LiteGraph.EVENT &&
+    !LiteGraph.allow_multi_output_for_events &&
+    outputHasLinks(graph, node.id, outputIndex)
 
-  const link = node.connectSlots(
-    output,
-    target_node,
-    input,
-    afterRerouteId,
-    options
-  )
+  const link = node.connectSlots(output, targetNode, input, afterRerouteId, {
+    ...options,
+    beforeCommit: replacesEventLink
+      ? () => {
+          graph.beforeChange()
+          node.disconnectOutput(outputIndex)
+        }
+      : undefined,
+  })
   return link ?? null
 }
 
@@ -137,7 +171,7 @@ export function connectFloatingReroute(
   node: LGraphNode,
   pos: Point,
   slot: INodeInputSlot | INodeOutputSlot,
-  afterRerouteId?: RerouteId
+  afterRerouteId?: RerouteId,
 ): Reroute | undefined {
   const { graph, id } = node
   if (!graph) throw new NullGraphError()
@@ -155,7 +189,7 @@ export function connectFloatingReroute(
     pos,
     parentId: afterRerouteId,
     linkIds: [],
-    floating: { slotType }
+    floating: { slotType },
   })
   if (!reroute) return
 
@@ -169,7 +203,7 @@ export function connectFloatingReroute(
       outputIndex === -1 ? -1 : id,
       outputIndex,
       inputIndex === -1 ? -1 : id,
-      inputIndex
+      inputIndex,
     )
     link.parentId = reroute.id
     graph.addFloatingLink(link)
@@ -191,7 +225,7 @@ export function connectSlots(
   inputNode: LGraphNode,
   input: INodeInputSlot,
   afterRerouteId: RerouteId | undefined,
-  options?: { requestedId: LinkId }
+  options?: ConnectSlotsOptions,
 ): LLink | null | undefined {
   const outputIndex = outputNode.outputs.indexOf(output)
   if (outputIndex === -1) {
@@ -215,7 +249,7 @@ export function connectSlots(
       output.type,
       output,
       outputNode,
-      outputIndex
+      outputIndex,
     ) === false
   )
     return null
@@ -225,10 +259,35 @@ export function connectSlots(
       input.type,
       input,
       inputNode,
-      inputIndex
+      inputIndex,
     ) === false
   )
     return null
+
+  const requestedId = options?.requestedId
+  if (requestedId !== undefined) {
+    if (
+      requestedId === toLinkId(-1) ||
+      linkIdReservations(graph.rootGraph).has(requestedId)
+    )
+      return null
+  }
+
+  if (options?.beforeCommit) {
+    options.beforeCommit()
+    // The callback may have removed either endpoint or changed a slot's type
+    // in place, so re-check the live facts the earlier validation relied on.
+    if (
+      outputNode.graph !== graph ||
+      inputNode.graph !== graph ||
+      !LiteGraph.isValidConnection(output.type, input.type) ||
+      outputNode.outputs[outputIndex] !== output ||
+      inputNode.inputs[inputIndex] !== input
+    ) {
+      graph.afterChange()
+      return null
+    }
+  }
 
   const replacingLink = inputLink(graph, inputNode.id, inputIndex)
   if (replacingLink) {
@@ -239,12 +298,12 @@ export function connectSlots(
     input.type && output.type && commonType(input.type, output.type)
 
   const reservedIds = linkIdReservations(graph.rootGraph)
-  const requestedId = options?.requestedId
   if (requestedId !== undefined && reservedIds.has(requestedId)) {
     if (replacingLink) graph.afterChange()
     return null
   }
-  const linkId = requestedId ?? mintLinkId(graph.state, reservedIds)
+  const linkId =
+    requestedId ?? mintLinkId(graph.state, reservedIds, idMintModeFor(graph))
 
   const link = new LLink(
     linkId,
@@ -253,7 +312,7 @@ export function connectSlots(
     outputIndex,
     inputNode.id,
     inputIndex,
-    afterRerouteId
+    afterRerouteId,
   )
 
   if (!replaceLinkTopology(graph, replacingLink, link)) {
@@ -269,7 +328,7 @@ export function connectSlots(
       inputIndex,
       replacingLink,
       true,
-      afterRerouteId
+      afterRerouteId,
     )
     if (graph.getLink(link.id) !== link) {
       graph.afterChange()
@@ -285,7 +344,7 @@ export function connectSlots(
     outputIndex,
     true,
     link,
-    output
+    output,
   )
   if (graph.getLink(link.id) !== link) {
     graph.afterChange()
@@ -297,7 +356,7 @@ export function connectSlots(
     inputIndex,
     true,
     link,
-    input
+    input,
   )
   if (graph.getLink(link.id) !== link) {
     graph.afterChange()
@@ -313,7 +372,7 @@ export function connectSlots(
 export function disconnectOutput(
   node: LGraphNode,
   slot: string | number,
-  target_node?: LGraphNode
+  target_node?: LGraphNode,
 ): boolean {
   if (typeof slot === 'string') {
     slot = node.findOutputSlot(slot)
@@ -359,7 +418,7 @@ export function disconnectOutput(
     if (link_info.target_id === SUBGRAPH_OUTPUT_ID && isSubgraph(graph)) {
       const targetSlot = legacyArrayItem(
         graph.outputNode.slots,
-        link_info.target_slot
+        link_info.target_slot,
       )
       if (targetSlot) {
         targetSlot.linkIds.length = 0
@@ -380,7 +439,7 @@ export function disconnectOutput(
         link_info.target_slot,
         false,
         link_info,
-        input
+        input,
       )
     }
     node.onConnectionsChange?.(
@@ -388,7 +447,7 @@ export function disconnectOutput(
       slot,
       false,
       link_info,
-      output
+      output,
     )
 
     if (onlyTarget) break
@@ -405,8 +464,8 @@ export function disconnectInput(
   slot: number | string,
   {
     keepReroutes,
-    keepFloatingReroute
-  }: { keepReroutes?: boolean; keepFloatingReroute?: RerouteId }
+    keepFloatingReroute,
+  }: { keepReroutes?: boolean; keepFloatingReroute?: RerouteId },
 ): boolean {
   if (typeof slot === 'string') {
     slot = node.findInputSlot(slot)
@@ -453,7 +512,7 @@ export function disconnectInput(
       if (!target_node) {
         console.error(
           'disconnectInput: output not found',
-          link_info.origin_slot
+          link_info.origin_slot,
         )
         return false
       }
@@ -471,14 +530,14 @@ export function disconnectInput(
         slot,
         false,
         link_info,
-        input
+        input,
       )
       target_node.onConnectionsChange?.(
         NodeSlotType.OUTPUT,
         link_info.origin_slot,
         false,
         link_info,
-        output
+        output,
       )
     }
   }

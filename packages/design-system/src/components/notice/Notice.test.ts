@@ -1,8 +1,7 @@
-import { render, screen, within } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
-
 import Notice from '@comfyorg/design-system/notice/Notice'
+import userEvent from '@testing-library/user-event'
+import { render, screen, within } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 describe('Notice', () => {
   it('renders its text as a note with no dismiss button by default', () => {
@@ -17,9 +16,9 @@ describe('Notice', () => {
       attrs: {
         role: 'status',
         'aria-live': 'polite',
-        'aria-label': 'Credit notice'
+        'aria-label': 'Credit notice',
       },
-      slots: { default: 'Out of free credits.' }
+      slots: { default: 'Out of free credits.' },
     })
 
     const notice = screen.getByRole('status', { name: 'Credit notice' })
@@ -29,15 +28,15 @@ describe('Notice', () => {
   it.for([
     ['info', 'before:bg-primary', 'text-primary'],
     ['warning', 'before:bg-warning', 'text-warning'],
-    ['muted', 'before:bg-muted', 'text-muted-foreground']
+    ['muted', 'before:bg-muted', 'text-muted-foreground'],
   ] as const)(
-    'colours the %s band and its icon',
+    'colors the %s band and its icon',
     ([band, bandClass, iconClass]) => {
       render(Notice, { props: { band }, slots: { default: 'Text' } })
 
       expect(screen.getByRole('note')).toHaveClass(bandClass)
       expect(screen.getByTestId('notice-icon')).toHaveClass(iconClass)
-    }
+    },
   )
 
   it('shows the info icon by default and keeps it decorative', () => {
@@ -46,7 +45,7 @@ describe('Notice', () => {
     const icon = screen.getByTestId('notice-icon')
     expect(icon).toHaveAttribute('aria-hidden', 'true')
     expect(within(icon).getByTestId('notice-default-icon')).toHaveClass(
-      'icon-[heroicons--information-circle-20-solid]'
+      'icon-[heroicons--information-circle-20-solid]',
     )
   })
 
@@ -54,14 +53,14 @@ describe('Notice', () => {
     render(Notice, {
       slots: {
         default: 'Limit reached.',
-        icon: '<i data-testid="hourglass" class="icon-[lucide--hourglass]" />'
-      }
+        icon: '<i data-testid="hourglass" class="icon-[lucide--hourglass]" />',
+      },
     })
 
     const icon = screen.getByTestId('notice-icon')
     expect(within(icon).getByTestId('hourglass')).toBeInTheDocument()
     expect(
-      within(icon).queryByTestId('notice-default-icon')
+      within(icon).queryByTestId('notice-default-icon'),
     ).not.toBeInTheDocument()
   })
 
@@ -69,7 +68,7 @@ describe('Notice', () => {
     const onDismiss = vi.fn()
     render(Notice, {
       props: { dismissible: true, dismissLabel: 'Dismiss', onDismiss },
-      slots: { default: 'Text' }
+      slots: { default: 'Text' },
     })
 
     await userEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
@@ -82,16 +81,16 @@ describe('Notice', () => {
       slots: {
         default: 'Text',
         link: '<a href="https://docs.comfy.org">Learn more</a>',
-        actions: '<button type="button">Show target</button>'
-      }
+        actions: '<button type="button">Show target</button>',
+      },
     })
 
     expect(screen.getByRole('link', { name: 'Learn more' })).toBeVisible()
     expect(screen.getByText(/^Text/)).toHaveTextContent('Text Learn more')
     expect(
       within(screen.getByTestId('notice-actions')).getByRole('button', {
-        name: 'Show target'
-      })
+        name: 'Show target',
+      }),
     ).toBeVisible()
   })
 })

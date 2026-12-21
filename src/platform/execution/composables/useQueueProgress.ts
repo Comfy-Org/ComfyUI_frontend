@@ -13,28 +13,28 @@ export function useQueueProgress() {
 
   const totalPercent = computed(() =>
     clampPercentInt(
-      Math.round(withDefault(executionStore.executionProgress, 0) * 100)
-    )
+      Math.round(withDefault(executionStore.executionProgress, 0) * 100),
+    ),
   )
 
   const totalPercentFormatted = computed(() =>
-    formatPercent0(locale.value, totalPercent.value)
+    formatPercent0(locale.value, totalPercent.value),
   )
 
   const currentNodePercent = computed(() =>
     clampPercentInt(
-      Math.round((executionStore.executingNodeProgress ?? 0) * 100)
-    )
+      Math.round((executionStore.executingNodeProgress ?? 0) * 100),
+    ),
   )
 
   const currentNodePercentFormatted = computed(() =>
-    formatPercent0(locale.value, currentNodePercent.value)
+    formatPercent0(locale.value, currentNodePercent.value),
   )
 
   return {
     totalPercent,
     totalPercentFormatted,
     currentNodePercent,
-    currentNodePercentFormatted
+    currentNodePercentFormatted,
   }
 }

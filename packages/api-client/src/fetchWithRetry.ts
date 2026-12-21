@@ -4,14 +4,14 @@ import {
   canRetrySignInRefusal,
   nextRetry,
   signInRefusalDelayMs,
-  sleep as sleepFor
+  sleep as sleepFor,
 } from './retryPolicy'
 import type { StatusRetryEnd } from './statusRetryTelemetry'
 import { abortEnd, endForStop, trackStatusRetry } from './statusRetryTelemetry'
 
 type FetchLike = (
   input: RequestInfo | URL,
-  init?: RequestInit
+  init?: RequestInit,
 ) => Promise<Response>
 
 export interface RetryingFetchOptions {
@@ -27,7 +27,7 @@ function requestMethod(input: RequestInfo | URL, init: RequestInit): string {
 
 function requestSignal(
   input: RequestInfo | URL,
-  init: RequestInit
+  init: RequestInit,
 ): AbortSignal | undefined {
   return init.signal ?? (input instanceof Request ? input.signal : undefined)
 }
@@ -43,7 +43,7 @@ async function fetchWriteAfterRefusal(
   input: RequestInfo | URL,
   init: RequestInit,
   method: string,
-  options: RetryingFetchOptions
+  options: RetryingFetchOptions,
 ): Promise<Response> {
   const { policy, fetchImpl = fetch, sleep = sleepFor, random } = options
   const replay =
@@ -55,10 +55,10 @@ async function fetchWriteAfterRefusal(
     readRetryAfter: () => first.headers.get('Retry-After'),
     readBody: (signal) =>
       new Response(
-        first.clone().body?.pipeThrough(new TransformStream(), { signal })
+        first.clone().body?.pipeThrough(new TransformStream(), { signal }),
       ).json(),
     policy,
-    random
+    random,
   })
   if (delayMs === undefined) return first
 
@@ -67,7 +67,7 @@ async function fetchWriteAfterRefusal(
   const settle = (
     end: StatusRetryEnd,
     attempts: number,
-    finalStatus = first.status
+    finalStatus = first.status,
   ) =>
     trackStatusRetry({
       transport: 'fetch',
@@ -76,7 +76,7 @@ async function fetchWriteAfterRefusal(
       end,
       attempts,
       finalStatus,
-      retryScheduled: true
+      retryScheduled: true,
     })
   try {
     await sleep(delayMs, signal)
@@ -102,7 +102,7 @@ async function fetchWriteAfterRefusal(
 export async function fetchWithRetry(
   input: RequestInfo | URL,
   init: RequestInit = {},
-  options: RetryingFetchOptions = {}
+  options: RetryingFetchOptions = {},
 ): Promise<Response> {
   const { policy, fetchImpl = fetch, sleep = sleepFor, random } = options
   const method = requestMethod(input, init)
@@ -126,7 +126,7 @@ export async function fetchWithRetry(
       end,
       attempts,
       finalStatus: status ?? lastRetryStatus,
-      retryScheduled: lastRetryStatus !== undefined
+      retryScheduled: lastRetryStatus !== undefined,
     })
 
   for (let attempt = 1; ; attempt++) {
@@ -143,7 +143,7 @@ export async function fetchWithRetry(
       readRetryAfter: () => response.headers.get('Retry-After'),
       attempt,
       policy,
-      random
+      random,
     })
     if (!decision.retry) {
       settle(endForStop(decision.reason), attempt, response.status)
@@ -163,11 +163,11 @@ export async function fetchWithRetry(
 /** Wraps a url-based send so it retries like {@link fetchWithRetry}. */
 export function retryingSend(
   send: (url: string, init: RequestInit) => Promise<Response>,
-  policy?: RetryPolicy
+  policy?: RetryPolicy,
 ): (url: string, init: RequestInit) => Promise<Response> {
   return (url, init) =>
     fetchWithRetry(url, init, {
       policy,
-      fetchImpl: (input, attemptInit) => send(String(input), attemptInit ?? {})
+      fetchImpl: (input, attemptInit) => send(String(input), attemptInit ?? {}),
     })
 }

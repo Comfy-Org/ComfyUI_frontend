@@ -1,21 +1,21 @@
+import type {
+  ISerialisedGraph,
+  SerialisableGraph,
+} from '@comfyorg/graph-model/serialisation'
 // oxlint-disable no-empty-pattern
 import { test as baseTest } from 'vitest'
 
 import { LGraph } from '@/lib/litegraph/src/LGraph'
-import type {
-  ISerialisedGraph,
-  SerialisableGraph
-} from '@comfyorg/graph-model/serialisation'
 
 import floatingBranch from './assets/floatingBranch.json' with { type: 'json' }
 import floatingLink from './assets/floatingLink.json' with { type: 'json' }
 import linkedNodes from './assets/linkedNodes.json' with { type: 'json' }
 import reroutesComplex from './assets/reroutesComplex.json' with { type: 'json' }
-import { minimalSerialisableGraph, oldSchemaGraph } from './assets/testGraphs'
+import { minimalSerializableGraph, oldSchemaGraph } from './assets/testGraphs'
 
 interface LitegraphFixtures {
   minimalGraph: LGraph
-  minimalSerialisableGraph: SerialisableGraph
+  minimalSerializableGraph: SerialisableGraph
   oldSchemaGraph: ISerialisedGraph
   floatingLinkGraph: ISerialisedGraph
   linkedNodesGraph: ISerialisedGraph
@@ -27,22 +27,22 @@ interface LitegraphFixtures {
 export const test = baseTest.extend<LitegraphFixtures>({
   minimalGraph: async ({}, use) => {
     // Before each test function
-    const serialisable = structuredClone(minimalSerialisableGraph)
-    const lGraph = new LGraph(serialisable)
+    const serializable = structuredClone(minimalSerializableGraph)
+    const lGraph = new LGraph(serializable)
 
     // use the fixture value
     await use(lGraph)
   },
-  minimalSerialisableGraph: structuredClone(minimalSerialisableGraph),
+  minimalSerializableGraph: structuredClone(minimalSerializableGraph),
   oldSchemaGraph: structuredClone(oldSchemaGraph),
   floatingLinkGraph: structuredClone(
-    floatingLink as unknown as ISerialisedGraph
+    floatingLink as unknown as ISerialisedGraph,
   ),
   linkedNodesGraph: structuredClone(linkedNodes as unknown as ISerialisedGraph),
 
   floatingBranchGraph: async ({}, use) => {
     const cloned = structuredClone(
-      floatingBranch as unknown as ISerialisedGraph
+      floatingBranch as unknown as ISerialisedGraph,
     )
     const graph = new LGraph(cloned)
     await use(graph)
@@ -50,9 +50,9 @@ export const test = baseTest.extend<LitegraphFixtures>({
 
   reroutesComplexGraph: async ({}, use) => {
     const cloned = structuredClone(
-      reroutesComplex as unknown as ISerialisedGraph
+      reroutesComplex as unknown as ISerialisedGraph,
     )
     const graph = new LGraph(cloned)
     await use(graph)
-  }
+  },
 })

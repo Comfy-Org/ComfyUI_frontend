@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-
 import Notice from '@comfyorg/design-system/notice/Notice'
+import { onMounted } from 'vue'
 
 const emit = defineEmits<{ dismiss: []; shown: [] }>()
 

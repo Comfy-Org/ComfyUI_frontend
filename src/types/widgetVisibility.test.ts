@@ -13,9 +13,10 @@ import {
   isWidgetHiddenInPanel,
   isWidgetVisibleOnSurface,
   occupiesCanvasRow,
+  participatesInCanvasLayout,
   setWidgetAdvanced,
   setWidgetHiddenInPanel,
-  WIDGET_SURFACES
+  WIDGET_SURFACES,
 } from '@/types/widgetVisibility'
 
 describe('WidgetVisibilitySource', () => {
@@ -24,8 +25,8 @@ describe('WidgetVisibilitySource', () => {
       type: 'text',
       options: {
         // @ts-expect-error Surface declarations must include every surface.
-        surfaces: { panel: 'never' }
-      }
+        surfaces: { panel: 'never' },
+      },
     }
 
     expect(source.type).toBe('text')
@@ -38,32 +39,32 @@ describe('deriveWidgetSurfaces', () => {
     [
       'number with options.advanced',
       { type: 'number', options: { advanced: true } },
-      ['shown', 'advanced', 'advanced']
+      ['shown', 'advanced', 'advanced'],
     ],
     [
       'number with advanced',
       { type: 'number', advanced: true },
-      ['advanced', 'advanced', 'advanced']
+      ['advanced', 'advanced', 'advanced'],
     ],
     [
       'combo with canvasOnly',
       { type: 'combo', options: { canvasOnly: true } },
-      ['shown', 'never', 'never']
+      ['shown', 'never', 'never'],
     ],
     [
       'text with hideInPanel',
       { type: 'text', options: { hideInPanel: true } },
-      ['shown', 'shown', 'never']
+      ['shown', 'shown', 'never'],
     ],
     [
       'text with explicit surfaces',
       {
         type: 'text',
         options: {
-          surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'never' }
-        }
+          surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'never' },
+        },
       },
-      ['shown', 'shown', 'never']
+      ['shown', 'shown', 'never'],
     ],
     [
       'combo with canvasOnly and explicit surfaces',
@@ -71,22 +72,22 @@ describe('deriveWidgetSurfaces', () => {
         type: 'combo',
         options: {
           canvasOnly: true,
-          surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'never' }
-        }
+          surfaces: { canvas: 'shown', vueNode: 'shown', panel: 'never' },
+        },
       },
-      ['shown', 'shown', 'never']
-    ]
+      ['shown', 'shown', 'never'],
+    ],
   ] as const)('applies surface policy for %s', ([, widget, expected]) => {
     const surfaces = deriveWidgetSurfaces(widget)
     expect(WIDGET_SURFACES.map((surface) => surfaces[surface])).toEqual(
-      expected
+      expected,
     )
   })
 
   it.for([
     ['string', 'hidden'],
     ['invalid tier', { canvas: 'shown', vueNode: 'never', panel: 'hidden' }],
-    ['partial object', { panel: 'never' }]
+    ['partial object', { panel: 'never' }],
   ] as const)(
     'ignores a %s surfaces option and applies legacy derivation',
     ([, declaredSurfaces]) => {
@@ -96,9 +97,9 @@ describe('deriveWidgetSurfaces', () => {
       expect(deriveWidgetSurfaces({ type: 'combo', options })).toEqual({
         canvas: 'shown',
         vueNode: 'never',
-        panel: 'never'
+        panel: 'never',
       })
-    }
+    },
   )
 })
 
@@ -109,7 +110,7 @@ describe('isWidgetVisibleOnSurface', () => {
     ['shown', false, true],
     ['advanced', false, false],
     ['advanced', true, true],
-    ['never', true, false]
+    ['never', true, false],
   ] as const)(
     '%s with showAdvanced %s resolves to %s on every surface',
     ([tier, showAdvanced, expected]) => {
@@ -117,38 +118,38 @@ describe('isWidgetVisibleOnSurface', () => {
       for (const surface of WIDGET_SURFACES) {
         visibility.surfaces[surface] = tier
         expect(
-          isWidgetVisibleOnSurface(visibility, surface, { showAdvanced })
+          isWidgetVisibleOnSurface(visibility, surface, { showAdvanced }),
         ).toBe(expected)
       }
-    }
+    },
   )
 
   it('suppression hides on every surface regardless of tier', () => {
     const suppressed = {
       surfaces: { ...shown.surfaces },
-      suppression: { byExtension: false, byConnection: true }
+      suppression: { byExtension: false, byConnection: true, byUser: false },
     }
     expect(
-      isWidgetVisibleOnSurface(suppressed, 'canvas', { showAdvanced: true })
+      isWidgetVisibleOnSurface(suppressed, 'canvas', { showAdvanced: true }),
     ).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(suppressed, 'vueNode', { showAdvanced: true })
+      isWidgetVisibleOnSurface(suppressed, 'vueNode', { showAdvanced: true }),
     ).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(suppressed, 'panel', { showAdvanced: true })
+      isWidgetVisibleOnSurface(suppressed, 'panel', { showAdvanced: true }),
     ).toBe(false)
   })
 
   it('advanced tier is gated by the view', () => {
     const advanced = deriveWidgetVisibility({
       type: 'number',
-      advanced: true
+      advanced: true,
     })
     expect(
-      isWidgetVisibleOnSurface(advanced, 'canvas', { showAdvanced: false })
+      isWidgetVisibleOnSurface(advanced, 'canvas', { showAdvanced: false }),
     ).toBe(false)
     expect(
-      isWidgetVisibleOnSurface(advanced, 'canvas', { showAdvanced: true })
+      isWidgetVisibleOnSurface(advanced, 'canvas', { showAdvanced: true }),
     ).toBe(true)
   })
 })
@@ -159,14 +160,14 @@ describe('occupiesCanvasRow', () => {
     visibility.suppression.byConnection = true
     expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(true)
     expect(
-      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false })
+      isWidgetVisibleOnSurface(visibility, 'canvas', { showAdvanced: false }),
     ).toBe(false)
   })
 
   it('keeps the row for a connection-suppressed advanced widget regardless of the toggle', () => {
     const visibility = deriveWidgetVisibility({
       type: 'number',
-      advanced: true
+      advanced: true,
     })
     visibility.suppression.byConnection = true
     expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(true)
@@ -181,10 +182,58 @@ describe('occupiesCanvasRow', () => {
   it('follows the canvas tier when not suppressed', () => {
     const visibility = deriveWidgetVisibility({
       type: 'number',
-      advanced: true
+      advanced: true,
     })
     expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(false)
     expect(occupiesCanvasRow(visibility, { showAdvanced: true })).toBe(true)
+  })
+})
+
+describe('user Hide (byUser)', () => {
+  function userHidden(advanced = false) {
+    const visibility = deriveWidgetVisibility({ type: 'number', advanced })
+    visibility.suppression.byUser = true
+    return visibility
+  }
+
+  it.for(
+    WIDGET_SURFACES.flatMap((surface) => [
+      { surface, advanced: false, showAdvanced: false },
+      { surface, advanced: true, showAdvanced: true },
+    ]),
+  )(
+    'hides on $surface (advanced: $advanced, toggle on: $showAdvanced)',
+    ({ surface, advanced, showAdvanced }) => {
+      const visibility = userHidden(advanced)
+      expect(
+        isWidgetVisibleOnSurface(visibility, surface, { showAdvanced }),
+      ).toBe(false)
+      visibility.suppression.byUser = false
+      expect(
+        isWidgetVisibleOnSurface(visibility, surface, { showAdvanced }),
+      ).toBe(true)
+    },
+  )
+
+  it('drops the canvas row and layout slot, unless a cable keeps the row', () => {
+    const visibility = userHidden()
+    expect(occupiesCanvasRow(visibility, { showAdvanced: true })).toBe(false)
+    expect(participatesInCanvasLayout(visibility)).toBe(false)
+
+    visibility.suppression.byConnection = true
+
+    expect(occupiesCanvasRow(visibility, { showAdvanced: false })).toBe(true)
+    expect(participatesInCanvasLayout(visibility)).toBe(true)
+  })
+
+  it('is invisible to legacy widget.hidden reads and writes', () => {
+    const visibility = userHidden()
+    expect(isWidgetHidden(visibility)).toBe(false)
+
+    applyLegacyHiddenWrite(visibility, true)
+    applyLegacyHiddenWrite(visibility, false)
+
+    expect(visibility.suppression.byUser).toBe(true)
   })
 })
 
@@ -193,7 +242,7 @@ describe('legacy facades', () => {
     ['options.hidden', { type: 'number', options: { hidden: true } }],
     ['widget.hidden', { type: 'number', hidden: true }],
     ['type "hidden"', { type: 'hidden' }],
-    ['tschide type', { type: 'tschideSeed' }]
+    ['tschide type', { type: 'tschideSeed' }],
   ] as const)('registration hidden via %s starts suppressed', ([, source]) => {
     const visibility = deriveWidgetVisibility(source)
     expect(visibility.suppression.byExtension).toBe(true)
@@ -210,7 +259,7 @@ describe('legacy facades', () => {
   it('canvasOnly plus hideInPanel does not read as hidden', () => {
     const canvasOnly = deriveWidgetVisibility({
       type: 'combo',
-      options: { canvasOnly: true, hideInPanel: true }
+      options: { canvasOnly: true, hideInPanel: true },
     })
     expect(isWidgetHidden(canvasOnly)).toBe(false)
   })
@@ -218,7 +267,7 @@ describe('legacy facades', () => {
   it('hidden writes round-trip without losing static surface tiers', () => {
     const visibility = deriveWidgetVisibility({
       type: 'number',
-      advanced: true
+      advanced: true,
     })
     applyLegacyHiddenWrite(visibility, true)
     expect(isWidgetHidden(visibility)).toBe(true)
@@ -230,7 +279,7 @@ describe('legacy facades', () => {
   it('hideInPanel writes toggle the panel tier around its vueNode baseline', () => {
     const advanced = deriveWidgetVisibility({
       type: 'number',
-      options: { advanced: true }
+      options: { advanced: true },
     })
     setWidgetHiddenInPanel(advanced, true)
     expect(isWidgetHiddenInPanel(advanced)).toBe(true)
@@ -239,7 +288,7 @@ describe('legacy facades', () => {
 
     const canvasOnly = deriveWidgetVisibility({
       type: 'combo',
-      options: { canvasOnly: true }
+      options: { canvasOnly: true },
     })
     setWidgetHiddenInPanel(canvasOnly, false)
     expect(canvasOnly.surfaces.panel).toBe('never')
@@ -248,14 +297,14 @@ describe('legacy facades', () => {
   it('advanced writes toggle shown tiers only', () => {
     const visibility = deriveWidgetVisibility({
       type: 'number',
-      options: { hideInPanel: true }
+      options: { hideInPanel: true },
     })
     setWidgetAdvanced(visibility, true)
     expect(isWidgetAdvanced(visibility)).toBe(true)
     expect(visibility.surfaces).toEqual({
       canvas: 'advanced',
       vueNode: 'advanced',
-      panel: 'never'
+      panel: 'never',
     })
     setWidgetAdvanced(visibility, false)
     expect(isWidgetAdvanced(visibility)).toBe(false)
@@ -268,20 +317,20 @@ describe('legacy facades', () => {
     expect(visibility.surfaces).toEqual({
       canvas: 'advanced',
       vueNode: 'advanced',
-      panel: 'advanced'
+      panel: 'advanced',
     })
     applyLegacyAdvancedWrite(visibility, undefined, false)
     expect(visibility.surfaces).toEqual({
       canvas: 'shown',
       vueNode: 'shown',
-      panel: 'shown'
+      panel: 'shown',
     })
   })
 
   it('runtime advanced writes gate only the canvas when registration advanced exists', () => {
     const visibility = deriveWidgetVisibility({
       type: 'number',
-      options: { advanced: true }
+      options: { advanced: true },
     })
     applyLegacyAdvancedWrite(visibility, true, true)
     expect(visibility.surfaces.canvas).toBe('advanced')
@@ -289,7 +338,7 @@ describe('legacy facades', () => {
     expect(visibility.surfaces).toEqual({
       canvas: 'shown',
       vueNode: 'advanced',
-      panel: 'advanced'
+      panel: 'advanced',
     })
   })
 })

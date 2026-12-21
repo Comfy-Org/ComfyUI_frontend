@@ -1,11 +1,11 @@
-import { expect } from '@playwright/test'
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
+import { expect } from '@playwright/test'
 
 /**
  * `BatchImagesNode` is an autogrow ("multi-grow") node: connecting its last
  * image input appends a new empty one. Autogrow nodes in the wild stack several
  * differently typed groups, so a drop aimed at the image group easily lands on a
- * neighbouring slot of another type.
+ * neighboring slot of another type.
  */
 test.describe('Autogrow slot drop', () => {
   test.beforeEach(async ({ comfyPage }) => {
@@ -13,16 +13,16 @@ test.describe('Autogrow slot drop', () => {
   })
 
   test('drop on an incompatible slot falls back to a free compatible slot', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const target = await comfyPage.nodeOps.addNode(
       'ImageCompositeMasked',
       undefined,
-      { x: 600, y: 200 }
+      { x: 600, y: 200 },
     )
     const source = await comfyPage.nodeOps.addNode('EmptyImage', undefined, {
       x: 100,
-      y: 200
+      y: 200,
     })
     await comfyPage.nextFrame()
 
@@ -41,7 +41,7 @@ test.describe('Autogrow slot drop', () => {
     // MASK cannot take an IMAGE link, but `destination` is free and compatible.
     await comfyPage.canvasOps.dragAndDrop(
       await sourceOut.getPosition(),
-      await maskIn.getPosition()
+      await maskIn.getPosition(),
     )
     await comfyPage.nextFrame()
 

@@ -24,8 +24,8 @@ export class OrbitSphere {
         wireframe: true,
         transparent: true,
         opacity: SPHERE_OPACITY,
-        depthWrite: false
-      })
+        depthWrite: false,
+      }),
     )
     this.mesh.name = 'CameraAngleOrbitSphere'
     this.mesh.position.set(SUBJECT_CENTER.x, SUBJECT_CENTER.y, SUBJECT_CENTER.z)
@@ -65,24 +65,24 @@ export class CameraMarker {
       emissive: MARKER_COLOR,
       emissiveIntensity: 0.45,
       roughness: 0.4,
-      metalness: 0.2
+      metalness: 0.2,
     })
     this.body = new THREE.Mesh(
       new THREE.BoxGeometry(
         MARKER_BODY.width,
         MARKER_BODY.height,
-        MARKER_BODY.depth
+        MARKER_BODY.depth,
       ),
-      material
+      material,
     )
     this.lens = new THREE.Mesh(
       new THREE.CylinderGeometry(
         MARKER_LENS.radius,
         MARKER_LENS.radius * 0.8,
         MARKER_LENS.length,
-        16
+        16,
       ),
-      material
+      material,
     )
     this.lens.rotation.x = Math.PI / 2
     this.lens.position.z = -(MARKER_BODY.depth + MARKER_LENS.length) / 2
@@ -97,7 +97,7 @@ export class CameraMarker {
 
   update(state: CameraAngleState): void {
     const { position, quaternion } = computeSubjectTransform(
-      toHandleOrbitState(state)
+      toHandleOrbitState(state),
     )
     this.group.position.copy(position)
     this.group.quaternion.copy(quaternion)

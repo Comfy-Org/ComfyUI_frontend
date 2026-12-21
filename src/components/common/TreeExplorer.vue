@@ -31,7 +31,7 @@
               :class="
                 cn(
                   item.value.icon,
-                  'tree-explorer-node-icon text-muted-foreground'
+                  'tree-explorer-node-icon text-muted-foreground',
                 )
               "
               :style="{ color: item.value.iconColor }"
@@ -70,38 +70,38 @@
   </ContextMenu>
 </template>
 <script setup lang="ts" generic="T">
+import type {
+  MenuItem,
+  MenuItemCommandEvent,
+} from '@comfyorg/design-system/lib/menu/types'
+import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
+import UiTree from '@comfyorg/design-system/tree/Tree'
+import UiTreeItem from '@comfyorg/design-system/tree/TreeItem'
+import { cn } from '@comfyorg/tailwind-utils'
 import { useElementBounding, useElementSize, useWindowSize } from '@vueuse/core'
 import { computed, provide, shallowRef, toValue, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import TreeExplorerTreeNode from '@/components/common/TreeExplorerTreeNode.vue'
-import ContextMenu from '@comfyorg/design-system/menu/ContextMenu'
-import type {
-  MenuItem,
-  MenuItemCommandEvent
-} from '@comfyorg/design-system/lib/menu/types'
-import UiTree from '@comfyorg/design-system/tree/Tree'
-import UiTreeItem from '@comfyorg/design-system/tree/TreeItem'
 import { useTreeFolderOperations } from '@/composables/tree/useTreeFolderOperations'
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { useSettingStore } from '@/platform/settings/settingStore'
 import {
   InjectKeyExpandedKeys,
-  InjectKeyHandleEditLabelFunction
+  InjectKeyHandleEditLabelFunction,
 } from '@/types/treeExplorerTypes'
 import type {
   RenderedTreeExplorerNode,
-  TreeExplorerNode
+  TreeExplorerNode,
 } from '@/types/treeExplorerTypes'
 import { combineTrees, findNodeByKey } from '@/utils/treeUtil'
-import { cn } from '@comfyorg/tailwind-utils'
 
 defineOptions({
-  inheritAttrs: false
+  inheritAttrs: false,
 })
 
 const expandedKeys = defineModel<Record<string, boolean>>('expandedKeys', {
-  required: true
+  required: true,
 })
 provide(InjectKeyExpandedKeys, expandedKeys)
 const selectionKeys = defineModel<Record<string, boolean>>('selectionKeys')
@@ -126,11 +126,11 @@ const {
   newFolderNode,
   getAddFolderMenuItem,
   handleFolderCreation,
-  addFolderCommand
+  addFolderCommand,
 } = useTreeFolderOperations<T>(
   /* expandNode */ (node: TreeExplorerNode<T>) => {
     expandedKeys.value = { ...expandedKeys.value, [node.key]: true }
-  }
+  },
 )
 
 const renderedRoot = computed<RenderedTreeExplorerNode<T>>(() => {
@@ -146,12 +146,12 @@ const expandedNodeKeys = computed({
       .map(([key]) => key),
   set: (keys: string[]) => {
     expandedKeys.value = Object.fromEntries(keys.map((key) => [key, true]))
-  }
+  },
 })
 const selectedNode = computed({
   get: () => {
     const key = Object.keys(selectionKeys.value ?? {}).find(
-      (key) => selectionKeys.value?.[key]
+      (key) => selectionKeys.value?.[key],
     )
     return key
       ? (findNodeByKey(renderedRoot.value, key) ?? undefined)
@@ -159,7 +159,7 @@ const selectedNode = computed({
   },
   set: (node: RenderedTreeExplorerNode<T> | undefined) => {
     selectionKeys.value = node ? { [node.key]: true } : {}
-  }
+  },
 })
 const getTreeNodeIcon = (node: TreeExplorerNode<T>) => {
   if (node.getIcon) {
@@ -178,7 +178,7 @@ const getTreeNodeIcon = (node: TreeExplorerNode<T>) => {
   return isExpanded ? 'icon-[lucide--folder-open]' : 'icon-[lucide--folder]'
 }
 const fillNodeInfo = (
-  node: TreeExplorerNode<T>
+  node: TreeExplorerNode<T>,
 ): RenderedTreeExplorerNode<T> => {
   const children = node.children?.map(fillNodeInfo) ?? []
   const totalLeaves = node.leaf
@@ -193,12 +193,12 @@ const fillNodeInfo = (
     type: node.leaf ? 'node' : 'folder',
     totalLeaves,
     badgeText: node.getBadgeText ? node.getBadgeText() : undefined,
-    isEditingLabel: node.key === renameEditingNode.value?.key
+    isEditingLabel: node.key === renameEditingNode.value?.key,
   }
 }
 const onNodeContentClick = async (
   e: MouseEvent,
-  node: RenderedTreeExplorerNode<T>
+  node: RenderedTreeExplorerNode<T>,
 ) => {
   await node.handleClick?.(e)
   emit('nodeClick', node, e)
@@ -216,7 +216,7 @@ const renameEditingNode = shallowRef<RenderedTreeExplorerNode<T> | null>(null)
 const errorHandling = useErrorHandling()
 const handleNodeLabelEdit = async (
   n: RenderedTreeExplorerNode,
-  newName: string
+  newName: string,
 ) => {
   const node = n as RenderedTreeExplorerNode<T>
   await errorHandling.wrapWithErrorHandlingAsync(
@@ -230,7 +230,7 @@ const handleNodeLabelEdit = async (
     node.handleError,
     () => {
       renameEditingNode.value = null
-    }
+    },
   )()
 }
 provide(InjectKeyHandleEditLabelFunction, handleNodeLabelEdit)
@@ -256,19 +256,19 @@ const menuItems = computed<MenuItem[]>(() => {
           renameCommand(node)
         }
       },
-      visible: node?.handleRename !== undefined
+      visible: node?.handleRename !== undefined,
     },
-    ...extraMenuItems.value
+    ...extraMenuItems.value,
   ]
   const hasDelete = node?.handleDelete !== undefined
   const hasPrecedingVisibleItem = precedingItems.some(
-    (item) => !item.separator && toValue(item.visible) !== false
+    (item) => !item.separator && toValue(item.visible) !== false,
   )
   const items: MenuItem[] = [
     ...precedingItems,
     {
       separator: true,
-      visible: hasDelete && hasPrecedingVisibleItem
+      visible: hasDelete && hasPrecedingVisibleItem,
     },
     {
       label: t('g.delete'),
@@ -278,29 +278,29 @@ const menuItems = computed<MenuItem[]>(() => {
           await deleteCommand(node)
         }
       },
-      visible: hasDelete
-    }
+      visible: hasDelete,
+    },
   ]
   return items.map((menuItem: MenuItem) =>
     menuItem.command
       ? {
           ...menuItem,
-          command: wrapCommandWithErrorHandler(menuItem.command)
+          command: wrapCommandWithErrorHandler(menuItem.command),
         }
-      : menuItem
+      : menuItem,
   )
 })
 
 const handleContextMenu = (
   e: MouseEvent,
-  node: RenderedTreeExplorerNode<T>
+  node: RenderedTreeExplorerNode<T>,
 ) => {
   menuTargetNode.value = node
   emit('contextMenu', node, e)
 }
 
 const wrapCommandWithErrorHandler = (
-  command: (event: MenuItemCommandEvent) => unknown
+  command: (event: MenuItemCommandEvent) => unknown,
 ) => {
   const node = menuTargetNode.value
   return errorHandling.wrapWithErrorHandlingAsync(command, node?.handleError)
@@ -311,10 +311,10 @@ const PREVIEW_GAP = 16
 const previews = useTemplateRef<HTMLElement[]>('preview')
 const previewElement = computed(() => previews.value?.[0])
 const previewRow = useElementBounding(() =>
-  previewElement.value?.closest<HTMLElement>('[role="treeitem"]')
+  previewElement.value?.closest<HTMLElement>('[role="treeitem"]'),
 )
 const previewSize = useElementSize(previewElement, undefined, {
-  box: 'border-box'
+  box: 'border-box',
 })
 const { height: windowHeight } = useWindowSize()
 const settingStore = useSettingStore()
@@ -323,8 +323,8 @@ const previewStyle = computed(() => {
     0,
     Math.min(
       previewRow.top.value,
-      windowHeight.value - previewSize.height.value - PREVIEW_GAP
-    )
+      windowHeight.value - previewSize.height.value - PREVIEW_GAP,
+    ),
   )
   const left =
     settingStore.get('Comfy.Sidebar.Location') === 'right'
@@ -343,6 +343,6 @@ defineExpose({
     if (targetNode) {
       addFolderCommand(targetNode)
     }
-  }
+  },
 })
 </script>
