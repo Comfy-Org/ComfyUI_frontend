@@ -407,7 +407,7 @@ export function settingStoreSetup(persistence: SettingPersistence) {
       if (isSessionEnded(error)) return
       reportBackgroundWriteFailure(
         Object.keys(settings)[0] as keyof Settings,
-        error
+        error,
       )
     })
   }

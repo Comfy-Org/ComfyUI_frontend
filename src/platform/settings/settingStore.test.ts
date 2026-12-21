@@ -1200,13 +1200,13 @@ describe('useSettingStore', () => {
         id: 'Comfy.Release.Version',
         name: 'Release version',
         type: 'hidden',
-        defaultValue: ''
+        defaultValue: '',
       })
       store.addSetting({
         id: 'Comfy.Release.Status',
         name: 'Release status',
         type: 'hidden',
-        defaultValue: 'skipped'
+        defaultValue: 'skipped',
       })
     })
 
@@ -1216,7 +1216,7 @@ describe('useSettingStore', () => {
 
       store.setManyInBackground({
         'Comfy.Release.Version': '1.2.3',
-        'Comfy.Release.Status': "what's new seen"
+        'Comfy.Release.Status': "what's new seen",
       })
       await vi.waitFor(() => expect(reportError).toHaveBeenCalledTimes(1))
 
@@ -1225,7 +1225,7 @@ describe('useSettingStore', () => {
         errorType: 'failure_writing_setting',
         level: 'warning',
         sentryMode: 'once_per_page',
-        tags: { setting: 'Comfy.Release.Version' }
+        tags: { setting: 'Comfy.Release.Version' },
       })
       expect(store.get('Comfy.Release.Version')).toBe('1.2.3')
       expect(store.get('Comfy.Release.Status')).toBe("what's new seen")
@@ -1233,7 +1233,7 @@ describe('useSettingStore', () => {
 
     it('does not report a save the session ended for', async () => {
       vi.mocked(api.storeSettings).mockRejectedValueOnce(
-        new UnauthorizedError('Session ended')
+        new UnauthorizedError('Session ended'),
       )
 
       store.setManyInBackground({ 'Comfy.Release.Version': '1.2.3' })
