@@ -148,6 +148,11 @@ describe('Sources', () => {
     ['deleted', { state: 'deleted' }, 'Deleted'],
     ['unavailable', { state: 'unavailable' }, 'Unavailable'],
     ['an unknown state', { state: 'later', asset_id: 'x' }, 'Unavailable'],
+    [
+      'an unknown state from a scan',
+      { state: 'later', reason: 'not_recorded' },
+      'Unavailable',
+    ],
     ['not_recorded', { reason: 'not_recorded' }, "Can't match"],
     [
       'copies that all fit',
@@ -324,6 +329,25 @@ describe('Copies', () => {
     renderCopies({ slot_ref: 'ref', truncated: true })
 
     expect(await screen.findByText('Showing 3 of 3')).toBeInTheDocument()
+  })
+
+  it('says so when no copy can be read any more', async () => {
+    sourcePages = [{ groups: [], truncated: false }]
+    renderCopies({ slot_ref: 'ref', truncated: true })
+
+    expect(await screen.findByText('Unavailable')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('keeps paging when the first page lists no copy it can read', async () => {
+    sourcePages = [
+      { groups: [], next_cursor: 'next', truncated: false },
+      { groups: [group(ids(0, 2))], truncated: false },
+    ]
+    const user = renderCopies({ slot_ref: 'ref', truncated: true })
+    await user.click(await screen.findByRole('button', { name: 'Show more' }))
+
+    expect(await screen.findByText('Showing 2 of 2')).toBeInTheDocument()
   })
 
   it('offers no paging without a slot to page', async () => {
