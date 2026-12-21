@@ -49,6 +49,11 @@ import {
   createTestSubgraphData,
   createTestSubgraphNode,
 } from '@/lib/litegraph/src/subgraph/__fixtures__/subgraphHelpers'
+import {
+  hideInput,
+  isInputHidden,
+  showInput,
+} from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { useLitegraphService } from '@/services/litegraphService'
 
 import { followedDoc } from './__fixtures__/followedDoc'
@@ -143,6 +148,42 @@ class TestPromptOnlyWidgets extends LGraphNode {
     this.addWidget('number', 'saved', 11, () => {})
     this.serialize_widgets = true
   }
+}
+
+function addReferenceImageWidgets(node: LGraphNode) {
+  for (let index = 0; index < 20; index++) {
+    node.addWidget(
+      'number',
+      `model.reference_images.image_${index}.control_after_generate`,
+      index,
+      () => {},
+    )
+  }
+}
+
+function addTwoPromotedWidgets(graph: LGraph) {
+  const subgraph = createTestSubgraph({
+    rootGraph: graph,
+    inputs: [
+      { name: 'first', type: 'number' },
+      { name: 'second', type: 'number' },
+    ],
+  })
+  const interior = new LGraphNode('Interior')
+  for (const name of ['first', 'second']) {
+    const input = interior.addInput(name, 'number')
+    input.widget = { name }
+    interior.addWidget('number', name, 1, () => {})
+  }
+  subgraph.add(interior)
+  for (const input of interior.inputs) {
+    subgraph.inputNode.slots
+      .find((slot) => slot.name === input.name)
+      ?.connect(input, interior)
+  }
+  const host = createTestSubgraphNode(subgraph, { id: 100 })
+  graph.add(host)
+  return host
 }
 
 function addWideDiagnosticWidgets(node: LGraphNode): void {
@@ -1634,14 +1675,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const node = graph.getNodeById(toNodeId(1))
     assert.exists(node, 'missing live node')
-    for (let index = 0; index < 20; index++) {
-      node.addWidget(
-        'number',
-        `model.reference_images.image_${index}.control_after_generate`,
-        index,
-        () => {},
-      )
-    }
+    addReferenceImageWidgets(node)
     applyEdit(() => {
       const widgets = nodesMap(doc).get('1')?.get('widgets')
       if (!(widgets instanceof Y.Map)) throw new Error('named storage')
@@ -2646,7 +2680,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
     expect(graph.links.has(toLinkId(7))).toBe(false)
 
     applier.applyChanges(
@@ -3668,6 +3702,103 @@ describe('LiveGraphApplier', () => {
     )
   })
 
+  it('shows a hidden promoted input on a mounted host when Show clears the last hidden name', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }],
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+
+    hideInput(host, 'steps')
+    const hiddenProperties = host.serialize().properties
+    showInput(host, 'steps')
+    const shownProperties = host.serialize().properties
+    expect(hiddenProperties?.hiddenInputs).toEqual(['steps'])
+    expect(shownProperties?.hiddenInputs).toBeUndefined()
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [{ id: Number(host.id), type: host.type, widgets_values: [20] }],
+        links: [],
+      },
+      CATALOG,
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    assert.exists(docNode, 'host was not seeded')
+    const applier = new LiveGraphApplier({ getGraph: () => graph })
+
+    doc.transact(() => docNode.set('properties', hiddenProperties))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(isInputHidden(host, 'steps')).toBe(true)
+
+    doc.transact(() => docNode.set('properties', shownProperties))
+    applier.applyChanges(doc, collector.take(), CONTEXT)
+    expect(isInputHidden(host, 'steps')).toBe(false)
+  })
+
+  it('applies Hide to an input whose cable the same frame removes', () => {
+    const graph = new LGraph()
+    const subgraph = createTestSubgraph({
+      rootGraph: graph,
+      inputs: [{ name: 'steps', type: 'number' }],
+    })
+    const interior = new LGraphNode('Interior')
+    const interiorInput = interior.addInput('steps', 'number')
+    interiorInput.widget = { name: 'steps' }
+    interior.addWidget('number', 'steps', 20, () => {})
+    subgraph.add(interior)
+    subgraph.inputNode.slots[0].connect(interiorInput, interior)
+    const host = createTestSubgraphNode(subgraph, { id: 1 })
+    graph.add(host)
+    const source = LiteGraph.createNode('TestSource')
+    assert.exists(source)
+    source.outputs[0].type = 'number'
+    graph.add(source)
+    source.connect(0, host, 0)
+    expect(host.inputs[0].link).not.toBeNull()
+    const linkId = host.inputs[0].link
+
+    const { doc, collector } = followedDoc(
+      {
+        nodes: [
+          { id: Number(host.id), type: host.type, widgets_values: [20] },
+          sourceNode(Number(source.id)),
+        ],
+        links: [
+          [Number(linkId), Number(source.id), 0, Number(host.id), 0, 'number'],
+        ],
+      },
+      CATALOG,
+    )
+    collector.take()
+    const docNode = nodesMap(doc).get(String(host.id))
+    assert.exists(docNode, 'host was not seeded')
+
+    doc.transact(() => {
+      linksMap(doc).delete(String(linkId))
+      docNode.set('properties', { hiddenInputs: ['steps'] })
+    })
+    const result = new LiveGraphApplier({ getGraph: () => graph }).applyChanges(
+      doc,
+      collector.take(),
+      CONTEXT,
+    )
+
+    expect(result.failureCount).toBe(0)
+    expect(host.inputs[0].link).toBeNull()
+    expect(isInputHidden(host, 'steps')).toBe(true)
+    expect(host.serialize().properties?.hiddenInputs).toEqual(['steps'])
+  })
+
   describe('a stale document root node that a live subgraph interior now holds', () => {
     function convertedGraph() {
       const graph = new LGraph()
@@ -3983,27 +4114,7 @@ describe('LiveGraphApplier', () => {
 
   it('isolates a throwing promoted-widget callback from later widgets in the frame', () => {
     const graph = new LGraph()
-    const subgraph = createTestSubgraph({
-      rootGraph: graph,
-      inputs: [
-        { name: 'first', type: 'number' },
-        { name: 'second', type: 'number' },
-      ],
-    })
-    const interior = new LGraphNode('Interior')
-    for (const name of ['first', 'second']) {
-      const input = interior.addInput(name, 'number')
-      input.widget = { name }
-      interior.addWidget('number', name, 1, () => {})
-    }
-    subgraph.add(interior)
-    for (const input of interior.inputs) {
-      subgraph.inputNode.slots
-        .find((slot) => slot.name === input.name)
-        ?.connect(input, interior)
-    }
-    const host = createTestSubgraphNode(subgraph, { id: 100 })
-    graph.add(host)
+    const host = addTwoPromotedWidgets(graph)
     const first = host.widgets.find(({ name }) => name === 'first')
     const second = host.widgets.find(({ name }) => name === 'second')
     assert.exists(first, 'host widgets were not promoted')
@@ -4332,7 +4443,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
 
     applyEdit(() => {
       linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])
@@ -4388,7 +4499,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
 
     applyEdit(() => {
       nodesMap(doc).get('2')?.delete('inputs')
@@ -4409,7 +4520,7 @@ describe('LiveGraphApplier', () => {
     applyCollected()
     const target = graph.getNodeById(toNodeId(2))
     const local = graph.getNodeById(toNodeId(3))?.connect(0, target, 0)
-    if (!local) throw new Error('local link was not created')
+    assert.exists(local, 'local link was not created')
 
     doc.transact(() => {
       linksMap(doc).set('7', [7, 1, 0, 2, 0, 'IMAGE'])
