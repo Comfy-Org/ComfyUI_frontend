@@ -27,6 +27,10 @@ import type { AgentWsEvent } from '@/workbench/extensions/agent/schemas/agentApi
 
 const HOST_ID = String(AGENT_SUBGRAPH_HOST_ID)
 const INTERIOR_ID = String(AGENT_SUBGRAPH_INTERIOR_TEXT_NODE_ID)
+/** Interior node ids from the seed; any other interior node was added by a tab. */
+const SEED_INTERIOR_IDS = subgraphWorkflow.definitions.subgraphs[0].nodes.map(
+  (node) => String(node.id),
+)
 
 interface InteriorShape {
   nodes: string[]
@@ -37,45 +41,62 @@ function isIoNode(id: string | number): boolean {
   return Number(id) < 0
 }
 
-/** Interior node types and node-to-node links, by type and slot (live ids can be remapped). */
+/** `KSampler` for a seed node, `new KSampler` for one a tab added (added live ids can be remapped). */
+function nodeLabel(id: string, type: string): string {
+  return SEED_INTERIOR_IDS.includes(id) ? type : `new ${type}`
+}
+
+/** Interior node labels and node-to-node links, by label and slot. */
 function documentShape(host: HostDoc): InteriorShape {
   const definition = zComfyWorkflow.parse(host.projection()).definitions
     ?.subgraphs[0]
   if (!definition) throw new Error('Missing subgraph definition')
-  const typeOf = new Map(
-    definition.nodes.map((node) => [String(node.id), node.type]),
+  const labelOf = new Map(
+    definition.nodes.map((node) => [
+      String(node.id),
+      nodeLabel(String(node.id), node.type),
+    ]),
   )
   return {
-    nodes: definition.nodes.map((node) => node.type).sort(),
+    nodes: [...labelOf.values()].sort((a, b) => a.localeCompare(b)),
     links: (definition.links ?? [])
       .filter((link) => !isIoNode(link.origin_id) && !isIoNode(link.target_id))
       .map(
         (link) =>
-          `${typeOf.get(String(link.origin_id))}:${link.origin_slot}->${typeOf.get(String(link.target_id))}:${link.target_slot}`,
+          `${labelOf.get(String(link.origin_id))}:${link.origin_slot}->${labelOf.get(String(link.target_id))}:${link.target_slot}`,
       )
       .sort(),
   }
 }
 
 function canvasShape(page: Page): Promise<InteriorShape> {
-  return page.evaluate(() => {
+  return page.evaluate((seedIds) => {
     const graph = window.app!.canvas.graph!
-    const typeOf = new Map(
-      graph.nodes.map((node) => [String(node.id), node.type]),
+    const labelOf = new Map<string, string>(
+      graph.nodes.map((node) => [
+        String(node.id),
+        seedIds.includes(String(node.id)) ? node.type : `new ${node.type}`,
+      ]),
     )
     return {
-      nodes: graph.nodes.map((node) => node.type).sort(),
+      nodes: [...labelOf.values()].sort((a, b) => a.localeCompare(b)),
       links: [...graph.links.values()]
         .filter(
           (link) => Number(link.origin_id) >= 0 && Number(link.target_id) >= 0,
         )
         .map(
           (link) =>
-            `${typeOf.get(String(link.origin_id))}:${link.origin_slot}->${typeOf.get(String(link.target_id))}:${link.target_slot}`,
+            `${labelOf.get(String(link.origin_id))}:${link.origin_slot}->${labelOf.get(String(link.target_id))}:${link.target_slot}`,
         )
         .sort(),
     }
-  })
+  }, SEED_INTERIOR_IDS)
+}
+
+function rejectedHumanOps(tab: Tab) {
+  return tab.socket
+    .humanOpOutcomes()
+    .filter(({ outcome }) => outcome === 'rejected')
 }
 
 /** Adds a node of `type` inside the open subgraph the way a person would, and returns its live id. */
@@ -228,7 +249,7 @@ test.describe(
               sent.push(...drain(first))
               return documentShape(host).links
             })
-            .toContain('CLIPTextEncode:0->KSampler:1')
+            .toContain('new CLIPTextEncode:0->new KSampler:1')
           const routed = sent.map((op) => ({
             op: op.op,
             path: 'path' in op ? op.path : undefined,
@@ -238,11 +259,7 @@ test.describe(
             { op: 'add_node', path: [HOST_ID] },
           ])
           expect(routed).toContainEqual({ op: 'connect', path: [HOST_ID] })
-          expect(
-            first.socket
-              .humanOpOutcomes()
-              .filter(({ outcome }) => outcome === 'rejected'),
-          ).toEqual([])
+          expect(rejectedHumanOps(first)).toEqual([])
         })
 
         await test.step('the document and both canvases hold the same interior', async () => {
@@ -316,8 +333,15 @@ test.describe(
             .toBeGreaterThan(0)
         })
 
-        await test.step('the host judges the first tab, then the second, and both canvases match the document', () =>
-          expectConverged(host, tabs))
+        await test.step('the host judges the first tab, then the second; both links survive on the document and both canvases', async () => {
+          await expectConverged(host, tabs)
+          expect(documentShape(host).links).toEqual([
+            'new CLIPTextEncode:0->new KSampler:1',
+            'new CLIPTextEncode:0->new KSampler:2',
+          ])
+          expect(rejectedHumanOps(first)).toEqual([])
+          expect(rejectedHumanOps(second)).toEqual([])
+        })
       } finally {
         await close()
       }
@@ -348,9 +372,9 @@ test.describe(
           await expectConverged(host, tabs)
           expect(documentShape(host).nodes).toEqual([
             'CLIPTextEncode',
-            'CLIPTextEncode',
             'KSampler',
-            'KSampler',
+            'new CLIPTextEncode',
+            'new KSampler',
           ])
         })
       } finally {
