@@ -331,7 +331,7 @@ jobs:
         check-release-week,
         resolve-version,
         trigger-release-if-needed,
-        publish-pypi
+        publish-pypi,
       ]
     if: always() && needs.resolve-version.result == 'success' && needs.publish-pypi.result == 'success' && (needs.check-release-week.outputs.is_release_week == 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest

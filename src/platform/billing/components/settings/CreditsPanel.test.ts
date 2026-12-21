@@ -1,15 +1,14 @@
 import userEvent from '@testing-library/user-event'
 import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { computed, defineComponent, h, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
-import type { BalanceInfo } from '@/platform/billing/composables/types'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
+import { provideCurrentUser } from '@/platform/auth/currentUserAccess'
 import { mockBillingContext } from '@/platform/billing/__tests__/mockBillingContext'
+import type { BalanceInfo } from '@/platform/billing/composables/types'
 
 import CreditsPanel from './CreditsPanel.vue'
 
@@ -23,8 +22,8 @@ vi.mock<unknown>(import('./UsageLogsTable.vue'), async () => {
       setup(_props, { expose }) {
         expose({ refresh: refreshActivity })
         return () => h('div', { 'data-testid': 'usage-logs-table' })
-      }
-    })
+      },
+    }),
   }
 })
 
@@ -32,17 +31,17 @@ vi.mock(
   import('@/platform/billing/subscription/components/CreditsTile.vue'),
   () => ({
     default: defineComponent({
-      setup: () => () => h('div', { 'data-testid': 'credits-tile-current' })
-    })
-  })
+      setup: () => () => h('div', { 'data-testid': 'credits-tile-current' }),
+    }),
+  }),
 )
 vi.mock(
   import('@/platform/billing/legacy160/platform/billing/subscription/components/CreditsTile.vue'),
   () => ({
     default: defineComponent({
-      setup: () => () => h('div', { 'data-testid': 'credits-tile-1.60' })
-    })
-  })
+      setup: () => () => h('div', { 'data-testid': 'credits-tile-1.60' }),
+    }),
+  }),
 )
 vi.mock(import('@/composables/useFeatureFlags'))
 
@@ -64,11 +63,11 @@ const i18n = createI18n({
         activity: 'Activity',
         invoiceHistory: 'Invoice History',
         faqs: 'FAQs',
-        messageSupport: 'Message Support'
+        messageSupport: 'Message Support',
       },
-      subscription: { partnerNodesCredits: 'Partner Nodes Credits' }
-    }
-  }
+      subscription: { partnerNodesCredits: 'Partner Nodes Credits' },
+    },
+  },
 })
 
 function makeBalance(amountMicros: number): BalanceInfo {
@@ -77,20 +76,20 @@ function makeBalance(amountMicros: number): BalanceInfo {
     currency: 'usd',
     effectiveBalanceMicros: amountMicros,
     prepaidBalanceMicros: 0,
-    cloudCreditBalanceMicros: 0
+    cloudCreditBalanceMicros: 0,
   }
 }
 
 describe('CreditsPanel', () => {
   function renderComponent() {
     return render(CreditsPanel, {
-      global: { plugins: [i18n], stubs: { Divider: true } }
+      global: { plugins: [i18n], stubs: { Divider: true } },
     })
   }
 
   it.for([
     { enabled: false, tile: 'credits-tile-1.60' },
-    { enabled: true, tile: 'credits-tile-current' }
+    { enabled: true, tile: 'credits-tile-current' },
   ])(
     'renders the $tile credits tile with billing_new_ux_enabled $enabled',
     ({ enabled, tile }) => {
@@ -101,10 +100,10 @@ describe('CreditsPanel', () => {
       expect(screen.getByTestId(tile)).toBeInTheDocument()
       expect(
         screen.queryByTestId(
-          enabled ? 'credits-tile-1.60' : 'credits-tile-current'
-        )
+          enabled ? 'credits-tile-1.60' : 'credits-tile-current',
+        ),
       ).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('opens the billing portal for the active billing rail', async () => {
@@ -128,7 +127,7 @@ describe('CreditsPanel', () => {
     expect(openSpy).toHaveBeenCalledExactlyOnceWith(
       'https://comfysupport.portal.usepylon.com/forms/billing-refund-issue',
       '_blank',
-      'noopener,noreferrer'
+      'noopener,noreferrer',
     )
   })
 

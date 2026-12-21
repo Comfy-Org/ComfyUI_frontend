@@ -138,7 +138,7 @@ export const ADD_CREDITS_COPY = {
   'autoTopUpFailed.body':
     'Your credits were added. Set up auto top-up in Billing to try again.',
   'autoTopUpUnconfirmed.title': 'Credits added',
-  'autoTopUpUnconfirmed.body': 'Open Billing to check that auto top-up is on.'
+  'autoTopUpUnconfirmed.body': 'Open Billing to check that auto top-up is on.',
 } as const satisfies Record<string, string>
 
 export type AddCreditsCopyKey = keyof typeof ADD_CREDITS_COPY
@@ -155,19 +155,19 @@ export type AddCreditsCopyParams = Readonly<Record<string, string | number>>
 /** The host's translator; the default fills the English table. */
 export type AddCreditsTranslate = (
   key: AddCreditsCopyKey,
-  params?: AddCreditsCopyParams
+  params?: AddCreditsCopyParams,
 ) => string
 
 export const translateAddCreditsDefault: AddCreditsTranslate = (
   key,
-  params = {}
+  params = {},
 ) =>
   ADD_CREDITS_COPY[key].replace(/\{(\w+)\}/g, (token, name: string) =>
-    name in params ? String(params[name]) : token
+    name in params ? String(params[name]) : token,
   )
 
 export function amountErrorCopyKey(
-  error: AddCreditsAmountError
+  error: AddCreditsAmountError,
 ): AddCreditsCopyKey {
   return `amountError.${error}`
 }
@@ -175,7 +175,7 @@ export function amountErrorCopyKey(
 const WAIT_KEYS = {
   minute: ['wait.minute', 'wait.minutes'],
   hour: ['wait.hour', 'wait.hours'],
-  day: ['wait.day', 'wait.days']
+  day: ['wait.day', 'wait.days'],
 } as const satisfies Record<
   Exclude<AddCreditsWait['unit'], 'later'>,
   readonly [AddCreditsCopyKey, AddCreditsCopyKey]
@@ -183,7 +183,7 @@ const WAIT_KEYS = {
 
 export function waitCopy(
   wait: Exclude<AddCreditsWait, { readonly unit: 'later' }>,
-  translate: AddCreditsTranslate
+  translate: AddCreditsTranslate,
 ): string {
   const [one, many] = WAIT_KEYS[wait.unit]
   return wait.count === 1

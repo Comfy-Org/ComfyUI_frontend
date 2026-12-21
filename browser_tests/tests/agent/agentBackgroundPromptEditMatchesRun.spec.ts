@@ -1,9 +1,8 @@
-import { expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
-
 import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFixture'
 import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const PROMPT_NODE_ID = '6'
 const SEED_PROMPT = 'a photo of a pier'
@@ -15,7 +14,7 @@ interface SubmittedPrompt {
 
 async function queueFromBrowser(
   page: Page,
-  submitted: SubmittedPrompt[]
+  submitted: SubmittedPrompt[],
 ): Promise<string> {
   const before = submitted.length
   await page.evaluate(() => window.app!.queuePrompt(0))
@@ -35,8 +34,8 @@ test.describe(
         annotation: {
           type: 'issue',
           description:
-            'https://github.com/Comfy-Org/cloud/issues/21455#issuecomment-7393743860'
-        }
+            'https://github.com/Comfy-Org/cloud/issues/21455#issuecomment-7393743860',
+        },
       },
       async ({ agentConversation, page }) => {
         test.setTimeout(90_000)
@@ -49,8 +48,8 @@ test.describe(
             jsonRoute({
               prompt_id: `run-${submitted.length}`,
               number: submitted.length,
-              node_errors: {}
-            })
+              node_errors: {},
+            }),
           )
         })
         const promptText = agentConversation.vueNodes
@@ -69,7 +68,7 @@ test.describe(
           await topbar.newWorkflowButton.click()
           await expect(topbar.tabs).toHaveCount(2)
           await expect(
-            topbar.getTab(1).and(topbar.getActiveTab())
+            topbar.getTab(1).and(topbar.getActiveTab()),
           ).toBeVisible()
         })
 
@@ -80,24 +79,24 @@ test.describe(
               node_id: Number(PROMPT_NODE_ID),
               widget: 'text',
               old: SEED_PROMPT,
-              value: AGENT_PROMPT
-            }
+              value: AGENT_PROMPT,
+            },
           ]))
 
         await test.step('after returning, the canvas shows the new prompt and a run submits it', async () => {
           await topbar.getTab(0).click()
           await expect(
-            topbar.getTab(0).and(topbar.getActiveTab())
+            topbar.getTab(0).and(topbar.getActiveTab()),
           ).toBeVisible()
           await expect
             .poll(() =>
-              agentConversation.hostWidgetValue(PROMPT_NODE_ID, 'text')
+              agentConversation.hostWidgetValue(PROMPT_NODE_ID, 'text'),
             )
             .toBe(AGENT_PROMPT)
           await expect(promptText).toHaveValue(AGENT_PROMPT)
           expect(await queueFromBrowser(page, submitted)).toBe(AGENT_PROMPT)
         })
-      }
+      },
     )
-  }
+  },
 )

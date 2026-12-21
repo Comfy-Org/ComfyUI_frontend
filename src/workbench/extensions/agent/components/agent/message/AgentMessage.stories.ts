@@ -1,14 +1,14 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { useIntervalFn } from '@vueuse/core'
 import { defineComponent, onMounted, ref } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
-
 import type { TurnId } from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import type {
   AssistantMessage,
-  MessagePart
+  MessagePart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import AgentMessage from './AgentMessage.vue'
@@ -18,7 +18,7 @@ const trace: MessagePart[] = [
     type: 'thinking',
     text: 'Inspecting the graph',
     state: 'done',
-    durationMs: 100
+    durationMs: 100,
   },
   {
     type: 'tool',
@@ -26,7 +26,7 @@ const trace: MessagePart[] = [
     name: 'load_skill',
     state: 'done',
     ok: true,
-    durationMs: 40
+    durationMs: 40,
   },
   {
     type: 'tool',
@@ -34,13 +34,13 @@ const trace: MessagePart[] = [
     name: 'list_model_picks',
     state: 'done',
     ok: true,
-    durationMs: 600
+    durationMs: 600,
   },
   {
     type: 'thinking',
     text: 'Picking a checkpoint that matches the prompt',
     state: 'done',
-    durationMs: 400
+    durationMs: 400,
   },
   {
     type: 'tool',
@@ -48,8 +48,8 @@ const trace: MessagePart[] = [
     name: 'ls_nodes',
     state: 'done',
     ok: true,
-    durationMs: 1600
-  }
+    durationMs: 1600,
+  },
 ]
 
 function message(parts: MessagePart[], streaming: boolean): AssistantMessage {
@@ -58,7 +58,7 @@ function message(parts: MessagePart[], streaming: boolean): AssistantMessage {
     role: 'assistant',
     parts,
     streaming,
-    thinking: false
+    thinking: false,
   }
 }
 
@@ -69,9 +69,9 @@ const meta: Meta<typeof AgentMessage> = {
   decorators: [
     () => ({
       template:
-        '<div class="agent-scope bg-secondary w-100 p-4"><story /></div>'
-    })
-  ]
+        '<div class="agent-scope bg-secondary w-100 p-4"><story /></div>',
+    }),
+  ],
 }
 
 export default meta
@@ -83,16 +83,16 @@ export const StreamingTrace: Story = {
     message: message(
       [
         ...trace,
-        { type: 'tool', callId: 'c4', name: 'set_widget', state: 'streaming' }
+        { type: 'tool', callId: 'c4', name: 'set_widget', state: 'streaming' },
       ],
-      true
-    )
-  }
+      true,
+    ),
+  },
 }
 
 export const ComposingReply: Story = {
   name: 'DES-778 Between the last call and the first reply token',
-  args: { message: message(trace, true) }
+  args: { message: message(trace, true) },
 }
 
 export const CompletedSummary: Story = {
@@ -101,11 +101,11 @@ export const CompletedSummary: Story = {
     message: message(
       [
         ...trace,
-        { type: 'text', text: 'The workflow is ready.', state: 'done' }
+        { type: 'text', text: 'The workflow is ready.', state: 'done' },
       ],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 export const ThinkingOnly: Story = {
@@ -117,13 +117,13 @@ export const ThinkingOnly: Story = {
           type: 'thinking',
           text: 'Considering the request. I can answer without changing the graph.',
           state: 'done',
-          durationMs: 1400
+          durationMs: 1400,
         },
-        { type: 'text', text: 'No graph edits are needed.', state: 'done' }
+        { type: 'text', text: 'No graph edits are needed.', state: 'done' },
       ],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 export const FailedCall: Story = {
@@ -138,26 +138,26 @@ export const FailedCall: Story = {
           name: 'set_widget',
           state: 'done',
           ok: false,
-          durationMs: 200
+          durationMs: 200,
         },
-        { type: 'text', text: 'I could not set that widget.', state: 'done' }
+        { type: 'text', text: 'I could not set that widget.', state: 'done' },
       ],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 export const Approval: Story = {
   args: {
     message: message(
       [{ type: 'runApproval', askId: 'approval', workflowName: 'Portrait' }],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 export const ApprovalPending: Story = {
-  args: { ...Approval.args, answeringAskIds: new Set(['approval']) }
+  args: { ...Approval.args, answeringAskIds: new Set(['approval']) },
 }
 
 const deleteApproval: MessagePart = {
@@ -166,17 +166,17 @@ const deleteApproval: MessagePart = {
   prompt: 'Delete the 2 nodes you added?',
   nodes: [
     { id: '12', name: 'Hero sampler' },
-    { id: '13', name: 'VAEDecode' }
+    { id: '13', name: 'VAEDecode' },
   ],
-  hiddenNodeCount: 0
+  hiddenNodeCount: 0,
 }
 
 export const DeleteApproval: Story = {
-  args: { message: message([deleteApproval], false) }
+  args: { message: message([deleteApproval], false) },
 }
 
 export const DeleteApprovalPending: Story = {
-  args: { ...DeleteApproval.args, answeringAskIds: new Set(['delete']) }
+  args: { ...DeleteApproval.args, answeringAskIds: new Set(['delete']) },
 }
 
 export const DeleteApprovalLongList: Story = {
@@ -188,14 +188,14 @@ export const DeleteApprovalLongList: Story = {
           prompt: 'Delete the 80 nodes you added?',
           nodes: Array.from({ length: 50 }, (_, index) => ({
             id: String(index + 1),
-            name: `KSampler ${index + 1}`
+            name: `KSampler ${index + 1}`,
           })),
-          hiddenNodeCount: 30
-        }
+          hiddenNodeCount: 30,
+        },
       ],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 export const DeleteApprovalResolved: Story = {
@@ -204,21 +204,21 @@ export const DeleteApprovalResolved: Story = {
       [
         {
           ...deleteApproval,
-          resolution: { status: 'answered', selected: ['keep'] }
-        }
+          resolution: { status: 'answered', selected: ['keep'] },
+        },
       ],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 export const ErrorNotice: Story = {
   args: {
     message: message(
       [{ type: 'notice', level: 'error', text: 'The workflow could not run.' }],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }
 
 const ArrivingTurn = defineComponent({
@@ -232,7 +232,7 @@ const ArrivingTurn = defineComponent({
         parts.value = trace.slice(0, parts.value.length + 1)
       },
       900,
-      { immediate: false }
+      { immediate: false },
     )
 
     const replay = () => {
@@ -252,15 +252,15 @@ const ArrivingTurn = defineComponent({
       </Button>
       <AgentMessage :message="message(parts, true)" />
     </div>
-  `
+  `,
 })
 
 export const StepsArriving: Story = {
   name: 'DES-1032 Each step fades in as it arrives',
   render: () => ({
     components: { ArrivingTurn },
-    template: '<ArrivingTurn />'
-  })
+    template: '<ArrivingTurn />',
+  }),
 }
 
 export const MissingOutputFile: Story = {
@@ -271,10 +271,10 @@ export const MissingOutputFile: Story = {
         {
           type: 'text',
           text: 'Here is your clip:\n\n![your video](/api/view?filename=missing_clip_00001_.mp4&type=output)',
-          state: 'done'
-        }
+          state: 'done',
+        },
       ],
-      false
-    )
-  }
+      false,
+    ),
+  },
 }

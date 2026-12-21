@@ -16,7 +16,7 @@ function group(children: SceneNode[]): GroupData {
     transform: { x: 0, y: 0, w: 0, h: 0, rotation: 0 },
     locks: { content: false, position: false, visibility: false },
     children,
-    passThrough: false
+    passThrough: false,
   }
 }
 

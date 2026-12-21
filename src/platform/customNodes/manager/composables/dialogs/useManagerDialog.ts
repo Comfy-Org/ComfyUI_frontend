@@ -1,16 +1,16 @@
 import { useToast } from '@/components/ui/toast/toastStore'
 import { t } from '@/i18n'
-import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
-import { useDialogService } from '@/services/dialogService'
-import { useCommandStore } from '@/platform/keybindings/commandStore'
-import { useDialogStore } from '@/stores/dialogStore'
+import ManagerDialog from '@/platform/customNodes/manager/components/manager/ManagerDialog.vue'
 import {
   ManagerUIState,
   getManagerUIState,
-  showIncompatibleManagerToast
+  showIncompatibleManagerToast,
 } from '@/platform/customNodes/manager/composables/useManagerState'
 import type { ManagerTab } from '@/platform/customNodes/manager/types/comfyManagerTypes'
-import ManagerDialog from '@/platform/customNodes/manager/components/manager/ManagerDialog.vue'
+import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { useSettingsDialog } from '@/platform/settings/composables/useSettingsDialog'
+import { useDialogService } from '@/services/dialogService'
+import { useDialogStore } from '@/stores/dialogStore'
 
 const DIALOG_KEY = 'global-manager'
 
@@ -37,8 +37,8 @@ export function useManagerDialog() {
       props: {
         onClose: hide,
         initialTab,
-        initialPackId
-      }
+        initialPackId,
+      },
     })
   }
 
@@ -63,7 +63,7 @@ export function useManagerDialog() {
         } catch {
           if (options?.showToastOnLegacyError !== false) {
             useToast().error(t('g.error'), {
-              description: t('manager.legacyMenuNotAvailable')
+              description: t('manager.legacyMenuNotAvailable'),
             })
           } else {
             settingsDialog.show('extension')
@@ -75,7 +75,7 @@ export function useManagerDialog() {
       case ManagerUIState.NEW_UI:
         if (options?.isLegacyOnly) {
           useToast().error(t('g.error'), {
-            description: t('manager.legacyMenuNotAvailable')
+            description: t('manager.legacyMenuNotAvailable'),
           })
         } else {
           show(options?.initialTab, options?.initialPackId)
@@ -87,6 +87,6 @@ export function useManagerDialog() {
   return {
     show,
     hide,
-    openManager
+    openManager,
   }
 }

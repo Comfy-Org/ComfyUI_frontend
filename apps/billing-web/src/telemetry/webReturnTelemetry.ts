@@ -8,6 +8,6 @@ export function reportReturnClicked(control: WebReturnControl): void {
     operation: 'web_return',
     stage: 'clicked',
     outcome: 'pending',
-    control
+    control,
   })
 }

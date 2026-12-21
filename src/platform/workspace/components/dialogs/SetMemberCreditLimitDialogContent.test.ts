@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
@@ -26,12 +26,12 @@ const i18n = createI18n({
             noLimit: 'No limit',
             warning: 'Already spent {credits}',
             invalidLimit: 'Invalid limit',
-            update: 'Update limit'
-          }
-        }
-      }
-    }
-  }
+            update: 'Update limit',
+          },
+        },
+      },
+    },
+  },
 })
 
 interface RenderDialogOptions {
@@ -48,9 +48,9 @@ function renderDialog(options: RenderDialogOptions = {}) {
       memberId: 'mem-1',
       memberName: 'Jane',
       creditsUsed,
-      currentLimit
+      currentLimit,
     },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return { ...result, user }
 }
@@ -71,10 +71,10 @@ describe('SetMemberCreditLimitDialogContent', () => {
 
     expect(workspaceStore.setMemberCreditLimit).toHaveBeenCalledWith(
       'mem-1',
-      2500
+      2500,
     )
     expect(dialogStore.closeDialog).toHaveBeenCalledWith({
-      key: 'set-member-credit-limit'
+      key: 'set-member-credit-limit',
     })
   })
 
@@ -82,7 +82,7 @@ describe('SetMemberCreditLimitDialogContent', () => {
     renderDialog({ currentLimit: 0 })
 
     expect(
-      screen.getByRole('radio', { name: 'Limit monthly credit usage to:' })
+      screen.getByRole('radio', { name: 'Limit monthly credit usage to:' }),
     ).toBeChecked()
     expect(screen.getByRole('textbox')).toHaveValue('0')
   })
@@ -93,14 +93,14 @@ describe('SetMemberCreditLimitDialogContent', () => {
     await user.click(screen.getByRole('button', { name: 'Update limit' }))
     expect(workspaceStore.setMemberCreditLimit).toHaveBeenCalledWith(
       'mem-1',
-      null
+      null,
     )
   })
 
   it('supports keyboard navigation between limit modes', async () => {
     const { user } = renderDialog()
     const limitedRadio = screen.getByRole('radio', {
-      name: 'Limit monthly credit usage to:'
+      name: 'Limit monthly credit usage to:',
     })
     await user.click(limitedRadio)
     await user.keyboard('{ArrowDown}')
@@ -119,7 +119,7 @@ describe('SetMemberCreditLimitDialogContent', () => {
   it('does not infer zero usage when usage is unavailable', async () => {
     const { user } = renderDialog({
       currentLimit: null,
-      creditsUsed: undefined
+      creditsUsed: undefined,
     })
     const input = screen.getByRole('textbox')
     await user.type(input, '1')

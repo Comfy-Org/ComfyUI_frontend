@@ -91,7 +91,7 @@
             'flex h-12 w-full items-center gap-2 rounded-sm p-2',
             canCreateWorkspace
               ? 'cursor-pointer hover:bg-accent'
-              : 'cursor-default'
+              : 'cursor-default',
           )
         "
         @click="handleCreateWorkspace"
@@ -100,7 +100,7 @@
           :class="
             cn(
               'flex size-8 items-center justify-center rounded-full bg-secondary',
-              !canCreateWorkspace && 'opacity-50'
+              !canCreateWorkspace && 'opacity-50',
             )
           "
         >
@@ -115,27 +115,27 @@
 </template>
 
 <script setup lang="ts">
+import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
+import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
+import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
+import type { SubscriptionTier } from '@comfyorg/ingest-types'
+import { cn } from '@comfyorg/tailwind-utils'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import Tooltip from '@comfyorg/design-system/tooltip/Tooltip'
-import TooltipContent from '@comfyorg/design-system/tooltip/TooltipContent'
-import TooltipTrigger from '@comfyorg/design-system/tooltip/TooltipTrigger'
-import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
-import { isCloud } from '@/platform/distribution/types'
-import { useCreateWorkspaceRefusal } from '@/platform/workspace/composables/useCreateWorkspaceRefusal'
-import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
 import { useWorkspaceTierLabel } from '@/platform/billing/composables/useWorkspaceTierLabel'
 import { useWorkspaceBillingStateStore } from '@/platform/billing/stores/workspaceBillingStateStore'
-import type { SubscriptionTier } from '@comfyorg/ingest-types'
+import { isCloud } from '@/platform/distribution/types'
 import type {
   WorkspaceRole,
-  WorkspaceType
+  WorkspaceType,
 } from '@/platform/workspace/api/workspaceApi'
+import WorkspaceProfilePic from '@/platform/workspace/components/WorkspaceProfilePic.vue'
+import { useCreateWorkspaceRefusal } from '@/platform/workspace/composables/useCreateWorkspaceRefusal'
+import { useWorkspaceSwitch } from '@/platform/workspace/composables/useWorkspaceSwitch'
 import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
-import { cn } from '@comfyorg/tailwind-utils'
 
 interface AvailableWorkspace {
   id: string
@@ -171,7 +171,7 @@ const {
   workspaces,
   canCreateWorkspace,
   isFetchingWorkspaces,
-  isSwitching
+  isSwitching,
 } = storeToRefs(workspaceStore)
 const createRefusal = useCreateWorkspaceRefusal()
 
@@ -189,8 +189,8 @@ const visibleWorkspaces = computed<AvailableWorkspace[]>(() =>
         name: w.name,
         type: w.type,
         role: w.role,
-        ...billingState.getSummary(w)
-      }))
+        ...billingState.getSummary(w),
+      })),
 )
 
 function isCurrentWorkspace(workspace: AvailableWorkspace): boolean {

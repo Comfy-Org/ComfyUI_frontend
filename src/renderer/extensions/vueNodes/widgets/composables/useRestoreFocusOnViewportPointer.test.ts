@@ -7,7 +7,7 @@ import { useRestoreFocusOnViewportPointer } from './useRestoreFocusOnViewportPoi
 function createFocusOutsideEvent() {
   return new CustomEvent('focusoutside', {
     cancelable: true,
-    detail: { originalEvent: new FocusEvent('focus') }
+    detail: { originalEvent: new FocusEvent('focus') },
   })
 }
 
@@ -25,21 +25,21 @@ function renderHost({ renderInput = true } = {}) {
 
       return {
         inputRef,
-        renderInput
+        renderInput,
       }
     },
     template: `
       <div>
         <input v-if="renderInput" ref="inputRef" data-testid="search-input" />
       </div>
-    `
+    `,
   })
 
   const result = render(Host)
 
   return {
     ...result,
-    api
+    api,
   }
 }
 
@@ -84,11 +84,11 @@ describe('useRestoreFocusOnViewportPointer', () => {
 
     expect(removeEventListener).toHaveBeenCalledWith(
       'pointerup',
-      expect.any(Function)
+      expect.any(Function),
     )
     expect(removeEventListener).toHaveBeenCalledWith(
       'pointercancel',
-      expect.any(Function)
+      expect.any(Function),
     )
   })
 

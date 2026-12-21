@@ -51,7 +51,7 @@ const {
   githubLabel,
   buttonClass,
   labelClass,
-  disabled = false
+  disabled = false,
 } = defineProps<{
   googleLabel: string
   githubLabel: string

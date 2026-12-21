@@ -11,7 +11,7 @@ describe('nextUntitledNumber', () => {
 
   it('fills the lowest free gap among existing Untitled names', () => {
     expect(
-      nextUntitledNumber(['Untitled 1', 'Untitled 3'], formatUntitled)
+      nextUntitledNumber(['Untitled 1', 'Untitled 3'], formatUntitled),
     ).toBe(2)
   })
 
@@ -19,21 +19,21 @@ describe('nextUntitledNumber', () => {
     expect(
       nextUntitledNumber(
         ['Default', 'Brand', 'Untitled', 'Untitled draft', 'My Untitled 1'],
-        formatUntitled
-      )
+        formatUntitled,
+      ),
     ).toBe(1)
   })
 
   it('matches existing names case-insensitively and ignores surrounding whitespace', () => {
     expect(
-      nextUntitledNumber([' untitled 1 ', 'UNTITLED 2'], formatUntitled)
+      nextUntitledNumber([' untitled 1 ', 'UNTITLED 2'], formatUntitled),
     ).toBe(3)
   })
 
   it('starts searching from startFrom for conflict retries', () => {
     expect(nextUntitledNumber(['Untitled 1'], formatUntitled, 2)).toBe(2)
     expect(
-      nextUntitledNumber(['Untitled 1', 'Untitled 2'], formatUntitled, 2)
+      nextUntitledNumber(['Untitled 1', 'Untitled 2'], formatUntitled, 2),
     ).toBe(3)
     expect(nextUntitledNumber([], formatUntitled, 4)).toBe(4)
   })

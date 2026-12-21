@@ -1,10 +1,10 @@
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { api } from '@/scripts/api'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { api } from '@/scripts/api'
 import { useNewUserService } from '@/services/useNewUserService'
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 describe('useNewUserService', () => {
   let service: ReturnType<typeof useNewUserService>
@@ -36,7 +36,7 @@ describe('useNewUserService', () => {
 
     it('should identify new user when settings exist but TutorialCompleted is undefined', async () => {
       useSettingStore().settingValues = {
-        'Comfy.ColorPalette': 'dark'
+        'Comfy.ColorPalette': 'dark',
       }
 
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = undefined
@@ -48,7 +48,7 @@ describe('useNewUserService', () => {
 
     it('should identify existing user when tutorial is completed', async () => {
       useSettingStore().settingValues = {
-        'Comfy.TutorialCompleted': true
+        'Comfy.TutorialCompleted': true,
       }
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = true
 
@@ -99,12 +99,12 @@ describe('useNewUserService', () => {
 
     it.for([
       'Comfy.Workflow.DraftIndex.v2:personal',
-      'Comfy.Workflow.DraftIndex.v3:personal'
+      'Comfy.Workflow.DraftIndex.v3:personal',
     ])('identifies an existing user from history in %s', async (key) => {
       useSettingStore().settingValues = {}
       localStorage.setItem(
         key,
-        '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}'
+        '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}',
       )
 
       await service.initializeIfNewUser()
@@ -115,7 +115,7 @@ describe('useNewUserService', () => {
     it('should identify existing user when a Cloud team workspace has draft history', async () => {
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:ws-team-123',
-        '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}'
+        '{"v":2,"updatedAt":1,"order":["abc"],"entries":{"abc":{"path":"workflows/Untitled.json","name":"Untitled","isTemporary":true,"updatedAt":1}}}',
       )
 
       await service.initializeIfNewUser()
@@ -126,11 +126,11 @@ describe('useNewUserService', () => {
     it('should identify new user when every workspace draft index is empty', async () => {
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:personal',
-        '{"v":2,"updatedAt":1,"order":[],"entries":{}}'
+        '{"v":2,"updatedAt":1,"order":[],"entries":{}}',
       )
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:ws-team-123',
-        '{"v":2,"updatedAt":1,"order":[],"entries":{}}'
+        '{"v":2,"updatedAt":1,"order":[],"entries":{}}',
       )
 
       await service.initializeIfNewUser()
@@ -143,7 +143,7 @@ describe('useNewUserService', () => {
 
       localStorage.setItem(
         'Comfy.Workflow.DraftIndex.v2:personal',
-        '{"v":2,"updatedAt":1,"order":[],"entries":{}}'
+        '{"v":2,"updatedAt":1,"order":[],"entries":{}}',
       )
 
       await service.initializeIfNewUser()
@@ -166,8 +166,8 @@ describe('useNewUserService', () => {
           surface: 'graph',
           errorType: 'error_parsing_workflow_draft_index',
           level: 'warning',
-          context: { length: corrupt.length }
-        }
+          context: { length: corrupt.length },
+        },
       )
     })
 
@@ -184,7 +184,7 @@ describe('useNewUserService', () => {
 
     it('should identify new user when tutorial is explicitly false', async () => {
       useSettingStore().settingValues = {
-        'Comfy.TutorialCompleted': false
+        'Comfy.TutorialCompleted': false,
       }
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = false
 
@@ -196,7 +196,7 @@ describe('useNewUserService', () => {
     it('should identify existing user when has both settings and tutorial completed', async () => {
       useSettingStore().settingValues = {
         'Comfy.ColorPalette': 'dark',
-        'Comfy.TutorialCompleted': true
+        'Comfy.TutorialCompleted': true,
       }
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = true
 
@@ -254,7 +254,7 @@ describe('useNewUserService', () => {
 
       expect(console.error).toHaveBeenCalledWith(
         'New user initialization callback failed:',
-        expect.any(Error)
+        expect.any(Error),
       )
     })
   })
@@ -268,13 +268,13 @@ describe('useNewUserService', () => {
 
       expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.InstalledVersion',
-        '1.24.0'
+        '1.24.0',
       )
     })
 
     it('should finish onboarding when saving the installed version times out', async () => {
       vi.mocked(api.storeSetting).mockRejectedValue(
-        new DOMException('Fetch timeout', 'TimeoutError')
+        new DOMException('Fetch timeout', 'TimeoutError'),
       )
       const callback = vi.fn().mockResolvedValue(undefined)
       await service.registerInitCallback(callback)
@@ -285,13 +285,13 @@ describe('useNewUserService', () => {
       expect(callback).toHaveBeenCalledTimes(1)
       expect(api.storeSetting).toHaveBeenCalledWith(
         'Comfy.InstalledVersion',
-        expect.any(String)
+        expect.any(String),
       )
     })
 
     it('should not set installed version for existing users', async () => {
       useSettingStore().settingValues = {
-        'Comfy.ColorPalette': 'dark'
+        'Comfy.ColorPalette': 'dark',
       }
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = true
 
@@ -322,7 +322,7 @@ describe('useNewUserService', () => {
       await service.registerInitCallback(mockCallback)
 
       useSettingStore().settingValues = {
-        'Comfy.ColorPalette': 'dark'
+        'Comfy.ColorPalette': 'dark',
       }
       useSettingStore().settingValues['Comfy.TutorialCompleted'] = true
 
@@ -343,7 +343,7 @@ describe('useNewUserService', () => {
 
       expect(console.error).toHaveBeenCalledWith(
         'New user initialization callback failed:',
-        expect.any(Error)
+        expect.any(Error),
       )
     })
 
@@ -370,7 +370,7 @@ describe('useNewUserService', () => {
 
       expect(useSettingStore().setInBackground).toHaveBeenCalledWith(
         'Comfy.InstalledVersion',
-        expect.any(String)
+        expect.any(String),
       )
     })
   })

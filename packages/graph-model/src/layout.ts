@@ -1,10 +1,11 @@
 import type {
   Bounds,
   Point2D as Point,
-  Size2D as Size
+  Size2D as Size,
 } from '@comfyorg/shared-frontend-utils/geometry'
-import type { NodeId } from './nodeId'
+
 import type { GroupId } from './groupId'
+import type { NodeId } from './nodeId'
 import type { RerouteId } from './rerouteId'
 import type { SlotDirection, SlotIndex } from './slotId'
 

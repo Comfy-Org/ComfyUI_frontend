@@ -23,14 +23,14 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
   const errorsTabRequestStore = useErrorsTabRequestStore()
 
   const isAvailable = computed(
-    () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled'
+    () => settingStore.get('Comfy.UseNewMenu') !== 'Disabled',
   )
 
   const isOpen = computed({
     get: () =>
       isAvailable.value && settingStore.get('Comfy.RightSidePanel.IsOpen'),
     set: (value: boolean) =>
-      settingStore.setInBackground('Comfy.RightSidePanel.IsOpen', value)
+      settingStore.setInBackground('Comfy.RightSidePanel.IsOpen', value),
   })
   const activeTab = ref<PropertiesPanelTab>('parameters')
   const isEditingSubgraph = computed(() => activeTab.value === 'subgraph')
@@ -83,6 +83,6 @@ export const usePropertiesPanelStore = defineStore('propertiesPanel', () => {
     openPanel,
     closePanel,
     focusSection,
-    clearFocusedSection
+    clearFocusedSection,
   }
 })

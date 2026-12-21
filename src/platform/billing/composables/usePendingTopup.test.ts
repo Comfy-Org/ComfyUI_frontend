@@ -9,7 +9,7 @@ const STORAGE_KEY = 'pending_topup_timestamp'
 function creditAddedEvent(atMs: number): AuditLog {
   return {
     event_type: 'credit_added',
-    createdAt: new Date(atMs).toISOString()
+    createdAt: new Date(atMs).toISOString(),
   }
 }
 
@@ -33,7 +33,7 @@ describe('usePendingTopup', () => {
     const { pendingTopupNeedsRefresh } = usePendingTopup()
     localStorage.setItem(
       STORAGE_KEY,
-      String(Date.now() - (24 * 60 * 60 * 1000 + 1000))
+      String(Date.now() - (24 * 60 * 60 * 1000 + 1000)),
     )
     expect(pendingTopupNeedsRefresh()).toBe(false)
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
@@ -71,7 +71,7 @@ describe('usePendingTopup', () => {
       localStorage.setItem(STORAGE_KEY, String(startedAtMs))
       const { consumeCompletedTopup } = usePendingTopup()
       expect(
-        consumeCompletedTopup([creditAddedEvent(Date.now() + 1000)])
+        consumeCompletedTopup([creditAddedEvent(Date.now() + 1000)]),
       ).toEqual({ startedAtMs })
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     })
@@ -84,9 +84,9 @@ describe('usePendingTopup', () => {
         consumeCompletedTopup([
           {
             event_type: 'topup_completed',
-            createdAt: new Date(Date.now() + 1000).toISOString()
-          }
-        ])
+            createdAt: new Date(Date.now() + 1000).toISOString(),
+          },
+        ]),
       ).toEqual({ startedAtMs })
       expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
     })
@@ -109,7 +109,7 @@ describe('usePendingTopup', () => {
       const { startPendingTopup, consumeCompletedTopup } = usePendingTopup()
       startPendingTopup()
       expect(
-        consumeCompletedTopup([creditAddedEvent(Date.now() - 60_000)])
+        consumeCompletedTopup([creditAddedEvent(Date.now() - 60_000)]),
       ).toBeNull()
       expect(localStorage.getItem(STORAGE_KEY)).not.toBeNull()
     })

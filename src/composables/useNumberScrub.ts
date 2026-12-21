@@ -11,7 +11,7 @@ export function useNumberScrub(
     step,
     disabled,
     onScrub,
-    onClick
+    onClick,
   }: {
     value: MaybeRefOrGetter<number>
     min: MaybeRefOrGetter<number>
@@ -20,7 +20,7 @@ export function useNumberScrub(
     disabled: MaybeRefOrGetter<boolean>
     onScrub: (value: number) => void
     onClick: () => void
-  }
+  },
 ) {
   let startValue = 0
   let dragged = false
@@ -42,10 +42,10 @@ export function useNumberScrub(
       const offset = Math.round(-swipe.distanceX.value) * toValue(step)
       const nextValue = Math.min(
         toValue(max),
-        Math.max(toValue(min), startValue + offset)
+        Math.max(toValue(min), startValue + offset),
       )
       onScrub(nextValue)
-    }
+    },
   })
 
   useEventListener(target, 'click', (event) => {
