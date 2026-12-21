@@ -23,6 +23,8 @@ describe('scanDistDirectory', () => {
     const dir = makeDistFixture({
       'index.html': '<!doctype html><html><title>ComfyUI</title></html>',
       'assets/app-123.js': 'export const ok = true;',
+      'assets/links.js':
+        'const links = ["https://support.comfy.org", "https://checkout.comfy.org"];',
       'assets/inter.woff2': 'font-bytes',
     })
 
@@ -65,6 +67,11 @@ describe('scanDistDirectory', () => {
       checkId: 'posthog',
       file: 'assets/entry.mjs',
       content: 'posthog.init("key");',
+    },
+    {
+      checkId: 'posthog',
+      file: 'assets/posthog-host.js',
+      content: 'const host = "https://t.comfy.org";',
     },
     {
       checkId: 'datadog',
