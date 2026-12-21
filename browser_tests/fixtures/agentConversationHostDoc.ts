@@ -285,6 +285,24 @@ export class HostDoc {
     )
   }
 
+  setDocumentNodeProperties(
+    nodeId: number,
+    properties: Record<string, unknown>,
+  ): HostFrame {
+    const before = Y.encodeStateVector(this.doc)
+    const node = nodesMap(this.doc).get(String(nodeId))
+    if (!(node instanceof Y.Map)) {
+      throw new Error(`Host node ${String(nodeId)} does not exist`)
+    }
+    node.set('properties', properties)
+    this.seq += 1
+    return this.updateFrame(
+      Y.encodeStateAsUpdate(this.doc, before),
+      HOST_ACTOR,
+      [],
+    )
+  }
+
   /** Test-only replacement preserving the caller's named-widget key order. */
   replaceDocumentWidgets(
     nodeId: number,
