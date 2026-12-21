@@ -340,7 +340,6 @@ interface PendingGrownSlot {
   since: number
   sent: boolean
   deferred: PendingLinkOp[]
-  /** The workflow bound when the grow was minted. */
   workflowId: string | null
 }
 
@@ -850,9 +849,6 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
-    // A reload can give the same workflow a new root graph id; the dropped
-    // edits are still on its canvas, so it must not read as synced. After a
-    // real switch the document wins when the user returns, so no mark.
     const sameWorkflow =
       state.workflowId !== null &&
       state.workflowId === (deps.boundWorkflowId?.() ?? null)
