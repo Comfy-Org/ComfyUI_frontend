@@ -221,14 +221,14 @@ describe('Dynamic Combos', () => {
       name: 'an option with inputs',
       options: [['INT'], ['INT', 'STRING']],
       selected: '1',
-      widgetCount: 3
+      widgetCount: 3,
     },
     {
       name: 'an option without inputs',
       options: [['INT'], []],
       selected: '1',
-      widgetCount: 1
-    }
+      widgetCount: 1,
+    },
   ])(
     'Restoring and graph-configuring $name preserves the saved node height',
     ({ options, selected, widgetCount }) => {
@@ -247,7 +247,7 @@ describe('Dynamic Combos', () => {
       expect(restored.widgets[0].value).toBe(selected)
       expect(restored.widgets.length).toBe(widgetCount)
       expect(restored.size[1]).toBe(500)
-    }
+    },
   )
   test('Interactive combo selection still refits the node height', () => {
     const node = testNode()
