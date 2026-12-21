@@ -722,63 +722,66 @@ test.describe(
       ).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
     })
 
-    test('places host values by name when the document promotes an extra input', async ({
-      page,
-      getAgentSocket,
-    }) => {
-      await page.setViewportSize({ width: 1920, height: 1280 })
-      await bootAgentApp(page, true, {
-        onboardingCompleted: true,
-        settings: { 'Comfy.VueNodes.Enabled': true },
-        objectInfo: agentSubgraphNodeDefs,
-        beforeNavigate: async (page) => {
-          await mockAgentTurnApi(page, {
-            message_id: '5a2c7e01-3b9d-4f6a-8c1e-2d7b9f0a4e63',
-            thread_id: '8e4b1f2c-6a7d-4c3e-9b05-1f2a3d4c5e6f',
-            workflow_id: AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
-          })
-          await mockWorkflowPersistence(page, AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID)
-        },
-      })
-      await loadSeedIntoActiveTab(page, {
-        ...subgraphWorkflow,
-        nodes: [],
-        links: [],
-      })
-      const agentPanel = new AgentPanel(page)
-      await agentPanel.open()
-      const socket = await getAgentSocket()
-      const outboundFrames: string[] = []
-      socket.onMessage((message) => outboundFrames.push(String(message)))
-      const composer = agentPanel.composer
-      await composer.fill('Inspect the subgraph')
-      await agentPanel.root.getByRole('button', { name: 'Send' }).click()
+    test(
+      'places host values by name when the document promotes an extra input',
+      { tag: ['@vue-nodes'] },
+      async ({ page, getAgentSocket }) => {
+        await page.setViewportSize({ width: 1920, height: 1280 })
+        await bootAgentApp(page, true, {
+          onboardingCompleted: true,
+          objectInfo: agentSubgraphNodeDefs,
+          beforeNavigate: async (page) => {
+            await mockAgentTurnApi(page, {
+              message_id: '5a2c7e01-3b9d-4f6a-8c1e-2d7b9f0a4e63',
+              thread_id: '8e4b1f2c-6a7d-4c3e-9b05-1f2a3d4c5e6f',
+              workflow_id: AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+            })
+            await mockWorkflowPersistence(
+              page,
+              AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+            )
+          },
+        })
+        await loadSeedIntoActiveTab(page, {
+          ...subgraphWorkflow,
+          nodes: [],
+          links: [],
+        })
+        const agentPanel = new AgentPanel(page)
+        await agentPanel.open()
+        const socket = await getAgentSocket()
+        const outboundFrames: string[] = []
+        socket.onMessage((message) => outboundFrames.push(String(message)))
+        const composer = agentPanel.composer
+        await composer.fill('Inspect the subgraph')
+        await agentPanel.root.getByRole('button', { name: 'Send' }).click()
 
-      await expect
-        .poll(() => outboundFrames, { timeout: 15_000 })
-        .toContainEqual(expect.stringContaining('doc_subscribe'))
+        await expect
+          .poll(() => outboundFrames, { timeout: 15_000 })
+          .toContainEqual(expect.stringContaining('doc_subscribe'))
 
-      const [subscriptionFrame, catchUpFrame] =
-        agentSubgraphDocOnlyInputFrames()
-      socket.send(JSON.stringify(subscriptionFrame))
-      socket.send(JSON.stringify(catchUpFrame))
+        const [subscriptionFrame, catchUpFrame] =
+          agentSubgraphDocOnlyInputFrames()
+        socket.send(JSON.stringify(subscriptionFrame))
+        socket.send(JSON.stringify(catchUpFrame))
 
-      await expect
-        .poll(() => page.evaluate(() => window.app?.graph.nodes.length))
-        .toBeGreaterThan(0)
-      await page
-        .getByRole('button', { name: 'Fit View (.)', exact: true })
-        .click()
-      const node = new VueNodeHelpers(page).getNodeByTitle('New Subgraph')
-      await expect(node.getByRole('textbox')).toHaveValue(
-        AGENT_SUBGRAPH_DOC_ONLY_TEXT,
-      )
-      await expect(
-        node.getByRole('spinbutton', { name: 'seed', exact: true }),
-      ).toHaveValue(String(AGENT_SUBGRAPH_DOC_ONLY_SEED))
-      await expect(
-        node.getByRole('spinbutton', { name: 'noise_seed', exact: true }),
-      ).toHaveCount(0)
-    })
+        await expect
+          .poll(() => page.evaluate(() => window.app?.graph.nodes.length))
+          .toBeGreaterThan(0)
+        await page
+          .getByRole('button', { name: 'Fit View (.)', exact: true })
+          .click()
+        const node = new VueNodeHelpers(page).getNodeByTitle('New Subgraph')
+        await expect(node.getByRole('textbox')).toHaveValue(
+          AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+        )
+        await expect(
+          node.getByRole('spinbutton', { name: 'seed', exact: true }),
+        ).toHaveValue(String(AGENT_SUBGRAPH_DOC_ONLY_SEED))
+        await expect(
+          node.getByRole('spinbutton', { name: 'noise_seed', exact: true }),
+        ).toHaveCount(0)
+      },
+    )
   },
 )

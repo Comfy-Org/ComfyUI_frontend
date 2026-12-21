@@ -346,12 +346,7 @@ export function agentSubgraphWidgetDriftFrames(): HostFrame[] {
 export const AGENT_SUBGRAPH_DOC_ONLY_TEXT = 'placed by document name'
 export const AGENT_SUBGRAPH_DOC_ONLY_SEED = 77
 
-/**
- * The document's copy of the definition promotes `noise_seed` between `text`
- * and `seed`, and stores one value per document input. The canvas keeps the
- * definition it already has, as when the Agent converted a template's legacy
- * proxy entry into a new subgraph input.
- */
+/** Document definition promotes `[text, noise_seed, seed]`; the canvas keeps its own. */
 export function agentSubgraphDocOnlyInputFrames(): HostFrame[] {
   const workflow = structuredClone(subgraphWorkflow)
   const definition = workflow.definitions.subgraphs[0]
