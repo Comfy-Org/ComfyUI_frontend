@@ -1,4 +1,5 @@
 import type { Op, WidgetCatalog } from '@comfyorg/comfy-multi-player'
+import type { ExportedSubgraph } from '@comfyorg/graph-model/serialisation'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import subgraphWorkflow from '@e2e/assets/subgraphs/agent-subgraph-with-two-promoted-widgets.json' with { type: 'json' }
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
@@ -371,7 +372,7 @@ export function agentSubgraphDocOnlyInputFrames(): {
     linkIds: [],
   })
   const { update: valuesEdit } = hostDoc.coalesce(() => {
-    hostDoc.seedDefinition(definition)
+    hostDoc.seedDefinition(definition as unknown as ExportedSubgraph)
     hostDoc.replaceOpaqueWidgetValues(AGENT_SUBGRAPH_HOST_ID, [
       AGENT_SUBGRAPH_DOC_ONLY_TEXT,
       7,
