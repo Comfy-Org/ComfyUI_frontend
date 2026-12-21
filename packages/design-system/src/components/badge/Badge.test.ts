@@ -1,8 +1,7 @@
-import { render, screen } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-
 import Badge from '@comfyorg/design-system/badge/Badge'
+import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 
 describe('Badge', () => {
   it('requires a remove label only when removable', () => {
@@ -20,7 +19,7 @@ describe('Badge', () => {
   it('renders its content', () => {
     render(Badge, {
       props: { variant: 'badge' },
-      slots: { default: '12' }
+      slots: { default: '12' },
     })
 
     expect(screen.getByText('12')).toBeInTheDocument()
@@ -35,9 +34,9 @@ describe('Badge', () => {
         variant: 'chip',
         removable: true,
         onRemove,
-        removeLabel: 'Remove'
+        removeLabel: 'Remove',
       },
-      slots: { default: 'Filter' }
+      slots: { default: 'Filter' },
     })
 
     await user.tab()

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   transformInputSpecV1ToV2,
   transformInputSpecV2ToV1,
-  transformNodeDefV1ToV2
+  transformNodeDefV1ToV2,
 } from '#/migration'
 import type { ComfyNodeDef as ComfyNodeDefV1 } from '#/schemas/nodeDefSchema'
 
@@ -12,8 +12,8 @@ describe('NodeDef Migration', () => {
     const plainObject = {
       required: {
         intInput: ['INT', { min: 0, max: 100, default: 50 }],
-        stringInput: ['STRING', { default: 'Hello', multiline: true }]
-      }
+        stringInput: ['STRING', { default: 'Hello', multiline: true }],
+      },
     } as ComfyNodeDefV1['input']
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -26,7 +26,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -50,10 +50,10 @@ describe('NodeDef Migration', () => {
       optional: {
         booleanInput: [
           'BOOLEAN',
-          { default: true, labelOn: 'Yes', labelOff: 'No' }
+          { default: true, labelOn: 'Yes', labelOff: 'No' },
         ],
-        floatInput: ['FLOAT', { min: 0, max: 1, step: 0.1 }]
-      }
+        floatInput: ['FLOAT', { min: 0, max: 1, step: 0.1 }],
+      },
     } as ComfyNodeDefV1['input']
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -66,7 +66,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -89,8 +89,8 @@ describe('NodeDef Migration', () => {
   it('should handle combo input specs', () => {
     const plainObject = {
       optional: {
-        comboInput: [[1, 2, 3], { default: 2 }]
-      }
+        comboInput: [[1, 2, 3], { default: 2 }],
+      },
     } as ComfyNodeDefV1['input']
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -103,7 +103,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -115,8 +115,8 @@ describe('NodeDef Migration', () => {
   it('should handle combo input specs (auto-default)', () => {
     const plainObject = {
       optional: {
-        comboInput: [[1, 2, 3], {}]
-      }
+        comboInput: [[1, 2, 3], {}],
+      },
     } as ComfyNodeDefV1['input']
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -129,7 +129,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -141,8 +141,8 @@ describe('NodeDef Migration', () => {
   it('should handle custom input specs', () => {
     const plainObject = {
       optional: {
-        customInput: ['CUSTOM_TYPE', { default: 'custom value' }]
-      }
+        customInput: ['CUSTOM_TYPE', { default: 'custom value' }],
+      },
     } as ComfyNodeDefV1['input']
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -155,7 +155,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -166,8 +166,8 @@ describe('NodeDef Migration', () => {
   it('should map CHART option type to chartType', () => {
     const plainObject = {
       optional: {
-        chartInput: ['CHART', { type: 'bar', data: { labels: [] } }]
-      }
+        chartInput: ['CHART', { type: 'bar', data: { labels: [] } }],
+      },
     } as ComfyNodeDefV1['input']
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -180,7 +180,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -194,7 +194,7 @@ describe('NodeDef Migration', () => {
     // boundary input's type into a bare [type, undefined] tuple.
     const result = transformInputSpecV1ToV2(
       ['COMFY_DYNAMICCOMBO_V3', undefined],
-      { name: 'model' }
+      { name: 'model' },
     )
 
     expect(result.type).toBe('COMFY_DYNAMICCOMBO_V3')
@@ -207,18 +207,18 @@ describe('NodeDef Migration', () => {
     expect(result).toEqual({
       type: 'PREVIEW_3D',
       name: 'image',
-      isOptional: false
+      isOptional: false,
     })
   })
 
   it('should preserve chartType across a V2 to V1 round trip', () => {
     const inputSpec = transformInputSpecV1ToV2(['CHART', { type: 'bar' }], {
-      name: 'chartInput'
+      name: 'chartInput',
     })
 
     const result = transformInputSpecV1ToV2(
       transformInputSpecV2ToV1(inputSpec),
-      { name: 'chartInput' }
+      { name: 'chartInput' },
     )
 
     expect(result.chartType).toBe('bar')
@@ -228,8 +228,8 @@ describe('NodeDef Migration', () => {
     const plainObject: NonNullable<ComfyNodeDefV1['input']> = {
       hidden: {
         someHiddenValue: 42,
-        anotherHiddenValue: { nested: 'object' }
-      }
+        anotherHiddenValue: { nested: 'object' },
+      },
     }
 
     const nodeDef: ComfyNodeDefV1 = {
@@ -242,7 +242,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)
@@ -265,7 +265,7 @@ describe('NodeDef Migration', () => {
       output: [],
       output_is_list: [],
       output_name: [],
-      output_node: false
+      output_node: false,
     }
 
     const result = transformNodeDefV1ToV2(nodeDef)

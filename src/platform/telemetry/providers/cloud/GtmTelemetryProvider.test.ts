@@ -22,30 +22,30 @@ describe('GtmTelemetryProvider', () => {
 
   it('injects the GTM runtime script', () => {
     window.__CONFIG__ = {
-      gtm_container_id: 'GTM-TEST123'
+      gtm_container_id: 'GTM-TEST123',
     }
 
     new GtmTelemetryProvider()
 
     const gtmScript = document.querySelector(
-      'script[src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST123"]'
+      'script[src="https://www.googletagmanager.com/gtm.js?id=GTM-TEST123"]',
     )
 
     expect(gtmScript).not.toBeNull()
     expect(window.dataLayer?.[0]).toMatchObject({
-      event: 'gtm.js'
+      event: 'gtm.js',
     })
   })
 
   it('bootstraps gtag when a GA measurement id exists', () => {
     window.__CONFIG__ = {
-      ga_measurement_id: 'G-TEST123'
+      ga_measurement_id: 'G-TEST123',
     }
 
     new GtmTelemetryProvider()
 
     const gtagScript = document.querySelector(
-      'script[src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"]'
+      'script[src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"]',
     )
     const dataLayer = window.dataLayer as unknown[]
 
@@ -57,21 +57,21 @@ describe('GtmTelemetryProvider', () => {
       'config',
       'G-TEST123',
       {
-        send_page_view: false
-      }
+        send_page_view: false,
+      },
     ])
   })
 
   it('does not inject duplicate gtag scripts across repeated init', () => {
     window.__CONFIG__ = {
-      ga_measurement_id: 'G-TEST123'
+      ga_measurement_id: 'G-TEST123',
     }
 
     new GtmTelemetryProvider()
     new GtmTelemetryProvider()
 
     const gtagScripts = document.querySelectorAll(
-      'script[src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"]'
+      'script[src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"]',
     )
 
     expect(gtagScripts).toHaveLength(1)
@@ -88,10 +88,10 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackSubscription('modal_opened', {
         reason: 'subscription_required',
-        refusal_type: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        refusal_type: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
       expect(lastDataLayerEntry()).toMatchObject({
-        refusal_type: 'CLOUD_SUBSCRIPTION_REQUIRED'
+        refusal_type: 'CLOUD_SUBSCRIPTION_REQUIRED',
       })
     })
 
@@ -104,12 +104,12 @@ describe('GtmTelemetryProvider', () => {
         workspace_type: 'personal',
         workspace_role: 'member',
         workspace_tier: 'TEAM',
-        auth_rail: 'web_session'
+        auth_rail: 'web_session',
       })
       expect(lastDataLayerEntry()).toEqual({
         event: 'view_promotion',
         current_tier: 'free',
-        reason: 'subscribe_to_run'
+        reason: 'subscribe_to_run',
       })
     })
 
@@ -123,7 +123,7 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackMonthlySubscriptionSucceeded()
       expect(lastDataLayerEntry()).toMatchObject({
-        event: 'subscription_success'
+        event: 'subscription_success',
       })
     })
 
@@ -146,10 +146,10 @@ describe('GtmTelemetryProvider', () => {
               item_category: 'subscription',
               item_variant: 'yearly',
               price: 336,
-              quantity: 1
-            }
-          ]
-        }
+              quantity: 1,
+            },
+          ],
+        },
       })
 
       const dataLayer = window.dataLayer as Record<string, unknown>[]
@@ -158,13 +158,13 @@ describe('GtmTelemetryProvider', () => {
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'subscription_success',
         checkout_attempt_id: 'attempt-123',
-        value: 336
+        value: 336,
       })
     })
 
     it('does not reset ecommerce when GTM is not initialized', () => {
       window.__CONFIG__ = {
-        ga_measurement_id: 'G-TEST123'
+        ga_measurement_id: 'G-TEST123',
       }
 
       const provider = new GtmTelemetryProvider()
@@ -185,10 +185,10 @@ describe('GtmTelemetryProvider', () => {
               item_category: 'subscription',
               item_variant: 'yearly',
               price: 336,
-              quantity: 1
-            }
-          ]
-        }
+              quantity: 1,
+            },
+          ],
+        },
       })
 
       const dataLayer = window.dataLayer as unknown[]
@@ -198,16 +198,16 @@ describe('GtmTelemetryProvider', () => {
           (entry) =>
             typeof entry === 'object' &&
             entry !== null &&
-            'ecommerce' in (entry as Record<string, unknown>)
-        )
+            'ecommerce' in (entry as Record<string, unknown>),
+        ),
       ).toBe(false)
       expect(
         dataLayer.some(
           (entry) =>
             typeof entry === 'object' &&
             entry !== null &&
-            (entry as Record<string, unknown>).event === 'subscription_success'
-        )
+            (entry as Record<string, unknown>).event === 'subscription_success',
+        ),
       ).toBe(false)
     })
 
@@ -228,7 +228,7 @@ describe('GtmTelemetryProvider', () => {
         view_mode: 'app',
         is_app_mode: true,
         dock_state: 'floating',
-        agent_panel_open: true
+        agent_panel_open: true,
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'run_workflow',
@@ -237,7 +237,7 @@ describe('GtmTelemetryProvider', () => {
         view_mode: 'app',
         is_app_mode: true,
         dock_state: 'floating',
-        agent_panel_open: true
+        agent_panel_open: true,
       })
     })
 
@@ -247,12 +247,12 @@ describe('GtmTelemetryProvider', () => {
       provider.trackExecutionError({
         jobId: 'job-1',
         nodeType: 'KSampler',
-        error: longError
+        error: longError,
       })
       const entry = lastDataLayerEntry()
       expect(entry).toMatchObject({
         event: 'execution_error',
-        node_type: 'KSampler'
+        node_type: 'KSampler',
       })
       expect(entry!.error as string).toHaveLength(100)
     })
@@ -261,7 +261,7 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackWorkflowExecution()
       expect(lastDataLayerEntry()).toMatchObject({
-        event: 'execution_start'
+        event: 'execution_start',
       })
     })
 
@@ -270,7 +270,7 @@ describe('GtmTelemetryProvider', () => {
       provider.trackExecutionSuccess({ jobId: 'job-1' })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'execution_success',
-        job_id: 'job-1'
+        job_id: 'job-1',
       })
     })
 
@@ -278,13 +278,13 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackTemplate({
         workflow_name: 'flux-dev',
-        template_category: 'image-gen'
+        template_category: 'image-gen',
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'select_content',
         content_type: 'template',
         workflow_name: 'flux-dev',
-        template_category: 'image-gen'
+        template_category: 'image-gen',
       })
     })
 
@@ -298,12 +298,12 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackSurvey('submitted', {
         familiarity: 'expert',
-        industry: 'gaming'
+        industry: 'gaming',
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'survey_submitted',
         familiarity: 'expert',
-        industry: 'gaming'
+        industry: 'gaming',
       })
     })
 
@@ -311,7 +311,7 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackEmailVerification('opened')
       expect(lastDataLayerEntry()).toMatchObject({
-        event: 'email_verify_opened'
+        event: 'email_verify_opened',
       })
     })
 
@@ -319,7 +319,7 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackEmailVerification('completed')
       expect(lastDataLayerEntry()).toMatchObject({
-        event: 'email_verify_completed'
+        event: 'email_verify_completed',
       })
     })
 
@@ -328,7 +328,7 @@ describe('GtmTelemetryProvider', () => {
       provider.trackNodeSearch({ query: 'KSampler' })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'search',
-        search_term: 'KSampler'
+        search_term: 'KSampler',
       })
     })
 
@@ -336,12 +336,12 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackNodeSearchResultSelected({
         node_type: 'KSampler',
-        last_query: 'sampler'
+        last_query: 'sampler',
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'select_item',
         item_id: 'KSampler',
-        search_term: 'sampler'
+        search_term: 'sampler',
       })
     })
 
@@ -350,7 +350,7 @@ describe('GtmTelemetryProvider', () => {
       provider.trackSettingChanged({ setting_id: 'theme' })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'setting_changed',
-        setting_id: 'theme'
+        setting_id: 'theme',
       })
     })
 
@@ -358,12 +358,12 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackWorkflowCreated({
         workflow_type: 'blank',
-        previous_workflow_had_nodes: true
+        previous_workflow_had_nodes: true,
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'workflow_created',
         workflow_type: 'blank',
-        previous_workflow_had_nodes: true
+        previous_workflow_had_nodes: true,
       })
     })
 
@@ -374,14 +374,14 @@ describe('GtmTelemetryProvider', () => {
         source: 'app_mode',
         view_mode: 'app',
         is_app_mode: true,
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'share_flow',
         step: 'link_copied',
         source: 'app_mode',
         view_mode: 'app',
-        is_app_mode: true
+        is_app_mode: true,
       })
       expect(lastDataLayerEntry()).not.toHaveProperty('share_id')
     })
@@ -390,12 +390,12 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackPageVisibilityChanged({
         visibility_state: 'hidden',
-        agent_panel_open: true
+        agent_panel_open: true,
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'page_visibility',
         visibility_state: 'hidden',
-        agent_panel_open: true
+        agent_panel_open: true,
       })
     })
 
@@ -403,12 +403,12 @@ describe('GtmTelemetryProvider', () => {
       const provider = createInitializedProvider()
       provider.trackUiButtonClicked({
         button_id: 'sidebar_settings_button_clicked',
-        element_group: 'sidebar'
+        element_group: 'sidebar',
       })
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'ui_button_click',
         button_id: 'sidebar_settings_button_clicked',
-        element_group: 'sidebar'
+        element_group: 'sidebar',
       })
     })
 
@@ -418,12 +418,12 @@ describe('GtmTelemetryProvider', () => {
         missing_node_count: 0,
         missing_node_types: [],
         open_source: 'shared_url',
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
 
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'workflow_import',
-        open_source: 'shared_url'
+        open_source: 'shared_url',
       })
       expect(lastDataLayerEntry()).not.toHaveProperty('share_id')
     })
@@ -436,7 +436,7 @@ describe('GtmTelemetryProvider', () => {
         is_new_user: true,
         user_id: 'uid-123',
         email: '  Test@Example.com  ',
-        share_id: 'share-1'
+        share_id: 'share-1',
       })
 
       const dl = window.dataLayer as Record<string, unknown>[]
@@ -446,12 +446,12 @@ describe('GtmTelemetryProvider', () => {
         method: 'email',
         user_id: 'uid-123',
         user_data: {
-          email: 'test@example.com'
-        }
+          email: 'test@example.com',
+        },
       })
       expect(authEvent).not.toHaveProperty('share_id')
       expect(
-        dl.some((entry) => 'user_data' in entry && !('event' in entry))
+        dl.some((entry) => 'user_data' in entry && !('event' in entry)),
       ).toBe(false)
     })
 
@@ -461,13 +461,13 @@ describe('GtmTelemetryProvider', () => {
       provider.trackAuth({
         method: 'google',
         is_new_user: false,
-        user_id: 'uid-456'
+        user_id: 'uid-456',
       })
 
       expect(lastDataLayerEntry()).toMatchObject({
         event: 'login',
         method: 'google',
-        user_id: 'uid-456'
+        user_id: 'uid-456',
       })
       expect(lastDataLayerEntry()).not.toHaveProperty('user_data')
     })

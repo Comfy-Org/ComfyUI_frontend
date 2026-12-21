@@ -1,13 +1,12 @@
-import type { Locator } from '@playwright/test'
-
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
+import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { WidgetSelectDefaultFixture } from '@e2e/fixtures/components/WidgetSelectDefault'
 import { TestIds } from '@e2e/fixtures/selectors'
-import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { intersection } from '@e2e/fixtures/utils/boundsUtils'
+import type { Locator } from '@playwright/test'
 
 test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   async function openSamplerDropdown(comfyPage: ComfyPage) {
@@ -20,7 +19,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     await samplerCombo.click()
 
     const viewport = comfyPage.page.getByTestId(
-      TestIds.widgets.selectDefaultViewport
+      TestIds.widgets.selectDefaultViewport,
     )
     await expect(viewport).toBeVisible()
 
@@ -29,7 +28,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
   async function pressDropdownScrollbar(
     comfyPage: ComfyPage,
-    viewport: Locator
+    viewport: Locator,
   ) {
     const { x, y } = await getScrollbarPressPoint(viewport)
 
@@ -42,7 +41,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   async function getCanvasViewport(comfyPage: ComfyPage) {
     return comfyPage.page.evaluate(() => ({
       scale: window.app!.canvas.ds.scale,
-      offset: [...window.app!.canvas.ds.offset]
+      offset: [...window.app!.canvas.ds.offset],
     }))
   }
 
@@ -61,8 +60,8 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     await expect
       .poll(() =>
         viewport.evaluate(
-          (element) => element.scrollHeight > element.clientHeight
-        )
+          (element) => element.scrollHeight > element.clientHeight,
+        ),
       )
       .toBe(true)
 
@@ -75,7 +74,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
       return {
         x: rect.right - scrollbarInset,
-        y: rect.top + Math.min(rect.height / 2, 20)
+        y: rect.top + Math.min(rect.height / 2, 20),
       }
     })
   }
@@ -91,13 +90,13 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
         .getByRole('combobox', { name: 'sampler_name', exact: true }),
       secondSamplerCombo: nodes
         .nth(2)
-        .getByRole('combobox', { name: 'sampler_name', exact: true })
+        .getByRole('combobox', { name: 'sampler_name', exact: true }),
     }
   }
 
   async function getActiveWidgetSelectViewport(comfyPage: ComfyPage) {
     const viewport = comfyPage.page.getByTestId(
-      TestIds.widgets.selectDefaultViewport
+      TestIds.widgets.selectDefaultViewport,
     )
     await expect(viewport).toBeVisible()
     return viewport
@@ -105,7 +104,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
   async function expectWheelScrollsDropdownWithoutMovingCanvas(
     comfyPage: ComfyPage,
-    viewport: Locator
+    viewport: Locator,
   ) {
     const canvasViewportBefore = await getCanvasViewport(comfyPage)
     await viewport.evaluate((el) => {
@@ -116,7 +115,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await comfyPage.page.mouse.move(
       box.x + box.width / 2,
-      box.y + Math.min(box.height / 2, 40)
+      box.y + Math.min(box.height / 2, 40),
     )
     await comfyPage.page.mouse.wheel(0, 120)
 
@@ -133,22 +132,22 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     // The option list should include at least a few known samplers
     await expect(
-      comfyPage.page.getByRole('option', { name: 'euler', exact: true })
+      comfyPage.page.getByRole('option', { name: 'euler', exact: true }),
     ).toBeVisible()
     await expect(
-      comfyPage.page.getByRole('option', { name: 'dpmpp_2m', exact: true })
+      comfyPage.page.getByRole('option', { name: 'dpmpp_2m', exact: true }),
     ).toBeVisible()
   })
 
   test('updates the combo value after a new option is selected', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
 
     await comfyPage.vueNodes.selectComboOption(
       'KSampler',
       'sampler_name',
-      'dpmpp_2m'
+      'dpmpp_2m',
     )
 
     const samplerCombo = comfyPage.vueNodes
@@ -159,7 +158,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   })
 
   test('mouse wheel scrolls the dropdown list instead of zooming the canvas', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const viewport = await openSamplerDropdown(comfyPage)
 
@@ -167,7 +166,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   })
 
   test('keeps the dropdown open when the scrollbar is pressed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const viewport = await openSamplerDropdown(comfyPage)
 
@@ -176,7 +175,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   })
 
   test('keeps the dropdown inside a viewport narrower than the combo', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
     await comfyPage.canvasOps.setScale(3)
@@ -186,7 +185,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     const comboBox = await getViewportBox(samplerCombo)
     await comfyPage.page.setViewportSize({
       width: Math.floor(comboBox.width / 2),
-      height: 720
+      height: 720,
     })
     await comfyPage.page.evaluate(
       ([dx, dy]) => {
@@ -195,7 +194,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
         canvas.ds.offset[1] += dy / canvas.ds.scale
         canvas.setDirty(true, true)
       },
-      [-comboBox.x, 200 - comboBox.y]
+      [-comboBox.x, 200 - comboBox.y],
     )
     await expect
       .poll(async () => (await samplerCombo.boundingBox())?.x)
@@ -203,12 +202,12 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     await samplerCombo.press('Enter')
 
     await expect(
-      comfyPage.page.getByTestId('widget-select-default-overlay')
+      comfyPage.page.getByTestId('widget-select-default-overlay'),
     ).toBeInViewport({ ratio: 1 })
   })
 
   test('fits a short label made of wide glyphs next to the check mark', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
     await comfyPage.page.evaluate(() => {
@@ -230,7 +229,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     await expect(label).toBeVisible()
     await expect
       .poll(() =>
-        label.evaluate((element) => element.scrollWidth - element.clientWidth)
+        label.evaluate((element) => element.scrollWidth - element.clientWidth),
       )
       .toBe(0)
   })
@@ -240,14 +239,14 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
       title: 'ArrowUp on the first option highlights the last for Enter',
       key: 'ArrowUp',
       from: 0,
-      to: -1
+      to: -1,
     },
     {
       title: 'ArrowDown on the last option highlights the first for Enter',
       key: 'ArrowDown',
       from: -1,
-      to: 0
-    }
+      to: 0,
+    },
   ]
   for (const { title, key, from, to } of wrapCases) {
     test(title, async ({ comfyPage }) => {
@@ -263,24 +262,24 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
           sampler.value = options.at(from)
           return {
             start: String(options.at(from)),
-            expected: String(options.at(to))
+            expected: String(options.at(to)),
           }
         },
-        { from, to }
+        { from, to },
       )
       const combo = new WidgetSelectDefaultFixture(
         comfyPage.vueNodes.getNodeByTitle('KSampler'),
-        'sampler_name'
+        'sampler_name',
       )
       await expect(combo.trigger).toHaveText(start)
       await combo.open()
       await expect(
-        combo.menu.getByRole('option', { name: start, exact: true })
+        combo.menu.getByRole('option', { name: start, exact: true }),
       ).toHaveAttribute('data-highlighted')
 
       await comfyPage.page.keyboard.press(key)
       await expect(
-        combo.menu.getByRole('option', { name: expected, exact: true })
+        combo.menu.getByRole('option', { name: expected, exact: true }),
       ).toHaveAttribute('data-highlighted')
       await comfyPage.page.keyboard.press('Enter')
 
@@ -298,7 +297,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   })
 
   test('keeps wheel scrolling captured after the scrollbar is pressed', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const viewport = await openSamplerDropdown(comfyPage)
 
@@ -308,7 +307,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
   })
 
   test('closes the previous dropdown when another node widget opens', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { firstSamplerCombo, secondSamplerCombo } =
       await getMixedGraphSamplerCombos(comfyPage)
@@ -321,15 +320,15 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await secondSamplerCombo.click()
     await expect(
-      comfyPage.page.getByTestId(TestIds.widgets.selectDefaultViewport)
+      comfyPage.page.getByTestId(TestIds.widgets.selectDefaultViewport),
     ).toHaveCount(1)
     await expect(
-      comfyPage.page.getByTestId(TestIds.widgets.selectDefaultViewport)
+      comfyPage.page.getByTestId(TestIds.widgets.selectDefaultViewport),
     ).toBeVisible()
   })
 
   test('preserves dropdown scroll capture when switching between node widgets', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const { firstSamplerCombo, secondSamplerCombo } =
       await getMixedGraphSamplerCombos(comfyPage)
@@ -346,14 +345,14 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await secondSamplerCombo.click()
     await expect(
-      comfyPage.page.getByTestId(TestIds.widgets.selectDefaultViewport)
+      comfyPage.page.getByTestId(TestIds.widgets.selectDefaultViewport),
     ).toHaveCount(1)
 
     const secondViewport = await getActiveWidgetSelectViewport(comfyPage)
 
     await expectWheelScrollsDropdownWithoutMovingCanvas(
       comfyPage,
-      secondViewport
+      secondViewport,
     )
 
     await pressDropdownScrollbar(comfyPage, secondViewport)
@@ -361,19 +360,19 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     await expectWheelScrollsDropdownWithoutMovingCanvas(
       comfyPage,
-      secondViewport
+      secondViewport,
     )
   })
 
   test('persists the selected combo value across a serialize and reload round-trip', async ({
-    comfyPage
+    comfyPage,
   }) => {
     await comfyPage.workflow.loadWorkflow('vueNodes/linked-int-widget')
 
     await comfyPage.vueNodes.selectComboOption(
       'KSampler',
       'scheduler',
-      'karras'
+      'karras',
     )
 
     const serialized = await comfyPage.workflow.getExportedWorkflow()
@@ -402,13 +401,13 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
       await test.step('Selecting a combo value records history', async () => {
         const original = await scheduler()
         expect(original, 'fixture should start on a known scheduler').toBe(
-          'simple'
+          'simple',
         )
 
         await comfyPage.vueNodes.selectComboOption(
           'KSampler',
           'scheduler',
-          'karras'
+          'karras',
         )
         await expect.poll(scheduler).toBe('karras')
         await expect.poll(() => comfyPage.workflow.getUndoQueueSize()).toBe(1)
@@ -437,7 +436,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
 
     const nodeName = 'Resize Image/Mask'
     await comfyPage.searchBoxV2.addNode(nodeName, {
-      position: { x: 200, y: 630 }
+      position: { x: 200, y: 630 },
     })
     const node = await comfyPage.vueNodes.getFixtureByTitle(nodeName)
     await node.select()
@@ -446,7 +445,7 @@ test.describe('Vue Combo Widget', { tag: ['@vue-nodes', '@widget'] }, () => {
     const combo = comfyPage.vueNodes.getWidgetByName(nodeName, 'resize_type')
     await combo.click()
     const dropdown = comfyPage.page.getByTestId(
-      TestIds.widgets.selectDefaultViewport
+      TestIds.widgets.selectDefaultViewport,
     )
     await expect(dropdown).toBeVisible()
 

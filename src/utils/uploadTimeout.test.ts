@@ -23,13 +23,13 @@ describe('uploadTimeoutMs', () => {
     {
       label: 'two concurrent 2.5 MiB files',
       bytes: [2_621_440, 2_621_440],
-      expected: 140_000
-    }
+      expected: 140_000,
+    },
   ])(
     'allows 120 s plus 256 KiB/s of the batch for $label',
     ({ bytes, expected }) => {
       expect(uploadTimeoutMs(bytes.map(fileOfBytes))).toBe(expected)
-    }
+    },
   )
 
   it('keeps the 120 s floor on desktop, where the server is on the same machine', () => {

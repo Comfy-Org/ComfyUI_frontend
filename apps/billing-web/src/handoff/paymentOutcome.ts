@@ -47,17 +47,17 @@ const ENDING_OF: Record<
     kind: 'ended',
     ending: 'completed',
     workspace,
-    reference
+    reference,
   }),
   failed: unconfirmed,
-  reconciliation_needed: unconfirmed
+  reconciliation_needed: unconfirmed,
 }
 
 /** Where a checking tab stands after one outcome read: the same state while it should read again. */
 export function afterOutcomeRead(
   checking: CheckingPayment,
   read: OperationOutcomeRead,
-  waitedMs: number
+  waitedMs: number,
 ): CheckingPayment | OutcomeEnding {
   if (read.kind === 'refused') return unconfirmed(checking)
   if (read.kind === 'outcome' && read.status !== 'pending')

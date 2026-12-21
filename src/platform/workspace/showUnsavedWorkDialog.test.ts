@@ -12,18 +12,18 @@ async function openDialogTitled(title: string) {
   const dialogStore = useDialogStore()
   await vi.waitFor(() =>
     expect(dialogStore.dialogStack.map((d) => d.contentProps.title)).toEqual([
-      title
-    ])
+      title,
+    ]),
   )
   return dialogStore.dialogStack[0]
 }
 
 function answerDialog(
   dialog: { contentProps: Record<string, unknown> },
-  result: boolean | null
+  result: boolean | null,
 ) {
   const onResult = dialog.contentProps.onResult as (
-    result: boolean | null
+    result: boolean | null,
   ) => void
   onResult(result)
 }
@@ -34,7 +34,7 @@ function prompt(title: string) {
     message: `${title}?`,
     itemList: ['workflows/portrait.json'],
     denyLabel: 'Switch without saving',
-    confirmLabel: 'Save and switch'
+    confirmLabel: 'Save and switch',
   }
 }
 

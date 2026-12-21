@@ -1,26 +1,25 @@
-import type { Page } from '@playwright/test'
-import { expect } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
-import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { toNodeId } from '@comfyorg/graph-model/nodeId'
-
-import {
-  agentTest as test,
-  bootAgentApp,
-  mockWorkflowPersistence
-} from '@e2e/fixtures/agentPanelFixture'
+import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
 import { HostDoc } from '@e2e/fixtures/agentConversationHostDoc'
 import type { HostFrame } from '@e2e/fixtures/agentConversationHostDoc'
 import { AgentFollowerHostSocket } from '@e2e/fixtures/agentFollowerHostSocket'
-import { Topbar } from '@e2e/fixtures/components/Topbar'
+import {
+  agentTest as test,
+  bootAgentApp,
+  mockWorkflowPersistence,
+} from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
-import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import { Topbar } from '@e2e/fixtures/components/Topbar'
 import { emptyAgentThreadList } from '@e2e/fixtures/data/agent/agentThreadList'
+import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { loadSeedIntoActiveTab } from '@e2e/fixtures/utils/seedActiveTab'
+import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { Page } from '@playwright/test'
+import { expect } from '@playwright/test'
+
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
-import { AGENT_COMPOSER_LABEL } from '@e2e/fixtures/utils/agentComposerLabel'
 
 /**
  * A hand-wired link on an autogrow node's spare slot survives a later agent
@@ -69,7 +68,7 @@ const imageSourceNodeDef: ComfyNodeDef = {
   output_is_list: [false],
   output_name: ['IMAGE'],
   input: { required: {} },
-  input_order: { required: [] }
+  input_order: { required: [] },
 }
 
 const gptImageNodeDef: ComfyNodeDef = {
@@ -91,20 +90,20 @@ const gptImageNodeDef: ComfyNodeDef = {
           template: {
             input: { required: { image: ['IMAGE', {}] } },
             names: ['image_1', 'image_2', 'image_3', 'image_4'],
-            min: 0
-          }
-        }
-      ]
-    }
+            min: 0,
+          },
+        },
+      ],
+    },
   },
-  input_order: { required: [IMAGES_GROUP] }
+  input_order: { required: [IMAGES_GROUP] },
 }
 
 const catalog: WidgetCatalog = {
   types: {
     [IMAGE_SOURCE_NODE_TYPE]: { widget_order: [] },
-    [GPT_IMAGE_NODE_TYPE]: { widget_order: [] }
-  }
+    [GPT_IMAGE_NODE_TYPE]: { widget_order: [] },
+  },
 }
 
 // The doc's starting graph: one source wired into the autogrow node's first
@@ -125,7 +124,7 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [SEED_LINK_ID] }],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: GPT_NODE_ID,
@@ -138,7 +137,7 @@ const seed: WorkflowJSON = {
       inputs: [{ name: IMAGE_1_NAME, type: 'IMAGE', link: SEED_LINK_ID }],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: SOURCE_HAND_ID,
@@ -151,7 +150,7 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: []
+      widgets_values: [],
     },
     {
       id: SOURCE_AGENT_ID,
@@ -164,14 +163,14 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'IMAGE', type: 'IMAGE', links: [] }],
       properties: {},
-      widgets_values: []
-    }
+      widgets_values: [],
+    },
   ],
   links: [[SEED_LINK_ID, SOURCE_A_ID, 0, GPT_NODE_ID, 0, 'IMAGE']],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 /** Autogrow input slots on the GPT node, in array order, with link origins. */
@@ -187,7 +186,10 @@ async function readImageInputs(page: Page) {
       if (!input.name.startsWith('model.images.')) return []
       const link = node.getInputLink(index)
       return [
-        { name: input.name, originNodeId: link ? String(link.origin_id) : null }
+        {
+          name: input.name,
+          originNodeId: link ? String(link.origin_id) : null,
+        },
       ]
     })
   }, toNodeId(GPT_NODE_ID))
@@ -198,9 +200,9 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
     route.fulfill(
       jsonRoute({
         [IMAGE_SOURCE_NODE_TYPE]: imageSourceNodeDef,
-        [GPT_IMAGE_NODE_TYPE]: gptImageNodeDef
-      })
-    )
+        [GPT_IMAGE_NODE_TYPE]: gptImageNodeDef,
+      }),
+    ),
   )
 
   const host = new HostDoc(WORKFLOW_ID, seed, catalog)
@@ -215,14 +217,14 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
     WORKFLOW_ID,
     host,
     'apply',
-    deliverUpdate
+    deliverUpdate,
   )
   await hostSocket.install()
   await page.route('**/api/agent/threads?*', (route) =>
-    route.fulfill(jsonRoute(emptyAgentThreadList()))
+    route.fulfill(jsonRoute(emptyAgentThreadList())),
   )
   await page.route('**/api/agent/run-mode', (route) =>
-    route.fulfill(jsonRoute({ mode: 'ask_approval', credit_limit: null }))
+    route.fulfill(jsonRoute({ mode: 'ask_approval', credit_limit: null })),
   )
   await page.route('**/api/agent/threads/*/messages', (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(jsonRoute([]))
@@ -232,8 +234,8 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       body: JSON.stringify({
         thread_id: THREAD_ID,
         message_id: MESSAGE_ID,
-        workflow_id: WORKFLOW_ID
-      })
+        workflow_id: WORKFLOW_ID,
+      }),
     })
   })
 
@@ -241,8 +243,8 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
     objectInfo: 'server',
     settings: {
       'Comfy.VueNodes.Enabled': true,
-      'Comfy.Graph.CanvasInfo': false
-    }
+      'Comfy.Graph.CanvasInfo': false,
+    },
   })
 
   await mockWorkflowPersistence(page, WORKFLOW_ID)
@@ -259,7 +261,7 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
 
   await test.step('first agent turn binds the workflow and materializes the graph', async () => {
     const composer = panel.getByRole('textbox', {
-      name: AGENT_COMPOSER_LABEL
+      name: AGENT_COMPOSER_LABEL,
     })
     await composer.fill('hello')
     await panel.getByRole('button', { name: enMessages.agent.send }).click()
@@ -267,10 +269,10 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
     await hostSocket.waitForSubscribe()
     hostSocket.send({
       type: 'agent_message_done',
-      data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+      data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
     })
     await expect(
-      panel.getByRole('button', { name: enMessages.agent.stop })
+      panel.getByRole('button', { name: enMessages.agent.stop }),
     ).toHaveCount(0)
   })
 
@@ -280,7 +282,7 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       .poll(() => readImageInputs(page))
       .toEqual([
         { name: IMAGE_1_NAME, originNodeId: String(SOURCE_A_ID) },
-        { name: IMAGE_2_NAME, originNodeId: null }
+        { name: IMAGE_2_NAME, originNodeId: null },
       ])
   })
 
@@ -290,7 +292,7 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       return node.inputs.findIndex(
         (input, index) =>
           input.name.startsWith('model.images.') &&
-          !node.isInputConnected(index)
+          !node.isInputConnected(index),
       )
     }, toNodeId(GPT_NODE_ID))
     expect(freeIndex).toBeGreaterThanOrEqual(0)
@@ -305,15 +307,15 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       {
         sourceId: toNodeId(SOURCE_HAND_ID),
         targetId: toNodeId(GPT_NODE_ID),
-        targetSlot: freeIndex
-      }
+        targetSlot: freeIndex,
+      },
     )
     await expect
       .poll(() => readImageInputs(page), { timeout: 20_000 })
       .toEqual([
         { name: IMAGE_1_NAME, originNodeId: String(SOURCE_A_ID) },
         { name: IMAGE_2_NAME, originNodeId: String(SOURCE_HAND_ID) },
-        { name: IMAGE_3_NAME, originNodeId: null }
+        { name: IMAGE_3_NAME, originNodeId: null },
       ])
   })
 
@@ -330,7 +332,7 @@ async function setUpFixture(page: Page, holdUpdates: boolean) {
       holding = false
       for (const send of queued.splice(0)) send()
     },
-    readImageInputs: () => readImageInputs(page)
+    readImageInputs: () => readImageInputs(page),
   }
 }
 
@@ -348,14 +350,14 @@ export type AutogrowHandWiredLinkContext = Awaited<
  * array merge, not autogrow's own reshaping of an unusual layout.
  */
 async function sendSecondTurnAndReconnectFirstSlot(
-  ctx: AutogrowHandWiredLinkContext
+  ctx: AutogrowHandWiredLinkContext,
 ): Promise<void> {
   const { panel, hostSocket, host } = ctx
   const composer = panel.getByRole('textbox', { name: AGENT_COMPOSER_LABEL })
   await composer.fill('use a different reference image')
   await panel.getByRole('button', { name: enMessages.agent.send }).click()
   await expect(
-    panel.getByText('use a different reference image').first()
+    panel.getByText('use a different reference image').first(),
   ).toBeVisible()
 
   hostSocket.send(
@@ -367,16 +369,16 @@ async function sendSecondTurnAndReconnectFirstSlot(
         from_slot: 0,
         to_node: GPT_NODE_ID,
         to_slot: 0,
-        link_type: 'IMAGE'
-      }
-    ])
+        link_type: 'IMAGE',
+      },
+    ]),
   )
   hostSocket.send({
     type: 'agent_message_done',
-    data: { message_id: MESSAGE_ID, thread_id: THREAD_ID }
+    data: { message_id: MESSAGE_ID, thread_id: THREAD_ID },
   })
   await expect(
-    panel.getByRole('button', { name: enMessages.agent.stop })
+    panel.getByRole('button', { name: enMessages.agent.stop }),
   ).toHaveCount(0)
 }
 
@@ -387,7 +389,7 @@ export const autogrowHandWiredLinkTest = test.extend<{
   holdImageUpdates: [false, { option: true }],
   autogrowHandWiredLink: async ({ page, holdImageUpdates }, use) => {
     await use(await setUpFixture(page, holdImageUpdates))
-  }
+  },
 })
 
 export {
@@ -399,5 +401,5 @@ export {
   SOURCE_A_ID,
   SOURCE_AGENT_ID,
   SOURCE_HAND_ID,
-  sendSecondTurnAndReconnectFirstSlot
+  sendSecondTurnAndReconnectFirstSlot,
 }

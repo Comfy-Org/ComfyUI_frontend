@@ -18,7 +18,7 @@ export function useAgentPromptQueue(options: {
   submitDraft: (
     text: string,
     attachments: ComposerAttachment[],
-    references?: WorkflowReference[]
+    references?: WorkflowReference[],
   ) => QueueSendResult
   sendItem: (item: PromptQueueItem) => QueueSendResult
   deferCapture: () => void
@@ -30,7 +30,7 @@ export function useAgentPromptQueue(options: {
 
   async function settleStartedSend(
     id: string,
-    submitted: QueueSendResult
+    submitted: QueueSendResult,
   ): Promise<string | null> {
     let sent: void | boolean | 'deferred'
     try {
@@ -41,8 +41,8 @@ export function useAgentPromptQueue(options: {
         error,
         paymentRefusalReporting(error) ?? {
           surface: 'agent',
-          errorType: 'agent_send_message_failed'
-        }
+          errorType: 'agent_send_message_failed',
+        },
       )
       return null
     }
@@ -98,13 +98,13 @@ export function useAgentPromptQueue(options: {
     () => queue.editingId,
     (editingId, previous) => {
       if (previous !== null && editingId === null) void pump()
-    }
+    },
   )
 
   function handleComposerSend(
     text: string,
     attachments: ComposerAttachment[],
-    references: WorkflowReference[] = []
+    references: WorkflowReference[] = [],
   ): void {
     if (queue.editingId) {
       queue.submitEdit(text, attachments, references)
@@ -120,7 +120,7 @@ export function useAgentPromptQueue(options: {
       queue.begin(item.id)
       void settleStartedSend(
         item.id,
-        options.submitDraft(text, attachments, references)
+        options.submitDraft(text, attachments, references),
       )
       return
     }

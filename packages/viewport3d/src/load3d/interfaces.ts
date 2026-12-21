@@ -3,7 +3,7 @@ import type {
   RectEdges as CameraFrustum,
   Vector3,
   Quaternion,
-  Size2D
+  Size2D,
 } from '@comfyorg/shared-frontend-utils/geometry'
 // Use type-only imports to avoid pulling THREE.js into the main bundle
 // These imports are erased at compile time and don't create runtime dependencies
@@ -207,7 +207,7 @@ export interface AnimationManagerInterface extends BaseManager {
 
   setupModelAnimations(
     model: THREE.Object3D,
-    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null
+    originalModel: THREE.Object3D | THREE.BufferGeometry | GLTF | null,
   ): void
   updateAnimationList(): void
   setAnimationSpeed(speed: number): void
@@ -252,6 +252,9 @@ export interface Load3dHost {
   fetchApi(route: string, init: { signal?: AbortSignal }): Promise<Response>
   getPLYEngine(): 'threejs' | 'fastply'
   resolveImageURL(uploadPath: string): string
+  getDisplayFileName?(
+    servedFileName: string,
+  ): string | undefined | Promise<string | undefined>
 }
 
 export interface LoadModelOptions {
@@ -301,6 +304,6 @@ export interface LoaderManagerInterface {
   loadModel(
     url: string,
     originalFileName?: string,
-    options?: LoadModelOptions
+    options?: LoadModelOptions,
   ): Promise<LoadModelOutcome>
 }

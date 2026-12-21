@@ -1,11 +1,17 @@
-import { render, screen } from '@testing-library/vue'
+import type {
+  CameraConfig,
+  LightConfig,
+  ModelConfig,
+  SceneConfig,
+} from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { fromPartial } from '@total-typescript/shoehorn'
 import {
   createSharedComposable,
   useDocumentVisibility,
   useElementSize,
-  useStorage
+  useStorage,
 } from '@vueuse/core'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
@@ -14,12 +20,6 @@ import type { ComponentProps } from 'vue-component-type-helpers'
 import { createI18n } from 'vue-i18n'
 
 import Load3DMenuBar from '@/extensions/core/load3d/components/Load3DMenuBar.vue'
-import type {
-  CameraConfig,
-  LightConfig,
-  ModelConfig,
-  SceneConfig
-} from '@comfyorg/viewport3d/load3d/interfaces'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 let mockedTopBarWidth: Ref<number>
@@ -29,24 +29,24 @@ vi.mock(import('@vueuse/core'), { spy: true })
 beforeEach(() => {
   mockedTopBarWidth = ref(0)
   vi.mocked(createSharedComposable).mockImplementation(
-    (composable) => composable
+    (composable) => composable,
   )
   vi.mocked(useDocumentVisibility).mockImplementation(() => ref('visible'))
   vi.mocked(useElementSize).mockImplementation(() =>
     fromPartial({
       width: mockedTopBarWidth,
-      height: ref(40)
-    })
+      height: ref(40),
+    }),
   )
   vi.mocked(useStorage).mockImplementation((_key, defaultValue) =>
-    ref(defaultValue)
+    ref(defaultValue),
   )
 })
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function makeSceneConfig(): SceneConfig {
@@ -54,7 +54,7 @@ function makeSceneConfig(): SceneConfig {
     showGrid: true,
     backgroundColor: '#000000',
     backgroundImage: '',
-    backgroundRenderMode: 'tiled'
+    backgroundRenderMode: 'tiled',
   }
 }
 
@@ -68,8 +68,8 @@ function makeModelConfig(): ModelConfig {
       mode: 'translate',
       position: { x: 0, y: 0, z: 0 },
       rotation: { x: 0, y: 0, z: 0 },
-      scale: { x: 1, y: 1, z: 1 }
-    }
+      scale: { x: 1, y: 1, z: 1 },
+    },
   }
 }
 
@@ -84,8 +84,8 @@ function makeLightConfig(): LightConfig {
       enabled: false,
       hdriPath: '',
       showAsBackground: false,
-      intensity: 1
-    }
+      intensity: 1,
+    },
   }
 }
 
@@ -98,18 +98,18 @@ function renderMenuBar(overrides: RenderProps = {}) {
       modelConfig: makeModelConfig(),
       cameraConfig: makeCameraConfig(),
       lightConfig: makeLightConfig(),
-      ...overrides
+      ...overrides,
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
   return { ...result, user: userEvent.setup() }
 }
 
 async function selectCategory(
   user: ReturnType<typeof userEvent.setup>,
-  label: string
+  label: string,
 ) {
   await openCategoryMenu(user)
   await user.click(screen.getByRole('button', { name: label }))
@@ -125,7 +125,7 @@ describe('Load3DMenuBar', () => {
     expect(screen.queryByText('Vertices')).not.toBeInTheDocument()
 
     await rerender({
-      modelStats: { vertices: 8, edges: 12, triangles: 12 }
+      modelStats: { vertices: 8, edges: 12, triangles: 12 },
     })
 
     expect(screen.getByText('Vertices')).toBeInTheDocument()
@@ -141,11 +141,11 @@ describe('Load3DMenuBar', () => {
   it('shows scene controls by default', async () => {
     const { user } = renderMenuBar()
     expect(
-      screen.getByRole('button', { name: 'Show grid' })
+      screen.getByRole('button', { name: 'Show grid' }),
     ).toBeInTheDocument()
     await openCategoryMenu(user)
     expect(
-      screen.getByRole('button', { name: 'Scene', pressed: true })
+      screen.getByRole('button', { name: 'Scene', pressed: true }),
     ).toHaveClass('bg-muted')
   })
 
@@ -172,7 +172,7 @@ describe('Load3DMenuBar', () => {
     const { user } = renderMenuBar({ onCenterCamera })
 
     await user.click(
-      screen.getByRole('button', { name: 'Center Camera on Model' })
+      screen.getByRole('button', { name: 'Center Camera on Model' }),
     )
 
     expect(onCenterCamera).toHaveBeenCalledOnce()
@@ -182,7 +182,7 @@ describe('Load3DMenuBar', () => {
     renderMenuBar({ canCenterCameraOnModel: false })
 
     expect(
-      screen.queryByRole('button', { name: 'Center Camera on Model' })
+      screen.queryByRole('button', { name: 'Center Camera on Model' }),
     ).not.toBeInTheDocument()
   })
 
@@ -216,7 +216,7 @@ describe('Load3DMenuBar', () => {
       enabled: true,
       hdriPath: 'env.hdr',
       showAsBackground: false,
-      intensity: 1
+      intensity: 1,
     }
     const { user } = renderMenuBar({ lightConfig, onUpdateHdriFile })
 
@@ -240,11 +240,13 @@ describe('Load3DMenuBar', () => {
     const { user } = renderMenuBar({
       hasRecording: true,
       isRecording: false,
-      onExportRecording
+      onExportRecording,
     })
 
     await user.click(
-      screen.getByRole('button', { name: 'Video recording of the scene [mp4]' })
+      screen.getByRole('button', {
+        name: 'Video recording of the scene [mp4]',
+      }),
     )
     await user.click(screen.getByRole('button', { name: 'Download Recording' }))
 
@@ -256,7 +258,7 @@ describe('Load3DMenuBar', () => {
     await openCategoryMenu(user)
 
     expect(
-      screen.queryByRole('button', { name: 'Gizmo' })
+      screen.queryByRole('button', { name: 'Gizmo' }),
     ).not.toBeInTheDocument()
   })
 
@@ -267,10 +269,10 @@ describe('Load3DMenuBar', () => {
     await user.click(screen.getByRole('button', { name: 'Camera' }))
 
     expect(
-      screen.getByRole('button', { name: 'Perspective' })
+      screen.getByRole('button', { name: 'Perspective' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: 'Show grid' })
+      screen.queryByRole('button', { name: 'Show grid' }),
     ).not.toBeInTheDocument()
   })
 
@@ -279,7 +281,7 @@ describe('Load3DMenuBar', () => {
     await openCategoryMenu(user)
 
     expect(
-      screen.queryByRole('button', { name: 'Light' })
+      screen.queryByRole('button', { name: 'Light' }),
     ).not.toBeInTheDocument()
   })
 
@@ -288,7 +290,7 @@ describe('Load3DMenuBar', () => {
     renderMenuBar()
 
     expect(screen.getByTestId('load3d-category-menu')).toHaveTextContent(
-      'Scene'
+      'Scene',
     )
   })
 
@@ -327,14 +329,14 @@ describe('Load3DMenuBar', () => {
     renderMenuBar({ sceneConfig: undefined })
 
     expect(
-      screen.queryByRole('button', { name: 'Show grid' })
+      screen.queryByRole('button', { name: 'Show grid' }),
     ).not.toBeInTheDocument()
   })
 
   it('shows the animation strip only when the model has animations', async () => {
     const { rerender } = renderMenuBar()
     expect(
-      screen.queryByTestId('load3d-animation-strip')
+      screen.queryByTestId('load3d-animation-strip'),
     ).not.toBeInTheDocument()
 
     await rerender({ animations: [{ name: 'idle', index: 0 }] })
@@ -347,7 +349,7 @@ describe('Load3DMenuBar', () => {
     const { user } = renderMenuBar({
       animations: [{ name: 'idle', index: 0 }],
       playing: false,
-      'onUpdate:playing': onUpdatePlaying
+      'onUpdate:playing': onUpdatePlaying,
     })
 
     await user.click(screen.getByRole('button', { name: 'Play' }))

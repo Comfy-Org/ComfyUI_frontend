@@ -13,29 +13,29 @@
 </template>
 
 <script setup lang="ts">
+import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
+import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
+import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
+import Menu from '@comfyorg/design-system/menu/Menu'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 
-import { reportError } from '@comfyorg/telemetry/reportError'
 import { useVueFeatureFlags } from '@/composables/useVueFeatureFlags'
 import { resolveNodeDefText } from '@/i18n'
-import Menu from '@comfyorg/design-system/menu/Menu'
-import { getMenuAnchorPosition } from '@comfyorg/design-system/lib/menu/menuAnchor'
-import { usePointMenu } from '@comfyorg/design-system/lib/menu/usePointMenu'
-import type { MenuItem } from '@comfyorg/design-system/lib/menu/types'
-import {
-  registerNodeOptionsInstance,
-  useMoreOptionsMenu
-} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
-import {
-  projectNodeMenu,
-  toLegacyNodeMenu
-} from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
-import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
 import { withNodeMenuSource } from '@/lib/litegraph/src/canvas/nodeMenuSource'
 import { LGraphCanvas } from '@/lib/litegraph/src/litegraph'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
+import {
+  projectNodeMenu,
+  toLegacyNodeMenu,
+} from '@/renderer/extensions/graphContextMenu/nodeMenuBoundary'
+import {
+  registerNodeOptionsInstance,
+  useMoreOptionsMenu,
+} from '@/renderer/extensions/graphContextMenu/useMoreOptionsMenu'
+import { useNodeCustomization } from '@/renderer/extensions/graphContextMenu/useNodeCustomization'
 import { isLGraphNode } from '@/utils/litegraphUtil'
 
 const { menuOptions, invocationContext, bump } = useMoreOptionsMenu()
@@ -55,9 +55,9 @@ const menuReference = {
       (worldPosition.value.x + offset[0]) * scale + left,
       (worldPosition.value.y + offset[1]) * scale + top,
       1,
-      1
+      1,
     )
-  }
+  },
 }
 
 const menuItems = shallowRef<MenuItem[]>([])
@@ -70,7 +70,7 @@ function placeAtEvent(event: Event) {
   const { scale, offset } = lgCanvas.ds
   worldPosition.value = {
     x: (x - left) / scale - offset[0],
-    y: (y - top) / scale - offset[1]
+    y: (y - top) / scale - offset[1],
   }
 }
 
@@ -79,7 +79,7 @@ const {
   menuProps,
   show: showMenu,
   hide,
-  toggle: toggleMenu
+  toggle: toggleMenu,
 } = usePointMenu(placeAtEvent)
 
 function collectNodeMenu(node: LGraphNode | null | undefined) {
@@ -89,12 +89,12 @@ function collectNodeMenu(node: LGraphNode | null | undefined) {
   if (!node) return fallback
   try {
     return withNodeMenuSource(lgCanvas, source, () =>
-      lgCanvas.getNodeMenuOptions(node)
+      lgCanvas.getNodeMenuOptions(node),
     )
   } catch (error) {
     reportError(error, {
       surface: 'graph',
-      errorType: 'error_collecting_node_menu'
+      errorType: 'error_collecting_node_menu',
     })
     return fallback
   }

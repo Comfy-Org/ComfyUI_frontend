@@ -6,7 +6,7 @@ describe('isSafeExternalUrl', () => {
   it.for([
     ['http', 'http://example.com'],
     ['https', 'https://example.com/repo'],
-    ['https with query and hash', 'https://example.com/x?y=1#z']
+    ['https with query and hash', 'https://example.com/x?y=1#z'],
   ])('accepts an %s URL', ([, value]) => {
     expect(isSafeExternalUrl(value)).toBe(true)
   })
@@ -19,7 +19,7 @@ describe('isSafeExternalUrl', () => {
     ['vbscript', 'vbscript:msgbox(1)'],
     ['file', 'file:///etc/passwd'],
     ['not a URL', 'not a url'],
-    ['empty string', '']
+    ['empty string', ''],
   ])('rejects a %s URL', ([, value]) => {
     expect(isSafeExternalUrl(value)).toBe(false)
   })
@@ -28,7 +28,7 @@ describe('isSafeExternalUrl', () => {
 describe('parseUrl', () => {
   it('resolves a relative url against its base', () => {
     expect(parseUrl('/view?a=1', 'https://comfy.org/app')?.href).toBe(
-      'https://comfy.org/view?a=1'
+      'https://comfy.org/view?a=1',
     )
   })
 

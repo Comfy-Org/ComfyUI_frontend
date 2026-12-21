@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.mocked(useElementSize).mockImplementation(() => ({
     width: mockedWidth,
     height: mockedHeight,
-    stop: vi.fn()
+    stop: vi.fn(),
   }))
   mockedItemHeight = 100
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
@@ -29,21 +29,21 @@ beforeEach(() => {
       return this.hasAttribute('data-virtual-grid-item')
         ? new DOMRect(0, 0, 100, mockedItemHeight)
         : new DOMRect()
-    }
+    },
   )
 })
 
 function gridOf(cols: number) {
   return {
     display: 'grid',
-    gridTemplateColumns: Array.from({ length: cols }, () => '100px').join(' ')
+    gridTemplateColumns: Array.from({ length: cols }, () => '100px').join(' '),
   }
 }
 
 function createItems(count: number): TestItem[] {
   return Array.from({ length: count }, (_, i) => ({
     key: `item-${i}`,
-    name: `Item ${i}`
+    name: `Item ${i}`,
   }))
 }
 
@@ -55,44 +55,44 @@ describe('VirtualGrid', () => {
       identity: 'id fallback',
       first: { id: 'alpha', name: 'Alpha' },
       second: { id: 'beta', name: 'Beta' },
-      updatedFirst: { id: 'alpha', name: 'Alpha' }
+      updatedFirst: { id: 'alpha', name: 'Alpha' },
     },
     {
       identity: 'explicit key before id',
       first: { key: 'alpha', id: 'shared', name: 'Alpha' },
       second: { key: 'beta', id: 'shared', name: 'Beta' },
-      updatedFirst: { key: 'alpha', id: 'shared', name: 'Alpha' }
+      updatedFirst: { key: 'alpha', id: 'shared', name: 'Alpha' },
     },
     {
       identity: 'empty explicit key',
       first: { key: '', id: 'old-alpha', name: 'Alpha' },
       second: { key: 'beta', id: 'beta', name: 'Beta' },
-      updatedFirst: { key: '', id: 'new-alpha', name: 'Alpha' }
-    }
+      updatedFirst: { key: '', id: 'new-alpha', name: 'Alpha' },
+    },
   ])(
     'retains edited row state after reordering with $identity',
     async ({ first, second, updatedFirst }) => {
       const { rerender } = render(VirtualGrid, {
         props: {
           items: [first, second],
-          gridStyle: defaultGridStyle
+          gridStyle: defaultGridStyle,
         },
         slots: {
-          item: '<template #item="{ item }"><input :aria-label="item.name" /></template>'
-        }
+          item: '<template #item="{ item }"><input :aria-label="item.name" /></template>',
+        },
       })
 
       await userEvent.type(
         screen.getByRole('textbox', { name: 'Alpha' }),
-        'Edited Alpha'
+        'Edited Alpha',
       )
       await rerender({ items: [second, updatedFirst] })
 
       expect(screen.getByRole('textbox', { name: 'Alpha' })).toHaveValue(
-        'Edited Alpha'
+        'Edited Alpha',
       )
       expect(screen.getByRole('textbox', { name: 'Beta' })).toHaveValue('')
-    }
+    },
   )
 
   function renderedNames() {
@@ -109,8 +109,8 @@ describe('VirtualGrid', () => {
       render(VirtualGrid, {
         props: { items: createItems(40), gridStyle: gridOf(cols) },
         slots: {
-          item: `<template #item="{ item }"><div>{{ item.name }}</div></template>`
-        }
+          item: `<template #item="{ item }"><div>{{ item.name }}</div></template>`,
+        },
       })
 
       await nextTick()
@@ -119,15 +119,15 @@ describe('VirtualGrid', () => {
       const firstScreen = firstScreenOf(cols)
       expect(renderedNames().slice(0, firstScreen.length)).toEqual(firstScreen)
       expect(renderedNames()).not.toContain('Item 39')
-    }
+    },
   )
 
   it('gives each slot the index of the item it shows', async () => {
     render(VirtualGrid, {
       props: { items: createItems(20), gridStyle: gridOf(3) },
       slots: {
-        item: `<template #item="{ item, index }"><span>{{ index }}:{{ item.name }}</span></template>`
-      }
+        item: `<template #item="{ item, index }"><span>{{ index }}:{{ item.name }}</span></template>`,
+      },
     })
 
     await nextTick()
@@ -145,13 +145,13 @@ describe('VirtualGrid', () => {
     render(VirtualGrid, {
       props: {
         items: [],
-        gridStyle: defaultGridStyle
+        gridStyle: defaultGridStyle,
       },
       slots: {
         item: `<template #item="{ item }">
           <div class="test-item">{{ item.name }}</div>
-        </template>`
-      }
+        </template>`,
+      },
     })
 
     await nextTick()
@@ -164,8 +164,8 @@ describe('VirtualGrid', () => {
     const { rerender } = render(VirtualGrid, {
       props: { items: createItems(40), gridStyle: gridOf(2) },
       slots: {
-        item: `<template #item="{ item }"><div>{{ item.name }}</div></template>`
-      }
+        item: `<template #item="{ item }"><div>{{ item.name }}</div></template>`,
+      },
     })
 
     await nextTick()
@@ -192,7 +192,7 @@ function isAudio(index: number): boolean {
 function createLibrary(): TestItem[] {
   return Array.from({ length: LIBRARY_SIZE }, (_, i) => ({
     key: `asset-${i}`,
-    name: `asset-${i}`
+    name: `asset-${i}`,
   }))
 }
 
@@ -205,15 +205,15 @@ describe('VirtualGrid scrolled deep into a large library', () => {
         items,
         gridStyle,
         defaultItemHeight: TILE_HEIGHT,
-        bufferRows: 1
+        bufferRows: 1,
       },
       attrs: { 'data-testid': 'virtual-grid' },
       slots: {
         item: `<template #item="{ item }">
           <div>{{ item.name }}</div>
-        </template>`
+        </template>`,
       },
-      container: document.body.appendChild(document.createElement('div'))
+      container: document.body.appendChild(document.createElement('div')),
     })
   }
 
@@ -229,13 +229,13 @@ describe('VirtualGrid scrolled deep into a large library', () => {
 
   async function scrollTo(offset: number) {
     await fireEvent.scroll(screen.getByTestId('virtual-grid'), {
-      target: { scrollTop: offset }
+      target: { scrollTop: offset },
     })
   }
 
   it.for([
     { offset: 20_000, expectedItem: 'asset-312' },
-    { offset: 100_000, expectedItem: 'asset-1575' }
+    { offset: 100_000, expectedItem: 'asset-1575' },
   ])(
     'windows onto $expectedItem at offset $offset',
     async ({ offset, expectedItem }) => {
@@ -249,7 +249,7 @@ describe('VirtualGrid scrolled deep into a large library', () => {
 
       expect(renderedNames()).toContain(expectedItem)
       expect(renderedNames()).not.toContain('asset-0')
-    }
+    },
   )
 
   it('does not blank when the filtered list shrinks below the scrolled-to index', async () => {

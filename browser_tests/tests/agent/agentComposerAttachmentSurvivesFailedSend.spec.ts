@@ -1,12 +1,11 @@
 import type { UploadImageResponse } from '@comfyorg/ingest-types'
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
-
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
 import { assetPath } from '@e2e/fixtures/utils/paths'
 import { agentTest as test } from '@e2e/tests/agent/agentPanelMocks'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const ATTACHMENT = 'image32x32.webp'
 
@@ -19,7 +18,7 @@ test.describe(
     test('keeps an attached image sendable when the send fails, and retries it', async ({
       agentPanel,
       comfyPage,
-      postedMessages
+      postedMessages,
     }) => {
       const page = comfyPage.page
       const prompt = 'Describe this reference image'
@@ -29,12 +28,12 @@ test.describe(
           jsonRoute({
             name: ATTACHMENT,
             subfolder: '',
-            type: 'input'
-          } satisfies UploadImageResponse)
-        )
+            type: 'input',
+          } satisfies UploadImageResponse),
+        ),
       )
       await page.route(`**/view?filename=${ATTACHMENT}&type=input*`, (route) =>
-        route.fulfill({ path: assetPath(ATTACHMENT) })
+        route.fulfill({ path: assetPath(ATTACHMENT) }),
       )
 
       // Only the first POST fails; the retry falls through to the fixture,
@@ -47,7 +46,7 @@ test.describe(
         failNextSend = false
         await route.fulfill({
           status: 500,
-          body: 'Agent temporarily unavailable'
+          body: 'Agent temporarily unavailable',
         })
       })
 
@@ -55,7 +54,7 @@ test.describe(
 
       const chip = agentPanel.attachmentChip(ATTACHMENT)
       const messagePreview = agentPanel.conversation.getByRole('img', {
-        name: ATTACHMENT
+        name: ATTACHMENT,
       })
 
       await test.step('compose a prompt carrying an uploaded image', async () => {
@@ -70,7 +69,7 @@ test.describe(
       await test.step('fail the send', async () => {
         await agentPanel.sendButton.click()
         await expect(agentPanel.pendingSendError).toContainText(
-          enMessages.agent.sendFailed
+          enMessages.agent.sendFailed,
         )
       })
 
@@ -86,7 +85,7 @@ test.describe(
         // not the discriminator: decoding it is.
         await expect(messagePreview).toBeVisible()
         await messagePreview.evaluate((image: HTMLImageElement) =>
-          image.decode()
+          image.decode(),
         )
         await expect(messagePreview).toHaveJSProperty('naturalWidth', 32)
       })
@@ -95,11 +94,11 @@ test.describe(
         await agentPanel.retryPendingButton.click()
         await expect.poll(() => postedMessages.length).toBe(1)
         expect(
-          zAgentPostMessageRequest.parse(JSON.parse(postedMessages[0]))
+          zAgentPostMessageRequest.parse(JSON.parse(postedMessages[0])),
         ).toMatchObject({ attachments: [ATTACHMENT] })
         await expect(agentPanel.pendingSendError).toHaveCount(0)
         await expect(agentPanel.userMessageBubbles).toHaveText([prompt])
       })
     })
-  }
+  },
 )

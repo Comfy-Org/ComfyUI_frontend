@@ -1,19 +1,19 @@
-import { fromZodError } from 'zod-validation-error'
-
-import { t } from '@/i18n'
-import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import type {
-  IBaseWidget,
-  IWidgetAssetOptions
-} from '@comfyorg/graph-model/widgets'
-import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
+import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 import {
   assetFilenameSchema,
-  assetItemSchema
+  assetItemSchema,
 } from '@comfyorg/assets-core/schema'
+import type {
+  IBaseWidget,
+  IWidgetAssetOptions,
+} from '@comfyorg/graph-model/widgets'
+import { fromZodError } from 'zod-validation-error'
+
 import { useToast } from '@/components/ui/toast/toastStore'
+import { t } from '@/i18n'
+import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useAssetBrowserDialog } from '@/platform/assets/composables/useAssetBrowserDialog'
 import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { getAssetFilename } from '@comfyorg/assets-core/metadata'
 
 type WidgetWithNode = IBaseWidget & { node: LGraphNode }
 
@@ -45,7 +45,7 @@ function hasOwnerNode(widget: IBaseWidget): widget is WidgetWithNode {
 function createAssetWidgetOptions({
   widgetName,
   nodeTypeForBrowser,
-  inputNameForBrowser
+  inputNameForBrowser,
 }: CreateAssetWidgetOptionsParams): IWidgetAssetOptions {
   const inputName = inputNameForBrowser ?? widgetName
   const assetBrowserDialog = useAssetBrowserDialog()
@@ -61,7 +61,7 @@ function createAssetWidgetOptions({
         ? {
             nodeId: String(widget.node.id),
             nodeTitle: widget.node.title,
-            widgetName: widget.name
+            widgetName: widget.name,
           }
         : undefined,
       onAssetSelected: (asset) => {
@@ -70,10 +70,10 @@ function createAssetWidgetOptions({
         if (!validatedAsset.success) {
           console.error(
             'Invalid asset item:',
-            fromZodError(validatedAsset.error).message
+            fromZodError(validatedAsset.error).message,
           )
           toast.error(t('assetBrowser.invalidAsset'), {
-            description: t('assetBrowser.invalidAssetDetail')
+            description: t('assetBrowser.invalidAssetDetail'),
           })
           return
         }
@@ -86,10 +86,10 @@ function createAssetWidgetOptions({
             'Invalid asset filename:',
             validatedFilename.error.issues,
             'for asset:',
-            validatedAsset.data.id
+            validatedAsset.data.id,
           )
           toast.error(t('assetBrowser.invalidFilename'), {
-            description: t('assetBrowser.invalidFilenameDetail')
+            description: t('assetBrowser.invalidFilenameDetail'),
           })
           return
         }
@@ -102,38 +102,38 @@ function createAssetWidgetOptions({
             widget.name,
             validatedFilename.data,
             oldValue,
-            widget
+            widget,
           )
         }
         if (oldValue !== validatedFilename.data) {
           useWorkflowStore().activeWorkflow?.changeTracker.captureCanvasState()
         }
-      }
+      },
     })
   }
 
   return {
     openModal,
-    nodeType: nodeTypeForBrowser
+    nodeType: nodeTypeForBrowser,
   }
 }
 
 export function createAssetWidget(
-  params: CreateAssetWidgetParams
+  params: CreateAssetWidgetParams,
 ): IBaseWidget {
   const {
     node,
     widgetName,
     nodeTypeForBrowser,
     inputNameForBrowser,
-    defaultValue
+    defaultValue,
   } = params
 
   const displayLabel = defaultValue ?? t('widgets.selectModel')
   const options = createAssetWidgetOptions({
     widgetName,
     nodeTypeForBrowser,
-    inputNameForBrowser
+    inputNameForBrowser,
   })
   return node.addWidget('asset', widgetName, displayLabel, () => {}, options)
 }

@@ -1,3 +1,5 @@
+import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
+import { respondToFetch } from '@comfyorg/test-utils/fetch'
 /**
  * With `unified_web_session` off, the whole sign-in-to-billing path sends
  * exactly main's requests: the Firebase config read, the token mint for the
@@ -7,9 +9,6 @@
 import { render, screen } from '@testing-library/vue'
 import { createMemoryHistory } from 'vue-router'
 
-import type { BillingTelemetryEvent } from '@comfyorg/account-core/billing'
-import { respondToFetch } from '@comfyorg/test-utils/fetch'
-
 import type * as ControllerModule from '@/auth/useSignInController'
 import type { SignInPort } from '@/auth/useSignInController'
 import type * as AuthModule from '@/session/billingWebAuth'
@@ -18,7 +17,7 @@ import type * as SessionModule from '@/session/billingWebSession'
 
 const h = vi.hoisted(() => ({
   initializeApp: vi.fn(),
-  listeners: [] as Array<(user: null) => void>
+  listeners: [] as Array<(user: null) => void>,
 }))
 
 vi.mock<unknown>(import('firebase/app'), () => ({
@@ -26,14 +25,14 @@ vi.mock<unknown>(import('firebase/app'), () => ({
   initializeApp: (_options: unknown, name: string) => {
     h.initializeApp(name)
     return { name }
-  }
+  },
 }))
 
 vi.mock<unknown>(import('firebase/auth'), () => {
   const user = { uid: 'uid-1', getIdToken: async () => 'id-token' }
   const restore = (
     _auth: unknown,
-    callback: (restored: typeof user | null) => void
+    callback: (restored: typeof user | null) => void,
   ) => {
     h.listeners.push(callback)
     queueMicrotask(() => callback(user))
@@ -46,14 +45,14 @@ vi.mock<unknown>(import('firebase/auth'), () => {
     getAuth: () => ({ currentUser: user }),
     initializeAuth: () => ({ currentUser: user }),
     onAuthStateChanged: restore,
-    onIdTokenChanged: restore
+    onIdTokenChanged: restore,
   }
 })
 
 vi.mock<unknown>(import('@/config/env'), () => ({
   BILLING_WEB_ENV: 'test',
   CLOUD_BASE_URL: 'https://testcloud.comfy.org',
-  STRIPE_PUBLISHABLE_KEY: undefined
+  STRIPE_PUBLISHABLE_KEY: undefined,
 }))
 
 const CLOUD = 'https://testcloud.comfy.org'
@@ -62,7 +61,7 @@ const FIREBASE_CONFIG = {
   apiKey: 'api-key',
   authDomain: 'cloud.firebaseapp.com',
   projectId: 'cloud',
-  appId: '1:1:web:1'
+  appId: '1:1:web:1',
 }
 
 const MINTED = {
@@ -71,7 +70,7 @@ const MINTED = {
   expires_at: new Date(Date.now() + 90 * 60_000).toISOString(),
   user_id: 'uid-1',
   workspace: { id: 'ws-1', name: 'Personal', type: 'personal' },
-  role: 'owner'
+  role: 'owner',
 }
 
 interface SentRequest {
@@ -85,7 +84,7 @@ interface SentRequest {
 
 function recordingFetch(
   anonymous: Record<string, unknown>,
-  perUser: Record<string, unknown>
+  perUser: Record<string, unknown>,
 ) {
   const sent: SentRequest[] = []
   const fetchImpl: typeof fetch = async (input, init = {}) => {
@@ -99,7 +98,7 @@ function recordingFetch(
         .sort(),
       authorization:
         new Headers(init.headers).get('Authorization') ?? undefined,
-      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
     })
     const body = url.endsWith('/api/features')
       ? init.credentials === 'include'
@@ -121,7 +120,7 @@ async function signInThenCallBilling(
     readonly signIn: (port?: SignInPort) => Promise<void>
     readonly useSignInController: typeof ControllerModule.useSignInController
     readonly events: () => BillingTelemetryEvent[]
-  }) => Promise<void>
+  }) => Promise<void>,
 ) {
   vi.resetModules()
   const [
@@ -129,13 +128,13 @@ async function signInThenCallBilling(
     session,
     client,
     { useSignInController },
-    { billingWebTelemetry }
+    { billingWebTelemetry },
   ] = await Promise.all([
     import('@/session/billingWebAuth'),
     import('@/session/billingWebSession'),
     import('@/session/billingWebClient'),
     import('@/auth/useSignInController'),
-    import('@/telemetry/billingWebTelemetry')
+    import('@/telemetry/billingWebTelemetry'),
   ])
   const track = vi
     .spyOn(billingWebTelemetry, 'trackBillingEvent')
@@ -151,7 +150,7 @@ async function signInThenCallBilling(
 async function mainRequests(): Promise<SentRequest[]> {
   const { sent, fetchImpl } = recordingFetch(
     { firebase_config: FIREBASE_CONFIG },
-    {}
+    {},
   )
   vi.mocked(fetch).mockImplementation(fetchImpl)
   await signInThenCallBilling(async ({ session, client, signIn }) => {
@@ -167,7 +166,7 @@ const CREDENTIALED_FEATURES_READ: SentRequest = {
   method: 'GET',
   url: `${CLOUD}/api/features`,
   credentials: 'include',
-  headers: ['x-comfy-client']
+  headers: ['x-comfy-client'],
 }
 
 const TOKEN_HEADERS = ['authorization', 'content-type']
@@ -179,21 +178,21 @@ const MAIN_GOLDEN: readonly SentRequest[] = [
     url: `${CLOUD}/api/auth/token`,
     headers: TOKEN_HEADERS,
     authorization: 'Bearer id-token',
-    body: {}
+    body: {},
   },
   {
     method: 'POST',
     url: `${CLOUD}/api/auth/token`,
     headers: TOKEN_HEADERS,
     authorization: 'Bearer id-token',
-    body: { workspace_id: 'ws-1' }
+    body: { workspace_id: 'ws-1' },
   },
   {
     method: 'GET',
     url: `${CLOUD}/api/billing/status`,
     headers: TOKEN_HEADERS,
-    authorization: 'Bearer jwt-1'
-  }
+    authorization: 'Bearer jwt-1',
+  },
 ]
 
 beforeEach(() => {
@@ -209,33 +208,33 @@ describe('billing-web with unified_web_session off', () => {
       name: 'probe false',
       probe: { web_session_probe: false },
       perUser: { unified_web_session: true },
-      extra: []
+      extra: [],
     },
     {
       name: 'probe "true"',
       probe: { web_session_probe: 'true' },
       perUser: { unified_web_session: true },
-      extra: []
+      extra: [],
     },
     {
       name: 'probe true, flag false',
       probe: { web_session_probe: true },
       perUser: { unified_web_session: false },
-      extra: [CREDENTIALED_FEATURES_READ]
+      extra: [CREDENTIALED_FEATURES_READ],
     },
     {
       name: 'probe true, flag "true"',
       probe: { web_session_probe: true },
       perUser: { unified_web_session: 'true' },
-      extra: [CREDENTIALED_FEATURES_READ]
-    }
+      extra: [CREDENTIALED_FEATURES_READ],
+    },
   ])(
     '$name: config read, sign-in and a billing call send main’s requests',
     async ({ probe, perUser, extra }) => {
       const main = await mainRequests()
       const { sent, fetchImpl } = recordingFetch(
         { firebase_config: FIREBASE_CONFIG, ...probe },
-        perUser
+        perUser,
       )
       vi.mocked(fetch).mockImplementation(fetchImpl)
 
@@ -248,13 +247,13 @@ describe('billing-web with unified_web_session off', () => {
         new Set([
           `${CLOUD}/api/features`,
           `${CLOUD}/api/auth/token`,
-          `${CLOUD}/api/billing/status`
-        ])
+          `${CLOUD}/api/billing/status`,
+        ]),
       )
       const [features, ...rest] = main
       expect(sent).toEqual([features, ...extra, ...rest])
       expect(main).toEqual(MAIN_GOLDEN)
-    }
+    },
   )
 })
 
@@ -263,11 +262,11 @@ describe('billing-web with unified_web_session off, after sign-in', () => {
     run: (modules: {
       readonly auth: typeof AuthModule
       readonly requestsSinceSignIn: () => SentRequest[]
-    }) => Promise<void>
+    }) => Promise<void>,
   ) {
     const { sent, fetchImpl } = recordingFetch(
       { firebase_config: FIREBASE_CONFIG },
-      {}
+      {},
     )
     vi.mocked(fetch).mockImplementation(fetchImpl)
     await signInThenCallBilling(async ({ auth, signIn }) => {
@@ -275,7 +274,7 @@ describe('billing-web with unified_web_session off, after sign-in', () => {
       const signedInCount = sent.length
       await run({
         auth,
-        requestsSinceSignIn: () => sent.slice(signedInCount)
+        requestsSinceSignIn: () => sent.slice(signedInCount),
       })
     })
   }
@@ -292,8 +291,8 @@ describe('billing-web with unified_web_session off, after sign-in', () => {
           url: `${CLOUD}/api/auth/token`,
           headers: TOKEN_HEADERS,
           authorization: 'Bearer id-token',
-          body: { workspace_id: 'ws-2' }
-        }
+          body: { workspace_id: 'ws-2' },
+        },
       ])
     })
   })
@@ -301,12 +300,12 @@ describe('billing-web with unified_web_session off, after sign-in', () => {
   it('signing out drops the credential and sends nothing', async () => {
     await signedInRequests(async ({ auth, requestsSinceSignIn }) => {
       expect(
-        sessionStorage.getItem('comfy.billing-web.session.v1')
+        sessionStorage.getItem('comfy.billing-web.session.v1'),
       ).not.toBeNull()
       h.listeners.forEach((listener) => listener(null))
 
       await vi.waitFor(() =>
-        expect(auth.billingWebLivePhase.value).toBe('signed-out')
+        expect(auth.billingWebLivePhase.value).toBe('signed-out'),
       )
       expect(requestsSinceSignIn()).toEqual([])
       expect(sessionStorage.getItem('comfy.billing-web.session.v1')).toBeNull()
@@ -318,7 +317,7 @@ describe('billing-web with unified_web_session off, as a funnel', () => {
   it('reports a restored sign-in as established on the session client', async () => {
     const { fetchImpl } = recordingFetch(
       { firebase_config: FIREBASE_CONFIG },
-      {}
+      {},
     )
     vi.mocked(fetch).mockImplementation(fetchImpl)
 
@@ -331,19 +330,19 @@ describe('billing-web with unified_web_session off, as a funnel', () => {
           stage: 'established',
           outcome: 'pending',
           origin: 'restored',
-          mode: 'session-client'
-        }
+          mode: 'session-client',
+        },
       ])
     })
   })
 
   it('reports a refused mint as sign-in required and failed with the refusal’s code', async () => {
     respondToFetch(`${CLOUD}/api/features`, () =>
-      Response.json({ firebase_config: FIREBASE_CONFIG })
+      Response.json({ firebase_config: FIREBASE_CONFIG }),
     )
     respondToFetch(
       `${CLOUD}/api/auth/token`,
-      () => new Response('{}', { status: 403 })
+      () => new Response('{}', { status: 403 }),
     )
 
     await signInThenCallBilling(
@@ -356,16 +355,16 @@ describe('billing-web with unified_web_session off, as a funnel', () => {
             operation: 'web_session',
             stage: 'signin_required',
             outcome: 'pending',
-            reason: 'refused'
+            reason: 'refused',
           },
           {
             operation: 'web_session',
             stage: 'failed',
             outcome: 'pending',
-            error_code: 'ACCESS_DENIED'
-          }
+            error_code: 'ACCESS_DENIED',
+          },
         ])
-      }
+      },
     )
   })
 })
@@ -378,7 +377,7 @@ async function renderApp() {
     await Promise.all([
       import('@/App.vue'),
       import('@/i18n'),
-      import('@/router')
+      import('@/router'),
     ])
   const router = createBillingRouter(createMemoryHistory())
   await router.push(ENTRY)
@@ -396,7 +395,7 @@ describe('billing-web first render with unified_web_session undecided', () => {
 
     expect(router.currentRoute.value.path).toBe('/sign-in')
     expect(
-      await screen.findByRole('button', { name: 'Sign in with Google' })
+      await screen.findByRole('button', { name: 'Sign in with Google' }),
     ).toBeDisabled()
     expect(screen.queryByText(UNAVAILABLE)).not.toBeInTheDocument()
     expect(h.initializeApp).not.toHaveBeenCalled()
@@ -406,7 +405,7 @@ describe('billing-web first render with unified_web_session undecided', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const { sent, fetchImpl } = recordingFetch(
       { firebase_config: FIREBASE_CONFIG, web_session_probe: true },
-      {}
+      {},
     )
     let answerFlag: (response: Response) => void = () => undefined
     vi.mocked(fetch).mockImplementation((input, init) =>
@@ -414,10 +413,10 @@ describe('billing-web first render with unified_web_session undecided', () => {
         ? new Promise<Response>((resolve, reject) => {
             answerFlag = resolve
             init.signal?.addEventListener('abort', () =>
-              reject(new DOMException('Aborted', 'AbortError'))
+              reject(new DOMException('Aborted', 'AbortError')),
             )
           })
-        : fetchImpl(input, init)
+        : fetchImpl(input, init),
     )
     vi.resetModules()
 
@@ -433,7 +432,7 @@ describe('billing-web first render with unified_web_session undecided', () => {
     await router.push(`${ENTRY}&plan=creator_monthly`)
 
     expect(sent.map(({ url }) => url)).not.toContain(
-      `${CLOUD}/api/auth/session`
+      `${CLOUD}/api/auth/session`,
     )
     expect(h.initializeApp).toHaveBeenCalledOnce()
   })
@@ -441,7 +440,7 @@ describe('billing-web first render with unified_web_session undecided', () => {
   it('does not wait for the flag read when the probe is false', async () => {
     const { fetchImpl } = recordingFetch(
       { firebase_config: FIREBASE_CONFIG, web_session_probe: false },
-      {}
+      {},
     )
     vi.mocked(fetch).mockImplementation(fetchImpl)
     vi.resetModules()
@@ -449,7 +448,7 @@ describe('billing-web first render with unified_web_session undecided', () => {
     await renderApp()
 
     await vi.waitFor(() => expect(h.initializeApp).toHaveBeenCalledOnce(), {
-      timeout: 400
+      timeout: 400,
     })
   })
 })

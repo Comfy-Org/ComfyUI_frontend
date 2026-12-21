@@ -7,7 +7,7 @@ export interface ConcatClipSlot {
 
 export function arrangeClips<T extends ConcatClipSlot>(
   order: readonly string[],
-  clips: readonly T[]
+  clips: readonly T[],
 ): T[] {
   const byName = new Map(clips.map((clip) => [clip.name, clip]))
   const listed = [...new Set(order)].flatMap((name) => {
@@ -20,13 +20,13 @@ export function arrangeClips<T extends ConcatClipSlot>(
 export function translateOrder(
   order: readonly string[],
   previous: readonly ConcatClipSlot[],
-  current: readonly ConcatClipSlot[]
+  current: readonly ConcatClipSlot[],
 ): string[] {
   const previousLinkByName = new Map(
-    previous.map((clip) => [clip.name, clip.linkId])
+    previous.map((clip) => [clip.name, clip.linkId]),
   )
   const currentNameByLink = new Map(
-    current.map((clip) => [clip.linkId, clip.name])
+    current.map((clip) => [clip.linkId, clip.name]),
   )
   return order.flatMap((name) => {
     const linkId = previousLinkByName.get(name)
@@ -39,10 +39,10 @@ export function translateOrder(
 export function dropIndex(
   pointerX: number,
   tileCenters: readonly number[],
-  draggedIndex: number
+  draggedIndex: number,
 ): number {
   return tileCenters.filter(
-    (center, index) => index !== draggedIndex && center < pointerX
+    (center, index) => index !== draggedIndex && center < pointerX,
   ).length
 }
 

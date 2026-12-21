@@ -13,8 +13,8 @@ function nodeElement(contentHeightAt: (width: number) => number) {
           0,
           0,
           contentHeightAt(
-            parseFloat(element.style.getPropertyValue('--node-width'))
-          )
+            parseFloat(element.style.getPropertyValue('--node-width')),
+          ),
         )
       : new DOMRect(0, 0, 0, 400)
   return element
@@ -26,7 +26,7 @@ describe('measureNodeMinimum', () => {
     element.style.setProperty('--min-node-width', '200px')
 
     expect(
-      measureNodeMinimum(element, 250, { scale: 2, rowSlack: 10 })
+      measureNodeMinimum(element, 250, { scale: 2, rowSlack: 10 }),
     ).toEqual({ width: 200, height: 140 })
   })
 
@@ -36,7 +36,7 @@ describe('measureNodeMinimum', () => {
 
     expect(measureNodeMinimum(element, 50, { scale: 1, rowSlack: 0 })).toEqual({
       width: 200,
-      height: 200
+      height: 200,
     })
   })
 
@@ -44,7 +44,7 @@ describe('measureNodeMinimum', () => {
     const element = nodeElement(() => 120)
 
     expect(measureNodeMinimum(element, 500, { scale: 1, rowSlack: 0 })).toEqual(
-      { width: MIN_NODE_WIDTH, height: 120 }
+      { width: MIN_NODE_WIDTH, height: 120 },
     )
   })
 
@@ -57,7 +57,7 @@ describe('measureNodeMinimum', () => {
 
     expect([
       element.style.getPropertyValue('--node-width'),
-      element.style.getPropertyValue('--node-height')
+      element.style.getPropertyValue('--node-height'),
     ]).toEqual(['350px', '400px'])
   })
 })

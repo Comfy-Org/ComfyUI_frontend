@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import {
   WAITING_EDIT_THRESHOLD_MS,
-  createWaitingEditTracker
+  createWaitingEditTracker,
 } from './waitingEditTracker'
 
 describe('createWaitingEditTracker', () => {
@@ -29,7 +29,7 @@ describe('createWaitingEditTracker', () => {
     tracker.update(['wf-a', 'wf-b'])
     vi.advanceTimersByTime(WAITING_EDIT_THRESHOLD_MS)
     expect([...tracker.waiting.value]).toEqual(
-      expect.arrayContaining(['wf-a', 'wf-b'])
+      expect.arrayContaining(['wf-a', 'wf-b']),
     )
     expect(tracker.waiting.value.size).toBe(2)
     tracker.update(['wf-b'])
@@ -45,7 +45,7 @@ describe('createWaitingEditTracker', () => {
     expect([...tracker.waiting.value]).toEqual(['wf-a'])
     vi.advanceTimersByTime(6_000)
     expect([...tracker.waiting.value]).toEqual(
-      expect.arrayContaining(['wf-a', 'wf-b'])
+      expect.arrayContaining(['wf-a', 'wf-b']),
     )
     expect(tracker.waiting.value.size).toBe(2)
   })

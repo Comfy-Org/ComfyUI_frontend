@@ -41,6 +41,7 @@ export enum ServerFeatureFlag {
   BILLING_NEW_UX_ENABLED = 'billing_new_ux_enabled',
   BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED = 'billing_auto_top_up_at_checkout_enabled',
   BILLING_ADDRESS_CORRECTION_ENABLED = 'billing_address_correction_enabled',
+  TAX_EXEMPTION_UPLOAD_ENABLED = 'tax_exemption_upload_enabled',
   V1_PAYMENT_RECOVERY = 'v1_payment_recovery',
   UNIFIED_BILLING_SETTINGS = 'unified_billing_settings',
   AUTO_TOP_UP_TAX_NOTICE_ENABLED = 'auto_top_up_tax_notice_enabled',
@@ -52,5 +53,5 @@ export enum ServerFeatureFlag {
   ASSET_SEARCH = 'asset_search',
   AGENT_IN_APP_EXPERIENCE = 'agent-in-app-experience',
   AGENT_CRDT_DEBUG = 'Comfy.Agent.CrdtDebug',
-  AGENT = 'agent'
+  AGENT = 'agent',
 }

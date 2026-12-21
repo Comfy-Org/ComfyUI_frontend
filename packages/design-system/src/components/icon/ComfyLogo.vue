@@ -26,12 +26,12 @@ const {
   size = 16,
   color = 'currentColor',
   mode = 'outline',
-  class: className
+  class: className,
 } = defineProps<Props>()
 const iconClass = computed(() => className || '')
 const attributes = computed(() => ({
   stroke: mode === 'outline' ? color : undefined,
   strokeWidth: mode === 'outline' ? 1 : undefined,
-  fill: mode === 'fill' ? color : 'none'
+  fill: mode === 'fill' ? color : 'none',
 }))
 </script>

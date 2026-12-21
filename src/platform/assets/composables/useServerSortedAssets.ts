@@ -1,13 +1,12 @@
-import { effectScope, shallowRef, toValue, watch } from 'vue'
-import type { MaybeRefOrGetter, ShallowRef } from 'vue'
-
 import type { MediaAssetSortOption } from '@comfyorg/assets-core/media'
 import type { AssetItem } from '@comfyorg/assets-core/schema'
 import type { ListAssetsData } from '@comfyorg/ingest-types'
+import { effectScope, shallowRef, toValue, watch } from 'vue'
+import type { MaybeRefOrGetter, ShallowRef } from 'vue'
 
 import {
   mapOutputFileToAssetItem,
-  unflattenOutputAssets
+  unflattenOutputAssets,
 } from '@/platform/assets/adapters/outputAssetMappers'
 import { useAssetsQuery } from '@/platform/assets/composables/useAssetsQuery'
 import { withoutImageCompareCopies } from '@/platform/assets/stores/assetsStore'
@@ -19,12 +18,12 @@ type ServerSort = Pick<NonNullable<ListAssetsData['query']>, 'sort' | 'order'>
 const SERVER_SORTS: Partial<Record<MediaAssetSortOption, ServerSort>> = {
   oldest: { sort: 'created_at', order: 'asc' },
   az: { sort: 'name', order: 'asc' },
-  za: { sort: 'name', order: 'desc' }
+  za: { sort: 'name', order: 'desc' },
 }
 
 function createSortedList(
   tab: 'input' | 'output',
-  serverSort: ServerSort
+  serverSort: ServerSort,
 ): PagedList<AssetItem> {
   if (tab === 'input')
     return useAssetsQuery({ tags_any: ['input'], ...serverSort })
@@ -35,7 +34,7 @@ function createSortedList(
       return serverSort.sort === 'name'
         ? outputs.map(mapOutputFileToAssetItem)
         : unflattenOutputAssets(outputs, serverSort.order)
-    }
+    },
   )
 }
 
@@ -43,7 +42,7 @@ function createSortedList(
 export function useServerSortedAssets(
   tab: MaybeRefOrGetter<'input' | 'output'>,
   sortBy: MaybeRefOrGetter<MediaAssetSortOption>,
-  enabled: MaybeRefOrGetter<boolean>
+  enabled: MaybeRefOrGetter<boolean>,
 ): Readonly<ShallowRef<PagedList<AssetItem> | undefined>> {
   const list = shallowRef<PagedList<AssetItem>>()
 
@@ -59,7 +58,7 @@ export function useServerSortedAssets(
       onCleanup(() => scope.stop())
       list.value = scope.run(() => createSortedList(currentTab, serverSort))
     },
-    { immediate: true }
+    { immediate: true },
   )
 
   return list

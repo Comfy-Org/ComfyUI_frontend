@@ -5,7 +5,7 @@ import {
   TooltipTrigger,
   injectTooltipProviderContext,
   injectTooltipRootContext,
-  useForwardProps
+  useForwardProps,
 } from 'reka-ui'
 import { inject, onBeforeUnmount, ref, watch } from 'vue'
 
@@ -31,7 +31,7 @@ const { start: startLongPress, stop: stopLongPress } = useTimeoutFn(
     rootContext.onOpen()
   },
   appTooltipProviderDefaults.delayDuration,
-  { immediate: false }
+  { immediate: false },
 )
 
 watch(rootContext.disabled, (disabled) => {
@@ -43,7 +43,7 @@ watch(
   (open) => {
     if (open && interactionBlocked) rootContext.onClose()
   },
-  { flush: 'sync' }
+  { flush: 'sync' },
 )
 
 useEventListener(
@@ -56,7 +56,7 @@ useEventListener(
     }
     if (event.type === 'wheel' || touchOrigin) cancelInteraction()
   },
-  { capture: true, passive: true }
+  { capture: true, passive: true },
 )
 
 useEventListener(
@@ -68,7 +68,7 @@ useEventListener(
     event.stopPropagation()
     rootContext.onClose()
   },
-  { capture: true }
+  { capture: true },
 )
 
 onBeforeUnmount(() => {
