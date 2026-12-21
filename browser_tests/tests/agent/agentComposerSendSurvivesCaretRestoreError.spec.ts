@@ -28,6 +28,9 @@ test.describe(
       await agentPanel.composer.fill(PROMPT)
 
       await test.step('the browser rejects the next caret restore', async () => {
+        // Move focus off the editor first, so the cleared selection below
+        // does not reach the editor's own selection handling.
+        await agentPanel.sendButton.focus()
         await page.evaluate(() => {
           const original = Selection.prototype.collapse
           const probe = window as Window & { caretRejections?: number }
