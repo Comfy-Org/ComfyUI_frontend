@@ -1080,6 +1080,11 @@ describe('AddCreditsDialogContent on local web with local_billing_web on', () =>
 
 describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () => {
   const TOPUP_PAGE = 'https://billing.comfy.org/v1/top-up?amount_cents=5000'
+  const HOSTED_QUOTE = {
+    credits: 10_550,
+    paymentConfigured: true,
+    hostedCheckoutRequired: true,
+  }
 
   beforeEach(() => {
     stubFirebaseAuthHarness()
@@ -1142,48 +1147,23 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
   })
 
   it.for([
-    {
-      name: 'unified billing on',
-      unified: true,
-      enrolls: false,
-      destination: TOPUP_PAGE,
-    },
-    {
-      name: 'unified billing off',
-      unified: false,
-      enrolls: false,
-      destination: CHECKOUT_URL,
-    },
-    {
-      name: 'unified billing off with auto top-up checked',
-      unified: false,
-      enrolls: true,
-      destination: TOPUP_PAGE,
-    },
+    { rail: 'on', unified: true, destination: TOPUP_PAGE },
+    { rail: 'off', unified: false, destination: CHECKOUT_URL },
   ])(
-    'waits for the first quote to route and report checkout with $name',
-    async ({ unified, enrolls, destination }) => {
+    'waits for the first quote to route and report checkout with unified billing $rail',
+    async ({ unified, destination }) => {
       vi.mocked(useFeatureFlags().flags).unifiedBillingSettingsEnabled = unified
       vi.mocked(useTelemetry()!.trackBillingEvent).mockClear()
       const quote =
         deferred<Awaited<ReturnType<TopupOperation['quoteTopup']>>>()
       hoisted.quoteTopup.mockReturnValue(quote.promise)
-      const { user } = renderDialog({ atCheckout: enrolls })
-      await Promise.all(
-        screen
-          .queryAllByRole('checkbox', { name: /Turn on auto top-up/ })
-          .map((choice) => user.click(choice)),
-      )
+      const { user } = renderDialog({ atCheckout: false })
 
       await user.click(continueButton())
       expect(continueButton()).toBeDisabled()
       expect(useTelemetry()!.trackBillingEvent).not.toHaveBeenCalled()
 
-      quote.resolve({
-        credits: 10_550,
-        paymentConfigured: true,
-        hostedCheckoutRequired: true,
-      })
+      quote.resolve(HOSTED_QUOTE)
       await waitFor(() => expect(continueButton()).toBeEnabled())
       await user.click(continueButton())
 
@@ -1200,6 +1180,37 @@ describe('AddCreditsDialogContent on Cloud with unified_billing_settings', () =>
       )
     },
   )
+
+  it('keeps the auto top-up choice made while the first quote was loading', async () => {
+    const quote = deferred<Awaited<ReturnType<TopupOperation['quoteTopup']>>>()
+    hoisted.quoteTopup.mockReturnValue(quote.promise)
+    const { user } = renderDialog({ atCheckout: true })
+    await user.click(
+      await screen.findByRole('checkbox', { name: /Turn on auto top-up/ }),
+    )
+    await user.click(continueButton())
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+
+    quote.resolve(HOSTED_QUOTE)
+    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await user.click(continueButton())
+
+    await waitFor(() =>
+      expect(hoisted.cloudTabNavigate).toHaveBeenCalledExactlyOnceWith(
+        TOPUP_PAGE,
+      ),
+    )
+    expect(hoisted.openTopupPurchase).toHaveBeenCalledExactlyOnceWith(
+      5000,
+      expect.any(AbortSignal),
+      {
+        threshold_credits: 1000,
+        target_credits: 11_550,
+        monthly_budget_cents: null,
+      },
+    )
+    expect(hoisted.createHostedCheckout).not.toHaveBeenCalled()
+  })
 
   it.for(['desktop', 'flag off', 'blocked popup', 'no payment configuration'])(
     'keeps taxed enrollment on the same purchase with %s',

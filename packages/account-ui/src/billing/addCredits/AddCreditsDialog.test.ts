@@ -181,7 +181,7 @@ describe('AddCreditsDialog amount step', () => {
       expect(
         await within(summary()).findByText(`${row.summary}, paid at checkout`),
       ).toBeVisible()
-      expect(continueButton()).toBeEnabled()
+      await waitFor(() => expect(continueButton()).toBeEnabled())
     },
   )
 
@@ -196,7 +196,7 @@ describe('AddCreditsDialog amount step', () => {
     expect(
       await within(summary()).findByText('$50.00, paid at checkout'),
     ).toBeVisible()
-    expect(continueButton()).toBeEnabled()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
   it.for([
@@ -240,7 +240,7 @@ describe('AddCreditsDialog amount step', () => {
     expect(
       await within(summary()).findByText(`${row.summary}, paid at checkout`),
     ).toBeVisible()
-    expect(continueButton()).toBeEnabled()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 
   it('opens on $50 with its quoted credits', async () => {
@@ -521,12 +521,12 @@ describe('AddCreditsDialog amount step', () => {
     expect(await within(summary()).findByText('— credits')).toBeVisible()
   })
 
-  it('an earlier payment still processing keeps Continue enabled', () => {
+  it('an earlier payment still processing keeps Continue enabled', async () => {
     renderDialog({ pendingTopup: { kind: 'processing', amountCents: 2500 } })
 
     expect(notice()).toHaveTextContent('A $25 payment is still processing')
     expect(notice()).toHaveTextContent('No need to pay again.')
-    expect(continueButton()).toBeEnabled()
+    await waitFor(() => expect(continueButton()).toBeEnabled())
   })
 })
 
