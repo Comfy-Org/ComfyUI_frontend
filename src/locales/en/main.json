@@ -4242,7 +4242,7 @@
         "needsChanges": "{reason}",
         "needsChangesResubmit": "{reason} Upload a new version to keep going.",
         "declined": "We couldn’t accept this certificate, so tax still applies. Contact support if you have questions.",
-        "approved": "No tax on covered purchases from {from} to {to}.",
+        "approved": "Certificate valid from {from} to {to}.",
         "expired": "This certificate expired on {date}, so tax applies again.",
         "expiredRenew": "This certificate expired on {date}, so tax applies again. Upload a new certificate to renew it.",
         "received": "We received your certificate. We’ll review it and update its status here.",
