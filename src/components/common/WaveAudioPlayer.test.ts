@@ -18,7 +18,7 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: {} },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const globalConfig = { plugins: [i18n] }
@@ -32,7 +32,7 @@ async function settle() {
 function renderPlayer(variant: 'compact' | 'expanded' = 'compact') {
   const utils = render(WaveAudioPlayer, {
     props: { src: SRC, variant },
-    global: globalConfig
+    global: globalConfig,
   })
   // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the media element is hidden and exposes no role
   const audio = utils.container.querySelector('audio')
@@ -44,7 +44,7 @@ async function stubPlayback(audio: HTMLAudioElement) {
   await settle()
   Object.defineProperty(audio, 'duration', {
     value: DURATION_SECONDS,
-    configurable: true
+    configurable: true,
   })
   let paused = true
   Object.defineProperty(audio, 'paused', { get: () => paused })
@@ -67,7 +67,7 @@ async function clickSeekSurfaceMidpoint(testId: string) {
   await user.pointer({
     keys: '[MouseLeft]',
     target: surface,
-    coords: { clientX: SEEK_WIDTH_PX / 2, clientY: 16 }
+    coords: { clientX: SEEK_WIDTH_PX / 2, clientY: 16 },
   })
 }
 
@@ -154,7 +154,7 @@ describe('WaveAudioPlayer', () => {
     expect(screen.getByRole('button', { name: 'g.volume' })).toBeDisabled()
     expect(
       // oxlint-disable-next-line testing-library/no-container, testing-library/no-node-access -- Reka exposes disabled state as a data attribute on the root
-      container.querySelector('[data-slot="slider"]')
+      container.querySelector('[data-slot="slider"]'),
     ).toHaveAttribute('data-disabled')
 
     await clickSeekSurfaceMidpoint('wave-audio-progress')

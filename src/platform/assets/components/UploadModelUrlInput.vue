@@ -111,7 +111,7 @@ const emit = defineEmits<{
 
 const url = computed({
   get: () => modelValue,
-  set: (value: string) => emit('update:modelValue', value)
+  set: (value: string) => emit('update:modelValue', value),
 })
 
 const civitaiIcon = '/assets/images/civitai.svg'

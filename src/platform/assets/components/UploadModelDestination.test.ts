@@ -9,7 +9,7 @@ import { modelFileUploadApi } from '@/platform/assets/services/modelFileUploadAp
 import { deploymentModelUploadApi } from '@/platform/workspace/api/deploymentModelUploadApi'
 import type {
   DeploymentModelOutcome,
-  DeploymentModelUploadResult
+  DeploymentModelUploadResult,
 } from '@/platform/workspace/api/deploymentModelUploadApi'
 import { usePlatformFrameStore } from '@/platform/workspace/platformFrame/platformFrameStore'
 import { useDeploymentPickStore } from '@/platform/workspace/stores/deploymentPickStore'
@@ -28,18 +28,18 @@ const i18n = createI18n({
   locale: 'en',
   messages: { en: enMessages },
   missingWarn: false,
-  fallbackWarn: false
+  fallbackWarn: false,
 })
 
 const copy = enMessages.assetBrowser.fileUpload
 const lora = new File(['0123456789'], 'my_style_v2.safetensors')
 
 function renderDialog(
-  props: InstanceType<typeof UploadModelDialog>['$props'] = {}
+  props: InstanceType<typeof UploadModelDialog>['$props'] = {},
 ) {
   return render(UploadModelDialog, {
     props,
-    global: { plugins: [i18n], stubs: { VideoHelpDialog: true } }
+    global: { plugins: [i18n], stubs: { VideoHelpDialog: true } },
   })
 }
 
@@ -50,15 +50,15 @@ function pickDeployment() {
       release_id: 'release-1',
       status: 'ready',
       can_start: false,
-      created_at: '2026-10-01T00:00:00Z'
-    }
+      created_at: '2026-10-01T00:00:00Z',
+    },
   })
   Object.assign(useTeamWorkspaceStore(), { workspaceId: 'ws-1' })
 }
 
 function linkInput() {
   return screen.queryByPlaceholderText(
-    enMessages.assetBrowser.genericLinkPlaceholder
+    enMessages.assetBrowser.genericLinkPlaceholder,
   )
 }
 
@@ -68,7 +68,7 @@ describe('UploadModelDialog destination', () => {
     flags.modelUploadFolders = ['checkpoints', 'loras']
     vi.mocked(api.getModelFolders).mockResolvedValue([
       { name: 'loras', folders: [] },
-      { name: 'checkpoints', folders: [] }
+      { name: 'checkpoints', folders: [] },
     ])
   })
 
@@ -87,7 +87,7 @@ describe('UploadModelDialog destination', () => {
 
     expect(screen.getByRole('radio', { name: copy.toLibrary })).toBeChecked()
     expect(
-      screen.getByRole('radio', { name: copy.toDeployment })
+      screen.getByRole('radio', { name: copy.toDeployment }),
     ).not.toBeChecked()
     expect(linkInput()).toBeInTheDocument()
   })
@@ -103,7 +103,7 @@ describe('UploadModelDialog destination', () => {
     expect(screen.getByText(copy.dropAlone)).toBeInTheDocument()
     expect(screen.getByText(copy.choose)).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: enMessages.g.continue })
+      screen.queryByRole('button', { name: enMessages.g.continue }),
     ).not.toBeInTheDocument()
   })
 
@@ -117,16 +117,16 @@ describe('UploadModelDialog destination', () => {
         () =>
           new Promise((resolve) => {
             finish = resolve
-          })
+          }),
       )
     let settle!: (outcome: DeploymentModelOutcome) => void
     vi.spyOn(
       deploymentModelUploadApi,
-      'waitForDeploymentModel'
+      'waitForDeploymentModel',
     ).mockReturnValue(
       new Promise((resolve) => {
         settle = resolve
-      })
+      }),
     )
     const user = userEvent.setup()
     renderDialog({ initialDestination: 'deployment' })
@@ -142,7 +142,7 @@ describe('UploadModelDialog destination', () => {
     finish({ ok: true, modelId: 'model-1' })
     expect(await screen.findByText(copy.addingToDeployment)).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: enMessages.g.close })
+      screen.getByRole('button', { name: enMessages.g.close }),
     ).toBeInTheDocument()
 
     settle('ready')
@@ -164,7 +164,7 @@ describe('UploadModelDialog destination', () => {
 
     expect(screen.getByRole('radio', { name: copy.toDeployment })).toBeChecked()
     expect(
-      screen.getByRole('button', { name: copy.addToBuild })
+      screen.getByRole('button', { name: copy.addToBuild }),
     ).toBeInTheDocument()
     expect(linkInput()).not.toBeInTheDocument()
 
@@ -176,13 +176,13 @@ describe('UploadModelDialog destination', () => {
     expect(send).toHaveBeenCalledWith(
       lora,
       { workspaceId: 'ws-1', deploymentId: 'dep-1' },
-      expect.objectContaining({ type: 'loras' })
+      expect.objectContaining({ type: 'loras' }),
     )
   })
 
   it.for([
     { answer: 'fails', first: () => Promise.reject(new Error('offline')) },
-    { answer: 'lists none', first: () => Promise.resolve([]) }
+    { answer: 'lists none', first: () => Promise.resolve([]) },
   ])(
     "says the model types didn't load when the request $answer, and loads them again on Try again",
     async ({ first }) => {
@@ -200,14 +200,14 @@ describe('UploadModelDialog destination', () => {
 
       await vi.waitFor(() => expect(uploadButton).toBeEnabled())
       expect(screen.queryByText(copy.typesNotLoaded)).not.toBeInTheDocument()
-    }
+    },
   )
 
   it('names this deployment on the button again once it is chosen back after the library fallback', async () => {
     pickDeployment()
     vi.spyOn(
       deploymentModelUploadApi,
-      'uploadModelToDeployment'
+      'uploadModelToDeployment',
     ).mockResolvedValue({ ok: false, reason: 'notOn' })
     const user = userEvent.setup()
     renderDialog({ initialDestination: 'deployment' })
@@ -217,17 +217,17 @@ describe('UploadModelDialog destination', () => {
     await vi.waitFor(() => expect(uploadButton).toBeEnabled())
     await user.click(uploadButton)
     expect(
-      await screen.findByRole('button', { name: copy.uploadToLibrary })
+      await screen.findByRole('button', { name: copy.uploadToLibrary }),
     ).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: copy.toLibrary })).toBeChecked()
 
     await user.click(screen.getByRole('radio', { name: copy.toDeployment }))
 
     expect(
-      screen.getByRole('button', { name: copy.tryAgain })
+      screen.getByRole('button', { name: copy.tryAgain }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('button', { name: copy.uploadToLibrary })
+      screen.queryByRole('button', { name: copy.uploadToLibrary }),
     ).not.toBeInTheDocument()
   })
 
@@ -235,7 +235,7 @@ describe('UploadModelDialog destination', () => {
     renderDialog()
 
     expect(
-      screen.queryByRole('button', { name: copy.addToBuild })
+      screen.queryByRole('button', { name: copy.addToBuild }),
     ).not.toBeInTheDocument()
   })
 
@@ -252,7 +252,7 @@ describe('UploadModelDialog destination', () => {
 
     expect(open).toHaveBeenCalledWith(
       { step: 'models', deploymentId: 'dep-1' },
-      'model_library'
+      'model_library',
     )
     expect(close).toHaveBeenCalledWith({ key: 'upload-model' })
   })

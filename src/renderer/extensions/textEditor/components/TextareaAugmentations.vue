@@ -54,7 +54,7 @@ const {
   enabled,
   target,
   value,
-  teleported = false
+  teleported = false,
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
@@ -74,7 +74,7 @@ function requireText(result: unknown) {
     ? { ok: true as const, value: result }
     : {
         ok: false as const,
-        cause: new TypeError('Widget augmentation must return a string')
+        cause: new TypeError('Widget augmentation must return a string'),
       }
 }
 
@@ -84,14 +84,14 @@ const hints = computed(() =>
     if (augmentation.kind !== 'hint') return []
     const text = evaluate(item, () => requireText(augmentation.text(value)))
     return text ? [{ key: item.key, text }] : []
-  })
+  }),
 )
 const actions = computed(() =>
   contributions.value.flatMap((item) =>
     item.augmentation.kind === 'text-action'
       ? [{ ...item, augmentation: item.augmentation }]
-      : []
-  )
+      : [],
+  ),
 )
 
 function apply(action: (typeof actions.value)[number]) {
@@ -100,29 +100,29 @@ function apply(action: (typeof actions.value)[number]) {
   if (!previous || !widgetTarget) return
   const text = evaluate(action, () =>
     requireText(
-      action.augmentation.transform(previous.value, { widget: widgetTarget })
-    )
+      action.augmentation.transform(previous.value, { widget: widgetTarget }),
+    ),
   )
   if (text === undefined || text === previous.value) return
   const result = edit.replace(
     previous,
     { from: 0, to: previous.value.length },
-    text
+    text,
   )
   if (!result.ok)
     toast.warning(
       t(
         result.reason === 'maxlength'
           ? 'textEditor.actionTooLong'
-          : 'textEditor.actionUnavailable'
-      )
+          : 'textEditor.actionUnavailable',
+      ),
     )
 }
 
 function suggest(
   text: string,
   caret: number,
-  trigger: CompletionTrigger
+  trigger: CompletionTrigger,
 ): TextareaCompletion[] {
   const widgetTarget = widget.value
   if (!widgetTarget) return []
@@ -132,7 +132,7 @@ function suggest(
     if (trigger === 'click' && !augmentation.openOnClick) return []
     return (
       evaluate(item, () =>
-        textCompletions(augmentation, { text, caret, widget: widgetTarget })
+        textCompletions(augmentation, { text, caret, widget: widgetTarget }),
       ) ?? []
     )
   })

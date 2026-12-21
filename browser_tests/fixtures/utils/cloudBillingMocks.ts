@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import type {
   BillingBalanceResponse,
   BillingCapabilitiesResponse,
-  BillingStatusResponse
+  BillingStatusResponse,
 } from '@comfyorg/ingest-types'
 
 import { createBillingCapabilities } from '@e2e/fixtures/data/billingCapabilities'
@@ -30,7 +30,7 @@ export const DEFAULT_BILLING_STATUS: BillingStatusResponse = {
   ended_at: null,
   team_credit_stop: null,
   scheduled_change: null,
-  next_charge: null
+  next_charge: null,
 }
 
 /**
@@ -44,11 +44,11 @@ export async function mockBilling(
     billingBalance = { amount_micros: 0, currency: 'usd' },
     billingStatus = DEFAULT_BILLING_STATUS,
     billingCapabilities = createBillingCapabilities(workspaceId),
-    billingCapabilitiesStatus
-  }: MockBillingOptions = {}
+    billingCapabilitiesStatus,
+  }: MockBillingOptions = {},
 ) {
   await page.route('**/api/billing/status', (r) =>
-    r.fulfill(jsonRoute(billingStatus))
+    r.fulfill(jsonRoute(billingStatus)),
   )
   await page.route('**/api/billing/capabilities', async (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
@@ -59,9 +59,9 @@ export async function mockBilling(
     await r.fulfill(jsonRoute(await billingCapabilities))
   })
   await page.route('**/api/billing/balance', (r) =>
-    r.fulfill(jsonRoute(billingBalance))
+    r.fulfill(jsonRoute(billingBalance)),
   )
   await page.route('**/api/billing/plans', (r) =>
-    r.fulfill(jsonRoute({ plans: [] }))
+    r.fulfill(jsonRoute({ plans: [] })),
   )
 }

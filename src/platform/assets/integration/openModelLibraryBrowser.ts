@@ -23,17 +23,17 @@ export async function openModelLibraryBrowser(): Promise<void> {
         errorType: 'model_node_creation_failure',
         tags: { code: error.code },
         context: { assetId: error.assetId, details: error.details },
-        ...(noProvider && { level: 'warning', sentryMode: 'never' })
+        ...(noProvider && { level: 'warning', sentryMode: 'never' }),
       })
       if (noProvider) {
         toast.warning(t('assetBrowser.errorModelTypeNotSupported'), {
-          description: t('assetBrowser.modelTypeNotAddable')
+          description: t('assetBrowser.modelTypeNotAddable'),
         })
         return
       }
       toast.error(t('g.error'), {
-        description: t('assetBrowser.failedToCreateNode')
+        description: t('assetBrowser.failedToCreateNode'),
       })
-    }
+    },
   })
 }

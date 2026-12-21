@@ -1,6 +1,6 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import { readFileAsArrayBuffer } from '@/utils/fileUtil'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
@@ -33,8 +33,8 @@ export async function getMp3Metadata(file: File) {
       ...new Uint8Array(
         arrayBuffer,
         header.length,
-        Math.min(4096, arrayBuffer.byteLength - header.length)
-      )
+        Math.min(4096, arrayBuffer.byteLength - header.length),
+      ),
     )
     header += page
     if (page.match('\u00ff\u00fb')) break

@@ -5,14 +5,14 @@ import {
   MALFORMED_API_KEY,
   REVOKED_REPLACEMENT_API_KEY,
   VALID_REPLACEMENT_API_KEY,
-  agentApiKeyAuthTest as test
+  agentApiKeyAuthTest as test,
 } from '@e2e/tests/agent/agentApiKeyAuthGateFixture'
 
 test.describe('Agent API-key auth gate', () => {
   test('waits for a pending replacement before sending with its validated credential', async ({
     agentPanel,
     apiKeyGate,
-    comfyPage
+    comfyPage,
   }) => {
     await apiKeyGate.waitUntilReady()
     await agentPanel.open()
@@ -25,7 +25,7 @@ test.describe('Agent API-key auth gate', () => {
     await expect(agentPanel.sendingSpinner).toHaveCount(0)
     await expect(agentPanel.pendingSendError).toHaveCount(0)
     await expect(
-      comfyPage.page.getByRole('button', { name: 'Current user' })
+      comfyPage.page.getByRole('button', { name: 'Current user' }),
     ).toBeVisible()
     await agentPanel.sendMessage('Build after validation')
     await expect(agentPanel.stopButton).toBeVisible()
@@ -34,13 +34,13 @@ test.describe('Agent API-key auth gate', () => {
   test('prompts after a revoked replacement and rejects a malformed key', async ({
     agentPanel,
     apiKeyGate,
-    comfyPage
+    comfyPage,
   }) => {
     await apiKeyGate.waitUntilReady()
     await agentPanel.open()
     await apiKeyGate.holdReplacement(
       comfyPage.page,
-      REVOKED_REPLACEMENT_API_KEY
+      REVOKED_REPLACEMENT_API_KEY,
     )
     await agentPanel.sendMessage('Build a product photo workflow')
     await expect(agentPanel.sendingSpinner).toBeVisible()
@@ -57,7 +57,7 @@ test.describe('Agent API-key auth gate', () => {
 
     await expect(signInDialog.apiKeyInput).toHaveAttribute(
       'aria-invalid',
-      'true'
+      'true',
     )
     await expect(signInDialog.root).toBeVisible()
   })

@@ -42,7 +42,7 @@ export type PathCompletion = {
       signal: AbortSignal
       showAllFiles: boolean
       widget: AugmentedWidget
-    }
+    },
   ) => Promise<PathSuggestions>
   parent: (value: string) => string
 }
@@ -71,7 +71,7 @@ export type WidgetAugmentation = {
        */
       suggest: (
         query: string,
-        options: { widget: AugmentedWidget; textAfter: string }
+        options: { widget: AugmentedWidget; textAfter: string },
       ) => readonly (string | TextSuggestion)[]
     }
   | {
@@ -87,7 +87,7 @@ export type WidgetAugmentation = {
 )
 
 function isWidgetAugmentationTarget(
-  target: unknown
+  target: unknown,
 ): target is WidgetAugmentationTarget {
   return (
     typeof target === 'object' &&
@@ -100,7 +100,7 @@ function isWidgetAugmentationTarget(
 }
 
 function isWidgetAugmentationSelector(
-  target: unknown
+  target: unknown,
 ): target is WidgetAugmentationSelector {
   return typeof target === 'function' || isWidgetAugmentationTarget(target)
 }
@@ -126,7 +126,7 @@ function isTextCompletion(value: object): boolean {
     suggest,
     delimiters,
     minQueryLength,
-    openOnClick
+    openOnClick,
   }: {
     suggest?: unknown
     delimiters?: unknown
@@ -142,7 +142,7 @@ function isTextCompletion(value: object): boolean {
 }
 
 export function isWidgetAugmentation(
-  value: unknown
+  value: unknown,
 ): value is WidgetAugmentation {
   if (
     typeof value !== 'object' ||

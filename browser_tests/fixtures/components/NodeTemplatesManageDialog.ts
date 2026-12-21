@@ -21,7 +21,7 @@ export class NodeTemplatesManageDialog extends BaseDialog {
   rowByName(name: string): Locator {
     const escaped = name.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
     return this.rows.filter({
-      has: this.page.locator(`input[data-name="${escaped}"]`)
+      has: this.page.locator(`input[data-name="${escaped}"]`),
     })
   }
 }

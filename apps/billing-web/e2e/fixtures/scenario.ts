@@ -6,7 +6,7 @@ import type {
   BillingStatusResponse,
   PreviewSubscribeResponse,
   SavedPaymentMethod,
-  TopupQuoteResponse
+  TopupQuoteResponse,
 } from '@comfyorg/ingest-types'
 
 import { E2E_USER } from './env'
@@ -36,7 +36,7 @@ export function inAnHour(): string {
 }
 
 export function capabilitiesWith(
-  overrides: Partial<BillingCapabilitiesResponse['capabilities']>
+  overrides: Partial<BillingCapabilitiesResponse['capabilities']>,
 ): BillingCapabilitiesResponse {
   return {
     auto_top_up_enabled: false,
@@ -69,19 +69,19 @@ export function capabilitiesWith(
       can_subscribe_self_serve: true,
       can_top_up: true,
       can_upgrade: true,
-      ...overrides
+      ...overrides,
     },
     expires_at: inAnHour(),
     resolved_for: {
       user_id: E2E_USER.uid,
-      workspace_id: E2E_USER.workspaceId
+      workspace_id: E2E_USER.workspaceId,
     },
     revision: 1,
     rollout_defaults_applied: {
       can_downgrade_to_personal: false,
       can_subscribe_self_serve: false,
-      can_top_up: false
-    }
+      can_top_up: false,
+    },
   }
 }
 
@@ -91,7 +91,7 @@ export const PRO_MONTHLY_OP_PLAN = {
   duration: 'MONTHLY',
   tier: 'PRO',
   price_cents: 5000,
-  currency: 'usd'
+  currency: 'usd',
 } as const satisfies NonNullable<BillingOpStatusResponse['plan']>
 
 export function succeededOperation(id: string): BillingOpStatusResponse {
@@ -117,7 +117,7 @@ export function declinedOperation(id: string): BillingOpStatusResponse {
     decline_reason: 'card_declined',
     retryable: true,
     started_at: now,
-    completed_at: now
+    completed_at: now,
   }
 }
 
@@ -131,14 +131,14 @@ export function contactSupportOperation(id: string): BillingOpStatusResponse {
     recovery_action: 'contact_support',
     retryable: false,
     started_at: now,
-    completed_at: now
+    completed_at: now,
   }
 }
 
 /** A poll response asking the tab to drive an embedded 3DS challenge. */
 export function challengeRequiredOperation(
   id: string,
-  clientSecret: string
+  clientSecret: string,
 ): BillingOpStatusResponse {
   return {
     id,
@@ -146,7 +146,7 @@ export function challengeRequiredOperation(
     started_at: new Date().toISOString(),
     authentication_state: 'requires_action',
     cancelable: true,
-    payment_intent_client_secret: clientSecret
+    payment_intent_client_secret: clientSecret,
   }
 }
 
@@ -168,7 +168,7 @@ export function defaultScenario(): CloudScenario {
       renewal_date: inAnHour(),
       scheduled_change: null,
       next_charge: null,
-      team_credit_stop: null
+      team_credit_stop: null,
     },
     balance: { amount_micros: 12_500_000, currency: 'usd' },
     capabilities: capabilitiesWith({}),
@@ -188,8 +188,8 @@ export function defaultScenario(): CloudScenario {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 2800,
-            total_credits_cents: 6900
-          }
+            total_credits_cents: 6900,
+          },
         },
         {
           slug: 'pro_monthly',
@@ -203,10 +203,10 @@ export function defaultScenario(): CloudScenario {
           seat_summary: {
             seat_count: 1,
             total_cost_cents: 5000,
-            total_credits_cents: 10_000
-          }
-        }
-      ]
+            total_credits_cents: 10_000,
+          },
+        },
+      ],
     },
     paymentMethods: [
       {
@@ -214,8 +214,8 @@ export function defaultScenario(): CloudScenario {
         type: 'card',
         brand: 'visa',
         last4: '4242',
-        is_default: true
-      }
+        is_default: true,
+      },
     ],
     preview: {
       allowed: true,
@@ -242,16 +242,16 @@ export function defaultScenario(): CloudScenario {
         seat_summary: {
           seat_count: 1,
           total_cost_cents: 5000,
-          total_credits_cents: 10_000
-        }
-      }
+          total_credits_cents: 10_000,
+        },
+      },
     },
     topupQuote: {
       amount_cents: 2500,
       credits: 5275,
-      expires_at: '2027-09-30T12:00:00.000Z'
+      expires_at: '2027-09-30T12:00:00.000Z',
     },
-    operations: {}
+    operations: {},
   }
 }
 
@@ -267,8 +267,8 @@ const CREATOR_YEARLY = {
   seat_summary: {
     seat_count: 1,
     total_cost_cents: 26_880,
-    total_credits_cents: 82_800
-  }
+    total_credits_cents: 82_800,
+  },
 } as const
 
 /**
@@ -281,7 +281,7 @@ export function switchToYearly(scenario: CloudScenario): void {
   const monthly = scenario.plans.plans[0]
   scenario.plans = {
     ...scenario.plans,
-    plans: [...scenario.plans.plans, CREATOR_YEARLY]
+    plans: [...scenario.plans.plans, CREATOR_YEARLY],
   }
   scenario.preview = {
     ...scenario.preview,
@@ -305,7 +305,7 @@ export function switchToYearly(scenario: CloudScenario): void {
       price_cents: monthly.price_cents,
       credits_cents: monthly.credits_cents,
       seat_summary: monthly.seat_summary,
-      period_end: '2026-10-30T00:00:00.000Z'
+      period_end: '2026-10-30T00:00:00.000Z',
     },
     new_plan: {
       slug: CREATOR_YEARLY.slug,
@@ -316,7 +316,7 @@ export function switchToYearly(scenario: CloudScenario): void {
       monthly_price_cents: 2240,
       monthly_list_price_cents: 2800,
       credits_cents: CREATOR_YEARLY.credits_cents,
-      seat_summary: CREATOR_YEARLY.seat_summary
-    }
+      seat_summary: CREATOR_YEARLY.seat_summary,
+    },
   }
 }

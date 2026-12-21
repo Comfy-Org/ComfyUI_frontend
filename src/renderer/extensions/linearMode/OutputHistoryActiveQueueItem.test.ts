@@ -13,7 +13,7 @@ vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
 function renderComponent(queueCount: number) {
   return render(OutputHistoryActiveQueueItem, {
     props: { queueCount },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 

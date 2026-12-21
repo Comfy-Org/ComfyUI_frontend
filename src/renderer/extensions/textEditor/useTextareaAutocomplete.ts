@@ -25,7 +25,7 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
     'tab-size',
     'word-break',
     'overflow-wrap',
-    'scrollbar-gutter'
+    'scrollbar-gutter',
   ]) {
     mirror.style.setProperty(property, style.getPropertyValue(property))
   }
@@ -35,7 +35,7 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
     whiteSpace: 'pre-wrap',
     overflow: 'hidden',
     top: '0',
-    left: '0'
+    left: '0',
   })
   mirror.textContent = element.value.slice(0, element.selectionStart)
   const marker = document.createElement('span')
@@ -54,7 +54,7 @@ function caretRectangle(element: HTMLTextAreaElement): DOMRect {
       origin.left + (caret.left - element.scrollLeft) * scaleX,
       origin.top + (caret.top - element.scrollTop) * scaleY,
       0,
-      (caret.height || parseFloat(style.lineHeight)) * scaleY
+      (caret.height || parseFloat(style.lineHeight)) * scaleY,
     )
   } finally {
     mirror.remove()
@@ -67,7 +67,7 @@ export function useTextareaAutocomplete({
   element,
   floating,
   enabled,
-  suggest
+  suggest,
 }: {
   element: () => HTMLTextAreaElement | undefined
   floating: Readonly<Ref<HTMLElement | null>>
@@ -75,7 +75,7 @@ export function useTextareaAutocomplete({
   suggest: (
     text: string,
     caret: number,
-    trigger: CompletionTrigger
+    trigger: CompletionTrigger,
   ) => TextareaCompletion[]
 }) {
   const anchor = shallowRef<{ getBoundingClientRect: () => DOMRect }>()
@@ -92,7 +92,7 @@ export function useTextareaAutocomplete({
   const { floatingStyles, update } = useFloating(anchor, floating, {
     strategy: 'fixed',
     placement: 'bottom-start',
-    middleware: [offset(6), flip(), shift({ padding: 12 })]
+    middleware: [offset(6), flip(), shift({ padding: 12 })],
   })
 
   function close() {
@@ -131,7 +131,7 @@ export function useTextareaAutocomplete({
     edit.replace(
       { value: current.value, start: current.to, end: current.to },
       { from: match.from, to: current.to },
-      match.insert
+      match.insert,
     )
     close()
   }
@@ -161,7 +161,7 @@ export function useTextareaAutocomplete({
 
   useEventListener(element, 'input', () => sync())
   useEventListener(element, 'click', () =>
-    sync(query.value?.trigger ?? 'click')
+    sync(query.value?.trigger ?? 'click'),
   )
   useEventListener(element, 'select', () => {
     const input = element()
@@ -204,7 +204,7 @@ export function useTextareaAutocomplete({
         return
       navigate(event)
     },
-    { capture: true }
+    { capture: true },
   )
   watch(enabled, close)
 

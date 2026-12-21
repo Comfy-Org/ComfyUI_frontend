@@ -5,7 +5,7 @@ import { computed, reactive, readonly, watchEffect } from 'vue'
 import { normalizeHostedBillingDestination } from '@/platform/billing/billingWeb'
 import {
   opensLocalBillingHandoff,
-  showsCloudBillingNewUxOnLocal
+  showsCloudBillingNewUxOnLocal,
 } from '@/platform/billing/localBillingWebEnabled'
 import { isCloud, isNightly } from '@/platform/distribution/types'
 import { localOpenOnCloudRollout } from '@/platform/openOnCloud/localOpenOnCloudRollout'
@@ -28,7 +28,7 @@ function reportFeatureFlagEvaluation<T>(flagKey: string, value: T): T {
 function resolveFlag<T>(
   flagKey: string,
   remoteConfigValue: T | undefined,
-  defaultValue: T
+  defaultValue: T,
 ): T {
   const sessionOverride = getSessionOverride<T>(flagKey)
   if (sessionOverride !== undefined) return sessionOverride
@@ -40,7 +40,7 @@ function resolveFlag<T>(
 
 function resolveStrictBooleanFlag(
   flagKey: string,
-  remoteConfigValue: unknown
+  remoteConfigValue: unknown,
 ): boolean {
   try {
     return resolveFlag<unknown>(flagKey, remoteConfigValue, false) === true
@@ -61,7 +61,7 @@ function resolveAuthGatedFlag(
   store: RemoteConfigStore,
   flagKey: string,
   remoteConfigValue: boolean | undefined,
-  cachedValue: boolean | undefined
+  cachedValue: boolean | undefined,
 ): boolean {
   const sessionOverride = getSessionOverride<boolean>(flagKey)
   if (sessionOverride !== undefined) return sessionOverride
@@ -86,7 +86,7 @@ function resolveAuthGatedFlag(
 function resolveWhitelistFlag(
   store: RemoteConfigStore,
   flagKey: string,
-  remoteConfigValue: boolean | undefined
+  remoteConfigValue: boolean | undefined,
 ): boolean {
   const sessionOverride = getSessionOverride<boolean>(flagKey)
   if (sessionOverride !== undefined) return sessionOverride
@@ -116,8 +116,8 @@ export function useFeatureFlags() {
       resolveFlag(
         ServerFeatureFlag.HOSTED_BILLING_DESTINATION,
         remoteConfig().hosted_billing_destination,
-        'stripe'
-      )
+        'stripe',
+      ),
     )
 
   const flags = reactive({
@@ -126,7 +126,7 @@ export function useFeatureFlags() {
     },
     get maxUploadSize() {
       return api.getServerFeature<GetFeaturesResponse['max_upload_size']>(
-        ServerFeatureFlag.MAX_UPLOAD_SIZE
+        ServerFeatureFlag.MAX_UPLOAD_SIZE,
       )
     },
     get supportsManagerV4() {
@@ -136,68 +136,68 @@ export function useFeatureFlags() {
       return resolveFlag(
         ServerFeatureFlag.MODEL_UPLOAD_BUTTON_ENABLED,
         remoteConfig().model_upload_button_enabled,
-        false
+        false,
       )
     },
     get assetDeletionEnabled() {
       return resolveFlag(
         ServerFeatureFlag.ASSET_DELETION_ENABLED,
         undefined,
-        false
+        false,
       )
     },
     get privateModelsEnabled() {
       return resolveFlag(
         ServerFeatureFlag.PRIVATE_MODELS_ENABLED,
         remoteConfig().private_models_enabled,
-        false
+        false,
       )
     },
     get onboardingSurveyEnabled() {
       return resolveFlag(
         ServerFeatureFlag.ONBOARDING_SURVEY_ENABLED,
         remoteConfig().onboarding_survey_enabled,
-        false
+        false,
       )
     },
     get signedOutRerouteEnabled() {
       return resolveFlag(
         ServerFeatureFlag.SIGNED_OUT_REROUTE_ENABLED,
         remoteConfig().signed_out_reroute_enabled,
-        false
+        false,
       )
     },
     get partnerNodeGovernanceEnabled() {
       return resolveFlag(
         ServerFeatureFlag.PARTNER_NODE_GOVERNANCE_ENABLED,
         remoteConfig().partner_node_governance_enabled,
-        false
+        false,
       )
     },
     get partnerRunGateEnabled() {
       return resolveFlag(
         ServerFeatureFlag.PARTNER_RUN_GATE_ENABLED,
         remoteConfig().partner_run_gate_enabled,
-        true
+        true,
       )
     },
     get deploymentStartEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.DEPLOYMENT_START_ENABLED,
-        remoteConfig().deployment_start_enabled
+        remoteConfig().deployment_start_enabled,
       )
     },
     get partnerNodeTokenEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.PARTNER_NODE_TOKEN,
-        remoteConfig().partner_node_token
+        remoteConfig().partner_node_token,
       )
     },
     get userSecretsEnabled() {
       return resolveFlag(
         ServerFeatureFlag.USER_SECRETS_ENABLED,
         remoteConfig().user_secrets_enabled,
-        false
+        false,
       )
     },
     get nodeReplacementsEnabled() {
@@ -209,7 +209,7 @@ export function useFeatureFlags() {
         : (localOpenOnCloudRollout.value?.open_on_cloud_enabled ?? false)
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.OPEN_ON_CLOUD_ENABLED,
-        served
+        served,
       )
     },
     get openOnCloudModelUploadEnabled(): boolean {
@@ -226,7 +226,7 @@ export function useFeatureFlags() {
             ?.open_on_cloud_use_local_agent_enabled ?? false)
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.OPEN_ON_CLOUD_USE_LOCAL_AGENT_ENABLED,
-        served
+        served,
       )
     },
     get deployToCloud() {
@@ -236,35 +236,35 @@ export function useFeatureFlags() {
       return resolveFlag(
         ServerFeatureFlag.NODE_LIBRARY_ESSENTIALS_ENABLED,
         remoteConfig().node_library_essentials_enabled,
-        isNightly || import.meta.env.DEV
+        isNightly || import.meta.env.DEV,
       )
     },
     get comfyHubUploadEnabled() {
       return resolveFlag(
         ServerFeatureFlag.COMFYHUB_UPLOAD_ENABLED,
         remoteConfig().comfyhub_upload_enabled,
-        false
+        false,
       )
     },
     get comfyHubProfileGateEnabled() {
       return resolveFlag(
         ServerFeatureFlag.COMFYHUB_PROFILE_GATE_ENABLED,
         remoteConfig().comfyhub_profile_gate_enabled,
-        false
+        false,
       )
     },
     get deploymentCompatibilityMarksEnabled() {
       return resolveFlag(
         ServerFeatureFlag.DEPLOYMENT_COMPATIBILITY_MARKS_ENABLED,
         remoteConfig().deployment_compatibility_marks_enabled,
-        false
+        false,
       )
     },
     get runtimeLibraryModelsEnabled() {
       return resolveFlag(
         ServerFeatureFlag.RUNTIME_LIBRARY_MODELS_ENABLED,
         remoteConfig().runtime_library_models_enabled,
-        false
+        false,
       )
     },
     /** The model folders an uploaded model file may go into; empty when uploads are off. */
@@ -272,20 +272,20 @@ export function useFeatureFlags() {
       return resolveFlag<readonly string[]>(
         ServerFeatureFlag.MODEL_UPLOAD_FOLDERS,
         remoteConfig().model_upload_folders,
-        []
+        [],
       )
     },
     get lateCustomNodesEnabled() {
       return resolveFlag(
         ServerFeatureFlag.LATE_CUSTOM_NODES_ENABLED,
         remoteConfig().late_custom_nodes_enabled,
-        false
+        false,
       )
     },
     get customDeploymentsEditorEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.CUSTOM_DEPLOYMENTS_EDITOR_ENABLED,
-        remoteConfig().custom_deployments_editor_enabled
+        remoteConfig().custom_deployments_editor_enabled,
       )
     },
     get hostedBillingDestination() {
@@ -297,14 +297,14 @@ export function useFeatureFlags() {
     get showSignInButton(): boolean | undefined {
       return api.getServerFeature<boolean | undefined>(
         ServerFeatureFlag.SHOW_SIGNIN_BUTTON,
-        undefined
+        undefined,
       )
     },
     get webSessionLapseRecoveryEnabled() {
       return resolveFlag(
         ServerFeatureFlag.WEB_SESSION_LAPSE_RECOVERY_ENABLED,
         remoteConfig().web_session_lapse_recovery_enabled,
-        false
+        false,
       )
     },
     get ssoEnabled() {
@@ -312,7 +312,7 @@ export function useFeatureFlags() {
 
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.SSO_ENABLED,
-        remoteConfig().sso_enabled
+        remoteConfig().sso_enabled,
       )
     },
     /** Browser sign-in for a local ComfyUI that Desktop does not host. */
@@ -321,7 +321,7 @@ export function useFeatureFlags() {
 
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.LOCAL_WEB_SSO,
-        remoteConfig().local_web_sso
+        remoteConfig().local_web_sso,
       )
     },
     /** Comfy MCP connect surface; local installs only, off unless served true. */
@@ -330,7 +330,7 @@ export function useFeatureFlags() {
 
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.LOCAL_MCP_CONNECT,
-        remoteConfig().local_mcp_connect
+        remoteConfig().local_mcp_connect,
       )
     },
     get billingControlEnabled() {
@@ -338,19 +338,19 @@ export function useFeatureFlags() {
         remoteConfigStore(),
         ServerFeatureFlag.BILLING_CONTROL_ENABLED,
         remoteConfig().billing_control_enabled,
-        remoteConfigStore().cachedBillingControlEnabled
+        remoteConfigStore().cachedBillingControlEnabled,
       )
     },
     get memberCreditLimitsEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.MEMBER_CREDIT_LIMITS_ENABLED,
-        remoteConfig().member_credit_limits_enabled
+        remoteConfig().member_credit_limits_enabled,
       )
     },
     get workspaceBudgetsHardCapsEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.WORKSPACE_BUDGETS_HARD_CAPS_ENABLED,
-        remoteConfig().workspace_budgets_hard_caps_enabled
+        remoteConfig().workspace_budgets_hard_caps_enabled,
       )
     },
     get billingNewUxEnabled() {
@@ -358,13 +358,25 @@ export function useFeatureFlags() {
         ServerFeatureFlag.BILLING_NEW_UX_ENABLED,
         showsCloudBillingNewUxOnLocal()
           ? true
-          : remoteConfig().billing_new_ux_enabled
+          : remoteConfig().billing_new_ux_enabled,
       )
     },
     get billingAutoTopUpAtCheckoutEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED,
-        remoteConfig().billing_auto_top_up_at_checkout_enabled
+        remoteConfig().billing_auto_top_up_at_checkout_enabled,
+      )
+    },
+    get billingAddressCorrectionEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED,
+        remoteConfig().billing_address_correction_enabled,
+      )
+    },
+    get taxExemptionUploadEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.TAX_EXEMPTION_UPLOAD_ENABLED,
+        remoteConfig().tax_exemption_upload_enabled,
       )
     },
     /** Top-up, subscription and billing reads run on the billing SDK on Cloud. */
@@ -375,14 +387,20 @@ export function useFeatureFlags() {
       if (!isCloud) return opensLocalBillingHandoff()
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.UNIFIED_BILLING_SETTINGS,
-        remoteConfig().unified_billing_settings
+        remoteConfig().unified_billing_settings,
+      )
+    },
+    get autoTopUpTaxNoticeEnabled() {
+      return resolveStrictBooleanFlag(
+        ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED,
+        remoteConfig().auto_top_up_tax_notice_enabled,
       )
     },
     get oauthConsentSwitchAccountEnabled() {
       return resolveFlag(
         ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED,
         remoteConfig().oauth_consent_switch_account_enabled,
-        false
+        false,
       )
     },
     get v1PaymentRecovery() {
@@ -390,21 +408,21 @@ export function useFeatureFlags() {
         remoteConfigStore(),
         ServerFeatureFlag.V1_PAYMENT_RECOVERY,
         remoteConfig().v1_payment_recovery,
-        remoteConfigStore().cachedV1PaymentRecovery
+        remoteConfigStore().cachedV1PaymentRecovery,
       )
     },
     get signupTurnstileMode() {
       return resolveFlag(
         ServerFeatureFlag.SIGNUP_TURNSTILE,
         remoteConfig().signup_turnstile,
-        'off'
+        'off',
       )
     },
     get supportsModelTypeTags() {
       return resolveFlag(
         ServerFeatureFlag.SUPPORTS_MODEL_TYPE_TAGS,
         remoteConfig().supports_model_type_tags,
-        false
+        false,
       )
     },
     get assetsEnabled() {
@@ -414,13 +432,13 @@ export function useFeatureFlags() {
     get assetManagementEnabled(): boolean {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.ASSET_MANAGEMENT,
-        undefined
+        undefined,
       )
     },
     get assetFoldersEnabled(): boolean {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.ASSET_FOLDERS,
-        undefined
+        undefined,
       )
     },
     get assetSearchEnabled(): boolean {
@@ -429,16 +447,16 @@ export function useFeatureFlags() {
     get agentCrdtDebugEnabled() {
       return resolveStrictBooleanFlag(
         ServerFeatureFlag.AGENT_CRDT_DEBUG,
-        remoteConfig()['Comfy.Agent.CrdtDebug']
+        remoteConfig()['Comfy.Agent.CrdtDebug'],
       )
     },
     get agentInAppExperienceEnabled() {
       return resolveWhitelistFlag(
         remoteConfigStore(),
         ServerFeatureFlag.AGENT_IN_APP_EXPERIENCE,
-        remoteConfig()['agent-in-app-experience']
+        remoteConfig()['agent-in-app-experience'],
       )
-    }
+    },
   })
 
   const featureFlag = <T = unknown>(featurePath: string, defaultValue?: T) =>
@@ -446,7 +464,7 @@ export function useFeatureFlags() {
 
   return {
     flags: readonly(flags),
-    featureFlag
+    featureFlag,
   }
 }
 
@@ -497,8 +515,14 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.BILLING_NEW_UX_ENABLED]: flags.billingNewUxEnabled,
       [ServerFeatureFlag.BILLING_AUTO_TOP_UP_AT_CHECKOUT_ENABLED]:
         flags.billingAutoTopUpAtCheckoutEnabled,
+      [ServerFeatureFlag.BILLING_ADDRESS_CORRECTION_ENABLED]:
+        flags.billingAddressCorrectionEnabled,
+      [ServerFeatureFlag.TAX_EXEMPTION_UPLOAD_ENABLED]:
+        flags.taxExemptionUploadEnabled,
       [ServerFeatureFlag.UNIFIED_BILLING_SETTINGS]:
         flags.unifiedBillingSettingsEnabled,
+      [ServerFeatureFlag.AUTO_TOP_UP_TAX_NOTICE_ENABLED]:
+        flags.autoTopUpTaxNoticeEnabled,
       [ServerFeatureFlag.OAUTH_CONSENT_SWITCH_ACCOUNT_ENABLED]:
         flags.oauthConsentSwitchAccountEnabled,
       [ServerFeatureFlag.V1_PAYMENT_RECOVERY]: flags.v1PaymentRecovery,
@@ -510,7 +534,7 @@ export function startFeatureFlagTelemetry() {
       [ServerFeatureFlag.ASSET_MANAGEMENT]: flags.assetManagementEnabled,
       [ServerFeatureFlag.ASSET_FOLDERS]: flags.assetFoldersEnabled,
       [ServerFeatureFlag.ASSET_SEARCH]: flags.assetSearchEnabled,
-      assets: flags.assetsEnabled
+      assets: flags.assetsEnabled,
     }
 
     for (const [key, value] of Object.entries(evaluations))

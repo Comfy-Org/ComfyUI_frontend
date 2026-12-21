@@ -11,7 +11,7 @@ import type { DialogPanelProps } from './types'
 const {
   class: className,
   onClose,
-  closeLabel
+  closeLabel,
 } = defineProps<DialogPanelProps>()
 </script>
 

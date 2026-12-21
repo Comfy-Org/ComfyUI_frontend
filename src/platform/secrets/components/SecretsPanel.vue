@@ -89,7 +89,7 @@ const {
   existingProviders,
   fetchSecrets,
   fetchProviders,
-  deleteSecret
+  deleteSecret,
 } = useSecrets()
 
 const createDialogVisible = ref(false)
@@ -109,7 +109,7 @@ function confirmDelete(secret: SecretMetadata) {
   const dialog = showConfirmDialog({
     headerProps: { title: t('secrets.deleteConfirmTitle') },
     props: {
-      promptText: t('secrets.deleteConfirmMessage', { name: secret.name })
+      promptText: t('secrets.deleteConfirmMessage', { name: secret.name }),
     },
     footerProps: {
       cancelText: t('g.cancel'),
@@ -119,8 +119,8 @@ function confirmDelete(secret: SecretMetadata) {
       onConfirm: async () => {
         dialogStore.closeDialog(dialog)
         await deleteSecret(secret)
-      }
-    }
+      },
+    },
   })
 }
 

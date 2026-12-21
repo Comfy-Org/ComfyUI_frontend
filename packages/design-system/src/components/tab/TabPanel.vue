@@ -24,6 +24,6 @@ const context = inject(TAB_LIST_INJECTION_KEY, undefined)
 const isActive = computed(() =>
   modelValue !== undefined
     ? modelValue === value
-    : context?.modelValue.value === value
+    : context?.modelValue.value === value,
 )
 </script>

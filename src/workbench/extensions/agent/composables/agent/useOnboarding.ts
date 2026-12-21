@@ -5,7 +5,7 @@ import { useTelemetry } from '@comfyorg/telemetry'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import type {
   AgentOnboardingCard,
-  AgentOnboardingNotShownMetadata
+  AgentOnboardingNotShownMetadata,
 } from '@comfyorg/telemetry/types'
 
 import { AGENT_ONBOARDED_SCOPES_SETTING_ID } from '@/platform/settings/constants/agent'
@@ -26,7 +26,7 @@ const SHARED_ONBOARDING_KEY = 'Comfy.AgentPanel.onboarded'
 
 export function scopedOnboardingKey(
   userId: string | undefined,
-  workspaceId: string | null | undefined
+  workspaceId: string | null | undefined,
 ): string | null {
   if (!userId || !workspaceId) return null
   return `${SHARED_ONBOARDING_KEY}.${userId}.${workspaceId}`
@@ -57,13 +57,13 @@ export function reportMissingCoachTarget(target: string, step: number): void {
   reportedMissingTargets.add(key)
   useTelemetry()?.trackAgentOnboardingNotShown({
     reason: 'target_missing',
-    step
+    step,
   })
   reportError(new Error('Agent coach target never mounted'), {
     surface: 'agent',
     errorType: 'failure_locating_agent_coach_target',
     level: 'warning',
-    context: { target, step }
+    context: { target, step },
   })
 }
 
@@ -74,7 +74,7 @@ function scopeList(value: unknown): string[] {
 
 function onboardedScopes(): readonly string[] {
   return scopeList(
-    useSettingStore().settingValues[AGENT_ONBOARDED_SCOPES_SETTING_ID]
+    useSettingStore().settingValues[AGENT_ONBOARDED_SCOPES_SETTING_ID],
   )
 }
 
@@ -96,7 +96,7 @@ function reportWriteFailure(failure: unknown): void {
   reportError(failure, {
     surface: 'agent',
     errorType: 'failure_persisting_agent_onboarding_completion',
-    level: 'warning'
+    level: 'warning',
   })
 }
 
@@ -114,7 +114,7 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
     : scopes.filter((scope) => scope !== scopedKey)
   const outcome = await useSettingStore().setWithOutcome(
     AGENT_ONBOARDED_SCOPES_SETTING_ID,
-    next
+    next,
   )
   if (outcome.status === 'saved') {
     unsavedScopes.delete(scopedKey)
@@ -127,7 +127,7 @@ async function writeSeen(scopedKey: string, seen: boolean): Promise<void> {
   ) {
     unsavedScopes.set(scopedKey, seen)
     reportWriteFailure(
-      `Failed to store onboarded scopes (${outcome.statusCode})`
+      `Failed to store onboarded scopes (${outcome.statusCode})`,
     )
   }
 }
@@ -165,7 +165,7 @@ export function trackCoachDeferral(
   reason: Exclude<
     AgentOnboardingNotShownMetadata['reason'],
     'target_missing'
-  > | null
+  > | null,
 ): void {
   if (reason === null) {
     shownScopes.add(scope)
@@ -179,14 +179,14 @@ export function trackCoachDeferral(
 
 export function useOnboarding(
   steps: MaybeRefOrGetter<CoachStep[]>,
-  storageKey = SHARED_ONBOARDING_KEY
+  storageKey = SHARED_ONBOARDING_KEY,
 ) {
   const seenLocally = useSafeLocalStorage(storageKey, false)
   if (seenLocally.value) persistSeenToSettings(storageKey, true)
   else if (unsavedScopes.get(storageKey) === false)
     persistSeenToSettings(storageKey, false)
   const seen = computed(
-    () => seenLocally.value || settingsRecordSeen(storageKey)
+    () => seenLocally.value || settingsRecordSeen(storageKey),
   )
   const index = ref(0)
   const step = computed(() => toValue(steps)[index.value])

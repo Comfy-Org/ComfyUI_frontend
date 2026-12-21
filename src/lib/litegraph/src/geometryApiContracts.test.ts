@@ -4,7 +4,7 @@ import {
   LGraph,
   LGraphGroup,
   LGraphNode,
-  Reroute
+  Reroute,
 } from '@/lib/litegraph/src/litegraph'
 import { toRerouteId } from '@comfyorg/graph-model/rerouteId'
 
@@ -37,7 +37,7 @@ describe('geometry API contracts', () => {
     graph.add(target)
     const reroute = graph.createReroute(
       [10, 20],
-      source.connect(0, target, 0)!
+      source.connect(0, target, 0)!,
     )!
 
     expect(graph.reroutes.get(reroute.id)).toBe(reroute)

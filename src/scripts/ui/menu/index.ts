@@ -26,7 +26,7 @@ export class ComfyAppMenu {
     this.element = $el('div.flex.gap-2.mx-2', [
       this.actionsGroup.element,
       this.settingsGroup.element,
-      this.viewGroup.element
+      this.viewGroup.element,
     ])
   }
 }

@@ -10,13 +10,13 @@ import { useExtensionStore } from '@/platform/extensions/stores/extensionStore'
 import type {
   PathCompletion,
   PathSuggestions,
-  WidgetAugmentationTarget
+  WidgetAugmentationTarget,
 } from '@/platform/extensions/widgetAugmentation'
 import WidgetInputText from '@/renderer/extensions/vueNodes/widgets/components/WidgetInputText.vue'
 import { registerTestWidget } from '@/renderer/extensions/vueNodes/widgets/components/widgetTestUtils'
 
 vi.mock(import('@comfyorg/telemetry/reportError'), () => ({
-  reportError: vi.fn()
+  reportError: vi.fn(),
 }))
 
 const target = { nodeType: 'PathTest', widgetName: 'path' }
@@ -28,22 +28,22 @@ function renderPath(
   options = {},
   {
     selector = target,
-    widget = target
+    widget = target,
   }: {
     selector?: PathCompletion['target']
     widget?: WidgetAugmentationTarget
-  } = {}
+  } = {},
 ) {
   const provider: PathCompletion = {
     id: 'paths',
     kind: 'path-completion',
     target: selector,
     suggest,
-    parent: () => '/'
+    parent: () => '/',
   }
   useExtensionStore().registerExtension({
     name: 'test.paths',
-    widgetAugmentations: [provider]
+    widgetAugmentations: [provider],
   })
   return render(WidgetInputText, {
     global: { plugins: [i18n] },
@@ -51,11 +51,11 @@ function renderPath(
       widgetId: registerTestWidget({
         name: widget.widgetName,
         value: initialPath,
-        options
+        options,
       }),
       nodeType: widget.nodeType,
-      modelValue: '/media/'
-    }
+      modelValue: '/media/',
+    },
   })
 }
 
@@ -69,7 +69,7 @@ beforeEach(() => {
   }
   Object.defineProperty(document, 'execCommand', {
     configurable: true,
-    value: insert
+    value: insert,
   })
   onTestFinished(() => {
     Reflect.deleteProperty(document, 'execCommand')
@@ -88,16 +88,16 @@ it('keeps directory navigation and Tab in a draft, then commits a file once', as
               {
                 label: 'notes.txt',
                 value: '/media/clips/notes.txt',
-                kind: 'file'
-              }
+                kind: 'file',
+              },
             ]
           : [
               {
                 label: 'scene [1], take #2.mp4',
                 value: '/media/clips/scene [1], take #2.mp4',
-                kind: 'file'
-              }
-            ]
+                kind: 'file',
+              },
+            ],
   }))
   await user.click(screen.getByRole('button', { name: 'path' }))
   await user.click(await screen.findByRole('option', { name: 'clips/' }))
@@ -110,7 +110,7 @@ it('keeps directory navigation and Tab in a draft, then commits a file once', as
   await user.click(screen.getByRole('button', { name: 'Show all files' }))
   await user.click(await screen.findByRole('option', { name: 'notes.txt' }))
   expect(view.emitted('update:modelValue')).toEqual([
-    ['/media/clips/notes.txt']
+    ['/media/clips/notes.txt'],
   ])
 })
 
@@ -125,15 +125,17 @@ it('ignores a late provider response even when it ignores cancellation', async (
       ? old
       : {
           status: 'ready',
-          items: [{ label: 'current.mp4', value: '/current.mp4', kind: 'file' }]
-        }
+          items: [
+            { label: 'current.mp4', value: '/current.mp4', kind: 'file' },
+          ],
+        },
   )
   await user.click(screen.getByRole('button', { name: 'path' }))
   await user.type(screen.getByRole('combobox'), 'new')
   await screen.findByRole('option', { name: 'current.mp4' })
   resolveOld({
     status: 'ready',
-    items: [{ label: 'stale.mp4', value: '/stale.mp4', kind: 'file' }]
+    items: [{ label: 'stale.mp4', value: '/stale.mp4', kind: 'file' }],
   })
   await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1))
   expect(screen.getByRole('option', { name: 'current.mp4' })).toBeVisible()
@@ -143,7 +145,7 @@ it('allows retry and arbitrary free entry when lookup is unavailable', async () 
   const user = userEvent.setup()
   let unavailable = true
   const view = renderPath(async () =>
-    unavailable ? { status: 'unavailable' } : { status: 'ready', items: [] }
+    unavailable ? { status: 'unavailable' } : { status: 'ready', items: [] },
   )
   await user.click(screen.getByRole('button', { name: 'path' }))
   await screen.findByText(/Suggestions unavailable/)
@@ -155,7 +157,7 @@ it('allows retry and arbitrary free entry when lookup is unavailable', async () 
   await user.type(editor, 'https://example.org/new clip.mp4')
   await user.keyboard('{Enter}')
   expect(view.emitted('update:modelValue')).toEqual([
-    ['https://example.org/new clip.mp4']
+    ['https://example.org/new clip.mp4'],
   ])
 })
 
@@ -177,11 +179,11 @@ it('does not commit or navigate when native insertion refuses the edit', async (
   const user = userEvent.setup()
   Object.defineProperty(document, 'execCommand', {
     configurable: true,
-    value: () => false
+    value: () => false,
   })
   const view = renderPath(async () => ({
     status: 'ready',
-    items: [{ label: 'clip.mp4', value: '/clip.mp4', kind: 'file' }]
+    items: [{ label: 'clip.mp4', value: '/clip.mp4', kind: 'file' }],
   }))
   await user.click(screen.getByRole('button', { name: 'path' }))
   await user.click(await screen.findByRole('option', { name: 'clip.mp4' }))
@@ -200,18 +202,20 @@ it('falls back to manual editing when providers conflict', () => {
         kind: 'path-completion',
         target,
         suggest: async () => ({ status: 'ready', items: [] }),
-        parent: (value) => value
-      }
-    ]
+        parent: (value) => value,
+      },
+    ],
   })
   return waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'path' })).toHaveValue('/media/')
+    expect(screen.getByRole('textbox', { name: 'path' })).toHaveValue(
+      '/media/',
+    ),
   )
 })
 
 it.for([
   { name: 'read-only', options: { read_only: true } },
-  { name: 'disabled', options: { disabled: true } }
+  { name: 'disabled', options: { disabled: true } },
 ])('discards the draft when the field becomes $name', async ({ options }) => {
   const user = userEvent.setup()
   const view = renderPath(async () => ({ status: 'ready', items: [] }))
@@ -231,7 +235,7 @@ it('cancels a session when its provider is unregistered', async () => {
   await user.type(screen.getByRole('combobox'), 'draft')
   useExtensionStore().unregisterExtension('test.paths')
   await waitFor(() =>
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   )
   expect(screen.getByRole('textbox', { name: 'path' })).toHaveValue('/media/')
   expect(view.emitted('update:modelValue')).toBeUndefined()
@@ -242,15 +246,15 @@ it('keeps the draft intact when a suggested path exceeds maxlength', async () =>
   const view = renderPath(
     async () => ({
       status: 'ready',
-      items: [{ label: 'long.mp4', value: '/media/long.mp4', kind: 'file' }]
+      items: [{ label: 'long.mp4', value: '/media/long.mp4', kind: 'file' }],
     }),
-    { maxlength: 8 }
+    { maxlength: 8 },
   )
   await user.click(screen.getByRole('button', { name: 'path' }))
   await user.click(await screen.findByRole('option', { name: 'long.mp4' }))
   expect(screen.getByRole('combobox')).toHaveValue('/media/')
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'longer than this field allows'
+    'longer than this field allows',
   )
   expect(view.emitted('update:modelValue')).toBeUndefined()
 })
@@ -267,26 +271,26 @@ it.for([
   { nodeType: 'VHS_LoadVideoPath', widgetName: 'video', hosted: true },
   { nodeType: 'VHS_LoadImagesPath', widgetName: 'directory', hosted: true },
   { nodeType: 'VHS_LoadVideoPath', widgetName: 'format', hosted: false },
-  { nodeType: 'LoadVideo', widgetName: 'video', hosted: false }
+  { nodeType: 'LoadVideo', widgetName: 'video', hosted: false },
 ])(
   'hosts a predicate provider on $nodeType widget $widgetName: $hosted',
   ({ nodeType, widgetName, hosted }) => {
     renderPath(
       async () => ({ status: 'ready', items: [] }),
       {},
-      { selector: vhsPaths, widget: { nodeType, widgetName } }
+      { selector: vhsPaths, widget: { nodeType, widgetName } },
     )
     expect(screen.queryByRole('button', { name: widgetName }) !== null).toBe(
-      hosted
+      hosted,
     )
-  }
+  },
 )
 
 it('tells a shared provider which widget it is completing', async () => {
   const user = userEvent.setup()
   const suggest = vi.fn<PathCompletion['suggest']>(async () => ({
     status: 'ready',
-    items: []
+    items: [],
   }))
   const widget = { nodeType: 'VHS_LoadImagesPath', widgetName: 'directory' }
   renderPath(suggest, {}, { selector: vhsPaths, widget })
@@ -294,8 +298,8 @@ it('tells a shared provider which widget it is completing', async () => {
   await waitFor(() =>
     expect(suggest).toHaveBeenCalledWith(
       '/media/',
-      expect.objectContaining({ widget: { ...widget, nodeLocator: '1' } })
-    )
+      expect.objectContaining({ widget: { ...widget, nodeLocator: '1' } }),
+    ),
   )
 })
 
@@ -307,13 +311,13 @@ it('keeps manual entry and reports once when a predicate throws', async () => {
     {
       selector: () => {
         throw failure
-      }
-    }
+      },
+    },
   )
   expect(screen.getByRole('textbox', { name: 'path' })).toHaveValue('/media/')
   expect(reportError).toHaveBeenCalledExactlyOnceWith(failure, {
     errorType: 'error_evaluating_widget_augmentation',
     surface: 'platform',
-    context: { augmentation: 'paths' }
+    context: { augmentation: 'paths' },
   })
 })

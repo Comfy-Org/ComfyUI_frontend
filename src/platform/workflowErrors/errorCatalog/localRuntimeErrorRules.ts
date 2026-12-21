@@ -13,9 +13,9 @@ import {
   NETWORK_ERROR_CATALOG_ID,
   NODE_CODE_ERROR_CATALOG_ID,
   OUT_OF_MEMORY_CATALOG_ID,
-  RUN_CANCELLED_CATALOG_ID,
+  RUN_CANCELED_CATALOG_ID,
   RUN_STOPPED_BY_NODE_CATALOG_ID,
-  TENSOR_SHAPE_MISMATCH_CATALOG_ID
+  TENSOR_SHAPE_MISMATCH_CATALOG_ID,
 } from './catalogIds'
 
 // Rules for errors raised inside a local ComfyUI process (Desktop and
@@ -32,15 +32,15 @@ interface LocalRuntimeRule {
 const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
   {
     // Not failures: the user stopped the run, or a custom node ended it.
-    catalogId: RUN_CANCELLED_CATALOG_ID,
+    catalogId: RUN_CANCELED_CATALOG_ID,
     patterns: [
       /^task cancelled\b/i,
       /^upload cancelled\b/i,
       /\bselection was cancelled by user\b/i,
       /\bpicker cancelled\b/i,
       /\binterrupted by user\b/i,
-      /\bcancelled from live queue\b/i
-    ]
+      /\bcancelled from live queue\b/i,
+    ],
   },
   {
     catalogId: RUN_STOPPED_BY_NODE_CATALOG_ID,
@@ -49,14 +49,14 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\ball csv rows completed\b/i,
       /\bno more rows in the csv\b/i,
       /\bno more files to process\b/i,
-      /\bimages processed\. done!/i
-    ]
+      /\bimages processed\. done!/i,
+    ],
   },
   {
     // comfy-aimdo's compile step failing, not memory full: "reduce and run
     // again" would be the wrong advice.
     catalogId: MODEL_COMPILER_ERROR_CATALOG_ID,
-    patterns: [/\baimdo memory compile error\b/i]
+    patterns: [/\baimdo memory compile error\b/i],
   },
   {
     catalogId: OUT_OF_MEMORY_CATALOG_ID,
@@ -65,8 +65,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bHIP out of memory\b/i,
       /\bhipErrorOutOfMemory\b/i,
       /\bHIP kernel launch failed: out of memory\b/i,
-      /\ballocation on device \d+ would exceed allowed memory\b/i
-    ]
+      /\ballocation on device \d+ would exceed allowed memory\b/i,
+    ],
   },
   {
     // Corrupt or half-downloaded model files.
@@ -79,22 +79,22 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bis not a loadable checkpoint\b/i,
       /\binvalid load key\b/i,
       /\bhostbuf_file_reader_read failed\b/i,
-      /\bHostBuffer\.read_file_slice failed\b/i
-    ]
+      /\bHostBuffer\.read_file_slice failed\b/i,
+    ],
   },
   {
     catalogId: INVALID_VAE_INPUT_CATALOG_ID,
-    patterns: [/^ERROR: VAE is invalid: None\b/i]
+    patterns: [/^ERROR: VAE is invalid: None\b/i],
   },
   {
     // CLIP text encoders handed no CLIP model.
     catalogId: INVALID_CLIP_INPUT_CATALOG_ID,
-    patterns: [/^'NoneType' object has no attribute 'tokenize'/i]
+    patterns: [/^'NoneType' object has no attribute 'tokenize'/i],
   },
   {
     // Runtime loaders such as "IPAdapter model not found."
     catalogId: MISSING_MODEL_CATALOG_ID,
-    patterns: [/^[\w .-]{1,40} model not found\.?\s*$/i]
+    patterns: [/^[\w .-]{1,40} model not found\.?\s*$/i],
   },
   {
     catalogId: CONTENT_BLOCKED_CATALOG_ID,
@@ -104,8 +104,10 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bcontent-moderated\b/i,
       /\bblocked the request\. reason: safety\b/i,
       /\bfailed safety check\b/i,
-      /\bcontent safety filter\b/i
-    ]
+      /\bcontent safety filter\b/i,
+      /\brefused by the model's content policy\b/i,
+      /\boutput image may contain sensitive information\b/i,
+    ],
   },
   {
     catalogId: MODEL_INCOMPATIBLE_CATALOG_ID,
@@ -115,14 +117,16 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bunknown model architecture\b/i,
       /\bcannot copy out of meta tensor\b/i,
       /\barchitecture type in GGUF file\b/i,
-      /\bmixing scaled FP8 with GGUF\b/i
-    ]
+      /\bmixing scaled FP8 with GGUF\b/i,
+      /\bcontrolnet file is invalid\b/i,
+    ],
   },
   {
     // Usually models from different families mixed in one graph.
     catalogId: TENSOR_SHAPE_MISMATCH_CATALOG_ID,
     patterns: [
-      /\bmat1 and mat2 shapes cannot be multiplied\b/i,
+      /\bshapes cannot be multiplied\b/i,
+      /\bbut got input of size\b/i,
       /\bmust match the size of tensor\b/i,
       /\bis invalid for input of size\b/i,
       /\bexpanded size of the tensor\b/i,
@@ -130,8 +134,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bnot broadcastable\b/i,
       /\bexpected size for first two dimensions\b/i,
       /\bexpected .{1,80} to have \d+ channels\b/i,
-      /\bexpects conditioning with\b/i
-    ]
+      /\bexpects conditioning with\b/i,
+    ],
   },
   {
     // GPU and driver errors other than running out of memory.
@@ -144,26 +148,29 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bAcceleratorError\b/i,
       /\b(HIP|CU)BLAS_STATUS_/i,
       /\bno kernel image is available\b/i,
-      /\bto the MPS backend but it does not have support\b/i
-    ]
+      /\bto the MPS backend but it does not have support\b/i,
+    ],
   },
   {
     catalogId: DISK_ERROR_CATALOG_ID,
     patterns: [
       /\bno space left on device\b/i,
       /\[Errno 28\]/i,
-      /\bnot enough space on the disk\b/i
-    ]
+      /\bnot enough space on the disk\b/i,
+    ],
   },
   {
     catalogId: FILE_NOT_FOUND_CATALOG_ID,
     exceptionTypes: ['FileNotFoundError'],
-    patterns: [/\[Errno 2\] No such file or directory\b/i, /\[WinError [23]\]/i]
+    patterns: [
+      /\[Errno 2\] No such file or directory\b/i,
+      /\[WinError [23]\]/i,
+    ],
   },
   {
     catalogId: MISSING_PYTHON_PACKAGE_CATALOG_ID,
     exceptionTypes: ['ModuleNotFoundError'],
-    patterns: [/\bNo module named ['"]/i]
+    patterns: [/\bNo module named ['"]/i],
   },
   {
     catalogId: NETWORK_ERROR_CATALOG_ID,
@@ -172,7 +179,8 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       'requests.exceptions.SSLError',
       'requests.exceptions.ConnectTimeout',
       'requests.exceptions.ReadTimeout',
-      'urllib3.exceptions.MaxRetryError'
+      'urllib3.exceptions.MaxRetryError',
+      'comfy_api_nodes.util.common_exceptions.LocalNetworkError',
     ],
     patterns: [
       /\bconnection (refused|reset|aborted)\b/i,
@@ -180,8 +188,9 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       /\bread timed out\b/i,
       /\bcertificate verify failed\b/i,
       /\bgetaddrinfo failed\b/i,
-      /\btemporary failure in name resolution\b/i
-    ]
+      /\btemporary failure in name resolution\b/i,
+      /\bdue to local network issues\b/i,
+    ],
   },
   {
     // Last resort: a Python bug inside a node with no clear user fix. The
@@ -195,21 +204,21 @@ const LOCAL_RUNTIME_RULES: LocalRuntimeRule[] = [
       'NameError',
       'UnboundLocalError',
       'ZeroDivisionError',
-      'NotImplementedError'
+      'NotImplementedError',
     ],
     patterns: [
       /^'NoneType' object\b/i,
       /^object of type 'NoneType'/i,
       /^(list|tuple|string) index out of range\b/i,
       /^(too many|not enough) values to unpack\b/i,
-      /\bmissing \d+ required positional argument/i
-    ]
-  }
+      /\bmissing \d+ required positional argument/i,
+    ],
+  },
 ]
 
 export function resolveLocalRuntimeCatalogId(
   exceptionType: string,
-  message: string
+  message: string,
 ): string | undefined {
   for (const rule of LOCAL_RUNTIME_RULES) {
     if (rule.exceptionTypes?.includes(exceptionType)) return rule.catalogId

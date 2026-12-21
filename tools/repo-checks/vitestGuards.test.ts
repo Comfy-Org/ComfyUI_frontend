@@ -14,7 +14,7 @@ const PROJECTS_WITHOUT_TIMER_GUARD = [
   'vite.config.mts (isolated-stores)',
   'vite.config.mts (tooling)',
   'vitest.census.config.mts',
-  'vitest.matrix.config.mts'
+  'vitest.matrix.config.mts',
 ]
 
 interface Project {
@@ -38,7 +38,7 @@ function projectName(setupFiles: ts.Node): string | undefined {
   const owner = setupFiles.parent
   if (!ts.isObjectLiteralExpression(owner)) return undefined
   const name = owner.properties.find(
-    (property) => propertyName(property) === 'name'
+    (property) => propertyName(property) === 'name',
   )
   return name && ts.isPropertyAssignment(name)
     ? stringLiteralsIn(name.initializer)[0]
@@ -83,7 +83,7 @@ function constInitializers(source: ts.SourceFile): Map<string, ts.Expression> {
 
 function referencedSetupFiles(
   value: ts.Expression,
-  initializers: Map<string, ts.Expression>
+  initializers: Map<string, ts.Expression>,
 ): Set<string> {
   const elements = ts.isArrayLiteralExpression(value)
     ? [...value.elements]
@@ -96,7 +96,7 @@ function referencedSetupFiles(
           : element
         return stringLiteralsIn(resolved)
       })
-      .map((literal) => path.basename(literal))
+      .map((literal) => path.basename(literal)),
   )
 }
 
@@ -109,7 +109,7 @@ function vitestProjects(): Project[] {
     'vite.config.*',
     'vitest*.config.*',
     '**/vite.config.*',
-    '**/vitest*.config.*'
+    '**/vitest*.config.*',
   )
     .map((file) => ({ file, text: readTracked(file) }))
     .filter(({ file, text }) => isVitestConfig(file, text))
@@ -118,7 +118,7 @@ function vitestProjects(): Project[] {
         file,
         text,
         ts.ScriptTarget.Latest,
-        true
+        true,
       )
       const initializers = constInitializers(source)
       const values = setupFileValues(source)
@@ -127,7 +127,7 @@ function vitestProjects(): Project[] {
         const name = projectName(value.parent)
         return {
           label: name ? `${file} (${name})` : file,
-          setupFiles: referencedSetupFiles(value, initializers)
+          setupFiles: referencedSetupFiles(value, initializers),
         }
       })
     })
@@ -138,7 +138,7 @@ describe('Vitest isolation guards', () => {
     const unguarded = vitestProjects()
       .filter(
         ({ setupFiles }) =>
-          ![...setupFiles].some((file) => NETWORK_GUARDS.has(file))
+          ![...setupFiles].some((file) => NETWORK_GUARDS.has(file)),
       )
       .map(({ label }) => label)
 

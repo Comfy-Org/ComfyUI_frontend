@@ -11,7 +11,7 @@ import LeaveWorkspaceDialogContent from './LeaveWorkspaceDialogContent.vue'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function renderDialog() {
@@ -24,7 +24,7 @@ describe('LeaveWorkspaceDialogContent', () => {
   beforeEach(() => {
     vi.stubGlobal('location', { reload: vi.fn() })
     vi.mocked(useTeamWorkspaceStore().leaveWorkspace).mockResolvedValue(
-      undefined
+      undefined,
     )
   })
 
@@ -34,8 +34,8 @@ describe('LeaveWorkspaceDialogContent', () => {
     expect(screen.getByText('Leave this workspace?')).toBeInTheDocument()
     expect(
       screen.getByText(
-        "You won't be able to join again unless you contact the workspace owner."
-      )
+        "You won't be able to join again unless you contact the workspace owner.",
+      ),
     ).toBeInTheDocument()
   })
 
@@ -59,7 +59,7 @@ describe('LeaveWorkspaceDialogContent', () => {
 
   it('keeps the page when the server refuses', async () => {
     vi.mocked(useTeamWorkspaceStore().leaveWorkspace).mockRejectedValue(
-      new Error('CANNOT_LEAVE_AS_CREATOR')
+      new Error('CANNOT_LEAVE_AS_CREATOR'),
     )
     const user = renderDialog()
 

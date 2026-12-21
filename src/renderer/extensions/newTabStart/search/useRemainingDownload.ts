@@ -10,7 +10,7 @@ import { resolveTemplateModelMetadata } from '@/platform/workflow/templates/util
 import { extractTemplateModelRequirementDetails } from '@/platform/workflow/templates/utils/templateModelRequirements'
 import {
   deriveTemplateModelSetup,
-  remainingModelDownloadTotal
+  remainingModelDownloadTotal,
 } from '@/platform/workflow/templates/utils/templateModelSetup'
 import { isModelDownloadable } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { api } from '@/scripts/api'
@@ -34,7 +34,7 @@ function isTemplateWorkflow(value: unknown): value is TemplateWorkflow {
         (node) =>
           isRecord(node) &&
           (typeof node.id === 'string' || typeof node.id === 'number') &&
-          typeof node.type === 'string'
+          typeof node.type === 'string',
       ))
   )
     return false
@@ -51,7 +51,7 @@ function isTemplateWorkflow(value: unknown): value is TemplateWorkflow {
 
 const IDLE_DOWNLOADS = {
   stateFor: () => ({ status: 'idle' }),
-  canResume: () => false
+  canResume: () => false,
 }
 
 const requirementsByTemplate = new Map<string, Promise<Requirements | null>>()
@@ -59,7 +59,7 @@ const requirementsByTemplate = new Map<string, Promise<Requirements | null>>()
 function reportRequirementsError(
   name: string,
   reason: 'network' | 'http' | 'parse',
-  cause: unknown
+  cause: unknown,
 ): null {
   reportError(cause, {
     surface: 'graph',
@@ -67,7 +67,7 @@ function reportRequirementsError(
     level: 'warning',
     sentryMode: 'once_per_page',
     tags: { reason },
-    context: { template: name }
+    context: { template: name },
   })
   return null
 }
@@ -83,7 +83,7 @@ async function fetchRequirements(name: string): Promise<Requirements | null> {
     return reportRequirementsError(
       name,
       'http',
-      new Error(`Template ${name} returned HTTP ${response.status}`)
+      new Error(`Template ${name} returned HTTP ${response.status}`),
     )
   try {
     const json: unknown = await response.json()
@@ -91,7 +91,7 @@ async function fetchRequirements(name: string): Promise<Requirements | null> {
       return reportRequirementsError(
         name,
         'parse',
-        new Error(`Template ${name} is not a workflow object`)
+        new Error(`Template ${name} is not a workflow object`),
       )
     return extractTemplateModelRequirementDetails(json)
   } catch (cause) {
@@ -112,13 +112,13 @@ function templateRequirements(name: string): Promise<Requirements | null> {
 
 async function remainingBytes(
   name: string,
-  signal: AbortSignal
+  signal: AbortSignal,
 ): Promise<number | null> {
   const requirements = await templateRequirements(name)
   if (!requirements) return null
   if (requirements.length === 0) return 0
   const availability = await useTemplateModelAvailability().resolveAvailability(
-    requirements.map(({ model }) => model)
+    requirements.map(({ model }) => model),
   )
   const missing = availability
     .filter(({ status }) => status === 'missing')
@@ -127,7 +127,7 @@ async function remainingBytes(
   const metadata = await resolveTemplateModelMetadata(missing, { signal })
   if (metadata.status === 'aborted') return null
   const setup = deriveTemplateModelSetup(requirements, availability, metadata, {
-    isDownloadable: isModelDownloadable
+    isDownloadable: isModelDownloadable,
   })
   const total = remainingModelDownloadTotal(setup.rows, IDLE_DOWNLOADS)
   return total.isComplete ? total.bytes : null
@@ -136,7 +136,7 @@ async function remainingBytes(
 /** Bytes a template still needs to download on local hosts, kept current with the model inventory and replacement setting once on screen. */
 export function useRemainingDownload(
   template: () => TemplateInfo,
-  { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {}
+  { onScreen = ref(true) }: { onScreen?: Readonly<Ref<boolean>> } = {},
 ): Ref<number | undefined> {
   const modelStore = useModelStore()
   const settingStore = useSettingStore()
@@ -147,7 +147,7 @@ export function useRemainingDownload(
       () => template().name,
       () => modelStore.models,
       () => settingStore.get('Comfy.ErrorSystem.AutoReplaceMissingModels'),
-      onScreen
+      onScreen,
     ],
     async ([name, , , visible], [previousName]) => {
       controller?.abort()
@@ -164,7 +164,7 @@ export function useRemainingDownload(
       if (run.signal.aborted) return
       bytes.value = remaining && remaining > 0 ? remaining : undefined
     },
-    { immediate: true }
+    { immediate: true },
   )
   onScopeDispose(() => controller?.abort())
   return bytes

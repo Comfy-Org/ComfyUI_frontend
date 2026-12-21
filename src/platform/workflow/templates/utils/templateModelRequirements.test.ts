@@ -8,7 +8,7 @@ function model(name: string, directory: string, urlSuffix = name): ModelFile {
   return {
     name,
     directory,
-    url: `https://example.com/${urlSuffix}`
+    url: `https://example.com/${urlSuffix}`,
   }
 }
 
@@ -19,8 +19,8 @@ function node(
   {
     mode,
     title,
-    type = 'CheckpointLoaderSimple'
-  }: { mode?: LGraphEventMode; title?: unknown; type?: string } = {}
+    type = 'CheckpointLoaderSimple',
+  }: { mode?: LGraphEventMode; title?: unknown; type?: string } = {},
 ) {
   return {
     id,
@@ -28,14 +28,14 @@ function node(
     ...(mode !== undefined && { mode }),
     ...(title !== undefined && { title }),
     properties: { models },
-    widgets_values: selectedModelNames
+    widgets_values: selectedModelNames,
   }
 }
 
 function subgraphDefinition(
   id: string,
   nodes: readonly unknown[],
-  nestedDefinitions: readonly unknown[] = []
+  nestedDefinitions: readonly unknown[] = [],
 ) {
   return {
     id,
@@ -43,7 +43,7 @@ function subgraphDefinition(
     nodes,
     definitions: { subgraphs: nestedDefinitions },
     inputNode: {},
-    outputNode: {}
+    outputNode: {},
   }
 }
 
@@ -52,15 +52,15 @@ describe('extractTemplateModelRequirementDetails', () => {
     const topLevelSelected = model(
       'shared.safetensors',
       'checkpoints',
-      'top-level-version'
+      'top-level-version',
     )
     const topLevelModel = model('top-level.safetensors', 'loras')
 
     expect(
       extractTemplateModelRequirementDetails({
         nodes: [node(1, [], [topLevelSelected.name])],
-        models: [topLevelSelected, topLevelModel]
-      })
+        models: [topLevelSelected, topLevelModel],
+      }),
     ).toEqual([{ model: topLevelSelected, usedBy: ['CheckpointLoaderSimple'] }])
   })
 
@@ -74,32 +74,32 @@ describe('extractTemplateModelRequirementDetails', () => {
         nodes: [
           node(1, [selected, stale], [selected.name]),
           node(2, [selectedByName, stale], {
-            model_name: selectedByName.name
-          })
-        ]
-      })
+            model_name: selectedByName.name,
+          }),
+        ],
+      }),
     ).toEqual([
       { model: selected, usedBy: ['CheckpointLoaderSimple'] },
-      { model: selectedByName, usedBy: ['CheckpointLoaderSimple'] }
+      { model: selectedByName, usedBy: ['CheckpointLoaderSimple'] },
     ])
   })
 
   it('extracts declarations from instantiated nested subgraphs', () => {
     const nestedModel = model('nested.safetensors', 'diffusion_models')
     const innerDefinition = subgraphDefinition('inner', [
-      node(3, [nestedModel], [nestedModel.name])
+      node(3, [nestedModel], [nestedModel.name]),
     ])
     const outerDefinition = subgraphDefinition(
       'outer',
       [{ id: 2, type: 'inner' }],
-      [innerDefinition]
+      [innerDefinition],
     )
 
     expect(
       extractTemplateModelRequirementDetails({
         nodes: [{ id: 1, type: 'outer' }],
-        definitions: { subgraphs: [outerDefinition] }
-      })
+        definitions: { subgraphs: [outerDefinition] },
+      }),
     ).toEqual([{ model: nestedModel, usedBy: ['CheckpointLoaderSimple'] }])
   })
 
@@ -112,11 +112,11 @@ describe('extractTemplateModelRequirementDetails', () => {
         definitions: {
           subgraphs: [
             subgraphDefinition('unused', [
-              node(2, [unusedModel], [unusedModel.name])
-            ])
-          ]
-        }
-      })
+              node(2, [unusedModel], [unusedModel.name]),
+            ]),
+          ],
+        },
+      }),
     ).toEqual([])
   })
 
@@ -127,10 +127,10 @@ describe('extractTemplateModelRequirementDetails', () => {
 
       expect(
         extractTemplateModelRequirementDetails({
-          nodes: [node(1, [inactiveModel], [inactiveModel.name], { mode })]
-        })
+          nodes: [node(1, [inactiveModel], [inactiveModel.name], { mode })],
+        }),
       ).toEqual([])
-    }
+    },
   )
 
   it.for([LGraphEventMode.NEVER, LGraphEventMode.BYPASS])(
@@ -138,16 +138,16 @@ describe('extractTemplateModelRequirementDetails', () => {
     (mode) => {
       const nestedModel = model('nested.safetensors', 'checkpoints')
       const definition = subgraphDefinition('inactive-subgraph', [
-        node(2, [nestedModel], [nestedModel.name])
+        node(2, [nestedModel], [nestedModel.name]),
       ])
 
       expect(
         extractTemplateModelRequirementDetails({
           nodes: [{ id: 1, type: 'inactive-subgraph', mode }],
-          definitions: { subgraphs: [definition] }
-        })
+          definitions: { subgraphs: [definition] },
+        }),
       ).toEqual([])
-    }
+    },
   )
 
   it('keeps only active usage when active and inactive nodes select the same model', () => {
@@ -157,14 +157,14 @@ describe('extractTemplateModelRequirementDetails', () => {
       extractTemplateModelRequirementDetails({
         nodes: [
           node(1, [sharedModel], [sharedModel.name], {
-            title: 'Active loader'
+            title: 'Active loader',
           }),
           node(2, [sharedModel], [sharedModel.name], {
             mode: LGraphEventMode.BYPASS,
-            title: 'Bypassed loader'
-          })
-        ]
-      })
+            title: 'Bypassed loader',
+          }),
+        ],
+      }),
     ).toEqual([{ model: sharedModel, usedBy: ['Active loader'] }])
   })
 
@@ -175,11 +175,11 @@ describe('extractTemplateModelRequirementDetails', () => {
           id: 1,
           type: 'CheckpointLoaderSimple',
           properties: { models: 'not-an-array' },
-          widgets_values: ['ignored.safetensors']
-        }
-      ]
+          widgets_values: ['ignored.safetensors'],
+        },
+      ],
     },
-    { nodes: [], models: [null, {}, { name: 'incomplete.safetensors' }] }
+    { nodes: [], models: [null, {}, { name: 'incomplete.safetensors' }] },
   ])('ignores absent or malformed model declarations in %j', (workflow) => {
     expect(extractTemplateModelRequirementDetails(workflow)).toEqual([])
   })
@@ -191,11 +191,11 @@ describe('extractTemplateModelRequirementDetails', () => {
         models: [
           {
             ...model('invalid-top-level.safetensors', 'checkpoints'),
-            url: 'not-a-url'
-          }
+            url: 'not-a-url',
+          },
         ],
-        nodes: [node(1, [], ['invalid-top-level.safetensors'])]
-      }
+        nodes: [node(1, [], ['invalid-top-level.safetensors'])],
+      },
     },
     {
       name: 'node',
@@ -206,14 +206,14 @@ describe('extractTemplateModelRequirementDetails', () => {
             [
               {
                 ...model('invalid-node.safetensors', 'checkpoints'),
-                url: 'not-a-url'
-              }
+                url: 'not-a-url',
+              },
             ],
-            ['invalid-node.safetensors']
-          )
-        ]
-      }
-    }
+            ['invalid-node.safetensors'],
+          ),
+        ],
+      },
+    },
   ])('ignores $name declarations with invalid URLs', ({ workflow }) => {
     expect(extractTemplateModelRequirementDetails(workflow)).toEqual([])
   })
@@ -224,11 +224,11 @@ describe('extractTemplateModelRequirementDetails', () => {
     const topLevel = model(
       'shared.safetensors',
       'checkpoints',
-      'top-level-version'
+      'top-level-version',
     )
     const nested = model('shared.safetensors', 'checkpoints', 'nested-version')
     const innerDefinition = subgraphDefinition('inner', [
-      node(7, [nested], [nested.name], { title: 'Nested loader' })
+      node(7, [nested], [nested.name], { title: 'Nested loader' }),
     ])
     const workflow = {
       nodes: [
@@ -236,16 +236,16 @@ describe('extractTemplateModelRequirementDetails', () => {
         node(2, [later], [later.name], { title: 'Primary loader' }),
         node(3, [later], [later.name], {
           title: '   ',
-          type: 'BlankTitleLoader'
+          type: 'BlankTitleLoader',
         }),
         node(4, [later], [later.name], {
           title: 42,
-          type: 'InvalidTitleLoader'
+          type: 'InvalidTitleLoader',
         }),
-        { id: 5, type: 'inner' }
+        { id: 5, type: 'inner' },
       ],
       definitions: { subgraphs: [innerDefinition] },
-      models: [topLevel]
+      models: [topLevel],
     }
 
     expect(extractTemplateModelRequirementDetails(workflow)).toEqual([
@@ -255,9 +255,9 @@ describe('extractTemplateModelRequirementDetails', () => {
           'Primary loader',
           'BlankTitleLoader',
           'InvalidTitleLoader',
-          'Nested loader'
-        ]
-      }
+          'Nested loader',
+        ],
+      },
     ])
   })
 
@@ -267,8 +267,8 @@ describe('extractTemplateModelRequirementDetails', () => {
 
     expect(
       extractTemplateModelRequirementDetails({
-        models: [checkpoint, lora]
-      })
+        models: [checkpoint, lora],
+      }),
     ).toEqual([])
   })
 })

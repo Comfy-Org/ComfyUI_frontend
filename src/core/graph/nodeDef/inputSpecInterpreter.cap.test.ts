@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import {
   inputSpecTree,
-  ownSlotTypes
+  ownSlotTypes,
 } from '@/core/graph/nodeDef/inputSpecInterpreter'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import type { InputSpec as InputSpecV2 } from '@comfyorg/object-info-parser/schemas/nodeDefSchemaV2'
@@ -17,9 +17,9 @@ it('reports the first 10 unique locations and suppresses the 11th', () => {
       return {
         spec: transformInputSpecV1ToV2(
           ['COMFY_AUTOGROW_V3', { template: {} }],
-          { name: `autogrow-${index}` }
+          { name: `autogrow-${index}` },
         ),
-        resolve: inputSpecTree
+        resolve: inputSpecTree,
       }
     }
 
@@ -27,9 +27,9 @@ it('reports the first 10 unique locations and suppresses the 11th', () => {
       return {
         spec: transformInputSpecV1ToV2(
           ['COMFY_MATCHTYPE_V3', { template: { allowed_types: 'IMAGE' } }],
-          { name: `match-type-${index}` }
+          { name: `match-type-${index}` },
         ),
-        resolve: ownSlotTypes
+        resolve: ownSlotTypes,
       }
     }
 
@@ -41,15 +41,15 @@ it('reports the first 10 unique locations and suppresses the 11th', () => {
             options: [
               ...Array.from({ length: index }, (_, optionIndex) => ({
                 key: `valid-${optionIndex}`,
-                inputs: { required: {} }
+                inputs: { required: {} },
               })),
-              { key: `bad-${index}` }
-            ]
-          }
+              { key: `bad-${index}` },
+            ],
+          },
         ],
-        { name: `dynamic-combo-${index}` }
+        { name: `dynamic-combo-${index}` },
       ),
-      resolve: inputSpecTree
+      resolve: inputSpecTree,
     }
   })
 

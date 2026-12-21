@@ -5,11 +5,11 @@ import { useDialogStore } from '@/stores/dialogStore'
 
 const TopBarHeader = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/maskEditor/components/dialog/TopBarHeader.vue')
+    import('@/renderer/extensions/maskEditor/components/dialog/TopBarHeader.vue'),
 )
 const MaskEditorContent = defineAsyncComponent(
   () =>
-    import('@/renderer/extensions/maskEditor/components/MaskEditorContent.vue')
+    import('@/renderer/extensions/maskEditor/components/MaskEditorContent.vue'),
 )
 
 export function useMaskEditor() {
@@ -29,19 +29,19 @@ export function useMaskEditor() {
       headerComponent: TopBarHeader,
       component: MaskEditorContent,
       props: {
-        node
+        node,
       },
       dialogComponentProps: {
         flush: true,
         size: 'full',
         maximizable: true,
         closable: true,
-        dismissOnPointerDownOutside: false
-      }
+        dismissOnPointerDownOutside: false,
+      },
     })
   }
 
   return {
-    openMaskEditor
+    openMaskEditor,
   }
 }

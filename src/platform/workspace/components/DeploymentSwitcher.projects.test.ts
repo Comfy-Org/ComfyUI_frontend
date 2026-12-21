@@ -8,7 +8,7 @@ import { createI18n } from 'vue-i18n'
 import type { Project } from '@comfyorg/ingest-types'
 import type {
   WorkspaceDeployment,
-  WorkspaceDeploymentList
+  WorkspaceDeploymentList,
 } from '@/platform/workspace/api/workspaceApi'
 import { workspaceApi } from '@/platform/workspace/api/workspaceApi'
 
@@ -18,7 +18,7 @@ import { useSettingStore } from '@/platform/settings/settingStore'
 import { WorkspaceApiError } from '@/platform/remote/ingest/ingestApiError'
 import {
   currentProjectId,
-  setSelectedProjectId
+  setSelectedProjectId,
 } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
@@ -37,7 +37,7 @@ vi.mock(import('@/platform/auth/composables/useCurrentUser'))
 vi.mock(import('@/platform/workspace/showUnsavedWorkDialog'))
 vi.mock(import('@/platform/workflow/core/services/workflowService'))
 vi.mock(import('@/platform/workspace/projects/projectsTelemetry'), {
-  spy: true
+  spy: true,
 })
 
 const distribution = vi.hoisted(() => ({ isCloud: true }))
@@ -46,13 +46,13 @@ vi.mock(import('@/platform/distribution/types'), () => ({
     return distribution.isCloud
   },
   isDesktop: false,
-  isNightly: false
+  isNightly: false,
 }))
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 const STUDIO_DEP: WorkspaceDeployment = {
@@ -64,7 +64,7 @@ const STUDIO_DEP: WorkspaceDeployment = {
   release_version: 1,
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-01T00:00:00Z'
+  created_at: '2026-10-01T00:00:00Z',
 }
 
 const OTHER_PROJECT_DEP: WorkspaceDeployment = {
@@ -76,7 +76,7 @@ const OTHER_PROJECT_DEP: WorkspaceDeployment = {
   release_version: 3,
   status: 'ready',
   can_start: false,
-  created_at: '2026-10-02T00:00:00Z'
+  created_at: '2026-10-02T00:00:00Z',
 }
 
 function makeProject(overrides: Partial<Project> = {}): Project {
@@ -86,17 +86,17 @@ function makeProject(overrides: Partial<Project> = {}): Project {
     name: 'Studio B',
     is_default: false,
     shared_cloud_allowed: true,
-    ...overrides
+    ...overrides,
   }
 }
 
 async function enableProjects(
   projects: Project[],
-  selectedId?: string
+  selectedId?: string,
 ): Promise<void> {
   vi.spyOn(projectsApi, 'list').mockResolvedValue({
     ...listProjectsByRole.owner,
-    projects
+    projects,
   })
   await useProjectsStore().load()
   if (selectedId) {
@@ -109,7 +109,7 @@ function renderSwitcher(props: { onTeamPlan?: boolean } = {}) {
   const user = userEvent.setup({ pointerEventsCheck: 0 })
   render(DeploymentSwitcher, {
     props: { onTeamPlan: true, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
   return user
 }
@@ -127,13 +127,13 @@ describe('DeploymentSwitcher project-scoped states', () => {
     Object.defineProperty(window, 'location', {
       value: { reload: vi.fn(), origin: 'http://localhost' },
       writable: true,
-      configurable: true
+      configurable: true,
     })
     vi.mocked(useFeatureFlags().flags).deploymentStartEnabled = true
     Object.assign(useTeamWorkspaceStore(), {
       workspaceId: 'ws-1',
       activeWorkspaceId: 'ws-1',
-      activeWorkspace: { id: 'ws-1', role: 'owner' }
+      activeWorkspace: { id: 'ws-1', role: 'owner' },
     })
     vi.spyOn(useSettingStore(), 'get').mockReturnValue(true)
     vi.mocked(workspaceApi.pickDeployment).mockResolvedValue(undefined)
@@ -143,8 +143,9 @@ describe('DeploymentSwitcher project-scoped states', () => {
   it('keeps Projects-off behavior unchanged for gone pick and workspace default', async () => {
     const reply: WorkspaceDeploymentList = {
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
-      gone_picked_deployment_id: 'dep-gone'
+      gone_picked_deployment_id: 'dep-gone',
     }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue(reply)
 
@@ -155,21 +156,21 @@ describe('DeploymentSwitcher project-scoped states', () => {
     expect(screen.queryByTestId('deployment-switcher-warning')).toBeNull()
     expect(trigger).toHaveAttribute(
       'aria-label',
-      'Running on Comfy Cloud. Choose where this editor runs'
+      'Running on Comfy Cloud. Choose where this editor runs',
     )
     const notice = screen.getByTestId('deployment-switcher-notice')
     expect(notice).toHaveTextContent(
-      'The deployment you picked no longer exists.'
+      'The deployment you picked no longer exists.',
     )
     expect(
-      screen.getByTestId('deployment-switcher-notice-icon')
+      screen.getByTestId('deployment-switcher-notice-icon'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('deployment-row-cloud')).toHaveAttribute(
       'aria-checked',
-      'true'
+      'true',
     )
     expect(
-      screen.getByTestId('deployment-switcher-default')
+      screen.getByTestId('deployment-switcher-default'),
     ).toBeInTheDocument()
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBeNull()
   })
@@ -179,8 +180,9 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, makeProject()])
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
-      gone_picked_deployment_id: 'dep-gone'
+      gone_picked_deployment_id: 'dep-gone',
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
@@ -193,15 +195,15 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     const notice = screen.getByTestId('deployment-switcher-notice')
     expect(notice).toHaveTextContent(
-      'Defaulting to Comfy Cloud because the previous environment is not available.'
+      'Defaulting to Comfy Cloud because the previous environment is not available.',
     )
     expect(screen.queryByTestId('deployment-switcher-notice-icon')).toBeNull()
     expect(screen.getByTestId('deployment-row-cloud')).toHaveAttribute(
       'aria-checked',
-      'true'
+      'true',
     )
     expect(
-      screen.getByTestId('deployment-switcher-default')
+      screen.getByTestId('deployment-switcher-default'),
     ).toBeInTheDocument()
   })
 
@@ -211,9 +213,10 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
-      pick_source: 'browser'
+      pick_source: 'browser',
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
@@ -221,11 +224,11 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     expect(screen.getByTestId('deployment-row-cloud')).toBeInTheDocument()
     expect(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     ).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByTestId('deployment-switcher-default')).toBeNull()
     expect(
-      screen.queryByTestId(`deployment-row-${OTHER_PROJECT_DEP.deployment_id}`)
+      screen.queryByTestId(`deployment-row-${OTHER_PROJECT_DEP.deployment_id}`),
     ).toBeNull()
   })
 
@@ -235,9 +238,10 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
-      pick_source: 'browser'
+      pick_source: 'browser',
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
@@ -245,7 +249,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
     expect(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     ).toHaveAttribute('aria-checked', 'true')
     expect(screen.queryByTestId('deployment-switcher-default')).toBeNull()
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBeNull()
@@ -259,18 +263,18 @@ describe('DeploymentSwitcher project-scoped states', () => {
       builds_visible: true,
       items: [STUDIO_DEP],
       gone_picked_deployment_id: 'dep-gone',
-      pick_required: true
+      pick_required: true,
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
     const trigger = await screen.findByTestId('deployment-switcher-trigger')
 
     expect(
-      screen.getByTestId('deployment-switcher-warning')
+      screen.getByTestId('deployment-switcher-warning'),
     ).toBeInTheDocument()
     expect(trigger).toHaveAttribute(
       'aria-label',
-      'The deployment you picked no longer exists.'
+      'The deployment you picked no longer exists.',
     )
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
 
@@ -278,24 +282,24 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     const notice = screen.getByTestId('deployment-switcher-notice')
     expect(notice).toHaveTextContent(
-      'The deployment you picked no longer exists.'
+      'The deployment you picked no longer exists.',
     )
     expect(
-      screen.getByTestId('deployment-switcher-notice-icon')
+      screen.getByTestId('deployment-switcher-notice-icon'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('deployment-row-cloud')).toHaveAttribute(
       'aria-checked',
-      'false'
+      'false',
     )
     expect(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     ).toHaveAttribute('aria-checked', 'false')
 
     await user.click(screen.getByTestId('deployment-row-cloud'))
     await waitFor(() =>
       expect(workspaceApi.clearDeployment).toHaveBeenCalledExactlyOnceWith(
-        'ws-1'
-      )
+        'ws-1',
+      ),
     )
   })
 
@@ -305,7 +309,8 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
-      items: [STUDIO_DEP]
+      pick_required: false,
+      items: [STUDIO_DEP],
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
@@ -314,11 +319,11 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await nextTick()
 
     expect(
-      screen.getByTestId('deployment-switcher-warning')
+      screen.getByTestId('deployment-switcher-warning'),
     ).toBeInTheDocument()
     expect(trigger).toHaveAttribute(
       'aria-label',
-      'Pick where to run your workflows in this project.'
+      'Pick where to run your workflows in this project.',
     )
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noPick')
 
@@ -326,17 +331,17 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     const notice = screen.getByTestId('deployment-switcher-notice')
     expect(notice).toHaveTextContent(
-      'Pick where to run your workflows in this project.'
+      'Pick where to run your workflows in this project.',
     )
     expect(
-      screen.getByTestId('deployment-switcher-notice-icon')
+      screen.getByTestId('deployment-switcher-notice-icon'),
     ).toBeInTheDocument()
     expect(screen.getByTestId('deployment-row-cloud')).toHaveAttribute(
       'aria-checked',
-      'false'
+      'false',
     )
     expect(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     ).toHaveAttribute('aria-checked', 'false')
   })
 
@@ -346,7 +351,8 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
-      items: [STUDIO_DEP]
+      pick_required: false,
+      items: [STUDIO_DEP],
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
@@ -355,15 +361,15 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await nextTick()
     await openMenu(user)
     await user.click(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     )
 
     await waitFor(() =>
       expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
         source: 'menu',
         optionCount: 2,
-        outcome: 'picked'
-      })
+        outcome: 'picked',
+      }),
     )
   })
 
@@ -373,14 +379,15 @@ describe('DeploymentSwitcher project-scoped states', () => {
     const otherDep = {
       ...STUDIO_DEP,
       deployment_id: 'dep-other',
-      deployment_name: 'other'
+      deployment_name: 'other',
     }
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP, otherDep],
       default_deployment_id: STUDIO_DEP.deployment_id,
       picked_deployment_id: otherDep.deployment_id,
-      pick_source: 'browser'
+      pick_source: 'browser',
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
@@ -389,15 +396,15 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await nextTick()
     await openMenu(user)
     await user.click(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     )
 
     await waitFor(() =>
       expect(trackRunTargetRepicked).toHaveBeenCalledExactlyOnceWith({
         source: 'menu',
         optionCount: 3,
-        outcome: 'picked'
-      })
+        outcome: 'picked',
+      }),
     )
   })
 
@@ -407,13 +414,14 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
-      items: [STUDIO_DEP]
+      pick_required: false,
+      items: [STUDIO_DEP],
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
     await openMenu(user)
     await user.click(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     )
 
     await waitFor(() => expect(workspaceApi.pickDeployment).toHaveBeenCalled())
@@ -426,18 +434,19 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await enableProjects([defaultProject, studioB], studioB.id)
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
-      items: []
+      pick_required: false,
+      items: [],
     } satisfies WorkspaceDeploymentList)
 
     const user = renderSwitcher()
     const trigger = await screen.findByTestId('deployment-switcher-trigger')
 
     expect(
-      screen.getByTestId('deployment-switcher-warning')
+      screen.getByTestId('deployment-switcher-warning'),
     ).toBeInTheDocument()
     expect(trigger).toHaveAttribute(
       'aria-label',
-      'Studio B has no places to run yet. Ask a workspace admin to add one.'
+      'Studio B has no places to run yet. Ask a workspace admin to add one.',
     )
     expect(useUnreadyDeploymentRun().unreadyReason.value).toBe('noTargets')
 
@@ -446,10 +455,10 @@ describe('DeploymentSwitcher project-scoped states', () => {
     expect(screen.queryByTestId('deployment-switcher-notice')).toBeNull()
     expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
     expect(screen.getByTestId('deployment-switcher-empty')).toHaveTextContent(
-      'No deployment is available for this project. Ask a workspace admin to add one.'
+      'No deployment is available for this project. Ask a workspace admin to add one.',
     )
     expect(
-      screen.getByRole('menuitem', { name: 'Create a custom build' })
+      screen.getByRole('menuitem', { name: 'Create a custom build' }),
     ).toBeInTheDocument()
   })
 
@@ -461,11 +470,11 @@ describe('DeploymentSwitcher project-scoped states', () => {
       .spyOn(projectsApi, 'list')
       .mockResolvedValueOnce({
         ...listProjectsByRole.owner,
-        projects: [defaultProject, studioB]
+        projects: [defaultProject, studioB],
       })
       .mockResolvedValueOnce({
         ...listProjectsByRole.owner,
-        projects: [defaultProject, studioBNoCloud]
+        projects: [defaultProject, studioBNoCloud],
       })
     await useProjectsStore().load()
     useProjectsStore().select(studioB.id)
@@ -473,7 +482,8 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
-      items: [STUDIO_DEP]
+      pick_required: false,
+      items: [STUDIO_DEP],
     } satisfies WorkspaceDeploymentList)
 
     renderSwitcher()
@@ -483,20 +493,20 @@ describe('DeploymentSwitcher project-scoped states', () => {
       {
         error: {
           details: 'deployment_not_permitted',
-          target: 'shared_cloud'
+          target: 'shared_cloud',
         },
-        node_errors: {}
+        node_errors: {},
       },
-      400
+      400,
     )
     expect(handledDeploymentNotPermitted(refusal, currentProjectId())).toBe(
-      true
+      true,
     )
 
     await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2))
     expect(useDeploymentPickStore().sharedCloudAllowed).toBe(false)
     expect(
-      await screen.findByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      await screen.findByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     ).toBeInTheDocument()
     expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
   })
@@ -509,11 +519,11 @@ describe('DeploymentSwitcher project-scoped states', () => {
       .spyOn(projectsApi, 'list')
       .mockResolvedValueOnce({
         ...listProjectsByRole.owner,
-        projects: [defaultProject, studioB]
+        projects: [defaultProject, studioB],
       })
       .mockResolvedValueOnce({
         ...listProjectsByRole.owner,
-        projects: [defaultProject, studioBNoCloud]
+        projects: [defaultProject, studioBNoCloud],
       })
     await useProjectsStore().load()
     useProjectsStore().select(studioB.id)
@@ -521,16 +531,17 @@ describe('DeploymentSwitcher project-scoped states', () => {
 
     vi.mocked(workspaceApi.listDeployments).mockResolvedValue({
       builds_visible: true,
+      pick_required: false,
       items: [STUDIO_DEP],
       picked_deployment_id: STUDIO_DEP.deployment_id,
-      pick_source: 'browser'
+      pick_source: 'browser',
     } satisfies WorkspaceDeploymentList)
     vi.mocked(workspaceApi.clearDeployment).mockRejectedValueOnce(
       new WorkspaceApiError(
         'Comfy Cloud is not allowed',
         422,
-        'deployment_not_permitted'
-      )
+        'deployment_not_permitted',
+      ),
     )
 
     const user = renderSwitcher()
@@ -543,7 +554,7 @@ describe('DeploymentSwitcher project-scoped states', () => {
     await openMenu(user)
     expect(screen.queryByTestId('deployment-row-cloud')).toBeNull()
     expect(
-      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`)
+      screen.getByTestId(`deployment-row-${STUDIO_DEP.deployment_id}`),
     ).toBeInTheDocument()
   })
 })

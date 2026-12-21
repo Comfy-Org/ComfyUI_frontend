@@ -30,11 +30,11 @@ function subscriptionDialogOptions(context: AccountPreconditionContext) {
   return {
     reason: context.source ?? 'subscription_required',
     ...(context.creditsLocked !== undefined && {
-      creditsLocked: context.creditsLocked
+      creditsLocked: context.creditsLocked,
     }),
     ...(context.refusalType && { refusalType: context.refusalType }),
     ...(context.runRefused && { runRefused: true }),
-    ...(context.googleSignInRequired && { googleSignInRequired: true })
+    ...(context.googleSignInRequired && { googleSignInRequired: true }),
   }
 }
 
@@ -62,19 +62,19 @@ export function useAccountPreconditionDialog() {
   }
 
   function showTopUpForExhaustedBalance(
-    context: AccountPreconditionContext
+    context: AccountPreconditionContext,
   ): void {
     const { fetchStatus, fetchBalance } = useBillingContext()
     void Promise.allSettled([fetchStatus(), fetchBalance()])
     void showTopUpCreditsDialog({
       isInsufficientCredits: true,
-      ...(context.source && { source: context.source })
+      ...(context.source && { source: context.source }),
     })
   }
 
   function showPersonalWalletDialog(
     credential: PersonalWalletCredential,
-    context: AccountPreconditionContext
+    context: AccountPreconditionContext,
   ): void {
     const creditsSource = useWorkspaceCreditsSource()
     closePersonalWalletDialog()
@@ -98,34 +98,34 @@ export function useAccountPreconditionDialog() {
           closePersonalWalletDialog()
           showTopUpForExhaustedBalance(context)
         },
-        onClose: closePersonalWalletDialog
+        onClose: closePersonalWalletDialog,
       },
       dialogComponentProps: {
-        headless: true
-      }
+        headless: true,
+      },
     })
   }
 
   async function open(
     precondition: AccountPrecondition,
-    context: AccountPreconditionContext = {}
+    context: AccountPreconditionContext = {},
   ): Promise<boolean> {
     switch (precondition) {
       case 'sign_in':
         if (claimSignedInRetry()) {
           void partnerNodeTokens.revokeAll()
           useToast().info(t('apiNodesSignInDialog.sessionRefreshed'), {
-            duration: 6000
+            duration: 6000,
           })
           return true
         }
         void showApiNodesSignInDialog(
-          context.nodeType ? [context.nodeType] : []
+          context.nodeType ? [context.nodeType] : [],
         )
         return true
       case 'subscription':
         return showSubscriptionRequiredDialog(
-          subscriptionDialogOptions(context)
+          subscriptionDialogOptions(context),
         )
       case 'credits':
         showTopUpForExhaustedBalance(context)

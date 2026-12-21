@@ -25,7 +25,7 @@
           :class="
             cn(
               'cursor-pointer rounded-sm px-3 py-2 text-sm',
-              index === active && 'bg-accent'
+              index === active && 'bg-accent',
             )
           "
           @pointermove="active = index"
@@ -54,14 +54,14 @@ const {
   enabled,
   suggest,
   providerKey,
-  teleported = false
+  teleported = false,
 } = defineProps<{
   element: () => HTMLTextAreaElement | undefined
   enabled: boolean
   suggest: (
     text: string,
     caret: number,
-    trigger: CompletionTrigger
+    trigger: CompletionTrigger,
   ) => TextareaCompletion[]
   providerKey: unknown
   teleported?: boolean
@@ -73,7 +73,7 @@ const { matches, active, floatingStyles, accept, close } =
     element,
     floating: useTemplateRef<HTMLElement>('floating'),
     enabled: () => enabled,
-    suggest
+    suggest,
   })
 
 watch(() => providerKey, close)
@@ -87,10 +87,10 @@ watchEffect((onCleanup) => {
     'aria-controls': matches.value.length ? listId : null,
     'aria-activedescendant': matches.value.length
       ? `${listId}-${active.value}`
-      : null
+      : null,
   }
   const previous = Object.keys(attributes).map(
-    (name) => [name, input.getAttribute(name)] as const
+    (name) => [name, input.getAttribute(name)] as const,
   )
   for (const [name, value] of Object.entries(attributes)) {
     if (value === null) input.removeAttribute(name)

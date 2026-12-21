@@ -1,11 +1,11 @@
 import {
   customerCanActHere,
   pendingOperationActionHold,
-  reduceBillingOperation
+  reduceBillingOperation,
 } from '@comfyorg/account-core/billing'
 import type {
   BillingOperationEvent,
-  BillingOperationState
+  BillingOperationState,
 } from '@comfyorg/account-core/billing'
 import { describe, expect, it } from 'vitest'
 
@@ -38,16 +38,16 @@ function sdkCanAct({ embedded, served, challengeFailed }: Scenario): boolean {
     customerActionSeen: false,
     ...(embedded
       ? { presentation: 'embedded' }
-      : { presentation: 'hosted', hostedDestination: 'stripe' })
+      : { presentation: 'hosted', hostedDestination: 'stripe' }),
   }
   const events: BillingOperationEvent[] = served.flatMap((s, index) => [
     { type: 'status_polled', status: response(s) },
     ...(challengeFailed && index === 0
       ? ([
           { type: 'challenge_started' },
-          { type: 'challenge_settled', outcome: 'failed' }
+          { type: 'challenge_settled', outcome: 'failed' },
         ] as const)
-      : [])
+      : []),
   ])
   const state = events.reduce(reduceBillingOperation, initial)
   if (state.phase !== 'pending') throw new Error(`settled as ${state.phase}`)
@@ -65,10 +65,10 @@ function legacyCanAct({ embedded, served }: Scenario): boolean {
         authenticationState: embedded
           ? (latest.authentication_state ?? null)
           : null,
-        isAuthenticating: false
+        isAuthenticating: false,
       },
-      embedded && served.some((s) => s.payment_intent_client_secret)
-    )
+      embedded && served.some((s) => s.payment_intent_client_secret),
+    ),
   )
 }
 
@@ -83,26 +83,26 @@ describe('customer-can-act parity across the billing rails', () => {
       {
         embedded: true,
         served: [
-          { ...BLOCKED, authentication_state: 'requires_action', ...SECRET }
-        ]
+          { ...BLOCKED, authentication_state: 'requires_action', ...SECRET },
+        ],
       },
-      true
+      true,
     ],
     [
       'an embedded challenge whose secret this tab never receives',
       {
         embedded: true,
-        served: [{ ...BLOCKED, authentication_state: 'requires_action' }]
+        served: [{ ...BLOCKED, authentication_state: 'requires_action' }],
       },
-      false
+      false,
     ],
     [
       'a blocked phase whose authentication state still reads processing',
       {
         embedded: true,
-        served: [{ ...BLOCKED, authentication_state: 'processing', ...SECRET }]
+        served: [{ ...BLOCKED, authentication_state: 'processing', ...SECRET }],
       },
-      false
+      false,
     ],
     [
       'an embedded retryable decline with a reason',
@@ -111,57 +111,57 @@ describe('customer-can-act parity across the billing rails', () => {
         served: [
           {
             authentication_state: 'failed_retryable',
-            decline_reason: 'card_declined'
-          }
-        ]
+            decline_reason: 'card_declined',
+          },
+        ],
       },
-      true
+      true,
     ],
     [
       'an embedded retryable failure without a reason',
       {
         embedded: true,
-        served: [{ authentication_state: 'failed_retryable' }]
+        served: [{ authentication_state: 'failed_retryable' }],
       },
-      true
+      true,
     ],
     [
       'a hosted retryable failure with a page to retry on',
       {
         embedded: false,
-        served: [{ authentication_state: 'failed_retryable', ...LINK }]
+        served: [{ authentication_state: 'failed_retryable', ...LINK }],
       },
-      true
+      true,
     ],
     [
       'an embedded challenge offered beside a hosted page',
       {
         embedded: true,
         served: [
-          { authentication_state: 'requires_action', ...SECRET, ...LINK }
-        ]
+          { authentication_state: 'requires_action', ...SECRET, ...LINK },
+        ],
       },
-      true
+      true,
     ],
     [
       'a hosted page with embedded checkout off',
       { embedded: false, served: [{ ...BLOCKED, ...LINK }] },
-      true
+      true,
     ],
     [
       'a hosted operation blocked before its page exists',
       { embedded: false, served: [BLOCKED] },
-      false
+      false,
     ],
     [
       'a challenge served to a tab with embedded checkout off',
       {
         embedded: false,
         served: [
-          { ...BLOCKED, authentication_state: 'requires_action', ...SECRET }
-        ]
+          { ...BLOCKED, authentication_state: 'requires_action', ...SECRET },
+        ],
       },
-      false
+      false,
     ],
     [
       'a challenge the server now reads processing',
@@ -169,10 +169,10 @@ describe('customer-can-act parity across the billing rails', () => {
         embedded: true,
         served: [
           { authentication_state: 'requires_action', ...SECRET },
-          { ...BLOCKED, authentication_state: 'processing' }
-        ]
+          { ...BLOCKED, authentication_state: 'processing' },
+        ],
       },
-      false
+      false,
     ],
     [
       'a failed challenge the server then reads processing',
@@ -180,16 +180,16 @@ describe('customer-can-act parity across the billing rails', () => {
         embedded: true,
         served: [
           { ...BLOCKED, authentication_state: 'requires_action', ...SECRET },
-          { ...BLOCKED, authentication_state: 'processing' }
+          { ...BLOCKED, authentication_state: 'processing' },
         ],
-        challengeFailed: true
+        challengeFailed: true,
       },
-      false
-    ]
+      false,
+    ],
   ])('%s', ([, scenario, canAct]) => {
     expect({
       sdk: sdkCanAct(scenario),
-      legacy: legacyCanAct(scenario)
+      legacy: legacyCanAct(scenario),
     }).toEqual({ sdk: canAct, legacy: canAct })
   })
 
@@ -199,10 +199,10 @@ describe('customer-can-act parity across the billing rails', () => {
       {
         embedded: true,
         served: [
-          { ...BLOCKED, authentication_state: 'requires_action', ...LINK }
-        ]
+          { ...BLOCKED, authentication_state: 'requires_action', ...LINK },
+        ],
       },
-      { sdk: false, legacy: true }
+      { sdk: false, legacy: true },
     ],
     [
       'a retryable decline the legacy store never reads with embedded checkout off',
@@ -211,16 +211,16 @@ describe('customer-can-act parity across the billing rails', () => {
         served: [
           {
             authentication_state: 'failed_retryable',
-            decline_reason: 'card_declined'
-          }
-        ]
+            decline_reason: 'card_declined',
+          },
+        ],
       },
-      { sdk: true, legacy: false }
-    ]
+      { sdk: true, legacy: false },
+    ],
   ])('differs by surface on %s', ([, scenario, expected]) => {
     expect({
       sdk: sdkCanAct(scenario),
-      legacy: legacyCanAct(scenario)
+      legacy: legacyCanAct(scenario),
     }).toEqual(expected)
   })
 })

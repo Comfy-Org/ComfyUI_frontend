@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { assetPath } from '@e2e/fixtures/utils/paths'
@@ -20,19 +20,19 @@ async function routeUploadPreviewId(page: Page, previewId?: string) {
       response,
       json: {
         ...body,
-        asset: previewId ? { ...rest, preview_id: previewId } : rest
-      }
+        asset: previewId ? { ...rest, preview_id: previewId } : rest,
+      },
     })
   })
   await page.route(`**${PREVIEW_CONTENT_PATH}*`, (route) =>
-    route.fulfill({ path: assetPath('test_upload_image.png') })
+    route.fulfill({ path: assetPath('test_upload_image.png') }),
   )
 }
 
 function waitForUpload(page: Page) {
   return page.waitForResponse(
     (response) =>
-      response.url().includes('/upload/image') && response.status() === 200
+      response.url().includes('/upload/image') && response.status() === 200,
   )
 }
 
@@ -69,14 +69,14 @@ test.describe('Load Image EXR upload preview', { tag: '@widget' }, () => {
       await uploadFromPicker(comfyPage, node)
       await expect(image).toHaveAttribute(
         'src',
-        new RegExp(PREVIEW_CONTENT_PATH)
+        new RegExp(PREVIEW_CONTENT_PATH),
       )
       await expect(dimensions).toBeVisible()
 
       const nodeImage = (mark?: 'stale') =>
         comfyPage.page.evaluate((mark) => {
           const img = window.app?.graph.nodes.find(
-            (n) => n.type === 'LoadImage'
+            (n) => n.type === 'LoadImage',
           )?.imgs?.[0]
           if (mark && img) img.dataset.stale = mark
           if (!img?.complete || !img.naturalWidth) return 'loading'
@@ -96,6 +96,6 @@ test.describe('Load Image EXR upload preview', { tag: '@widget' }, () => {
       await comfyPage.contextMenu.openForVueNode(node)
       await comfyPage.contextMenu.clickMenuItemExact('Open Image')
       await expect.poll(openedUrl).toContain(`filename=${EXR_FILENAME}`)
-    }
+    },
   )
 })

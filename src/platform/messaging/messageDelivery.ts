@@ -5,7 +5,7 @@ import type {
   AttemptTracker,
   BeforeShownKind,
   LifecycleEvent,
-  LifecycleResult
+  LifecycleResult,
 } from './messageLifecycle'
 import { claimPushedSlot } from './pushedSlot'
 import { reportError } from '@comfyorg/telemetry/reportError'
@@ -14,7 +14,7 @@ import type {
   SlotClaim,
   SlotLocks,
   SlotRequest,
-  SlotResult
+  SlotResult,
 } from './pushedSlot'
 import { dateKey } from '@/utils/dateTimeUtil'
 
@@ -38,12 +38,12 @@ interface DeliveryAttempt {
   cancel: (
     at: number,
     kind: BeforeShownKind,
-    reason?: string
+    reason?: string,
   ) => LifecycleEvent | null
   finish: (
     at: number,
     kind: AfterShownKind,
-    reason?: string
+    reason?: string,
   ) => LifecycleEvent | null
 }
 
@@ -57,7 +57,7 @@ export type DeliveryResult =
 
 function reportLifecycleResult(
   result: LifecycleResult | null,
-  errorType = 'error_recording_message_delivery_outcome'
+  errorType = 'error_recording_message_delivery_outcome',
 ): LifecycleEvent | null {
   if (result && 'cause' in result) {
     reportError(result.cause, { surface: 'platform', errorType })
@@ -69,7 +69,7 @@ function reportLifecycleResult(
 function createDeliveryAttempt(
   tracker: AttemptTracker,
   attemptId: string,
-  slot?: SlotClaim
+  slot?: SlotClaim,
 ): DeliveryAttempt {
   let phase: 'ready' | 'shown' | 'ended' = 'ready'
 
@@ -79,7 +79,7 @@ function createDeliveryAttempt(
       phase = 'ended'
       reportLifecycleResult(
         tracker.record(attemptId, 'deferred', Date.now(), 'render_timeout'),
-        'error_recording_message_delivery_timeout_outcome'
+        'error_recording_message_delivery_timeout_outcome',
       )
     })
   }
@@ -109,7 +109,7 @@ function createDeliveryAttempt(
   function cancel(
     at: number,
     kind: BeforeShownKind,
-    reason?: string
+    reason?: string,
   ): LifecycleEvent | null {
     if (phase !== 'ready') return null
     phase = 'ended'
@@ -123,7 +123,7 @@ function createDeliveryAttempt(
   function finish(
     at: number,
     kind: AfterShownKind,
-    reason?: string
+    reason?: string,
   ): LifecycleEvent | null {
     if (phase !== 'shown') return null
     phase = 'ended'
@@ -139,7 +139,7 @@ function createDeliveryAttempt(
     released: slot?.released ?? Promise.resolve('released'),
     confirmShown,
     cancel,
-    finish
+    finish,
   }
 }
 
@@ -155,7 +155,7 @@ function failedSlotEvent(
   tracker: AttemptTracker,
   attemptId: string,
   at: number,
-  reason: DeliveryRefusal
+  reason: DeliveryRefusal,
 ): LifecycleEvent | null {
   const kind = reason === 'slot_held' ? 'collision' : 'deferred'
   return reportLifecycleResult(tracker.record(attemptId, kind, at, reason))
@@ -165,17 +165,17 @@ export async function prepareMessageDelivery(
   tracker: AttemptTracker,
   locks: SlotLocks,
   store: BudgetStore,
-  request: DeliveryRequest
+  request: DeliveryRequest,
 ): Promise<DeliveryResult> {
   const eligible = reportLifecycleResult(
     tracker.begin(request.message, request.at),
-    'error_recording_message_delivery_eligibility'
+    'error_recording_message_delivery_eligibility',
   )
   if (!eligible) return { ready: false, reason: 'lifecycle_error', event: null }
   if (request.message.source !== 'pushed') {
     return {
       ready: true,
-      attempt: createDeliveryAttempt(tracker, eligible.attemptId)
+      attempt: createDeliveryAttempt(tracker, eligible.attemptId),
     }
   }
 
@@ -187,18 +187,18 @@ export async function prepareMessageDelivery(
       budget: deliveryBudget(request),
       ...(request.renderTimeoutMs === undefined
         ? {}
-        : { renderTimeoutMs: request.renderTimeoutMs })
+        : { renderTimeoutMs: request.renderTimeoutMs }),
     })
   } catch (error) {
     reportError(error, {
       surface: 'platform',
-      errorType: 'error_claiming_message_delivery_slot'
+      errorType: 'error_claiming_message_delivery_slot',
     })
     const reason = 'slot_error'
     return {
       ready: false,
       reason,
-      event: failedSlotEvent(tracker, eligible.attemptId, request.at, reason)
+      event: failedSlotEvent(tracker, eligible.attemptId, request.at, reason),
     }
   }
 
@@ -210,13 +210,13 @@ export async function prepareMessageDelivery(
         tracker,
         eligible.attemptId,
         request.at,
-        slot.reason
-      )
+        slot.reason,
+      ),
     }
   }
 
   return {
     ready: true,
-    attempt: createDeliveryAttempt(tracker, eligible.attemptId, slot.claim)
+    attempt: createDeliveryAttempt(tracker, eligible.attemptId, slot.claim),
   }
 }

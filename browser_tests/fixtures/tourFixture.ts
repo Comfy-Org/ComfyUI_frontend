@@ -7,5 +7,5 @@ export const onboardingFixture = base.extend<{
 }>({
   onboarding: async ({ page }, use) => {
     await use(new OnboardingCoachmarks(page))
-  }
+  },
 })

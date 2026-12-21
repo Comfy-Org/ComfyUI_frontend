@@ -14,7 +14,7 @@ import type { SpotlightStep } from './onboardingTours'
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
-  messages: { en: enMessages }
+  messages: { en: enMessages },
 })
 
 function spotlightStep(overrides: Partial<SpotlightStep> = {}): SpotlightStep {
@@ -32,15 +32,15 @@ const baseProps = {
   countedStepIdx: 0,
   countedStepsTotal: 1,
   waitingForTarget: false,
-  stepSettled: true
+  stepSettled: true,
 }
 
 function renderSpotlight(
-  props: Partial<ComponentProps<typeof TourSpotlight>> = {}
+  props: Partial<ComponentProps<typeof TourSpotlight>> = {},
 ) {
   return render(TourSpotlight, {
     props: { step: spotlightStep(), ...baseProps, ...props },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -91,7 +91,7 @@ describe('TourSpotlight', () => {
     await nextTick()
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const laterLayer = screen.getByTestId('existing-overlay')
 
@@ -113,12 +113,12 @@ describe('TourSpotlight', () => {
         return runState.value === 'generating'
           ? 'result.generating'
           : 'result.image'
-      }
+      },
     }
     const { rerender } = renderSpotlight({
       step,
       title: 'Hang tight',
-      body: 'Your result lands here'
+      body: 'Your result lands here',
     })
     await nextTick()
     await nextTick()
@@ -127,7 +127,7 @@ describe('TourSpotlight', () => {
     skip.focus()
     render({
       template:
-        '<section class="fixed z-overlay" data-testid="existing-overlay" />'
+        '<section class="fixed z-overlay" data-testid="existing-overlay" />',
     })
     const travel = screen.getByTestId('coach-card').className
 
@@ -141,12 +141,12 @@ describe('TourSpotlight', () => {
     expect(step.name, 'the step really did rename itself').toBe('result.image')
     expect(
       skip,
-      'a step renaming itself mid-run must not pull focus off what the user selected'
+      'a step renaming itself mid-run must not pull focus off what the user selected',
     ).toHaveFocus()
     expect(screen.getByTestId('coach-overlay')).toHaveClass('z-tour')
     expect(
       screen.getByTestId('coach-card').className,
-      'a rename is not a move, so the card must not re-arm its travel'
+      'a rename is not a move, so the card must not re-arm its travel',
     ).toBe(travel)
   })
 
@@ -174,7 +174,7 @@ describe('TourSpotlight', () => {
     const escaped = vi.fn()
     document.addEventListener('keydown', escaped, { capture: true })
     onTestFinished(() =>
-      document.removeEventListener('keydown', escaped, { capture: true })
+      document.removeEventListener('keydown', escaped, { capture: true }),
     )
     const { emitted } = renderSpotlight()
 

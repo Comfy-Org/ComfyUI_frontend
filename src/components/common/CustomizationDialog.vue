@@ -106,7 +106,7 @@ const iconOptions = [
   { name: t('icon.file'), value: 'pi-file' },
   { name: t('icon.inbox'), value: 'pi-inbox' },
   { name: t('icon.box'), value: 'pi-box' },
-  { name: t('icon.briefcase'), value: 'pi-briefcase' }
+  { name: t('icon.briefcase'), value: 'pi-briefcase' },
 ]
 
 const colorOptions = [
@@ -115,11 +115,11 @@ const colorOptions = [
   { name: t('color.green'), value: '#28a745' },
   { name: t('color.red'), value: '#dc3545' },
   { name: t('color.pink'), value: '#e83e8c' },
-  { name: t('color.yellow'), value: '#ffc107' }
+  { name: t('color.yellow'), value: '#ffc107' },
 ]
 
 const defaultIcon = iconOptions.find(
-  (option) => option.value === nodeBookmarkStore.defaultBookmarkIcon
+  (option) => option.value === nodeBookmarkStore.defaultBookmarkIcon,
 )
 
 const selectedIconValue = ref((defaultIcon ?? iconOptions[0]).value)
@@ -144,6 +144,6 @@ watch(
       resetCustomization()
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 </script>

@@ -5,14 +5,14 @@ import {
   clearPreservedQuery,
   getPreservedQueryParam,
   hydratePreservedQuery,
-  mergePreservedQueryIntoQuery
+  mergePreservedQueryIntoQuery,
 } from '@/platform/navigation/preservedQueryManager'
 import { PRESERVED_QUERY_NAMESPACES } from '@/platform/navigation/preservedQueryNamespaces'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { useWorkflowService } from '@/platform/workflow/core/services/workflowService'
 import {
   ComfyWorkflow,
-  useWorkflowStore
+  useWorkflowStore,
 } from '@/platform/workflow/management/stores/workflowStore'
 
 const WORKFLOWS_NAMESPACE = PRESERVED_QUERY_NAMESPACES.WORKFLOWS
@@ -58,8 +58,8 @@ export function useFolderWorkflowsUrlLoader() {
     return inFolder.sort((a, b) =>
       a.fullFilename.localeCompare(b.fullFilename, undefined, {
         numeric: true,
-        sensitivity: 'base'
-      })
+        sensitivity: 'base',
+      }),
     )
   }
 
@@ -71,13 +71,13 @@ export function useFolderWorkflowsUrlLoader() {
       const opened = await useWorkflowService().openWorkflow(workflows[0])
       if (!opened) return false
       workflowStore.openWorkflowsInBackground({
-        right: workflows.map((workflow) => workflow.path)
+        right: workflows.map((workflow) => workflow.path),
       })
       return true
     } catch (error) {
       reportError(error, {
         surface: 'graph',
-        errorType: 'error_opening_link_folder_workflows'
+        errorType: 'error_opening_link_folder_workflows',
       })
       return false
     }

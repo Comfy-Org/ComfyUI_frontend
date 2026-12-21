@@ -6,7 +6,7 @@ import {
   agentTest as test,
   bootAgentApp,
   mockAgentTurnApi,
-  mockWorkflowPersistence
+  mockWorkflowPersistence,
 } from '@e2e/fixtures/agentPanelFixture'
 import { AgentPanel } from '@e2e/fixtures/components/AgentPanel'
 import {
@@ -32,7 +32,7 @@ import {
   selectorWidget,
   overflowAliasPastSelection,
   overflowAliasBeyondEverySelection,
-  unreachableOverflowMarkerId
+  unreachableOverflowMarkerId,
 } from '@e2e/fixtures/data/agent/agentFollowerRetainedComboSubValue'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
 
@@ -44,30 +44,30 @@ test.describe(
       {
         type: 'source',
         description:
-          'https://linear.app/comfyorg/issue/PM-2356/sentry-alert-on-cloud-frontend-prod-node-39-bytedance2referencenodev2'
+          'https://linear.app/comfyorg/issue/PM-2356/sentry-alert-on-cloud-frontend-prod-node-39-bytedance2referencenodev2',
       },
       {
         type: 'source',
         description:
-          'https://linear.app/comfyorg/issue/PM-1932/sentry-alert-on-cloud-frontend-prod-node-8-bytedanceseedreamnodev3-has'
-      }
-    ]
+          'https://linear.app/comfyorg/issue/PM-1932/sentry-alert-on-cloud-frontend-prod-node-8-bytedanceseedreamnodev3-has',
+      },
+    ],
   },
   () => {
     test('leaves the canvas alone without reporting a defect, and still reports real drift', async ({
-      page
+      page,
     }) => {
       test.setTimeout(90_000)
 
       const host = new HostDoc(
         comboAddressWorkflowId,
         comboAddressSeed,
-        comboAddressCatalog
+        comboAddressCatalog,
       )
       const hostSocket = new AgentFollowerHostSocket(
         page,
         comboAddressWorkflowId,
-        host
+        host,
       )
       await hostSocket.install()
 
@@ -78,10 +78,10 @@ test.describe(
           await mockAgentTurnApi(page, {
             thread_id: comboAddressThreadId,
             message_id: comboAddressMessageId,
-            workflow_id: comboAddressWorkflowId
+            workflow_id: comboAddressWorkflowId,
           })
           await mockWorkflowPersistence(page, comboAddressWorkflowId)
-        }
+        },
       })
 
       const missingWidgetReports: string[] = []
@@ -101,8 +101,8 @@ test.describe(
           type: 'agent_message_done',
           data: {
             message_id: comboAddressMessageId,
-            thread_id: comboAddressThreadId
-          }
+            thread_id: comboAddressThreadId,
+          },
         })
         await hostSocket.waitForSubscribe()
       })
@@ -127,15 +127,15 @@ test.describe(
           host.setDocumentWidget(
             comboAddressNodeId,
             `${selectorWidget}.${unselectedOptionSubWidget}`,
-            retainedSubValue
-          )
+            retainedSubValue,
+          ),
         )
         hostSocket.send(
-          host.apply([createDeliveryBarrierAdd(retainedMarkerId)])
+          host.apply([createDeliveryBarrierAdd(retainedMarkerId)]),
         )
 
         await expect(
-          vueNodes.getNodeLocator(String(retainedMarkerId))
+          vueNodes.getNodeLocator(String(retainedMarkerId)),
         ).toBeVisible()
         await expect(prompt).toHaveValue(promptValue)
         await expect(selectedSub).toHaveValue(selectedSubValue)
@@ -150,9 +150,9 @@ test.describe(
               op: 'set_widget',
               node_id: comboAddressNodeId,
               widget: promptWidget,
-              value: laterPromptValue
-            }
-          ])
+              value: laterPromptValue,
+            },
+          ]),
         )
 
         await expect(prompt).toHaveValue(laterPromptValue)
@@ -165,15 +165,15 @@ test.describe(
           host.setDocumentWidget(
             comboAddressNodeId,
             overflowAliasPastSelection,
-            retainedSubValue
-          )
+            retainedSubValue,
+          ),
         )
         hostSocket.send(
-          host.apply([createDeliveryBarrierAdd(overflowMarkerId)])
+          host.apply([createDeliveryBarrierAdd(overflowMarkerId)]),
         )
 
         await expect(
-          vueNodes.getNodeLocator(String(overflowMarkerId))
+          vueNodes.getNodeLocator(String(overflowMarkerId)),
         ).toBeVisible()
         await expect(prompt).toHaveValue(laterPromptValue)
         await expect(selectedSub).toHaveValue(selectedSubValue)
@@ -186,20 +186,20 @@ test.describe(
           host.setDocumentWidget(
             comboAddressNodeId,
             `${selectorWidget}.${unownedSubWidget}`,
-            retainedSubValue
-          )
+            retainedSubValue,
+          ),
         )
         hostSocket.send(host.apply([createDeliveryBarrierAdd(driftMarkerId)]))
 
         await expect(
-          vueNodes.getNodeLocator(String(driftMarkerId))
+          vueNodes.getNodeLocator(String(driftMarkerId)),
         ).toBeVisible()
         await expect(prompt).toHaveValue(laterPromptValue)
         await expect
           .poll(() =>
             missingWidgetReports.filter((report) =>
-              report.includes(unownedSubWidget)
-            )
+              report.includes(unownedSubWidget),
+            ),
           )
           .not.toHaveLength(0)
       })
@@ -209,24 +209,24 @@ test.describe(
           host.setDocumentWidget(
             comboAddressNodeId,
             overflowAliasBeyondEverySelection,
-            retainedSubValue
-          )
+            retainedSubValue,
+          ),
         )
         hostSocket.send(
-          host.apply([createDeliveryBarrierAdd(unreachableOverflowMarkerId)])
+          host.apply([createDeliveryBarrierAdd(unreachableOverflowMarkerId)]),
         )
 
         await expect(
-          vueNodes.getNodeLocator(String(unreachableOverflowMarkerId))
+          vueNodes.getNodeLocator(String(unreachableOverflowMarkerId)),
         ).toBeVisible()
         await expect
           .poll(() =>
             missingWidgetReports.filter((report) =>
-              report.includes(overflowAliasBeyondEverySelection)
-            )
+              report.includes(overflowAliasBeyondEverySelection),
+            ),
           )
           .not.toHaveLength(0)
       })
     })
-  }
+  },
 )

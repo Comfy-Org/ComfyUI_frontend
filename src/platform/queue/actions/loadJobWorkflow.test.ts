@@ -15,9 +15,9 @@ vi.mock<unknown>(
   import('@/platform/extensions/services/extensionService'),
   () => ({
     useExtensionService: vi.fn(() => ({
-      invokeExtensions: vi.fn()
-    }))
-  })
+      invokeExtensions: vi.fn(),
+    })),
+  }),
 )
 
 vi.mock(import('@/platform/assets/adapters/outputAssetMappers'), { spy: true })
@@ -32,7 +32,7 @@ const mockWorkflow: ComfyWorkflowJSON = {
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 const mockJobDetail: JobDetail = {
@@ -43,13 +43,13 @@ const mockJobDetail: JobDetail = {
   workflow: {
     extra_data: {
       extra_pnginfo: {
-        workflow: mockWorkflow
-      }
-    }
+        workflow: mockWorkflow,
+      },
+    },
   },
   outputs: {
-    '1': { images: [{ filename: 'test.png', subfolder: '', type: 'output' }] }
-  }
+    '1': { images: [{ filename: 'test.png', subfolder: '', type: 'output' }] },
+  },
 }
 
 function createHistoryJob(id: string): JobListItem {
@@ -58,7 +58,7 @@ function createHistoryJob(id: string): JobListItem {
     id,
     status: 'completed',
     create_time: now,
-    priority: now
+    priority: now,
   }
 }
 
@@ -68,7 +68,7 @@ function createRunningJob(id: string): JobListItem {
     id,
     status: 'in_progress',
     create_time: now,
-    priority: now
+    priority: now,
   }
 }
 
@@ -83,8 +83,8 @@ describe('loadJobWorkflow', () => {
       nodeOutputs: {},
       nodePreviewImages: {},
       api: {
-        fetchApi: mockFetchApi
-      }
+        fetchApi: mockFetchApi,
+      },
     })
   })
 
@@ -101,7 +101,7 @@ describe('loadJobWorkflow', () => {
   })
 
   const restoredOutputs = {
-    '1': { images: [{ filename: 'test.png', subfolder: '', type: 'output' }] }
+    '1': { images: [{ filename: 'test.png', subfolder: '', type: 'output' }] },
   }
 
   it.for([
@@ -109,8 +109,8 @@ describe('loadJobWorkflow', () => {
     {
       loaded: true,
       outputs: restoredOutputs,
-      notifications: [['onNodeOutputsUpdated', restoredOutputs]]
-    }
+      notifications: [['onNodeOutputsUpdated', restoredOutputs]],
+    },
   ])(
     'restores saved outputs and notifies extensions after load: $loaded',
     async ({ loaded, outputs, notifications }) => {
@@ -123,13 +123,13 @@ describe('loadJobWorkflow', () => {
 
       await loadJobWorkflow(
         new TaskItemImpl(createHistoryJob('test-job-id')),
-        mockApp
+        mockApp,
       )
 
       expect(outputStore.nodeOutputs).toEqual(outputs)
       expect(mockApp.nodeOutputs).toEqual(outputs)
       expect(invokeExtensions.mock.calls).toEqual(notifications)
-    }
+    },
   )
 
   it('should not load workflow when fetch returns undefined', async () => {

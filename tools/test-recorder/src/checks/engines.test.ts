@@ -47,7 +47,7 @@ describe('describeRange', () => {
 
   it('does not claim a whole major when the bound is narrower', () => {
     expect(describeRange('>=25.1 <26')).toBe(
-      'v25.1 up to but not including v26'
+      'v25.1 up to but not including v26',
     )
   })
 })
@@ -77,7 +77,7 @@ describe('reading the repo requirements', () => {
     const nested = writeRepo({ engines: { node: '>=25 <26' } })
     writeFileSync(
       join(nested, 'package.json'),
-      JSON.stringify({ name: '@comfyorg/test-recorder' })
+      JSON.stringify({ name: '@comfyorg/test-recorder' }),
     )
     expect(readEngines(nested).node).toBe('>=25 <26')
   })
@@ -86,7 +86,7 @@ describe('reading the repo requirements', () => {
     const nested = writeRepo({ engines: { node: '>=25 <26' } })
     writeFileSync(
       join(nested, 'package.json'),
-      JSON.stringify({ engines: { node: '>=18' } })
+      JSON.stringify({ engines: { node: '>=18' } }),
     )
     expect(readEngines(nested).node).toBe('>=18')
   })

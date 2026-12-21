@@ -4,7 +4,7 @@ import { agentConversationTest as test } from '@e2e/fixtures/agentConversationFi
 import {
   ADDITIVE_CANVAS_CASE,
   ADDITIVE_READINESS_NODE_ID,
-  ADDITIVE_READINESS_WIDGET
+  ADDITIVE_READINESS_WIDGET,
 } from '@e2e/fixtures/data/agent/agentCanvasAdditive'
 
 test.describe(
@@ -15,7 +15,7 @@ test.describe(
 
     test('keeps an echoed node addition undone after the next remote frame', async ({
       agentConversation,
-      comfyPage
+      comfyPage,
     }, testInfo) => {
       test.setTimeout(90_000)
 
@@ -27,10 +27,10 @@ test.describe(
         await test.step('add a note and wait for the host to accept it', async () => {
           const addedNodeId = await agentConversation.addNoteThroughSearchBox({
             x: 400,
-            y: 400
+            y: 400,
           })
           await expect(
-            agentConversation.vueNodes.getNodeLocator(addedNodeId)
+            agentConversation.vueNodes.getNodeLocator(addedNodeId),
           ).toBeVisible()
           // "The host judged the add" is not the precondition this test needs;
           // "the host applied it" is. Without the verdict and the document
@@ -40,7 +40,7 @@ test.describe(
           // free.
           const outcomes = await agentConversation.waitForHumanOps(1)
           expect(
-            outcomes.some((outcome) => outcome.outcome === 'applied')
+            outcomes.some((outcome) => outcome.outcome === 'applied'),
           ).toBe(true)
           await expect
             .poll(() => agentConversation.hostNodeIds())
@@ -59,7 +59,7 @@ test.describe(
         await agentConversation.waitForPendingFrames(
           ADDITIVE_READINESS_NODE_ID,
           ADDITIVE_READINESS_WIDGET,
-          'next remote frame landed'
+          'next remote frame landed',
         )
         await agentConversation.attachEvidence(testInfo, 'after-remote-frame')
         // Both layers, because resurrection originates in the document: a node
@@ -67,9 +67,9 @@ test.describe(
         // check on its first sample.
         expect(agentConversation.hostNodeIds()).not.toContain(nodeId)
         await expect(
-          agentConversation.vueNodes.getNodeLocator(nodeId)
+          agentConversation.vueNodes.getNodeLocator(nodeId),
         ).toHaveCount(0)
       })
     })
-  }
+  },
 )

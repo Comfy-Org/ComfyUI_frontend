@@ -4,7 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useTelemetry } from '@comfyorg/telemetry'
 import type {
   PromptEditorOpenedMetadata,
-  PromptEditorSurfaceVariant
+  PromptEditorSurfaceVariant,
 } from '@comfyorg/telemetry/types'
 import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
 
@@ -24,7 +24,7 @@ function parseVariant(value: unknown): PromptEditorSurfaceVariant | undefined {
 
 function readQaOverride(): unknown {
   const sessionOverride = getSessionOverride<unknown>(
-    PROMPT_EDITOR_SURFACE_FLAG
+    PROMPT_EDITOR_SURFACE_FLAG,
   )
   return sessionOverride !== undefined
     ? sessionOverride
@@ -41,7 +41,7 @@ function resolveAssignment(served: unknown): PromptEditorAssignment {
   if (qaOverride !== undefined)
     return {
       variant: parseVariant(qaOverride) ?? 'control',
-      isAttributed: false
+      isAttributed: false,
     }
   const servedVariant = parseVariant(served)
   return servedVariant
@@ -58,7 +58,7 @@ export const usePromptEditorExperimentStore = defineStore(
     const reportedExposure = ref<PromptEditorSurfaceVariant | null>(null)
     function resolveServedAssignment() {
       resolution.value = resolveAssignment(
-        remoteConfigStore.config[PROMPT_EDITOR_SURFACE_FLAG]
+        remoteConfigStore.config[PROMPT_EDITOR_SURFACE_FLAG],
       )
     }
     watch(
@@ -69,14 +69,14 @@ export const usePromptEditorExperimentStore = defineStore(
         resolution.value = resolveAssignment(undefined)
         reportedExposure.value = null
       },
-      { immediate: true, flush: 'sync' }
+      { immediate: true, flush: 'sync' },
     )
     watch(
       () => remoteConfigStore.config[PROMPT_EDITOR_SURFACE_FLAG],
       () => {
         if (remoteConfigStore.isAuthenticatedConfigLoaded)
           resolveServedAssignment()
-      }
+      },
     )
     const assignment = computed(() => resolution.value.variant)
 
@@ -86,7 +86,7 @@ export const usePromptEditorExperimentStore = defineStore(
     }
 
     function experimentPropertiesFor(
-      rendered: PromptEditorSurfaceVariant
+      rendered: PromptEditorSurfaceVariant,
     ): Pick<PromptEditorOpenedMetadata, '$feature/prompt-editor-surface'> {
       return isAttributedTo(rendered)
         ? { '$feature/prompt-editor-surface': rendered }
@@ -101,10 +101,10 @@ export const usePromptEditorExperimentStore = defineStore(
       reportedExposure.value = rendered
       telemetry.trackPromptEditorExposure({
         variant: rendered,
-        '$feature/prompt-editor-surface': rendered
+        '$feature/prompt-editor-surface': rendered,
       })
     }
 
     return { assignment, experimentPropertiesFor, expose }
-  }
+  },
 )

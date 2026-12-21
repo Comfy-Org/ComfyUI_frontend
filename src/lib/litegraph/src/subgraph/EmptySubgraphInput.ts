@@ -1,7 +1,7 @@
 import type {
   LGraphNode,
   LLink,
-  SubgraphInputNode
+  SubgraphInputNode,
 } from '@comfyorg/graph-model/entityRegistry'
 
 import type { RerouteId } from '@comfyorg/graph-model/rerouteId'
@@ -23,16 +23,16 @@ export class EmptySubgraphInput extends SubgraphInput {
       {
         id: zeroUuid,
         name: '',
-        type: ''
+        type: '',
       },
-      parent
+      parent,
     )
   }
 
   override connect(
     slot: INodeInputSlot,
     node: LGraphNode,
-    afterRerouteId?: RerouteId
+    afterRerouteId?: RerouteId,
   ): LLink | undefined {
     const { subgraph } = this.parent
     const existingNames = subgraph.inputs.map((x) => x.name)

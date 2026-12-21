@@ -12,14 +12,14 @@ import {
   authenticated,
   credential,
   fakeTransport,
-  httpOk
+  httpOk,
 } from './__fixtures__/billingTestFixtures'
 import type { SessionFake } from './__fixtures__/billingTestFixtures'
 
 function fakeSession(snapshot: SessionSnapshot = authenticated(credential())) {
   const fake: SessionFake = {
     getSnapshot: () => snapshot,
-    subscribe: () => () => {}
+    subscribe: () => () => {},
   }
   return { scopeSource: sessionBillingScopeSource(fake) }
 }
@@ -36,7 +36,7 @@ const STATUS = {
   pending_billing_op_type: 'subscription',
   ended_at: null,
   scheduled_change: null,
-  team_credit_stop: null
+  team_credit_stop: null,
 }
 
 describe('createBillingStatusReader', () => {
@@ -46,7 +46,7 @@ describe('createBillingStatusReader', () => {
 
     const result = await createBillingStatusReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(calls).toEqual([{ method: 'GET', route: '/billing/status' }])
@@ -56,20 +56,20 @@ describe('createBillingStatusReader', () => {
     expect(result.value.scope).toEqual({
       userId: 'uid-1',
       workspaceId: 'ws-1',
-      role: 'owner'
+      role: 'owner',
     })
   })
 
   it.for([
     { name: 'omitted on an older server', endedAt: undefined },
     { name: 'unknown', endedAt: null },
-    { name: 'recorded', endedAt: '2026-10-27T12:00:00Z' }
+    { name: 'recorded', endedAt: '2026-10-27T12:00:00Z' },
   ])(
     'preserves an $name end date without inventing one',
     async ({ endedAt }) => {
       const { scopeSource } = fakeSession()
       const body: unknown = JSON.parse(
-        JSON.stringify({ ...STATUS, ended_at: endedAt })
+        JSON.stringify({ ...STATUS, ended_at: endedAt }),
       )
       const { transport } = fakeTransport([httpOk(body)])
       const reader = createBillingStatusReader({ transport, scopeSource })
@@ -78,19 +78,61 @@ describe('createBillingStatusReader', () => {
 
       expect(result).toMatchObject({
         status: 'ok',
-        value: { status: { has_funds: true } }
+        value: { status: { has_funds: true } },
       })
       expect(reader.getSnapshot()?.status.ended_at).toBe(endedAt)
       expect(
-        Object.hasOwn(reader.getSnapshot()?.status ?? {}, 'ended_at')
+        Object.hasOwn(reader.getSnapshot()?.status ?? {}, 'ended_at'),
       ).toBe(endedAt !== undefined)
-    }
+    },
+  )
+
+  it.for([
+    {
+      name: 'omits',
+      renewalInvoice: { amount_due: 2000, currency: 'usd' },
+    },
+    {
+      name: 'still sends an empty',
+      renewalInvoice: {
+        amount_due: 2000,
+        currency: 'usd',
+        hosted_invoice_url: '',
+      },
+    },
+  ])(
+    'reads a renewal invoice without a payment link when the server $name payment link',
+    async ({ renewalInvoice }) => {
+      const { scopeSource } = fakeSession()
+      const { transport } = fakeTransport([
+        httpOk({
+          ...STATUS,
+          billing_status: 'payment_failed',
+          renewal_invoice: renewalInvoice,
+        }),
+      ])
+      const reader = createBillingStatusReader({ transport, scopeSource })
+
+      const result = await reader.read()
+
+      assert.isOk(result.status === 'ok')
+      expect(result.value.status.renewal_invoice).toMatchObject({
+        amount_due: 2000n,
+        currency: 'usd',
+      })
+      expect(
+        Object.hasOwn(
+          result.value.status.renewal_invoice ?? {},
+          'hosted_invoice_url',
+        ),
+      ).toBe(false)
+    },
   )
 
   it('keeps a known subscription tier', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
-      httpOk({ ...STATUS, subscription_tier: 'TEAM' })
+      httpOk({ ...STATUS, subscription_tier: 'TEAM' }),
     ])
     const reader = createBillingStatusReader({ transport, scopeSource })
 
@@ -102,7 +144,7 @@ describe('createBillingStatusReader', () => {
   it('reads an unrecognized subscription tier as absent and keeps the rest of the status', async () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
-      httpOk({ ...STATUS, subscription_tier: 'FUTURE_TIER' })
+      httpOk({ ...STATUS, subscription_tier: 'FUTURE_TIER' }),
     ])
     const reader = createBillingStatusReader({ transport, scopeSource })
 
@@ -113,7 +155,7 @@ describe('createBillingStatusReader', () => {
     expect(result.value.status).toMatchObject({
       is_active: true,
       has_funds: true,
-      pending_billing_op_id: 'op-1'
+      pending_billing_op_id: 'op-1',
     })
   })
 
@@ -126,8 +168,8 @@ describe('createBillingStatusReader', () => {
     { name: 'numeric tier', body: { ...STATUS, subscription_tier: 3 } },
     {
       name: 'malformed core field beside an unrecognized tier',
-      body: { ...STATUS, subscription_tier: 'FUTURE_TIER', has_funds: 'true' }
-    }
+      body: { ...STATUS, subscription_tier: 'FUTURE_TIER', has_funds: 'true' },
+    },
   ])('rejects a $name without replacing valid status', async ({ body }) => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([httpOk(STATUS), httpOk(body)])
@@ -139,12 +181,12 @@ describe('createBillingStatusReader', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
     expect(reader.getSnapshot()?.status).toMatchObject({
       ended_at: null,
       has_funds: true,
-      is_active: true
+      is_active: true,
     })
   })
 
@@ -152,7 +194,7 @@ describe('createBillingStatusReader', () => {
     const { scopeSource } = fakeSession()
     const { transport } = fakeTransport([
       httpOk(STATUS),
-      httpOk({ ...STATUS, pending_billing_op_type: 'refund' })
+      httpOk({ ...STATUS, pending_billing_op_type: 'refund' }),
     ])
     const reader = createBillingStatusReader({ transport, scopeSource })
 
@@ -162,10 +204,10 @@ describe('createBillingStatusReader', () => {
     expect(result).toEqual({
       status: 'error',
       code: 'MALFORMED_RESPONSE',
-      httpStatus: 200
+      httpStatus: 200,
     })
     expect(reader.getSnapshot()?.status.pending_billing_op_type).toBe(
-      'subscription'
+      'subscription',
     )
   })
 
@@ -177,7 +219,7 @@ describe('createBillingStatusReader', () => {
 
     const result = await createBillingStatusReader({
       transport,
-      scopeSource
+      scopeSource,
     }).read()
 
     expect(result).toEqual({ status: 'error', code: 'REQUEST_FAILED' })
@@ -207,18 +249,18 @@ describe('createBillingStatusReader', () => {
     expect(transport).toHaveBeenCalledTimes(2)
     expect(freshResult).toMatchObject({
       status: 'ok',
-      value: { status: { pending_billing_op_id: 'op-2' } }
+      value: { status: { pending_billing_op_id: 'op-2' } },
     })
     expect(olderResult).toMatchObject({
       status: 'ok',
-      value: { status: { pending_billing_op_id: 'op-1' } }
+      value: { status: { pending_billing_op_id: 'op-1' } },
     })
     expect(joinedResult).toMatchObject({
       status: 'ok',
-      value: { status: { pending_billing_op_id: 'op-1' } }
+      value: { status: { pending_billing_op_id: 'op-1' } },
     })
     expect(reader.getSnapshot()).toMatchObject({
-      status: { pending_billing_op_id: 'op-2' }
+      status: { pending_billing_op_id: 'op-2' },
     })
   })
 })

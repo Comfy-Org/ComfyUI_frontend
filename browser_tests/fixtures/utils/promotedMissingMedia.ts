@@ -9,11 +9,11 @@ export async function selectVuePromotedMediaByTitle(
   comfyPage: ComfyPage,
   nodeTitle: string,
   widgetName: string,
-  optionName: string
+  optionName: string,
 ) {
   const widgetRow = comfyPage.vueNodes.getWidgetRowByLabel(
     nodeTitle,
-    widgetName
+    widgetName,
   )
   await expect(widgetRow).toHaveCount(1)
 
@@ -28,7 +28,7 @@ export async function setPromotedMediaHostOptionsAndValue(
   leafNodeId: NodeId,
   hostWidgetName: string,
   leafWidgetName: string,
-  value: string
+  value: string,
 ) {
   await comfyPage.page.evaluate(
     ({ hostNodeId, hostWidgetName, value }) => {
@@ -37,7 +37,7 @@ export async function setPromotedMediaHostOptionsAndValue(
         throw new Error(`Expected subgraph host ${hostNodeId}`)
       }
       const hostWidget = host.widgets.find(
-        (widget) => widget.name === hostWidgetName
+        (widget) => widget.name === hostWidgetName,
       )
       if (!hostWidget) {
         throw new Error('Expected promoted host image widget')
@@ -49,13 +49,13 @@ export async function setPromotedMediaHostOptionsAndValue(
       }
       hostWidget.options.values = [...hostValues, value]
     },
-    { hostNodeId, hostWidgetName, value }
+    { hostNodeId, hostWidgetName, value },
   )
   const hostValue = await setPromotedHostWidgetValue(
     comfyPage,
     hostNodeId,
     hostWidgetName,
-    value
+    value,
   )
   const leafIncludesValue = await comfyPage.page.evaluate(
     ({ hostNodeId, leafNodeId, leafWidgetName, value }) => {
@@ -72,7 +72,7 @@ export async function setPromotedMediaHostOptionsAndValue(
       const leafValues = leafWidget.options.values
       return Array.isArray(leafValues) && leafValues.includes(value)
     },
-    { hostNodeId, leafNodeId, leafWidgetName, value }
+    { hostNodeId, leafNodeId, leafWidgetName, value },
   )
   return { hostValue, leafIncludesValue }
 }

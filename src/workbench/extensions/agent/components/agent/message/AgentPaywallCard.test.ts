@@ -15,24 +15,24 @@ describe('AgentPaywallCard visual contract', () => {
     render(AgentPaywallCard, {
       props: {
         presentation: { kind: 'subscribed', showUpgrade: true },
-        message: 'Add credits to continue.'
+        message: 'Add credits to continue.',
       },
       attrs: {
         'aria-label': 'Out of credits card',
-        onPaywallAction
+        onPaywallAction,
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.getByLabelText('Out of credits card')).toBeInTheDocument()
     expect(screen.getByText('Out of credits')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.'
-      )
+        'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.',
+      ),
     ).toBeInTheDocument()
     expect(
-      screen.queryByText('Add credits to continue.')
+      screen.queryByText('Add credits to continue.'),
     ).not.toBeInTheDocument()
 
     const upgrade = screen.getByRole('button', { name: 'Upgrade plan' })
@@ -47,9 +47,9 @@ describe('AgentPaywallCard visual contract', () => {
     render(AgentPaywallCard, {
       props: {
         presentation: { kind: 'unresolved' },
-        message: 'Add credits to continue.'
+        message: 'Add credits to continue.',
       },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     const card = screen.getByRole('alert')
@@ -61,12 +61,12 @@ describe('AgentPaywallCard visual contract', () => {
   it.for([
     {
       planCreditLine: 'planRequiredFreeRuns' as const,
-      note: "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used."
+      note: "Buying credits doesn't start a Cloud plan. Subscribe to keep running workflows once your free runs are used.",
     },
     {
       planCreditLine: 'planRequiredSubscribe' as const,
-      note: "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud."
-    }
+      note: "Buying credits doesn't start a Cloud plan. Subscribe to run workflows on Cloud.",
+    },
   ])(
     'says Add credits does not start a plan for an owner with no plan ($planCreditLine)',
     ({ planCreditLine, note }) => {
@@ -75,37 +75,37 @@ describe('AgentPaywallCard visual contract', () => {
           presentation: {
             kind: 'subscribed',
             showUpgrade: false,
-            planCreditLine
-          }
+            planCreditLine,
+          },
         },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByTestId('agent-paywall-plan-note')).toHaveTextContent(
-        note
+        note,
       )
       expect(
         screen.getByText(
-          'Your account has no credits available for the agent. Add credits to use it.'
-        )
+          'Your account has no credits available for the agent. Add credits to use it.',
+        ),
       ).toBeInTheDocument()
       expect(
-        screen.queryByText(/spent its monthly credits/)
+        screen.queryByText(/spent its monthly credits/),
       ).not.toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Add credits' })
+        screen.getByRole('button', { name: 'Add credits' }),
       ).toBeInTheDocument()
       expect(
-        screen.getByRole('button', { name: 'Subscribe' })
+        screen.getByRole('button', { name: 'Subscribe' }),
       ).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Upgrade plan' })).toBeNull()
-    }
+    },
   )
 
   it('keeps the plan note out for a subscribed owner', () => {
     render(AgentPaywallCard, {
       props: { presentation: { kind: 'subscribed', showUpgrade: true } },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
 
     expect(screen.queryByTestId('agent-paywall-plan-note')).toBeNull()
@@ -114,10 +114,10 @@ describe('AgentPaywallCard visual contract', () => {
   it('announces the server denial without purchase actions when capabilities are unknown', () => {
     render(AgentPaywallCard, {
       props: { message: 'Your workspace spend limit was reached.' },
-      global: { plugins: [i18n] }
+      global: { plugins: [i18n] },
     })
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Your workspace spend limit was reached.'
+      'Your workspace spend limit was reached.',
     )
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
@@ -125,23 +125,23 @@ describe('AgentPaywallCard visual contract', () => {
   it.for([
     {
       presentation: { kind: 'member' as const },
-      body: 'This workspace has used all its credits. Ask your workspace owner to add more.'
+      body: 'This workspace has used all its credits. Ask your workspace owner to add more.',
     },
     {
       presentation: { kind: 'salesManaged' as const },
-      body: 'This workspace is billed through your Comfy account team. Contact them to add credits.'
-    }
+      body: 'This workspace is billed through your Comfy account team. Contact them to add credits.',
+    },
   ])(
     'renders $presentation.kind remediation without a dead-end action',
     ({ presentation, body }) => {
       render(AgentPaywallCard, {
         props: { presentation },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByText(body)).toBeInTheDocument()
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    }
+    },
   )
 
   it.for([
@@ -149,20 +149,20 @@ describe('AgentPaywallCard visual contract', () => {
       presentation: { kind: 'subscriptionRequired' as const },
       body: "You've run out of available credits.",
       action: 'Subscribe',
-      emitted: 'subscribe'
+      emitted: 'subscribe',
     },
     {
       presentation: { kind: 'local' as const },
       body: 'Your account has no credits available for the agent. Add credits to use it.',
       action: 'Add credits',
-      emitted: 'addCredits'
+      emitted: 'addCredits',
     },
     {
       presentation: { kind: 'subscribed' as const, showUpgrade: false },
       body: 'This workspace has spent its monthly credits and its top-up balance. Add credits to keep the agent running.',
       action: 'Add credits',
-      emitted: 'addCredits'
-    }
+      emitted: 'addCredits',
+    },
   ])(
     'renders $presentation.kind with a single $action action',
     async ({ presentation, body, action, emitted }) => {
@@ -171,7 +171,7 @@ describe('AgentPaywallCard visual contract', () => {
       render(AgentPaywallCard, {
         props: { presentation },
         attrs: { onPaywallAction },
-        global: { plugins: [i18n] }
+        global: { plugins: [i18n] },
       })
 
       expect(screen.getByText(body)).toBeInTheDocument()
@@ -182,6 +182,6 @@ describe('AgentPaywallCard visual contract', () => {
 
       await user.click(buttons[0])
       expect(onPaywallAction.mock.calls).toEqual([[emitted]])
-    }
+    },
   )
 })

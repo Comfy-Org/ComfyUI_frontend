@@ -1,6 +1,6 @@
 import type {
   ComfyApiWorkflow,
-  ComfyWorkflowJSON
+  ComfyWorkflowJSON,
 } from '@comfyorg/graph-model/workflowSchema'
 import type { ComfyMetadata } from '@/types/metadataTypes'
 import { parseJsonWithNonFinite } from '@/utils/jsonUtil'
@@ -30,12 +30,12 @@ const parseBlob = (comment: string): LegacyCommentBlob | null => {
 
 /** Old VHS stored `prompt` as a JSON string inside the JSON comment. */
 const readField = <T extends object>(
-  value: T | string | undefined
+  value: T | string | undefined,
 ): T | undefined => {
   if (typeof value !== 'string') return value
   try {
     const parsed = parseJsonWithNonFinite<T | string | number | boolean | null>(
-      value
+      value,
     )
     return typeof parsed === 'object' && parsed !== null ? parsed : undefined
   } catch {
@@ -66,7 +66,7 @@ export function getFromLegacyComment(comment: string): ComfyMetadata {
  */
 export function withLegacyCommentFallback(
   metadata: ComfyMetadata,
-  comment: unknown
+  comment: unknown,
 ): ComfyMetadata {
   if (metadata.workflow || metadata.prompt) return metadata
   if (typeof comment !== 'string') return metadata

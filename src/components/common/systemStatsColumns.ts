@@ -19,7 +19,7 @@ const localColumns = [
   { field: 'embedded_python', headerKey: 'g.systemStatsEmbeddedPython' },
   {
     field: 'installed_templates_version',
-    headerKey: 'g.systemStatsTemplatesVersion'
+    headerKey: 'g.systemStatsTemplatesVersion',
   },
   { field: 'os', headerKey: 'g.systemStatsOS' },
   { field: 'python_version', headerKey: 'g.systemStatsPythonVersion' },
@@ -27,13 +27,13 @@ const localColumns = [
   {
     field: 'ram_free',
     headerKey: 'g.systemStatsRAMFree',
-    formatNumber: formatSize
+    formatNumber: formatSize,
   },
   {
     field: 'ram_total',
     headerKey: 'g.systemStatsRAMTotal',
-    formatNumber: formatSize
-  }
+    formatNumber: formatSize,
+  },
 ] as const satisfies readonly SystemStatsColumn[]
 
 const cloudColumns = [
@@ -42,17 +42,17 @@ const cloudColumns = [
     field: 'comfyui_frontend_version',
     headerKey: 'g.systemStatsFrontendVersion',
     getValue: () => frontendCommit,
-    format: formatCommitHash
+    format: formatCommitHash,
   },
   {
     field: 'comfyui_version',
     headerKey: 'g.systemStatsComfyUIVersion',
-    format: formatCommitHash
+    format: formatCommitHash,
   },
   {
     field: 'workflow_templates_version',
-    headerKey: 'g.systemStatsTemplatesVersion'
-  }
+    headerKey: 'g.systemStatsTemplatesVersion',
+  },
 ] as const satisfies readonly SystemStatsColumn[]
 
 export const systemStatsColumns: readonly SystemStatsColumn[] = isCloud
@@ -61,11 +61,11 @@ export const systemStatsColumns: readonly SystemStatsColumn[] = isCloud
 
 export function getColumnDisplayValue(
   stats: SystemStats,
-  column: SystemStatsColumn
+  column: SystemStatsColumn,
 ): string | number | boolean | undefined {
   const systemInfo = {
     ...stats.system,
-    argv: stats.system.argv.join(' ')
+    argv: stats.system.argv.join(' '),
   }
   const value = column.getValue ? column.getValue() : systemInfo[column.field]
   if (column.formatNumber && typeof value === 'number') {

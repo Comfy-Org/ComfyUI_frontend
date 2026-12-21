@@ -25,21 +25,21 @@ describe('layout geometry projection', () => {
       { width: 300, height: 120 },
       {
         position: { x: 40, y: 60 },
-        source: LayoutSource.Vue
-      }
+        source: LayoutSource.Vue,
+      },
     )
 
     expect(batchUpdateNodeBounds).toHaveBeenCalledOnce()
     expect(batchUpdateNodeBounds).toHaveBeenCalledWith(
       graph.rootGraph.id,
       [{ nodeId: node.id, bounds: { x: 40, y: 60, width: 300, height: 120 } }],
-      { source: LayoutSource.Vue }
+      { source: LayoutSource.Vue },
     )
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 40, y: 60 },
-      size: { width: 300, height: 120 }
+      size: { width: 300, height: 120 },
     })
   })
 
@@ -51,9 +51,9 @@ describe('layout geometry projection', () => {
     bindMountedNodeSize(graph, node.id, () => {}).report(
       {
         width: 123,
-        height: 30
+        height: 30,
       },
-      true
+      true,
     )
 
     const previousMode = LiteGraph.vueNodesMode
@@ -70,7 +70,7 @@ describe('layout geometry projection', () => {
     const { graph, node } = nodeWithStoredBounds(30, 40)
     node.move(5, 10)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position,
     ).toEqual({ x: 35, y: 50 })
   })
 
@@ -78,7 +78,7 @@ describe('layout geometry projection', () => {
     const { graph, node } = nodeWithStoredBounds(103, 97)
     node.snapToGrid(20)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value?.position,
     ).toEqual({ x: 100, y: 100 })
   })
 
@@ -87,10 +87,10 @@ describe('layout geometry projection', () => {
     graph.remove(node)
     graph.add(node)
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 30, y: 40 },
-      size: { width: 200, height: 80 }
+      size: { width: 200, height: 80 },
     })
   })
 
@@ -121,10 +121,10 @@ describe('layout geometry projection', () => {
     expect([...pos]).toEqual([50, 40])
     expect([...size]).toEqual([200, 90])
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 50, y: 40 },
-      size: { width: 200, height: 90 }
+      size: { width: 200, height: 90 },
     })
   })
 
@@ -180,10 +180,10 @@ describe('layout geometry projection', () => {
     node.pos = [50, 60]
     node.setSize([node.size[0], 120])
     expect(
-      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(graph.rootGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 50, y: 60 },
-      size: { width: 200, height: 120 }
+      size: { width: 200, height: 120 },
     })
   })
 
@@ -194,7 +194,7 @@ describe('layout geometry projection', () => {
     graph.add(node)
     bindMountedNodeSize(graph, node.id, () => {}).report(
       { width: 225, height: 100 },
-      false
+      false,
     )
 
     const previousMode = LiteGraph.vueNodesMode
@@ -224,17 +224,17 @@ describe('layout geometry projection', () => {
     decoy.size = [200, 80]
     layoutStore.reportContentSize(attachedGraph.id, node.id, {
       width: 225,
-      height: 90
+      height: 90,
     })
 
     node.pos = [30, 40]
     node.size = [200, 80]
 
     expect(
-      layoutStore.getNodeLayoutRef(attachedGraph.id, node.id).value
+      layoutStore.getNodeLayoutRef(attachedGraph.id, node.id).value,
     ).toMatchObject({
       position: { x: 30, y: 40 },
-      size: { width: 200, height: 80 }
+      size: { width: 200, height: 80 },
     })
     expect([...node.renderingSize]).toEqual([200, 80])
   })
@@ -256,7 +256,7 @@ function updateBounds(graph: LGraph, node: LGraphNode, x: number, y: number) {
   layoutStore.batchUpdateNodeBounds(
     graph.rootGraph.id,
     [{ nodeId: node.id, bounds: { x, y, width: 200, height: 80 } }],
-    { source: LayoutSource.Canvas }
+    { source: LayoutSource.Canvas },
   )
 }
 
@@ -270,7 +270,7 @@ describe('boundingRect after a move', () => {
       name: 'the pos setter',
       move: (_graph, node) => {
         node.pos = [140, 260]
-      }
+      },
     },
     {
       name: 'the layout store',
@@ -280,13 +280,13 @@ describe('boundingRect after a move', () => {
           [
             {
               nodeId: node.id,
-              bounds: { x: 140, y: 260, width: 100, height: 50 }
-            }
+              bounds: { x: 140, y: 260, width: 100, height: 50 },
+            },
           ],
-          { source: LayoutSource.Vue }
+          { source: LayoutSource.Vue },
         )
-      }
-    }
+      },
+    },
   ])(
     'follows a move through $name before the next measure, keeping onBounding growth',
     ({ move }) => {
@@ -307,9 +307,9 @@ describe('boundingRect after a move', () => {
         130,
         260 - LiteGraph.NODE_TITLE_HEIGHT,
         100,
-        50 + LiteGraph.NODE_TITLE_HEIGHT + 20
+        50 + LiteGraph.NODE_TITLE_HEIGHT + 20,
       ])
-    }
+    },
   )
 })
 
@@ -332,7 +332,7 @@ test('an onBounding hook that reads boundingRect sees the fresh measurement', ()
     140,
     260 - LiteGraph.NODE_TITLE_HEIGHT,
     100,
-    50 + LiteGraph.NODE_TITLE_HEIGHT + 20
+    50 + LiteGraph.NODE_TITLE_HEIGHT + 20,
   ])
 })
 
@@ -348,14 +348,14 @@ describe('configuring geometry from a saved node', () => {
     node.pos = [10, 20]
     node.size = [300, 120]
     const saved: ISerialisedNode = JSON.parse(
-      JSON.stringify({ id: node.id, type: 'test', pos: [40], size: [500] })
+      JSON.stringify({ id: node.id, type: 'test', pos: [40], size: [500] }),
     )
 
     node.configure(saved)
 
     expect({ pos: [...node.pos], size: [...node.size] }).toEqual({
       pos: [40, 20],
-      size: [500, 120]
+      size: [500, 120],
     })
   })
 })

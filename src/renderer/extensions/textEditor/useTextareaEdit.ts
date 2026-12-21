@@ -20,7 +20,7 @@ function sameSnapshot(current: TextSnapshot, previous: TextSnapshot): boolean {
 
 export function useTextareaEdit(
   element: () => HTMLTextAreaElement | HTMLInputElement | undefined,
-  enabled: () => boolean
+  enabled: () => boolean,
 ) {
   let composing = false
   useEventListener(element, 'compositionstart', () => (composing = true))
@@ -41,14 +41,14 @@ export function useTextareaEdit(
     return {
       value: input.value,
       start: input.selectionStart,
-      end: input.selectionEnd
+      end: input.selectionEnd,
     }
   }
 
   function replace(
     previous: TextSnapshot,
     range: { from: number; to: number },
-    text: string
+    text: string,
   ): TextEditResult {
     const input = element()
     const current = snapshot()

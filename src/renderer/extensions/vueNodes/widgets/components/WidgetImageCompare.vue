@@ -98,7 +98,7 @@ const { widgetId, nodeId } = defineProps<{
 
 const node = useWidgetHostNode(
   () => nodeId,
-  () => widgetNodeLocatorId(widgetId)
+  () => widgetNodeLocatorId(widgetId),
 )
 
 const { beforeImages, afterImages } = useImageCompareImages(node, nodeId)
@@ -117,7 +117,7 @@ watch([elementX, elementWidth, isOutside], ([x, width, outside]) => {
 })
 
 const showBatchNav = computed(
-  () => beforeImages.value.length > 1 || afterImages.value.length > 1
+  () => beforeImages.value.length > 1 || afterImages.value.length > 1,
 )
 
 watch(beforeImages, (images) => {
@@ -132,6 +132,6 @@ const beforeImage = computed(() => beforeImages.value[beforeIndex.value] ?? '')
 const afterImage = computed(() => afterImages.value[afterIndex.value] ?? '')
 
 const hasCompareImages = computed(() =>
-  Boolean(beforeImage.value && afterImage.value)
+  Boolean(beforeImage.value && afterImage.value),
 )
 </script>

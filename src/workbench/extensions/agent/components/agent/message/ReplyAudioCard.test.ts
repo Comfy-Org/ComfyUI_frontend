@@ -17,23 +17,23 @@ vi.mock(import('@comfyorg/telemetry'))
 
 const isAssetPreviewSupported = vi.hoisted(() => vi.fn(() => false))
 const findOutputAsset = vi.hoisted(() =>
-  vi.fn(async (): Promise<{ name: string } | undefined> => undefined)
+  vi.fn(async (): Promise<{ name: string } | undefined> => undefined),
 )
 vi.mock<unknown>(import('@/platform/assets/utils/assetPreviewUtil'), () => ({
   isAssetPreviewSupported,
-  findOutputAsset
+  findOutputAsset,
 }))
 
 const asset: ReplyAsset = {
   url: 'http://x/api/view?filename=song.mp3',
   filename: 'song.mp3',
-  kind: 'audio'
+  kind: 'audio',
 }
 
 function renderCard() {
   return render(ReplyAudioCard, {
     props: { asset, title: 'qa_audio_opus_00001' },
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 }
 
@@ -74,11 +74,11 @@ describe('ReplyAudioCard', () => {
     await fireEvent.error(audioElement())
 
     expect(
-      useTelemetry()?.trackAgentReplyMediaLoadFailed
+      useTelemetry()?.trackAgentReplyMediaLoadFailed,
     ).toHaveBeenCalledExactlyOnceWith({
       media_kind: 'audio',
       url_type: 'external',
-      environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION
+      environment: DISTRIBUTION === 'localhost' ? 'local' : DISTRIBUTION,
     })
   })
 
@@ -128,7 +128,7 @@ describe('ReplyAudioCard', () => {
     await waitFor(() => expect(anchorClick).toHaveBeenCalledOnce())
     expect(anchorClick.mock.instances[0].download).toBe('song.mp3')
     expect(api.fetchApi).toHaveBeenCalledWith('/view?filename=song.mp3', {
-      onAuthCredential: expect.any(Function)
+      onAuthCredential: expect.any(Function),
     })
   })
 
@@ -138,9 +138,9 @@ describe('ReplyAudioCard', () => {
     vi.mocked(api.fetchApi).mockResolvedValue(
       new Response(new Blob(['x']), {
         headers: {
-          'Content-Disposition': 'attachment; filename="storage-hash.mp3"'
-        }
-      })
+          'Content-Disposition': 'attachment; filename="storage-hash.mp3"',
+        },
+      }),
     )
     renderCard()
 
@@ -148,7 +148,7 @@ describe('ReplyAudioCard', () => {
 
     await waitFor(() => expect(anchorClick).toHaveBeenCalledOnce())
     expect(anchorClick.mock.instances[0].download).toBe(
-      'qa_audio_mp3_00001.mp3'
+      'qa_audio_mp3_00001.mp3',
     )
     expect(findOutputAsset).toHaveBeenCalledWith('song.mp3')
   })
@@ -164,8 +164,8 @@ describe('ReplyAudioCard', () => {
 
     await waitFor(() =>
       expect(useToast().error).toHaveBeenCalledWith('Error', {
-        description: '1 download failed'
-      })
+        description: '1 download failed',
+      }),
     )
 
     await userEvent.click(download)

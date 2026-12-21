@@ -46,7 +46,7 @@ function onUpgrade() {
   dialogStore.closeDialog({ key: 'invite-member-upsell' })
   void subscriptionDialog.show({
     planMode: 'team',
-    reason: 'invite_member_upsell'
+    reason: 'invite_member_upsell',
   })
 }
 </script>

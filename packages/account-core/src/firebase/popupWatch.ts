@@ -51,7 +51,7 @@ interface ResolverInternals {
     auth: unknown,
     provider: unknown,
     authType: unknown,
-    eventId?: string
+    eventId?: string,
   ): Promise<unknown>
 }
 
@@ -66,7 +66,7 @@ interface WatchedAttempt {
 
 // Keyed by the provider object each sign-in hands to `signInWithPopup`, which
 // Firebase passes on to `_openPopup`, so a popup Firebase still opens for an
-// operation it already cancelled is never taken for a newer one.
+// operation it already canceled is never taken for a newer one.
 const attemptsByProvider = new WeakMap<object, WatchedAttempt>()
 const attemptsByEventId = new Map<string, WatchedAttempt>()
 const wrappedManagers = new WeakSet<object>()
@@ -117,7 +117,7 @@ function stopPolling(attempt: WatchedAttempt): void {
 
 function deliver(
   original: AuthEventManagerLike['onEvent'],
-  event: AuthEventLike
+  event: AuthEventLike,
 ): boolean {
   const attempt =
     event.type === 'signInViaPopup' && typeof event.eventId === 'string'
@@ -150,7 +150,7 @@ function shouldDiscard(attempt: WatchedAttempt): boolean {
 function watchWindow(
   attempt: WatchedAttempt,
   eventId: string,
-  popup: PopupWindowLike
+  popup: PopupWindowLike,
 ): void {
   stopPolling(attempt)
   if (attempt.eventId) attemptsByEventId.delete(attempt.eventId)
@@ -182,7 +182,7 @@ function watchingResolver(Base: ResolverClass): ResolverClass {
       auth: unknown,
       provider: unknown,
       authType: unknown,
-      eventId?: string
+      eventId?: string,
     ): Promise<unknown> {
       const popup = await super._openPopup(auth, provider, authType, eventId)
       const attempt = isObject(provider)
@@ -215,7 +215,7 @@ export const watchedPopupRedirectResolver: PopupRedirectResolver =
 export async function runWatchedPopup<T>(
   provider: object,
   signIn: () => Promise<T>,
-  callbacks: PopupWatchCallbacks
+  callbacks: PopupWatchCallbacks,
 ): Promise<T> {
   const attempt: WatchedAttempt = { callbacks, abandoned: false }
   attemptsByProvider.set(provider, attempt)

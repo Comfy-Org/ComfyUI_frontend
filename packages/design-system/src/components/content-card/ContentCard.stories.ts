@@ -53,112 +53,112 @@ const meta: Meta<CardStoryArgs> = {
     containerSize: {
       control: 'select',
       options: ['mini', 'compact', 'regular', 'portrait', 'tall', 'auto'],
-      description: 'Card container size preset'
+      description: 'Card container size preset',
     },
     variant: {
       control: 'select',
       options: ['default', 'ghost', 'outline'],
-      description: 'Card visual variant'
+      description: 'Card visual variant',
     },
     rounded: {
       control: 'select',
       options: ['none', 'sm', 'lg', 'xl'],
-      description: 'Border radius size'
+      description: 'Border radius size',
     },
     customAspectRatio: {
       control: 'text',
-      description: 'Custom aspect ratio (e.g., "16/9")'
+      description: 'Custom aspect ratio (e.g., "16/9")',
     },
     hasBorder: {
       control: 'boolean',
-      description: 'Add border styling'
+      description: 'Add border styling',
     },
     hasBackground: {
       control: 'boolean',
-      description: 'Add background styling'
+      description: 'Add background styling',
     },
     hasShadow: {
       control: 'boolean',
-      description: 'Add shadow styling'
+      description: 'Add shadow styling',
     },
     hasCursor: {
       control: 'boolean',
-      description: 'Add cursor pointer'
+      description: 'Add cursor pointer',
     },
     customClass: {
       control: 'text',
-      description: 'Additional custom CSS classes'
+      description: 'Additional custom CSS classes',
     },
     topRatio: {
       control: 'select',
       options: ['square', 'landscape'],
-      description: 'Top section aspect ratio'
+      description: 'Top section aspect ratio',
     },
     showTopLeft: {
       control: 'boolean',
-      description: 'Show top-left slot content'
+      description: 'Show top-left slot content',
     },
     showTopRight: {
       control: 'boolean',
-      description: 'Show top-right slot content'
+      description: 'Show top-right slot content',
     },
     showBottomLeft: {
       control: 'boolean',
-      description: 'Show bottom-left slot content'
+      description: 'Show bottom-left slot content',
     },
     showBottomRight: {
       control: 'boolean',
-      description: 'Show bottom-right slot content'
+      description: 'Show bottom-right slot content',
     },
     showTitle: {
       control: 'boolean',
-      description: 'Show card title'
+      description: 'Show card title',
     },
     showDescription: {
       control: 'boolean',
-      description: 'Show card description'
+      description: 'Show card description',
     },
     title: {
       control: 'text',
-      description: 'Card title text'
+      description: 'Card title text',
     },
     description: {
       control: 'text',
-      description: 'Card description text'
+      description: 'Card description text',
     },
     backgroundColor: {
       control: 'color',
-      description: 'Background color for card top'
+      description: 'Background color for card top',
     },
     showImage: {
       control: 'boolean',
-      description: 'Show image instead of color background'
+      description: 'Show image instead of color background',
     },
     imageUrl: {
       control: 'text',
-      description: 'Image URL for card top'
+      description: 'Image URL for card top',
     },
     tags: {
       control: 'object',
-      description: 'Tags to display (array of strings)'
+      description: 'Tags to display (array of strings)',
     },
     showFileSize: {
       control: 'boolean',
-      description: 'Show file size tag'
+      description: 'Show file size tag',
     },
     fileSize: {
       control: 'text',
-      description: 'File size text'
+      description: 'File size text',
     },
     showFileType: {
       control: 'boolean',
-      description: 'Show file type tag'
+      description: 'Show file type tag',
     },
     fileType: {
       control: 'text',
-      description: 'File type text'
-    }
-  }
+      description: 'File type text',
+    },
+  },
 }
 
 export default meta
@@ -170,7 +170,7 @@ const createCardTemplate = (args: CardStoryArgs) => ({
     CardTop,
     CardBottom,
     Button,
-    Tag
+    Tag,
   },
   setup() {
     const favorited = ref(false)
@@ -181,7 +181,7 @@ const createCardTemplate = (args: CardStoryArgs) => ({
     return {
       args,
       favorited,
-      toggleFavorite
+      toggleFavorite,
     }
   },
   template: `
@@ -257,7 +257,7 @@ const createCardTemplate = (args: CardStoryArgs) => ({
         </template>
       </CardContainer>
     </div>
-  `
+  `,
 })
 
 export const Default: Story = {
@@ -289,8 +289,8 @@ export const Default: Story = {
     showFileSize: true,
     fileSize: '1.2 MB',
     showFileType: true,
-    fileType: 'safetensors'
-  }
+    fileType: 'safetensors',
+  },
 }
 
 export const SquareCard: Story = {
@@ -322,8 +322,8 @@ export const SquareCard: Story = {
     showFileSize: true,
     fileSize: '245 KB',
     showFileType: true,
-    fileType: 'json'
-  }
+    fileType: 'json',
+  },
 }
 
 export const TallPortraitCard: Story = {
@@ -355,8 +355,8 @@ export const TallPortraitCard: Story = {
     showFileSize: true,
     fileSize: '2.1 GB',
     showFileType: true,
-    fileType: 'ckpt'
-  }
+    fileType: 'ckpt',
+  },
 }
 
 export const ImageCard: Story = {
@@ -387,8 +387,8 @@ export const ImageCard: Story = {
     showFileSize: true,
     fileSize: '856 KB',
     showFileType: true,
-    fileType: 'png'
-  }
+    fileType: 'png',
+  },
 }
 
 export const MiniCard: Story = {
@@ -419,8 +419,8 @@ export const MiniCard: Story = {
     showFileSize: true,
     fileSize: '124 KB',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const MinimalCard: Story = {
@@ -451,8 +451,8 @@ export const MinimalCard: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const GhostVariant: Story = {
@@ -483,8 +483,8 @@ export const GhostVariant: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const OutlineVariant: Story = {
@@ -515,8 +515,8 @@ export const OutlineVariant: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const CustomAspectRatio: Story = {
@@ -546,8 +546,8 @@ export const CustomAspectRatio: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const RoundedNone: Story = {
@@ -578,8 +578,8 @@ export const RoundedNone: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const RoundedXL: Story = {
@@ -610,8 +610,8 @@ export const RoundedXL: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const NoStylesCard: Story = {
@@ -642,8 +642,8 @@ export const NoStylesCard: Story = {
     showFileSize: false,
     fileSize: '',
     showFileType: false,
-    fileType: ''
-  }
+    fileType: '',
+  },
 }
 
 export const FullFeaturedCard: Story = {
@@ -675,6 +675,6 @@ export const FullFeaturedCard: Story = {
     showFileSize: true,
     fileSize: '5.4 GB',
     showFileType: true,
-    fileType: 'pack'
-  }
+    fileType: 'pack',
+  },
 }

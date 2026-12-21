@@ -5,23 +5,23 @@ const tags = [
   'studio portrait',
   'soft lighting',
   'soft focus',
-  'cinematic lighting'
+  'cinematic lighting',
 ]
 
 const target = {
   nodeType: 'DevToolsNodeWithAugmentedTextarea',
-  widgetName: 'prompt'
+  widgetName: 'prompt',
 }
 
 const directories = {
   '/': [
     { label: 'images/', value: '/images/', kind: 'directory' },
     { label: 'media/', value: '/media/', kind: 'directory' },
-    { label: 'unavailable/', value: '/unavailable/', kind: 'directory' }
+    { label: 'unavailable/', value: '/unavailable/', kind: 'directory' },
   ],
   '/images/': [
     { label: 'portrait.png', value: '/images/portrait.png', kind: 'file' },
-    { label: 'intro.mp4', value: '/images/intro.mp4', kind: 'file' }
+    { label: 'intro.mp4', value: '/images/intro.mp4', kind: 'file' },
   ],
   '/media/': [
     { label: 'clips/', value: '/media/clips/', kind: 'directory' },
@@ -29,13 +29,13 @@ const directories = {
     {
       label: 'scene [1], take #2.mp4',
       value: '/media/scene [1], take #2.mp4',
-      kind: 'file'
+      kind: 'file',
     },
-    { label: 'notes.txt', value: '/media/notes.txt', kind: 'file' }
+    { label: 'notes.txt', value: '/media/notes.txt', kind: 'file' },
   ],
   '/media/clips/': [
-    { label: 'outro.mp4', value: '/media/clips/outro.mp4', kind: 'file' }
-  ]
+    { label: 'outro.mp4', value: '/media/clips/outro.mp4', kind: 'file' },
+  ],
 }
 
 function delay(ms, signal) {
@@ -54,7 +54,7 @@ function delay(ms, signal) {
 
 const fileExtensions = new Map([
   ['path', '.mp4'],
-  ['image', '.png']
+  ['image', '.png'],
 ])
 
 const pathCompletion = {
@@ -78,14 +78,14 @@ const pathCompletion = {
           item.label.toLowerCase().startsWith(prefix) &&
           (item.kind === 'directory' ||
             showAllFiles ||
-            item.value.endsWith(fileExtensions.get(widget.widgetName)))
-      )
+            item.value.endsWith(fileExtensions.get(widget.widgetName))),
+      ),
     }
   },
   parent(value) {
     const path = value.replace(/\/+$/, '')
     return path.slice(0, path.lastIndexOf('/') + 1) || '/'
-  }
+  },
 }
 
 export const extension = {
@@ -98,7 +98,7 @@ export const extension = {
       target,
       suggest(query) {
         return tags.filter((tag) => tag.includes(query.toLowerCase()))
-      }
+      },
     },
     {
       id: 'tag-count',
@@ -107,7 +107,7 @@ export const extension = {
       text(value) {
         const count = value.split(/[,;\n]/).filter((tag) => tag.trim()).length
         return `${count} prompt tags`
-      }
+      },
     },
     {
       id: 'normalize-tags',
@@ -120,9 +120,9 @@ export const extension = {
           .map((tag) => tag.trim().replaceAll('_', ' '))
           .filter(Boolean)
           .join(', ')
-      }
-    }
-  ]
+      },
+    },
+  ],
 }
 
 app.registerExtension(extension)

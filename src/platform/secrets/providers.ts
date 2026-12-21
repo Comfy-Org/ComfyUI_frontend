@@ -21,21 +21,21 @@ const SECRET_PROVIDERS: ProviderConfig[] = [
   {
     value: 'huggingface',
     label: 'HuggingFace',
-    logo: '/assets/images/hf-logo.svg'
+    logo: '/assets/images/hf-logo.svg',
   },
   { value: 'civitai', label: 'Civitai', logo: '/assets/images/civitai.svg' },
   {
     value: 'runway',
     label: 'Runway',
     logo: '/assets/images/runway.svg',
-    helpKey: 'secrets.providerHelp.runway'
+    helpKey: 'secrets.providerHelp.runway',
   },
   {
     value: 'gemini',
     label: 'Google Gemini',
     logo: '/assets/images/gemini.svg',
-    helpKey: 'secrets.providerHelp.gemini'
-  }
+    helpKey: 'secrets.providerHelp.gemini',
+  },
 ]
 
 /**
@@ -47,7 +47,7 @@ const SECRET_PROVIDERS: ProviderConfig[] = [
 export const DEFAULT_PROVIDER_IDS = ['huggingface', 'civitai'] as const
 
 function findProvider(
-  provider: string | undefined
+  provider: string | undefined,
 ): ProviderConfig | undefined {
   if (!provider) return undefined
   return SECRET_PROVIDERS.find((p) => p.value === provider)
@@ -59,13 +59,13 @@ export function getProviderLabel(provider: string | undefined): string {
 }
 
 export function getProviderLogo(
-  provider: string | undefined
+  provider: string | undefined,
 ): string | undefined {
   return findProvider(provider)?.logo
 }
 
 export function getProviderHelpKey(
-  provider: string | undefined
+  provider: string | undefined,
 ): string | undefined {
   return findProvider(provider)?.helpKey
 }

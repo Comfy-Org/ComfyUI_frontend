@@ -11,17 +11,17 @@ export function useAppMode() {
   const mode = computed(() => getWorkflowMode(workflowStore.activeWorkflow))
 
   const isBuilderMode = computed(
-    () => isSelectMode.value || isArrangeMode.value
+    () => isSelectMode.value || isArrangeMode.value,
   )
   const isSelectInputsMode = computed(() => mode.value === 'builder:inputs')
   const isSelectOutputsMode = computed(() => mode.value === 'builder:outputs')
   const isSelectMode = computed(
-    () => isSelectInputsMode.value || isSelectOutputsMode.value
+    () => isSelectInputsMode.value || isSelectOutputsMode.value,
   )
   const isArrangeMode = computed(() => mode.value === 'builder:arrange')
   const isAppMode = computed(() => isAppModeValue(mode.value))
   const isGraphMode = computed(
-    () => mode.value === 'graph' || isSelectMode.value
+    () => mode.value === 'graph' || isSelectMode.value,
   )
 
   function setMode(newMode: AppMode) {
@@ -39,6 +39,6 @@ export function useAppMode() {
     isArrangeMode,
     isAppMode,
     isGraphMode,
-    setMode
+    setMode,
   }
 }

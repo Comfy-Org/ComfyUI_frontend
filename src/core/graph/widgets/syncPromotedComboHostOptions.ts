@@ -18,7 +18,7 @@ export function syncPromotedComboHostOptions(rootGraph: LGraph): void {
       const resolution = resolveConcretePromotedWidget(
         node,
         source.nodeId,
-        source.widgetName
+        source.widgetName,
       )
       if (resolution.status !== 'resolved') continue
 

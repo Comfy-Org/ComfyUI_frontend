@@ -17,12 +17,12 @@ test.describe(
   () => {
     test.use({
       conversationCase: 'agent-rec-two-turn-dependent-edit',
-      modelLibraryOptions: { folders: [] }
+      modelLibraryOptions: { folders: [] },
     })
 
     test('recovers edits missed while the document socket was disconnected', async ({
       agentConversation,
-      page
+      page,
     }) => {
       await agentConversation.sendPrompt(0)
       await agentConversation.replayResponse(0)
@@ -30,7 +30,7 @@ test.describe(
       await agentConversation.expectCanvasReplayed(0)
       const before = agentConversation.subscribeCount()
       await page.screenshot({
-        path: test.info().outputPath('01-before-drop.png')
+        path: test.info().outputPath('01-before-drop.png'),
       })
 
       await agentConversation.disconnectAndApplyRecordedTurn(1)
@@ -40,18 +40,18 @@ test.describe(
         .toBe(before + 1)
       await agentConversation.expectCanvasReplayed(1)
       await page.screenshot({
-        path: test.info().outputPath('02-after-catch-up.png')
+        path: test.info().outputPath('02-after-catch-up.png'),
       })
     })
 
     test.describe('with the checkpoint asset available', () => {
       test.use({
-        bootAssets: { assets: [STABLE_CHECKPOINT], total: 1, has_more: false }
+        bootAssets: { assets: [STABLE_CHECKPOINT], total: 1, has_more: false },
       })
 
       test('exports agent edits and reloads the saved workflow file after a page reload', async ({
         agentConversation,
-        page
+        page,
       }) => {
         await agentConversation.runTurns()
         const rows = await agentConversation.renderedWidgetRows()
@@ -59,7 +59,7 @@ test.describe(
           nodeId: '4',
           label: 'ckpt_name',
           value: 'ckpt_namesd_xl_base_1.0.safetensors',
-          invalid: false
+          invalid: false,
         })
         const topbar = new Topbar(page)
         const downloadPromise = page.waitForEvent('download')
@@ -87,9 +87,9 @@ test.describe(
           .toEqual(rows)
         expect(agentConversation.subscribeCount()).toBe(before)
         await page.screenshot({
-          path: test.info().outputPath('03-file-reloaded.png')
+          path: test.info().outputPath('03-file-reloaded.png'),
         })
       })
     })
-  }
+  },
 )

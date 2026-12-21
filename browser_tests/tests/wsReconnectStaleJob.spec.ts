@@ -3,14 +3,14 @@ import { mergeTests } from '@playwright/test'
 
 import {
   comfyExpect as expect,
-  comfyPageFixture
+  comfyPageFixture,
 } from '@e2e/fixtures/ComfyPage'
 import type { ComfyPage } from '@e2e/fixtures/ComfyPage'
 import { ExecutionHelper } from '@e2e/fixtures/helpers/ExecutionHelper'
 import { webSocketFixture } from '@e2e/fixtures/ws'
 import type {
   RawJobListItem,
-  JobsListResponse
+  JobsListResponse,
 } from '@comfyorg/api-client/jobs/jobTypes'
 
 const test = mergeTests(comfyPageFixture, webSocketFixture)
@@ -23,7 +23,7 @@ const HISTORY_ROUTE = /\/api\/jobs\?[^/]*status=completed/
 function jobsResponse(jobs: RawJobListItem[]): JobsListResponse {
   return {
     jobs,
-    pagination: { offset: 0, limit: 200, total: jobs.length, has_more: false }
+    pagination: { offset: 0, limit: 200, total: jobs.length, has_more: false },
   }
 }
 
@@ -31,7 +31,7 @@ async function mockJobsRoute(
   comfyPage: ComfyPage,
   pattern: RegExp,
   body: string,
-  status: number = 200
+  status: number = 200,
 ): Promise<() => number> {
   let count = 0
   await comfyPage.page.route(pattern, async (route) => {
@@ -39,7 +39,7 @@ async function mockJobsRoute(
     await route.fulfill({
       status,
       contentType: 'application/json',
-      body
+      body,
     })
   })
   return () => count
@@ -61,18 +61,18 @@ const scenarios: Scenario[] = [
     name: 'clears stale active job when queue is empty after reconnect',
     queueBody: () => emptyJobsBody,
     expectsActiveAfter: false,
-    reconnects: 3
+    reconnects: 3,
   },
   {
     name: 'preserves active job when the job is still in the queue',
     queueBody: (jobId) =>
       JSON.stringify(
         jobsResponse([
-          { id: jobId, status: 'in_progress', create_time: Date.now() }
-        ])
+          { id: jobId, status: 'in_progress', create_time: Date.now() },
+        ]),
       ),
-    expectsActiveAfter: true
-  }
+    expectsActiveAfter: true,
+  },
 ]
 
 /**
@@ -83,13 +83,13 @@ async function triggerReconnect(
   comfyPage: ComfyPage,
   ws: WebSocketRoute,
   scenario: Scenario,
-  jobId: string
+  jobId: string,
 ): Promise<void> {
   await mockJobsRoute(comfyPage, HISTORY_ROUTE, emptyJobsBody)
   const queueFetches = await mockJobsRoute(
     comfyPage,
     QUEUE_ROUTE,
-    scenario.queueBody(jobId)
+    scenario.queueBody(jobId),
   )
   const fetchesBeforeClose = queueFetches()
   await ws.close()
@@ -101,13 +101,13 @@ async function reconnectScenario(
   ws: WebSocketRoute,
   nextWebSocket: () => Promise<WebSocketRoute>,
   scenario: Scenario,
-  jobId: string
+  jobId: string,
 ): Promise<void> {
   const detailReads = await mockJobsRoute(
     comfyPage,
     new RegExp(`/api/jobs/${jobId}$`),
     '{}',
-    404
+    404,
   )
   const { reconnects = 1 } = scenario
   let socket = ws
@@ -124,7 +124,7 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
   test('keeps the visible workflow running status when cleanup forgets one job', async ({
     comfyPage,
     getWebSocket,
-    nextWebSocket
+    nextWebSocket,
   }) => {
     const ws = await getWebSocket()
     const exec = new ExecutionHelper(comfyPage, ws)
@@ -160,7 +160,7 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
           orphanedIndicator,
           sharedIndicator,
           staleJobIds: [orphanedJobId, sharedStaleJobId],
-          runningJobId
+          runningJobId,
         }
       })
 
@@ -170,10 +170,10 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
         queueBody: () =>
           JSON.stringify(
             jobsResponse([
-              { id: runningJobId, status: 'in_progress', create_time: 0 }
-            ])
+              { id: runningJobId, status: 'in_progress', create_time: 0 },
+            ]),
           ),
-        expectsActiveAfter: true
+        expectsActiveAfter: true,
       }
       const staleJobReads = await Promise.all(
         staleJobIds.map((staleJobId) =>
@@ -181,9 +181,9 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
             comfyPage,
             new RegExp(`/api/jobs/${staleJobId}$`),
             '{}',
-            404
-          )
-        )
+            404,
+          ),
+        ),
       )
 
       let socket = ws
@@ -193,7 +193,7 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
           comfyPage,
           socket,
           remainingJobScenario,
-          runningJobId
+          runningJobId,
         )
         await expect
           .poll(() => staleJobReads.map((reads) => reads() >= 2 * pass))
@@ -203,11 +203,11 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
 
       await expect(
         orphanedIndicator,
-        'the workflow whose only job went unreadable must release its badge'
+        'the workflow whose only job went unreadable must release its badge',
       ).toBeHidden()
       await expect(
         sharedIndicator,
-        'the same cleanup batch must leave the still-running sibling alone'
+        'the same cleanup batch must leave the still-running sibling alone',
       ).toBeVisible()
     })
   })
@@ -237,16 +237,16 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
             await expect(firstSkeleton).toBeVisible()
           } else {
             await expect(comfyPage.appMode.outputHistory.skeletons).toHaveCount(
-              0
+              0,
             )
           }
-        }
+        },
       )
     }
 
     test('preserves active job when the queue endpoint fails on reconnect', async ({
       comfyPage,
-      getWebSocket
+      getWebSocket,
     }) => {
       const ws = await getWebSocket()
       const exec = new ExecutionHelper(comfyPage, ws)
@@ -263,9 +263,9 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
         QUEUE_ROUTE,
         JSON.stringify(
           jobsResponse([
-            { id: jobId, status: 'in_progress', create_time: Date.now() }
-          ])
-        )
+            { id: jobId, status: 'in_progress', create_time: Date.now() },
+          ]),
+        ),
       )
       exec.status(1)
       await expect.poll(primer).toBeGreaterThanOrEqual(1)
@@ -301,8 +301,8 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
               state: 'running',
               node_id: KSAMPLER_NODE,
               display_node_id: KSAMPLER_NODE,
-              prompt_id: jobId
-            }
+              prompt_id: jobId,
+            },
           })
 
           await expect(ksamplerNode.executionOutline).toBeVisible()
@@ -310,9 +310,9 @@ test.describe('WebSocket reconnect with stale job', { tag: '@ui' }, () => {
           await reconnectScenario(comfyPage, ws, nextWebSocket, scenario, jobId)
 
           await expect(ksamplerNode.executionOutline).toBeVisible({
-            visible: scenario.expectsActiveAfter
+            visible: scenario.expectsActiveAfter,
           })
-        }
+        },
       )
     }
   })

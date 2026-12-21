@@ -1,6 +1,6 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe(
@@ -8,7 +8,7 @@ test.describe(
   { tag: ['@vue-nodes', '@widget'] },
   () => {
     test('shows a live hint and applies a text action with native undo', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = comfyPage.vueNodes
         .getNodeByTitle('CLIP Text Encode (Prompt)')
@@ -30,16 +30,16 @@ test.describe(
                 id: 'tag-count',
                 kind: 'hint',
                 target: { nodeType: 'CLIPTextEncode', widgetName: 'text' },
-                text: (value: string) => `${tags(value).length} tags`
+                text: (value: string) => `${tags(value).length} tags`,
               },
               {
                 id: 'normalize',
                 kind: 'text-action',
                 label: 'Normalize tags',
                 target: { nodeType: 'CLIPTextEncode', widgetName: 'text' },
-                transform: (value: string) => tags(value).join(', ')
-              }
-            ]
+                transform: (value: string) => tags(value).join(', '),
+              },
+            ],
           })
         })
       })
@@ -47,7 +47,7 @@ test.describe(
       await test.step('the hint follows the text as it is typed', async () => {
         await widget.fill('')
         await widget.pressSequentially('Blue Eyes,  RED hair , ', {
-          delay: 60
+          delay: 60,
         })
         await expect(node.getByText('2 tags')).toBeVisible()
       })
@@ -65,13 +65,13 @@ test.describe(
     })
 
     test('browses directories, commits a file, and cancels with Escape', async ({
-      comfyPage
+      comfyPage,
     }) => {
       const node = comfyPage.vueNodes.getNodeByTitle('Save Image').first()
       const field = node.getByRole('button', { name: 'filename_prefix' })
       const fieldBehindDialog = node.getByRole('button', {
         name: 'filename_prefix',
-        includeHidden: true
+        includeHidden: true,
       })
       const dialog = comfyPage.page.getByRole('dialog', { name: 'Choose path' })
       const draft = dialog.getByRole('combobox')
@@ -80,7 +80,7 @@ test.describe(
         const box = await field.boundingBox()
         if (!box) throw new Error('filename_prefix field has no box')
         await field.click({
-          position: { x: box.width - 16, y: box.height / 2 }
+          position: { x: box.width - 16, y: box.height / 2 },
         })
       }
 
@@ -89,12 +89,12 @@ test.describe(
           const directory = (value: string) => ({
             label: value,
             value,
-            kind: 'directory' as const
+            kind: 'directory' as const,
           })
           const file = (label: string, value: string) => ({
             label,
             value,
-            kind: 'file' as const
+            kind: 'file' as const,
           })
           window.app!.registerExtension({
             name: 'test.PathCompletion',
@@ -104,25 +104,25 @@ test.describe(
                 kind: 'path-completion',
                 target: {
                   nodeType: 'SaveImage',
-                  widgetName: 'filename_prefix'
+                  widgetName: 'filename_prefix',
                 },
                 suggest: async (value: string) => ({
                   status: 'ready' as const,
                   items: value.startsWith('renders/')
                     ? [
                         file('portrait', 'renders/portrait'),
-                        file('landscape', 'renders/landscape')
+                        file('landscape', 'renders/landscape'),
                       ]
-                    : [directory('renders/'), file('ComfyUI', 'ComfyUI')]
+                    : [directory('renders/'), file('ComfyUI', 'ComfyUI')],
                 }),
                 parent: (value: string) =>
-                  value.slice(0, value.lastIndexOf('/', value.length - 2) + 1)
-              }
-            ]
+                  value.slice(0, value.lastIndexOf('/', value.length - 2) + 1),
+              },
+            ],
           })
         })
         await comfyPage.nodeOps.panToNode(
-          await comfyPage.nodeOps.getNodeRefByType('SaveImage')
+          await comfyPage.nodeOps.getNodeRefByType('SaveImage'),
         )
         await expect(field).toHaveText('ComfyUI')
         await expect(field).toBeInViewport()
@@ -158,5 +158,5 @@ test.describe(
         await expect(field).toHaveText('ComfyUI')
       })
     })
-  }
+  },
 )

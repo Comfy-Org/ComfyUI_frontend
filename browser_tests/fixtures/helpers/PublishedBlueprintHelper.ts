@@ -17,7 +17,7 @@ export class PublishedBlueprintHelper {
 
   constructor(
     private readonly page: Page,
-    private readonly userData: UserDataHelper
+    private readonly userData: UserDataHelper,
   ) {}
 
   private readonly isContentUrl = (url: URL) =>

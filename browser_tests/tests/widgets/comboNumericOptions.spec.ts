@@ -1,11 +1,11 @@
 import {
   comfyExpect as expect,
-  comfyPageFixture as test
+  comfyPageFixture as test,
 } from '@e2e/fixtures/ComfyPage'
 
 test.describe('Combo widget with numeric options', { tag: '@widget' }, () => {
   test('opens the dropdown and lists every numeric option', async ({
-    comfyPage
+    comfyPage,
   }) => {
     const pageErrors: string[] = []
     comfyPage.page.on('pageerror', (error) => pageErrors.push(error.message))
