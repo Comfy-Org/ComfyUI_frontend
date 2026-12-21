@@ -7,11 +7,13 @@ import type { Component } from 'vue'
 import { defineComponent, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
 import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import AssetDetailsModal from '@/platform/assets/components/details/AssetDetailsModal.vue'
 import type { MoreAssetsStatus } from '@/platform/assets/composables/useAssetDetails'
 import { useMediaAssetActions } from '@/platform/assets/composables/useMediaAssetActions'
 
+vi.mock(import('@/composables/useFeatureFlags'))
 vi.mock(import('@/platform/assets/composables/useMediaAssetActions'))
 
 const distribution = vi.hoisted(() => ({ isCloud: false }))
@@ -938,6 +940,106 @@ describe('AssetDetailsModal', () => {
 
       expect(facts()).toEqual(['FLAC'])
       expect(rows()).toHaveLength(0)
+    })
+
+    describe('asset identity', () => {
+      const id = '0f8fad5b-d9cb-469f-a165-70867728950e'
+      const hash = `blake3:${'ab'.repeat(32)}`
+
+      function enableLineagePanel() {
+        Object.assign(useFeatureFlags().flags, { lineagePanelEnabled: true })
+      }
+
+      it('shows neither the id nor the hash while the flag is off', async () => {
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(rows()).toEqual([])
+        expect(
+          info().queryByRole('region', { name: 'Asset details' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it('shows the id and the hash shortened, with the whole value on hover', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+
+        expect(info().getByText('0f8fad…950e')).toHaveAttribute('title', id)
+        expect(info().getByText('blake3:ababab…abab')).toHaveAttribute(
+          'title',
+          hash,
+        )
+      })
+
+      it('leaves out the hash until the asset has one', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id })
+        await renderModal(open, [open])
+
+        expect(
+          info().getByRole('button', { name: 'Copy asset ID' }),
+        ).toBeVisible()
+        expect(
+          info().queryByRole('button', { name: 'Copy content hash' }),
+        ).not.toBeInTheDocument()
+      })
+
+      it.for([
+        { name: 'Copy asset ID', value: id },
+        { name: 'Copy content hash', value: hash },
+      ])(
+        '$name copies the whole value and says so',
+        async ({ name, value }) => {
+          enableLineagePanel()
+          const open = asset('a.png', { id, hash })
+          await renderModal(open, [open])
+          const user = userEvent.setup()
+
+          await user.click(info().getByRole('button', { name }))
+
+          await vi.waitFor(() =>
+            expect(
+              info()
+                .getAllByRole('status')
+                .map((status) => status.textContent.trim())
+                .filter(Boolean),
+            ).toEqual(['Copied']),
+          )
+          expect(await navigator.clipboard.readText()).toBe(value)
+          expect(info().queryByRole('alert')).not.toBeInTheDocument()
+        },
+      )
+
+      it('offers the whole value to select when copying fails, until a copy works', async () => {
+        enableLineagePanel()
+        const open = asset('a.png', { id, hash })
+        await renderModal(open, [open])
+        const user = userEvent.setup()
+        const write = vi
+          .spyOn(navigator.clipboard, 'writeText')
+          .mockRejectedValueOnce(new Error('denied'))
+        const button = info().getByRole('button', { name: 'Copy content hash' })
+
+        await user.click(button)
+
+        expect(await info().findByRole('alert')).toHaveTextContent(
+          "Couldn't copy. Select the text and copy it yourself.",
+        )
+        const field = info().getByRole<HTMLInputElement>('textbox', {
+          name: 'Content hash',
+        })
+        expect(field).toHaveValue(hash)
+        await user.click(field)
+        expect(field.selectionEnd! - field.selectionStart!).toBe(hash.length)
+
+        await user.click(button)
+
+        await vi.waitFor(() =>
+          expect(info().queryByRole('alert')).not.toBeInTheDocument(),
+        )
+        expect(write).toHaveBeenLastCalledWith(hash)
+      })
     })
 
     it('starts the next asset at the top of the details, without the size of the last one', async () => {

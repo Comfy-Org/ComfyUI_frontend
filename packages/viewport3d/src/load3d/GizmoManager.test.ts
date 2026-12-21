@@ -1,5 +1,5 @@
-import * as THREE from 'three'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -27,6 +27,7 @@ vi.mock(import('three/examples/jsm/controls/TransformControls'), () => {
   class TransformControls {
     enabled = true
     dragging = false
+    axis: string | null = null
     camera: THREE.Camera
     _getPointer?: (event: PointerEvent) => {
       x: number
@@ -217,6 +218,95 @@ describe('GizmoManager', () => {
         expect.stringContaining('_getPointer'),
       )
       expect(lastControls()._getPointer).toBeUndefined()
+    })
+  })
+
+  describe('scale drag', () => {
+    type DragControls = {
+      dragging: boolean
+      axis: string | null
+      _getPointer: (event: PointerEvent) => unknown
+      emit: (event: string, data: unknown) => void
+    }
+
+    function startDrag(mode: 'scale' | 'translate', axis: string) {
+      manager.init()
+      manager.setPointerNdcSource((clientX, clientY) => ({
+        x: clientX,
+        y: clientY,
+        inside: true,
+      }))
+      const model = new THREE.Object3D()
+      model.scale.set(2, 2, 2)
+      manager.setupForModel(model)
+      manager.setEnabled(true)
+      manager.setMode(mode)
+      const controls = transformControlsInstances.at(-1) as DragControls
+      controls.axis = axis
+      controls._getPointer(
+        fromPartial<PointerEvent>({ clientX: 100, clientY: 100, button: 0 }),
+      )
+      controls.dragging = true
+      controls.emit('mouseDown', { mode })
+
+      function move(clientX: number, clientY: number, shiftKey = false) {
+        return controls._getPointer(
+          fromPartial<PointerEvent>({ clientX, clientY, shiftKey, button: -1 }),
+        )
+      }
+      function objectChange() {
+        controls.emit('objectChange', {})
+      }
+      return { model, move, objectChange }
+    }
+
+    it.for([
+      { name: 'right grows', to: [220, 100], factor: Math.E },
+      { name: 'down shrinks', to: [100, 220], factor: 1 / Math.E },
+      {
+        name: 'far left stays positive',
+        to: [-2300, 100],
+        factor: Math.exp(-20),
+      },
+    ])('uniform handle: $name', ({ to, factor }) => {
+      const { model, move, objectChange } = startDrag('scale', 'XYZ')
+      move(to[0], to[1])
+      model.scale.set(-50, -50, -50)
+      objectChange()
+
+      expect(model.scale.x).toBeCloseTo(2 * factor, 10)
+      expect(model.scale.y).toBeCloseTo(2 * factor, 10)
+      expect(model.scale.z).toBeCloseTo(2 * factor, 10)
+      expect(model.scale.x).toBeGreaterThan(0)
+    })
+
+    it('keeps the start sign when an axis drag crosses the origin', () => {
+      const { model, move, objectChange } = startDrag('scale', 'X')
+      move(40, 100)
+      model.scale.set(-3, 2, 2)
+      objectChange()
+
+      expect(model.scale.toArray()).toEqual([0.001, 2, 2])
+    })
+
+    it('moves the virtual pointer at a tenth of the speed while Shift is held', () => {
+      const { model, move, objectChange } = startDrag('scale', 'XYZ')
+      move(160, 100)
+      const pointer = move(220, 100, true)
+      objectChange()
+
+      expect(pointer).toEqual({ x: 166, y: 100, button: -1 })
+      expect(model.scale.x).toBeCloseTo(2 * Math.exp(66 / 120), 10)
+    })
+
+    it('leaves translate drags to TransformControls', () => {
+      const { model, move, objectChange } = startDrag('translate', 'X')
+      const pointer = move(220, 100, true)
+      model.scale.set(-3, 2, 2)
+      objectChange()
+
+      expect(pointer).toEqual({ x: 220, y: 100, button: -1 })
+      expect(model.scale.toArray()).toEqual([-3, 2, 2])
     })
   })
 

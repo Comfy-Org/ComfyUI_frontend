@@ -21,9 +21,13 @@ import {
   AGENT_SUBGRAPH_LINK_ID,
   AGENT_SUBGRAPH_REUSED_HOST_ID,
   AGENT_SUBGRAPH_WORKFLOW_ID,
+  AGENT_SUBGRAPH_DOC_ONLY_SEED,
+  AGENT_SUBGRAPH_DOC_ONLY_TEXT,
   agentOutOfOrderSubgraphFrames,
+  agentSubgraphDocOnlyInputFrames,
   agentSubgraphNodeDefs,
   agentSubgraphFrames,
+  agentSubgraphHideFrames,
   agentSubgraphInteriorFrames,
   agentSubgraphReuseFrames,
   agentSubgraphWidgetDriftFrames,
@@ -280,6 +284,58 @@ test.describe(
             })
             await mockWorkflowPersistence(page, AGENT_SUBGRAPH_WORKFLOW_ID)
           },
+        })
+      })
+
+      test('hides and shows a promoted input when the document carries Hide', async ({
+        page,
+        getAgentSocket,
+      }) => {
+        const outboundFrames: string[] = []
+        const frames = agentSubgraphHideFrames()
+        const host = new VueNodeHelpers(page).getNodeLocator(
+          String(AGENT_SUBGRAPH_HOST_ID),
+        )
+        const seed = host.getByRole('spinbutton', { name: 'seed', exact: true })
+
+        const socket =
+          await test.step('subscribe and render the host', async () => {
+            await loadSeedIntoActiveTab(page, subgraphWorkflow)
+            const agentPanel = new AgentPanel(page)
+            await agentPanel.open()
+            const subscribed = await getAgentSocket()
+            subscribed.onMessage((message) =>
+              outboundFrames.push(String(message)),
+            )
+            await agentPanel.composer.fill('Hide the seed on this module')
+            await agentPanel.root.getByRole('button', { name: 'Send' }).click()
+            await expect
+              .poll(() => outboundFrames, { timeout: 15_000 })
+              .toContainEqual(
+                expect.stringMatching(
+                  new RegExp(
+                    `doc_subscribe.*${AGENT_SUBGRAPH_WORKFLOW_ID}|${AGENT_SUBGRAPH_WORKFLOW_ID}.*doc_subscribe`,
+                  ),
+                ),
+              )
+            pushHostFrames(subscribed, frames.initial)
+            await expect(host).toBeAttached()
+            await page
+              .getByRole('button', { name: 'Fit View (.)', exact: true })
+              .click()
+            await expect(seed).toBeVisible()
+            return subscribed
+          })
+
+        await test.step('hide the input from the document', async () => {
+          pushHostFrames(socket, [frames.hide])
+          await expect(seed).toBeHidden()
+          await expect(host.getByRole('textbox')).toBeVisible()
+        })
+
+        await test.step('show it when the document drops Hide', async () => {
+          pushHostFrames(socket, [frames.show])
+          await expect(seed).toBeVisible()
         })
       })
 
@@ -718,5 +774,66 @@ test.describe(
         node.getByRole('spinbutton', { name: 'seed', exact: true }),
       ).toHaveValue(String(AGENT_SUBGRAPH_INITIAL_SEED))
     })
+
+    test(
+      'places host values by name when an edit carries an input only the document promotes',
+      { tag: ['@vue-nodes'] },
+      async ({ page, getAgentSocket }) => {
+        await page.setViewportSize({ width: 1920, height: 1280 })
+        await bootAgentApp(page, true, {
+          onboardingCompleted: true,
+          objectInfo: agentSubgraphNodeDefs,
+          beforeNavigate: async (page) => {
+            await mockAgentTurnApi(page, {
+              message_id: '5a2c7e01-3b9d-4f6a-8c1e-2d7b9f0a4e63',
+              thread_id: '8e4b1f2c-6a7d-4c3e-9b05-1f2a3d4c5e6f',
+              workflow_id: AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+            })
+            await mockWorkflowPersistence(
+              page,
+              AGENT_SUBGRAPH_DRIFT_WORKFLOW_ID,
+            )
+          },
+        })
+        await loadSeedIntoActiveTab(page, subgraphWorkflow)
+        const agentPanel = new AgentPanel(page)
+        await agentPanel.open()
+        const socket = await getAgentSocket()
+        const outboundFrames: string[] = []
+        socket.onMessage((message) => outboundFrames.push(String(message)))
+        const composer = agentPanel.composer
+        await composer.fill('Inspect the subgraph')
+        await agentPanel.root.getByRole('button', { name: 'Send' }).click()
+
+        await expect
+          .poll(() => outboundFrames, { timeout: 15_000 })
+          .toContainEqual(expect.stringContaining('doc_subscribe'))
+
+        const { initial, valuesEdit } = agentSubgraphDocOnlyInputFrames()
+        pushHostFrames(socket, initial)
+
+        await page
+          .getByRole('button', { name: 'Fit View (.)', exact: true })
+          .click()
+        const node = new VueNodeHelpers(page).getNodeLocator(
+          String(AGENT_SUBGRAPH_HOST_ID),
+        )
+        await expect(node.getByRole('textbox')).toHaveValue(
+          AGENT_SUBGRAPH_INITIAL_TEXT,
+        )
+
+        pushHostFrames(socket, [valuesEdit])
+
+        await expect(node.getByRole('textbox')).toHaveValue(
+          AGENT_SUBGRAPH_DOC_ONLY_TEXT,
+        )
+        await expect(
+          node.getByRole('spinbutton', { name: 'seed', exact: true }),
+        ).toHaveValue(String(AGENT_SUBGRAPH_DOC_ONLY_SEED))
+        await expect(
+          node.getByRole('spinbutton', { name: 'noise_seed', exact: true }),
+        ).toHaveCount(0)
+      },
+    )
   },
 )

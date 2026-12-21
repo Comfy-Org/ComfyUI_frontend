@@ -4,3 +4,8 @@
  * paths become queryable.
  */
 export const ASSETS_SEED_FAST_COMPLETE_EVENT = 'assets.seed.fast_complete'
+
+/** Whether a websocket frame type belongs to the backend's seed-scan broadcasts. */
+export function isAssetSeedFrame(type: string): boolean {
+  return type.startsWith('assets.seed.')
+}

@@ -72,6 +72,7 @@ import {
   prepareNodeConstruction,
 } from '@/lib/litegraph/src/nodeConstruction'
 import type { NodeConstructionResult } from '@/lib/litegraph/src/nodeConstruction'
+import { HIDDEN_INPUTS_PROPERTY } from '@/lib/litegraph/src/subgraph/hiddenInputsProperty'
 import { topologicalSortSubgraphs } from '@/lib/litegraph/src/subgraph/subgraphDeduplication'
 import { BaseWidget } from '@/lib/litegraph/src/widgets/BaseWidget'
 import { loadSerializedNode } from '@/platform/extensions/services/loadSerialisedNode'
@@ -1316,6 +1317,7 @@ export class LiveGraphApplier {
     LGraphNode,
     { array: unknown[] | null; pairedKeys: readonly string[] }
   >()
+  private readonly mappedFailureHosts = new WeakSet<LGraphNode>()
   private readonly unappliedRegrownRows = new WeakMap<
     LGraphNode,
     ReadonlySet<string>
@@ -1387,6 +1389,7 @@ export class LiveGraphApplier {
         this.applyInteriors(graph, doc, changes, context, mode)
 
         this.applyLinks(graph, doc, [...changes.links], context)
+        this.reapplyHiddenInputs(graph, doc, changes, touchedNodes, context)
         this.notifyLoaded(graph, loaded, context, 'onAfterGraphConfigured')
         if (loaded.length > 0) graph.updateExecutionOrder()
         const createdGroups = this.applyGroups(
@@ -1408,6 +1411,30 @@ export class LiveGraphApplier {
     } finally {
       this.frameFailures.pop()
       this.frameDocs.pop()
+    }
+  }
+
+  private reapplyHiddenInputs(
+    graph: LGraph,
+    doc: Y.Doc,
+    changes: FrameChanges,
+    touchedNodes: ReadonlySet<string>,
+    context: RemoteApplyContext,
+  ): void {
+    const ids = new Set(touchedNodes)
+    for (const [id, keys] of changes.resyncNodes)
+      if (keys.has('properties')) ids.add(id)
+    for (const id of ids) {
+      this.try(context, () => {
+        const node = graph.getNodeById(toNodeId(id))
+        const docNode = this.readDocNode(doc, id)
+        if (!node?.isSubgraphNode() || !docNode || node.type !== docNode.type)
+          return
+        node.setProperty(
+          HIDDEN_INPUTS_PROPERTY,
+          docNode.serialised.properties?.[HIDDEN_INPUTS_PROPERTY] ?? [],
+        )
+      })
     }
   }
 
@@ -2791,8 +2818,9 @@ export class LiveGraphApplier {
     const afterConfigurePromotedKeys = promotedInputKeys(node)
     if (
       Array.isArray(widgets) &&
-      (widgets.length !== afterConfigurePromotedKeys.length ||
-        !isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys))
+      (!isEqual(beforeConfigurePromotedKeys, afterConfigurePromotedKeys) ||
+        (widgets.length !== afterConfigurePromotedKeys.length &&
+          !this.docNamedHostEntries(node, widgets)))
     ) {
       this.reportHostWidgetDrift(
         node,
@@ -2870,18 +2898,92 @@ export class LiveGraphApplier {
   ): void {
     const promoted =
       this.docOrderedPromotedInputs(node, widgets) ?? promotedInputs(node)
-    if (Array.isArray(widgets) && widgets.length !== promoted.length) {
-      this.reportHostWidgetDrift(node, widgets.length, promoted.length, mode)
+    const mappedByDocName =
+      Array.isArray(widgets) && widgets.length !== promoted.length
+    const entries = mappedByDocName
+      ? this.docNamedHostEntries(node, widgets)
+      : hostWidgetEntries(promoted, widgets)
+    if (!entries) {
+      const count = Array.isArray(widgets) ? widgets.length : 0
+      this.reportHostWidgetDrift(node, count, promoted.length, mode)
       return
     }
     const keysAtEntry = promotedInputKeys(node)
     if (this.refusesRebuiltHostArray(node, widgets, keysAtEntry, mode)) return
-    for (const [name, value] of hostWidgetEntries(promoted, widgets)) {
+    const countFailure = mappedByDocName || this.mappedFailureHosts.has(node)
+    const failuresBefore = this.frameFailureCount()
+    this.applyHostEntries(node, widgets, entries, {
+      keysAtEntry,
+      mode,
+      countFailure,
+    })
+    if (countFailure && this.frameFailureCount() > failuresBefore)
+      this.mappedFailureHosts.add(node)
+    else this.mappedFailureHosts.delete(node)
+  }
+
+  private frameFailureCount(): number {
+    return this.frameFailures.at(-1)?.count ?? 0
+  }
+
+  private applyHostEntries(
+    node: LGraphNode,
+    widgets: DocNode['widgets'],
+    entries: readonly [string, unknown][],
+    options: {
+      keysAtEntry: readonly string[]
+      mode: ApplyMode
+      countFailure: boolean
+    },
+  ): void {
+    for (const [name, value] of entries) {
       if (!isWidgetValue(value)) continue
       if (this.holdsLocalWrite(node, name, value)) continue
-      this.noteHostLayoutRebuild(node, widgets, keysAtEntry, mode)
-      this.applyHostWidget(node, name, value)
+      this.noteHostLayoutRebuild(
+        node,
+        widgets,
+        options.keysAtEntry,
+        options.mode,
+      )
+      this.applyHostWidget(node, name, value, options.countFailure)
     }
+  }
+
+  private docPromotedNames(node: LGraphNode): readonly string[] | null {
+    const doc = this.frameDocs.at(-1)
+    if (!doc || !node.graph?.isRootGraph) return null
+    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
+      return null
+    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    if (!names || new Set(names).size !== names.length) return null
+    return names
+  }
+
+  private docNamedHostEntries(
+    node: LGraphNode,
+    widgets: readonly unknown[],
+  ): [string, unknown][] | null {
+    if (!node.isSubgraphNode()) return null
+    const live = promotedInputs(node)
+    const names = this.docPromotedNames(node)
+    if (!names || names.length !== widgets.length) return null
+    if (names.length <= live.length) return null
+    const liveNames = live.map((input) => input.name)
+    if (new Set(liveNames).size !== liveNames.length) return null
+    const declaredLive = new Set(
+      node.subgraph.inputs.map((input) => input.name),
+    )
+    const promotedLive = new Set(liveNames)
+    if (names.some((name) => !promotedLive.has(name) && declaredLive.has(name)))
+      return null
+    const indexByName = new Map(names.map((name, index) => [name, index]))
+    const entries: [string, unknown][] = []
+    for (const name of liveNames) {
+      const index = indexByName.get(name)
+      if (index === undefined) return null
+      entries.push([name, widgets[index]])
+    }
+    return entries
   }
 
   private docOrderedPromotedInputs(
@@ -2891,15 +2993,10 @@ export class LiveGraphApplier {
     if (!Array.isArray(widgets)) return null
     const live = promotedInputs(node)
     if (live.length !== widgets.length) return null
-    const doc = this.frameDocs.at(-1)
-    if (!doc || !node.graph?.isRootGraph) return null
-    if (nodesMap(doc).get(String(node.id))?.get('type') !== node.type)
-      return null
-    const names = readDocPromotedWidgets(doc, String(node.id))?.promotedNames
+    const names = this.docPromotedNames(node)
     if (!names || names.length !== live.length) return null
     const byName = new Map(live.map((input) => [input.name, input]))
-    if (byName.size !== live.length || new Set(names).size !== names.length)
-      return null
+    if (byName.size !== live.length) return null
     const ordered = names.flatMap((name) => byName.get(name) ?? [])
     return ordered.length === live.length ? ordered : null
   }
@@ -2943,6 +3040,7 @@ export class LiveGraphApplier {
     node: LGraphNode,
     name: string,
     value: WidgetValue,
+    countFailure = false,
   ): void {
     const input = promotedInputs(node).find(
       (candidate) => candidate.name === name,
@@ -2963,6 +3061,7 @@ export class LiveGraphApplier {
     try {
       this.setPromotedWidgetValue(node, widget, value)
     } catch (error) {
+      if (countFailure) this.incrementFailureCount('agent_graph_apply_failed')
       reportError(error, {
         surface: 'agent',
         errorType: 'agent_graph_apply_failed',
@@ -3693,6 +3792,8 @@ function applyProperties(
   for (const [key, value] of Object.entries(properties ?? {})) {
     if (node.properties[key] !== value) node.setProperty(key, value)
   }
+  if (node.isSubgraphNode() && !(HIDDEN_INPUTS_PROPERTY in (properties ?? {})))
+    node.setProperty(HIDDEN_INPUTS_PROPERTY, [])
 }
 
 function applyAppearance(
