@@ -2061,8 +2061,8 @@ describe('attachDocOpMinter', () => {
       )
     })
 
-    describe('when the bound root graph id changes under a deferred link edit', () => {
-      async function dropDeferredDisconnect(rebind: () => void): Promise<void> {
+    describe('when a deferred link edit on a grown input is dropped', () => {
+      async function deferDisconnect() {
         const { source, resize, doc, catalog, match } =
           registeredDynamicComboScenario()
         expect(
@@ -2093,7 +2093,11 @@ describe('attachDocOpMinter', () => {
         resize.disconnectInput(match)
         await afterFlush()
         expect(minted).toEqual([])
+        return { doc, grow, catalog }
+      }
 
+      async function dropDeferredDisconnect(rebind: () => void): Promise<void> {
+        const { doc, grow, catalog } = await deferDisconnect()
         rebind()
         expect(applyMinted(doc, grow, catalog)).toEqual(['applied'])
         await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
@@ -2130,6 +2134,26 @@ describe('attachDocOpMinter', () => {
             tags: expect.objectContaining({ same_workflow: 'false' }),
           }),
         )
+      })
+
+      it('marks the workflow unsynced when the grow never reaches the document', async () => {
+        await deferDisconnect()
+        await vi.advanceTimersByTimeAsync(
+          PROMOTED_WRITE_CATCH_UP_DEADLINE_MS + PROMOTED_WRITE_RETRY_MS,
+        )
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
+      })
+
+      it('marks the workflow unsynced when the binding goes away first', async () => {
+        await deferDisconnect()
+        bound = false
+        unbound = true
+        await vi.advanceTimersByTimeAsync(PROMOTED_WRITE_RETRY_MS)
+        await afterFlush()
+
+        expect(droppedWorkflowEdits).toEqual(['workflow-bound'])
       })
     })
 

@@ -833,6 +833,11 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
       deps.onDeferredLinkIntentEnded?.(deferredLinkInput(state))
   }
 
+  function noteDroppedEdits(state: PendingGrownSlot): void {
+    if (state.deferred.length > 0 && state.workflowId !== null)
+      deps.onWorkflowEditsDropped?.(state.workflowId)
+  }
+
   function pendingSlotKey(state: PendingGrownSlot): string {
     return grownSlotKey(state.rootGraphId, state.nodeId, state.inputName)
   }
@@ -850,8 +855,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const sameWorkflow =
       state.workflowId !== null &&
       state.workflowId === (deps.boundWorkflowId?.() ?? null)
-    if (state.deferred.length > 0 && state.workflowId !== null)
-      deps.onWorkflowEditsDropped?.(state.workflowId)
+    noteDroppedEdits(state)
     reportOnce(
       `dynamic_slot_workflow_changed:${key}`,
       `Grown input ${state.inputName} of node ${String(state.nodeId)} belongs to graph ${state.rootGraphId}, which is no longer bound; dropping its deferred link operations rather than replaying them into ${boundRootGraphId}`,
@@ -879,6 +883,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
     const key = pendingSlotKey(state)
     pendingGrownSlots.delete(key)
     endDeferredLinkIntent(state)
+    noteDroppedEdits(state)
     // The host applies a grow whose source it lacks as a delete-wins no-op,
     // so the slot never appears; that differs from a grow still in transit.
     const sourceInDocument = deps.docInputNames(state.sourceNodeId) !== null
@@ -922,6 +927,7 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
 
   function holdGrownSlotsWhileUndeliverable(): void {
     if (deps.boundRootGraphId() === null) {
+      for (const state of pendingGrownSlots.values()) noteDroppedEdits(state)
       pendingGrownSlots.clear()
       return
     }
@@ -1967,7 +1973,10 @@ export function attachDocOpMinter(deps: DocOpMinterDeps): DocOpMinter {
         since: performance.now(),
         sent: false,
         deferred: [],
-        workflowId: deps.boundWorkflowId?.() ?? null,
+        workflowId:
+          deps.boundRootGraphId() === rootGraphId
+            ? (deps.boundWorkflowId?.() ?? null)
+            : null,
       },
     )
     retryGrownSlotsSoon()
