@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
-
 import type { BillingBalance } from '@comfyorg/account-core/billing'
+import { describe, expect, it } from 'vitest'
 
 import { projectBillingBalance } from './billingBalanceView'
 

@@ -1,18 +1,16 @@
-import { datadogRum } from '@datadog/browser-rum'
-import posthogClient from 'posthog-js'
-import type { CaptureResult } from 'posthog-js'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
-
 import type {
   BillingTelemetryEvent,
   CheckoutJourneyTelemetryEvent,
 } from '@comfyorg/account-core/billing'
 import type { CloudTelemetryConfig } from '@comfyorg/account-core/firebase'
 import { parseBillingEntry } from '@comfyorg/billing-contract'
+import { datadogRum } from '@datadog/browser-rum'
+import posthogClient from 'posthog-js'
+import type { CaptureResult } from 'posthog-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick, ref } from 'vue'
 
 import { recordBillingEntry } from '@/entry/billingEntry'
-
 import type { SessionIdentity } from '@/telemetry/billingWebTelemetry'
 import {
   createBillingWebTelemetry,

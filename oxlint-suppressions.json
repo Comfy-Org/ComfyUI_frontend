@@ -2437,6 +2437,9 @@
   "src/lib/litegraph/src/subgraph/SubgraphNode.ts": {
     "comfy/no-new-error-throw": {
       "count": 2
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 1
     }
   },
   "src/lib/litegraph/src/subgraph/SubgraphOutput.ts": {
@@ -2800,6 +2803,9 @@
   "src/platform/auth/workspace/workspaceAuthStore.ts": {
     "comfy/no-new-error-throw": {
       "count": 4
+    },
+    "comfy/no-positional-boolean-params": {
+      "count": 2
     },
     "comfy/no-reexports": {
       "count": 2
@@ -4310,6 +4316,11 @@
       "count": 1
     }
   },
+  "src/platform/workspace/projects/ProjectFormDialogContent.vue": {
+    "comfy/no-positional-boolean-params": {
+      "count": 1
+    }
+  },
   "src/platform/workspace/projects/ProjectSwitcherMenu.test.ts": {
     "comfy/no-conditional-test-logic": {
       "count": 1
@@ -5646,9 +5657,6 @@
     }
   },
   "src/workbench/extensions/agent/crdt/liveGraphApplier.test.ts": {
-    "comfy/no-conditional-test-logic": {
-      "count": 7
-    },
     "comfy/prefer-array-containing": {
       "count": 1
     }
@@ -5658,7 +5666,7 @@
       "count": 3
     },
     "comfy/no-positional-boolean-params": {
-      "count": 6
+      "count": 7
     }
   },
   "src/workbench/extensions/agent/crdt/loadImageLivePreview.test.ts": {

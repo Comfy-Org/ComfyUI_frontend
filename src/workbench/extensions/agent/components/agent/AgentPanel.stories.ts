@@ -6,6 +6,7 @@ import {
   buildHistoryGroups,
   EMPTY_HISTORY_GROUPS,
 } from '@/workbench/extensions/agent/utils/chatHistoryGroups'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 
 import AgentPanel from './AgentPanel.vue'

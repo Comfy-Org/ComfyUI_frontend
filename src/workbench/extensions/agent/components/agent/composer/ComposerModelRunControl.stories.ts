@@ -1,9 +1,10 @@
+import Button from '@comfyorg/design-system/button/Button'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, screen, userEvent, waitFor } from 'storybook/test'
 import { onMounted, onUnmounted } from 'vue'
 
-import Button from '@comfyorg/design-system/button/Button'
 import { api } from '@/scripts/api'
+
 import '@/workbench/extensions/agent/agentPanel.css'
 import type {
   AgentModelFeatureSelection,

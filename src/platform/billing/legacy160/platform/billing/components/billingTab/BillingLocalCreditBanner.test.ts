@@ -1,28 +1,27 @@
 import type { BillingTopUpDenial } from '@comfyorg/billing-core'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { fromPartial } from '@total-typescript/shoehorn'
 import userEvent from '@testing-library/user-event'
 import { render, screen, within } from '@testing-library/vue'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json'
+import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
 import type {
   BalanceInfo,
   SubscriptionInfo,
 } from '@/platform/billing/composables/types'
+import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { useBillingContext } from '@/platform/billing/composables/useBillingContext'
 import { useBillingDialogs } from '@/platform/billing/composables/useBillingDialogs'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import enMessages from '@/locales/en/main.json'
-import { canManageBillingFact } from '@/platform/billing/composables/__mocks__/useBillingCapabilities'
-import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
-import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
-import { useAutoTopUpBannerKind } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind'
 import { useBillingUI } from '@/platform/billing/composables/useBillingUI'
-import { receiveServerFact } from '@/platform/serverFacts/serverFact'
-
+import { usePlatformBillingLink } from '@/platform/billing/composables/usePlatformHandoff'
 import BillingLocalCreditBanner from '@/platform/billing/legacy160/platform/billing/components/billingTab/BillingLocalCreditBanner.vue'
+import { useAutoTopUpBannerKind } from '@/platform/billing/legacy160/platform/billing/composables/useAutoTopUpBannerKind'
+import { receiveServerFact } from '@/platform/serverFacts/serverFact'
 
 const open = vi.fn()
 const PLATFORM_URL = 'https://platform.test/profile/billing'

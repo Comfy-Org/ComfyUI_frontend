@@ -1,23 +1,23 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
-import userEvent from '@testing-library/user-event'
-import { computed, defineComponent, ref } from 'vue'
-import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { createI18n } from 'vue-i18n'
-
+import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { HeldJobsResumeOutcome } from '@comfyorg/api-client/resumeHeldJobs'
 import { setTelemetryRegistry } from '@comfyorg/telemetry'
 import { TelemetryRegistry } from '@comfyorg/telemetry/TelemetryRegistry'
+import userEvent from '@testing-library/user-event'
+import { fireEvent, render, screen, waitFor } from '@testing-library/vue'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { computed, defineComponent, ref } from 'vue'
+import { createI18n } from 'vue-i18n'
+
+import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import type {
   JobGroup,
   JobListItem,
 } from '@/platform/queue/presentation/queueDisplay'
-import { useFeatureFlags } from '@/composables/useFeatureFlags'
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { listProjectsByRole } from '@/platform/workspace/api/__fixtures__/projects'
 import { projectsApi } from '@/platform/workspace/api/projectsApi'
 import { useProjectsStore } from '@/platform/workspace/projects/projectsStore'
-import { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 
 vi.mock<unknown>(import('@/platform/queue/composables/useJobMenu'), () => ({
   useJobMenu: () => ({

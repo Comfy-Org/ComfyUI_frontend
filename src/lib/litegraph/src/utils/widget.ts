@@ -1,17 +1,16 @@
 import type { LGraphNode } from '@comfyorg/graph-model/entityRegistry'
-
+import type { WidgetId } from '@comfyorg/graph-model/widgetId'
+import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
 import type { IBaseWidget, IWidgetOptions } from '@comfyorg/graph-model/widgets'
+
+import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
+import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
 import type {
   WidgetRenderer,
   WidgetRenderState,
 } from '@/stores/widgetValueStore'
-import type { WidgetId } from '@comfyorg/graph-model/widgetId'
-import { parseWidgetId, widgetId } from '@comfyorg/graph-model/widgetId'
-import type { UUID } from '@/utils/uuid'
 import { findLastIndex } from '@/utils/arrayUtil'
-
-import { IS_CONTROL_WIDGET } from '@/core/graph/widgets/controlWidgetMarker'
-import { evaluateMathExpression } from '@/lib/litegraph/src/utils/mathParser'
+import type { UUID } from '@/utils/uuid'
 
 /**
  * The step value for numeric widgets.

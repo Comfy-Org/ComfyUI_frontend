@@ -1,11 +1,11 @@
+import type { ExecutionError } from '@comfyorg/api-client/jobs/jobTypes'
+import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, ref } from 'vue'
 import type { ComputedRef } from 'vue'
 
-import type { TaskItemImpl } from '@comfyorg/api-client/jobs/taskItem'
 import type { JobErrorDialogService } from '@/platform/queue/composables/useJobErrorReporting'
 import { useJobErrorReporting } from '@/platform/queue/composables/useJobErrorReporting'
-import type { ExecutionError } from '@comfyorg/api-client/jobs/jobTypes'
 
 const createTaskWithError = (
   jobId: string,

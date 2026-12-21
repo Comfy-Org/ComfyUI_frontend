@@ -1,9 +1,5 @@
 import type { AgentMessage, WorkflowResponse } from '@comfyorg/ingest-types'
-import { expect } from '@playwright/test'
-
-import enMessages from '@/locales/en/main.json' with { type: 'json' }
 import { zAgentPostMessageRequest } from '@comfyorg/ingest-types/zod'
-
 import { BLANK_WORKFLOW, agentTest } from '@e2e/fixtures/agentPanelFixture'
 import { addLoadImageNode } from '@e2e/fixtures/data/agent/agentRemoteApply'
 import {
@@ -12,6 +8,9 @@ import {
 } from '@e2e/fixtures/data/agent/agentThreadList'
 import { AgentRemoteApplyHarness } from '@e2e/fixtures/helpers/AgentRemoteApplyHarness'
 import { jsonRoute } from '@e2e/fixtures/utils/jsonRoute'
+import { expect } from '@playwright/test'
+
+import enMessages from '@/locales/en/main.json' with { type: 'json' }
 
 const CHAT_TITLE = 'Reference image workflow'
 export const EARLIER_PROMPT = 'Prepare the canvas'

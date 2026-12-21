@@ -1,3 +1,8 @@
+import {
+  combineAbortSignals,
+  throwIfAborted,
+} from '@comfyorg/api-client/abortSignal'
+import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
 import type {
   AgentAnswerRequest,
   AgentModelSelection,
@@ -15,11 +20,9 @@ import {
   zWorkflowSidebarFileResponse,
   zWorkflowResponse,
 } from '@comfyorg/ingest-types/zod'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
+import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { z } from 'zod'
-import {
-  combineAbortSignals,
-  throwIfAborted,
-} from '@comfyorg/api-client/abortSignal'
 
 import type {
   AuthRejectionStatus,
@@ -29,22 +32,7 @@ import {
   authRejectionTags,
   isAuthRejectionStatus,
 } from '@/platform/auth/authRejection'
-import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
-import { markErrorReported, reportError } from '@comfyorg/telemetry/reportError'
 import { api } from '@/scripts/api'
-import type { AuthCredential, AuthScheme } from '@comfyorg/api-client/authTypes'
-
-import { refusedAttachmentsMessage } from '@/workbench/extensions/agent/utils/attachmentMessages'
-import { withAgentAuth } from './agentAuth'
-import { takePendingPreviousCredential } from './agentOwnerHandoff'
-
-import {
-  agentRequestFailureFingerprint,
-  describeAgentRequestFailure,
-  rememberAgentRequestFailure,
-  rememberSendAckTiming,
-} from './agentRequestFailure'
-import type { AgentRequestFailureDiagnostics } from './agentRequestFailure'
 import {
   RENDERED_ASK_KINDS,
   zAgentAnswerReceipt,
@@ -60,6 +48,15 @@ import {
   zCredentialNotOwnerError,
   zLoopbackOnlyRefusal,
 } from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import type {
+  AgentAnswerReceipt,
+  AgentCancelAccepted,
+  AgentMessages,
+  AgentRunModePreference,
+  AgentThreadSummary,
+  AgentTurnReceipt,
+  CloudWorkflowEntry,
+} from '@/workbench/extensions/agent/schemas/agentApiSchema'
 import {
   zAgentModelFeatures,
   zAgentModelSelection,
@@ -71,15 +68,17 @@ import type {
   AgentModelFeatures,
   AgentModelSelectionSaved,
 } from '@/workbench/extensions/agent/schemas/agentModelFeaturesSchema'
-import type {
-  AgentAnswerReceipt,
-  AgentCancelAccepted,
-  AgentMessages,
-  AgentRunModePreference,
-  AgentThreadSummary,
-  AgentTurnReceipt,
-  CloudWorkflowEntry,
-} from '@/workbench/extensions/agent/schemas/agentApiSchema'
+import { refusedAttachmentsMessage } from '@/workbench/extensions/agent/utils/attachmentMessages'
+
+import { withAgentAuth } from './agentAuth'
+import { takePendingPreviousCredential } from './agentOwnerHandoff'
+import {
+  agentRequestFailureFingerprint,
+  describeAgentRequestFailure,
+  rememberAgentRequestFailure,
+  rememberSendAckTiming,
+} from './agentRequestFailure'
+import type { AgentRequestFailureDiagnostics } from './agentRequestFailure'
 
 const LIST_PAGE_SIZE = 100
 /** Upper bound on pages one listing walk requests, whatever the server claims. */
@@ -386,7 +385,7 @@ export type OpenTabsSnapshot = Pick<
  * endpoint's schema has no such field.
  */
 export type DraftSnapshot = Required<
-  NonNullable<AgentPostMessageRequest['draft']>
+  Pick<NonNullable<AgentPostMessageRequest['draft']>, 'content'>
 >
 
 export interface PostMessageInput {

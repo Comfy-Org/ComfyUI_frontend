@@ -1,6 +1,5 @@
-import type { Locator, Page } from '@playwright/test'
-
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
+import type { Locator, Page } from '@playwright/test'
 
 export class EmbeddedChat {
   public readonly region: Locator

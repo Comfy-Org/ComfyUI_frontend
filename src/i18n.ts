@@ -3,13 +3,13 @@ import type { WatchStopHandle } from 'vue'
 import { createI18n } from 'vue-i18n'
 import type { PluralizationRule } from 'vue-i18n'
 
+import { RUSSIAN_PLURAL_FORM_COUNT } from '@/i18nPluralForms'
 import {
   getDefaultLocale,
   localeDefinitions,
   resolveSupportedLocale,
 } from '@/locales/localeConfig'
 import type { SupportedLocale } from '@/locales/localeConfig'
-import { RUSSIAN_PLURAL_FORM_COUNT } from '@/i18nPluralForms'
 import { normalizeI18nKey } from '@/utils/formatUtil'
 
 import enCommands from './locales/en/commands.json' with { type: 'json' }

@@ -1,11 +1,10 @@
-import { expect } from '@playwright/test'
-
 import { SignInDialog } from '@e2e/fixtures/components/SignInDialog'
 import { CLOUD_SELF_EMAIL } from '@e2e/fixtures/helpers/CloudAuthHelper'
 import {
   LOCAL_MODEL_FILE,
   openOnCloudModelUploadFixture as test,
 } from '@e2e/fixtures/openOnCloudModelUploadFixture'
+import { expect } from '@playwright/test'
 
 test.describe('Open on Cloud: upload the models Comfy Cloud lacks', () => {
   test('signs in, uploads the missing LoRA from this computer, then offers Run on Comfy Cloud', async ({

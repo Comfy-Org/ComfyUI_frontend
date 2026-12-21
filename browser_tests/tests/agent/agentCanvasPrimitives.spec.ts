@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { expect } from '@playwright/test'
 
 import { comfyPageFixture as test } from '@e2e/fixtures/ComfyPage'
 import { fitToViewInstant } from '@e2e/fixtures/utils/fitToView'
+import { expect } from '@playwright/test'
 
 test.describe('Agent canvas primitives', { tag: '@agent' }, () => {
   test('select-only preserves the semantic workflow graph', async ({

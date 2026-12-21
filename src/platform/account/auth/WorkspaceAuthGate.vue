@@ -101,6 +101,10 @@
 </template>
 
 <script setup lang="ts">
+import { signedInOnWebSession } from '@comfyorg/api-client/webSessionFetch'
+import Button from '@comfyorg/design-system/button/Button'
+import { reportError } from '@comfyorg/telemetry/reportError'
+import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
 /**
  * WorkspaceAuthGate - Cloud workspace auth checkpoint.
  *
@@ -128,28 +132,27 @@ import {
 } from 'vue'
 import { useRouter } from 'vue-router'
 
-import Button from '@comfyorg/design-system/button/Button'
-import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
-import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
-import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
-import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
 import { useFeatureFlags } from '@/composables/useFeatureFlags'
+import WorkspaceSwitcherFlyout from '@/platform/account/components/WorkspaceSwitcherFlyout.vue'
+import { useAuthActions } from '@/platform/auth/composables/useAuthActions'
+import { useCurrentUser } from '@/platform/auth/composables/useCurrentUser'
 import { SessionRevokedError } from '@/platform/auth/session/sessionRevokedError'
-import { signedInOnWebSession } from '@comfyorg/api-client/webSessionFetch'
-import { isCloud } from '@/platform/distribution/types'
-import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
-import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
-import { reportError } from '@comfyorg/telemetry/reportError'
-import type { ReportErrorOptions } from '@comfyorg/telemetry/reportError'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
-import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
+import { useAuthStore } from '@/platform/auth/stores/authStore'
 import { useWorkspaceAuthStore } from '@/platform/auth/workspace/workspaceAuthStore'
-import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 import { useBillingCapabilities } from '@/platform/billing/composables/useBillingCapabilities'
 import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
-import { useApiKeyAuthStore } from '@/platform/auth/stores/apiKeyAuthStore'
-import { useAuthStore } from '@/platform/auth/stores/authStore'
+import { isCloud } from '@/platform/distribution/types'
+import {
+  NoWorkspaceAccessError,
+  isAccountScheduledForDeletion,
+} from '@/platform/remote/ingest/ingestApiError'
+import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
+import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
+import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
+import { OpenCloudSsoChoiceRequired } from '@/platform/workspace/openCloudLaunch'
+import { useTeamWorkspaceStore } from '@/platform/workspace/stores/teamWorkspaceStore'
 
 const FIREBASE_INIT_TIMEOUT_MS = 16_000
 const CONFIG_REFRESH_TIMEOUT_MS = 10_000
@@ -177,6 +180,7 @@ const billingCapabilities = useBillingCapabilities()
 const remoteConfigStore = useRemoteConfigStore()
 syncWorkspaceTelemetryContext()
 let signingOut = false
+let accountDeleted = false
 let initializationGeneration = 0
 let initializationController: AbortController | null = null
 let backgroundInitialization: Promise<void> | null = null
@@ -252,6 +256,10 @@ async function initialize(): Promise<void> {
     if (needsUnifiedToken) {
       const authenticated = await workspaceAuthStore.mintAtLogin()
       if (generation !== initializationGeneration) return
+      if (!authenticated && workspaceAuthStore.accountScheduledForDeletion) {
+        await signOutDeletedAccount()
+        return
+      }
       if (await missingUnifiedToken(authenticated)) {
         throw new Error('Failed to initialize unified cloud auth')
       }
@@ -278,6 +286,10 @@ async function handleInitializationFailure(error: unknown, generation: number) {
   if (error instanceof OpenCloudSsoChoiceRequired) {
     rememberPaymentLinkWorkspace(router.currentRoute.value.query)
     await showWorkspacePicker(generation)
+    return
+  }
+  if (isAccountScheduledForDeletion(error)) {
+    await signOutDeletedAccount()
     return
   }
   reportError(error, {
@@ -355,7 +367,29 @@ async function retryInitialization(): Promise<void> {
   await initialize()
 }
 
+async function signOutDeletedAccount(): Promise<void> {
+  if (signingOut) return
+  signingOut = true
+  accountDeleted = true
+  cancelInitialization()
+  try {
+    const signedOut = await useAuthActions().logout({
+      signInPath: router.resolve({ name: 'cloud-account-deleted' }).href,
+      continueToSignInOnError: true,
+    })
+    if (signedOut === true) return
+    initializationRetryable.value = false
+    initializationState.value = 'error'
+    document.getElementById('splash-loader')?.remove()
+    await nextTick()
+    errorPanel.value?.focus()
+  } finally {
+    signingOut = false
+  }
+}
+
 async function handleSignOut(): Promise<void> {
+  if (accountDeleted) return signOutDeletedAccount()
   if (signingOut) return
   signingOut = true
   cancelInitialization()

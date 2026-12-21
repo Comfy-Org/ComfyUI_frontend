@@ -1,14 +1,14 @@
-import type { Locator, Page } from '@playwright/test'
-
-import type { WorkspaceStore } from '@e2e/types/globals'
 import { TestIds } from '@e2e/fixtures/selectors'
 import { comfyExpect as expect } from '@e2e/fixtures/utils/customMatchers'
 import { VueNodeHelpers } from '@e2e/fixtures/VueNodeHelpers'
+import type { WorkspaceStore } from '@e2e/types/globals'
+import type { Locator, Page } from '@playwright/test'
 
 export class Topbar {
   private readonly menuTrigger: Locator
   readonly newWorkflowButton: Locator
   readonly workflowTabs: Locator
+  readonly tabBarDivider: Locator
   readonly tabStrip: Locator
   readonly tabs: Locator
   readonly integratedTabBarActions: Locator
@@ -22,6 +22,7 @@ export class Topbar {
     this.menuTrigger = page.getByTestId('comfy-menu-button')
     this.newWorkflowButton = page.locator('.new-blank-workflow-button')
     this.workflowTabs = page.getByTestId(TestIds.topbar.workflowTabs)
+    this.tabBarDivider = page.getByTestId(TestIds.topbar.tabBarDivider)
     this.tabStrip = this.workflowTabs.getByTestId(
       TestIds.topbar.workflowTabStrip,
     )

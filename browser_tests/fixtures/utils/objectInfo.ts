@@ -1,5 +1,3 @@
-import type { Page, Route } from '@playwright/test'
-
 import {
   getComboSpecComboOptions,
   isComboInputSpec,
@@ -11,6 +9,7 @@ import type {
   InputSpec,
   ObjectInfoResponse,
 } from '@comfyorg/object-info-parser'
+import type { Page, Route } from '@playwright/test'
 
 type ComboInput = ComboInputSpec | ComboInputSpecV2
 
