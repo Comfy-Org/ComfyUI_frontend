@@ -24,6 +24,9 @@ interface WorkflowStep {
 }
 
 interface WorkflowJob {
+  needs?: string | string[]
+  if?: string
+  outputs?: Record<string, string>
   steps: WorkflowStep[]
 }
 
@@ -209,6 +212,34 @@ describe('release-draft-create merge_commit_sha provenance & version guard', () 
     )
     expect(summaryCheckout.with?.ref).toBe(mergeShaExpr)
     expect(summaryCheckout.with?.['fetch-depth']).toBe(2)
+  })
+
+  it('gates every release step and downstream job on the version guard', () => {
+    expect(workflow.jobs.build.outputs?.should_release).toBe(
+      '${{ steps.version_change.outputs.changed }}',
+    )
+    const guardIndex = buildSteps.findIndex((s) => s.id === 'version_change')
+    expect(
+      buildSteps
+        .slice(guardIndex + 1)
+        .filter(
+          (s) => s.if !== "steps.version_change.outputs.changed == 'true'",
+        ),
+    ).toEqual([])
+
+    const downstreamJobs = Object.entries(workflow.jobs).filter(
+      ([name]) => name !== 'build',
+    )
+    expect(downstreamJobs).not.toHaveLength(0)
+    expect(
+      downstreamJobs
+        .filter(
+          ([, job]) =>
+            ![job.needs].flat().includes('build') ||
+            !job.if?.includes("needs.build.outputs.should_release == 'true'"),
+        )
+        .map(([name]) => name),
+    ).toEqual([])
   })
 
   it.for([

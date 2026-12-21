@@ -11,7 +11,7 @@ interface WorkflowStep {
 }
 
 interface Workflow {
-  jobs?: Record<string, { steps?: WorkflowStep[] }>
+  jobs?: Record<string, { if?: string; steps?: WorkflowStep[] }>
 }
 
 const WORKFLOW = '.github/workflows/release-weekly-comfyui.yaml'
@@ -56,6 +56,16 @@ describe('weekly ComfyUI release PR refresh', () => {
 })
 
 describe('weekly ComfyUI release bump PR leaves draft', () => {
+  it('opens the PR only after PyPI publication and marks it ready only when the bump ran', () => {
+    const workflow = parse(readFileSync(WORKFLOW, 'utf8')) as Workflow
+    expect(workflow.jobs?.['create-comfyui-pr']?.if).toContain(
+      "needs.publish-pypi.result == 'success'",
+    )
+    expect(stepNamed('Mark the bump PR ready for review').if).toBe(
+      "steps.create-pr.outputs.skipped != 'true'",
+    )
+  })
+
   it('clears the draft flag through GraphQL, not REST or `gh pr ready`', () => {
     const { run } = stepNamed('Mark the bump PR ready for review')
 
