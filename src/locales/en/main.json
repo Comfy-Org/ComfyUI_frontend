@@ -8019,5 +8019,13 @@
     "signUp": "Sign up",
     "bannerText": "You're exploring Comfy Cloud without an account",
     "bannerAction": "Sign in to run"
+  },
+  "outsideAgentEdits": {
+    "editedOffscreen": "{client} edited {node}",
+    "demo": {
+      "title": "Outside agent demo",
+      "play": "Play",
+      "reset": "Reset"
+    }
   }
 }

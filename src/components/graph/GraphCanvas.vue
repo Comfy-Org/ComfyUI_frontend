@@ -31,6 +31,7 @@
       @ready="onLinkOverlayReady"
       @dispose="onLinkOverlayDispose"
     />
+    <OutsideAgentEditsOverlay v-if="comfyAppReady" />
     <template v-if="comfyAppReady && openSubgraph && !linearMode">
       <SubgraphIoPanel
         v-for="ioNode in [openSubgraph.inputNode, openSubgraph.outputNode]"
@@ -154,6 +155,7 @@
         :inert="isChromeHiddenByStartScreen"
       />
       <NodeSelectionModeBanner />
+      <OutsideAgentDemoControls v-if="comfyAppReady && outsideAgentDemo" />
       <NewTabStartScreen v-if="comfyAppReady" />
     </template>
   </LiteGraphCanvasSplitterOverlay>
@@ -275,6 +277,9 @@ import { useCanvasContextMenus } from '@/renderer/extensions/graphContextMenu/us
 import { useContextMenuTranslation } from '@/renderer/extensions/graphContextMenu/useContextMenuTranslation'
 import MiniMap from '@/renderer/extensions/minimap/MiniMap.vue'
 import { useStartScreenChrome } from '@/renderer/extensions/newTabStart/startScreenShell'
+import OutsideAgentDemoControls from '@/renderer/extensions/outsideAgentEdits/OutsideAgentDemoControls.vue'
+import OutsideAgentEditsOverlay from '@/renderer/extensions/outsideAgentEdits/OutsideAgentEditsOverlay.vue'
+import { isOutsideAgentDemoEnabled } from '@/renderer/extensions/outsideAgentEdits/useOutsideAgentDemo'
 import PropertiesPanel from '@/renderer/extensions/propertiesPanel/PropertiesPanel.vue'
 import PromptPanel from '@/renderer/extensions/textEditor/promptPanel/PromptPanel.vue'
 import { usePromptPanelStore } from '@/renderer/extensions/textEditor/promptPanelStore'
@@ -330,6 +335,7 @@ const nodeDefStore = useNodeDefStore()
 const workspaceStore = useWorkspaceStore()
 const { isBuilderMode } = useAppMode()
 const canvasStore = useCanvasStore()
+const outsideAgentDemo = isOutsideAgentDemoEnabled()
 const promptPanelStore = usePromptPanelStore()
 const workflowStore = useWorkflowStore()
 const retainedTemplateRetry =
