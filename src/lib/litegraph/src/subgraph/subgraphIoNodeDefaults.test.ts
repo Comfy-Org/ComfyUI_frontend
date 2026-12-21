@@ -78,4 +78,13 @@ describe('subgraphIoNodes', () => {
 
     expect(outputNode.bounding).toEqual([200, 20, 75, 100])
   })
+
+  it('places a node whose bounding record is not four numbers long', () => {
+    const { inputNode } = subgraphIoNodes({
+      inputNode: { id: SUBGRAPH_INPUT_ID, bounding: { length: 1_000_000 } },
+      nodes,
+    })
+
+    expect(inputNode.bounding).toEqual([-75, 20, 75, 100])
+  })
 })

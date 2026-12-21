@@ -40,7 +40,7 @@ function isBounding(values: unknown[]): values is Bounding {
 function finiteBounding(
   bounding: ArrayLike<unknown> | undefined,
 ): Bounding | undefined {
-  if (!bounding) return undefined
+  if (bounding?.length !== 4) return undefined
   const values = Array.from(bounding)
   return isBounding(values) ? values : undefined
 }
@@ -68,7 +68,7 @@ function placementRight(node: Placement) {
   return node.right
 }
 
-function interiorBounds(nodes: readonly PlacedNode[] = []) {
+function interiorBounds(nodes: readonly PlacedNode[]) {
   const placed = nodes.flatMap(finiteNodePlacement)
   if (placed.length === 0) return { left: 0, top: 0, right: 0 }
   return {
@@ -78,11 +78,17 @@ function interiorBounds(nodes: readonly PlacedNode[] = []) {
   }
 }
 
-function ioNode(
-  record: IoNodeRecord | null | undefined,
-  id: SerializedNodeId,
-  fallback: () => Bounding,
-): ExportedSubgraphIONode {
+type IoNodeOptions = {
+  record: IoNodeRecord | null | undefined
+  id: SerializedNodeId
+  fallback: () => Bounding
+}
+
+function ioNode({
+  record,
+  id,
+  fallback,
+}: IoNodeOptions): ExportedSubgraphIONode {
   return {
     id: record?.id ?? id,
     bounding: finiteBounding(record?.bounding) ?? fallback(),
@@ -94,20 +100,28 @@ export function subgraphIoNodes(data: IoNodeSource): {
   inputNode: ExportedSubgraphIONode
   outputNode: ExportedSubgraphIONode
 } {
-  const bounds = () => interiorBounds(data.nodes)
+  const bounds = () => interiorBounds(data.nodes ?? [])
   return {
-    inputNode: ioNode(data.inputNode, SUBGRAPH_INPUT_ID, () => {
-      const { left, top } = bounds()
-      return [
-        left - IO_NODE_GAP - IO_NODE_WIDTH,
-        top,
-        IO_NODE_WIDTH,
-        IO_NODE_HEIGHT,
-      ]
+    inputNode: ioNode({
+      record: data.inputNode,
+      id: SUBGRAPH_INPUT_ID,
+      fallback: () => {
+        const { left, top } = bounds()
+        return [
+          left - IO_NODE_GAP - IO_NODE_WIDTH,
+          top,
+          IO_NODE_WIDTH,
+          IO_NODE_HEIGHT,
+        ]
+      },
     }),
-    outputNode: ioNode(data.outputNode, SUBGRAPH_OUTPUT_ID, () => {
-      const { right, top } = bounds()
-      return [right + IO_NODE_GAP, top, IO_NODE_WIDTH, IO_NODE_HEIGHT]
+    outputNode: ioNode({
+      record: data.outputNode,
+      id: SUBGRAPH_OUTPUT_ID,
+      fallback: () => {
+        const { right, top } = bounds()
+        return [right + IO_NODE_GAP, top, IO_NODE_WIDTH, IO_NODE_HEIGHT]
+      },
     }),
   }
 }

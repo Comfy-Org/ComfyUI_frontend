@@ -3227,10 +3227,7 @@ export class Subgraph
       return
     }
 
-    const mayContinue = this.events.dispatch('removing-input', {
-      input,
-      index,
-    })
+    const mayContinue = this.events.dispatch('removing-input', { input, index })
     if (!mayContinue) return
 
     input.disconnect()
