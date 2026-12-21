@@ -1,4 +1,7 @@
-import { UserDataExistsError } from '@comfyorg/api-client/ComfyApi'
+import {
+  UserDataExistsError,
+  UserDataStoreError,
+} from '@comfyorg/api-client/ComfyApi'
 import type { AppMode } from '@comfyorg/graph-model/appMode'
 import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import type {
@@ -1123,6 +1126,34 @@ export const useWorkflowService = () => {
   }
 
   /**
+   * Saves from the close prompt. A failed save keeps the tab open and tells
+   * the user, instead of rejecting into the close button's click handler.
+   */
+  const saveBeforeClose = async (workflow: ComfyWorkflow): Promise<boolean> => {
+    try {
+      return await saveWorkflow(workflow)
+    } catch (error) {
+      // storeUserData already reported its own failures.
+      if (!(error instanceof UserDataStoreError)) {
+        reportError(error, {
+          surface: 'platform',
+          errorType: 'workflow_close_save_failure',
+        })
+      }
+      const sessionEnded =
+        error instanceof UserDataStoreError && error.status === 401
+      toast.error(t('g.error'), {
+        description: sessionEnded
+          ? t('sideToolbar.workflowTab.dirtyCloseSaveSessionEnded')
+          : t('sideToolbar.workflowTab.dirtyCloseSaveFailed', {
+              workflow: workflow.path,
+            }),
+      })
+      return false
+    }
+  }
+
+  /**
    * Close a workflow with confirmation if there are unsaved changes
    * @param workflow The workflow to close
    * @returns true if the workflow was closed; false if the user
@@ -1168,9 +1199,8 @@ export const useWorkflowService = () => {
         if (confirmed) {
           if (!canWriteWorkflow(workflow)) {
             if (!(await confirmDiscardClose())) return false
-          } else {
-            const saved = await saveWorkflow(workflow)
-            if (!saved) return false
+          } else if (!(await saveBeforeClose(workflow))) {
+            return false
           }
         }
       }

@@ -1227,6 +1227,8 @@
       "dirtyCloseReadOnly": "You don't have permission to save changes to the files below. Closing will discard your unsaved changes.",
       "dirtyCloseHint": "Hold Shift to close without prompt",
       "dirtyCloseAnyway": "Close anyway",
+      "dirtyCloseSaveFailed": "Couldn't save \"{workflow}\". The tab stays open so your changes are kept.",
+      "dirtyCloseSaveSessionEnded": "Your session ended, so this workflow couldn't be saved. The tab stays open; sign in again to save it.",
       "confirmOverwriteTitle": "Overwrite existing file?",
       "confirmOverwrite": "The file below already exists. Would you like to overwrite it?",
       "status": {
