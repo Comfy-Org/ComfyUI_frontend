@@ -30,8 +30,8 @@ bumps on `main` are convenience snapshots — no branches created.
 The minor bump is scheduled automatically: `release-version-bump.yaml` runs a
 **minor** bump on `main` every Monday 20:00 UTC (one release a week) and enables
 auto-merge on the resulting `version-bump-*` PR (marked with the
-`weekly-release-cut` label, which exempts it from the nightly stale-PR closer),
-so once its checks pass the merge
+`weekly-release-cut` label; the nightly stale-PR closer only closes bot PRs
+labelled `nightly-bump`), so once its checks pass the merge
 triggers `release-branch-create.yaml` and the `core/` cut is
 hands-off. The separate nightly `0 0 * * *` cron stays a **patch** bump.
 
@@ -207,9 +207,12 @@ breakage is announced within the hour rather than on the spot.
 
 ## Publishing
 
-Merged PRs with the `Release` label trigger `release-draft-create.yaml`,
-publishing to GitHub Releases (`dist.zip` and `dist-desktop.zip`) and npm
-(`@comfyorg/comfyui-frontend-types`).
+Merged PRs with the `Release` label that change `version` in `package.json`
+trigger `release-draft-create.yaml`, publishing to GitHub Releases (`dist.zip`
+and `dist-desktop.zip`) and npm (`@comfyorg/comfyui-frontend-types`). A merge
+that leaves `version` unchanged publishes nothing. Only PRs labelled
+`nightly-bump` build with the nightly channel; every other release builds
+stable.
 
 Stable PyPI versions of `comfyui-frontend-package` are published only by
 `release-weekly-comfyui.yaml`, for the version each run targets
