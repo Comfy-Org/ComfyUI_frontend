@@ -24,6 +24,7 @@ import { reportError } from '@comfyorg/telemetry/reportError'
 
 import { ASSERTION_FAILURE_PREFIX } from '@/base/assert'
 import { useToast } from '@/components/ui/toast/toastStore'
+import { workflowToClipboardItems } from '@/core/graph/clipboard/workflowToClipboardItems'
 import { createCanvas } from '@/lib/litegraph/src/__fixtures__/canvasHarness'
 import { LGraphNode } from '@/lib/litegraph/src/litegraph'
 import {
@@ -268,7 +269,10 @@ describe('useSubgraphStore', () => {
     subgraph.inputNode.slots[0].connect(input, source)
     vi.mocked(api.listUserDataFullInfo).mockResolvedValue([])
     vi.mocked(api.getUserData).mockImplementation(async () =>
-      Response.json(mockGraph),
+      Response.json({
+        nodes: [{ ...subgraphNode.serialize(), id: 77 }],
+        definitions: { subgraphs: [subgraph.asSerialisable()] },
+      }),
     )
     await store.publishSubgraph()
 
@@ -329,6 +333,14 @@ describe('useSubgraphStore', () => {
           (d) => (d as { nodes?: ComfyNode[] }).nodes ?? [],
         ),
       ].filter((node) => 'hiddenInputs' in node.properties)
+    const cached = store.getBlueprint(BLUEPRINT_TYPE_PREFIX + 'testname')
+    const items = workflowToClipboardItems(cached)
+    assert(items.nodes?.[0])
+    const insertedBeforeReload = createTestSubgraphNode(subgraph, { id: 78 })
+    insertedBeforeReload.configure(items.nodes[0])
+    expect(isInputHidden(insertedBeforeReload, 'seed')).toBe(false)
+    expect(hiddenOn(cached)).toEqual([])
+    expect(isInputHidden(subgraphNode, 'seed')).toBe(true)
     expect(hiddenOn(tracker.initialState)).not.toHaveLength(0)
     expect(
       ChangeTracker.graphEqual(tracker.initialState, tracker.activeState),
