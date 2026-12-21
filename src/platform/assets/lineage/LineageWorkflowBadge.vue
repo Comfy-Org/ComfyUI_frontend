@@ -35,12 +35,9 @@ const { badge } = defineProps<{ badge: WorkflowBadge }>()
 
 const { t } = useI18n()
 
-const label = computed(() => {
-  if (badge.kind === 'version') {
-    return t('assetLineage.version', { version: badge.version })
-  }
-  return badge.kind === 'unsaved'
-    ? t('assetLineage.unsavedWorkflow')
-    : t('assetLineage.unavailable')
-})
+const label = computed(() =>
+  badge.kind === 'unavailable'
+    ? t('assetLineage.unavailable')
+    : t('assetLineage.version', { version: badge.version }),
+)
 </script>

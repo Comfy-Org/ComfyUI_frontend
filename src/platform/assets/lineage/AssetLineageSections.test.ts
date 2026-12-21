@@ -141,25 +141,37 @@ describe('AssetLineageSections', () => {
     ).toBeInTheDocument()
   })
 
-  it.for<[string, NonNullable<LineageCapture>, string]>([
+  it.for<[string, NonNullable<LineageCapture>, string[]]>([
     [
       'no checked version',
       { ...SAVED_WORKFLOW, workflow_version_id: null, pin: 'none' },
-      'Unsaved workflow',
+      ['Harbor scene', 'Unavailable'],
     ],
-    ['nothing readable', NO_CAPTURED_WORKFLOW, 'Unavailable'],
-    ['an unknown pin', { ...SAVED_WORKFLOW, pin: 'later' }, 'Unavailable'],
+    ['nothing readable', NO_CAPTURED_WORKFLOW, ['Unavailable']],
+    [
+      'an unknown pin',
+      { ...SAVED_WORKFLOW, pin: 'later' },
+      ['Harbor scene', 'Unavailable'],
+    ],
     [
       'an unreadable version',
       { ...SAVED_WORKFLOW, workflow_version_id: 'ver-gone' },
-      'Unavailable',
+      ['Harbor scene', 'Unavailable'],
     ],
-  ])('labels a capture with %s', async ([, capture, badge]) => {
-    answers.set('/assets/a-1/lineage', lineage('a-1', { capture }))
-    renderSections({ assetId: 'a-1' })
+  ])(
+    'keeps the name and claims no version for %s',
+    async ([, capture, shown]) => {
+      answers.set('/assets/a-1/lineage', lineage('a-1', { capture }))
+      renderSections({ assetId: 'a-1' })
+      await screen.findByText('Unavailable')
 
-    expect(await screen.findByText(badge)).toBeInTheDocument()
-  })
+      expect(
+        screen
+          .getAllByText(/^(Harbor scene|Unavailable|v\d+)$/)
+          .map((part) => part.textContent.trim()),
+      ).toEqual(shown)
+    },
+  )
 
   it('leaves the workflow out when the run recorded no capture', async () => {
     answers.set('/assets/a-1/lineage', lineage('a-1', { capture: null }))

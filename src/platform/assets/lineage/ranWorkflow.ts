@@ -8,7 +8,6 @@ import { projectWorkflowsApi } from '@/platform/workspace/projects/projectWorkfl
 export type WorkflowBadge =
   | { kind: 'version'; version: number }
   | { kind: 'edited'; version: number }
-  | { kind: 'unsaved' }
   | { kind: 'unavailable' }
 
 export interface RanWorkflow {
@@ -45,7 +44,6 @@ async function readBadge({
   pin,
   workflow_version_id: versionId,
 }: Capture): Promise<WorkflowBadge> {
-  if (pin === 'none') return { kind: 'unsaved' }
   const kind = PINNED_BADGES.get(pin)
   if (!kind || !versionId) return { kind: 'unavailable' }
   try {
