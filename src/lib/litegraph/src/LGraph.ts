@@ -217,6 +217,7 @@ import {
 } from './subgraph/subgraphDeduplication'
 import { SubgraphInput } from './subgraph/SubgraphInput'
 import { SubgraphInputNode } from './subgraph/SubgraphInputNode'
+import { subgraphIoNodes } from './subgraph/subgraphIoNodeDefaults'
 import { SubgraphNode } from './subgraph/SubgraphNode'
 import { closeSubgraphNodeLifetime } from './subgraph/subgraphNodeLifetime'
 import { SubgraphOutput } from './subgraph/SubgraphOutput'
@@ -3090,8 +3091,9 @@ export class Subgraph
       }
     }
 
-    this.inputNode.configure(data.inputNode)
-    this.outputNode.configure(data.outputNode)
+    const { inputNode, outputNode } = subgraphIoNodes(data)
+    this.inputNode.configure(inputNode)
+    this.outputNode.configure(outputNode)
     for (const node of this.nodes) node.updateComputedDisabled()
   }
 

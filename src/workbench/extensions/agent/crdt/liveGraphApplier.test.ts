@@ -17,7 +17,7 @@ import type { WidgetValue } from '@comfyorg/graph-model/widgetValue'
 import { transformInputSpecV1ToV2 } from '@comfyorg/object-info-parser/migration'
 import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { isPlainObject } from 'es-toolkit'
+import { isPlainObject, omit } from 'es-toolkit'
 import {
   assert,
   beforeEach,
@@ -3424,6 +3424,32 @@ describe('LiveGraphApplier', () => {
         }),
       )
     })
+
+    it.for(['inputNode', 'outputNode'] as const)(
+      'registers a definition written without its %s',
+      (missing) => {
+        const definition = omit(
+          createTestSubgraphData({ id: OUTER, nodes: [interior('TestSink')] }),
+          [missing],
+        )
+        const { graph, applyCollected } = setup({
+          nodes: [],
+          links: [],
+          definitions: { subgraphs: [definition] },
+        })
+
+        const result = applyCollected()
+
+        expect(result.failureCount).toBe(0)
+        const live = graph.subgraphs.get(OUTER)
+        expect(live?.nodes.map(({ type }) => type)).toEqual(['TestSink'])
+        expect(live?.inputNode.size[0]).toBeGreaterThan(0)
+        expect(live?.outputNode.size[0]).toBeGreaterThan(0)
+        expect(live?.inputNode.pos[0]).toBeLessThan(
+          live?.outputNode.pos[0] ?? 0,
+        )
+      },
+    )
 
     it('does not register a definition that nests a malformed one', () => {
       const unrelated = createTestSubgraphData({
