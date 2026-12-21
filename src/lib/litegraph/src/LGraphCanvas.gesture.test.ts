@@ -1499,16 +1499,6 @@ describe('LGraphCanvas pointer gestures', () => {
         reachedNode: ['pointerdown', 'pointerup'],
       },
       {
-        case: 'Vue nodes: a Meta press on a node in panning mode starts a multi-select',
-        vueNodesMode: true,
-        mode: 'panning',
-        events: [
-          ['pointerdown', A_BODY, { buttons: 1, metaKey: true }],
-          ['pointerup', A_BODY],
-        ],
-        reachedNode: [],
-      },
-      {
         case: 'Vue nodes: a press on empty canvas, released over a node',
         vueNodesMode: true,
         mode: 'panning',

@@ -2456,6 +2456,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
 
     const ctrlOrMeta = e.ctrlKey || e.metaKey
 
+    // Multi-select drag rectangle
     if (
       ctrlOrMeta &&
       !e.altKey &&
@@ -2481,6 +2482,7 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
       return
     }
 
+    // clone node ALT dragging
     if (
       !LiteGraph.vueNodesMode &&
       LiteGraph.alt_drag_do_clone_nodes &&
@@ -2523,9 +2525,9 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           this._processNodeClick(e, target.node)
           break
         }
-        const pressedOnNodeElement =
+        const forwardedFromElement =
           e.target instanceof Element && e.target !== this.canvas
-        if (pressedOnNodeElement) return 'declined'
+        if (forwardedFromElement) return 'declined'
         break
       }
 
