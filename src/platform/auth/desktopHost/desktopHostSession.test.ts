@@ -121,6 +121,17 @@ describe('desktopHostSession', () => {
     expect(bridge.getWorkspaceToken).toHaveBeenCalledExactlyOnceWith('ws-1')
   })
 
+  it('forgets a refused token when the Desktop identity changes', async () => {
+    const { bridge, push } = fakeBridge(SIGNED_IN)
+    await startDesktopHostSession(bridge)
+    reportDesktopHostWorkspaceTokenRefused('host-token')
+
+    push({ ...SIGNED_IN, workspaceId: 'ws-2' } as DesktopHostAuthState)
+    await desktopHostWorkspaceToken('ws-2')
+
+    expect(bridge.getWorkspaceToken).toHaveBeenCalledExactlyOnceWith('ws-2')
+  })
+
   it('is active but signed out, with no token, when Desktop has no account', async () => {
     const { bridge } = fakeBridge({ status: 'signed_out' })
 

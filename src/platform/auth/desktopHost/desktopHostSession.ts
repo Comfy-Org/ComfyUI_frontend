@@ -54,7 +54,10 @@ function apply(state: DesktopHostAuthState): void {
     current.status === 'signed_in' &&
     next.user.id === current.user.id &&
     next.user.workspaceId === current.user.workspaceId
-  if (!sameAccount) revision++
+  if (!sameAccount) {
+    revision++
+    refusedWorkspaceToken = undefined
+  }
   session.value = next
 }
 
