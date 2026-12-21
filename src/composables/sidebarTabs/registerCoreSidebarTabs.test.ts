@@ -95,6 +95,15 @@ describe('registerCoreSidebarTabs', () => {
     expect(registeredCommandIds()).toEqual(allToggleCommandIds)
   })
 
+  it('registers the job history tab for the card under Run', () => {
+    useSettingStore().settingValues['Comfy.Queue.QPOV2'] = false
+    useSettingStore().settingValues['Comfy.Queue.StatusToast'] = true
+
+    registerCoreSidebarTabs()
+
+    expect(registeredTabIds()).toEqual(['job-history', ...coreTabIds])
+  })
+
   it('does not register the job history tab when QPO V2 is disabled', () => {
     useSettingStore().settingValues['Comfy.Queue.QPOV2'] = false
 

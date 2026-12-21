@@ -5,6 +5,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { isCloud } from '@/platform/distribution/types'
+import { useWaitReasons } from '@/platform/queue/components/capacity/useRunCapacity'
 import type { JobTab } from '@/platform/queue/composables/jobTabs'
 import {
   buildJobDisplay,
@@ -105,6 +106,7 @@ export function useJobList() {
   const modelDownloadStore = useJobModelDownloadStore()
   const jobPreviewStore = useJobPreviewStore()
   const workflowStore = useWorkflowStore()
+  const waitReasons = useWaitReasons()
 
   const seenPendingIds = ref<Set<string>>(new Set())
   const recentlyAddedPendingIds = ref<Set<string>>(new Set())
@@ -329,6 +331,7 @@ export function useJobList() {
         ...progress,
         showAddedHint,
         isCloud,
+        waitReason: waitReasons.value.get(task.jobId),
         modelDownload,
       })
 

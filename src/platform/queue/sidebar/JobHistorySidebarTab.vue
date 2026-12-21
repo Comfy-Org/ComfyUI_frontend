@@ -30,7 +30,10 @@
       <div
         class="flex items-center justify-between px-4 pb-2 text-xs leading-none"
       >
-        <span class="text-muted-foreground">{{ activeQueueSummary }}</span>
+        <RunCapacityMeter v-if="capacity" :capacity :queued="queuedCount" />
+        <span v-else class="text-muted-foreground">{{
+          activeQueueSummary
+        }}</span>
         <div v-if="canCancelQueue()" class="flex items-center gap-2">
           <span>
             {{ t('sideToolbar.queueProgressOverlay.clearQueueTooltip') }}
@@ -48,6 +51,7 @@
           </Button>
         </div>
       </div>
+      <RunCapacitySection note-only class="px-4 pb-2" />
     </template>
     <template #body>
       <div class="flex h-full min-h-0 flex-col">
@@ -91,6 +95,9 @@ import SidebarTabTemplate from '@/components/sidebar/tabs/SidebarTabTemplate.vue
 import { useErrorHandling } from '@/composables/useErrorHandling'
 import { LOAD3D_VIEWER_DIALOG_PROPS } from '@/extensions/core/load3d/components/load3dViewerDialog'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import RunCapacityMeter from '@/platform/queue/components/capacity/RunCapacityMeter.vue'
+import RunCapacitySection from '@/platform/queue/components/capacity/RunCapacitySection.vue'
+import { useRunCapacity } from '@/platform/queue/components/capacity/useRunCapacity'
 import JobAssetsList from '@/platform/queue/components/job/JobAssetsList.vue'
 import JobFilterActions from '@/platform/queue/components/job/JobFilterActions.vue'
 import JobHistoryActionsMenu from '@/platform/queue/components/JobHistoryActionsMenu.vue'
@@ -159,6 +166,7 @@ const queuedJobsLabel = computed(() =>
     count: n(queuedCount.value),
   }),
 )
+const capacity = useRunCapacity()
 const activeQueueSummary = computed(() => {
   if (runningCount.value === 0 && queuedCount.value === 0) {
     return t('sideToolbar.queueProgressOverlay.noActiveJobs')

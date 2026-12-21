@@ -17,7 +17,7 @@ function capacity(overrides: Partial<RunCapacity> = {}): RunCapacity {
   }
 }
 
-function renderMeter(props: { capacity: RunCapacity; compact?: boolean }) {
+function renderMeter(props: { capacity: RunCapacity; queued?: number }) {
   return render(RunCapacityMeter, { props, global: { plugins: [i18n] } })
 }
 
@@ -45,14 +45,10 @@ describe('RunCapacityMeter', () => {
     expect(screen.getByText('One run at a time')).toBeInTheDocument()
   })
 
-  it('drops the waiting count when compact', () => {
-    renderMeter({
-      capacity: capacity({ running: 3, waiting: 2 }),
-      compact: true,
-    })
+  it('counts every queued run, not only the ones the limit holds', () => {
+    renderMeter({ capacity: capacity({ running: 3, waiting: 1 }), queued: 4 })
 
-    expect(screen.getByText('3 of 3')).toBeInTheDocument()
-    expect(screen.queryByText('· 2 waiting')).toBeNull()
+    expect(screen.getByText('· 4 waiting')).toBeInTheDocument()
   })
 
   it.for([3, 10])('draws one segment per slot at a limit of %i', (limit) => {

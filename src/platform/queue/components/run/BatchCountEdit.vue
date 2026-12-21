@@ -2,7 +2,14 @@
   <Tooltip>
     <TooltipTrigger as-child>
       <div class="batch-count h-full" :aria-label="t('menu.batchCount')">
-        <div class="flex h-full w-14 overflow-hidden rounded-l-lg bg-secondary">
+        <div
+          :class="
+            cn(
+              'flex h-full w-14 overflow-hidden bg-secondary',
+              isQueueStatusEnabled ? 'rounded-lg' : 'rounded-l-lg',
+            )
+          "
+        >
           <input
             ref="batchCountInputRef"
             v-model="batchCountInput"
@@ -55,10 +62,12 @@ import { storeToRefs } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useQueueSettingsStore } from '@/platform/queue/stores/queueSettingsStore'
 import { useSettingStore } from '@/platform/settings/settingStore'
 
 const { t } = useI18n()
+const { isQueueStatusEnabled } = useQueueFeatureFlags()
 
 const queueSettingsStore = useQueueSettingsStore()
 const { batchCount } = storeToRefs(queueSettingsStore)

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import type { CapacityOffer, RunCapacity } from './runCapacity'
 import {
   capacityNoteKind,
-  isUpgradeableWait,
   meterSegments,
   runButtonHint,
   runsStartedByUpgrade,
@@ -111,17 +110,5 @@ describe('meterSegments', () => {
 
   it('draws a single bar past ten slots', () => {
     expect(meterSegments(capacity({ limit: 25, running: 12 }))).toEqual([])
-  })
-})
-
-describe('isUpgradeableWait', () => {
-  it.for([
-    { reason: 'plan', expected: true },
-    { reason: 'workspace', expected: true },
-    { reason: 'partner', expected: false },
-    { reason: 'provider', expected: false },
-    { reason: 'machine', expected: false },
-  ] as const)('is $expected for a $reason wait', ({ reason, expected }) => {
-    expect(isUpgradeableWait(reason)).toBe(expected)
   })
 })

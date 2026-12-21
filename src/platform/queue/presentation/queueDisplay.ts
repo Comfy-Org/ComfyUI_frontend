@@ -3,6 +3,8 @@ import { isImageResult } from '@comfyorg/api-client/results/resultItem'
 import { zJobDeployment } from '@comfyorg/ingest-types/zod'
 import { z } from 'zod'
 
+import type { WaitReason } from '@/platform/queue/components/capacity/runCapacity'
+import { waitReasonKey } from '@/platform/queue/components/capacity/runCapacity'
 import type { JobModelDownload } from '@/platform/queue/stores/jobModelDownloadStore'
 import { formatDuration, formatSize } from '@/utils/formatUtil'
 import { clampPercentInt, formatPercent0 } from '@/utils/numberUtil'
@@ -17,6 +19,7 @@ export type BuildJobDisplayCtx = {
   currentNodeName?: string
   showAddedHint?: boolean
   isCloud?: boolean
+  waitReason?: WaitReason
   modelDownload?: Omit<JobModelDownload, 'progress'>
 }
 type JobDisplay = {
@@ -176,6 +179,14 @@ export const buildJobDisplay = (
       return {
         iconName: 'icon-[lucide--check]',
         primary: ctx.t('queue.jobAddedToQueue'),
+        secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
+        showClear: true,
+      }
+    }
+    if (ctx.waitReason) {
+      return {
+        iconName: 'icon-[lucide--hourglass]',
+        primary: ctx.t(waitReasonKey(ctx.waitReason)),
         secondary: buildQueuedTime(task, ctx.locale, ctx.formatClockTimeFn),
         showClear: true,
       }

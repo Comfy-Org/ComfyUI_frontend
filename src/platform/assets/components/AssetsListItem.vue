@@ -54,7 +54,7 @@
     >
       <div v-if="$slots.primary || primaryText" class="min-w-0 text-foreground">
         <slot v-if="$slots.primary" name="primary" />
-        <span v-else class="block truncate" :title="primaryText">
+        <span v-else class="-my-0.5 block truncate py-0.5" :title="primaryText">
           {{ primaryText }}
         </span>
       </div>
@@ -68,7 +68,11 @@
         "
       >
         <slot v-if="$slots.secondary" name="secondary" />
-        <span v-else class="block truncate" :title="secondaryText">
+        <span
+          v-else
+          class="-my-0.5 block truncate py-0.5"
+          :title="secondaryText"
+        >
           {{ secondaryText }}
         </span>
       </div>

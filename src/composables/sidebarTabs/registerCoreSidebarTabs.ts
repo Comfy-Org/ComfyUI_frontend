@@ -28,11 +28,11 @@ export function registerCoreSidebarTabs() {
     }
   }
 
-  syncJobHistoryTab(settingStore.get('Comfy.Queue.QPOV2'))
-  watch(
-    () => settingStore.get('Comfy.Queue.QPOV2'),
-    (enabled) => syncJobHistoryTab(enabled),
-  )
+  const hasDockedJobHistory = () =>
+    settingStore.get('Comfy.Queue.QPOV2') ||
+    settingStore.get('Comfy.Queue.StatusToast')
+  syncJobHistoryTab(hasDockedJobHistory())
+  watch(hasDockedJobHistory, syncJobHistoryTab)
 
   sidebarTabStore.registerSidebarTab(useAssetsSidebarTab())
   sidebarTabStore.registerSidebarTab(useNodeLibrarySidebarTab())

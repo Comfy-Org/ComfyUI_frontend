@@ -32,7 +32,7 @@ describe('RunCapacityNote', () => {
 
     expect(screen.getByText('Your plan runs 3 at a time')).toBeInTheDocument()
     expect(
-      screen.getByText('Pro runs 5 at once. 2 waiting runs would start now.'),
+      screen.getByText('Pro runs 5, so 2 more would start now.'),
     ).toBeInTheDocument()
   })
 
@@ -48,9 +48,7 @@ describe('RunCapacityNote', () => {
 
     expect(screen.getByText('Your plan runs one at a time')).toBeInTheDocument()
     expect(
-      screen.getByText(
-        'Creator runs 3 at once. 1 waiting run would start now.',
-      ),
+      screen.getByText('Creator runs 3, so 1 more would start now.'),
     ).toBeInTheDocument()
   })
 

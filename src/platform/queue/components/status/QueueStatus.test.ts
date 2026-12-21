@@ -1,0 +1,101 @@
+import userEvent from '@testing-library/user-event'
+import { render, screen, waitFor } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
+import { createI18n } from 'vue-i18n'
+
+import enMessages from '@/locales/en/main.json'
+import type { RunCapacity } from '@/platform/queue/components/capacity/runCapacity'
+
+import QueueStatus from './QueueStatus.vue'
+import type { RunRow } from './queueStatusTypes'
+
+vi.mock(
+  import('@/platform/billing/composables/useSubscriptionPaywall'),
+  () => ({
+    useSubscriptionPaywall: () => ({ showSubscriptionDialog: vi.fn() }),
+  }),
+)
+
+const i18n = createI18n({
+  legacy: false,
+  locale: 'en',
+  messages: { en: enMessages },
+})
+
+const run = (id: string, status: RunRow['status'], progress = 0): RunRow => ({
+  id,
+  title: id,
+  subtitle: '',
+  status,
+  progress,
+})
+const capacity = (limit: number, running: number): RunCapacity => ({
+  limit,
+  running,
+  waiting: 0,
+  scope: 'plan',
+  offer: { kind: 'none' },
+})
+
+function renderStatus(
+  props: Partial<InstanceType<typeof QueueStatus>['$props']> = {},
+) {
+  return render(QueueStatus, {
+    props: { rows: [], recents: [], ...props },
+    global: { plugins: [i18n] },
+  })
+}
+const chip = () => screen.getByTestId('queue-status-toast')
+
+describe('QueueStatus', () => {
+  it('counts against the limit once it is known', () => {
+    renderStatus({
+      rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],
+      capacity: capacity(2, 2),
+    })
+    expect(chip()).toHaveTextContent('2 of 2 running')
+    expect(chip()).toHaveTextContent('1 waiting')
+  })
+
+  it('only counts the runs while no limit is reported', () => {
+    renderStatus({
+      rows: [run('a', 'running'), run('b', 'running'), run('c', 'queued')],
+    })
+    expect(chip()).toHaveTextContent('2 running')
+    expect(chip()).toHaveTextContent('1 queued')
+    expect(screen.queryByTestId('run-capacity-segment')).toBeNull()
+  })
+
+  it('shows the progress of the only run when the plan runs one at a time', () => {
+    renderStatus({ rows: [run('a', 'running', 40)], capacity: capacity(1, 1) })
+    expect(chip()).toHaveTextContent('Running 40%')
+    expect(screen.getByTestId('queue-status-progress')).toHaveStyle({
+      width: '40%',
+    })
+  })
+
+  it('keeps the card open after a click, and closes it on Escape', async () => {
+    const user = userEvent.setup()
+    renderStatus({ rows: [run('a', 'running'), run('b', 'queued')] })
+    await user.click(chip())
+    await user.unhover(chip())
+    expect(screen.getByTestId('queue-status-panel')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByTestId('queue-status-panel')).toBeNull(),
+    )
+  })
+
+  it('goes from a finished batch to its results, and from a failed one to history', async () => {
+    const user = userEvent.setup()
+    const done = renderStatus({ outcome: 'completed' })
+    await user.click(chip())
+    expect(done.emitted('dismissOutcome')).toHaveLength(1)
+    expect(done.emitted('history')).toBeUndefined()
+    done.unmount()
+
+    const failed = renderStatus({ outcome: 'failed' })
+    await user.click(chip())
+    expect(failed.emitted('history')).toHaveLength(1)
+  })
+})

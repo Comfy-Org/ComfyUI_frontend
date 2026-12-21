@@ -33,6 +33,7 @@ import { useCommandStore } from '@/platform/keybindings/commandStore'
 import { useCloudWorkflowCheckStore } from '@/platform/openOnCloud/stores/cloudWorkflowCheckStore'
 import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localModelUploadStore'
 import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
+import QueueStatusToast from '@/platform/queue/components/status/QueueStatusToast.vue'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { setSelectedProjectId } from '@/platform/remote/ingest/selectedProject'
 import { useSettingStore } from '@/platform/settings/settingStore'
@@ -545,6 +546,62 @@ describe('TopMenuSection', () => {
         unmount()
         actionbarTarget.remove()
       }
+    })
+  })
+
+  describe(QueueStatusToast, () => {
+    const setup = ({ enabled = true } = {}) => {
+      const pinia = getActivePinia()!
+      vi.mocked(useSettingStore(pinia).get).mockImplementation((key) => {
+        if (key === 'Comfy.Queue.StatusToast') return enabled
+        if (key === 'Comfy.UseNewMenu') return 'Top'
+        return undefined
+      })
+      return createWrapper({
+        pinia,
+        stubs: {
+          QueueStatusToast: {
+            template:
+              '<button data-testid="status" @click="$emit(\'panel-open\', true)" />',
+          },
+          ErrorOverlay: { template: '<div data-testid="error-overlay" />' },
+        },
+      })
+    }
+
+    it('replaces the overlay and the banners', async () => {
+      const { container } = setup()
+      await nextTick()
+
+      expect(screen.getByTestId('status')).toBeInTheDocument()
+      expect(container.querySelector('queue-progress-overlay-stub')).toBeNull()
+      expect(
+        container.querySelector('queue-notification-banner-host-stub'),
+      ).toBeNull()
+    })
+
+    it('is absent when the setting is off', async () => {
+      setup({ enabled: false })
+      await nextTick()
+
+      expect(screen.queryByTestId('status')).not.toBeInTheDocument()
+    })
+
+    it('is absent while picking nodes', async () => {
+      useCanvasStore().isPickingNodes = true
+      setup()
+      await nextTick()
+
+      expect(screen.queryByTestId('status')).not.toBeInTheDocument()
+    })
+
+    it('hides the error notice while its card is open', async () => {
+      const { user } = setup()
+      expect(screen.getByTestId('error-overlay')).toBeVisible()
+
+      await user.click(screen.getByTestId('status'))
+
+      expect(screen.getByTestId('error-overlay')).not.toBeVisible()
     })
   })
 

@@ -21,7 +21,7 @@
       @update:selected-sort-mode="$emit('update:selectedSortMode', $event)"
     />
 
-    <RunCapacitySection />
+    <RunCapacitySection class="px-3" />
 
     <HeldJobsCard
       v-if="

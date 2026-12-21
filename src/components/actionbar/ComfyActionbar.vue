@@ -50,7 +50,10 @@
             <ComfyRunButton />
           </Suspense>
         </div>
-        <QueueControls :queue-overlay-expanded="queueOverlayExpanded" />
+        <QueueControls
+          v-if="!isQueueStatusEnabled"
+          :queue-overlay-expanded="queueOverlayExpanded"
+        />
       </div>
       <FreeTierQuota v-if="!isDocked" />
       <PartnerNodesRunCaption v-if="!isDocked" />
@@ -125,7 +128,7 @@ const { t } = useI18n()
 
 const position = computed(() => settingStore.get('Comfy.UseNewMenu'))
 const visible = computed(() => position.value !== 'Disabled')
-const { isQueuePanelV2Enabled, isRunProgressBarEnabled } =
+const { isQueuePanelV2Enabled, isQueueStatusEnabled, isRunProgressBarEnabled } =
   useQueueFeatureFlags()
 
 const panelRef = ref<HTMLElement | null>(null)
@@ -328,6 +331,7 @@ const onMouseLeaveDropZone = () => {
 const inlineProgressTarget = computed(() => {
   if (
     !visible.value ||
+    isQueueStatusEnabled.value ||
     !isQueuePanelV2Enabled.value ||
     !isRunProgressBarEnabled.value
   ) {

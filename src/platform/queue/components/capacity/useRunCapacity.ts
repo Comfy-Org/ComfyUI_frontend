@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useQueueStore } from '@/platform/queue/stores/queueStore'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
 
-import type { RunCapacity } from './runCapacity'
+import type { RunCapacity, WaitReason } from './runCapacity'
 
 type CapacityLimit = Pick<RunCapacity, 'limit' | 'scope' | 'offer' | 'waiting'>
 
@@ -23,4 +23,13 @@ export function useRunCapacity() {
       running: queueStore.runningTasks.length,
     }
   })
+}
+
+/** Why each waiting run is held, by job id; empty until Cloud lists the reason. */
+export function useWaitReasons() {
+  const reported = pendingServerFact<'queue_reason', [string, WaitReason][]>(
+    'BE-29435',
+    [],
+  )
+  return computed<ReadonlyMap<string, WaitReason>>(() => new Map(reported))
 }

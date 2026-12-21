@@ -168,6 +168,7 @@ export type Settings = {
   'Comfy.AppBuilder.VueNodeSwitchDismissed': boolean
   'Comfy.PartnerNodesEducation.Dismissed': boolean
   'Comfy.ModelLibrary.UseAssetBrowser': boolean
+  'Comfy.Queue.StatusToast': boolean
   'Comfy.Queue.QPOV2': boolean
   'Comfy.Queue.ShowRunProgressBar': boolean
   'Comfy-Desktop.AutoUpdate': boolean

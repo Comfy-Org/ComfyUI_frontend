@@ -2,19 +2,32 @@
   <div
     v-if="state"
     role="status"
-    class="flex w-full gap-2.5 rounded-lg border border-foreground/10 bg-foreground/5 py-2.5 pr-1.5 pl-3"
+    :class="
+      cn(
+        'relative flex w-full p-3',
+        flush ? 'gap-3' : 'gap-2 rounded-lg border bg-background',
+      )
+    "
     :data-kind="state"
     data-testid="run-capacity-note"
   >
-    <i :class="cn('mt-0.5', iconClass)" aria-hidden="true" />
-    <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-      <p class="m-0 text-sm/4 font-medium text-foreground">{{ title }}</p>
+    <i :class="cn('size-4 shrink-0', iconClass)" aria-hidden="true" />
+    <div class="flex min-w-0 flex-1 flex-col gap-1">
+      <p
+        :class="
+          cn(
+            'm-0 text-sm/4 font-medium text-foreground',
+            !canPostpone && 'pr-6',
+          )
+        "
+      >
+        {{ title }}
+      </p>
       <p class="m-0 text-xs/4 text-muted-foreground">{{ body }}</p>
-      <div v-if="action" class="mt-2 flex flex-wrap items-center gap-1">
+      <div v-if="action" class="mt-2 flex flex-wrap items-center gap-2">
         <Button
           :variant="actionVariant"
           size="sm"
-          class="h-7 px-2.5"
           data-testid="run-capacity-note-action"
           @click="onAction"
         >
@@ -24,7 +37,6 @@
           v-if="canPostpone"
           variant="muted-textonly"
           size="sm"
-          class="h-7"
           data-testid="run-capacity-note-not-now"
           @click="emit('dismiss')"
         >
@@ -33,14 +45,15 @@
       </div>
     </div>
     <Button
+      v-if="!canPostpone"
       variant="muted-textonly"
       size="icon-sm"
-      class="size-6 shrink-0 hover:text-foreground"
+      class="absolute top-2 right-2"
       :aria-label="t('g.close')"
       data-testid="run-capacity-note-dismiss"
       @click="emit('dismiss')"
     >
-      <i class="icon-[lucide--x] size-3.5" aria-hidden="true" />
+      <i class="icon-[lucide--x]" aria-hidden="true" />
     </Button>
   </div>
 </template>
@@ -54,8 +67,10 @@ import { useI18n } from 'vue-i18n'
 import type { RunCapacity } from './runCapacity'
 import { capacityNoteKind, runsStartedByUpgrade } from './runCapacity'
 
-const { capacity, upgradedTo } = defineProps<{
+const { capacity, upgradedTo, flush } = defineProps<{
   capacity: RunCapacity
+  /** Sits on its host's surface, lined up with the rows around it. */
+  flush?: boolean
   upgradedTo?: number
 }>()
 
@@ -76,9 +91,9 @@ const state = computed(() =>
 const ICON_CLASS: Record<NonNullable<typeof state.value>, string> = {
   upgraded: 'icon-[lucide--circle-check] text-success',
   partnerInfo: 'icon-[lucide--plug-zap] text-muted-foreground',
-  upgrade: 'icon-[lucide--gauge] text-credit',
-  askOwner: 'icon-[lucide--gauge] text-credit',
-  contactSales: 'icon-[lucide--gauge] text-credit',
+  upgrade: 'icon-[lucide--gauge] text-muted-foreground',
+  askOwner: 'icon-[lucide--gauge] text-muted-foreground',
+  contactSales: 'icon-[lucide--gauge] text-muted-foreground',
 }
 const iconClass = computed(() => (state.value ? ICON_CLASS[state.value] : ''))
 
@@ -102,16 +117,14 @@ const body = computed(() => {
   if (upgradedTo !== undefined) return t('queue.capacity.upgradedBody')
   const { offer } = capacity
   switch (kind.value) {
-    case 'upgrade': {
-      const count = runsStartedByUpgrade(capacity)
+    case 'upgrade':
       return offer.kind === 'upgrade'
-        ? t(
-            'queue.capacity.upgradeBody',
-            { plan: offer.planName, limit: offer.limit, count },
-            count,
-          )
+        ? t('queue.capacity.upgradeBody', {
+            plan: offer.planName,
+            limit: offer.limit,
+            count: runsStartedByUpgrade(capacity),
+          })
         : ''
-    }
     case 'askOwner':
       return t('queue.capacity.askOwnerBody')
     case 'contactSales':
@@ -140,7 +153,9 @@ const action = computed(() => {
 const actionVariant = computed(() =>
   action.value === 'upgrade' ? 'subscribe' : 'secondary',
 )
-const canPostpone = computed(() => action.value !== 'learnMore')
+const canPostpone = computed(
+  () => action.value === 'upgrade' || action.value === 'contactSales',
+)
 
 const actionLabel = computed(() => {
   switch (action.value) {

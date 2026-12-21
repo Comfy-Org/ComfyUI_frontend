@@ -21,7 +21,7 @@ type CapacityNoteKind = 'upgrade' | 'askOwner' | 'contactSales' | 'partnerInfo'
 
 type RunButtonHint = 'none' | 'addsRun' | 'willWait'
 
-export const METER_SEGMENT_LIMIT = 10
+const METER_SEGMENT_LIMIT = 10
 
 export function isAtCapacity({ running, limit }: RunCapacity): boolean {
   return running >= limit
@@ -75,9 +75,4 @@ const WAIT_REASON_KEY: Record<WaitReason, string> = {
 
 export function waitReasonKey(reason: WaitReason): string {
   return WAIT_REASON_KEY[reason]
-}
-
-/** Only a full plan or workspace limit is something a bigger plan fixes. */
-export function isUpgradeableWait(reason: WaitReason): boolean {
-  return reason === 'plan' || reason === 'workspace'
 }

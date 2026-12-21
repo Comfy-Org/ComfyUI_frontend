@@ -157,8 +157,25 @@
             <PartnerNodesRunCaption v-if="isActionbarDocked" />
           </div>
         </div>
+        <!-- Docked, the queue chip sits right under the run bar, above any
+             notice. Floating, it moves with the bar. -->
+        <Teleport
+          v-if="isQueueStatusShown"
+          :to="queueStatusTarget ?? 'body'"
+          :disabled="!queueStatusTarget"
+        >
+          <div :class="queueStatusClass">
+            <QueueStatusToast
+              :above="queueStatusPlacement.above"
+              :align-start="queueStatusPlacement.alignStart"
+              @panel-open="isQueueStatusOpen = $event"
+            />
+          </div>
+        </Teleport>
+        <!-- One notice at a time: an open card already shows the failed run. -->
         <ErrorOverlay
           v-if="!isActionBarsHidden"
+          v-show="!(isQueueStatusShown && isQueueStatusOpen)"
           @view-errors="viewErrorsInGraph"
         />
         <QueueProgressOverlay
@@ -188,7 +205,7 @@
         :hidden="shouldHideInlineProgressSummary"
       />
       <QueueNotificationBannerHost
-        v-if="isActionbarEnabled"
+        v-if="isActionbarEnabled && !isQueueStatusEnabled"
         :class="cn('pr-1', isActionBarsHidden && 'hidden')"
       />
     </div>
@@ -200,7 +217,11 @@ import Badge from '@comfyorg/design-system/badge/Badge'
 import Button from '@comfyorg/design-system/button/Button'
 import { cn } from '@comfyorg/tailwind-utils'
 import { useTelemetry } from '@comfyorg/telemetry'
-import { useMutationObserver } from '@vueuse/core'
+import {
+  useElementBounding,
+  useMutationObserver,
+  useWindowSize,
+} from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -229,6 +250,7 @@ import { useLocalModelUploadStore } from '@/platform/openOnCloud/stores/localMod
 import QueueInlineProgressSummary from '@/platform/queue/components/QueueInlineProgressSummary.vue'
 import QueueNotificationBannerHost from '@/platform/queue/components/QueueNotificationBannerHost.vue'
 import QueueProgressOverlay from '@/platform/queue/components/QueueProgressOverlay.vue'
+import QueueStatusToast from '@/platform/queue/components/status/QueueStatusToast.vue'
 import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import { useQueueUIStore } from '@/platform/queue/stores/queueStore'
 import { pendingServerFact } from '@/platform/serverFacts/pendingServerFact'
@@ -331,13 +353,17 @@ const isActionbarContainerEmpty = computed(
 const isIntegratedTabBar = computed(
   () => settingStore.get('Comfy.UI.TabBarLayout') !== 'Legacy',
 )
-const { isQueuePanelV2Enabled, isRunProgressBarEnabled } =
+const { isQueuePanelV2Enabled, isQueueStatusEnabled, isRunProgressBarEnabled } =
   useQueueFeatureFlags()
 const isQueueProgressOverlayEnabled = computed(
-  () => !isQueuePanelV2Enabled.value && !isActionBarsHidden.value,
+  () =>
+    !isQueueStatusEnabled.value &&
+    !isQueuePanelV2Enabled.value &&
+    !isActionBarsHidden.value,
 )
 const shouldShowInlineProgressSummary = computed(
   () =>
+    !isQueueStatusEnabled.value &&
     isQueuePanelV2Enabled.value &&
     isActionbarEnabled.value &&
     isRunProgressBarEnabled.value &&
@@ -347,6 +373,40 @@ const progressTarget = ref<HTMLElement | null>(null)
 function updateProgressTarget(target: HTMLElement | null) {
   progressTarget.value = target
 }
+const isQueueStatusShown = computed(
+  () =>
+    isQueueStatusEnabled.value &&
+    isActionbarEnabled.value &&
+    !isActionBarsHidden.value &&
+    !isChromeHiddenByStartScreen.value,
+)
+const isQueueStatusOpen = ref(false)
+const queueStatusTarget = computed(() =>
+  isActionbarFloating.value ? progressTarget.value : null,
+)
+const queueStatusBounds = useElementBounding(queueStatusTarget)
+const { width: windowWidth, height: windowHeight } = useWindowSize()
+/** Near the bottom or left edge, the card opens toward the screen. */
+const queueStatusPlacement = computed(() => {
+  if (!queueStatusTarget.value) return { above: false, alignStart: false }
+  const { top, left, width, height } = queueStatusBounds
+  return {
+    above: top.value + height.value / 2 > windowHeight.value / 2,
+    alignStart: left.value + width.value / 2 < windowWidth.value / 2,
+  }
+})
+const queueStatusClass = computed(() => {
+  const { above, alignStart } = queueStatusPlacement.value
+  return cn(
+    'relative z-10 flex',
+    alignStart ? 'justify-start' : 'justify-end',
+    queueStatusTarget.value && [
+      'absolute',
+      alignStart ? 'left-0' : 'right-0',
+      above ? 'bottom-full pb-1' : 'top-full pt-1',
+    ],
+  )
+})
 const inlineProgressSummaryTarget = computed(() => {
   if (!shouldShowInlineProgressSummary.value || !isActionbarFloating.value) {
     return null

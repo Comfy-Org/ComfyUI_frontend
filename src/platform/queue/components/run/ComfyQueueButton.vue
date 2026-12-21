@@ -1,51 +1,53 @@
 <template>
-  <ButtonGroup class="queue-button-group h-8 rounded-lg bg-secondary">
+  <div :class="cn('flex h-8 items-center', isQueueStatusEnabled && 'gap-1.5')">
     <BatchCountEdit />
-    <Button
-      :tooltip="queueButtonTooltip"
-      tooltip-side="bottom"
-      :variant="queueButtonVariant"
-      size="unset"
-      :class="
-        cn(
-          'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
-          !paymentRecoveryLock && 'font-light',
-          blockedBy && 'opacity-50',
-        )
-      "
-      data-testid="queue-button"
-      @click="queuePrompt"
-    >
-      <i :class="iconClass" data-testid="queue-button-icon" />
-      {{ queueButtonLabel }}
-    </Button>
+    <ButtonGroup class="queue-button-group h-full rounded-lg">
+      <Button
+        :tooltip="queueButtonTooltip"
+        tooltip-side="bottom"
+        :variant="queueButtonVariant"
+        size="unset"
+        :class="
+          cn(
+            'h-full gap-1.5 rounded-l-lg rounded-r-none px-4',
+            !paymentRecoveryLock && !isQueueStatusEnabled && 'font-light',
+            blockedBy && 'opacity-50',
+          )
+        "
+        data-testid="queue-button"
+        @click="queuePrompt"
+      >
+        <i :class="iconClass" data-testid="queue-button-icon" />
+        {{ queueButtonLabel }}
+      </Button>
 
-    <Menu side="bottom" :side-offset="4" class="min-w-44">
-      <template #trigger>
-        <Button
-          :variant="queueMenuTriggerVariant"
-          size="unset"
-          :disabled="Boolean(paymentRecoveryLock)"
-          :class="
-            cn(
-              queueMenuTriggerClass,
-              queueMenuTriggerVariantClass[queueMenuTriggerVariant],
-              blockedBy && 'opacity-50',
-            )
-          "
-          :aria-label="t('menu.runOptions')"
-          data-testid="queue-mode-menu-trigger"
-        >
-          <TinyChevronIcon />
-        </Button>
-      </template>
-      <MenuRadioGroup
-        :model-value="selectedQueueMode"
-        :options="queueModeMenuItems"
-        @select.prevent
-      />
-    </Menu>
-  </ButtonGroup>
+      <Menu side="bottom" :side-offset="4" class="min-w-44">
+        <template #trigger>
+          <Button
+            :variant="queueMenuTriggerVariant"
+            size="unset"
+            :disabled="Boolean(paymentRecoveryLock)"
+            :class="
+              cn(
+                queueMenuTriggerClass,
+                queueMenuTriggerVariantClass[queueMenuTriggerVariant],
+                blockedBy && 'opacity-50',
+              )
+            "
+            :aria-label="t('menu.runOptions')"
+            data-testid="queue-mode-menu-trigger"
+          >
+            <TinyChevronIcon />
+          </Button>
+        </template>
+        <MenuRadioGroup
+          :model-value="selectedQueueMode"
+          :options="queueModeMenuItems"
+          @select.prevent
+        />
+      </Menu>
+    </ButtonGroup>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -62,7 +64,10 @@ import { useI18n } from 'vue-i18n'
 
 import { isCloud } from '@/platform/distribution/types'
 import { useCommandStore } from '@/platform/keybindings/commandStore'
+import { runButtonHint } from '@/platform/queue/components/capacity/runCapacity'
+import { useRunCapacity } from '@/platform/queue/components/capacity/useRunCapacity'
 import BatchCountEdit from '@/platform/queue/components/run/BatchCountEdit.vue'
+import { useQueueFeatureFlags } from '@/platform/queue/composables/useQueueFeatureFlags'
 import {
   isInstantMode,
   isInstantRunningMode,
@@ -81,6 +86,7 @@ const hasMissingError = computed(
 )
 
 const { t } = useI18n()
+const { isQueueStatusEnabled } = useQueueFeatureFlags()
 const { unreadyReason } = useUnreadyDeploymentRun()
 const UNREADY_TOOLTIP_KEYS: Record<UnreadyDeploymentReason, string> = {
   stopped: 'deploymentSwitcher.runBlocked.stopped',
@@ -192,7 +198,7 @@ const queueButtonLabel = computed(() =>
 )
 
 const queueButtonVariant = computed<
-  'destructive' | 'primary' | 'secondary' | 'subscribe'
+  'destructive' | 'inverted' | 'primary' | 'secondary' | 'subscribe'
 >(() =>
   paymentRecoveryLock === 'owner'
     ? 'subscribe'
@@ -200,7 +206,9 @@ const queueButtonVariant = computed<
       ? 'secondary'
       : isStopInstantAction.value
         ? 'destructive'
-        : 'primary',
+        : isQueueStatusEnabled.value
+          ? 'inverted'
+          : 'primary',
 )
 const queueMenuTriggerVariant = computed(() =>
   queueButtonVariant.value === 'subscribe'
@@ -209,6 +217,7 @@ const queueMenuTriggerVariant = computed(() =>
 )
 const queueMenuTriggerVariantClass = {
   destructive: 'border-black/20 data-[state=open]:bg-destructive/90',
+  inverted: 'border-background/25 data-[state=open]:bg-foreground/80',
   primary: 'data-[state=open]:bg-primary/90',
   secondary: 'text-muted-foreground',
 } satisfies Record<typeof queueMenuTriggerVariant.value, string>
@@ -240,6 +249,21 @@ const iconClass = computed(() => {
   return 'icon-[lucide--play]'
 })
 
+const capacity = useRunCapacity()
+const capacityHint = computed(() => {
+  if (!capacity.value) return null
+  const { running, limit } = capacity.value
+  const count = batchCount.value
+  switch (runButtonHint(capacity.value)) {
+    case 'addsRun':
+      return t('queue.capacity.runAddsRun', { running, limit, count }, count)
+    case 'willWait':
+      return t('queue.capacity.runWillWait', { count }, count)
+    default:
+      return null
+  }
+})
+
 const queueButtonTooltip = computed(() => {
   if (paymentRecoveryLock === 'owner') {
     return t('subscription.paymentRecovery.ownerRunTooltip')
@@ -259,7 +283,7 @@ const queueButtonTooltip = computed(() => {
   if (workspaceStore.shiftDown) {
     return t('menu.runWorkflowFront')
   }
-  return t('menu.runWorkflow')
+  return capacityHint.value ?? t('menu.runWorkflow')
 })
 
 const commandStore = useCommandStore()
