@@ -144,7 +144,10 @@ import { useBillingCapabilities } from '@/platform/billing/composables/useBillin
 import { rememberPaymentLinkWorkspace } from '@/platform/billing/subscription/utils/paymentLinkWorkspace'
 import { syncWorkspaceTelemetryContext } from '@/platform/billing/telemetry/workspaceTelemetryContext'
 import { isCloud } from '@/platform/distribution/types'
-import { NoWorkspaceAccessError } from '@/platform/remote/ingest/ingestApiError'
+import {
+  NoWorkspaceAccessError,
+  isAccountScheduledForDeletion,
+} from '@/platform/remote/ingest/ingestApiError'
 import { refreshRemoteConfig } from '@/platform/remoteConfig/refreshRemoteConfig'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { useOpenCloudWorkspace } from '@/platform/workspace/composables/useOpenCloudWorkspace'
@@ -252,6 +255,10 @@ async function initialize(): Promise<void> {
     if (needsUnifiedToken) {
       const authenticated = await workspaceAuthStore.mintAtLogin()
       if (generation !== initializationGeneration) return
+      if (!authenticated && workspaceAuthStore.accountScheduledForDeletion) {
+        await signOutDeletedAccount()
+        return
+      }
       if (await missingUnifiedToken(authenticated)) {
         throw new Error('Failed to initialize unified cloud auth')
       }
@@ -278,6 +285,10 @@ async function handleInitializationFailure(error: unknown, generation: number) {
   if (error instanceof OpenCloudSsoChoiceRequired) {
     rememberPaymentLinkWorkspace(router.currentRoute.value.query)
     await showWorkspacePicker(generation)
+    return
+  }
+  if (isAccountScheduledForDeletion(error)) {
+    await signOutDeletedAccount()
     return
   }
   reportError(error, {
@@ -353,6 +364,26 @@ function isRetryableInitializationError(error: unknown): boolean {
 async function retryInitialization(): Promise<void> {
   initializationState.value = 'retrying'
   await initialize()
+}
+
+async function signOutDeletedAccount(): Promise<void> {
+  if (signingOut) return
+  signingOut = true
+  cancelInitialization()
+  try {
+    const signedOut = await useAuthActions().logout({
+      signInPath: router.resolve({ name: 'cloud-account-deleted' }).href,
+      continueToSignInOnError: true,
+    })
+    if (signedOut === true) return
+    initializationRetryable.value = false
+    initializationState.value = 'error'
+    document.getElementById('splash-loader')?.remove()
+    await nextTick()
+    errorPanel.value?.focus()
+  } finally {
+    signingOut = false
+  }
 }
 
 async function handleSignOut(): Promise<void> {
