@@ -274,6 +274,17 @@ describe('PR_GH_TOKEN isolation from PR code', () => {
     expect(runsUnlistedCode({ run })).toBe(true)
   })
 
+  it('generates locales on the commit the push job leases', () => {
+    const checkout = loadWorkflow(
+      '.github/workflows/i18n-update-core.yaml',
+    ).jobs['update-locales'].steps.find((step) =>
+      step.uses?.startsWith('actions/checkout@'),
+    )
+    expect(checkout?.with?.ref).toBe(
+      '${{ github.event.pull_request.head.sha || github.sha }}',
+    )
+  })
+
   it.for(PUSH_JOBS)(
     '$job checks out and leases the event SHA on the PR branch',
     (pushJob) => {
