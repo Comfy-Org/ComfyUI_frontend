@@ -149,6 +149,11 @@ describe('AssetLineageSections', () => {
     ],
     ['nothing readable', NO_CAPTURED_WORKFLOW, ['Unavailable']],
     [
+      'no linked saved workflow',
+      { ...NO_CAPTURED_WORKFLOW, pin: 'none' },
+      ['Unavailable'],
+    ],
+    [
       'an unknown pin',
       { ...SAVED_WORKFLOW, pin: 'later' },
       ['Harbor scene', 'Unavailable'],

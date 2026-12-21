@@ -557,7 +557,10 @@ const galleryItems = computed<AugmentedResultItem[]>(() =>
 )
 
 function opensInDetailsModal(asset: AssetItem): boolean {
-  return flags.assetManagementEnabled && isHostedInDetailsModal(asset)
+  return (
+    (flags.assetManagementEnabled || flags.lineagePanelEnabled) &&
+    isHostedInDetailsModal(asset)
+  )
 }
 
 const detailsAssets = computed(() =>

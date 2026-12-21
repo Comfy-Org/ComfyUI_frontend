@@ -293,7 +293,13 @@ const facts = computed(() => {
   ].filter((fact): fact is string => !!fact)
 })
 
+const { flags } = useFeatureFlags()
+const showsOnlyLineage = computed(
+  () => flags.lineagePanelEnabled && !flags.assetManagementEnabled,
+)
+
 const rows = computed(() => {
+  if (showsOnlyLineage.value) return []
   const duration = positive(asset.metadata?.duration)
   const fps = positive(asset.metadata?.fps)
   const frames = positive(asset.metadata?.frame_count)
@@ -316,7 +322,6 @@ const rows = computed(() => {
   ].filter((row) => !!row)
 })
 
-const { flags } = useFeatureFlags()
 const identity = useCloudAssetIdentity(() =>
   flags.lineagePanelEnabled ? asset : undefined,
 )
