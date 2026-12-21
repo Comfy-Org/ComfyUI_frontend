@@ -17,25 +17,25 @@ Users still need to identify conversations rather than checkpoint filenames.
 Persist each turn as a new file. Core loads the exact `filename`, saves under
 the independent `filename_prefix` with an incrementing suffix, and returns an
 ordinary saved-file result. Its file-list endpoint returns exact filenames,
-including their extensions and input/output annotations. Core has no
-conversation names, indices, or frontend metadata protocol.
+including their extensions and input/output annotations, paired with opaque
+frontend-supplied metadata. Core persists and returns this object without
+interpreting conversation names or indices.
 
-The frontend encodes conversation names into `chat/<name>` save prefixes.
-URI escaping also escapes `.`, `!`, `'`, `(`, `)`, `*`, and `~`, then replaces
-every `%` with `~`. This is reversible, avoids path components and invalid
-filename characters, and cannot trigger Core's percent-based date substitutions.
-The frontend groups filenames by prefix and chooses the highest numeric save
-suffix when the user selects a conversation.
+The frontend stores `conversation_name` and `message_index` in that metadata.
+Discovery ignores entries without recognizable chat metadata, deduplicates by
+conversation name, and chooses the highest message index when the user selects
+a conversation. Labels are not encoded into filenames, and filename suffixes
+do not determine conversation order.
 
 Keep the exact selected snapshot in the workflow. Discovery must not move an
 already selected input. Advance it only from that workflow's own completed
 Chat output, including recovery through job outputs after reconnecting.
 
-Serialize both the selected filename and save prefix in the workflow. New and
-reset conversations retain a prefix with no selected file. Discovery never
+Serialize the selected filename, metadata, and independent save prefix in the
+workflow. New and reset conversations retain metadata with no selected file. Discovery never
 fills that intentional empty selection. The next turn writes a new snapshot;
 no create/reset API or empty checkpoint is needed. Reset does not delete
-previous state. Suffixes order saves, not conversation depth or causality.
+previous state. Filename suffixes distinguish files, not conversation depth or causality.
 
 ## Alternatives and consequences
 
