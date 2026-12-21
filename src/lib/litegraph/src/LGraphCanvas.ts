@@ -17,6 +17,7 @@ import type {
   SlotTypeDefaultNodeOpts,
   Subgraph
 } from '@comfyorg/graph-model/entityRegistry'
+import { FrontendOnlyNodeType } from '@comfyorg/graph-model/frontendOnlyNodes'
 import { default as DOMPurify } from 'dompurify'
 import { toString } from 'es-toolkit/compat'
 import { toValue } from 'vue'
@@ -7257,7 +7258,11 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
           const opts = Object.assign(optsDef, optsIn)
           const ctor = LiteGraph.registered_node_types[type]
           if (filter && ctor.filter != filter) return false
-          if (isHiddenByLinkReroutePreference(ctor)) return false
+          if (
+            LiteGraph.prefer_link_reroutes &&
+            type === FrontendOnlyNodeType.Reroute
+          )
+            return false
           if (
             (!options.show_all_if_empty || str) &&
             !type.toLowerCase().includes(str) &&
@@ -7266,7 +7271,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             return false
           }
 
-          // filter by slot IN, OUT types
           if (options.do_type_filter && !opts.skipFilter) {
             const sType = type
 
@@ -7274,7 +7278,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
               typeof opts.inTypeOverride === 'string'
                 ? opts.inTypeOverride
                 : sIn?.value
-            // type is stored
             if (sV) {
               const doesInc =
                 LiteGraph.registered_slot_in_types[sV].nodes.includes(sType)
@@ -7284,7 +7287,6 @@ export class LGraphCanvas implements CustomEventDispatcher<LGraphCanvasEventMap>
             sV = sOut?.value
             if (typeof opts.outTypeOverride === 'string')
               sV = opts.outTypeOverride
-            // type is stored
             if (sV) {
               const doesInc =
                 LiteGraph.registered_slot_out_types[sV].nodes.includes(sType)
