@@ -22,7 +22,7 @@ describe('TargetHandle', () => {
       new THREE.PerspectiveCamera(),
       document.createElement('div'),
       onDragging,
-      onChange
+      onChange,
     )
     handle.attach(scene)
   })
@@ -42,7 +42,7 @@ describe('TargetHandle', () => {
   it('adds proxy + helper to the scene on attach', () => {
     expect(proxy()).toBeDefined()
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoTargetHandle')
+      scene.children.find((c) => c.name === 'CameraInfoTargetHandle'),
     ).toBeDefined()
   })
 
@@ -85,7 +85,7 @@ describe('TargetHandle', () => {
 
     expect(proxy()).toBeUndefined()
     expect(
-      scene.children.find((c) => c.name === 'CameraInfoTargetHandle')
+      scene.children.find((c) => c.name === 'CameraInfoTargetHandle'),
     ).toBeUndefined()
   })
 })

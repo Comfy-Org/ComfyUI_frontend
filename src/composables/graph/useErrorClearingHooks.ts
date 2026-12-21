@@ -1,3 +1,17 @@
+import {
+  LGraphEventMode,
+  NodeSlotType,
+} from '@comfyorg/graph-model/globalEnums'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import type { LGraphTriggerEvent } from '@comfyorg/graph-model/graphTriggers'
+import type {
+  NodeBeforeRemovedEvent,
+  NodeLifecycleEvent,
+} from '@comfyorg/graph-model/LGraphEventMap'
+import { toNodeId } from '@comfyorg/graph-model/nodeId'
+import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
+
 /**
  * Installs per-node error-clearing callbacks (onConnectionsChange,
  * onWidgetChanged) on all current and future nodes in a graph.
@@ -6,46 +20,35 @@
  * works in legacy canvas mode as well.
  */
 import { useChainCallback } from '@/composables/functional/useChainCallback'
-import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
+import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { createPromotionErrorReconciler } from '@/core/graph/subgraph/createPromotionErrorReconciler'
-import type {
-  NodeBeforeRemovedEvent,
-  NodeLifecycleEvent
-} from '@comfyorg/graph-model/LGraphEventMap'
+import { resolvePromotedWidgetSource } from '@/core/graph/subgraph/resolvePromotedWidgetSource'
 import { LiteGraph, Subgraph } from '@/lib/litegraph/src/litegraph'
 import type { LGraph, LGraphNode } from '@/lib/litegraph/src/litegraph'
-import {
-  LGraphEventMode,
-  NodeSlotType
-} from '@comfyorg/graph-model/globalEnums'
-import type { LGraphTriggerEvent } from '@comfyorg/graph-model/graphTriggers'
-import { isGraphLoading } from '@/core/graph/graphLoadState'
 import { assetService } from '@/platform/assets/services/assetService'
-import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
-import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import {
-  scanNodeModelCandidates,
-  verifyAssetSupportedCandidates
-} from '@/platform/workflowErrors/missingModel/missingModelScan'
-import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
 import { findWorkflowOwningRootGraph } from '@/platform/workflow/management/workflowOwningRootGraph'
-import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
-import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
 import {
   isMissingMediaCandidateActive,
   isMissingMediaCandidateScopeActive,
   scanNodeMediaCandidates,
-  verifyMediaCandidates
+  verifyMediaCandidates,
 } from '@/platform/workflowErrors/missingMedia/missingMediaScan'
 import { useMissingMediaStore } from '@/platform/workflowErrors/missingMedia/missingMediaStore'
-import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
-import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
-import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
+import type { MissingMediaCandidate } from '@/platform/workflowErrors/missingMedia/types'
+import { commitRewrittenValues } from '@/platform/workflowErrors/missingModel/commitRewrittenValues'
+import {
+  scanNodeModelCandidates,
+  verifyAssetSupportedCandidates,
+} from '@/platform/workflowErrors/missingModel/missingModelScan'
+import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
+import { cloudReleaseModelOptions } from '@/platform/workflowErrors/missingModel/releaseModelOptions'
+import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
 import { getCnrIdFromNode } from '@/platform/workflowErrors/nodeReplacement/cnrIdUtil'
-import { useExecutionErrorStore } from '@/stores/executionErrorStore'
+import { useDeprecatedNodesStore } from '@/platform/workflowErrors/nodeReplacement/deprecatedNodesStore'
+import { useMissingNodesErrorStore } from '@/platform/workflowErrors/nodeReplacement/missingNodesErrorStore'
+import { useNodeReplacementStore } from '@/platform/workflowErrors/nodeReplacement/nodeReplacementStore'
 import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { toNodeId } from '@comfyorg/graph-model/nodeId'
-import type { NodeId } from '@comfyorg/graph-model/nodeId'
+import { useExecutionErrorStore } from '@/stores/executionErrorStore'
 import { useModelToNodeStore } from '@/stores/modelToNodeStore'
 import {
   collectAllNodes,
@@ -53,10 +56,8 @@ import {
   getExecutionIdForNodeInGraph,
   getNodeByExecutionId,
   isExecutionPathActive,
-  isMissingCandidateActive
+  isMissingCandidateActive,
 } from '@/utils/graphTraversalUtil'
-import { getParentExecutionIds } from '@comfyorg/graph-model/nodeIdentification'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 const hookedNodes = new WeakSet<LGraphNode>()
 
@@ -80,7 +81,7 @@ function installNodeHooks(node: LGraphNode): void {
 
   originalCallbacks.set(node, {
     onConnectionsChange: node.onConnectionsChange,
-    onWidgetChanged: node.onWidgetChanged
+    onWidgetChanged: node.onWidgetChanged,
   })
 
   node.onConnectionsChange = useChainCallback(
@@ -97,7 +98,7 @@ function installNodeHooks(node: LGraphNode): void {
         useExecutionErrorStore().clearSimpleNodeErrors(
           rootGraph,
           execId,
-          slotName
+          slotName,
         )
       }
       queueMicrotask(() => {
@@ -105,7 +106,7 @@ function installNodeHooks(node: LGraphNode): void {
         dropOutOfScopeMissingMedia(rootGraph)
         if (!isConnected) scanSingleNodeMedia(node)
       })
-    }
+    },
   )
 
   node.onWidgetChanged = useChainCallback(
@@ -125,7 +126,7 @@ function installNodeHooks(node: LGraphNode): void {
           errorInputName: source.sourceWidgetName,
           widgetName: source.sourceWidgetName,
           newValue,
-          bounds
+          bounds,
         })
       }
 
@@ -135,9 +136,9 @@ function installNodeHooks(node: LGraphNode): void {
         errorInputName: name,
         widgetName: widget.name,
         newValue,
-        bounds
+        bounds,
       })
-    }
+    },
   )
 }
 
@@ -152,7 +153,7 @@ function restoreNodeHooks(node: LGraphNode): void {
 
 function installNodeHooksRecursive(
   node: LGraphNode,
-  visited: Set<Subgraph> = new Set()
+  visited: Set<Subgraph> = new Set(),
 ): void {
   installNodeHooks(node)
   if (node.isSubgraphNode()) {
@@ -167,7 +168,7 @@ function installNodeHooksRecursive(
 
 function restoreNodeHooksRecursive(
   node: LGraphNode,
-  visited: Set<Subgraph> = new Set()
+  visited: Set<Subgraph> = new Set(),
 ): void {
   restoreNodeHooks(node)
   if (node.isSubgraphNode()) {
@@ -186,7 +187,7 @@ function isNodeInactive(mode: number): boolean {
 
 function scanNodeErrorTargets(
   node: LGraphNode,
-  scanNode: (node: LGraphNode) => void
+  scanNode: (node: LGraphNode) => void,
 ): void {
   if (!node.graph) return
 
@@ -204,7 +205,7 @@ function scanNodeErrorTargets(
 
 function getActiveExecutionId(
   rootGraph: LGraph,
-  node: LGraphNode
+  node: LGraphNode,
 ): string | null {
   const execId = getExecutionIdByNode(rootGraph, node)
   if (!execId || !isExecutionPathActive(rootGraph, execId)) return null
@@ -224,7 +225,7 @@ function scanSingleNodeErrors(node: LGraphNode): void {
 
 function scanSingleNodeModelsAndTypes(
   node: LGraphNode,
-  pendingVerifications?: Promise<void>[]
+  pendingVerifications?: Promise<void>[],
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
@@ -237,11 +238,11 @@ function scanSingleNodeModelsAndTypes(
     node,
     assetService.shouldUseWidgetAssetPicker,
     (nodeType) => useModelToNodeStore().getCategoryForNodeType(nodeType),
-    cloudReleaseModelOptions()
+    cloudReleaseModelOptions(),
   )
   commitRewrittenValues(
     findWorkflowOwningRootGraph(rootGraphId),
-    modelCandidates
+    modelCandidates,
   )
   const confirmedModels = modelCandidates.filter((c) => c.isMissing === true)
   if (confirmedModels.length) {
@@ -270,15 +271,15 @@ function scanSingleNodeModelsAndTypes(
         nodeId: execId,
         cnrId: getCnrIdFromNode(node),
         isReplaceable: replacement !== null,
-        replacement: replacement ?? undefined
-      }
+        replacement: replacement ?? undefined,
+      },
     ])
   }
 }
 
 function scanSingleNodeMedia(
   node: LGraphNode,
-  pendingVerifications?: Promise<void>[]
+  pendingVerifications?: Promise<void>[],
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph) return
@@ -289,7 +290,7 @@ function scanSingleNodeMedia(
   if (confirmedMedia.length) {
     useMissingMediaStore().addMissingMedia(
       toRootGraphId(rootGraph.id),
-      confirmedMedia
+      confirmedMedia,
     )
   }
   const pendingMedia = mediaCandidates.filter((c) => c.isMissing === undefined)
@@ -302,14 +303,14 @@ function scanSingleNodeMedia(
 
 function isModelCandidateStillMissingAndActive(
   rootGraph: LGraph,
-  candidate: MissingModelCandidate
+  candidate: MissingModelCandidate,
 ): boolean {
   if (!isMissingCandidateActive(rootGraph, candidate)) return false
   if (candidate.nodeId == null) return true
 
   const node = getNodeByExecutionId(rootGraph, String(candidate.nodeId))
   const widget = node?.widgets?.find(
-    (candidateWidget) => candidateWidget.name === candidate.widgetName
+    (candidateWidget) => candidateWidget.name === candidate.widgetName,
   )
   if (!node || !widget || widget.value !== candidate.name) return false
   if (node.getSlotFromWidget(widget)?.link != null) return false
@@ -324,7 +325,7 @@ function isModelCandidateStillMissingAndActive(
 function hasSameNodeOwner(
   rootGraph: LGraph,
   candidate: { nodeId?: string | number | null },
-  ownerAtScan: LGraphNode | null | undefined
+  ownerAtScan: LGraphNode | null | undefined,
 ): boolean {
   return (
     candidate.nodeId == null ||
@@ -334,7 +335,7 @@ function hasSameNodeOwner(
 
 async function verifyAndAddPendingModels(
   rootGraphAtScan: LGraph,
-  pending: MissingModelCandidate[]
+  pending: MissingModelCandidate[],
 ): Promise<void> {
   const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
   const ownersAtScan = new Map(
@@ -342,17 +343,17 @@ async function verifyAndAddPendingModels(
       candidate,
       candidate.nodeId == null
         ? null
-        : getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId))
-    ])
+        : getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId)),
+    ]),
   )
   try {
     await verifyAssetSupportedCandidates(pending)
     if (rootGraphAtScan.id !== rootGraphIdAtScan) return
     const owned = pending.filter((candidate) =>
-      hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate))
+      hasSameNodeOwner(rootGraphAtScan, candidate, ownersAtScan.get(candidate)),
     )
     const verified = owned.filter((candidate) =>
-      isModelCandidateStillMissingAndActive(rootGraphAtScan, candidate)
+      isModelCandidateStillMissingAndActive(rootGraphAtScan, candidate),
     )
     commitRewrittenValues(findWorkflowOwningRootGraph(rootGraphIdAtScan), owned)
     if (verified.length)
@@ -364,14 +365,14 @@ async function verifyAndAddPendingModels(
 
 async function verifyAndAddPendingMedia(
   rootGraphAtScan: LGraph,
-  pending: MissingMediaCandidate[]
+  pending: MissingMediaCandidate[],
 ): Promise<void> {
   const rootGraphIdAtScan = toRootGraphId(rootGraphAtScan.id)
   const ownersAtScan = new Map(
     pending.map((candidate) => [
       candidate,
-      getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId))
-    ])
+      getNodeByExecutionId(rootGraphAtScan, String(candidate.nodeId)),
+    ]),
   )
   try {
     await verifyMediaCandidates(pending)
@@ -381,8 +382,8 @@ async function verifyAndAddPendingMedia(
         hasSameNodeOwner(
           rootGraphAtScan,
           candidate,
-          ownersAtScan.get(candidate)
-        ) && isMissingMediaCandidateActive(rootGraphAtScan, candidate)
+          ownersAtScan.get(candidate),
+        ) && isMissingMediaCandidateActive(rootGraphAtScan, candidate),
     )
     if (verified.length)
       useMissingMediaStore().addMissingMedia(rootGraphIdAtScan, verified)
@@ -394,7 +395,7 @@ async function verifyAndAddPendingMedia(
 function scanAddedNode(
   rootGraph: LGraph,
   node: LGraphNode,
-  scanNode: (node: LGraphNode) => void
+  scanNode: (node: LGraphNode) => void,
 ): void {
   if (node.graph?.rootGraph !== rootGraph || isGraphLoading(rootGraph)) return
   if (isNodeInactive(node.mode)) return
@@ -403,19 +404,19 @@ function scanAddedNode(
 
 async function runAddedNodeScan(
   rootGraph: LGraph,
-  node: LGraphNode
+  node: LGraphNode,
 ): Promise<void> {
   const pendingVerifications: Promise<void>[] = []
 
   try {
     await Promise.resolve()
     scanAddedNode(rootGraph, node, (target) =>
-      scanSingleNodeModelsAndTypes(target, pendingVerifications)
+      scanSingleNodeModelsAndTypes(target, pendingVerifications),
     )
 
     await Promise.resolve()
     scanAddedNode(rootGraph, node, (target) =>
-      scanSingleNodeMedia(target, pendingVerifications)
+      scanSingleNodeMedia(target, pendingVerifications),
     )
   } finally {
     await Promise.allSettled(pendingVerifications)
@@ -424,7 +425,7 @@ async function runAddedNodeScan(
 
 function scheduleAddedNodeScan(
   node: LGraphNode,
-  pendingScans: Map<() => void, LGraphNode>
+  pendingScans: Map<() => void, LGraphNode>,
 ): void {
   const rootGraph = node.graph?.rootGraph
   if (!rootGraph || isGraphLoading(rootGraph)) return
@@ -435,7 +436,7 @@ function scheduleAddedNodeScan(
 
   const finishPendingScan = useExecutionErrorStore().beginAddedNodeErrorScan(
     rootGraph,
-    executionId
+    executionId,
   )
   function finish() {
     finishPendingScan()
@@ -453,7 +454,7 @@ function handleNodeModeChange(
   localGraph: LGraph,
   nodeId: NodeId,
   oldMode: number,
-  newMode: number
+  newMode: number,
 ): void {
   const rootGraph = localGraph.rootGraph
 
@@ -492,7 +493,7 @@ function scanAncestorSubgraphHosts(rootGraph: LGraph, execId: string): void {
 function removeNodeErrors(
   rootGraph: LGraph,
   node: LGraphNode,
-  execId: string
+  execId: string,
 ): void {
   const rootGraphId = toRootGraphId(rootGraph.id)
   const modelStore = useMissingModelStore()
@@ -525,7 +526,7 @@ function dropOutOfScopeMissingMedia(rootGraph: LGraph): void {
   const candidates = mediaStore.missingMediaCandidatesFor(rootGraphId)
   if (!candidates) return
   const inScope = candidates.filter((candidate) =>
-    isMissingMediaCandidateScopeActive(rootGraph, candidate)
+    isMissingMediaCandidateScopeActive(rootGraph, candidate),
   )
   if (inScope.length === candidates.length) return
   mediaStore.setMissingMedia(rootGraphId, inScope)
@@ -558,9 +559,9 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
       useMissingMediaStore().removeMissingMediaByWidget(
         toRootGraphId(rootGraph.id),
         executionId,
-        widgetName
+        widgetName,
       )
-    }
+    },
   })
 
   if (graph instanceof Subgraph) promotionErrors.attach(graph)
@@ -602,7 +603,7 @@ export function installErrorClearingHooks(graph: LGraph): () => void {
         graph,
         toNodeId(event.nodeId),
         event.oldValue as number,
-        event.newValue as number
+        event.newValue as number,
       )
     }
     originalOnTrigger?.(event)

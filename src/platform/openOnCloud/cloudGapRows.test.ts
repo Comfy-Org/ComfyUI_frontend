@@ -5,7 +5,7 @@ import { cloudGapRows } from '@/platform/openOnCloud/cloudGapRows'
 const packs: Record<string, string> = {
   'Image Comparer (rgthree)': 'rgthree-comfy',
   'Fast Groups Bypasser (rgthree)': 'rgthree-comfy',
-  UltimateSDUpscale: 'comfyui_ultimatesdupscale'
+  UltimateSDUpscale: 'comfyui_ultimatesdupscale',
 }
 const packOf = (nodeType: string) => packs[nodeType] ?? null
 
@@ -17,19 +17,19 @@ describe('cloudGapRows', () => {
           nodePacks: [
             'Image Comparer (rgthree)',
             'Fast Groups Bypasser (rgthree)',
-            'UltimateSDUpscale'
+            'UltimateSDUpscale',
           ],
-          models: []
+          models: [],
         },
-        packOf
-      )
+        packOf,
+      ),
     ).toEqual([
       {
         label: '2 missing node packs',
         name: 'rgthree-comfy',
         more: '+1 more',
-        others: 'comfyui_ultimatesdupscale'
-      }
+        others: 'comfyui_ultimatesdupscale',
+      },
     ])
   })
 
@@ -39,14 +39,14 @@ describe('cloudGapRows', () => {
         {
           nodePacks: ['UltimateSDUpscale'],
           models: [
-            { folder: 'checkpoints', name: 'v1-5-pruned-emaonly.safetensors' }
-          ]
+            { folder: 'checkpoints', name: 'v1-5-pruned-emaonly.safetensors' },
+          ],
         },
-        packOf
-      )
+        packOf,
+      ),
     ).toEqual([
       { label: '1 missing node pack', name: 'comfyui_ultimatesdupscale' },
-      { label: '1 missing model', name: 'v1-5-pruned-emaonly.safetensors' }
+      { label: '1 missing model', name: 'v1-5-pruned-emaonly.safetensors' },
     ])
   })
 
@@ -54,15 +54,15 @@ describe('cloudGapRows', () => {
     expect(
       cloudGapRows(
         { nodePacks: ['VAESave', 'ImpactWildcard'], models: [] },
-        packOf
-      )
+        packOf,
+      ),
     ).toEqual([
       {
         label: '2 missing nodes',
         name: 'VAESave',
         more: '+1 more',
-        others: 'ImpactWildcard'
-      }
+        others: 'ImpactWildcard',
+      },
     ])
   })
 
@@ -74,18 +74,18 @@ describe('cloudGapRows', () => {
           models: [
             { folder: 'loras', name: 'detail.safetensors' },
             { folder: 'loras', name: 'detail.safetensors' },
-            { folder: 'checkpoints', name: 'detail.safetensors' }
-          ]
+            { folder: 'checkpoints', name: 'detail.safetensors' },
+          ],
         },
-        packOf
-      )
+        packOf,
+      ),
     ).toEqual([
       {
         label: '2 missing models',
         name: 'detail.safetensors',
         more: '+1 more',
-        others: 'detail.safetensors'
-      }
+        others: 'detail.safetensors',
+      },
     ])
   })
 })

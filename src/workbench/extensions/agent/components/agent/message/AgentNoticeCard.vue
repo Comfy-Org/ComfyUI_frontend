@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import type {
   AskUnavailablePart,
-  NoticePart
+  NoticePart,
 } from '@/workbench/extensions/agent/services/agent/agentMessageParts'
 
 const { part } = defineProps<{ part: NoticePart | AskUnavailablePart }>()
@@ -15,7 +15,7 @@ const { t } = useI18n()
 const notice = computed<NoticePart>(() =>
   part.type === 'askUnavailable'
     ? { type: 'notice', level: 'warning', text: t('agent.askUnavailable') }
-    : part
+    : part,
 )
 </script>
 
@@ -27,7 +27,7 @@ const notice = computed<NoticePart>(() =>
         'flex items-start gap-2 rounded-xl border px-3 py-2 text-sm',
         notice.level === 'error'
           ? 'border-destructive/40 text-destructive'
-          : 'border-border text-muted-foreground'
+          : 'border-border text-muted-foreground',
       )
     "
   >
@@ -40,7 +40,7 @@ const notice = computed<NoticePart>(() =>
       >
         {{
           t('agent.retryAfterSeconds', {
-            seconds: notice.retryAfterSeconds
+            seconds: notice.retryAfterSeconds,
           })
         }}
       </span>

@@ -1,7 +1,7 @@
 import type { AutoTopUpCardCopy } from '#/billing/tab/autoTopUpCardView'
 import type {
   AutoTopUpMemberBlockCopy,
-  AutoTopUpMemberView
+  AutoTopUpMemberView,
 } from '#/billing/tab/autoTopUpMemberView'
 
 export const autoTopUpCardCopy: AutoTopUpCardCopy = {
@@ -15,13 +15,13 @@ export const autoTopUpCardCopy: AutoTopUpCardCopy = {
     on: 'On',
     onHold: 'On hold',
     limitReached: 'Limit reached',
-    maximumReached: 'Maximum reached'
+    maximumReached: 'Maximum reached',
   },
   actions: {
     addPaymentMethod: 'Add payment method',
     manage: 'Manage',
     turnOn: 'Turn on',
-    updatePayment: 'Update payment'
+    updatePayment: 'Update payment',
   },
   failed:
     "Your charge didn't go through. Update your payment method or add credits manually.",
@@ -46,7 +46,7 @@ export const autoTopUpCardCopy: AutoTopUpCardCopy = {
     `Next top-up would go over your monthly limit. Resumes ${date}.`,
   pausedByRemainderNoDate: 'Next top-up would go over your monthly limit.',
   maximumReached: (date) => `Monthly maximum reached. Resets ${date}.`,
-  maximumReachedNoDate: 'Monthly maximum reached.'
+  maximumReachedNoDate: 'Monthly maximum reached.',
 }
 
 const CONTACT = 'Contact a workspace owner to manage this.'
@@ -64,16 +64,16 @@ export const autoTopUpMemberBlockCopy: AutoTopUpMemberBlockCopy = {
   maximumReachedNoDate: `Monthly maximum reached. ${CONTACT}`,
   failed: `The last top-up didn't go through. ${CONTACT}`,
   turnedOff: `Turned off after 3 declined charges. ${CONTACT}`,
-  onHold: `Needs a default payment method. ${CONTACT}`
+  onHold: `Needs a default payment method. ${CONTACT}`,
 }
 
 export const memberView = (
-  overrides: Partial<AutoTopUpMemberView> = {}
+  overrides: Partial<AutoTopUpMemberView> = {},
 ): AutoTopUpMemberView => ({
   status: 'on',
   threshold_credits: 1000,
   target_credits: 6275,
   cycle_resets_at: '2026-11-28T00:00:00Z',
   monthly_budget_is_default: false,
-  ...overrides
+  ...overrides,
 })

@@ -13,7 +13,7 @@ function createMountedCanvas() {
     .mockReturnValue(createMockCanvasRenderingContext2D())
   const canvas = new LGraphCanvas(element, new LGraph(), {
     skip_render: true,
-    skip_events: true
+    skip_events: true,
   })
   return { canvas, container }
 }
@@ -35,7 +35,7 @@ describe('LGraphCanvas.onShowPropertyEditor', () => {
     createMountedCanvas()
 
     const dialog = openEditor(
-      new MouseEvent('click', { clientX: 120, clientY: 80 })
+      new MouseEvent('click', { clientX: 120, clientY: 80 }),
     )
 
     expect(dialog.style.left).toBe('100px')

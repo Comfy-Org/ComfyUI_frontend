@@ -1,11 +1,12 @@
+import { useTelemetry } from '@comfyorg/telemetry'
+import type { ImageLoadFailureMetadata } from '@comfyorg/telemetry/types'
+
 import { useChainCallback } from '@/composables/functional/useChainCallback'
+import { VIDEO_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
 import { t } from '@/i18n'
 import type { LGraphNode } from '@/lib/litegraph/src/litegraph'
-import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
-import { useTelemetry } from '@comfyorg/telemetry'
 import { describeImageLoadFailure } from '@/platform/telemetry/imageFailureDiagnostics'
-import type { ImageLoadFailureMetadata } from '@comfyorg/telemetry/types'
-import { VIDEO_PREVIEW_WIDGET } from '@/core/graph/subgraph/preview/mediaPreviewName'
+import { useCanvasInteractions } from '@/renderer/core/canvas/useCanvasInteractions'
 import { useNodeOutputStore } from '@/stores/nodeOutputStore'
 import { getHdrPreviewUrl } from '@/utils/hdrFormatUtil'
 import { fitDimensionsToNodeWidth } from '@/utils/imageUtil'
@@ -13,7 +14,7 @@ import { fitDimensionsToNodeWidth } from '@/utils/imageUtil'
 const VIDEO_DEFAULT_OPTIONS = {
   playsInline: true,
   controls: true,
-  loop: true
+  loop: true,
 } as const
 export const MEDIA_LOAD_TIMEOUT = 8192
 const MAX_RETRIES = 1
@@ -59,14 +60,14 @@ const MEDIA_LOAD_TIMED_OUT = Symbol('media-load-timed-out')
 
 const useNodePreview = <T extends MediaElement>(
   node: LGraphNode,
-  options: NodePreviewOptions<T>
+  options: NodePreviewOptions<T>,
 ) => {
   const { loadElement, onLoaded, onFailedLoading, telemetrySource } = options
   const nodeOutputStore = useNodeOutputStore()
 
   const loadElementWithTimeout = async (
     url: string,
-    retryCount = 0
+    retryCount = 0,
   ): Promise<T | null> => {
     // A stalled load and a rejected one both arrive here as `null`, so the
     // timeout resolves a sentinel instead: a 401 and an 8s hang are different
@@ -76,7 +77,7 @@ const useNodePreview = <T extends MediaElement>(
     // load lost the race by milliseconds.
     const raced = await Promise.race([
       loadElement(url),
-      createTimeout(MEDIA_LOAD_TIMEOUT).then(() => MEDIA_LOAD_TIMED_OUT)
+      createTimeout(MEDIA_LOAD_TIMEOUT).then(() => MEDIA_LOAD_TIMED_OUT),
     ])
     const timedOut = raced === MEDIA_LOAD_TIMED_OUT
     const result: T | null = timedOut ? null : (raced as T | null)
@@ -93,7 +94,7 @@ const useNodePreview = <T extends MediaElement>(
           ...diagnostics,
           source: telemetrySource,
           attempts: retryCount + 1,
-          timed_out: timedOut
+          timed_out: timedOut,
         })
       })
     }
@@ -120,7 +121,7 @@ const useNodePreview = <T extends MediaElement>(
       .then((elements) => {
         if (node.images !== images || node.preview !== preview) return
         const validElements = elements.filter(
-          (el): el is NonNullable<Awaited<T>> => el !== null
+          (el): el is NonNullable<Awaited<T>> => el !== null,
         )
         if (validElements.length) {
           onLoaded?.(validElements)
@@ -138,7 +139,7 @@ const useNodePreview = <T extends MediaElement>(
   }
 
   return {
-    showPreview
+    showPreview,
   }
 }
 
@@ -171,7 +172,7 @@ export const useNodeImage = (node: LGraphNode, callback?: () => void) => {
     onFailedLoading: () => {
       node.imgs = undefined
       callback?.()
-    }
+    },
   })
 }
 
@@ -196,7 +197,7 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
       fitDimensionsToNodeWidth(
         video.videoWidth,
         video.videoHeight,
-        shownWidth || node.size[0] || DEFAULT_VIDEO_SIZE
+        shownWidth || node.size[0] || DEFAULT_VIDEO_SIZE,
       )
 
     minWidth = calculatedWidth
@@ -228,8 +229,8 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
         container,
         {
           surfaces: { canvas: 'shown', vueNode: 'never', panel: 'never' },
-          hideOnZoom: false
-        }
+          hideOnZoom: false,
+        },
       )
       widget.serialize = false
       widget.computeLayoutSize = () => ({ minHeight, minWidth })
@@ -273,6 +274,6 @@ export const useNodeVideo = (node: LGraphNode, callback?: () => void) => {
       errorCodes = []
       showInContainer(message)
       callback?.()
-    }
+    },
   })
 }

@@ -1,6 +1,6 @@
+import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import { describe, expect, it } from 'vitest'
 
-import { LGraphEventMode } from '@comfyorg/graph-model/globalEnums'
 import type { ISerialisedNode } from './litegraph'
 import { LGraph, LGraphNode } from './litegraph'
 
@@ -19,7 +19,7 @@ describe('LGraphNode.configure with a saved non-numeric mode', () => {
     ['0', LGraphEventMode.ALWAYS],
     ['2', LGraphEventMode.NEVER],
     ['4', LGraphEventMode.BYPASS],
-    [' 4 ', LGraphEventMode.BYPASS]
+    [' 4 ', LGraphEventMode.BYPASS],
   ] as const)('restores the numeric-string mode %j', ([saved, expected]) => {
     const node = configuredWithMode(saved)
 
@@ -34,7 +34,7 @@ describe('LGraphNode.configure with a saved non-numeric mode', () => {
 
       expect(node.mode).toBe(LGraphEventMode.ALWAYS)
       expect(node.serialize().mode).toBe(LGraphEventMode.ALWAYS)
-    }
+    },
   )
 
   it('still ignores a numeric string written at runtime', () => {

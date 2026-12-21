@@ -1,6 +1,6 @@
 import type {
   CompareFileRef,
-  ComparePair
+  ComparePair,
 } from '@/workbench/extensions/agent/types/comparePair'
 import type { ReplyAsset } from '@/workbench/extensions/agent/utils/replyAssets'
 
@@ -14,17 +14,17 @@ function pairKey(pair: ComparePair): string {
     fileKey(pair.after),
     pair.align,
     pair.job_id,
-    pair.job_started_at
+    pair.job_started_at,
   ])
 }
 
 function matchesWorkspace(
   url: string,
   workspaceId: string | null,
-  allowUnscoped: boolean
+  allowUnscoped: boolean,
 ): boolean {
   const workspaces = new URL(url, window.location.origin).searchParams.getAll(
-    'workspace_id'
+    'workspace_id',
   )
   if (workspaces.length === 0) return allowUnscoped
   return workspaces.length === 1 && workspaces[0] === workspaceId
@@ -34,14 +34,14 @@ export function bindComparePair(
   asset: ReplyAsset,
   turnPairs: readonly ComparePair[],
   workspaceId: string | null = null,
-  allowUnscoped = workspaceId === null
+  allowUnscoped = workspaceId === null,
 ): ComparePair | null {
   if (asset.kind !== 'image' || asset.type === undefined) return null
   if (!matchesWorkspace(asset.url, workspaceId, allowUnscoped)) return null
   const target = fileKey({
     filename: asset.filename,
     subfolder: asset.subfolder ?? '',
-    type: asset.type
+    type: asset.type,
   })
   const matches = new Map<string, ComparePair>()
   for (const pair of turnPairs) {
@@ -54,7 +54,7 @@ export function bindComparePair(
 
 export function classifyBeforeFreshness({
   lastModified,
-  jobStartedAt
+  jobStartedAt,
 }: {
   lastModified: string | null
   jobStartedAt: string
@@ -70,7 +70,7 @@ export function compareFileViewQuery(ref: CompareFileRef): string {
   const params = new URLSearchParams({
     filename: ref.filename,
     subfolder: ref.subfolder,
-    type: ref.type
+    type: ref.type,
   })
   return `/view?${params.toString()}`
 }

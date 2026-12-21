@@ -1,23 +1,22 @@
-import { expect } from '@playwright/test'
-
 import {
   queueAssetFocusTest as test,
-  TARGET_JOB_ID
+  TARGET_JOB_ID,
 } from '@e2e/fixtures/queueAssetFocusFixture'
 import { TestIds } from '@e2e/fixtures/selectors'
+import { expect } from '@playwright/test'
 
 test.use({
   initialFeatureFlags: { assets: true },
   initialSettings: {
     'Comfy.Assets.UseAssetAPI': true,
-    'Comfy.Queue.QPOV2': false
-  }
+    'Comfy.Queue.QPOV2': false,
+  },
 })
 
 test.describe('Queue asset focus', { tag: ['@cloud', '@ui'] }, () => {
   test('loads later asset pages before selecting a queued output', async ({
     comfyPage,
-    outputAssetRequests
+    outputAssetRequests,
   }) => {
     const requestedCursors = () =>
       outputAssetRequests.flatMap((request) => {
@@ -31,7 +30,7 @@ test.describe('Queue asset focus', { tag: ['@cloud', '@ui'] }, () => {
     await expect(targetJob).toBeVisible()
     await targetJob.hover()
     await expect(
-      comfyPage.page.getByTestId(TestIds.queue.jobDetailsPopover)
+      comfyPage.page.getByTestId(TestIds.queue.jobDetailsPopover),
     ).toBeVisible()
     expect(requestedCursors()).toEqual([])
     await targetJob.getByRole('button', { name: 'View' }).click()

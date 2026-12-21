@@ -46,7 +46,7 @@ export function createTemplateModelDownloadState(): TemplateModelDownloadState {
 
 export function getTemplateModelDownloadIdentity({
   name,
-  directory
+  directory,
 }: {
   name: string
   directory: string
@@ -55,7 +55,7 @@ export function getTemplateModelDownloadIdentity({
 }
 
 function requestDownload(
-  state: TemplateModelDownloadState
+  state: TemplateModelDownloadState,
 ): TemplateModelDownloadState {
   if (state.status === 'idle') return { status: 'queued', attempt: 1 }
   if (state.status === 'failed') {
@@ -65,7 +65,7 @@ function requestDownload(
 }
 
 function startDownload(
-  state: TemplateModelDownloadState
+  state: TemplateModelDownloadState,
 ): TemplateModelDownloadState {
   if (state.status !== 'queued') return state
   return { status: 'starting', attempt: state.attempt }
@@ -73,7 +73,7 @@ function startDownload(
 
 function updateDownloadProgress(
   state: TemplateModelDownloadState,
-  event: Extract<TemplateModelDownloadEvent, { type: 'progress' }>
+  event: Extract<TemplateModelDownloadEvent, { type: 'progress' }>,
 ): TemplateModelDownloadState {
   if (state.status !== 'starting' && state.status !== 'downloading')
     return state
@@ -83,12 +83,12 @@ function updateDownloadProgress(
     activity: event.activity,
     receivedBytes: event.receivedBytes,
     totalBytes: event.totalBytes,
-    fraction: event.fraction
+    fraction: event.fraction,
   }
 }
 
 function completeDownload(
-  state: TemplateModelDownloadState
+  state: TemplateModelDownloadState,
 ): TemplateModelDownloadState {
   if (state.status !== 'starting' && state.status !== 'downloading')
     return state
@@ -97,7 +97,7 @@ function completeDownload(
 
 function failDownload(
   state: TemplateModelDownloadState,
-  reason: TemplateModelDownloadFailureReason
+  reason: TemplateModelDownloadFailureReason,
 ): TemplateModelDownloadState {
   if (!['queued', 'starting', 'downloading'].includes(state.status))
     return state
@@ -106,7 +106,7 @@ function failDownload(
 
 export function reduceTemplateModelDownloadState(
   state: TemplateModelDownloadState,
-  event: TemplateModelDownloadEvent
+  event: TemplateModelDownloadEvent,
 ): TemplateModelDownloadState {
   if (event.type === 'request') return requestDownload(state)
 

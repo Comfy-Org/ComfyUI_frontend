@@ -1,13 +1,11 @@
-import { expect } from '@playwright/test'
-
 import type { WidgetCatalog, WorkflowJSON } from '@comfyorg/comfy-multi-player'
 import type { ComfyNodeDef } from '@comfyorg/object-info-parser'
-
 import {
   AgentNonValueWidgetRig,
-  progressTextFrame
+  progressTextFrame,
 } from '@e2e/fixtures/agentNonValueWidgetRig'
 import { agentTest as test } from '@e2e/fixtures/agentPanelFixture'
+import { expect } from '@playwright/test'
 
 /**
  * `$$node-text-preview` is a `serialize: false` widget written by binary
@@ -36,16 +34,16 @@ const nodeDef: ComfyNodeDef = {
   input: {
     required: {
       seed: ['INT', { default: 0, min: 0, max: 2147483647 }],
-      steps: ['INT', { default: 20, min: 1, max: 10000 }]
-    }
+      steps: ['INT', { default: 20, min: 1, max: 10000 }],
+    },
   },
   output: ['LATENT'],
   output_is_list: [false],
-  output_name: ['LATENT']
+  output_name: ['LATENT'],
 }
 
 const catalog: WidgetCatalog = {
-  types: { [NODE_TYPE]: { widget_order: ['seed', 'steps'] } }
+  types: { [NODE_TYPE]: { widget_order: ['seed', 'steps'] } },
 }
 
 const seed: WorkflowJSON = {
@@ -61,14 +59,14 @@ const seed: WorkflowJSON = {
       inputs: [],
       outputs: [{ name: 'LATENT', type: 'LATENT', links: [] }],
       properties: {},
-      widgets_values: [SEED_VALUE, 20]
-    }
+      widgets_values: [SEED_VALUE, 20],
+    },
   ],
   links: [],
   groups: [],
   config: {},
   extra: {},
-  version: 0.4
+  version: 0.4,
 }
 
 const rigConfig = {
@@ -79,7 +77,7 @@ const rigConfig = {
   seed,
   threadId: THREAD_ID,
   visibleNodeId: NODE_ID,
-  workflowId: WORKFLOW_ID
+  workflowId: WORKFLOW_ID,
 }
 
 test.describe(
@@ -88,7 +86,7 @@ test.describe(
   () => {
     test('streaming execution progress mints nothing and never tells the user an edit was rejected', async ({
       page,
-      toast
+      toast,
     }) => {
       test.setTimeout(60_000)
       const rig = await AgentNonValueWidgetRig.boot(page, rigConfig)
@@ -124,7 +122,7 @@ test.describe(
 
       await test.step('no rejection toast, hand edit still on screen', async () => {
         const rejectionToast = toast.toastErrors.filter({
-          hasText: 'Widget edit was rejected and was not saved'
+          hasText: 'Widget edit was rejected and was not saved',
         })
         await expect(rejectionToast).toHaveCount(0)
         await expect(rig.seedField()).toHaveValue(String(EDITED_SEED_VALUE))
@@ -132,7 +130,7 @@ test.describe(
     })
 
     test('a hand edit minted in the same tick as a progress write survives the batch', async ({
-      page
+      page,
     }) => {
       test.setTimeout(60_000)
       const rig = await AgentNonValueWidgetRig.boot(page, rigConfig)
@@ -140,7 +138,7 @@ test.describe(
 
       await test.step('create the ephemeral widget via a progress frame', async () => {
         hostSocket.sendExecutionBinary(
-          progressTextFrame(String(NODE_ID), PROGRESS_TEXT)
+          progressTextFrame(String(NODE_ID), PROGRESS_TEXT),
         )
         await expect
           .poll(() => rig.widgetValue(NODE_ID, PREVIEW_WIDGET))
@@ -153,13 +151,13 @@ test.describe(
         await page.evaluate(
           ({ nodeId, seed, preview, text }) => {
             const node = window.app!.graph.nodes.find(
-              (candidate) => String(candidate.id) === nodeId
+              (candidate) => String(candidate.id) === nodeId,
             )
             const previewWidget = node?.widgets?.find(
-              (widget) => widget.name === preview
+              (widget) => widget.name === preview,
             )
             const seedWidget = node?.widgets?.find(
-              (widget) => widget.name === 'seed'
+              (widget) => widget.name === 'seed',
             )
             if (!previewWidget) {
               throw new Error(`Expected ${preview} on node ${nodeId}`)
@@ -174,8 +172,8 @@ test.describe(
             nodeId: String(NODE_ID),
             seed: EDITED_SEED_VALUE,
             preview: PREVIEW_WIDGET,
-            text: LATER_PROGRESS_TEXT
-          }
+            text: LATER_PROGRESS_TEXT,
+          },
         )
       })
 
@@ -186,7 +184,7 @@ test.describe(
 
         expect(
           host.projection().nodes.find((node) => node.id === NODE_ID)
-            ?.widgets_values
+            ?.widgets_values,
         ).toEqual([EDITED_SEED_VALUE, 20])
       })
 
@@ -194,5 +192,5 @@ test.describe(
         await expect(rig.seedField()).toHaveValue(String(EDITED_SEED_VALUE))
       })
     })
-  }
+  },
 )

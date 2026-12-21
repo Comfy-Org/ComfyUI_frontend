@@ -35,7 +35,7 @@ export const useRefreshableSelection = () => {
         }
       }
       return items
-    })
+    }),
   )
 
   const isRefreshable = computed(() => refreshableWidgets.value.length > 0)
@@ -48,6 +48,6 @@ export const useRefreshableSelection = () => {
 
   return {
     isRefreshable,
-    refreshSelected
+    refreshSelected,
   }
 }

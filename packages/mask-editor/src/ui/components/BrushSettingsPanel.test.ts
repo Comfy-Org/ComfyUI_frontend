@@ -15,8 +15,8 @@ vi.mock<unknown>(import('@comfyorg/design-system/slider/Slider'), () => ({
     name: 'SliderStub',
     props: ['modelValue', 'min', 'max', 'step', 'disabled', 'ariaLabelledby'],
     emits: ['update:modelValue'],
-    template: `<button data-slider="true" :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [0.5])">{{ modelValue?.[0] }}</button>`
-  }
+    template: `<button data-slider="true" :aria-labelledby="ariaLabelledby" @click="$emit('update:modelValue', [0.5])">{{ modelValue?.[0] }}</button>`,
+  },
 }))
 
 const i18n = createI18n({
@@ -33,15 +33,15 @@ const i18n = createI18n({
         opacity: 'Opacity',
         hardness: 'Hardness',
         stepSize: 'Step Size',
-        resetToDefault: 'Reset to Default'
-      }
-    }
-  }
+        resetToDefault: 'Reset to Default',
+      },
+    },
+  },
 })
 
 const renderPanel = () =>
   renderWithTooltipProvider(BrushSettingsPanel, {
-    global: { plugins: [i18n] }
+    global: { plugins: [i18n] },
   })
 
 const numberInput = (name: string): HTMLInputElement =>
@@ -61,8 +61,8 @@ describe('BrushSettingsPanel', () => {
         size: 10,
         opacity: 0.7,
         hardness: 1,
-        stepSize: 5
-      }
+        stepSize: 5,
+      },
     })
   })
 
@@ -76,7 +76,7 @@ describe('BrushSettingsPanel', () => {
 
       expect(mockStore.brushSettings.type).toBe(BrushShape.Arc)
       expect(
-        screen.getByRole('radio', { name: 'Circle brush' })
+        screen.getByRole('radio', { name: 'Circle brush' }),
       ).toHaveAttribute('aria-checked', 'true')
     })
 
@@ -95,7 +95,7 @@ describe('BrushSettingsPanel', () => {
       { key: '{ArrowRight}', from: BrushShape.Arc, to: BrushShape.Rect },
       { key: '{ArrowDown}', from: BrushShape.Arc, to: BrushShape.Rect },
       { key: '{ArrowLeft}', from: BrushShape.Rect, to: BrushShape.Arc },
-      { key: '{ArrowUp}', from: BrushShape.Rect, to: BrushShape.Arc }
+      { key: '{ArrowUp}', from: BrushShape.Rect, to: BrushShape.Arc },
     ] as const)(
       'should select $to and move focus when pressing $key from $from',
       async ({ key, from, to }) => {
@@ -104,29 +104,29 @@ describe('BrushSettingsPanel', () => {
         const user = userEvent.setup()
 
         const fromButton = screen.getByRole('radio', {
-          name: from === BrushShape.Arc ? 'Circle brush' : 'Square brush'
+          name: from === BrushShape.Arc ? 'Circle brush' : 'Square brush',
         })
         fromButton.focus()
         await user.keyboard(key)
 
         expect(mockStore.brushSettings.type).toBe(to)
         const toButton = screen.getByRole('radio', {
-          name: to === BrushShape.Arc ? 'Circle brush' : 'Square brush'
+          name: to === BrushShape.Arc ? 'Circle brush' : 'Square brush',
         })
         expect(toButton).toHaveFocus()
         expect(toButton).toHaveAttribute('aria-checked', 'true')
         expect(fromButton).toHaveAttribute('tabindex', '-1')
-      }
+      },
     )
 
     it('should keep only the selected option in the tab order', () => {
       renderPanel()
 
       expect(
-        screen.getByRole('radio', { name: 'Circle brush' })
+        screen.getByRole('radio', { name: 'Circle brush' }),
       ).toHaveAttribute('tabindex', '0')
       expect(
-        screen.getByRole('radio', { name: 'Square brush' })
+        screen.getByRole('radio', { name: 'Square brush' }),
       ).toHaveAttribute('tabindex', '-1')
     })
   })
@@ -213,7 +213,7 @@ describe('BrushSettingsPanel', () => {
       renderPanel()
 
       expect(
-        screen.getAllByRole('button', { name: 'Thickness' })[0].textContent
+        screen.getAllByRole('button', { name: 'Thickness' })[0].textContent,
       ).toContain('1')
     })
 

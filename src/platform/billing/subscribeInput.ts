@@ -13,12 +13,11 @@
  * workspace billing adapter and the team deep-link checkout — send one body.
  */
 import type { SubscribeInput } from '@comfyorg/account-core/billing'
-
 import type { SubscribeOptions } from '@comfyorg/billing-core'
 
 export function subscribeInputFrom(
   planSlug: string,
-  options: SubscribeOptions = {}
+  options: SubscribeOptions = {},
 ): SubscribeInput {
   return {
     plan_slug: planSlug,
@@ -32,6 +31,6 @@ export function subscribeInputFrom(
     team_credit_stop_id: options.teamCreditStopId,
     billing_cycle: options.billingCycle,
     confirm_reactivation: options.confirmReactivation,
-    proration_at: options.prorationAt
+    proration_at: options.prorationAt,
   }
 }

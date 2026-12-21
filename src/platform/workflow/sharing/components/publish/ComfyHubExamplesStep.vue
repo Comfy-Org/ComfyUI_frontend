@@ -3,7 +3,7 @@
     <p class="text-sm select-none">
       {{
         $t('comfyHubPublish.examplesDescription', {
-          total: MAX_EXAMPLES
+          total: MAX_EXAMPLES,
         })
       }}
     </p>
@@ -69,8 +69,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ExampleImage } from '@/platform/workflow/sharing/types/comfyHubTypes'
 import {
   isFileTooLarge,
-  MAX_IMAGE_SIZE_MB
+  MAX_IMAGE_SIZE_MB,
 } from '@/platform/workflow/sharing/utils/validateFileSize'
+
 import ReorderableExampleImage from './ReorderableExampleImage.vue'
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -78,7 +79,7 @@ const fileInputRef = ref<HTMLInputElement | null>(null)
 const MAX_EXAMPLES = 8
 
 const exampleImages = defineModel<ExampleImage[]>('exampleImages', {
-  required: true
+  required: true,
 })
 
 const showUploadTile = computed(() => exampleImages.value.length < MAX_EXAMPLES)
@@ -99,7 +100,7 @@ onMounted(() => {
       if (typeof fromId !== 'string' || typeof toId !== 'string') return
 
       reorderImages(fromId, toId)
-    }
+    },
   })
 })
 
@@ -120,7 +121,7 @@ function moveByIndex(fromIndex: number, toIndex: number) {
 function reorderImages(fromId: string, toId: string) {
   moveByIndex(
     exampleImages.value.findIndex((img) => img.id === fromId),
-    exampleImages.value.findIndex((img) => img.id === toId)
+    exampleImages.value.findIndex((img) => img.id === toId),
   )
 }
 
@@ -144,7 +145,7 @@ function createExampleImages(files: FileList): ExampleImage[] {
     .map((file) => ({
       id: uuidv4(),
       url: URL.createObjectURL(file),
-      file
+      file,
     }))
 }
 
@@ -181,7 +182,7 @@ function insertImagesAt(index: number, files: FileList) {
     const replacedImages = updated.splice(
       safeIndex,
       newImages.length,
-      ...newImages
+      ...newImages,
     )
     for (const img of replacedImages) {
       if (img.file) URL.revokeObjectURL(img.url)

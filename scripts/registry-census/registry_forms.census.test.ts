@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import fs from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import { loadShapeDefs, runRegistryCensus } from './matrix_runner'
@@ -27,9 +28,9 @@ describe('registry form census', () => {
       expect(registryForms.registered).toBe(classes)
       const verdicts = Object.values(registryForms.histogram).reduce(
         (a, b) => a + b,
-        0
+        0,
       )
       expect(verdicts).toBe(classes)
-    }
+    },
   )
 })

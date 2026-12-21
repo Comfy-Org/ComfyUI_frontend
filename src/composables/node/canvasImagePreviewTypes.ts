@@ -5,7 +5,7 @@ const CANVAS_IMAGE_PREVIEW_NODE_TYPES = new Set([
   'KSamplerAdvanced',
   'PreviewImage',
   'SaveImage',
-  'GLSLShader'
+  'GLSLShader',
 ])
 
 export function supportsVirtualCanvasImagePreview(node: LGraphNode): boolean {

@@ -58,7 +58,7 @@ export type PromoPrefill = Pick<
  */
 export function initialPromoEntry(
   prefill: PromoPrefill | undefined,
-  restored?: string
+  restored?: string,
 ): PromoEntry {
   if (restored !== undefined) return { kind: 'applied', code: restored }
   if (prefill?.promotionCode !== undefined)
@@ -77,7 +77,7 @@ const TYPING = ['editing', 'rejected'] as const
 
 function isIn<K extends Kind>(
   entry: PromoEntry,
-  kinds: readonly K[]
+  kinds: readonly K[],
 ): entry is EntryOf<K> {
   return kinds.some((kind) => kind === entry.kind)
 }
@@ -86,7 +86,7 @@ function isIn<K extends Kind>(
 function from<K extends Kind>(
   entry: PromoEntry,
   kinds: readonly K[],
-  next: (current: EntryOf<K>) => PromoEntry | undefined
+  next: (current: EntryOf<K>) => PromoEntry | undefined,
 ): PromoEntry {
   return isIn(entry, kinds) ? (next(entry) ?? entry) : entry
 }
@@ -94,7 +94,7 @@ function from<K extends Kind>(
 /** An event that means nothing in the current state returns it untouched. */
 export function reducePromoEntry(
   entry: PromoEntry,
-  event: PromoEntryEvent
+  event: PromoEntryEvent,
 ): PromoEntry {
   switch (event.type) {
     case 'opened':
@@ -102,7 +102,7 @@ export function reducePromoEntry(
     case 'edited':
       return from(entry, TYPING, () => ({
         kind: 'editing',
-        draft: event.draft
+        draft: event.draft,
       }))
     case 'dismissed':
       return from(entry, TYPING, () => IDLE)
@@ -110,30 +110,30 @@ export function reducePromoEntry(
       return from(entry, TYPING, ({ draft }) =>
         draft.trim() === ''
           ? undefined
-          : { kind: 'applying', draft: draft.trim() }
+          : { kind: 'applying', draft: draft.trim() },
       )
     case 'applyAccepted':
       return from(entry, ['applying'], () => ({
         kind: 'applied',
-        code: event.code
+        code: event.code,
       }))
     case 'applyRejected':
       return from(entry, ['applying'], ({ draft }) => ({
         kind: 'rejected',
         draft,
-        reason: event.reason
+        reason: event.reason,
       }))
     case 'removeRequested':
       return from(entry, ['applied'], ({ code }) => ({
         kind: 'removing',
-        code
+        code,
       }))
     case 'removeSettled':
       return from(entry, ['removing'], () => IDLE)
     case 'removeFailed':
       return from(entry, ['removing'], ({ code }) => ({
         kind: 'applied',
-        code
+        code,
       }))
     case 'expired':
       return from(entry, ['applied'], () => IDLE)
@@ -149,11 +149,11 @@ export function hasUnappliedDraft(entry: PromoEntry): boolean {
 /** The server's refusals of the code itself; any other failure leaves it unjudged. */
 const REFUSED_CODE_SERVER_CODES = [
   'PROMOTION_CODE_INVALID',
-  'PROMOTION_CODE_INAPPLICABLE'
+  'PROMOTION_CODE_INAPPLICABLE',
 ] as const
 
 export function promoRejectionOf(
-  result: Extract<PreviewSubscribeResult, { status: 'error' }>
+  result: Extract<PreviewSubscribeResult, { status: 'error' }>,
 ): PromoRejection {
   return 'serverCode' in result &&
     REFUSED_CODE_SERVER_CODES.some((code) => matchesServerCode(result, code))
@@ -168,7 +168,7 @@ export function promoRejectionOf(
  */
 export function promoEntryLive(
   page: CheckoutPage,
-  payInFlight: boolean
+  payInFlight: boolean,
 ): boolean {
   return (
     page.kind === 'capture' &&

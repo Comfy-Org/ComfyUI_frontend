@@ -1,52 +1,51 @@
 import type { FirebaseIdentity } from '@comfyorg/account-core/firebase'
 import type { ComfyDownloadProgress } from '@comfyorg/comfyui-desktop-bridge-types'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
+import { reportError } from '@comfyorg/telemetry/reportError'
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-
-import { reportError } from '@comfyorg/telemetry/reportError'
 
 import type { LGraph } from '@/lib/litegraph/src/litegraph'
 import { downloadModel } from '@/platform/workflowErrors/missingModel/missingModelDownload'
 import { useMissingModelDownloadStore } from '@/platform/workflowErrors/missingModel/missingModelDownloadStore'
 import {
   refreshMissingModelPipeline,
-  runMissingModelPipeline
+  runMissingModelPipeline,
 } from '@/platform/workflowErrors/missingModel/missingModelPipeline'
 import * as missingModelScan from '@/platform/workflowErrors/missingModel/missingModelScan'
 import { useMissingModelStore } from '@/platform/workflowErrors/missingModel/missingModelStore'
 import type { MissingModelCandidate } from '@/platform/workflowErrors/missingModel/types'
-import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { api } from '@/scripts/api'
 import { app } from '@/scripts/app'
+import { showGraphOnCanvas } from '@/utils/__tests__/viewedRootGraphTestUtils'
 
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelDownload'), {
-  spy: true
+  spy: true,
 })
 vi.mock(import('@comfyorg/telemetry/reportError'))
 vi.mock(import('@/platform/auth/firebaseIdentity'), () => ({
   firebaseIdentity: fromPartial<FirebaseIdentity>({
     onUserChanged: () => () => {},
     onTokenChanged: () => () => {},
-    currentUser: () => null
-  })
+    currentUser: () => null,
+  }),
 }))
 vi.mock(import('@/platform/workflowErrors/missingModel/missingModelScan'), {
-  spy: true
+  spy: true,
 })
 
 const model = {
   name: 'model.safetensors',
   url: 'https://huggingface.co/comfy/test/resolve/main/model.safetensors',
-  directory: 'checkpoints'
+  directory: 'checkpoints',
 }
 
 const progressListeners: ((progress: ComfyDownloadProgress) => void)[] = []
 
 function emitHostProgress(
   status: ComfyDownloadProgress['status'],
-  overrides: Partial<ComfyDownloadProgress> = {}
+  overrides: Partial<ComfyDownloadProgress> = {},
 ) {
   const event: ComfyDownloadProgress = {
     id: 'job-1',
@@ -55,7 +54,7 @@ function emitHostProgress(
     directory: model.directory,
     progress: status === 'completed' ? 1 : 0,
     status,
-    ...overrides
+    ...overrides,
   }
   for (const listener of progressListeners) listener(event)
 }
@@ -70,15 +69,15 @@ const ROOT_GRAPH_ID = toRootGraphId('4f7b1c9e-0a2d-4e6f-8b3c-7e9d1f2a5c8b')
 function seedMissingModel() {
   showGraphOnCanvas(
     fromPartial<LGraph>({
-      rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID })
-    })
+      rootGraph: fromPartial<LGraph>({ id: ROOT_GRAPH_ID }),
+    }),
   )
   useMissingModelStore().setMissingModels(ROOT_GRAPH_ID, [
     fromPartial<MissingModelCandidate>({
       name: model.name,
       directory: model.directory,
-      isMissing: true
-    })
+      isMissing: true,
+    }),
   ])
 }
 
@@ -94,7 +93,7 @@ function settleRefresh() {
 function installDesktopHost() {
   hostDownloadModel.mockReset().mockImplementation(async () => {
     emitHostProgress('pending', {
-      id: `host-job-${hostDownloadModel.mock.calls.length}`
+      id: `host-job-${hostDownloadModel.mock.calls.length}`,
     })
     return true
   })
@@ -104,7 +103,7 @@ function installDesktopHost() {
     onDownloadProgress: (listener) => {
       progressListeners.push(listener)
       return () => {}
-    }
+    },
   }
 }
 
@@ -123,7 +122,7 @@ describe(useMissingModelDownloadStore, () => {
 
     expect(downloadModel).toHaveBeenCalledWith(
       model,
-      missingModelStore.folderPaths
+      missingModelStore.folderPaths,
     )
     expect(store.stateFor(model).status).toBe('idle')
   })
@@ -181,7 +180,7 @@ describe(useMissingModelDownloadStore, () => {
 
     emitHostProgress('downloading', {
       receivedBytes: 256,
-      totalBytes: 1024
+      totalBytes: 1024,
     })
 
     expect(store.stateFor(model)).toEqual({
@@ -189,7 +188,7 @@ describe(useMissingModelDownloadStore, () => {
       paused: false,
       receivedBytes: 256,
       totalBytes: 1024,
-      fraction: 0.25
+      fraction: 0.25,
     })
   })
 
@@ -201,7 +200,7 @@ describe(useMissingModelDownloadStore, () => {
     emitHostProgress('downloading', { receivedBytes: 256, totalBytes: 1024 })
     emitHostProgress('error', {
       id: 'job-2',
-      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors'
+      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors',
     })
 
     expect(store.stateFor(model).status).toBe('downloading')
@@ -271,7 +270,7 @@ describe(useMissingModelDownloadStore, () => {
     const store = useMissingModelDownloadStore()
     store.startTracking()
     emitHostProgress('downloading', {
-      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors'
+      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors',
     })
 
     store.download(model)
@@ -300,7 +299,7 @@ describe(useMissingModelDownloadStore, () => {
     const store = useMissingModelDownloadStore()
     store.startTracking()
     emitHostProgress('paused', {
-      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors'
+      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors',
     })
 
     store.download(model)
@@ -313,7 +312,7 @@ describe(useMissingModelDownloadStore, () => {
   describe('after a reload', () => {
     function hostJob(
       status: ComfyDownloadProgress['status'],
-      overrides: Partial<ComfyDownloadProgress> = {}
+      overrides: Partial<ComfyDownloadProgress> = {},
     ): ComfyDownloadProgress {
       return {
         id: 'job-1',
@@ -322,14 +321,14 @@ describe(useMissingModelDownloadStore, () => {
         directory: model.directory,
         progress: 0.5,
         status,
-        ...overrides
+        ...overrides,
       }
     }
 
     const otherModel = {
       ...model,
       name: 'other.safetensors',
-      url: `${model.url}?other`
+      url: `${model.url}?other`,
     }
 
     function flushPromises() {
@@ -347,7 +346,7 @@ describe(useMissingModelDownloadStore, () => {
         listModelDownloads: fromAny<
           () => Promise<ComfyDownloadProgress[]>,
           () => unknown
-        >(listModelDownloads)
+        >(listModelDownloads),
       }
     }
 
@@ -360,8 +359,8 @@ describe(useMissingModelDownloadStore, () => {
       await vi.waitFor(() =>
         expect(store.stateFor(model)).toMatchObject({
           status: 'downloading',
-          paused: true
-        })
+          paused: true,
+        }),
       )
     })
 
@@ -377,11 +376,11 @@ describe(useMissingModelDownloadStore, () => {
         hostJob('paused', {
           id: 'job-2',
           url: otherModel.url,
-          filename: otherModel.name
-        })
+          filename: otherModel.name,
+        }),
       ])
       await vi.waitFor(() =>
-        expect(store.stateFor(otherModel)).toMatchObject({ paused: true })
+        expect(store.stateFor(otherModel)).toMatchObject({ paused: true }),
       )
 
       expect(store.stateFor(model)).toMatchObject({ paused: false })
@@ -408,13 +407,13 @@ describe(useMissingModelDownloadStore, () => {
       stopTracking()
       window.__comfyDesktop2 = {
         ...window.__comfyDesktop2,
-        listModelDownloads: () => Promise.resolve([hostJob('paused')])
+        listModelDownloads: () => Promise.resolve([hostJob('paused')]),
       }
 
       store.startTracking()
 
       await vi.waitFor(() =>
-        expect(store.stateFor(model)).toMatchObject({ paused: true })
+        expect(store.stateFor(model)).toMatchObject({ paused: true }),
       )
     })
 
@@ -422,15 +421,15 @@ describe(useMissingModelDownloadStore, () => {
       listJobs(
         Promise.resolve([
           hostJob('error', { id: 'old-job' }),
-          hostJob('paused')
-        ])
+          hostJob('paused'),
+        ]),
       )
       const store = useMissingModelDownloadStore()
 
       store.startTracking()
 
       await vi.waitFor(() =>
-        expect(store.stateFor(model)).toMatchObject({ paused: true })
+        expect(store.stateFor(model)).toMatchObject({ paused: true }),
       )
     })
 
@@ -439,8 +438,8 @@ describe(useMissingModelDownloadStore, () => {
       { listing: 'a set of held jobs', value: new Set([hostJob('paused')]) },
       {
         listing: 'an object wrapping held jobs',
-        value: { jobs: [hostJob('paused')] }
-      }
+        value: { jobs: [hostJob('paused')] },
+      },
     ])(
       'reports $listing as an unreadable listing and seeds nothing',
       async ({ value }) => {
@@ -452,17 +451,17 @@ describe(useMissingModelDownloadStore, () => {
         await vi.waitFor(() =>
           expect(reportError).toHaveBeenCalledWith(expect.any(TypeError), {
             surface: 'platform',
-            errorType: 'error_listing_model_downloads'
-          })
+            errorType: 'error_listing_model_downloads',
+          }),
         )
         expect(store.stateFor(model).status).toBe('idle')
-      }
+      },
     )
 
     it.for([
       { fault: 'no url', overrides: { url: undefined } },
       { fault: 'a numeric id', overrides: { id: 42 } },
-      { fault: 'no directory', overrides: { directory: undefined } }
+      { fault: 'no directory', overrides: { directory: undefined } },
     ])(
       'skips a held entry with $fault for a file a cancelled download left known',
       async ({ overrides }) => {
@@ -472,9 +471,9 @@ describe(useMissingModelDownloadStore, () => {
             hostJob('paused', {
               id: 'job-2',
               url: otherModel.url,
-              filename: otherModel.name
-            })
-          ])
+              filename: otherModel.name,
+            }),
+          ]),
         )
         const store = useMissingModelDownloadStore()
         store.startTracking()
@@ -482,10 +481,10 @@ describe(useMissingModelDownloadStore, () => {
         emitHostProgress('cancelled', { id: 'job-0' })
 
         await vi.waitFor(() =>
-          expect(store.stateFor(otherModel)).toMatchObject({ paused: true })
+          expect(store.stateFor(otherModel)).toMatchObject({ paused: true }),
         )
         expect(store.stateFor(model).status).toBe('idle')
-      }
+      },
     )
 
     it('lists the downloads through the bridge it belongs to', async () => {
@@ -494,7 +493,7 @@ describe(useMissingModelDownloadStore, () => {
         ...window.__comfyDesktop2,
         listModelDownloads() {
           return Promise.resolve(this === bridge ? [hostJob('paused')] : [])
-        }
+        },
       }
       window.__comfyDesktop2 = bridge
       const store = useMissingModelDownloadStore()
@@ -502,19 +501,19 @@ describe(useMissingModelDownloadStore, () => {
       store.startTracking()
 
       await vi.waitFor(() =>
-        expect(store.stateFor(model)).toMatchObject({ paused: true })
+        expect(store.stateFor(model)).toMatchObject({ paused: true }),
       )
     })
 
     it.for([
       {
         host: 'lists a null entry before the held job',
-        listModelDownloads: () => Promise.resolve([null, hostJob('paused')])
+        listModelDownloads: () => Promise.resolve([null, hostJob('paused')]),
       },
       {
         host: 'returns its listing synchronously',
-        listModelDownloads: () => [hostJob('paused')]
-      }
+        listModelDownloads: () => [hostJob('paused')],
+      },
     ])(
       'shows the held job when the host $host',
       async ({ listModelDownloads }) => {
@@ -524,10 +523,10 @@ describe(useMissingModelDownloadStore, () => {
         store.startTracking()
 
         await vi.waitFor(() =>
-          expect(store.stateFor(model)).toMatchObject({ paused: true })
+          expect(store.stateFor(model)).toMatchObject({ paused: true }),
         )
         expect(reportError).not.toHaveBeenCalled()
-      }
+      },
     )
 
     it('reports a listing the host fails', async () => {
@@ -539,8 +538,8 @@ describe(useMissingModelDownloadStore, () => {
       await vi.waitFor(() =>
         expect(reportError).toHaveBeenCalledWith(failure, {
           surface: 'platform',
-          errorType: 'error_listing_model_downloads'
-        })
+          errorType: 'error_listing_model_downloads',
+        }),
       )
     })
   })
@@ -590,7 +589,7 @@ describe(useMissingModelDownloadStore, () => {
     emitHostProgress('downloading', { id: 'job-1' })
     emitHostProgress(
       fromAny<ComfyDownloadProgress['status'], unknown>('verifying'),
-      { id: 'job-1' }
+      { id: 'job-1' },
     )
 
     expect(store.stateFor(model).status).toBe('downloading')
@@ -609,7 +608,7 @@ describe(useMissingModelDownloadStore, () => {
     expect(reportError).toHaveBeenCalledWith(failure, {
       surface: 'platform',
       errorType: 'error_starting_model_download',
-      tags: { host: 'desktop2' }
+      tags: { host: 'desktop2' },
     })
   })
   it('keeps a finished download that no missing model needs', () => {
@@ -642,7 +641,7 @@ describe(useMissingModelDownloadStore, () => {
       () => {
         missingModelStore.isRefreshingMissingModels = true
         return new Promise(() => {})
-      }
+      },
     )
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -658,7 +657,7 @@ describe(useMissingModelDownloadStore, () => {
     installDesktopHost()
     seedMissingModel()
     vi.spyOn(useMissingModelStore(), 'refreshMissingModels').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -674,7 +673,7 @@ describe(useMissingModelDownloadStore, () => {
     seedMissingModel()
     const missingModelStore = useMissingModelStore()
     vi.spyOn(missingModelStore, 'refreshMissingModels').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -705,7 +704,7 @@ describe(useMissingModelDownloadStore, () => {
     store.startTracking()
 
     emitHostProgress('downloading', {
-      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors'
+      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors',
     })
 
     expect(store.stateFor(model).status).toBe('downloading')
@@ -726,7 +725,7 @@ describe(useMissingModelDownloadStore, () => {
     installDesktopHost()
     seedMissingModel()
     vi.spyOn(useMissingModelStore(), 'refreshMissingModels').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -748,7 +747,7 @@ describe(useMissingModelDownloadStore, () => {
 
     emitHostProgress('completed', {
       filename: 'other.safetensors',
-      url: 'https://huggingface.co/comfy/test/resolve/main/other.safetensors'
+      url: 'https://huggingface.co/comfy/test/resolve/main/other.safetensors',
     })
 
     expect(refreshMissingModels).not.toHaveBeenCalled()
@@ -763,7 +762,7 @@ describe(useMissingModelDownloadStore, () => {
         return () => {
           throw new Error('unsubscribe failed')
         }
-      }
+      },
     }
     const store = useMissingModelDownloadStore()
     const stopTracking = store.startTracking()
@@ -774,7 +773,7 @@ describe(useMissingModelDownloadStore, () => {
     expect(store.stateFor(model).status).toBe('idle')
     expect(reportError).toHaveBeenCalledWith(new Error('unsubscribe failed'), {
       surface: 'platform',
-      errorType: 'error_stopping_model_download_tracking'
+      errorType: 'error_stopping_model_download_tracking',
     })
   })
 
@@ -786,7 +785,7 @@ describe(useMissingModelDownloadStore, () => {
     emitHostProgress('downloading', {
       progress: 0.4,
       receivedBytes: 2048,
-      totalBytes: 1024
+      totalBytes: 1024,
     })
 
     expect(store.stateFor(model)).toMatchObject({ fraction: 0.4 })
@@ -800,7 +799,7 @@ describe(useMissingModelDownloadStore, () => {
     store.download(model)
     emitHostProgress('downloading', {
       id: 'template-job',
-      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors'
+      url: 'https://huggingface.co/other/repo/resolve/main/model.safetensors',
     })
 
     expect(store.stateFor(model).status).toBe('downloading')
@@ -860,7 +859,7 @@ describe(useMissingModelDownloadStore, () => {
         return () => {
           throw new Error('unsubscribe failed')
         }
-      }
+      },
     }
     const store = useMissingModelDownloadStore()
     store.startTracking()()
@@ -887,7 +886,7 @@ describe(useMissingModelDownloadStore, () => {
     const failure = new Error('cannot cancel')
     window.__comfyDesktop2 = {
       ...window.__comfyDesktop2,
-      cancelDownload: vi.fn().mockRejectedValue(failure)
+      cancelDownload: vi.fn().mockRejectedValue(failure),
     }
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -899,8 +898,8 @@ describe(useMissingModelDownloadStore, () => {
       expect(reportError).toHaveBeenCalledWith(failure, {
         surface: 'platform',
         errorType: 'error_controlling_model_download',
-        tags: { action: 'cancelDownload' }
-      })
+        tags: { action: 'cancelDownload' },
+      }),
     )
   })
   it('keeps a finished download no missing model needs when a re-check settles', async () => {
@@ -918,7 +917,7 @@ describe(useMissingModelDownloadStore, () => {
     installDesktopHost()
     window.__comfyDesktop2 = {
       ...window.__comfyDesktop2,
-      cancelDownload: vi.fn().mockResolvedValue(true)
+      cancelDownload: vi.fn().mockResolvedValue(true),
     }
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -935,7 +934,7 @@ describe(useMissingModelDownloadStore, () => {
       ...window.__comfyDesktop2,
       pauseDownload: () => {
         throw failure
-      }
+      },
     }
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -946,7 +945,7 @@ describe(useMissingModelDownloadStore, () => {
     expect(reportError).toHaveBeenCalledWith(failure, {
       surface: 'platform',
       errorType: 'error_controlling_model_download',
-      tags: { action: 'pauseDownload' }
+      tags: { action: 'pauseDownload' },
     })
   })
 
@@ -1010,7 +1009,7 @@ describe(useMissingModelDownloadStore, () => {
     hostDownloadModel.mockReturnValueOnce(new Promise(() => {}))
     window.__comfyDesktop2 = {
       ...window.__comfyDesktop2,
-      cancelDownload: vi.fn().mockResolvedValue(false)
+      cancelDownload: vi.fn().mockResolvedValue(false),
     }
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -1022,8 +1021,8 @@ describe(useMissingModelDownloadStore, () => {
       expect(reportError).toHaveBeenCalledWith(expect.any(Error), {
         surface: 'platform',
         errorType: 'error_controlling_model_download',
-        tags: { action: 'cancelDownload' }
-      })
+        tags: { action: 'cancelDownload' },
+      }),
     )
     expect(store.stateFor(model).status).toBe('requested')
   })
@@ -1051,7 +1050,7 @@ describe(useMissingModelDownloadStore, () => {
       () =>
         new Promise<boolean>((resolve) => {
           settle = resolve
-        })
+        }),
     )
     window.__comfyDesktop2 = { ...window.__comfyDesktop2, cancelDownload }
     const store = useMissingModelDownloadStore()
@@ -1065,7 +1064,7 @@ describe(useMissingModelDownloadStore, () => {
     expect(store.canControl(model, 'cancelDownload')).toBe(false)
     settle(true)
     await vi.waitFor(() =>
-      expect(store.canControl(model, 'cancelDownload')).toBe(true)
+      expect(store.canControl(model, 'cancelDownload')).toBe(true),
     )
   })
 
@@ -1073,7 +1072,7 @@ describe(useMissingModelDownloadStore, () => {
     installDesktopHost()
     seedMissingModel()
     vi.spyOn(useMissingModelStore(), 'refreshMissingModels').mockReturnValue(
-      new Promise(() => {})
+      new Promise(() => {}),
     )
     const store = useMissingModelDownloadStore()
     store.startTracking()
@@ -1104,19 +1103,19 @@ describe(useMissingModelDownloadStore, () => {
       widgetName: 'ckpt_name',
       name: model.name,
       directory: model.directory,
-      isAssetSupported: true
+      isAssetSupported: true,
     })
     const graph = fromPartial<LGraph>({ serialize: () => ({}) })
     const verifications: (() => void)[] = []
     vi.mocked(missingModelScan.scanAllModelCandidates).mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.mocked(missingModelScan.enrichWithEmbeddedMetadata).mockImplementation(
-      (candidates) => [...candidates]
+      (candidates) => [...candidates],
     )
     vi.mocked(missingModelScan.hasPendingVerification).mockReturnValue(true)
     vi.mocked(
-      missingModelScan.verifyAssetSupportedCandidates
+      missingModelScan.verifyAssetSupportedCandidates,
     ).mockImplementation(
       (candidates) =>
         new Promise<void>((resolve) => {
@@ -1124,7 +1123,7 @@ describe(useMissingModelDownloadStore, () => {
             for (const c of candidates) c.isMissing = true
             resolve()
           })
-        })
+        }),
     )
     vi.spyOn(api, 'getFolderPaths').mockResolvedValue({})
     const reloadNodeDefs: (() => void)[] = []
@@ -1136,8 +1135,8 @@ describe(useMissingModelDownloadStore, () => {
           reloadNodeDefs: () =>
             new Promise<void>((resolve) => reloadNodeDefs.push(resolve)),
           missingModelStore,
-          silent: true
-        })
+          silent: true,
+        }),
       )
     seedMissingModel()
     const store = useMissingModelDownloadStore()
@@ -1157,7 +1156,7 @@ describe(useMissingModelDownloadStore, () => {
       graph,
       graphData: fromAny({}),
       missingModelStore,
-      onVerified
+      onVerified,
     })
     await vi.runAllTimersAsync()
     for (const resolveReload of reloadNodeDefs.splice(0)) resolveReload()
@@ -1176,19 +1175,19 @@ describe(useMissingModelDownloadStore, () => {
       widgetName: 'ckpt_name',
       name: model.name,
       directory: model.directory,
-      isAssetSupported: true
+      isAssetSupported: true,
     })
     const graph = fromPartial<LGraph>({ serialize: () => ({}) })
     const verifications: (() => void)[] = []
     vi.mocked(missingModelScan.scanAllModelCandidates).mockReturnValue([
-      candidate
+      candidate,
     ])
     vi.mocked(missingModelScan.enrichWithEmbeddedMetadata).mockImplementation(
-      (candidates) => [...candidates]
+      (candidates) => [...candidates],
     )
     vi.mocked(missingModelScan.hasPendingVerification).mockReturnValue(true)
     vi.mocked(
-      missingModelScan.verifyAssetSupportedCandidates
+      missingModelScan.verifyAssetSupportedCandidates,
     ).mockImplementation(
       (candidates) =>
         new Promise<void>((resolve) => {
@@ -1196,7 +1195,7 @@ describe(useMissingModelDownloadStore, () => {
             for (const c of candidates) c.isMissing = true
             resolve()
           })
-        })
+        }),
     )
     vi.spyOn(api, 'getFolderPaths').mockResolvedValue({})
     let finishReload = () => {}
@@ -1206,7 +1205,7 @@ describe(useMissingModelDownloadStore, () => {
         new Promise<void>((resolve) => {
           finishReload = resolve
         }),
-      missingModelStore
+      missingModelStore,
     })
 
     const onVerified = vi.fn()
@@ -1214,7 +1213,7 @@ describe(useMissingModelDownloadStore, () => {
       graph,
       graphData: fromAny({}),
       missingModelStore,
-      onVerified
+      onVerified,
     })
     finishReload()
     await vi.runAllTimersAsync()
@@ -1239,7 +1238,7 @@ describe(useMissingModelDownloadStore, () => {
         widgetName: 'ckpt_name',
         name,
         directory: model.directory,
-        isMissing: true
+        isMissing: true,
       })
     const previousGraph = fromPartial<LGraph>({ serialize: () => ({}) })
     const loadedGraph = fromPartial<LGraph>({ serialize: () => ({}) })
@@ -1248,10 +1247,10 @@ describe(useMissingModelDownloadStore, () => {
       (graph) =>
         graph === loadedGraph
           ? [loadedCandidate]
-          : [candidateFor('previous.safetensors')]
+          : [candidateFor('previous.safetensors')],
     )
     vi.mocked(missingModelScan.enrichWithEmbeddedMetadata).mockImplementation(
-      (candidates) => [...candidates]
+      (candidates) => [...candidates],
     )
     vi.spyOn(api, 'getFolderPaths').mockResolvedValue({})
     const rootGraph = vi
@@ -1262,7 +1261,7 @@ describe(useMissingModelDownloadStore, () => {
       () =>
         new Promise<void>((resolve) => {
           finishLoad = resolve
-        })
+        }),
     )
 
     const recheck = app.refreshMissingModels({ reloadDefs: false })

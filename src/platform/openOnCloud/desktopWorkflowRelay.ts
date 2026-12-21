@@ -1,5 +1,6 @@
-import { z } from 'zod'
+import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 import { zGetFeaturesResponse } from '@comfyorg/ingest-types/zod'
+import { z } from 'zod'
 
 import { t } from '@/i18n'
 import { isCloud } from '@/platform/distribution/types'
@@ -8,15 +9,14 @@ import {
   DESKTOP_HANDOFF_LIFETIME_MS,
   DESKTOP_RELAY_PARAM,
   captureDesktopWorkflowHandoff,
-  desktopWorkflowUrl
+  desktopWorkflowUrl,
 } from '@/platform/openOnCloud/desktopWorkflowHandoff'
 import {
   isLocalOrigin,
-  trustedCloudHandoffOrigin
+  trustedCloudHandoffOrigin,
 } from '@/platform/openOnCloud/localHandoffProtocol'
 import { useRemoteConfigStore } from '@/platform/remoteConfig/remoteConfigStore'
 import { api } from '@/scripts/api'
-import type { ComfyWorkflowJSON } from '@comfyorg/graph-model/workflowSchema'
 
 const zRelayRecord = z.object({
   destination: z.url().refine((value) => {
@@ -26,7 +26,7 @@ const zRelayRecord = z.object({
       url.hash.startsWith(DESKTOP_HANDOFF_HASH)
     )
   }),
-  expiresAt: z.number()
+  expiresAt: z.number(),
 })
 
 export async function handleDesktopWorkflowHandoff(): Promise<boolean> {
@@ -43,7 +43,7 @@ export async function stageDesktopWorkflowHandoff(
   filename: string,
   workflow: ComfyWorkflowJSON,
   authorize?: () => Promise<boolean>,
-  workspaceId?: string
+  workspaceId?: string,
 ): Promise<string | undefined> {
   const { useFeatureFlags } = await import('@/composables/useFeatureFlags')
   const { flags } = useFeatureFlags()
@@ -58,7 +58,7 @@ export async function stageDesktopWorkflowHandoff(
   const destination = await desktopWorkflowUrl(
     nonce,
     { filename, workflow, expiresAt },
-    workspaceId
+    workspaceId,
   )
   if (
     !destination ||
@@ -75,8 +75,8 @@ export async function stageDesktopWorkflowHandoff(
     {
       stringify: true,
       overwrite: false,
-      throwOnError: false
-    }
+      throwOnError: false,
+    },
   )
   if (!stored.ok) return undefined
   setTimeout(() => {
@@ -96,7 +96,7 @@ function relayNonce(url: URL): string | undefined {
 }
 
 async function takeRelayDestination(
-  nonce: string
+  nonce: string,
 ): Promise<string | undefined> {
   const file = transferFile(nonce)
   const response = await api.getUserData(file)

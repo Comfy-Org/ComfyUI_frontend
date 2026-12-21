@@ -1,11 +1,11 @@
-import { render, screen } from '@testing-library/vue'
+import type { CameraType } from '@comfyorg/viewport3d/load3d/interfaces'
 import userEvent from '@testing-library/user-event'
+import { render, screen } from '@testing-library/vue'
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
 
 import CameraControls from '@/extensions/core/load3d/components/controls/CameraControls.vue'
-import type { CameraType } from '@comfyorg/viewport3d/load3d/interfaces'
 
 vi.mock<unknown>(
   import('@/extensions/core/load3d/components/controls/PopupSlider.vue'),
@@ -13,17 +13,17 @@ vi.mock<unknown>(
     default: {
       name: 'PopupSlider',
       props: ['tooltipText', 'modelValue'],
-      template: '<div data-testid="popup-slider">{{ tooltipText }}</div>'
-    }
-  })
+      template: '<div data-testid="popup-slider">{{ tooltipText }}</div>',
+    },
+  }),
 )
 
 const i18n = createI18n({
   legacy: false,
   locale: 'en',
   messages: {
-    en: { load3d: { switchCamera: 'Switch camera', fov: 'FOV' } }
-  }
+    en: { load3d: { switchCamera: 'Switch camera', fov: 'FOV' } },
+  },
 })
 
 function renderComponent(initial: { type?: CameraType; fov?: number } = {}) {
@@ -39,11 +39,11 @@ function renderComponent(initial: { type?: CameraType; fov?: number } = {}) {
       fov: fov.value,
       'onUpdate:fov': (v: number | undefined) => {
         if (v !== undefined) fov.value = v
-      }
+      },
     },
     global: {
-      plugins: [i18n]
-    }
+      plugins: [i18n],
+    },
   })
 
   return { ...utils, cameraType, fov, user: userEvent.setup() }
@@ -54,7 +54,7 @@ describe('CameraControls', () => {
     renderComponent()
 
     expect(
-      screen.getByRole('button', { name: 'Switch camera' })
+      screen.getByRole('button', { name: 'Switch camera' }),
     ).toBeInTheDocument()
   })
 

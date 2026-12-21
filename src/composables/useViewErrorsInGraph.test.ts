@@ -1,15 +1,15 @@
-import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
-import { nextTick } from 'vue'
+import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 import { describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
 
+import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
+import { useSettingStore } from '@/platform/settings/settingStore'
+import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
+import { useErrorOverlayStore } from '@/platform/workflowErrors/overlay/errorOverlayStore'
+import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
 import { useCanvasStore } from '@/renderer/core/canvas/canvasStore'
 import { usePropertiesPanelStore } from '@/renderer/extensions/propertiesPanel/propertiesPanelStore'
-import { useErrorsTabRequestStore } from '@/platform/workflowErrors/panel/errorsTabRequestStore'
-import { useSettingStore } from '@/platform/settings/settingStore'
-import { LGraph, LGraphCanvas, LGraphNode } from '@/lib/litegraph/src/litegraph'
 import { createMockCanvasRenderingContext2D } from '@/utils/__tests__/canvasTestUtils'
-import { useWorkflowStore } from '@/platform/workflow/management/stores/workflowStore'
-import { toRootGraphId } from '@comfyorg/graph-model/graphScopeId'
 
 import { useViewErrorsInGraph } from './useViewErrorsInGraph'
 
@@ -28,7 +28,7 @@ function createSelectedCanvas() {
 
   const canvas = new LGraphCanvas(canvasElement, graph, {
     skip_events: true,
-    skip_render: true
+    skip_render: true,
   })
   const node = new LGraphNode('Selected Node')
   graph.add(node)
@@ -44,7 +44,7 @@ describe('useViewErrorsInGraph', () => {
     const workflowStore = useWorkflowStore()
     const { canvas, node, rootGraphId } = createSelectedCanvas()
     workflowStore.activeWorkflow = {
-      activeMode: 'app'
+      activeMode: 'app',
     } as typeof workflowStore.activeWorkflow
     canvasStore.canvas = canvas
     await nextTick()
@@ -59,10 +59,10 @@ describe('useViewErrorsInGraph', () => {
     expect(propertiesPanelStore.activeTab).toBe('errors')
     expect(propertiesPanelStore.isOpen).toBe(true)
     expect(useErrorsTabRequestStore().detailsRequest).toEqual([
-      'execution:out_of_memory'
+      'execution:out_of_memory',
     ])
     expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(
-      false
+      false,
     )
   })
 
@@ -81,7 +81,7 @@ describe('useViewErrorsInGraph', () => {
     expect(propertiesPanelStore.isOpen).toBe(true)
     expect(useErrorsTabRequestStore().detailsRequest).toEqual([])
     expect(useErrorOverlayStore().isErrorOverlayOpenFor(rootGraphId)).toBe(
-      false
+      false,
     )
   })
 
@@ -97,7 +97,7 @@ describe('useViewErrorsInGraph', () => {
 
   it('requests no details while the legacy menu keeps the panel closed', () => {
     useSettingStore().$patch({
-      settingValues: { 'Comfy.UseNewMenu': 'Disabled' }
+      settingValues: { 'Comfy.UseNewMenu': 'Disabled' },
     })
 
     useViewErrorsInGraph().viewErrorsInGraph(['missing_node'])

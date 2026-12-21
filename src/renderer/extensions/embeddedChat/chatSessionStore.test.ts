@@ -18,13 +18,13 @@ const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 const mocks = {
   fetchApi: vi.fn<typeof api.fetchApi>(),
   queuePrompt: vi.fn(),
-  cancelJob: vi.fn<typeof api.cancelJob>()
+  cancelJob: vi.fn<typeof api.cancelJob>(),
 }
 
 function emit(name: string, detail: unknown) {
   EventTarget.prototype.dispatchEvent.call(
     api,
-    new CustomEvent(name, { detail })
+    new CustomEvent(name, { detail }),
   )
 }
 
@@ -38,8 +38,8 @@ beforeEach(() => {
       description: '',
       output: [],
       output_node: true,
-      input: {}
-    }
+      input: {},
+    },
   ])
   mocks.fetchApi.mockImplementation(async () => Response.json([]))
   vi.spyOn(api, 'fetchApi').mockImplementation(mocks.fetchApi)
@@ -60,23 +60,23 @@ function setup() {
       const submission = options?.submission
       if (!submission) throw new Error('Missing chat submission')
       const [inputId, generatorId, chatId] = graph.nodes.map(({ id }) =>
-        String(id)
+        String(id),
       )
       const output = submission.prepare({
         [inputId]: { class_type: 'ChatInput', inputs: {} },
         [generatorId]: {
           class_type: 'TextGenerateV2',
-          inputs: { prompt: [inputId, 0], model_state: [inputId, 1] }
+          inputs: { prompt: [inputId, 0], model_state: [inputId, 1] },
         },
         [chatId]: {
           class_type: 'Chat',
           inputs: {
             text: [generatorId, 0],
             model_state: [generatorId, 2],
-            user_message: [inputId, 0]
-          }
+            user_message: [inputId, 0],
+          },
         },
-        '99': { class_type: 'SaveImage', inputs: {} }
+        '99': { class_type: 'SaveImage', inputs: {} },
       })
       if (output) {
         try {
@@ -88,7 +88,7 @@ function setup() {
       }
       submission.settle(output ? 'accepted' : 'rejected')
       return !!output
-    }
+    },
   })
   const appSpy = vi.spyOn(appInstance, 'useApp').mockReturnValue(app)
   const source = new LGraphNode('Chat Input')
@@ -124,15 +124,15 @@ function setup() {
         session = store.getSession(graph.id, chat.id)
         return {}
       },
-      template: '<div />'
+      template: '<div />',
     }),
     {
       global: {
         plugins: [
-          createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
-        ]
-      }
-    }
+          createI18n({ legacy: false, locale: 'en', messages: { en: {} } }),
+        ],
+      },
+    },
   )
   if (!session) throw new Error('Chat did not mount')
   return { session, wrapper, filename, chat, generator, source, graph, appSpy }
@@ -160,7 +160,7 @@ describe('embedded Chat lifecycle', () => {
         input_node_id: String(source.id),
         generator_node_id: String(generator.id),
         filename: 'chat',
-        history: []
+        history: [],
       })
       await vi.waitFor(() => expect(session.draft.value).toBe(''))
       expect(mocks.fetchApi).toHaveBeenCalledWith(
@@ -170,15 +170,15 @@ describe('embedded Chat lifecycle', () => {
             prompt_id: promptId,
             request_id: 'first-request',
             client_id: 'rattus',
-            text: 'original message'
-          })
-        })
+            text: 'original message',
+          }),
+        }),
       )
       emit('execution_success', { prompt_id: promptId })
       await vi.waitFor(() => expect(session.run.value.phase).toBe('idle'))
       expect(mocks.queuePrompt).toHaveBeenCalledOnce()
       expect(mocks.cancelJob).not.toHaveBeenCalled()
-    }
+    },
   )
 
   it('ignores a late history response after changing files and clears history and draft on Reset', async () => {
@@ -191,8 +191,8 @@ describe('embedded Chat lifecycle', () => {
       if (url.includes('filename=other'))
         return Promise.resolve(
           Response.json([
-            { message_id: 'other', kind: 'assistant', text: 'other chat' }
-          ])
+            { message_id: 'other', kind: 'assistant', text: 'other chat' },
+          ]),
         )
       return Promise.resolve(Response.json({ filename: 'other' }))
     })
@@ -200,23 +200,23 @@ describe('embedded Chat lifecycle', () => {
     await vi.waitFor(() =>
       expect(mocks.fetchApi).toHaveBeenCalledWith(
         '/chat/history?filename=chat',
-        undefined
-      )
+        undefined,
+      ),
     )
     filename.value = 'other'
     await vi.waitFor(() =>
       expect(session.messages.value.map(({ text }) => text)).toEqual([
-        'other chat'
-      ])
+        'other chat',
+      ]),
     )
     resolveOld(
       Response.json([
-        { message_id: 'stale', kind: 'assistant', text: 'old chat' }
-      ])
+        { message_id: 'stale', kind: 'assistant', text: 'old chat' },
+      ]),
     )
     await flushPromises()
     expect(session.messages.value.map(({ text }) => text)).toEqual([
-      'other chat'
+      'other chat',
     ])
     session.draft.value = 'discard'
     await session.reset()
@@ -225,8 +225,8 @@ describe('embedded Chat lifecycle', () => {
     expect(mocks.fetchApi).toHaveBeenLastCalledWith(
       '/chat/reset',
       expect.objectContaining({
-        body: JSON.stringify({ filename: 'other' })
-      })
+        body: JSON.stringify({ filename: 'other' }),
+      }),
     )
     wrapper.unmount()
   })
@@ -264,7 +264,7 @@ describe('embedded Chat lifecycle', () => {
         input_node_id: inputId,
         generator_node_id: generatorId,
         filename: 'chat',
-        history: []
+        history: [],
       }
       emit('chat.waiting', waiter)
       emit('chat.waiting', waiter)
@@ -276,23 +276,23 @@ describe('embedded Chat lifecycle', () => {
     expect(Object.keys(mocks.queuePrompt.mock.calls[0][1])).not.toContain('99')
     expect(session.draft.value).toBe('')
     expect(
-      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input')
+      mocks.fetchApi.mock.calls.filter(([url]) => url === '/chat/input'),
     ).toHaveLength(1)
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
       prompt_id: 'other',
-      text: 'wrong'
+      text: 'wrong',
     })
     emit('progress_text', {
       nodeId: '99',
       prompt_id: promptId,
-      text: 'wrong generator'
+      text: 'wrong generator',
     })
     expect(session.messages.value).toEqual([])
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
       prompt_id: promptId,
-      text: 'private</think>reply'
+      text: 'private</think>reply',
     })
     expect(session.messages.value[0].text).toBe('reply')
     const replacements = [
@@ -304,10 +304,10 @@ describe('embedded Chat lifecycle', () => {
             kind: 'image' as const,
             filename: 'cat.png',
             subfolder: '',
-            type: 'temp' as const
-          }
-        ]
-      }
+            type: 'temp' as const,
+          },
+        ],
+      },
     ]
     emit('chat.output', {
       node_id: chatId,
@@ -315,7 +315,7 @@ describe('embedded Chat lifecycle', () => {
       message_id: `${promptId}:${chatId}:assistant:0`,
       kind: 'assistant',
       text: '<image>cat</image>',
-      replacements
+      replacements,
     })
     expect(session.messages.value).toHaveLength(1)
     expect(session.messages.value[0].replacements).toEqual(replacements)
@@ -327,7 +327,7 @@ describe('embedded Chat lifecycle', () => {
     api.dispatchCustomEvent('progress_text', {
       nodeId: generatorId,
       prompt_id: promptId,
-      text: 'late'
+      text: 'late',
     })
     expect(session.messages.value[0].text).toBe('<image>cat</image>')
   })
@@ -342,7 +342,7 @@ describe('embedded Chat lifecycle', () => {
       input_node_id: String(source.id),
       generator_node_id: String(generator.id),
       filename: 'chat',
-      history: []
+      history: [],
     }
     emit('chat.waiting', waiter)
     expect(session.run.value.phase).toBe('idle')
@@ -392,7 +392,7 @@ describe('embedded Chat lifecycle', () => {
       input_node_id: String(source.id),
       generator_node_id: String(generator.id),
       filename: 'chat',
-      history: []
+      history: [],
     })
     expect(session.draft.value).toBe('first message')
     refuse({ cancelled: false })
@@ -410,7 +410,7 @@ describe('embedded Chat lifecycle', () => {
         respond = resolve
       })
       mocks.fetchApi.mockImplementation(async (url: string) =>
-        url === '/chat/input' ? input : Response.json([])
+        url === '/chat/input' ? input : Response.json([]),
       )
       session.draft.value = 'hello'
       await session.send()
@@ -422,7 +422,7 @@ describe('embedded Chat lifecycle', () => {
         input_node_id: String(source.id),
         generator_node_id: String(generator.id),
         filename: 'chat',
-        history: []
+        history: [],
       })
       if (draftState === 'edited back') {
         session.draft.value = 'temporary edit'
@@ -433,12 +433,12 @@ describe('embedded Chat lifecycle', () => {
       respond(Response.json({ request_id: 'first-request' }))
       await vi.waitFor(() =>
         expect(session.draft.value).toBe(
-          draftState === 'unchanged' ? '' : 'hello'
-        )
+          draftState === 'unchanged' ? '' : 'hello',
+        ),
       )
       if (draftState === 'edited back')
         await vi.waitFor(() => expect(session.canSend.value).toBe(true))
-    }
+    },
   )
 
   it('cancels a late waiter after Stop releases the draft and the node is removed', async () => {
@@ -451,7 +451,7 @@ describe('embedded Chat lifecycle', () => {
     mocks.fetchApi.mockImplementation(async (url: string) =>
       url.startsWith('/jobs/')
         ? new Response(null, { status: 404 })
-        : Response.json([])
+        : Response.json([]),
     )
     session.draft.value = 'keep this draft'
     await session.send()
@@ -468,11 +468,11 @@ describe('embedded Chat lifecycle', () => {
       input_node_id: String(source.id),
       generator_node_id: String(generator.id),
       filename: 'chat',
-      history: []
+      history: [],
     })
     expect(mocks.cancelJob.mock.calls).toEqual([[promptId], [promptId]])
     expect(
-      mocks.fetchApi.mock.calls.some(([url]) => url === '/chat/input')
+      mocks.fetchApi.mock.calls.some(([url]) => url === '/chat/input'),
     ).toBe(false)
     expect(mocks.queuePrompt).toHaveBeenCalledOnce()
   })
@@ -495,7 +495,7 @@ describe('embedded Chat lifecycle', () => {
 
     emit('progress_text', { nodeId, prompt_id: promptId, text: 'my update' })
     expect(session.messages.value.map(({ text }) => text)).toEqual([
-      'my update'
+      'my update',
     ])
   })
 
@@ -509,7 +509,7 @@ describe('embedded Chat lifecycle', () => {
     mocks.fetchApi.mockImplementation(async (url: string) =>
       url.startsWith('/jobs/')
         ? new Response(null, { status: 404 })
-        : Response.json([])
+        : Response.json([]),
     )
     emit('reconnecting', null)
     emit('reconnected', null)
@@ -543,7 +543,7 @@ describe('embedded Chat lifecycle', () => {
         input_node_id: String(source.id),
         generator_node_id: String(generator.id),
         filename: 'chat',
-        history: []
+        history: [],
       }
       filename.value = 'next-conversation'
       void session.loadHistory(true)
@@ -552,8 +552,8 @@ describe('embedded Chat lifecycle', () => {
       await vi.waitFor(() =>
         expect(mocks.fetchApi).toHaveBeenCalledWith(
           '/chat/waiting?client_id=rattus',
-          undefined
-        )
+          undefined,
+        ),
       )
       const requestId = scenario === 'closed request' ? 'waiting' : 'unseen'
       respond(
@@ -565,23 +565,23 @@ describe('embedded Chat lifecycle', () => {
               {
                 message_id: 'from-snapshot',
                 kind: 'assistant',
-                text: 'snapshot reply'
-              }
-            ]
-          }
-        ])
+                text: 'snapshot reply',
+              },
+            ],
+          },
+        ]),
       )
       if (scenario === 'unseen request') {
         await vi.waitFor(() => expect(session.draft.value).toBe(''))
         expect(session.messages.value.map(({ text }) => text)).toEqual([
-          'snapshot reply'
+          'snapshot reply',
         ])
       } else {
         await flushPromises()
         expect(session.draft.value).toBe('first')
         expect(session.messages.value).toEqual([])
       }
-    }
+    },
   )
 
   it('retires a missed waiter on reconnect and picks up completion on the next queue update', async () => {
@@ -603,7 +603,7 @@ describe('embedded Chat lifecycle', () => {
       input_node_id: String(source.id),
       generator_node_id: String(generator.id),
       filename: 'chat',
-      history: []
+      history: [],
     })
     await vi.waitFor(() => expect(session.canSend.value).toBe(true))
     session.draft.value = 'next turn'
